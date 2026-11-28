@@ -498,6 +498,20 @@ namespace end_editor::commands {
         if (startsWith(name, "play.")) {
             return parsePlaySetting(name, arguments);
         }
+        if (name == "agent.start") {
+            StartAgent start;
+            if (!arguments[0].empty()) {
+                const auto port = parseInteger<std::uint16_t>(arguments[0]);
+                if (!port) {
+                    return fail("error:bad_argument");
+                }
+                start.port = *port;
+            }
+            return Command{AgentControl{start}};
+        }
+        if (name == "agent.stop") {
+            return Command{AgentControl{StopAgent{}}};
+        }
         if (startsWith(name, "map.") || startsWith(name, "edit.") || startsWith(name, "selection.") ||
             startsWith(name, "placement.") || name == "waypoint.link" || name == "note.clear") {
             return parseEdit(name, arguments);

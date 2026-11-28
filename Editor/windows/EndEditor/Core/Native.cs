@@ -29,6 +29,10 @@ internal static partial class Native
     [LibraryImport(Dll, EntryPoint = "end_editor_pending_work")]
     public static partial int PendingWork();
 
+    /// The agent server's port (END_EDITOR_AGENT), 0 when it is off.
+    [LibraryImport(Dll, EntryPoint = "end_editor_agent_port")]
+    public static partial int AgentPort();
+
     public static string Version => Marshal.PtrToStringUTF8(GetVersionRaw()) ?? "";
     public static string DbPath => Marshal.PtrToStringUTF8(DbPathRaw()) ?? "";
 

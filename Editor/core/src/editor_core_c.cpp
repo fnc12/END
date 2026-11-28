@@ -2,14 +2,41 @@
 
 #include "editor_core.h"
 
+#include <cstdio>
+#include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 
 namespace {
     std::unique_ptr<end_editor::EditorCore> core;
     std::string lastResult;
+
+    // END_EDITOR_AGENT=1 (or "on") starts the agent server on its default port, a number on that
+    // port; unset, "", "0" or "off" leaves it off (README "Agent server").
+    void startAgentFromEnvironment() {
+        const char* value = std::getenv("END_EDITOR_AGENT");
+        if (!value) {
+            return;
+        }
+        const std::string_view setting(value);
+        if (setting.empty() || setting == "0" || setting == "off") {
+            return;
+        }
+        std::string command = "agent.start";
+        if (setting != "1" && setting != "on") {
+            command += '\t';
+            command += setting;
+        }
+        const auto result = core->send(command);
+        if (result.empty()) {
+            std::fprintf(stderr, "END Editor: agent server on http://127.0.0.1:%u\n", unsigned(core->agentPort()));
+        } else {
+            std::fprintf(stderr, "END Editor: END_EDITOR_AGENT=%s: %s\n", value, result.c_str());
+        }
+    }
 }
 
 extern "C" {
@@ -28,6 +55,7 @@ bool end_editor_initialize(const char* db_path) {
             path = (std::filesystem::temp_directory_path() / "end-editor.sqlite").string();
         }
         core = std::make_unique<end_editor::EditorCore>(path);
+        startAgentFromEnvironment();
         return true;
     } catch (const std::exception&) {
         core.reset();
@@ -71,5 +99,9 @@ void end_editor_update(void) {
 
 int end_editor_pending_work(void) {
     return core ? int(core->pendingJobCount()) : 0;
+}
+
+int end_editor_agent_port(void) {
+    return core ? int(core->agentPort()) : 0;
 }
 }

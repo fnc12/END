@@ -102,6 +102,7 @@ public sealed class EditorModel
         }
         timer = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => core?.Poll(),
                                     Dispatcher.CurrentDispatcher);
+        core?.StartAgentTicks();
     }
 
     public static string DefaultDbPath() =>

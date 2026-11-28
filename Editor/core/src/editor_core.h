@@ -1,7 +1,9 @@
 #pragma once
 
+#include "agent_server.h"
 #include "commands.h"
 #include "game_files.h"
+#include "json_writer.h"
 #include "ini_objects.h"
 #include "map_document.h"
 #include "map_editor.h"
@@ -63,6 +65,11 @@ namespace end_editor {
             return this->jobs.size();
         }
 
+        // The agent server's port (agent.start), 0 when it is off.
+        std::uint16_t agentPort() const {
+            return this->agentServer ? this->agentServer->port() : 0;
+        }
+
       private:
         // Queued work, run by update(). The client's commands that become jobs are queued as they
         // were parsed.
@@ -107,8 +114,32 @@ namespace end_editor {
         std::string accept(commands::PlayMap&& command);
         std::string accept(commands::PlaySetting&& command);
         std::string accept(commands::Edit&& command);
+        std::string accept(commands::AgentControl&& command);
         // The open map, or one queued to open.
         bool hasMap() const;
+        // update() without the agent server: runs the next job.
+        void runJobs();
+
+        // The agent server (editor_core_agent.cpp). An update starts with serveAgent(): the loop is
+        // advanced once without waiting, new requests are read and answered, or, for a command
+        // or a wait whose work is not done yet, kept in agentWaits; it ends with answerAgent(),
+        // which answers those whose work is done (or whose time is up) after the update's job.
+        void serveAgent();
+        void answerAgent();
+        void handleAgent(const AgentServer::Request& request);
+        // Whether the work an agent waits for is done.
+        bool settled(agent::Until until) const;
+        // The state an answer carries: status, map, editor, model, play, pending jobs.
+        void writeAgentState(JsonWriter& json);
+        // A request's answer: a list or one row of the store.
+        void writeMapObjects(JsonWriter& json, const std::string& templateName);
+        bool writeMapObject(JsonWriter& json, std::int64_t id);
+        void writeSelection(JsonWriter& json);
+        void writePlayers(JsonWriter& json);
+        void writeMaps(JsonWriter& json, const std::string& search);
+        void writeTemplates(JsonWriter& json, const std::string& search);
+        // map_editor's note serial and map's object revision: what a command changed.
+        std::pair<std::int64_t, std::int64_t> agentMarks();
 
         void setStatus(const std::string& state,
                        const std::string& message,
@@ -226,5 +257,18 @@ namespace end_editor {
         PlayRow play;  // the Play button's settings and its last run (the store's play row)
         // play.stop asked the game to quit at this time; it is ended for good 3 s later.
         std::optional<std::chrono::steady_clock::time_point> playStopAsked;
+
+        std::unique_ptr<AgentServer> agentServer;  // agent.start; none when it is off
+        // A command or a wait of the agent whose work is not done yet.
+        struct AgentWait {
+            AgentServer::ConnectionId connection = 0;
+            agent::Until until = agent::Until::work;
+            std::chrono::steady_clock::time_point deadline;
+            bool command = false;  // POST /command: the answer says how it went
+            std::int64_t noteSerial = 0;  // before the command
+            std::int64_t objectRevision = 0;
+        };
+        std::vector<AgentWait> agentWaits;
+        bool servingAgent = false;  // a command of the agent is being sent (agent.* is refused)
     };
 }

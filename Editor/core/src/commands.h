@@ -1,5 +1,6 @@
 #pragma once
 
+#include "agent_requests.h"
 #include "data_chunk.h"
 
 #include <cstdint>
@@ -81,6 +82,14 @@ namespace end_editor::commands {
     struct StopPlay {};  // "play.stop"
     using PlaySetting = std::
         variant<SetPlayApp, SetPlayFaction, SetPlayColor, SetPlayAiCount, SetPlayStart, SetPlayDifficulty, StopPlay>;
+
+    // The local agent server (README "Agent server"): "agent.start[\t<port>]" listens on
+    // 127.0.0.1:<port> (47800 when none, 0 a free port), "agent.stop" closes it.
+    struct StartAgent {
+        std::uint16_t port = agent::defaultPort;
+    };
+    struct StopAgent {};
+    using AgentControl = std::variant<StartAgent, StopAgent>;
 
     // Edits of the open map and the editing state (MapEditor::run).
     // Direct edits (scripts and checks): "map.place\t<template>\t<x>\t<y>\t<angle>\t<team>",
@@ -218,6 +227,7 @@ namespace end_editor::commands {
                                  SaveMapAs,
                                  PlayMap,
                                  PlaySetting,
+                                 AgentControl,
                                  Edit>;
 
     // A command that cannot be read: the code send() returns ("error:missing_argument",

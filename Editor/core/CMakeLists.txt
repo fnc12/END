@@ -43,6 +43,32 @@ else()
     set(END_EDITOR_SQLITE end_editor_sqlite3)
 endif()
 
+# libhv: the event loop of the local agent server (src/agent_server.cpp). No thread of its own: the
+# core advances the loop without waiting in each end_editor_update(). Only libhv's C core is built
+# (base, event, util; no C++ layer, HTTP library or examples; its ssl/ glue for the system's own TLS
+# is part of that core and links Security.framework on macOS, but nothing uses TLS). The options
+# are plain variables its option() calls take (it sets CMP0077).
+set(BUILD_SHARED OFF)
+set(BUILD_STATIC ON)
+set(BUILD_EXAMPLES OFF)
+set(BUILD_UNITTEST OFF)
+set(WITH_EVPP OFF)
+set(WITH_HTTP OFF)
+set(WITH_HTTP_SERVER OFF)
+set(WITH_HTTP_CLIENT OFF)
+set(WITH_MQTT OFF)
+set(WITH_PROTOCOL OFF)
+# Windows: no install rules (libhv's name the PDB of its shared library, which is not built, and
+# CMake cannot generate them); the editor installs nothing.
+if(WIN32)
+    set(CMAKE_SKIP_INSTALL_RULES ON)
+endif()
+FetchContent_Declare(libhv
+    URL https://github.com/ithewei/libhv/archive/refs/tags/v1.3.4.tar.gz
+    URL_HASH SHA256=f0a9a197f90da55cc3ff104f9c7a27cc927f117b6c18613c3292726068588e10
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+FetchContent_MakeAvailable(libhv)
+
 add_library(end_editor_core STATIC
     src/big_archive.cpp
     src/ini_objects.cpp
@@ -62,15 +88,23 @@ add_library(end_editor_core STATIC
     src/map_preview.cpp
     src/game_launch.cpp
     src/editor_core.cpp
+    src/editor_core_agent.cpp
     src/editor_core_c.cpp
+    src/json_writer.cpp
+    src/agent_requests.cpp
+    src/agent_server.cpp
+    src/agent_loop.c
 )
+# agent_loop.c reaches into libhv's loop struct (event/hevent.h, not an installed header).
+set_source_files_properties(src/agent_loop.c PROPERTIES INCLUDE_DIRECTORIES
+    "${libhv_SOURCE_DIR};${libhv_SOURCE_DIR}/base;${libhv_SOURCE_DIR}/event;${libhv_SOURCE_DIR}/ssl")
 target_include_directories(end_editor_core
     PUBLIC include
     PRIVATE src)
 # Plain -I, not SYSTEM: Apple clang searches /usr/local/include before -isystem paths, so a
 # sqlite_orm installed there would silently replace the pinned one.
 target_include_directories(end_editor_core BEFORE PRIVATE ${sqlite_orm_SOURCE_DIR}/include)
-target_link_libraries(end_editor_core PUBLIC ${END_EDITOR_SQLITE})
+target_link_libraries(end_editor_core PUBLIC ${END_EDITOR_SQLITE} hv_static)
 # zlib unpacks the rare "ZL" compressed maps (one of the 150 maps of the archives). The system's
 # (always on macOS and Linux); where there is none (Windows) its sources are built, like SQLite's.
 find_package(ZLIB)
@@ -135,7 +169,8 @@ if(END_EDITOR_BUILD_TESTS)
     FetchContent_MakeAvailable(Catch2)
     add_executable(end_editor_tests tests/big_archive_tests.cpp tests/ini_objects_tests.cpp tests/editor_core_tests.cpp
         tests/model_tests.cpp tests/map_tests.cpp tests/map_edit_tests.cpp
-        tests/map_flow_tests.cpp tests/command_tests.cpp tests/game_launch_tests.cpp ${END_EDITOR_MANIFEST})
+        tests/map_flow_tests.cpp tests/command_tests.cpp tests/game_launch_tests.cpp tests/agent_server_tests.cpp
+        ${END_EDITOR_MANIFEST})
     target_include_directories(end_editor_tests PRIVATE src)
     target_include_directories(end_editor_tests BEFORE PRIVATE ${sqlite_orm_SOURCE_DIR}/include)
     target_link_libraries(end_editor_tests PRIVATE end_editor_core Catch2::Catch2WithMain)

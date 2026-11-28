@@ -82,6 +82,32 @@ final class CoreQueue: @unchecked Sendable {
         }
     }
 
+    /// While the core's agent server is on (END_EDITOR_AGENT), the queue also ticks the core itself
+    /// every 20 ms: the server is served inside end_editor_update(), and the main thread's 100 ms
+    /// timer stops while AppKit tracks a menu or a resize and is slowed down by App Nap when the
+    /// window is hidden. An idle tick is one update (a poll of the server's sockets); work an
+    /// agent queued goes on update after update like the client's own.
+    private var agentTimer: DispatchSourceTimer?
+    private var agentActivity: NSObjectProtocol?
+
+    func startAgentTicks() {
+        queue.async { [self] in
+            guard end_editor_agent_port() > 0, agentTimer == nil else { return }
+            NSLog("END Editor: agent server on http://127.0.0.1:\(end_editor_agent_port())")
+            agentActivity = ProcessInfo.processInfo.beginActivity(
+                options: .userInitiatedAllowingIdleSystemSleep, reason: "END Editor agent server")
+            let timer = DispatchSource.makeTimerSource(queue: queue)
+            timer.schedule(deadline: .now(), repeating: .milliseconds(20), leeway: .milliseconds(5))
+            timer.setEventHandler { [self] in
+                guard !continuing else { return }
+                end_editor_update()
+                if end_editor_pending_work() > 0 { tick(forceRead: false) }
+            }
+            timer.resume()
+            agentTimer = timer
+        }
+    }
+
     /// The client's tick (every 100 ms): the core's update and a store read, unless queued work
     /// already runs update after update.
     func poll() {

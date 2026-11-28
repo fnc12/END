@@ -18,6 +18,9 @@
 //                  an object moved and one turned, three vehicles placed in the middle, a path of three
 //                  waypoints, a road segment). Prints one line per map for scripts/qa/editor:
 //                  PLAYMAP <n> <original path> <untouched file> <edited file> <vehicles placed>
+// --serve <port>   opens the game and runs the agent server on 127.0.0.1:<port> (47800 the
+//                  default; README "Agent server") until it is stopped: a headless editor an agent
+//                  drives over HTTP. The loop ticks the core every 10 ms when it is idle.
 #include "end_editor/editor_core_c.h"
 
 #include "compression.h"
@@ -25,6 +28,8 @@
 #include "storage.h"
 
 #include <cstdio>
+#include <chrono>
+#include <thread>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -171,6 +176,7 @@ int main(int argc, char** argv) {
     std::string gameDir, baseDir, dbArg, modelName, objectName, animation;
     bool allModels = false, allMaps = false;
     std::string mapPath, roundTripDir, editDir, onlyMaps, playDir;
+    std::optional<std::string> servePort;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         const auto next = [&]() {
@@ -198,6 +204,8 @@ int main(int argc, char** argv) {
             editDir = next();
         } else if (arg == "--play-maps") {
             playDir = next();
+        } else if (arg == "--serve") {
+            servePort = next();
         } else if (arg == "--only") {
             onlyMaps = next();  // --edit-maps: only maps whose path has this text
         } else {
@@ -226,6 +234,25 @@ int main(int argc, char** argv) {
 
     if (!send("game.open\t" + gameDir + (baseDir.empty() ? "" : "\t" + baseDir))) {
         return 1;
+    }
+    if (servePort) {
+        const std::string start = servePort->empty() ? "agent.start" : "agent.start\t" + *servePort;
+        const std::string result = end_editor_send(start.c_str());
+        if (!result.empty()) {
+            std::fprintf(stderr, "%s: %s\n", start.c_str(), result.c_str());
+            return 1;
+        }
+        std::printf("store: %s\nagent server: http://127.0.0.1:%s\n",
+                    dbPath.c_str(),
+                    servePort->empty() ? "47800" : servePort->c_str());
+        std::fflush(stdout);
+        // The host's tick, like a client's timer: update after update while there is work.
+        for (;;) {
+            end_editor_update();
+            if (end_editor_pending_work() == 0) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+        }
     }
     std::printf("store: %s\n", dbPath.c_str());
     print(select(columns(&StatusRow::state, &StatusRow::message)));
