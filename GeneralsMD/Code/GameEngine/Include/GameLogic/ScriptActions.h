@@ -211,6 +211,11 @@ protected:
 	void doDisplayCounter(const AsciiString& counterName, const AsciiString& counterText);
 	void doHideCounter(const AsciiString& counterName);
 
+	// GeneralsX @feature fnc12 28/11/2026 Oil derrick income (see ScriptActions.cpp).
+	void doSetOilDerrickIncome(const AsciiString *playerName, const AsciiString& objectType, Int value, Bool isPercent);
+	void doDisplayOilDerrickIncome(const AsciiString& objectType, const AsciiString& label);
+	void doHideOilDerrickIncome(const AsciiString& objectType);
+
 	void doAudioSetVolume(AudioAffect whichToAffect, Real newVolumeLevel);
 
 	void doTransferTeamToPlayer(const AsciiString& teamName, const AsciiString& playerName);

@@ -58,10 +58,13 @@
 #include "Common/INI.h"
 #include "Common/RandomValue.h"
 #include "Common/Player.h"
+#include "Common/ThingFactory.h"
 #include "Common/Xfer.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/AutoDepositUpdate.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/ObjectTypes.h"
+#include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Object.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/InGameUI.h"
@@ -104,6 +107,8 @@ AutoDepositUpdate::AutoDepositUpdate( Thing *thing, const ModuleData* moduleData
 	m_depositOnFrame = TheGameLogic->getFrame() + getAutoDepositUpdateModuleData()->m_depositFrame;
 	m_awardInitialCaptureBonus = FALSE;
 	m_initialized = FALSE;
+	m_scriptIncomeAmount = -1;
+	m_scriptIncomePercent = 100;
 }
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
@@ -154,19 +159,21 @@ UpdateSleepTime AutoDepositUpdate::update()
 		}
 		m_depositOnFrame = TheGameLogic->getFrame() + modData->m_depositFrame;
 
-		if(getObject()->isNeutralControlled() || modData->m_depositAmount <= 0 )
+		// GeneralsX @feature fnc12 28/11/2026 The income scripts may have changed; without them it is DepositAmount.
+		const Int income = getIncome();
+		if(getObject()->isNeutralControlled() || income <= 0 )
 			return UPDATE_SLEEP_NONE;
 
 		// makes sure that buildings under construction do not get a bonus CCB
 		if( getObject()->getConstructionPercent() != CONSTRUCTION_COMPLETE )
 			return UPDATE_SLEEP_NONE;
 
-		int moneyAmount = modData->m_depositAmount + getUpgradedSupplyBoost();
+		int moneyAmount = income + getUpgradedSupplyBoost();
 
 		if( modData->m_isActualMoney )
 		{
 			getObject()->getControllingPlayer()->getMoney()->deposit( moneyAmount );
-			getObject()->getControllingPlayer()->getScoreKeeper()->addMoneyEarned( modData->m_depositAmount);
+			getObject()->getControllingPlayer()->getScoreKeeper()->addMoneyEarned( income );
 		}
 
 		if (moneyAmount > 0 && getObject()->isLogicallyVisible())
@@ -199,6 +206,23 @@ UpdateSleepTime AutoDepositUpdate::update()
 	}
 
 	return UPDATE_SLEEP_NONE;
+}
+
+//------------------------------------------------------------------------------------------------
+// GeneralsX @feature fnc12 28/11/2026 Integer math only, so every platform pays the same.
+Int AutoDepositUpdate::getIncome() const
+{
+	const Int amount = m_scriptIncomeAmount >= 0 ? m_scriptIncomeAmount : getAutoDepositUpdateModuleData()->m_depositAmount;
+	if (m_scriptIncomePercent == 100)
+		return amount;
+	return amount * m_scriptIncomePercent / 100;
+}
+
+//------------------------------------------------------------------------------------------------
+AutoDepositUpdate *AutoDepositUpdate::findOn( Object *obj )
+{
+	static const NameKeyType key_AutoDepositUpdate = NAMEKEY("AutoDepositUpdate");
+	return obj ? static_cast<AutoDepositUpdate *>(obj->findUpdateModule(key_AutoDepositUpdate)) : nullptr;
 }
 
 //------------------------------------------------------------------------------------------------
@@ -241,13 +265,15 @@ void AutoDepositUpdate::crc( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 /** Xfer method
 	* Version Info:
-	* 1: Initial version */
+	* 1: Initial version
+	* 2: m_initialized
+	* 3: GeneralsX @feature fnc12 28/11/2026 the income set by scripts */
 // ------------------------------------------------------------------------------------------------
 void AutoDepositUpdate::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 2;
+	XferVersion currentVersion = 3;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -263,6 +289,12 @@ void AutoDepositUpdate::xfer( Xfer *xfer )
 		xfer->xferBool(&m_initialized);
 	}
 
+	if (version >= 3)
+	{
+		xfer->xferInt(&m_scriptIncomeAmount);
+		xfer->xferInt(&m_scriptIncomePercent);
+	}
+
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -274,4 +306,43 @@ void AutoDepositUpdate::loadPostProcess()
 	// extend base class
 	UpdateModule::loadPostProcess();
 
+}
+
+// ------------------------------------------------------------------------------------------------
+// GeneralsX @feature fnc12 28/11/2026 AutoDepositIncomeFilter (see AutoDepositUpdate.h)
+// ------------------------------------------------------------------------------------------------
+AutoDepositIncomeFilter::AutoDepositIncomeFilter( const AsciiString& objectType, const Player *owner ) :
+	m_anyType(objectType.isEmpty()),
+	m_owner(owner)
+{
+	if (m_anyType)
+		return;
+	if (const ObjectTypes *types = TheScriptEngine->getObjectTypes(objectType))
+	{
+		for (size_t i = 0; i < types->getListSize(); ++i)
+		{
+			if (const ThingTemplate *tmpl = TheThingFactory->findTemplate(types->getNthInList(i)))
+				m_templates.push_back(tmpl);
+		}
+	}
+	else if (const ThingTemplate *tmpl = TheThingFactory->findTemplate(objectType))
+	{
+		m_templates.push_back(tmpl);
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+AutoDepositUpdate *AutoDepositIncomeFilter::match( Object *obj ) const
+{
+	if (m_owner && obj->getControllingPlayer() != m_owner)
+		return nullptr;
+	if (!m_anyType)
+	{
+		Bool found = FALSE;
+		for (std::vector<const ThingTemplate *>::const_iterator it = m_templates.begin(); it != m_templates.end() && !found; ++it)
+			found = obj->getTemplate()->isEquivalentTo(*it);
+		if (!found)
+			return nullptr;
+	}
+	return AutoDepositUpdate::findOn(obj);
 }

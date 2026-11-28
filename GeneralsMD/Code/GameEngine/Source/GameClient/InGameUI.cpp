@@ -83,6 +83,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/ScriptEngine.h"
+#include "GameLogic/Module/AutoDepositUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
@@ -357,12 +358,13 @@ void InGameUI::crc( Xfer *xfer )
 	* 1: Initial version
 	* 2: Save NamedTimers, but not specifically their Info structs.  We'll recreate them.
   * 3: Added m_evaReadyPlayed boolean to transfer
+  * 4: GeneralsX @feature fnc12 28/11/2026 the oil derrick income displays
 */
 // ------------------------------------------------------------------------------------------------
 void InGameUI::xfer( Xfer *xfer )
 {
 	// version
-	const XferVersion currentVersion = 3;
+	const XferVersion currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -520,6 +522,32 @@ void InGameUI::xfer( Xfer *xfer )
 			}
 			swInfo->m_forceUpdateText = true;
 
+		}
+	}
+
+	// GeneralsX @feature fnc12 28/11/2026 The oil derrick income displays: their object type and text.
+	if (version >= 4)
+	{
+		Int displayCount = m_incomeDisplays.size();
+		xfer->xferInt(&displayCount);
+		if (xfer->getXferMode() == XFER_SAVE)
+		{
+			for (NamedTimerMapIt it = m_incomeDisplays.begin(); it != m_incomeDisplays.end(); ++it)
+			{
+				xfer->xferAsciiString(&it->second->m_timerName);
+				xfer->xferUnicodeString(&it->second->timerText);
+			}
+		}
+		else
+		{
+			for (Int i = 0; i < displayCount; ++i)
+			{
+				AsciiString objectType;
+				UnicodeString text;
+				xfer->xferAsciiString(&objectType);
+				xfer->xferUnicodeString(&text);
+				addIncomeDisplay(objectType, text);
+			}
 		}
 	}
 
@@ -767,6 +795,63 @@ void InGameUI::removeNamedTimer( const AsciiString& timerName )
 void InGameUI::showNamedTimerDisplay( Bool show )
 {
 	m_showNamedTimers = show;
+}
+
+// ------------------------------------------------------------------------------------------------
+// GeneralsX @feature fnc12 28/11/2026 Oil derrick income displays (see InGameUI.h).
+// ------------------------------------------------------------------------------------------------
+void InGameUI::addIncomeDisplay( const AsciiString& objectType, const UnicodeString& text )
+{
+	removeIncomeDisplay(objectType);
+	NamedTimerInfo *info = newInstance( NamedTimerInfo );
+	info->m_timerName = objectType;
+	info->color = m_namedTimerNormalColor;
+	info->timerText = text;
+	info->displayString = TheDisplayStringManager->newDisplayString();
+	info->displayString->reset();
+	info->displayString->setFont( TheFontLibrary->getFont( m_namedTimerNormalFont,
+		TheGlobalLanguageData->adjustFontSize(m_namedTimerNormalPointSize), m_namedTimerNormalBold ) );
+	info->displayString->setText( UnicodeString::TheEmptyString );
+	info->timestamp = static_cast<UnsignedInt>(-1);
+	info->isCountdown = FALSE;
+	m_incomeDisplays[objectType] = info;
+}
+
+// ------------------------------------------------------------------------------------------------
+void InGameUI::removeIncomeDisplay( const AsciiString& objectType )
+{
+	NamedTimerMapIt it = m_incomeDisplays.find(objectType);
+	if (it == m_incomeDisplays.end())
+		return;
+	TheDisplayStringManager->freeDisplayString( it->second->displayString );
+	deleteInstance(it->second);
+	m_incomeDisplays.erase(it);
+}
+
+// ------------------------------------------------------------------------------------------------
+Int InGameUI::getOilDerrickIncome( const AsciiString& objectType )
+{
+	Int income = 0;
+	Bool found = FALSE;
+	AutoDepositIncomeFilter filter(objectType, nullptr);
+	for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+	{
+		const AutoDepositUpdate *deposit = filter.match(obj);
+		if (!deposit)
+			continue;
+		const Int objectIncome = deposit->getIncome();
+		if (!found || objectIncome > income)
+			income = objectIncome;
+		found = TRUE;
+	}
+	return income;
+}
+
+// ------------------------------------------------------------------------------------------------
+void InGameUI::forEachIncomeDisplay( void (*visit)( const AsciiString& objectType, const UnicodeString& text, Int income, void *userData ), void *userData ) const
+{
+	for (NamedTimerMap::const_iterator it = m_incomeDisplays.begin(); it != m_incomeDisplays.end(); ++it)
+		visit(it->first, it->second->timerText, getOilDerrickIncome(it->first), userData);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1225,6 +1310,7 @@ InGameUI::InGameUI()
 	m_namedTimerFlashColor	= GameMakeColor(  0, 255, 255, 255);
 	m_namedTimerLastFlashFrame = 0;
 	m_namedTimerUsedFlashColor = TRUE; // so next one is false
+	m_incomeDisplayFrame = 0;
 	m_showNamedTimers = TRUE;
 
 	m_floatingTextTimeOut = DEFAULT_FLOATING_TEXT_TIMEOUT;
@@ -2199,6 +2285,8 @@ void InGameUI::reset()
 		deleteInstance(info);
 	}
 	m_namedTimers.clear();
+	while (!m_incomeDisplays.empty())
+		removeIncomeDisplay(m_incomeDisplays.begin()->first);
 	m_namedTimerLastFlashFrame = 0;
 	m_namedTimerUsedFlashColor = TRUE; // so next one is false
 	showNamedTimerDisplay(true);
@@ -4129,6 +4217,29 @@ void InGameUI::postDraw()
 				// increment text spot to next location
 				startY -= info->displayString->getFont()->height;
 			}
+		}
+
+		// GeneralsX @feature fnc12 28/11/2026 The oil derrick income displays, like the counters. The
+		// income can only change in a logic frame, so it is counted once per frame.
+		const Bool countIncome = m_incomeDisplayFrame != TheGameLogic->getFrame();
+		m_incomeDisplayFrame = TheGameLogic->getFrame();
+		for (NamedTimerMapIt mapIt = m_incomeDisplays.begin(); mapIt != m_incomeDisplays.end(); ++mapIt)
+		{
+			NamedTimerInfo *info = mapIt->second;
+			const Bool isNew = info->displayString->getText().isEmpty();
+			const Int income = (countIncome || isNew) ? getOilDerrickIncome(mapIt->first) : static_cast<Int>(info->timestamp);
+			if (isNew || static_cast<UnsignedInt>(income) != info->timestamp)
+			{
+				info->timestamp = static_cast<UnsignedInt>(income);
+				UnicodeString line;
+				line.format(L"%s $%d", info->timerText.str(), income);
+				info->displayString->setText(line);
+			}
+			Int drawX = startX;
+			if (reverseXDir)
+				drawX -= info->displayString->getWidth();
+			info->displayString->draw( drawX, startY, info->color, bgColor );
+			startY -= info->displayString->getFont()->height;
 		}
 	}
 

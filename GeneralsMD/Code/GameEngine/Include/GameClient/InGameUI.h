@@ -422,6 +422,17 @@ public:  // ********************************************************************
 	void removeNamedTimer( const AsciiString& timerName );
 	void showNamedTimerDisplay( Bool show );
 
+	// GeneralsX @feature fnc12 28/11/2026 Oil derrick income displays (OIL_DERRICK_INCOME_DISPLAY),
+	// drawn below the named timers and counters: "<text> <income>", one per object type. They only
+	// read the game logic, so they change nothing in the game.
+	void addIncomeDisplay( const AsciiString& objectType, const UnicodeString& text );
+	void removeIncomeDisplay( const AsciiString& objectType );
+	/// The income per payout (before upgrade boosts) of the objects with an AutoDepositUpdate of
+	/// objectType (empty: any), the highest if they differ; 0 when there are none.
+	static Int getOilDerrickIncome( const AsciiString& objectType );
+	/// Calls `visit` for each income display: its object type, text and income, in drawing order.
+	void forEachIncomeDisplay( void (*visit)( const AsciiString& objectType, const UnicodeString& text, Int income, void *userData ), void *userData ) const;
+
 	// mouse mode interface
 	virtual void setScrolling( Bool isScrolling );							///< set right-click scroll mode
 	virtual Bool isScrolling();														///< are we scrolling?
@@ -884,6 +895,8 @@ protected:
 	Bool												m_superweaponUsedFlashColor;
 
 	NamedTimerMap								m_namedTimers;
+	NamedTimerMap								m_incomeDisplays;	///< GeneralsX @feature fnc12 28/11/2026 by object type; timestamp: the income shown
+	UnsignedInt									m_incomeDisplayFrame;	///< GeneralsX @feature fnc12 28/11/2026 the logic frame the incomes were counted in
 	Coord2D											m_namedTimerPosition;
 	Real												m_namedTimerFlashDuration;
 	Int													m_namedTimerLastFlashFrame;
