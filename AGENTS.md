@@ -1,299 +1,220 @@
-# GeneralsX: Instructions for AI Coding Agents
+# Instructions for AI coding agents
 
-## What I Am
-GeneralsX is a cross-platform port of Command & Conquer: Generals Zero Hour for **Linux and macOS**, porting legacy Windows DirectX 8 + Miles Sound code to a modern stack (SDL3 + DXVK + MiniAudio + 64-bit). This is a **massive C++ game engine** (~500k LOC) preserving retail gameplay while modernizing the platform layer.
+This file is the source of truth for agents working in this repository. Where the upstream
+hints in `.github/instructions/` or `.github/copilot-instructions.md` disagree with it, this
+file wins.
 
-## Key Entry Points
-- `GeneralsMD/Code/Main/WinMain.cpp`
-- `Generals/Code/Main/WinMain.cpp`
-- `Core/GameEngineDevice/Source/`
+## What this project is
 
-## Platform Focus
-- **Active**: Linux (`linux64-deploy`), macOS (`macos-vulkan`), WebAssembly + WebGPU (`webgpu`, `GeneralsXZH` / `z_generals`)
-- **Future/Exploratory**: Windows (MinGW path, issue #29)
-- **Legacy**: VC6 + DirectX 8 + Miles (reference only)
+A fork of [GeneralsX](https://github.com/fbraz3/GeneralsX) (itself built on TheSuperHackers'
+GeneralsGameCode, EA's GPL v3 source release) with the iOS/iPadOS port on top. It has three
+parts:
 
-## Architecture
-| Layer   | Technology          | Replaces                     |
-|---------|---------------------|------------------------------|
-| Graphics| DXVK (WebGPU on WASM) | DirectX 8 (d3d8.dll)       |
-| Windowing| SDL3               | Win32 API                    |
-| Audio   | MiniAudio           | Miles Sound System           |
-| Video   | FFmpeg              | Bink Video (intro/videos)    |
-| Platform| SDL3 + libc / Emscripten | Win32 POSIX calls       |
+1. **The game, cross-platform.** Command & Conquer Generals: Zero Hour (primary) and the base
+   game, from one source tree, on:
+   - **Windows**: MSVC x86 (32-bit) build, preset `win32-vcpkg`, native DirectX 8 and Miles.
+   - **macOS**: arm64, preset `macos-vulkan` (DXVK → Vulkan → MoltenVK → Metal, SDL3, MiniAudio).
+   - **Linux**: x86_64, preset `linux64-deploy` (DXVK, SDL3, MiniAudio), built in Docker.
+   - **iOS / iPadOS**: arm64, presets `ios-vulkan` (Zero Hour) and `ios-vulkan-generals`.
 
-**CRITICAL**: Platform code must be isolated to `Core/GameEngineDevice/` and `Core/Libraries/Source/Platform/`. No native Win32/Cocoa/X11 calls in game logic.
-**Web/WASM Exception**: The Emscripten WebAssembly target (`webgpu` preset) is an explicit exception to "DXVK everywhere" and "everything in `Core/`": it translates DirectX 8 via `Core/GameEngineDevice/Source/WebGPUDevice/` (using browser WebGPU instead of DXVK/Vulkan) and hosts the browser Vite/TypeScript frontend + static server config under `web/`.
-
-## Golden Rules
-1. **Single codebase** – Linux, macOS, and WebAssembly/WebGPU build from same source
-2. **SDL3 everywhere** – No native platform calls in game code
-3. **DXVK everywhere (desktop)** – DX8 → Vulkan translation on Linux/macOS (WebGPU via `WebGPUDevice` on Emscripten `webgpu` builds)
-4. **MiniAudio backend** – Cross-platform audio stack. MiniAudio is the primary and stable audio backend for all platforms (Linux, macOS). OpenAL is legacy/deprecated and no longer maintained.
-5. **64-bit native** – x86_64 only (32-bit via VC6 upstream)
-6. **Retail compatibility** – Original replays and mods must work
-7. **Determinism** – Rendering/audio changes must not affect gameplay logic
-8. **No band-aids** – Fix underlying issues, not symptoms
-9. **Update worklog** – Update `docs/WORKLOG/YYYY-MM-DIARY.md` before committing (see [.github/instructions/docs.instructions.md](.github/instructions/docs.instructions.md) for details)
-10. **Reference repos** – Study patterns, don't copy-paste
-11. **Backport to Generals** – Bugfixes and improvements must be backported to the Generals base game.
-12. **NGMP over GameSpy** – The legacy GameSpy online backend is being discontinued. NGMP (`GeneralsOnline`) is the sole online multiplayer target. Singleplayer, Skirmish (vs AI), and LAN multiplayer must remain fully functional. GameSpy online compatibility is explicitly NOT required and must NOT block NGMP work. See [ngmp.instructions.md](.github/instructions/ngmp.instructions.md) for the full compatibility policy.
-
-## Cross-Platform Determinism (Mac vs Linux)
-To guarantee cross-play between macOS ARM64 and Linux x86_64 without SyncCrash desyncs, you must obey the following rules:
-
-1. **Deterministic Math in GameLogic (Simulation Scope)** – Upstream PR #2670 established the gold standard for cross-platform deterministic math: simulation math in `GameLogic` (and shared math primitives `Trig.cpp`, `Coord2D`, `Coord3D`, `BezierSegment`) must be routed through deterministic `WWMath` wrappers. Rendering, UI, audio, and client visuals (`GameClient`, `W3DDevice`, `WW3D2`) do not contribute to simulation CRCs and should use standard CRT math (`sinf`, `cosf`, `sqrtf`, `tanf`, etc.) to avoid unnecessary overhead.
-    Standard `WWMath` functions:
-    - `sqrt` / `sqrtf` -> `WWMath::Sqrt` / `WWMath::Sqrtf`
-    - `sin` / `sinf` -> `WWMath::Sin` / `WWMath::Sinf`
-    - `cos` / `cosf` -> `WWMath::Cos` / `WWMath::Cosf`
-    - `tan` / `tanf` -> `WWMath::Tan` / `WWMath::Tanf`
-    - `acos` / `acosf` -> `WWMath::Acos` / `WWMath::Acosf`
-    - `asin` / `asinf` -> `WWMath::Asin` / `WWMath::Asinf`
-    - `atan` / `atanf` -> `WWMath::Atan` / `WWMath::Atanf`
-    - `atan2` / `atan2f` -> `WWMath::Atan2` / `WWMath::Atan2f`
-    - `ceil` / `ceilf` -> `WWMath::Ceil` / `WWMath::Ceilf`
-    - `floor` / `floorf` -> `WWMath::Floor` / `WWMath::Floorf`
-    - `pow` / `powf` -> `WWMath::Pow` / `WWMath::Powf`
-    - `fabs` / `fabsf` -> `WWMath::Fabs` / `WWMath::Fabsf`
-2. **NaN/Inf Division Safety** – ARM64 casts `(Int)NaN` to `0`, while x86 casts it to `INT_MIN`. Any division by potentially zero (e.g. `val / maxHealth`) whose result might be cast to an integer or affect simulation flow MUST be guarded (`if (maxHealth > 0)`) or use `WWMath::Div_Safe(dividend, divisor, default_value)` to avoid immediate CRC desyncs.
-3. **Double-Precision Isolation** – Do not allow implicit `double` promotion in transcendental/power math evaluations (e.g. `gm_sqrt`, `gm_pow`, `gm_atan`). x87 (24-bit mantissa) and NEON (53-bit mantissa) diverge by 1-ULP on double-precision. Ensure all `WWMath` wrappers explicitly accept/return `float` or internally downcast `double` to `float` prior to `gm_*f` execution to guarantee cross-platform bit-identical outputs.
-4. **FPU Environment State Leaks** – Audio drivers (MiniAudio) and OS callbacks aggressively alter hardware FPU registers (e.g., Flush-To-Zero, Rounding mode) for DSP performance. If this state leaks into the main thread, the simulation math diverges. **Always inject `ScopedFPUGuard`** at the boundaries of `GameLogic::update()`, audio thread callbacks, and mouse-picking logic (e.g., `View::pickDrawable()`).
-5. **FMA Contraction** – Fused Multiply-Add combines instructions with infinite intermediate precision, yielding different results on ARM64 vs x86_64. We strictly enforce `-ffp-contract=off` globally (and `/fp:precise` for MSVC). Never bypass this with `-ffast-math` or `/fp:fast`.
-6. **Deep CRC Memory Buffer Logging** – When a sync crash occurs and the root cause isn't obvious, the game automatically dumps a `Debug/deep_crc_YYYY-MM-DD-HH-MM-SS.bin` file containing a binary snapshot of the last 64 frames of state transfers. Use `scripts/qa/parse_deep_crc.py` to inspect these dumps and identify the exact object ID and state data that first diverged between players. Note: This requires the `RTS_BUILD_OPTION_DEEP_CRC=ON` CMake flag (which is enabled by default).
-
-## Reference Repositories
-- **fighter19-dxvk-port** – Primary graphics/platform reference (DXVK + SDL3 on Linux)
-- **jmarshall-win64-modern** – Audio reference (legacy OpenAL implementation, Generals-only)
-- **thesuperhackers-main** – Upstream baseline for regression checks
-
-## Build Commands
-
-### Linux (Docker-based)
-Docker is the recommended build method on Linux hosts to ensure all toolchain requirements are met.
-
-*   **Configure Build**:
-    ```bash
-    ./scripts/build/linux/docker-configure-linux.sh linux64-deploy
-    ```
-*   **Build Zero Hour**:
-    ```bash
-    ./scripts/build/linux/docker-build-linux-zh.sh linux64-deploy
-    ```
-*   **Build Generals (Base Game)**:
-    ```bash
-    ./scripts/build/linux/docker-build-linux-generals.sh linux64-deploy
-    ```
-*   **Flatpak Bundle Packaging**:
-    ```bash
-    ./scripts/build/linux/build-linux-flatpak.sh linux64-deploy Generals    # Base game
-    ./scripts/build/linux/build-linux-flatpak.sh linux64-deploy GeneralsMD  # Zero Hour
-    ```
-*   **Optional MinGW Windows Cross-build**:
-    ```bash
-    ./scripts/build/linux/docker-build-mingw-zh.sh mingw-w64-i686
-    ```
-
-### Native Linux
-*   **Configure & Build via CMake**:
-    ```bash
-    cmake --preset linux64-deploy
-    cmake --build build/linux64-deploy --target z_generals
-    ```
-*   **Deploy**:
-    ```bash
-    ./scripts/build/linux/deploy-linux.sh     # Generals base game
-    ./scripts/build/linux/deploy-linux-zh.sh  # Generals Zero Hour
-    ```
-
-### Native macOS
-*   **Configure Build**:
-    ```bash
-    cmake --preset macos-vulkan
-    ```
-*   **Build via Scripts**:
-    ```bash
-    ./scripts/build/macos/build-macos-generals.sh  # Generals base game
-    ./scripts/build/macos/build-macos-zh.sh        # Generals Zero Hour
-    ```
-    *(Alternatively, build via CMake: `cmake --build build/macos-vulkan --target z_generals`)*
-*   **Deploy**:
-    ```bash
-    ./scripts/build/macos/deploy-macos-generals.sh  # Generals base game
-    ./scripts/build/macos/deploy-macos-zh.sh        # Generals Zero Hour
-    ```
-*   **App Bundle Packaging**:
-    ```bash
-    ./scripts/build/macos/bundle-macos-generals.sh  # Generals Mac app bundle
-    ./scripts/build/macos/bundle-macos-zh.sh        # Generals Zero Hour Mac app bundle
-    ```
-
-## Target Priority
-1. **GeneralsXZH** (Zero Hour) – Primary target, most feature-complete
-2. **GeneralsX** (Base game) – Stable and functional. Bugfixes and improvements must be backported.
-
-## Backport Rules
-**Backport to Generals when:**
-- Change is platform/backend code (SDL3, DXVK, MiniAudio) or a general bugfix/improvement
-- Change is in shared Core libraries
-- Change is low-risk and clearly applicable
-
-**Do NOT backport:**
-- Zero Hour-specific gameplay/logic
-- Expansion-specific features
-- High-risk changes to Zero Hour
-
-## DXVK Source of Truth (macOS)
-- Default: GitHub fork branch `generalsx-macos-v2.6` (auto-update enabled)
-- Local mode: `-DSAGE_DXVK_USE_LOCAL_FORK=ON`
-- **Rule**: Never edit files in `build/_deps/...` directly. Always commit fixes in fork repo first.
-
-## Common Pitfalls
-- **Linux case sensitivity**: Include paths must match exact case. Use `scripts/tooling/cpp/fixIncludesCase.sh`.
-- **DXVK needs Vulkan**: Install `vulkan-tools`, `mesa-vulkan-drivers` or GPU drivers.
-- **-logToCon only in debug**: Available only with `RTS_BUILD_OPTION_DEBUG=ON`.
-- **SDL3 from source**: Fetched via CMake FetchContent. No system package needed.
-- **Manual memory**: Always delete/delete[]. Use STLPort for VC6 legacy builds.
-- **Debug options break replays**: Use `RTS_BUILD_OPTION_DEBUG=OFF` for replay tests.
-- **Windows executable icons (.ico)**: Windows builds embed `Generals/Code/Main/Generals.ico` and `GeneralsMD/Code/Main/Generals.ico` via `RTS.RC`. If source PNG icon assets (`assets/generalsx_icon.png` or `assets/generalsx-zh_icon.png`) are updated, regenerate the multi-resolution `.ico` files (sizes 16, 24, 32, 48, 64, 128, 256) to keep Windows executables in sync.
-
-## Testing & Validation
-### Smoke test
-```bash
-./scripts/qa/smoke/docker-smoke-test-zh.sh linux64-deploy
-```
-
-### Replay testing
-```bash
-cd ~/GeneralsX/GeneralsMD
-./run.sh -win -logToCon 2>&1 | grep -v "D3DRS_PATCHSEGMENTS" | tee ~/GeneralsX/logs/manual_run.log
-```
-
-### Debug GDB
-```bash
-mkdir -p logs && gdb -batch -ex "run -win" -ex "bt full" -ex "thread apply all bt" \
-  ./build/linux64-deploy/GeneralsMD/GeneralsXZH 2>&1 | tee logs/gdb.log
-```
-
-## Branching & Sync
-### TheSuperHackers upstream sync
-```bash
-git remote add thesuperhackers git@github.com:TheSuperHackers/GeneralsGameCode.git
-git fetch thesuperhackers
-git merge thesuperhackers/main
-```
-
-**Conflict resolution**:
-- Platform code (`Core/GameEngineDevice/`): keep ours
-- Game logic (`GeneralsMD/Code/GameEngine/`): keep theirs
-- Build system: merge carefully, test both versions
-
-## Code Conventions
-- **Annotate changes**: `// GeneralsX @keyword author DD/MM/YYYY Description`
-- **Keywords**: `@bugfix` / `@feature` / `@performance` / `@refactor` / `@tweak` / `@build`
-- **Attribution**: Add upstream PR references with author and GitHub URL
-- **English only**: All code, comments, documentation
-- **No lazy code**: No empty stubs, empty catch blocks, or commented-out code
-- **Console Debug Logging**: For diagnostic/troubleshooting logs that must remain visible in release/non-debug builds (since `DEBUG_LOG` is disabled and compiled out in release builds), use `fprintf(stderr, ...)` paired with `fflush(stderr)` instead of `DEBUG_LOG` to output directly to the console.
-  - ✗ *Wrong (compiled out in release builds)*:
-    ```cpp
-    DEBUG_LOG(("LanLobbyMenuInit - SetLocalIP ok %d.%d.%d.%d", PRINTF_IP_AS_4_INTS(IP)));
-    ```
-  - ✓ *Right (will print to console in release/testing environments)*:
-    ```cpp
-    fprintf(stderr, "[LAN86] LanLobbyMenuInit SetLocalIP ok %d.%d.%d.%d\n", PRINTF_IP_AS_4_INTS(IP));
-    fflush(stderr);
-    ```
-
-## GitHub PR/Issue Formatting
-- Use `--body-file` with real Markdown file instead of `--body`
-- Avoid literal `\n` sequences; prefer actual newlines in multi-line strings
-- Do not write `#<number>` in commit messages, PR descriptions, or comments unless linking that exact GitHub issue/PR (GitHub cross-links it permanently); number local items as `F7` or `item 7` instead
-
-## Git Commit Standards
-- **Conventional Commits**: Format must be `<type>(optional scope): <description>`. (e.g. `fix(audio): restart sound groups in reset`)
-- **DO NOT use `@` in subject/type**: The commit subject/title must never contain an `@` symbol (e.g. no `@refactor:`). The `// GeneralsX @keyword` format is strictly for inline code annotations in C++ files and must not be appended to commit messages. Note that `@` is permitted in commit bodies/footers for mentions, emails, and `Co-authored-by` trailers.
-- **Imperative mood**: Use "add", "fix", "change" (not "added" or "fixes").
-- **Read the Docs**: For full details, valid types, and PR standards, you **MUST** read `.github/instructions/git-commit.instructions.md`.
-
-## VS Code Tasks
-- Prefer task-first execution for build/test/debug
-- Logs captured to `logs/` directory
-- Primary labels: `[Linux]`, `[macOS]`, `[Linux] Pipeline: Build + Deploy + Run ZH`
-
-## Docs Workflow
-1. Monthly diary in `docs/WORKLOG/YYYY-MM-DIARY.md` (YYYY=year, MM=month only, e.g., `2026-05-DIARY.md`), always including the standard AI-generated content disclosure note at the top
-2. Active work notes in `docs/WORKDIR/` (phases/planning/reports/support/audit/lessons)
-3. User guides & tutorials reside in the GitHub Wiki (with temporary redirection stubs in `docs/HOWTO/`)
-4. Never drop working docs directly under `docs/` root
-
-## GitHub CLI Examples
-
-> [!IMPORTANT]
-> When running `gh` commands within the agent sandbox environment, if `GITHUB_TOKEN=github_pat_antigravitydummytoken` is present, it will override local credentials and cause `HTTP 401: Bad credentials`. Unset the dummy token by prepending `env -u GITHUB_TOKEN -u GH_TOKEN` to your `gh` commands.
-> 
-> Example: `env -u GITHUB_TOKEN -u GH_TOKEN gh pr create ...`
-
-**Create issues:**
-```bash
-gh issue create \
-  --title "Brief, actionable title" \
-  --body "## Context\n...\n## Goal\n...\n## Acceptance Criteria\n..." \
-  --label bug --label Linux
-```
-
-**Create PRs (use temp file for body):**
-```bash
-cat > /tmp/pr-body.md << 'EOF'
-## Description
-Fixes #123
-
-## Changes
-- Platform isolation
-EOF
-gh pr create --title "Description" --body-file /tmp/pr-body.md
-```
-
-**Verify PR body (check for literal \n):**
-```bash
-body=$(gh pr view <number> --json body --jq .body)
-printf "%s" "$body" | rg '\\n' && echo "HAS_LITERAL_BACKSLASH_N=YES" || echo "HAS_LITERAL_BACKSLASH_N=NO"
-```
-
-## Build Presets Reference
-- **linux64-deploy** – GCC/Clang x86_64, Release (PRIMARY LINUX)
-- **linux64-testing** – Debug variant
-- **macos-vulkan** – macOS ARM64, RelWithDebInfo (PRIMARY MACOS)
-- **mingw-w64-i686** – MinGW cross-compile (exploratory)
-- **vc6** – Visual Studio 6, 32-bit (legacy)
-- **win32** – MSVC 2022, experimental
+   Windows is a first-class target, not an experiment: every platform must simulate the game
+   identically, because cross-platform play needs the same logic CRCs everywhere.
+2. **The END mod ("Empires Never Die").** Our own build and content of Zero Hour: its own
+   network and lobby later, maps, factions, units. The plan and the owner's decisions are in
+   `docs/WORKDIR/planning/PLAN-023_MOD_IDEAS_ASSESSMENT.md`. No EA marks in our names; players
+   use their own copy of the game data.
+3. **The END Editor** (`Editor/`, see `Editor/README.md`), a native map and object editor:
+   - `Editor/core/`: headless C++20 library with all editor logic. It reads the game data
+     itself (`.big` archives, loose files) and does not link the engine. Core → client: a SQLite
+     store (WAL) that only the core writes (`core/src/storage.h`). Client → core: tab separated
+     text commands through a C ABI (`core/include/end_editor/editor_core_c.h`), parsed once
+     into typed values (`core/src/commands.h`). Work runs in slices in `end_editor_update()`.
+   - `Editor/macos/`: SwiftUI client (links the core's static library).
+   - `Editor/windows/EndEditor/`: WPF client (.NET 8, Direct3D 11), calls the core's DLL.
+   - Linux: a gtkmm client later. **Never Qt.**
+   - Clients decide nothing: they turn input into commands and draw what the store says.
 
 ## Directories
-- `GeneralsMD/`: Zero Hour.
-- `Generals/`: base game.
-- `Core/`: shared libraries.
-- `references/`: workspace reference directory (`../references/` with GameClient, GameServer).
-- `docs/WORKDIR/`: current work docs.
-- `docs/HOWTO/`: redirection stubs pointing to the GitHub Wiki (user tutorials, SagePatch config, etc.)
-- `logs/`: build/run/debug logs.
 
-## Instruction Context Loading
+- `GeneralsMD/`: Zero Hour. `Generals/`: base game. `Core/`: code shared by both.
+- `Core/GameEngineDevice/`, `Core/Libraries/Source/Platform/`: platform code.
+- `Editor/`: the END Editor (above).
+- `Tests/Catch2/`: our unit tests (own CMake project); `Tests/replays/macos/`: the test replays.
+- `scripts/build/{macos,linux,ios}/`, `scripts/qa/replays/`, `scripts/qa/editor/`: build and test scripts.
+- `ios/`: XcodeGen signing stub and staged iOS config. `Patches/`: patches for dependencies.
+- `docs/WORKLOG/`: monthly diaries. `docs/WORKDIR/`: plans, reports, lessons.
+  `docs/HOWTO/`: user guides. `docs/BUILD/`: per-platform build notes. `docs/port/`: iOS port log.
+- `references/`: upstream checkouts for study (git submodules); never build from or copy blindly.
 
-The `.github/instructions/` files are scoped VS Code hints — they load only when the file path matches.
+## Building the game
 
-You MUST load the files below to your context when the file/dir you are working on matches the applyTo column pattern.
+Game data is never in the repository. Scripts default to `~/GeneralsX/GeneralsZH` and
+`~/GeneralsX/Generals`, or take `CNC_GENERALS_ZH_PATH` / `CNC_GENERALS_PATH`.
 
-The `**` at applyTo means all files, you MUST load it everytime.
+macOS:
 
-| Instruction File | applyTo | Purpose |
-|---|---|---|
-| [.github/instructions/git-commit.instructions.md](.github/instructions/git-commit.instructions.md) | `**` | Commit/PR message standards |
-| [.github/instructions/cpp-conventions.instructions.md](.github/instructions/cpp-conventions.instructions.md) | `**/*.{cpp,h,hpp,c}` | Code style, annotations, platform isolation |
-| [.github/instructions/build.instructions.md](.github/instructions/build.instructions.md) | `cmake/**,CMakeLists.txt,CMakePresets.json` | Build presets, DXVK source of truth |
-| [.github/instructions/platform-linux.instructions.md](.github/instructions/platform-linux.instructions.md) | `scripts/build/linux/**` | Linux build notes |
-| [.github/instructions/platform-macos.instructions.md](.github/instructions/platform-macos.instructions.md) | `scripts/build/macos/**` | macOS/DXVK build notes |
-| [.github/instructions/docs.instructions.md](.github/instructions/docs.instructions.md) | `**/*.md` | Documentation structure and workflow |
-| [.github/instructions/scripts.instructions.md](.github/instructions/scripts.instructions.md) | `scripts/**` | Script organization and naming |
-| [.github/instructions/ngmp.instructions.md](.github/instructions/ngmp.instructions.md) | `**/GeneralsOnline/**,**/NextGenMP/**` | NGMP cross-platform multiplayer integration guidelines |
+```bash
+./scripts/build/macos/build-macos-zh.sh     # checks deps, configures macos-vulkan, builds z_generals
+./scripts/build/macos/deploy-macos-zh.sh    # ~/GeneralsX/GeneralsZH + run.sh
+./scripts/build/macos/bundle-macos-zh.sh    # GeneralsXZH.app (what the replay tests run)
+# or by hand:
+cmake --preset macos-vulkan
+cmake --build build/macos-vulkan --target z_generals     # g_generals for the base game
+```
 
-Update this table when instruction files are added, removed, or renamed.
+Linux (the build needs the Docker image; the scripts make it):
+
+```bash
+./scripts/build/linux/docker-configure-linux.sh linux64-deploy
+./scripts/build/linux/docker-build-linux-zh.sh linux64-deploy
+```
+
+Windows (Visual Studio 2022, from an x86 developer environment, `VCPKG_ROOT` set):
+
+```bat
+call "...\VC\Auxiliary\Build\vcvarsall.bat" x86
+cmake --preset win32-vcpkg -DRTS_BUILD_ZEROHOUR=ON -DRTS_BUILD_OPTION_SAGE_PATCH=OFF -DSAGE_USE_DX8=ON
+cmake --build build\win32-vcpkg --config Release --target z_generals
+```
+
+The exact flags CI uses are in `.github/workflows/replay-tests-crossplatform.yml`.
+
+iOS: see "Quick start — iPhone / iPad" in `README.md` (`fetch-moltenvk.sh`, `stage-fonts.sh`,
+`cmake --preset ios-vulkan`, then `scripts/build/ios/package-ios-zh.sh`).
+
+## Building and testing the editor
+
+```bash
+cmake -S Editor/core -B build/editor-core -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/editor-core
+ctest --test-dir build/editor-core --output-on-failure      # core tests, no game data needed
+
+# with real game data:
+build/editor-core/end-editor-cli <zh> --base <generals>      # what the store holds
+build/editor-core/end-editor-cli <zh> --base <generals> --all-maps
+build/editor-core/end-editor-cli <zh> --base <generals> --roundtrip-maps <dir>   # byte for byte
+build/editor-core/end-editor-cli <zh> --base <generals> --edit-maps <dir>
+
+Editor/macos/build.sh                                        # build/editor-macos/END Editor.app
+./scripts/qa/editor/run-play-smoke-macos.sh [GeneralsXZH.app]   # the game starts every saved map
+```
+
+Windows: `powershell -ExecutionPolicy Bypass -File Editor\windows\build.ps1` (core DLL, tests,
+CLI, then the self-contained app in `build\editor-windows\`).
+
+UI checks drive the real window with real input and exit with the number of failed checks:
+`END Editor --ui-check <zh> <base> <map> <template> <save name> <game app> <out.txt>` (macOS, also
+`--perf`, `--snapshot`, `--map-snapshot`, `--gif`), and `END Editor.exe --ui-check ...` on
+Windows. Run them on a machine or VM nobody is using, never on someone's working desktop.
+`Editor/README.md` has the full option list and a **Test coverage** table: every user-facing
+feature and what checks it. Update that table when you add a feature.
+
+## Tests and CI
+
+- **Unit tests** (`.github/workflows/unit-tests.yml`, push and PRs to master, GitHub-hosted
+  Linux/macOS/Windows): `Tests/Catch2` and `Editor/core`.
+  ```bash
+  cmake -S Tests/Catch2 -B build/unit-tests -DCMAKE_BUILD_TYPE=Release
+  cmake --build build/unit-tests && ctest --test-dir build/unit-tests --output-on-failure
+  ```
+- **Replays, locally** (headless, throwaway profile, logs in `logs/replay-tests/`, exit code =
+  failed replays): `scripts/qa/replays/run-replay-tests-macos.sh [GeneralsXZH.app] [dir]`,
+  `run-replay-tests-linux.sh`, `run-replay-tests-windows.ps1 -Game <exe>`. A replay passes only
+  if CRCs were actually compared and none mismatched.
+- **Cross-platform Replay Tests** (`.github/workflows/replay-tests-crossplatform.yml`): on every
+  push to master (and manual dispatch) it builds Zero Hour on self-hosted Windows x86, macOS
+  arm64 and Linux x86_64 runners, plays `Tests/replays/macos` on each, and fails unless every
+  platform computed the same CRC sequence and the same name key table. **Keep it green: the
+  replays must stay in sync on all platforms.** These jobs run on private machines that hold
+  game data, so never add a `pull_request` or `pull_request_target` trigger to it.
+- Re-base the test replays (`Tests/replays/macos/README.md`) only after a deliberate change of
+  the simulation or the CRC format, never to make a failing change pass.
+- `ci.yml` and the `build-*.yml` / `release.yml` workflows are inherited from GeneralsX; some of
+  their jobs only run in `fbraz3/GeneralsX`.
+
+## Rules
+
+### Git
+
+- The only branch is **`master`**. Never create `main`.
+- Push to the **`fork`** remote (fnc12/Generals-Mac-iOS-iPad). **Never push to `origin`**
+  (the upstream iOS repo), `generalsx` or `superhackers`; those are for fetching only.
+- Work on a short-lived branch (or worktree), then merge into master and push master to `fork`.
+  Others may land work in parallel: fetch and rebase or merge, never discard their commits.
+- Commit messages: Conventional Commits, `type(scope): subject` (`feat`, `fix`, `docs`,
+  `refactor`, `perf`, `test`, `build`, `ci`, `style`, `chore`; scopes like `editor`, `win32`,
+  `audio`, `replays`, `ios`). The body says why. End with the attribution lines your session
+  gives you (`Co-Authored-By: ...`, `Claude-Session: ...` for Claude Code).
+- Use `gh ... --body-file <file>` for PR and issue bodies (no literal `\n`).
+
+### Game data and assets
+
+- **Never commit EA game assets**: no `.big` files or their contents, no files from a game
+  install or Steam (INI, maps, models, textures, audio, videos from the game), no `game-data`
+  folders. Tests make their own small fixtures (`Editor/core/tests/test_map_writer.h`) or read
+  the data from the machine at run time. CI artifacts carry only CRCs, summaries and result lines.
+- The editor never writes inside the game folders; saved maps go to the user data folder.
+
+### Determinism (game logic)
+
+- Rendering, audio, input and platform changes must not change game logic or its CRC. If a
+  change touches logic, run the replay tests before merging.
+- Never key a new name (`NAMEKEY`, `nameToKey`) during engine init before the game data is
+  loaded: name keys are handed out in order of first use, so it shifts every later key and
+  desyncs replays and games across builds and platforms (see `docs/WORKLOG/2026-11-DIARY.md`).
+- Debug builds (`RTS_BUILD_OPTION_DEBUG=ON`) do not match release CRCs; test replays with release.
+
+### Platform isolation
+
+- Platform code lives in `Core/GameEngineDevice/` and `Core/Libraries/Source/Platform/`. No
+  Win32, Cocoa, UIKit or X11 calls in game logic.
+- Zero Hour (`GeneralsMD/`) is the primary target. Port a change to `Generals/` when it is
+  platform or shared code and clearly applies; keep Zero Hour-only gameplay out of it.
+- Never edit fetched dependencies in `build/_deps/`; fix them in their fork or as a patch in
+  `Patches/`.
+- Linux is case sensitive: include paths must match the file names exactly.
+
+### END Editor C++ core style
+
+- The store is read and written **only through sqlite_orm** (`core/src/storage.h`). No raw SQL
+  text. One row is a `select(..., limit(1))`; counts and aggregates are queries, not loops.
+- **Iterate, don't collect**: walk rows, files and INI blocks with iterators or visitors instead
+  of building a vector first.
+- No needless allocations or copies: pass by reference or view, move, reserve when the size is known.
+- **`enum class` only**, no plain `enum` in new code.
+- A closed set of alternatives is a **`std::variant` of typed structs** (commands, jobs, Dict
+  values, W3D file kinds), not a tag plus loosely typed fields.
+- Commands are **parsed once at the C ABI boundary** into typed values; a malformed command is
+  refused with its error before anything runs, and the rest of the core sees only typed values.
+- Format with clang-format and the editor's config: `Editor/format.sh` (in place) or
+  `Editor/format.sh --check`. One clang-format version everywhere (Homebrew LLVM by default,
+  or `CLANG_FORMAT`).
+- The core is not thread safe: each client calls it from one serial queue of its own, never the
+  UI thread (`macos/CoreQueue.swift`, `windows/EndEditor/Core/CoreQueue.cs`). Long work is done a
+  slice per `end_editor_update()`.
+- **Networking in the editor** (a server, any client connection): use **libhv**, asynchronous
+  only, no extra thread; its event loop is advanced inside the core's tick
+  (`end_editor_update()`). No synchronous requests.
+
+### Engine code conventions
+
+- Annotate engine changes: `// GeneralsX @keyword author DD/MM/YYYY Description`, with
+  `@bugfix`, `@feature`, `@performance`, `@refactor`, `@tweak` or `@build`. Code taken from an
+  upstream PR names the PR.
+- English only in code, comments and docs.
+- Fix causes, not symptoms. No empty stubs, empty catch blocks or commented-out code.
+
+## Docs and worklog
+
+- Record notable work in the monthly diary `docs/WORKLOG/YYYY-MM-DIARY.md`: newest entry first,
+  under a `## DD/MM/YYYY` heading, with what changed, why and how it was checked.
+- Plans and reports go into `docs/WORKDIR/` (`planning/`, `lessons/`, `support/`, ...), user
+  guides into `docs/HOWTO/`. Nothing new directly in `docs/`.
+- The editor's state, commands and checks are documented in `Editor/README.md`; keep it current.
+
+## Upstream sync
+
+Upstream fixes come from GeneralsX (`generalsx` remote) and TheSuperHackers (`superhackers`):
+fetch, merge into a branch, fix conflicts, run the unit and replay tests, then merge into
+master. Keep our platform and END changes; take upstream game logic unless it breaks the
+replays.
