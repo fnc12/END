@@ -53,6 +53,11 @@ final class PreviewPlayback: ObservableObject {
     var pitch: Float = 0.45
     var zoom: Float = 1
     var houseColor = SIMD4<Float>(0.16, 0.38, 0.95, 1)  // the preview's player color
+    /// The object's Scale and ColorTint (its map's when it is a map object): the model is drawn
+    /// scaled about its origin, over a ground grid of 10 game units when the scale is not 1, and its
+    /// lit color is multiplied by the tint, as the game draws it.
+    var scale: Float = 1
+    var tint = SIMD3<Float>(repeating: 1)
 
     func restart() {
         startTime = CACurrentMediaTime()
@@ -84,6 +89,8 @@ struct Uniforms {
     float4 baseColor;
     uint4 flags;  // x: textured, y: alpha test, z: lit, w: player color (1 by texture alpha, 2 tint)
     float4 houseColor;
+    float4 tint;  // ColorTint
+    float4 scale;  // x: the template's Scale
 };
 
 struct VertexOut {
@@ -97,7 +104,8 @@ vertex VertexOut previewVertex(VertexIn in [[stage_in]],
                                device const float4x4 *bones [[buffer(2)]]) {
     float4x4 bone = bones[in.bone];
     VertexOut out;
-    out.position = uniforms.viewProjection * (bone * float4(in.position, 1.0));
+    float4 world = bone * float4(in.position, 1.0);
+    out.position = uniforms.viewProjection * float4(world.xyz * uniforms.scale.x, 1.0);
     out.normal = (bone * float4(in.normal, 0.0)).xyz;
     out.uv = in.uv;
     return out;
@@ -124,7 +132,16 @@ fragment float4 previewFragment(VertexOut in [[stage_in]],
     if (uniforms.flags.z != 0) {
         light = 0.45 + 0.55 * abs(dot(normalize(in.normal), normalize(uniforms.lightDirection.xyz)));
     }
-    return float4(color.rgb * light, color.a);
+    return float4(color.rgb * light * uniforms.tint.rgb, color.a);
+}
+
+vertex float4 gridVertex(uint id [[vertex_id]], device const packed_float3 *points [[buffer(0)]],
+                         constant Uniforms &uniforms [[buffer(1)]]) {
+    return uniforms.viewProjection * float4(float3(points[id]), 1.0);
+}
+
+fragment float4 gridFragment() {
+    return float4(0.36, 0.38, 0.42, 1.0);
 }
 """
 
@@ -134,12 +151,15 @@ private struct Uniforms {
     var baseColor: SIMD4<Float>
     var flags: SIMD4<UInt32>  // textured, alpha test, lit, player color
     var houseColor: SIMD4<Float>
+    var tint = SIMD4<Float>(repeating: 1)
+    var scale = SIMD4<Float>(1, 0, 0, 0)
 }
 
 final class PreviewRenderer: NSObject, MTKViewDelegate {
     let device: MTLDevice
     private let queue: MTLCommandQueue
     private var pipelines: [Int: MTLRenderPipelineState] = [:]  // by blend mode
+    private var gridPipeline: MTLRenderPipelineState?
     private let depthState: MTLDepthStencilState
     private let blendDepthState: MTLDepthStencilState
     private let sampler: MTLSamplerState
@@ -203,6 +223,12 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
                 attachment.destinationAlphaBlendFactor = .one
                 pipelines[blend] = try device.makeRenderPipelineState(descriptor: descriptor)
             }
+            let grid = MTLRenderPipelineDescriptor()
+            grid.vertexFunction = library.makeFunction(name: "gridVertex")
+            grid.fragmentFunction = library.makeFunction(name: "gridFragment")
+            grid.colorAttachments[0].pixelFormat = .bgra8Unorm
+            grid.depthAttachmentPixelFormat = .depth32Float
+            gridPipeline = try device.makeRenderPipelineState(descriptor: grid)
         } catch {
             NSLog("END Editor: preview shaders failed: \(error)")
             return nil
@@ -352,7 +378,24 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
         var uniforms = Uniforms(viewProjection: viewProjection(aspect: aspect),
                                 lightDirection: SIMD4(0.4, -0.5, 0.75, 0),
                                 baseColor: SIMD4(0.62, 0.64, 0.66, 1), flags: .zero,
-                                houseColor: playback.houseColor)
+                                houseColor: playback.houseColor, tint: SIMD4(playback.tint, 1),
+                                scale: SIMD4(playback.scale, 0, 0, 0))
+        if playback.scale != 1, let gridPipeline {
+            // The ground in game units (a line every 10): a scaled model looks bigger on it.
+            let reach = max(simd_length(model.boundsMax - model.boundsMin) * 0.6 * playback.scale, 20)
+            let half = Float(min(Int((reach / 10).rounded(.up)), 15)) * 10
+            var points: [Float] = []
+            var line: Float = -half
+            while line <= half + 0.01 {
+                points += [line, -half, 0, line, half, 0, -half, line, 0, half, line, 0]
+                line += 10
+            }
+            encoder.setRenderPipelineState(gridPipeline)
+            encoder.setDepthStencilState(depthState)
+            points.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 0) }
+            encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
+            encoder.drawPrimitives(type: .line, vertexStart: 0, vertexCount: points.count / 3)
+        }
         // Solid parts first, then the see-through ones (glows, smoke) over them.
         let ordered = parts.filter { $0.blend <= 1 } + parts.filter { $0.blend > 1 }
         for part in ordered {
@@ -380,8 +423,8 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
 
     /// Orbit camera around the model's bind-pose bounds; the game's world has Z up.
     private func viewProjection(aspect: Float) -> simd_float4x4 {
-        let center = (model.boundsMin + model.boundsMax) * 0.5
-        let radius = max(simd_length(model.boundsMax - model.boundsMin) * 0.5, 0.01)
+        let center = (model.boundsMin + model.boundsMax) * 0.5 * playback.scale
+        let radius = max(simd_length(model.boundsMax - model.boundsMin) * 0.5 * playback.scale, 0.01)
         let distance = radius * 2.6 * playback.zoom
         let eye = center + distance * SIMD3(cos(playback.pitch) * cos(playback.yaw),
                                             cos(playback.pitch) * sin(playback.yaw),
@@ -484,6 +527,9 @@ struct MetalPreview: NSViewRepresentable {
 /// The preview with its controls, for the detail pane.
 struct ModelPreviewPanel: View {
     @Environment(EditorModel.self) private var editor
+    /// The object's Scale and ColorTint (the map's for a map object).
+    var scale: Float = 1
+    var tint = SIMD3<Float>(repeating: 1)
     @StateObject private var playback = PreviewPlayback()
     @State private var exporting = false
     @State private var exportMessage = ""
@@ -493,6 +539,9 @@ struct ModelPreviewPanel: View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack {
                 MetalPreview(model: preview, playback: playback)
+                    .onAppear { playback.scale = scale; playback.tint = tint }
+                    .onChange(of: scale) { _, value in playback.scale = value }
+                    .onChange(of: tint) { _, value in playback.tint = value }
                 switch editor.modelState {
                 case "loading":
                     VStack(spacing: 6) {
@@ -553,7 +602,15 @@ struct ModelPreviewPanel: View {
                 Spacer()
                 Text(editor.modelMessage).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-            Text("Drag to turn, scroll to zoom").font(.caption2).foregroundStyle(.tertiary)
+            HStack {
+                Text("Drag to turn, scroll to zoom").font(.caption2).foregroundStyle(.tertiary)
+                Spacer()
+                if scale != 1 || tint != SIMD3(repeating: 1) {
+                    Text(String(format: "Scale %.2f× (grid: 10 game units)  Tint R %.2f G %.2f B %.2f",
+                                scale, tint.x, tint.y, tint.z))
+                        .font(.caption2).foregroundStyle(.secondary).accessibilityIdentifier("preview.scaleTint")
+                }
+            }
         }
         .onChange(of: preview.animation) { exportMessage = "" }
     }

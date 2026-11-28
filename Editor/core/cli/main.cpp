@@ -18,13 +18,20 @@
 //                  an object moved and one turned, three vehicles placed in the middle, a path of three
 //                  waypoints, a road segment). Prints one line per map for scripts/qa/editor:
 //                  PLAYMAP <n> <original path> <untouched file> <edited file> <vehicles placed>
+// --roundtrip-map-ini  reads every map.ini and map.str of the game's maps into the editor's map layer
+//                  and renders them back: each must come out byte for byte; prints what the layer
+//                  finds in each (its objects, errors and warnings).
 // --serve <port>   opens the game and runs the agent server on 127.0.0.1:<port> (47800 the
 //                  default; README "Agent server") until it is stopped: a headless editor an agent
 //                  drives over HTTP. The loop ticks the core every 10 ms when it is idle.
 #include "end_editor/editor_core_c.h"
 
 #include "compression.h"
+#include "game_catalog.h"
+#include "game_data.h"
 #include "game_files.h"
+#include "map_layer.h"
+#include "map_strings.h"
 #include "storage.h"
 
 #include <cstdio>
@@ -172,11 +179,91 @@ namespace {
     }
 }
 
+namespace {
+    // --roundtrip-map-ini: the map layer over the game's own map.ini files (read with the core's code).
+    int roundTripMapIni(const std::string& gameDir, const std::string& baseDir) {
+        std::vector<std::filesystem::path> folders{gameDir};
+        if (!baseDir.empty()) {
+            folders.emplace_back(baseDir);
+        }
+        GameFiles files;
+        auto scan = scanGameData(folders, files);
+        if (!scan.error.empty()) {
+            std::fprintf(stderr, "%s\n", scan.error.c_str());
+            return 1;
+        }
+        std::map<std::string, std::size_t, std::less<>> byName;
+        for (std::size_t i = 0; i < scan.objects.size(); ++i) {
+            byName.emplace(scan.objects[i].name, i);
+        }
+        GameCatalog catalog;
+        std::vector<std::string> warnings;
+        catalog.read(files, warnings);
+        MapLayer layer;
+        layer.setGame(MapLayer::Game{&files,
+                                     &catalog,
+                                     [&](std::string_view name) -> const ObjectInfo* {
+                                         const auto found = byName.find(name);
+                                         return found == byName.end() ? nullptr : &scan.objects[found->second];
+                                     },
+                                     &scan.objects});
+        std::printf("game: %zu objects, %zu buttons, %zu command sets, %zu weapons, %zu strings\n",
+                    scan.objects.size(),
+                    catalog.buttons.size(),
+                    catalog.commandSets.size(),
+                    catalog.weapons.size(),
+                    catalog.strings.size());
+        int files_ = 0, failed = 0;
+        std::string bytes;
+        files.forEachPath([&](const std::string& path) {
+            const bool ini = path.size() > 8 && path.compare(path.size() - 8, 8, "/map.ini") == 0;
+            const bool str = path.size() > 8 && path.compare(path.size() - 8, 8, "/map.str") == 0;
+            if (path.rfind("maps/", 0) != 0 || (!ini && !str) || !files.read(path, bytes)) {
+                return;
+            }
+            ++files_;
+            const auto rendered = ini ? ini::Document::parse(bytes).render() : MapStrings::parse(bytes).render();
+            const bool same = rendered == bytes;
+            failed += same ? 0 : 1;
+            if (ini) {
+                layer.load(bytes, std::nullopt);
+                int errors = 0, warnings = 0;
+                for (const auto& note: layer.notes()) {
+                    (note.level == NoteLevel::error ? errors : warnings) += 1;
+                }
+                std::printf("%s %s %zu bytes, %zu objects, %d errors, %d warnings\n",
+                            same ? "same" : "DIFFERENT",
+                            path.c_str(),
+                            bytes.size(),
+                            layer.objects().size(),
+                            errors,
+                            warnings);
+                for (const auto& note: layer.notes()) {
+                    std::printf("    %s: %s\n", std::string(noteLevelName(note.level)).c_str(), note.text.c_str());
+                }
+            } else {
+                std::size_t entries = 0;
+                MapStrings::parse(bytes).forEach([&](const std::string&, const std::string&) {
+                    ++entries;
+                });
+                std::printf("%s %s %zu bytes, %zu strings\n",
+                            same ? "same" : "DIFFERENT",
+                            path.c_str(),
+                            bytes.size(),
+                            entries);
+            }
+        });
+        std::printf("%d files, %d not the same\n", files_, failed);
+        return failed == 0 ? 0 : 1;
+    }
+}
+
 int main(int argc, char** argv) {
     std::string gameDir, baseDir, dbArg, modelName, objectName, animation;
     bool allModels = false, allMaps = false;
     std::string mapPath, roundTripDir, editDir, onlyMaps, playDir;
     std::optional<std::string> servePort;
+    bool roundTripIni = false;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         const auto next = [&]() {
@@ -204,6 +291,8 @@ int main(int argc, char** argv) {
             editDir = next();
         } else if (arg == "--play-maps") {
             playDir = next();
+        } else if (arg == "--roundtrip-map-ini") {
+            roundTripIni = true;
         } else if (arg == "--serve") {
             servePort = next();
         } else if (arg == "--only") {
@@ -218,6 +307,9 @@ int main(int argc, char** argv) {
                      "[--all-models]\n",
                      argv[0]);
         return 2;
+    }
+    if (roundTripIni) {
+        return roundTripMapIni(gameDir, baseDir);
     }
     if (!end_editor_initialize(dbArg.empty() ? nullptr : dbArg.c_str())) {
         std::fprintf(stderr, "cannot open the store\n");

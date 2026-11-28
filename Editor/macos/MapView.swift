@@ -26,10 +26,13 @@ struct MapObjectItem: Identifiable, Hashable {
     let color: UInt32       // 0xRRGGBB; a start waypoint's is its start position's color
     /// A start waypoint ("Player_<n>_Start"): n, the start position it marks; else 0.
     var start = 0
+    /// Its template's Scale and ColorTint on this map (the map's map.ini first).
+    var scale: Float = 1
+    var tint = SIMD3<Float>(repeating: 1)
 
     func at(_ position: SIMD3<Float>) -> MapObjectItem {
         MapObjectItem(id: id, templateName: templateName, kind: kind, position: position, height: height, angle: angle,
-                      flags: flags, modelId: modelId, owner: owner, color: color, start: start)
+                      flags: flags, modelId: modelId, owner: owner, color: color, start: start, scale: scale, tint: tint)
     }
 }
 
@@ -331,6 +334,7 @@ struct PartUniforms {
 struct Instance {
     float4x4 transform;
     float4 color;
+    float4 tint;  // the template's ColorTint: multiplies the lit color
 };
 
 struct TerrainIn {
@@ -389,6 +393,7 @@ struct ModelOut {
     float3 normal;
     float2 uv;
     float4 color;
+    float4 tint;
 };
 
 vertex ModelOut modelVertex(ModelIn in [[stage_in]], constant Uniforms &u [[buffer(1)]],
@@ -399,6 +404,7 @@ vertex ModelOut modelVertex(ModelIn in [[stage_in]], constant Uniforms &u [[buff
     out.normal = (item.transform * float4(in.normal, 0.0)).xyz;
     out.uv = in.uv;
     out.color = item.color;
+    out.tint = item.tint;
     return out;
 }
 
@@ -419,6 +425,7 @@ fragment float4 modelFragment(ModelOut in [[stage_in]], constant Uniforms &u [[b
         float light = abs(dot(normalize(in.normal), u.objectToLight.xyz));
         color.rgb *= u.objectAmbient.rgb + u.objectDiffuse.rgb * light;
     }
+    color.rgb *= in.tint.rgb;
     return color;
 }
 
@@ -494,6 +501,7 @@ private struct PartUniforms {
 private struct Instance {
     var transform: simd_float4x4
     var color: SIMD4<Float>
+    var tint = SIMD4<Float>(repeating: 1)
 }
 
 final class MapRenderer: NSObject, MTKViewDelegate {
@@ -887,6 +895,12 @@ final class MapRenderer: NSObject, MTKViewDelegate {
                                        SIMD4(object.position.x, object.position.y, object.position.z, 1)))
     }
 
+    /// How its model is drawn: turned, at its place, scaled by its template's Scale (about its origin,
+    /// like the game).
+    private static func modelTransform(of object: MapObjectItem) -> simd_float4x4 {
+        transform(of: object) * simd_float4x4(diagonal: SIMD4(object.scale, object.scale, object.scale, 1))
+    }
+
     private static func playerColor(_ object: MapObjectItem) -> SIMD4<Float> {
         SIMD4(Float((object.color >> 16) & 0xFF) / 255, Float((object.color >> 8) & 0xFF) / 255,
               Float(object.color & 0xFF) / 255, 1)
@@ -918,8 +932,9 @@ final class MapRenderer: NSObject, MTKViewDelegate {
             let object = displayed(stored)
             if drawsModel(object) {
                 if options.models {
-                    byModel[object.modelId, default: []].append(Instance(transform: Self.transform(of: object),
-                                                                         color: Self.playerColor(object)))
+                    byModel[object.modelId, default: []].append(Instance(transform: Self.modelTransform(of: object),
+                                                                         color: Self.playerColor(object),
+                                                                         tint: SIMD4(object.tint, 1)))
                 }
             } else if options.markers || (object.kind == "model" && options.models) {
                 markers.append(Instance(transform: Self.transform(of: object), color: markerColor(object)))
@@ -963,8 +978,9 @@ final class MapRenderer: NSObject, MTKViewDelegate {
     private func localBounds(_ object: MapObjectItem) -> (SIMD3<Float>, SIMD3<Float>) {
         if drawsModel(object), let model = models[object.modelId] {
             // Thin models (signs, fences) stay clickable.
-            let pad = simd_max(SIMD3<Float>(repeating: 2) - (model.boundsMax - model.boundsMin) / 2, .zero)
-            return (model.boundsMin - pad, model.boundsMax + pad)
+            let low = model.boundsMin * object.scale, high = model.boundsMax * object.scale
+            let pad = simd_max(SIMD3<Float>(repeating: 2) - (high - low) / 2, .zero)
+            return (low - pad, high + pad)
         }
         return (SIMD3(-5, -5, 0), SIMD3(5, 5, 13))
     }

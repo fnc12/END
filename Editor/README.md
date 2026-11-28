@@ -14,13 +14,16 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
     `map_object_properties`, `map_models`, `map_model_parts`, `map_model_textures`,
     `map_players`, `map_warnings`, and the user's editing state `map_editor`, `map_selection`,
     `map_links`, `road_types`, and the Play button's `play` (its settings, kept across
-    sessions, and the last run), `factions` and `player_colors` (`core/src/storage.h`).
+    sessions, and the last run), `factions` and `player_colors`, and the open map's own objects
+    (its map.ini and map.str, step 9): `layer`, `layer_weapons`, `layer_notes`, `command_sets`,
+    `command_buttons`, `armors` (`core/src/storage.h`).
   - Client → core: tab separated commands through the C ABI
     (`core/include/end_editor/editor_core_c.h`): `game.open`, `model.open`, `model.animation`,
     `map.open`, `maps.user`, `map.place`, `map.move`, `map.rotate`, `map.delete`, `map.undo`,
     `map.redo`, `map.save`, `map.save_as`, `map.play`, `play.*`, and the client's input:
     `map.press`/`drag`/`release`/`click_right`, `edit.*`, `placement.*`, `selection.*`,
-    `waypoint.link`, `note.clear`, and `agent.start`/`agent.stop` (the agent server below). Each command is parsed once, at that boundary, into a typed
+    `waypoint.link`, `note.clear`, the map's own objects `mapobj.*` (step 9), and
+    `agent.start`/`agent.stop` (the agent server below). Each command is parsed once, at that boundary, into a typed
     value (`core/src/commands.h`: a `std::variant` of one struct per command with its typed
     fields); a malformed one is refused with its error before anything runs, and the core's jobs
     and the map editor get only those values.
@@ -172,6 +175,7 @@ Endpoints (JSON answers; `ok` false with an `error` when refused):
 | `GET /state` | status, map (without blobs), editor (tool, note, selection count...), model, play, `pending_jobs`. |
 | `GET /map/objects[?template=<name>]` | the open map's objects (id, template, kind, x, y, z, height, angle in radians, owner, flags, start). |
 | `GET /map/objects/<id>` | one object with its properties (404 when there is none). |
+| `GET /map/layer` | the open map's own objects (layer, fields, weapons, command set buttons), its map.ini and map.str text, the notes. |
 | `GET /map/selection`, `GET /map/players` | the selected ids; the map's players and their teams (what `map.place` takes as owner). |
 | `GET /maps[?search=<text>]`, `GET /templates[?search=<text>]` | the map list; object templates (name, side, kind_of, model...). |
 | `GET /` | this list. |
@@ -511,6 +515,147 @@ Checked (28.11.2026): core tests 67 test cases on macOS (1969 assertions) and wi
 Windows 11 ARM64 VM (1970); `--ui-check` in the gui-sandbox VM 197 ok, 0 FAIL; in the Windows VM
 161 ok, 0 FAIL (Tournament Desert, the heavy maps MD_GLA04_INTRO and MD_GLA04_Sound).
 
+## What works (step 9: the map's own objects, map.ini and map.str)
+
+A map can have objects of its own and change the game's objects for itself, edited with the mouse in
+the Objects mode while the map is open. The game reads a map's `map.ini` over its own INI before the
+map starts (`GameLogic.cpp`, `INI_LOAD_CREATE_OVERRIDES`) and its `map.str` for strings its string
+table lacks, and multiplayer sends both with the map (`FileTransfer.cpp`); the editor writes them next
+to the map when it saves (and into Play's test copy).
+
+**The owner's scenario** (a red, double-size Colonel Burton, only on this map, built in the US
+barracks):
+
+1. Maps mode: open the map (or Open Map File…). Switch to Objects (toolbar).
+2. Search `AmericaInfantryColonelBurton`, click its row. Under "This map: <map>" click **Copy to This
+   Map…**, type a name (`AmericaInfantryColonelBurtonRed`), **Copy**. The copy is selected; the table
+   marks it "Map copy", the sidebar's "This map" lists the map's objects.
+3. In its fields (Return or leaving a field applies it): Name in game `Red Burton`, Scale `2`, Color
+   tint R 1 / G 0.3 / B 0.3 (sliders or the fields; the swatch shows it, No Tint resets), Cost `3000`,
+   the PRIMARY and SECONDARY damage doubled (250 and 500; each becomes the map's own copy of the
+   weapon, marked "Map"). The preview draws it scaled over a ground grid of 10 game units and tinted.
+4. Command set: click an empty button (slot 3) → **Ability from Another Object…** → search
+   `GLAInfantryJarmenKell`, click it, click its "Sniper attack" button
+   (`Command_GLAInfantryJarmenKellSnipeVehicleAttack`). The copy gets Jarmen's vehicle sniper rifle in
+   its free TERTIARY slot (with Jarmen's AutoChooseSources) and a copy of the button that fires TERTIARY.
+5. Search `AmericaBarracks`, click it, **Edit for This Map**; click an empty slot (5) → **Build Unit…** →
+   the copy. The barracks' command set gets a build button for it (made from Burton's).
+6. File > Save Map As… (or Save). Play (⌘R): the game starts the map; with the barracks and a strategy
+   center (Burton's prerequisites) the copy is in the barracks' buttons.
+
+Other actions: a slot's Move Left / Move Right / Empty Slot, Armor, Health, Build time; **Delete from
+Map** (a copy or the map's own object; refused while objects of it are on the map), **Revert to Game**
+(a game object back as the game has it, its command set too). The "map.ini and map.str" disclosure
+shows both files as they will be written, the problems below each object and the file's.
+
+**How the core keeps the layer** (`core/src/ini_text.h`, `map_strings.h`, `map_layer.h`,
+`game_catalog.h`, `editor_core_layer.cpp`):
+
+- The files are kept line for line, never regenerated: `ini::Document` (every line with its kind,
+  depth, text and line end, classified like the engine's INI reader: a keyword and its value, `;` and
+  `//` comments, `End` in any case, which keywords open a block per block type) and `MapStrings`
+  (entries and the text between them). An unchanged file renders back byte for byte; an edit rewrites
+  only its lines (a changed field keeps its indentation, its column alignment and its comment); blocks
+  the editor does not know stay as written. Checked over every map.ini and map.str of the game's maps
+  (`end-editor-cli --roundtrip-map-ini`: 93 files, all byte for byte).
+- What the objects are is worked out again after every edit, block by block in file order, the way the
+  game applies them: one `ObjectFieldReader` reads an object's lines for the game data and for
+  map.ini alike (in an override the first WeaponSet/ArmorSet replaces the copied ones, a Draw module
+  the model, `KindOf = +X -Y` changes bits). Command buttons, command sets and weapons of the game are
+  read once (`GameCatalog`, with the string table `generals.csf` for the names the game shows).
+- How a change is written, copy-on-write:
+  - **Copy**: `ObjectReskin <new> <original>` (the game copies the whole template, all modules and
+    sets) and an `Object <new>` block with the changes. Reskins go before every Object block (a reskin
+    of an object an earlier block of the same map.ini overrides loses its own settings). In the game a
+    reskin counts as the same kind as its original (a hero's limit of one is shared, a double click
+    selects both).
+  - **Edit for this map**: `Object <name>` with only the changed fields (the game copies the object
+    first). Modules can only go in through `AddModule` / `ReplaceModule <tag>` in map.ini, so a
+    changed health is a `ReplaceModule <body tag>` with a copy of the Body under `<tag>_Map`.
+  - Weapon sets and armor sets: the object's sets are copied into its block on the first change (the
+    first set in an override replaces all copied ones). Damage: a map copy of the weapon,
+    `Weapon <weapon>_<object>`, named in the set.
+  - Command sets: a map object gets a set of its own (`<object>CommandSet`) on its first button
+    change; a game object's set is changed in place for this map (`CommandSet <its set>` with only
+    the slots that differ); emptying a slot the game fills is not possible in map.ini, so then the
+    object gets a set of its own too.
+  - Ability from another object: FIRE_WEAPON brings the weapon into a free slot (and a copy of the
+    button for that slot, `<button>_<SLOT>`, when it differs); a special power brings the source's
+    modules that grant it (`AddModule`, tags `<tag>_<source>`); other buttons go as they are.
+  - Build button: the unit's own if it has one, else a copy of its original's with `Object` changed
+    (`Command_Construct<unit>`), else a plain one (UNIT_BUILD, DOZER_CONSTRUCT for structures).
+  - Display names: `DisplayName = MAP:<object>` and the entry in map.str (labels must be new: the
+    game looks in map.str only for labels its string table lacks).
+  - New blocks go where the game reads them in time: weapons and other blocks, then ObjectReskin, then
+    Object, then CommandButton, then CommandSet (the game looks a weapon, an object or a button up when
+    it reads the line that names it). Delete and Revert remove what was made for the object (its build
+    buttons and their slots, weapon copies, its own set, its map.str label).
+- **Validation notes** (`layer_notes`): unknown block types and Ends outside a block (the game stops
+  reading map.ini there), blocks without End, modules outside AddModule/ReplaceModule, ObjectReskin
+  of an object that is not defined before it, a reskin after an override of its original, missing
+  weapons, command sets and buttons, buttons that build an object not defined before them, slots
+  15–18 (the control bar shows 14), FIRE_WEAPON buttons whose slot has no weapon, non-Latin map.str
+  text (the game reads map.str as Latin-1).
+- **Commands** (`mapobj.*`, parsed once into `commands::LayerEdit`, a variant of one struct each):
+  `mapobj.copy\t<original>\t<new name>`, `mapobj.override\t<name>`, `mapobj.delete\t<name>`,
+  `mapobj.revert\t<name>`, `mapobj.set\t<name>\t<display_name|scale|build_cost|build_time|max_health|
+  armor>\t<value>`, `mapobj.tint\t<name>\t<r>\t<g>\t<b>`, `mapobj.damage\t<name>\t<PRIMARY|SECONDARY|
+  TERTIARY>\t<damage>`, `mapobj.button\t<name>\t<slot>[\t<button>]`, `mapobj.swap\t<name>\t<slot>\t
+  <slot>`, `mapobj.ability\t<name>\t<source>\t<button>[\t<slot>]`, `mapobj.build\t<building>\t<unit>
+  [\t<slot>]`. The agent server's `GET /map/layer` answers the layer as JSON.
+- **The store**: `objects` gets `layer` ("" the game's, `copy`, `override`, `map`), `display_text`
+  and the edited fields (`command_set`, `build_cost`, `build_time`, `scale`, `tint_r/g/b`,
+  `max_health`, `armor`): with a map open its rows are the objects on that map, a copy is a row of
+  its own; the game's rows come back when the map closes or an object is reverted. `layer` (one row:
+  counts, edited, map.ini and map.str text, the last message), `layer_weapons`, `layer_notes`,
+  `command_sets` (every set's filled slots), `command_buttons`, `armors`, and `map_objects.scale` /
+  `tint_r/g/b`. `status.objects_revision` grows when they change, so a client re-reads only those.
+- **Drawing**: the map view draws a placed object's model scaled by its template's Scale about its
+  origin and multiplies its lit color by the tint (both clients' model shaders); picking and the
+  selection box use the scaled bounds. The preview does the same, over a 10-unit ground grid when the
+  scale is not 1. A map object is placed like any other (it is in the picker and the table).
+- **The game**: `-testMapObject <template>` (with `-headless -testMap`) prints what the game made of
+  one template: `TEST_MAP object <name> template=yes cost=… scale=… tint=… placed=… built_by=<object>:<slot>,…`.
+
+Windows client: the Objects mode shows the open map's own objects with a Layer column ("Map copy",
+"Map edit", "Map"), a "Name in game" and a Cost column, and a sidebar entry "This map: <map> (n)". The
+detail pane's "This map" section has Copy to This Map… (a name prompt) and Edit for This Map for game
+objects; a map object gets its name in game, scale, color tint (R/G/B sliders 0–2 with fields and a
+swatch), build cost, build time, health, armor, each weapon's damage, the 2×7 command grid of slots 1–14
+(slots 15–18 listed when filled), and Delete from Map or Revert to Game. Each slot has a menu: Ability
+from Another Object… (an object, then one of its buttons), Build Unit…, Move Left/Right, Empty Slot. The
+object's notes are listed under it, and a "map.ini" expander shows the file as it will be written. The
+preview and the map view draw objects with their template's Scale and ColorTint (D3D11: tint in the
+model pixel shaders, scale in the instance transform).
+
+Checked (28–29.11.2026):
+- Core: `ctest` — 76 test cases, 2418 assertions on macOS (MSVC x64 in the Windows 11 ARM64 VM: 76,
+  2419): the lossless INI text and map.str, the whole scenario through the C ABI on made-up game data
+  (copy, fields, damage, ability, build button, the map.ini text and its block order, placing the copy,
+  save, open again, another map), delete/revert/refusals, the notes of a broken map.ini.
+- Real game data: `--roundtrip-map-ini` 93 of 93 files byte for byte; the scenario sent to
+  `end-editor-cli --serve` with curl on Tournament Desert (which has a map.ini of its own, kept), saved,
+  then the game built from this branch: `run.sh -headless -testMap <saved map> -testMapObject
+  AmericaInfantryColonelBurtonRed` → `TEST_MAP object AmericaInfantryColonelBurtonRed template=yes
+  cost=3000 scale=2.000 tint=1.000,0.300,0.300 placed=1 built_by=AmericaBarracks:5`, `color_tint …
+  R=1.000 G=0.300 B=0.300`, `TEST_MAP ok frames=300 mode=skirmish`. The map saved by the UI check in
+  the VM gives the same lines.
+- macOS UI: `END Editor --ui-check-mapobjects <zh> <base> "Tournament Desert" <save name> <game app>
+  <out.txt>` (`macos/MapObjectsCheck.swift`) in the gui-sandbox VM: the owner's scenario above with
+  real input — rows clicked, fields typed, the slot buttons and sheets clicked, a right click on the map
+  places the copy (drawn at scale 2, tinted), Save Map As, the map.ini/map.str text checked, Play with
+  the game built from this branch: 70 ok, 0 FAIL. It writes `SHOT <name>` and waits at the points worth
+  a screenshot. The main `--ui-check` in the same VM: 195 ok and the same two failures as master's app
+  there (the wheel and ⌘-swipe zoom checks find no ground under the cursor in this VM's window).
+- Windows: `--ui-check` 177 ok, 0 FAIL (with copying a template, typing its scale, cost and tint,
+  checking map.ini and deleting it); the scenario over the agent server in the app.
+
+Not yet: undo of map object edits (map.undo covers the placed objects only); editing other fields or
+modules (only those above; the rest stays as written in map.ini); a copy that is independent of its
+original in the game (an `Object` block written in full, which needs the default modules of
+DefaultThingTemplate removed by hand); editing Prerequisites; the slot menus are not driven by the
+Windows UI check, and placed scaled/tinted objects are not checked by it.
+
 ## Test coverage
 
 Every user-facing feature and what checks it. Keep this table when adding a feature.
@@ -521,6 +666,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
   maps of the game's archives (real game data).
 - **game**: `scripts/qa/editor/run-play-smoke-macos.sh`: the game (headless, `-testMap`) starts every map
   saved by the editor, untouched and edited.
+- **ui-mapobj**: `END Editor --ui-check-mapobjects` in the gui-sandbox VM (step 9), real input like **ui**.
 - **ui**: `END Editor --ui-check` in the gui-sandbox VM: only real input (posted mouse and key events on
   the views, clicks and Accessibility presses on the real controls, menu items chosen the way AppKit
   does after a click); the step it checks is quoted.
@@ -571,6 +717,19 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | A saved map in the game | the game's map lists | game (every map loads and runs in the game, see Play) |
 | **Agent server** | | |
 | Drive the running editor over HTTP: commands, answers when their work is done (a map opened over several updates), state and store reads, refusals, browsers refused | `END_EDITOR_AGENT=1`, `curl` (see "Agent server") | core ("Agent requests are read once into typed values", "JSON is written as it goes and is always valid", "Agent server: real requests over loopback, answered by updates only, async across them", "Agent server: END_EDITOR_AGENT starts it through the C ABI"); the macOS app in the gui-sandbox VM driven with curl (game.open, map.open, map.place, selection.set; the map shown with the selected objects): by hand, not automated |
+| **Map objects (map.ini, map.str)** | | |
+| The map's own objects in the Objects mode: "This map" in the sidebar, the Map column (Map copy / Map edit / Map), names in game from the string table | open a map, Objects mode | core (Flow: a hero copied for one map…: objects rows, layer), ui-mapobj ("the table marks it \"Map copy\""), Windows ui |
+| Copy to This Map… (a new object), Edit for This Map (an override) | the buttons under "This map" | core (Flow: a hero copied…; Flow: delete a copy, revert…), ui-mapobj ("Copy to This Map… is clicked", "the copy's name is typed", "Edit for This Map is clicked"), Windows ui (copy) |
+| Name in game, scale, color tint, cost, build time, health, armor | the copy's fields | core (Flow: a hero copied… — the map.ini lines), ui-mapobj (name, scale, tint G and B, cost typed, each "is in the store"); build time, health, armor: core only |
+| Weapon damage (the map's copy of the weapon) | the Damage fields | core, ui-mapobj ("primary damage 250", "secondary damage 500") |
+| Command set: an ability of another object (its weapon in a free slot, the button for that slot; special power modules) | a slot → Ability from Another Object… | core (Command_TestSnipe_TERTIARY, AutoChooseSources), ui-mapobj ("slot 3 of the copy's own command set is Command_GLAInfantryJarmenKellSnipeVehicleAttack_TERTIARY", "the copy got the sniper rifle as its TERTIARY weapon"); special power modules: core only by code path, not tested with game data |
+| A building builds the unit (its build button made from the original's) | the building's slot → Build Unit… | core, ui-mapobj ("slot 5 of AmericaBarracksCommandSet builds the copy"), game (`built_by=AmericaBarracks:5`) |
+| Move left/right, empty a slot | a slot's actions | core (swap, empty: the object gets a set of its own); not driven in the UI checks |
+| Delete from Map, Revert to Game (and what was made for them) | the buttons | core (Flow: delete a copy, revert a game object, refusals); Windows ui (Delete from Map) |
+| map.ini and map.str written next to the map (and the test copy), byte for byte when unchanged; existing map.ini kept | Save, Save Map As, Play | core (saved, opened again; a broken map.ini saved unchanged), maps (`--roundtrip-map-ini`: 93 of 93), ui-mapobj ("map.ini has …", "the reskin comes before the Object blocks", "the test copy has the map.ini") |
+| Validation notes | under each object, the map.ini disclosure | core (Notes: what the game would refuse in a map.ini) |
+| Scale and tint drawn (preview over a 10-unit grid; the map view) | select / place a map object | ui-mapobj ("the preview draws it scaled and tinted", "a right click placed the copy, drawn at scale 2 …"); the pixels: screenshots, not compared |
+| The game reads it | Play | game (`-headless -testMap … -testMapObject`: template, cost, scale, tint, placed, built_by) |
 | **Play** | | |
 | Play: save the map with its unsaved edits to the test copy and start the game on it | toolbar Play, ⌘R, Map > Play Map | core (Flow: Play saves the map with its unsaved edits …: the command line, the environment, the user's map left unsaved), ui ("the toolbar's Play is clicked", "the game runs", "with -testMap on the test copy and the settings", "the game started the test copy", "⌘R started the game again", "Map > Play Map started it again") |
 | Play again / Stop Game | ⌘R again, Map > Stop Game | core (Flow: Play again closes the game the last Play started), ui ("the first game is closed", "the game ended") |

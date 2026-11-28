@@ -26,6 +26,7 @@ namespace end_editor {
             R"j({"method":"GET","path":"/map/objects/<id>"},)j"
             R"j({"method":"GET","path":"/map/selection"},)j"
             R"j({"method":"GET","path":"/map/players"},)j"
+            R"j({"method":"GET","path":"/map/layer"},)j"
             R"j({"method":"GET","path":"/maps","query":"search=<text>"},)j"
             R"j({"method":"GET","path":"/templates","query":"search=<text>"}]})j";
     }
@@ -188,6 +189,12 @@ namespace end_editor {
                                   ok([&] {
                                       json.key("players");
                                       this->writePlayers(json);
+                                  });
+                              },
+                              [&](const agent::GetLayer&) {
+                                  ok([&] {
+                                      json.key("layer");
+                                      this->writeLayer(json);
                                   });
                               },
                               [&](const agent::GetMaps& get) {
@@ -445,6 +452,74 @@ namespace end_editor {
             json.value(row.objectId);
         }
         json.endArray();
+    }
+
+    void EditorCore::writeLayer(JsonWriter& json) {
+        using namespace sqlite_orm;
+        json.beginObject();
+        for (const auto& row: this->storage->iterate<LayerRow>(where(c(&LayerRow::id) == 1))) {
+            json.field("object_count", row.objectCount)
+                .field("errors", row.errorCount)
+                .field("warnings", row.warningCount)
+                .field("edited", row.edited)
+                .field("message", row.message)
+                .field("map_ini", row.iniText)
+                .field("map_str", row.stringsText);
+        }
+        json.key("objects").beginArray();
+        for (const auto& row:
+             this->storage->iterate<ObjectRow>(where(c(&ObjectRow::layer) != ""), order_by(&ObjectRow::name))) {
+            json.beginObject()
+                .field("name", row.name)
+                .field("layer", row.layer)
+                .field("parent", row.parent)
+                .field("display_text", row.displayText)
+                .field("model", row.model)
+                .field("command_set", row.commandSet)
+                .field("build_cost", row.buildCost)
+                .field("build_time", row.buildTime)
+                .field("scale", row.scale)
+                .key("tint")
+                .beginArray()
+                .value(row.tintR)
+                .value(row.tintG)
+                .value(row.tintB)
+                .endArray()
+                .field("max_health", row.maxHealth)
+                .field("armor", row.armor);
+            json.key("weapons").beginArray();
+            for (const auto& weapon:
+                 this->storage->iterate<LayerWeaponRow>(where(c(&LayerWeaponRow::object) == row.name),
+                                                        order_by(&LayerWeaponRow::id))) {
+                json.beginObject()
+                    .field("slot", weapon.slot)
+                    .field("weapon", weapon.weapon)
+                    .field("map_weapon", weapon.mapWeapon);
+                if (weapon.hasDamage) {
+                    json.field("damage", weapon.damage);
+                }
+                json.endObject();
+            }
+            json.endArray();
+            json.key("buttons").beginArray();
+            for (const auto& [slot, button]:
+                 this->storage->iterate(select(columns(&CommandSetSlotRow::slot, &CommandSetSlotRow::button),
+                                               where(c(&CommandSetSlotRow::setName) == row.commandSet),
+                                               order_by(&CommandSetSlotRow::slot)))) {
+                json.beginObject().field("slot", slot).field("button", button).endObject();
+            }
+            json.endArray().endObject();
+        }
+        json.endArray();
+        json.key("notes").beginArray();
+        for (const auto& note: this->storage->iterate<LayerNoteRow>(order_by(&LayerNoteRow::id))) {
+            json.beginObject()
+                .field("object", note.object)
+                .field("level", note.level)
+                .field("text", note.text)
+                .endObject();
+        }
+        json.endArray().endObject();
     }
 
     void EditorCore::writePlayers(JsonWriter& json) {

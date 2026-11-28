@@ -1,100 +1,27 @@
 #include "ini_objects.h"
 
+#include "commands.h"
+
 #include <algorithm>
-#include <array>
+#include <charconv>
+#include <cstdio>
 #include <unordered_map>
 
 namespace end_editor {
 
+    using ini::equalsNoCase;
+    using ini::firstWord;
+    using ini::trim;
+
     namespace {
-        bool equalsNoCase(std::string_view a, std::string_view b) {
-            return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
-                       auto lower = [](char c) {
-                           return c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
-                       };
-                       return lower(x) == lower(y);
-                   });
-        }
-
-        std::string_view trim(std::string_view s) {
-            const auto isSpace = [](char c) {
-                return c == ' ' || c == '\t' || c == '\r' || c == '\n';
-            };
-            while (!s.empty() && isSpace(s.front())) {
-                s.remove_prefix(1);
-            }
-            while (!s.empty() && isSpace(s.back())) {
-                s.remove_suffix(1);
-            }
-            return s;
-        }
-
-        std::string_view stripComment(std::string_view line) {
-            const auto semicolon = line.find(';');
-            const auto slashes = line.find("//");
-            return line.substr(0, std::min(semicolon, slashes));
-        }
-
-        // Keywords inside an Object that open a block closed by "End" (taken from the engine's
-        // field parse tables: ThingTemplate.cpp, W3DModelDraw.cpp, AIUpdate.cpp, and every field
-        // parsed by RadiusDecalTemplate::parseRadiusDecalTemplate).
-        constexpr std::array blockKeywords = {
-            std::string_view("Draw"),
-            std::string_view("Body"),
-            std::string_view("Behavior"),
-            std::string_view("ClientUpdate"),
-            std::string_view("ClientBehavior"),
-            std::string_view("ArmorSet"),
-            std::string_view("WeaponSet"),
-            std::string_view("UnitSpecificSounds"),
-            std::string_view("UnitSpecificFX"),
-            std::string_view("Prerequisites"),
-            std::string_view("ReplaceModule"),
-            std::string_view("AddModule"),
-            std::string_view("InheritableModule"),
-            std::string_view("OverrideableByLikeKind"),
-            std::string_view("ConditionState"),
-            std::string_view("DefaultConditionState"),
-            std::string_view("TransitionState"),
-            std::string_view("AttackAreaDecal"),
-            std::string_view("TargetingReticleDecal"),
-            std::string_view("GridDecalTemplate"),
-            std::string_view("DeliveryDecal"),
-        };
-
-        bool opensBlock(std::string_view keyword) {
-            return std::any_of(blockKeywords.begin(), blockKeywords.end(), [keyword](std::string_view k) {
-                return equalsNoCase(k, keyword);
-            });
-        }
-
-        // AIUpdate's "Turret" block is written without '='; inside a model condition state
-        // "Turret = <bone>" is a plain field.
-        bool opensBlockWithoutValue(std::string_view keyword) {
-            return equalsNoCase(keyword, "Turret") || equalsNoCase(keyword, "AltTurret");
-        }
-
         bool isObjectDefinition(std::string_view keyword) {
-            return equalsNoCase(keyword, "Object") || equalsNoCase(keyword, "ObjectReskin") ||
-                   equalsNoCase(keyword, "ChildObject");
+            return keyword == "Object" || keyword == "ObjectReskin" || keyword == "ChildObject";
         }
 
-        // Splits "Key = value" or "Key value words" into key and the rest.
-        void splitLine(std::string_view line, std::string_view& key, std::string_view& rest) {
-            std::size_t end = 0;
-            while (end < line.size() && line[end] != ' ' && line[end] != '\t' && line[end] != '=') {
-                ++end;
-            }
-            key = line.substr(0, end);
-            rest = trim(line.substr(end));
-            if (!rest.empty() && rest.front() == '=') {
-                rest = trim(rest.substr(1));
-            }
-        }
-
-        std::string_view firstWord(std::string_view s) {
-            const auto end = s.find_first_of(" \t");
-            return s.substr(0, end);
+        // Override files wrap modules in these (ThingTemplate::parseAddModule...).
+        bool isModuleWrapper(std::string_view key) {
+            return equalsNoCase(key, "AddModule") || equalsNoCase(key, "ReplaceModule") ||
+                   equalsNoCase(key, "InheritableModule") || equalsNoCase(key, "OverrideableByLikeKind");
         }
 
         void appendWord(std::string& list, std::string_view word) {
@@ -106,110 +33,341 @@ namespace end_editor {
             }
             list += word;
         }
+
+        template<class Number>
+        std::optional<Number> readNumber(std::string_view text) {
+            // "20.0", "50%", "1500 ; comment" (the comment is gone already): the leading number.
+            text = firstWord(text);
+            while (!text.empty() && (text.back() == '%' || text.back() == ';')) {
+                text.remove_suffix(1);
+            }
+            const auto value = commands::parseNumber(text);
+            if (!value) {
+                return std::nullopt;
+            }
+            return Number(*value);
+        }
+
+        // "KindOf = +SELECTABLE -IMMOBILE" in an override changes the copied bits
+        // (KindOfMaskType's parser); without signs the list replaces them.
+        void applyKindOf(std::string& kindOf, std::string_view value) {
+            if (value.empty() || (value.front() != '+' && value.front() != '-')) {
+                kindOf = std::string(value);
+                return;
+            }
+            std::vector<std::string> words;
+            for (auto rest = trim(std::string_view(kindOf)); !rest.empty();) {
+                const auto word = firstWord(rest);
+                words.emplace_back(word);
+                rest = ini::afterFirstWord(rest);
+            }
+            for (auto rest = value; !rest.empty();) {
+                const auto word = firstWord(rest);
+                rest = ini::afterFirstWord(rest);
+                if (word.size() < 2) {
+                    continue;
+                }
+                const auto bit = word.substr(1);
+                const auto found = std::find_if(words.begin(), words.end(), [&](const std::string& w) {
+                    return equalsNoCase(w, bit);
+                });
+                if (word.front() == '+' && found == words.end()) {
+                    words.emplace_back(bit);
+                } else if (word.front() == '-' && found != words.end()) {
+                    words.erase(found);
+                }
+            }
+            kindOf.clear();
+            for (const auto& word: words) {
+                appendWord(kindOf, word);
+            }
+        }
+    }
+
+    int weaponSlotIndex(std::string_view name) {
+        for (std::size_t i = 0; i < weaponSlotNames.size(); ++i) {
+            if (equalsNoCase(weaponSlotNames[i], name)) {
+                return int(i);
+            }
+        }
+        return -1;
+    }
+
+    std::optional<std::array<float, 3>> parseTint(std::string_view value) {
+        std::array<float, 3> tint{};
+        constexpr std::array<char, 3> names = {'R', 'G', 'B'};
+        for (std::size_t i = 0; i < 3; ++i) {
+            const auto word = firstWord(value);
+            value = ini::afterFirstWord(value);
+            if (word.size() < 3 || (word[0] != names[i] && word[0] != char(names[i] - 'A' + 'a')) || word[1] != ':') {
+                return std::nullopt;
+            }
+            const auto number = commands::parseNumber(word.substr(2));
+            if (!number || *number < 0) {
+                return std::nullopt;
+            }
+            tint[i] = float(*number);
+        }
+        return tint;
+    }
+
+    std::string formatNumber(double value) {
+        char buffer[32];
+        for (int precision = 1; precision <= 9; ++precision) {
+            std::snprintf(buffer, sizeof buffer, "%.*f", precision, value);
+            if (const auto back = commands::parseNumber(buffer); back && float(*back) == float(value)) {
+                break;
+            }
+        }
+        return buffer;
+    }
+
+    std::string formatTint(const std::array<float, 3>& tint) {
+        return "R:" + formatNumber(tint[0]) + " G:" + formatNumber(tint[1]) + " B:" + formatNumber(tint[2]);
+    }
+
+    std::string_view ObjectFieldReader::module() const {
+        if (this->blocks.empty()) {
+            return {};
+        }
+        if (isModuleWrapper(this->blocks.front())) {
+            return this->blocks.size() > 1 ? std::string_view(this->blocks[1]) : std::string_view();
+        }
+        return this->blocks.front();
+    }
+
+    void ObjectFieldReader::line(const ini::LineView& line) {
+        if (line.depth == 0) {
+            return;  // the object's own opening line and its End
+        }
+        auto& info = this->info;
+        const auto key = line.key;
+        const auto rest = line.value;
+        if (line.kind == ini::LineKind::open) {
+            this->blocks.emplace_back(key);
+            const bool atModule =
+                this->blocks.size() == 1 || (this->blocks.size() == 2 && isModuleWrapper(this->blocks.front()));
+            if (atModule && equalsNoCase(key, "Draw") && this->override && !this->drawSeen) {
+                // The override's own Draw module: the copied model is not drawn (ReplaceModule).
+                info.model.clear();
+                info.muzzleFlashes.clear();
+                info.hiddenSubObjects.clear();
+                this->drawSeen = true;
+                this->drawDone = false;
+                this->modelFromDefaultState = false;
+            }
+            if (this->blocks.size() == 1 && (equalsNoCase(key, "WeaponSet") || equalsNoCase(key, "ArmorSet"))) {
+                const bool weapons = equalsNoCase(key, "WeaponSet");
+                // The first set replaces the copied ones (DefaultThingTemplate's, or the overridden object's).
+                bool& seen = weapons ? this->weaponSetSeen : this->armorSetSeen;
+                if (!seen) {
+                    seen = true;
+                    if (weapons) {
+                        info.weapons.reset();
+                    } else {
+                        info.armor.reset();
+                    }
+                }
+                this->setIsDefault = true;
+                this->setWeapons = {};
+                this->setArmor.clear();
+            }
+            return;
+        }
+        if (line.kind == ini::LineKind::close) {
+            if (this->blocks.empty()) {
+                return;
+            }
+            const auto closed = std::move(this->blocks.back());
+            this->blocks.pop_back();
+            if (this->blocks.empty() && equalsNoCase(closed, "WeaponSet") && this->setIsDefault) {
+                info.weapons = this->setWeapons;
+            } else if (this->blocks.empty() && equalsNoCase(closed, "ArmorSet") && this->setIsDefault) {
+                info.armor = this->setArmor;
+            }
+            const bool moduleClosed =
+                this->blocks.empty() || (this->blocks.size() == 1 && isModuleWrapper(this->blocks.front()));
+            if (moduleClosed && equalsNoCase(closed, "Draw") && !info.model.empty()) {
+                this->drawDone = true;  // later Draw modules (e.g. the tread or upgrade draws) are not read
+            }
+            return;
+        }
+        if (line.kind != ini::LineKind::field) {
+            return;
+        }
+        if (this->blocks.empty()) {
+            if (equalsNoCase(key, "Side")) {
+                info.side = rest;
+            } else if (equalsNoCase(key, "KindOf")) {
+                applyKindOf(info.kindOf, rest);
+            } else if (equalsNoCase(key, "Buildable")) {
+                info.buildable = rest;
+            } else if (equalsNoCase(key, "EditorSorting")) {
+                info.editorSorting = rest;
+            } else if (equalsNoCase(key, "DisplayName")) {
+                info.displayName = firstWord(rest);
+            } else if (equalsNoCase(key, "CommandSet")) {
+                info.commandSet = firstWord(rest);
+            } else if (equalsNoCase(key, "ButtonImage")) {
+                info.buttonImage = firstWord(rest);
+            } else if (equalsNoCase(key, "BuildCost")) {
+                if (auto value = readNumber<int>(rest)) {
+                    info.buildCost = value;
+                }
+            } else if (equalsNoCase(key, "BuildTime")) {
+                if (auto value = readNumber<float>(rest)) {
+                    info.buildTime = value;
+                }
+            } else if (equalsNoCase(key, "Scale")) {
+                if (auto value = readNumber<float>(rest)) {
+                    info.scale = value;
+                }
+            } else if (equalsNoCase(key, "ColorTint")) {
+                if (auto tint = parseTint(rest)) {
+                    info.tint = tint;
+                }
+            }
+            return;
+        }
+        if (this->blocks.size() == 1 && equalsNoCase(this->blocks.front(), "WeaponSet")) {
+            if (equalsNoCase(key, "Conditions")) {
+                this->setIsDefault = rest.empty() || equalsNoCase(firstWord(rest), "None");
+            } else if (equalsNoCase(key, "Weapon")) {
+                const auto slot = weaponSlotIndex(firstWord(rest));
+                const auto weapon = firstWord(ini::afterFirstWord(rest));
+                if (slot >= 0) {
+                    this->setWeapons[std::size_t(slot)] =
+                        equalsNoCase(weapon, "None") ? std::string() : std::string(weapon);
+                }
+            }
+            return;
+        }
+        if (this->blocks.size() == 1 && equalsNoCase(this->blocks.front(), "ArmorSet")) {
+            if (equalsNoCase(key, "Conditions")) {
+                this->setIsDefault = rest.empty() || equalsNoCase(firstWord(rest), "None");
+            } else if (equalsNoCase(key, "Armor")) {
+                this->setArmor = firstWord(rest);
+            }
+            return;
+        }
+        const auto module = this->module();
+        if (equalsNoCase(module, "Body")) {
+            if (equalsNoCase(key, "MaxHealth")) {
+                if (auto value = readNumber<float>(rest)) {
+                    info.maxHealth = value;
+                }
+            }
+            return;
+        }
+        if (!equalsNoCase(module, "Draw") || this->drawDone) {
+            return;
+        }
+        const std::size_t drawLevel = isModuleWrapper(this->blocks.front()) ? 2 : 1;
+        if (equalsNoCase(key, "WeaponMuzzleFlash")) {
+            // "WeaponMuzzleFlash = PRIMARY TurretFX": slot, then the bone name prefix
+            appendWord(info.muzzleFlashes, firstWord(ini::afterFirstWord(rest)));
+        } else if (equalsNoCase(key, "HideSubObject") &&
+                   (this->blocks.size() == drawLevel || equalsNoCase(this->blocks.back(), "DefaultConditionState"))) {
+            for (auto names = rest; !names.empty();) {
+                const auto name = firstWord(names);
+                appendWord(info.hiddenSubObjects, name);
+                names = ini::afterFirstWord(names);
+            }
+        } else if (equalsNoCase(key, "ModelName") && this->blocks.size() == drawLevel && info.model.empty()) {
+            // W3DTreeDraw (trees, bushes) names its model directly, without condition states.
+            info.model = std::string(firstWord(rest));
+        } else if (equalsNoCase(key, "Model")) {
+            const bool inDefaultState = equalsNoCase(this->blocks.back(), "DefaultConditionState");
+            if (info.model.empty() || (inDefaultState && !this->modelFromDefaultState)) {
+                info.model = std::string(firstWord(rest));
+                this->modelFromDefaultState = inDefaultState;
+            }
+        }
     }
 
     ObjectParseResult parseObjects(std::string_view text, std::string_view sourceFile) {
         ObjectParseResult result;
-        ObjectInfo current;
-        std::vector<std::string_view> blocks;  // open blocks; blocks[0] is the object itself
-        bool modelFromDefaultState = false;
-        bool drawDone = false;  // the Draw module that gave the model is finished
-        int lineNumber = 0;
-
-        auto warn = [&](const std::string& message) {
-            result.warnings.push_back(std::string(sourceFile) + ":" + std::to_string(lineNumber) + ": " + message);
+        std::optional<ObjectInfo> current;
+        std::optional<ObjectFieldReader> reader;
+        bool foreign = false;  // inside a top-level block that is not an object
+        int lastLine = 0;
+        auto warn = [&](int number, const std::string& message) {
+            result.warnings.push_back(std::string(sourceFile) + ":" + std::to_string(number) + ": " + message);
         };
-
-        std::size_t position = 0;
-        while (position <= text.size()) {
-            auto lineEnd = text.find('\n', position);
-            if (lineEnd == std::string_view::npos) {
-                lineEnd = text.size();
+        ini::forEachLine(text, [&](const ini::LineView& line) {
+            lastLine = line.number;
+            if (line.kind == ini::LineKind::text) {
+                return;
             }
-            const auto line = trim(stripComment(text.substr(position, lineEnd - position)));
-            position = lineEnd + 1;
-            ++lineNumber;
-            if (line.empty()) {
-                continue;
+            if (line.depth == 0 && line.kind == ini::LineKind::open) {
+                if (current) {
+                    warn(line.number, "object " + current->name + " has no End");
+                    current.reset();
+                }
+                reader.reset();
+                foreign = !isObjectDefinition(line.key);
+                if (foreign) {
+                    warn(line.number, "unexpected line outside an object: " + std::string(line.key));
+                    return;
+                }
+                current.emplace();
+                current->definition = std::string(line.key);
+                current->name = std::string(firstWord(line.value));
+                current->parent = std::string(firstWord(ini::afterFirstWord(line.value)));
+                current->sourceFile = std::string(sourceFile);
+                current->line = line.number;
+                reader.emplace(*current, false);
+                return;
             }
-
-            std::string_view key, rest;
-            splitLine(line, key, rest);
-
-            if (blocks.empty()) {
-                if (!isObjectDefinition(key)) {
-                    warn("unexpected line outside an object: " + std::string(key));
-                    continue;
+            if (line.depth == 0 && line.kind == ini::LineKind::close) {
+                if (line.stray) {
+                    warn(line.number, "End outside an object");
+                } else if (current) {
+                    reader.reset();
+                    result.objects.push_back(std::move(*current));
+                    current.reset();
                 }
-                current = ObjectInfo{};
-                current.definition = std::string(key);
-                current.name = std::string(firstWord(rest));
-                const auto afterName = trim(rest.substr(std::min(rest.size(), current.name.size())));
-                current.parent = std::string(firstWord(afterName));
-                current.sourceFile = std::string(sourceFile);
-                current.line = lineNumber;
-                modelFromDefaultState = false;
-                drawDone = false;
-                blocks.push_back(key);
-                continue;
+                foreign = false;
+                return;
             }
-
-            if (equalsNoCase(key, "End")) {
-                if (blocks.size() == 2 && equalsNoCase(blocks[1], "Draw") && !current.model.empty()) {
-                    drawDone = true;  // later Draw modules (e.g. the tread or upgrade draws) are not read
-                }
-                blocks.pop_back();
-                if (blocks.empty()) {
-                    result.objects.push_back(std::move(current));
-                }
-                continue;
+            if (reader && !foreign) {
+                reader->line(line);
             }
-            if (opensBlock(key) || (rest.empty() && opensBlockWithoutValue(key))) {
-                blocks.push_back(key);
-                continue;
-            }
-
-            if (blocks.size() == 1) {
-                if (equalsNoCase(key, "Side")) {
-                    current.side = rest;
-                } else if (equalsNoCase(key, "KindOf")) {
-                    current.kindOf = rest;
-                } else if (equalsNoCase(key, "Buildable")) {
-                    current.buildable = rest;
-                } else if (equalsNoCase(key, "EditorSorting")) {
-                    current.editorSorting = rest;
-                } else if (equalsNoCase(key, "DisplayName")) {
-                    current.displayName = rest;
-                }
-            } else if (equalsNoCase(key, "WeaponMuzzleFlash") && equalsNoCase(blocks[1], "Draw") && !drawDone) {
-                // "WeaponMuzzleFlash = PRIMARY TurretFX": slot, then the bone name prefix
-                const auto afterSlot = trim(rest.substr(std::min(rest.size(), firstWord(rest).size())));
-                appendWord(current.muzzleFlashes, firstWord(afterSlot));
-            } else if (equalsNoCase(key, "HideSubObject") && equalsNoCase(blocks[1], "Draw") && !drawDone &&
-                       (blocks.size() == 2 || equalsNoCase(blocks.back(), "DefaultConditionState"))) {
-                for (auto names = rest; !names.empty();) {
-                    const auto name = firstWord(names);
-                    appendWord(current.hiddenSubObjects, name);
-                    names = trim(names.substr(name.size()));
-                }
-            } else if (equalsNoCase(key, "ModelName") && blocks.size() == 2 && equalsNoCase(blocks[1], "Draw") &&
-                       !drawDone && current.model.empty()) {
-                // W3DTreeDraw (trees, bushes) names its model directly, without condition states.
-                current.model = std::string(firstWord(rest));
-            } else if (equalsNoCase(key, "Model") && equalsNoCase(blocks[1], "Draw") && !drawDone) {
-                const bool inDefaultState = equalsNoCase(blocks.back(), "DefaultConditionState");
-                if (current.model.empty() || (inDefaultState && !modelFromDefaultState)) {
-                    current.model = std::string(firstWord(rest));
-                    modelFromDefaultState = inDefaultState;
-                }
-            }
-        }
-
-        if (!blocks.empty()) {
-            ++lineNumber;
-            warn("file ends inside object " + current.name);
+        });
+        if (current) {
+            warn(lastLine + 1, "file ends inside object " + current->name);
         }
         return result;
+    }
+
+    void inheritFields(ObjectInfo& object, const ObjectInfo& parent) {
+        auto inherit = [](std::string& field, const std::string& from) {
+            if (field.empty()) {
+                field = from;
+            }
+        };
+        auto inheritValue = [](auto& field, const auto& from) {
+            if (!field) {
+                field = from;
+            }
+        };
+        inherit(object.side, parent.side);
+        inherit(object.kindOf, parent.kindOf);
+        inherit(object.buildable, parent.buildable);
+        inherit(object.editorSorting, parent.editorSorting);
+        inherit(object.displayName, parent.displayName);
+        inherit(object.model, parent.model);
+        inherit(object.muzzleFlashes, parent.muzzleFlashes);
+        inherit(object.hiddenSubObjects, parent.hiddenSubObjects);
+        inherit(object.commandSet, parent.commandSet);
+        inherit(object.buttonImage, parent.buttonImage);
+        inheritValue(object.buildCost, parent.buildCost);
+        inheritValue(object.buildTime, parent.buildTime);
+        inheritValue(object.scale, parent.scale);
+        inheritValue(object.tint, parent.tint);
+        inheritValue(object.maxHealth, parent.maxHealth);
+        inheritValue(object.armor, parent.armor);
+        inheritValue(object.weapons, parent.weapons);
     }
 
     void resolveInheritance(std::vector<ObjectInfo>& objects) {
@@ -229,19 +387,7 @@ namespace end_editor {
                     break;
                 }
                 parent = &objects[found->second];
-                auto inherit = [](std::string& field, const std::string& from) {
-                    if (field.empty()) {
-                        field = from;
-                    }
-                };
-                inherit(object.side, parent->side);
-                inherit(object.kindOf, parent->kindOf);
-                inherit(object.buildable, parent->buildable);
-                inherit(object.editorSorting, parent->editorSorting);
-                inherit(object.displayName, parent->displayName);
-                inherit(object.model, parent->model);
-                inherit(object.muzzleFlashes, parent->muzzleFlashes);
-                inherit(object.hiddenSubObjects, parent->hiddenSubObjects);
+                inheritFields(object, *parent);
             }
         }
     }

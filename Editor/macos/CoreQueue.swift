@@ -25,6 +25,8 @@ struct StoreChanges {
 
     var status: CoreStatus?
     var game: GameData?
+    /// Objects, command sets, buttons and the map's layer (a game opened, or the layer changed).
+    var objectsData: ObjectsData?
     var maps: [MapListItem]?  // only the list changed
     var mapPath = ""  // the map row's path: what the map changes below belong to
     var map: OpenedMap?
@@ -37,7 +39,7 @@ struct StoreChanges {
     var model: Model?
 
     var isEmpty: Bool {
-        status == nil && game == nil && maps == nil && map == nil && mapProgress == nil && mapEdit == nil
+        status == nil && game == nil && objectsData == nil && maps == nil && map == nil && mapProgress == nil && mapEdit == nil
             && mapObjects == nil && mapModels == nil && editor == nil && play == nil && model == nil
     }
 }
@@ -138,7 +140,14 @@ final class CoreQueue: @unchecked Sendable {
     private func read() -> StoreChanges {
         var changes = StoreChanges()
         if let fresh = reader.status() {
-            if fresh.revision == status.revision && fresh.mapListRevision != status.mapListRevision {
+            if fresh.objectsRevision != status.objectsRevision || (fresh.revision != status.revision
+                && (fresh.state == "ready" || fresh.state == "error")) {
+                changes.objectsData = reader.objectsData()
+            }
+            if fresh.revision == status.revision && fresh.objectsRevision != status.objectsRevision
+                && fresh.mapListRevision == status.mapListRevision {
+                status = fresh  // only the objects changed
+            } else if fresh.revision == status.revision && fresh.mapListRevision != status.mapListRevision {
                 status = fresh
                 changes.status = fresh
                 changes.maps = reader.maps()  // only the list changed (a map saved into the user Maps folder)

@@ -11,9 +11,11 @@ using EndEditor.Render;
 
 namespace EndEditor.Views;
 
-/// A side of the sidebar: "All objects (n)" or "<side> (n)".
+/// A side of the sidebar: "All objects (n)", "This map: <map> (n)" (the open map's own objects) or "<side> (n)".
 public sealed record SideEntry(string? Side, string Label)
 {
+    /// The Side of the "This map" entry.
+    public const string MapLayer = "\u0001map";
     public override string ToString() => Label;
 }
 
@@ -27,7 +29,9 @@ public sealed class ObjectsScreen : Grid
     public readonly DataGrid Table;
     public readonly ModelPreviewPanel Preview;
     private readonly StackPanel details;
+    private readonly TextBlock note;  // the core's note (map_editor.note): what an edit did or why it was refused
     private string? side;
+    private string shownDetails = "";  // what the details show: rebuilt only when it changed
 
     public ObjectsScreen(EditorModel editor)
     {
@@ -60,7 +64,17 @@ public sealed class ObjectsScreen : Grid
             AutoGenerateColumns = false, IsReadOnly = true, SelectionMode = DataGridSelectionMode.Single, HeadersVisibility = DataGridHeadersVisibility.Column,
             CanUserSortColumns = true, GridLinesVisibility = DataGridGridLinesVisibility.None, EnableRowVirtualization = true,
         }.Id("objects.table");
-        foreach (var (header, path) in new[] { ("Name", "Name"), ("Side", "Side"), ("Sorting", "EditorSorting"), ("Buildable", "Buildable"), ("Model", "Model") })
+        // The Layer column: the open map's own objects, marked (Map copy, Map edit, Map).
+        var layerStyle = new Style(typeof(TextBlock));
+        layerStyle.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.SemiBold));
+        foreach (var (value, brush) in new[] { ("copy", MapObjectPanel.BadgeBrush("copy")), ("override", MapObjectPanel.BadgeBrush("override")), ("map", MapObjectPanel.BadgeBrush("map")) })
+        {
+            var trigger = new DataTrigger { Binding = new Binding("Layer"), Value = value };
+            trigger.Setters.Add(new Setter(TextBlock.ForegroundProperty, brush));
+            layerStyle.Triggers.Add(trigger);
+        }
+        Table.Columns.Add(new DataGridTextColumn { Header = "Layer", Binding = new Binding("LayerLabel"), SortMemberPath = "Layer", ElementStyle = layerStyle, Width = new DataGridLength(70) });
+        foreach (var (header, path) in new[] { ("Name", "Name"), ("Name in game", "DisplayText"), ("Side", "Side"), ("Sorting", "EditorSorting"), ("Cost", "BuildCost"), ("Model", "Model") })
             Table.Columns.Add(new DataGridTextColumn { Header = header, Binding = new Binding(path), SortMemberPath = path, Width = header == "Name" ? new DataGridLength(2, DataGridLengthUnitType.Star) : new DataGridLength(1, DataGridLengthUnitType.Star) });
         Table.SelectionChanged += (_, _) => ShowSelected();
         center.Children.Add(Table);
@@ -71,6 +85,11 @@ public sealed class ObjectsScreen : Grid
         Preview = new ModelPreviewPanel(editor);
         DockPanel.SetDock(Preview, Dock.Top);
         right.Children.Add(Preview);
+        note = Ui.Text("", 11, Ui.Secondary).Id("objects.note");
+        note.TextWrapping = TextWrapping.Wrap;
+        note.TextTrimming = TextTrimming.None;
+        DockPanel.SetDock(note, Dock.Bottom);
+        right.Children.Add(note);
         details = new StackPanel();
         right.Children.Add(new ScrollViewer { Content = details, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Children.Add(right);
@@ -82,6 +101,8 @@ public sealed class ObjectsScreen : Grid
     private void FillSides()
     {
         var entries = new List<SideEntry> { new(null, $"All objects ({editor.Objects.Count})") };
+        if (editor.CanEditMap)
+            entries.Add(new SideEntry(SideEntry.MapLayer, $"This map: {editor.MapScene.Name} ({editor.Objects.Count(o => o.Layer.Length > 0)})"));
         entries.AddRange(editor.Objects.GroupBy(o => o.Side).Select(g => (g.Key, Count: g.Count()))
                              .OrderByDescending(g => g.Count).ThenBy(g => g.Key, StringComparer.Ordinal)
                              .Select(g => new SideEntry(g.Key, $"{(g.Key.Length == 0 ? "(no side)" : g.Key)} ({g.Count})")));
@@ -94,7 +115,7 @@ public sealed class ObjectsScreen : Grid
         var search = Search.Text.Trim();
         var selected = Selected?.Name;
         var sort = Table.Items.SortDescriptions.ToList();
-        var shown = editor.Objects.Where(o => (side == null || o.Side == side) &&
+        var shown = editor.Objects.Where(o => (side == null || (side == SideEntry.MapLayer ? o.Layer.Length > 0 : o.Side == side)) &&
                                               (search.Length == 0 || o.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                                                o.Model.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                                                o.KindOf.Contains(search, StringComparison.OrdinalIgnoreCase))).ToList();
@@ -105,6 +126,14 @@ public sealed class ObjectsScreen : Grid
 
     private void ShowSelected()
     {
+        // Rebuilt only when what it shows changed (a store read after every command would take a field's focus).
+        var key = Selected is { } current
+            ? $"{current}|{editor.CanEditMap}|{editor.Layer}|{string.Join(",", editor.Slots(current).Select(s => s ?? ""))}|" +
+              string.Join(";", editor.LayerWeapons.Where(w => w.Object == current.Name)) + "|" +
+              string.Join(";", editor.LayerNotes.Where(n => n.Object == current.Name)) + "|" + editor.Armors.Count
+            : "";
+        if (key == shownDetails && key.Length > 0) return;
+        shownDetails = key;
         details.Children.Clear();
         if (Selected is not { } item)
         {
@@ -113,9 +142,14 @@ public sealed class ObjectsScreen : Grid
             return;
         }
         Preview.Visibility = Visibility.Visible;
+        // Its Scale and ColorTint on the open map, as the game draws it.
+        Preview.Renderer.Playback.Scale = item.Scale > 0 ? item.Scale : 1;
+        Preview.Renderer.Playback.Tint = item.Tint;
         editor.ShowModel(item);
         editor.Send("placement.template\t" + item.Name);  // what a right click on a map places
-        details.Children.Add(Ui.Header(item.Name));
+        details.Children.Add(Ui.Header(item.DisplayText.Length > 0 ? $"{item.Name}  —  {item.DisplayText}" : item.Name));
+        MapObjectPanel.Build(details, editor, item, Window.GetWindow(this));
+        details.Children.Add(Ui.Header("Definition"));
         string Dash(string text) => text.Length == 0 ? "—" : text;
         details.Children.Add(Ui.Field("Definition", Ui.Text(item.Definition)));
         if (item.Parent.Length > 0) details.Children.Add(Ui.Field("Copies", Ui.Text(item.Parent)));
@@ -127,14 +161,21 @@ public sealed class ObjectsScreen : Grid
         details.Children.Add(new TextBox { Text = Dash(item.KindOf), IsReadOnly = true, TextWrapping = TextWrapping.Wrap, BorderThickness = new Thickness(0) });
         details.Children.Add(Ui.Header("Source"));
         details.Children.Add(new TextBox { Text = $"{item.SourceFile}:{item.Line}", IsReadOnly = true, FontFamily = new FontFamily("Consolas"), BorderThickness = new Thickness(0) }.Id("objects.source"));
+        if (editor.CanEditMap) details.Children.Add(MapObjectPanel.FileView(editor));
     }
 
     public void Refresh(Changes changes)
     {
-        if (changes.HasFlag(Changes.Objects))
+        if ((changes & (Changes.Objects | Changes.Map | Changes.MapEdit)) != 0)
         {
             FillSides();
             FillTable();
+            ShowSelected();
+        }
+        if (changes.HasFlag(Changes.Editor))
+        {
+            note.Text = editor.MapEditor.Note;
+            note.Foreground = editor.MapEditor.NoteKind == "error" ? Ui.ErrorBrush : Ui.Secondary;
         }
         Preview.Refresh(changes);
     }

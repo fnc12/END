@@ -34,6 +34,10 @@ class Team;
 //                                  MultiplayerColor entries in file order; -1 = random (default)
 //   -testMapFrames <n>             with -headless: run n logic frames, then exit (default 300)
 //   -testMapSeed <n>               the game's random seed (default: the clock), for repeatable runs
+//   -testMapObject <template>      with -headless: also print what the game made of that object
+//                                  template (e.g. one a map's map.ini defines): "TEST_MAP object ..."
+//                                  with its cost, scale, color tint, how many are on the map and the
+//                                  objects whose command set builds it (GeneralsX @feature fnc12 28/11/2026)
 // A map with two or more start positions is started as a skirmish (the local player and the AI
 // opponents at start positions, the default starting cash); any other map as a single player
 // mission, like -file does. No intro, shell map or main menu is shown before it. In -headless mode
@@ -56,6 +60,7 @@ public:
 		Int color; // MultiplayerColor index, -1 random
 		Int frames;
 		Int seed; // 0: the clock
+		AsciiString reportObject; // -testMapObject
 	};
 
 	static Settings s_settings;

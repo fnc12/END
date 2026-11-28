@@ -3,6 +3,7 @@
 #include "agent_requests.h"
 #include "data_chunk.h"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -218,6 +219,86 @@ namespace end_editor::commands {
     // False for the placement tool and note.clear, which work with no map open.
     bool needsMap(const Edit& edit);
 
+    // The open map's own objects (its map.ini and map.str; MapLayer, map_layer.h), "mapobj.*".
+    struct CopyObject {  // "mapobj.copy\t<original>\t<new name>"
+        std::string original, name;
+    };
+    struct OverrideObject {  // "mapobj.override\t<name>": a game object, edited for this map
+        std::string name;
+    };
+    struct RemoveObject {  // "mapobj.delete\t<name>": a copy or the map's own object
+        std::string name;
+    };
+    struct RevertObject {  // "mapobj.revert\t<name>": a game object back to the game's
+        std::string name;
+    };
+    // "mapobj.set\t<name>\t<field>\t<value>", field: display_name, scale, build_cost, build_time,
+    // max_health, armor.
+    struct SetDisplayName {
+        std::string name, text;
+    };
+    struct SetScale {
+        std::string name;
+        float scale = 1;
+    };
+    struct SetBuildCost {
+        std::string name;
+        int cost = 0;
+    };
+    struct SetBuildTime {
+        std::string name;
+        float seconds = 0;
+    };
+    struct SetMaxHealth {
+        std::string name;
+        float health = 0;
+    };
+    struct SetArmor {
+        std::string name, armor;
+    };
+    struct SetTint {  // "mapobj.tint\t<name>\t<r>\t<g>\t<b>": color multipliers, 1 none
+        std::string name;
+        std::array<float, 3> tint{1, 1, 1};
+    };
+    struct SetWeaponDamage {  // "mapobj.damage\t<name>\t<PRIMARY|SECONDARY|TERTIARY>\t<damage>"
+        std::string name;
+        int slot = 0;
+        float damage = 0;
+    };
+    struct SetButton {  // "mapobj.button\t<name>\t<slot 1-18>[\t<button>]": no button empties it
+        std::string name;
+        int slot = 1;
+        std::string button;
+    };
+    struct SwapButtons {  // "mapobj.swap\t<name>\t<slot>\t<slot>"
+        std::string name;
+        int first = 1, second = 1;
+    };
+    struct CopyAbility {  // "mapobj.ability\t<name>\t<source object>\t<button>[\t<slot>]"
+        std::string name, source, button;
+        int slot = 0;  // 0: the first free one
+    };
+    struct AddBuildButton {  // "mapobj.build\t<building>\t<unit>[\t<slot>]"
+        std::string building, unit;
+        int slot = 0;
+    };
+    using LayerEdit = std::variant<CopyObject,
+                                   OverrideObject,
+                                   RemoveObject,
+                                   RevertObject,
+                                   SetDisplayName,
+                                   SetScale,
+                                   SetBuildCost,
+                                   SetBuildTime,
+                                   SetMaxHealth,
+                                   SetArmor,
+                                   SetTint,
+                                   SetWeaponDamage,
+                                   SetButton,
+                                   SwapButtons,
+                                   CopyAbility,
+                                   AddBuildButton>;
+
     using Command = std::variant<OpenGame,
                                  OpenModel,
                                  PlayAnimation,
@@ -228,7 +309,8 @@ namespace end_editor::commands {
                                  PlayMap,
                                  PlaySetting,
                                  AgentControl,
-                                 Edit>;
+                                 Edit,
+                                 LayerEdit>;
 
     // A command that cannot be read: the code send() returns ("error:missing_argument",
     // "error:bad_argument", "error:unknown_command") and, for the map editor's commands, the note

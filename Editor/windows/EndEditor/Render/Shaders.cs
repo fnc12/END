@@ -87,6 +87,7 @@ internal static class Shaders
             float4 row2 : INSTANCE2;
             float4 row3 : INSTANCE3;
             float4 color : COLOR;
+            float4 tint : COLOR1;  // the template's ColorTint (1 1 1: none)
         };
 
         struct ModelOut
@@ -95,6 +96,7 @@ internal static class Shaders
             float3 normal : NORMAL;
             float2 uv : TEXCOORD0;
             float4 color : COLOR;
+            float4 tint : COLOR1;
         };
 
         ModelOut modelVertex(ModelIn i)
@@ -105,6 +107,7 @@ internal static class Shaders
             o.normal = mul(float4(i.normal, 0.0), transform).xyz;
             o.uv = i.uv;
             o.color = i.color;
+            o.tint = i.tint;
             return o;
         }
 
@@ -124,6 +127,8 @@ internal static class Shaders
                 float light = abs(dot(normalize(i.normal), objectToLight.xyz));
                 color.rgb *= objectAmbient.rgb + objectDiffuse.rgb * light;
             }
+            // ColorTint multiplies the lit color, as the game's scene does.
+            color.rgb *= i.tint.rgb;
             return color;
         }
 
@@ -200,6 +205,7 @@ internal static class Shaders
             uint4 flags;  // x: textured, y: alpha test, z: lit, w: player color (1 by texture alpha, 2 tint)
             float4 houseColor;
             uint4 bones;  // x: the first bone matrix of the frame
+            float4 tint;  // the object's ColorTint (1 1 1: none)
         };
 
         StructuredBuffer<float4x4> pose : register(t1);  // column-major, as the core writes them
@@ -247,7 +253,7 @@ internal static class Shaders
             float light = 1.0;
             if (flags.z != 0)
                 light = 0.45 + 0.55 * abs(dot(normalize(i.normal), normalize(lightDirection.xyz)));
-            return float4(color.rgb * light, color.a);
+            return float4(color.rgb * light * tint.rgb, color.a);
         }
         """;
 }

@@ -58,6 +58,7 @@ public sealed class MapRenderer : IViewRenderer
     {
         public Matrix4x4 Transform;
         public Vector4 Color;
+        public Vector4 Tint;  // ColorTint of the object's template
     }
 
     private sealed record GpuMesh(ID3D11Buffer Vertices, ID3D11Buffer Indices, uint IndexCount);
@@ -143,6 +144,7 @@ public sealed class MapRenderer : IViewRenderer
             new InputElementDescription("INSTANCE", 2, Format.R32G32B32A32_Float, 32, 1, InputClassification.PerInstanceData, 1),
             new InputElementDescription("INSTANCE", 3, Format.R32G32B32A32_Float, 48, 1, InputClassification.PerInstanceData, 1),
             new InputElementDescription("COLOR", 0, Format.R32G32B32A32_Float, 64, 1, InputClassification.PerInstanceData, 1),
+            new InputElementDescription("COLOR", 1, Format.R32G32B32A32_Float, 80, 1, InputClassification.PerInstanceData, 1),
         ], modelCode.Span);
         pointLayout = device.CreateInputLayout([new InputElementDescription("POSITION", 0, Format.R32G32B32_Float, 0, 0)],
                                                waterCode.Span);
@@ -396,6 +398,10 @@ public sealed class MapRenderer : IViewRenderer
     private static Matrix4x4 Transform(MapObjectItem item) =>
         Matrix4x4.CreateRotationZ(item.Angle) * Matrix4x4.CreateTranslation(item.Position);
 
+    /// A model as drawn: its template's Scale about its origin, then turned and placed.
+    private static Matrix4x4 ModelTransform(MapObjectItem item) =>
+        Matrix4x4.CreateScale(item.Scale > 0 ? item.Scale : 1) * Transform(item);
+
     private static Vector4 PlayerColor(uint color) =>
         new(((color >> 16) & 0xFF) / 255f, ((color >> 8) & 0xFF) / 255f, (color & 0xFF) / 255f, 1);
 
@@ -426,11 +432,11 @@ public sealed class MapRenderer : IViewRenderer
             {
                 if (!options.ShowModels) continue;
                 if (!byModel.TryGetValue(item.ModelId, out var list)) byModel[item.ModelId] = list = [];
-                list.Add(new Instance { Transform = Transform(item), Color = PlayerColor(item.Color) });
+                list.Add(new Instance { Transform = ModelTransform(item), Color = PlayerColor(item.Color), Tint = new Vector4(item.Tint, 1) });
             }
             else if (options.ShowMarkers || (item.Kind == "model" && options.ShowModels))
             {
-                markers.Add(new Instance { Transform = Transform(item), Color = MarkerColor(item) });
+                markers.Add(new Instance { Transform = Transform(item), Color = MarkerColor(item), Tint = Vector4.One });
             }
         }
         foreach (var batch in batches) batch.Instances.Dispose();
@@ -468,8 +474,10 @@ public sealed class MapRenderer : IViewRenderer
         if (DrawsModel(item) && models.TryGetValue(item.ModelId, out var model))
         {
             // Thin models (signs, fences) stay clickable.
-            var pad = Vector3.Max(new Vector3(2) - (model.BoundsMax - model.BoundsMin) / 2, Vector3.Zero);
-            return (model.BoundsMin - pad, model.BoundsMax + pad);
+            var scale = item.Scale > 0 ? item.Scale : 1;
+            var (low, high) = (model.BoundsMin * scale, model.BoundsMax * scale);
+            var pad = Vector3.Max(new Vector3(2) - (high - low) / 2, Vector3.Zero);
+            return (low - pad, high + pad);
         }
         return (new Vector3(-5, -5, 0), new Vector3(5, 5, 13));
     }

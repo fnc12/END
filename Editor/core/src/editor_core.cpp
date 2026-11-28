@@ -347,6 +347,13 @@ namespace end_editor {
                                                    [this](const ListMaps&) {
                                                        this->relistMaps();
                                                        return true;
+                                                   },
+                                                   [this](const EditLayer& edit) {
+                                                       this->storage->transaction([&] {
+                                                           this->runEditLayer(edit.edit);
+                                                           return true;
+                                                       });
+                                                       return true;
                                                    }},
                                         job);
             if (ran) {
@@ -408,22 +415,40 @@ namespace end_editor {
                 this->setStatus("error", scan.error, gameDir, 0);
                 return true;
             }
-            ObjectRow row;  // one row for every object: its strings keep their buffers
+            std::vector<std::string> catalogWarnings;
+            this->catalog.read(this->files, catalogWarnings);
+            for (const auto& warning: catalogWarnings) {
+                this->storage->insert(WarningRow{0, warning});
+            }
             for (const auto& object: scan.objects) {
-                row.name = object.name;
-                row.definition = object.definition;
-                row.parent = object.parent;
-                row.side = object.side;
-                row.kindOf = object.kindOf;
-                row.buildable = object.buildable;
-                row.editorSorting = object.editorSorting;
-                row.displayName = object.displayName;
-                row.model = object.model;
-                row.muzzleFlashes = object.muzzleFlashes;
-                row.hiddenSubObjects = object.hiddenSubObjects;
-                row.sourceFile = object.sourceFile;
-                row.line = object.line;
-                this->storage->insert(row);
+                const auto* text = this->catalog.strings.find(object.displayName);
+                this->storage->insert(this->objectRow(object, "", text ? std::string_view(*text) : std::string_view()));
+            }
+            this->storage->remove_all<CommandSetSlotRow>();
+            for (const auto& [name, set]: this->catalog.commandSets) {
+                for (std::size_t slot = 0; slot < commandSetSlots; ++slot) {
+                    if (!set.slots[slot].empty()) {
+                        this->storage->insert(CommandSetSlotRow{0, name, int(slot + 1), set.slots[slot], "game"});
+                    }
+                }
+            }
+            this->storage->remove_all<CommandButtonRow>();
+            for (const auto& [name, button]: this->catalog.buttons) {
+                const auto* text = this->catalog.strings.find(button.textLabel);
+                this->storage->insert(CommandButtonRow{0,
+                                                       name,
+                                                       button.command,
+                                                       button.object,
+                                                       button.weaponSlot,
+                                                       button.specialPower,
+                                                       button.textLabel,
+                                                       text ? *text : std::string(),
+                                                       button.buttonImage,
+                                                       "game"});
+            }
+            this->storage->remove_all<ArmorRow>();
+            for (const auto& armor: this->catalog.armors) {
+                this->storage->insert(ArmorRow{0, armor});
             }
             this->listMaps();
             this->roadTypes.clear();
@@ -479,6 +504,15 @@ namespace end_editor {
                 this->objectsByName.emplace(this->objectInfos[i].name, i);
             }
         }
+        this->layer.setGame(MapLayer::Game{&this->files,
+                                           &this->catalog,
+                                           [this](std::string_view name) {
+                                               return this->findGameObject(name);
+                                           },
+                                           &this->objectInfos});
+        this->publishedLayerObjects.clear();
+        this->publishedLayerSets.clear();
+        this->publishedLayerButtons.clear();
     }
 
     void EditorCore::runOpenModel(const commands::OpenModel& command) {
@@ -602,6 +636,13 @@ namespace end_editor {
         this->document.reset();
         this->tileColors.clear();
         this->publishEditor();
+        if (!this->layer.objects().empty() || !this->publishedLayerObjects.empty() ||
+            !this->publishedLayerSets.empty()) {
+            this->layer.clear();
+            this->publishLayer("");
+        } else {
+            this->layer.clear();
+        }
     }
 
     void EditorCore::listMaps() {
@@ -668,8 +709,10 @@ namespace end_editor {
     }
 
     const ObjectInfo* EditorCore::findObject(const std::string& templateName) const {
-        const auto found = this->objectsByName.find(std::string_view(templateName));
-        return found == this->objectsByName.end() ? nullptr : &this->objectInfos[found->second];
+        if (const auto* info = this->layer.effective(templateName)) {
+            return info;
+        }
+        return this->findGameObject(templateName);
     }
 
     void EditorCore::runOpenMap(const std::string& path) {
@@ -732,6 +775,8 @@ namespace end_editor {
             opened.teams = mapTeams(map);
             opened.scene = std::move(scene);
             this->document = std::make_unique<MapDocument>(std::move(map));
+            // Its own objects first: the placed ones may be of them.
+            this->loadMapLayer(path);
             this->opening = std::move(opened);
             return true;
         });
@@ -832,6 +877,7 @@ namespace end_editor {
             const auto& map = this->document->map();
             this->tileColors = std::move(scene.tileColors);
             this->writeMapLinks();
+            this->publishLayer("");
             this->editor.open(this->document.get(),
                               std::move(opened.teams),
                               opened.players.empty() ? std::string() : opened.players.front().team,
@@ -1039,6 +1085,13 @@ namespace end_editor {
         row.owner = placed.owner;
         row.color = int(placed.color);
         row.start = placed.start;
+        if (const auto* info = this->findObject(placed.templateName)) {
+            row.scale = info->scale.value_or(1);
+            const auto tint = info->tint.value_or(std::array<float, 3>{1, 1, 1});
+            row.tintR = tint[0];
+            row.tintG = tint[1];
+            row.tintB = tint[2];
+        }
         if (!placed.model.empty()) {
             // One map_models row per distinct model and hidden parts, in first-use order.
             auto [it, added] =
@@ -1091,7 +1144,7 @@ namespace end_editor {
         this->storage->update_all(set(c(&MapRow::objectRevision) = ++this->revision,
                                       c(&MapRow::undoCount) = int(this->document->undoCount()),
                                       c(&MapRow::redoCount) = int(this->document->redoCount()),
-                                      c(&MapRow::edited) = this->document->edited(),
+                                      c(&MapRow::edited) = this->document->edited() || this->layer.edited(),
                                       c(&MapRow::lastObject) = this->document->lastChangedId(),
                                       c(&MapRow::editMessage) = message,
                                       c(&MapRow::modelCount) = int(this->mapModelIds.size()),
@@ -1216,7 +1269,8 @@ namespace end_editor {
         if (!file) {
             previewError = "error: saved, but cannot write the preview " + preview.string();
         }
-        return "";
+        // The map's own objects: map.ini and map.str next to it.
+        return this->writeLayerFiles(target);
     }
 
     void EditorCore::runSaveMap(const SaveMapTo& save) {
@@ -1249,6 +1303,8 @@ namespace end_editor {
         this->storage->transaction([&] {
             if (message.empty()) {
                 this->document->markSaved();
+                this->layer.markSaved();
+                this->publishLayer("");
                 this->storage->update_all(set(c(&MapRow::saveConflict) = "", c(&MapRow::savedPath) = path),
                                           where(c(&MapRow::id) == 1));
                 message = previewError.empty() ? "Saved " + path : previewError;

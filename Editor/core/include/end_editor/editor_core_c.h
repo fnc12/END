@@ -68,6 +68,17 @@
  *   "selection.height\t<z>", "selection.angle\t<degrees>",
  *   "selection.property\t<key>\t<bool|int|real|string|unicode>\t<value>", "selection.unset\t<key>",
  *   "waypoint.link"
+ *   The open map's own objects (its map.ini + map.str, written next to the map on save; README
+ *   "Map objects"): "mapobj.copy\t<original>\t<new name>" (a new object of this map),
+ *   "mapobj.override\t<name>" (a game object, edited for this map), "mapobj.delete\t<name>",
+ *   "mapobj.revert\t<name>", "mapobj.set\t<name>\t<display_name|scale|build_cost|build_time|
+ *   max_health|armor>\t<value>", "mapobj.tint\t<name>\t<r>\t<g>\t<b>" (ColorTint multipliers),
+ *   "mapobj.damage\t<name>\t<PRIMARY|SECONDARY|TERTIARY>\t<damage>" (a map copy of the weapon),
+ *   "mapobj.button\t<name>\t<slot 1-18>[\t<button>]", "mapobj.swap\t<name>\t<slot>\t<slot>",
+ *   "mapobj.ability\t<name>\t<source object>\t<button>[\t<slot>]" (the button and what it needs:
+ *   its weapon, the modules of its special power), "mapobj.build\t<building>\t<unit>[\t<slot>]";
+ *   tables objects (layer, display_text, the edited fields), layer, layer_weapons, layer_notes,
+ *   command_sets, command_buttons, armors; status.objects_revision grows when they change
  *   The agent server (README "Agent server"): "agent.start[\t<port>]" (127.0.0.1, 47800 by default, 0 a
  *   free port), "agent.stop"; error:agent_listen when the port cannot be had, error:agent_command
  *   when the agent itself sends one of them

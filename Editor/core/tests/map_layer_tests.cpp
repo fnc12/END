@@ -1,0 +1,477 @@
+// The map's own objects (map.ini, map.str): the lossless INI text, the string file, and the whole
+// flow a user goes through with the mouse (copy a hero, change it, give it another unit's ability,
+// make it buildable in a barracks, save, open again) through the C ABI, read from the store like a
+// client. The game data is made up here, in the style of the game's INI files.
+#include "end_editor/editor_core_c.h"
+#include "ini_text.h"
+#include "map_strings.h"
+#include "storage.h"
+#include "test_big_writer.h"
+#include "test_map_writer.h"
+
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include <fstream>
+#include <iterator>
+
+using namespace end_editor;
+using namespace end_editor_tests;
+using Catch::Approx;
+
+namespace {
+    std::string readFile(const std::filesystem::path& path) {
+        std::ifstream file(path, std::ios::binary);
+        return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+    }
+
+    bool contains(const std::string& text, const std::string& part) {
+        return text.find(part) != std::string::npos;
+    }
+
+    constexpr const char* objectsIni = R"(Object TestHero
+  Draw = W3DModelDraw ModuleTag_01
+    DefaultConditionState
+      Model = THero
+    End
+  End
+  DisplayName = OBJECT:TestHero
+  Side = America
+  EditorSorting = INFANTRY
+  BuildCost = 1500
+  BuildTime = 20.0
+  CommandSet = TestHeroCommandSet
+  ButtonImage = SAHero
+  KindOf = SELECTABLE INFANTRY HERO
+  WeaponSet
+    Conditions = None
+    Weapon = PRIMARY TestRifle
+    Weapon = SECONDARY TestKnife
+    AutoChooseSources = SECONDARY NONE
+  End
+  ArmorSet
+    Conditions = None
+    Armor = HumanArmor
+  End
+  Body = ActiveBody ModuleTag_02
+    MaxHealth = 200.0
+    InitialHealth = 200.0
+  End
+  Behavior = SpecialAbility ModuleTag_08
+    SpecialPowerTemplate = SpecialAbilityTestCharge
+  End
+End
+
+Object TestSniper
+  Draw = W3DModelDraw ModuleTag_01
+    DefaultConditionState
+      Model = TSniper
+    End
+  End
+  Side = GLA
+  CommandSet = TestSniperCommandSet
+  WeaponSet
+    Conditions = None
+    Weapon = PRIMARY TestSniperRifle
+    Weapon = SECONDARY TestPilotRifle
+    AutoChooseSources = SECONDARY NONE
+  End
+  Body = ActiveBody ModuleTag_02
+    MaxHealth = 120.0
+  End
+End
+
+Object TestBarracks
+  Side = America
+  KindOf = STRUCTURE
+  CommandSet = TestBarracksCommandSet
+End
+)";
+
+    constexpr const char* buttonsIni = R"(CommandButton Command_ConstructTestHero
+  Command = UNIT_BUILD
+  Object = TestHero
+  TextLabel = CONTROLBAR:ConstructTestHero
+  ButtonImage = SAHero
+  ButtonBorderType = BUILD
+End
+CommandButton Command_TestSnipe
+  Command = FIRE_WEAPON
+  WeaponSlot = SECONDARY
+  Options = NEED_TARGET_ENEMY_OBJECT
+  TextLabel = CONTROLBAR:Snipe
+End
+CommandButton Command_TestKnife
+  Command = FIRE_WEAPON
+  WeaponSlot = SECONDARY
+End
+CommandButton Command_TestCharge
+  Command = SPECIAL_POWER
+  SpecialPower = SpecialAbilityTestCharge
+End
+CommandButton Command_Stop
+  Command = STOP
+End
+CommandButton Command_Sell
+  Command = SELL
+End
+)";
+
+    constexpr const char* setsIni = R"(CommandSet TestHeroCommandSet
+  1 = Command_TestKnife
+  2 = Command_TestCharge
+  14 = Command_Stop
+End
+CommandSet TestSniperCommandSet
+  1 = Command_TestSnipe
+  14 = Command_Stop
+End
+CommandSet TestBarracksCommandSet
+  1 = Command_ConstructTestHero
+  14 = Command_Sell
+End
+)";
+
+    constexpr const char* weaponsIni = R"(Weapon TestRifle
+  PrimaryDamage = 125.0   ; per shot
+  AttackRange = 200.0
+End
+Weapon TestKnife
+  PrimaryDamage = 50.0
+End
+Weapon TestSniperRifle
+  PrimaryDamage = 60.0
+End
+Weapon TestPilotRifle
+  PrimaryDamage = 1.0
+  DamageType = KILL_PILOT
+End
+)";
+
+    // A game with the hero, the sniper and the barracks above and the test map, the core opened on it.
+    class LayerFlow {
+      public:
+        explicit LayerFlow(const std::string& name) {
+            this->folder = makeTempFolder(name);
+            this->saved = makeTempFolder(name + "-saved");
+            writeBig(this->folder / "MapsZH.big", {{"Maps\\Test Map\\Test Map.map", refPack(testMap())}});
+            writeBig(this->folder / "INIZH.big",
+                     {{"Data\\INI\\Object\\Test.ini", objectsIni},
+                      {"Data\\INI\\Default\\Object.ini",
+                       "Object DefaultThingTemplate\n  BuildCost = 0\n  BuildTime = 1\n  Scale = 1.0\nEnd\n"},
+                      {"Data\\INI\\CommandButton.ini", buttonsIni},
+                      {"Data\\INI\\CommandSet.ini", setsIni},
+                      {"Data\\INI\\Weapon.ini", weaponsIni},
+                      {"Data\\INI\\Armor.ini", "Armor HumanArmor\nEnd\nArmor TankArmor\nEnd\n"}});
+            this->dbPath = (this->folder / "store.sqlite").string();
+            REQUIRE(end_editor_initialize(this->dbPath.c_str()));
+            this->reader.emplace(makeStorage(this->dbPath));
+            this->send("game.open\t" + this->folder.string());
+            this->send("map.open\tmaps/test map/test map.map");
+            REQUIRE(this->reader->get<MapRow>(1).state == "ready");
+        }
+        ~LayerFlow() {
+            end_editor_shutdown();
+        }
+
+        void send(const std::string& command) {
+            const std::string result = end_editor_send(command.c_str());
+            INFO(command);
+            REQUIRE(result.empty());
+            this->run();
+            INFO(this->reader->get<MapEditorRow>(1).note);
+            REQUIRE(this->reader->get<MapEditorRow>(1).noteKind != "error");
+        }
+        // A command the editor refuses when it runs: its note.
+        std::string refusedNote(const std::string& command) {
+            end_editor_send(command.c_str());
+            this->run();
+            const auto editor = this->reader->get<MapEditorRow>(1);
+            return editor.noteKind == "error" ? editor.note : std::string();
+        }
+        void run() {
+            while (end_editor_pending_work() > 0) {
+                end_editor_update();
+            }
+        }
+        std::optional<ObjectRow> object(const std::string& name) {
+            using namespace sqlite_orm;
+            auto rows = this->reader->get_all<ObjectRow>(where(c(&ObjectRow::name) == name));
+            if (rows.empty()) {
+                return std::nullopt;
+            }
+            REQUIRE(rows.size() == 1);
+            return rows.front();
+        }
+        std::string slot(const std::string& set, int slot) {
+            using namespace sqlite_orm;
+            for (auto&& button: this->reader->select(
+                     &CommandSetSlotRow::button,
+                     where(c(&CommandSetSlotRow::setName) == set && c(&CommandSetSlotRow::slot) == slot))) {
+                return button;
+            }
+            return "";
+        }
+        LayerRow layer() {
+            return this->reader->get<LayerRow>(1);
+        }
+
+        std::filesystem::path folder, saved;
+        std::string dbPath;
+        std::optional<Storage> reader;
+    };
+}
+
+TEST_CASE("INI text renders back byte for byte and edits change only their lines") {
+    const std::string text = "; map objects\r\n"
+                             "Object TestHero\r\n"
+                             "  BuildCost = 1500   ; was 1000\r\n"
+                             "  Body = ActiveBody ModuleTag_02\r\n"
+                             "    MaxHealth = 200.0\r\n"
+                             "  end\r\n"
+                             "END\r\n"
+                             "\r\n"
+                             "Weather\r\n"
+                             "  SnowEnabled = yes\r\n"
+                             "End";  // no line end at the end
+    auto document = ini::Document::parse(text);
+    CHECK(document.render() == text);
+    const auto hero = document.findBlock("Object", "TestHero");
+    REQUIRE(hero);
+    CHECK(document.lines()[*hero].depth == 0);
+    CHECK(document.lines()[4].depth == 2);  // MaxHealth inside the Body module
+    CHECK(document.blockEnd(*hero) == 6);
+    document.setField(*hero, "BuildCost", "3000");
+    CHECK(document.lines()[2].text == "  BuildCost = 3000   ; was 1000");  // its comment kept
+    document.setField(*hero, "Scale", "2.0");
+    CHECK(document.lines()[6].text == "  Scale = 2.0");  // before the object's End
+    CHECK(document.lines()[6].end == ini::LineEnd::crlf);  // the file's line end
+    const auto weather = document.findBlock("Weather", "");
+    REQUIRE(weather);
+    const auto rendered = document.render();
+    CHECK(rendered.substr(rendered.size() - 22) == "SnowEnabled = yes\r\nEnd");
+
+    SECTION("a block without its End and an End without a block") {
+        const auto broken = ini::Document::parse("Object A\n  Side = X\nObject B\nEnd\nEnd\n");
+        CHECK(broken.render() == "Object A\n  Side = X\nObject B\nEnd\nEnd\n");
+        CHECK(broken.lines()[2].stray);  // B starts while A is open
+        CHECK(broken.lines()[2].depth == 0);
+        CHECK(broken.lines()[4].stray);  // the last End closes nothing
+    }
+    SECTION("\"Key = = value\" is read like the game reads it") {
+        const auto document = ini::Document::parse("Object A\n  CommandSet = = ASet\nEnd\n");
+        CHECK(document.value(1) == "ASet");
+    }
+}
+
+TEST_CASE("map.str renders back byte for byte") {
+    const std::string text =
+        "// strings\nMAP:Hero\n\"Red \\\"Hero\\\"\"\nEND\n\nOBJECT:Long\n\"first\n second\"\nEND\n";
+    auto strings = MapStrings::parse(text);
+    CHECK(strings.render() == text);
+    REQUIRE(strings.find("map:hero"));  // labels without case, like the game
+    CHECK(*strings.find("MAP:Hero") == "Red \"Hero\"");
+    CHECK(*strings.find("OBJECT:Long") == "first  second");  // a line end is a space
+    strings.set("MAP:Hero", "Blue");
+    strings.set("MAP:New", "Line\nTwo");
+    CHECK(strings.render() == "// strings\nMAP:Hero\n\"Blue\"\nEND\n\nOBJECT:Long\n\"first\n "
+                              "second\"\nEND\n\nMAP:New\n\"Line\\nTwo\"\nEND\n");
+    CHECK(MapStrings::parse(strings.render()).render() == strings.render());
+}
+
+TEST_CASE("Flow: a hero copied for one map, changed, with another unit's ability, built in a barracks") {
+    LayerFlow flow("end-editor-layer-flow");
+    // No map.ini yet: the game's objects only.
+    CHECK(flow.layer().objectCount == 0);
+    CHECK(flow.object("TestHero")->layer.empty());
+    CHECK(flow.slot("TestBarracksCommandSet", 1) == "Command_ConstructTestHero");
+
+    flow.send("mapobj.copy\tTestHero\tTestHeroRed");
+    auto red = flow.object("TestHeroRed");
+    REQUIRE(red);
+    CHECK(red->layer == "copy");
+    CHECK(red->parent == "TestHero");
+    CHECK(red->model == "THero");  // it looks like its original
+    CHECK(red->buildCost == 1500);
+    CHECK(flow.layer().edited);
+    CHECK(flow.reader->get<MapRow>(1).edited);  // the map has unsaved changes
+
+    flow.send("mapobj.set\tTestHeroRed\tscale\t2");
+    flow.send("mapobj.tint\tTestHeroRed\t1\t0.3\t0.3");
+    flow.send("mapobj.set\tTestHeroRed\tbuild_cost\t3000");
+    flow.send("mapobj.set\tTestHeroRed\tdisplay_name\tRed Hero");
+    flow.send("mapobj.set\tTestHeroRed\tmax_health\t400");
+    flow.send("mapobj.set\tTestHeroRed\tarmor\tTankArmor");
+    flow.send("mapobj.damage\tTestHeroRed\tPRIMARY\t250");
+    flow.send("mapobj.damage\tTestHeroRed\tSECONDARY\t100");
+    flow.send("mapobj.ability\tTestHeroRed\tTestSniper\tCommand_TestSnipe");
+    flow.send("mapobj.build\tTestBarracks\tTestHeroRed");
+
+    red = flow.object("TestHeroRed");
+    CHECK(red->scale == Approx(2));
+    CHECK(red->tintG == Approx(0.3));
+    CHECK(red->buildCost == 3000);
+    CHECK(red->displayText == "Red Hero");
+    CHECK(red->maxHealth == Approx(400));
+    CHECK(red->armor == "TankArmor");
+    CHECK(red->commandSet == "TestHeroRedCommandSet");  // its own, the original keeps its set
+    CHECK(flow.slot("TestHeroCommandSet", 3).empty());
+    CHECK(flow.slot("TestHeroRedCommandSet", 1) == "Command_TestKnife");
+    CHECK(flow.slot("TestHeroRedCommandSet", 3) == "Command_TestSnipe_TERTIARY");  // the first free slot
+    CHECK(flow.slot("TestBarracksCommandSet", 2) == "Command_ConstructTestHeroRed");
+    CHECK(flow.object("TestBarracks")->layer == "override");  // its command set is the map's
+    CHECK(flow.object("TestHero")->layer.empty());  // the original is untouched
+    CHECK(flow.object("TestHero")->buildCost == 1500);
+    {
+        using namespace sqlite_orm;
+        const auto weapons = flow.reader->get_all<LayerWeaponRow>(where(c(&LayerWeaponRow::object) == "TestHeroRed"),
+                                                                  order_by(&LayerWeaponRow::id));
+        REQUIRE(weapons.size() == 3);
+        CHECK(weapons[0].weapon == "TestRifle_TestHeroRed");
+        CHECK(weapons[0].damage == Approx(250));
+        CHECK(weapons[0].mapWeapon);
+        CHECK(weapons[2].slot == "TERTIARY");
+        CHECK(weapons[2].weapon == "TestPilotRifle");  // the sniper's vehicle snipe, not copied
+        const auto snipe =
+            flow.reader->get_all<CommandButtonRow>(where(c(&CommandButtonRow::name) == "Command_TestSnipe_TERTIARY"));
+        REQUIRE(snipe.size() == 1);
+        CHECK(snipe[0].weaponSlot == "TERTIARY");
+        CHECK(snipe[0].layer == "map");
+    }
+    CHECK(flow.layer().errorCount == 0);
+
+    // What the game reads: blocks before what needs them, the reskin before every Object block.
+    const auto ini = flow.layer().iniText;
+
+    INFO(ini);
+    const auto weapon = ini.find("Weapon TestRifle_TestHeroRed"),
+               reskin = ini.find("ObjectReskin TestHeroRed TestHero"), object = ini.find("Object TestHeroRed"),
+               button = ini.find("CommandButton Command_ConstructTestHeroRed"),
+               set = ini.find("CommandSet TestBarracksCommandSet");
+    REQUIRE(weapon != std::string::npos);
+    REQUIRE(reskin != std::string::npos);
+    CHECK(weapon < reskin);
+    CHECK(reskin < object);
+    CHECK(object < button);
+    CHECK(button < set);
+    CHECK(contains(ini, "  Scale = 2.0\n"));
+    CHECK(contains(ini, "  ColorTint = R:1.0 G:0.3 B:0.3\n"));
+    CHECK(contains(ini, "  BuildCost = 3000\n"));
+    CHECK(contains(ini, "  DisplayName = MAP:TestHeroRed\n"));
+    CHECK(contains(ini,
+                   "  ReplaceModule ModuleTag_02\n    Body = ActiveBody ModuleTag_02_Map\n      MaxHealth = 400.0\n"));
+    CHECK(contains(ini, "    Weapon = PRIMARY TestRifle_TestHeroRed\n"));
+    CHECK(contains(ini, "    Weapon = TERTIARY TestPilotRifle\n"));
+    CHECK(contains(ini, "    AutoChooseSources = TERTIARY NONE\n"));
+    CHECK(contains(ini, "  PrimaryDamage = 250.0   ; per shot\n"));  // the copy keeps the comment
+    CHECK(contains(ini,
+                   "CommandSet TestBarracksCommandSet\n  2 = Command_ConstructTestHeroRed\nEnd\n"));  // only the change
+    CHECK(contains(flow.layer().stringsText, "MAP:TestHeroRed\n\"Red Hero\"\nEND\n"));
+
+    // Placed on the map: drawn scaled and tinted.
+    flow.send("map.place\tTestHeroRed\t20\t20\t0\tteamPlyrRed");
+    const auto placed = flow.reader->get<MapRow>(1).lastObject;
+    const auto row = flow.reader->get<MapObjectRow>(placed);
+    CHECK(row.templateName == "TestHeroRed");
+    CHECK(row.scale == Approx(2));
+    CHECK(row.tintB == Approx(0.3));
+
+    // Saved: map.ini and map.str next to the map; opened again, the same layer.
+    const auto mapFile = flow.saved / "Red" / "Red.map";
+    flow.send("map.save\t" + mapFile.string());
+    CHECK(readFile(flow.saved / "Red" / "map.ini") == ini);
+    CHECK(contains(readFile(flow.saved / "Red" / "map.str"), "\"Red Hero\""));
+    CHECK_FALSE(flow.layer().edited);
+    flow.send("map.open\t" + mapFile.string());
+    CHECK(flow.layer().iniText == ini);
+    CHECK(flow.object("TestHeroRed")->buildCost == 3000);
+    CHECK(flow.object("TestHeroRed")->layer == "copy");
+
+    // Another map: the copy is gone, the game's objects are back.
+    flow.send("map.open\tmaps/test map/test map.map");
+    CHECK_FALSE(flow.object("TestHeroRed"));
+    CHECK(flow.object("TestBarracks")->layer.empty());
+    CHECK(flow.slot("TestBarracksCommandSet", 2).empty());
+}
+
+TEST_CASE("Flow: delete a copy, revert a game object, refusals") {
+    LayerFlow flow("end-editor-layer-delete");
+    flow.send("mapobj.copy\tTestHero\tTestHeroRed");
+    flow.send("mapobj.set\tTestHeroRed\tdisplay_name\tRed Hero");
+    flow.send("mapobj.damage\tTestHeroRed\tPRIMARY\t250");
+    flow.send("mapobj.build\tTestBarracks\tTestHeroRed");
+    flow.send("map.place\tTestHeroRed\t20\t20\t0\tteamPlyrRed");
+    const auto placed = flow.reader->get<MapRow>(1).lastObject;
+
+    CHECK(contains(flow.refusedNote("mapobj.delete\tTestHeroRed"), "1 objects on the map are TestHeroRed"));
+    flow.send("map.delete\t" + std::to_string(placed));
+    flow.send("mapobj.delete\tTestHeroRed");
+    // Everything made for it went with it.
+    CHECK(flow.layer().iniText.empty());
+    CHECK(flow.layer().stringsText.empty());
+    CHECK_FALSE(flow.object("TestHeroRed"));
+    CHECK(flow.object("TestBarracks")->layer.empty());
+
+    flow.send("mapobj.override\tTestSniper");
+    flow.send("mapobj.set\tTestSniper\tbuild_time\t5");
+    CHECK(flow.object("TestSniper")->layer == "override");
+    CHECK(flow.object("TestSniper")->buildTime == Approx(5));
+    CHECK(flow.layer().iniText == "Object TestSniper\n  BuildTime = 5.0\nEnd\n");
+    flow.send("mapobj.revert\tTestSniper");
+    CHECK(flow.object("TestSniper")->layer.empty());
+    CHECK(flow.layer().iniText.empty());
+
+    CHECK(contains(flow.refusedNote("mapobj.copy\tTestHero\tTestSniper"), "already"));
+    CHECK(contains(flow.refusedNote("mapobj.copy\tTestHero\tBad Name"), "letters"));
+    CHECK(contains(flow.refusedNote("mapobj.copy\tNoSuchThing\tX"), "No object"));
+    CHECK(contains(flow.refusedNote("mapobj.set\tTestHero\tarmor\tPaperArmor"), "No Armor"));
+    CHECK(contains(flow.refusedNote("mapobj.delete\tTestHero"), "not an object of this map"));
+    CHECK(std::string(end_editor_send("mapobj.button\tTestHero\t19\tCommand_Stop")) == "error:bad_argument");
+    CHECK(std::string(end_editor_send("mapobj.set\tTestHero\tscale\t-1")) == "error:bad_argument");
+    CHECK(std::string(end_editor_send("mapobj.damage\tTestHero\tFOURTH\t1")) == "error:bad_argument");
+    flow.run();
+
+    // A game set can change a slot but not empty one the game fills: the object gets a set of its own.
+    flow.send("mapobj.button\tTestBarracks\t1\t");
+    CHECK(flow.object("TestBarracks")->commandSet == "TestBarracksCommandSet_Map");
+    CHECK(flow.slot("TestBarracksCommandSet_Map", 1).empty());
+    CHECK(flow.slot("TestBarracksCommandSet_Map", 14) == "Command_Sell");
+    CHECK(flow.slot("TestBarracksCommandSet", 1) == "Command_ConstructTestHero");
+    flow.send("mapobj.swap\tTestBarracks\t1\t14");
+    CHECK(flow.slot("TestBarracksCommandSet_Map", 1) == "Command_Sell");
+}
+
+TEST_CASE("Notes: what the game would refuse in a map.ini") {
+    LayerFlow flow("end-editor-layer-notes");
+    const auto mapFolder = flow.saved / "Noted";
+    std::filesystem::create_directories(mapFolder);
+    flow.send("map.save\t" + (mapFolder / "Noted.map").string());
+    std::ofstream(mapFolder / "map.ini", std::ios::binary)
+        << "Object TestHero\n  Body = ActiveBody ModuleTag_09\n  End\nEnd\n"
+           "ObjectReskin Ghost NoSuchObject\nEnd\n"
+           "CommandSet TestHeroCommandSet\n  16 = Command_Stop\n  5 = Command_Nothing\nEnd\n"
+           "Wether\nEnd\n"
+           "End\n";
+    flow.send("map.open\t" + (mapFolder / "Noted.map").string());
+    std::vector<std::string> notes;
+    for (const auto& note: flow.reader->get_all<LayerNoteRow>()) {
+        notes.push_back(note.level + ": " + note.text);
+    }
+    const auto has = [&](const std::string& part) {
+        return std::any_of(notes.begin(), notes.end(), [&](const std::string& note) {
+            return contains(note, part);
+        });
+    };
+    INFO(notes.size());
+    CHECK(has("error: TestHero: the module on line 2 is not inside AddModule"));
+    CHECK(has("error: ObjectReskin Ghost (line 5): there is no object NoSuchObject"));
+    CHECK(has("no CommandButton Command_Nothing"));
+    CHECK(has("warning: TestHero: slot 16 (Command_Stop) is not shown"));
+    CHECK(has("\"Wether\" is not a block the game knows"));
+    CHECK(has("End without a block"));
+    CHECK(flow.layer().errorCount >= 5);
+    // Opened and saved unchanged, the file is as it was.
+    const auto before = readFile(mapFolder / "map.ini");
+    flow.send("map.save\t" + (mapFolder / "Noted.map").string());
+    CHECK(readFile(mapFolder / "map.ini") == before);
+}

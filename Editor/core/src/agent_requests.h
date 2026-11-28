@@ -42,6 +42,7 @@ namespace end_editor::agent {
     };
     struct GetSelection {};  // GET /map/selection
     struct GetPlayers {};  // GET /map/players
+    struct GetLayer {};  // GET /map/layer: the map's own objects, its map.ini and map.str, notes
     struct GetMaps {  // GET /maps[?search=<text>]
         std::string search;
     };
@@ -56,6 +57,7 @@ namespace end_editor::agent {
                                  GetMapObject,
                                  GetSelection,
                                  GetPlayers,
+                                 GetLayer,
                                  GetMaps,
                                  GetTemplates>;
 
