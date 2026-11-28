@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Headless test of the map features for map makers (macOS): ColorTint in a map.ini and the oil
+# derrick income script actions with their on-screen display.
+#
+# Usage:
+#   ./scripts/qa/maps/run-map-scripting-tests-macos.sh [GeneralsXZH.app]
+#
+# Builds two test maps in a throwaway profile's user Maps folder from a stock map of the game's
+# MapsZH.big (Tournament Desert; nothing from the game is written into the repository) with
+# add_map_scripts.py: the scripts of oil-income-tint/scripts.json and its map.ini, and a baseline
+# with the Setup script only. Each is run with
+#   run.sh -headless -testMap <map> -testMapFrames 2430 -testMapSeed 1
+# and the TEST_MAP lines are checked:
+#   - ColorTint: the stock TechOilDerrick overridden by map.ini and the reskin HormuzOilDerrick
+#     carry their tints (color_tint lines);
+#   - income: player0 owns two derricks (200 every 12 s; the reskin counts as a TechOilDerrick)
+#     and a black market (20 every 2 s). In the test map the derricks pay 250 percent from 31 s
+#     and 300 * 250 percent from 63 s, the black market 50 from 63 s. Over 2430 frames (81 s) that
+#     is 2 * (2 * 200 + 3 * 500 + 750) + 15 * 20 + 16 * 20 + 9 * 50 = 6370 earned, against
+#     2 * 6 * 200 + 40 * 20 = 3200 without the actions;
+#   - display: the income display of TechOilDerrick shows 750 (200 in the baseline).
+# Logs: logs/map-scripting/. Exit code: number of failed checks.
+#
+# Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and
+# ~/GeneralsX/Generals), PLAY_TIMEOUT seconds per run (default 300).
+set -uo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+APP="${1:-${HOME}/GeneralsX/Apps/GeneralsXZH.app}"
+TIMEOUT_SECONDS="${PLAY_TIMEOUT:-300}"
+FRAMES=${FRAMES:-2430}
+TOOL="${PROJECT_ROOT}/scripts/qa/maps/add_map_scripts.py"
+TEST_DIR="${PROJECT_ROOT}/scripts/qa/maps/oil-income-tint"
+LOG_DIR="${PROJECT_ROOT}/logs/map-scripting"
+
+ZH_DATA="$(cd "${CNC_GENERALS_ZH_PATH:-${HOME}/GeneralsX/GeneralsZH}" && pwd -P)" || { echo "Zero Hour data not found" >&2; exit 100; }
+GEN_DATA="$(cd "${CNC_GENERALS_PATH:-${HOME}/GeneralsX/Generals}" && pwd -P)" || { echo "Generals data not found" >&2; exit 100; }
+[[ -x "${APP}/Contents/MacOS/run.sh" ]] || { echo "not a GeneralsXZH app: ${APP}" >&2; exit 100; }
+
+PROFILE="$(mktemp -d)"
+trap 'rm -rf "${PROFILE}"' EXIT
+USER_MAPS="${PROFILE}/Library/Application Support/GeneralsX/GeneralsZH/Maps"
+mkdir -p "${USER_MAPS}" "${LOG_DIR}"
+rm -f "${LOG_DIR}"/*.log
+
+python3 -I "${TOOL}" --extract "${ZH_DATA}/MapsZH.big" 'Maps\Tournament Desert\Tournament Desert.map' "${PROFILE}/stock.map" \
+    || { echo "could not read Tournament Desert from MapsZH.big" >&2; exit 100; }
+python3 -I -c 'import json, sys; json.dump([s for s in json.load(open(sys.argv[1])) if s["name"] == "Setup"], open(sys.argv[2], "w"))' \
+    "${TEST_DIR}/scripts.json" "${PROFILE}/baseline.json"
+
+make_map() {  # name, scripts json
+    mkdir -p "${USER_MAPS}/$1"
+    python3 -I "${TOOL}" "${PROFILE}/stock.map" "${USER_MAPS}/$1/$1.map" "$2" || exit 100
+    cp "${TEST_DIR}/map.ini" "${USER_MAPS}/$1/map.ini"
+}
+make_map OilIncomeTest "${TEST_DIR}/scripts.json"
+make_map OilIncomeBaseline "${PROFILE}/baseline.json"
+
+play() {  # map name -> log
+    local log="${LOG_DIR}/$1.log"
+    ( cd "${APP}/Contents/MacOS" && \
+      CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
+      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -testMap "$1" -testMapFrames "${FRAMES}" -testMapSeed 1 ) \
+      > "${log}" 2>&1
+    echo "exit $?" >> "${log}"
+}
+
+fail=0
+check() {  # description, log, extended regex that one TEST_MAP line must match
+    if grep -a -E -q "$3" "$2"; then
+        echo "PASS  $1"
+    else
+        echo "FAIL  $1 (no line matching: $3)"
+        fail=$((fail + 1))
+    fi
+}
+
+for map in OilIncomeTest OilIncomeBaseline; do
+    play "${map}"
+    log="${LOG_DIR}/${map}.log"
+    grep -a "^TEST_MAP" "${log}" | sed "s/^/  ${map}: /"
+    check "${map}: the map ran" "${log}" "^TEST_MAP ok frames=${FRAMES} "
+    check "${map}: ColorTint of the overridden TechOilDerrick" "${log}" \
+        "^TEST_MAP color_tint object=TechOilDerrick drawables=[1-9][0-9]* R=1\.000 G=0\.400 B=0\.400$"
+    check "${map}: ColorTint of the reskin HormuzOilDerrick" "${log}" \
+        "^TEST_MAP color_tint object=HormuzOilDerrick drawables=1 R=0\.300 G=0\.300 B=1\.000$"
+done
+
+check "income actions: player0 earned 6370" "${LOG_DIR}/OilIncomeTest.log" "^TEST_MAP player index=[0-9]+ name='player0' money=[0-9]+ earned=6370$"
+check "income display: 750" "${LOG_DIR}/OilIncomeTest.log" "^TEST_MAP oil_income_display type='TechOilDerrick' text='Oil income:' income=750$"
+check "baseline: player0 earned 3200" "${LOG_DIR}/OilIncomeBaseline.log" "^TEST_MAP player index=[0-9]+ name='player0' money=[0-9]+ earned=3200$"
+check "baseline display: 200" "${LOG_DIR}/OilIncomeBaseline.log" "^TEST_MAP oil_income_display type='TechOilDerrick' text='Oil income:' income=200$"
+
+echo "failed checks: ${fail}"
+exit "${fail}"

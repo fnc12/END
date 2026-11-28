@@ -31,7 +31,10 @@
 #include "Common/PlayerTemplate.h"
 #include "Common/RandomValue.h"
 #include "Common/Team.h"
+#include "Common/ThingTemplate.h"
+#include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
+#include "GameClient/InGameUI.h"
 #include "GameClient/MapUtil.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
@@ -267,6 +270,51 @@ void TestMap::startQueued()
 	s_settings.map.clear();
 }
 
+#if RTS_ZEROHOUR
+static void printIncomeDisplay(const AsciiString& objectType, const UnicodeString& text, Int income, void * /*userData*/)
+{
+	AsciiString label;
+	label.translate(text);
+	fprintf(stderr, "TEST_MAP oil_income_display type='%s' text='%s' income=%d\n", objectType.str(), label.str(), income);
+}
+#endif
+
+// GeneralsX @feature fnc12 28/11/2026 -headless: the state a test map's scripts and map.ini can be
+// checked by, printed before the result line: each player's money (and the money its score counts
+// as earned), the ColorTint of the drawables (one line per tinted object type) and, in Zero Hour,
+// the oil derrick income displays.
+static void printHeadlessDetails()
+{
+	for (Int i = 0; ThePlayerList && i < ThePlayerList->getPlayerCount(); ++i)
+	{
+		Player *player = ThePlayerList->getNthPlayer(i);
+		fprintf(stderr, "TEST_MAP player index=%d name='%s' money=%u earned=%d\n", i,
+			TheNameKeyGenerator->keyToName(player->getPlayerNameKey()).str(), player->getMoney()->countMoney(),
+			player->getScoreKeeper()->getTotalMoneyEarned());
+	}
+
+	// By object type: the number of drawables and the tint (the drawables' template's).
+	std::map<AsciiString, std::pair<Int, RGBColor> > tintedDrawables;
+	for (Drawable *draw = TheGameClient->firstDrawable(); draw; draw = draw->getNextDrawable())
+	{
+		if (const RGBColor *tint = draw->getTemplate()->getColorTint())
+		{
+			std::pair<Int, RGBColor>& entry = tintedDrawables[draw->getTemplate()->getName()];
+			++entry.first;
+			entry.second = *tint;
+		}
+	}
+	for (std::map<AsciiString, std::pair<Int, RGBColor> >::const_iterator it = tintedDrawables.begin(); it != tintedDrawables.end(); ++it)
+	{
+		fprintf(stderr, "TEST_MAP color_tint object=%s drawables=%d R=%.3f G=%.3f B=%.3f\n", it->first.str(), it->second.first,
+			it->second.second.red, it->second.second.green, it->second.second.blue);
+	}
+
+#if RTS_ZEROHOUR
+	TheInGameUI->forEachIncomeDisplay(printIncomeDisplay, nullptr);
+#endif
+}
+
 Int TestMap::runHeadless()
 {
 	if (!start(TRUE))
@@ -305,6 +353,7 @@ Int TestMap::runHeadless()
 		if (localPlayer && obj->getControllingPlayer() == localPlayer)
 			++localObjects;
 	}
+	printHeadlessDetails();
 	const Bool skirmish = TheGameLogic->getGameMode() == GAME_SKIRMISH;
 	const PlayerTemplate *pt = localPlayer ? localPlayer->getPlayerTemplate() : nullptr;
 	// A mission may have no objects at all (a cinematic); a skirmish gives the local player its start.
