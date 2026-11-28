@@ -1,0 +1,207 @@
+// The core's own thread. Every call of the core's C ABI runs on one serial queue: the core is not
+// thread safe, and its work (a map written into the store a slice per update, a model read from
+// the archives, the first one with animations indexing every animation file) must not stop the
+// UI. The store is read there too, with a connection of its own, and only what changed goes to
+// the main thread (EditorModel.apply).
+import Foundation
+
+/// What a read of the store found changed since the read before (nil: unchanged).
+struct StoreChanges {
+    struct GameData {
+        var objects: [ObjectItem], warnings: [String], maps: [MapListItem], roadTypes: [RoadTypeItem]
+        var factions: [FactionItem], playerColors: [PlayerColorItem]
+    }
+    /// Another map row revision: another map (or none), loading, ready or failed.
+    struct OpenedMap {
+        var state: String, message: String, progress: Double, modelCount: Int
+        var scene: MapScene, warnings: [String], edit: MapEditState, players: [MapPlayer]
+    }
+    struct MapObjects { var objects: [MapObjectItem], links: [MapLink], revision: Int64 }
+    /// Models loaded since the read before, with their new textures.
+    struct MapModels { var count: Int, loaded: Int, textures: [String: PreviewTexture], models: [MapModelData] }
+    struct Editor { var state: MapEditorState, gesture: MapGesture, selection: [Int64]?, saveConflict: String }
+    /// The preview's model row; `preview` and `animations` when they changed.
+    struct Model { var name: String, state: String, message: String, preview: PreviewModel?, animations: [String]? }
+
+    var status: CoreStatus?
+    var game: GameData?
+    var maps: [MapListItem]?  // only the list changed
+    var mapPath = ""  // the map row's path: what the map changes below belong to
+    var map: OpenedMap?
+    var mapProgress: (progress: Double, message: String)?  // while it loads, without a new revision
+    var mapEdit: MapEditState?
+    var mapObjects: MapObjects?
+    var mapModels: MapModels?
+    var editor: Editor?
+    var play: PlayState?
+    var model: Model?
+
+    var isEmpty: Bool {
+        status == nil && game == nil && maps == nil && map == nil && mapProgress == nil && mapEdit == nil
+            && mapObjects == nil && mapModels == nil && editor == nil && play == nil && model == nil
+    }
+}
+
+final class CoreQueue: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "studio.fnc.end-editor.core", qos: .userInitiated)
+    /// Called on the queue with each read's changes (EditorModel hops to the main thread).
+    private let publish: (StoreChanges) -> Void
+    // Everything below is used on the queue only.
+    private let reader: StoreReader
+    private var continuing = false  // an update of queued work is queued
+    private var lastRead: UInt64 = 0
+    private var status = CoreStatus()
+    private var mapRevision: Int64 = -1, mapModelRevision: Int64 = -1
+    private var lastMapTexture: Int64 = 0, lastMapModel: Int64 = 0
+    private var mapEdit = MapEditState()
+    private var mapProgress = -1.0, mapProgressMessage = ""
+    private var editorRevision: Int64 = -1, selectionRevision: Int64 = -1
+    private var playRevision: Int64 = -1
+    private var modelRevision: Int64 = -1
+    private var geometryRequested = false
+    private var preview = PreviewModel()
+
+    /// Store reads while work is queued: at most one per this many nanoseconds (each slice of
+    /// loading is not worth a UI update of its own).
+    private static let readInterval: UInt64 = 100_000_000
+
+    init(reader: StoreReader, publish: @escaping (StoreChanges) -> Void) {
+        self.reader = reader
+        self.publish = publish
+    }
+
+    /// Sends a command; `done` gets end_editor_send's result on the main thread, after the store read
+    /// that follows the command's work (so what it changed is already in the model).
+    func send(_ command: String, done: (@MainActor (String) -> Void)? = nil) {
+        queue.async { [self] in
+            let result = String(cString: end_editor_send(command))
+            if result.isEmpty && command.hasPrefix("model.open\t") { geometryRequested = true }
+            if !result.isEmpty { NSLog("END Editor: \(command.split(separator: "\t").first ?? ""): \(result)") }
+            tick(forceRead: true)
+            if let done { DispatchQueue.main.async { done(result) } }
+        }
+    }
+
+    /// The client's tick (every 100 ms): the core's update and a store read, unless queued work
+    /// already runs update after update.
+    func poll() {
+        queue.async { [self] in
+            if !continuing { tick(forceRead: false) }
+        }
+    }
+
+    private func tick(forceRead: Bool) {
+        end_editor_update()
+        let more = end_editor_pending_work() > 0
+        let now = DispatchTime.now().uptimeNanoseconds
+        if forceRead || !more || now &- lastRead >= Self.readInterval {
+            lastRead = now
+            let changes = read()
+            if !changes.isEmpty { publish(changes) }
+        }
+        // Queued work goes on at once; commands sent meanwhile are queued between its updates.
+        if more && !continuing {
+            continuing = true
+            queue.async { [self] in
+                continuing = false
+                tick(forceRead: false)
+            }
+        }
+    }
+
+    private func read() -> StoreChanges {
+        var changes = StoreChanges()
+        if let fresh = reader.status() {
+            if fresh.revision == status.revision && fresh.mapListRevision != status.mapListRevision {
+                status = fresh
+                changes.status = fresh
+                changes.maps = reader.maps()  // only the list changed (a map saved into the user Maps folder)
+            } else if fresh.revision != status.revision {
+                status = fresh
+                changes.status = fresh
+                if fresh.state == "ready" || fresh.state == "error" {
+                    changes.game = .init(objects: reader.objects(), warnings: reader.warnings(), maps: reader.maps(),
+                                         roadTypes: reader.roadTypes(), factions: reader.factions(),
+                                         playerColors: reader.playerColors())
+                    preview = PreviewModel()
+                }
+            }
+        }
+        readMap(&changes)
+        if let (state, gesture) = reader.mapEditor(), state.revision != editorRevision {
+            editorRevision = state.revision
+            var selection: [Int64]?
+            if state.selectionRevision != selectionRevision {
+                selectionRevision = state.selectionRevision
+                selection = reader.mapSelection()
+            }
+            changes.editor = .init(state: state, gesture: gesture, selection: selection, saveConflict: reader.saveConflict())
+        }
+        if let fresh = reader.play(), fresh.revision != playRevision {
+            playRevision = fresh.revision
+            changes.play = fresh
+        }
+        if let header = reader.modelHeader(), header.revision != modelRevision {
+            modelRevision = header.revision
+            var model = StoreChanges.Model(name: header.name, state: header.state, message: header.message,
+                                           preview: nil, animations: nil)
+            if header.state == "ready" {
+                // Same model, new animation: keep the geometry. model.open brings new parts;
+                // model.animation only a new pose.
+                let geometryChanged = geometryRequested || preview.parts.isEmpty
+                geometryRequested = false
+                preview = reader.previewModel(withGeometry: geometryChanged, keepingGeometryOf: preview)
+                model.preview = preview
+                if geometryChanged { model.animations = reader.animationNames() }
+            } else if header.state == "error" || header.state == "idle" {
+                preview = PreviewModel()
+                model.preview = preview
+                model.animations = []
+            }
+            changes.model = model
+        }
+        return changes
+    }
+
+    /// A new map (its scene once ready), the progress while it loads, edits, more of its models.
+    private func readMap(_ changes: inout StoreChanges) {
+        guard let header = reader.mapHeader() else { return }
+        changes.mapPath = header.path
+        if header.revision != mapRevision {
+            mapRevision = header.revision
+            mapModelRevision = -1
+            lastMapTexture = 0
+            lastMapModel = 0
+            mapEdit = header.edit
+            mapProgress = header.progress
+            mapProgressMessage = header.message
+            let ready = header.state == "ready"
+            var scene = ready ? reader.mapScene() : MapScene()
+            scene.objectsRevision = header.edit.objectRevision
+            changes.map = .init(state: header.state, message: header.message, progress: header.progress,
+                                modelCount: header.modelCount, scene: scene, warnings: ready ? reader.mapWarnings() : [],
+                                edit: header.edit, players: ready ? reader.mapPlayers() : [])
+        } else if header.state == "loading" && (header.progress != mapProgress || header.message != mapProgressMessage) {
+            mapProgress = header.progress
+            mapProgressMessage = header.message
+            changes.mapProgress = (header.progress, header.message)
+        }
+        if header.edit != mapEdit {
+            let objectsChanged = header.edit.objectRevision != mapEdit.objectRevision
+            mapEdit = header.edit
+            changes.mapEdit = header.edit
+            if objectsChanged && header.state == "ready" {
+                changes.mapObjects = .init(objects: reader.mapObjects(), links: reader.mapLinks(),
+                                           revision: header.edit.objectRevision)
+            }
+        }
+        if header.state == "ready" && header.modelRevision != mapModelRevision {
+            mapModelRevision = header.modelRevision
+            let (last, textures) = reader.mapModelTextures(after: lastMapTexture)
+            lastMapTexture = last
+            let fresh = reader.mapModels(after: lastMapModel)
+            if let id = fresh.last?.id { lastMapModel = id }
+            changes.mapModels = .init(count: header.modelCount, loaded: header.modelsLoaded, textures: textures, models: fresh)
+        }
+    }
+}

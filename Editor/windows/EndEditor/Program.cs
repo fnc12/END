@@ -14,6 +14,9 @@ public static class Program
     public static int Main(string[] args)
     {
         if (Snapshot.RunIfRequested(args) is { } snapshot) return snapshot;
+        // The core's thread reads a map's blobs (tens of MB of large arrays): no blocking full
+        // collections that would stop the UI thread too, only background ones.
+        System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
         var check = UICheck.Parse(args);
         // A failure in a view is reported, not a crash that loses the user's edits (the core keeps them).

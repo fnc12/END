@@ -97,6 +97,58 @@ public sealed class Gpu
         return view;
     }
 
+    /// Texture(image) that any thread can make: the mipmaps are filtered here (2×2 averages) and the
+    /// texture is made with every level as its initial data, without the device context (which only
+    /// the UI thread uses). The device itself is free threaded (made without SingleThreaded).
+    public unsafe ID3D11ShaderResourceView? TextureOffThread(TextureData image)
+    {
+        if (image.Width <= 0 || image.Height <= 0 || image.Rgba.Length < image.Width * image.Height * 4) return null;
+        var levels = new List<(byte[] Pixels, int Width, int Height)> { (image.Rgba, image.Width, image.Height) };
+        while (levels[^1].Width > 1 || levels[^1].Height > 1)
+        {
+            var (above, w, h) = levels[^1];
+            int width = Math.Max(w / 2, 1), height = Math.Max(h / 2, 1);
+            var pixels = new byte[width * height * 4];
+            for (int y = 0; y < height; ++y)
+            {
+                int y0 = Math.Min(y * 2, h - 1), y1 = Math.Min(y * 2 + 1, h - 1);
+                for (int x = 0; x < width; ++x)
+                {
+                    int x0 = Math.Min(x * 2, w - 1), x1 = Math.Min(x * 2 + 1, w - 1);
+                    for (int c = 0; c < 4; ++c)
+                    {
+                        pixels[(y * width + x) * 4 + c] = (byte)((above[(y0 * w + x0) * 4 + c] + above[(y0 * w + x1) * 4 + c] +
+                                                                  above[(y1 * w + x0) * 4 + c] + above[(y1 * w + x1) * 4 + c] + 2) / 4);
+                    }
+                }
+            }
+            levels.Add((pixels, width, height));
+        }
+        var description = new Texture2DDescription
+        {
+            Width = (uint)image.Width,
+            Height = (uint)image.Height,
+            MipLevels = (uint)levels.Count,
+            ArraySize = 1,
+            Format = Format.R8G8B8A8_UNorm,
+            SampleDescription = new SampleDescription(1, 0),
+            Usage = ResourceUsage.Immutable,
+            BindFlags = BindFlags.ShaderResource,
+        };
+        var handles = levels.Select(level => GCHandle.Alloc(level.Pixels, GCHandleType.Pinned)).ToArray();
+        try
+        {
+            var data = levels.Select((level, i) => new SubresourceData(handles[i].AddrOfPinnedObject(), (uint)level.Width * 4))
+                .ToArray();
+            using var texture = Device.CreateTexture2D(description, data);
+            return Device.CreateShaderResourceView(texture);
+        }
+        finally
+        {
+            foreach (var handle in handles) handle.Free();
+        }
+    }
+
     public static ReadOnlyMemory<byte> Compile(string source, string entry, string profile)
     {
         var result = Compiler.Compile(source, entry, "end-editor.hlsl", profile, out var blob, out var errors);

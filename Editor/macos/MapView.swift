@@ -771,6 +771,101 @@ final class MapRenderer: NSObject, MTKViewDelegate {
     }
 
     var loadedModelCount: Int { models.count + failedModels.count }
+    /// The map whose terrain the view draws (present(_:) uploads it first).
+    var shownSceneKey: String { sceneKey }
+
+    // MARK: Uploads off the main thread (the window's map view)
+
+    /// A big map's terrain, atlas and model textures took 100 ms and more on the main thread: the
+    /// window's view has them made on this queue instead (an MTLDevice makes buffers and textures
+    /// on any thread) and takes them on the main thread when they are ready. One serial queue: a
+    /// map's models come after its terrain. Snapshots keep using show(_:) and add(models:).
+    private let uploadQueue = DispatchQueue(label: "studio.fnc.end-editor.map-uploads", qos: .userInitiated)
+    private var uploadKey = ""  // the map asked for last
+    private var pendingScene: MapScene?  // its newest store data while it uploads
+    private var uploadingModels: Set<Int64> = []
+    private var uploadingTextures: Set<String> = []
+    private var uploadedTextures: [String: MTLTexture] = [:]  // the upload queue's own
+
+    private struct UploadedScene {
+        let atlas: MTLTexture?, waterTexture: MTLTexture?, terrain: [GPUMesh], water: [GPUMesh]
+    }
+
+    /// show(_:) without stopping the main thread: a new map is drawn once its terrain is uploaded.
+    func present(_ newScene: MapScene) {
+        if newScene.key == sceneKey && uploadKey == sceneKey {
+            show(newScene)  // the same map: new objects, no upload
+            return
+        }
+        if newScene.key == uploadKey {
+            pendingScene = newScene
+            return
+        }
+        uploadKey = newScene.key
+        pendingScene = newScene
+        uploadingModels = []
+        uploadingTextures = []
+        let key = newScene.key
+        uploadQueue.async { [self] in
+            uploadedTextures = [:]
+            let atlas = newScene.atlas.flatMap(texture)
+            let waterTexture = newScene.waterTexture.flatMap(texture)
+            generateMipmaps([atlas, waterTexture].compactMap { $0 })
+            let uploaded = UploadedScene(atlas: atlas, waterTexture: waterTexture,
+                                         terrain: newScene.terrain.compactMap { mesh($0.vertices, $0.indices) },
+                                         water: newScene.water.compactMap { mesh($0.vertices, $0.indices) })
+            DispatchQueue.main.async { [self] in
+                guard uploadKey == key, let scene = pendingScene else { return }
+                pendingScene = nil
+                sceneKey = key
+                self.scene = scene
+                self.atlas = uploaded.atlas
+                self.waterTexture = uploaded.waterTexture
+                terrain = uploaded.terrain
+                water = uploaded.water
+                models = [:]
+                failedModels = []
+                modelTextures = [:]
+                batchesDirty = true
+                state.frame(scene)
+            }
+        }
+    }
+
+    /// add(models:) without stopping the main thread.
+    func present(models newModels: [MapModelData], textures: [String: PreviewTexture]) {
+        let fresh = newModels.filter { !uploadingModels.contains($0.id) }
+        guard !fresh.isEmpty else { return }
+        uploadingModels.formUnion(fresh.map(\.id))
+        let freshTextures = textures.filter { !uploadingTextures.contains($0.key) }
+        uploadingTextures.formUnion(freshTextures.keys)
+        let key = uploadKey
+        uploadQueue.async { [self] in
+            var made: [String: MTLTexture] = [:]
+            for (name, image) in freshTextures {
+                if let uploaded = texture(image) { made[name] = uploaded }
+            }
+            generateMipmaps(Array(made.values))
+            uploadedTextures.merge(made) { old, _ in old }
+            let gpuModels = fresh.map { model -> (Int64, GPUModel?) in
+                let parts = model.parts.compactMap { part -> GPUPart? in
+                    guard let gpu = mesh(part.vertices, part.indices) else { return nil }
+                    return GPUPart(mesh: gpu, texture: uploadedTextures[part.texture], blend: part.blend,
+                                   houseColor: part.houseColor)
+                }
+                let ready = model.ready && !parts.isEmpty
+                return (model.id, ready ? GPUModel(parts: parts, boundsMin: model.boundsMin, boundsMax: model.boundsMax) : nil)
+            }
+            DispatchQueue.main.async { [self] in
+                guard uploadKey == key, sceneKey == key else { return }
+                modelTextures.merge(made) { old, _ in old }
+                for (id, model) in gpuModels {
+                    if let model { models[id] = model } else { failedModels.insert(id) }
+                }
+                batchesDirty = true
+            }
+        }
+    }
 
     // MARK: Instances
 
@@ -1263,10 +1358,38 @@ final class MapMTKView: MTKView {
     private var downPoint: NSPoint?
     private var lastPoint: NSPoint?
     private var dragged = false
+    /// The core has run this press (its answer came): the store's gesture is this press's. Until
+    /// then a drag keeps its camera movement and a release waits.
+    private var pressRun = false
+    private var pressSerial = 0
+    private var heldMoves: [SIMD2<Float>] = []
+
+    /// The gesture is the core's answer to the press: a pan or a turn waits for it, then takes the
+    /// moves one by one, as they came (the camera clamps its tilt at each). "move": the renderer
+    /// draws the selection where the store says.
+    private func moveCamera() {
+        guard let state else { return }
+        for delta in heldMoves {
+            switch editor?.mapGesture.kind {
+            case "pan": state.pan(dx: delta.x, dy: delta.y, viewHeight: Float(bounds.height))
+            case "orbit": state.rotate(dx: delta.x, dy: delta.y)
+            default: break
+            }
+        }
+        heldMoves.removeAll()
+    }
+    private var heldRelease: (() -> Void)?
     private let band = CAShapeLayer()
     private var tracking: NSTrackingArea?
 
     override var acceptsFirstResponder: Bool { true }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        // Mouse moves reach the view as the first responder too, not only through its tracking
+        // area (whose idea of where the pointer is can lag after a layout change).
+        window?.acceptsMouseMovedEvents = true
+    }
 
     /// A point of the view with the origin top left, as MapViewState takes it.
     private func viewPoint(_ point: NSPoint) -> CGPoint { CGPoint(x: point.x, y: bounds.height - point.y) }
@@ -1306,7 +1429,9 @@ final class MapMTKView: MTKView {
     }
 
     override func mouseMoved(with event: NSEvent) {
-        editor?.cursorGround = ground(event)  // where ⌘V pastes
+        // Where ⌘V pastes; nil while the pointer is over another view.
+        let inside = bounds.contains(convert(event.locationInWindow, from: nil))
+        editor?.cursorGround = inside ? ground(event) : nil
     }
 
     override func mouseExited(with event: NSEvent) {
@@ -1322,7 +1447,24 @@ final class MapMTKView: MTKView {
         downPoint = convert(event.locationInWindow, from: nil)
         lastPoint = downPoint
         dragged = false
-        editor?.send("map.press\t" + groundArgument(event) + "\t" + Self.modifiers(event) + "\t" + hitsArgument(event))
+        if let release = heldRelease {  // the press before is still not answered: it ends first
+            heldRelease = nil
+            release()
+        }
+        pressRun = false
+        pressSerial += 1
+        let serial = pressSerial
+        heldMoves.removeAll()
+        editor?.send("map.press\t" + groundArgument(event) + "\t" + Self.modifiers(event) + "\t" + hitsArgument(event)) {
+            [weak self] _ in
+            guard let self, serial == self.pressSerial else { return }
+            self.pressRun = true
+            self.moveCamera()
+            if let release = self.heldRelease {
+                self.heldRelease = nil
+                release()
+            }
+        }
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -1337,25 +1479,28 @@ final class MapMTKView: MTKView {
             guard dragged else { return }
         }
         editor.send("map.drag\t" + groundArgument(event))
-        switch editor.mapGesture.kind {
-        case "pan": state.pan(dx: dx, dy: dy, viewHeight: Float(bounds.height))
-        case "orbit": state.rotate(dx: dx, dy: dy)
-        case "band": showBand(from: downPoint, to: point)
-        default: break  // "move": the renderer draws the selection where the store says
-        }
+        heldMoves.append(SIMD2(dx, dy))
+        guard pressRun else { return }
+        moveCamera()
+        if editor.mapGesture.kind == "band" { showBand(from: downPoint, to: point) }
     }
 
     override func mouseUp(with event: NSEvent) {
         defer { downPoint = nil; lastPoint = nil; band.removeFromSuperlayer() }
-        guard let editor, downPoint != nil else { return }
-        var inside = ""
-        if editor.mapGesture.kind == "band", let renderer, let downPoint {
-            let point = convert(event.locationInWindow, from: nil)
-            let a = viewPoint(downPoint), b = viewPoint(point)
-            let rect = CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
-            inside = renderer.objects(in: rect, size: bounds.size).map(String.init).joined(separator: ",")
+        guard let editor, let downPoint else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        // A rubber band needs the press's gesture: before the core ran the press, the release waits.
+        let release = { [weak self, weak editor] in
+            guard let self, let editor else { return }
+            var inside = ""
+            if editor.mapGesture.kind == "band", let renderer = self.renderer {
+                let a = self.viewPoint(downPoint), b = self.viewPoint(point)
+                let rect = CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+                inside = renderer.objects(in: rect, size: self.bounds.size).map(String.init).joined(separator: ",")
+            }
+            editor.send("map.release\t" + inside)
         }
-        editor.send("map.release\t" + inside)
+        if pressRun { release() } else { heldRelease = release }
     }
 
     private func showBand(from a: NSPoint, to b: NSPoint) {
@@ -1458,8 +1603,26 @@ struct MapMetalView: NSViewRepresentable {
     }
 
     private func update(_ renderer: MapRenderer) {
-        renderer.show(scene)
-        if renderer.loadedModelCount < models.count { renderer.add(models: models, textures: textures) }
+        renderer.present(scene)
+        renderer.present(models: models, textures: textures)
+    }
+}
+
+/// The map being opened: its name, how far it is and what the core is writing. The UI stays usable
+/// meanwhile (the core works on its own queue): another map can be chosen, the newest one wins.
+struct MapLoading: View {
+    @Environment(EditorModel.self) private var editor
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Text("Opening \(editor.mapLoadingName)…").font(.headline)
+            ProgressView(value: min(max(editor.mapProgress, 0), 1))
+                .frame(width: 260)
+                .accessibilityIdentifier("map.progress")
+            Text(editor.mapMessage).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .padding(14)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
@@ -1474,7 +1637,7 @@ struct MapScreen: View {
                 MapMetalView(scene: editor.mapScene, models: editor.mapModels, textures: editor.mapModelTextures,
                              editor: editor, state: state)
                 switch editor.mapState {
-                case "loading": ProgressView("Reading the map…").controlSize(.small)
+                case "loading": MapLoading()
                 case "error": Text(editor.mapMessage).foregroundStyle(.secondary).padding()
                 case "idle": Text("Choose a map").foregroundStyle(.secondary)
                 default: EmptyView()

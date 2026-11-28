@@ -28,7 +28,8 @@ public sealed class MapScreen : Grid
     public readonly MapView View;
     public readonly TextBox Search;
     public readonly ListBox List;
-    private readonly TextBlock overlay;
+    private readonly TextBlock overlay, loadingText;
+    private readonly ProgressBar loadingProgress;
     private readonly Border viewFrame;
     public readonly PlacementBar Bar;
     public readonly Inspector Inspector;
@@ -104,10 +105,20 @@ public sealed class MapScreen : Grid
         View = new MapView(editor);
         viewFrame = new Border { Child = View, Background = new SolidColorBrush(Color.FromRgb(31, 33, 38)) };
         stack.Children.Add(viewFrame);
+        // What takes the view's place: "Choose a map", an error, or the map being opened with its
+        // progress (the UI stays usable meanwhile: another map can be chosen, the newest one wins).
         overlay = Ui.Text("Choose a map", 13, Ui.Secondary);
         overlay.HorizontalAlignment = HorizontalAlignment.Center;
         overlay.Id("map.state");
-        stack.Children.Add(overlay);
+        loadingProgress = new ProgressBar { Width = 260, Height = 8, Minimum = 0, Maximum = 1, Margin = new Thickness(0, 8, 0, 6),
+                                            Visibility = Visibility.Collapsed }.Id("map.progress");
+        loadingText = Ui.Text("", 11, Ui.Secondary);
+        loadingText.HorizontalAlignment = HorizontalAlignment.Center;
+        var overlayPanel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        overlayPanel.Children.Add(overlay);
+        overlayPanel.Children.Add(loadingProgress);
+        overlayPanel.Children.Add(loadingText);
+        stack.Children.Add(overlayPanel);
         center.Children.Add(stack);
         Children.Add(center);
 
@@ -144,12 +155,17 @@ public sealed class MapScreen : Grid
             // takes the view's place while there is nothing to draw.
             overlay.Text = state switch
             {
-                "loading" => "Reading the map…",
+                "loading" => $"Opening {editor.MapLoadingName}…",
                 "error" => editor.MapMessage,
                 "idle" => "Choose a map",
                 _ => "",
             };
             overlay.Visibility = state == "ready" ? Visibility.Collapsed : Visibility.Visible;
+            var opening = state == "loading";
+            loadingProgress.Visibility = opening ? Visibility.Visible : Visibility.Collapsed;
+            loadingProgress.Value = Math.Clamp(editor.MapProgress, 0, 1);
+            loadingText.Text = opening ? editor.MapMessage : "";
+            loadingText.Visibility = loadingProgress.Visibility;
             viewFrame.Visibility = state == "ready" ? Visibility.Visible : Visibility.Hidden;
             var loading = editor.MapModelCount > 0 && editor.MapModelsLoaded < editor.MapModelCount;
             modelProgress.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;

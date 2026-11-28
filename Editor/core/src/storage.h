@@ -118,8 +118,11 @@ namespace end_editor {
         std::string path;
         std::string name;
         std::string state;  // "idle" | "loading" | "ready" | "error"
-        std::string message;
+        std::string message;  // while loading: what is being done ("Objects 1200 of 3623")
         std::int64_t revision = 0;
+        // How far the loading is, 0..1. It and the message change while loading without a new
+        // revision (the rest of the row is the same), so a client reads them on every tick.
+        double progress = 0;
         int width = 0;
         int height = 0;
         int border = 0;
@@ -442,6 +445,7 @@ namespace end_editor {
                                        make_column("state", &MapRow::state),
                                        make_column("message", &MapRow::message),
                                        make_column("revision", &MapRow::revision),
+                                       make_column("progress", &MapRow::progress),
                                        make_column("width", &MapRow::width),
                                        make_column("height", &MapRow::height),
                                        make_column("border", &MapRow::border),

@@ -85,8 +85,9 @@ public record struct PlayState(string App, string AppResolved, string Faction, i
         new("", "", "FactionAmerica", 1, "medium", 1, "Random", "idle", "", "", "", "", 0, 0, 0, -1);
 }
 
-public sealed record MapHeader(string Path, string Name, string State, string Message, long Revision, long ModelRevision,
-                               int ModelsLoaded, int ModelCount, MapEditState Edit);
+/// Progress: how far the loading is (0..1, with Message), read every tick while it loads.
+public sealed record MapHeader(string Path, string Name, string State, string Message, double Progress, long Revision,
+                               long ModelRevision, int ModelsLoaded, int ModelCount, MapEditState Edit);
 
 /// Everything of the open map but its models.
 public sealed class MapScene
@@ -278,10 +279,10 @@ public sealed class StoreReader : IDisposable
         MapHeader? result = null;
         Rows("""
              SELECT path, name, state, message, revision, model_revision, models_loaded, model_count,
-                    object_revision, undo_count, redo_count, edited, last_object, edit_message, saved_path
+                    object_revision, undo_count, redo_count, edited, last_object, edit_message, saved_path, progress
              FROM map WHERE id = 1
              """,
-             r => result = new MapHeader(Text(r, 0), Text(r, 1), Text(r, 2), Text(r, 3), r.GetInt64(4), r.GetInt64(5),
+             r => result = new MapHeader(Text(r, 0), Text(r, 1), Text(r, 2), Text(r, 3), r.GetDouble(15), r.GetInt64(4), r.GetInt64(5),
                                          r.GetInt32(6), r.GetInt32(7),
                                          new MapEditState(r.GetInt64(8), r.GetInt32(9), r.GetInt32(10), r.GetInt32(11) != 0,
                                                           r.GetInt64(12), Text(r, 13), Text(r, 14))));

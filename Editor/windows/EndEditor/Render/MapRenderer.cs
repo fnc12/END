@@ -246,6 +246,140 @@ public sealed class MapRenderer : IViewRenderer
 
     public int LoadedModelCount => models.Count + failedModels.Count;
 
+    // MARK: Uploads off the UI thread (the window's map view)
+
+    /// A big map's terrain, atlas and model textures took long on the UI thread: the window's view
+    /// has them made by one task after the other on the thread pool instead (the device is free
+    /// threaded) and takes them on the UI thread when they are ready; a map's models come after its
+    /// terrain. The snapshot keeps using Show and Add.
+    private Task uploads = Task.CompletedTask;
+    private readonly System.Windows.Threading.Dispatcher dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+    private string uploadKey = "";  // the map asked for last
+    private MapScene? pendingScene;  // its newest store data while it uploads
+    private readonly HashSet<long> uploadingModels = [];
+    private readonly HashSet<string> uploadingTextures = [];
+    private readonly Dictionary<string, ID3D11ShaderResourceView> uploadedTextures = [];  // the upload tasks' own
+
+    /// The map whose terrain the view draws (Present uploads it first).
+    public string ShownSceneKey => sceneKey;
+
+    /// One upload after the other; `work` returns what the UI thread does with its result.
+    private void Upload(Func<Action> work) =>
+        uploads = uploads.ContinueWith(_ =>
+        {
+            var install = work();
+            dispatcher.BeginInvoke(install);
+        }, TaskScheduler.Default);
+
+    /// Show without stopping the UI thread: a new map is drawn once its terrain is uploaded.
+    public void Present(MapScene newScene)
+    {
+        if (newScene.Key == sceneKey && uploadKey == sceneKey)
+        {
+            Show(newScene);  // the same map: new objects, no upload
+            return;
+        }
+        if (newScene.Key == uploadKey)
+        {
+            pendingScene = newScene;
+            return;
+        }
+        uploadKey = newScene.Key;
+        pendingScene = newScene;
+        uploadingModels.Clear();
+        uploadingTextures.Clear();
+        var key = newScene.Key;
+        Upload(() =>
+        {
+            uploadedTextures.Clear();
+            var newAtlas = newScene.Atlas is { } a ? gpu.TextureOffThread(a) : null;
+            var newWater = newScene.WaterTexture is { } w ? gpu.TextureOffThread(w) : null;
+            var newTerrain = newScene.Terrain.Select(m => Mesh(m.Vertices, m.Indices)).OfType<GpuMesh>().ToList();
+            var newWaterMeshes = newScene.Water.Select(m => Mesh(m.Vertices, m.Indices)).OfType<GpuMesh>().ToList();
+            return () =>
+            {
+                if (uploadKey != key || pendingScene is not { } scene)
+                {
+                    newAtlas?.Dispose();
+                    newWater?.Dispose();
+                    foreach (var mesh in newTerrain.Concat(newWaterMeshes)) Release(mesh);
+                    return;
+                }
+                pendingScene = null;
+                sceneKey = key;
+                Scene = scene;
+                atlas?.Dispose();
+                waterTexture?.Dispose();
+                atlas = newAtlas;
+                waterTexture = newWater;
+                foreach (var mesh in terrain.Concat(water)) Release(mesh);
+                terrain.Clear();
+                terrain.AddRange(newTerrain);
+                water.Clear();
+                water.AddRange(newWaterMeshes);
+                foreach (var model in models.Values)
+                    foreach (var part in model.Parts) Release(part.Mesh);
+                models.Clear();
+                failedModels.Clear();
+                foreach (var texture in modelTextures.Values) texture.Dispose();
+                modelTextures.Clear();
+                MarkDirty();
+                Camera.Frame(scene);
+            };
+        });
+    }
+
+    /// Add without stopping the UI thread.
+    public void Present(IEnumerable<MapModelData> newModels, Dictionary<string, TextureData> textures)
+    {
+        var fresh = newModels.Where(m => !uploadingModels.Contains(m.Id)).ToList();
+        if (fresh.Count == 0) return;
+        uploadingModels.UnionWith(fresh.Select(m => m.Id));
+        var freshTextures = textures.Where(t => uploadingTextures.Add(t.Key)).ToList();
+        var key = uploadKey;
+        Upload(() =>
+        {
+            var made = new Dictionary<string, ID3D11ShaderResourceView>();
+            foreach (var (name, image) in freshTextures)
+            {
+                if (gpu.TextureOffThread(image) is { } uploaded) made[name] = uploaded;
+            }
+            foreach (var (name, texture) in made) uploadedTextures.TryAdd(name, texture);
+            var gpuModels = fresh.Select(model =>
+            {
+                var parts = new List<GpuPart>();
+                foreach (var part in model.Parts)
+                {
+                    if (Mesh(part.Vertices, part.Indices) is { } mesh)
+                        parts.Add(new GpuPart(mesh, uploadedTextures.GetValueOrDefault(part.Texture), part.Blend, part.HouseColor));
+                }
+                return (model.Id, Model: model.Ready && parts.Count > 0 ? new GpuModel(parts, model.BoundsMin, model.BoundsMax) : null,
+                        Parts: parts);
+            }).ToList();
+            return () =>
+            {
+                if (uploadKey != key || sceneKey != key)
+                {
+                    foreach (var texture in made.Values) texture.Dispose();
+                    foreach (var (_, _, parts) in gpuModels)
+                        foreach (var part in parts) Release(part.Mesh);
+                    return;
+                }
+                foreach (var (name, texture) in made) modelTextures.TryAdd(name, texture);
+                foreach (var (id, model, parts) in gpuModels)
+                {
+                    if (model != null) models[id] = model;
+                    else
+                    {
+                        foreach (var part in parts) Release(part.Mesh);
+                        failedModels.Add(id);
+                    }
+                }
+                MarkDirty();
+            };
+        });
+    }
+
     // MARK: Instances
 
     /// The object as drawn: a selected object being dragged shows where it goes, at its height

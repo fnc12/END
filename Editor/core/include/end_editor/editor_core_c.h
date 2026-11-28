@@ -19,7 +19,8 @@
  *   model_bones, model_textures (RGBA8, rows top to bottom), model_animations
  *   maps    : the maps of the opened game (archives and loose Maps folders) and of the user maps
  *           folder (maps.user): path, name, source
- *   map     (one row, id = 1): the open map: path, name, state, message, revision, size, border,
+ *   map     (one row, id = 1): the open map: path, name, state, message, revision, progress (0..1
+ *           while it is "loading": it and the message change without a new revision), size, border,
  *           playable area, lighting, heights, object/model counts, model_revision (grows while
  *           the map's models load after it is "ready"), water color; editing: object_revision
  *           (grows when map_objects changes), undo_count, redo_count, edited, last_object (what
@@ -75,7 +76,13 @@
  * not of its type), error:unknown_template, error:unknown_road, error:unknown_faction,
  * error:no_user_maps; a refused edit also leaves its note in map_editor. Edits run in the next
  * end_editor_update(), all queued ones at once.
- * Work runs in end_editor_update(), which the client calls once per tick.
+ * Work runs in end_editor_update(), which the client calls once per tick. Long work is done a slice
+ * (about 40 ms, a few MB of the store) per update: map.open reads and builds the map in the first
+ * update and writes it into the store in the next ones (the map row "loading" with its progress
+ * until the last), then the map's models; a newer map.open or game.open drops a map being opened,
+ * and a model.open or model.animation sent meanwhile goes first. The core is not thread safe: a
+ * client calls all these functions from one thread of its own (both clients: a core thread, not
+ * the UI thread, so the UI never waits for the core).
  *
  * Text is UTF-8, paths too. Windows: the core is end_editor_core_c.dll (these functions, cdecl);
  * it opens files with narrow paths, so the host process runs with the UTF-8 code page (an app

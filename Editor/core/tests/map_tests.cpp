@@ -11,6 +11,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <fstream>
 #include <random>
 
@@ -306,12 +307,19 @@ TEST_CASE("EditorCore lists and opens maps") {
     CHECK(maps[1].name == "Test Map");
     CHECK(maps[1].source == "MapsZH.big");
     CHECK(reader.get<MapRow>(1).state == "idle");
+    // A map opens a slice per update (as many steps as fit in one on a fast machine): the updates
+    // until it is no longer "loading"; its models come after.
+    const auto opened = [&] {
+        for (int updates = 0; updates < 100 && reader.get<MapRow>(1).state == "loading"; ++updates) {
+            core.update();
+        }
+        return reader.get<MapRow>(1);
+    };
 
     CHECK(core.send("map.open") == "error:missing_argument");
     REQUIRE(core.send("map.open\t" + maps[1].path).empty());
     CHECK(reader.get<MapRow>(1).state == "loading");
-    core.update();
-    auto row = reader.get<MapRow>(1);
+    auto row = opened();
     REQUIRE(row.state == "ready");
     CHECK(row.name == "Test Map");
     CHECK(row.width == 5);
@@ -353,16 +361,92 @@ TEST_CASE("EditorCore lists and opens maps") {
 
     // The loose, uncompressed copy, and a file path.
     REQUIRE(core.send("map.open\t" + maps[0].path).empty());
-    core.update();
-    CHECK(reader.get<MapRow>(1).state == "ready");
+    CHECK(opened().state == "ready");
     REQUIRE(core.send("map.open\t" + (folder / "Maps" / "Loose" / "Loose.map").string()).empty());
-    core.update();
-    CHECK(reader.get<MapRow>(1).state == "ready");
+    CHECK(opened().state == "ready");
     CHECK(reader.get<MapRow>(1).name == "Loose");
     REQUIRE(core.send("map.open\tmaps/none/none.map").empty());
     core.update();
     CHECK(reader.get<MapRow>(1).state == "error");
     CHECK(reader.count<MapObjectRow>() == 0);
+}
+
+TEST_CASE("A map opens a slice per update: progress, a newer map.open drops it, the preview goes first") {
+    const auto folder = makeTempFolder("map-slices");
+    makeMapGameFolder(folder);
+    const auto dbPath = (folder / "store.sqlite").string();
+    EditorCore core(dbPath);
+    core.setSliceBudget(std::chrono::milliseconds(0));  // one step per update
+    auto reader = makeStorage(dbPath);
+    REQUIRE(core.send("game.open\t" + folder.string()).empty());
+    core.update();
+    const auto loose = (folder / "Maps" / "Loose" / "Loose.map").string();
+
+    // The first update reads the map and writes its first step; the row stays "loading" with its
+    // progress and what is being written, without a new revision, until the last step.
+    REQUIRE(core.send("map.open\tmaps/test map/test map.map").empty());
+    const auto asked = reader.get<MapRow>(1);
+    CHECK(asked.state == "loading");
+    CHECK(asked.progress == 0);
+    core.update();
+    auto row = reader.get<MapRow>(1);
+    CHECK(row.state == "loading");
+    CHECK(row.revision == asked.revision);
+    CHECK(row.progress > 0);
+    CHECK(row.progress < 1);
+    CHECK(reader.count<MapTextureRow>() == 2);
+    CHECK(reader.count<MapObjectRow>() == 0);
+    // A model asked meanwhile does not wait for the map; an edit does.
+    REQUIRE(core.send("model.open\tTTree").empty());
+    REQUIRE(core.send("map.move\t1\t16\t6").empty());
+    core.update();
+    CHECK(reader.get<ModelRow>(1).state == "ready");
+    CHECK(reader.get<MapRow>(1).state == "loading");
+    double progress = row.progress;
+    int updates = 0;
+    while (reader.get<MapRow>(1).state == "loading" && updates < 20) {
+        core.update();
+        ++updates;
+        row = reader.get<MapRow>(1);
+        CHECK(row.progress >= progress);
+        progress = row.progress;
+        if (row.state == "loading") {
+            CHECK_FALSE(row.message.empty());
+        }
+    }
+    CHECK(updates > 2);
+    REQUIRE(row.state == "ready");
+    CHECK(row.progress == 1);
+    CHECK(row.revision > asked.revision);
+    CHECK(reader.count<MapObjectRow>() == 2);
+    CHECK(reader.count<MapTerrainRow>() == 1);
+    CHECK(reader.count<MapWaterRow>() == 1);
+    CHECK(reader.count<MapPropertyRow>() == 7);
+    core.update();  // the edit, after the map is ready
+    CHECK(reader.get<MapObjectRow>(1).x == 16);
+
+    // A newer map.open while one is being opened: the first never becomes ready, the newest wins.
+    REQUIRE(core.send("map.open\tmaps/test map/test map.map").empty());
+    core.update();
+    core.update();
+    CHECK(reader.get<MapRow>(1).state == "loading");
+    REQUIRE(core.send("map.open\t" + loose).empty());
+    std::vector<std::string> states;
+    while (core.hasPendingWork()) {
+        core.update();
+        const auto now = reader.get<MapRow>(1);
+        if (now.state != "loading") {
+            states.push_back(now.state + " " + now.path);
+        }
+    }
+    REQUIRE_FALSE(states.empty());
+    CHECK(states.front() == "ready " + loose);
+    CHECK(reader.get<MapRow>(1).name == "Loose");
+    CHECK(reader.count<MapObjectRow>() == 2);
+    CHECK(reader.count<MapTerrainRow>() == 1);
+    CHECK(reader.count<MapTextureRow>() == 2);
+    CHECK(reader.count<MapPropertyRow>() == 7);
+    CHECK(reader.get<MapObjectRow>(1).x != 16);  // the loose copy, not the edited map
 }
 
 TEST_CASE("Terrain.ini copies of later folders fill in missing names") {

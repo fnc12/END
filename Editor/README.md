@@ -29,7 +29,15 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
     note shown to the user. The client turns events into commands, adding only what needs its
     camera (the ground point under the cursor, the objects under it or inside a rubber band),
     and draws what the store says.
-  - `end_editor_update()` runs queued work; the client calls it once per tick.
+  - `end_editor_update()` runs queued work; the client calls it once per tick. Long work is done a
+    slice per update (about 40 ms and at most 4 MB of the store): a map is read and built in the
+    first update of `map.open` and written into the store in the next ones (the map row stays
+    "loading" with its `progress`), then its models; a newer `map.open` drops it, a `model.open`
+    sent meanwhile goes first.
+  - The core is not thread safe, and both clients call it from a thread of their own, never the UI
+    thread: every `end_editor_send` and `end_editor_update` and the store reads for the UI run on
+    one serial queue (macOS `macos/CoreQueue.swift`, Windows `EndEditor/Core/CoreQueue.cs`), and the
+    UI thread gets only what changed. While the queue has work it runs update after update.
 - `macos/` — SwiftUI client. Links the core's static library and the system SQLite.
 - `windows/` — WPF client (.NET 8, C#): `EndEditor/`. Calls the core's DLL (`end_editor_core_c.dll`,
   the same C ABI) through P/Invoke, reads the store with Microsoft.Data.Sqlite (read-only) and draws
@@ -363,6 +371,55 @@ master with `-testMap` was found but not started from the editor.
 Not yet on Windows: Export GIF, the `--perf` harness, a trackpad's two-finger pan and pinch (the
 wheel zooms); leaving the window straight from the map keeps the last map point for Ctrl+V.
 
+## What works (step 8: loading without stopping the UI)
+
+- Choosing a map or an object no longer stops the window. Measured before (the core's work ran in
+  the client's tick on the UI thread; `end_editor_update` timed through the C ABI on a fresh store):
+  on the Mac (M-series) a map stopped it for 0.37–0.54 s (GLA07), 0.42–0.57 s (MD_GLA04_INTRO),
+  0.16 s (Tournament Desert), the first model with animations (AVSGunship) for 0.42–0.63 s; in the
+  Windows 11 ARM64 VM (the x64 app emulated, the game data on the Mac's shared folder) 2.28 s, 2.52 s,
+  1.08 s and 5.31 s. Of a map's time on the Mac reading and parsing took 5 ms and building its scene
+  30–60 ms; the rest was the store: about 45 MB of blobs (terrain chunks, atlas, textures) and 48,000
+  property rows written in one transaction (~230 ms) and its commit (130–290 ms). The model's time
+  was the index of every animation file of the game (8,894 headers read, one archive open per read).
+- The core works in slices (`end_editor_update`, about 40 ms and at most 4 MB per update):
+  `map.open` reads and builds the map in its first update and writes it in the next ones; the map
+  row says "loading" with `progress` (0..1) and what it writes ("Terrain 120 of 252", "Objects 1200
+  of 3623") without a new revision; a newer `map.open` or `game.open` drops the map being opened, a
+  `model.open` or `model.animation` sent meanwhile goes first, edits and saves wait for it. The
+  map's models load after it in slices limited the same way. Longest update now (on the core's
+  thread, see below): GLA07 62 ms, MD_GLA04_INTRO 100 ms on the Mac, 247 ms and 431 ms in the
+  Windows VM (the first update: reading, parsing and building the scene).
+- Both clients call the core only from a thread of their own (`macos/CoreQueue.swift`,
+  `windows/EndEditor/Core/CoreQueue.cs`), which also reads the store; the UI thread gets what changed
+  and draws. While the core has work its thread runs update after update (the UI reads at most 10
+  times a second). The map view uploads a new map's terrain, atlas and the models' buffers and
+  textures off the UI thread too (Metal and the D3D11 device take them from any thread; on Windows
+  the mipmaps are made on the CPU there) and draws the map once they are there.
+- A map being opened shows its name, a progress bar and what is being written; the model preview
+  shows "Loading <model>…" with a spinner (the core cannot say how far a single model is). Another
+  map or object chosen meanwhile is the one shown at the end: the client shows only the results of
+  the last one it asked for, the core drops the work that is no longer needed.
+- A drag keeps its moves until the core has answered the press (its gesture decides whether the
+  camera pans, turns or nothing moves); a release waits for it too.
+- Cheap wins on the way: each .big archive is opened once (a read was an open, seek and read; on
+  Windows every open goes through the antivirus, on a network share to the server), a map's object
+  properties are inserted with one prepared statement per object, and opening a map no longer
+  deletes the properties of objects it has not written yet. The whole work is shorter too (Windows
+  VM, update after update): GLA07 2.95 → 1.44 s, MD_GLA04_INTRO 3.89 → 2.04 s, Tournament Desert
+  1.43 → 0.65 s, AVSGunship (the animation index) 5.31 → 0.81 s.
+- Measured after, by the UI checks (the longest time the UI thread did not run a 10 ms timer while
+  a big map loaded and another one was chosen, and while a model loaded and another object was
+  chosen): Mac (gui-sandbox VM) 57–81 ms for the maps, 64–67 ms for the models (183–235 ms when the
+  check selected the rows while the detail pane laid itself out for them); Windows VM 236–481 ms for
+  the maps (the D3D11 view building its batches for a new map and .NET collections, x64 emulated),
+  105–197 ms for the models. The core work these checks run stopped the UI thread for 2.3–5.3 s
+  before. The checks fail above 250 ms (Mac maps), 400 ms (Mac models), 750 ms and 500 ms (Windows).
+
+Checked (28.11.2026): core tests 67 test cases on macOS (1969 assertions) and with MSVC x64 in the
+Windows 11 ARM64 VM (1970); `--ui-check` in the gui-sandbox VM 197 ok, 0 FAIL; in the Windows VM
+161 ok, 0 FAIL (Tournament Desert, the heavy maps MD_GLA04_INTRO and MD_GLA04_Sound).
+
 ## Test coverage
 
 Every user-facing feature and what checks it. Keep this table when adding a feature.
@@ -395,6 +452,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Orbit and zoom the preview | drag, scroll | ui ("a drag on the preview turns the model", "scrolling zooms the preview") |
 | Export GIF (square, wide) | menu > save panel | ui ("Export GIF > Square 800×800 opened the save panel for <suggested name>"); the file chosen in the panel: not driven (out of process); the GIF itself: `END Editor --gif` (same code, run by hand, not compared automatically) |
 | **Maps mode** | | |
+| Open a big map or a model without stopping the UI: progress, another one chosen meanwhile wins | click a map or an object, then another | core ("A map opens a slice per update: progress, a newer map.open drops it, the preview goes first"), ui ("it loads with its progress shown", "↓ in the list chose the next map … while it still loaded", "the next map … is shown at the end, … never was (its load was dropped)", "the main thread kept running while they loaded", "the preview says it loads …", "the preview ends showing …, not … on the way", "the main thread kept running while the models loaded") |
 | Map list (archives, loose Maps folders, user Maps folder), search, open | sidebar | core ("EditorCore lists and opens maps", user maps listed), maps (all 150 open), ui ("the map … is clicked in the map list", the saved map opened from the list) |
 | Open Map File… | Game Folders menu | ui ("Game Folders > Open Map File… opened a .map file panel", "switched to the Maps mode"); the file chosen: not driven (out of process); opening any .map path: core |
 | Map view: terrain, blends, water, objects with models, markers, links | open a map | core ("Map scene: terrain, water, objects", map_tests), maps (all 150 without warnings); how it looks: `--map-snapshot` (not compared automatically) |

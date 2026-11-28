@@ -6,6 +6,7 @@
 #include "map_document.h"
 #include "map_editor.h"
 #include "map_file.h"
+#include "map_scene.h"
 #include "model_loader.h"
 #include "storage.h"
 #include "terrain_ini.h"
@@ -45,8 +46,15 @@ namespace end_editor {
         // is accepted (done now or queued as a job), "error:<code>" otherwise.
         std::string send(std::string_view command);
 
-        // Runs queued work.
+        // Runs queued work. Long work (a map being opened, the open map's models) is done a slice of
+        // about `sliceBudget` per update, so the client stays responsive, sees the progress and can
+        // ask for something else meanwhile.
         void update();
+
+        // The time a slice may take; zero runs one step per update (tests of long work).
+        void setSliceBudget(std::chrono::milliseconds budget) {
+            this->sliceBudget = budget;
+        }
 
         bool hasPendingWork() const {
             return !this->jobs.empty();
@@ -59,6 +67,7 @@ namespace end_editor {
         // Queued work, run by update(). The client's commands that become jobs are queued as they
         // were parsed.
         struct LoadMapModels {};  // the next slice of the open map's models
+        struct ContinueOpenMap {};  // the next slice of the map being opened (`opening`)
         struct EditMap {
             commands::Edit edit;
         };
@@ -73,6 +82,7 @@ namespace end_editor {
                                  commands::OpenModel,
                                  commands::PlayAnimation,
                                  commands::OpenMap,
+                                 ContinueOpenMap,
                                  LoadMapModels,
                                  EditMap,
                                  SaveMapTo,
@@ -111,7 +121,13 @@ namespace end_editor {
         void setMapState(const std::string& path, const std::string& state, const std::string& message);
         void clearMap();
         void listMaps();
+        // map.open: reads the file and builds its scene, then writes the store a slice per update
+        // (continueOpenMap); the map row is "loading" with its progress until the last slice.
         void runOpenMap(const std::string& path);
+        void continueOpenMap();
+        // A queued model.open or model.animation goes before the map being opened (true when one
+        // was moved to the front).
+        bool previewFirst();
         void runLoadMapModels();
         void queueBeforeModelLoading(Job job);
         void runEditMap(const commands::Edit& edit);
@@ -135,7 +151,8 @@ namespace end_editor {
         void relistMaps();
         // Writes one object of the open document to map_objects / map_object_properties (and
         // queues its model when the map has not used it yet); removes the rows when it is gone.
-        void writeMapObject(std::int64_t id);
+        // `fresh`: the store has no rows of it yet (the map is being opened).
+        void writeMapObject(std::int64_t id, bool fresh = false);
         void updateMapEditState(const std::string& message);
         // map_links from the document's waypoint links and road segments.
         void writeMapLinks();
@@ -177,6 +194,23 @@ namespace end_editor {
         using ModelKey = std::tuple<std::string, std::string, std::string>;
         std::map<ModelKey, std::int64_t> mapModelIds;  // -> map_models id
         bool mapModelJobQueued = false;
+        // The map being opened: what is still to write into the store after the first update.
+        struct OpeningMap {
+            std::string path;
+            std::string name;
+            MapScene scene;  // its chunks and textures are written, then dropped
+            std::vector<MapPlayer> players;
+            std::vector<std::string> teams;
+            std::size_t objectCount = 0;
+            std::size_t warningCount = 0;
+            bool texturesWritten = false;
+            std::size_t nextChunk = 0;
+            std::size_t nextObject = 0;  // in document->objects()
+        };
+        std::optional<OpeningMap> opening;
+        std::chrono::milliseconds sliceBudget{40};
+        // What a slice may write at most (its commit takes time after the budget was measured).
+        static constexpr std::size_t sliceBytes = std::size_t(4) << 20;
         std::unique_ptr<MapDocument> document;  // the open map, for editing and saving
         std::vector<std::array<float, 3>> tileColors;  // of the open map, for its preview
         std::vector<RoadType> roadTypes;  // of the opened game

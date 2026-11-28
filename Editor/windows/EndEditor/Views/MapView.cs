@@ -45,14 +45,14 @@ public sealed class MapView : Border
     /// Takes what the store says about the map: a new scene, edits, models.
     public void Refresh(Changes changes)
     {
-        if ((changes & (Changes.Map | Changes.MapObjects)) != 0) Renderer.Show(editor.MapScene);
+        // Uploaded off the UI thread: drawn once they are on the GPU.
+        if ((changes & (Changes.Map | Changes.MapObjects)) != 0) Renderer.Present(editor.MapScene);
         if (editor.MapScene.Key != sceneKey)
         {
             sceneKey = editor.MapScene.Key;
-            Renderer.Show(editor.MapScene);
+            Renderer.Present(editor.MapScene);
         }
-        if (Renderer.LoadedModelCount < editor.MapModels.Count)
-            Renderer.Add(editor.MapModels.Skip(Renderer.LoadedModelCount), editor.MapModelTextures);
+        Renderer.Present(editor.MapModels, editor.MapModelTextures);
     }
 
     private Vector2? Ground(Vector2 point) =>
@@ -90,8 +90,48 @@ public sealed class MapView : Border
         downPoint = point;
         lastPoint = point;
         dragged = false;
-        editor.Send("map.press\t" + GroundArgument(point) + "\t" + ModifiersArgument(modifiers) + "\t" + HitsArgument(point));
+        if (heldRelease is { } release)  // the press before is still not answered: it ends first
+        {
+            heldRelease = null;
+            release();
+        }
+        pressRun = false;
+        var serial = ++pressSerial;
+        heldMoves.Clear();
+        editor.Send("map.press\t" + GroundArgument(point) + "\t" + ModifiersArgument(modifiers) + "\t" + HitsArgument(point), _ =>
+        {
+            if (serial != pressSerial) return;
+            pressRun = true;
+            MoveCamera();
+            if (heldRelease is { } held)
+            {
+                heldRelease = null;
+                held();
+            }
+        });
     }
+
+    /// The core has run this press (its answer came): the store's gesture is this press's. Until then
+    /// a drag keeps its camera movement and a release waits.
+    private bool pressRun;
+    private int pressSerial;
+    private readonly List<Vector2> heldMoves = [];
+
+    /// The gesture is the core's answer to the press: a pan or a turn waits for it, then takes the
+    /// moves one by one, as they came (the camera clamps its tilt at each).
+    private void MoveCamera()
+    {
+        foreach (var delta in heldMoves)
+        {
+            switch (editor.MapGesture.Kind)
+            {
+                case "pan": Renderer.Camera.Pan(delta.X, delta.Y, Size.Y); break;
+                case "orbit": Renderer.Camera.Rotate(delta.X, delta.Y); break;
+            }
+        }
+        heldMoves.Clear();
+    }
+    private Action? heldRelease;
 
     private void OnMouseMove(Vector2 point, KeyModifiers modifiers, bool leftDown)
     {
@@ -107,27 +147,31 @@ public sealed class MapView : Border
             if (!dragged) return;
         }
         editor.Send("map.drag\t" + GroundArgument(point));
-        switch (editor.MapGesture.Kind)
-        {
-            case "pan": Renderer.Camera.Pan(dx, dy, Size.Y); break;
-            case "orbit": Renderer.Camera.Rotate(dx, dy); break;
-            case "band": band = (down, point); break;
-        }
+        heldMoves.Add(new Vector2(dx, dy));
+        if (!pressRun) return;
+        MoveCamera();
+        if (editor.MapGesture.Kind == "band") band = (down, point);
     }
 
     private void OnMouseUp(MouseButton button, Vector2 point, KeyModifiers modifiers)
     {
         if (button != MouseButton.Left || downPoint is not { } down) return;
-        var inside = "";
-        if (editor.MapGesture.Kind == "band")
-        {
-            var rect = new Rect(new Point(down.X, down.Y), new Point(point.X, point.Y));
-            inside = string.Join(',', Renderer.ObjectsIn(rect, Size));
-        }
         downPoint = null;
         lastPoint = null;
         band = null;
-        editor.Send("map.release\t" + inside);
+        // A rubber band needs the press's gesture: before the core ran the press, the release waits.
+        void Release()
+        {
+            var inside = "";
+            if (editor.MapGesture.Kind == "band")
+            {
+                var rect = new Rect(new Point(down.X, down.Y), new Point(point.X, point.Y));
+                inside = string.Join(',', Renderer.ObjectsIn(rect, Size));
+            }
+            editor.Send("map.release\t" + inside);
+        }
+        if (pressRun) Release();
+        else heldRelease = Release;
     }
 
     /// A wheel notch zooms by 10% at the cursor.

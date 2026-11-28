@@ -494,7 +494,13 @@ struct ModelPreviewPanel: View {
             ZStack {
                 MetalPreview(model: preview, playback: playback)
                 switch editor.modelState {
-                case "loading": ProgressView().controlSize(.small)
+                case "loading":
+                    VStack(spacing: 6) {
+                        ProgressView().controlSize(.small).accessibilityIdentifier("preview.progress")
+                        Text("Loading \(editor.modelMessage)…").font(.caption).foregroundStyle(.secondary)
+                    }
+                    .padding(10)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
                 case "error": Text(editor.modelMessage).foregroundStyle(.secondary).padding()
                 default: EmptyView()
                 }
