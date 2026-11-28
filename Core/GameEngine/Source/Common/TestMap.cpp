@@ -31,7 +31,9 @@
 #include "Common/PlayerTemplate.h"
 #include "Common/RandomValue.h"
 #include "Common/Team.h"
+#include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
+#include "GameClient/ControlBar.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/InGameUI.h"
@@ -315,6 +317,51 @@ static void printHeadlessDetails()
 #endif
 }
 
+// GeneralsX @feature fnc12 28/11/2026 -testMapObject: what the game made of one template after the
+// map's map.ini: found or not, its values, how many there are, and who can build it (command sets
+// with a UNIT_BUILD or DOZER_CONSTRUCT button for it, by the templates that use them).
+static void printObjectReport(const AsciiString &name)
+{
+	const ThingTemplate *master = TheThingFactory->findTemplate(name, FALSE);
+	if (master == nullptr)
+	{
+		fprintf(stderr, "TEST_MAP object %s template=no\n", name.str());
+		return;
+	}
+	const ThingTemplate *tmpl = static_cast<const ThingTemplate *>(master->getFinalOverride());
+	Int placed = 0;
+	for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+	{
+		if (obj->getTemplate()->getName() == name)
+			++placed;
+	}
+	AsciiString builders;
+	if (TheControlBar)
+	{
+		for (const ThingTemplate *t = TheThingFactory->firstTemplate(); t; t = t->friend_getNextTemplate())
+		{
+			const ThingTemplate *final = static_cast<const ThingTemplate *>(t->getFinalOverride());
+			const CommandSet *set = TheControlBar->findCommandSet(final->friend_getCommandSetString());
+			for (Int i = 0; set && i < MAX_COMMANDS_PER_SET; ++i)
+			{
+				const CommandButton *button = set->getCommandButton(i);
+				if (button && (button->getCommandType() == GUI_COMMAND_UNIT_BUILD || button->getCommandType() == GUI_COMMAND_DOZER_CONSTRUCT) &&
+					button->getThingTemplate() && button->getThingTemplate()->getName() == name)
+				{
+					AsciiString entry;
+					entry.format("%s%s:%d", builders.isEmpty() ? "" : ",", t->getName().str(), i + 1);
+					builders.concat(entry);
+				}
+			}
+		}
+	}
+	const RGBColor *tint = tmpl->getColorTint();
+	fprintf(stderr, "TEST_MAP object %s template=yes cost=%d scale=%.3f tint=%.3f,%.3f,%.3f placed=%d built_by=%s\n",
+		name.str(), (Int)tmpl->friend_getBuildCost(), tmpl->getAssetScale(),
+		tint ? tint->red : 1.0f, tint ? tint->green : 1.0f, tint ? tint->blue : 1.0f, placed,
+		builders.isEmpty() ? "-" : builders.str());
+}
+
 Int TestMap::runHeadless()
 {
 	if (!start(TRUE))
@@ -354,6 +401,8 @@ Int TestMap::runHeadless()
 			++localObjects;
 	}
 	printHeadlessDetails();
+	if (s_settings.reportObject.isNotEmpty())
+		printObjectReport(s_settings.reportObject);
 	const Bool skirmish = TheGameLogic->getGameMode() == GAME_SKIRMISH;
 	const PlayerTemplate *pt = localPlayer ? localPlayer->getPlayerTemplate() : nullptr;
 	// A mission may have no objects at all (a cinematic); a skirmish gives the local player its start.

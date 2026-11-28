@@ -1300,6 +1300,17 @@ Int parseTestMapSeed(char *args[], int num)
 	return 1;
 }
 
+// GeneralsX @feature fnc12 28/11/2026 -testMapObject <template> (Common/TestMap.h)
+Int parseTestMapObject(char *args[], int num)
+{
+	if (num > 1)
+	{
+		TestMap::s_settings.reportObject = args[1];
+		return 2;
+	}
+	return 1;
+}
+
 Int parseTestMapFrames(char *args[], int num)
 {
 	if (num > 1)
@@ -1357,6 +1368,7 @@ static CommandLineParam paramsForStartup[] =
 	{ "-testMapColor", parseTestMapColor },
 	{ "-testMapFrames", parseTestMapFrames },
 	{ "-testMapSeed", parseTestMapSeed },
+	{ "-testMapObject", parseTestMapObject },
 };
 
 // Parsed on its own, before GameData.ini is loaded, so the mod's archives are mounted
