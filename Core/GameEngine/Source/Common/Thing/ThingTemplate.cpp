@@ -244,6 +244,7 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "UnitSpecificSounds",		ThingTemplate::parsePerUnitSounds, nullptr, offsetof(ThingTemplate, m_perUnitSounds) },
 	{ "UnitSpecificFX",				ThingTemplate::parsePerUnitFX, nullptr, offsetof(ThingTemplate, m_perUnitFX) },
 	{ "Scale",								INI::parseReal,						nullptr,		offsetof( ThingTemplate, m_assetScale ) },
+	{ "ColorTint",						ThingTemplate::parseColorTint,	nullptr,		offsetof( ThingTemplate, m_colorTint ) }, // GeneralsX @feature fnc12 28/11/2026
 	{ "Geometry",							GeometryInfo::parseGeometryType,				nullptr,  offsetof( ThingTemplate, m_geometryInfo ) },
 	{ "GeometryMajorRadius",	GeometryInfo::parseGeometryMajorRadius,	nullptr,		offsetof( ThingTemplate, m_geometryInfo ) },
 	{ "GeometryMinorRadius",	GeometryInfo::parseGeometryMinorRadius,	nullptr,		offsetof( ThingTemplate, m_geometryInfo ) },
@@ -281,6 +282,7 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 const FieldParse ThingTemplate::s_objectReskinFieldParseTable[] =
 {
 	{ "Draw",									ThingTemplate::parseModuleName,		(const void*)MODULETYPE_DRAW, offsetof(ThingTemplate, m_drawModuleInfo) },
+	{ "ColorTint",						ThingTemplate::parseColorTint,	nullptr,		offsetof( ThingTemplate, m_colorTint ) }, // GeneralsX @feature fnc12 28/11/2026
 
 	{ "Geometry",							GeometryInfo::parseGeometryType,				nullptr,  offsetof( ThingTemplate, m_geometryInfo ) },
 	{ "GeometryMajorRadius",	GeometryInfo::parseGeometryMajorRadius,	nullptr,		offsetof( ThingTemplate, m_geometryInfo ) },
@@ -1071,6 +1073,7 @@ ThingTemplate::ThingTemplate() :
 	m_crusherLevel = 0;			//Unspecified, this object is unable to crush anything!
 	m_crushableLevel = 255; //Unspecified, this object is unable to be crushed by anything!
 
+	m_colorTint.red = m_colorTint.green = m_colorTint.blue = 1.0f;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1242,6 +1245,33 @@ void ThingTemplate::validate()
 	}
 
 #endif
+}
+
+//-------------------------------------------------------------------------------------------------
+// GeneralsX @feature fnc12 28/11/2026 ColorTint = R:1.0 G:0.4 B:0.4 -- like Warcraft III's per-unit
+// tint: the lit model color is multiplied by these (1 = unchanged, above 1 brightens). Purely visual.
+void ThingTemplate::parseColorTint(INI *ini, void * /*instance*/, void *store, const void * /*userData*/)
+{
+	const char *names[3] = { "R", "G", "B" };
+	Real values[3];
+	for (Int i = 0; i < 3; ++i)
+	{
+		values[i] = INI::scanReal(ini->getNextSubToken(names[i]));
+		if (!(values[i] >= 0.0f))
+			throw INI_INVALID_DATA;
+	}
+	RGBColor *tint = static_cast<RGBColor *>(store);
+	tint->red = values[0];
+	tint->green = values[1];
+	tint->blue = values[2];
+}
+
+//-------------------------------------------------------------------------------------------------
+const RGBColor *ThingTemplate::getColorTint() const
+{
+	if (m_colorTint.red == 1.0f && m_colorTint.green == 1.0f && m_colorTint.blue == 1.0f)
+		return nullptr;
+	return &m_colorTint;
 }
 
 //-------------------------------------------------------------------------------------------------

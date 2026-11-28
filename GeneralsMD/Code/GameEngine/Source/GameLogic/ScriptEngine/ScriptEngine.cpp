@@ -5238,6 +5238,75 @@ void ScriptEngine::init()
 	curTemplate->m_numUiStrings = 1;
 	curTemplate->m_uiStrings[0] = "Show Weather = ";
 
+	// GeneralsX @feature fnc12 28/11/2026 Oil derrick income: objects with an AutoDepositUpdate.
+	curTemplate = &m_actionTemplates[ScriptAction::OIL_DERRICK_SET_INCOME];
+	curTemplate->m_internalName = "OIL_DERRICK_SET_INCOME";
+	curTemplate->m_uiName = "Map/Oil Derricks/Set the income of all oil derricks.";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[1] = Parameter::INT;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Every ";
+	curTemplate->m_uiStrings[1] = " (an object with an AutoDepositUpdate, like TechOilDerrick; can be an object type list; empty: all of them) on the map, whoever owns it, pays $";
+	curTemplate->m_uiStrings[2] = " per payout instead of its DepositAmount (negative: its DepositAmount again).";
+
+	curTemplate = &m_actionTemplates[ScriptAction::OIL_DERRICK_SET_INCOME_PERCENT];
+	curTemplate->m_internalName = "OIL_DERRICK_SET_INCOME_PERCENT";
+	curTemplate->m_uiName = "Map/Oil Derricks/Set the income of all oil derricks to a percentage.";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[1] = Parameter::INT;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Every ";
+	curTemplate->m_uiStrings[1] = " (an object with an AutoDepositUpdate, like TechOilDerrick; can be an object type list; empty: all of them) on the map, whoever owns it, pays ";
+	curTemplate->m_uiStrings[2] = " percent of its amount per payout (100: unchanged).";
+
+	curTemplate = &m_actionTemplates[ScriptAction::PLAYER_OIL_DERRICK_SET_INCOME];
+	curTemplate->m_internalName = "PLAYER_OIL_DERRICK_SET_INCOME";
+	curTemplate->m_uiName = "Player_/Oil Derricks/Set the income of a player's oil derricks.";
+	curTemplate->m_numParameters = 3;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::INT;
+	curTemplate->m_numUiStrings = 4;
+	curTemplate->m_uiStrings[0] = "Every ";
+	curTemplate->m_uiStrings[1] = " owns now of type ";
+	curTemplate->m_uiStrings[2] = " (an object with an AutoDepositUpdate, like TechOilDerrick; can be an object type list; empty: all of them) pays $";
+	curTemplate->m_uiStrings[3] = " per payout instead of its DepositAmount (negative: its DepositAmount again).";
+
+	curTemplate = &m_actionTemplates[ScriptAction::PLAYER_OIL_DERRICK_SET_INCOME_PERCENT];
+	curTemplate->m_internalName = "PLAYER_OIL_DERRICK_SET_INCOME_PERCENT";
+	curTemplate->m_uiName = "Player_/Oil Derricks/Set the income of a player's oil derricks to a percentage.";
+	curTemplate->m_numParameters = 3;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::INT;
+	curTemplate->m_numUiStrings = 4;
+	curTemplate->m_uiStrings[0] = "Every ";
+	curTemplate->m_uiStrings[1] = " owns now of type ";
+	curTemplate->m_uiStrings[2] = " (an object with an AutoDepositUpdate, like TechOilDerrick; can be an object type list; empty: all of them) pays ";
+	curTemplate->m_uiStrings[3] = " percent of its amount per payout (100: unchanged).";
+
+	curTemplate = &m_actionTemplates[ScriptAction::OIL_DERRICK_INCOME_DISPLAY];
+	curTemplate->m_internalName = "OIL_DERRICK_INCOME_DISPLAY";
+	curTemplate->m_uiName = "Map/Oil Derricks/Show the income of the oil derricks on screen.";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[1] = Parameter::LOCALIZED_TEXT;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Show the income per payout of ";
+	curTemplate->m_uiStrings[1] = " (empty: any object with an AutoDepositUpdate; the highest if they differ) with the counters, after the text ";
+	curTemplate->m_uiStrings[2] = " (a string label, or the text itself).";
+
+	curTemplate = &m_actionTemplates[ScriptAction::OIL_DERRICK_INCOME_HIDE];
+	curTemplate->m_internalName = "OIL_DERRICK_INCOME_HIDE";
+	curTemplate->m_uiName = "Map/Oil Derricks/Hide the income of the oil derricks.";
+	curTemplate->m_numParameters = 1;
+	curTemplate->m_parameters[0] = Parameter::OBJECT_TYPE;
+	curTemplate->m_numUiStrings = 2;
+	curTemplate->m_uiStrings[0] = "Hide the income of ";
+	curTemplate->m_uiStrings[1] = " shown on screen.";
+
 	Int i;
 	for (i=0; i<Condition::NUM_ITEMS; i++) {
 		AsciiString str;

@@ -1,0 +1,356 @@
+#!/usr/bin/env python3
+"""Add scripts to a Zero Hour map, for headless tests of script actions.
+
+    add_map_scripts.py <in.map> <out.map> <scripts.json>
+    add_map_scripts.py --extract <archive.big> <path in the archive> <out file>
+
+The scripts are appended to the script list of the map's civilian player (the side whose
+playerFaction is FactionCivilian, usually PlyrCivilian): in a skirmish or multiplayer game that
+is the only map side whose scripts run as they are (SidesList::prepareForMP_or_Skirmish keeps
+it; the other sides' scripts become the AI players' templates). Without one, the first side
+(neutral) gets them. The map is written uncompressed; the engine reads both. scripts.json is
+a list of scripts:
+
+    [{"name": "Setup", "oneShot": true, "active": true,
+      "conditions": [[{"type": "CONDITION_TRUE"}]],            # OR of ANDs
+      "actions": [{"type": "OIL_DERRICK_SET_INCOME",
+                   "params": [["OBJECT_TYPE", "TechOilDerrick"], ["INT", 300]]}]}]
+
+Condition, action and parameter types are the names of the enums in
+GeneralsMD/Code/GameEngine/Include/GameLogic/Scripts.h; the numbers are read from there,
+and the engine also matches actions and conditions by name (ScriptAction::ParseAction).
+A parameter value is an int, a real, a string, or [x, y, z] for COORD3D.
+Layout: Common/System/DataChunk.cpp, GameLogic/Map/SidesList.cpp (the PlayerScriptsList
+chunk is the last part of the SidesList chunk) and GameLogic/ScriptEngine/Scripts.cpp
+(Script, OrCondition, Condition, ScriptAction, Parameter::WriteParameter).
+"""
+import json
+import os
+import re
+import struct
+import sys
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+SCRIPTS_H = os.path.join(REPO, "GeneralsMD", "Code", "GameEngine", "Include", "GameLogic", "Scripts.h")
+
+DICT_ASCIISTRING = 3
+K_SCRIPT_DATA_VERSION_2 = 2
+K_SCRIPT_OR_CONDITION_DATA_VERSION_1 = 1
+K_SCRIPT_CONDITION_VERSION_4 = 4
+K_SCRIPT_ACTION_VERSION_2 = 2
+
+
+def read_enum(text, start):
+    """The values of the C enum that begins with `start`, up to its NUM_ITEMS."""
+    body = text[text.index(start):]
+    body = body[body.index("{") + 1:]
+    body = re.sub(r"//[^\n]*|/\*.*?\*/", "", body, flags=re.S)
+    values, value = {}, 0
+    for item in body.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        name, _, explicit = item.partition("=")
+        name = name.strip()
+        if explicit.strip():
+            value = int(explicit.strip(), 0)
+        if name == "NUM_ITEMS" or name.startswith("NUM_ITEMS"):
+            break
+        values[name] = value
+        value += 1
+    return values
+
+
+def enums():
+    text = open(SCRIPTS_H, encoding="latin1").read()
+    return (read_enum(text, "enum ScriptActionType"), read_enum(text, "enum ConditionType"),
+            read_enum(text, "enum ParameterType"))
+
+
+def refpack_decode(s):
+    """Decompress a RefPack stream (Editor/core/src/compression.cpp decodeRefPack)."""
+    kind = (s[0] << 8) | s[1]
+    if (kind & 0xFF) != 0xFB:
+        raise ValueError("not a RefPack stream")
+    i = 2
+    width = 4 if kind & 0x8000 else 3
+    if kind & 0x100:
+        i += width
+    size = int.from_bytes(s[i:i + width], "big")
+    i += width
+    out = bytearray()
+
+    def emit(count, distance, run):
+        nonlocal i
+        out.extend(s[i:i + count])
+        i += count
+        for _ in range(run):
+            out.append(out[-distance])
+
+    while True:
+        a = s[i]
+        i += 1
+        if not a & 0x80:
+            b = s[i]
+            i += 1
+            emit(a & 3, (((a & 0x60) << 3) | b) + 1, ((a & 0x1C) >> 2) + 3)
+        elif not a & 0x40:
+            b, c = s[i], s[i + 1]
+            i += 2
+            emit(b >> 6, (((b & 0x3F) << 8) | c) + 1, (a & 0x3F) + 4)
+        elif not a & 0x20:
+            b, c, d = s[i], s[i + 1], s[i + 2]
+            i += 3
+            emit(a & 3, ((((a & 0x10) >> 4) << 16) | (b << 8) | c) + 1, (((a & 0x0C) >> 2) << 8) + d + 5)
+        else:
+            literals = ((a & 0x1F) << 2) + 4
+            if literals <= 112:
+                emit(literals, 0, 0)
+            else:
+                emit(a & 3, 0, 0)
+                break
+    if len(out) != size:
+        raise ValueError("RefPack: %d of %d bytes" % (len(out), size))
+    return bytes(out)
+
+
+def load_map(path):
+    data = open(path, "rb").read()
+    if data[:4] == b"EAR\0":
+        data = refpack_decode(data[8:])
+    if data[:4] != b"CkMp":
+        raise ValueError("%s: not a chunky map" % path)
+    return data
+
+
+class Chunky:
+    """A chunk file: its name table and the bytes after it."""
+
+    def __init__(self, data):
+        count, = struct.unpack_from("<i", data, 4)
+        pos = 8
+        self.ids = {}
+        for _ in range(count):
+            length = data[pos]
+            name = data[pos + 1:pos + 1 + length].decode("latin1")
+            pos += 1 + length
+            ident, = struct.unpack_from("<I", data, pos)
+            pos += 4
+            self.ids[name] = ident
+        self.body = bytearray(data[pos:])
+
+    def id(self, name):
+        if name not in self.ids:
+            self.ids[name] = max(self.ids.values(), default=0) + 1
+        return self.ids[name]
+
+    def find(self, name, start, end):
+        """(header offset, data offset, data end) of the first `name` chunk in body[start:end]."""
+        ident = self.ids.get(name)
+        pos = start
+        while pos + 10 <= end:
+            cid, _, size = struct.unpack_from("<IHI", self.body, pos)
+            if cid == ident:
+                return pos, pos + 10, pos + 10 + size
+            pos += 10 + size
+        raise ValueError("no %s chunk" % name)
+
+    def resize(self, header, delta):
+        cid, version, size = struct.unpack_from("<IHI", self.body, header)
+        struct.pack_into("<IHI", self.body, header, cid, version, size + delta)
+
+    def serialize(self):
+        out = bytearray(b"CkMp")
+        out += struct.pack("<i", len(self.ids))
+        for name, ident in self.ids.items():
+            raw = name.encode("latin1")
+            out += bytes([len(raw)]) + raw + struct.pack("<I", ident)
+        return bytes(out + self.body)
+
+
+class Writer:
+    def __init__(self, chunky):
+        self.chunky = chunky
+        self.data = bytearray()
+        self.open_chunks = []
+
+    def open(self, name, version):
+        self.data += struct.pack("<IHI", self.chunky.id(name), version, 0)
+        self.open_chunks.append(len(self.data))
+
+    def close(self):
+        start = self.open_chunks.pop()
+        struct.pack_into("<I", self.data, start - 4, len(self.data) - start)
+
+    def int(self, v):
+        self.data += struct.pack("<i", v)
+
+    def real(self, v):
+        self.data += struct.pack("<f", v)
+
+    def byte(self, v):
+        self.data += struct.pack("<B", v)
+
+    def ascii(self, text):
+        raw = text.encode("latin1")
+        self.data += struct.pack("<H", len(raw)) + raw
+
+    def name_key(self, name):
+        self.int((self.chunky.id(name) << 8) | DICT_ASCIISTRING)
+
+
+def write_parameter(w, param_types, param):
+    kind, value = param
+    w.int(param_types[kind])
+    if kind == "COORD3D":
+        for v in value:
+            w.real(float(v))
+        return
+    w.int(int(value) if isinstance(value, (bool, int)) else 0)
+    w.real(float(value) if isinstance(value, float) else 0.0)
+    w.ascii(value if isinstance(value, str) else "")
+
+
+def write_script(w, script, actions, conditions, param_types):
+    w.open("Script", K_SCRIPT_DATA_VERSION_2)
+    w.ascii(script["name"])
+    w.ascii(script.get("comment", ""))
+    w.ascii("")
+    w.ascii("")
+    w.byte(1 if script.get("active", True) else 0)
+    w.byte(1 if script.get("oneShot", False) else 0)
+    for _ in range(3):  # easy, normal, hard
+        w.byte(1)
+    w.byte(0)  # subroutine
+    w.int(script.get("delaySeconds", 0))
+    for ands in script.get("conditions", [[{"type": "CONDITION_TRUE"}]]):
+        w.open("OrCondition", K_SCRIPT_OR_CONDITION_DATA_VERSION_1)
+        for cond in ands:
+            w.open("Condition", K_SCRIPT_CONDITION_VERSION_4)
+            w.int(conditions[cond["type"]])
+            w.name_key(cond["type"])
+            params = cond.get("params", [])
+            w.int(len(params))
+            for p in params:
+                write_parameter(w, param_types, p)
+            w.close()
+        w.close()
+    for action in script.get("actions", []):
+        w.open("ScriptAction", K_SCRIPT_ACTION_VERSION_2)
+        w.int(actions[action["type"]])
+        w.name_key(action["type"])
+        params = action.get("params", [])
+        w.int(len(params))
+        for p in params:
+            write_parameter(w, param_types, p)
+        w.close()
+    w.close()
+
+
+def read_dict(chunky, body, pos, names):
+    """A Dict at body[pos:] (DataChunkInput::readDict): ({key: value}, position after it)."""
+    count, = struct.unpack_from("<H", body, pos)
+    pos += 2
+    values = {}
+    for _ in range(count):
+        key_and_type, = struct.unpack_from("<i", body, pos)
+        pos += 4
+        kind, key = key_and_type & 0xFF, names.get(key_and_type >> 8, "")
+        if kind == 0:
+            values[key], pos = body[pos], pos + 1
+        elif kind in (1, 2):
+            values[key], = struct.unpack_from("<i" if kind == 1 else "<f", body, pos)
+            pos += 4
+        elif kind in (3, 4):
+            length, = struct.unpack_from("<H", body, pos)
+            width = 1 if kind == 3 else 2
+            raw = bytes(body[pos + 2:pos + 2 + length * width])
+            values[key] = raw.decode("latin1" if kind == 3 else "utf-16-le")
+            pos += 2 + length * width
+        else:
+            raise ValueError("bad Dict entry type %d" % kind)
+    return values, pos
+
+
+def civilian_side(chunky, sides_header, sides_data):
+    """The index of the FactionCivilian side in the SidesList chunk (SidesList::ParseSidesDataChunk), or 0."""
+    body = chunky.body
+    version, = struct.unpack_from("<H", body, sides_header + 4)
+    names = {v: k for k, v in chunky.ids.items()}
+    count, = struct.unpack_from("<i", body, sides_data)
+    pos = sides_data + 4
+    for index in range(count):
+        side, pos = read_dict(chunky, body, pos, names)
+        if side.get("playerFaction") == "FactionCivilian":
+            return index
+        builds, = struct.unpack_from("<i", body, pos)
+        pos += 4
+        for _ in range(builds):
+            for _ in range(2):  # building name, template name
+                length, = struct.unpack_from("<H", body, pos)
+                pos += 2 + length
+            pos += 4 * 4 + 1 + 4  # location, angle, initially built, rebuilds
+            if version >= 3:
+                length, = struct.unpack_from("<H", body, pos)
+                pos += 2 + length + 4 + 3  # script, health, whiner, unsellable, repairable
+    return 0
+
+
+def add_scripts(in_map, out_map, spec):
+    actions, conditions, param_types = enums()
+    chunky = Chunky(load_map(in_map))
+    body = chunky.body
+    sides, sides_data, sides_end = chunky.find("SidesList", 0, len(body))
+    # PlayerScriptsList ends the SidesList chunk: find the header whose chunk ends exactly there.
+    ident = chunky.ids["PlayerScriptsList"]
+    psl = None
+    for pos in range(sides_data, sides_end - 9):
+        cid, _, size = struct.unpack_from("<IHI", body, pos)
+        if cid == ident and pos + 10 + size == sides_end:
+            psl = pos
+            break
+    if psl is None:
+        raise ValueError("no PlayerScriptsList in the SidesList")
+    target = civilian_side(chunky, sides, sides_data)
+    script_list, list_data, list_end = None, psl + 10, psl + 10
+    for _ in range(target + 1):
+        script_list, list_data, list_end = chunky.find("ScriptList", list_end, sides_end)
+    w = Writer(chunky)
+    for script in spec:
+        write_script(w, script, actions, conditions, param_types)
+    body[list_end:list_end] = w.data
+    for header in (script_list, psl, sides):
+        chunky.resize(header, len(w.data))
+    open(out_map, "wb").write(chunky.serialize())
+
+
+def extract(big, inner, out):
+    data = open(big, "rb").read()
+    if data[:4] not in (b"BIGF", b"BIG4"):
+        raise ValueError("%s: not a .big archive" % big)
+    count, = struct.unpack_from(">I", data, 8)
+    pos = 16
+    for _ in range(count):
+        offset, size = struct.unpack_from(">II", data, pos)
+        end = data.index(b"\0", pos + 8)
+        name = data[pos + 8:end].decode("latin1")
+        pos = end + 1
+        if name.lower().replace("/", "\\") == inner.lower().replace("/", "\\"):
+            open(out, "wb").write(data[offset:offset + size])
+            return
+    raise ValueError("%s not in %s" % (inner, big))
+
+
+def main(argv):
+    if len(argv) == 5 and argv[1] == "--extract":
+        extract(argv[2], argv[3], argv[4])
+        return 0
+    if len(argv) != 4:
+        sys.stderr.write(__doc__)
+        return 2
+    add_scripts(argv[1], argv[2], json.load(open(argv[3])))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

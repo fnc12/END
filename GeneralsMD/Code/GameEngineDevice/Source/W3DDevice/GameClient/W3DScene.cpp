@@ -40,6 +40,7 @@
 #include "Common/PerfTimer.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "Common/ThingTemplate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/GameLogic.h"
 #include "GameClient/Drawable.h"
@@ -575,6 +576,38 @@ void RTS3DScene::renderSpecificDrawables(RenderInfoClass &rinfo, Int numDrawable
 	}
 }
 
+//=============================================================================
+// GeneralsX @feature fnc12 28/11/2026 Adds a light to a drawable's light environment with its
+// colors multiplied by `scale` (the drawable's ColorTint; null: unscaled) and `add` added to its
+// diffuse color after that (the tint and selection flashes; null: nothing). The light itself is
+// left as it was. With neither, this is a plain Add_Light().
+//=============================================================================
+static void addDrawableLight(LightEnvironmentClass &lightEnv, LightClass &light, const Vector3 *scale, const Vector3 *add)
+{
+	if (!scale && !add)
+	{
+		lightEnv.Add_Light(light);
+		return;
+	}
+	Vector3 diffuse, ambient;
+	light.Get_Diffuse(&diffuse);
+	light.Get_Ambient(&ambient);
+	Vector3 litDiffuse = diffuse;
+	if (scale)
+	{
+		Vector3 litAmbient = ambient;
+		litAmbient.Scale(*scale);
+		light.Set_Ambient(litAmbient);
+		litDiffuse.Scale(*scale);
+	}
+	if (add)
+		Vector3::Add(litDiffuse, *add, &litDiffuse);
+	light.Set_Diffuse(litDiffuse);
+	lightEnv.Add_Light(light);
+	light.Set_Diffuse(diffuse);
+	light.Set_Ambient(ambient);
+}
+
 //============================================================================
 // RTS3DScene::renderOneObject
 //=============================================================================
@@ -598,6 +631,9 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 	}
 
 	LightEnvironmentClass lightEnv;
+	// GeneralsX @feature fnc12 28/11/2026 The drawable's ColorTint (its template's), null when it has none.
+	Vector3 colorTintScale;
+	const Vector3 *colorTint = nullptr;
 	SphereClass sph = robj->Get_Bounding_Sphere();
 	drawInfo = (DrawableInfo *)robj->Get_User_Data();
 	if (drawInfo)
@@ -662,6 +698,16 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 			sceneLights = m_infantryLight;
 		}
 
+		// GeneralsX @feature fnc12 28/11/2026 ColorTint multiplies the ambient and every light the
+		// drawable is lit by, so the lit model color is multiplied by it. The tint and selection
+		// flashes below are added on top of the tinted lights, so they still show on a tinted model.
+		if (const RGBColor *templateTint = draw->getTemplate()->getColorTint())
+		{
+			colorTintScale.Set(templateTint->red, templateTint->green, templateTint->blue);
+			colorTint = &colorTintScale;
+			ambient.Scale(colorTintScale);
+		}
+
 		lightEnv.Reset(sph.Center, ambient);
 
 
@@ -675,7 +721,7 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 
 		if ( tintColor || selectionColor )
 		{
-			Vector3 sumTint, temp, restore;
+			Vector3 sumTint, temp;
 
 			sumTint.Set(0,0,0);
 
@@ -686,15 +732,7 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 
 			for (Int globalLightIndex = 0; globalLightIndex < m_numGlobalLights; globalLightIndex++)
 			{
-				sceneLights[globalLightIndex]->Get_Diffuse( &temp );
-				restore = temp;
-
-				Vector3::Add(temp, sumTint, &temp);
-
-				sceneLights[globalLightIndex]->Set_Diffuse( temp );
-				lightEnv.Add_Light(*sceneLights[globalLightIndex]);
-				sceneLights[globalLightIndex]->Set_Diffuse( restore );
-
+				addDrawableLight(lightEnv, *sceneLights[globalLightIndex], colorTint, &sumTint);
 			}
 
 			temp = lightEnv.Get_Equivalent_Ambient();
@@ -707,7 +745,7 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 		{
 			for (Int globalLightIndex = 0; globalLightIndex < m_numGlobalLights; globalLightIndex++)
 			{
-				lightEnv.Add_Light(*sceneLights[globalLightIndex]);
+				addDrawableLight(lightEnv, *sceneLights[globalLightIndex], colorTint, nullptr);
 			}
 		}
 
@@ -773,7 +811,7 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 			SphereClass lSph = pLight->Get_Bounding_Sphere();
 			Bool cull = (pLight->Get_Type() == LightClass::POINT && !Spheres_Intersect(sph, lSph));
 			if (!cull) {
-				lightEnv.Add_Light(*pLight);
+				addDrawableLight(lightEnv, *pLight, colorTint, nullptr);
 			}
 		}
 
@@ -791,7 +829,7 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 			  if (pDyna->Get_Type() == LightClass::POINT && !Spheres_Intersect(sph, lSph)) {
 				  continue;
 			  }
-			  lightEnv.Add_Light(*(LightClass*)dynaLightIt.Peek_Obj());
+			  addDrawableLight(lightEnv, *(LightClass*)dynaLightIt.Peek_Obj(), colorTint, nullptr);
 		  }
     }
 

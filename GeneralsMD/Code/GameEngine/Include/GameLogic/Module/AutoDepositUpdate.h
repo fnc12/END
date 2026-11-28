@@ -53,11 +53,15 @@
 // USER INCLUDES //////////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
 #include "GameLogic/Module/UpdateModule.h"
+
+#include <vector>
 //-----------------------------------------------------------------------------
 // FORWARD REFERENCES /////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
+class Object;
 class Player;
 class Thing;
+class ThingTemplate;
 void parseUpgradePair( INI *ini, void *instance, void *store, const void *userData );
 struct upgradePair
 {
@@ -119,6 +123,15 @@ public:
 	void awardInitialCaptureBonus( Player *player );	// Test and award the initial capture bonus
 	virtual UpdateSleepTime update() override;
 
+	// GeneralsX @feature fnc12 28/11/2026 The income set by scripts (OIL_DERRICK_SET_INCOME and the
+	// others in ScriptActions): an amount that replaces the INI DepositAmount (negative: the INI one
+	// again) and a percent of it (100: unchanged). Upgrade boosts are added to the income after that.
+	void setScriptIncomeAmount( Int amount ) { m_scriptIncomeAmount = amount; }
+	void setScriptIncomePercent( Int percent ) { m_scriptIncomePercent = percent; }
+	Int getIncome() const;	///< what one payout deposits, before upgrade boosts
+
+	static AutoDepositUpdate *findOn( Object *obj );	///< the object's AutoDepositUpdate, or null
+
 protected:
 
 	Int getUpgradedSupplyBoost() const;
@@ -126,6 +139,8 @@ protected:
 	UnsignedInt m_depositOnFrame;
 	Bool m_awardInitialCaptureBonus;
 	Bool m_initialized;
+	Int m_scriptIncomeAmount;		///< GeneralsX @feature fnc12 28/11/2026 negative: DepositAmount
+	Int m_scriptIncomePercent;	///< GeneralsX @feature fnc12 28/11/2026 100: unchanged
 
 };
 
@@ -137,3 +152,20 @@ protected:
 //-----------------------------------------------------------------------------
 // EXTERNALS //////////////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
+
+// GeneralsX @feature fnc12 28/11/2026 Which objects the oil derrick income script actions and the
+// income display act on: those with an AutoDepositUpdate, of an object type (a template, its reskins
+// and build variations, or an object type list; empty: any type), owned by a player (null: anyone).
+class AutoDepositIncomeFilter
+{
+public:
+	AutoDepositIncomeFilter( const AsciiString& objectType, const Player *owner );
+
+	/// The object's AutoDepositUpdate when the object passes the filter, else null.
+	AutoDepositUpdate *match( Object *obj ) const;
+
+private:
+	std::vector<const ThingTemplate *> m_templates;
+	Bool m_anyType;
+	const Player *m_owner;
+};

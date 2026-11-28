@@ -543,6 +543,13 @@ public:
 		TEAM_SET_BOOBYTRAPPED,										///< Add boobytrap to all units on team.
 		SHOW_WEATHER,															///< show map defined weather.
 		AI_PLAYER_BUILD_TYPE_NEAREST_TEAM,				///< Tell the ai player to build an object nearest team.
+		// GeneralsX @feature fnc12 28/11/2026 Oil derrick income (objects with an AutoDepositUpdate).
+		OIL_DERRICK_SET_INCOME,										///< Set the income per payout of all oil derricks (of a type).
+		OIL_DERRICK_SET_INCOME_PERCENT,						///< Set the income of all oil derricks (of a type) to a percent of their amount.
+		PLAYER_OIL_DERRICK_SET_INCOME,						///< Set the income per payout of a player's oil derricks (of a type).
+		PLAYER_OIL_DERRICK_SET_INCOME_PERCENT,		///< Set the income of a player's oil derricks (of a type) to a percent of their amount.
+		OIL_DERRICK_INCOME_DISPLAY,								///< Show the income of the oil derricks (of a type) on screen, with a label.
+		OIL_DERRICK_INCOME_HIDE,									///< Hide that display.
 		// add new items here, please
 		NUM_ITEMS
 	};

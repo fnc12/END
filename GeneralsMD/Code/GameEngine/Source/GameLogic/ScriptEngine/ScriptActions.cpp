@@ -68,6 +68,7 @@
 #include "GameLogic/AISkirmishPlayer.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/AutoDepositUpdate.h"
 #include "GameLogic/Module/CaveContain.h"
 #include "GameLogic/Module/CommandButtonHuntUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
@@ -4114,6 +4115,68 @@ void ScriptActions::doHideCounter(const AsciiString& counterName)
 }
 
 //-------------------------------------------------------------------------------------------------
+/** GeneralsX @feature fnc12 28/11/2026 doSetOilDerrickIncome
+	* The objects with an AutoDepositUpdate (oil derricks, ...) of objectType (a template or an object
+	* type list; empty: any type) that playerName owns now (null: everyone's, the neutral ones too)
+	* pay `value` per payout from now on: an amount that replaces their INI DepositAmount (negative:
+	* their DepositAmount again), or with isPercent a percent of that amount (100: unchanged).
+	* Upgrade boosts are still added. Objects that do not exist yet keep their INI income. */
+//-------------------------------------------------------------------------------------------------
+void ScriptActions::doSetOilDerrickIncome(const AsciiString *playerName, const AsciiString& objectType, Int value, Bool isPercent)
+{
+	const Player *owner = nullptr;
+	if (playerName)
+	{
+		owner = TheScriptEngine->getPlayerFromAsciiString(*playerName);
+		if (!owner)
+			return;
+	}
+	// The limits keep amount * percent / 100 within an Int.
+	const Int MAX_INCOME_AMOUNT = 100000;
+	const Int MAX_INCOME_PERCENT = 10000;
+	if (isPercent)
+		value = value < 0 ? 0 : (value > MAX_INCOME_PERCENT ? MAX_INCOME_PERCENT : value);
+	else
+		value = value < 0 ? -1 : (value > MAX_INCOME_AMOUNT ? MAX_INCOME_AMOUNT : value);
+
+	AutoDepositIncomeFilter filter(objectType, owner);
+	for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+	{
+		AutoDepositUpdate *deposit = filter.match(obj);
+		if (!deposit)
+			continue;
+		if (isPercent)
+			deposit->setScriptIncomePercent(value);
+		else
+			deposit->setScriptIncomeAmount(value);
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+/** GeneralsX @feature fnc12 28/11/2026 doDisplayOilDerrickIncome
+	* Shows "<label> <income>" with the named timers and counters: the income per payout (before
+	* upgrade boosts) of the objects with an AutoDepositUpdate of objectType, the highest one if they
+	* differ, kept up to date. The label is a string of the map's or the game's string file, or
+	* the text itself when there is none. One display per objectType; showing it again replaces it. */
+//-------------------------------------------------------------------------------------------------
+void ScriptActions::doDisplayOilDerrickIncome(const AsciiString& objectType, const AsciiString& label)
+{
+	Bool exists = FALSE;
+	UnicodeString text = TheGameText->fetch(label, &exists);
+	if (!exists)
+		text.translate(label);
+	TheInGameUI->addIncomeDisplay(objectType, text);
+}
+
+//-------------------------------------------------------------------------------------------------
+/** GeneralsX @feature fnc12 28/11/2026 doHideOilDerrickIncome */
+//-------------------------------------------------------------------------------------------------
+void ScriptActions::doHideOilDerrickIncome(const AsciiString& objectType)
+{
+	TheInGameUI->removeIncomeDisplay(objectType);
+}
+
+//-------------------------------------------------------------------------------------------------
 /** doDisplayCountdownTimer */
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doDisplayCountdownTimer(const AsciiString& timerName, const AsciiString& timerText)
@@ -7162,6 +7225,25 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			return;
 		case ScriptAction::SHOW_WEATHER:
 			doWeather(pAction->getParameter(0)->getInt());
+			return;
+		// GeneralsX @feature fnc12 28/11/2026 Oil derrick income.
+		case ScriptAction::OIL_DERRICK_SET_INCOME:
+			doSetOilDerrickIncome(nullptr, pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt(), FALSE);
+			return;
+		case ScriptAction::OIL_DERRICK_SET_INCOME_PERCENT:
+			doSetOilDerrickIncome(nullptr, pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt(), TRUE);
+			return;
+		case ScriptAction::PLAYER_OIL_DERRICK_SET_INCOME:
+			doSetOilDerrickIncome(&pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt(), FALSE);
+			return;
+		case ScriptAction::PLAYER_OIL_DERRICK_SET_INCOME_PERCENT:
+			doSetOilDerrickIncome(&pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt(), TRUE);
+			return;
+		case ScriptAction::OIL_DERRICK_INCOME_DISPLAY:
+			doDisplayOilDerrickIncome(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString());
+			return;
+		case ScriptAction::OIL_DERRICK_INCOME_HIDE:
+			doHideOilDerrickIncome(pAction->getParameter(0)->getString());
 			return;
 		case ScriptAction::CAMERA_MOTION_BLUR:
 			doCameraMotionBlur(pAction->getParameter(0)->getInt(), pAction->getParameter(1)->getInt());
