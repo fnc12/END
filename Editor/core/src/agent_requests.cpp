@@ -204,8 +204,8 @@ namespace end_editor::agent {
         }
         if (!get) {
             const bool known = path == "/" || path == "/state" || path == "/map/objects" || path == "/map/selection" ||
-                               path == "/map/players" || path == "/maps" || path == "/templates" ||
-                               path.substr(0, 13) == "/map/objects/";
+                               path == "/map/players" || path == "/map/layer" || path == "/maps" ||
+                               path == "/templates" || path.substr(0, 13) == "/map/objects/";
             if (known) {
                 return methodNotAllowed("GET");
             }
@@ -222,7 +222,7 @@ namespace end_editor::agent {
         }
         if (!noQuery) {
             if (path == "/" || path == "/state" || path == "/map/selection" || path == "/map/players" ||
-                path.substr(0, 13) == "/map/objects/") {
+                path == "/map/layer" || path.substr(0, 13) == "/map/objects/") {
                 return refuse(400, "bad_query", "this path takes no query");
             }
         }
@@ -237,6 +237,9 @@ namespace end_editor::agent {
         }
         if (path == "/map/players") {
             return Request{GetPlayers{}};
+        }
+        if (path == "/map/layer") {
+            return Request{GetLayer{}};
         }
         if (path.substr(0, 13) == "/map/objects/") {
             const auto text = path.substr(13);

@@ -6,21 +6,54 @@ namespace EndEditor.Core;
 
 // What the client reads from the core's store (Editor/core/src/storage.h has every column).
 
+/// An object template. With a map open, Layer says what the map makes of it ("" the game's own,
+/// "copy" a new object of the map, "override" a game object the map changes, "map" an object only
+/// the map's map.ini defines) and the other values are the object on that map.
 public sealed record ObjectItem(long Id, string Name, string Definition, string Parent, string Side, string EditorSorting,
                                 string Buildable, string Model, string MuzzleFlashes, string HiddenSubObjects,
-                                string KindOf, string SourceFile, int Line);
+                                string KindOf, string SourceFile, int Line, string Layer, string DisplayText,
+                                string CommandSet, int BuildCost, double BuildTime, float Scale, Vector3 Tint,
+                                double MaxHealth, string Armor)
+{
+    /// The Layer column's badge.
+    public string LayerLabel => Layer switch { "copy" => "Map copy", "override" => "Map edit", "map" => "Map", _ => "" };
+}
 
 public record struct CoreStatus(string State, string Message, string GameDir, long ObjectCount, long Revision,
-                                long MapListRevision)
+                                long MapListRevision, long ObjectsRevision)
 {
-    public static CoreStatus Initial => new("idle", "", "", 0, -1, 0);
+    public static CoreStatus Initial => new("idle", "", "", 0, -1, 0, -1);
 }
+
+/// The open map's layer row: its map.ini and map.str as they will be written, counts, the last result.
+public sealed record LayerState(int ObjectCount, int ErrorCount, int WarningCount, bool Edited, string IniText,
+                                string StringsText, string Message)
+{
+    public static LayerState Empty => new(0, 0, 0, false, "", "", "");
+}
+
+public sealed record LayerWeapon(string Object, string Slot, string Weapon, double Damage, bool HasDamage, bool MapWeapon);
+
+/// A problem of the map's layer; Object "" is about the file.
+public sealed record LayerNote(string Object, string Level, string Text);
+
+public sealed record CommandButtonItem(string Name, string Command, string Object, string WeaponSlot, string SpecialPower,
+                                       string TextLabel, string Text, string Image, string Layer)
+{
+    /// What a slot shows: the label's string (without the hotkey's &), else the button's name.
+    public string Label => Text.Length > 0 ? Text.Replace("&", "") : Name;
+}
+
+/// Everything the Objects mode shows that changes with the open map's layer (status.objects_revision).
+public sealed record ObjectsData(List<ObjectItem> Objects, Dictionary<string, string[]> CommandSets,
+                                 Dictionary<string, CommandButtonItem> Buttons, List<string> Armors, LayerState Layer,
+                                 List<LayerWeapon> Weapons, List<LayerNote> Notes);
 
 public sealed record MapListItem(long Id, string Path, string Name, string Source);
 
 /// A placed object (map_objects). Kind: "model", "marker", "waypoint", "road", "bridge".
 public sealed record MapObjectItem(long Id, string TemplateName, string Kind, Vector3 Position, float Height, float Angle,
-                                   int Flags, long ModelId, string Owner, uint Color, int Start)
+                                   int Flags, long ModelId, string Owner, uint Color, int Start, float Scale, Vector3 Tint)
 {
     public MapObjectItem At(Vector3 position) => this with { Position = position };
 }
@@ -194,8 +227,9 @@ public sealed class StoreReader : IDisposable
     public CoreStatus? Status()
     {
         CoreStatus? result = null;
-        Rows("SELECT state, message, game_dir, object_count, revision, map_list_revision FROM status WHERE id = 1",
-             r => result = new CoreStatus(Text(r, 0), Text(r, 1), Text(r, 2), r.GetInt64(3), r.GetInt64(4), r.GetInt64(5)));
+        Rows("SELECT state, message, game_dir, object_count, revision, map_list_revision, objects_revision FROM status WHERE id = 1",
+             r => result = new CoreStatus(Text(r, 0), Text(r, 1), Text(r, 2), r.GetInt64(3), r.GetInt64(4), r.GetInt64(5),
+                                          r.GetInt64(6)));
         return result;
     }
 
@@ -204,12 +238,45 @@ public sealed class StoreReader : IDisposable
         var result = new List<ObjectItem>();
         Rows("""
              SELECT id, name, definition, parent, side, editor_sorting, buildable, model, muzzle_flashes,
-                    hidden_sub_objects, kind_of, source_file, line FROM objects ORDER BY name COLLATE NOCASE
+                    hidden_sub_objects, kind_of, source_file, line, layer, display_text, command_set, build_cost,
+                    build_time, scale, tint_r, tint_g, tint_b, max_health, armor FROM objects ORDER BY name COLLATE NOCASE
              """,
              r => result.Add(new ObjectItem(r.GetInt64(0), Text(r, 1), Text(r, 2), Text(r, 3), Text(r, 4), Text(r, 5),
                                             Text(r, 6), Text(r, 7), Text(r, 8), Text(r, 9), Text(r, 10), Text(r, 11),
-                                            r.GetInt32(12))));
+                                            r.GetInt32(12), Text(r, 13), Text(r, 14), Text(r, 15), r.GetInt32(16),
+                                            r.GetDouble(17), F(r, 18), new Vector3(F(r, 19), F(r, 20), F(r, 21)),
+                                            r.GetDouble(22), Text(r, 23))));
         return result;
+    }
+
+    /// The objects and everything the open map's layer changes with them.
+    public ObjectsData ObjectsData()
+    {
+        var sets = new Dictionary<string, string[]>();
+        Rows("SELECT set_name, slot, button FROM command_sets", r =>
+        {
+            var name = Text(r, 0);
+            if (!sets.TryGetValue(name, out var slots)) sets[name] = slots = new string[18];
+            var slot = r.GetInt32(1);
+            if (slot >= 1 && slot <= 18) slots[slot - 1] = Text(r, 2);
+        });
+        var buttons = new Dictionary<string, CommandButtonItem>();
+        Rows("SELECT name, command, object, weapon_slot, special_power, text_label, text, image, layer FROM command_buttons",
+             r => buttons[Text(r, 0)] = new CommandButtonItem(Text(r, 0), Text(r, 1), Text(r, 2), Text(r, 3), Text(r, 4),
+                                                              Text(r, 5), Text(r, 6), Text(r, 7), Text(r, 8)));
+        var armors = new List<string>();
+        Rows("SELECT name FROM armors ORDER BY name", r => armors.Add(Text(r, 0)));
+        var layer = LayerState.Empty;
+        Rows("SELECT object_count, error_count, warning_count, edited, ini_text, strings_text, message FROM layer WHERE id = 1",
+             r => layer = new LayerState(r.GetInt32(0), r.GetInt32(1), r.GetInt32(2), r.GetInt32(3) != 0, Text(r, 4), Text(r, 5),
+                                         Text(r, 6)));
+        var weapons = new List<LayerWeapon>();
+        Rows("SELECT object, slot, weapon, damage, has_damage, map_weapon FROM layer_weapons ORDER BY id",
+             r => weapons.Add(new LayerWeapon(Text(r, 0), Text(r, 1), Text(r, 2), r.GetDouble(3), r.GetInt32(4) != 0,
+                                              r.GetInt32(5) != 0)));
+        var notes = new List<LayerNote>();
+        Rows("SELECT object, level, text FROM layer_notes ORDER BY id", r => notes.Add(new LayerNote(Text(r, 0), Text(r, 1), Text(r, 2))));
+        return new ObjectsData(Objects(), sets, buttons, armors, layer, weapons, notes);
     }
 
     public List<string> Warnings()
@@ -345,10 +412,13 @@ public sealed class StoreReader : IDisposable
     public List<MapObjectItem> MapObjects()
     {
         var result = new List<MapObjectItem>();
-        Rows("SELECT id, template_name, kind, x, y, z, angle, flags, model_id, owner, color, height, start FROM map_objects ORDER BY id",
+        Rows("""
+             SELECT id, template_name, kind, x, y, z, angle, flags, model_id, owner, color, height, start, scale, tint_r,
+                    tint_g, tint_b FROM map_objects ORDER BY id
+             """,
              r => result.Add(new MapObjectItem(r.GetInt64(0), Text(r, 1), Text(r, 2), new Vector3(F(r, 3), F(r, 4), F(r, 5)),
                                                F(r, 11), F(r, 6), r.GetInt32(7), r.GetInt64(8), Text(r, 9), Rgb(r, 10),
-                                               r.GetInt32(12))));
+                                               r.GetInt32(12), F(r, 13), new Vector3(F(r, 14), F(r, 15), F(r, 16)))));
         return result;
     }
 

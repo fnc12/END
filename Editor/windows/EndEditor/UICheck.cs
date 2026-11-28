@@ -959,7 +959,49 @@ public static class UICheck
             var hiddenParts = Ui(() => window.Objects.Preview.Renderer.Playback.ShowHidden);
             Check("Hidden parts is clicked", Invoke("preview.hiddenParts") && Ui(() => window.Objects.Preview.Renderer.Playback.ShowHidden) == !hiddenParts);
             Check("the game folder is still the one opened", Ui(() => Editor.Status.GameDir) == request.ZeroHour);
+            MapObjects();
             Ui(() => window.SetMode("Maps"));
+        }
+
+        /// The open map's own objects (README "Map objects"): the template copied to the map through the
+        /// detail pane's buttons and its name prompt, its scale, cost and tint typed in, the sidebar's
+        /// "This map" entry, the map.ini text, then the copy deleted again.
+        private void MapObjects()
+        {
+            if (!Ui(() => Editor.CanEditMap))
+            {
+                Check("a map is open for the map objects", false);
+                return;
+            }
+            const string copy = "UICheckCopy";
+            // The button opens a modal prompt: pressed from another thread, the prompt is driven from here.
+            var pressed = Task.Run(() => Invoke("mapobj.copy"));
+            Check("Copy to This Map… opened the name prompt", Find("mapobj.namePrompt.name", 10) != null);
+            Check($"the copy's name {copy} typed", Fill("mapobj.namePrompt.name", copy, false));
+            Check("the prompt's Copy is clicked", Invoke("mapobj.namePrompt.ok"));
+            pressed.Wait(10000);
+            Check($"the copy {copy} is a map copy of {request.Template}",
+                  Wait("the copy", () => Editor.Objects.Any(o => o.Name == copy && o.Layer == "copy" && o.Parent == request.Template), 20));
+            Check("the sidebar lists This map", Ui(() => window.Objects.Sides.Items.Cast<Views.SideEntry>().Any(e => e.Side == Views.SideEntry.MapLayer)));
+            Check("the search is typed into", Fill("objects.search", copy, false));
+            Ui(() => window.Objects.Table.SelectedItem = window.Objects.Table.Items.Cast<ObjectItem>().FirstOrDefault(o => o.Name == copy));
+            Check($"its row {copy} is selected", SelectRow(copy));
+            Check("its badge says Map copy", Find("mapobj.badge") != null);
+            Check("Scale 2 typed", Fill("mapobj.scale", "2") &&
+                                   Wait("the scale", () => Editor.Objects.Any(o => o.Name == copy && Math.Abs(o.Scale - 2) < 0.001), 10));
+            Check("the preview draws it at scale 2", Math.Abs(Ui(() => window.Objects.Preview.Renderer.Playback.Scale) - 2) < 0.001);
+            Check("Build cost 3000 typed", Fill("mapobj.buildCost", "3000") &&
+                                           Wait("the cost", () => Editor.Objects.Any(o => o.Name == copy && o.BuildCost == 3000), 10));
+            Check("tint G 0.3 typed", Fill("mapobj.tint.G.value", "0.3") &&
+                                      Wait("the tint", () => Editor.Objects.Any(o => o.Name == copy && Math.Abs(o.Tint.Y - 0.3f) < 0.001), 10));
+            Check("the preview is tinted", Math.Abs(Ui(() => window.Objects.Preview.Renderer.Playback.Tint.Y) - 0.3f) < 0.001);
+            var ini = Ui(() => Editor.Layer.IniText);
+            Check("map.ini has the reskin and its changes", ini.Contains($"ObjectReskin {copy} {request.Template}") && ini.Contains("Scale = 2.0") &&
+                                                           ini.Contains("BuildCost = 3000") && ini.Contains("ColorTint = R:1.0 G:0.3 B:1.0"));
+            Check("Delete from Map is clicked", Invoke("mapobj.delete") &&
+                                                Wait("the copy goes", () => Editor.Objects.All(o => o.Name != copy), 10));
+            Check("map.ini is empty again", Ui(() => !Editor.Layer.IniText.Contains(copy)));
+            Fill("objects.search", request.Template, false);
         }
 
         private bool SelectRow(string name)

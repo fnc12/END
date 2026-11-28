@@ -18,6 +18,9 @@ namespace end_editor {
         std::int64_t objectCount = 0;
         std::int64_t revision = 0;  // grows on every change
         std::int64_t mapListRevision = 0;  // grows when the maps table is listed again
+        // Grows when objects, command_sets, command_buttons and the map's layer tables change
+        // without a new game (the open map's own objects): a client re-reads only those.
+        std::int64_t objectsRevision = 0;
     };
 
     struct ObjectRow {
@@ -35,6 +38,79 @@ namespace end_editor {
         std::string hiddenSubObjects;
         std::string sourceFile;
         int line = 0;
+        // "" a game object as the game has it; with a map open, what the map makes of it: "copy"
+        // (a new object of the map), "override" (a game object the map changes), "map" (an object
+        // only the map's map.ini defines). The other columns are then the object on that map.
+        std::string layer;
+        std::string displayText;  // its DisplayName in the string table (map.str first), "" none
+        std::string commandSet;
+        int buildCost = 0;
+        double buildTime = 0;
+        double scale = 1;
+        double tintR = 1, tintG = 1, tintB = 1;  // ColorTint multipliers
+        double maxHealth = 0;
+        std::string armor;
+    };
+
+    // The open map's layer of objects (its map.ini and map.str), one row (id 1).
+    struct LayerRow {
+        int id = 1;
+        std::int64_t revision = 0;
+        int objectCount = 0;
+        int errorCount = 0;
+        int warningCount = 0;
+        bool edited = false;  // changed since the map was opened or saved
+        std::string iniText;  // map.ini as it will be written ("" none)
+        std::string stringsText;  // map.str
+        std::string message;  // the last layer edit's result or why it was refused
+    };
+
+    // The weapons of the map's objects (objects with a layer), by slot.
+    struct LayerWeaponRow {
+        std::int64_t id = 0;
+        std::string object;
+        std::string slot;  // PRIMARY, SECONDARY, TERTIARY
+        std::string weapon;
+        double damage = 0;  // PrimaryDamage
+        bool hasDamage = false;
+        bool mapWeapon = false;  // the map's own copy of the weapon
+    };
+
+    // What is wrong in the map's layer: object "" is about the file.
+    struct LayerNoteRow {
+        std::int64_t id = 0;
+        std::string object;
+        std::string level;  // "error" | "warning"
+        std::string text;
+    };
+
+    // Every command set's filled slots (the game's, changed by the open map's map.ini).
+    struct CommandSetSlotRow {
+        std::int64_t id = 0;
+        std::string setName;
+        int slot = 0;  // 1..18
+        std::string button;
+        std::string layer;  // "game" | "override" | "map"
+    };
+
+    // Every command button (the game's and the open map's).
+    struct CommandButtonRow {
+        std::int64_t id = 0;
+        std::string name;
+        std::string command;
+        std::string object;
+        std::string weaponSlot;
+        std::string specialPower;
+        std::string textLabel;
+        std::string text;  // the label's string
+        std::string image;
+        std::string layer;  // "game" | "override" | "map"
+    };
+
+    // Armor.ini's armors (what an object's armor can be).
+    struct ArmorRow {
+        std::int64_t id = 0;
+        std::string name;
     };
 
     // Problems found while reading the game data (bad archives, unclosed blocks).
@@ -208,6 +284,9 @@ namespace end_editor {
         std::string owner;
         int color = 0xFFFFFF;  // the owner's color; a start waypoint's, its start position's
         int start = 0;  // a start waypoint ("Player_<n>_Start"): n, else 0
+        // Its template's Scale and ColorTint on this map (the model is drawn scaled and tinted).
+        double scale = 1;
+        double tintR = 1, tintG = 1, tintB = 1;
     };
 
     // The object's properties dictionary as the map stores it.
@@ -360,6 +439,8 @@ namespace end_editor {
                             make_index("objects_name", &ObjectRow::name),
                             make_index("map_object_properties_object", &MapPropertyRow::objectId),
                             make_index("map_model_parts_model", &MapModelPartRow::modelId),
+                            make_index("command_sets_set", &CommandSetSlotRow::setName),
+                            make_index("command_buttons_name", &CommandButtonRow::name),
                             make_table("status",
                                        make_column("id", &StatusRow::id, primary_key()),
                                        make_column("state", &StatusRow::state),
@@ -367,7 +448,8 @@ namespace end_editor {
                                        make_column("game_dir", &StatusRow::gameDir),
                                        make_column("object_count", &StatusRow::objectCount),
                                        make_column("revision", &StatusRow::revision),
-                                       make_column("map_list_revision", &StatusRow::mapListRevision)),
+                                       make_column("map_list_revision", &StatusRow::mapListRevision),
+                                       make_column("objects_revision", &StatusRow::objectsRevision)),
                             make_table("objects",
                                        make_column("id", &ObjectRow::id, primary_key().autoincrement()),
                                        make_column("name", &ObjectRow::name),
@@ -382,7 +464,61 @@ namespace end_editor {
                                        make_column("muzzle_flashes", &ObjectRow::muzzleFlashes),
                                        make_column("hidden_sub_objects", &ObjectRow::hiddenSubObjects),
                                        make_column("source_file", &ObjectRow::sourceFile),
-                                       make_column("line", &ObjectRow::line)),
+                                       make_column("line", &ObjectRow::line),
+                                       make_column("layer", &ObjectRow::layer),
+                                       make_column("display_text", &ObjectRow::displayText),
+                                       make_column("command_set", &ObjectRow::commandSet),
+                                       make_column("build_cost", &ObjectRow::buildCost),
+                                       make_column("build_time", &ObjectRow::buildTime),
+                                       make_column("scale", &ObjectRow::scale),
+                                       make_column("tint_r", &ObjectRow::tintR),
+                                       make_column("tint_g", &ObjectRow::tintG),
+                                       make_column("tint_b", &ObjectRow::tintB),
+                                       make_column("max_health", &ObjectRow::maxHealth),
+                                       make_column("armor", &ObjectRow::armor)),
+                            make_table("layer",
+                                       make_column("id", &LayerRow::id, primary_key()),
+                                       make_column("revision", &LayerRow::revision),
+                                       make_column("object_count", &LayerRow::objectCount),
+                                       make_column("error_count", &LayerRow::errorCount),
+                                       make_column("warning_count", &LayerRow::warningCount),
+                                       make_column("edited", &LayerRow::edited),
+                                       make_column("ini_text", &LayerRow::iniText),
+                                       make_column("strings_text", &LayerRow::stringsText),
+                                       make_column("message", &LayerRow::message)),
+                            make_table("layer_weapons",
+                                       make_column("id", &LayerWeaponRow::id, primary_key().autoincrement()),
+                                       make_column("object", &LayerWeaponRow::object),
+                                       make_column("slot", &LayerWeaponRow::slot),
+                                       make_column("weapon", &LayerWeaponRow::weapon),
+                                       make_column("damage", &LayerWeaponRow::damage),
+                                       make_column("has_damage", &LayerWeaponRow::hasDamage),
+                                       make_column("map_weapon", &LayerWeaponRow::mapWeapon)),
+                            make_table("layer_notes",
+                                       make_column("id", &LayerNoteRow::id, primary_key().autoincrement()),
+                                       make_column("object", &LayerNoteRow::object),
+                                       make_column("level", &LayerNoteRow::level),
+                                       make_column("text", &LayerNoteRow::text)),
+                            make_table("command_sets",
+                                       make_column("id", &CommandSetSlotRow::id, primary_key().autoincrement()),
+                                       make_column("set_name", &CommandSetSlotRow::setName),
+                                       make_column("slot", &CommandSetSlotRow::slot),
+                                       make_column("button", &CommandSetSlotRow::button),
+                                       make_column("layer", &CommandSetSlotRow::layer)),
+                            make_table("command_buttons",
+                                       make_column("id", &CommandButtonRow::id, primary_key().autoincrement()),
+                                       make_column("name", &CommandButtonRow::name),
+                                       make_column("command", &CommandButtonRow::command),
+                                       make_column("object", &CommandButtonRow::object),
+                                       make_column("weapon_slot", &CommandButtonRow::weaponSlot),
+                                       make_column("special_power", &CommandButtonRow::specialPower),
+                                       make_column("text_label", &CommandButtonRow::textLabel),
+                                       make_column("text", &CommandButtonRow::text),
+                                       make_column("image", &CommandButtonRow::image),
+                                       make_column("layer", &CommandButtonRow::layer)),
+                            make_table("armors",
+                                       make_column("id", &ArmorRow::id, primary_key().autoincrement()),
+                                       make_column("name", &ArmorRow::name)),
                             make_table("warnings",
                                        make_column("id", &WarningRow::id, primary_key().autoincrement()),
                                        make_column("text", &WarningRow::text)),
@@ -513,7 +649,11 @@ namespace end_editor {
                                        make_column("model_id", &MapObjectRow::modelId),
                                        make_column("owner", &MapObjectRow::owner),
                                        make_column("color", &MapObjectRow::color),
-                                       make_column("start", &MapObjectRow::start)),
+                                       make_column("start", &MapObjectRow::start),
+                                       make_column("scale", &MapObjectRow::scale),
+                                       make_column("tint_r", &MapObjectRow::tintR),
+                                       make_column("tint_g", &MapObjectRow::tintG),
+                                       make_column("tint_b", &MapObjectRow::tintB)),
                             make_table("map_object_properties",
                                        make_column("id", &MapPropertyRow::id, primary_key().autoincrement()),
                                        make_column("object_id", &MapPropertyRow::objectId),

@@ -21,6 +21,10 @@ public sealed class PreviewPlayback
     public float Pitch = 0.45f;
     public float Zoom = 1;
     public Vector4 HouseColor = new(0.16f, 0.38f, 0.95f, 1);  // the preview's player color
+    /// The selected object's Scale and ColorTint (from its objects row): the model is drawn scaled
+    /// inside the camera framed for its unscaled size, and its lit color multiplied by the tint.
+    public float Scale = 1;
+    public Vector3 Tint = Vector3.One;
 
     public double Now => Clock.Elapsed.TotalSeconds;
 
@@ -50,6 +54,7 @@ public sealed class PreviewRenderer : IViewRenderer
         public uint FlagX, FlagY, FlagZ, FlagW;
         public Vector4 HouseColor;
         public uint FirstBone, Pad0, Pad1, Pad2;
+        public Vector4 Tint;
     }
 
     private sealed record GpuPart(ID3D11Buffer Vertices, ID3D11Buffer Indices, uint IndexCount, ID3D11ShaderResourceView? Texture,
@@ -72,7 +77,7 @@ public sealed class PreviewRenderer : IViewRenderer
     private PreviewModel model = new();
     private string geometryKey = "";
     private long poseKey = -2;
-    private (int Frame, float Yaw, float Pitch, float Zoom, bool Hidden, string Key, long Pose, Vector2 Size)? presented;
+    private (int Frame, float Yaw, float Pitch, float Zoom, bool Hidden, string Key, long Pose, Vector2 Size, float Scale, Vector3 Tint)? presented;
 
     public PreviewRenderer()
     {
@@ -160,9 +165,9 @@ public sealed class PreviewRenderer : IViewRenderer
         }
     }
 
-    private (int, float, float, float, bool, string, long, Vector2) Key(Vector2 size) =>
+    private (int, float, float, float, bool, string, long, Vector2, float, Vector3) Key(Vector2 size) =>
         (Playback.Frame(model.FrameCount, model.FrameRate), Playback.Yaw, Playback.Pitch, Playback.Zoom, Playback.ShowHidden,
-         geometryKey, poseKey, size);
+         geometryKey, poseKey, size, Playback.Scale, Playback.Tint);
 
     public bool NeedsFrame(Vector2 size) => presented != Key(size);
 
@@ -192,6 +197,7 @@ public sealed class PreviewRenderer : IViewRenderer
         {
             ViewProjection = ViewProjection(aspect), LightDirection = new Vector4(0.4f, -0.5f, 0.75f, 0),
             BaseColor = new Vector4(0.62f, 0.64f, 0.66f, 1), HouseColor = Playback.HouseColor, FirstBone = (uint)(frame * model.BoneCount),
+            Tint = new Vector4(Playback.Tint, 1),
         };
         // Solid parts first, then the see-through ones (glows, smoke) over them.
         foreach (var part in parts.Where(p => p.Blend <= 1).Concat(parts.Where(p => p.Blend > 1)))
@@ -226,7 +232,8 @@ public sealed class PreviewRenderer : IViewRenderer
         var distance = radius * 2.6f * Playback.Zoom;
         var eye = center + distance * new Vector3(MathF.Cos(Playback.Pitch) * MathF.Cos(Playback.Yaw),
                                                   MathF.Cos(Playback.Pitch) * MathF.Sin(Playback.Yaw), MathF.Sin(Playback.Pitch));
-        var view = Matrix4x4.CreateLookAt(eye, center, Vector3.UnitZ);
+        // Scaled about the model's origin (its feet), as the game scales it.
+        var view = Matrix4x4.CreateScale(MathF.Max(Playback.Scale, 0.01f)) * Matrix4x4.CreateLookAt(eye, center, Vector3.UnitZ);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(0.75f, aspect, MathF.Max(distance - radius * 3, distance * 0.01f),
                                                                 distance + radius * 3);
         return view * projection;

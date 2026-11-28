@@ -71,7 +71,12 @@ FetchContent_MakeAvailable(libhv)
 
 add_library(end_editor_core STATIC
     src/big_archive.cpp
+    src/ini_text.cpp
     src/ini_objects.cpp
+    src/map_strings.cpp
+    src/string_table.cpp
+    src/game_catalog.cpp
+    src/map_layer.cpp
     src/game_files.cpp
     src/game_data.cpp
     src/w3d.cpp
@@ -89,6 +94,7 @@ add_library(end_editor_core STATIC
     src/game_launch.cpp
     src/editor_core.cpp
     src/editor_core_agent.cpp
+    src/editor_core_layer.cpp
     src/editor_core_c.cpp
     src/json_writer.cpp
     src/agent_requests.cpp
@@ -169,7 +175,7 @@ if(END_EDITOR_BUILD_TESTS)
     FetchContent_MakeAvailable(Catch2)
     add_executable(end_editor_tests tests/big_archive_tests.cpp tests/ini_objects_tests.cpp tests/editor_core_tests.cpp
         tests/model_tests.cpp tests/map_tests.cpp tests/map_edit_tests.cpp
-        tests/map_flow_tests.cpp tests/command_tests.cpp tests/game_launch_tests.cpp tests/agent_server_tests.cpp
+        tests/map_flow_tests.cpp tests/command_tests.cpp tests/game_launch_tests.cpp tests/agent_server_tests.cpp tests/map_layer_tests.cpp
         ${END_EDITOR_MANIFEST})
     target_include_directories(end_editor_tests PRIVATE src)
     target_include_directories(end_editor_tests BEFORE PRIVATE ${sqlite_orm_SOURCE_DIR}/include)

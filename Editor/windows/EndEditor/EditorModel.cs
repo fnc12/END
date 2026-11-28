@@ -25,6 +25,7 @@ public enum Changes
     Play = 1 << 10,
     Preview = 1 << 11,
     SaveConflict = 1 << 12,
+    Layer = 1 << 13,  // the open map's own objects: command sets, buttons, weapons, notes, map.ini
 }
 
 /// The client's view of the store, read each tick (100 ms) and after each command. The core
@@ -33,6 +34,14 @@ public sealed class EditorModel
 {
     public CoreStatus Status = CoreStatus.Initial;
     public List<ObjectItem> Objects = [];
+    /// Every command set's 18 slots (button names, null empty), the buttons by name, Armor.ini's
+    /// armors, and the open map's layer: its row, its objects' weapons and its notes.
+    public Dictionary<string, string[]> CommandSets = [];
+    public Dictionary<string, CommandButtonItem> Buttons = [];
+    public List<string> Armors = [];
+    public LayerState Layer = LayerState.Empty;
+    public List<LayerWeapon> LayerWeapons = [];
+    public List<LayerNote> LayerNotes = [];
     public List<string> Warnings = [];
     public string? CoreError;
 
@@ -239,6 +248,14 @@ public sealed class EditorModel
     public void StopGame() => Send("play.stop");
     public void SaveMap(string file) => Send("map.save\t" + file);
 
+    // MARK: The open map's own objects (mapobj.*)
+
+    /// The command set's 18 slots of an object as the open map has them (null: empty).
+    public string?[] Slots(ObjectItem item) =>
+        item.CommandSet.Length > 0 && CommandSets.TryGetValue(item.CommandSet, out var slots) ? slots : new string?[18];
+
+    public CommandButtonItem? Button(string? name) => name != null && Buttons.TryGetValue(name, out var button) ? button : null;
+
     // MARK: Store changes
 
     /// Takes what the core's thread read from the store (on the UI thread) and tells the views.
@@ -251,9 +268,19 @@ public sealed class EditorModel
             mapRequest = null;  // game.open closed the map
             changes |= Changes.Status;
         }
+        if (c.Objects is { } data)
+        {
+            Objects = data.Objects;
+            CommandSets = data.CommandSets;
+            Buttons = data.Buttons;
+            Armors = data.Armors;
+            Layer = data.Layer;
+            LayerWeapons = data.Weapons;
+            LayerNotes = data.Notes;
+            changes |= Changes.Objects | Changes.Layer;
+        }
         if (c.Game is { } game)
         {
-            Objects = game.Objects;
             Warnings = game.Warnings;
             Maps = game.Maps;
             RoadTypes = game.RoadTypes;
@@ -343,7 +370,7 @@ public sealed class EditorModel
             MapEdit = edit;
             changes |= Changes.MapEdit;
         }
-        if (c.Objects is { } objects)
+        if (c.MapObjectRows is { } objects)
         {
             MapScene.Objects = objects.Objects;
             MapScene.Links = objects.Links;

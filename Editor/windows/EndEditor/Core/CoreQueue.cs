@@ -6,8 +6,8 @@ namespace EndEditor.Core;
 /// What a read of the store found changed since the read before (null: unchanged).
 public sealed class StoreChanges
 {
-    public sealed record GameData(List<ObjectItem> Objects, List<string> Warnings, List<MapListItem> Maps,
-                                  List<RoadTypeItem> RoadTypes, List<FactionItem> Factions, List<PlayerColorItem> PlayerColors);
+    public sealed record GameData(List<string> Warnings, List<MapListItem> Maps, List<RoadTypeItem> RoadTypes,
+                                  List<FactionItem> Factions, List<PlayerColorItem> PlayerColors);
     /// Another map row revision: another map (or none), loading, ready or failed.
     public sealed record OpenedMap(string State, string Message, double Progress, int ModelCount, MapScene Scene,
                                    List<string> Warnings, MapEditState Edit, List<MapPlayer> Players);
@@ -21,18 +21,21 @@ public sealed class StoreChanges
     public CoreStatus? Status;
     public GameData? Game;
     public List<MapListItem>? Maps;  // only the list changed
+    /// The objects and the map's layer (with a new game, or when only status.objects_revision grew).
+    public ObjectsData? Objects;
     public string MapPath = "";  // the map row's path: what the map changes below belong to
     public OpenedMap? Map;
     public (double Progress, string Message)? MapProgress;  // while it loads, without a new revision
     public MapEditState? MapEdit;
-    public MapObjects? Objects;
+    public MapObjects? MapObjectRows;
     public MapModels? Models;
     public EditorState? Editor;
     public PlayState? Play;
     public Model? Preview;
 
-    public bool IsEmpty => Status == null && Game == null && Maps == null && Map == null && MapProgress == null &&
-                           MapEdit == null && Objects == null && Models == null && Editor == null && Play == null && Preview == null;
+    public bool IsEmpty => Status == null && Game == null && Maps == null && Objects == null && Map == null &&
+                           MapProgress == null && MapEdit == null && MapObjectRows == null && Models == null && Editor == null &&
+                           Play == null && Preview == null;
 }
 
 /// The core's own thread. Every call of the core's C ABI runs on it: the core is not thread safe, and
@@ -190,6 +193,7 @@ public sealed class CoreQueue : IDisposable
     {
         var changes = new StoreChanges();
         var fresh = reader.Status();
+        var objectsChanged = fresh is { } o && o.ObjectsRevision != status.ObjectsRevision;
         if (fresh is { } s && s.Revision == status.Revision && s.MapListRevision != status.MapListRevision)
         {
             status = s;
@@ -202,10 +206,17 @@ public sealed class CoreQueue : IDisposable
             changes.Status = next;
             if (next.State is "ready" or "error")
             {
-                changes.Game = new(reader.Objects(), reader.Warnings(), reader.Maps(), reader.RoadTypes(), reader.Factions(),
-                                   reader.PlayerColors());
+                changes.Game = new(reader.Warnings(), reader.Maps(), reader.RoadTypes(), reader.Factions(), reader.PlayerColors());
+                changes.Objects = reader.ObjectsData();
                 preview = new PreviewModel();
             }
+        }
+        if (fresh is { } latest && objectsChanged)
+        {
+            // Only the objects and the map's layer changed (a mapobj.* edit, a map opened or closed):
+            // the preview stays.
+            status = latest;
+            changes.Objects ??= reader.ObjectsData();
         }
         ReadMap(changes);
         if (reader.MapEditor() is var (state, gesture) && state.Revision != editorRevision)
@@ -282,7 +293,7 @@ public sealed class CoreQueue : IDisposable
             mapEdit = header.Edit;
             changes.MapEdit = header.Edit;
             if (objectsChanged && header.State == "ready")
-                changes.Objects = new(reader.MapObjects(), reader.MapLinks(), header.Edit.ObjectRevision);
+                changes.MapObjectRows = new(reader.MapObjects(), reader.MapLinks(), header.Edit.ObjectRevision);
         }
         if (header.State == "ready" && header.ModelRevision != mapModelRevision)
         {

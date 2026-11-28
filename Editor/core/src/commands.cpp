@@ -400,6 +400,158 @@ namespace end_editor::commands {
             return fail("error:unknown_command");
         }
 
+        Parsed layer(LayerEdit value) {
+            return Command{std::move(value)};
+        }
+
+        // "mapobj.*": the open map's own objects.
+        Parsed parseLayerEdit(std::string_view name, const Arguments& arguments) {
+            const auto object = std::string(arguments[0]);
+            if (object.empty()) {
+                return missing(name);
+            }
+            const auto slotNumber = [](std::string_view text) -> std::optional<int> {
+                const auto slot = parseInteger<int>(text);
+                if (!slot || *slot < 1 || *slot > 18) {
+                    return std::nullopt;
+                }
+                return slot;
+            };
+            const auto badSlot = [&] {
+                return fail("error:bad_argument", std::string(name) + ": a command set slot is 1 to 18");
+            };
+            if (name == "mapobj.copy") {
+                if (arguments[1].empty()) {
+                    return missing(name);
+                }
+                return layer(CopyObject{object, std::string(arguments[1])});
+            }
+            if (name == "mapobj.override") {
+                return layer(OverrideObject{object});
+            }
+            if (name == "mapobj.delete") {
+                return layer(RemoveObject{object});
+            }
+            if (name == "mapobj.revert") {
+                return layer(RevertObject{object});
+            }
+            if (name == "mapobj.set") {
+                const auto field = arguments[1];
+                const auto text = arguments[2];
+                if (field.empty() || arguments.size() < 3) {
+                    return missing(name);
+                }
+                if (field == "display_name") {
+                    return layer(SetDisplayName{object, std::string(text)});
+                }
+                if (field == "armor") {
+                    if (text.empty()) {
+                        return missing(name);
+                    }
+                    return layer(SetArmor{object, std::string(text)});
+                }
+                const auto number = parseNumber(text);
+                if (!number) {
+                    return notANumber(name);
+                }
+                if (field == "scale") {
+                    if (*number <= 0) {
+                        return fail("error:bad_argument", "Scale is a number above 0");
+                    }
+                    return layer(SetScale{object, float(*number)});
+                }
+                if (field == "build_cost") {
+                    const auto cost = parseInteger<int>(text);
+                    if (!cost || *cost < 0 || *cost > 65535) {
+                        return fail("error:bad_argument", "BuildCost is a whole number from 0 to 65535");
+                    }
+                    return layer(SetBuildCost{object, *cost});
+                }
+                if (field == "build_time") {
+                    if (*number < 0) {
+                        return fail("error:bad_argument", "BuildTime is 0 seconds or more");
+                    }
+                    return layer(SetBuildTime{object, float(*number)});
+                }
+                if (field == "max_health") {
+                    if (*number <= 0) {
+                        return fail("error:bad_argument", "Health is a number above 0");
+                    }
+                    return layer(SetMaxHealth{object, float(*number)});
+                }
+                return fail("error:bad_argument", std::string(name) + ": unknown field " + std::string(field));
+            }
+            if (name == "mapobj.tint") {
+                if (arguments.size() < 4) {
+                    return missing(name);
+                }
+                SetTint tint{object, {}};
+                for (std::size_t i = 0; i < 3; ++i) {
+                    const auto value = parseNumber(arguments[i + 1]);
+                    if (!value) {
+                        return notANumber(name);
+                    }
+                    if (*value < 0) {
+                        return fail("error:bad_argument", "A color multiplier is 0 or more");
+                    }
+                    tint.tint[i] = float(*value);
+                }
+                return layer(std::move(tint));
+            }
+            if (name == "mapobj.damage") {
+                if (arguments.size() < 3) {
+                    return missing(name);
+                }
+                const auto slot = arguments[1];
+                const int index = slot == "PRIMARY" ? 0 : slot == "SECONDARY" ? 1 : slot == "TERTIARY" ? 2 : -1;
+                if (index < 0) {
+                    return fail("error:bad_argument", "The weapon slot is PRIMARY, SECONDARY or TERTIARY");
+                }
+                const auto damage = parseNumber(arguments[2]);
+                if (!damage) {
+                    return notANumber(name);
+                }
+                if (*damage < 0) {
+                    return fail("error:bad_argument", "Damage is 0 or more");
+                }
+                return layer(SetWeaponDamage{object, index, float(*damage)});
+            }
+            if (name == "mapobj.button") {
+                const auto slot = slotNumber(arguments[1]);
+                if (!slot) {
+                    return badSlot();
+                }
+                return layer(SetButton{object, *slot, std::string(arguments[2])});
+            }
+            if (name == "mapobj.swap") {
+                const auto first = slotNumber(arguments[1]), second = slotNumber(arguments[2]);
+                if (!first || !second) {
+                    return badSlot();
+                }
+                return layer(SwapButtons{object, *first, *second});
+            }
+            if (name == "mapobj.ability" || name == "mapobj.build") {
+                const bool ability = name == "mapobj.ability";
+                const std::size_t slotArgument = ability ? 3 : 2;
+                if (arguments[1].empty() || (ability && arguments[2].empty())) {
+                    return missing(name);
+                }
+                int slot = 0;
+                if (!arguments[slotArgument].empty()) {
+                    const auto number = slotNumber(arguments[slotArgument]);
+                    if (!number) {
+                        return badSlot();
+                    }
+                    slot = *number;
+                }
+                if (ability) {
+                    return layer(CopyAbility{object, std::string(arguments[1]), std::string(arguments[2]), slot});
+                }
+                return layer(AddBuildButton{object, std::string(arguments[1]), slot});
+            }
+            return fail("error:unknown_command");
+        }
+
         bool startsWith(std::string_view text, std::string_view prefix) {
             return text.substr(0, prefix.size()) == prefix;
         }
@@ -511,6 +663,9 @@ namespace end_editor::commands {
         }
         if (name == "agent.stop") {
             return Command{AgentControl{StopAgent{}}};
+        }
+        if (startsWith(name, "mapobj.")) {
+            return parseLayerEdit(name, arguments);
         }
         if (startsWith(name, "map.") || startsWith(name, "edit.") || startsWith(name, "selection.") ||
             startsWith(name, "placement.") || name == "waypoint.link" || name == "note.clear") {

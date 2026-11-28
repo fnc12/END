@@ -7,7 +7,8 @@ import SQLite3
 import SwiftUI
 
 struct ObjectItem: Identifiable, Hashable {
-    let id: Int64
+    /// The template name: a row keeps its selection when the map's layer rewrites it.
+    var id: String { name }
     let name: String
     let definition: String
     let parent: String
@@ -20,6 +21,17 @@ struct ObjectItem: Identifiable, Hashable {
     let kindOf: String
     let sourceFile: String
     let line: Int
+    // With a map open, what the map makes of it: layer "copy", "override", "map" ("" the game's).
+    var layer = ""
+    var displayName = ""
+    var displayText = ""  // the name the game shows
+    var commandSet = ""
+    var buildCost = 0
+    var buildTime = 0.0
+    var scale: Float = 1
+    var tint = SIMD3<Float>(repeating: 1)
+    var maxHealth = 0.0
+    var armor = ""
 }
 
 struct CoreStatus: Equatable {
@@ -29,6 +41,7 @@ struct CoreStatus: Equatable {
     var objectCount: Int64 = 0
     var revision: Int64 = -1
     var mapListRevision: Int64 = 0
+    var objectsRevision: Int64 = 0
 }
 
 /// Read side of the core's store.
@@ -55,10 +68,10 @@ final class StoreReader {
 
     func status() -> CoreStatus? {
         var result: CoreStatus?
-        rows("SELECT state, message, game_dir, object_count, revision, map_list_revision FROM status WHERE id = 1") { s in
+        rows("SELECT state, message, game_dir, object_count, revision, map_list_revision, objects_revision FROM status WHERE id = 1") { s in
             result = CoreStatus(state: Self.text(s, 0), message: Self.text(s, 1), gameDir: Self.text(s, 2),
                                 objectCount: sqlite3_column_int64(s, 3), revision: sqlite3_column_int64(s, 4),
-                                mapListRevision: sqlite3_column_int64(s, 5))
+                                mapListRevision: sqlite3_column_int64(s, 5), objectsRevision: sqlite3_column_int64(s, 6))
         }
         return result
     }
@@ -67,15 +80,22 @@ final class StoreReader {
         var result: [ObjectItem] = []
         rows("""
             SELECT id, name, definition, parent, side, editor_sorting, buildable, model, kind_of, source_file, line,
-                   muzzle_flashes, hidden_sub_objects
+                   muzzle_flashes, hidden_sub_objects, layer, display_name, display_text, command_set, build_cost,
+                   build_time, scale, tint_r, tint_g, tint_b, max_health, armor
             FROM objects ORDER BY name COLLATE NOCASE
             """) { s in
-            result.append(ObjectItem(id: sqlite3_column_int64(s, 0), name: Self.text(s, 1), definition: Self.text(s, 2),
+            result.append(ObjectItem(name: Self.text(s, 1), definition: Self.text(s, 2),
                                      parent: Self.text(s, 3), side: Self.text(s, 4), editorSorting: Self.text(s, 5),
                                      buildable: Self.text(s, 6), model: Self.text(s, 7),
                                      muzzleFlashes: Self.text(s, 11), hiddenSubObjects: Self.text(s, 12),
                                      kindOf: Self.text(s, 8),
-                                     sourceFile: Self.text(s, 9), line: Int(sqlite3_column_int(s, 10))))
+                                     sourceFile: Self.text(s, 9), line: Int(sqlite3_column_int(s, 10)),
+                                     layer: Self.text(s, 13), displayName: Self.text(s, 14), displayText: Self.text(s, 15),
+                                     commandSet: Self.text(s, 16), buildCost: Int(sqlite3_column_int(s, 17)),
+                                     buildTime: sqlite3_column_double(s, 18), scale: Float(sqlite3_column_double(s, 19)),
+                                     tint: SIMD3(Float(sqlite3_column_double(s, 20)), Float(sqlite3_column_double(s, 21)),
+                                                 Float(sqlite3_column_double(s, 22))),
+                                     maxHealth: sqlite3_column_double(s, 23), armor: Self.text(s, 24)))
         }
         return result
     }
@@ -246,7 +266,8 @@ final class StoreReader {
     func mapObjects() -> [MapObjectItem] {
         var objects: [MapObjectItem] = []
         rows("""
-            SELECT id, template_name, kind, x, y, z, angle, flags, model_id, owner, color, height, start FROM map_objects
+            SELECT id, template_name, kind, x, y, z, angle, flags, model_id, owner, color, height, start,
+                   scale, tint_r, tint_g, tint_b FROM map_objects
             ORDER BY id
             """) { s in
             objects.append(MapObjectItem(
@@ -256,7 +277,9 @@ final class StoreReader {
                 height: Float(sqlite3_column_double(s, 11)),
                 angle: Float(sqlite3_column_double(s, 6)), flags: Int(sqlite3_column_int(s, 7)),
                 modelId: sqlite3_column_int64(s, 8), owner: Self.text(s, 9), color: UInt32(truncatingIfNeeded: sqlite3_column_int(s, 10)),
-                start: Int(sqlite3_column_int(s, 12))))
+                start: Int(sqlite3_column_int(s, 12)), scale: Float(sqlite3_column_double(s, 13)),
+                tint: SIMD3(Float(sqlite3_column_double(s, 14)), Float(sqlite3_column_double(s, 15)),
+                            Float(sqlite3_column_double(s, 16)))))
         }
         return objects
     }
@@ -375,6 +398,14 @@ final class StoreReader {
 final class EditorModel {
     var status = CoreStatus()
     var objects: [ObjectItem] = []
+    /// The command sets' filled slots, the buttons, Armor.ini's armors (the game's, with the open
+    /// map's changes), and the map's layer: its map.ini, weapons of its objects, problems.
+    var commandSets: [String: [Int: String]] = [:]
+    var commandButtons: [String: ButtonItem] = [:]
+    var armors: [String] = []
+    var layer = LayerState()
+    var layerWeapons: [LayerWeapon] = []
+    var layerNotes: [LayerNote] = []
     var warnings: [String] = []
     var coreError: String?
     var preview = PreviewModel()
@@ -465,6 +496,7 @@ final class EditorModel {
         }
         PerfHarness.run(self)
         UICheck.run(self)
+        MapObjectsCheck.run(self)
     }
 
     /// The base Generals folder: most models and textures live in its archives. Chosen by the
@@ -673,8 +705,16 @@ final class EditorModel {
             status = fresh
             mapRequest = nil  // game.open closed the map
         }
+        if let data = changes.objectsData {
+            if data.objects != objects { objects = data.objects }
+            if data.commandSets != commandSets { commandSets = data.commandSets }
+            if data.buttons != commandButtons { commandButtons = data.buttons }
+            if data.armors != armors { armors = data.armors }
+            if data.layer != layer { layer = data.layer }
+            if data.weapons != layerWeapons { layerWeapons = data.weapons }
+            if data.notes != layerNotes { layerNotes = data.notes }
+        }
         if let game = changes.game {
-            objects = game.objects
             warnings = game.warnings
             maps = game.maps
             roadTypes = game.roadTypes
@@ -808,6 +848,7 @@ struct ObjectBrowser: View {
     @State private var sortOrder = [KeyPathComparator(\ObjectItem.name)]
 
     static let allSides = "\u{1}all"
+    static let mapLayer = "\u{1}map"  // the open map's own objects
 
     private var sides: [(String, Int)] {
         Dictionary(grouping: model.objects, by: \.side).map { ($0.key, $0.value.count) }
@@ -816,7 +857,7 @@ struct ObjectBrowser: View {
 
     private var shown: [ObjectItem] {
         model.objects.filter { item in
-            (side == Self.allSides || item.side == side)
+            (side == Self.allSides || (side == Self.mapLayer ? !item.layer.isEmpty : item.side == side))
                 && (search.isEmpty || item.name.localizedCaseInsensitiveContains(search)
                     || item.model.localizedCaseInsensitiveContains(search)
                     || item.kindOf.localizedCaseInsensitiveContains(search))
@@ -828,6 +869,11 @@ struct ObjectBrowser: View {
             List(selection: $side) {
                 Label("All objects (\(model.objects.count))", systemImage: "square.grid.2x2").tag(Self.allSides)
                     .accessibilityIdentifier("objects.side.all")
+                if model.mapState == "ready" {
+                    Label("This map: \(model.mapScene.name) (\(model.objects.filter { !$0.layer.isEmpty }.count))",
+                          systemImage: "map").tag(Self.mapLayer)
+                        .accessibilityIdentifier("objects.side.map")
+                }
                 Section("Side") {
                     ForEach(sides, id: \.0) { name, count in
                         Text("\(name.isEmpty ? "(no side)" : name) (\(count))").tag(name)
@@ -838,17 +884,20 @@ struct ObjectBrowser: View {
             .navigationSplitViewColumnWidth(min: 200, ideal: 240)
         } content: {
             Table(shown, selection: $selection, sortOrder: $sortOrder) {
+                TableColumn("Map", value: \.layer) { LayerBadge(layer: $0.layer) }.width(min: 56, ideal: 64, max: 80)
                 TableColumn("Name", value: \.name)
+                TableColumn("Name in game", value: \.displayText)
                 TableColumn("Side", value: \.side)
                 TableColumn("Sorting", value: \.editorSorting)
-                TableColumn("Buildable", value: \.buildable)
+                TableColumn("Cost", value: \.buildCost) { Text($0.buildCost == 0 ? "" : String($0.buildCost)) }
+                    .width(min: 40, ideal: 50, max: 70)
                 TableColumn("Model", value: \.model)
             }
             .searchable(text: $search, prompt: "Name, model or KindOf")
-            .navigationSplitViewColumnWidth(min: 480, ideal: 640)
+            .navigationSplitViewColumnWidth(min: 420, ideal: 600)
         } detail: {
             if let id = selection, let item = model.objects.first(where: { $0.id == id }) {
-                ObjectDetail(item: item)
+                ObjectDetail(item: item, select: { name in selection = name })
                     .onAppear { model.showModel(of: item); model.send("placement.template\t" + item.name) }
                     .onChange(of: item) { _, newItem in
                         model.showModel(of: newItem)
@@ -878,11 +927,13 @@ struct StatusText: View {
 
 struct ObjectDetail: View {
     let item: ObjectItem
+    let select: (String) -> Void
     var body: some View {
         Form {
             Section("Model") {
-                ModelPreviewPanel()
+                ModelPreviewPanel(scale: item.scale, tint: item.tint)
             }
+            MapObjectSection(item: item, select: select)
             Section(item.name) {
                 LabeledContent("Definition", value: item.definition)
                 if !item.parent.isEmpty { LabeledContent("Copies", value: item.parent) }
@@ -1065,6 +1116,7 @@ struct EndEditorApp: App {
         Snapshot.runIfRequested()
         PerfHarness.parseArguments()
         UICheck.parseArguments()
+        MapObjectsCheck.parseArguments()
         _model = State(initialValue: EditorModel())
     }
     var body: some Scene {

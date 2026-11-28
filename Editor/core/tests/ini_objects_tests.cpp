@@ -126,7 +126,7 @@ TEST_CASE("Broken INI gives warnings, not a crash") {
     SECTION("text outside an object") {
         const auto result = parseObjects("Weapon W\nEnd\nObject B\nEnd\n", "b.ini");
         CHECK(result.objects.size() == 1);
-        CHECK(result.warnings.size() == 2);
+        CHECK(result.warnings.size() == 1);  // the Weapon block, once
     }
     SECTION("reskin cycle") {
         std::vector<ObjectInfo> objects(2);

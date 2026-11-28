@@ -2,12 +2,14 @@
 
 #include "agent_server.h"
 #include "commands.h"
+#include "game_catalog.h"
 #include "game_files.h"
 #include "json_writer.h"
 #include "ini_objects.h"
 #include "map_document.h"
 #include "map_editor.h"
 #include "map_file.h"
+#include "map_layer.h"
 #include "map_scene.h"
 #include "model_loader.h"
 #include "storage.h"
@@ -85,6 +87,9 @@ namespace end_editor {
             bool replace = false;
         };
         struct ListMaps {};  // the maps table again (maps.user)
+        struct EditLayer {  // mapobj.*
+            commands::LayerEdit edit;
+        };
         using Job = std::variant<commands::OpenGame,
                                  commands::OpenModel,
                                  commands::PlayAnimation,
@@ -94,6 +99,7 @@ namespace end_editor {
                                  EditMap,
                                  SaveMapTo,
                                  ListMaps,
+                                 EditLayer,
                                  commands::PlayMap>;
         // Whether a job of one of these kinds is queued.
         template<class... Kinds>
@@ -115,6 +121,7 @@ namespace end_editor {
         std::string accept(commands::PlaySetting&& command);
         std::string accept(commands::Edit&& command);
         std::string accept(commands::AgentControl&& command);
+        std::string accept(commands::LayerEdit&& command);
         // The open map, or one queued to open.
         bool hasMap() const;
         // update() without the agent server: runs the next job.
@@ -136,6 +143,7 @@ namespace end_editor {
         bool writeMapObject(JsonWriter& json, std::int64_t id);
         void writeSelection(JsonWriter& json);
         void writePlayers(JsonWriter& json);
+        void writeLayer(JsonWriter& json);
         void writeMaps(JsonWriter& json, const std::string& search);
         void writeTemplates(JsonWriter& json, const std::string& search);
         // map_editor's note serial and map's object revision: what a command changed.
@@ -194,7 +202,28 @@ namespace end_editor {
         // An edit that names a template or a road type the game does not have: the error code.
         std::string checkNames(const commands::Edit& edit);
         MapEditor::RoadKind roadKind(const std::string& name) const;
+        // A template as it is on the open map (its map.ini first), else the game's.
         const ObjectInfo* findObject(const std::string& templateName) const;
+        // A template of the game data only.
+        const ObjectInfo* findGameObject(std::string_view templateName) const;
+
+        // The open map's own objects (map_layer.h): runs one mapobj.* edit.
+        void runEditLayer(const commands::LayerEdit& edit);
+        // Writes what the layer changed into the store: the objects it adds or changes (and the
+        // game rows back for those it no longer has), the command sets and buttons, its weapons,
+        // notes and its row, and the placed objects of those templates (scale, tint, model).
+        void publishLayer(const std::string& message);
+        ObjectRow objectRow(const ObjectInfo& info, std::string_view layer, std::string_view displayText) const;
+        // Reads the map.ini and map.str next to a map (in the game's archives or on disk).
+        void loadMapLayer(const std::string& mapPath);
+        // Writes them next to `target` (or removes stale ones in the user Maps folder when the layer
+        // has none); "" when done, else what failed.
+        std::string writeLayerFiles(const std::filesystem::path& target);
+        GameCatalog catalog;  // command buttons and sets, weapons, armors, the string table
+        MapLayer layer;
+        std::set<std::string> publishedLayerObjects, publishedLayerSets, publishedLayerButtons;
+        std::int64_t objectsRevision = 0;
+        bool publishedLayerEmpty = false;  // the store's layer tables are empty
 
         std::string path;
         std::unique_ptr<Storage> storage;
