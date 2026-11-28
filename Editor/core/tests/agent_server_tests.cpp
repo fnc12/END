@@ -1,0 +1,505 @@
+// The agent server: requests read into typed values, JSON written as it goes, and real HTTP over
+// loopback against a core that is only ticked (update()), never run on a thread of its own. The
+// test's client is non-blocking and lives on the test's thread too: everything the server does
+// happens inside an update, so a request that needs several updates (map.open a slice per update)
+// is answered only after them, and other requests are answered meanwhile.
+#include "agent_requests.h"
+#include "compression.h"
+#include "editor_core.h"
+#include "end_editor/editor_core_c.h"
+#include "json_writer.h"
+#include "test_big_writer.h"
+#include "test_map_writer.h"
+#include "test_w3d_writer.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <chrono>
+#include <cstdlib>
+#include <optional>
+#include <thread>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
+#include <arpa/inet.h>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
+
+using namespace end_editor;
+using namespace end_editor_tests;
+
+namespace {
+#ifdef _WIN32
+    using Socket = SOCKET;
+    constexpr Socket noSocket = INVALID_SOCKET;
+    void closeSocket(Socket s) {
+        closesocket(s);
+    }
+    bool wouldBlock() {
+        return WSAGetLastError() == WSAEWOULDBLOCK;
+    }
+#else
+    using Socket = int;
+    constexpr Socket noSocket = -1;
+    void closeSocket(Socket s) {
+        close(s);
+    }
+    bool wouldBlock() {
+        return errno == EAGAIN || errno == EWOULDBLOCK;
+    }
+#endif
+
+    struct Response {
+        int status = 0;
+        std::string head;
+        std::string body;
+        bool has(const std::string& text) const {
+            return this->body.find(text) != std::string::npos;
+        }
+    };
+
+    // A non-blocking HTTP client on the test's thread: what it sends waits in the socket until an
+    // update of the core reads it.
+    class Client {
+      public:
+        explicit Client(std::uint16_t port) {
+#ifdef _WIN32
+            WSADATA data;
+            WSAStartup(MAKEWORD(2, 2), &data);
+#endif
+            this->socket = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+            REQUIRE(this->socket != noSocket);
+            sockaddr_in address{};
+            address.sin_family = AF_INET;
+            address.sin_port = htons(port);
+            address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+            // The system completes the connection from the listen queue; the server accepts it in
+            // an update later.
+            this->connected = ::connect(this->socket, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0;
+#ifdef _WIN32
+            u_long nonBlocking = 1;
+            ioctlsocket(this->socket, FIONBIO, &nonBlocking);
+#else
+            fcntl(this->socket, F_SETFL, fcntl(this->socket, F_GETFL) | O_NONBLOCK);
+#endif
+        }
+        ~Client() {
+            closeSocket(this->socket);
+        }
+
+        void sendRaw(const std::string& text) {
+            REQUIRE(::send(this->socket, text.data(), int(text.size()), 0) == int(text.size()));
+        }
+        void request(const std::string& method,
+                     const std::string& target,
+                     const std::string& body = "",
+                     const std::string& headers = "") {
+            this->sendRaw(method + " " + target + " HTTP/1.1\r\nHost: 127.0.0.1\r\n" + headers +
+                          "Content-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body);
+        }
+
+        // A whole response if one has come (no update runs here).
+        std::optional<Response> poll() {
+            char chunk[65536];
+            for (;;) {
+                const auto got = ::recv(this->socket, chunk, int(sizeof(chunk)), 0);
+                if (got > 0) {
+                    this->received.append(chunk, std::size_t(got));
+                    continue;
+                }
+                if (got == 0) {
+                    this->peerClosed = true;
+                }
+                break;  // closed, or nothing more now (would block)
+            }
+            const auto headEnd = this->received.find("\r\n\r\n");
+            if (headEnd == std::string::npos) {
+                return std::nullopt;
+            }
+            Response response;
+            response.head = this->received.substr(0, headEnd);
+            response.status = std::atoi(response.head.c_str() + 9);  // "HTTP/1.1 200 OK"
+            const auto lengthAt = response.head.find("Content-Length: ");
+            REQUIRE(lengthAt != std::string::npos);
+            const auto length = std::size_t(std::atoll(response.head.c_str() + lengthAt + 16));
+            if (this->received.size() < headEnd + 4 + length) {
+                return std::nullopt;
+            }
+            response.body = this->received.substr(headEnd + 4, length);
+            this->received.erase(0, headEnd + 4 + length);
+            return response;
+        }
+
+        // Updates the core until the response has come; `updates` says how many it took.
+        Response await(EditorCore& core, int* updates = nullptr, int maxUpdates = 2000) {
+            for (int i = 1; i <= maxUpdates; ++i) {
+                core.update();
+                if (auto response = this->poll()) {
+                    if (updates) {
+                        *updates = i;
+                    }
+                    return *response;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            FAIL("no response after " << maxUpdates << " updates");
+            return {};
+        }
+
+        // Whether the server closed the connection (after its updates).
+        bool closedBy(EditorCore& core) {
+            for (int i = 0; i < 50 && !this->peerClosed; ++i) {
+                core.update();
+                this->poll();
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            return this->peerClosed;
+        }
+
+        bool connected = false;
+
+      private:
+        Socket socket = noSocket;
+        std::string received;
+        bool peerClosed = false;
+    };
+
+    std::vector<std::uint8_t> pixels(std::size_t count, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
+        std::vector<std::uint8_t> result;
+        for (std::size_t i = 0; i < count; ++i) {
+            result.insert(result.end(), {b, g, r, 255});
+        }
+        return result;
+    }
+
+    // The test map in an archive, its terrain, and a tree object with a model.
+    void makeGameFolder(const std::filesystem::path& folder) {
+        const std::string tree = squareMesh("TRUNK", "TTREE", "TTree.tga") +
+                                 hierarchy("TTREE",
+                                           {TestPivot{"ROOTTRANSFORM", 0xFFFFFFFFu, {0, 0, 0}, {0, 0, 0, 1}},
+                                            TestPivot{"TOP", 0, {0, 0, 10}, {0, 0, 0, 1}}}) +
+                                 hlod("TTREE", "TTREE", {{1, "TTREE.TRUNK"}});
+        writeBig(folder / "MapsZH.big", {{"Maps\\Test Map\\Test Map.map", refPack(testMap())}});
+        writeBig(folder / "TerrainZH.big",
+                 {{"Art\\Terrain\\TGrass.tga", tga(64, 64, pixels(64 * 64, 0, 200, 0))},
+                  {"Art\\Terrain\\TRock.tga", tga(128, 128, pixels(128 * 128, 120, 120, 120))}});
+        writeBig(folder / "W3DZH.big",
+                 {{"Art\\W3D\\TTree.w3d", tree}, {"Art\\Textures\\TTree.tga", tga(1, 1, {0, 128, 0, 255})}});
+        writeBig(folder / "INIZH.big",
+                 {{"Data\\INI\\Terrain.ini",
+                   "Terrain TestGrass\n  Texture = TGrass.tga\n  Class = GRASS\nEnd\n"
+                   "Terrain TestRock\n  Texture = TRock.tga\nEnd\n"},
+                  {"Data\\INI\\Object\\Trees.ini",
+                   "Object TestTree\n  Draw = W3DModelDraw M\n"
+                   "    DefaultConditionState\n      Model = TTree\n    End\n  End\nEnd\n"}});
+    }
+
+    template<class T>
+    T request(agent::Method method, std::string_view target, std::string_view body = {}) {
+        auto parsed = agent::parseRequest(method, target, body);
+        INFO(target);
+        REQUIRE(std::holds_alternative<agent::Request>(parsed));
+        auto& request = std::get<agent::Request>(parsed);
+        REQUIRE(std::holds_alternative<T>(request));
+        return std::get<T>(request);
+    }
+    agent::Refusal refusal(agent::Method method, std::string_view target, std::string_view body = {}) {
+        auto parsed = agent::parseRequest(method, target, body);
+        INFO(target);
+        REQUIRE(std::holds_alternative<agent::Refusal>(parsed));
+        return std::get<agent::Refusal>(parsed);
+    }
+}
+
+TEST_CASE("Agent requests are read once into typed values") {
+    using agent::Method, agent::Until;
+    const auto run = request<agent::RunCommand>(Method::post, "/command", "map.place\tTestTree\t1\t2\t0\t\n");
+    CHECK(run.text == "map.place\tTestTree\t1\t2\t0\t");  // the final line break is not part of it
+    CHECK(run.until == Until::work);
+    CHECK(run.timeout == agent::defaultTimeout);
+    const auto quick = request<agent::RunCommand>(Method::post, "/command?wait=none&timeout=5", "map.undo\r\n");
+    CHECK(quick.text == "map.undo");
+    CHECK(quick.until == Until::none);
+    CHECK(quick.timeout == std::chrono::milliseconds(5));
+    CHECK(request<agent::RunCommand>(Method::post, "/command?wait=models", "map.redo").until == Until::models);
+    CHECK(refusal(Method::get, "/command").status == 405);
+    CHECK(refusal(Method::post, "/command", "").error == "missing_command");
+    CHECK(refusal(Method::post, "/command", "map.undo\nmap.redo").error == "one_command");
+    CHECK(refusal(Method::post, "/command?wait=later", "map.undo").error == "bad_query");
+    CHECK(refusal(Method::post, "/command?timeout=600001", "map.undo").error == "bad_query");
+    CHECK(refusal(Method::post, "/command?timeout=-1", "map.undo").error == "bad_query");
+    CHECK(refusal(Method::post, "/command?colour=red", "map.undo").error == "bad_query");
+
+    const auto wait = request<agent::Wait>(Method::get, "/wait?until=models&timeout=100");
+    CHECK(wait.until == Until::models);
+    CHECK(wait.timeout == std::chrono::milliseconds(100));
+    CHECK(refusal(Method::get, "/wait?until=none").status == 400);  // a wait waits for something
+    CHECK(refusal(Method::post, "/wait").status == 405);
+
+    request<agent::GetHelp>(Method::get, "/");
+    request<agent::GetState>(Method::get, "/state");
+    request<agent::GetSelection>(Method::get, "/map/selection");
+    request<agent::GetPlayers>(Method::get, "/map/players");
+    CHECK(request<agent::GetMapObjects>(Method::get, "/map/objects").templateName.empty());
+    CHECK(request<agent::GetMapObjects>(Method::get, "/map/objects?template=TestTree").templateName == "TestTree");
+    CHECK(request<agent::GetMapObject>(Method::get, "/map/objects/42").id == 42);
+    CHECK(refusal(Method::get, "/map/objects/0").error == "bad_id");
+    CHECK(refusal(Method::get, "/map/objects/4x").error == "bad_id");
+    CHECK(request<agent::GetMaps>(Method::get, "/maps?search=tournament+desert").search == "tournament desert");
+    CHECK(request<agent::GetMaps>(Method::get, "/maps?search=%D0%94%25").search == "\xD0\x94%");
+    CHECK(refusal(Method::get, "/maps?search=%G0").error == "bad_query");
+    CHECK(refusal(Method::get, "/maps?search=%4").error == "bad_query");
+    CHECK(request<agent::GetTemplates>(Method::get, "/templates?search=Tank").search == "Tank");
+    CHECK(refusal(Method::get, "/state?x=1").error == "bad_query");
+    CHECK(refusal(Method::post, "/state").status == 405);
+    CHECK(refusal(Method::get, "/nothing").status == 404);
+    CHECK(refusal(Method::other, "/nothing").status == 404);
+}
+
+TEST_CASE("JSON is written as it goes and is always valid") {
+    std::string out;
+    JsonWriter json(out);
+    json.beginObject()
+        .field("text", "a\"b\\c\n\t\x01")
+        .field("utf8", "\xD0\x94\xE2\x82\xAC")
+        .field("broken", "x\xFFy\xC3")
+        .field("int", std::int64_t(-7))
+        .field("real", 0.25)
+        .field("nan", std::nan(""))
+        .field("yes", true)
+        .key("list")
+        .beginArray()
+        .value(1)
+        .value("two")
+        .beginObject()
+        .endObject()
+        .null()
+        .endArray()
+        .endObject();
+    CHECK(out == R"({"text":"a\"b\\c\n\t\u0001","utf8":")"
+                 "\xD0\x94\xE2\x82\xAC"
+                 "\",\"broken\":\"x\\ufffdy\\ufffd\","
+                 R"("int":-7,"real":0.25,"nan":null,"yes":true,"list":[1,"two",{},null]})");
+}
+
+TEST_CASE("Agent server: real requests over loopback, answered by updates only, async across them") {
+    const auto folder = makeTempFolder("agent-server");
+    makeGameFolder(folder);
+    const auto dbPath = (folder / "store.sqlite").string();
+    EditorCore core(dbPath);
+    core.setSliceBudget(std::chrono::milliseconds(0));  // one step per update: map.open takes several
+
+    CHECK(core.agentPort() == 0);  // off by default
+    CHECK(core.send("agent.start\tx") == "error:bad_argument");
+    CHECK(core.send("agent.start\t70000") == "error:bad_argument");
+    REQUIRE(core.send("agent.start\t0").empty());  // a free port
+    const auto port = core.agentPort();
+    REQUIRE(port != 0);
+
+    Client client(port);
+    REQUIRE(client.connected);
+
+    // GET / lists the endpoints.
+    client.request("GET", "/");
+    auto response = client.await(core);
+    CHECK(response.status == 200);
+    CHECK(response.has(R"("path":"/command")"));
+    CHECK(response.head.find("Content-Type: application/json") != std::string::npos);
+
+    // A command the core refuses at once: 400 with its error code and the editor's note.
+    client.request("POST", "/command", "map.place\tTestTree\t10\t10\t0\t");
+    response = client.await(core);
+    CHECK(response.status == 400);
+    CHECK(response.has(R"("error":"error:no_map")"));
+    CHECK(response.has(R"("note":"No map is open")"));
+    client.request("POST", "/command", "map.fly");
+    CHECK(client.await(core).has(R"("error":"error:unknown_command")"));
+    // The agent does not stop or move its own server.
+    client.request("POST", "/command", "agent.stop");
+    CHECK(client.await(core).has(R"("error":"error:agent_command")"));
+    CHECK(core.agentPort() == port);
+
+    // game.open: answered once its work is done.
+    client.request("POST", "/command", "game.open\t" + folder.string());
+    response = client.await(core);
+    CHECK(response.status == 200);
+    CHECK(response.has(R"("ok":true,"done":true)"));
+    CHECK(response.has(R"("state":"ready")"));
+
+    client.request("GET", "/maps?search=test");
+    response = client.await(core);
+    CHECK(response.has(R"("path":"maps/test map/test map.map")"));
+    client.request("GET", "/templates?search=tree");
+    CHECK(client.await(core).has(R"("name":"TestTree")"));
+
+    // map.open is written into the store a slice per update. The answer comes when the map is
+    // ready, several updates later; another connection is answered meanwhile, at once.
+    client.request("POST", "/command", "map.open\tmaps/test map/test map.map");
+    core.update();  // reads the request and starts the map
+    CHECK_FALSE(client.poll());
+    Client other(port);
+    other.request("GET", "/state");
+    int updates = 0;
+    response = other.await(core, &updates);
+    CHECK(updates <= 2);  // accepted and read in one update, or the next when its bytes came late
+    CHECK(response.status == 200);
+    CHECK(response.has(R"("state":"loading")"));
+    CHECK_FALSE(client.poll());
+    response = client.await(core, &updates);
+    CHECK(updates > 1);
+    CHECK(response.status == 200);
+    CHECK(response.has(R"("path":"maps/test map/test map.map")"));
+    CHECK(response.has(R"("map":{"path":"maps/test map/test map.map","name":"Test Map","state":"ready")"));
+
+    client.request("GET", "/map/players");
+    response = client.await(core);
+    CHECK(response.status == 200);
+    CHECK(response.has(R"("players":[)"));
+
+    // map.place: done in the next update; the answer names the new object.
+    client.request("POST", "/command", "map.place\tTestTree\t12.5\t7\t0\t");
+    response = client.await(core);
+    CHECK(response.status == 200);
+    CHECK(response.has(R"("ok":true,"done":true)"));
+    const auto objectAt = response.body.find(R"("object":)");
+    REQUIRE(objectAt != std::string::npos);
+    const auto placed = std::atoll(response.body.c_str() + objectAt + 9);
+    REQUIRE(placed > 0);
+    client.request("GET", "/map/objects/" + std::to_string(placed));
+    response = client.await(core);
+    CHECK(response.status == 200);
+    CHECK(response.has(R"("template":"TestTree")"));
+    CHECK(response.has(R"("x":12.5,"y":7)"));
+    CHECK(response.has(R"("properties":[)"));
+    client.request("GET", "/map/objects?template=TestTree");
+    CHECK(client.await(core).has(R"("id":)" + std::to_string(placed) + ","));
+    client.request("GET", "/map/objects/999999");
+    CHECK(client.await(core).status == 404);
+
+    // An edit the editor refuses when it runs: 409 with the note.
+    client.request("POST", "/command", "map.move\t999999\t1\t1");
+    response = client.await(core);
+    CHECK(response.status == 409);
+    CHECK(response.has(R"("error":"error:refused")"));
+    CHECK(response.has(R"("note":"No such object")"));
+
+    // Selection through the inspector's command, read back.
+    client.request("POST", "/command", "selection.set\t" + std::to_string(placed));
+    CHECK(client.await(core).status == 200);
+    client.request("GET", "/map/selection");
+    CHECK(client.await(core).has(R"("ids":[)" + std::to_string(placed) + "]"));
+
+    // wait=none: 202 at once; GET /wait waits for the map's models too.
+    client.request("POST", "/command?wait=none", "map.undo");
+    response = client.await(core, &updates);
+    CHECK(response.status == 202);
+    CHECK(response.has(R"("done":false)"));
+    client.request("GET", "/wait?until=models");
+    response = client.await(core);
+    CHECK(response.status == 200);
+    CHECK(response.has(R"("done":true)"));
+    CHECK(response.has(R"("pending_jobs":0)"));
+    CHECK_FALSE(core.hasPendingWork());
+
+    // A wait whose time is up: 202, not done; the work goes on.
+    client.request("POST", "/command?timeout=1", "map.open\tmaps/test map/test map.map");
+    core.update();
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    response = client.await(core);
+    CHECK(response.status == 202);
+    CHECK(response.has(R"("done":false)"));
+    CHECK(core.hasPendingWork());
+    client.request("GET", "/wait");
+    CHECK(client.await(core).has(R"("state":"ready")"));
+
+    // Keep-alive with pipelining: two requests sent at once, two answers in order.
+    client.request("GET", "/map/selection");
+    client.request("POST", "/command", "map.redo");
+    CHECK(client.await(core).has(R"("ids":)"));
+    CHECK(client.await(core).has(R"("done":true)"));
+
+    // A client that gives up while it waits: its wait is dropped.
+    {
+        Client leaving(port);
+        leaving.request("POST", "/command", "map.open\tmaps/test map/test map.map");
+        core.update();
+    }
+    while (core.hasPendingWork()) {
+        core.update();
+    }
+    client.request("GET", "/state");
+    CHECK(client.await(core).status == 200);
+
+    // Browsers are refused: an Origin header (a web page) or another host name (DNS rebinding).
+    Client page(port);
+    page.request("POST", "/command", "map.undo", "Origin: http://example.com\r\n");
+    response = page.await(core);
+    CHECK(response.status == 403);
+    CHECK(page.closedBy(core));
+    Client rebound(port);
+    rebound.sendRaw("GET /state HTTP/1.1\r\nHost: evil.example:47800\r\n\r\n");
+    CHECK(rebound.await(core).status == 403);
+    Client local(port);
+    local.sendRaw("GET /state HTTP/1.1\r\nHost: localhost:47800\r\n\r\n");
+    CHECK(local.await(core).status == 200);
+    // Malformed: no Host, chunked body, a huge body.
+    Client noHost(port);
+    noHost.sendRaw("GET /state HTTP/1.1\r\n\r\n");
+    CHECK(noHost.await(core).status == 400);
+    Client chunked(port);
+    chunked.sendRaw("POST /command HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\n\r\n");
+    CHECK(chunked.await(core).status == 501);
+    Client huge(port);
+    huge.sendRaw("POST /command HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 99999999\r\n\r\n");
+    CHECK(huge.await(core).status == 413);
+    // HTTP/1.0 closes after its answer.
+    Client old(port);
+    old.sendRaw("GET /state HTTP/1.0\r\n\r\n");
+    CHECK(old.await(core).status == 200);
+    CHECK(old.closedBy(core));
+
+    // agent.stop closes it; a new connection is refused.
+    REQUIRE(core.send("agent.stop").empty());
+    CHECK(core.agentPort() == 0);
+    Client late(port);
+    CHECK_FALSE(late.connected);
+}
+
+TEST_CASE("Agent server: END_EDITOR_AGENT starts it through the C ABI") {
+    const auto folder = makeTempFolder("agent-env");
+    const auto dbPath = (folder / "store.sqlite").string();
+    const std::uint16_t port = 47911;
+#ifdef _WIN32
+    _putenv_s("END_EDITOR_AGENT", "47911");
+#else
+    setenv("END_EDITOR_AGENT", "47911", 1);
+#endif
+    REQUIRE(end_editor_initialize(dbPath.c_str()));
+#ifdef _WIN32
+    _putenv_s("END_EDITOR_AGENT", "");
+#else
+    unsetenv("END_EDITOR_AGENT");
+#endif
+    Client client(port);
+    REQUIRE(client.connected);
+    client.request("GET", "/state");
+    std::optional<Response> response;
+    for (int i = 0; i < 200 && !response; ++i) {
+        end_editor_update();  // the clients' tick, idle
+        response = client.poll();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(response);
+    CHECK(response->status == 200);
+    CHECK(response->has(R"("status":{"state":"idle")"));
+    CHECK(std::string(end_editor_send("agent.stop")).empty());
+    end_editor_shutdown();
+}

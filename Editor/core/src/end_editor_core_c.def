@@ -8,3 +8,4 @@ EXPORTS
     end_editor_send
     end_editor_update
     end_editor_pending_work
+    end_editor_agent_port

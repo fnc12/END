@@ -112,6 +112,41 @@ public sealed class CoreQueue : IDisposable
         if (!continuing) Tick(false);
     });
 
+    /// While the core's agent server is on (END_EDITOR_AGENT), the core's thread is also ticked every
+    /// 20 ms by a timer of its own: the server is served inside end_editor_update(), and the UI
+    /// thread's 100 ms DispatcherTimer waits while the UI is busy. An idle tick is one update (a poll
+    /// of the server's sockets); work an agent queued goes on update after update like the UI's own.
+    private System.Threading.Timer? agentTimer;
+    private int agentTickQueued;
+
+    public void StartAgentTicks()
+    {
+        if (work == null) return;  // headless: no ticks
+        Post(() =>
+        {
+            if (Native.AgentPort() <= 0 || agentTimer != null) return;
+            Debug.WriteLine($"END Editor: agent server on http://127.0.0.1:{Native.AgentPort()}");
+            agentTimer = new System.Threading.Timer(_ =>
+            {
+                if (Interlocked.Exchange(ref agentTickQueued, 1) == 1) return;  // the last one has not run yet
+                try
+                {
+                    Post(() =>
+                    {
+                        Volatile.Write(ref agentTickQueued, 0);
+                        if (continuing) return;
+                        Native.Update();
+                        if (Native.PendingWork() > 0) Tick(false);
+                    });
+                }
+                catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException)
+                {
+                    // Disposed: the queue takes no more work.
+                }
+            }, null, 20, 20);
+        });
+    }
+
     /// Runs the queued work to its end and reads the store (headless use, without a thread).
     public void Drain() => Post(() =>
     {
@@ -122,6 +157,7 @@ public sealed class CoreQueue : IDisposable
     /// Ends the thread after what was posted; then the core can be shut down.
     public void Dispose()
     {
+        agentTimer?.Dispose();
         if (work == null) return;
         work.CompleteAdding();
         thread!.Join();

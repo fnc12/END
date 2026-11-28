@@ -1,0 +1,253 @@
+#include "agent_requests.h"
+
+#include <charconv>
+#include <optional>
+
+namespace end_editor::agent {
+
+    namespace {
+        Refusal refuse(int status, const char* error, std::string message) {
+            return Refusal{status, error, std::move(message)};
+        }
+
+        int hexDigit(char c) {
+            if (c >= '0' && c <= '9') {
+                return c - '0';
+            }
+            if (c >= 'a' && c <= 'f') {
+                return c - 'a' + 10;
+            }
+            if (c >= 'A' && c <= 'F') {
+                return c - 'A' + 10;
+            }
+            return -1;
+        }
+
+        // A query value or a path part: "%XX" and, in a query, '+' for a space. None when a "%" is
+        // not followed by two hex digits.
+        std::optional<std::string> decode(std::string_view text, bool query) {
+            std::string result;
+            result.reserve(text.size());
+            for (std::size_t i = 0; i < text.size(); ++i) {
+                const char c = text[i];
+                if (c == '%') {
+                    if (i + 2 >= text.size()) {
+                        return std::nullopt;
+                    }
+                    const int high = hexDigit(text[i + 1]), low = hexDigit(text[i + 2]);
+                    if (high < 0 || low < 0) {
+                        return std::nullopt;
+                    }
+                    result += char(high * 16 + low);
+                    i += 2;
+                } else if (c == '+' && query) {
+                    result += ' ';
+                } else {
+                    result += c;
+                }
+            }
+            return result;
+        }
+
+        // The query's "name=value" pairs, read one by one.
+        class Query {
+          public:
+            explicit Query(std::string_view text) : rest(text) {}
+
+            // The next pair; false at the end. A pair without "=" has an empty value.
+            bool next(std::string_view& name, std::string_view& value) {
+                while (!this->rest.empty()) {
+                    const auto amp = this->rest.find('&');
+                    const auto pair = this->rest.substr(0, amp);
+                    this->rest = amp == std::string_view::npos ? std::string_view() : this->rest.substr(amp + 1);
+                    if (pair.empty()) {
+                        continue;
+                    }
+                    const auto equals = pair.find('=');
+                    name = pair.substr(0, equals);
+                    value = equals == std::string_view::npos ? std::string_view() : pair.substr(equals + 1);
+                    return true;
+                }
+                return false;
+            }
+
+          private:
+            std::string_view rest;
+        };
+
+        std::optional<Until> parseUntil(std::string_view text, bool allowNone) {
+            if (text == "work") {
+                return Until::work;
+            }
+            if (text == "models") {
+                return Until::models;
+            }
+            if (text == "none" && allowNone) {
+                return Until::none;
+            }
+            return std::nullopt;
+        }
+
+        std::optional<std::chrono::milliseconds> parseTimeout(std::string_view text) {
+            std::int64_t ms = 0;
+            const auto end = text.data() + text.size();
+            const auto [last, error] = std::from_chars(text.data(), end, ms);
+            if (text.empty() || error != std::errc() || last != end || ms < 0 || ms > maxTimeout.count()) {
+                return std::nullopt;
+            }
+            return std::chrono::milliseconds(ms);
+        }
+
+        // ?wait= (a command) or ?until= (GET /wait) and ?timeout=; any other name is refused.
+        std::optional<Refusal> readWaiting(std::string_view query,
+                                           const char* untilName,
+                                           bool allowNone,
+                                           Until& until,
+                                           std::chrono::milliseconds& timeout) {
+            Query pairs(query);
+            std::string_view name, value;
+            while (pairs.next(name, value)) {
+                if (name == untilName) {
+                    const auto parsed = parseUntil(value, allowNone);
+                    if (!parsed) {
+                        return refuse(400,
+                                      "bad_query",
+                                      std::string(untilName) +
+                                          (allowNone ? " is none, work or models" : " is work or models"));
+                    }
+                    until = *parsed;
+                } else if (name == "timeout") {
+                    const auto parsed = parseTimeout(value);
+                    if (!parsed) {
+                        return refuse(400, "bad_query", "timeout is a whole number of milliseconds, 0 to 600000");
+                    }
+                    timeout = *parsed;
+                } else {
+                    return refuse(400, "bad_query", "unknown query parameter " + std::string(name));
+                }
+            }
+            return std::nullopt;
+        }
+
+        // The one parameter of a list (?template= or ?search=), percent decoded.
+        std::variant<std::string, Refusal> readFilter(std::string_view query, std::string_view filterName) {
+            std::string filter;
+            Query pairs(query);
+            std::string_view name, value;
+            while (pairs.next(name, value)) {
+                if (name != filterName) {
+                    return refuse(400, "bad_query", "unknown query parameter " + std::string(name));
+                }
+                auto decoded = decode(value, true);
+                if (!decoded) {
+                    return refuse(400, "bad_query", "bad percent encoding in " + std::string(name));
+                }
+                filter = std::move(*decoded);
+            }
+            return filter;
+        }
+
+        template<class Get>
+        std::variant<Request, Refusal> filtered(std::string_view query, std::string_view name) {
+            auto filter = readFilter(query, name);
+            if (auto* refusal = std::get_if<Refusal>(&filter)) {
+                return std::move(*refusal);
+            }
+            return Request{Get{std::get<std::string>(std::move(filter))}};
+        }
+
+        std::variant<Request, Refusal> methodNotAllowed(const char* allowed) {
+            return refuse(405, "method_not_allowed", std::string("use ") + allowed);
+        }
+    }
+
+    std::variant<Request, Refusal> parseRequest(Method method, std::string_view target, std::string_view body) {
+        const auto mark = target.find('?');
+        const auto path = target.substr(0, mark);
+        const auto query = mark == std::string_view::npos ? std::string_view() : target.substr(mark + 1);
+        const bool get = method == Method::get;
+        const bool noQuery = query.empty();
+
+        if (path == "/command") {
+            if (method != Method::post) {
+                return methodNotAllowed("POST");
+            }
+            RunCommand run;
+            if (auto refusal = readWaiting(query, "wait", true, run.until, run.timeout)) {
+                return std::move(*refusal);
+            }
+            // One command line; a final line break (curl --data-binary from a file, echo) is not part of it.
+            if (!body.empty() && body.back() == '\n') {
+                body.remove_suffix(1);
+                if (!body.empty() && body.back() == '\r') {
+                    body.remove_suffix(1);
+                }
+            }
+            if (body.empty()) {
+                return refuse(400, "missing_command", "the body is one command line, e.g. map.undo");
+            }
+            if (body.find_first_of("\r\n") != std::string_view::npos) {
+                return refuse(400, "one_command", "one command per request");
+            }
+            run.text = body;
+            return Request{run};
+        }
+        if (path == "/wait") {
+            if (!get) {
+                return methodNotAllowed("GET");
+            }
+            Wait wait;
+            if (auto refusal = readWaiting(query, "until", false, wait.until, wait.timeout)) {
+                return std::move(*refusal);
+            }
+            return Request{wait};
+        }
+        if (!get) {
+            const bool known = path == "/" || path == "/state" || path == "/map/objects" || path == "/map/selection" ||
+                               path == "/map/players" || path == "/maps" || path == "/templates" ||
+                               path.substr(0, 13) == "/map/objects/";
+            if (known) {
+                return methodNotAllowed("GET");
+            }
+            return refuse(404, "not_found", "no such path: GET / lists them");
+        }
+        if (path == "/map/objects") {
+            return filtered<GetMapObjects>(query, "template");
+        }
+        if (path == "/maps") {
+            return filtered<GetMaps>(query, "search");
+        }
+        if (path == "/templates") {
+            return filtered<GetTemplates>(query, "search");
+        }
+        if (!noQuery) {
+            if (path == "/" || path == "/state" || path == "/map/selection" || path == "/map/players" ||
+                path.substr(0, 13) == "/map/objects/") {
+                return refuse(400, "bad_query", "this path takes no query");
+            }
+        }
+        if (path == "/") {
+            return Request{GetHelp{}};
+        }
+        if (path == "/state") {
+            return Request{GetState{}};
+        }
+        if (path == "/map/selection") {
+            return Request{GetSelection{}};
+        }
+        if (path == "/map/players") {
+            return Request{GetPlayers{}};
+        }
+        if (path.substr(0, 13) == "/map/objects/") {
+            const auto text = path.substr(13);
+            std::int64_t id = 0;
+            const auto end = text.data() + text.size();
+            const auto [last, error] = std::from_chars(text.data(), end, id);
+            if (text.empty() || error != std::errc() || last != end || id <= 0) {
+                return refuse(400, "bad_id", "an object id is a positive whole number (map_objects id)");
+            }
+            return Request{GetMapObject{id}};
+        }
+        return refuse(404, "not_found", "no such path: GET / lists them");
+    }
+}

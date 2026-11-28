@@ -68,6 +68,9 @@
  *   "selection.height\t<z>", "selection.angle\t<degrees>",
  *   "selection.property\t<key>\t<bool|int|real|string|unicode>\t<value>", "selection.unset\t<key>",
  *   "waypoint.link"
+ *   The agent server (README "Agent server"): "agent.start[\t<port>]" (127.0.0.1, 47800 by default, 0 a
+ *   free port), "agent.stop"; error:agent_listen when the port cannot be had, error:agent_command
+ *   when the agent itself sends one of them
  * A command is read whole when it is sent (src/commands.h): numbers in the C locale's format, ids
  * positive whole numbers, modifiers among shift, alt and cmd, a property value of its type. A
  * malformed one is refused right there and changes nothing.
@@ -118,6 +121,13 @@ void end_editor_update(void);
 
 /* Number of queued jobs (0 when idle). Headless tools call end_editor_update() until it is 0. */
 int end_editor_pending_work(void);
+
+/* The agent server's port (127.0.0.1), 0 when it is off. It is started by the environment variable
+ * END_EDITOR_AGENT when the core is initialized ("1" or "on": port 47800, a number: that port; unset,
+ * "0" or "off": off) or by "agent.start[\t<port>]", stopped by "agent.stop". It has no thread: it
+ * is served inside end_editor_update(), so while it is on the client keeps calling end_editor_update()
+ * a few times a second even when nothing else happens (README "Agent server"). */
+int end_editor_agent_port(void);
 
 #ifdef __cplusplus
 }

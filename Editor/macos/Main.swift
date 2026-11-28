@@ -422,6 +422,10 @@ final class EditorModel {
     /// The map path of the last map.open until the store shows that map: changes of the map
     /// before it (a load it superseded) are not shown.
     @ObservationIgnored private var mapRequest: String?
+    /// Grows when a map this client did not ask for starts loading (an agent's map.open through the
+    /// core's agent server): the window switches to the Maps mode to show it.
+    var externalMapOpens = 0
+    @ObservationIgnored private var appliedMapPath = ""
 
     /// The core and the store reads behind the UI, on their own queue.
     @ObservationIgnored private var core: CoreQueue?
@@ -452,6 +456,7 @@ final class EditorModel {
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             DispatchQueue.main.async { self?.core?.poll() }
         }
+        core?.startAgentTicks()
         if let last = UserDefaults.standard.string(forKey: Self.lastGameDirKey) {
             openGame(at: last)
         } else {
@@ -710,6 +715,9 @@ final class EditorModel {
     private func applyMap(_ changes: StoreChanges) {
         if let request = mapRequest, changes.mapPath != request { return }
         if let map = changes.map {
+            if mapRequest == nil && !changes.mapPath.isEmpty
+                && (map.state == "loading" || changes.mapPath != appliedMapPath) { externalMapOpens += 1 }
+            appliedMapPath = changes.mapPath
             if map.state != "loading" { mapRequest = nil }
             mapState = map.state
             mapMessage = map.message
@@ -780,6 +788,7 @@ struct ContentView: View {
             ToolbarItem(placement: .status) { StatusText() }
             ToolbarItemGroup(placement: .primaryAction) { PlayToolbar() }
         }
+        .onChange(of: model.externalMapOpens) { mode = .maps }
         .sheet(isPresented: Binding(get: { model.saveSheetShown }, set: { model.saveSheetShown = $0 })) {
             SaveMapSheet()
         }

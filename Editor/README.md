@@ -20,7 +20,7 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
     `map.open`, `maps.user`, `map.place`, `map.move`, `map.rotate`, `map.delete`, `map.undo`,
     `map.redo`, `map.save`, `map.save_as`, `map.play`, `play.*`, and the client's input:
     `map.press`/`drag`/`release`/`click_right`, `edit.*`, `placement.*`, `selection.*`,
-    `waypoint.link`, `note.clear`. Each command is parsed once, at that boundary, into a typed
+    `waypoint.link`, `note.clear`, and `agent.start`/`agent.stop` (the agent server below). Each command is parsed once, at that boundary, into a typed
     value (`core/src/commands.h`: a `std::variant` of one struct per command with its typed
     fields); a malformed one is refused with its error before anything runs, and the core's jobs
     and the map editor get only those values.
@@ -124,6 +124,97 @@ open -W -n "END Editor.app" --args --ui-check ~/generalszh-test/GeneralsZH \
     ~/generalszh-test/home/GeneralsX/Generals "maps/tournament desert/tournament desert.map" \
     AmericaTankCrusader UICheckStep6 ~/editor-step6/GeneralsXZH.app ~/editor-step6/ui.txt
 ```
+
+## Agent server
+
+A local HTTP server inside the core lets a program (an AI agent such as Claude, a script) drive a
+**running** editor: it sends the same text commands the UI sends and reads the state, and the user
+sees its edits on screen as they happen. It is off unless asked for.
+
+- **On**: `END_EDITOR_AGENT=1` in the environment of the app (or of anything that calls
+  `end_editor_initialize`) listens on **127.0.0.1:47800**, `END_EDITOR_AGENT=<port>` on that port
+  (`0`, `off` or unset: off). The command `agent.start[\t<port>]` starts it too (`0`: a free port),
+  `agent.stop` stops it; `end_editor_agent_port()` says the port (0 off).
+  macOS: `open -n "END Editor.app" --env END_EDITOR_AGENT=1`; Windows:
+  `set END_EDITOR_AGENT=1` then start `END Editor.exe`; headless (no window):
+  `end-editor-cli <zh> --base <base> --serve 47800`.
+- **Only this machine**: it binds 127.0.0.1 only, and refuses (403) a request with an `Origin` header
+  (a web page's `fetch` or form) or a `Host` other than `127.0.0.1`/`localhost` (DNS rebinding), so
+  a browser cannot drive it. Any local program can, like any local program can write the store.
+- **No thread, nothing blocks.** The server is libhv's event loop (`core/src/agent_server.cpp`, built
+  the way libhv's `examples/tinyhttpd.c` is: `hloop_create_tcp_server`, read/write/close
+  callbacks) advanced inside `end_editor_update()` with `hloop_process_events(loop, 0)`: a poll of its
+  sockets that never waits. An update first polls the server (accepts, reads; complete requests are
+  read once into typed values, `core/src/agent_requests.h`, and answered or kept waiting), then runs the
+  core's job, then answers the waiting requests whose work is done. A request that needs work over
+  several updates (`map.open` writes the map a slice per update) is answered when that work is done,
+  and other requests are answered meanwhile, in the same updates. Sockets are non-blocking; a reply the
+  socket does not take at once is sent by the next polls. libhv is fetched like the other
+  dependencies (CMake FetchContent, release v1.3.4) and only its C core is built (no HTTP, C++ or TLS
+  library of its own).
+- **Ticks.** Both clients already tick the core every 100 ms when it is idle (macOS: a main-thread
+  Timer, Windows: a DispatcherTimer) and update after update while it has work. While the server is on,
+  the core's queue also ticks it every 20 ms itself (macOS: a DispatchSourceTimer on the core queue, plus
+  a ProcessInfo activity against App Nap; Windows: a timer posting to the core thread), so requests are
+  answered while the UI thread is busy or a menu is open; an idle tick is one poll of the sockets.
+  Measured in the gui-sandbox VM (the idle app, game open, two rounds): 0.20–0.29 s of CPU in 10 s
+  with the server off, 0.32–0.43 s with it on (about 1.3 % of one core more); an idle `GET /state`
+  took 19 ms median (3–38 ms, 50 requests).
+- **Clients**: a map the client did not open itself (an agent's `map.open`) switches the macOS window to
+  its Maps mode, so it is shown.
+
+Endpoints (JSON answers; `ok` false with an `error` when refused):
+
+| Request | What it does |
+|---|---|
+| `POST /command` | the body is **one command line**, tab separated, exactly as `include/end_editor/editor_core_c.h` lists them (`map.open`, `map.place`, `map.move`, `selection.set`, `map.save`, `map.undo`, ...). Query: `wait=none\|work\|models` (default `work`), `timeout=<ms>` (default 30000, at most 600000). |
+| `GET /wait` | answers once the work is done: `until=work\|models`, `timeout=<ms>`. |
+| `GET /state` | status, map (without blobs), editor (tool, note, selection count...), model, play, `pending_jobs`. |
+| `GET /map/objects[?template=<name>]` | the open map's objects (id, template, kind, x, y, z, height, angle in radians, owner, flags, start). |
+| `GET /map/objects/<id>` | one object with its properties (404 when there is none). |
+| `GET /map/selection`, `GET /map/players` | the selected ids; the map's players and their teams (what `map.place` takes as owner). |
+| `GET /maps[?search=<text>]`, `GET /templates[?search=<text>]` | the map list; object templates (name, side, kind_of, model...). |
+| `GET /` | this list. |
+
+A command's answer, after its work: **200** `{"ok":true,"done":true,"object":<id of the object it
+placed or changed>,"state":{...}}`; **400** `{"ok":false,"error":"error:no_map","note":"No map is
+open"}` when the core refuses it at once (malformed, no map, unknown template: the codes of
+`editor_core_c.h`); **409** `{"ok":false,"done":true,"error":"error:refused","note":"No such object"}`
+when the editor refused it when it ran (an id or team the map does not have); **202**
+`{"ok":true,"done":false,"state":{...}}` when it was accepted but not waited for (`wait=none`,
+`timeout=0`) or the timeout came first: the work goes on, `GET /wait` or `GET /state` follow it.
+"Work" is everything queued except the open map's models, which load in the background
+(`wait=models` waits for them too). The `state` says how a `map.open` or `game.open` ended
+(`map.state`/`status.state` `ready` or `error` with its `message`).
+
+```bash
+A=http://127.0.0.1:47800
+curl -s $A/                                                     # the endpoints
+curl -s -X POST $A/command --data-binary $'game.open\t/Users/me/GeneralsX/GeneralsZH\t/Users/me/GeneralsX/Generals'
+curl -s "$A/maps?search=desert"
+curl -s -X POST $A/command --data-binary $'map.open\tmaps/tournament desert/tournament desert.map'
+curl -s $A/map/players                                          # teams for map.place
+curl -s -X POST $A/command --data-binary $'map.place\tAmericaTankCrusader\t1500\t1700\t0.785\tteamSkirmishAmerica'
+curl -s "$A/map/objects?template=AmericaTankCrusader"
+curl -s -X POST $A/command --data-binary $'map.move\t785\t1520\t1700'
+curl -s -X POST $A/command --data-binary $'selection.set\t785,786'
+curl -s -X POST $A/command --data-binary $'map.save\t/Users/me/Desktop/test.map'
+curl -s -X POST "$A/command?wait=none" --data-binary $'map.open\tmaps/gla07/gla07.map'   # 202 at once
+curl -s "$A/wait?until=models&timeout=120000"                   # then wait for it and its models
+```
+
+Checked (28.11.2026): core tests 71 test cases on macOS (2201 assertions) and with MSVC x64 in the
+Windows 11 ARM64 VM (2202); the loopback test 200 runs in a row without a failure. The macOS app in
+the gui-sandbox VM, started with `END_EDITOR_AGENT=1` in the Objects mode and driven only with curl:
+`game.open`, `map.open` of Tournament Desert answered after 0.30–0.32 s while a `GET /state` sent
+meanwhile got "loading, Terrain 36 of 99" in 21–26 ms, three `map.place` (objects 785–787, 4–26 ms
+each), `selection.set`, a 409 and a 400; the window switched to Maps and showed the map with the three
+selected tanks. Windows: `end-editor-cli --serve` in the VM driven with PowerShell: `map.open` answered
+after 1.9 s, `map.place` and reading the object back, 409 and 400, `GET /wait?until=models`. Not
+checked: the Windows app's window with the server on (its 20 ms timer is built, not run).
+
+`$'...'` is bash's quoting with `\t` for the tab between a command's arguments (PowerShell:
+`` "map.undo" `` or ``"map.move`t785`t1520`t1700"`` with `Invoke-RestMethod -Method Post -Body`).
 
 ## What works (step 1)
 
@@ -478,6 +569,8 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Save Map As (name, Save, Cancel, Replace) | ⇧⌘S / File > Save Map As… / the bar's Save As… | core (Flow: Save Map As a name …; Save Map As writes the map's preview), maps (byte for byte, edits read back), ui ("File > Save Map As… is chosen", "its Cancel is clicked", "saved as …", "with its 128×128 preview", "the sheet asks before it replaces …", "Replace saved over it"); ⇧⌘S typed: not driven (see ⇧⌘Z) |
 | Save to another location | the sheet's Other Location… | ui ("Save As > Other Location… opened the save panel in the Maps folder"); the file chosen: not driven (out of process); saving to any path, never into the game folders: core |
 | A saved map in the game | the game's map lists | game (every map loads and runs in the game, see Play) |
+| **Agent server** | | |
+| Drive the running editor over HTTP: commands, answers when their work is done (a map opened over several updates), state and store reads, refusals, browsers refused | `END_EDITOR_AGENT=1`, `curl` (see "Agent server") | core ("Agent requests are read once into typed values", "JSON is written as it goes and is always valid", "Agent server: real requests over loopback, answered by updates only, async across them", "Agent server: END_EDITOR_AGENT starts it through the C ABI"); the macOS app in the gui-sandbox VM driven with curl (game.open, map.open, map.place, selection.set; the map shown with the selected objects): by hand, not automated |
 | **Play** | | |
 | Play: save the map with its unsaved edits to the test copy and start the game on it | toolbar Play, ⌘R, Map > Play Map | core (Flow: Play saves the map with its unsaved edits …: the command line, the environment, the user's map left unsaved), ui ("the toolbar's Play is clicked", "the game runs", "with -testMap on the test copy and the settings", "the game started the test copy", "⌘R started the game again", "Map > Play Map started it again") |
 | Play again / Stop Game | ⌘R again, Map > Stop Game | core (Flow: Play again closes the game the last Play started), ui ("the first game is closed", "the game ended") |

@@ -265,6 +265,12 @@ namespace end_editor {
     }
 
     void EditorCore::update() {
+        this->serveAgent();
+        this->runJobs();
+        this->answerAgent();
+    }
+
+    void EditorCore::runJobs() {
         // A later request can make a queued one pointless (the user clicked on); those are
         // dropped without using up the update.
         using commands::OpenGame, commands::OpenModel, commands::PlayAnimation, commands::OpenMap;
