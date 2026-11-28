@@ -535,6 +535,8 @@ public:
 	const std::vector<AsciiString>& getBuildVariations() const { return m_buildVariations; }
 
 	Real getAssetScale() const { return m_assetScale; }						///< return uniform scaling
+	// GeneralsX @feature fnc12 28/11/2026 ColorTint: the model's color multipliers (1 each: none), or null when untinted.
+	const RGBColor *getColorTint() const;
 	Real getInstanceScaleFuzziness() const { return m_instanceScaleFuzziness; }						///< return uniform scaling
 	Real getStructureRubbleHeight() const { return (Real)m_structureRubbleHeight; }						///< return uniform scaling
 
@@ -660,6 +662,7 @@ protected:
   static void OverrideableByLikeKind(INI *ini, void *instance, void *store, const void *userData);
 
   static void parseMaxSimultaneous(INI *ini, void *instance, void *store, const void *userData);
+	static void parseColorTint(INI *ini, void *instance, void *store, const void *userData);
 
 	Bool removeModuleInfo(const AsciiString& moduleToRemove, AsciiString& clearedModuleNameOut);
 
@@ -734,6 +737,7 @@ private:
 	Real					m_factoryExtraBibWidth;					///< when placing buildings this will be the width of the reserved exit area on the right side.
 	Real					m_buildTime;									///< Seconds to build
 	Real					m_assetScale;
+	RGBColor			m_colorTint;					///< GeneralsX @feature fnc12 28/11/2026 multipliers of the lit model color (ColorTint)
 	Real					m_instanceScaleFuzziness; ///< scale randomization tolerance to init for each Drawable instance,
 	Real					m_shadowSizeX;				///< world-space extent of decal shadow texture
 	Real					m_shadowSizeY;				///< world-space extent of decal shadow texture
