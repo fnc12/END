@@ -21,6 +21,38 @@ public sealed record UICheckRequest(string ZeroHour, string Base, string Map, st
 /// the view reads them). It never sets model state itself; every check reads what the store and
 /// the views show. It runs on a worker thread (a UI Automation client must not block the UI
 /// thread it asks). The exit code is the number of failed checks; out.txt lists them.
+/// The longest time the UI thread did not run a 10 ms timer: whether the UI kept responding.
+public sealed class Heartbeat
+{
+    private readonly DispatcherTimer timer;
+    private readonly Stopwatch clock = Stopwatch.StartNew();
+    private double last;
+    public double Longest { get; private set; }
+
+    public Heartbeat()
+    {
+        timer = new DispatcherTimer(TimeSpan.FromMilliseconds(10), DispatcherPriority.Input, (_, _) => Beat(),
+                                    Dispatcher.CurrentDispatcher);
+        timer.Start();
+    }
+
+    private void Beat()
+    {
+        var now = clock.Elapsed.TotalMilliseconds;
+        Longest = Math.Max(Longest, now - last);
+        last = now;
+    }
+
+    /// After work of the check itself on the UI thread (a UI Automation request): not counted.
+    public void Skip() => last = clock.Elapsed.TotalMilliseconds;
+
+    public double Stop()
+    {
+        timer.Stop();
+        return Longest;
+    }
+}
+
 public static class UICheck
 {
     public static int ExitCode;
@@ -342,9 +374,20 @@ public static class UICheck
                 var size = window.MapsScreen.View.Size;
                 foreach (var z in new[] { 4f, 6f, 2f, 8f, 10f })
                 {
-                    if (Renderer.Camera.ViewPoint(item.Position + new Vector3(0, 0, z), size) is { } p && p.X > 2 && p.Y > 2 &&
-                        p.X < size.X - 2 && p.Y < size.Y - 2 && Renderer.Pick(p, size) == id)
-                        return p;
+                    if (Renderer.Camera.ViewPoint(item.Position + new Vector3(0, 0, z), size) is not { } middle) continue;
+                    // Around its middle too: another object can be in front of that (like the Mac check).
+                    for (int radius = 0; radius <= 40; radius += 4)
+                    {
+                        for (int dx = -radius; dx <= radius; dx += 4)
+                        {
+                            for (int dy = -radius; dy <= radius; dy += 4)
+                            {
+                                if (Math.Abs(dx) != radius && Math.Abs(dy) != radius) continue;
+                                var p = middle + new Vector2(dx, dy);
+                                if (p.X > 2 && p.Y > 2 && p.X < size.X - 2 && p.Y < size.Y - 2 && Renderer.Pick(p, size) == id) return p;
+                            }
+                        }
+                    }
                 }
                 return null;
             });
@@ -428,13 +471,53 @@ public static class UICheck
                   Ui(() => Editor.UserMapsFolder.EndsWith(@"Command and Conquer Generals Zero Hour Data\Maps", StringComparison.OrdinalIgnoreCase)));
             Check("the toolbar's Maps segment is clicked", Invoke("toolbar.mode.Maps") && Ui(() => window.Mode) == "Maps");
 
+            // A big map opens without stopping the UI: its progress shows while the core writes it on its
+            // own thread, the UI thread keeps running, and the next map chosen meanwhile is the one shown
+            // at the end; the first one's load is dropped.
+            var heavy = Ui(() => new[] { "MD_GLA04_INTRO", "GLA07", "MD_CHI05" }
+                .Select(n => Editor.Maps.FirstOrDefault(m => string.Equals(m.Name, n, StringComparison.OrdinalIgnoreCase)))
+                .FirstOrDefault(m => m != null));
+            var nextMap = heavy == null ? null : Ui(() => Editor.Maps.SkipWhile(m => m.Path != heavy.Path).Skip(1).FirstOrDefault());
+            if (heavy != null && nextMap != null)
+            {
+                var beat = Ui(() => new Heartbeat());
+                Check($"the big map {heavy.Name} is clicked in the map list", SelectItem("maps.list", heavy.Name));
+                Ui(beat.Skip);
+                Wait("its loading", () => Editor.MapState == "loading" && Editor.MapLoadingName == Path.GetFileNameWithoutExtension(heavy.Path), 5);
+                var bar = Find("map.progress", 2);
+                Ui(beat.Skip);
+                Check($"it loads with its progress shown ({Ui(() => Editor.MapMessage)}, {Ui(() => Editor.MapProgress) * 100:0}%)",
+                      Ui(() => Editor.MapState) == "loading" && bar != null);
+                var stillLoading = Ui(() => Editor.MapState) == "loading";
+                Check($"the next map {nextMap.Name} is clicked while it still loads", SelectItem("maps.list", nextMap.Name) && stillLoading &&
+                      Ui(() => Editor.MapLoadingName) == Path.GetFileNameWithoutExtension(nextMap.Path));
+                Ui(beat.Skip);
+                var heavyMapShown = false;
+                Wait("the next map", () =>
+                {
+                    if (Editor.MapState == "ready" && Editor.MapScene.Key.StartsWith(heavy.Path + "#")) heavyMapShown = true;
+                    return Editor.MapState == "ready" && Editor.MapScene.Key.StartsWith(nextMap.Path + "#") &&
+                           Editor.MapModelsLoaded >= Editor.MapModelCount && Renderer.LoadedModelCount >= Editor.MapModels.Count;
+                }, 300);
+                var longest = Ui(beat.Stop);
+                Check($"the next map {nextMap.Name} is shown at the end, {heavy.Name} never was (its load was dropped)",
+                      Ui(() => Editor.MapScene.Key.StartsWith(nextMap.Path + "#")) && !heavyMapShown);
+                // The VM runs the x64 app emulated, several times slower than a PC; the core's work on the
+                // UI thread stopped it for 2.3–2.5 s per map there.
+                Check($"the UI thread kept running while they loaded (longest pause {longest:0} ms)", longest < 750);
+            }
+            else
+            {
+                Check("the game has a big map to open (MD_GLA04_INTRO, GLA07 or MD_CHI05) and a map after it", false);
+            }
+
             // Open a map from the list, with a search.
             var mapName = Ui(() => Editor.Maps.FirstOrDefault(m => m.Path == request.Map)?.Name ?? "");
             Check($"the map list has {mapName} ({Ui(() => Editor.Maps.Count)} maps)", mapName.Length > 0);
             Check("the map list's search is typed into", Fill("maps.search", mapName, false));
             Check("the search left that map", Ui(() => window.MapsScreen.List.Items.Count) is > 0 and < 10);
             Check($"the map {mapName} is clicked in the map list", SelectItem("maps.list", mapName));
-            Wait("the map is ready", () => Editor.MapState == "ready" && Editor.MapScene.Name.Length > 0, 120);
+            Wait("the map is ready", () => Editor.MapState == "ready" && Editor.MapScene.Key.StartsWith(request.Map + "#"), 120);
             Wait("its models are loaded", () => Editor.MapModelCount > 0 && Editor.MapModelsLoaded >= Editor.MapModelCount &&
                                                 Renderer.LoadedModelCount >= Editor.MapModels.Count, 300);
             mapHandle = Ui(() => window.MapsScreen.View.Host.Window);
@@ -644,7 +727,15 @@ public static class UICheck
             Check("it brought the selection back", selectedNow.All(id => Object(id) != null));
 
             // The inspector.
-            Click(PointOn(placed.Id) ?? firstShown);
+            var inspectorClick = PointOn(placed.Id);
+            Click(inspectorClick ?? firstShown);
+            if (!Selection.SequenceEqual([placed.Id]))
+            {
+                Settle(1000);
+                Log($"     (selection {string.Join(",", Selection)} of {placed.Id} at {inspectorClick?.ToString() ?? "-"}, " +
+                    $"hits {string.Join(",", Ui(() => Renderer.Hits(inspectorClick ?? firstShown, window.MapsScreen.View.Size)))}, " +
+                    $"gesture '{Ui(() => Editor.MapGesture.Kind)}', note '{Ui(() => Editor.MapEditor.Note)}')");
+            }
             Check("a click selected only the first object", Selection.SequenceEqual([placed.Id]));
             Check("height typed into the inspector", Fill("inspector.height", "25"));
             Check("the object is 25 above the ground", Math.Abs(Object(placed.Id)!.Height - 25) < 0.01f);
@@ -805,11 +896,49 @@ public static class UICheck
             // Objects mode and the model preview.
             Check("the toolbar's Objects segment is clicked", Invoke("toolbar.mode.Objects") && Ui(() => window.Mode) == "Objects");
             Check("All objects is listed with every object", Ui(() => window.Objects.Sides.Items.Count) > 3);
+            // A model that takes long (the first with animations indexes every animation file of the
+            // game), then another object chosen while it loads: the UI keeps running, the preview says
+            // what loads and ends showing the object chosen last.
+            var heavyObject = Ui(() => Editor.Objects.FirstOrDefault(o => o.Name == "AmericaJetSpectreGunship"));
+            var otherObject = Ui(() => Editor.Objects.FirstOrDefault(o => o.Name == "SpectreGunshipGattlingCannon"));
+            if (heavyObject != null && otherObject != null)
+            {
+                Check("the object table's search is typed into", Fill("objects.search", "SpectreGunship", false));
+                var beat = Ui(() => new Heartbeat());
+                // What the preview shows right after the selection (the load runs on the core's thread).
+                var loadingShown = Ui(() =>
+                {
+                    window.Objects.Table.SelectedItem = window.Objects.Table.Items.Cast<ObjectItem>().FirstOrDefault(o => o == heavyObject);
+                    return Editor.ModelState == "loading" && Editor.ModelMessage == heavyObject.Model && window.Objects.Preview.ShowsLoading;
+                });
+                Check($"the row {heavyObject.Name} is selected", SelectRow(heavyObject.Name));
+                Ui(beat.Skip);
+                Check($"the preview says it loads {heavyObject.Model} with its progress bar", loadingShown);
+                Ui(() => window.Objects.Table.SelectedItem = window.Objects.Table.Items.Cast<ObjectItem>().FirstOrDefault(o => o == otherObject));
+                Check($"the row {otherObject.Name} is selected while it loads", SelectRow(otherObject.Name));
+                var heavyShown = false;
+                Wait("the second model", () =>
+                {
+                    if (Editor.ModelState == "ready" && Editor.Preview.Name == heavyObject.Model) heavyShown = true;
+                    return Editor.ModelState == "ready" && Editor.Preview.Name == otherObject.Model;
+                }, 60);
+                var longest = Ui(beat.Stop);
+                Check($"the preview ends showing {otherObject.Model}, not {heavyObject.Model} on the way",
+                      Ui(() => Editor.ModelState == "ready" && Editor.Preview.Name == otherObject.Model) && !heavyShown);
+                // As above: the first model with animations stopped it for 5.3 s here before.
+                Check($"the UI thread kept running while the models loaded (longest pause {longest:0} ms)", longest < 500);
+            }
+            else
+            {
+                Check("the objects AmericaJetSpectreGunship and SpectreGunshipGattlingCannon are listed", false);
+            }
             Check("the object table's search is typed into", Fill("objects.search", request.Template, false));
             Check($"the search left {Ui(() => window.Objects.Table.Items.Count)} rows", Ui(() => window.Objects.Table.Items.Count) is > 0 and < 50);
             Ui(() => window.Objects.Table.SelectedItem = window.Objects.Table.Items.Cast<ObjectItem>().FirstOrDefault(o => o.Name == request.Template));
             Check($"its row {request.Template} is selected", SelectRow(request.Template));
-            Wait("the preview loads", () => Editor.ModelState is "ready" or "error" && window.Objects.Preview.Renderer.PartCount > 0, 60);
+            var templateModel = Ui(() => Editor.Objects.First(o => o.Name == request.Template).Model);
+            Wait("the preview loads", () => Editor.ModelState is "ready" or "error" && Editor.Preview.Name == templateModel &&
+                                            window.Objects.Preview.Renderer.PartCount > 0, 60);
             Check($"the preview shows its model ({Ui(() => Editor.Preview.Parts.Count)} parts, {Ui(() => Editor.Animations.Count)} animations)",
                   Ui(() => Editor.Preview.Parts.Count) > 0);
             Check($"the details show its source {Text("objects.source")}", Ui(() => Editor.Objects.First(o => o.Name == request.Template).SourceFile).Length > 0);

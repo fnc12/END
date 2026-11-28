@@ -297,6 +297,18 @@ namespace end_editor {
                                                        this->runOpenMap(open.path);
                                                        return true;
                                                    },
+                                                   [this](const ContinueOpenMap&) {
+                                                       if (this->queued<OpenMap, OpenGame>()) {
+                                                           this->opening.reset();  // the newer one clears the store
+                                                           return false;
+                                                       }
+                                                       // The preview does not wait for the map.
+                                                       if (this->previewFirst()) {
+                                                           return false;
+                                                       }
+                                                       this->continueOpenMap();
+                                                       return true;
+                                                   },
                                                    [this](const LoadMapModels&) {
                                                        if (this->queued<OpenMap, OpenGame>()) {
                                                            return false;
@@ -579,6 +591,7 @@ namespace end_editor {
         this->mapTextures.clear();
         this->mapModelIds.clear();
         this->mapModelJobQueued = false;
+        this->opening.reset();
         this->editor.open(nullptr, {}, "", {});
         this->document.reset();
         this->tileColors.clear();
@@ -677,44 +690,28 @@ namespace end_editor {
 
         MapFile map;
         std::string error;
-        const bool parsed = parseMap(bytes, map, error);
-        auto scene = parsed ? buildMapScene(map, this->files) : MapScene{};
-        this->storage->transaction([&] {
-            this->clearMap();
-            if (!parsed) {
+        if (!parseMap(bytes, map, error)) {
+            this->storage->transaction([&] {
+                this->clearMap();
                 this->setMapState(path, "error", error);
                 return true;
-            }
+            });
+            return;
+        }
+        auto scene = buildMapScene(map, this->files);
+        this->storage->transaction([&] {
+            this->clearMap();
             for (const auto& warning: map.warnings) {
                 this->storage->insert(MapWarningRow{0, warning});
             }
             for (const auto& warning: scene.warnings) {
                 this->storage->insert(MapWarningRow{0, warning});
             }
-            this->storage->insert(
-                MapTextureRow{0, "terrain", int(scene.atlas.width), int(scene.atlas.height), toBlob(scene.atlas.rgba)});
-            if (scene.waterTexture.width > 0) {
-                this->storage->insert(MapTextureRow{0,
-                                                    "water",
-                                                    int(scene.waterTexture.width),
-                                                    int(scene.waterTexture.height),
-                                                    toBlob(scene.waterTexture.rgba)});
-            }
-            for (const auto& chunk: scene.chunks) {
-                this->storage->insert(
-                    MapTerrainRow{0, chunk.x, chunk.y, toBlob(chunk.vertices), toBlob(chunk.indices)});
-            }
-            for (const auto& water: scene.water) {
-                this->storage->insert(MapWaterRow{0,
-                                                  water.name,
-                                                  water.river,
-                                                  water.height,
-                                                  toBlob(water.vertices),
-                                                  toBlob(water.indices)});
-            }
-
-            const auto players = mapPlayers(map);
-            for (const auto& player: players) {
+            OpeningMap opened;
+            opened.path = path;
+            opened.name = std::move(name);
+            opened.players = mapPlayers(map);
+            for (const auto& player: opened.players) {
                 this->storage->insert(MapPlayerRow{0,
                                                    player.name,
                                                    player.displayName,
@@ -723,52 +720,146 @@ namespace end_editor {
                                                    player.neutral,
                                                    player.start});
             }
-            const auto objectCount = map.objects.size();
+            opened.objectCount = map.objects.size();
+            opened.warningCount = map.warnings.size() + scene.warnings.size();
             // Before the document takes the objects (the start waypoints give the start positions' teams).
-            auto teams = mapTeams(map);
+            opened.teams = mapTeams(map);
+            opened.scene = std::move(scene);
             this->document = std::make_unique<MapDocument>(std::move(map));
-            // The document numbers the objects the engine keeps 1.. in file order, like the scene.
-            for (const auto& entry: this->document->objects()) {
-                if (entry.id != 0) {
-                    this->writeMapObject(entry.id);
+            this->opening = std::move(opened);
+            return true;
+        });
+        // The rest, as long as this update's slice lasts, then in the next updates.
+        this->continueOpenMap();
+    }
+
+    bool EditorCore::previewFirst() {
+        const auto preview = std::find_if(this->jobs.begin(), this->jobs.end(), [](const Job& job) {
+            return std::holds_alternative<commands::OpenModel>(job) ||
+                   std::holds_alternative<commands::PlayAnimation>(job);
+        });
+        if (preview == this->jobs.end()) {
+            return false;
+        }
+        auto job = std::move(*preview);
+        this->jobs.erase(preview);
+        this->jobs.push_front(ContinueOpenMap{});
+        this->jobs.push_front(std::move(job));
+        return true;
+    }
+
+    void EditorCore::continueOpenMap() {
+        // The store is written in steps (the textures, a terrain chunk, the water, an object, the
+        // rest) for as long as the slice lasts; at least one step per update. The bytes count too:
+        // SQLite writes them when the slice commits, after its time was measured.
+        const auto start = std::chrono::steady_clock::now();
+        std::size_t bytes = 0;
+        auto& opened = *this->opening;
+        auto& scene = opened.scene;
+        const auto& entries = this->document->objects();
+        bool done = false;
+        this->storage->transaction([&] {
+            int steps = 0;
+            while (!done && (steps == 0 ||
+                             (bytes < sliceBytes && std::chrono::steady_clock::now() - start < this->sliceBudget))) {
+                ++steps;
+                if (!opened.texturesWritten) {
+                    opened.texturesWritten = true;
+                    this->storage->insert(MapTextureRow{0,
+                                                        "terrain",
+                                                        int(scene.atlas.width),
+                                                        int(scene.atlas.height),
+                                                        toBlob(scene.atlas.rgba)});
+                    if (scene.waterTexture.width > 0) {
+                        this->storage->insert(MapTextureRow{0,
+                                                            "water",
+                                                            int(scene.waterTexture.width),
+                                                            int(scene.waterTexture.height),
+                                                            toBlob(scene.waterTexture.rgba)});
+                    }
+                    bytes += scene.atlas.rgba.size() + scene.waterTexture.rgba.size();
+                    scene.atlas = Image{};
+                    scene.waterTexture = Image{};
+                } else if (opened.nextChunk < scene.chunks.size()) {
+                    auto& chunk = scene.chunks[opened.nextChunk++];
+                    bytes +=
+                        chunk.vertices.size() * sizeof(TerrainVertex) + chunk.indices.size() * sizeof(std::uint32_t);
+                    this->storage->insert(
+                        MapTerrainRow{0, chunk.x, chunk.y, toBlob(chunk.vertices), toBlob(chunk.indices)});
+                    chunk = TerrainChunk{};
+                    if (opened.nextChunk == scene.chunks.size()) {
+                        for (const auto& water: scene.water) {
+                            this->storage->insert(MapWaterRow{0,
+                                                              water.name,
+                                                              water.river,
+                                                              water.height,
+                                                              toBlob(water.vertices),
+                                                              toBlob(water.indices)});
+                        }
+                    }
+                } else if (opened.nextObject < entries.size()) {
+                    // The document numbers the objects the engine keeps 1.. in file order, like the scene.
+                    const auto id = entries[opened.nextObject++].id;
+                    if (id != 0) {
+                        this->writeMapObject(id, true);
+                    }
+                } else {
+                    done = true;
                 }
             }
-            const auto& opened = this->document->map();
+            if (!done) {
+                const auto chunks = scene.chunks.size();
+                const double terrain = chunks == 0 ? 1.0 : double(opened.nextChunk) / double(chunks);
+                const double objects = entries.empty() ? 1.0 : double(opened.nextObject) / double(entries.size());
+                using namespace sqlite_orm;
+                this->storage->update_all(
+                    set(c(&MapRow::progress) = 0.05 + 0.45 * terrain + 0.5 * objects,
+                        c(&MapRow::message) =
+                            opened.nextChunk < chunks
+                                ? "Terrain " + std::to_string(opened.nextChunk) + " of " + std::to_string(chunks)
+                                : "Objects " + std::to_string(opened.nextObject) + " of " +
+                                      std::to_string(entries.size())),
+                    where(c(&MapRow::id) == 1));
+                return true;
+            }
+
+            const auto& map = this->document->map();
             this->tileColors = std::move(scene.tileColors);
             this->writeMapLinks();
             this->editor.open(this->document.get(),
-                              std::move(teams),
-                              players.empty() ? std::string() : players.front().team,
+                              std::move(opened.teams),
+                              opened.players.empty() ? std::string() : opened.players.front().team,
                               MapEditor::Point{(scene.playable[0] + scene.playable[2]) / 2,
                                                (scene.playable[1] + scene.playable[3]) / 2});
             this->publishEditor();
 
             MapRow row;
-            row.path = path;
-            row.name = name;
+            row.path = opened.path;
+            row.name = opened.name;
             row.state = "ready";
-            row.message = std::to_string(opened.width) + "×" + std::to_string(opened.height) + ", " +
-                          std::to_string(objectCount) + " objects, " + std::to_string(this->mapModelIds.size()) +
+            row.message = std::to_string(map.width) + "×" + std::to_string(map.height) + ", " +
+                          std::to_string(opened.objectCount) + " objects, " + std::to_string(this->mapModelIds.size()) +
                           " models, " + std::to_string(scene.water.size()) + " water areas, " +
-                          std::to_string(opened.warnings.size() + scene.warnings.size()) + " warnings";
+                          std::to_string(opened.warningCount) + " warnings";
             row.revision = ++this->revision;
-            row.width = opened.width;
-            row.height = opened.height;
-            row.border = opened.border;
+            row.progress = 1;
+            row.width = map.width;
+            row.height = map.height;
+            row.border = map.border;
             row.playableX0 = scene.playable[0];
             row.playableY0 = scene.playable[1];
             row.playableX1 = scene.playable[2];
             row.playableY1 = scene.playable[3];
-            row.timeOfDay = opened.lighting.timeOfDay;
-            const auto time = std::size_t(std::clamp(opened.lighting.timeOfDay, 1, 4) - 1);
+            row.timeOfDay = map.lighting.timeOfDay;
+            const auto time = std::size_t(std::clamp(map.lighting.timeOfDay, 1, 4) - 1);
             std::vector<float> lighting;
             lighting.reserve(18);
-            for (const auto* light: {&opened.lighting.terrain[time], &opened.lighting.objects[time]}) {
+            for (const auto* light: {&map.lighting.terrain[time], &map.lighting.objects[time]}) {
                 lighting.insert(lighting.end(), light->ambient.begin(), light->ambient.end());
                 lighting.insert(lighting.end(), light->diffuse.begin(), light->diffuse.end());
                 lighting.insert(lighting.end(), light->direction.begin(), light->direction.end());
             }
-            if (!opened.hasLighting) {  // no GlobalLighting chunk: a plain afternoon sun
+            if (!map.hasLighting) {  // no GlobalLighting chunk: a plain afternoon sun
                 lighting = {0.4f,
                             0.4f,
                             0.4f,
@@ -789,8 +880,8 @@ namespace end_editor {
                             -0.45f};
             }
             row.lighting = toBlob(lighting);
-            row.heights = toBlob(opened.heights);
-            row.objectCount = int(objectCount);
+            row.heights = toBlob(map.heights);
+            row.objectCount = int(opened.objectCount);
             row.modelCount = int(this->mapModelIds.size());
             row.modelRevision = row.revision;
             row.objectRevision = row.revision;
@@ -803,18 +894,24 @@ namespace end_editor {
             this->storage->replace(row);
             return true;
         });
+        if (done) {
+            this->opening.reset();
+        } else {
+            this->jobs.push_front(ContinueOpenMap{});  // before the edits and saves queued meanwhile
+        }
         // writeMapObject() queued the model loading when the map uses any model.
     }
 
     void EditorCore::runLoadMapModels() {
-        // Loads models for a short while per update so the client stays responsive, then queues
-        // itself again.
+        // Loads models for a slice per update so the client stays responsive, then queues itself
+        // again.
         const auto start = std::chrono::steady_clock::now();
-        const auto budget = std::chrono::milliseconds(40);
         int loaded = 0;
+        std::size_t bytes = 0;  // written by this slice (see continueOpenMap)
         this->storage->transaction([&] {
-            while (this->nextMapModel < this->mapModels.size() &&
-                   (loaded == 0 || std::chrono::steady_clock::now() - start < budget)) {
+            while (
+                this->nextMapModel < this->mapModels.size() &&
+                (loaded == 0 || (bytes < sliceBytes && std::chrono::steady_clock::now() - start < this->sliceBudget))) {
                 const auto& pending = this->mapModels[this->nextMapModel++];
                 ++loaded;
                 auto model = this->loader->load(pending.model, pending.hiding, false);
@@ -867,6 +964,7 @@ namespace end_editor {
                     partRow.twoSided = part.twoSided;
                     partRow.vertices = toBlob(part.vertices);
                     partRow.indices = toBlob(part.indices);
+                    bytes += partRow.vertices.size() + partRow.indices.size();
                     this->storage->insert(partRow);
                     ++parts;
                     if (!part.texture.empty() && !this->mapTextures.count(part.texture)) {
@@ -875,6 +973,7 @@ namespace end_editor {
                             this->mapTextures.insert(part.texture);
                             // The texture goes once (mapTextures): the model's copy is not needed again.
                             auto image = shrinkImage(std::move(found->second), 512);
+                            bytes += image.rgba.size();
                             this->storage->insert(MapModelTextureRow{0,
                                                                      part.texture,
                                                                      int(image.width),
@@ -908,9 +1007,11 @@ namespace end_editor {
         }
     }
 
-    void EditorCore::writeMapObject(std::int64_t id) {
+    void EditorCore::writeMapObject(std::int64_t id, bool fresh) {
         using namespace sqlite_orm;
-        this->storage->remove_all<MapPropertyRow>(where(c(&MapPropertyRow::objectId) == id));
+        if (!fresh) {
+            this->storage->remove_all<MapPropertyRow>(where(c(&MapPropertyRow::objectId) == id));
+        }
         const auto* entry = this->document ? this->document->find(id) : nullptr;
         if (!entry) {
             this->storage->remove<MapObjectRow>(id);
@@ -955,8 +1056,19 @@ namespace end_editor {
             row.modelId = it->second;
         }
         this->storage->replace(row);
+        if (entry->object.properties.empty()) {
+            return;
+        }
+        // One statement for all its properties (an object has ten or more, a map thousands of objects).
+        auto insertProperty = this->storage->prepare(insert(
+            into<MapPropertyRow>(),
+            columns(&MapPropertyRow::objectId, &MapPropertyRow::key, &MapPropertyRow::type, &MapPropertyRow::value),
+            values(std::make_tuple(id, std::string(), std::string(), std::string()))));
         for (const auto& value: entry->object.properties) {
-            this->storage->insert(MapPropertyRow{0, id, value.key, dictTypeName(value), value.toString()});
+            get<1>(insertProperty) = value.key;
+            get<2>(insertProperty) = dictTypeName(value);
+            get<3>(insertProperty) = value.toString();
+            this->storage->execute(insertProperty);
         }
     }
 

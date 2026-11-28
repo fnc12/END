@@ -34,13 +34,11 @@ public static class Snapshot
             }
         }
         var started = Stopwatch.StartNew();
-        var editor = new EditorModel(Path.Combine(Path.GetTempPath(), "end-editor-map-snapshot.sqlite"));
+        var editor = new EditorModel(Path.Combine(Path.GetTempPath(), "end-editor-map-snapshot.sqlite"), background: false);
         editor.OpenGame(values[0], values[1].Length > 0 ? values[1] : null);
-        while (Native.PendingWork() > 0) Native.Update();
-        editor.Tick();
+        editor.Drain();
         editor.OpenMap(values[2]);
-        while (Native.PendingWork() > 0) Native.Update();
-        editor.Tick();
+        editor.Drain();
         Console.WriteLine($"game: {editor.Status.State} {editor.Status.Message}");
         Console.WriteLine($"map: {editor.MapState} {editor.MapMessage}");
         if (editor.MapState != "ready") return 1;

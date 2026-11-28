@@ -162,6 +162,7 @@ final class StoreReader {
 
     struct MapHeader {
         var path = "", name = "", state = "", message = ""
+        var progress = 0.0  // while loading (with the message), 0...1
         var revision: Int64 = -1, modelRevision: Int64 = -1
         var modelsLoaded = 0, modelCount = 0
         var edit = MapEditState()
@@ -171,10 +172,11 @@ final class StoreReader {
         var result: MapHeader?
         rows("""
             SELECT path, name, state, message, revision, model_revision, models_loaded, model_count,
-                   object_revision, undo_count, redo_count, edited, last_object, edit_message, saved_path
+                   object_revision, undo_count, redo_count, edited, last_object, edit_message, saved_path, progress
             FROM map WHERE id = 1
             """) { s in
             result = MapHeader(path: Self.text(s, 0), name: Self.text(s, 1), state: Self.text(s, 2), message: Self.text(s, 3),
+                               progress: sqlite3_column_double(s, 15),
                                revision: sqlite3_column_int64(s, 4), modelRevision: sqlite3_column_int64(s, 5),
                                modelsLoaded: Int(sqlite3_column_int(s, 6)), modelCount: Int(sqlite3_column_int(s, 7)),
                                edit: MapEditState(objectRevision: sqlite3_column_int64(s, 8),
@@ -379,9 +381,7 @@ final class EditorModel {
     var animations: [String] = []
     var modelState = "idle"
     var modelMessage = ""
-    @ObservationIgnored private var modelRevision: Int64 = -1
     @ObservationIgnored private var modelName = ""
-    @ObservationIgnored private var geometryRequested = false
 
     var maps: [MapListItem] = []
     var mapScene = MapScene()
@@ -389,6 +389,9 @@ final class EditorModel {
     var mapModelTextures: [String: PreviewTexture] = [:]
     var mapState = "idle"
     var mapMessage = ""
+    /// How far the map being opened is (0...1, with mapMessage saying what it does), and its name.
+    var mapProgress = 0.0
+    var mapLoadingName = ""
     var mapWarnings: [String] = []
     var mapModelsLoaded = 0
     var mapModelCount = 0
@@ -416,10 +419,13 @@ final class EditorModel {
     var saveConflict = ""
     /// The Save Map As sheet is up (⇧⌘S, the placement bar's Save As… button).
     var saveSheetShown = false
-    @ObservationIgnored private var mapRevision: Int64 = -1
-    @ObservationIgnored private var mapModelRevision: Int64 = -1
-    @ObservationIgnored private var lastMapTexture: Int64 = 0
+    /// The map path of the last map.open until the store shows that map: changes of the map
+    /// before it (a load it superseded) are not shown.
+    @ObservationIgnored private var mapRequest: String?
 
+    /// The core and the store reads behind the UI, on their own queue.
+    @ObservationIgnored private var core: CoreQueue?
+    /// For reads on demand (the inspector's properties); the core queue has its own connection.
     @ObservationIgnored private var reader: StoreReader?
     @ObservationIgnored private var timer: Timer?
     private static let lastGameDirKey = "lastGameDir"
@@ -434,11 +440,17 @@ final class EditorModel {
             coreError = "The editor core could not open \(dbPath)"
             return
         }
-        reader = StoreReader(path: String(cString: end_editor_db_path()))
+        let path = String(cString: end_editor_db_path())
+        reader = StoreReader(path: path)
+        if let coreReader = StoreReader(path: path) {
+            core = CoreQueue(reader: coreReader) { [weak self] changes in
+                // Not MainActor.assumeIsolated: its executor check crashed while a check of --ui-check
+                // walked the accessibility tree (a nested run loop inside a main-actor task).
+                DispatchQueue.main.async { self?.apply(changes) }
+            }
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            // Not MainActor.assumeIsolated: its executor check crashed while a check of --ui-check
-            // walked the accessibility tree (a nested run loop inside a main-actor task).
-            DispatchQueue.main.async { self?.tick() }
+            DispatchQueue.main.async { self?.core?.poll() }
         }
         if let last = UserDefaults.standard.string(forKey: Self.lastGameDirKey) {
             openGame(at: last)
@@ -466,14 +478,15 @@ final class EditorModel {
     }
 
     func openGame(at path: String) {
-        _ = end_editor_send("maps.user\t" + Self.userMapsFolder(forGame: path).path)
+        send("maps.user\t" + Self.userMapsFolder(forGame: path).path)
         var command = "game.open\t" + path
         if let base = baseGameDir(for: path), base != path { command += "\t" + base }
-        let result = String(cString: end_editor_send(command))
-        if result.isEmpty {
-            UserDefaults.standard.set(path, forKey: Self.lastGameDirKey)
-        } else {
-            coreError = "game.open: \(result)"
+        send(command) { [weak self] result in
+            if result.isEmpty {
+                UserDefaults.standard.set(path, forKey: Self.lastGameDirKey)
+            } else {
+                self?.coreError = "game.open: \(result)"
+            }
         }
     }
 
@@ -510,23 +523,31 @@ final class EditorModel {
             animations = []
             return
         }
-        geometryRequested = true
-        let result = String(cString: end_editor_send("model.open\t" + request))
-        if !result.isEmpty {
-            modelState = "error"
-            modelMessage = result
+        // Shown at once; the store says "loading" too once the core queue gets to the command.
+        modelState = "loading"
+        modelMessage = name
+        send("model.open\t" + request) { [weak self] result in
+            guard let self, !result.isEmpty, self.modelName == request else { return }
+            self.modelState = "error"
+            self.modelMessage = result
         }
     }
 
     func playAnimation(_ name: String) {
-        _ = end_editor_send("model.animation\t" + name)
+        send("model.animation\t" + name)
     }
 
     func openMap(_ path: String) {
-        let result = String(cString: end_editor_send("map.open\t" + path))
-        if !result.isEmpty {
-            mapState = "error"
-            mapMessage = "map.open: \(result)"
+        mapRequest = path
+        mapLoadingName = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
+        mapState = "loading"
+        mapMessage = "Reading the map"
+        mapProgress = 0
+        send("map.open\t" + path) { [weak self] result in
+            guard let self, !result.isEmpty, self.mapRequest == path else { return }
+            self.mapRequest = nil
+            self.mapState = "error"
+            self.mapMessage = "map.open: \(result)"
         }
     }
 
@@ -554,12 +575,11 @@ final class EditorModel {
             .appendingPathComponent("Maps", isDirectory: true)
     }
 
-    /// Sends a command to the core and shows its result at once (the core runs it in the next
-    /// update). A refused command leaves its note in the store too.
-    func send(_ command: String) {
-        let result = String(cString: end_editor_send(command))
-        if !result.isEmpty { NSLog("END Editor: \(command.split(separator: "\t").first ?? ""): \(result)") }
-        tick()
+    /// Sends a command to the core on its queue; what it changes shows once the core ran it (right
+    /// after, unless the core is in the middle of a slice of work), `done` gets the core's answer
+    /// then. A refused command leaves its note in the store too.
+    func send(_ command: String, done: (@MainActor (String) -> Void)? = nil) {
+        core?.send(command, done: done)
     }
 
     static func number(_ value: Float) -> String { String(format: "%.4f", value) }
@@ -641,106 +661,83 @@ final class EditorModel {
         send("map.save\t" + url.path)
     }
 
-    /// Picks up edits: the objects, their links and the undo state.
-    private func readMapEdits(_ reader: StoreReader, _ header: StoreReader.MapHeader) {
-        guard header.edit != mapEdit else { return }
-        let objectsChanged = header.edit.objectRevision != mapEdit.objectRevision
-        mapEdit = header.edit
-        guard objectsChanged, header.state == "ready" else { return }
-        mapScene.objects = reader.mapObjects()
-        mapScene.links = reader.mapLinks()
-        mapScene.objectsRevision = header.edit.objectRevision
+    /// Takes what the core queue read from the store. Properties are set only when they change:
+    /// a view is updated for what it reads.
+    private func apply(_ changes: StoreChanges) {
+        if let fresh = changes.status {
+            status = fresh
+            mapRequest = nil  // game.open closed the map
+        }
+        if let game = changes.game {
+            objects = game.objects
+            warnings = game.warnings
+            maps = game.maps
+            roadTypes = game.roadTypes
+            factions = game.factions
+            playerColors = game.playerColors
+            modelName = ""
+            preview = PreviewModel()
+            animations = []
+        }
+        if let fresh = changes.maps { maps = fresh }
+        applyMap(changes)
+        if let editor = changes.editor {
+            if editor.saveConflict != saveConflict { saveConflict = editor.saveConflict }
+            if editor.gesture != mapGesture { mapGesture = editor.gesture }
+            if let selection = editor.selection, selection != mapSelection { mapSelection = selection }
+            var compared = editor.state
+            compared.revision = mapEditor.revision
+            if compared != mapEditor {
+                mapEditor = editor.state
+            } else {
+                mapEditor.revision = editor.state.revision
+            }
+        }
+        if let fresh = changes.play { play = fresh }
+        if let model = changes.model {
+            // A model asked for before the last one (the user clicked on): the last one's result follows.
+            let requested = modelName.split(separator: "\t", omittingEmptySubsequences: false).first.map(String.init) ?? ""
+            if requested.isEmpty || model.name == requested {
+                modelState = model.state
+                modelMessage = model.state == "loading" ? model.name : model.message
+                if let fresh = model.preview { preview = fresh }
+                if let names = model.animations { animations = names }
+            }
+        }
     }
 
-    /// Picks up the core's editing state: tool, note, selection, gesture.
-    private func readEditor(_ reader: StoreReader) {
-        guard let (state, gesture) = reader.mapEditor(), state.revision != mapEditor.revision else { return }
-        let conflict = reader.saveConflict()
-        if conflict != saveConflict { saveConflict = conflict }
-        if gesture != mapGesture { mapGesture = gesture }
-        if state.selectionRevision != mapEditor.selectionRevision {
-            let selection = reader.mapSelection()
-            if selection != mapSelection { mapSelection = selection }
-        }
-        var compared = state
-        compared.revision = mapEditor.revision
-        if compared != mapEditor {
-            mapEditor = state
-        } else {
-            mapEditor.revision = state.revision
-        }
-    }
-
-    /// Picks up map changes from the store: a new map, or more of its models.
-    private func readMap(_ reader: StoreReader) {
-        guard let header = reader.mapHeader() else { return }
-        if header.revision != mapRevision {
-            mapRevision = header.revision
-            mapState = header.state
-            mapMessage = header.message
+    /// Map changes: only those of the map asked for last, while one was asked for.
+    private func applyMap(_ changes: StoreChanges) {
+        if let request = mapRequest, changes.mapPath != request { return }
+        if let map = changes.map {
+            if map.state != "loading" { mapRequest = nil }
+            mapState = map.state
+            mapMessage = map.message
+            mapProgress = map.progress
             mapModels = []
             mapModelTextures = [:]
-            lastMapTexture = 0
-            mapModelRevision = -1
-            mapModelCount = header.modelCount
+            mapModelCount = map.modelCount
             mapModelsLoaded = 0
-            mapScene = header.state == "ready" ? reader.mapScene() : MapScene()
-            mapScene.objectsRevision = header.edit.objectRevision
-            mapWarnings = header.state == "ready" ? reader.mapWarnings() : []
-            mapEdit = header.edit
-            mapPlayers = header.state == "ready" ? reader.mapPlayers() : []
+            mapScene = map.scene
+            mapWarnings = map.warnings
+            mapEdit = map.edit
+            mapPlayers = map.players
         }
-        readMapEdits(reader, header)
-        if header.state == "ready" && header.modelRevision != mapModelRevision {
-            mapModelRevision = header.modelRevision
-            mapModelCount = header.modelCount
-            mapModelsLoaded = header.modelsLoaded
-            let (last, textures) = reader.mapModelTextures(after: lastMapTexture)
-            lastMapTexture = last
-            if !textures.isEmpty { mapModelTextures.merge(textures) { old, _ in old } }
-            let fresh = reader.mapModels(after: mapModels.last?.id ?? 0)
-            if !fresh.isEmpty { mapModels.append(contentsOf: fresh) }
+        if let (progress, message) = changes.mapProgress {
+            mapProgress = progress
+            mapMessage = message
         }
-    }
-
-    private func tick() {
-        end_editor_update()
-        guard let reader else { return }
-        if let fresh = reader.status(), fresh.revision == status.revision, fresh.mapListRevision != status.mapListRevision {
-            status = fresh
-            maps = reader.maps()  // only the list changed (a map saved into the user Maps folder)
-        } else if let fresh = reader.status(), fresh.revision != status.revision {
-            status = fresh
-            if fresh.state == "ready" || fresh.state == "error" {
-                objects = reader.objects()
-                warnings = reader.warnings()
-                maps = reader.maps()
-                roadTypes = reader.roadTypes()
-                factions = reader.factions()
-                playerColors = reader.playerColors()
-                modelName = ""
-                preview = PreviewModel()
-                animations = []
-            }
+        if let edit = changes.mapEdit { mapEdit = edit }
+        if let fresh = changes.mapObjects {
+            mapScene.objects = fresh.objects
+            mapScene.links = fresh.links
+            mapScene.objectsRevision = fresh.revision
         }
-        readMap(reader)
-        readEditor(reader)
-        if let fresh = reader.play(), fresh.revision != play.revision { play = fresh }
-        if let header = reader.modelHeader(), header.revision != modelRevision {
-            modelRevision = header.revision
-            modelState = header.state
-            modelMessage = header.message
-            if header.state == "ready" {
-                // Same model, new animation: keep the uploaded geometry.
-                // model.open brings new parts; model.animation only a new pose.
-                let geometryChanged = geometryRequested || preview.parts.isEmpty
-                geometryRequested = false
-                preview = reader.previewModel(withGeometry: geometryChanged, keepingGeometryOf: preview)
-                if geometryChanged { animations = reader.animationNames() }
-            } else if header.state == "error" || header.state == "idle" {
-                preview = PreviewModel()
-                animations = []
-            }
+        if let models = changes.mapModels {
+            mapModelCount = models.count
+            mapModelsLoaded = models.loaded
+            if !models.textures.isEmpty { mapModelTextures.merge(models.textures) { old, _ in old } }
+            if !models.models.isEmpty { mapModels.append(contentsOf: models.models) }
         }
     }
 }

@@ -40,9 +40,7 @@ public sealed class EditorModel
     public List<string> Animations = [];
     public string ModelState = "idle";
     public string ModelMessage = "";
-    private long modelRevision = -1;
     private string modelRequest = "";
-    private bool geometryRequested;
 
     public List<MapListItem> Maps = [];
     public MapScene MapScene = new();
@@ -50,6 +48,9 @@ public sealed class EditorModel
     public Dictionary<string, TextureData> MapModelTextures = [];
     public string MapState = "idle";
     public string MapMessage = "";
+    /// How far the map being opened is (0..1, MapMessage says what the core writes), and its name.
+    public double MapProgress;
+    public string MapLoadingName = "";
     public List<string> MapWarnings = [];
     public int MapModelsLoaded, MapModelCount;
     public MapEditState MapEdit = MapEditState.Initial;
@@ -65,7 +66,14 @@ public sealed class EditorModel
     public List<PlayerColorItem> PlayerColors = [];
     public string SaveConflict = "";
 
-    private long mapRevision = -1, mapModelRevision = -1, lastMapTexture;
+    /// The map path of the last map.open until the store shows that map: changes of the map before
+    /// it (a load it superseded) are not shown.
+    private string? mapRequest;
+    /// The core and the store reads behind the UI, on their own thread.
+    private readonly CoreQueue? core;
+    private readonly bool background;
+    private readonly Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
+    /// For reads on demand (the inspector's properties); the core's thread has its own connection.
     private readonly StoreReader? reader;
     private readonly DispatcherTimer timer;
     public readonly Settings Settings = Settings.Load();
@@ -73,8 +81,10 @@ public sealed class EditorModel
     /// Raised on the UI thread after a read that changed something.
     public event Action<Changes>? Changed;
 
-    public EditorModel(string? dbPath = null)
+    /// `background` false: the core runs on the caller's thread (the headless --map-snapshot).
+    public EditorModel(string? dbPath = null, bool background = true)
     {
+        this.background = background;
         dbPath ??= DefaultDbPath();
         Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
         if (!Native.Initialize(dbPath))
@@ -84,8 +94,13 @@ public sealed class EditorModel
         else
         {
             reader = new StoreReader(Native.DbPath);
+            core = new CoreQueue(new StoreReader(Native.DbPath), changes =>
+            {
+                if (background) dispatcher.BeginInvoke(() => Apply(changes));
+                else Apply(changes);
+            }, e => dispatcher.BeginInvoke(() => System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(e)), background);
         }
-        timer = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => Tick(),
+        timer = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => core?.Poll(),
                                     Dispatcher.CurrentDispatcher);
     }
 
@@ -102,21 +117,35 @@ public sealed class EditorModel
     public void Shutdown()
     {
         timer.Stop();
+        core?.Dispose();  // after what was sent
         reader?.Dispose();
         Native.Shutdown();
     }
 
     // MARK: Commands
 
-    /// Sends a command and shows its result at once (the core runs it in the next update). A
-    /// refused command leaves its note in the store too.
-    public string Send(string command)
+    /// Sends a command to the core on its thread; what it changes shows once the core ran it (right
+    /// after, unless the core is in the middle of a slice of work), `done` gets the core's answer then
+    /// on the UI thread. A refused command leaves its note in the store too.
+    public void Send(string command, Action<string>? done = null)
     {
-        var result = Native.Send(command);
-        if (result.Length > 0) Debug.WriteLine($"END Editor: {command.Split('\t')[0]}: {result}");
-        Tick();
-        return result;
+        if (core == null) return;
+        if (done == null)
+        {
+            core.Send(command);
+        }
+        else if (background)
+        {
+            core.Send(command, result => dispatcher.BeginInvoke(() => done(result)));
+        }
+        else
+        {
+            core.Send(command, done);
+        }
     }
+
+    /// Runs the core's queued work to its end and takes what it changed (headless use).
+    public void Drain() => core?.Drain();
 
     public static string Number(float value) => value.ToString("0.0000", CultureInfo.InvariantCulture);
     public static string Number(double value) => value.ToString("0.####", CultureInfo.InvariantCulture);
@@ -124,21 +153,23 @@ public sealed class EditorModel
     public void OpenGame(string path, string? chosenBase = null)
     {
         if (chosenBase != null) Settings.BaseGameDir = chosenBase;
-        Native.Send("maps.user\t" + GameFolders.UserMapsFolder(path));
+        Send("maps.user\t" + GameFolders.UserMapsFolder(path));
         var command = "game.open\t" + path;
         var baseDir = GameFolders.BaseGameDir(path, Settings.BaseGameDir);
         if (baseDir != null && !string.Equals(baseDir, path, StringComparison.OrdinalIgnoreCase)) command += "\t" + baseDir;
-        var result = Native.Send(command);
-        if (result.Length == 0)
+        Send(command, result =>
         {
-            Settings.LastGameDir = path;
-            Settings.Save();
-        }
-        else
-        {
-            CoreError = $"game.open: {result}";
-            Changed?.Invoke(Changes.Status);
-        }
+            if (result.Length == 0)
+            {
+                Settings.LastGameDir = path;
+                Settings.Save();
+            }
+            else
+            {
+                CoreError = $"game.open: {result}";
+                Changed?.Invoke(Changes.Status);
+            }
+        });
     }
 
     public void ShowModel(ObjectItem? item)
@@ -157,28 +188,37 @@ public sealed class EditorModel
             Changed?.Invoke(Changes.Preview);
             return;
         }
-        geometryRequested = true;
-        var result = Native.Send("model.open\t" + request);
-        if (result.Length > 0)
+        // Shown at once; the store says "loading" too once the core's thread gets to the command.
+        ModelState = "loading";
+        ModelMessage = name;
+        Changed?.Invoke(Changes.Preview);
+        Send("model.open\t" + request, result =>
         {
+            if (result.Length == 0 || modelRequest != request) return;
             ModelState = "error";
             ModelMessage = result;
             Changed?.Invoke(Changes.Preview);
-        }
+        });
     }
 
     public void PlayAnimation(string name) => Send("model.animation\t" + name);
 
     public void OpenMap(string path)
     {
-        var result = Native.Send("map.open\t" + path);
-        if (result.Length > 0)
+        mapRequest = path;
+        MapLoadingName = Path.GetFileNameWithoutExtension(path);
+        MapState = "loading";
+        MapMessage = "Reading the map";
+        MapProgress = 0;
+        Changed?.Invoke(Changes.Map | Changes.MapEdit);
+        Send("map.open\t" + path, result =>
         {
+            if (result.Length == 0 || mapRequest != path) return;
+            mapRequest = null;
             MapState = "error";
             MapMessage = $"map.open: {result}";
-            Changed?.Invoke(Changes.Map);
-        }
-        Tick();
+            Changed?.Invoke(Changes.Map | Changes.MapEdit);
+        });
     }
 
     public List<MapObjectProperty> MapObjectProperties(long id) => reader?.MapObjectProperties(id) ?? [];
@@ -198,142 +238,124 @@ public sealed class EditorModel
     public void StopGame() => Send("play.stop");
     public void SaveMap(string file) => Send("map.save\t" + file);
 
-    // MARK: Store reads
+    // MARK: Store changes
 
-    private void ReadMapEdits(StoreReader r, MapHeader header, ref Changes changes)
+    /// Takes what the core's thread read from the store (on the UI thread) and tells the views.
+    private void Apply(StoreChanges c)
     {
-        if (header.Edit == MapEdit) return;
-        var objectsChanged = header.Edit.ObjectRevision != MapEdit.ObjectRevision;
-        MapEdit = header.Edit;
-        changes |= Changes.MapEdit;
-        if (!objectsChanged || header.State != "ready") return;
-        MapScene.Objects = r.MapObjects();
-        MapScene.Links = r.MapLinks();
-        MapScene.ObjectsRevision = header.Edit.ObjectRevision;
-        changes |= Changes.MapObjects;
-    }
-
-    private void ReadEditor(StoreReader r, ref Changes changes)
-    {
-        if (r.MapEditor() is not var (state, gesture) || state.Revision == MapEditor.Revision) return;
-        var conflict = r.SaveConflict();
-        if (conflict != SaveConflict)
+        var changes = Changes.None;
+        if (c.Status is { } status)
         {
-            SaveConflict = conflict;
-            changes |= Changes.SaveConflict;
+            Status = status;
+            mapRequest = null;  // game.open closed the map
+            changes |= Changes.Status;
         }
-        if (gesture != MapGesture)
+        if (c.Game is { } game)
         {
-            MapGesture = gesture;
-            changes |= Changes.Gesture;
+            Objects = game.Objects;
+            Warnings = game.Warnings;
+            Maps = game.Maps;
+            RoadTypes = game.RoadTypes;
+            Factions = game.Factions;
+            PlayerColors = game.PlayerColors;
+            modelRequest = "";
+            Preview = new PreviewModel();
+            Animations = [];
+            changes |= Changes.Objects | Changes.Maps | Changes.Preview | Changes.Play;
         }
-        if (state.SelectionRevision != MapEditor.SelectionRevision)
+        if (c.Maps is { } maps)
         {
-            var selection = r.MapSelection();
-            if (!selection.SequenceEqual(MapSelection))
+            Maps = maps;
+            changes |= Changes.Maps;
+        }
+        ApplyMap(c, ref changes);
+        if (c.Editor is { } editor)
+        {
+            if (editor.SaveConflict != SaveConflict)
+            {
+                SaveConflict = editor.SaveConflict;
+                changes |= Changes.SaveConflict;
+            }
+            if (editor.Gesture != MapGesture)
+            {
+                MapGesture = editor.Gesture;
+                changes |= Changes.Gesture;
+            }
+            if (editor.Selection is { } selection && !selection.SequenceEqual(MapSelection))
             {
                 MapSelection = selection;
                 changes |= Changes.Selection;
             }
+            var compared = editor.State with { Revision = MapEditor.Revision };
+            if (compared != MapEditor) changes |= Changes.Editor;
+            MapEditor = editor.State;
         }
-        var compared = state with { Revision = MapEditor.Revision };
-        if (compared != MapEditor) changes |= Changes.Editor;
-        MapEditor = state;
-    }
-
-    private void ReadMap(StoreReader r, ref Changes changes)
-    {
-        if (r.MapHeader() is not { } header) return;
-        if (header.Revision != mapRevision)
-        {
-            mapRevision = header.Revision;
-            MapState = header.State;
-            MapMessage = header.Message;
-            MapModels = [];
-            MapModelTextures = [];
-            lastMapTexture = 0;
-            mapModelRevision = -1;
-            MapModelCount = header.ModelCount;
-            MapModelsLoaded = 0;
-            MapScene = header.State == "ready" ? r.MapScene() : new MapScene();
-            MapScene.ObjectsRevision = header.Edit.ObjectRevision;
-            MapWarnings = header.State == "ready" ? r.MapWarnings() : [];
-            MapEdit = header.Edit;
-            MapPlayers = header.State == "ready" ? r.MapPlayers() : [];
-            changes |= Changes.Map | Changes.MapObjects | Changes.MapEdit | Changes.MapModels;
-        }
-        ReadMapEdits(r, header, ref changes);
-        if (header.State == "ready" && header.ModelRevision != mapModelRevision)
-        {
-            mapModelRevision = header.ModelRevision;
-            MapModelCount = header.ModelCount;
-            MapModelsLoaded = header.ModelsLoaded;
-            var (last, textures) = r.MapModelTextures(lastMapTexture);
-            lastMapTexture = last;
-            foreach (var (name, texture) in textures) MapModelTextures.TryAdd(name, texture);
-            var fresh = r.MapModels(MapModels.Count > 0 ? MapModels[^1].Id : 0);
-            MapModels.AddRange(fresh);
-            changes |= Changes.MapModels;
-        }
-    }
-
-    public void Tick()
-    {
-        Native.Update();
-        if (reader == null) return;
-        var changes = Changes.None;
-        var fresh = reader.Status();
-        if (fresh is { } s && s.Revision == Status.Revision && s.MapListRevision != Status.MapListRevision)
-        {
-            Status = s;
-            Maps = reader.Maps();  // only the list changed (a map saved into the user Maps folder)
-            changes |= Changes.Maps | Changes.Status;
-        }
-        else if (fresh is { } status && status.Revision != Status.Revision)
-        {
-            Status = status;
-            changes |= Changes.Status;
-            if (status.State == "ready" || status.State == "error")
-            {
-                Objects = reader.Objects();
-                Warnings = reader.Warnings();
-                Maps = reader.Maps();
-                RoadTypes = reader.RoadTypes();
-                Factions = reader.Factions();
-                PlayerColors = reader.PlayerColors();
-                modelRequest = "";
-                Preview = new PreviewModel();
-                Animations = [];
-                changes |= Changes.Objects | Changes.Maps | Changes.Preview | Changes.Play;
-            }
-        }
-        ReadMap(reader, ref changes);
-        ReadEditor(reader, ref changes);
-        if (reader.Play() is { } play && play.Revision != Play.Revision)
+        if (c.Play is { } play)
         {
             Play = play;
             changes |= Changes.Play;
         }
-        if (reader.ModelHeader() is { } header && header.Revision != modelRevision)
+        if (c.Preview is { } model)
         {
-            modelRevision = header.Revision;
-            ModelState = header.State;
-            ModelMessage = header.Message;
-            if (header.State == "ready")
+            // A model asked for before the last one (the user clicked on): the last one's result follows.
+            var requested = modelRequest.Split('\t')[0];
+            if (requested.Length == 0 || model.Name == requested)
             {
-                // Same model, new animation: keep the uploaded geometry.
-                var geometryChanged = geometryRequested || Preview.Parts.Count == 0;
-                geometryRequested = false;
-                Preview = reader.PreviewModel(geometryChanged, Preview);
-                if (geometryChanged) Animations = reader.AnimationNames();
+                ModelState = model.State;
+                ModelMessage = model.State == "loading" ? model.Name : model.Message;
+                if (model.Preview != null) Preview = model.Preview;
+                if (model.Animations != null) Animations = model.Animations;
+                changes |= Changes.Preview;
             }
-            else if (header.State is "error" or "idle")
-            {
-                Preview = new PreviewModel();
-                Animations = [];
-            }
-            changes |= Changes.Preview;
         }
         if (changes != Changes.None) Changed?.Invoke(changes);
+    }
+
+    /// Map changes: only those of the map asked for last, while one was asked for.
+    private void ApplyMap(StoreChanges c, ref Changes changes)
+    {
+        if (mapRequest != null && c.MapPath != mapRequest) return;
+        if (c.Map is { } map)
+        {
+            if (map.State != "loading") mapRequest = null;
+            MapState = map.State;
+            MapMessage = map.Message;
+            MapProgress = map.Progress;
+            MapModels = [];
+            MapModelTextures = [];
+            MapModelCount = map.ModelCount;
+            MapModelsLoaded = 0;
+            MapScene = map.Scene;
+            MapWarnings = map.Warnings;
+            MapEdit = map.Edit;
+            MapPlayers = map.Players;
+            changes |= Changes.Map | Changes.MapObjects | Changes.MapEdit | Changes.MapModels;
+        }
+        if (c.MapProgress is var (progress, message))
+        {
+            MapProgress = progress;
+            MapMessage = message;
+            changes |= Changes.MapEdit;
+        }
+        if (c.MapEdit is { } edit)
+        {
+            MapEdit = edit;
+            changes |= Changes.MapEdit;
+        }
+        if (c.Objects is { } objects)
+        {
+            MapScene.Objects = objects.Objects;
+            MapScene.Links = objects.Links;
+            MapScene.ObjectsRevision = objects.Revision;
+            changes |= Changes.MapObjects;
+        }
+        if (c.Models is { } models)
+        {
+            MapModelCount = models.Count;
+            MapModelsLoaded = models.Loaded;
+            foreach (var (name, texture) in models.Textures) MapModelTextures.TryAdd(name, texture);
+            MapModels.AddRange(models.Models);
+            changes |= Changes.MapModels;
+        }
     }
 }

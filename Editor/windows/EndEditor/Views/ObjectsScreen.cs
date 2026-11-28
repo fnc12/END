@@ -150,6 +150,8 @@ public sealed class ModelPreviewPanel : StackPanel
     public readonly Button PlayPause;
     public readonly CheckBox HiddenParts;
     private readonly TextBlock message, state;
+    private readonly ProgressBar progress;  // while the model loads (the core says nothing of how far)
+    public bool ShowsLoading => progress.Visibility == Visibility.Visible;
     private Vector2? last;
     private bool filling;
 
@@ -160,7 +162,9 @@ public sealed class ModelPreviewPanel : StackPanel
         var frame = new Grid { Height = 300 };
         frame.Children.Add(new Border { Child = Host }.Id("preview.view"));
         Children.Add(frame);
-        state = Ui.Text("", 12, Ui.Secondary);
+        state = Ui.Text("", 12, Ui.Secondary).Id("preview.state");
+        progress = new ProgressBar { Width = 60, Height = 8, IsIndeterminate = true, Margin = new Thickness(8, 6, 4, 0),
+                                     Visibility = Visibility.Collapsed }.Id("preview.progress");
         Animation = new ComboBox { Width = 220, Margin = new Thickness(0, 6, 6, 0) }.Id("preview.animation");
         AutomationProperties.SetName(Animation, "Animation");
         Animation.SelectionChanged += (_, _) =>
@@ -170,7 +174,7 @@ public sealed class ModelPreviewPanel : StackPanel
         };
         PlayPause = Ui.Button("Pause", Toggle, "preview.playPause");
         PlayPause.Margin = new Thickness(0, 6, 0, 0);
-        Children.Add(Ui.Row(Animation, PlayPause, state));
+        Children.Add(Ui.Row(Animation, PlayPause, progress, state));
         HiddenParts = Ui.Check("Hidden parts", false, on => Renderer.Playback.ShowHidden = on, "preview.hiddenParts");
         message = Ui.Text("", 11, Ui.Secondary);
         Children.Add(Ui.Row(HiddenParts, message));
@@ -210,7 +214,8 @@ public sealed class ModelPreviewPanel : StackPanel
         Animation.IsEnabled = editor.Animations.Count > 0;
         filling = false;
         PlayPause.IsEnabled = model.FrameCount > 1;
-        state.Text = editor.ModelState switch { "loading" => "Loading…", "error" => editor.ModelMessage, _ => "" };
+        state.Text = editor.ModelState switch { "loading" => $"Loading {editor.ModelMessage}…", "error" => editor.ModelMessage, _ => "" };
+        progress.Visibility = editor.ModelState == "loading" ? Visibility.Visible : Visibility.Collapsed;
         message.Text = editor.ModelMessage;
     }
 }

@@ -10,7 +10,9 @@
 // checked against the store (what EditorModel read from it), the renderer, the files written and
 // the started game process, and written to <out.txt>; the exit code is the number of failed checks.
 //
-// The steps: open the map from the map list; right-click with no object chosen (the picker opens),
+// The steps: a big map clicked in the map list and the next one chosen with ↓ while it loads (its
+// progress shows, the main thread keeps running, the last one chosen is shown); open the map from
+// the map list; right-click with no object chosen (the picker opens),
 // type the template's name into the picker and click its row (the object goes where the right
 // click was); choose another owner in the placement bar's pop-up and ⌃-click a second one; ⇧-click
 // to select both, drag them, turn them with ] and }; ⌘C, ⌘V at the cursor, ⌘D; a ⇧-drag rubber
@@ -25,12 +27,47 @@
 // an unsaved edit, the toolbar's Play (the game process runs with the right arguments on the test
 // copy), ⌘R (the first game closed, a second started), Map > Stop Game; the Objects mode: search,
 // a row, its model, an animation from the pop-up, play/pause, Hidden parts, Export GIF (its save
-// panel opens with the suggested name); Game Folders' items open their panels. Not driven (they
-// run out of process): what is chosen in the system open and save panels; the check closes them.
+// panel opens with the suggested name); a model and another object clicked while it loads; Game
+// Folders' items open their panels. Not driven (they run out of process): what is chosen in the
+// system open and save panels; the check closes them.
 import AppKit
 import ApplicationServices
 import QuartzCore
 import simd
+
+/// The longest time the main thread did not run a 10 ms timer: whether the UI kept responding.
+@MainActor
+final class Heartbeat {
+    private var timer: Timer?
+    private var last = CACurrentMediaTime()
+    private(set) var longest = 0.0
+
+    init() {
+        let timer = Timer(timeInterval: 0.01, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let now = CACurrentMediaTime()
+                self.longest = max(self.longest, now - self.last)
+                self.last = now
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    /// Work of the check itself (an accessibility walk), not of the app: not counted.
+    func ignoring<T>(_ work: () -> T) -> T {
+        let result = work()
+        last = CACurrentMediaTime()
+        return result
+    }
+
+    func stop() -> Double {
+        timer?.invalidate()
+        timer = nil
+        return longest
+    }
+}
 
 @MainActor
 enum UICheck {
@@ -560,12 +597,71 @@ enum UICheck {
                 else { log("  no map named \(name)"); return false }
                 return clickRow(index, rows: shown.count, in: window)
             }
+            // 0. A big map opens without stopping the UI: the progress shows while the core writes it on
+            //    its own queue, the main thread keeps running, and the next map chosen meanwhile (↓ in
+            //    the list) is the one shown at the end; the first one's load is dropped.
+            let heavyName = ["MD_GLA04_INTRO", "GLA07", "MD_CHI05"].first { name in
+                editor.maps.contains { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+            }
+            if let heavyName, let search = PerfHarness.find(NSSearchField.self, in: content) {
+                let searchText = String(heavyName.suffix(5))  // "GLA04": the maps around it stay listed
+                click(at: search.convert(NSPoint(x: search.bounds.midX, y: search.bounds.midY), to: nil), window: window)
+                await settle(0.2)
+                post(key: "a", code: 0, modifiers: .command, window: window)
+                typeText(searchText, window: window)
+                await settle(0.8)
+                let shown = editor.maps.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
+                if let index = shown.firstIndex(where: { $0.name.caseInsensitiveCompare(heavyName) == .orderedSame }),
+                   index + 1 < shown.count {
+                    let next = shown[index + 1].name
+                    let beat = Heartbeat()
+                    check("the big map \(heavyName) is clicked in the map list", clickRow(index, rows: shown.count, in: window))
+                    await wait("its loading", timeout: 5) { editor.mapState == "loading" && editor.mapLoadingName == URL(
+                        fileURLWithPath: shown[index].path).deletingPathExtension().lastPathComponent }
+                    await settle(0.15)
+                    // The bar in the views (an accessibility query this early changes how the window hands out
+                    // mouse-moved events later).
+                    let progressShown = beat.ignoring {
+                        views().contains { ($0.0 as? NSProgressIndicator).map { !$0.isIndeterminate && !$0.isHiddenOrHasHiddenAncestor } == true }
+                    }
+                    check("it loads with its progress shown (\(editor.mapMessage), \(Int(editor.mapProgress * 100))%)",
+                          editor.mapState == "loading" && progressShown)
+                    let stillLoading = editor.mapState == "loading"
+                    post(key: "\u{F701}", code: 125, window: window)  // ↓: the next row
+                    await settle(0.1)
+                    check("↓ in the list chose the next map \(next) while it still loaded", stillLoading
+                          && editor.mapLoadingName.caseInsensitiveCompare(URL(fileURLWithPath: shown[index + 1].path)
+                              .deletingPathExtension().lastPathComponent) == .orderedSame)
+                    var firstShown = false
+                    await wait("the next map") {
+                        if editor.mapState == "ready" && editor.mapScene.name.caseInsensitiveCompare(heavyName) == .orderedSame {
+                            firstShown = true
+                        }
+                        return editor.mapState == "ready" && editor.mapScene.name.caseInsensitiveCompare(next) == .orderedSame
+                            && (editor.mapModelCount == 0 || editor.mapModelsLoaded >= editor.mapModelCount)
+                    }
+                    let longest = beat.stop()
+                    check("the next map \(next) is shown at the end, \(heavyName) never was (its load was dropped)",
+                          editor.mapScene.name.caseInsensitiveCompare(next) == .orderedSame && !firstShown)
+                    check(String(format: "the main thread kept running while they loaded (longest pause %.0f ms)", longest * 1000),
+                          longest < 0.25)
+                } else {
+                    check("the map list shows \(heavyName) and a map after it", false)
+                }
+            } else {
+                check("the game has a big map to open (MD_GLA04_INTRO, GLA07 or MD_CHI05)", false)
+            }
+
             let mapName = URL(fileURLWithPath: request.map).deletingPathExtension().lastPathComponent
             check("the map \(mapName) is clicked in the map list", await openFromList(mapName))
-            await wait("map") { editor.mapState == "ready" }
+            await wait("map") { editor.mapState == "ready" && editor.mapScene.key.hasPrefix(request.map + "#") }
             await wait("models") { editor.mapModelCount == 0 || editor.mapModelsLoaded >= editor.mapModelCount }
             guard let view = PerfHarness.find(MapMTKView.self, in: content), let renderer = view.renderer,
                   let state = view.state else { log("no map view"); exit(1) }
+            // The view uploads the map and its models off the main thread, then draws them.
+            await wait("the map view's upload", timeout: 30) {
+                renderer.shownSceneKey == editor.mapScene.key && renderer.loadedModelCount >= editor.mapModels.count
+            }
             await settle()
             // The inspector is to the right of the map view, the placement bar under it.
             let mapRight = windowFrame(of: view).maxX
@@ -731,6 +827,10 @@ enum UICheck {
             let pasteAt = CGPoint(x: center.x - 150, y: center.y - 60)
             PerfHarness.post(mouse: .mouseMoved, at: windowPoint(pasteAt), window: window)
             await settle()
+            if editor.cursorGround == nil {
+                log("  cursor: key \(window.isKeyWindow), responder \(String(describing: window.firstResponder.map { type(of: $0) })), "
+                    + "at \(pasteAt) in \(view.bounds.size), ground \(String(describing: ground(pasteAt)))")
+            }
             check("the cursor's ground point is known", editor.cursorGround != nil)
             let countBeforePaste = editor.mapScene.objects.count
             post(key: "v", code: 9, modifiers: .command, window: window)
@@ -1253,7 +1353,8 @@ enum UICheck {
 
             // 11. The saved map, opened from the list.
             check("the saved map is clicked in the map list", await openFromList(saveName))
-            await wait("saved map") { editor.mapState == "ready" && editor.mapScene.key.hasPrefix(savedPath) }
+            await wait("saved map") { editor.mapState == "ready" && editor.mapScene.key.hasPrefix(savedPath)
+                && renderer.shownSceneKey == editor.mapScene.key }
             check("it has \(expected) objects (\(editor.mapScene.objects.count))", editor.mapScene.objects.count == expected)
             check("the raised object is 25 above the ground",
                   editor.mapScene.objects.contains { $0.templateName == request.template && abs($0.height - 25) < 0.01 })
@@ -1457,8 +1558,8 @@ enum UICheck {
             } else {
                 check("the object table with every object is shown", false)
             }
-            let previewObject = "AmericaInfantryRanger"
             let objectSearch = views().compactMap { $0.0 as? NSSearchField }.first { $0.placeholderString == "Name, model or KindOf" }
+            let previewObject = "AmericaInfantryRanger"
             if let objectSearch {
                 let rect = windowFrame(of: objectSearch)
                 click(at: NSPoint(x: rect.midX, y: rect.midY), window: window)
@@ -1473,7 +1574,10 @@ enum UICheck {
                 || $0.kindOf.localizedCaseInsensitiveContains(previewObject) }.sorted { $0.name < $1.name }
             check("the search left \(listedObjects.count) rows", objectTable(rows: listedObjects.count) != nil)
             check("its row \(previewObject) is clicked", clickRow(showing: previewObject))
-            await wait("the model", timeout: 30) { editor.modelState == "ready" || editor.modelState == "error" }
+            let previewModel = editor.objects.first { $0.name == previewObject }?.model ?? ""
+            await wait("the model", timeout: 30) {
+                (editor.modelState == "ready" && editor.preview.name == previewModel) || editor.modelState == "error"
+            }
             check("the preview shows its model (\(editor.preview.parts.count) parts, \(editor.animations.count) animations)",
                   editor.modelState == "ready" && !editor.preview.parts.isEmpty)
             if let item = editor.objects.first(where: { $0.name == previewObject }) {
@@ -1483,6 +1587,7 @@ enum UICheck {
             if let animation = editor.animations.first {
                 check("the animation pop-up chose \(animation)", await pick(animation, from: "preview.animation"))
                 await wait("the animation", timeout: 10) { editor.preview.animation == animation }
+                await settle()  // the store's answer comes from the core's queue: the controls update after it
                 check("the preview plays it (\(editor.preview.frameCount) frames)", editor.preview.animation == animation
                       && editor.preview.frameCount > 1)
             } else {
@@ -1529,6 +1634,43 @@ enum UICheck {
                 check("the model preview is shown", false)
             }
 
+            // 16. A model, then another object clicked while it loads: the main thread keeps running, the
+            //     preview says what loads and ends showing the object clicked last (its result only).
+            if let objectSearch, let heavy = editor.objects.first(where: { $0.name == "AmericaJetSpectreGunship" }),
+               let other = editor.objects.first(where: { $0.name == "SpectreGunshipGattlingCannon" }) {
+                let rect = windowFrame(of: objectSearch)
+                click(at: NSPoint(x: rect.midX, y: rect.midY), window: window)
+                await settle(0.2)
+                post(key: "a", code: 0, modifiers: .command, window: window)
+                typeText("SpectreGunship", window: window)
+                await settle(1)
+                let beat = Heartbeat()
+                check("the row \(heavy.name) is clicked", beat.ignoring { clickRow(showing: heavy.name) })
+                var loadingShown = false
+                let clicked = Date()
+                while !loadingShown && Date().timeIntervalSince(clicked) < 2 {
+                    loadingShown = editor.modelState == "loading" && editor.modelMessage == heavy.model
+                    try? await Task.sleep(nanoseconds: 2_000_000)
+                }
+                check("the preview says it loads \(heavy.model)", loadingShown)
+                check("the row \(other.name) is clicked while it loads", beat.ignoring { clickRow(showing: other.name) })
+                // From when the click on the second row got to the model (the first one may be done by then:
+                // shown before that is right).
+                var heavyShown = false, otherAsked = false
+                await wait("the second model", timeout: 60) {
+                    if editor.modelMessage == other.model || editor.preview.name == other.model { otherAsked = true }
+                    if otherAsked && editor.modelState == "ready" && editor.preview.name == heavy.model { heavyShown = true }
+                    return otherAsked && editor.modelState == "ready" && editor.preview.name == other.model
+                }
+                let longest = beat.stop()
+                check("the preview ends showing \(other.model), not \(heavy.model) on the way",
+                      editor.modelState == "ready" && editor.preview.name == other.model && !heavyShown)
+                // A row's selection itself lays the detail pane out again (about 200 ms in the VM).
+                check(String(format: "the main thread kept running while the models loaded (longest pause %.0f ms)", longest * 1000),
+                      longest < 0.4)
+            } else {
+                check("the objects AmericaJetSpectreGunship and SpectreGunshipGattlingCannon are listed", false)
+            }
             check("the game folder is still the one opened", editor.status.gameDir == request.zh)
             finish()
         }

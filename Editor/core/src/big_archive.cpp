@@ -89,6 +89,7 @@ namespace end_editor {
             }
             archive.fileEntries.push_back(std::move(entry));
         }
+        archive.file = std::move(file);
         return archive;
     }
 
@@ -97,12 +98,11 @@ namespace end_editor {
     }
 
     bool BigArchive::readPrefix(const BigEntry& entry, std::uint32_t maxBytes, std::string& out) const {
-        std::ifstream file(this->filePath, std::ios::binary);
-        if (!file) {
+        this->file.clear();  // a failed read before leaves the stream failed
+        if (!this->file.seekg(entry.offset)) {
             return false;
         }
-        file.seekg(entry.offset);
         out.resize(std::min(entry.size, maxBytes));
-        return bool(file.read(out.data(), std::streamsize(out.size())));
+        return bool(this->file.read(out.data(), std::streamsize(out.size())));
     }
 }

@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -19,7 +20,9 @@ namespace end_editor {
     };
 
     // Reader of the BIG archive index ("BIGF" / "BIG4" header, big-endian entry table).
-    // Only the index is kept in memory; file bodies are read on demand.
+    // Only the index is kept in memory; file bodies are read on demand through the file opened
+    // once by open() (opening it for every read cost more than the read: an antivirus scans each
+    // open on Windows, and a network share asks the server). Not thread safe, like the core.
     class BigArchive {
       public:
         // Returns nullopt and fills `error` when the file is not a valid archive.
@@ -40,6 +43,7 @@ namespace end_editor {
       private:
         std::filesystem::path filePath;
         std::vector<BigEntry> fileEntries;
+        mutable std::ifstream file;  // reads move its position
     };
 
     // "Data\\INI\\Object\\X.ini" -> "data/ini/object/x.ini"
