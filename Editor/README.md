@@ -16,7 +16,8 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
     `map_links`, `road_types`, and the Play button's `play` (its settings, kept across
     sessions, and the last run), `factions` and `player_colors`, and the open map's own objects
     (its map.ini and map.str, step 9): `layer`, `layer_weapons`, `layer_notes`, `command_sets`,
-    `command_buttons`, `armors` (`core/src/storage.h`).
+    `command_buttons`, `armors`, and the open map's scripts (step 10, read-only): `map_script_players`,
+    `map_scripts`, `map_script_lines`, `map_script_parts`, `map_script_hints` (`core/src/storage.h`).
   - Client → core: tab separated commands through the C ABI
     (`core/include/end_editor/editor_core_c.h`): `game.open`, `model.open`, `model.animation`,
     `map.open`, `maps.user`, `map.place`, `map.move`, `map.rotate`, `map.delete`, `map.undo`,
@@ -177,6 +178,8 @@ Endpoints (JSON answers; `ok` false with an `error` when refused):
 | `GET /map/objects/<id>` | one object with its properties (404 when there is none). |
 | `GET /map/layer` | the open map's own objects (layer, fields, weapons, command set buttons), its map.ini and map.str text, the notes. |
 | `GET /map/selection`, `GET /map/players` | the selected ids; the map's players and their teams (what `map.place` takes as owner). |
+| `GET /map/scripts[?search=<text>]` | the open map's scripts (step 10): the map's hints, then each player (name, faction, role, hint, counts) with its groups and scripts (flags, counts; no lines). `search`: only the scripts whose name, comments or sentences have the text (no case), with their groups. |
+| `GET /map/scripts/<id>` | one script (or group, `map_scripts` id) with its hints and its lines: `if` (OR blocks, each an array of AND-ed conditions), `then`, `else`; each line its type, internal name, template name, status, note, sentence and parts (`value` true for a parameter, with its type and what it stores). 404 when there is none. |
 | `GET /maps[?search=<text>]`, `GET /templates[?search=<text>]` | the map list; object templates (name, side, kind_of, model...). |
 | `GET /` | this list. |
 
@@ -712,6 +715,97 @@ Not yet: editing other fields or modules (only those above; the rest stays as wr
 copy that is independent of its original in the game (an `Object` block written in full, which needs
 the default modules of DefaultThingTemplate removed by hand); editing Prerequisites.
 
+## What works (step 10: the map's scripts, read-only)
+
+The Maps mode has a **Map | Scripts** switch above the map (both clients). **Scripts** shows the open
+map's scripts the way WorldBuilder's script dialog does, without changing anything:
+
+- A tree: each player of the SidesList (the neutral one as "(neutral)", like WorldBuilder), its script
+  groups, then its scripts outside a group (WorldBuilder's order), with the player's faction, counts and
+  its role, and WorldBuilder's marks as tags: S subroutine, D "Deactivate upon success", the
+  difficulties when not all three, "Ns" "Evaluate every N seconds"; inactive ones struck through; a
+  warning count where a condition or action is shown raw. A search field over names, comments and every
+  sentence ("N scripts found", the tree opened to them, the text marked in the sentences).
+- A script's details: name, WorldBuilder's label (`[ns A D] [E N H]name`), comment, its flags, then
+  **If**: the OR blocks, each a box of AND-ed conditions; **Then**: the actions; **Else**: the false
+  actions (when it has any), with the condition and action comments. Each line is the sentence of its
+  template with the parameters put in, exactly as WorldBuilder writes it (`Condition::getUiText`,
+  `Parameter::getUiText`: "Team 'teamA' has been destroyed.", "Counter 'kills' IS Greater Than or Equal
+  To  5 "), the parameters' values highlighted, and under it the name WorldBuilder lists it under
+  (`Data/Scripts/Scripts.ini`'s `UIName` when the game has it, else the code's) and its internal name.
+  A group's details list its scripts; a player's its name in the file, display name, faction (side),
+  human, counts.
+- **Hints** where the original is not obvious, checked in its code: what the game runs every frame and
+  when Then and Else run (`ScriptEngine::update`, `evaluateConditions`); on a map with two or more start
+  positions what a multiplayer or skirmish game does with the players and their scripts
+  (`SidesList::prepareForMP_or_Skirmish`: only the players of faction FactionCivilian are kept, with
+  their scripts; `Player::initFromDict`: an AI player gets a copy of the scripts of the first player
+  whose faction has its side, names qualified with its start position, the first human player a copy
+  of the FactionCivilian player's; `Data/Scripts/SkirmishScripts.scb` when no other player has scripts;
+  `MultiplayerScripts.scb` added with two or more teams), else that a mission keeps every player's
+  scripts; per player its role ("map rules", "AI template" of side X, "not used in MP", the neutral one
+  removed in multiplayer); per script what its flags do (inactive, subroutine and `Run subroutine script`,
+  Deactivate upon success, Evaluate every N seconds, the difficulties, no conditions = false) and the
+  special names it uses (`<This Player>`, `<Local Player>`, `<This Player's Enemy>`, `<This Team>`,
+  `<This Object>`, `ThePlayer`).
+
+**How the core reads them** (`core/src/map_scripts.h`): the PlayerScriptsList chunk inside SidesList is
+read once, when the map is read, into typed values: a ScriptList per player (an entry is a
+`std::variant<Script, ScriptGroup, UnknownScriptChunk>`, in file order), a script's OR clauses of
+conditions, its actions and false actions, each a type, the internal name it stores (Condition version
+4, ScriptAction version 2 on) and its parameters (`std::variant` of the plain int/real/string and the
+COORD3D x, y, z). Like the engine (`Scripts.cpp`), a stored name that is another type's picks that
+type's template ("matched by name"), the older forms the engine repairs are repaired the same way
+(parameters added with their defaults, e.g. camera moves without ease-in and ease-out; the line's note
+says so), and ReadParameter's renames are applied. A chunk the engine does not read, a type without a
+template, a parameter type the editor does not know or another number of parameters than the template
+are never dropped: the line is shown as what it stores, with a note of what the game does with it
+(False, a Null operation). A damaged chunk is a problem of the part it is in; the rest is read. The
+file keeps every byte (SidesList is copied as it is).
+
+**The templates as data** (`core/src/script_templates.h`): the core does not link the engine, so the
+templates of ScriptEngine::init() (internal name, ui name, parameter types, the sentence's parts) and
+the enums of Scripts.h are kept as generated tables, `core/src/script_templates.inc` and
+`core/src/script_parameter_types.inc`. `end-editor-cli --script-templates <repository>` writes them
+from the engine's source (`core/tools/script_template_source.h`: it reads every `curTemplate->m_... =`
+statement of ScriptEngine::init() in order, the way it runs, so a template set twice keeps the last
+values), and a core test reads the source again and fails when the tables differ (it is skipped when
+the checkout has only Editor/). The END actions appended at the end (`OIL_DERRICK_*`) are in them like
+any other. Ported by hand (no test can compare them): the words of `Parameter::getUiText` per parameter
+type and the "heal old files" repairs of `Scripts.cpp`.
+
+**The store**: written while the map opens, a step per top-level script or group after the objects
+(release build: MD_GLA05, 677 scripts, opens in 0.68-0.82 s with them, 0.67-0.68 s without; the UI does
+not wait, the map is shown when it is ready): `map_script_players` (role, hint, counts),
+`map_scripts` (groups and scripts: flags, WorldBuilder's label, counts, problems, the lower-case search
+text), `map_script_lines` (section if/then/else, OR clause, type, internal and template name, status,
+note, the sentence), `map_script_parts` (the sentence's parts: text or a parameter with its type and
+what it stores), `map_script_hints` (the map's, a player's or a script's). The clients read the tree when
+the map is ready and a script's lines when it is selected.
+
+Checked (29.11.2026):
+- Core: `ctest` — 85 test cases, 3530 assertions on macOS (new: the tables against the engine's source,
+  made-up script chunks of every kind: OR and AND, version 1 conditions without a name, a type matched by
+  its name, an unknown action, a parameter too few, an unknown chunk in a script, a damaged action, a
+  group inactive and a subroutine, COORD3D and ANGLE parameters, `<This Team>` and `<This Player>`; a
+  PlayerScriptsList that is no chunk; both saved byte for byte; the store's rows, the hints, Scripts.ini's
+  names; WorldBuilder's words per parameter type).
+- All maps of the game (`end-editor-cli --all-maps`): 150 of 150 open without warnings; 87 have scripts:
+  443 players with scripts, 2294 groups, 23906 scripts, 33890 conditions, 81991 actions and 572 false
+  actions, every one with its template (0 unknown, 0 with other parameters than their template, 0 scripts
+  or groups not read to their end); 977 of them are older forms the game repairs. `--roundtrip-maps`
+  150 of 150 byte for byte. Core tests with MSVC x64 in the Windows 11 ARM64 VM: 85 cases, 3531
+  assertions (the templates test ran there too, with the engine's two files copied next to Editor/).
+- Windows (`--ui-check-scripts` on MD_USA04 and Tournament Desert, Parallels VM): 48 ok, 0 FAIL: the
+  player with the most scripts, its group, a script, every sentence against the store, the hints, a
+  search ("reinforce": 23 found) and a found script with 20 OR blocks, the multiplayer map's
+  FactionCivilian and AI template players, back to the map.
+- macOS (`--ui-check-scripts`, gui-sandbox VM): the campaign part passes (38 ok); opening the second
+  map from the map list after the search did not load it in the check's last run (3 FAIL: the map list
+  click, so its multiplayer hint and players were not reached). The multiplayer part passed in an
+  earlier run of the same check on this branch; the step that switches maps is the check's, not the
+  Scripts pane's, and is not fixed.
+
 ## Test coverage
 
 Every user-facing feature and what checks it. Keep this table when adding a feature.
@@ -722,6 +816,10 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
   maps of the game's archives (real game data).
 - **game**: `scripts/qa/editor/run-play-smoke-macos.sh`: the game (headless, `-testMap`) starts every map
   saved by the editor, untouched and edited.
+- **ui-scripts**: `END Editor --ui-check-scripts <zh> <base> <campaign map> <search text> <multiplayer map> <out.txt>`
+  (`macos/ScriptsCheck.swift`) in the gui-sandbox VM, real input like **ui**; **Windows ui-scripts**:
+  `END Editor.exe --ui-check-scripts <zh> <base> <campaign map path> <search text> <multiplayer map path> <out.txt>`
+  (`UICheck.cs`, `ScriptsScenario`).
 - **ui-mapobj**: `END Editor --ui-check-mapobjects` in the gui-sandbox VM (step 9), real input like **ui**.
   **Windows ui-mapobj**: `END Editor.exe --ui-check-mapobjects` (the same scenario, UI Automation and
   posted messages) in the Windows VM.
@@ -792,6 +890,12 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Validation notes | under each object, the map.ini disclosure | core (Notes: what the game would refuse in a map.ini) |
 | Scale and tint drawn (preview over a 10-unit grid; the map view) | select / place a map object | ui-mapobj ("the preview draws it scaled and tinted", "a right click placed the copy, drawn at scale 2 …"), Windows ui-mapobj ("the map view draws it at scale 2 with tint <1, 0.3, 0.3>", "without the tint the copy is drawn in its own colors (… pixels differ)", "the map view draws it tinted again"); macOS pixels: screenshots, not compared |
 | The game reads it | Play | game (`-headless -testMap … -testMapObject`: template, cost, scale, tint, placed, built_by) |
+| **Scripts (read-only)** | | |
+| The map's scripts: players, groups, scripts in WorldBuilder's order, roles, counts, marks | Maps mode, Map \| Scripts | core (Scripts in the store: players, the tree…; Scripts: the PlayerScriptsList is read as the engine reads it), maps (`--all-maps`: every script line of the game's maps has its template), ui-scripts ("the Scripts segment is clicked", "the player … is clicked in the tree", "its group … is clicked") , Windows ui-scripts (same) |
+| A script's If (OR blocks of AND-ed conditions), Then, Else as WorldBuilder's sentences, values highlighted | click a script | core (the sentences and their parts), ui-scripts ("each of its N sentences is shown as the store has it", "a sentence's parameter is one of its parts"), Windows ui-scripts (same) |
+| Hints (multiplayer, mission, roles, flags, special names) | select the map, a player, a script | core (the hints' topics), ui-scripts ("the map's hints are shown", "its role says what the game keeps", "its hints are shown"), Windows ui-scripts |
+| Search over names, comments, sentences | the tree's search field | ui-scripts ("the tree says N scripts found", "the found script … is clicked"), Windows ui-scripts |
+| The templates match the engine | — | core (Script templates: the core's tables are what the engine's source says) |
 | **Play** | | |
 | Play: save the map with its unsaved edits to the test copy and start the game on it | toolbar Play, ⌘R, Map > Play Map | core (Flow: Play saves the map with its unsaved edits …: the command line, the environment, the user's map left unsaved), ui ("the toolbar's Play is clicked", "the game runs", "with -testMap on the test copy and the settings", "the game started the test copy", "⌘R started the game again", "Map > Play Map started it again") |
 | Play again / Stop Game | ⌘R again, Map > Stop Game | core (Flow: Play again closes the game the last Play started), ui ("the first game is closed", "the game ended") |

@@ -27,6 +27,8 @@ namespace end_editor {
             R"j({"method":"GET","path":"/map/selection"},)j"
             R"j({"method":"GET","path":"/map/players"},)j"
             R"j({"method":"GET","path":"/map/layer"},)j"
+            R"j({"method":"GET","path":"/map/scripts","query":"search=<text> (all)"},)j"
+            R"j({"method":"GET","path":"/map/scripts/<id>"},)j"
             R"j({"method":"GET","path":"/maps","query":"search=<text>"},)j"
             R"j({"method":"GET","path":"/templates","query":"search=<text>"}]})j";
     }
@@ -196,6 +198,28 @@ namespace end_editor {
                                       json.key("layer");
                                       this->writeLayer(json);
                                   });
+                              },
+                              [&](const agent::GetScripts& get) {
+                                  ok([&] {
+                                      json.key("scripts");
+                                      this->writeScripts(json, get.search);
+                                  });
+                              },
+                              [&](const agent::GetScript& get) {
+                                  json.beginObject().field("ok", true).key("script");
+                                  if (!this->writeScriptDetail(json, get.id)) {
+                                      body.clear();
+                                      JsonWriter(body)
+                                          .beginObject()
+                                          .field("ok", false)
+                                          .field("error", "no_script")
+                                          .field("message", "no script or group with that id")
+                                          .endObject();
+                                      this->agentServer->reply(connection, 404, body);
+                                      return;
+                                  }
+                                  json.endObject();
+                                  this->agentServer->reply(connection, 200, body);
                               },
                               [&](const agent::GetMaps& get) {
                                   ok([&] {

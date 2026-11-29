@@ -22,6 +22,6 @@ case "${1:-}" in
 esac
 
 # shellcheck disable=SC2086
-find core/src core/include core/cli core/tests macos \
+find core/src core/include core/cli core/tests core/tools macos \
     \( -name '*.c' -o -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) -print0 |
     xargs -0 "$CLANG_FORMAT" $mode

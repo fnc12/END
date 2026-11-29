@@ -207,6 +207,19 @@ namespace end_editor {
         // A template of the game data only.
         const ObjectInfo* findGameObject(std::string_view templateName) const;
 
+        // The open map's scripts (editor_core_scripts.cpp). At game.open: Scripts.ini's names and
+        // the factions' sides. While the map opens: its players and the map's hints first, then
+        // one top-level script or group per step (returns about how many bytes it wrote).
+        void loadScriptNames(const std::vector<Faction>& factions);
+        void beginMapScripts();
+        std::size_t writeMapScriptStep();
+        std::size_t writeMapScript(const Script& script, std::int64_t playerId, std::int64_t groupId, int position);
+        // Scripts.ini: internal name -> the name WorldBuilder lists a condition or an action under.
+        std::map<std::string, std::string, std::less<>> scriptConditionNames, scriptActionNames;
+        std::map<std::string, std::string> factionSides;  // playable faction -> its side
+        void writeScripts(JsonWriter& json, const std::string& search);
+        bool writeScriptDetail(JsonWriter& json, std::int64_t id);
+
         // The open map's own objects (map_layer.h): runs one mapobj.* edit.
         void runEditLayer(const commands::LayerEdit& edit);
         // Writes what the layer changed into the store: the objects it adds or changes (and the
@@ -277,6 +290,15 @@ namespace end_editor {
             bool texturesWritten = false;
             std::size_t nextChunk = 0;
             std::size_t nextObject = 0;  // in document->objects()
+            // The scripts: the players' map_script_players ids, the next list and entry.
+            int startPositions = 0;  // mapStartPositions: two or more, a multiplayer map
+            bool scriptsBegun = false;
+            bool scriptsWritten = false;
+            std::vector<std::int64_t> scriptPlayers;
+            std::size_t nextScriptList = 0;
+            std::size_t nextScriptEntry = 0;
+            int nextGroupPosition = 0;
+            int nextScriptPosition = 0;
         };
         std::optional<OpeningMap> opening;
         std::chrono::milliseconds sliceBudget{40};

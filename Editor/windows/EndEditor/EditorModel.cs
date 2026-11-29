@@ -64,6 +64,8 @@ public sealed class EditorModel
     public int MapModelsLoaded, MapModelCount;
     public MapEditState MapEdit = MapEditState.Initial;
     public List<MapPlayer> MapPlayers = [];
+    /// The open map's scripts (the tree; a script's lines are read when it is shown).
+    public MapScripts MapScripts = new();
     public List<RoadTypeItem> RoadTypes = [];
     public MapEditorState MapEditor = MapEditorState.Initial;
     public List<long> MapSelection = [];
@@ -232,6 +234,8 @@ public sealed class EditorModel
     }
 
     public List<MapObjectProperty> MapObjectProperties(long id) => reader?.MapObjectProperties(id) ?? [];
+    /// A script's or group's lines and hints, read when it is shown.
+    public ScriptDetail ScriptDetail(long id) => reader?.ScriptDetail(id) ?? new ScriptDetail();
 
     public bool CanEditMap => MapState == "ready";
 
@@ -357,6 +361,7 @@ public sealed class EditorModel
             MapWarnings = map.Warnings;
             MapEdit = map.Edit;
             MapPlayers = map.Players;
+            MapScripts = map.Scripts;
             changes |= Changes.Map | Changes.MapObjects | Changes.MapEdit | Changes.MapModels;
         }
         if (c.MapProgress is var (progress, message))

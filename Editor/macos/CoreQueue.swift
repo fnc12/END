@@ -15,6 +15,7 @@ struct StoreChanges {
     struct OpenedMap {
         var state: String, message: String, progress: Double, modelCount: Int
         var scene: MapScene, warnings: [String], edit: MapEditState, players: [MapPlayer]
+        var scripts: MapScripts
     }
     struct MapObjects { var objects: [MapObjectItem], links: [MapLink], revision: Int64 }
     /// Models loaded since the read before, with their new textures.
@@ -215,7 +216,8 @@ final class CoreQueue: @unchecked Sendable {
             scene.objectsRevision = header.edit.objectRevision
             changes.map = .init(state: header.state, message: header.message, progress: header.progress,
                                 modelCount: header.modelCount, scene: scene, warnings: ready ? reader.mapWarnings() : [],
-                                edit: header.edit, players: ready ? reader.mapPlayers() : [])
+                                edit: header.edit, players: ready ? reader.mapPlayers() : [],
+                                scripts: ready ? reader.mapScripts() : MapScripts())
         } else if header.state == "loading" && (header.progress != mapProgress || header.message != mapProgressMessage) {
             mapProgress = header.progress
             mapProgressMessage = header.message

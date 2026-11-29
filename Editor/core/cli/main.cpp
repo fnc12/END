@@ -6,7 +6,9 @@
 // --object opens the object's model with what its Draw module hides when idle, like the app.
 // --all-models opens the model of every object and prints a summary of what failed.
 // --map opens one map (a path from the maps table or a .map file) and waits for its models.
-// --all-maps opens every listed map (without models) and counts errors and warnings.
+// --all-maps opens every listed map (without models) and counts errors and warnings, and sums up
+//                  their scripts (map_scripts...: players, groups, scripts, conditions and actions,
+//                  those without a template or with other parameters than it; each one printed).
 // --roundtrip-maps <folder> opens every listed map, saves it unchanged into the folder (map.save)
 //                  and compares the file with the unpacked original, byte for byte.
 // --edit-maps <folder> opens every listed map, moves, turns, deletes and places objects (with an
@@ -21,6 +23,10 @@
 // --roundtrip-map-ini  reads every map.ini and map.str of the game's maps into the editor's map layer
 //                  and renders them back: each must come out byte for byte; prints what the layer
 //                  finds in each (its objects, errors and warnings).
+// --script-templates <repository>  reads the script templates from the engine's Scripts.h and
+//                  ScriptEngine.cpp (tools/script_template_source.h) and writes the core's tables of
+//                  them, src/script_parameter_types.inc and src/script_templates.inc, next to this
+//                  file's sources (needs no game folder).
 // --serve <port>   opens the game and runs the agent server on 127.0.0.1:<port> (47800 the
 //                  default; README "Agent server") until it is stopped: a headless editor an agent
 //                  drives over HTTP. The loop ticks the core every 10 ms when it is idle.
@@ -32,8 +38,10 @@
 #include "game_files.h"
 #include "map_layer.h"
 #include "map_strings.h"
+#include "script_template_source.h"
 #include "storage.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <chrono>
 #include <thread>
@@ -258,6 +266,36 @@ namespace {
     }
 }
 
+namespace {
+    // --script-templates: the generated tables of the core (src/script_templates.h).
+    int writeScriptTemplates(const std::string& repository) {
+        end_editor_tools::SourceTemplates templates;
+        std::string error;
+        if (!end_editor_tools::readScriptTemplateSources(repository, templates, error)) {
+            std::fprintf(stderr, "%s\n", error.c_str());
+            return 1;
+        }
+        const auto source = std::filesystem::path(END_EDITOR_CORE_SOURCE_DIR);
+        const std::pair<const char*, std::string> files[] = {
+            {"script_parameter_types.inc", end_editor_tools::renderParameterTypes(templates)},
+            {"script_templates.inc", end_editor_tools::renderTemplates(templates)}};
+        for (const auto& [name, text]: files) {
+            std::ofstream file(source / name, std::ios::binary);
+            file << text;
+            if (!file) {
+                std::fprintf(stderr, "cannot write %s\n", (source / name).string().c_str());
+                return 1;
+            }
+        }
+        std::printf("%zu parameter types, %zu conditions, %zu actions -> %s\n",
+                    templates.parameterTypes.size(),
+                    templates.conditions.size(),
+                    templates.actions.size(),
+                    source.string().c_str());
+        return 0;
+    }
+}
+
 int main(int argc, char** argv) {
     std::string gameDir, baseDir, dbArg, modelName, objectName, animation;
     bool allModels = false, allMaps = false;
@@ -295,8 +333,10 @@ int main(int argc, char** argv) {
             roundTripIni = true;
         } else if (arg == "--serve") {
             servePort = next();
+        } else if (arg == "--script-templates") {
+            return writeScriptTemplates(next());
         } else if (arg == "--only") {
-            onlyMaps = next();  // --edit-maps: only maps whose path has this text
+            onlyMaps = next();  // --all-maps, --edit-maps: only maps whose path has this text
         } else {
             gameDir = arg;
         }
@@ -503,6 +543,30 @@ int main(int argc, char** argv) {
             const auto& [textures, bytes] = rows.front();
             printRow(textures, bytes ? std::to_string(std::int64_t(*bytes)) : std::string());
         }
+        std::printf("-- script players: label | faction | role | groups | scripts | problems\n");
+        print(select(columns(&MapScriptPlayerRow::label,
+                             &MapScriptPlayerRow::faction,
+                             &MapScriptPlayerRow::role,
+                             &MapScriptPlayerRow::groupCount,
+                             &MapScriptPlayerRow::scriptCount,
+                             &MapScriptPlayerRow::problemCount),
+                     order_by(&MapScriptPlayerRow::id)));
+        std::printf("-- script lines by section and status\n");
+        print(select(columns(&MapScriptLineRow::section, &MapScriptLineRow::status, count()),
+                     group_by(&MapScriptLineRow::section, &MapScriptLineRow::status)));
+        std::printf("-- the first scripts\n");
+        for (const auto& [id, label]: db->iterate(select(columns(&MapScriptRow::id, &MapScriptRow::label),
+                                                         where(c(&MapScriptRow::kind) == "script"),
+                                                         order_by(&MapScriptRow::id),
+                                                         limit(3)))) {
+            std::printf("%s\n", label.c_str());
+            for (const auto& [section, clause, text]: db->iterate(
+                     select(columns(&MapScriptLineRow::section, &MapScriptLineRow::clause, &MapScriptLineRow::text),
+                            where(c(&MapScriptLineRow::scriptId) == id),
+                            order_by(&MapScriptLineRow::id)))) {
+                std::printf("   %s %d: %s\n", section.c_str(), clause, text.c_str());
+            }
+        }
         std::printf("-- water\n");
         for (const auto& [name, river, height, indexBytes]:
              db->iterate(select(columns(&MapWaterRow::name,
@@ -514,14 +578,26 @@ int main(int argc, char** argv) {
     }
 
     if (allMaps) {
-        const auto paths = mapPaths("");
+        const auto paths = mapPaths(onlyMaps);
         int ready = 0, clean = 0;
         std::map<std::string, int> warningKinds;
         std::map<std::string, long> kinds;
         long unknownTemplates = 0;
+        // Scripts: maps with any, players with any, groups, scripts, lines by section and status.
+        long mapsWithScripts = 0, scriptPlayers = 0, scriptGroups = 0, scripts = 0, scriptProblems = 0, repaired = 0;
+        std::vector<std::tuple<double, std::string, long>> openTimes;  // seconds until ready, map, scripts
+        std::map<std::pair<std::string, std::string>, long> scriptLines;
         std::vector<std::string> failed;
         for (const auto& path: paths) {
+            const auto openStart = std::chrono::steady_clock::now();
             send("map.open\t" + path);
+            // A map is written a slice per update: until it is ready (its models are not waited for).
+            while (end_editor_pending_work() > 0 &&
+                   front(db->select(&MapRow::state, where(c(&MapRow::id) == 1), limit(1))).value_or("") == "loading") {
+                end_editor_update();
+            }
+            const double openSeconds =
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - openStart).count();
             const auto [state, message] =
                 front(db->select(columns(&MapRow::state, &MapRow::message), where(c(&MapRow::id) == 1), limit(1)))
                     .value_or(std::tuple<std::string, std::string>());
@@ -537,6 +613,40 @@ int main(int argc, char** argv) {
                                                where(c(&MapObjectRow::kind) == "marker" and
                                                      not_in(&MapObjectRow::templateName, select(&ObjectRow::name))))
                                         .front();
+                const auto mapScripts = db->count<MapScriptRow>(where(c(&MapScriptRow::kind) == "script"));
+                mapsWithScripts += mapScripts > 0;
+                scripts += mapScripts;
+                openTimes.emplace_back(openSeconds, path, long(mapScripts));
+                repaired += db->count<MapScriptLineRow>(
+                    where(c(&MapScriptLineRow::status) == "known" && c(&MapScriptLineRow::note) != ""));
+                scriptGroups += db->count<MapScriptRow>(where(c(&MapScriptRow::kind) == "group"));
+                scriptPlayers += db->count<MapScriptPlayerRow>(where(c(&MapScriptPlayerRow::scriptCount) > 0));
+                for (const auto& [section, status, lines]:
+                     db->iterate(select(columns(&MapScriptLineRow::section, &MapScriptLineRow::status, count()),
+                                        group_by(&MapScriptLineRow::section, &MapScriptLineRow::status)))) {
+                    scriptLines[{section, status}] += lines;
+                }
+                for (const auto& [section, status, internalName, text, note]:
+                     db->iterate(select(columns(&MapScriptLineRow::section,
+                                                &MapScriptLineRow::status,
+                                                &MapScriptLineRow::internalName,
+                                                &MapScriptLineRow::text,
+                                                &MapScriptLineRow::note),
+                                        where(c(&MapScriptLineRow::status) != "known")))) {
+                    std::printf("   %s: script line %s %s %s: %s (%s)\n",
+                                path.c_str(),
+                                section.c_str(),
+                                status.c_str(),
+                                internalName.c_str(),
+                                text.c_str(),
+                                note.c_str());
+                }
+                for (const auto& [label, problem]:
+                     db->iterate(select(columns(&MapScriptRow::label, &MapScriptRow::problem),
+                                        where(c(&MapScriptRow::problem) != "")))) {
+                    ++scriptProblems;
+                    std::printf("   %s: script %s: %s\n", path.c_str(), label.c_str(), problem.c_str());
+                }
                 bool warned = false;
                 for (const auto& warning: db->iterate(select(&MapWarningRow::text))) {
                     warned = true;
@@ -551,6 +661,31 @@ int main(int argc, char** argv) {
         std::printf("-- all maps: %zu, ready %d, without warnings %d\n", paths.size(), ready, clean);
         for (const auto& [kind, count]: warningKinds) {
             std::printf("   %d x %s\n", count, kind.c_str());
+        }
+        std::printf("-- scripts of all maps: %ld maps with scripts, %ld players with scripts, %ld groups, %ld "
+                    "scripts, %ld scripts or groups not read to their end\n",
+                    mapsWithScripts,
+                    scriptPlayers,
+                    scriptGroups,
+                    scripts,
+                    scriptProblems);
+        for (const auto& [key, lines]: scriptLines) {
+            std::printf("   %s %s: %ld\n", key.first.c_str(), key.second.c_str(), lines);
+        }
+        std::printf("   of the known ones, in an older form the game repairs when it reads them: %ld\n", repaired);
+        std::sort(openTimes.begin(), openTimes.end(), std::greater<>());
+        std::printf("-- the slowest maps to open (until ready, without models): seconds | map | scripts\n");
+        for (std::size_t i = 0; i < openTimes.size() && i < 5; ++i) {
+            const auto& [seconds, path, count] = openTimes[i];
+            std::printf("   %.2f | %s | %ld\n", seconds, path.c_str(), count);
+        }
+        std::sort(openTimes.begin(), openTimes.end(), [](const auto& a, const auto& b) {
+            return std::get<2>(a) > std::get<2>(b);
+        });
+        std::printf("-- the maps with the most scripts: seconds to open | map | scripts\n");
+        for (std::size_t i = 0; i < openTimes.size() && i < 5; ++i) {
+            const auto& [seconds, path, count] = openTimes[i];
+            std::printf("   %.2f | %s | %ld\n", seconds, path.c_str(), count);
         }
         std::printf("-- objects of all maps by kind (%ld of the markers have no known template)\n", unknownTemplates);
         for (const auto& [kind, count]: kinds) {

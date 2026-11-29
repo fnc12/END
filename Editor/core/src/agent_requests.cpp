@@ -205,7 +205,8 @@ namespace end_editor::agent {
         if (!get) {
             const bool known = path == "/" || path == "/state" || path == "/map/objects" || path == "/map/selection" ||
                                path == "/map/players" || path == "/map/layer" || path == "/maps" ||
-                               path == "/templates" || path.substr(0, 13) == "/map/objects/";
+                               path == "/templates" || path.substr(0, 13) == "/map/objects/" ||
+                               path == "/map/scripts" || path.substr(0, 13) == "/map/scripts/";
             if (known) {
                 return methodNotAllowed("GET");
             }
@@ -217,12 +218,16 @@ namespace end_editor::agent {
         if (path == "/maps") {
             return filtered<GetMaps>(query, "search");
         }
+        if (path == "/map/scripts") {
+            return filtered<GetScripts>(query, "search");
+        }
         if (path == "/templates") {
             return filtered<GetTemplates>(query, "search");
         }
         if (!noQuery) {
             if (path == "/" || path == "/state" || path == "/map/selection" || path == "/map/players" ||
-                path == "/map/layer" || path.substr(0, 13) == "/map/objects/") {
+                path == "/map/layer" || path.substr(0, 13) == "/map/objects/" ||
+                path.substr(0, 13) == "/map/scripts/") {
                 return refuse(400, "bad_query", "this path takes no query");
             }
         }
@@ -250,6 +255,16 @@ namespace end_editor::agent {
                 return refuse(400, "bad_id", "an object id is a positive whole number (map_objects id)");
             }
             return Request{GetMapObject{id}};
+        }
+        if (path.substr(0, 13) == "/map/scripts/") {
+            const auto text = path.substr(13);
+            std::int64_t id = 0;
+            const auto end = text.data() + text.size();
+            const auto [last, error] = std::from_chars(text.data(), end, id);
+            if (text.empty() || error != std::errc() || last != end || id <= 0) {
+                return refuse(400, "bad_id", "a script id is a positive whole number (map_scripts id)");
+            }
+            return Request{GetScript{id}};
         }
         return refuse(404, "not_found", "no such path: GET / lists them");
     }

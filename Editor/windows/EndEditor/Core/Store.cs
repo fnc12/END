@@ -203,7 +203,7 @@ public sealed record PreviewPart(string Mesh, string Texture, int Bone, bool Ski
                                  int HouseColor, byte[] Vertices, byte[] Indices);
 
 /// The client's read-only connection to the core's store.
-public sealed class StoreReader : IDisposable
+public sealed partial class StoreReader : IDisposable
 {
     private readonly SqliteConnection connection;
 

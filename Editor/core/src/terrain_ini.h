@@ -28,6 +28,16 @@ namespace end_editor {
     };
     std::vector<Faction> parsePlayableFactions(std::string_view text);
 
+    // Data/Scripts/Scripts.ini: the names WorldBuilder lists script conditions and actions under
+    // (its ScriptCondition and ScriptAction blocks replace the code's m_uiName by InternalName,
+    // ScriptEngine::addConditionTemplateInfo; WorldBuilder reads the file, the game does not).
+    struct ScriptName {
+        bool action = false;  // a ScriptAction block, else a ScriptCondition
+        std::string internalName;
+        std::string uiName;
+    };
+    std::vector<ScriptName> parseScriptNames(std::string_view text);
+
     // Data/INI/Multiplayer.ini: the player colors (MultiplayerColor), in file order. The game
     // numbers them in the order it reads them, duplicates too (MultiplayerSettings.cpp).
     struct PlayerColor {

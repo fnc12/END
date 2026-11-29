@@ -13,7 +13,8 @@ using EndEditor.Render;
 namespace EndEditor;
 
 public sealed record UICheckRequest(string ZeroHour, string Base, string Map, string Template, string SaveName, string GameApp,
-                                    string Output, bool MapObjects = false);
+                                    string Output, bool MapObjects = false, bool Scripts = false, string Search = "",
+                                    string Multiplayer = "");
 
 /// `--ui-check <zh> <base> <map path> <template> <save name> <game exe> <out.txt>`: walks the editor's
 /// features through the real window, as a user does: controls through UI Automation (what
@@ -72,6 +73,17 @@ public static class UICheck
                 Environment.Exit(2);
             }
             return new UICheckRequest(a[0], a[1], a[2], "AmericaInfantryColonelBurton", a[3], a[4], a[5], true);
+        }
+        var scripts = Array.IndexOf(args, "--ui-check-scripts");
+        if (scripts >= 0)
+        {
+            var a = args[(scripts + 1)..];
+            if (a.Length < 6)
+            {
+                Console.Error.WriteLine("usage: --ui-check-scripts <zh> <base> <campaign map path> <search text> <multiplayer map path> <out.txt>");
+                Environment.Exit(2);
+            }
+            return new UICheckRequest(a[0], a[1], a[2], "", "", "-", a[5], Scripts: true, Search: a[3], Multiplayer: a[4]);
         }
         var at = Array.IndexOf(args, "--ui-check");
         if (at < 0) return null;
@@ -470,6 +482,7 @@ public static class UICheck
             try
             {
                 if (request.MapObjects) MapObjectsScenario();
+                else if (request.Scripts) ScriptsScenario();
                 else Walk();
             }
             catch (Exception error)
@@ -1424,6 +1437,159 @@ public static class UICheck
             for (int i = 0; i < steps; ++i) Invoke("menu.redo");
             Check("and all redone: as saved", Wait("redone", () => Editor.Layer.IniText == iniWithButton && !Editor.MapEdit.Edited, 20));
             Shot("14-saved");
+        }
+
+        // MARK: The scripts
+
+        /// `--ui-check-scripts`: the Scripts pane of the Maps mode (Views/ScriptsPanel.cs), like the macOS
+        /// check (macos/ScriptsCheck.swift): a campaign map opened from the list, the Scripts segment, the
+        /// player with the most scripts, a group of it, a script of that group selected and opened in the
+        /// tree (UI Automation's SelectionItem and ExpandCollapse, what a click and the arrow do); every
+        /// sentence shown compared with the store; a search typed, a found script; a multiplayer map's
+        /// FactionCivilian player and an AI template player with their hints.
+        private void ScriptsScenario()
+        {
+            mainHandle = Ui(() => new WindowInteropHelper(window).Handle);
+            Log($"END Editor --ui-check-scripts on {Environment.MachineName}, GPU {Gpu.Shared.AdapterName}{(Gpu.Shared.Software ? " (WARP)" : "")}");
+            Ui(() => window.WindowState = WindowState.Maximized);
+            Wait("the game data is read", () => Editor.Status.State is "ready" or "error", 300);
+            Check($"the game folder is open: {Ui(() => Editor.Status.Message)}", Ui(() => Editor.Status.State) == "ready");
+            Check("the toolbar's Maps segment is clicked", Invoke("toolbar.mode.Maps"));
+
+            void OpenMap(string path)
+            {
+                var name = Ui(() => Editor.Maps.FirstOrDefault(m => m.Path == path)?.Name ?? "");
+                Check($"the map list's search is typed into ({name})", name.Length > 0 && Fill("maps.search", name, false));
+                Check($"the map {name} is clicked in the map list", SelectItem("maps.list", name));
+                Wait($"the map {name} is ready", () => Editor.MapState == "ready" && Editor.MapScene.Key.StartsWith(path + "#"), 180);
+                Check($"the map {name} is open", Ui(() => Editor.MapState) == "ready");
+            }
+            AutomationElement? TreeItem(string name)
+            {
+                if (Find("scripts.tree") is not { } tree) return null;
+                return tree.FindFirst(TreeScope.Descendants, new AndCondition(
+                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TreeItem),
+                    new PropertyCondition(AutomationElement.NameProperty, name)));
+            }
+            bool Select(string name, string what, string detail)
+            {
+                var item = TreeItem(name);
+                var selected = item != null && item.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var select)
+                               && Do(() => ((SelectionItemPattern)select).Select());
+                Check($"{what} \"{name}\" is clicked in the tree", selected);
+                if (!selected) return false;
+                Wait("its details", () => window.MapsScreen.Scripts.IsVisible, 5);
+                Settle(300);
+                return Check($"the details show \"{detail}\"", Text("scripts.detail.name") == detail);
+            }
+            bool Expand(string name)
+            {
+                var item = TreeItem(name);
+                var ok = item != null && item.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out var expand)
+                         && Do(() => ((ExpandCollapsePattern)expand).Expand());
+                Settle(300);
+                return ok;
+            }
+            bool Shown(string text) => Find("scripts.detail", 1) is { } panel && FindByName(panel, text) != null;
+            void CheckLines(ScriptNode script)
+            {
+                var detail = Ui(() => Editor.ScriptDetail(script.Id));
+                var conditions = detail.Lines.Where(l => l.Section == "if").ToList();
+                var actions = detail.Lines.Where(l => l.Section == "then").ToList();
+                var falseActions = detail.Lines.Where(l => l.Section == "else").ToList();
+                Check($"the store has its {conditions.Count} conditions in {conditions.Select(l => l.Clause).Distinct().Count()} OR blocks, " +
+                      $"{actions.Count} actions, {falseActions.Count} false actions",
+                      conditions.Count == script.ConditionCount && actions.Count == script.ActionCount && falseActions.Count == script.FalseActionCount);
+                Check("If and Then are shown", Find("scripts.section.if", 1) != null && Find("scripts.section.then", 1) != null);
+                Check("Else is shown when it has false actions", (Find("scripts.section.else", 1) != null) == (falseActions.Count > 0));
+                var wrong = detail.Lines.Where(l => Text($"scripts.line.{l.Id}") != l.Text).Take(5).ToList();
+                foreach (var line in wrong) Log($"     {line.Section} {line.Clause}.{line.Position}: shown \"{Text($"scripts.line.{line.Id}")}\", the store \"{line.Text}\"");
+                Check($"each of its {detail.Lines.Count} sentences is shown as the store has it", wrong.Count == 0);
+                var value = detail.Lines.SelectMany(l => l.Parts).FirstOrDefault(p => p.Value);
+                Check($"a sentence's parameter is one of its parts ({value?.ParameterType ?? "none"}: \"{value?.Text}\")",
+                      value != null || detail.Lines.Count == 0);
+                if (detail.Hints.Count > 0)
+                    Check($"its {detail.Hints.Count} hints are shown ({string.Join(", ", detail.Hints.Select(h => h.Topic))})",
+                          detail.Hints.All(h => Shown(h.Text)));
+            }
+
+            // A campaign map: the player with the most scripts, a group, a script.
+            OpenMap(request.Map);
+            var scripts = Ui(() => Editor.MapScripts);
+            Check($"the store has its scripts: {scripts.Nodes.Count(n => !n.IsGroup)} scripts, {scripts.Nodes.Count(n => n.IsGroup)} groups, " +
+                  $"{scripts.Players.Count} players", scripts.Nodes.Any(n => !n.IsGroup));
+            Check("the Scripts segment is clicked", Invoke("map.pane.scripts"));
+            Check("the tree is shown", Wait("the tree", () => window.MapsScreen.Scripts.IsVisible, 10) && Find("scripts.tree") != null);
+            Check("the map's hints are shown before anything is selected", scripts.Hints.All(h => Shown(h.Text)));
+            var player = scripts.Players.OrderByDescending(p => p.ScriptCount).First();
+            if (Select(player.Label, "the player", player.Label))
+                Check($"its hint is shown: {player.Hint}", Shown(player.Hint));
+            Check("it is opened in the tree", Expand(player.Label));
+            var mine = scripts.Nodes.Where(n => n.PlayerId == player.Id).ToList();
+            var script = mine.FirstOrDefault(n => !n.IsGroup && n.GroupId == 0);
+            if (mine.FirstOrDefault(n => n.IsGroup && n.ScriptCount > 0) is { } group && Select(group.Name, "its group", group.Name))
+            {
+                Check("the group is opened in the tree", Expand(group.Name));
+                script = mine.First(n => n.GroupId == group.Id);
+            }
+            Shot("scripts-1-campaign-tree");
+            if (script != null && Select(script.Name, "the script", script.Name))
+            {
+                CheckLines(script);
+                Check("its WorldBuilder label is shown", Shown("WorldBuilder: " + script.Label));
+                Shot("scripts-2-campaign-script");
+            }
+
+            // Search.
+            var needle = request.Search.ToLowerInvariant();
+            var found = scripts.Nodes.Where(n => !n.IsGroup && n.SearchText.Contains(needle, StringComparison.Ordinal)).ToList();
+            Check($"\"{request.Search}\" is typed into the search field", Fill("scripts.search", request.Search, false));
+            Settle(600);
+            Check($"the tree says {found.Count} scripts found", Text("scripts.found") == $"{found.Count} scripts found");
+            if (found.OrderByDescending(n => (n.OrCount, n.FalseActionCount)).FirstOrDefault() is { } hit &&
+                Select(hit.Name, "the found script", hit.Name))
+            {
+                CheckLines(hit);
+                Shot("scripts-3-campaign-search");
+            }
+            Check("the search field is cleared", Fill("scripts.search", "", false));
+
+            // A multiplayer map.
+            OpenMap(request.Multiplayer);
+            var multiplayer = Ui(() => Editor.MapScripts);
+            Wait("its scripts", () => window.MapsScreen.Scripts.IsVisible, 10);
+            Settle(500);
+            Check("the multiplayer hint is shown", multiplayer.Hints.Any(h => h.Topic == "multiplayer") && multiplayer.Hints.All(h => Shown(h.Text)));
+            if (multiplayer.Players.FirstOrDefault(p => p.Role == "civilian") is { } civilian)
+            {
+                if (Select(civilian.Label, "the FactionCivilian player", civilian.Label))
+                {
+                    Check($"its role says what the game keeps: {civilian.Hint}", Shown(civilian.Hint));
+                    Check("the tree marks it \"map rules\"", Find("scripts.tree") is { } tree && FindByName(tree, "map rules") != null);
+                }
+                Expand(civilian.Label);
+                if (multiplayer.Nodes.FirstOrDefault(n => n.PlayerId == civilian.Id && !n.IsGroup && n.GroupId == 0) is { } first &&
+                    Select(first.Name, "its script", first.Name))
+                    CheckLines(first);
+                Shot("scripts-4-multiplayer-civilian");
+            }
+            else
+            {
+                Check("the map has a FactionCivilian player", false);
+            }
+            if (multiplayer.Players.FirstOrDefault(p => p.Role == "skirmish") is { } template)
+            {
+                if (Select(template.Label, "an AI template player", template.Label)) Check($"its hint: {template.Hint}", Shown(template.Hint));
+                Shot("scripts-5-multiplayer-ai-template");
+            }
+            Check("the Map segment is clicked: the map is shown again", Invoke("map.pane.map") && Ui(() => !window.MapsScreen.Scripts.IsVisible));
+        }
+
+        /// Runs a UI Automation pattern call and says it ran.
+        private static bool Do(Action action)
+        {
+            action();
+            return true;
         }
 
         private bool SelectRow(string name)

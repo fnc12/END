@@ -1,6 +1,7 @@
 #pragma once
 
 #include "data_chunk.h"
+#include "map_scripts.h"
 
 #include <array>
 #include <cstdint>
@@ -115,6 +116,7 @@ namespace end_editor {
         Dict worldInfo;
         std::vector<MapSide> sides;
         std::vector<Dict> teams;
+        MapScripts scripts;  // SidesList's PlayerScriptsList (map_scripts.h)
         std::vector<MapObject> objects;
         std::vector<MapPolygon> polygons;
         // WaypointsList: links between waypoints, by their waypointID (from, to).

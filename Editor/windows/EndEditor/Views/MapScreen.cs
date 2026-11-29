@@ -36,6 +36,12 @@ public sealed class MapScreen : Grid
     private readonly ColumnDefinition inspectorColumn;
     private readonly ProgressBar modelProgress;
     private readonly TextBlock modelText, mapMessage;
+    /// The map itself or its scripts (read-only), like the macOS client's segments.
+    public readonly StackPanel Pane;
+    public readonly ScriptsPanel Scripts;
+    private readonly TextBlock paneNote;
+    private readonly UIElement hint, toggles;
+    private string pane = "map";
 
     public MapScreen(EditorModel editor, MainWindow window)
     {
@@ -76,28 +82,37 @@ public sealed class MapScreen : Grid
         // The map.
         var center = new DockPanel();
         SetColumn(center, 2);
-        var hint = Ui.Text("Drag to pan, Alt-drag to turn, the wheel zooms at the cursor, click to select, Shift-click or Shift-drag to add. " +
+        var hintText = Ui.Text("Drag to pan, Alt-drag to turn, the wheel zooms at the cursor, click to select, Shift-click or Shift-drag to add. " +
                            "Right-click places, drag the selection to move it, [ ] turn it, Delete removes it, " +
                            "Ctrl+C Ctrl+V Ctrl+D copy, paste, duplicate, Ctrl+Z undoes. \"Start N\" marks start positions", 10, Ui.Tertiary);
-        hint.Margin = new Thickness(10, 0, 10, 4);
-        DockPanel.SetDock(hint, Dock.Bottom);
-        center.Children.Add(hint);
-        var toggles = new DockPanel { Margin = new Thickness(10, 4, 10, 4) };
+        hintText.Margin = new Thickness(10, 0, 10, 4);
+        hint = hintText;
+        Pane = Ui.Segments([("Map", "map"), ("Scripts", "scripts")], "map", SetPane, "map.pane");
+        paneNote = Ui.Text("", 11, Ui.Secondary);
+        paneNote.Margin = new Thickness(8, 0, 0, 0);
+        var paneRow = Ui.Row(Pane, paneNote);
+        paneRow.Margin = new Thickness(10, 4, 10, 2);
+        DockPanel.SetDock(paneRow, Dock.Top);
+        center.Children.Add(paneRow);
+        DockPanel.SetDock(hintText, Dock.Bottom);
+        center.Children.Add(hintText);
+        var togglePanel = new DockPanel { Margin = new Thickness(10, 4, 10, 4) };
+        toggles = togglePanel;
         var showModels = Ui.Check("Models", true, on => { View!.Renderer.ShowModels = on; }, "map.showModels");
         var showMarkers = Ui.Check("Markers", true, on => { View!.Renderer.ShowMarkers = on; }, "map.showMarkers")
             .Tip("Waypoints and their links, roads, sounds and objects whose model is missing");
         var showWater = Ui.Check("Water", true, on => { View!.Renderer.ShowWater = on; }, "map.showWater");
         var checks = Ui.Row(showModels, showMarkers, showWater);
         DockPanel.SetDock(checks, Dock.Left);
-        toggles.Children.Add(checks);
+        togglePanel.Children.Add(checks);
         modelProgress = new ProgressBar { Width = 100, Height = 10, Margin = new Thickness(8, 0, 4, 0), Visibility = Visibility.Collapsed };
         modelText = Ui.Text("", 11);
         mapMessage = Ui.Text("", 11, Ui.Secondary).Id("map.message");
         var status = Ui.Row(modelProgress, modelText, new Border { Width = 8 }, mapMessage);
         status.HorizontalAlignment = HorizontalAlignment.Right;
-        toggles.Children.Add(status);
-        DockPanel.SetDock(toggles, Dock.Bottom);
-        center.Children.Add(toggles);
+        togglePanel.Children.Add(status);
+        DockPanel.SetDock(togglePanel, Dock.Bottom);
+        center.Children.Add(togglePanel);
         Bar = new PlacementBar(editor, window);
         DockPanel.SetDock(Bar, Dock.Bottom);
         center.Children.Add(Bar);
@@ -119,6 +134,9 @@ public sealed class MapScreen : Grid
         overlayPanel.Children.Add(loadingProgress);
         overlayPanel.Children.Add(loadingText);
         stack.Children.Add(overlayPanel);
+        // The scripts take the view's place (the map view is a window of its own: nothing shows over it).
+        Scripts = new ScriptsPanel(editor) { Visibility = Visibility.Collapsed };
+        stack.Children.Add(Scripts);
         center.Children.Add(stack);
         Children.Add(center);
 
@@ -144,6 +162,27 @@ public sealed class MapScreen : Grid
 
     private bool filling;
 
+    private void SetPane(string value)
+    {
+        pane = value;
+        Ui.Select(Pane, value);
+        ShowPane();
+    }
+
+    private void ShowPane()
+    {
+        var ready = editor.MapState == "ready";
+        var scripts = pane == "scripts";
+        viewFrame.Visibility = ready && !scripts ? Visibility.Visible : Visibility.Hidden;
+        Scripts.Visibility = ready && scripts ? Visibility.Visible : Visibility.Collapsed;
+        var mapOnly = scripts ? Visibility.Collapsed : Visibility.Visible;
+        Bar.Visibility = mapOnly;
+        toggles.Visibility = mapOnly;
+        hint.Visibility = mapOnly;
+        paneNote.Text = scripts && ready ? $"{editor.MapScripts.Nodes.Count(n => !n.IsGroup)} scripts, read-only" : "";
+        inspectorColumn.Width = !scripts && editor.MapSelection.Count > 0 ? new GridLength(340) : new GridLength(0);
+    }
+
     public void Refresh(Changes changes)
     {
         if (changes.HasFlag(Changes.Maps)) FillList();
@@ -166,7 +205,7 @@ public sealed class MapScreen : Grid
             loadingProgress.Value = Math.Clamp(editor.MapProgress, 0, 1);
             loadingText.Text = opening ? editor.MapMessage : "";
             loadingText.Visibility = loadingProgress.Visibility;
-            viewFrame.Visibility = state == "ready" ? Visibility.Visible : Visibility.Hidden;
+            ShowPane();
             var loading = editor.MapModelCount > 0 && editor.MapModelsLoaded < editor.MapModelCount;
             modelProgress.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
             modelProgress.Maximum = Math.Max(editor.MapModelCount, 1);
@@ -176,9 +215,10 @@ public sealed class MapScreen : Grid
             mapMessage.ToolTip = editor.MapWarnings.Count > 0 ? string.Join("\n", editor.MapWarnings) : null;
         }
         Bar.Refresh(changes);
+        Scripts.Refresh(changes);
         if ((changes & (Changes.Selection | Changes.MapObjects | Changes.Map | Changes.MapModels | Changes.MapEdit)) != 0)
         {
-            inspectorColumn.Width = editor.MapSelection.Count > 0 ? new GridLength(340) : new GridLength(0);
+            ShowPane();
             Inspector.Refresh(changes);
         }
     }
