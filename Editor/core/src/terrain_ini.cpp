@@ -148,6 +148,35 @@ namespace end_editor {
         return result;
     }
 
+    std::vector<ScriptName> parseScriptNames(std::string_view text) {
+        std::vector<ScriptName> result;
+        const auto unquoted = [](std::string_view value) {
+            if (value.size() >= 2 && value.front() == '"' && value.back() == '"') {
+                value = value.substr(1, value.size() - 2);
+            }
+            return std::string(value);
+        };
+        forEachBlock(text, [&](const Block& block) {
+            const bool action = equalsNoCase(block.keyword, "scriptaction");
+            if (!action && !equalsNoCase(block.keyword, "scriptcondition")) {
+                return;
+            }
+            ScriptName name;
+            name.action = action;
+            for (const auto& [key, value]: block.fields) {
+                if (equalsNoCase(key, "internalname")) {
+                    name.internalName = unquoted(value);
+                } else if (equalsNoCase(key, "uiname")) {
+                    name.uiName = unquoted(value);
+                }
+            }
+            if (!name.internalName.empty() && !name.uiName.empty()) {
+                result.push_back(std::move(name));
+            }
+        });
+        return result;
+    }
+
     std::vector<PlayerColor> parsePlayerColors(std::string_view text) {
         std::vector<PlayerColor> result;
         forEachBlock(text, [&](const Block& block) {

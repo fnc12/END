@@ -249,6 +249,99 @@ namespace end_editor {
         int start = 0;
     };
 
+    // The open map's scripts (map_scripts.h), as WorldBuilder's script dialog shows them: a player,
+    // its script groups, then its scripts outside a group. Written once when the map opens; the
+    // editor does not change them.
+    //
+    // A player of the SidesList (its ScriptList is the one at the same index). `role` says what
+    // the game does with its scripts: "neutral" (the player named ""), "player" (a mission: its
+    // scripts run as it), and on a multiplayer map "civilian" (faction FactionCivilian: the game
+    // keeps it), "skirmish" (its scripts are the template of the AIs of its side) or "unused"
+    // (removed in a multiplayer game, its scripts are not used). `hint` says it in words.
+    struct MapScriptPlayerRow {
+        std::int64_t id = 0;
+        int side = 0;  // index in the SidesList
+        std::string name;  // playerName ("" neutral)
+        std::string label;  // what the tree shows: the name, "(neutral)" like WorldBuilder
+        std::string displayName;
+        std::string faction;  // playerFaction
+        std::string factionSide;  // its side in PlayerTemplate.ini ("America"), "" unknown
+        bool human = false;  // playerIsHuman
+        int groupCount = 0;
+        int scriptCount = 0;  // in groups too
+        int problemCount = 0;  // conditions and actions shown raw, parts that could not be read
+        std::string role;
+        std::string hint;
+    };
+
+    // A script group (kind "group", group_id 0) or a script (kind "script"; group_id its group,
+    // 0 at the player's top level). `position` orders a player's (or a group's) rows as the tree
+    // shows them: groups first, then scripts, each in file order.
+    struct MapScriptRow {
+        std::int64_t id = 0;
+        std::int64_t playerId = 0;
+        std::int64_t groupId = 0;
+        std::string kind;  // "group" | "script"
+        int position = 0;
+        std::string name;
+        // WorldBuilder's label in its tree: "[S|ns A|na D|nd] [E N H]" and the name (groups:
+        // "[S|ns A|na]" and the name).
+        std::string label;
+        std::string comment;
+        std::string conditionComment;
+        std::string actionComment;
+        bool active = true;
+        bool oneShot = false;  // "Deactivate upon success"
+        bool easy = true, normal = true, hard = true;
+        bool subroutine = false;
+        int delaySeconds = 0;  // "Evaluate every N seconds", 0 every frame
+        int conditionCount = 0;  // conditions, over all OR clauses
+        int orCount = 0;  // OR clauses
+        int actionCount = 0;
+        int falseActionCount = 0;
+        int scriptCount = 0;  // of a group
+        int problemCount = 0;
+        std::string problem;  // what could not be read
+        std::string searchText;  // name, comments and every line's text, lower case: what search finds
+    };
+
+    // A condition (section "if", in OR clause `clause`) or an action ("then", "else"), shown as
+    // the sentence of its template with its parameters put in (map_script_parts).
+    struct MapScriptLineRow {
+        std::int64_t id = 0;
+        std::int64_t scriptId = 0;
+        std::string section;  // "if" | "then" | "else"
+        int clause = 0;  // the OR clause of a condition (0..), 0 for actions
+        int position = 0;  // in its clause or section
+        int type = 0;  // the type code as stored
+        std::string internalName;  // its template's ("TEAM_DESTROYED"), else the name it stores
+        std::string templateName;  // what WorldBuilder lists it under (Scripts.ini, else the code)
+        std::string status;  // "known" | "matched_by_name" | "unknown" | "parameter_count"
+        std::string note;  // why it is not "known", what could not be read
+        std::string text;  // the whole sentence
+    };
+
+    // The parts of a line's sentence: the template's text, or a parameter (value true).
+    struct MapScriptPartRow {
+        std::int64_t id = 0;
+        std::int64_t lineId = 0;
+        int position = 0;
+        bool value = false;
+        std::string text;
+        std::string parameterType;  // "WAYPOINT"; "" for text, the code for a type the editor does not know
+        std::string raw;  // what the parameter stores: its string, else its number
+    };
+
+    // Short notes where the original is not obvious: about the whole map (player_id and
+    // script_id 0), a player or a script (the special names it uses, its flags).
+    struct MapScriptHintRow {
+        std::int64_t id = 0;
+        std::int64_t playerId = 0;
+        std::int64_t scriptId = 0;
+        std::string topic;  // e.g. "<This Player>", "multiplayer", "subroutine"
+        std::string text;
+    };
+
     // Textures of the map view: "terrain" (the atlas of all texture classes) and "water". RGBA8,
     // rows top to bottom.
     struct MapTextureRow {
@@ -451,6 +544,8 @@ namespace end_editor {
                             make_index("map_model_parts_model", &MapModelPartRow::modelId),
                             make_index("command_sets_set", &CommandSetSlotRow::setName),
                             make_index("command_buttons_name", &CommandButtonRow::name),
+                            make_index("map_script_lines_script", &MapScriptLineRow::scriptId),
+                            make_index("map_script_parts_line", &MapScriptPartRow::lineId),
                             make_table("status",
                                        make_column("id", &StatusRow::id, primary_key()),
                                        make_column("state", &StatusRow::state),
@@ -635,6 +730,72 @@ namespace end_editor {
                                        make_column("color", &MapPlayerRow::color),
                                        make_column("neutral", &MapPlayerRow::neutral),
                                        make_column("start", &MapPlayerRow::start)),
+                            make_table("map_script_players",
+                                       make_column("id", &MapScriptPlayerRow::id, primary_key().autoincrement()),
+                                       make_column("side", &MapScriptPlayerRow::side),
+                                       make_column("name", &MapScriptPlayerRow::name),
+                                       make_column("label", &MapScriptPlayerRow::label),
+                                       make_column("display_name", &MapScriptPlayerRow::displayName),
+                                       make_column("faction", &MapScriptPlayerRow::faction),
+                                       make_column("faction_side", &MapScriptPlayerRow::factionSide),
+                                       make_column("human", &MapScriptPlayerRow::human),
+                                       make_column("group_count", &MapScriptPlayerRow::groupCount),
+                                       make_column("script_count", &MapScriptPlayerRow::scriptCount),
+                                       make_column("problem_count", &MapScriptPlayerRow::problemCount),
+                                       make_column("role", &MapScriptPlayerRow::role),
+                                       make_column("hint", &MapScriptPlayerRow::hint)),
+                            make_table("map_scripts",
+                                       make_column("id", &MapScriptRow::id, primary_key().autoincrement()),
+                                       make_column("player_id", &MapScriptRow::playerId),
+                                       make_column("group_id", &MapScriptRow::groupId),
+                                       make_column("kind", &MapScriptRow::kind),
+                                       make_column("position", &MapScriptRow::position),
+                                       make_column("name", &MapScriptRow::name),
+                                       make_column("label", &MapScriptRow::label),
+                                       make_column("comment", &MapScriptRow::comment),
+                                       make_column("condition_comment", &MapScriptRow::conditionComment),
+                                       make_column("action_comment", &MapScriptRow::actionComment),
+                                       make_column("active", &MapScriptRow::active),
+                                       make_column("one_shot", &MapScriptRow::oneShot),
+                                       make_column("easy", &MapScriptRow::easy),
+                                       make_column("normal", &MapScriptRow::normal),
+                                       make_column("hard", &MapScriptRow::hard),
+                                       make_column("subroutine", &MapScriptRow::subroutine),
+                                       make_column("delay_seconds", &MapScriptRow::delaySeconds),
+                                       make_column("condition_count", &MapScriptRow::conditionCount),
+                                       make_column("or_count", &MapScriptRow::orCount),
+                                       make_column("action_count", &MapScriptRow::actionCount),
+                                       make_column("false_action_count", &MapScriptRow::falseActionCount),
+                                       make_column("script_count", &MapScriptRow::scriptCount),
+                                       make_column("problem_count", &MapScriptRow::problemCount),
+                                       make_column("problem", &MapScriptRow::problem),
+                                       make_column("search_text", &MapScriptRow::searchText)),
+                            make_table("map_script_lines",
+                                       make_column("id", &MapScriptLineRow::id, primary_key().autoincrement()),
+                                       make_column("script_id", &MapScriptLineRow::scriptId),
+                                       make_column("section", &MapScriptLineRow::section),
+                                       make_column("clause", &MapScriptLineRow::clause),
+                                       make_column("position", &MapScriptLineRow::position),
+                                       make_column("type", &MapScriptLineRow::type),
+                                       make_column("internal_name", &MapScriptLineRow::internalName),
+                                       make_column("template_name", &MapScriptLineRow::templateName),
+                                       make_column("status", &MapScriptLineRow::status),
+                                       make_column("note", &MapScriptLineRow::note),
+                                       make_column("text", &MapScriptLineRow::text)),
+                            make_table("map_script_parts",
+                                       make_column("id", &MapScriptPartRow::id, primary_key().autoincrement()),
+                                       make_column("line_id", &MapScriptPartRow::lineId),
+                                       make_column("position", &MapScriptPartRow::position),
+                                       make_column("value", &MapScriptPartRow::value),
+                                       make_column("text", &MapScriptPartRow::text),
+                                       make_column("parameter_type", &MapScriptPartRow::parameterType),
+                                       make_column("raw", &MapScriptPartRow::raw)),
+                            make_table("map_script_hints",
+                                       make_column("id", &MapScriptHintRow::id, primary_key().autoincrement()),
+                                       make_column("player_id", &MapScriptHintRow::playerId),
+                                       make_column("script_id", &MapScriptHintRow::scriptId),
+                                       make_column("topic", &MapScriptHintRow::topic),
+                                       make_column("text", &MapScriptHintRow::text)),
                             make_table("map_textures",
                                        make_column("id", &MapTextureRow::id, primary_key().autoincrement()),
                                        make_column("name", &MapTextureRow::name),

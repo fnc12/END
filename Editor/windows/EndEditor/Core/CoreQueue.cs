@@ -10,7 +10,7 @@ public sealed class StoreChanges
                                   List<FactionItem> Factions, List<PlayerColorItem> PlayerColors);
     /// Another map row revision: another map (or none), loading, ready or failed.
     public sealed record OpenedMap(string State, string Message, double Progress, int ModelCount, MapScene Scene,
-                                   List<string> Warnings, MapEditState Edit, List<MapPlayer> Players);
+                                   List<string> Warnings, MapEditState Edit, List<MapPlayer> Players, MapScripts Scripts);
     public sealed record MapObjects(List<MapObjectItem> Objects, List<MapLink> Links, long Revision);
     /// Models loaded since the read before, with their new textures.
     public sealed record MapModels(int Count, int Loaded, Dictionary<string, TextureData> Textures, List<MapModelData> Models);
@@ -279,7 +279,8 @@ public sealed class CoreQueue : IDisposable
             var scene = ready ? reader.MapScene() : new MapScene();
             scene.ObjectsRevision = header.Edit.ObjectRevision;
             changes.Map = new(header.State, header.Message, header.Progress, header.ModelCount, scene,
-                              ready ? reader.MapWarnings() : [], header.Edit, ready ? reader.MapPlayers() : []);
+                              ready ? reader.MapWarnings() : [], header.Edit, ready ? reader.MapPlayers() : [],
+                              ready ? reader.MapScripts() : new MapScripts());
         }
         else if (header.State == "loading" && (header.Progress != mapProgress || header.Message != mapProgressMessage))
         {

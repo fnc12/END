@@ -95,11 +95,14 @@ add_library(end_editor_core STATIC
     src/editor_core.cpp
     src/editor_core_agent.cpp
     src/editor_core_layer.cpp
+    src/editor_core_scripts.cpp
     src/editor_core_c.cpp
     src/json_writer.cpp
     src/agent_requests.cpp
     src/agent_server.cpp
     src/agent_loop.c
+    src/script_templates.cpp
+    src/map_scripts.cpp
 )
 # agent_loop.c reaches into libhv's loop struct (event/hevent.h, not an installed header).
 set_source_files_properties(src/agent_loop.c PROPERTIES INCLUDE_DIRECTORIES
@@ -155,10 +158,12 @@ if(WIN32)
 endif()
 
 if(END_EDITOR_BUILD_CLI)
-    add_executable(end-editor-cli cli/main.cpp ${END_EDITOR_MANIFEST})
+    add_executable(end-editor-cli cli/main.cpp tools/script_template_source.cpp ${END_EDITOR_MANIFEST})
     target_link_libraries(end-editor-cli PRIVATE end_editor_core)
     # The round-trip check reads the original map bytes with the core's own file and unpacking code.
-    target_include_directories(end-editor-cli PRIVATE src)
+    target_include_directories(end-editor-cli PRIVATE src tools)
+    # --script-templates writes the generated tables into the sources.
+    target_compile_definitions(end-editor-cli PRIVATE END_EDITOR_CORE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/src")
     target_include_directories(end-editor-cli BEFORE PRIVATE ${sqlite_orm_SOURCE_DIR}/include)
     if(MSVC)
         target_compile_options(end-editor-cli PRIVATE /utf-8)
@@ -176,8 +181,14 @@ if(END_EDITOR_BUILD_TESTS)
     add_executable(end_editor_tests tests/big_archive_tests.cpp tests/ini_objects_tests.cpp tests/editor_core_tests.cpp
         tests/model_tests.cpp tests/map_tests.cpp tests/map_edit_tests.cpp
         tests/map_flow_tests.cpp tests/command_tests.cpp tests/game_launch_tests.cpp tests/agent_server_tests.cpp tests/map_layer_tests.cpp
+        tests/map_scripts_tests.cpp tools/script_template_source.cpp
         ${END_EDITOR_MANIFEST})
-    target_include_directories(end_editor_tests PRIVATE src)
+    target_include_directories(end_editor_tests PRIVATE src tools)
+    # The script templates test compares the core's tables with the engine's source when this
+    # checkout has it (Editor/ copied alone: the test says it skipped).
+    target_compile_definitions(end_editor_tests PRIVATE
+        END_EDITOR_CORE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/src"
+        END_EDITOR_REPOSITORY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../..")
     target_include_directories(end_editor_tests BEFORE PRIVATE ${sqlite_orm_SOURCE_DIR}/include)
     target_link_libraries(end_editor_tests PRIVATE end_editor_core Catch2::Catch2WithMain)
     if(MSVC)

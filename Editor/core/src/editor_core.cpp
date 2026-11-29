@@ -464,15 +464,18 @@ namespace end_editor {
             }
             this->storage->remove_all<FactionRow>();
             this->factionNames.clear();
+            std::vector<Faction> factions;
             this->files.readEach("data/ini/playertemplate.ini", [&](const std::string& text) {
                 for (auto& faction: parsePlayableFactions(text)) {  // the first copy wins
                     if (std::find(this->factionNames.begin(), this->factionNames.end(), faction.name) ==
                         this->factionNames.end()) {
                         this->factionNames.push_back(faction.name);
                         this->storage->insert(FactionRow{0, faction.name, faction.side});
+                        factions.push_back(std::move(faction));
                     }
                 }
             });
+            this->loadScriptNames(factions);
             this->storage->remove_all<PlayerColorRow>();
             this->colorNames.clear();
             // The game reads one copy of each, the default first (GameEngine.cpp: TheMultiplayerSettings).
@@ -626,6 +629,11 @@ namespace end_editor {
         this->storage->remove_all<MapWarningRow>();
         this->storage->remove_all<MapPlayerRow>();
         this->storage->remove_all<MapLinkRow>();
+        this->storage->remove_all<MapScriptPlayerRow>();
+        this->storage->remove_all<MapScriptRow>();
+        this->storage->remove_all<MapScriptLineRow>();
+        this->storage->remove_all<MapScriptPartRow>();
+        this->storage->remove_all<MapScriptHintRow>();
         this->mapModels.clear();
         this->nextMapModel = 0;
         this->mapTextures.clear();
@@ -770,6 +778,7 @@ namespace end_editor {
                                                    player.start});
             }
             opened.objectCount = map.objects.size();
+            opened.startPositions = mapStartPositions(map);
             opened.warningCount = map.warnings.size() + scene.warnings.size();
             // Before the document takes the objects (the start waypoints give the start positions' teams).
             opened.teams = mapTeams(map);
@@ -854,6 +863,8 @@ namespace end_editor {
                     if (id != 0) {
                         this->writeMapObject(id, true);
                     }
+                } else if (!opened.scriptsWritten) {
+                    bytes += this->writeMapScriptStep();
                 } else {
                     done = true;
                 }
@@ -868,8 +879,10 @@ namespace end_editor {
                         c(&MapRow::message) =
                             opened.nextChunk < chunks
                                 ? "Terrain " + std::to_string(opened.nextChunk) + " of " + std::to_string(chunks)
-                                : "Objects " + std::to_string(opened.nextObject) + " of " +
-                                      std::to_string(entries.size())),
+                            : opened.nextObject < entries.size()
+                                ? "Objects " + std::to_string(opened.nextObject) + " of " +
+                                      std::to_string(entries.size())
+                                : "Scripts of player " + std::to_string(opened.nextScriptList + 1)),
                     where(c(&MapRow::id) == 1));
                 return true;
             }

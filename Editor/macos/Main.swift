@@ -445,6 +445,8 @@ final class EditorModel {
     var mapModelCount = 0
     var mapEdit = MapEditState()
     var mapPlayers: [MapPlayer] = []
+    /// The open map's scripts (the tree; a script's lines are read when it is shown).
+    var mapScripts = MapScripts()
     var roadTypes: [RoadTypeItem] = []
     /// The core's editing state (map_editor): tool, template, owner, angle, picker request, note.
     var mapEditor = MapEditorState()
@@ -514,6 +516,7 @@ final class EditorModel {
         PerfHarness.run(self)
         UICheck.run(self)
         MapObjectsCheck.run(self)
+        ScriptsCheck.run(self)
     }
 
     /// The base Generals folder: most models and textures live in its archives. Chosen by the
@@ -610,6 +613,11 @@ final class EditorModel {
         panel.message = "Choose a .map file"
         panel.allowedContentTypes = [.init(filenameExtension: "map") ?? .data]
         if panel.runModal() == .OK, let url = panel.url { openMap(url.path) }
+    }
+
+    /// A script's or group's lines and hints, read when it is shown.
+    func scriptDetail(_ id: Int64) -> ScriptDetail {
+        reader?.scriptDetail(id) ?? ScriptDetail()
     }
 
     func mapObjectProperties(of id: Int64) -> [MapObjectProperty] {
@@ -787,6 +795,7 @@ final class EditorModel {
             mapWarnings = map.warnings
             mapEdit = map.edit
             mapPlayers = map.players
+            if map.scripts != mapScripts { mapScripts = map.scripts }
         }
         if let (progress, message) = changes.mapProgress {
             mapProgress = progress
@@ -1135,6 +1144,7 @@ struct EndEditorApp: App {
         PerfHarness.parseArguments()
         UICheck.parseArguments()
         MapObjectsCheck.parseArguments()
+        ScriptsCheck.parseArguments()
         _model = State(initialValue: EditorModel())
     }
     var body: some Scene {

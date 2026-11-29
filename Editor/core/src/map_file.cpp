@@ -266,7 +266,17 @@ namespace end_editor {
                     map.teams.push_back(file.readDict());
                 }
             }
-            // PlayerScriptsList child chunks follow; the editor does not read scripts yet.
+            // Then child chunks: the PlayerScriptsList (SidesList::ParseSidesDataChunk registers only it).
+            DataChunkReader::Chunk child;
+            while (file.openChunk(child)) {
+                if (child.name == "PlayerScriptsList" && !map.scripts.present) {
+                    parseMapScripts(file, child, map.scripts);
+                } else {
+                    map.scripts.unknown.push_back(
+                        UnknownScriptChunk{child.name, child.version, child.end - child.start});
+                }
+                file.closeChunk();
+            }
         }
 
         void parseLighting(DataChunkReader& file, const DataChunkReader::Chunk& chunk, MapFile& map) {

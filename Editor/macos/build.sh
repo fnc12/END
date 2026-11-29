@@ -18,7 +18,7 @@ mkdir -p "$APP/Contents/MacOS"
 swiftc -O -parse-as-library \
     -import-objc-header "$HERE/bridge.h" \
     -I "$HERE/../core/include" \
-    "$HERE/Main.swift" "$HERE/CoreQueue.swift" "$HERE/ModelPreview.swift" "$HERE/GifExport.swift" "$HERE/MapView.swift" "$HERE/PerfHarness.swift" "$HERE/UICheck.swift" "$HERE/Play.swift" "$HERE/MapObjects.swift" "$HERE/MapObjectsCheck.swift" \
+    "$HERE/Main.swift" "$HERE/CoreQueue.swift" "$HERE/ModelPreview.swift" "$HERE/GifExport.swift" "$HERE/MapView.swift" "$HERE/PerfHarness.swift" "$HERE/UICheck.swift" "$HERE/Play.swift" "$HERE/MapObjects.swift" "$HERE/MapObjectsCheck.swift" "$HERE/Scripts.swift" "$HERE/ScriptsCheck.swift" \
     -L "$CORE_BUILD/lib" -lend_editor_core -lhv_static -lsqlite3 -lz -lc++ -framework Security -framework CoreFoundation \
     -o "$APP/Contents/MacOS/END Editor"
 

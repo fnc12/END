@@ -7,6 +7,7 @@
 #include "test_w3d_writer.h"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -162,8 +163,8 @@ namespace end_editor_tests {
     // A 5 x 4 vertex map with a border of 1: two texture classes, a blended and a cliff cell, a
     // tree, a waypoint, a water area, one player with a team, lighting, and a chunk the editor
     // does not know. `startWaypoints` > 1 adds the waypoints "Player_2_Start".. after the first
-    // one: a multiplayer map.
-    inline std::string testMap(int startWaypoints = 1) {
+    // one: a multiplayer map. `sides`, when given, writes the SidesList chunk's data instead (players, teams, scripts).
+    inline std::string testMap(int startWaypoints = 1, const std::function<void(ChunkWriter&)>& sides = {}) {
         ChunkWriter w;
         w.open("HeightMapData", 4);
         w.body.u32(5).u32(4).u32(1);  // width, height, border
@@ -207,14 +208,18 @@ namespace end_editor_tests {
         w.close();
 
         w.open("SidesList", 3);
-        w.body.u32(1);
-        w.dict({{"playerName", 3, 0, 0, "PlyrRed"}, {"playerColor", 1, std::int32_t(0xFFFF0000u)}});
-        w.body.u32(0);  // build list
-        w.body.u32(1);
-        w.dict({{"teamName", 3, 0, 0, "teamPlyrRed"}, {"teamOwner", 3, 0, 0, "PlyrRed"}});
-        w.open("PlayerScriptsList", 1);
-        w.body.u32(12345);  // scripts are not read
-        w.close();
+        if (sides) {
+            sides(w);
+        } else {
+            w.body.u32(1);
+            w.dict({{"playerName", 3, 0, 0, "PlyrRed"}, {"playerColor", 1, std::int32_t(0xFFFF0000u)}});
+            w.body.u32(0);  // build list
+            w.body.u32(1);
+            w.dict({{"teamName", 3, 0, 0, "teamPlyrRed"}, {"teamOwner", 3, 0, 0, "PlyrRed"}});
+            w.open("PlayerScriptsList", 1);
+            w.body.u32(12345);  // no chunk: the scripts' problem (not a map warning), kept as it is
+            w.close();
+        }
         w.close();
 
         w.open("ObjectsList", 3);

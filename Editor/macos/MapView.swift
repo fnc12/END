@@ -1642,16 +1642,43 @@ struct MapLoading: View {
     }
 }
 
-/// The map with its controls, the placement bar and the selection's inspector.
+/// What the Maps mode shows of the open map: the map itself or its scripts.
+enum MapPane: String, CaseIterable, Identifiable {
+    case map = "Map", scripts = "Scripts"
+    var id: String { rawValue }
+}
+
+/// The map with its controls, the placement bar and the selection's inspector; or its scripts.
 struct MapScreen: View {
     @Environment(EditorModel.self) private var editor
     @StateObject private var state = MapViewState()
+    @AppStorage("mapPane") private var pane = MapPane.map
 
     var body: some View {
         VStack(spacing: 0) {
+            HStack {
+                Picker("Show", selection: $pane) {
+                    ForEach(MapPane.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 200)
+                .accessibilityIdentifier("map.pane")
+                if pane == .scripts && editor.mapState == "ready" {
+                    Text("\(editor.mapScripts.nodes.filter { !$0.isGroup }.count) scripts, read-only")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
             ZStack {
+                // The map view stays (hidden under the scripts): its GPU resources are kept.
                 MapMetalView(scene: editor.mapScene, models: editor.mapModels, textures: editor.mapModelTextures,
                              editor: editor, state: state)
+                if pane == .scripts && editor.mapState == "ready" {
+                    ScriptsScreen().background(Color(nsColor: .windowBackgroundColor))
+                }
                 switch editor.mapState {
                 case "loading": MapLoading()
                 case "error": Text(editor.mapMessage).foregroundStyle(.secondary).padding()
@@ -1659,32 +1686,34 @@ struct MapScreen: View {
                 default: EmptyView()
                 }
             }
-            PlacementBar().disabled(!editor.canEditMap)
-            HStack(spacing: 12) {
-                Toggle("Models", isOn: $state.showModels).toggleStyle(.checkbox)
-                    .accessibilityIdentifier("map.showModels")
-                Toggle("Markers", isOn: $state.showMarkers).toggleStyle(.checkbox)
-                    .accessibilityIdentifier("map.showMarkers")
-                    .help("Waypoints and their links, roads, sounds and objects whose model is missing")
-                Toggle("Water", isOn: $state.showWater).toggleStyle(.checkbox)
-                    .accessibilityIdentifier("map.showWater")
-                Spacer()
-                if editor.mapModelCount > 0 && editor.mapModelsLoaded < editor.mapModelCount {
-                    ProgressView(value: Double(editor.mapModelsLoaded), total: Double(editor.mapModelCount))
-                        .frame(width: 100)
-                    Text("Models \(editor.mapModelsLoaded)/\(editor.mapModelCount)").font(.caption)
+            if pane == .map {
+                PlacementBar().disabled(!editor.canEditMap)
+                HStack(spacing: 12) {
+                    Toggle("Models", isOn: $state.showModels).toggleStyle(.checkbox)
+                        .accessibilityIdentifier("map.showModels")
+                    Toggle("Markers", isOn: $state.showMarkers).toggleStyle(.checkbox)
+                        .accessibilityIdentifier("map.showMarkers")
+                        .help("Waypoints and their links, roads, sounds and objects whose model is missing")
+                    Toggle("Water", isOn: $state.showWater).toggleStyle(.checkbox)
+                        .accessibilityIdentifier("map.showWater")
+                    Spacer()
+                    if editor.mapModelCount > 0 && editor.mapModelsLoaded < editor.mapModelCount {
+                        ProgressView(value: Double(editor.mapModelsLoaded), total: Double(editor.mapModelCount))
+                            .frame(width: 100)
+                        Text("Models \(editor.mapModelsLoaded)/\(editor.mapModelCount)").font(.caption)
+                    }
+                    Text(editor.mapMessage).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        .help(editor.mapWarnings.joined(separator: "\n"))
                 }
-                Text(editor.mapMessage).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    .help(editor.mapWarnings.joined(separator: "\n"))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                Text("Drag or two-finger swipe to pan, ⌥-drag to turn, pinch or mouse wheel to zoom at the cursor, click to select, ⇧-click or ⇧-drag to add. "
+                     + "Right-click places, drag the selection to move it, [ ] turn it, Delete removes it, "
+                     + "⌘C ⌘V ⌘D copy, paste, duplicate, ⌘Z undoes. \"Start N\" marks start positions")
+                    .font(.caption2).foregroundStyle(.tertiary).padding(.bottom, 4)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            Text("Drag or two-finger swipe to pan, ⌥-drag to turn, pinch or mouse wheel to zoom at the cursor, click to select, ⇧-click or ⇧-drag to add. "
-                 + "Right-click places, drag the selection to move it, [ ] turn it, Delete removes it, "
-                 + "⌘C ⌘V ⌘D copy, paste, duplicate, ⌘Z undoes. \"Start N\" marks start positions")
-                .font(.caption2).foregroundStyle(.tertiary).padding(.bottom, 4)
         }
-        .inspector(isPresented: Binding(get: { !editor.mapSelection.isEmpty },
+        .inspector(isPresented: Binding(get: { pane == .map && !editor.mapSelection.isEmpty },
                                         set: { if !$0 { editor.send("selection.set\t") } })) {
             MapObjectInspector()
                 .inspectorColumnWidth(min: 280, ideal: 340)
