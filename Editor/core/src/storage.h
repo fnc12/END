@@ -50,6 +50,16 @@ namespace end_editor {
         double tintR = 1, tintG = 1, tintB = 1;  // ColorTint multipliers
         double maxHealth = 0;
         std::string armor;
+        // With a map open, what this map changes (shown in purple, like Warcraft III's object editor):
+        // the fields, space separated (display_name scale tint build_cost build_time max_health armor
+        // command_set; all of them for an object only the map defines), and the command set's slots
+        // that differ from what the object is made from ("3 5"). "" none.
+        std::string mapChanged;
+        std::string changedSlots;
+        // Its WeaponSet with Conditions = None and each weapon's PrimaryDamage (-1 none), as on the
+        // open map: what every object's details show, a game object's read-only.
+        std::string weaponPrimary, weaponSecondary, weaponTertiary;
+        double damagePrimary = -1, damageSecondary = -1, damageTertiary = -1;
     };
 
     // The open map's layer of objects (its map.ini and map.str), one row (id 1).
@@ -475,7 +485,15 @@ namespace end_editor {
                                        make_column("tint_g", &ObjectRow::tintG),
                                        make_column("tint_b", &ObjectRow::tintB),
                                        make_column("max_health", &ObjectRow::maxHealth),
-                                       make_column("armor", &ObjectRow::armor)),
+                                       make_column("armor", &ObjectRow::armor),
+                                       make_column("map_changed", &ObjectRow::mapChanged),
+                                       make_column("changed_slots", &ObjectRow::changedSlots),
+                                       make_column("weapon_primary", &ObjectRow::weaponPrimary),
+                                       make_column("weapon_secondary", &ObjectRow::weaponSecondary),
+                                       make_column("weapon_tertiary", &ObjectRow::weaponTertiary),
+                                       make_column("damage_primary", &ObjectRow::damagePrimary),
+                                       make_column("damage_secondary", &ObjectRow::damageSecondary),
+                                       make_column("damage_tertiary", &ObjectRow::damageTertiary)),
                             make_table("layer",
                                        make_column("id", &LayerRow::id, primary_key()),
                                        make_column("revision", &LayerRow::revision),

@@ -224,6 +224,18 @@ namespace end_editor {
         return nullptr;
     }
 
+    const WeaponInfo* MapLayer::weapon(std::string_view name) const {
+        if (const auto found = this->mapWeapons.find(name); found != this->mapWeapons.end()) {
+            return &found->second;
+        }
+        if (this->game.catalog) {
+            if (const auto found = this->game.catalog->weapons.find(name); found != this->game.catalog->weapons.end()) {
+                return &found->second;
+            }
+        }
+        return nullptr;
+    }
+
     const CommandSetInfo* MapLayer::commandSet(std::string_view name) const {
         if (const auto found = this->mapSets.find(name); found != this->mapSets.end()) {
             return &found->second;
@@ -1546,5 +1558,58 @@ namespace end_editor {
         }
         slots[std::size_t(slot - 1)] = buttonName;
         return this->setSlots(building, slots);
+    }
+
+    std::string MapLayer::checkFreeSlot(const std::string& name,
+                                        std::array<std::string, commandSetSlots>& slots) const {
+        const auto* info = this->anyObject(name);
+        if (!info) {
+            return "No object " + name;
+        }
+        slots = {};
+        if (const auto* set = this->commandSet(info->commandSet)) {
+            slots = set->slots;
+        }
+        if (this->firstFreeSlot(slots, int(shownCommandSlots)) == 0) {
+            return name + " has no free button: all " + std::to_string(shownCommandSlots) +
+                   " slots of its command set are taken (empty one first)";
+        }
+        return "";
+    }
+
+    std::string MapLayer::train(const std::string& building, const std::string& unit) {
+        std::array<std::string, commandSetSlots> slots{};
+        if (auto error = this->checkFreeSlot(building, slots); !error.empty()) {
+            return error;
+        }
+        if (!this->anyObject(unit)) {
+            return "No object " + unit;
+        }
+        for (std::size_t slot = 0; slot < commandSetSlots; ++slot) {
+            const auto* button = slots[slot].empty() ? nullptr : this->button(slots[slot]);
+            if (button && isBuildCommand(button->command) && button->object == unit) {
+                return building + " builds " + unit + " already (slot " + std::to_string(slot + 1) + ")";
+            }
+        }
+        return this->addBuildButton(building, unit, 0);
+    }
+
+    std::string MapLayer::addButton(const std::string& name, const std::string& buttonName) {
+        std::array<std::string, commandSetSlots> slots{};
+        if (auto error = this->checkFreeSlot(name, slots); !error.empty()) {
+            return error;
+        }
+        if (!this->button(buttonName)) {
+            return "No CommandButton " + buttonName;
+        }
+        if (const auto at = std::find(slots.begin(), slots.end(), buttonName); at != slots.end()) {
+            return name + " has " + buttonName + " already (slot " + std::to_string(at - slots.begin() + 1) + ")";
+        }
+        auto slot = this->firstFreeSlot(slots, 12);
+        if (slot == 0) {
+            slot = this->firstFreeSlot(slots, int(shownCommandSlots));
+        }
+        slots[std::size_t(slot - 1)] = buttonName;
+        return this->setSlots(name, slots);
     }
 }

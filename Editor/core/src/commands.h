@@ -282,6 +282,13 @@ namespace end_editor::commands {
         std::string building, unit;
         int slot = 0;
     };
+    // The command set's "+": a button into the object's next free slot (1-12, then 13-14).
+    struct TrainUnit {  // "mapobj.train\t<object>\t<unit>": the unit's build button
+        std::string building, unit;
+    };
+    struct AddButton {  // "mapobj.add\t<object>\t<button>": any command button as it is
+        std::string name, button;
+    };
     using LayerEdit = std::variant<CopyObject,
                                    OverrideObject,
                                    RemoveObject,
@@ -297,7 +304,9 @@ namespace end_editor::commands {
                                    SetButton,
                                    SwapButtons,
                                    CopyAbility,
-                                   AddBuildButton>;
+                                   AddBuildButton,
+                                   TrainUnit,
+                                   AddButton>;
 
     using Command = std::variant<OpenGame,
                                  OpenModel,

@@ -167,6 +167,7 @@ enum MapObjectsCheck {
             await wait("its editor", timeout: 10) { UICheck.exists("mapobj.field.scale") && UICheck.exists("mapobj.field.displayName") }
             await settle(1)
             check("the copy is selected and its fields are shown", UICheck.exists("mapobj.field.scale"))
+            check("its command set has + Add Button", UICheck.exists("mapobj.add"))
             check("the table marks it \"Map copy\"", UICheck.exists("objects.layer.copy"))
 
             @MainActor func type(_ id: String, _ text: String, _ what: String, until done: @escaping () -> Bool) async {
@@ -220,6 +221,8 @@ enum MapObjectsCheck {
             // The US barracks builds it.
             check("the row \(building) is clicked", await selectRow(building))
             await wait("its section", timeout: 10) { UICheck.exists("mapobj.override") }
+            check("its game values are shown read-only, its command set too (before Edit for This Map)",
+                  UICheck.exists("mapobj.slot.3") && !UICheck.exists("mapobj.add"))
             check("Edit for This Map is clicked", UICheck.press("mapobj.override"))
             await wait("the barracks' editor", timeout: 10) { object(building)?.layer == "override" && UICheck.exists("mapobj.slot.5") }
             await detailsToEnd(above: 560)
@@ -235,6 +238,10 @@ enum MapObjectsCheck {
             await wait("the build button", timeout: 10) { editor.commandSets["AmericaBarracksCommandSet"]?[5] == build }
             check("slot 5 of AmericaBarracksCommandSet builds the copy (\(build))",
                   editor.commandSets["AmericaBarracksCommandSet"]?[5] == build)
+            check("slot 5 is the map's (purple), slot 3 the game's",
+                  object(building)?.changedSlots == [5] && object(building)?.changed("command_set") == true)
+            check("the copy's changed fields are purple: \(object(copy)?.mapChanged.sorted() ?? [])",
+                  ["display_name", "scale", "tint", "build_cost", "command_set"].allSatisfy { object(copy)?.changed($0) == true })
             check("the barracks' Burton button stays", editor.commandSets["AmericaBarracksCommandSet"]?[3] == "Command_ConstructAmericaInfantryColonelBurton")
             check("the map's file problems: none", editor.layer.errors == 0)
             // Undo and redo, the map's one history: This map's buttons, the exact map.ini text back.

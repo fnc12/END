@@ -14,11 +14,53 @@ namespace EndEditor.Views;
 /// command_sets, layer_weapons and layer_notes say what it is now. The client decides nothing.
 public static class MapObjectPanel
 {
-    private static readonly Brush CopyBrush = new SolidColorBrush(Color.FromRgb(0x2E, 0x7D, 0x32));
-    private static readonly Brush EditBrush = new SolidColorBrush(Color.FromRgb(0x1F, 0x5F, 0xBF));
+    /// What this map changes (Warcraft III's object editor shows a changed value in purple): the map's
+    /// objects in the table, changed fields' labels and values, the slots it fills.
+    public static readonly Brush Purple = new SolidColorBrush(Color.FromRgb(0x9E, 0x52, 0xF2));
     private static readonly Brush SlotBrush = new SolidColorBrush(Color.FromRgb(0x2B, 0x2F, 0x36));
 
-    public static Brush BadgeBrush(string layer) => layer switch { "copy" => CopyBrush, "override" => EditBrush, _ => Ui.Warning };
+    public static Brush BadgeBrush(string layer) => Purple;
+
+    /// A field of the details; its label and value purple when this map changes it.
+    private static Grid Changed(string label, UIElement content, bool changed)
+    {
+        var field = Ui.Field(label, content);
+        if (!changed) return field;
+        if (field.Children[0] is TextBlock text) text.Foreground = Purple;
+        if (content is Control control) control.Foreground = Purple;
+        return field;
+    }
+
+    /// A game object's values as the game has them, read-only (with or without a map open): to see
+    /// what an object is, e.g. ChinaCommandCenter's command set, before changing it for a map.
+    private static void GameValues(StackPanel panel, EditorModel editor, ObjectItem item, Window? window)
+    {
+        panel.Children.Add(Ui.Header("Game values"));
+        string N(double value) => Invariant(value);
+        void Value(string label, string value, string id) => panel.Children.Add(Ui.Field(label, Ui.Text(value).Id(id)));
+        Value("Name in game", item.DisplayText.Length > 0 ? item.DisplayText.Replace("&", "") : "—", "game.displayName");
+        Value("Scale", N(item.Scale), "game.scale");
+        Value("Color tint", item.Tint == System.Numerics.Vector3.One ? "none" : $"R {N(item.Tint.X)}  G {N(item.Tint.Y)}  B {N(item.Tint.Z)}", "game.tint");
+        Value("Build cost", item.BuildCost.ToString(CultureInfo.InvariantCulture), "game.buildCost");
+        Value("Build time (s)", N(item.BuildTime), "game.buildTime");
+        Value("Health", N(item.MaxHealth), "game.maxHealth");
+        Value("Armor", item.Armor.Length > 0 ? item.Armor : "—", "game.armor");
+        panel.Children.Add(Ui.Header("Weapons"));
+        string[] slots = ["PRIMARY", "SECONDARY", "TERTIARY"];
+        var any = false;
+        for (int i = 0; i < 3; ++i)
+        {
+            var weapon = item.Weapons[i];
+            if (weapon.Length == 0) continue;
+            any = true;
+            var damage = item.Damages[i];
+            Value(slots[i], weapon + (damage >= 0 ? $"   damage {N(damage)}" : ""), "game.weapon." + slots[i]);
+        }
+        if (!any) panel.Children.Add(Ui.Text("No weapons", 11, Ui.Secondary));
+        panel.Children.Add(Ui.Header($"Command set  {item.CommandSet}"));
+        panel.Children.Add(CommandGrid(editor, item, window, readOnly: true));
+        panel.Children.Add(Wrapped(Ui.Text("As the game has it. Copy to This Map or Edit for This Map to change it for a map.", 11, Ui.Secondary)));
+    }
 
     private static string Invariant(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
@@ -32,6 +74,7 @@ public static class MapObjectPanel
         if (!editor.CanEditMap)
         {
             panel.Children.Add(Wrapped(Ui.Text("Open a map in the Maps mode to give it objects of its own", 12, Ui.Secondary)));
+            GameValues(panel, editor, item, window);
             return;
         }
         var name = item.Name;
@@ -48,6 +91,7 @@ public static class MapObjectPanel
                         Send($"mapobj.copy\t{name}\t{copy}");
                 }, "mapobj.copy"),
                 Ui.Button("Edit for This Map", () => Send("mapobj.override\t" + name), "mapobj.override")));
+            GameValues(panel, editor, item, window);
             return;
         }
 
@@ -65,31 +109,74 @@ public static class MapObjectPanel
         };
         panel.Children.Add(Ui.Row(badge, Ui.Text(kindText, 11, Ui.Secondary)));
 
-        panel.Children.Add(Ui.Field("Name in game", Ui.CommitField(item.DisplayText, text => Send($"mapobj.set\t{name}\tdisplay_name\t{text}"), "mapobj.displayName")));
-        panel.Children.Add(Ui.Field("Scale", NumberField(Invariant(item.Scale), v => Send($"mapobj.set\t{name}\tscale\t{Invariant(v)}"), "mapobj.scale")));
-        panel.Children.Add(Ui.Field("Color tint", TintEditor(editor, item)));
-        panel.Children.Add(Ui.Field("Build cost", NumberField(item.BuildCost.ToString(CultureInfo.InvariantCulture),
-                                                              v => Send($"mapobj.set\t{name}\tbuild_cost\t{(int)Math.Round(v)}"), "mapobj.buildCost")));
-        panel.Children.Add(Ui.Field("Build time (s)", NumberField(Invariant(item.BuildTime), v => Send($"mapobj.set\t{name}\tbuild_time\t{Invariant(v)}"), "mapobj.buildTime")));
-        panel.Children.Add(Ui.Field("Health", NumberField(Invariant(item.MaxHealth), v => Send($"mapobj.set\t{name}\tmax_health\t{Invariant(v)}"), "mapobj.maxHealth")));
-        panel.Children.Add(Ui.Field("Armor", Ui.Choice(editor.Armors.Select(a => (a, a)), item.Armor,
-                                                       armor => Send($"mapobj.set\t{name}\tarmor\t{armor}"), "mapobj.armor")));
+        panel.Children.Add(Changed("Name in game", Ui.CommitField(item.DisplayText, text => Send($"mapobj.set\t{name}\tdisplay_name\t{text}"), "mapobj.displayName"),
+                                   item.Changed("display_name")));
+        panel.Children.Add(Changed("Scale", NumberField(Invariant(item.Scale), v => Send($"mapobj.set\t{name}\tscale\t{Invariant(v)}"), "mapobj.scale"),
+                                   item.Changed("scale")));
+        panel.Children.Add(Changed("Color tint", TintEditor(editor, item), item.Changed("tint")));
+        panel.Children.Add(Changed("Build cost", NumberField(item.BuildCost.ToString(CultureInfo.InvariantCulture),
+                                                             v => Send($"mapobj.set\t{name}\tbuild_cost\t{(int)Math.Round(v)}"), "mapobj.buildCost"),
+                                   item.Changed("build_cost")));
+        panel.Children.Add(Changed("Build time (s)", NumberField(Invariant(item.BuildTime), v => Send($"mapobj.set\t{name}\tbuild_time\t{Invariant(v)}"), "mapobj.buildTime"),
+                                   item.Changed("build_time")));
+        panel.Children.Add(Changed("Health", NumberField(Invariant(item.MaxHealth), v => Send($"mapobj.set\t{name}\tmax_health\t{Invariant(v)}"), "mapobj.maxHealth"),
+                                   item.Changed("max_health")));
+        panel.Children.Add(Changed("Armor", Ui.Choice(editor.Armors.Select(a => (a, a)), item.Armor,
+                                                      armor => Send($"mapobj.set\t{name}\tarmor\t{armor}"), "mapobj.armor"),
+                                   item.Changed("armor")));
 
         panel.Children.Add(Ui.Header("Weapons"));
         var weapons = editor.LayerWeapons.Where(w => w.Object == name).ToList();
         if (weapons.Count == 0) panel.Children.Add(Ui.Text("No weapons", 11, Ui.Secondary));
         foreach (var weapon in weapons)
         {
-            var label = Ui.Text(weapon.Weapon + (weapon.MapWeapon ? "  (this map's copy)" : ""), 11, weapon.MapWeapon ? CopyBrush : null);
+            var label = Ui.Text(weapon.Weapon + (weapon.MapWeapon ? "  (this map's copy)" : ""), 11, weapon.MapWeapon ? Purple : null);
             label.Width = 230;
             var damage = NumberField(weapon.HasDamage ? Invariant(weapon.Damage) : "", v => Send($"mapobj.damage\t{name}\t{weapon.Slot}\t{Invariant(v)}"),
                                      "mapobj.damage." + weapon.Slot, 70);
             damage.ToolTip = "PrimaryDamage; changing it makes the map's own copy of the weapon";
+            if (weapon.MapWeapon) damage.Foreground = Purple;
             panel.Children.Add(Ui.Field(weapon.Slot, Ui.Row(label, Ui.Text("Damage", 11, Ui.Secondary), damage), 80));
         }
 
-        panel.Children.Add(Ui.Header($"Command set  {item.CommandSet}"));
+        var setHeader = Ui.Header($"Command set  {item.CommandSet}");
+        if (item.Changed("command_set")) setHeader.Foreground = Purple;
+        panel.Children.Add(setHeader);
         panel.Children.Add(CommandGrid(editor, item, window));
+        // "+": a button into the next free slot (1-12, then 13-14; the core says when the set is full).
+        var addMenu = new ContextMenu().Id("mapobj.add.menu");
+        MenuItem AddItem(string header, string id, Action click)
+        {
+            var entry = new MenuItem { Header = header }.Id(id);
+            entry.Click += (_, _) => click();
+            addMenu.Items.Add(entry);
+            return entry;
+        }
+        AddItem("Build Unit…", "mapobj.add.build", () =>
+        {
+            if (ObjectPicker.Ask(window, editor, $"What {name} builds (into the next free slot)") is { } unit)
+                editor.Send($"mapobj.train\t{name}\t{unit}");
+        });
+        AddItem("Ability from Another Object…", "mapobj.add.ability", () =>
+        {
+            if (AbilityPicker.Ask(window, editor, name) is var (source, button))
+                editor.Send($"mapobj.ability\t{name}\t{source}\t{button}");
+        });
+        AddItem("Command Button…", "mapobj.add.button", () =>
+        {
+            if (ButtonPicker.Ask(window, editor, $"A command button for the next free slot of {name}") is { } button)
+                editor.Send($"mapobj.add\t{name}\t{button}");
+        });
+        var add = Ui.Button("+ Add Button", () => { }, "mapobj.add").Tip("A button into the next free slot of the command set");
+        add.ContextMenu = addMenu;
+        add.Click += (_, _) =>
+        {
+            addMenu.PlacementTarget = add;
+            addMenu.IsOpen = true;
+        };
+        var addNote = Ui.Text(editor.MapEditor.NoteKind == "error" ? editor.MapEditor.Note : "", 11, Ui.ErrorBrush).Id("mapobj.add.note");
+        addNote.TextWrapping = TextWrapping.Wrap;
+        panel.Children.Add(Ui.Row(add, addNote));
         var slots = editor.Slots(item);
         var extra = Enumerable.Range(15, 4).Where(s => slots[s - 1] != null).Select(s => $"{s}: {editor.Button(slots[s - 1])?.Label ?? slots[s - 1]}").ToList();
         if (extra.Count > 0)
@@ -212,7 +299,7 @@ public static class MapObjectPanel
     }
 
     /// Slots 1–14 as the game's control bar has them: two rows of seven.
-    private static UniformGrid CommandGrid(EditorModel editor, ObjectItem item, Window? window)
+    private static UniformGrid CommandGrid(EditorModel editor, ObjectItem item, Window? window, bool readOnly = false)
     {
         var grid = new UniformGrid { Rows = 2, Columns = 7, Margin = new Thickness(0, 2, 0, 4), HorizontalAlignment = HorizontalAlignment.Left }
             .Id("mapobj.slots");
@@ -236,13 +323,23 @@ public static class MapObjectPanel
                 ToolTip = text.Length > 0 ? $"{number}: {slots[number - 1]}" + (button != null ? $" ({button.Command})" : "") : $"Slot {number} is empty",
             }.Id($"mapobj.slot.{slot}");
             AutomationProperties.SetName(cell, $"Slot {slot}");
-            var menu = SlotMenu(editor, item, number, slots[number - 1] != null, window);
-            cell.ContextMenu = menu;
-            cell.Click += (_, _) =>
+            if (item.SlotChanged(number))
             {
-                menu.PlacementTarget = cell;
-                menu.IsOpen = true;
-            };
+                cell.BorderBrush = Purple;
+                cell.BorderThickness = new Thickness(2);
+                if (cell.Content is TextBlock changedText) changedText.Foreground = Purple;
+                cell.Background = new SolidColorBrush(Color.FromRgb(0x3A, 0x22, 0x5A));
+            }
+            if (!readOnly)
+            {
+                var menu = SlotMenu(editor, item, number, slots[number - 1] != null, window);
+                cell.ContextMenu = menu;
+                cell.Click += (_, _) =>
+                {
+                    menu.PlacementTarget = cell;
+                    menu.IsOpen = true;
+                };
+            }
             grid.Children.Add(cell);
         }
         return grid;
@@ -424,5 +521,69 @@ public static class AbilityPicker
         picker.ShowDialog();
         if (picker.Chosen is { } source && buttons.SelectedItem is ListBoxItem { Tag: string button }) return (source, button);
         return null;
+    }
+}
+
+/// Picks any command button of the game or the open map (searchable): "+ Command Button…".
+public sealed class ButtonPicker : Window
+{
+    private readonly TextBox search;
+    public readonly ListBox List;
+    private readonly EditorModel editor;
+    private bool accepted;
+
+    private ButtonPicker(Window? owner, EditorModel editor, string title)
+    {
+        this.editor = editor;
+        Owner = owner;
+        Title = title;
+        Width = 560;
+        Height = 520;
+        WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
+        ShowInTaskbar = false;
+        this.Id("mapobj.buttonPicker");
+        var root = new DockPanel { Margin = new Thickness(10) };
+        var buttons = Ui.Row(Ui.Button("Cancel", Close, "mapobj.buttonPicker.cancel"), Ui.Button("Choose", Accept, "mapobj.buttonPicker.ok"));
+        buttons.HorizontalAlignment = HorizontalAlignment.Right;
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        root.Children.Add(buttons);
+        search = new TextBox { Margin = new Thickness(0, 0, 0, 6) }.Id("mapobj.buttonPicker.search");
+        AutomationProperties.SetName(search, "Search command buttons");
+        search.TextChanged += (_, _) => Fill();
+        DockPanel.SetDock(search, Dock.Top);
+        root.Children.Add(search);
+        List = new ListBox().Id("mapobj.buttonPicker.list");
+        List.MouseDoubleClick += (_, _) => Accept();
+        root.Children.Add(List);
+        Content = root;
+        Fill();
+        Loaded += (_, _) => search.Focus();
+    }
+
+    private void Fill()
+    {
+        var text = search.Text.Trim();
+        List.Items.Clear();
+        foreach (var button in editor.Buttons.Values.Where(b => text.Length == 0 || b.Name.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                                                               b.Text.Contains(text, StringComparison.OrdinalIgnoreCase))
+                     .OrderBy(b => b.Name, StringComparer.Ordinal).Take(500))
+        {
+            var label = button.Label == button.Name ? $"{button.Name}  ({button.Command})" : $"{button.Name}  —  {button.Label}  ({button.Command})";
+            List.Items.Add(new ListBoxItem { Content = label, Tag = button.Name }.Id("mapobj.buttonPicker." + button.Name));
+        }
+    }
+
+    private void Accept()
+    {
+        if (List.SelectedItem == null) return;
+        accepted = true;
+        Close();
+    }
+
+    public static string? Ask(Window? owner, EditorModel editor, string title)
+    {
+        var picker = new ButtonPicker(owner, editor, title);
+        picker.ShowDialog();
+        return picker.accepted && picker.List.SelectedItem is ListBoxItem { Tag: string name } ? name : null;
     }
 }

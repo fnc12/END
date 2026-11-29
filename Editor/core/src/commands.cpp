@@ -549,6 +549,15 @@ namespace end_editor::commands {
                 }
                 return layer(AddBuildButton{object, std::string(arguments[1]), slot});
             }
+            if (name == "mapobj.train" || name == "mapobj.add") {
+                if (arguments[1].empty()) {
+                    return missing(name);
+                }
+                if (name == "mapobj.train") {
+                    return layer(TrainUnit{object, std::string(arguments[1])});
+                }
+                return layer(AddButton{object, std::string(arguments[1])});
+            }
             return fail("error:unknown_command");
         }
 

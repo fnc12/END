@@ -91,6 +91,10 @@ extension StoreReader {
     }
 }
 
+/// What this map changes, in the details and the object table (Warcraft III's object editor shows a
+/// changed value in purple).
+let mapPurple = Color(red: 0.62, green: 0.32, blue: 0.95)
+
 /// "Map copy", "Map edit", "Map": how an object of the Objects table belongs to the open map.
 struct LayerBadge: View {
     let layer: String
@@ -104,9 +108,9 @@ struct LayerBadge: View {
 
     static func style(_ layer: String) -> (String, Color)? {
         switch layer {
-        case "copy": return ("Map copy", .orange)
-        case "override": return ("Map edit", .blue)
-        case "map": return ("Map", .purple)
+        case "copy": return ("Map copy", mapPurple)
+        case "override": return ("Map edit", mapPurple)
+        case "map": return ("Map", mapPurple)
         default: return nil
         }
     }
@@ -121,6 +125,8 @@ struct LayerField: View {
     let identifier: String
     /// Without its label in front (a row that shows what it is otherwise).
     var bare = false
+    /// This map changes it: its label and value in purple.
+    var changed = false
     let commit: (String) -> Void
     @State private var text = ""
     @FocusState private var focused: Bool
@@ -130,7 +136,7 @@ struct LayerField: View {
             if bare {
                 field
             } else {
-                LabeledContent(title) { field }
+                LabeledContent { field } label: { Text(title).foregroundStyle(changed ? mapPurple : Color.primary) }
             }
         }
         .onAppear { text = value }
@@ -141,6 +147,7 @@ struct LayerField: View {
         TextField(title, text: $text, prompt: Text(prompt))
             .labelsHidden()
             .textFieldStyle(.roundedBorder)
+            .foregroundStyle(changed ? mapPurple : Color.primary)
             .frame(width: width)
             .focused($focused)
             .onSubmit { send() }
@@ -170,6 +177,7 @@ struct MapObjectSection: View {
     @State private var copying = false
     @State private var abilitySlot: Int?
     @State private var buildSlot: Int?
+    @State private var pickingButton = false
 
     var body: some View {
         Group { content }
@@ -181,6 +189,7 @@ struct MapObjectSection: View {
             Section("This map") {
                 Text("Open a map in the Maps mode to give it objects of its own.").foregroundStyle(.secondary)
             }
+            GameValues(item: item)
         } else if item.layer.isEmpty {
             Section("This map: \(model.mapScene.name)") {
                 Text("A game object. Copy it into a new object of this map, or change it on this map only.")
@@ -197,6 +206,7 @@ struct MapObjectSection: View {
                     MapUndoButtons()
                 }
             }
+            GameValues(item: item)
         } else {
             editor
         }
@@ -244,21 +254,27 @@ struct MapObjectSection: View {
                 MapUndoButtons()
             }
             LayerField(title: "Name in game", value: model.mapDisplayName(of: item), prompt: item.displayText,
-                        width: 170, identifier: "mapobj.field.displayName") { set("display_name", $0) }
-            LayerField(title: "Scale", value: number(Double(item.scale)), identifier: "mapobj.field.scale") { set("scale", $0) }
+                        width: 170, identifier: "mapobj.field.displayName", changed: item.changed("display_name")) { set("display_name", $0) }
+            LayerField(title: "Scale", value: number(Double(item.scale)), identifier: "mapobj.field.scale",
+                       changed: item.changed("scale")) { set("scale", $0) }
             TintEditor(item: item)
-            LayerField(title: "Cost", value: String(item.buildCost), identifier: "mapobj.field.buildCost") {
+            LayerField(title: "Cost", value: String(item.buildCost), identifier: "mapobj.field.buildCost",
+                       changed: item.changed("build_cost")) {
                 set("build_cost", $0)
             }
-            LayerField(title: "Build time (s)", value: number(item.buildTime), identifier: "mapobj.field.buildTime") {
+            LayerField(title: "Build time (s)", value: number(item.buildTime), identifier: "mapobj.field.buildTime",
+                       changed: item.changed("build_time")) {
                 set("build_time", $0)
             }
-            LayerField(title: "Health", value: number(item.maxHealth), identifier: "mapobj.field.maxHealth") {
+            LayerField(title: "Health", value: number(item.maxHealth), identifier: "mapobj.field.maxHealth",
+                       changed: item.changed("max_health")) {
                 set("max_health", $0)
             }
-            Picker("Armor", selection: Binding(get: { item.armor }, set: { set("armor", $0) })) {
+            Picker(selection: Binding(get: { item.armor }, set: { set("armor", $0) })) {
                 if !model.armors.contains(item.armor) { Text(item.armor.isEmpty ? "—" : item.armor).tag(item.armor) }
                 ForEach(model.armors, id: \.self) { Text($0).tag($0) }
+            } label: {
+                Text("Armor").foregroundStyle(item.changed("armor") ? mapPurple : Color.primary)
             }
             .accessibilityIdentifier("mapobj.field.armor")
         } header: {
@@ -276,7 +292,7 @@ struct MapObjectSection: View {
                     if weapon.mapWeapon { LayerBadge(layer: "map") }
                     Spacer()
                     LayerField(title: "Damage", value: weapon.damage.map(number) ?? "", width: 64,
-                                identifier: "mapobj.damage." + weapon.slot, bare: true) {
+                                identifier: "mapobj.damage." + weapon.slot, bare: true, changed: weapon.mapWeapon) {
                         model.send("mapobj.damage\t\(name)\t\(weapon.slot)\t\($0)")
                     }
                 }
@@ -284,10 +300,27 @@ struct MapObjectSection: View {
         }
         Section {
             CommandSetGrid(item: item, abilitySlot: $abilitySlot, buildSlot: $buildSlot)
+            // "+": a button into the next free slot (1-12, then 13-14; the core says when it is full).
+            HStack {
+                Menu {
+                    Button("Build Unit…") { buildSlot = 0 }.accessibilityIdentifier("mapobj.add.build")
+                    Button("Ability from Another Object…") { abilitySlot = 0 }.accessibilityIdentifier("mapobj.add.ability")
+                    Button("Command Button…") { pickingButton = true }.accessibilityIdentifier("mapobj.add.button")
+                } label: {
+                    Label("Add Button", systemImage: "plus")
+                }
+                .fixedSize()
+                .accessibilityIdentifier("mapobj.add")
+                Spacer()
+                if model.mapEditor.noteKind == "error" && !model.mapEditor.note.isEmpty {
+                    Text(model.mapEditor.note).font(.caption).foregroundStyle(.red).lineLimit(3)
+                }
+            }
         } header: {
             Text("Command set: " + (item.commandSet.isEmpty ? "none" : item.commandSet))
+                .foregroundStyle(item.changed("command_set") ? mapPurple : Color.secondary)
         } footer: {
-            Text("Click a button for its menu: move it, empty it, or put another object's ability or a unit to build there.")
+            Text("The command set's buttons as the control bar has them (this map's in purple). + adds a button in the next free slot; click a slot for its menu: move it, empty it, or put another object's ability or a unit to build there.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .sheet(item: Binding(get: { abilitySlot.map(SlotRequest.init) }, set: { abilitySlot = $0?.slot })) { request in
@@ -295,6 +328,9 @@ struct MapObjectSection: View {
         }
         .sheet(item: Binding(get: { buildSlot.map(SlotRequest.init) }, set: { buildSlot = $0?.slot })) { request in
             BuildUnitSheet(building: item, slot: request.slot) { buildSlot = nil }
+        }
+        .sheet(isPresented: $pickingButton) {
+            ButtonSheet(target: item) { pickingButton = false }
         }
         let notes = model.layerNotes.filter { $0.object == name }
         if !notes.isEmpty {
@@ -378,7 +414,7 @@ struct TintEditor: View {
     @State private var tint = SIMD3<Double>(1, 1, 1)
 
     var body: some View {
-        LabeledContent("Color tint") {
+        LabeledContent {
             VStack(alignment: .trailing, spacing: 2) {
                 ForEach(0..<3, id: \.self) { channel in
                     HStack(spacing: 6) {
@@ -402,6 +438,7 @@ struct TintEditor: View {
                 }
             }
         }
+        label: { Text("Color tint").foregroundStyle(item.changed("tint") ? mapPurple : Color.primary) }
         .onAppear { tint = SIMD3(Double(item.tint.x), Double(item.tint.y), Double(item.tint.z)) }
         .onChange(of: item.tint) { _, fresh in tint = SIMD3(Double(fresh.x), Double(fresh.y), Double(fresh.z)) }
     }
@@ -417,6 +454,8 @@ struct CommandSetGrid: View {
     let item: ObjectItem
     @Binding var abilitySlot: Int?
     @Binding var buildSlot: Int?
+    /// A game object's set as the game has it: shown, not edited (Copy / Edit for This Map first).
+    var readOnly = false
     @State private var openSlot: Int?
 
     var body: some View {
@@ -443,15 +482,17 @@ struct CommandSetGrid: View {
     /// A slot: a button like the control bar's; a click shows what can be done with it.
     private func slotMenu(slot: Int, button name: String?) -> some View {
         let button = name.flatMap { model.commandButtons[$0] }
-        return Button { openSlot = slot } label: {
+        let changed = item.changedSlots.contains(slot)
+        return Button { if !readOnly { openSlot = slot } } label: {
             VStack(spacing: 1) {
                 Text("\(slot)").font(.system(size: 8).monospacedDigit()).foregroundStyle(.tertiary)
                 Text(button?.title ?? name ?? "—").font(.system(size: 9)).lineLimit(3).multilineTextAlignment(.center)
-                    .foregroundStyle(name == nil ? .tertiary : .primary)
+                    .foregroundStyle(name == nil ? Color.secondary.opacity(0.5) : changed ? mapPurple : Color.primary)
             }
             .frame(width: 50, height: 44)
-            .background(RoundedRectangle(cornerRadius: 4).fill(name == nil ? Color.clear : Color.accentColor.opacity(0.12)))
-            .overlay(RoundedRectangle(cornerRadius: 4).stroke(.secondary.opacity(0.35)))
+            .background(RoundedRectangle(cornerRadius: 4).fill(name == nil ? Color.clear
+                : (changed ? mapPurple : Color.accentColor).opacity(0.12)))
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(changed ? mapPurple : .secondary.opacity(0.35)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -528,7 +569,7 @@ struct AbilitySheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Slot \(slot) of \(target.name): an ability of another object").font(.headline)
+            Text((slot == 0 ? "The next free slot" : "Slot \(slot)") + " of \(target.name): an ability of another object").font(.headline)
             if let source {
                 HStack {
                     Button("‹ Objects") { self.source = nil }
@@ -538,7 +579,7 @@ struct AbilitySheet: View {
                 List(slots, id: \.key) { entry in
                     let button = model.commandButtons[entry.value]
                     Button {
-                        model.send("mapobj.ability\t\(target.name)\t\(source.name)\t\(entry.value)\t\(slot)")
+                        model.send("mapobj.ability\t\(target.name)\t\(source.name)\t\(entry.value)" + (slot == 0 ? "" : "\t\(slot)"))
                         close()
                     } label: {
                         HStack {
@@ -575,9 +616,10 @@ struct BuildUnitSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Slot \(slot) of \(building.name) builds…").font(.headline)
+            Text((slot == 0 ? "The next free slot" : "Slot \(slot)") + " of \(building.name) builds…").font(.headline)
             ObjectList(prefix: "build.object", choose: { unit in
-                model.send("mapobj.build\t\(building.name)\t\(unit.name)\t\(slot)")
+                // + (slot 0): the next free slot, refused when it builds the unit already or is full.
+                model.send(slot == 0 ? "mapobj.train\t\(building.name)\t\(unit.name)" : "mapobj.build\t\(building.name)\t\(unit.name)\t\(slot)")
                 close()
             }, filter: { $0.buildCost > 0 || !$0.layer.isEmpty })
             HStack {
@@ -594,5 +636,85 @@ extension EditorModel {
     /// The name the map gives an object (its map.str text), "" when it uses the game's.
     func mapDisplayName(of item: ObjectItem) -> String {
         item.displayName.hasPrefix("MAP:") ? item.displayText : ""
+    }
+}
+
+/// "+ Command Button…": any command button of the game or this map, as it is, into the next free slot.
+struct ButtonSheet: View {
+    @Environment(EditorModel.self) private var model
+    let target: ObjectItem
+    let close: () -> Void
+    @State private var search = ""
+
+    var body: some View {
+        let shown = model.commandButtons.values.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)
+            || $0.title.localizedCaseInsensitiveContains(search) }.sorted { $0.name < $1.name }.prefix(500)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("A command button for the next free slot of \(target.name)").font(.headline)
+            TextField("Name", text: $search).textFieldStyle(.roundedBorder).accessibilityIdentifier("button.search")
+            List(Array(shown), id: \.name) { button in
+                Button {
+                    model.send("mapobj.add\t\(target.name)\t\(button.name)")
+                    close()
+                } label: {
+                    HStack {
+                        Text(button.name)
+                        Text(button.title == button.name ? "" : button.title).foregroundStyle(.secondary)
+                        Spacer()
+                        Text(button.command).font(.caption).foregroundStyle(.secondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("button.item." + button.name)
+            }
+            .frame(minHeight: 300)
+            HStack {
+                Spacer()
+                Button("Cancel") { close() }.keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding(14)
+        .frame(width: 560, height: 500)
+    }
+}
+
+/// A game object's values as the game has them, read-only (with or without a map open): to see what
+/// an object is, e.g. ChinaCommandCenter's command set, before changing it for a map.
+struct GameValues: View {
+    @Environment(EditorModel.self) private var model
+    let item: ObjectItem
+
+    var body: some View {
+        Section("Game values") {
+            LabeledContent("Name in game", value: item.displayText.isEmpty ? "—" : item.displayText.replacingOccurrences(of: "&", with: ""))
+            LabeledContent("Scale", value: number(Double(item.scale)))
+            LabeledContent("Color tint", value: item.tint == SIMD3(1, 1, 1) ? "none"
+                : String(format: "R %.2f  G %.2f  B %.2f", item.tint.x, item.tint.y, item.tint.z))
+            LabeledContent("Cost", value: String(item.buildCost))
+            LabeledContent("Build time (s)", value: number(item.buildTime))
+            LabeledContent("Health", value: number(item.maxHealth))
+            LabeledContent("Armor", value: item.armor.isEmpty ? "—" : item.armor)
+        }
+        Section("Weapons (damage per shot)") {
+            let slots = ["PRIMARY", "SECONDARY", "TERTIARY"]
+            if item.weapons.allSatisfy(\.isEmpty) { Text("No weapons").foregroundStyle(.secondary) }
+            ForEach(0..<3, id: \.self) { i in
+                if !item.weapons[i].isEmpty {
+                    LabeledContent(slots[i].capitalized) {
+                        Text(item.weapons[i] + (item.damages[i].map { "  " + number($0) } ?? ""))
+                            .font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+            }
+        }
+        Section {
+            CommandSetGrid(item: item, abilitySlot: .constant(nil), buildSlot: .constant(nil), readOnly: true)
+        } header: {
+            Text("Command set: " + (item.commandSet.isEmpty ? "none" : item.commandSet))
+        } footer: {
+            Text("As the game has it. Copy to This Map or Edit for This Map to change it for a map.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
     }
 }

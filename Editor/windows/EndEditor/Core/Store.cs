@@ -13,10 +13,24 @@ public sealed record ObjectItem(long Id, string Name, string Definition, string 
                                 string Buildable, string Model, string MuzzleFlashes, string HiddenSubObjects,
                                 string KindOf, string SourceFile, int Line, string Layer, string DisplayText,
                                 string CommandSet, int BuildCost, double BuildTime, float Scale, Vector3 Tint,
-                                double MaxHealth, string Armor)
+                                double MaxHealth, string Armor, string MapChanged = "", string ChangedSlots = "",
+                                string Weapon1 = "", string Weapon2 = "", string Weapon3 = "", double Damage1 = -1, double Damage2 = -1,
+                                double Damage3 = -1)
 {
+    /// PRIMARY, SECONDARY, TERTIARY ("" empty) and their PrimaryDamage (-1 none). Plain fields above: a
+    /// record compares arrays by reference, and the client compares rows to see what changed.
+    public string[] Weapons => [Weapon1, Weapon2, Weapon3];
+    public double[] Damages => [Damage1, Damage2, Damage3];
+
     /// The Layer column's badge.
     public string LayerLabel => Layer switch { "copy" => "Map copy", "override" => "Map edit", "map" => "Map", _ => "" };
+
+    /// The open map changes this field (display_name, scale, tint, build_cost, build_time, max_health,
+    /// armor, command_set): shown in purple.
+    public bool Changed(string field) => MapChanged.Split(' ').Contains(field);
+
+    /// The open map changes this slot of its command set (1..18): purple.
+    public bool SlotChanged(int slot) => ChangedSlots.Split(' ').Contains(slot.ToString(System.Globalization.CultureInfo.InvariantCulture));
 }
 
 public record struct CoreStatus(string State, string Message, string GameDir, long ObjectCount, long Revision,
@@ -239,13 +253,16 @@ public sealed class StoreReader : IDisposable
         Rows("""
              SELECT id, name, definition, parent, side, editor_sorting, buildable, model, muzzle_flashes,
                     hidden_sub_objects, kind_of, source_file, line, layer, display_text, command_set, build_cost,
-                    build_time, scale, tint_r, tint_g, tint_b, max_health, armor FROM objects ORDER BY name COLLATE NOCASE
+                    build_time, scale, tint_r, tint_g, tint_b, max_health, armor, map_changed, changed_slots, weapon_primary,
+                    weapon_secondary, weapon_tertiary, damage_primary, damage_secondary, damage_tertiary
+             FROM objects ORDER BY name COLLATE NOCASE
              """,
              r => result.Add(new ObjectItem(r.GetInt64(0), Text(r, 1), Text(r, 2), Text(r, 3), Text(r, 4), Text(r, 5),
                                             Text(r, 6), Text(r, 7), Text(r, 8), Text(r, 9), Text(r, 10), Text(r, 11),
                                             r.GetInt32(12), Text(r, 13), Text(r, 14), Text(r, 15), r.GetInt32(16),
                                             r.GetDouble(17), F(r, 18), new Vector3(F(r, 19), F(r, 20), F(r, 21)),
-                                            r.GetDouble(22), Text(r, 23))));
+                                            r.GetDouble(22), Text(r, 23), Text(r, 24), Text(r, 25),
+                                            Text(r, 26), Text(r, 27), Text(r, 28), r.GetDouble(29), r.GetDouble(30), r.GetDouble(31))));
         return result;
     }
 

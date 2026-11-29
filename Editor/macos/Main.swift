@@ -32,6 +32,15 @@ struct ObjectItem: Identifiable, Hashable {
     var tint = SIMD3<Float>(repeating: 1)
     var maxHealth = 0.0
     var armor = ""
+    /// With a map open, what it changes (shown in purple): fields (display_name, scale, tint,
+    /// build_cost, build_time, max_health, armor, command_set) and command set slots.
+    var mapChanged: Set<String> = []
+    var changedSlots: Set<Int> = []
+    /// Its weapons (PRIMARY, SECONDARY, TERTIARY; "" empty) and their PrimaryDamage (nil none).
+    var weapons: [String] = ["", "", ""]
+    var damages: [Double?] = [nil, nil, nil]
+
+    func changed(_ field: String) -> Bool { mapChanged.contains(field) }
 }
 
 struct CoreStatus: Equatable {
@@ -81,7 +90,8 @@ final class StoreReader {
         rows("""
             SELECT id, name, definition, parent, side, editor_sorting, buildable, model, kind_of, source_file, line,
                    muzzle_flashes, hidden_sub_objects, layer, display_name, display_text, command_set, build_cost,
-                   build_time, scale, tint_r, tint_g, tint_b, max_health, armor
+                   build_time, scale, tint_r, tint_g, tint_b, max_health, armor, map_changed, changed_slots,
+                   weapon_primary, weapon_secondary, weapon_tertiary, damage_primary, damage_secondary, damage_tertiary
             FROM objects ORDER BY name COLLATE NOCASE
             """) { s in
             result.append(ObjectItem(name: Self.text(s, 1), definition: Self.text(s, 2),
@@ -95,7 +105,14 @@ final class StoreReader {
                                      buildTime: sqlite3_column_double(s, 18), scale: Float(sqlite3_column_double(s, 19)),
                                      tint: SIMD3(Float(sqlite3_column_double(s, 20)), Float(sqlite3_column_double(s, 21)),
                                                  Float(sqlite3_column_double(s, 22))),
-                                     maxHealth: sqlite3_column_double(s, 23), armor: Self.text(s, 24)))
+                                     maxHealth: sqlite3_column_double(s, 23), armor: Self.text(s, 24),
+                                     mapChanged: Set(Self.text(s, 25).split(separator: " ").map(String.init)),
+                                     changedSlots: Set(Self.text(s, 26).split(separator: " ").compactMap { Int($0) }),
+                                     weapons: [Self.text(s, 27), Self.text(s, 28), Self.text(s, 29)],
+                                     damages: (30...32).map { i in
+                                         let value = sqlite3_column_double(s, Int32(i))
+                                         return value < 0 ? nil : value
+                                     }))
         }
         return result
     }
@@ -885,7 +902,8 @@ struct ObjectBrowser: View {
         } content: {
             Table(shown, selection: $selection, sortOrder: $sortOrder) {
                 TableColumn("Map", value: \.layer) { LayerBadge(layer: $0.layer) }.width(min: 56, ideal: 64, max: 80)
-                TableColumn("Name", value: \.name)
+                // Objects of the open map (copies, changed, its own) in purple, like Warcraft III's editor.
+                TableColumn("Name", value: \.name) { Text($0.name).foregroundStyle($0.layer.isEmpty ? Color.primary : mapPurple) }
                 TableColumn("Name in game", value: \.displayText)
                 TableColumn("Side", value: \.side)
                 TableColumn("Sorting", value: \.editorSorting)

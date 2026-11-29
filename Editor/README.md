@@ -538,10 +538,31 @@ barracks):
    `GLAInfantryJarmenKell`, click it, click its "Sniper attack" button
    (`Command_GLAInfantryJarmenKellSnipeVehicleAttack`). The copy gets Jarmen's vehicle sniper rifle in
    its free TERTIARY slot (with Jarmen's AutoChooseSources) and a copy of the button that fires TERTIARY.
-5. Search `AmericaBarracks`, click it, **Edit for This Map**; click an empty slot (5) → **Build Unit…** →
-   the copy. The barracks' command set gets a build button for it (made from Burton's).
+5. Search `AmericaBarracks`, click it (its game values are shown read-only, its command set too),
+   **Edit for This Map**; under its command set **+ Add Button** → **Build Unit…** → the copy: the build
+   button (made from Burton's) goes into the next free slot (5), like Warcraft III's "Units Trained" +.
+   (Or click an empty slot → Build Unit… to choose the slot.)
 6. File > Save Map As… (or Save). Play (⌘R): the game starts the map; with the barracks and a strategy
    center (Burton's prerequisites) the copy is in the barracks' buttons.
+
+**Every object's details** show its values as the game has them, read-only, with or without a map open:
+name in game, scale, tint, cost, build time, health, armor, weapons with their damage, and the command
+set as the control bar has it (e.g. ChinaCommandCenter: slot 1 the dozer, 9 the radar upgrade). Changing
+them for a map goes through Copy to This Map / Edit for This Map.
+
+**The command set's "+"** (**+ Add Button** under the slot grid of a map object): **Build Unit…** (an
+object: its build button), **Ability from Another Object…** (an object, then one of its buttons, with
+what it needs) or **Command Button…** (any button of the game or the map, as it is), always into the next
+free slot (1–12 first, buildings keep 13 and 14 for the rally point and Sell; then 13–14). Refused with a
+note when the set has that already ("AmericaBarracks builds … already (slot 5)") or all 14 slots are
+taken. The grid stays: a click on a slot gives its menu.
+
+**Purple** (Warcraft III's object editor): with a map open, the object table shows the map's objects
+(copies, changed game objects, its own) in purple, and the badges too; in a map object's details the
+labels and values of the fields this map changes are purple (`objects.map_changed`: compared with the
+game's object for an override, with the original as on this map for a copy), the weapons that are the
+map's copies, and the command set slots that differ (`objects.changed_slots`). A field set back to its
+original's value is not purple again.
 
 Other actions: a slot's Move Left / Move Right / Empty Slot, Armor, Health, Build time; **Delete from
 Map** (a copy or the map's own object; refused while objects of it are on the map), **Revert to Game**
@@ -602,10 +623,12 @@ shows both files as they will be written, the problems below each object and the
   armor>\t<value>`, `mapobj.tint\t<name>\t<r>\t<g>\t<b>`, `mapobj.damage\t<name>\t<PRIMARY|SECONDARY|
   TERTIARY>\t<damage>`, `mapobj.button\t<name>\t<slot>[\t<button>]`, `mapobj.swap\t<name>\t<slot>\t
   <slot>`, `mapobj.ability\t<name>\t<source>\t<button>[\t<slot>]`, `mapobj.build\t<building>\t<unit>
-  [\t<slot>]`. The agent server's `GET /map/layer` answers the layer as JSON.
+  [\t<slot>]`, and the command set's "+": `mapobj.train\t<object>\t<unit>` (the unit's build button),
+  `mapobj.add\t<object>\t<button>` (any button), each into the next free slot. The agent server's `GET /map/layer` answers the layer as JSON.
 - **The store**: `objects` gets `layer` ("" the game's, `copy`, `override`, `map`), `display_text`
   and the edited fields (`command_set`, `build_cost`, `build_time`, `scale`, `tint_r/g/b`,
-  `max_health`, `armor`): with a map open its rows are the objects on that map, a copy is a row of
+  `max_health`, `armor`, the weapons `weapon_primary/secondary/tertiary` with `damage_*`, and what the map
+  changes: `map_changed`, `changed_slots`): with a map open its rows are the objects on that map, a copy is a row of
   its own; the game's rows come back when the map closes or an object is reverted. `layer` (one row:
   counts, edited, map.ini and map.str text, the last message), `layer_weapons`, `layer_notes`,
   `command_sets` (every set's filled slots), `command_buttons`, `armors`, and `map_objects.scale` /
@@ -661,6 +684,14 @@ Checked (28–29.11.2026):
   capture in the VM keeps an old frame of the Direct3D swap chain). It found that the map view did not
   redraw placed objects when only their template changed (a tint or scale after placement): the
   renderer compared the scene with itself, which the model updates in place; fixed in `MapRenderer.Show`.
+  With the command set's +, purple and game values (the same day): `--ui-check-mapobjects` 105 ok, 0
+  FAIL (ChinaCommandCenter's game values without a map, the barracks read-only, Edit for This Map, + Add
+  Button > Build Unit… and > Command Button…, a refused +, purple fields and slots, undo/redo of them);
+  the main `--ui-check` 180 ok, 0 FAIL; core tests 78 cases / 2667 assertions (MSVC x64). The process
+  tests (`Launch: stopping…`, `Flow: Play again…`) failed twice inside build.ps1 while the Mac host was
+  compiling (the VM starved; a fake game did not start within 500 ms) and passed run on their own.
+- macOS, 29.11.2026 (gui-sandbox VM): `--ui-check-mapobjects` 86 ok, 0 FAIL (with the undo/redo, purple,
+  read-only game values and "+ Add Button" checks; Play skipped). The main `--ui-check` was not run.
 
 **Undo and redo** (one history for the whole map): `map.undo` / `map.redo` (⌘Z / ⇧⌘Z, Ctrl+Z / Ctrl+Y,
 Edit > Undo / Redo, the placement bar's buttons, and Undo / Redo under "This map" in the Objects mode,
@@ -752,6 +783,9 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Weapon damage (the map's copy of the weapon) | the Damage fields | core, ui-mapobj ("primary damage 250", "secondary damage 500") |
 | Command set: an ability of another object (its weapon in a free slot, the button for that slot; special power modules) | a slot → Ability from Another Object… | core (Command_TestSnipe_TERTIARY, AutoChooseSources), ui-mapobj ("slot 3 of the copy's own command set is Command_GLAInfantryJarmenKellSnipeVehicleAttack_TERTIARY", "the copy got the sniper rifle as its TERTIARY weapon"); special power modules: core only by code path, not tested with game data |
 | A building builds the unit (its build button made from the original's) | the building's slot → Build Unit… | core, ui-mapobj ("slot 5 of AmericaBarracksCommandSet builds the copy"), game (`built_by=AmericaBarracks:5`) |
+| The command set's +: Build Unit…, Ability from Another Object…, Command Button… into the next free slot; refused when it has it already or is full | + Add Button under the slot grid | core (The command set's +: …, a full set refused, no undo step), Windows ui-mapobj ("+ Add Button is clicked: its menu opens", "Build Unit… opened the picker", "the next free slot (5) … builds the copy", "+ Build Unit with the copy again is refused …", "Command Button… opened the button picker", "… is in the next free slot (9)") |
+| Purple: the map's objects in the table, changed fields, weapons and slots | open a map, Objects mode | core (… what the map changes (purple): map_changed, changed_slots, back to not purple), Windows ui-mapobj ("the copy's changed fields are the map's (purple)", "slot 5 is the map's (purple), slot 3 the game's"), ui-mapobj (macOS: same two, not run in this round); the colors: screenshots |
+| Game values, read-only, with or without a map (fields, weapons, command set) | select any object | Windows ui-mapobj ("its game values and command set are shown without a map: slot 1 the dozer, slot 9 the radar upgrade" for ChinaCommandCenter, "its game values are shown read-only …"), ui-mapobj (macOS: "its game values are shown read-only …", not run in this round) |
 | Move left/right, empty a slot | a slot's actions | core (swap, empty: the object gets a set of its own); not driven in the UI checks |
 | Delete from Map, Revert to Game (and what was made for them) | the buttons | core (Flow: delete a copy, revert a game object, refusals); Windows ui (Delete from Map) |
 | map.ini and map.str written next to the map (and the test copy), byte for byte when unchanged; existing map.ini kept | Save, Save Map As, Play | core (saved, opened again; a broken map.ini saved unchanged), maps (`--roundtrip-map-ini`: 93 of 93), ui-mapobj ("map.ini has …", "the reskin comes before the Object blocks", "the test copy has the map.ini") |

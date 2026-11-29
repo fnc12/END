@@ -602,3 +602,58 @@ TEST_CASE("Undo and redo: map object edits and placed objects in one history, th
     flow.send("map.redo");
     CHECK(contains(flow.layer().iniText, "  BuildCost = 900   ; cheap\r\n"));
 }
+
+TEST_CASE(
+    "The command set's +: a unit, an ability, any button into the next free slot; what the map changes (purple)") {
+    LayerFlow flow("end-editor-layer-plus");
+    // The game's objects: nothing of the map.
+    CHECK(flow.object("TestBarracks")->mapChanged.empty());
+    CHECK(flow.object("TestBarracks")->changedSlots.empty());
+
+    flow.send("mapobj.copy\tTestHero\tTestHeroRed");
+    CHECK(flow.object("TestHeroRed")->mapChanged.empty());  // a copy, nothing changed yet
+    // + Build Unit on the barracks (a game object): the next free slot, 2.
+    flow.send("mapobj.train\tTestBarracks\tTestHeroRed");
+    CHECK(flow.slot("TestBarracksCommandSet", 2) == "Command_ConstructTestHeroRed");
+    CHECK(flow.reader->get<MapEditorRow>(1).note == "TestBarracks builds TestHeroRed");
+    CHECK(flow.object("TestBarracks")->mapChanged == "command_set");
+    CHECK(flow.object("TestBarracks")->changedSlots == "2");  // slot 1 is the game's
+    const auto trained = flow.layer().iniText;
+    CHECK(contains(flow.refusedNote("mapobj.train\tTestBarracks\tTestHeroRed"), "builds TestHeroRed already (slot 2)"));
+    CHECK(contains(flow.refusedNote("mapobj.train\tTestBarracks\tTestHero"), "already (slot 1)"));
+    CHECK(flow.layer().iniText == trained);
+
+    // + Ability from another object (slot 0: the next free one) and + any button.
+    flow.send("mapobj.ability\tTestHeroRed\tTestSniper\tCommand_TestSnipe");
+    CHECK(flow.slot("TestHeroRedCommandSet", 3) == "Command_TestSnipe_TERTIARY");
+    flow.send("mapobj.add\tTestHeroRed\tCommand_Sell");
+    CHECK(flow.slot("TestHeroRedCommandSet", 4) == "Command_Sell");
+    CHECK(contains(flow.refusedNote("mapobj.add\tTestHeroRed\tCommand_Sell"), "has Command_Sell already (slot 4)"));
+    CHECK(contains(flow.refusedNote("mapobj.add\tTestHeroRed\tCommand_Nothing"), "No CommandButton Command_Nothing"));
+    flow.send("mapobj.set\tTestHeroRed\tscale\t2");
+    flow.send("mapobj.set\tTestHeroRed\tbuild_cost\t3000");
+    CHECK(flow.object("TestHeroRed")->mapChanged == "scale build_cost command_set");
+    CHECK(flow.object("TestHeroRed")->changedSlots == "3 4");
+    flow.send("mapobj.set\tTestHeroRed\tbuild_cost\t1500");  // its original's again: not purple
+    CHECK(flow.object("TestHeroRed")->mapChanged == "scale command_set");
+
+    // Full: 14 shown slots taken, + refused, nothing changed and no undo step.
+    for (int slot = 5; slot <= 13; ++slot) {
+        flow.send("mapobj.button\tTestHeroRed\t" + std::to_string(slot) + "\tCommand_TestKnife");
+    }
+    const auto full = flow.layer().iniText;
+    const auto steps = flow.reader->get<MapRow>(1).undoCount;
+    CHECK(contains(flow.refusedNote("mapobj.add\tTestHeroRed\tCommand_TestCharge"),
+                   "TestHeroRed has no free button: all 14 slots of its command set are taken"));
+    CHECK(contains(flow.refusedNote("mapobj.train\tTestHeroRed\tTestSniper"), "no free button"));
+    CHECK(flow.layer().iniText == full);
+    CHECK(flow.reader->get<MapRow>(1).undoCount == steps);
+
+    // Undone back to the game's: nothing purple.
+    for (auto step = steps; step > 0; --step) {
+        flow.send("map.undo");
+    }
+    CHECK(flow.object("TestBarracks")->mapChanged.empty());
+    CHECK_FALSE(flow.object("TestHeroRed"));
+    CHECK(std::string(end_editor_send("mapobj.add\tTestBarracks")) == "error:missing_argument");
+}

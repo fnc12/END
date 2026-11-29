@@ -486,7 +486,9 @@ namespace end_editor {
                 .value(row.tintB)
                 .endArray()
                 .field("max_health", row.maxHealth)
-                .field("armor", row.armor);
+                .field("armor", row.armor)
+                .field("map_changed", row.mapChanged)
+                .field("changed_slots", row.changedSlots);
             json.key("weapons").beginArray();
             for (const auto& weapon:
                  this->storage->iterate<LayerWeaponRow>(where(c(&LayerWeaponRow::object) == row.name),

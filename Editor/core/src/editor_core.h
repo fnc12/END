@@ -214,6 +214,15 @@ namespace end_editor {
         // notes and its row, and the placed objects of those templates (scale, tint, model).
         void publishLayer(const std::string& message);
         ObjectRow objectRow(const ObjectInfo& info, std::string_view layer, std::string_view displayText) const;
+        // A command set as it is on the open map (its map.ini first), else the game's.
+        const CommandSetInfo* effectiveSet(std::string_view name) const;
+        // What an object of the map is made from: the game's object for an override, the original (as
+        // on this map) for a copy; nullptr for the game's objects and those only the map defines.
+        const ObjectInfo* baseOf(const ObjectInfo& info, std::string_view layer) const;
+        // The command set slots it would have without this map's change; nullptr when none.
+        const std::array<std::string, commandSetSlots>* baseSlots(const ObjectInfo& info, std::string_view layer) const;
+        // ObjectRow::mapChanged and changedSlots: what differs from what it is made from.
+        void mapChanges(const ObjectInfo& info, std::string_view layer, ObjectRow& row) const;
         // After an undo or redo: the map's files as that step left them, in the store.
         void restoreLayer(bool undone);
         // Reads the map.ini and map.str next to a map (in the game's archives or on disk).
