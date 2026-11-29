@@ -89,6 +89,9 @@ public sealed class MapRenderer : IViewRenderer
     private uint markerCount;
     private readonly GpuMesh marker;
     private bool batchesDirty = true;
+    // The scene objects the batches show (their revision and list), to see an edit of a scene changed in place.
+    private long shownObjectsRevision = -1;
+    private object? shownObjects;
     private (bool Models, bool Markers) batchOptions = (true, true);
     private int contentGeneration;
 
@@ -184,11 +187,17 @@ public sealed class MapRenderer : IViewRenderer
     {
         if (newScene.Key == sceneKey)
         {
-            if (newScene.ObjectsRevision != Scene.ObjectsRevision || !ReferenceEquals(newScene.Objects, Scene.Objects))
+            // The model updates its scene in place (EditorModel: the objects of an edit): compared with
+            // what the batches were built from, not with Scene, which may be the same object.
+            if (newScene.ObjectsRevision != shownObjectsRevision || !ReferenceEquals(newScene.Objects, shownObjects))
                 MarkDirty();
             Scene = newScene;
+            shownObjectsRevision = newScene.ObjectsRevision;
+            shownObjects = newScene.Objects;
             return;
         }
+        shownObjectsRevision = newScene.ObjectsRevision;
+        shownObjects = newScene.Objects;
         sceneKey = newScene.Key;
         Scene = newScene;
         atlas?.Dispose();

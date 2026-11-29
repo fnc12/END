@@ -14,6 +14,7 @@ namespace end_editor {
     class MapStrings {
       public:
         static MapStrings parse(std::string_view text);
+        bool operator==(const MapStrings&) const = default;
         std::string render() const;
         bool empty() const;
 
@@ -40,6 +41,7 @@ namespace end_editor {
             std::string label;
             std::string text;  // the entry's string, escapes read
             std::string raw;  // its lines with their line ends
+            bool operator==(const Part&) const = default;
         };
         std::vector<Part> parts;
         std::string lineEnd = "\n";

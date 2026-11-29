@@ -154,9 +154,14 @@ namespace end_editor {
     void MapLayer::load(std::optional<std::string> iniText, std::optional<std::string> stringsText) {
         this->hadIni = iniText.has_value();
         this->hadStrings = stringsText.has_value();
-        this->ini = ini::Document::parse(iniText.value_or(std::string()));
-        this->strings = MapStrings::parse(stringsText.value_or(std::string()));
-        this->changed = false;
+        this->files.ini = ini::Document::parse(iniText.value_or(std::string()));
+        this->files.strings = MapStrings::parse(stringsText.value_or(std::string()));
+        this->saved = this->files;
+        this->refresh();
+    }
+
+    void MapLayer::restore(const LayerFiles& files) {
+        this->files = files;
         this->refresh();
     }
 
@@ -165,21 +170,21 @@ namespace end_editor {
     }
 
     std::optional<std::string> MapLayer::iniText() const {
-        if (!this->hadIni && this->ini.empty()) {
+        if (!this->hadIni && this->files.ini.empty()) {
             return std::nullopt;
         }
-        return this->ini.render();
+        return this->files.ini.render();
     }
 
     std::optional<std::string> MapLayer::stringsText() const {
-        if (!this->hadStrings && this->strings.empty()) {
+        if (!this->hadStrings && this->files.strings.empty()) {
             return std::nullopt;
         }
-        return this->strings.render();
+        return this->files.strings.render();
     }
 
     bool MapLayer::empty() const {
-        return this->ini.empty() && this->strings.empty();
+        return this->files.ini.empty() && this->files.strings.empty();
     }
 
     const LayerObject* MapLayer::find(std::string_view name) const {
@@ -236,19 +241,19 @@ namespace end_editor {
         if (label.empty()) {
             return nullptr;
         }
-        if (const auto* text = this->strings.find(label)) {
+        if (const auto* text = this->files.strings.find(label)) {
             return text;
         }
         return this->game.catalog ? this->game.catalog->strings.find(label) : nullptr;
     }
 
     void MapLayer::walk(std::size_t open, const std::function<void(const ini::LineView&)>& visit) const {
-        auto end = this->ini.blockEnd(open);
-        if (end < this->ini.size() && this->ini.lines()[end].kind == LineKind::close) {
+        auto end = this->files.ini.blockEnd(open);
+        if (end < this->files.ini.size() && this->files.ini.lines()[end].kind == LineKind::close) {
             ++end;
         }
         for (std::size_t i = open; i < end; ++i) {
-            visit(viewOf(this->ini, i));
+            visit(viewOf(this->files.ini, i));
         }
     }
 
@@ -277,7 +282,7 @@ namespace end_editor {
         };
         std::vector<Listed> listed;
         std::set<std::string, std::less<>> overridden;  // names with an Object block so far
-        const auto& lines = this->ini.lines();
+        const auto& lines = this->files.ini.lines();
         for (std::size_t i = 0; i < lines.size(); ++i) {
             const auto& line = lines[i];
             const auto number = std::to_string(i + 1);
@@ -293,8 +298,8 @@ namespace end_editor {
             if (line.stray) {
                 note("", NoteLevel::error, "map.ini line " + number + ": the block before it has no End");
             }
-            const auto type = std::string(this->ini.key(i));
-            const auto value = this->ini.value(i);
+            const auto type = std::string(this->files.ini.key(i));
+            const auto value = this->files.ini.value(i);
             const auto name = std::string(firstWord(value));
             const auto second = std::string(firstWord(ini::afterFirstWord(value)));
             if (type == "Object" || type == "ObjectReskin") {
@@ -535,7 +540,7 @@ namespace end_editor {
                             [](char c) {
                                 return static_cast<unsigned char>(c) >= 0x80;
                             }) &&
-                this->strings.find(info.displayName)) {
+                this->files.strings.find(info.displayName)) {
                 note(name,
                      NoteLevel::warning,
                      name + ": the game shows map.str text as Latin-1; other letters come out wrong");
@@ -548,61 +553,61 @@ namespace end_editor {
         if (!validName(name)) {
             return "A name is letters, digits and _ only";
         }
-        if (this->anyObject(name) || this->ini.findBlock("ObjectReskin", name) || this->ini.findBlock("Object", name)) {
+        if (this->anyObject(name) || this->files.ini.findBlock("ObjectReskin", name) ||
+            this->files.ini.findBlock("Object", name)) {
             return "There is an object " + name + " already";
         }
         return "";
     }
 
     std::string MapLayer::done() {
-        this->changed = true;
         this->refresh();
         return "";
     }
 
     std::optional<std::size_t> MapLayer::findObjectBlock(std::string_view name) const {
-        if (auto block = this->ini.findBlock("Object", name)) {
+        if (auto block = this->files.ini.findBlock("Object", name)) {
             return block;
         }
-        return this->ini.findBlock("ObjectReskin", name);
+        return this->files.ini.findBlock("ObjectReskin", name);
     }
 
     std::size_t MapLayer::insertBlock(int rank, std::vector<std::string> lines) {
-        std::size_t at = this->ini.size();
-        this->ini.forEachBlock([&](std::size_t i) {
-            if (at == this->ini.size() && rankOf(this->ini.key(i)) > rank) {
+        std::size_t at = this->files.ini.size();
+        this->files.ini.forEachBlock([&](std::size_t i) {
+            if (at == this->files.ini.size() && rankOf(this->files.ini.key(i)) > rank) {
                 at = i;
             }
         });
-        if (at < this->ini.size()) {
+        if (at < this->files.ini.size()) {
             // Before that block and the comment lines right above it.
-            while (at > 0 && this->ini.lines()[at - 1].kind == LineKind::text &&
-                   !trim(this->ini.lines()[at - 1].text).empty() && this->ini.lines()[at - 1].depth == 0) {
+            while (at > 0 && this->files.ini.lines()[at - 1].kind == LineKind::text &&
+                   !trim(this->files.ini.lines()[at - 1].text).empty() && this->files.ini.lines()[at - 1].depth == 0) {
                 --at;
             }
             lines.emplace_back();
-            this->ini.insert(at, lines);
+            this->files.ini.insert(at, lines);
             return at;
         }
         std::size_t offset = 0;
-        if (!this->ini.lines().empty() && !trim(this->ini.lines().back().text).empty()) {
+        if (!this->files.ini.lines().empty() && !trim(this->files.ini.lines().back().text).empty()) {
             lines.insert(lines.begin(), std::string());
             offset = 1;
         }
-        this->ini.insert(at, lines);
+        this->files.ini.insert(at, lines);
         return at + offset;
     }
 
     std::size_t MapLayer::ensureEditBlock(const std::string& name) {
-        if (auto block = this->ini.findBlock("Object", name)) {
+        if (auto block = this->files.ini.findBlock("Object", name)) {
             return *block;
         }
         return this->insertBlock(2, {"Object " + name, "End"});
     }
 
     std::vector<std::string> MapLayer::blockLines(std::string_view type, const std::string& name) const {
-        if (auto block = this->ini.findBlock(type, name)) {
-            return linesOf(this->ini, *block);
+        if (auto block = this->files.ini.findBlock(type, name)) {
+            return linesOf(this->files.ini, *block);
         }
         if (!this->game.catalog || !this->game.files) {
             return {};
@@ -632,15 +637,16 @@ namespace end_editor {
         }
         // The map's blocks of the object, latest first.
         std::vector<std::size_t> blocks;
-        this->ini.forEachBlock([&](std::size_t i) {
-            if (this->ini.key(i) == "Object" && firstWord(this->ini.value(i)) == name) {
+        this->files.ini.forEachBlock([&](std::size_t i) {
+            if (this->files.ini.key(i) == "Object" && firstWord(this->files.ini.value(i)) == name) {
                 blocks.push_back(i);
             }
         });
         for (auto block = blocks.rbegin(); block != blocks.rend(); ++block) {
-            this->ini.forEachChild(*block, [&](std::size_t child) {
-                if (this->ini.lines()[child].kind == LineKind::open && equalsNoCase(this->ini.key(child), key)) {
-                    const auto childLines = linesOf(this->ini, child);
+            this->files.ini.forEachChild(*block, [&](std::size_t child) {
+                if (this->files.ini.lines()[child].kind == LineKind::open &&
+                    equalsNoCase(this->files.ini.key(child), key)) {
+                    const auto childLines = linesOf(this->files.ini, child);
                     lines.insert(lines.end(), childLines.begin(), childLines.end());
                 }
             });
@@ -648,8 +654,8 @@ namespace end_editor {
                 return lines;
             }
         }
-        if (auto reskin = this->ini.findBlock("ObjectReskin", name)) {
-            return this->definitionChildren(std::string(firstWord(ini::afterFirstWord(this->ini.value(*reskin)))),
+        if (auto reskin = this->files.ini.findBlock("ObjectReskin", name)) {
+            return this->definitionChildren(std::string(firstWord(ini::afterFirstWord(this->files.ini.value(*reskin)))),
                                             key,
                                             depth + 1);
         }
@@ -726,18 +732,18 @@ namespace end_editor {
             return {};
         }
         std::optional<std::vector<std::string>> lines;
-        this->ini.forEachBlock([&](std::size_t i) {
-            if (this->ini.key(i) == "Object" && firstWord(this->ini.value(i)) == name) {
-                if (const auto body = bodyOf(this->ini, i)) {
-                    lines = linesOf(this->ini, *body);
+        this->files.ini.forEachBlock([&](std::size_t i) {
+            if (this->files.ini.key(i) == "Object" && firstWord(this->files.ini.value(i)) == name) {
+                if (const auto body = bodyOf(this->files.ini, i)) {
+                    lines = linesOf(this->files.ini, *body);
                 }
             }
         });
         if (lines) {
             return *lines;
         }
-        if (auto reskin = this->ini.findBlock("ObjectReskin", name)) {
-            return this->definitionBody(std::string(firstWord(ini::afterFirstWord(this->ini.value(*reskin)))),
+        if (auto reskin = this->files.ini.findBlock("ObjectReskin", name)) {
+            return this->definitionBody(std::string(firstWord(ini::afterFirstWord(this->files.ini.value(*reskin)))),
                                         depth + 1);
         }
         const auto* object = this->game.findObject ? this->game.findObject(name) : nullptr;
@@ -764,14 +770,14 @@ namespace end_editor {
         if (depth > maxChain) {
             return modules;
         }
-        this->ini.forEachBlock([&](std::size_t i) {
-            if (this->ini.key(i) == "Object" && firstWord(this->ini.value(i)) == name) {
-                powerModulesOf(this->ini, i, power, modules);
+        this->files.ini.forEachBlock([&](std::size_t i) {
+            if (this->files.ini.key(i) == "Object" && firstWord(this->files.ini.value(i)) == name) {
+                powerModulesOf(this->files.ini, i, power, modules);
             }
         });
         std::string base;
-        if (auto reskin = this->ini.findBlock("ObjectReskin", name)) {
-            base = std::string(firstWord(ini::afterFirstWord(this->ini.value(*reskin))));
+        if (auto reskin = this->files.ini.findBlock("ObjectReskin", name)) {
+            base = std::string(firstWord(ini::afterFirstWord(this->files.ini.value(*reskin))));
         } else if (const auto* object = this->game.findObject ? this->game.findObject(name) : nullptr) {
             if (!object->parent.empty()) {
                 base = object->parent;
@@ -822,9 +828,9 @@ namespace end_editor {
             return name + " is not an object of this map (Revert changes a game object back)";
         }
         while (auto block = this->findObjectBlock(name)) {
-            this->ini.eraseBlock(*block);
+            this->files.ini.eraseBlock(*block);
         }
-        this->strings.remove(std::string(mapLabelPrefix) + name);
+        this->files.strings.remove(std::string(mapLabelPrefix) + name);
         this->refresh();
         this->collectGarbage();
         return this->done();
@@ -836,18 +842,18 @@ namespace end_editor {
             return name + " is not a game object changed by this map";
         }
         const auto set = object->info.commandSet;
-        while (auto block = this->ini.findBlock("Object", name)) {
-            this->ini.eraseBlock(*block);
+        while (auto block = this->files.ini.findBlock("Object", name)) {
+            this->files.ini.eraseBlock(*block);
         }
         // Its command set as the game has it (the map's changes of it go: they were made for it).
         if (const auto* gameObject = this->game.findObject(name)) {
             if (!gameObject->commandSet.empty() && !this->newSets.count(gameObject->commandSet)) {
-                while (auto block = this->ini.findBlock("CommandSet", gameObject->commandSet)) {
-                    this->ini.eraseBlock(*block);
+                while (auto block = this->files.ini.findBlock("CommandSet", gameObject->commandSet)) {
+                    this->files.ini.eraseBlock(*block);
                 }
             }
         }
-        this->strings.remove(std::string(mapLabelPrefix) + name);
+        this->files.strings.remove(std::string(mapLabelPrefix) + name);
         this->refresh();
         this->collectGarbage();
         return this->done();
@@ -859,14 +865,14 @@ namespace end_editor {
         for (bool removed = true; removed;) {
             removed = false;
             std::string all;  // every field value of map.ini, to find references by name
-            for (const auto& line: this->ini.lines()) {
+            for (const auto& line: this->files.ini.lines()) {
                 if (line.kind == LineKind::field || line.kind == LineKind::open) {
                     all.append(" ").append(trim(ini::stripComment(line.text))).append(" ");
                 }
             }
             const auto referenced = [&](const std::string& name, std::size_t ownBlock) {
                 // Outside its own block's opening line.
-                const auto own = trim(ini::stripComment(this->ini.lines()[ownBlock].text));
+                const auto own = trim(ini::stripComment(this->files.ini.lines()[ownBlock].text));
                 std::size_t count = 0;
                 for (std::size_t at = all.find(name); at != std::string::npos; at = all.find(name, at + 1)) {
                     const bool wordStart = at == 0 || all[at - 1] == ' ' || all[at - 1] == '=';
@@ -880,7 +886,7 @@ namespace end_editor {
                 return count > (own.find(name) != std::string_view::npos ? 1u : 0u);
             };
             for (const auto& name: this->newButtons) {
-                const auto block = this->ini.findBlock("CommandButton", name);
+                const auto block = this->files.ini.findBlock("CommandButton", name);
                 if (!block) {
                     continue;
                 }
@@ -888,26 +894,28 @@ namespace end_editor {
                 const bool builds = button && isBuildCommand(button->command) && !button->object.empty();
                 if (builds && !this->anyObject(button->object)) {
                     // Its slots go too.
-                    for (std::size_t i = this->ini.size(); i-- > 0;) {
-                        const auto& line = this->ini.lines()[i];
-                        if (line.kind == LineKind::field && line.depth == 1 && firstWord(this->ini.value(i)) == name) {
-                            this->ini.erase(i, i + 1);
+                    for (std::size_t i = this->files.ini.size(); i-- > 0;) {
+                        const auto& line = this->files.ini.lines()[i];
+                        if (line.kind == LineKind::field && line.depth == 1 &&
+                            firstWord(this->files.ini.value(i)) == name) {
+                            this->files.ini.erase(i, i + 1);
                         }
                     }
-                    this->ini.eraseBlock(*this->ini.findBlock("CommandButton", name));
+                    this->files.ini.eraseBlock(*this->files.ini.findBlock("CommandButton", name));
                     removed = true;
                     break;
                 }
                 if (!builds && !referenced(name, *block)) {
-                    this->ini.eraseBlock(*block);
+                    this->files.ini.eraseBlock(*block);
                     removed = true;
                     break;
                 }
             }
             if (!removed) {
                 for (const auto& name: this->newWeapons) {
-                    if (const auto block = this->ini.findBlock("Weapon", name); block && !referenced(name, *block)) {
-                        this->ini.eraseBlock(*block);
+                    if (const auto block = this->files.ini.findBlock("Weapon", name);
+                        block && !referenced(name, *block)) {
+                        this->files.ini.eraseBlock(*block);
                         removed = true;
                         break;
                     }
@@ -915,9 +923,9 @@ namespace end_editor {
             }
             if (!removed) {
                 for (const auto& name: this->newSets) {
-                    if (const auto block = this->ini.findBlock("CommandSet", name);
+                    if (const auto block = this->files.ini.findBlock("CommandSet", name);
                         block && !referenced(name, *block)) {
-                        this->ini.eraseBlock(*block);
+                        this->files.ini.eraseBlock(*block);
                         removed = true;
                         break;
                     }
@@ -925,16 +933,16 @@ namespace end_editor {
             }
             if (!removed) {
                 // A changed game command set with no slot left.
-                this->ini.forEachBlock([&](std::size_t i) {
-                    if (removed || this->ini.key(i) != "CommandSet") {
+                this->files.ini.forEachBlock([&](std::size_t i) {
+                    if (removed || this->files.ini.key(i) != "CommandSet") {
                         return;
                     }
                     bool any = false;
-                    this->ini.forEachChild(i, [&](std::size_t) {
+                    this->files.ini.forEachChild(i, [&](std::size_t) {
                         any = true;
                     });
                     if (!any) {
-                        this->ini.eraseBlock(i);
+                        this->files.ini.eraseBlock(i);
                         removed = true;
                     }
                 });
@@ -951,20 +959,20 @@ namespace end_editor {
         }
         const auto label = std::string(mapLabelPrefix) + name;
         if (text.empty()) {
-            if (auto block = this->ini.findBlock("Object", name)) {
-                this->ini.removeField(*block, "DisplayName");
+            if (auto block = this->files.ini.findBlock("Object", name)) {
+                this->files.ini.removeField(*block, "DisplayName");
             }
-            this->strings.remove(label);
+            this->files.strings.remove(label);
             return this->done();
         }
         const auto block = this->ensureEditBlock(name);
-        this->ini.setField(block, "DisplayName", label);
-        this->strings.set(label, text);
+        this->files.ini.setField(block, "DisplayName", label);
+        this->files.strings.set(label, text);
         // Its build buttons say the same.
         for (const auto& [buttonName, button]: this->mapButtons) {
             if (this->newButtons.count(buttonName) && isBuildCommand(button.command) && button.object == name) {
-                if (auto buttonBlock = this->ini.findBlock("CommandButton", buttonName)) {
-                    this->ini.setField(*buttonBlock, "TextLabel", label);
+                if (auto buttonBlock = this->files.ini.findBlock("CommandButton", buttonName)) {
+                    this->files.ini.setField(*buttonBlock, "TextLabel", label);
                 }
             }
         }
@@ -978,7 +986,7 @@ namespace end_editor {
         if (!(scale > 0)) {
             return "Scale is a number above 0";
         }
-        this->ini.setField(this->ensureEditBlock(name), "Scale", formatNumber(scale));
+        this->files.ini.setField(this->ensureEditBlock(name), "Scale", formatNumber(scale));
         return this->done();
     }
 
@@ -994,10 +1002,10 @@ namespace end_editor {
         const auto block = this->ensureEditBlock(name);
         const auto* base = this->find(name);
         const bool none = tint == std::array<float, 3>{1, 1, 1};
-        if (none && !(base && base->kind == LayerKind::own) && !this->ini.findBlock("ObjectReskin", name)) {
-            this->ini.removeField(block, "ColorTint");  // the game's object has none
+        if (none && !(base && base->kind == LayerKind::own) && !this->files.ini.findBlock("ObjectReskin", name)) {
+            this->files.ini.removeField(block, "ColorTint");  // the game's object has none
         } else {
-            this->ini.setField(block, "ColorTint", formatTint(tint));
+            this->files.ini.setField(block, "ColorTint", formatTint(tint));
         }
         return this->done();
     }
@@ -1009,7 +1017,7 @@ namespace end_editor {
         if (cost < 0 || cost > 65535) {
             return "BuildCost is a whole number from 0 to 65535";
         }
-        this->ini.setField(this->ensureEditBlock(name), "BuildCost", std::to_string(cost));
+        this->files.ini.setField(this->ensureEditBlock(name), "BuildCost", std::to_string(cost));
         return this->done();
     }
 
@@ -1020,7 +1028,7 @@ namespace end_editor {
         if (!(seconds >= 0)) {
             return "BuildTime is 0 seconds or more";
         }
-        this->ini.setField(this->ensureEditBlock(name), "BuildTime", formatNumber(seconds));
+        this->files.ini.setField(this->ensureEditBlock(name), "BuildTime", formatNumber(seconds));
         return this->done();
     }
 
@@ -1032,7 +1040,7 @@ namespace end_editor {
             return "Health is a number above 0";
         }
         auto block = this->ensureEditBlock(name);
-        auto body = bodyOf(this->ini, block);
+        auto body = bodyOf(this->files.ini, block);
         if (!body) {
             auto lines = this->definitionBody(name);
             if (lines.empty()) {
@@ -1047,79 +1055,82 @@ namespace end_editor {
             if (tag.empty()) {
                 return name + "'s Body module has no tag";
             }
-            const auto indent = this->ini.childIndent(block);
+            const auto indent = this->files.ini.childIndent(block);
             auto moved = reindent(std::move(lines), indent + "  ");
             moved.front() = indent + "  Body = " + std::string(type) + " " + std::string(tag) + "_Map";
             moved.insert(moved.begin(), indent + "ReplaceModule " + std::string(tag));
             moved.push_back(indent + "End");
-            this->ini.insert(this->ini.blockEnd(block), moved);
-            block = *this->ini.findBlock("Object", name);
-            body = bodyOf(this->ini, block);
+            this->files.ini.insert(this->files.ini.blockEnd(block), moved);
+            block = *this->files.ini.findBlock("Object", name);
+            body = bodyOf(this->files.ini, block);
             if (!body) {
                 return name + ": the Body module could not be copied";
             }
         }
-        const auto old = this->ini.findChild(*body, "MaxHealth");
-        const auto initial = this->ini.findChild(*body, "InitialHealth");
+        const auto old = this->files.ini.findChild(*body, "MaxHealth");
+        const auto initial = this->files.ini.findChild(*body, "InitialHealth");
         const bool sameInitial =
-            !initial || (old && firstWord(this->ini.value(*old)) == firstWord(this->ini.value(*initial)));
+            !initial || (old && firstWord(this->files.ini.value(*old)) == firstWord(this->files.ini.value(*initial)));
         const auto value = formatNumber(health);
-        this->ini.setField(*body, "MaxHealth", value);
+        this->files.ini.setField(*body, "MaxHealth", value);
         if (sameInitial) {
-            block = *this->ini.findBlock("Object", name);
-            this->ini.setField(*bodyOf(this->ini, block), "InitialHealth", value);
+            block = *this->files.ini.findBlock("Object", name);
+            this->files.ini.setField(*bodyOf(this->files.ini, block), "InitialHealth", value);
         }
         return this->done();
     }
 
     std::size_t MapLayer::ensureSets(const std::string& name, std::string_view key) {
         auto block = this->ensureEditBlock(name);
-        if (!this->ini.findChild(block, key)) {
+        if (!this->files.ini.findChild(block, key)) {
             auto lines = this->definitionChildren(name, key);
             if (!lines.empty()) {
                 // Set by set, each moved to the block's indentation.
-                const auto indent = this->ini.childIndent(block);
+                const auto indent = this->files.ini.childIndent(block);
                 const auto document = ini::Document::parse(joinLines(lines));
                 std::vector<std::string> moved;
                 document.forEachBlock([&](std::size_t set) {
                     auto setLines = reindent(linesOf(document, set), indent);
                     moved.insert(moved.end(), setLines.begin(), setLines.end());
                 });
-                this->ini.insert(this->ini.blockEnd(block), moved);
-                block = *this->ini.findBlock("Object", name);
+                this->files.ini.insert(this->files.ini.blockEnd(block), moved);
+                block = *this->files.ini.findBlock("Object", name);
             }
         }
         std::optional<std::size_t> found;
-        this->ini.forEachChild(block, [&](std::size_t child) {
-            if (this->ini.lines()[child].kind != LineKind::open || !equalsNoCase(this->ini.key(child), key)) {
+        this->files.ini.forEachChild(block, [&](std::size_t child) {
+            if (this->files.ini.lines()[child].kind != LineKind::open ||
+                !equalsNoCase(this->files.ini.key(child), key)) {
                 return;
             }
-            const auto conditions = this->ini.findChild(child, "Conditions");
-            if (!conditions || equalsNoCase(firstWord(this->ini.value(*conditions)), "None")) {
+            const auto conditions = this->files.ini.findChild(child, "Conditions");
+            if (!conditions || equalsNoCase(firstWord(this->files.ini.value(*conditions)), "None")) {
                 found = child;
             }
         });
         if (found) {
             return *found;
         }
-        const auto indent = this->ini.childIndent(block);
-        const auto at = this->ini.blockEnd(block);
-        this->ini.insert(at, {indent + std::string(key), indent + "  Conditions = None", indent + "End"});
+        const auto indent = this->files.ini.childIndent(block);
+        const auto at = this->files.ini.blockEnd(block);
+        this->files.ini.insert(at, {indent + std::string(key), indent + "  Conditions = None", indent + "End"});
         return at;
     }
 
     void MapLayer::setSlotField(std::size_t set, std::string_view key, std::string_view slot, const std::string& rest) {
         std::optional<std::size_t> line;
-        this->ini.forEachChild(set, [&](std::size_t child) {
-            if (equalsNoCase(this->ini.key(child), key) && equalsNoCase(firstWord(this->ini.value(child)), slot)) {
+        this->files.ini.forEachChild(set, [&](std::size_t child) {
+            if (equalsNoCase(this->files.ini.key(child), key) &&
+                equalsNoCase(firstWord(this->files.ini.value(child)), slot)) {
                 line = child;
             }
         });
         const auto value = std::string(slot) + " " + rest;
         if (line) {
-            this->ini.setText(*line, ini::fieldText(indentOf(this->ini.lines()[*line].text), key, value));
+            this->files.ini.setText(*line, ini::fieldText(indentOf(this->files.ini.lines()[*line].text), key, value));
         } else {
-            this->ini.insert(this->ini.blockEnd(set), {ini::fieldText(this->ini.childIndent(set), key, value)});
+            this->files.ini.insert(this->files.ini.blockEnd(set),
+                                   {ini::fieldText(this->files.ini.childIndent(set), key, value)});
         }
     }
 
@@ -1130,12 +1141,12 @@ namespace end_editor {
         const auto* catalog = this->game.catalog;
         const bool known =
             (catalog && std::find(catalog->armors.begin(), catalog->armors.end(), armor) != catalog->armors.end()) ||
-            this->ini.findBlock("Armor", armor);
+            this->files.ini.findBlock("Armor", armor);
         if (!known) {
             return "No Armor " + armor + " in Armor.ini";
         }
         const auto set = this->ensureSets(name, "ArmorSet");
-        this->ini.setField(set, "Armor", armor);
+        this->files.ini.setField(set, "Armor", armor);
         return this->done();
     }
 
@@ -1163,7 +1174,7 @@ namespace end_editor {
         std::string target = weapon;
         if (!own) {
             target = weapon + suffix;
-            if (!this->ini.findBlock("Weapon", target)) {
+            if (!this->files.ini.findBlock("Weapon", target)) {
                 auto lines = this->blockLines("Weapon", weapon);
                 if (lines.empty()) {
                     return "The weapon " + weapon + " is not in the game data";
@@ -1174,7 +1185,7 @@ namespace end_editor {
             const auto set = this->ensureSets(name, "WeaponSet");
             this->setSlotField(set, "Weapon", slotName, target);
         }
-        this->ini.setField(*this->ini.findBlock("Weapon", target), "PrimaryDamage", formatNumber(damage));
+        this->files.ini.setField(*this->files.ini.findBlock("Weapon", target), "PrimaryDamage", formatNumber(damage));
         return this->done();
     }
 
@@ -1209,7 +1220,7 @@ namespace end_editor {
         }
         if (!setName.empty() && this->newSets.count(setName)) {
             // The map's own set: written as it is.
-            auto block = *this->ini.findBlock("CommandSet", setName);
+            auto block = *this->files.ini.findBlock("CommandSet", setName);
             const auto current = this->mapSets.find(setName)->second.slots;
             for (int slot = 1; slot <= int(commandSetSlots); ++slot) {
                 const auto& wanted = slots[std::size_t(slot - 1)];
@@ -1217,11 +1228,11 @@ namespace end_editor {
                     continue;
                 }
                 if (wanted.empty()) {
-                    this->ini.removeField(block, slotKey(slot));
+                    this->files.ini.removeField(block, slotKey(slot));
                 } else {
-                    this->ini.setField(block, slotKey(slot), wanted);
+                    this->files.ini.setField(block, slotKey(slot), wanted);
                 }
-                block = *this->ini.findBlock("CommandSet", setName);
+                block = *this->files.ini.findBlock("CommandSet", setName);
             }
             return this->done();
         }
@@ -1238,8 +1249,8 @@ namespace end_editor {
             while (this->commandSet(newName) && !this->newSets.count(newName)) {
                 newName += "_Map";
             }
-            if (auto existing = this->ini.findBlock("CommandSet", newName)) {
-                this->ini.eraseBlock(*existing);
+            if (auto existing = this->files.ini.findBlock("CommandSet", newName)) {
+                this->files.ini.eraseBlock(*existing);
             }
             std::vector<std::string> lines{"CommandSet " + newName};
             for (int slot = 1; slot <= int(commandSetSlots); ++slot) {
@@ -1249,38 +1260,38 @@ namespace end_editor {
             }
             lines.emplace_back("End");
             this->insertBlock(4, std::move(lines));
-            this->ini.setField(this->ensureEditBlock(name), "CommandSet", newName);
+            this->files.ini.setField(this->ensureEditBlock(name), "CommandSet", newName);
             return this->done();
         }
         // The game's set, changed for this map: only the slots that differ from the game's.
-        auto block = this->ini.findBlock("CommandSet", setName);
+        auto block = this->files.ini.findBlock("CommandSet", setName);
         if (!block) {
             block = this->insertBlock(4, {"CommandSet " + setName, "End"});
         }
         for (int slot = 1; slot <= int(commandSetSlots); ++slot) {
             const auto& wanted = slots[std::size_t(slot - 1)];
             if (wanted == gameSet->slots[std::size_t(slot - 1)]) {
-                this->ini.removeField(*block, slotKey(slot));
+                this->files.ini.removeField(*block, slotKey(slot));
             } else {
-                this->ini.setField(*block, slotKey(slot), wanted);
+                this->files.ini.setField(*block, slotKey(slot), wanted);
             }
-            block = this->ini.findBlock("CommandSet", setName);
+            block = this->files.ini.findBlock("CommandSet", setName);
         }
         bool any = false;
-        this->ini.forEachChild(*block, [&](std::size_t) {
+        this->files.ini.forEachChild(*block, [&](std::size_t) {
             any = true;
         });
         if (!any) {
-            this->ini.eraseBlock(*block);
+            this->files.ini.eraseBlock(*block);
         }
         // An "Edit for This Map" block left empty: the changed set is the object's change.
-        if (auto object = this->ini.findBlock("Object", name)) {
+        if (auto object = this->files.ini.findBlock("Object", name)) {
             bool fields = false;
-            this->ini.forEachChild(*object, [&](std::size_t) {
+            this->files.ini.forEachChild(*object, [&](std::size_t) {
                 fields = true;
             });
             if (!fields && any) {
-                this->ini.eraseBlock(*object);
+                this->files.ini.eraseBlock(*object);
             }
         }
         return this->done();
@@ -1401,7 +1412,7 @@ namespace end_editor {
                     }
                     lines.front() = "CommandButton " + placed;
                     const auto at = this->insertBlock(3, std::move(lines));
-                    this->ini.setField(at, "WeaponSlot", toSlotName);
+                    this->files.ini.setField(at, "WeaponSlot", toSlotName);
                 }
             }
         } else if (!button.specialPower.empty()) {
@@ -1412,7 +1423,7 @@ namespace end_editor {
                     return source + " has no module with the special power " + button.specialPower;
                 }
                 auto block = this->ensureEditBlock(name);
-                const auto indent = this->ini.childIndent(block);
+                const auto indent = this->files.ini.childIndent(block);
                 std::vector<std::string> lines{indent + "AddModule"};
                 for (auto& module: modules) {
                     auto moved = reindent(std::move(module), indent + "  ");
@@ -1424,7 +1435,7 @@ namespace end_editor {
                     lines.insert(lines.end(), moved.begin(), moved.end());
                 }
                 lines.push_back(indent + "End");
-                this->ini.insert(this->ini.blockEnd(block), lines);
+                this->files.ini.insert(this->files.ini.blockEnd(block), lines);
             }
         }
         this->refresh();
@@ -1503,16 +1514,16 @@ namespace end_editor {
             }
             lines.front() = "CommandButton " + buttonName;
             const auto at = this->insertBlock(3, std::move(lines));
-            this->ini.setField(at, "Object", unit);
+            this->files.ini.setField(at, "Object", unit);
             const auto label = unitInfo->displayName;
             if (!label.empty()) {
-                this->ini.setField(*this->ini.findBlock("CommandButton", buttonName), "TextLabel", label);
+                this->files.ini.setField(*this->files.ini.findBlock("CommandButton", buttonName), "TextLabel", label);
             }
             if (!unitInfo->buttonImage.empty() &&
-                !this->ini.findChild(*this->ini.findBlock("CommandButton", buttonName), "ButtonImage")) {
-                this->ini.setField(*this->ini.findBlock("CommandButton", buttonName),
-                                   "ButtonImage",
-                                   unitInfo->buttonImage);
+                !this->files.ini.findChild(*this->files.ini.findBlock("CommandButton", buttonName), "ButtonImage")) {
+                this->files.ini.setField(*this->files.ini.findBlock("CommandButton", buttonName),
+                                         "ButtonImage",
+                                         unitInfo->buttonImage);
             }
             this->refresh();
         }

@@ -649,12 +649,37 @@ Checked (28–29.11.2026):
   there (the wheel and ⌘-swipe zoom checks find no ground under the cursor in this VM's window).
 - Windows: `--ui-check` 177 ok, 0 FAIL (with copying a template, typing its scale, cost and tint,
   checking map.ini and deleting it); the scenario over the agent server in the app.
+- Windows, 29.11.2026 (Parallels VM "Windows 11 (2)", ARM64, the x64 app): `END Editor.exe
+  --ui-check-mapobjects <zh> <base> <map path> <save name> - <out.txt>` (`UICheck.cs`,
+  `MapObjectsScenario`): the owner's scenario with real input (UI Automation on the real controls: the
+  table's rows, the name prompt, the fields typed with Enter, a slot's menu, the Ability and Build Unit
+  pickers; messages posted to the map view: a right click places the copy, the wheel zooms to it,
+  Ctrl+Z / Ctrl+Y), undo and redo through Edit > Undo, This map's Undo / Redo and Ctrl+Z on the map view,
+  the map view's pixels with the tint taken away and undone, Save Map As, the map.ini/map.str files read
+  back, every step undone past the save and redone; screenshots of the window at each step
+  (`shots/*.png` next to the report; the map view's area is its offscreen frame, since the screen
+  capture in the VM keeps an old frame of the Direct3D swap chain). It found that the map view did not
+  redraw placed objects when only their template changed (a tint or scale after placement): the
+  renderer compared the scene with itself, which the model updates in place; fixed in `MapRenderer.Show`.
 
-Not yet: undo of map object edits (map.undo covers the placed objects only); editing other fields or
-modules (only those above; the rest stays as written in map.ini); a copy that is independent of its
-original in the game (an `Object` block written in full, which needs the default modules of
-DefaultThingTemplate removed by hand); editing Prerequisites; the slot menus are not driven by the
-Windows UI check, and placed scaled/tinted objects are not checked by it.
+**Undo and redo** (one history for the whole map): `map.undo` / `map.redo` (⌘Z / ⇧⌘Z, Ctrl+Z / Ctrl+Y,
+Edit > Undo / Redo, the placement bar's buttons, and Undo / Redo under "This map" in the Objects mode,
+since a text field just typed in keeps ⌘Z for its own text) go back through placed objects and the map's
+objects alike, in the order they were made: a copy, a field, a tint, damage, an ability, a slot, a build
+button, Edit for This Map, Delete, Revert. Each `mapobj.*` edit that changes the files is one step (a
+field is sent when Return is pressed or it loses the focus, a tint slider when it is let go: one step,
+not one per key or pixel); one that changes nothing (a field set to what it is) or is refused makes no
+step, and a refused edit leaves the files as they were even when it got halfway. A step keeps the
+map.ini and map.str as `LayerFiles` (`core/src/layer_files.h`: the line-for-line `ini::Document` and
+`MapStrings`) before and after, in the map document's own history (`MapDocument::recordLayer`), so
+undo restores the exact text both files had, the objects are worked out again from it, and the placed
+objects of those templates are drawn again (scale, tint). The note says what was undone ("Undone:
+AmericaBarracks builds …"). The map counts as edited when the history is away from where it was saved,
+and the layer when its files differ from the saved ones: undone back to the save, nothing is unsaved.
+
+Not yet: editing other fields or modules (only those above; the rest stays as written in map.ini); a
+copy that is independent of its original in the game (an `Object` block written in full, which needs
+the default modules of DefaultThingTemplate removed by hand); editing Prerequisites.
 
 ## Test coverage
 
@@ -667,6 +692,8 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 - **game**: `scripts/qa/editor/run-play-smoke-macos.sh`: the game (headless, `-testMap`) starts every map
   saved by the editor, untouched and edited.
 - **ui-mapobj**: `END Editor --ui-check-mapobjects` in the gui-sandbox VM (step 9), real input like **ui**.
+  **Windows ui-mapobj**: `END Editor.exe --ui-check-mapobjects` (the same scenario, UI Automation and
+  posted messages) in the Windows VM.
 - **ui**: `END Editor --ui-check` in the gui-sandbox VM: only real input (posted mouse and key events on
   the views, clicks and Accessibility presses on the real controls, menu items chosen the way AppKit
   does after a click); the step it checks is quoted.
@@ -706,6 +733,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Turn the selection | `[` `]` (15°), `{` `}` (1°) | core, ui ("] turned the selection by 15°", "} turned it by 1° more", "{ and [ turned it back") |
 | Delete | Delete key, inspector's Delete | core, maps, ui ("Delete removed the selection", "the inspector's Delete removed the clicked object") |
 | Copy, paste at the cursor, duplicate | ⌘C, ⌘V, ⌘D | core (Flow: Delete, turn, copy, paste and duplicate), maps, ui ("⌘C copied 2 objects", "⌘V pasted …, around the cursor", "⌘D duplicated them") |
+| Undo, redo of the map's objects (one history with placed objects: copy, fields, tint, damage, ability, slots, build button, Edit for This Map, delete, revert) | ⌘Z / Ctrl+Z, Edit > Undo / Redo, the bar's buttons, This map's Undo / Redo | core (Undo and redo: map object edits and placed objects in one history, the exact text: each step, a typed field one step, no step for no change or a refusal, saved/undone/saved byte for byte, a hand-written CRLF map.ini back byte for byte), Windows ui ("This map's Undo is clicked", "Edit > Redo is chosen"), Windows ui-mapobj ("…: one undo step" per field, "Edit > Undo undid the build button", "This map's Undo undid Edit for This Map", "Ctrl+Z on the map view undid it", "all N steps undone…", "and all redone: as saved"), ui-mapobj (macOS: "This map's Undo is clicked", "Edit > Undo is chosen: the placement is undone"; not run in this round) |
 | Undo, redo | ⌘Z, Edit > Redo, the bar's buttons | core, maps, ui ("⌘Z brought it back", "Edit > Redo put it back", "the bar's Undo is clicked", "the bar's Redo is clicked"); ⇧⌘Z typed: not driven (posted key events with ⇧ do not match menu key equivalents; Edit > Redo is the same item) |
 | Inspector: angle field and stepper, height, owner, name, script, health, flags | inspector | core (Flow: the inspector edits owner, height and properties), maps (raised, properties), ui ("angle typed", "the inspector's angle stepper", "height typed", "the inspector's Owner pop-up chose …", "name typed", "script typed", "health typed", "the Indestructible checkbox is clicked") |
 | Inspector: properties — edit, add (type pop-up), remove | inspector | core, ui ("a new property's key typed", "its type chosen in the pop-up", "Add is clicked", "its value field is typed into", "its remove button is clicked") |
@@ -728,7 +756,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Delete from Map, Revert to Game (and what was made for them) | the buttons | core (Flow: delete a copy, revert a game object, refusals); Windows ui (Delete from Map) |
 | map.ini and map.str written next to the map (and the test copy), byte for byte when unchanged; existing map.ini kept | Save, Save Map As, Play | core (saved, opened again; a broken map.ini saved unchanged), maps (`--roundtrip-map-ini`: 93 of 93), ui-mapobj ("map.ini has …", "the reskin comes before the Object blocks", "the test copy has the map.ini") |
 | Validation notes | under each object, the map.ini disclosure | core (Notes: what the game would refuse in a map.ini) |
-| Scale and tint drawn (preview over a 10-unit grid; the map view) | select / place a map object | ui-mapobj ("the preview draws it scaled and tinted", "a right click placed the copy, drawn at scale 2 …"); the pixels: screenshots, not compared |
+| Scale and tint drawn (preview over a 10-unit grid; the map view) | select / place a map object | ui-mapobj ("the preview draws it scaled and tinted", "a right click placed the copy, drawn at scale 2 …"), Windows ui-mapobj ("the map view draws it at scale 2 with tint <1, 0.3, 0.3>", "without the tint the copy is drawn in its own colors (… pixels differ)", "the map view draws it tinted again"); macOS pixels: screenshots, not compared |
 | The game reads it | Play | game (`-headless -testMap … -testMapObject`: template, cost, scale, tint, placed, built_by) |
 | **Play** | | |
 | Play: save the map with its unsaved edits to the test copy and start the game on it | toolbar Play, ⌘R, Map > Play Map | core (Flow: Play saves the map with its unsaved edits …: the command line, the environment, the user's map left unsaved), ui ("the toolbar's Play is clicked", "the game runs", "with -testMap on the test copy and the settings", "the game started the test copy", "⌘R started the game again", "Map > Play Map started it again") |

@@ -156,6 +156,7 @@ namespace end_editor {
     void EditorCore::runEditLayer(const commands::LayerEdit& edit) {
         using namespace commands;
         auto& layer = this->layer;
+        auto before = layer.state();
         std::string object;
         const auto result = std::visit(
             Overloaded{
@@ -264,10 +265,26 @@ namespace end_editor {
         const auto& [error, done] = result;
         const bool refused = !error.empty();
         const auto message = refused ? "error: " + error : done;
+        if (refused) {
+            // A refused edit changes nothing, also what it made before it found the problem.
+            if (!(layer.state() == before)) {
+                layer.restore(before);
+            }
+        } else if (this->document) {
+            // One step of the map's history (map.undo goes back through it and the object edits).
+            this->document->recordLayer(std::move(before), layer.state(), done);
+        }
         this->publishLayer(message);
         this->editor.setNote(message, refused ? "error" : "info");
         this->updateMapEditState(message);
         this->publishEditor();
+    }
+
+    void EditorCore::restoreLayer(bool undone) {
+        this->layer.restore(*this->document->lastLayer());
+        const auto message = (undone ? "Undone: " : "Redone: ") + this->document->lastLayerWhat();
+        this->publishLayer(message);
+        this->editor.setNote(message);
     }
 
     void EditorCore::publishLayer(const std::string& message) {

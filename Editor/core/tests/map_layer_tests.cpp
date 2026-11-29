@@ -475,3 +475,130 @@ TEST_CASE("Notes: what the game would refuse in a map.ini") {
     flow.send("map.save\t" + (mapFolder / "Noted.map").string());
     CHECK(readFile(mapFolder / "map.ini") == before);
 }
+
+TEST_CASE("Undo and redo: map object edits and placed objects in one history, the exact text") {
+    LayerFlow flow("end-editor-layer-undo");
+    const auto state = [&] {
+        const auto layer = flow.layer();
+        return std::pair{layer.iniText, layer.stringsText};
+    };
+    const auto map = [&] {
+        return flow.reader->get<MapRow>(1);
+    };
+    const auto note = [&] {
+        return flow.reader->get<MapEditorRow>(1).note;
+    };
+    const auto objectCount = map().objectCount;
+    std::vector<std::pair<std::string, std::string>> texts{state()};
+    flow.send("mapobj.copy\tTestHero\tTestHeroRed");
+    texts.push_back(state());
+    flow.send("mapobj.set\tTestHeroRed\tdisplay_name\tRed Hero");
+    texts.push_back(state());
+    flow.send("mapobj.set\tTestHeroRed\tscale\t2");
+    texts.push_back(state());
+    flow.send("map.place\tTestHeroRed\t20\t20\t0\tteamPlyrRed");  // a placed object: the same history
+    const auto placed = map().lastObject;
+    flow.send("mapobj.tint\tTestHeroRed\t1\t0.3\t0.3");
+    texts.push_back(state());
+    flow.send("mapobj.ability\tTestHeroRed\tTestSniper\tCommand_TestSnipe");
+    texts.push_back(state());
+    flow.send("mapobj.build\tTestBarracks\tTestHeroRed");
+    texts.push_back(state());
+    CHECK(map().undoCount == 7);
+    // A field set to what it is, a button that is there already, a refused edit: no step.
+    flow.send("mapobj.set\tTestHeroRed\tscale\t2");
+    flow.send("mapobj.build\tTestBarracks\tTestHeroRed");
+    flow.refusedNote("mapobj.set\tTestHeroRed\tarmor\tPaperArmor");
+    CHECK(map().undoCount == 7);
+
+    flow.send("map.undo");
+    CHECK(note() == "Undone: TestBarracks builds TestHeroRed");
+    CHECK(state() == texts[5]);
+    CHECK(flow.slot("TestBarracksCommandSet", 2).empty());
+    CHECK(flow.object("TestBarracks")->layer.empty());
+    flow.send("map.undo");
+    CHECK(state() == texts[4]);
+    CHECK(flow.slot("TestHeroRedCommandSet", 3).empty());
+    flow.send("map.undo");
+    CHECK(state() == texts[3]);
+    CHECK(flow.object("TestHeroRed")->tintG == Approx(1));
+    CHECK(flow.reader->get<MapObjectRow>(placed).tintG == Approx(1));  // the placed one drawn untinted
+    flow.send("map.undo");  // the placement
+    CHECK(state() == texts[3]);
+    CHECK(map().objectCount == objectCount);
+    flow.send("map.undo");
+    CHECK(note() == "Undone: TestHeroRed: scale 2.0");
+    CHECK(state() == texts[2]);
+    CHECK(flow.object("TestHeroRed")->scale == Approx(1));
+    flow.send("map.undo");
+    CHECK(state() == texts[1]);
+    CHECK(flow.object("TestHeroRed")->displayText != "Red Hero");
+    flow.send("map.undo");
+    CHECK(state() == texts[0]);
+    CHECK_FALSE(flow.object("TestHeroRed"));
+    CHECK_FALSE(map().edited);  // back to the map as it was opened
+    CHECK_FALSE(flow.layer().edited);
+    CHECK(map().redoCount == 7);
+    flow.send("map.undo");
+    CHECK(note() == "Nothing to undo");
+
+    for (int step = 1; step <= 7; ++step) {
+        flow.send("map.redo");
+    }
+    CHECK(state() == texts[6]);
+    CHECK(map().objectCount == objectCount + 1);
+    CHECK(flow.reader->get<MapObjectRow>(placed).scale == Approx(2));
+    CHECK(flow.reader->get<MapObjectRow>(placed).tintG == Approx(0.3));
+    CHECK(flow.slot("TestBarracksCommandSet", 2) == "Command_ConstructTestHeroRed");
+    CHECK(note() == "Redone: TestBarracks builds TestHeroRed");
+
+    // Saved, undone, saved again: the files are what that step had, byte for byte.
+    const auto mapFile = flow.saved / "Undo" / "Undo.map";
+    flow.send("map.save\t" + mapFile.string());
+    CHECK_FALSE(map().edited);
+    flow.send("map.undo");
+    flow.send("map.undo");
+    CHECK(map().edited);
+    CHECK(flow.layer().edited);
+    flow.send("map.save\t" + mapFile.string());
+    CHECK(readFile(flow.saved / "Undo" / "map.ini") == texts[4].first);
+    CHECK(readFile(flow.saved / "Undo" / "map.str") == texts[4].second);
+
+    // A new edit drops what could be redone.
+    flow.send("mapobj.set\tTestHeroRed\tbuild_cost\t3000");
+    CHECK(map().redoCount == 0);
+    flow.send("map.redo");
+    CHECK(note() == "Nothing to redo");
+
+    // A delete undone: the copy is back with everything it had.
+    flow.send("map.delete\t" + std::to_string(placed));
+    flow.send("mapobj.delete\tTestHeroRed");
+    CHECK_FALSE(flow.object("TestHeroRed"));
+    flow.send("map.undo");
+    CHECK(flow.object("TestHeroRed")->buildCost == 3000);
+    CHECK(flow.object("TestHeroRed")->displayText == "Red Hero");
+    CHECK(flow.object("TestHeroRed")->scale == Approx(2));
+
+    // A map with a map.ini of its own (written by hand, CRLF, a comment): edited and undone, the
+    // text is the file's again, byte for byte.
+    const auto folder = flow.saved / "Handmade";
+    std::filesystem::create_directories(folder);
+    flow.send("map.save\t" + (folder / "Handmade.map").string());
+    const std::string handmade = "; by hand\r\nObject TestSniper\r\n  BuildCost = 700   ; cheap\r\nEnd\r\n";
+    std::ofstream(folder / "map.ini", std::ios::binary) << handmade;
+    std::filesystem::remove(folder / "map.str");
+    flow.send("map.open\t" + (folder / "Handmade.map").string());
+    REQUIRE(flow.layer().iniText == handmade);
+    flow.send("mapobj.set\tTestSniper\tbuild_cost\t900");
+    flow.send("mapobj.set\tTestSniper\tscale\t1.5");
+    flow.send("mapobj.build\tTestBarracks\tTestSniper");
+    CHECK(flow.layer().iniText != handmade);
+    flow.send("map.undo");
+    flow.send("map.undo");
+    flow.send("map.undo");
+    CHECK(flow.layer().iniText == handmade);
+    CHECK(flow.object("TestSniper")->buildCost == 700);
+    CHECK_FALSE(map().edited);
+    flow.send("map.redo");
+    CHECK(contains(flow.layer().iniText, "  BuildCost = 900   ; cheap\r\n"));
+}

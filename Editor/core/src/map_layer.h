@@ -3,6 +3,7 @@
 #include "game_catalog.h"
 #include "ini_objects.h"
 #include "ini_text.h"
+#include "layer_files.h"
 #include "map_strings.h"
 
 #include <array>
@@ -89,13 +90,19 @@ namespace end_editor {
         // What to write next to the map: none when the layer has nothing (and the map had no file).
         std::optional<std::string> iniText() const;
         std::optional<std::string> stringsText() const;
-        // Edited since it was loaded or saved.
+        // The files differ from what was loaded or saved.
         bool edited() const {
-            return this->changed;
+            return this->files != this->saved;
         }
         void markSaved() {
-            this->changed = false;
+            this->saved = this->files;
         }
+        // The files as they are now, and back to such a state (an undo or redo of the map's history:
+        // map_document.h). A restored state renders exactly the text it had.
+        const LayerFiles& state() const {
+            return this->files;
+        }
+        void restore(const LayerFiles& files);
         bool empty() const;
 
         // The objects of this map, in map.ini order (overridden command sets last).
@@ -182,10 +189,8 @@ namespace end_editor {
         std::string done();
 
         Game game;
-        ini::Document ini;
-        MapStrings strings;
+        LayerFiles files, saved;  // now, and as loaded or saved
         bool hadIni = false, hadStrings = false;
-        bool changed = false;
 
         // Worked out by refresh().
         std::vector<LayerObject> layerObjects;

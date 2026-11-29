@@ -214,6 +214,8 @@ namespace end_editor {
         // notes and its row, and the placed objects of those templates (scale, tint, model).
         void publishLayer(const std::string& message);
         ObjectRow objectRow(const ObjectInfo& info, std::string_view layer, std::string_view displayText) const;
+        // After an undo or redo: the map's files as that step left them, in the store.
+        void restoreLayer(bool undone);
         // Reads the map.ini and map.str next to a map (in the game's archives or on disk).
         void loadMapLayer(const std::string& mapPath);
         // Writes them next to `target` (or removes stale ones in the user Maps folder when the layer

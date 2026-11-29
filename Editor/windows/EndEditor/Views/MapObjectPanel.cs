@@ -36,6 +36,7 @@ public static class MapObjectPanel
         }
         var name = item.Name;
         void Send(string command) => editor.Send(command);
+        panel.Children.Add(UndoRow(editor));
         if (item.Layer.Length == 0)
         {
             panel.Children.Add(Wrapped(Ui.Text($"{item.Name} is the game's. A copy is a new object of {editor.MapScene.Name} only; " +
@@ -100,6 +101,18 @@ public static class MapObjectPanel
 
         foreach (var note in editor.LayerNotes.Where(n => n.Object == name))
             panel.Children.Add(NoteText(note));
+    }
+
+    /// Undo and Redo of the map's one history (placed objects and the map's objects, map.undo /
+    /// map.redo, like Edit > Undo and Ctrl+Z): here too, because a field just typed keeps Ctrl+Z
+    /// for its own text.
+    private static StackPanel UndoRow(EditorModel editor)
+    {
+        var undo = Ui.Button("↶ Undo", editor.Undo, "mapobj.undo").Tip("Undo the last edit of the map (Ctrl+Z)");
+        var redo = Ui.Button("↷ Redo", editor.Redo, "mapobj.redo").Tip("Redo (Ctrl+Y)");
+        undo.IsEnabled = editor.MapEdit.UndoCount > 0;
+        redo.IsEnabled = editor.MapEdit.RedoCount > 0;
+        return Ui.Row(undo, redo);
     }
 
     /// The map's map.ini as it will be written, with the notes about the file.

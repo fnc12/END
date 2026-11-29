@@ -193,6 +193,8 @@ struct MapObjectSection: View {
                     .accessibilityIdentifier("mapobj.copy")
                     Button("Edit for This Map") { model.send("mapobj.override\t" + item.name) }
                         .accessibilityIdentifier("mapobj.override")
+                    Spacer()
+                    MapUndoButtons()
                 }
             }
         } else {
@@ -238,6 +240,8 @@ struct MapObjectSection: View {
                 Text(item.layer == "copy" ? "A copy of \(item.parent), only on this map"
                      : item.layer == "override" ? "The game's object, changed on this map" : "Defined by this map's map.ini")
                     .font(.callout).foregroundStyle(.secondary)
+                Spacer()
+                MapUndoButtons()
             }
             LayerField(title: "Name in game", value: model.mapDisplayName(of: item), prompt: item.displayText,
                         width: 170, identifier: "mapobj.field.displayName") { set("display_name", $0) }
@@ -314,6 +318,23 @@ struct MapObjectSection: View {
             }
             MapIniView()
         }
+    }
+}
+
+/// Undo and Redo of the map's one history (placed objects and the map's objects: map.undo and
+/// map.redo, like Edit > Undo and ⌘Z). Here too because a field just typed keeps ⌘Z for its text.
+struct MapUndoButtons: View {
+    @Environment(EditorModel.self) private var model
+    var body: some View {
+        HStack(spacing: 2) {
+            Button { model.undo() } label: { Image(systemName: "arrow.uturn.backward") }
+                .disabled(model.mapEdit.undoCount == 0).help("Undo the last edit of the map (⌘Z)")
+                .accessibilityLabel("Undo").accessibilityIdentifier("mapobj.undo")
+            Button { model.redo() } label: { Image(systemName: "arrow.uturn.forward") }
+                .disabled(model.mapEdit.redoCount == 0).help("Redo (⇧⌘Z)")
+                .accessibilityLabel("Redo").accessibilityIdentifier("mapobj.redo")
+        }
+        .buttonStyle(.borderless)
     }
 }
 

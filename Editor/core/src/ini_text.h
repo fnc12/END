@@ -105,9 +105,12 @@ namespace end_editor::ini {
             std::string text;
             LineEnd end = LineEnd::lf;
             bool stray = false;
+            bool operator==(const Line&) const = default;
         };
 
         static Document parse(std::string_view text);
+        // The same lines (what render() writes, and how each line is read).
+        bool operator==(const Document&) const = default;
         std::string render() const;
         bool empty() const;  // nothing but blank lines and comments
 

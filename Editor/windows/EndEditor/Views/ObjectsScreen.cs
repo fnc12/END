@@ -130,7 +130,8 @@ public sealed class ObjectsScreen : Grid
         var key = Selected is { } current
             ? $"{current}|{editor.CanEditMap}|{editor.Layer}|{string.Join(",", editor.Slots(current).Select(s => s ?? ""))}|" +
               string.Join(";", editor.LayerWeapons.Where(w => w.Object == current.Name)) + "|" +
-              string.Join(";", editor.LayerNotes.Where(n => n.Object == current.Name)) + "|" + editor.Armors.Count
+              string.Join(";", editor.LayerNotes.Where(n => n.Object == current.Name)) + "|" + editor.Armors.Count + "|" +
+              editor.MapEdit.UndoCount + "/" + editor.MapEdit.RedoCount
             : "";
         if (key == shownDetails && key.Length > 0) return;
         shownDetails = key;
