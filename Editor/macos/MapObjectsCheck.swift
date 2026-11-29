@@ -167,12 +167,15 @@ enum MapObjectsCheck {
             await wait("its editor", timeout: 10) { UICheck.exists("mapobj.field.scale") && UICheck.exists("mapobj.field.displayName") }
             await settle(1)
             check("the copy is selected and its fields are shown", UICheck.exists("mapobj.field.scale"))
+            check("its command set has + Add Button", UICheck.exists("mapobj.add"))
             check("the table marks it \"Map copy\"", UICheck.exists("objects.layer.copy"))
 
             @MainActor func type(_ id: String, _ text: String, _ what: String, until done: @escaping () -> Bool) async {
+                let steps = editor.mapEdit.undoCount
                 check(what + ": \"\(text)\" typed", await UICheck.fill("", id: id, with: text))
                 await wait(what, timeout: 10, until: done)
                 check(what + " is in the store", done())
+                check(what + ": one undo step", editor.mapEdit.undoCount == steps + 1)
             }
             await type("mapobj.field.displayName", "Red Burton", "its name in game") { object(copy)?.displayText == "Red Burton" }
             await type("mapobj.field.scale", "2", "scale 2") { object(copy)?.scale == 2 }
@@ -218,6 +221,8 @@ enum MapObjectsCheck {
             // The US barracks builds it.
             check("the row \(building) is clicked", await selectRow(building))
             await wait("its section", timeout: 10) { UICheck.exists("mapobj.override") }
+            check("its game values are shown read-only, its command set too (before Edit for This Map)",
+                  UICheck.exists("mapobj.slot.3") && !UICheck.exists("mapobj.add"))
             check("Edit for This Map is clicked", UICheck.press("mapobj.override"))
             await wait("the barracks' editor", timeout: 10) { object(building)?.layer == "override" && UICheck.exists("mapobj.slot.5") }
             await detailsToEnd(above: 560)
@@ -233,8 +238,29 @@ enum MapObjectsCheck {
             await wait("the build button", timeout: 10) { editor.commandSets["AmericaBarracksCommandSet"]?[5] == build }
             check("slot 5 of AmericaBarracksCommandSet builds the copy (\(build))",
                   editor.commandSets["AmericaBarracksCommandSet"]?[5] == build)
+            check("slot 5 is the map's (purple), slot 3 the game's",
+                  object(building)?.changedSlots == [5] && object(building)?.changed("command_set") == true)
+            check("the copy's changed fields are purple: \(object(copy)?.mapChanged.sorted() ?? [])",
+                  ["display_name", "scale", "tint", "build_cost", "command_set"].allSatisfy { object(copy)?.changed($0) == true })
             check("the barracks' Burton button stays", editor.commandSets["AmericaBarracksCommandSet"]?[3] == "Command_ConstructAmericaInfantryColonelBurton")
             check("the map's file problems: none", editor.layer.errors == 0)
+            // Undo and redo, the map's one history: This map's buttons, the exact map.ini text back.
+            let iniWithBuild = editor.layer.iniText
+            let undoCount = editor.mapEdit.undoCount
+            check("This map's Undo is clicked", UICheck.press("mapobj.undo"))
+            await wait("the undo", timeout: 10) { editor.commandSets["AmericaBarracksCommandSet"]?[5] == nil }
+            check("it undid the build button (\(editor.mapEditor.note))",
+                  editor.commandSets["AmericaBarracksCommandSet"]?[5] == nil && editor.mapEdit.undoCount == undoCount - 1
+                      && editor.mapEditor.note.hasPrefix("Undone: ") && !editor.layer.iniText.contains(build))
+            check("This map's Undo is clicked again", UICheck.press("mapobj.undo"))
+            await wait("the second undo", timeout: 10) { object(building)?.layer == "" }
+            check("it undid Edit for This Map", object(building)?.layer == "" && editor.mapEdit.redoCount == 2)
+            check("Edit > Redo is chosen", UICheck.menuBar("Edit", "Redo"))
+            await wait("the redo", timeout: 10) { object(building)?.layer == "override" }
+            check("This map's Redo is clicked", UICheck.press("mapobj.redo"))
+            await wait("the second redo", timeout: 10) { editor.layer.iniText == iniWithBuild }
+            check("redone: map.ini is the text it had, byte for byte", editor.layer.iniText == iniWithBuild
+                      && editor.commandSets["AmericaBarracksCommandSet"]?[5] == build)
             await detailsToEnd(above: 560)
             await shot("barracks")
             check("the map.ini view is opened", UICheck.press("mapobj.mapIniGroup") || UICheck.exists("mapobj.mapIni"))
@@ -264,6 +290,13 @@ enum MapObjectsCheck {
                 }
                 await settle(2)
                 await shot("map")
+                // Edit > Undo on the map view: the placement, then the copy's scale: one history, in order.
+                let scaled = editor.layer.iniText
+                check("Edit > Undo is chosen: the placement is undone", UICheck.menuBar("Edit", "Undo"))
+                await wait("the undone placement", timeout: 10) { !editor.mapScene.objects.contains { $0.templateName == copy } }
+                check("Edit > Redo is chosen: it is placed again, drawn at scale 2", UICheck.menuBar("Edit", "Redo"))
+                await wait("the placement again", timeout: 10) { editor.mapScene.objects.contains { $0.templateName == copy && $0.scale == 2 } }
+                check("map.ini unchanged by them", editor.layer.iniText == scaled)
             } else {
                 check("the map view is shown", false)
             }

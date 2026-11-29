@@ -1,9 +1,11 @@
 #pragma once
 
+#include "layer_files.h"
 #include "map_file.h"
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -130,8 +132,23 @@ namespace end_editor {
         // Adds the link from one waypoint to another, or removes it when it is there.
         bool toggleLink(std::int64_t from, std::int64_t to);
 
+        // A change of the map's own files (map.ini, map.str: its objects, map_layer.h), recorded in the
+        // same history as the object edits: one undo goes back through both in the order they were
+        // made. Inside a group it joins the group's step; `what` is what the step did ("" keeps the
+        // group's). Nothing is recorded when the files are the same.
+        void recordLayer(LayerFiles before, LayerFiles after, const std::string& what);
+
         bool undo();
         bool redo();
+        // The files the last undo or redo went back or forward to, nullptr when its step did not
+        // change them (or the last call was an edit). Valid until the next edit, undo or redo.
+        const LayerFiles* lastLayer() const {
+            return this->lastLayerFiles;
+        }
+        // What that step of the files did (recordLayer's `what`).
+        const std::string& lastLayerWhat() const {
+            return this->lastLayerLabel;
+        }
         std::size_t undoCount() const {
             return this->done.size();
         }
@@ -162,10 +179,15 @@ namespace end_editor {
             std::size_t index = 0;  // in entries
             Object before, after;
         };
+        struct LayerChange {
+            LayerFiles before, after;
+            std::string what;
+        };
         struct Edit {
             std::vector<Change> changes;
             bool links = false;
             std::vector<Link> linksBefore, linksAfter;
+            std::optional<LayerChange> layer;
         };
         // Starts a group for one edit call unless one is open; commits it when it ends.
         struct Step {
@@ -188,6 +210,7 @@ namespace end_editor {
         std::int64_t add(MapObject object);
         void setTransform(Object& object, float x, float y, float angle);
         void apply(const Edit& edit, bool forward);
+        void pointAtLayer(const Edit& edit, bool forward);
         void record(Edit edit);
 
         MapFile file;
@@ -206,5 +229,7 @@ namespace end_editor {
         std::vector<std::int64_t> changed;
         bool changedLinks = false;
         std::int64_t editRevision = 0;
+        const LayerFiles* lastLayerFiles = nullptr;
+        std::string lastLayerLabel;
     };
 }

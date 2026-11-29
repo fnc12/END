@@ -76,6 +76,15 @@ public sealed class ObjectsScreen : Grid
         Table.Columns.Add(new DataGridTextColumn { Header = "Layer", Binding = new Binding("LayerLabel"), SortMemberPath = "Layer", ElementStyle = layerStyle, Width = new DataGridLength(70) });
         foreach (var (header, path) in new[] { ("Name", "Name"), ("Name in game", "DisplayText"), ("Side", "Side"), ("Sorting", "EditorSorting"), ("Cost", "BuildCost"), ("Model", "Model") })
             Table.Columns.Add(new DataGridTextColumn { Header = header, Binding = new Binding(path), SortMemberPath = path, Width = header == "Name" ? new DataGridLength(2, DataGridLengthUnitType.Star) : new DataGridLength(1, DataGridLengthUnitType.Star) });
+        // Objects of the open map (copies, changed, its own) in purple, like Warcraft III's object editor.
+        var rowStyle = new Style(typeof(DataGridRow));
+        foreach (var value in new[] { "copy", "override", "map" })
+        {
+            var trigger = new DataTrigger { Binding = new Binding("Layer"), Value = value };
+            trigger.Setters.Add(new Setter(DataGridRow.ForegroundProperty, MapObjectPanel.Purple));
+            rowStyle.Triggers.Add(trigger);
+        }
+        Table.RowStyle = rowStyle;
         Table.SelectionChanged += (_, _) => ShowSelected();
         center.Children.Add(Table);
         Children.Add(center);
@@ -130,7 +139,8 @@ public sealed class ObjectsScreen : Grid
         var key = Selected is { } current
             ? $"{current}|{editor.CanEditMap}|{editor.Layer}|{string.Join(",", editor.Slots(current).Select(s => s ?? ""))}|" +
               string.Join(";", editor.LayerWeapons.Where(w => w.Object == current.Name)) + "|" +
-              string.Join(";", editor.LayerNotes.Where(n => n.Object == current.Name)) + "|" + editor.Armors.Count
+              string.Join(";", editor.LayerNotes.Where(n => n.Object == current.Name)) + "|" + editor.Armors.Count + "|" +
+              editor.MapEdit.UndoCount + "/" + editor.MapEdit.RedoCount
             : "";
         if (key == shownDetails && key.Length > 0) return;
         shownDetails = key;

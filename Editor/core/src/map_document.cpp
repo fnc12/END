@@ -370,6 +370,7 @@ namespace end_editor {
         }
         auto edit = std::move(this->open);
         this->open = Edit{};
+        this->lastLayerFiles = nullptr;
         for (auto& change: edit.changes) {
             change.after = this->entries[change.index];
         }
@@ -380,7 +381,10 @@ namespace end_editor {
             edit.linksAfter = this->waypointLinks;
             edit.links = edit.linksAfter != edit.linksBefore;
         }
-        if (edit.changes.empty() && !edit.links) {
+        if (edit.layer && edit.layer->before == edit.layer->after) {
+            edit.layer.reset();
+        }
+        if (edit.changes.empty() && !edit.links && !edit.layer) {
             return;
         }
         this->changed.clear();
@@ -677,6 +681,25 @@ namespace end_editor {
         return true;
     }
 
+    void MapDocument::recordLayer(LayerFiles before, LayerFiles after, const std::string& what) {
+        if (before == after) {
+            return;
+        }
+        Step step(*this);
+        if (!this->open.layer) {
+            this->open.layer = LayerChange{std::move(before), {}, what};
+        }
+        this->open.layer->after = std::move(after);
+        if (!what.empty()) {
+            this->open.layer->what = what;
+        }
+    }
+
+    void MapDocument::pointAtLayer(const Edit& edit, bool forward) {
+        this->lastLayerFiles = edit.layer ? (forward ? &edit.layer->after : &edit.layer->before) : nullptr;
+        this->lastLayerLabel = edit.layer ? edit.layer->what : std::string();
+    }
+
     void MapDocument::record(Edit edit) {
         if (this->done.size() < this->savedAt) {
             this->savedAtValid = false;  // the saved state can no longer be reached by redo
@@ -706,6 +729,7 @@ namespace end_editor {
         this->done.pop_back();
         this->apply(edit, false);
         this->undone.push_back(std::move(edit));
+        this->pointAtLayer(this->undone.back(), false);
         return true;
     }
 
@@ -717,6 +741,7 @@ namespace end_editor {
         this->undone.pop_back();
         this->apply(edit, true);
         this->done.push_back(std::move(edit));
+        this->pointAtLayer(this->done.back(), true);
         return true;
     }
 

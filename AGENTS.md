@@ -105,8 +105,8 @@ CLI, then the self-contained app in `build\editor-windows\`).
 UI checks drive the real window with real input and exit with the number of failed checks:
 `END Editor --ui-check <zh> <base> <map> <template> <save name> <game app> <out.txt>` (macOS, also
 `--ui-check-mapobjects` for the map objects flow,
-`--perf`, `--snapshot`, `--map-snapshot`, `--gif`), and `END Editor.exe --ui-check ...` on
-Windows. Run them on a machine or VM nobody is using, never on someone's working desktop.
+`--perf`, `--snapshot`, `--map-snapshot`, `--gif`), and `END Editor.exe --ui-check ...` (also
+`--ui-check-mapobjects`, with screenshots) on Windows. Run them on a machine or VM nobody is using, never on someone's working desktop.
 `Editor/README.md` has the full option list and a **Test coverage** table: every user-facing
 feature and what checks it. Update that table when you add a feature.
 

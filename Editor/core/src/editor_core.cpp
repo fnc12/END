@@ -1160,6 +1160,9 @@ namespace end_editor {
                 this->writeMapObject(id);
             }
             this->writeMapLinks();
+            if (this->document->lastLayer()) {
+                this->restoreLayer(std::holds_alternative<commands::Undo>(edit));
+            }
             this->updateMapEditState(this->editor.state().note);
         }
         this->publishEditor();

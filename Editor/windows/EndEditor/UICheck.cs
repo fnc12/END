@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Interop;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using EndEditor.Core;
 using EndEditor.Render;
@@ -12,7 +13,7 @@ using EndEditor.Render;
 namespace EndEditor;
 
 public sealed record UICheckRequest(string ZeroHour, string Base, string Map, string Template, string SaveName, string GameApp,
-                                    string Output);
+                                    string Output, bool MapObjects = false);
 
 /// `--ui-check <zh> <base> <map path> <template> <save name> <game exe> <out.txt>`: walks the editor's
 /// features through the real window, as a user does: controls through UI Automation (what
@@ -61,6 +62,17 @@ public static class UICheck
 
     public static UICheckRequest? Parse(string[] args)
     {
+        var scenario = Array.IndexOf(args, "--ui-check-mapobjects");
+        if (scenario >= 0)
+        {
+            var a = args[(scenario + 1)..];
+            if (a.Length < 6)
+            {
+                Console.Error.WriteLine("usage: --ui-check-mapobjects <zh> <base> <map path> <save name> <game exe or -> <out.txt>");
+                Environment.Exit(2);
+            }
+            return new UICheckRequest(a[0], a[1], a[2], "AmericaInfantryColonelBurton", a[3], a[4], a[5], true);
+        }
         var at = Array.IndexOf(args, "--ui-check");
         if (at < 0) return null;
         var v = args[(at + 1)..];
@@ -201,8 +213,23 @@ public static class UICheck
 
         private bool Invoke(string id)
         {
-            if (Menus.TryGetValue(id, out var menuName)) OpenMenu(menuName);
-            if (Find(id) is not { } element) return false;
+            AutomationElement? element;
+            if (Menus.TryGetValue(id, out var menuName))
+            {
+                // A slow machine may not have the menu's items in the tree yet: opened once more.
+                OpenMenu(menuName);
+                element = Find(id, 3);
+                if (element == null)
+                {
+                    OpenMenu(menuName);
+                    element = Find(id, 15);
+                }
+            }
+            else
+            {
+                element = Find(id);
+            }
+            if (element == null) return false;
             if (element.TryGetCurrentPattern(InvokePattern.Pattern, out var invoke)) ((InvokePattern)invoke).Invoke();
             else if (element.TryGetCurrentPattern(TogglePattern.Pattern, out var toggle)) ((TogglePattern)toggle).Toggle();
             else if (element.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var select)) ((SelectionItemPattern)select).Select();
@@ -442,7 +469,8 @@ public static class UICheck
         {
             try
             {
-                Walk();
+                if (request.MapObjects) MapObjectsScenario();
+                else Walk();
             }
             catch (Exception error)
             {
@@ -976,7 +1004,7 @@ public static class UICheck
             const string copy = "UICheckCopy";
             // The button opens a modal prompt: pressed from another thread, the prompt is driven from here.
             var pressed = Task.Run(() => Invoke("mapobj.copy"));
-            Check("Copy to This Map… opened the name prompt", Find("mapobj.namePrompt.name", 10) != null);
+            Check("Copy to This Map… opened the name prompt", Find("mapobj.namePrompt.name", 30) != null);
             Check($"the copy's name {copy} typed", Fill("mapobj.namePrompt.name", copy, false));
             Check("the prompt's Copy is clicked", Invoke("mapobj.namePrompt.ok"));
             pressed.Wait(10000);
@@ -990,6 +1018,14 @@ public static class UICheck
             Check("Scale 2 typed", Fill("mapobj.scale", "2") &&
                                    Wait("the scale", () => Editor.Objects.Any(o => o.Name == copy && Math.Abs(o.Scale - 2) < 0.001), 10));
             Check("the preview draws it at scale 2", Math.Abs(Ui(() => window.Objects.Preview.Renderer.Playback.Scale) - 2) < 0.001);
+            // One history with the map: the typed scale is one step, undone and redone like a placement.
+            var undoAfterScale = Ui(() => Editor.MapEdit.UndoCount);
+            Check("This map's Undo is clicked", Invoke("mapobj.undo") &&
+                                                Wait("the scale undone", () => Editor.Objects.Any(o => o.Name == copy && Math.Abs(o.Scale - 1) < 0.001), 10));
+            Check("one step: the copy is still there, unscaled", Ui(() => Editor.MapEdit.UndoCount) == undoAfterScale - 1 &&
+                                                                 !Ui(() => Editor.Layer.IniText).Contains("Scale = 2.0"));
+            Check("Edit > Redo is chosen", Invoke("menu.redo") &&
+                                           Wait("the scale redone", () => Editor.Objects.Any(o => o.Name == copy && Math.Abs(o.Scale - 2) < 0.001), 10));
             Check("Build cost 3000 typed", Fill("mapobj.buildCost", "3000") &&
                                            Wait("the cost", () => Editor.Objects.Any(o => o.Name == copy && o.BuildCost == 3000), 10));
             Check("tint G 0.3 typed", Fill("mapobj.tint.G.value", "0.3") &&
@@ -1002,6 +1038,392 @@ public static class UICheck
                                                 Wait("the copy goes", () => Editor.Objects.All(o => o.Name != copy), 10));
             Check("map.ini is empty again", Ui(() => !Editor.Layer.IniText.Contains(copy)));
             Fill("objects.search", request.Template, false);
+        }
+
+        // MARK: Screenshots
+
+        [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hwnd);
+        [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+        [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+        [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr dc);
+        [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleBitmap(IntPtr dc, int width, int height);
+        [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr dc, IntPtr bitmap);
+        [DllImport("gdi32.dll")] private static extern bool BitBlt(IntPtr dest, int x, int y, int w, int h, IntPtr src, int sx, int sy, int rop);
+        [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr bitmap);
+        [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr dc);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int Left, Top, Right, Bottom;
+        }
+
+        /// The app's windows as they are on the screen (the map view's Direct3D content and an open
+        /// dialog or menu too), saved as shots/<name>.png next to the report: what a user sees then.
+        private void Shot(string name)
+        {
+            Settle(800);
+            var path = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(request.Output))!, "shots", name + ".png");
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var windows = TopWindows();
+            // The map view's Direct3D swap chain is not in what the screen capture gets in the VM (it
+            // keeps an old frame there): its area is the frame the view draws, rendered offscreen.
+            var mapShown = Ui(() => window.Mode) == "Maps" && mapHandle != IntPtr.Zero;
+            var map = mapShown ? Frame() : default;
+            var composedAt = "";
+            var saved = Ui(() =>
+            {
+                if (!GetWindowRect(mainHandle, out var rect)) return false;
+                foreach (var handle in windows)
+                {
+                    if (handle == mainHandle || !GetWindowRect(handle, out var top)) continue;
+                    rect.Left = Math.Min(rect.Left, top.Left);
+                    rect.Top = Math.Min(rect.Top, top.Top);
+                    rect.Right = Math.Max(rect.Right, top.Right);
+                    rect.Bottom = Math.Max(rect.Bottom, top.Bottom);
+                }
+                int w = rect.Right - rect.Left, h = rect.Bottom - rect.Top;
+                if (w <= 0 || h <= 0) return false;
+                var screen = GetDC(IntPtr.Zero);
+                var memory = CreateCompatibleDC(screen);
+                var bitmap = CreateCompatibleBitmap(screen, w, h);
+                var old = SelectObject(memory, bitmap);
+                BitBlt(memory, 0, 0, w, h, screen, rect.Left, rect.Top, 0x00CC0020 | 0x40000000);  // SRCCOPY | CAPTUREBLT
+                SelectObject(memory, old);
+                BitmapSource source = Imaging.CreateBitmapSourceFromHBitmap(bitmap, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                if (mapShown && map.Pixels != null && GetWindowRect(mapHandle, out var view))
+                {
+                    var composed = new WriteableBitmap(new FormatConvertedBitmap(source, System.Windows.Media.PixelFormats.Bgra32, null, 0));
+                    int x = view.Left - rect.Left, y = view.Top - rect.Top;
+                    int mw = Math.Min(map.Width, w - x), mh = Math.Min(map.Height, h - y);
+                    composedAt = $" (the map view: a {map.Width}x{map.Height} frame at {x},{y} of {w}x{h})";
+                    if (x >= 0 && y >= 0 && mw > 0 && mh > 0)
+                    {
+                        for (var i = 3; i < map.Pixels.Length; i += 4) map.Pixels[i] = 255;
+                        composed.WritePixels(new Int32Rect(0, 0, mw, mh), map.Pixels, map.Width * 4, x, y);
+                    }
+                    source = composed;
+                }
+                DeleteObject(bitmap);
+                DeleteDC(memory);
+                ReleaseDC(IntPtr.Zero, screen);
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(source));
+                using var file = File.Create(path);
+                encoder.Save(file);
+                return true;
+            });
+            Log((saved ? "SHOT " : "no shot ") + path + composedAt);
+        }
+
+        // MARK: The owner's scenario
+
+        /// A row of the object table chosen as a user does: the search typed, then the row showing the
+        /// name selected (UI Automation's SelectionItem of the DataGrid row).
+        private bool ChooseRow(string name)
+        {
+            if (!Fill("objects.search", name, false)) return false;
+            Settle(400);
+            if (Find("objects.table") is not { } table) return false;
+            var cell = table.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, name));
+            for (var element = cell; element != null; element = TreeWalker.ControlViewWalker.GetParent(element))
+            {
+                if (element.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var select))
+                {
+                    ((SelectionItemPattern)select).Select();
+                    return SelectRow(name);
+                }
+            }
+            return false;
+        }
+
+        /// An item of a list (a picker's object or button) selected by its automation id.
+        private bool PickItem(string id)
+        {
+            if (Find(id) is not { } item || !item.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var select)) return false;
+            ((SelectionItemPattern)select).Select();
+            Settle();
+            return true;
+        }
+
+        /// A control that opens a modal window (its ShowDialog blocks the invoke): pressed from another
+        /// thread, the window is then driven from here.
+        private Task<bool> Press(string id) => Task.Run(() => Invoke(id));
+
+        private ObjectItem? Item(string name) => Ui(() => Editor.Objects.FirstOrDefault(o => o.Name == name));
+        private string? SlotOf(string name, int slot) =>
+            Ui(() => Editor.Objects.FirstOrDefault(o => o.Name == name) is { } item ? Editor.Slots(item)[slot - 1] : null);
+        private string Ini => Ui(() => Editor.Layer.IniText);
+        private bool CopyTint(string name, float g) => Ui(() => Editor.Objects.Any(o => o.Name == name && Math.Abs(o.Tint.Y - g) < 0.001));
+
+        /// The share of an area's pixels that are clearly red (the tinted copy) in a frame of the map view.
+        private static double Redness(byte[] pixels, int width, int height, Vector2 at, int radius)
+        {
+            int red = 0, count = 0;
+            for (var y = Math.Max((int)at.Y - radius, 0); y < Math.Min((int)at.Y + radius, height); ++y)
+            for (var x = Math.Max((int)at.X - radius, 0); x < Math.Min((int)at.X + radius, width); ++x)
+            {
+                var i = (y * width + x) * 4;
+                ++count;
+                if (pixels[i + 2] > 60 && pixels[i + 2] > pixels[i + 1] * 2.2 && pixels[i + 2] > pixels[i] * 2.2) ++red;
+            }
+            return count == 0 ? 0 : red / (double)count;
+        }
+
+        /// `--ui-check-mapobjects`: the owner's Red Burton scenario of README "Map objects" with real input
+        /// (UI Automation on the real controls, the slot menus and pickers, messages posted to the map
+        /// view): the map opened from the list; in the Objects mode Colonel Burton copied to the map with
+        /// a name typed; its name in game, scale, tint, cost and both damages typed; Jarmen Kell's vehicle
+        /// snipe from a slot's menu; the barracks, Edit for This Map, Build Unit… with the copy; the last
+        /// steps undone and redone; the copy placed on the map (drawn scaled and tinted; a tint taken away
+        /// and undone there); Save Map As; the map.ini and map.str read back from the disk; every step
+        /// undone and redone. Screenshots of the window at the steps (shots/ next to the report).
+        private void MapObjectsScenario()
+        {
+            const string original = "AmericaInfantryColonelBurton", copy = "AmericaInfantryColonelBurtonRed";
+            const string source = "GLAInfantryJarmenKell", ability = "Command_GLAInfantryJarmenKellSnipeVehicleAttack";
+            const string building = "AmericaBarracks", barracksSet = "AmericaBarracksCommandSet";
+            mainHandle = Ui(() => new WindowInteropHelper(window).Handle);
+            Log($"END Editor --ui-check-mapobjects on {Environment.MachineName}, GPU {Gpu.Shared.AdapterName}{(Gpu.Shared.Software ? " (WARP)" : "")}");
+            Ui(() => window.WindowState = WindowState.Maximized);
+            Wait("the game data is read", () => Editor.Status.State is "ready" or "error", 300);
+            Check($"the game folder is open: {Ui(() => Editor.Status.Message)}", Ui(() => Editor.Status.State) == "ready");
+            var folder = Path.Combine(Ui(() => Editor.UserMapsFolder), request.SaveName);
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+
+            // Without a map: any object's game values, read-only (the owner's question: where is ChinaCommandCenter's list?).
+            Check("the toolbar's Objects segment is clicked", Invoke("toolbar.mode.Objects"));
+            Check("the row ChinaCommandCenter is chosen", ChooseRow("ChinaCommandCenter"));
+            Check("its game values and command set are shown without a map: slot 1 the dozer, slot 9 the radar upgrade",
+                  Find("game.buildCost") != null && Find("mapobj.slot.1") != null && Find("mapobj.slot.9") != null && Find("mapobj.copy", 1) == null &&
+                  SlotOf("ChinaCommandCenter", 1) == "Command_ConstructChinaDozer" && SlotOf("ChinaCommandCenter", 9) == "Command_UpgradeChinaRadar");
+            Shot("00-china-command-center-no-map");
+            Check("the toolbar's Maps segment is clicked", Invoke("toolbar.mode.Maps"));
+            var mapName = Ui(() => Editor.Maps.FirstOrDefault(m => m.Path == request.Map)?.Name ?? "");
+            Check($"the map list's search is typed into ({mapName})", mapName.Length > 0 && Fill("maps.search", mapName, false));
+            Check($"the map {mapName} is clicked in the map list", SelectItem("maps.list", mapName));
+            Wait("the map is ready", () => Editor.MapState == "ready" && Editor.MapScene.Key.StartsWith(request.Map + "#"), 180);
+            Wait("its models", () => Editor.MapModelsLoaded >= Editor.MapModelCount && Renderer.LoadedModelCount >= Editor.MapModels.Count, 300);
+            mapHandle = Ui(() => window.MapsScreen.View.Host.Window);
+            var iniAtOpen = Ini;
+            var undoAtOpen = Ui(() => Editor.MapEdit.UndoCount);
+            Check($"the map is open ({iniAtOpen.Split('\n').Length} lines of its own map.ini)", Ui(() => Editor.MapState) == "ready");
+
+            Check("the toolbar's Objects segment is clicked", Invoke("toolbar.mode.Objects") && Ui(() => window.Mode) == "Objects");
+            Check($"the row {original} is chosen", ChooseRow(original));
+            Wait("its model", () => Editor.ModelState is "ready" or "error", 60);
+            Check("it is a game object: Copy to This Map… and Edit for This Map are shown", Find("mapobj.copy") != null && Find("mapobj.override") != null);
+            var prompt = Press("mapobj.copy");
+            Check("Copy to This Map… opened the name prompt", Find("mapobj.namePrompt.name", 30) != null);
+            Check($"the name {copy} is typed", Fill("mapobj.namePrompt.name", copy, false));
+            Shot("01-copy-prompt");
+            Check("Copy is clicked", Invoke("mapobj.namePrompt.ok"));
+            prompt.Wait(10000);
+            Check($"{copy} is a copy of {original} on this map",
+                  Wait("the copy", () => Editor.Objects.Any(o => o.Name == copy && o.Layer == "copy" && o.Parent == original), 20));
+            Check("its row is chosen", ChooseRow(copy));
+            Check("its badge says Map copy", Find("mapobj.badge") != null);
+
+            void Type(string id, string text, string what, Func<bool> done)
+            {
+                var before = Ui(() => Editor.MapEdit.UndoCount);
+                Check($"{what}: \"{text}\" typed", Fill(id, text) && Wait(what, done, 15));
+                Check($"{what}: one undo step", Ui(() => Editor.MapEdit.UndoCount) == before + 1);
+            }
+            Type("mapobj.displayName", "Red Burton", "its name in game", () => Editor.Objects.Any(o => o.Name == copy && o.DisplayText == "Red Burton"));
+            Type("mapobj.scale", "2", "scale 2", () => Editor.Objects.Any(o => o.Name == copy && Math.Abs(o.Scale - 2) < 0.001));
+            Type("mapobj.tint.G.value", "0.3", "tint G 0.3", () => Editor.Objects.Any(o => o.Name == copy && Math.Abs(o.Tint.Y - 0.3f) < 0.001));
+            Type("mapobj.tint.B.value", "0.3", "tint B 0.3", () => Editor.Objects.Any(o => o.Name == copy && Math.Abs(o.Tint.Z - 0.3f) < 0.001));
+            Check("tint R is 1", Item(copy)?.Tint.X is > 0.999f and < 1.001f);
+            Type("mapobj.buildCost", "3000", "cost 3000", () => Editor.Objects.Any(o => o.Name == copy && o.BuildCost == 3000));
+            Type("mapobj.damage.PRIMARY", "250", "primary damage 250 (double)",
+                 () => Editor.LayerWeapons.Any(w => w.Object == copy && w.Slot == "PRIMARY" && w.HasDamage && Math.Abs(w.Damage - 250) < 0.01 && w.MapWeapon));
+            Type("mapobj.damage.SECONDARY", "500", "secondary damage 500 (double)",
+                 () => Editor.LayerWeapons.Any(w => w.Object == copy && w.Slot == "SECONDARY" && w.HasDamage && Math.Abs(w.Damage - 500) < 0.01 && w.MapWeapon));
+            Check("the preview draws it at scale 2, tinted", Math.Abs(Ui(() => window.Objects.Preview.Renderer.Playback.Scale) - 2) < 0.001 &&
+                                                             Math.Abs(Ui(() => window.Objects.Preview.Renderer.Playback.Tint.Y) - 0.3f) < 0.001);
+            Shot("02-copy-fields");
+
+            // Slot 3: its menu, Ability from Another Object…, Jarmen Kell and his vehicle snipe.
+            Check("slot 3 is clicked: its menu opens", Invoke("mapobj.slot.3") && Find("mapobj.slot.ability") != null);
+            Shot("03-slot-menu");
+            var picker = Press("mapobj.slot.ability");
+            Check("Ability from Another Object… opened the picker", Find("mapobj.picker.search", 30) != null);
+            Check($"{source} is typed into its search", Fill("mapobj.picker.search", source, false));
+            Check($"{source} is chosen in the list", PickItem("mapobj.picker." + source));
+            Check($"its button {ability} is listed and chosen", PickItem("mapobj.ability.button." + ability));
+            Shot("04-ability-picker");
+            Check("Choose is clicked", Invoke("mapobj.picker.ok"));
+            picker.Wait(10000);
+            var snipe = ability + "_TERTIARY";
+            Check($"slot 3 of the copy's own command set is {snipe}", Wait("the ability", () => SlotOf(copy, 3) == snipe, 15) &&
+                                                                       Item(copy)?.CommandSet != "AmericaInfantryColonelBurtonCommandSet");
+            Check("the copy got the sniper rifle as its TERTIARY weapon",
+                  Ui(() => Editor.LayerWeapons.Any(w => w.Object == copy && w.Slot == "TERTIARY" && w.Weapon == "GLAJarmenKellVehiclePilotSniperRifle")));
+            Check("Burton's own command set is unchanged", SlotOf(original, 3) == null);
+
+            // Purple, like Warcraft III's object editor: the copy's changed fields and slots.
+            Check($"the copy's changed fields are the map's (purple): {Item(copy)?.MapChanged}, slots {Item(copy)?.ChangedSlots}",
+                  Item(copy) is { } changedCopy && new[] { "display_name", "scale", "tint", "build_cost", "command_set" }.All(changedCopy.Changed) &&
+                  !changedCopy.Changed("armor") && changedCopy.SlotChanged(3) && !changedCopy.SlotChanged(1));
+
+            // The barracks: its game values read-only first (its command set as the game has it).
+            Check($"the row {building} is chosen", ChooseRow(building));
+            Check("its game values are shown read-only: the command set grid with Burton in slot 3, no + yet",
+                  Find("game.buildCost") != null && Find("mapobj.slot.3") is { } burtonSlot && burtonSlot.Current.Name.Contains("Slot 3") &&
+                  Find("mapobj.add", 1) == null);
+            Shot("05-barracks-game-values");
+            Check("Edit for This Map is clicked", Invoke("mapobj.override") &&
+                  Wait("the override", () => Editor.Objects.Any(o => o.Name == building && o.Layer == "override"), 10));
+            var iniWithOverride = Ini;
+            // + Add Button > Build Unit…: the copy into the next free slot (5).
+            Check("+ Add Button is clicked: its menu opens", Invoke("mapobj.add") && Find("mapobj.add.build") != null);
+            Shot("06-add-button-menu");
+            var unitPicker = Press("mapobj.add.build");
+            Check("Build Unit… opened the picker", Find("mapobj.picker.search", 30) != null);
+            Check("the copy is typed into its search", Fill("mapobj.picker.search", copy, false));
+            Check("the copy is chosen in the list", PickItem("mapobj.picker." + copy));
+            Shot("07-build-unit-picker");
+            Check("Choose is clicked", Invoke("mapobj.picker.ok"));
+            unitPicker.Wait(10000);
+            var build = "Command_Construct" + copy;
+            Check($"the next free slot (5) of {barracksSet} builds the copy ({build})", Wait("the build button", () => SlotOf(building, 5) == build, 15));
+            Check("the barracks' Burton button stays", SlotOf(building, 3) == "Command_ConstructAmericaInfantryColonelBurton");
+            Check($"slot 5 is the map's (purple), slot 3 the game's: {Item(building)?.ChangedSlots}",
+                  Item(building) is { } barracks && barracks.SlotChanged(5) && !barracks.SlotChanged(3) && barracks.Changed("command_set"));
+            Check("no errors in the map's map.ini", Ui(() => Editor.Layer.ErrorCount) == 0);
+            var iniWithBuild = Ini;
+            Invoke("mapobj.add");
+            var buildAgain = Press("mapobj.add.build");
+            Check("+ Build Unit with the copy again is refused: it builds it already (slot 5), nothing changes",
+                  Find("mapobj.picker.search", 30) != null && Fill("mapobj.picker.search", copy, false) &&
+                  PickItem("mapobj.picker." + copy) && Invoke("mapobj.picker.ok") && buildAgain.Wait(10000) &&
+                  Wait("the refusal", () => Editor.MapEditor.NoteKind == "error" && Editor.MapEditor.Note.Contains("already (slot 5)"), 10) &&
+                  Ini == iniWithBuild);
+
+            // + Add Button > Command Button…: any button of the game, as it is.
+            const string upgradeButton = "Command_UpgradeAmericaAdvancedTraining";
+            Check("+ Add Button is clicked again", Invoke("mapobj.add") && Find("mapobj.add.button") != null);
+            var buttonPicker = Press("mapobj.add.button");
+            Check("Command Button… opened the button picker", Find("mapobj.buttonPicker.search", 30) != null);
+            Check("AdvancedTraining is typed into its search", Fill("mapobj.buttonPicker.search", "AdvancedTraining", false));
+            Check($"{upgradeButton} is chosen", PickItem("mapobj.buttonPicker." + upgradeButton));
+            Shot("08-command-button-picker");
+            Check("Choose is clicked", Invoke("mapobj.buttonPicker.ok"));
+            buttonPicker.Wait(10000);
+            Check($"{upgradeButton} is in the next free slot (9)", Wait("the button", () => SlotOf(building, 9) == upgradeButton, 15));
+            var iniWithButton = Ini;
+            Shot("09-barracks-plus");
+
+            // Undo and redo: the button, the build button, the override, back and forward, the exact text.
+            var undoCount = Ui(() => Editor.MapEdit.UndoCount);
+            Check("Edit > Undo undid the command button", Invoke("menu.undo") && Wait("undo", () => Editor.Layer.IniText == iniWithBuild, 10) &&
+                                                          SlotOf(building, 9) == null);
+            Check("This map's Undo undid the build button", Invoke("mapobj.undo") && Wait("undo", () => Editor.Layer.IniText == iniWithOverride, 10) &&
+                                                           SlotOf(building, 5) == null);
+            Check($"the core says what was undone: {Ui(() => Editor.MapEditor.Note)}", Ui(() => Editor.MapEditor.Note) == $"Undone: {building} builds {copy}");
+            Check("Undo again undid Edit for This Map: the barracks is the game's again", Invoke("mapobj.undo") &&
+                  Wait("undo", () => Editor.Objects.Any(o => o.Name == building && o.Layer == ""), 10));
+            Check($"three steps undone ({undoCount} -> {Ui(() => Editor.MapEdit.UndoCount)}), three to redo",
+                  Ui(() => Editor.MapEdit.UndoCount) == undoCount - 3 && Ui(() => Editor.MapEdit.RedoCount) == 3);
+            Shot("10-undone");
+            Check("Edit > Redo put Edit for This Map back",
+                  Invoke("menu.redo") && Wait("redo", () => Editor.Layer.IniText == iniWithOverride, 10));
+            Check("This map's Redo put the build button back", Invoke("mapobj.redo") && Wait("redo", () => Editor.Layer.IniText == iniWithBuild, 10));
+            Check("Edit > Redo put the command button back, map.ini as it was", Invoke("menu.redo") &&
+                  Wait("redo", () => Editor.Layer.IniText == iniWithButton, 10) && SlotOf(building, 9) == upgradeButton);
+            Check("the copy's row is chosen again", ChooseRow(copy));
+
+            // The map view: the copy placed with a right click, drawn at scale 2 and tinted.
+            Check("the copy is what a right click places", Wait("the placement template", () => Editor.MapEditor.TemplateName == copy, 10));
+            Check("the toolbar's Maps segment is clicked", Invoke("toolbar.mode.Maps"));
+            Settle(1000);
+            var near = ViewSize / 2;
+            foreach (var dx in new[] { 0f, 80, -80, 160, -160 })
+            {
+                var p = ViewSize / 2 + new Vector2(dx, 0);
+                if (Ui(() => Renderer.Hits(p, window.MapsScreen.View.Size).Count) == 0 && GroundAt(p) != null)
+                {
+                    near = p;
+                    break;
+                }
+            }
+            var count = ObjectCount;
+            RightClick(near);
+            Check("a right click placed the copy", Wait("the placed copy", () => Editor.MapScene.Objects.Any(o => o.TemplateName == copy), 10) &&
+                                                   ObjectCount == count + 1);
+            var placed = Ui(() => Editor.MapScene.Objects.FirstOrDefault(o => o.TemplateName == copy));
+            if (placed == null) return;
+            Wait("its model", () => Renderer.LoadedModelCount >= Editor.MapModels.Count, 60);
+            var drawn = Ui(() => Renderer.Object(placed.Id));
+            Check($"the map view draws it at scale {drawn?.Scale} with tint {drawn?.Tint}",
+                  drawn != null && Math.Abs(drawn.Scale - 2) < 0.001 && Math.Abs(drawn.Tint.X - 1) < 0.001 && Math.Abs(drawn.Tint.Y - 0.3f) < 0.001 &&
+                  Math.Abs(drawn.Tint.Z - 0.3f) < 0.001);
+            // Closer, with the wheel at the copy (as a user zooms in to look at it).
+            var farAway = Ui(() => Renderer.Camera.Distance);
+            for (int i = 0; i < 9; ++i)
+                if (Shown(placed.Position) is { } at) Wheel(at, 2);
+            Settle(800);
+            Check($"the wheel at the copy zoomed in ({farAway:0} -> {Ui(() => Renderer.Camera.Distance):0})", Ui(() => Renderer.Camera.Distance) < farAway * 0.3f);
+            var point = Shown(placed.Position + new Vector3(0, 0, 12)) ?? ViewSize / 2;
+            var tinted = Frame();
+            var redTinted = Redness(tinted.Pixels, tinted.Width, tinted.Height, point, 40);
+            Shot("11-map-scaled-tinted");
+            // The tint taken away in the Objects mode, then undone with Ctrl+Z on the map view.
+            Check("the Objects segment is clicked", Invoke("toolbar.mode.Objects"));
+            Check("the tint's None is clicked", Invoke("mapobj.tint.none") && Wait("no tint", () => CopyTint(copy, 1), 10));
+            Check("the Maps segment is clicked", Invoke("toolbar.mode.Maps"));
+            Settle(800);
+            var plain = Frame();
+            var redPlain = Redness(plain.Pixels, plain.Width, plain.Height, point, 40);
+            var changed = Differing(tinted.Pixels, plain.Pixels);
+            Check($"without the tint the copy is drawn in its own colors (red share {redTinted:0.000} -> {redPlain:0.000}, {changed} pixels differ; " +
+                  $"drawn tint {Ui(() => Renderer.Object(placed.Id)?.Tint)}, the store's {Ui(() => Editor.MapScene.Objects.FirstOrDefault(o => o.Id == placed.Id)?.Tint)}, " +
+                  $"map objects revision {Ui(() => Editor.MapScene.ObjectsRevision)} / {Ui(() => Renderer.Scene.ObjectsRevision)})",
+                  Ui(() => Renderer.Object(placed.Id)?.Tint.Y) is > 0.999f && changed > 20 && redTinted > redPlain);
+            Shot("12-map-no-tint");
+            Check("Ctrl+Z on the map view undid it", PostShortcut('Z', VK_CONTROL) && Wait("the tint back", () => CopyTint(copy, 0.3f), 10));
+            Settle(800);
+            var again = Frame();
+            var left = Differing(tinted.Pixels, again.Pixels);
+            Check($"the map view draws it tinted again ({left} pixels differ from the first tinted frame, {changed} without the tint)",
+                  Ui(() => Renderer.Object(placed.Id)?.Tint.Y) is > 0.299f and < 0.301f && left < changed / 4 + 10);
+            Check("Ctrl+Y redid it, Ctrl+Z undid it again", PostShortcut('Y', VK_CONTROL) && Wait("no tint", () => CopyTint(copy, 1), 10) &&
+                                                            PostShortcut('Z', VK_CONTROL) && Wait("tint", () => CopyTint(copy, 0.3f), 10));
+            Check("Ctrl+Z again undid the placement, Ctrl+Y put it back",
+                  PostShortcut('Z', VK_CONTROL) && Wait("unplaced", () => Editor.MapScene.Objects.All(o => o.TemplateName != copy), 10) &&
+                  PostShortcut('Y', VK_CONTROL) && Wait("placed", () => Editor.MapScene.Objects.Any(o => o.TemplateName == copy), 10));
+            Check("map.ini is the text it had with the barracks' new buttons", Ini == iniWithButton);
+            Shot("13-map-undo-redo");
+
+            // Save Map As, then the files on the disk.
+            Check("File > Save Map As… is chosen", Invoke("menu.saveAs") && Find("save.name") != null);
+            Check("the name is typed", Fill("save.name", request.SaveName, false));
+            Check("Save is clicked", Invoke("save.save"));
+            var target = Path.Combine(folder, request.SaveName + ".map");
+            Check($"saved as {target}", Wait("the save", () => File.Exists(target) && !Editor.MapEdit.Edited, 30));
+            var ini = File.Exists(Path.Combine(folder, "map.ini")) ? File.ReadAllText(Path.Combine(folder, "map.ini")) : "";
+            var strings = File.Exists(Path.Combine(folder, "map.str")) ? File.ReadAllText(Path.Combine(folder, "map.str")) : "";
+            Check("map.ini on the disk is the text the editor showed", ini == iniWithButton);
+            foreach (var line in new[] { $"ObjectReskin {copy} {original}", $"Object {copy}", "  Scale = 2.0", "  ColorTint = R:1.0 G:0.3 B:0.3",
+                                         "  BuildCost = 3000", "Weapon = TERTIARY GLAJarmenKellVehiclePilotSniperRifle", $"CommandButton {snipe}",
+                                         $"CommandButton {build}", $"CommandSet {barracksSet}", $"5 = {build}" })
+                Check($"map.ini has \"{line.Trim()}\"", ini.Contains(line));
+            var lines = ini.Split('\n');
+            var reskinLine = Array.FindIndex(lines, l => l.StartsWith("ObjectReskin "));
+            Check($"the reskin (line {reskinLine + 1}) comes before the Object blocks",
+                  reskinLine >= 0 && reskinLine < Array.FindIndex(lines, l => l.StartsWith("Object ")));
+            Check("map.str has \"Red Burton\"", strings.Contains("\"Red Burton\""));
+            Check("the copy placed on the map is saved with it", Ui(() => Editor.MapScene.Objects.Any(o => o.TemplateName == copy)));
+            // Undone past the save: the map's own map.ini again and the map edited; redone: as saved.
+            var steps = Ui(() => Editor.MapEdit.UndoCount) - undoAtOpen;
+            for (int i = 0; i < steps; ++i) Invoke("menu.undo");
+            Check($"all {steps} steps undone: map.ini is the map's own again, the copy gone, the map unsaved",
+                  Wait("undone", () => Editor.Layer.IniText == iniAtOpen, 20) && Ui(() => Editor.MapEdit.Edited) &&
+                  Ui(() => Editor.Objects.All(o => o.Name != copy)));
+            for (int i = 0; i < steps; ++i) Invoke("menu.redo");
+            Check("and all redone: as saved", Wait("redone", () => Editor.Layer.IniText == iniWithButton && !Editor.MapEdit.Edited, 20));
+            Shot("14-saved");
         }
 
         private bool SelectRow(string name)

@@ -3,6 +3,7 @@
 #include "game_catalog.h"
 #include "ini_objects.h"
 #include "ini_text.h"
+#include "layer_files.h"
 #include "map_strings.h"
 
 #include <array>
@@ -89,13 +90,19 @@ namespace end_editor {
         // What to write next to the map: none when the layer has nothing (and the map had no file).
         std::optional<std::string> iniText() const;
         std::optional<std::string> stringsText() const;
-        // Edited since it was loaded or saved.
+        // The files differ from what was loaded or saved.
         bool edited() const {
-            return this->changed;
+            return this->files != this->saved;
         }
         void markSaved() {
-            this->changed = false;
+            this->saved = this->files;
         }
+        // The files as they are now, and back to such a state (an undo or redo of the map's history:
+        // map_document.h). A restored state renders exactly the text it had.
+        const LayerFiles& state() const {
+            return this->files;
+        }
+        void restore(const LayerFiles& files);
         bool empty() const;
 
         // The objects of this map, in map.ini order (overridden command sets last).
@@ -118,6 +125,8 @@ namespace end_editor {
         }
         // A button as it is on this map (the map's, else the game's), nullptr when none.
         const ButtonInfo* button(std::string_view name) const;
+        // A weapon as it is on this map (the map's, else the game's), nullptr when none.
+        const WeaponInfo* weapon(std::string_view name) const;
         // A command set as it is on this map, nullptr when none.
         const CommandSetInfo* commandSet(std::string_view name) const;
         // The text of a label on this map (map.str, else the game's string table), nullptr.
@@ -148,6 +157,11 @@ namespace end_editor {
         // The unit's build button (made from its original's for a copy) into a building's command
         // set. Slot 0: the first free one.
         std::string addBuildButton(const std::string& building, const std::string& unit, int slot);
+        // The command set's "+" (slots 1-12 first: buildings keep 13 and 14 for the rally point and
+        // Sell). train: the unit's build button; addButton: any command button as it is. Refused
+        // when the set has it already or has no free slot.
+        std::string train(const std::string& building, const std::string& unit);
+        std::string addButton(const std::string& name, const std::string& button);
 
         // The template name a copy may get: letters, digits and '_', not taken.
         std::string checkNewName(const std::string& name) const;
@@ -177,15 +191,15 @@ namespace end_editor {
         std::string setSlots(const std::string& name, const std::array<std::string, commandSetSlots>& slots);
         void collectGarbage();
         int firstFreeSlot(const std::array<std::string, commandSetSlots>& slots, int last) const;
+        // The slots of an object's command set, and "" or why "+" cannot add a button to it.
+        std::string checkFreeSlot(const std::string& name, std::array<std::string, commandSetSlots>& slots) const;
         bool isGameObject(std::string_view name) const;
         const ObjectInfo* anyObject(std::string_view name) const;
         std::string done();
 
         Game game;
-        ini::Document ini;
-        MapStrings strings;
+        LayerFiles files, saved;  // now, and as loaded or saved
         bool hadIni = false, hadStrings = false;
-        bool changed = false;
 
         // Worked out by refresh().
         std::vector<LayerObject> layerObjects;

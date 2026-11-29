@@ -91,7 +91,96 @@ namespace end_editor {
         row.tintB = tint[2];
         row.maxHealth = info.maxHealth.value_or(0);
         row.armor = info.armor.value_or(std::string());
+        this->mapChanges(info, layer, row);
+        if (info.weapons) {
+            const std::array<std::string*, 3> names{&row.weaponPrimary, &row.weaponSecondary, &row.weaponTertiary};
+            const std::array<double*, 3> damages{&row.damagePrimary, &row.damageSecondary, &row.damageTertiary};
+            for (std::size_t slot = 0; slot < 3; ++slot) {
+                const auto& weapon = (*info.weapons)[slot];
+                *names[slot] = weapon;
+                const auto* found = weapon.empty() ? nullptr : this->layer.weapon(weapon);
+                if (!found && !weapon.empty()) {  // the game opening: the layer has no game data yet
+                    const auto game = this->catalog.weapons.find(weapon);
+                    found = game == this->catalog.weapons.end() ? nullptr : &game->second;
+                }
+                if (found) {
+                    *damages[slot] = found->primaryDamage.value_or(-1);
+                }
+            }
+        }
         return row;
+    }
+
+    const CommandSetInfo* EditorCore::effectiveSet(std::string_view name) const {
+        if (name.empty()) {
+            return nullptr;
+        }
+        if (const auto* set = this->layer.commandSet(name)) {
+            return set;
+        }
+        const auto found = this->catalog.commandSets.find(name);
+        return found == this->catalog.commandSets.end() ? nullptr : &found->second;
+    }
+
+    const ObjectInfo* EditorCore::baseOf(const ObjectInfo& info, std::string_view layer) const {
+        if (layer == "override") {
+            return this->findGameObject(info.name);
+        }
+        if (layer == "copy") {
+            return this->findObject(info.parent);
+        }
+        return nullptr;
+    }
+
+    const std::array<std::string, commandSetSlots>* EditorCore::baseSlots(const ObjectInfo& info,
+                                                                          std::string_view layer) const {
+        const auto* base = this->baseOf(info, layer);
+        if (!base) {
+            return nullptr;
+        }
+        // A game object's set as the game has it (an override changes it in place); a copy's
+        // original's as it is on this map.
+        if (layer == "override") {
+            const auto found = this->catalog.commandSets.find(base->commandSet);
+            return found == this->catalog.commandSets.end() ? nullptr : &found->second.slots;
+        }
+        const auto* set = this->effectiveSet(base->commandSet);
+        return set ? &set->slots : nullptr;
+    }
+
+    void EditorCore::mapChanges(const ObjectInfo& info, std::string_view layer, ObjectRow& row) const {
+        if (layer.empty()) {
+            return;
+        }
+        const auto* base = this->baseOf(info, layer);
+        const auto add = [&](std::string& list, std::string_view item) {
+            list.append(list.empty() ? "" : " ").append(item);
+        };
+        const auto field = [&](std::string_view name, bool differs) {
+            if (!base || differs) {
+                add(row.mapChanged, name);
+            }
+        };
+        const auto* baseText = base ? this->layer.text(base->displayName) : nullptr;
+        const std::array<float, 3> noTint{1, 1, 1};
+        field("display_name", base && row.displayText != (baseText ? *baseText : std::string()));
+        field("scale", base && base->scale.value_or(1) != info.scale.value_or(1));
+        field("tint", base && base->tint.value_or(noTint) != info.tint.value_or(noTint));
+        field("build_cost", base && base->buildCost.value_or(0) != info.buildCost.value_or(0));
+        field("build_time", base && base->buildTime.value_or(1) != info.buildTime.value_or(1));
+        field("max_health", base && base->maxHealth.value_or(0) != info.maxHealth.value_or(0));
+        field("armor", base && base->armor != info.armor);
+        const auto* set = this->effectiveSet(info.commandSet);
+        const auto* baseSet = this->baseSlots(info, layer);
+        static const std::array<std::string, commandSetSlots> empty{};
+        const auto& slots = set ? set->slots : empty;
+        const auto& before = baseSet ? *baseSet : empty;
+        for (std::size_t slot = 0; slot < commandSetSlots; ++slot) {
+            if (!base ? !slots[slot].empty() : slots[slot] != before[slot]) {
+                add(row.changedSlots, std::to_string(slot + 1));
+            }
+        }
+        field("command_set", base && !row.changedSlots.empty());
     }
 
     std::string EditorCore::accept(commands::LayerEdit&& command) {
@@ -156,6 +245,7 @@ namespace end_editor {
     void EditorCore::runEditLayer(const commands::LayerEdit& edit) {
         using namespace commands;
         auto& layer = this->layer;
+        auto before = layer.state();
         std::string object;
         const auto result = std::visit(
             Overloaded{
@@ -259,15 +349,41 @@ namespace end_editor {
                     object = build.building;
                     auto error = layer.addBuildButton(build.building, build.unit, build.slot);
                     return std::pair{error, std::string(build.building + " builds " + build.unit)};
+                },
+                [&](const TrainUnit& train) {
+                    object = train.building;
+                    auto error = layer.train(train.building, train.unit);
+                    return std::pair{error, std::string(train.building + " builds " + train.unit)};
+                },
+                [&](const AddButton& add) {
+                    object = add.name;
+                    auto error = layer.addButton(add.name, add.button);
+                    return std::pair{error, std::string(add.name + " has " + add.button)};
                 }},
             edit);
         const auto& [error, done] = result;
         const bool refused = !error.empty();
         const auto message = refused ? "error: " + error : done;
+        if (refused) {
+            // A refused edit changes nothing, also what it made before it found the problem.
+            if (!(layer.state() == before)) {
+                layer.restore(before);
+            }
+        } else if (this->document) {
+            // One step of the map's history (map.undo goes back through it and the object edits).
+            this->document->recordLayer(std::move(before), layer.state(), done);
+        }
         this->publishLayer(message);
         this->editor.setNote(message, refused ? "error" : "info");
         this->updateMapEditState(message);
         this->publishEditor();
+    }
+
+    void EditorCore::restoreLayer(bool undone) {
+        this->layer.restore(*this->document->lastLayer());
+        const auto message = (undone ? "Undone: " : "Redone: ") + this->document->lastLayerWhat();
+        this->publishLayer(message);
+        this->editor.setNote(message);
     }
 
     void EditorCore::publishLayer(const std::string& message) {
