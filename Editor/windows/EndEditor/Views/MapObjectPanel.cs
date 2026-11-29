@@ -327,7 +327,6 @@ public static class MapObjectPanel
             {
                 cell.BorderBrush = Purple;
                 cell.BorderThickness = new Thickness(2);
-                if (cell.Content is TextBlock changedText) changedText.Foreground = Purple;
                 cell.Background = new SolidColorBrush(Color.FromRgb(0x3A, 0x22, 0x5A));
             }
             if (!readOnly)
