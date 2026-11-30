@@ -207,6 +207,21 @@ namespace {
     std::string scriptMap() {
         return testMap(2, sidesWithScripts);
     }
+
+    // The same players, no script at all (like the game's multiplayer maps, e.g. Bitter Winter).
+    void sidesWithoutScripts(ChunkWriter& w) {
+        w.body.u32(4);
+        player(w, "", "");
+        player(w, "PlyrCivilian", "FactionCivilian");
+        player(w, "SkirmishAmerica", "FactionAmerica");
+        player(w, "SkirmishAmerica2", "FactionAmerica");
+        w.body.u32(0);
+        w.open("PlayerScriptsList", 1);
+        for (int i = 0; i < 4; ++i) {
+            w.open("ScriptList", 1).close();
+        }
+        w.close();
+    }
 }
 
 TEST_CASE("Script templates: the core's tables are what the engine's source says") {
@@ -394,8 +409,20 @@ TEST_CASE("Scripts in the store: players, the tree, sentences with their values,
     CHECK(players[1].problemCount == 4);  // the unknown action, the parameter count, Mystery, the damaged action
     CHECK(players[2].role == "skirmish");
     CHECK(players[2].factionSide == "America");
-    CHECK(players[2].hint.find("side America") != std::string::npos);
+    CHECK(players[1].hint.find("Map rules: ") == 0);
+    CHECK(players[1].hint.find("The first human player also runs a copy of them.") != std::string::npos);
+    CHECK(players[2].hint == "AI template: not a real player in skirmish and online games. Its scripts are copied to "
+                             "every AI player of the America side.");
+    CHECK(players[2].hintSource.find("Player::initFromDict") != std::string::npos);
     CHECK(players[3].role == "unused");
+    CHECK(players[3].hint ==
+          "Not used in skirmish and online games: the America AI players copy the scripts of SkirmishAmerica, not "
+          "these.");
+    // The text is plain words; the engine's names are kept apart, for a tooltip.
+    for (const auto& player: players) {
+        CHECK(player.hint.find("::") == std::string::npos);
+        CHECK(player.hint.find('\\') == std::string::npos);
+    }
 
     // The tree: groups first, then scripts, as WorldBuilder shows them.
     const auto top = reader.get_all<MapScriptRow>(
@@ -444,8 +471,17 @@ TEST_CASE("Scripts in the store: players, the tree, sentences with their values,
     const auto mapHints = reader.get_all<MapScriptHintRow>(
         where(c(&MapScriptHintRow::scriptId) == 0 && c(&MapScriptHintRow::playerId) == 0));
     CHECK(std::any_of(mapHints.begin(), mapHints.end(), [](const auto& h) {
-        return h.topic == "multiplayer";
+        return h.topic == "multiplayer" && h.text.find("2 start positions") != std::string::npos &&
+               h.source.find("prepareForMP_or_Skirmish") != std::string::npos;
     }));
+    CHECK(std::none_of(mapHints.begin(), mapHints.end(), [](const auto& h) {
+        return h.topic == "empty";
+    }));
+    for (const auto& h: reader.iterate<MapScriptHintRow>()) {
+        INFO(h.text);
+        CHECK(h.text.find("::") == std::string::npos);
+        CHECK(h.text.find(".scb") == std::string::npos);
+    }
     const auto topics = [&](std::int64_t scriptId) {
         std::set<std::string> result;
         for (const auto& h: reader.iterate<MapScriptHintRow>(where(c(&MapScriptHintRow::scriptId) == scriptId))) {
@@ -458,5 +494,53 @@ TEST_CASE("Scripts in the store: players, the tree, sentences with their values,
     const auto ai = reader.get_all<MapScriptRow>(where(c(&MapScriptRow::playerId) == players[2].id));
     REQUIRE(ai.size() == 1);
     CHECK(topics(ai[0].id) == std::set<std::string>{"difficulty", "special"});
+    end_editor_shutdown();
+}
+
+TEST_CASE("Scripts in the store: a map without scripts says so in plain words") {
+    const auto folder = makeTempFolder("scripts-empty");
+    writeBig(folder / "MapsZH.big", {{"Maps\\Empty Map\\Empty Map.map", refPack(testMap(2, sidesWithoutScripts))}});
+    writeBig(folder / "INIZH.big",
+             {{"Data\\INI\\Object\\Rocks.ini", "Object TestTree\nEnd\n"},
+              {"Data\\INI\\PlayerTemplate.ini",
+               "PlayerTemplate FactionCivilian\n  Side = Civilian\n  PlayableSide = No\nEnd\n"
+               "PlayerTemplate FactionAmerica\n  Side = America\n  PlayableSide = Yes\nEnd\n"}});
+    const auto dbPath = (folder / "store.sqlite").string();
+    REQUIRE(end_editor_initialize(dbPath.c_str()));
+    auto reader = makeStorage(dbPath);
+    const auto run = [] {
+        while (end_editor_pending_work() > 0) {
+            end_editor_update();
+        }
+    };
+    REQUIRE(std::string(end_editor_send(("game.open\t" + folder.string()).c_str())).empty());
+    run();
+    REQUIRE(std::string(end_editor_send("map.open\tmaps/empty map/empty map.map")).empty());
+    run();
+    REQUIRE(reader.get<MapRow>(1).state == "ready");
+    using namespace sqlite_orm;
+
+    CHECK(reader.count<MapScriptRow>() == 0);
+    const auto mapHints = reader.get_all<MapScriptHintRow>(
+        where(c(&MapScriptHintRow::scriptId) == 0 && c(&MapScriptHintRow::playerId) == 0),
+        order_by(&MapScriptHintRow::id));
+    REQUIRE(mapHints.size() == 2);  // nothing about the order scripts run in, or the players' places
+    CHECK(mapHints[0].topic == "empty");
+    CHECK(mapHints[0].text == "This map has no scripts.");
+    CHECK(mapHints[1].topic == "empty_play");
+    CHECK(mapHints[1].text == "In skirmish and online games the AI players use the game's standard AI scripts.");
+    CHECK(mapHints[1].source.find("SkirmishScripts.scb") != std::string::npos);
+
+    const auto players = reader.get_all<MapScriptPlayerRow>(order_by(&MapScriptPlayerRow::id));
+    REQUIRE(players.size() == 4);
+    CHECK(players[0].hint == "The neutral player owns the objects that belong to no player.");
+    CHECK(players[1].hint == "Map rules: in skirmish and online games the Civilian player stays for the whole match. "
+                             "It has no scripts, so this map adds no rules of its own.");
+    CHECK(players[2].hint == "AI template: not a real player in skirmish and online games. It has no scripts, so the "
+                             "America AI players use the game's standard AI scripts.");
+    for (const auto& player: players) {
+        CHECK(player.scriptCount == 0);
+        CHECK(player.groupCount == 0);
+    }
     end_editor_shutdown();
 }

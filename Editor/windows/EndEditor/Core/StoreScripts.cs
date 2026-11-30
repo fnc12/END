@@ -4,7 +4,10 @@ namespace EndEditor.Core;
 /// map_script_lines, map_script_parts, map_script_hints): what the Scripts pane shows, read-only.
 public sealed record ScriptPlayer(long Id, int Side, string Name, string Label, string DisplayName, string Faction,
                                   string FactionSide, bool Human, int GroupCount, int ScriptCount, int ProblemCount,
-                                  string Role, string Hint);
+                                  string Role, string Hint, string HintSource)
+{
+    public bool HasNothing => ScriptCount == 0 && GroupCount == 0;
+}
 
 /// A script group (Kind "group") or a script.
 public sealed record ScriptNode(long Id, long PlayerId, long GroupId, string Kind, int Position, string Name, string Label,
@@ -16,13 +19,19 @@ public sealed record ScriptNode(long Id, long PlayerId, long GroupId, string Kin
     public bool IsGroup => Kind == "group";
 }
 
-public sealed record ScriptHint(string Topic, string Text);
+/// A hint in plain words; Source says where the engine does it (a tooltip).
+public sealed record ScriptHint(string Topic, string Text, string Source = "")
+{
+    /// "This map has no scripts." and what that means in play: the banner above the tree.
+    public bool IsEmptyMap => Topic is "empty" or "empty_play";
+}
 
 public sealed class MapScripts
 {
     public List<ScriptPlayer> Players = [];
     public List<ScriptNode> Nodes = [];
     public List<ScriptHint> Hints = [];  // about the whole map
+    public bool IsEmpty => Hints.Any(h => h.Topic == "empty");
 }
 
 public sealed record ScriptPart(string Text, bool Value, string ParameterType, string Raw);
@@ -43,11 +52,11 @@ public sealed partial class StoreReader
         var result = new MapScripts();
         Rows("""
              SELECT id, side, name, label, display_name, faction, faction_side, human, group_count, script_count,
-                    problem_count, role, hint FROM map_script_players ORDER BY id
+                    problem_count, role, hint, hint_source FROM map_script_players ORDER BY id
              """,
              r => result.Players.Add(new ScriptPlayer(r.GetInt64(0), r.GetInt32(1), Text(r, 2), Text(r, 3), Text(r, 4), Text(r, 5),
                                                       Text(r, 6), r.GetInt32(7) != 0, r.GetInt32(8), r.GetInt32(9),
-                                                      r.GetInt32(10), Text(r, 11), Text(r, 12))));
+                                                      r.GetInt32(10), Text(r, 11), Text(r, 12), Text(r, 13))));
         Rows("""
              SELECT id, player_id, group_id, kind, position, name, label, comment, condition_comment, action_comment,
                     active, one_shot, easy, normal, hard, subroutine, delay_seconds, condition_count, or_count,
@@ -60,8 +69,8 @@ public sealed partial class StoreReader
                                                   r.GetInt32(13) != 0, r.GetInt32(14) != 0, r.GetInt32(15) != 0,
                                                   r.GetInt32(16), r.GetInt32(17), r.GetInt32(18), r.GetInt32(19),
                                                   r.GetInt32(20), r.GetInt32(21), r.GetInt32(22), Text(r, 23), Text(r, 24))));
-        Rows("SELECT topic, text FROM map_script_hints WHERE player_id = 0 AND script_id = 0 ORDER BY id",
-             r => result.Hints.Add(new ScriptHint(Text(r, 0), Text(r, 1))));
+        Rows("SELECT topic, text, source FROM map_script_hints WHERE player_id = 0 AND script_id = 0 ORDER BY id",
+             r => result.Hints.Add(new ScriptHint(Text(r, 0), Text(r, 1), Text(r, 2))));
         return result;
     }
 
@@ -89,8 +98,8 @@ public sealed partial class StoreReader
             if (index.TryGetValue(r.GetInt64(0), out var line))
                 line.Parts.Add(new ScriptPart(Text(r, 1), r.GetInt32(2) != 0, Text(r, 3), Text(r, 4)));
         });
-        Rows($"SELECT topic, text FROM map_script_hints WHERE script_id = {id} ORDER BY id",
-             r => detail.Hints.Add(new ScriptHint(Text(r, 0), Text(r, 1))));
+        Rows($"SELECT topic, text, source FROM map_script_hints WHERE script_id = {id} ORDER BY id",
+             r => detail.Hints.Add(new ScriptHint(Text(r, 0), Text(r, 1), Text(r, 2))));
         return detail;
     }
 }

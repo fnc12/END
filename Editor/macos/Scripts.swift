@@ -9,7 +9,8 @@ import SwiftUI
 
 struct ScriptPlayer: Identifiable, Hashable {
     var id: Int64, side: Int, name: String, label: String, displayName: String, faction: String, factionSide: String
-    var human: Bool, groupCount: Int, scriptCount: Int, problemCount: Int, role: String, hint: String
+    var human: Bool, groupCount: Int, scriptCount: Int, problemCount: Int, role: String, hint: String, hintSource: String
+    var hasNothing: Bool { scriptCount == 0 && groupCount == 0 }
 }
 
 /// A script group (kind "group") or a script.
@@ -22,12 +23,18 @@ struct ScriptNode: Identifiable, Hashable {
     var isGroup: Bool { kind == "group" }
 }
 
-struct ScriptHint: Hashable { var topic: String, text: String }
+/// A hint in plain words; `source` says where the engine does it (a tooltip).
+struct ScriptHint: Hashable {
+    var topic: String, text: String, source: String = ""
+    /// "This map has no scripts." and what that means in play: the banner above the tree.
+    var isEmptyMap: Bool { topic == "empty" || topic == "empty_play" }
+}
 
 struct MapScripts: Equatable {
     var players: [ScriptPlayer] = []
     var nodes: [ScriptNode] = []
     var hints: [ScriptHint] = []  // about the whole map
+    var isEmpty: Bool { hints.contains { $0.topic == "empty" } }
 }
 
 struct ScriptPart: Hashable { var text: String, value: Bool, parameterType: String, raw: String }
@@ -47,14 +54,14 @@ extension StoreReader {
         var result = MapScripts()
         rows("""
             SELECT id, side, name, label, display_name, faction, faction_side, human, group_count, script_count,
-                   problem_count, role, hint FROM map_script_players ORDER BY id
+                   problem_count, role, hint, hint_source FROM map_script_players ORDER BY id
             """) { s in
             result.players.append(ScriptPlayer(
                 id: sqlite3_column_int64(s, 0), side: Int(sqlite3_column_int(s, 1)), name: Self.text(s, 2),
                 label: Self.text(s, 3), displayName: Self.text(s, 4), faction: Self.text(s, 5), factionSide: Self.text(s, 6),
                 human: sqlite3_column_int(s, 7) != 0, groupCount: Int(sqlite3_column_int(s, 8)),
                 scriptCount: Int(sqlite3_column_int(s, 9)), problemCount: Int(sqlite3_column_int(s, 10)),
-                role: Self.text(s, 11), hint: Self.text(s, 12)))
+                role: Self.text(s, 11), hint: Self.text(s, 12), hintSource: Self.text(s, 13)))
         }
         rows("""
             SELECT id, player_id, group_id, kind, position, name, label, comment, condition_comment, action_comment,
@@ -75,8 +82,8 @@ extension StoreReader {
                 scriptCount: Int(sqlite3_column_int(s, 21)), problemCount: Int(sqlite3_column_int(s, 22)),
                 problem: Self.text(s, 23), searchText: Self.text(s, 24)))
         }
-        rows("SELECT topic, text FROM map_script_hints WHERE player_id = 0 AND script_id = 0 ORDER BY id") { s in
-            result.hints.append(ScriptHint(topic: Self.text(s, 0), text: Self.text(s, 1)))
+        rows("SELECT topic, text, source FROM map_script_hints WHERE player_id = 0 AND script_id = 0 ORDER BY id") { s in
+            result.hints.append(ScriptHint(topic: Self.text(s, 0), text: Self.text(s, 1), source: Self.text(s, 2)))
         }
         return result
     }
@@ -105,8 +112,8 @@ extension StoreReader {
             detail.lines[at].parts.append(ScriptPart(text: Self.text(s, 1), value: sqlite3_column_int(s, 2) != 0,
                                                      parameterType: Self.text(s, 3), raw: Self.text(s, 4)))
         }
-        rows("SELECT topic, text FROM map_script_hints WHERE script_id = \(id) ORDER BY id") { s in
-            detail.hints.append(ScriptHint(topic: Self.text(s, 0), text: Self.text(s, 1)))
+        rows("SELECT topic, text, source FROM map_script_hints WHERE script_id = \(id) ORDER BY id") { s in
+            detail.hints.append(ScriptHint(topic: Self.text(s, 0), text: Self.text(s, 1), source: Self.text(s, 2)))
         }
         return detail
     }
@@ -144,10 +151,16 @@ struct ScriptsScreen: View {
         // text's whole width, which pushed the window past the screen).
         HStack(spacing: 0) {
             VStack(spacing: 0) {
-                TextField("Search scripts: names, comments, conditions, actions", text: $search)
-                    .textFieldStyle(.roundedBorder)
-                    .padding(8)
-                    .accessibilityIdentifier("scripts.search")
+                // A map without scripts says so where the search field would be: nothing to search.
+                if scripts.isEmpty {
+                    EmptyMapBanner(hints: scripts.hints.filter(\.isEmptyMap))
+                    Divider()
+                } else {
+                    TextField("Search scripts: names, comments, conditions, actions", text: $search)
+                        .textFieldStyle(.roundedBorder)
+                        .padding(8)
+                        .accessibilityIdentifier("scripts.search")
+                }
                 if !needle.isEmpty {
                     Text("\(nodes.filter { !$0.isGroup }.count) scripts found")
                         .font(.caption).foregroundStyle(.secondary).padding(.bottom, 4)
@@ -156,12 +169,16 @@ struct ScriptsScreen: View {
                 List(selection: $selection) {
                     ForEach(scripts.players) { player in
                         let mine = nodes.filter { $0.playerId == player.id }
-                        if needle.isEmpty || !mine.isEmpty {
+                        // Nothing inside: a plain row, no disclosure arrow to open.
+                        if mine.isEmpty {
+                            if needle.isEmpty { PlayerRow(player: player).tag(ScriptSelection.player(player.id)) }
+                        } else {
                             DisclosureGroup(isExpanded: expansion(.player(player.id))) {
                                 ForEach(mine.filter { $0.groupId == 0 }) { node in
-                                    if node.isGroup {
+                                    let inside = mine.filter { $0.groupId == node.id }
+                                    if node.isGroup && !inside.isEmpty {
                                         DisclosureGroup(isExpanded: expansion(.node(node.id))) {
-                                            ForEach(mine.filter { $0.groupId == node.id }) { script in
+                                            ForEach(inside) { script in
                                                 ScriptRow(node: script).tag(ScriptSelection.node(script.id))
                                             }
                                         } label: {
@@ -179,6 +196,9 @@ struct ScriptsScreen: View {
                         }
                     }
                 }
+                // As tall as the pane, never its rows' height: a List of plain rows only (a map without
+                // scripts) otherwise asked for all of them and pushed the pane past the window.
+                .frame(minHeight: 0, maxHeight: .infinity)
                 .accessibilityIdentifier("scripts.tree")
             }
             .frame(width: 360)
@@ -189,7 +209,7 @@ struct ScriptsScreen: View {
                     switch selection {
                     case .player(let id):
                         if let player = scripts.players.first(where: { $0.id == id }) {
-                            PlayerDetail(player: player, mapHints: scripts.hints)
+                            PlayerDetail(player: player)
                         }
                     case .node(let id):
                         if let node = scripts.nodes.first(where: { $0.id == id }) {
@@ -214,7 +234,8 @@ struct ScriptsScreen: View {
         .onChange(of: selection) { _, selected in
             if case .node(let id) = selected { detail = editor.scriptDetail(id) } else { detail = ScriptDetail() }
         }
-        .onChange(of: scripts) { _, _ in
+        .onChange(of: scripts) { _, scripts in
+            if scripts.isEmpty { search = "" }  // its field is not shown: nothing to search
             selection = nil
             expanded = []
             detail = ScriptDetail()
@@ -239,7 +260,7 @@ struct PlayerRow: View {
                 Text([player.faction.isEmpty ? nil : player.faction,
                       player.scriptCount == 0 ? "no scripts" : "\(player.scriptCount) scripts",
                       player.groupCount == 0 ? nil : "\(player.groupCount) groups"].compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(player.hasNothing ? .tertiary : .secondary)
             }
             Spacer()
             RoleBadge(role: player.role)
@@ -322,9 +343,69 @@ struct Tag: View {
     }
 }
 
+/// "This map has no scripts." and what that means in play, above the tree.
+struct EmptyMapBanner: View {
+    let hints: [ScriptHint]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(hints, id: \.self) { hint in
+                Text(hint.text)
+                    .font(hint.topic == "empty" ? .title3.weight(.semibold) : .callout)
+                    .foregroundStyle(hint.topic == "empty" ? Color.primary : Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .help(hint.source)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.accentColor.opacity(0.07))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("scripts.empty")
+    }
+}
+
+/// Its views side by side, on as many lines as the width needs.
+struct WrapRow: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > width {
+                y += line + spacing
+                x = 0
+                line = 0
+            }
+            x += size.width + spacing
+            line = max(line, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return CGSize(width: min(widest, width), height: y + line)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + size.width > bounds.maxX {
+                y += line + spacing
+                x = bounds.minX
+                line = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            line = max(line, size.height)
+        }
+    }
+}
+
+/// Hints in plain words; where the engine does it is the tooltip.
 struct HintBox: View {
     let hints: [ScriptHint]
     var body: some View {
+        let hints = hints.filter { !$0.isEmptyMap && !$0.text.isEmpty }
         if !hints.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(hints, id: \.self) { hint in
@@ -334,6 +415,7 @@ struct HintBox: View {
                         Image(systemName: hint.topic == "problem" ? "exclamationmark.triangle" : "info.circle")
                             .foregroundStyle(hint.topic == "problem" ? Color.orange : Color.accentColor)
                     }
+                    .help(hint.source.isEmpty ? Text(verbatim: "") : Text(verbatim: "In the game's code: " + hint.source))
                 }
             }
             .padding(10)
@@ -349,17 +431,27 @@ struct MapScriptsSummary: View {
     var body: some View {
         let count = scripts.nodes.filter { !$0.isGroup }.count
         Text("Scripts").font(.title2).fontWeight(.semibold)
-        Text("\(count) scripts in \(scripts.nodes.filter(\.isGroup).count) groups of "
-             + "\(scripts.players.filter { $0.scriptCount > 0 }.count) of \(scripts.players.count) players. "
-             + "Select a player, a group or a script.")
-            .foregroundStyle(.secondary)
+        if scripts.isEmpty {
+            Text("Select a player to see what the game does with it.").foregroundStyle(.secondary)
+        } else {
+            Text("\(count) scripts in \(scripts.nodes.filter(\.isGroup).count) groups of "
+                 + "\(scripts.players.filter { $0.scriptCount > 0 }.count) of \(scripts.players.count) players. "
+                 + "Select a player, a group or a script.")
+                .foregroundStyle(.secondary)
+        }
         HintBox(hints: scripts.hints)
     }
 }
 
+/// "No scripts", "3 scripts", "12 scripts, 2 groups".
+func scriptCountText(scripts: Int, groups: Int) -> String {
+    if scripts == 0 && groups == 0 { return "No scripts" }
+    let count = scripts == 1 ? "1 script" : "\(scripts) scripts"
+    return groups == 0 ? count : count + ", " + (groups == 1 ? "1 group" : "\(groups) groups")
+}
+
 struct PlayerDetail: View {
     let player: ScriptPlayer
-    let mapHints: [ScriptHint]
     var body: some View {
         Text(player.label).font(.title2).fontWeight(.semibold).accessibilityIdentifier("scripts.detail.name")
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
@@ -372,10 +464,11 @@ struct PlayerDetail: View {
             GridRow { Text("Human").foregroundStyle(.secondary); Text(player.human ? "yes" : "no") }
             GridRow {
                 Text("Scripts").foregroundStyle(.secondary)
-                Text("\(player.scriptCount) in \(player.groupCount) groups and outside them")
+                Text(scriptCountText(scripts: player.scriptCount, groups: player.groupCount))
+                    .accessibilityIdentifier("scripts.detail.count")
             }
         }
-        HintBox(hints: [ScriptHint(topic: player.role, text: player.hint)] + mapHints)
+        HintBox(hints: [ScriptHint(topic: player.role, text: player.hint, source: player.hintSource)])
     }
 }
 
@@ -411,7 +504,9 @@ struct ScriptDetailView: View {
             Text(script.comment).italic().fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("scripts.detail.comment")
         }
-        HStack(spacing: 6) {
+        // Wrapped, not one HStack: the tags side by side were wider than a small window's details and
+        // squeezed the map list away.
+        WrapRow(spacing: 6) {
             Tag(script.active ? "Active" : "Inactive", "")
             if script.subroutine { Tag("Subroutine", "") }
             if script.oneShot { Tag("Deactivate upon success", "") }

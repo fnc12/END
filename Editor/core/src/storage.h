@@ -271,7 +271,8 @@ namespace end_editor {
         int scriptCount = 0;  // in groups too
         int problemCount = 0;  // conditions and actions shown raw, parts that could not be read
         std::string role;
-        std::string hint;
+        std::string hint;  // what the game does with it, in plain words
+        std::string hintSource;  // where the engine does it (for a tooltip, not the hint's text)
     };
 
     // A script group (kind "group", group_id 0) or a script (kind "script"; group_id its group,
@@ -338,8 +339,9 @@ namespace end_editor {
         std::int64_t id = 0;
         std::int64_t playerId = 0;
         std::int64_t scriptId = 0;
-        std::string topic;  // e.g. "<This Player>", "multiplayer", "subroutine"
-        std::string text;
+        std::string topic;  // e.g. "<This Player>", "multiplayer", "subroutine", "empty"
+        std::string text;  // plain words, no engine names
+        std::string source;  // where the engine does it (for a tooltip), "" none
     };
 
     // Textures of the map view: "terrain" (the atlas of all texture classes) and "water". RGBA8,
@@ -743,7 +745,8 @@ namespace end_editor {
                                        make_column("script_count", &MapScriptPlayerRow::scriptCount),
                                        make_column("problem_count", &MapScriptPlayerRow::problemCount),
                                        make_column("role", &MapScriptPlayerRow::role),
-                                       make_column("hint", &MapScriptPlayerRow::hint)),
+                                       make_column("hint", &MapScriptPlayerRow::hint),
+                                       make_column("hint_source", &MapScriptPlayerRow::hintSource)),
                             make_table("map_scripts",
                                        make_column("id", &MapScriptRow::id, primary_key().autoincrement()),
                                        make_column("player_id", &MapScriptRow::playerId),
@@ -795,7 +798,8 @@ namespace end_editor {
                                        make_column("player_id", &MapScriptHintRow::playerId),
                                        make_column("script_id", &MapScriptHintRow::scriptId),
                                        make_column("topic", &MapScriptHintRow::topic),
-                                       make_column("text", &MapScriptHintRow::text)),
+                                       make_column("text", &MapScriptHintRow::text),
+                                       make_column("source", &MapScriptHintRow::source)),
                             make_table("map_textures",
                                        make_column("id", &MapTextureRow::id, primary_key().autoincrement()),
                                        make_column("name", &MapTextureRow::name),

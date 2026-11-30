@@ -1,18 +1,19 @@
-// `END Editor --ui-check-scripts <zh> <base> <campaign map> <search text> <multiplayer map> <out.txt>`
+// `END Editor --ui-check-scripts <zh> <base> <campaign map> <search text> <multiplayer map> <map without scripts> <out.txt>`
 // walks the Scripts pane of the Maps mode with real input, like --ui-check (UICheck.swift, whose
 // helpers it uses): a campaign map opened from the map list, the Scripts segment clicked, the player
 // with the most scripts clicked in the tree and opened with → (like a user's key), a group of it, a
 // script of that group; what the details show (each condition and action sentence, by its
 // accessibility value) is compared with the store; then a search typed into the tree's field, a
 // found script clicked; then a multiplayer map: its FactionCivilian player and an AI template player
-// with their hints. At the named points it writes "SHOT <name>" and waits 3 s (a screenshot can be
+// with their hints; then a map without scripts: it says so above the tree, no player can be opened
+// (no disclosure arrow), a player's details say it has none. At the named points it writes "SHOT <name>" and waits 3 s (a screenshot can be
 // taken from outside). The exit code is the number of failed checks.
 import AppKit
 import ApplicationServices
 
 enum ScriptsCheck {
     struct Request {
-        let zh: String, base: String, campaign: String, search: String, multiplayer: String, out: String
+        let zh: String, base: String, campaign: String, search: String, multiplayer: String, empty: String, out: String
     }
     static var request: Request?
 
@@ -20,14 +21,14 @@ enum ScriptsCheck {
         let arguments = CommandLine.arguments
         guard let at = arguments.firstIndex(of: "--ui-check-scripts") else { return }
         let values = Array(arguments[(at + 1)...])
-        guard values.count == 6 else {
+        guard values.count == 7 else {
             FileHandle.standardError.write(
-                "usage: --ui-check-scripts <zh> <base> <campaign map> <search text> <multiplayer map> <out.txt>\n"
-                    .data(using: .utf8)!)
+                ("usage: --ui-check-scripts <zh> <base> <campaign map> <search text> <multiplayer map> "
+                    + "<map without scripts> <out.txt>\n").data(using: .utf8)!)
             exit(2)
         }
         request = Request(zh: values[0], base: values[1], campaign: values[2], search: values[3], multiplayer: values[4],
-                          out: values[5])
+                          empty: values[5], out: values[6])
         UserDefaults.standard.set(EditorMode.maps.rawValue, forKey: "editorMode")
         UserDefaults.standard.set(MapPane.map.rawValue, forKey: "mapPane")
         UserDefaults.standard.set(values[1], forKey: "baseGameDir")
@@ -154,6 +155,18 @@ enum ScriptsCheck {
                 check("the details show \"\(detail)\"", ok)
                 return ok
             }
+            /// Whether the tree's row with the element `id` has a disclosure arrow (nil: no such row).
+            @MainActor func hasDisclosure(_ id: String) async -> Bool? {
+                guard await reveal(id) != nil else { return nil }
+                let app = AXUIElementCreateApplication(getpid())
+                guard let row = UICheck.axFirst(under: app, { node in
+                    (UICheck.axValue(node, kAXRoleAttribute) as? String) == (kAXRowRole as String)
+                        && UICheck.axFirst(under: node, limit: 80, { (UICheck.axValue($0, "AXIdentifier") as? String) == id }) != nil
+                }) else { return nil }
+                return UICheck.axFirst(under: row, limit: 80, {
+                    (UICheck.axValue($0, kAXRoleAttribute) as? String) == (kAXDisclosureTriangleRole as String)
+                }) != nil
+            }
             /// → opens the selected row of the tree, as a user's key does.
             @MainActor func expandSelected() async {
                 UICheck.post(key: "\u{F703}", code: 124, window: window)
@@ -203,8 +216,13 @@ enum ScriptsCheck {
                 log("no player with scripts")
                 exit(failures + 1)
             }
+            check("the player \(player.label) with scripts has a disclosure arrow",
+                  await hasDisclosure("scripts.player.\(player.id)") == true)
             if await clickTreeRow("scripts.player.\(player.id)", player.label, "the player", detail: player.label) {
                 check("its hint is shown: \(player.hint)", UICheck.exists(value: player.hint))
+                let count = scriptCountText(scripts: player.scriptCount, groups: player.groupCount)
+                check("its count says \"\(count)\"", shown("scripts.detail.count") == count)
+                await shot("campaign-player")
             }
             await expandSelected()
             let mine = scripts.nodes.filter { $0.playerId == player.id }
@@ -269,6 +287,41 @@ enum ScriptsCheck {
                     check("its hint: \(template.hint)", UICheck.exists(value: template.hint))
                 }
                 await shot("multiplayer-ai-template")
+            }
+
+            // A map without scripts: it says so, nothing can be opened.
+            await openMap(request.empty)
+            await wait("its scripts", timeout: 10) { UICheck.exists("scripts.tree") }
+            await settle(0.6)
+            let empty = editor.mapScripts
+            check("the store has no scripts for it, \(empty.players.count) players", empty.nodes.isEmpty && !empty.players.isEmpty)
+            check("it says \"This map has no scripts.\" above the tree",
+                  UICheck.exists("scripts.empty") && UICheck.exists(value: "This map has no scripts."))
+            if let meaning = empty.hints.first(where: { $0.topic == "empty_play" }) {
+                check("and what that means: \(meaning.text)", UICheck.exists(value: meaning.text))
+            } else {
+                check("the store says what no scripts means in play", false)
+            }
+            check("no search field without scripts", !UICheck.exists("scripts.search"))
+            await shot("empty-map")
+            var arrows: [String] = []
+            for player in empty.players where await hasDisclosure("scripts.player.\(player.id)") != false {
+                arrows.append(player.label)
+            }
+            UICheck.diagnostic = arrows.isEmpty ? "" : "  with an arrow or not found: " + arrows.joined(separator: ", ")
+            check("none of its \(empty.players.count) players has a disclosure arrow", arrows.isEmpty)
+            if let template = empty.players.first(where: { $0.role == "skirmish" }) {
+                if await clickTreeRow("scripts.player.\(template.id)", template.label, "an AI template player", detail: template.label) {
+                    check("its count says \"No scripts\"", shown("scripts.detail.count") == "No scripts")
+                    check("its hint: \(template.hint)", UICheck.exists(value: template.hint))
+                }
+                await shot("empty-ai-template")
+            }
+            if let civilian = empty.players.first(where: { $0.role == "civilian" }) {
+                if await clickTreeRow("scripts.player.\(civilian.id)", civilian.label, "the FactionCivilian player", detail: civilian.label) {
+                    check("its hint: \(civilian.hint)", UICheck.exists(value: civilian.hint))
+                }
+                await shot("empty-civilian")
             }
             check("the Map segment is clicked: the map is shown again",
                   UICheck.clickSegment("Map"))
