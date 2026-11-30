@@ -14,7 +14,7 @@ namespace EndEditor;
 
 public sealed record UICheckRequest(string ZeroHour, string Base, string Map, string Template, string SaveName, string GameApp,
                                     string Output, bool MapObjects = false, bool Scripts = false, string Search = "",
-                                    string Multiplayer = "");
+                                    string Multiplayer = "", string Empty = "");
 
 /// `--ui-check <zh> <base> <map path> <template> <save name> <game exe> <out.txt>`: walks the editor's
 /// features through the real window, as a user does: controls through UI Automation (what
@@ -78,12 +78,13 @@ public static class UICheck
         if (scripts >= 0)
         {
             var a = args[(scripts + 1)..];
-            if (a.Length < 6)
+            if (a.Length < 7)
             {
-                Console.Error.WriteLine("usage: --ui-check-scripts <zh> <base> <campaign map path> <search text> <multiplayer map path> <out.txt>");
+                Console.Error.WriteLine("usage: --ui-check-scripts <zh> <base> <campaign map path> <search text> <multiplayer map path> " +
+                                        "<path of a map without scripts> <out.txt>");
                 Environment.Exit(2);
             }
-            return new UICheckRequest(a[0], a[1], a[2], "", "", "-", a[5], Scripts: true, Search: a[3], Multiplayer: a[4]);
+            return new UICheckRequest(a[0], a[1], a[2], "", "", "-", a[6], Scripts: true, Search: a[3], Multiplayer: a[4], Empty: a[5]);
         }
         var at = Array.IndexOf(args, "--ui-check");
         if (at < 0) return null;
@@ -1446,7 +1447,8 @@ public static class UICheck
         /// player with the most scripts, a group of it, a script of that group selected and opened in the
         /// tree (UI Automation's SelectionItem and ExpandCollapse, what a click and the arrow do); every
         /// sentence shown compared with the store; a search typed, a found script; a multiplayer map's
-        /// FactionCivilian player and an AI template player with their hints.
+        /// FactionCivilian player and an AI template player with their hints; a map without scripts: it
+        /// says so above the tree, no player can be opened (no expander), a player's details say so.
         private void ScriptsScenario()
         {
             mainHandle = Ui(() => new WindowInteropHelper(window).Handle);
@@ -1491,6 +1493,11 @@ public static class UICheck
                 return ok;
             }
             bool Shown(string text) => Find("scripts.detail", 1) is { } panel && FindByName(panel, text) != null;
+            // Whether the tree item can be opened (an expander is shown only for an item with children).
+            bool? Expandable(string name) =>
+                TreeItem(name) is not { } item ? null
+                : item.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out var expand)
+                  && ((ExpandCollapsePattern)expand).Current.ExpandCollapseState != ExpandCollapseState.LeafNode;
             void CheckLines(ScriptNode script)
             {
                 var detail = Ui(() => Editor.ScriptDetail(script.Id));
@@ -1522,8 +1529,13 @@ public static class UICheck
             Check("the tree is shown", Wait("the tree", () => window.MapsScreen.Scripts.IsVisible, 10) && Find("scripts.tree") != null);
             Check("the map's hints are shown before anything is selected", scripts.Hints.All(h => Shown(h.Text)));
             var player = scripts.Players.OrderByDescending(p => p.ScriptCount).First();
+            Check($"the player {player.Label} with scripts can be opened (an expander)", Expandable(player.Label) == true);
             if (Select(player.Label, "the player", player.Label))
+            {
                 Check($"its hint is shown: {player.Hint}", Shown(player.Hint));
+                var count = Views.ScriptsPanel.CountText(player.ScriptCount, player.GroupCount);
+                Check($"its count says \"{count}\"", Text("scripts.detail.count") == count);
+            }
             Check("it is opened in the tree", Expand(player.Label));
             var mine = scripts.Nodes.Where(n => n.PlayerId == player.Id).ToList();
             var script = mine.FirstOrDefault(n => !n.IsGroup && n.GroupId == 0);
@@ -1581,6 +1593,36 @@ public static class UICheck
             {
                 if (Select(template.Label, "an AI template player", template.Label)) Check($"its hint: {template.Hint}", Shown(template.Hint));
                 Shot("scripts-5-multiplayer-ai-template");
+            }
+
+            // A map without scripts: it says so, nothing can be opened.
+            OpenMap(request.Empty);
+            var empty = Ui(() => Editor.MapScripts);
+            Wait("its scripts", () => window.MapsScreen.Scripts.IsVisible, 10);
+            Settle(500);
+            Check($"the store has no scripts for it, {empty.Players.Count} players", empty.Nodes.Count == 0 && empty.Players.Count > 0);
+            Check("it says \"This map has no scripts.\" above the tree", Text("scripts.empty") == "This map has no scripts.");
+            if (empty.Hints.FirstOrDefault(h => h.Topic == "empty_play") is { } meaning)
+                Check($"and what that means: {meaning.Text}", Text("scripts.empty.meaning") == meaning.Text);
+            else
+                Check("the store says what no scripts means in play", false);
+            Check("no search field without scripts", Find("scripts.search", 1) == null);
+            var arrows = empty.Players.Where(p => Expandable(p.Label) != false).Select(p => p.Label).ToList();
+            if (arrows.Count > 0) Log($"     with an expander or not found: {string.Join(", ", arrows)}");
+            Check($"none of its {empty.Players.Count} players can be opened (no expander)", arrows.Count == 0);
+            Shot("scripts-6-empty-map");
+            if (empty.Players.FirstOrDefault(p => p.Role == "skirmish") is { } aiTemplate &&
+                Select(aiTemplate.Label, "an AI template player", aiTemplate.Label))
+            {
+                Check("its count says \"No scripts\"", Text("scripts.detail.count") == "No scripts");
+                Check($"its hint: {aiTemplate.Hint}", Shown(aiTemplate.Hint));
+                Shot("scripts-7-empty-ai-template");
+            }
+            if (empty.Players.FirstOrDefault(p => p.Role == "civilian") is { } emptyCivilian &&
+                Select(emptyCivilian.Label, "the FactionCivilian player", emptyCivilian.Label))
+            {
+                Check($"its hint: {emptyCivilian.Hint}", Shown(emptyCivilian.Hint));
+                Shot("scripts-8-empty-civilian");
             }
             Check("the Map segment is clicked: the map is shown again", Invoke("map.pane.map") && Ui(() => !window.MapsScreen.Scripts.IsVisible));
         }

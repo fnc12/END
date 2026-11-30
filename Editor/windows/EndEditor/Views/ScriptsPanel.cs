@@ -22,6 +22,8 @@ public sealed class ScriptsPanel : Grid
     public readonly TreeView Tree;
     private readonly TextBlock found;
     private readonly StackPanel detail;
+    private readonly StackPanel emptyText;
+    private readonly Border empty;
     private MapScripts shownScripts = new();
     private static readonly Brush ValueBrush = new SolidColorBrush(Color.FromRgb(0x0A, 0x5F, 0xC8));
     private static readonly Brush ValueBack = new SolidColorBrush(Color.FromArgb(0x18, 0x0A, 0x5F, 0xC8));
@@ -38,6 +40,14 @@ public sealed class ScriptsPanel : Grid
         Background = SystemColors.WindowBrush;
 
         var left = new DockPanel { Margin = new Thickness(6) };
+        // A map without scripts: "This map has no scripts." and what that means in play, where the
+        // search field would be (nothing to search).
+        emptyText = new StackPanel();
+        empty = new Border { Child = emptyText, Background = HintBack, Padding = new Thickness(10, 8, 10, 8),
+                             Margin = new Thickness(0, 0, 0, 4), CornerRadius = new CornerRadius(6),
+                             Visibility = Visibility.Collapsed };
+        DockPanel.SetDock(empty, Dock.Top);
+        left.Children.Add(empty);
         Search = new TextBox { Margin = new Thickness(0, 0, 0, 4) }.Id("scripts.search");
         AutomationProperties.SetName(Search, "Search scripts: names, comments, conditions, actions");
         Search.ToolTip = "Search scripts: names, comments, conditions, actions";
@@ -68,6 +78,22 @@ public sealed class ScriptsPanel : Grid
     {
         if (!changes.HasFlag(Changes.Map) || ReferenceEquals(shownScripts, editor.MapScripts)) return;
         shownScripts = editor.MapScripts;
+        emptyText.Children.Clear();
+        foreach (var hint in shownScripts.Hints.Where(h => h.IsEmptyMap))
+        {
+            var headline = hint.Topic == "empty";
+            var text = new TextBlock { Text = hint.Text, TextWrapping = TextWrapping.Wrap, FontSize = headline ? 16 : 12,
+                                       FontWeight = headline ? FontWeights.SemiBold : FontWeights.Normal,
+                                       Foreground = headline ? SystemColors.ControlTextBrush : Ui.Secondary,
+                                       ToolTip = hint.Source.Length > 0 ? "In the game's code: " + hint.Source : null };
+            AutomationProperties.SetName(text, hint.Text);
+            // A Border is not in the UI Automation tree: the texts carry the ids.
+            emptyText.Children.Add(text.Id(headline ? "scripts.empty" : "scripts.empty.meaning"));
+        }
+        empty.Visibility = shownScripts.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
+        // Without scripts there is nothing to search.
+        if (shownScripts.IsEmpty) Search.Text = "";
+        Search.Visibility = shownScripts.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
         FillTree();
     }
 
@@ -118,7 +144,7 @@ public sealed class ScriptsPanel : Grid
         if (player.GroupCount > 0) parts.Add($"{player.GroupCount} groups");
         var text = new StackPanel();
         text.Children.Add(Ui.Text(player.Label, 12, null, FontWeights.SemiBold));
-        text.Children.Add(Ui.Text(string.Join(" · ", parts), 10, Ui.Secondary));
+        text.Children.Add(Ui.Text(string.Join(" · ", parts), 10, player.HasNothing ? Ui.Tertiary : Ui.Secondary));
         var row = Ui.Row(text);
         var role = RoleTitle(player.Role);
         if (role.Length > 0) row.Children.Add(Badge(role, Ui.Secondary));
@@ -172,7 +198,7 @@ public sealed class ScriptsPanel : Grid
         switch ((Tree.SelectedItem as TreeViewItem)?.Tag)
         {
             case ScriptSelection { Player: true } p when scripts.Players.FirstOrDefault(x => x.Id == p.Id) is { } player:
-                ShowPlayer(player, scripts.Hints);
+                ShowPlayer(player);
                 break;
             case ScriptSelection { Player: false } n when scripts.Nodes.FirstOrDefault(x => x.Id == n.Id) is { } node:
                 var lines = editor.ScriptDetail(node.Id);
@@ -182,9 +208,10 @@ public sealed class ScriptsPanel : Grid
             default:
                 var count = scripts.Nodes.Count(n => !n.IsGroup);
                 Add(Title("Scripts"));
-                Add(Wrapped($"{count} scripts in {scripts.Nodes.Count(n => n.IsGroup)} groups of " +
-                            $"{scripts.Players.Count(p => p.ScriptCount > 0)} of {scripts.Players.Count} players. " +
-                            "Select a player, a group or a script.", Ui.Secondary));
+                Add(Wrapped(scripts.IsEmpty ? "Select a player to see what the game does with it."
+                            : $"{count} scripts in {scripts.Nodes.Count(n => n.IsGroup)} groups of " +
+                              $"{scripts.Players.Count(p => p.ScriptCount > 0)} of {scripts.Players.Count} players. " +
+                              "Select a player, a group or a script.", Ui.Secondary));
                 AddHints(scripts.Hints);
                 break;
         }
@@ -205,13 +232,14 @@ public sealed class ScriptsPanel : Grid
 
     private void AddHints(IEnumerable<ScriptHint> hints)
     {
-        var list = hints.Where(h => h.Text.Length > 0).ToList();
+        var list = hints.Where(h => h.Text.Length > 0 && !h.IsEmptyMap).ToList();
         if (list.Count == 0) return;
         var panel = new StackPanel();
         foreach (var hint in list)
         {
             var text = Wrapped((hint.Topic == "problem" ? "⚠ " : "ⓘ ") + hint.Text);
             AutomationProperties.SetName(text, hint.Text);
+            if (hint.Source.Length > 0) text.ToolTip = "In the game's code: " + hint.Source;
             panel.Children.Add(text);
         }
         Add(new Border { Child = panel, Background = HintBack, CornerRadius = new CornerRadius(6), Padding = new Thickness(10),
@@ -224,7 +252,15 @@ public sealed class ScriptsPanel : Grid
         CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x22, 0x80, 0x80, 0x80)),
     };
 
-    private void ShowPlayer(ScriptPlayer player, List<ScriptHint> mapHints)
+    /// "No scripts", "3 scripts", "12 scripts, 2 groups" (the same as macOS's scriptCountText).
+    public static string CountText(int scripts, int groups)
+    {
+        if (scripts == 0 && groups == 0) return "No scripts";
+        var count = scripts == 1 ? "1 script" : $"{scripts} scripts";
+        return groups == 0 ? count : count + ", " + (groups == 1 ? "1 group" : $"{groups} groups");
+    }
+
+    private void ShowPlayer(ScriptPlayer player)
     {
         Add(Title(player.Label));
         Add(Ui.Field("Name in the file", Ui.Text(player.Name.Length == 0 ? "\"\"" : player.Name)));
@@ -232,8 +268,8 @@ public sealed class ScriptsPanel : Grid
         Add(Ui.Field("Faction", Ui.Text(player.Faction.Length == 0 ? "—"
                                         : player.Faction + (player.FactionSide.Length == 0 ? "" : $" (side {player.FactionSide})"))));
         Add(Ui.Field("Human", Ui.Text(player.Human ? "yes" : "no")));
-        Add(Ui.Field("Scripts", Ui.Text($"{player.ScriptCount} in {player.GroupCount} groups and outside them")));
-        AddHints(new[] { new ScriptHint(player.Role, player.Hint) }.Concat(mapHints));
+        Add(Ui.Field("Scripts", Ui.Text(CountText(player.ScriptCount, player.GroupCount)).Id("scripts.detail.count")));
+        AddHints([new ScriptHint(player.Role, player.Hint, player.HintSource)]);
     }
 
     private void ShowGroup(ScriptNode group, List<ScriptNode> scripts, List<ScriptHint> hints)
