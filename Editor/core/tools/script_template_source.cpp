@@ -1,5 +1,6 @@
 #include "script_template_source.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -15,6 +16,8 @@ namespace end_editor_tools {
                 return false;
             }
             text.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+            // A checkout with core.autocrlf (GitHub's Windows runner) has \r\n: the tables are the same.
+            text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
             return true;
         }
 

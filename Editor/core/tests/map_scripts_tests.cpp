@@ -25,7 +25,10 @@ using namespace end_editor_tests;
 namespace {
     std::string readText(const std::filesystem::path& path) {
         std::ifstream file(path, std::ios::binary);
-        return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+        std::string text{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+        // The generated tables are LF; a checkout with core.autocrlf (Windows runner) may have CRLF.
+        text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
+        return text;
     }
 
     std::int32_t conditionType(std::string_view name) {
