@@ -1,6 +1,7 @@
 // The open map's scripts in the store (storage.h: map_script_players, map_scripts,
 // map_script_lines, map_script_parts, map_script_hints), written a step per top-level entry while
-// the map opens, and the hints: what the original does with them, checked in its code
+// the map opens, and the hints: what the original does with them in plain words a map maker reads,
+// checked in its code; where the engine does it is kept apart (`source`, a tooltip in the clients)
 // (SidesList::prepareForMP_or_Skirmish, Player::initFromDict, ScriptEngine::update, executeScript,
 // callSubroutine, getPlayerFromAsciiString, getTeamNamed, getUnitNamed).
 
@@ -8,6 +9,7 @@
 #include "map_scripts.h"
 
 #include <algorithm>
+#include <map>
 
 namespace end_editor {
 
@@ -85,29 +87,36 @@ namespace end_editor {
         struct SpecialName {
             const char* name;
             const char* text;
+            const char* source;
         };
         constexpr SpecialName specialNames[] = {
             {"<This Player>",
-             "<This Player>: the player whose scripts are running, the one this script belongs to "
-             "(ScriptEngine::getPlayerFromAsciiString)."},
+             "<This Player>: the player whose scripts are running, the one this script belongs to.",
+             "ScriptEngine::getPlayerFromAsciiString"},
             {"<Local Player>",
-             "<Local Player>: the player at this computer; in a multiplayer game each computer its own."},
+             "<Local Player>: the player at this computer; in a multiplayer game each computer its own.",
+             "ScriptEngine::getPlayerFromAsciiString"},
             {"<This Player's Enemy>",
              "<This Player's Enemy>: the enemy this player's AI has chosen; when it has none, the first human "
-             "player."},
+             "player.",
+             "ScriptEngine::getPlayerFromAsciiString"},
             {"<This Team>",
              "<This Team>: the team the script runs for, when a team's own script (On Create, On Idle, ...) "
              "runs it; otherwise the team a condition names: when that team can exist several times, the "
-             "script runs once for each of them, and <This Team> is the one being checked."},
+             "script runs once for each of them, and <This Team> is the one being checked.",
+             "ScriptEngine::getTeamNamed"},
             {"<This Object>",
              "<This Object>: the object the script runs for (a building of an AI's build list that names "
-             "it, or the object of a sequential script)."},
+             "it, or the object of a sequential script).",
+             "ScriptEngine::getUnitNamed"},
             {"ThePlayer",
              "ThePlayer (teamThePlayer): on a Generals' Challenge map the local player (and its team); on "
-             "other maps a player of that name."},
+             "other maps a player of that name.",
+             "ScriptEngine::getPlayerFromAsciiString, getTeamNamed"},
             {"teamThePlayer",
              "ThePlayer (teamThePlayer): on a Generals' Challenge map the local player (and its team); on "
-             "other maps a player of that name."},
+             "other maps a player of that name.",
+             "ScriptEngine::getPlayerFromAsciiString, getTeamNamed"},
         };
 
         std::string difficulties(const Script& script) {
@@ -144,70 +153,75 @@ namespace end_editor {
         const bool multiplayer = opened.startPositions >= 2;
         opened.scriptPlayers.clear();
 
-        // Map-level hints.
-        this->storage->insert(MapScriptHintRow{
-            0,
-            0,
-            0,
-            "order",
-            "Every frame the game runs each player's scripts: first those outside a group, then those of "
-            "each active group that is not a subroutine (ScriptEngine::update). A script runs its actions "
-            "(Then) when one OR block of its conditions is true, that is every condition of that block, "
-            "and its false actions (Else) when none is."});
+        // Whether the map has any script at all, and whether a player that is not a FactionCivilian
+        // one has some: then the game does not load its standard AI scripts in a skirmish or online
+        // game (SidesList::prepareForMP_or_Skirmish's gotScripts).
+        bool anyScripts = false;
         bool othersHaveScripts = false;
         for (std::size_t i = 0; i < map.sides.size() && i < map.scripts.lists.size(); ++i) {
-            if (dictText(map.sides[i].player, "playerFaction") != "FactionCivilian" &&
-                !map.scripts.lists[i].entries.empty()) {
+            if (map.scripts.lists[i].entries.empty()) {
+                continue;
+            }
+            anyScripts = true;
+            if (dictText(map.sides[i].player, "playerFaction") != "FactionCivilian") {
                 othersHaveScripts = true;
             }
         }
+        const auto mapHint = [&](const char* topic, std::string text, std::string source = {}) {
+            this->storage->insert(MapScriptHintRow{0, 0, 0, topic, std::move(text), std::move(source)});
+        };
+
+        // Map-level hints.
+        if (!anyScripts) {
+            mapHint("empty", "This map has no scripts.");
+            if (multiplayer) {
+                mapHint("empty_play",
+                        "In skirmish and online games the AI players use the game's standard AI scripts.",
+                        "SidesList::prepareForMP_or_Skirmish: no player but the FactionCivilian ones has scripts, so "
+                        "the game loads Data\\Scripts\\SkirmishScripts.scb and gives its lists to the players of "
+                        "the same names (SkirmishAmerica, SkirmishChina, ...).");
+            } else {
+                mapHint("empty_play", "It is played as a mission, and nothing on it happens by script.");
+            }
+        } else {
+            mapHint("order",
+                    "While the game runs it checks each player's active scripts again and again. If every "
+                    "condition of one OR block is true, the script does its Then actions; if not, its Else actions.",
+                    "ScriptEngine::update (every frame: the scripts outside a group, then those of each active "
+                    "group that is not a subroutine), ScriptEngine::executeScript, evaluateConditions.");
+        }
         for (const auto& problem: map.scripts.problems) {
-            this->storage->insert(MapScriptHintRow{0, 0, 0, "problem", "Could not be read: " + problem + "."});
+            mapHint("problem", "Part of the scripts could not be read: " + problem + ".");
         }
         for (const auto& unknown: map.scripts.unknown) {
-            this->storage->insert(
-                MapScriptHintRow{0,
-                                 0,
-                                 0,
-                                 "problem",
-                                 "SidesList has a chunk \"" + unknown.name + "\" the engine does not read there."});
+            mapHint("problem", "The scripts have a part \"" + unknown.name + "\" the game does not read.");
         }
         if (map.scripts.lists.size() > map.sides.size()) {
-            this->storage->insert(MapScriptHintRow{0,
-                                                   0,
-                                                   0,
-                                                   "problem",
-                                                   "The file has " + std::to_string(map.scripts.lists.size()) +
-                                                       " script lists for " + std::to_string(map.sides.size()) +
-                                                       " players: the game drops the lists past the last player."});
+            mapHint("problem",
+                    "The file has " + std::to_string(map.scripts.lists.size()) + " script lists for " +
+                        std::to_string(map.sides.size()) + " players: the game ignores the extra lists.");
         }
-        if (multiplayer) {
-            std::string text =
-                "In a multiplayer or skirmish game (this map has " + std::to_string(opened.startPositions) +
-                " start positions) the game keeps only the players of faction FactionCivilian, with their "
-                "scripts, and adds the players of the game (SidesList::prepareForMP_or_Skirmish). Each AI "
-                "player gets a copy of the scripts of the first player here whose faction has the AI's side, "
-                "its teams, scripts, counters and flags renamed with its start position at the end; the first "
-                "human player gets a copy of the FactionCivilian player's scripts (Player::initFromDict). With "
-                "two or more teams the game also adds its own victory and defeat scripts "
-                "(Data\\Scripts\\MultiplayerScripts.scb).";
-            if (!othersHaveScripts) {
-                text += " No player here but FactionCivilian ones has scripts, so the AI players get the "
-                        "game's standard ones (Data\\Scripts\\SkirmishScripts.scb).";
-            }
-            this->storage->insert(MapScriptHintRow{0, 0, 0, "multiplayer", text});
-        } else {
-            this->storage->insert(MapScriptHintRow{
-                0,
-                0,
-                0,
-                "mission",
-                "This map has no two start positions, so it is played as a mission (a campaign or single "
-                "player map): every player keeps its scripts and they run as that player."});
+        if (anyScripts && multiplayer) {
+            mapHint("multiplayer",
+                    "This map has " + std::to_string(opened.startPositions) +
+                        " start positions, so it is a skirmish and online map. In those games only its Civilian "
+                        "players stay; the players who join the game take the other places.",
+                    "SidesList::prepareForMP_or_Skirmish keeps only the players of faction FactionCivilian; "
+                    "Player::initFromDict gives the game's players copies of the scripts (names qualified with "
+                    "the start position); with two or more teams GameLogic adds "
+                    "Data\\Scripts\\MultiplayerScripts.scb (victory and defeat).");
+        } else if (anyScripts) {
+            mapHint("mission",
+                    "This map has fewer than two start positions, so it is played as a mission: every player "
+                    "here runs its own scripts.",
+                    "GameLogic::tryStartNewGame calls SidesList::prepareForMP_or_Skirmish only in skirmish and "
+                    "online games.");
         }
 
         // The players, with what the game does with their scripts.
-        std::set<std::string> sidesTaken;
+        constexpr const char* removedSource =
+            "SidesList::prepareForMP_or_Skirmish removes every player whose faction is not FactionCivilian.";
+        std::map<std::string, std::string> templates;  // a side's AI template: the first player of that side
         for (std::size_t i = 0; i < map.sides.size(); ++i) {
             const auto& player = map.sides[i].player;
             MapScriptPlayerRow row;
@@ -238,36 +252,57 @@ namespace end_editor {
                 }
                 row.problemCount += int(!map.scripts.lists[i].problem.empty());
             }
+            const bool none = row.scriptCount == 0 && row.groupCount == 0;
             if (row.name.empty()) {
                 row.role = "neutral";
-                row.hint = "The neutral player: stored with the name \"\" (WorldBuilder shows \"(neutral)\"); it "
-                           "owns what no other player owns.";
-                row.hint += multiplayer ? " In a multiplayer or skirmish game the game removes it with its scripts."
-                                        : " In a mission its scripts run as the neutral player.";
+                row.hint = "The neutral player owns the objects that belong to no player.";
+                if (!none) {
+                    row.hint += multiplayer ? " Its scripts are not used in skirmish and online games."
+                                            : " Its scripts run as the neutral player.";
+                }
+                row.hintSource = std::string("Stored with the name \"\" (WorldBuilder: \"(neutral)\"). ") +
+                                 (multiplayer ? removedSource : "");
             } else if (!multiplayer) {
                 row.role = "player";
-                row.hint = "In a mission its scripts run as this player (<This Player>)";
-                row.hint += row.human ? "; it is a human player: the one at the computer." : ".";
+                row.hint = row.human ? "A human player. " : "";
+                row.hint += none ? "It has no scripts." : "Its scripts run as this player.";
+                row.hintSource = "ScriptEngine::getPlayerFromAsciiString: <This Player> is the player whose "
+                                 "scripts run.";
             } else if (row.faction == "FactionCivilian") {
                 row.role = "civilian";
-                row.hint = "Faction FactionCivilian: in a multiplayer or skirmish game the game keeps this player "
-                           "with its scripts, and the first human player gets a copy of them: these are the map's "
-                           "own rules there.";
-            } else if (!row.factionSide.empty() && sidesTaken.insert(row.factionSide).second) {
+                row.hint = none ? "Map rules: in skirmish and online games the Civilian player stays for the whole "
+                                  "match. It has no scripts, so this map adds no rules of its own."
+                                : "Map rules: in skirmish and online games the Civilian player stays, and its "
+                                  "scripts run for the whole match. The first human player also runs a copy of them.";
+                row.hintSource = "SidesList::prepareForMP_or_Skirmish keeps the players of faction FactionCivilian "
+                                 "with their scripts; Player::initFromDict gives the first human player a copy.";
+            } else if (!row.factionSide.empty() && templates.emplace(row.factionSide, row.label).second) {
                 row.role = "skirmish";
-                row.hint = "In a multiplayer or skirmish game the game removes this player; its scripts are the "
-                           "template of every AI player of side " +
-                           row.factionSide + ": each gets a copy of them.";
+                row.hint = "AI template: not a real player in skirmish and online games. ";
+                if (!none) {
+                    row.hint += "Its scripts are copied to every AI player of the " + row.factionSide + " side.";
+                } else if (!othersHaveScripts) {
+                    row.hint += "It has no scripts, so the " + row.factionSide +
+                                " AI players use the game's standard AI scripts.";
+                } else {
+                    row.hint += "It has no scripts, and because other players here have some, the game's standard "
+                                "AI scripts are not used: the " +
+                                row.factionSide + " AI players get no scripts.";
+                }
+                row.hintSource = "Player::initFromDict: an AI player copies the scripts of the first player here "
+                                 "whose faction is of its side (names qualified with its start position). "
+                                 "SidesList::prepareForMP_or_Skirmish loads Data\\Scripts\\SkirmishScripts.scb, "
+                                 "by player name, only when no player but the FactionCivilian ones has scripts.";
             } else {
                 row.role = "unused";
                 row.hint = row.factionSide.empty()
-                               ? "In a multiplayer or skirmish game the game removes this player; an AI gets "
-                                 "these scripts only when this player's faction (\"" +
-                                     row.faction + "\") has the AI's side, and it has none the game lets a player play."
-                               : "In a multiplayer or skirmish game the game removes this player; the AI players of "
-                                 "side " +
-                                     row.factionSide +
-                                     " get the scripts of the first player of that side above, not these.";
+                               ? "Not used in skirmish and online games: no AI player copies it, because its "
+                                 "faction (" +
+                                     row.faction + ") is not one a player can play."
+                               : "Not used in skirmish and online games: the " + row.factionSide +
+                                     " AI players copy the scripts of " + templates[row.factionSide] + ", not these.";
+                row.hintSource = std::string(removedSource) +
+                                 " Player::initFromDict: an AI player copies the first player of its side.";
             }
             opened.scriptPlayers.push_back(this->storage->insert(row));
         }
@@ -331,7 +366,7 @@ namespace end_editor {
                     0,
                     groupId,
                     "inactive",
-                    "Inactive group: none of its scripts run, also not when a Run subroutine script action calls "
+                    "Inactive group: none of its scripts run, not even when a Run subroutine script action calls "
                     "the group."});
             }
             if (group->subroutine) {
@@ -340,9 +375,9 @@ namespace end_editor {
                     0,
                     groupId,
                     "subroutine",
-                    "Subroutine group: its scripts do not run every frame, only when a Run subroutine script action "
-                    "names the group (ScriptEngine::callSubroutine); then those of them that are not subroutines "
-                    "themselves run."});
+                    "Subroutine group: its scripts do not run on their own, only when a Run subroutine script "
+                    "action names the group; then those of them that are not subroutines themselves run.",
+                    "ScriptEngine::callSubroutine"});
             }
             int position = 0;
             for (const auto& script: group->scripts) {
@@ -411,7 +446,7 @@ namespace end_editor {
                            &MapScriptPartRow::parameterType,
                            &MapScriptPartRow::raw),
                    values(std::make_tuple(std::int64_t(0), 0, false, std::string(), std::string(), std::string()))));
-        std::set<std::string_view> specialTexts;  // the hints for the special names it uses, once each
+        std::set<const SpecialName*> specials;  // the special names it uses, each hint once
         const auto writeLine =
             [&](const ScriptLine& line, ScriptLineKind kind, const char* section, int clause, int at) {
                 MapScriptLineRow lineRow;
@@ -477,7 +512,12 @@ namespace end_editor {
                                 plain->text.empty() ? std::to_string(plain->integer) : scriptTextToUtf8(plain->text);
                             for (const auto& special: specialNames) {
                                 if (plain->text == special.name) {
-                                    specialTexts.insert(special.text);
+                                    // ThePlayer and teamThePlayer share one hint: the first entry with its text.
+                                    specials.insert(&*std::find_if(std::begin(specialNames),
+                                                                   std::end(specialNames),
+                                                                   [&](const SpecialName& s) {
+                                                                       return std::string_view(s.text) == special.text;
+                                                                   }));
                                 }
                             }
                         } else {
@@ -510,16 +550,16 @@ namespace end_editor {
                                   where(c(&MapScriptRow::id) == scriptId));
 
         // What its flags mean.
-        const auto hint = [&](const char* topic, std::string text) {
-            this->storage->insert(MapScriptHintRow{0, 0, scriptId, topic, std::move(text)});
+        const auto hint = [&](const char* topic, std::string text, std::string source = {}) {
+            this->storage->insert(MapScriptHintRow{0, 0, scriptId, topic, std::move(text), std::move(source)});
         };
         if (!script.active) {
             hint("inactive", "Inactive: it does not run until an Enable Script action enables it.");
         }
         if (script.subroutine) {
             hint("subroutine",
-                 "Subroutine: it does not run every frame, only when a Run subroutine script action calls it "
-                 "(ScriptEngine::callSubroutine).");
+                 "Subroutine: it does not run on its own, only when a Run subroutine script action calls it.",
+                 "ScriptEngine::callSubroutine");
         }
         if (script.oneShot) {
             hint("one_shot",
@@ -537,16 +577,17 @@ namespace end_editor {
             hint("difficulty",
                  list.empty() ? std::string("No difficulty is checked: the game never runs it.")
                               : "Runs only at " + list +
-                                    ": the game's difficulty in a mission, an AI player's own in a skirmish "
-                                    "(ScriptEngine::executeScript).");
+                                    ": the game's difficulty in a mission, an AI player's own in a skirmish.",
+                 "ScriptEngine::executeScript");
         }
         if (row.conditionCount == 0) {
             hint("no_conditions",
-                 "No conditions: the game takes that as false (ScriptEngine::evaluateConditions): its actions "
-                 "(Then) never run, its false actions (Else) run whenever it is evaluated.");
+                 "No conditions: the game counts that as false, so its Then actions never run and its Else "
+                 "actions run every time it is checked.",
+                 "ScriptEngine::evaluateConditions");
         }
-        for (const auto text: specialTexts) {
-            hint("special", std::string(text));
+        for (const auto* special: specials) {
+            hint("special", special->text, special->source);
         }
         return bytes + row.searchText.size();
     }
@@ -560,7 +601,11 @@ namespace end_editor {
             for (const auto& hint: this->storage->iterate<MapScriptHintRow>(
                      where(c(&MapScriptHintRow::playerId) == playerId && c(&MapScriptHintRow::scriptId) == scriptId),
                      order_by(&MapScriptHintRow::id))) {
-                json.beginObject().field("topic", hint.topic).field("text", hint.text).endObject();
+                json.beginObject()
+                    .field("topic", hint.topic)
+                    .field("text", hint.text)
+                    .field("source", hint.source)
+                    .endObject();
             }
             json.endArray();
         };
@@ -603,6 +648,7 @@ namespace end_editor {
                 .field("human", player.human)
                 .field("role", player.role)
                 .field("hint", player.hint)
+                .field("hint_source", player.hintSource)
                 .field("groups", player.groupCount)
                 .field("scripts", player.scriptCount)
                 .field("problems", player.problemCount);
@@ -673,7 +719,11 @@ namespace end_editor {
         json.key("hints").beginArray();
         for (const auto& hint: this->storage->iterate<MapScriptHintRow>(where(c(&MapScriptHintRow::scriptId) == id),
                                                                         order_by(&MapScriptHintRow::id))) {
-            json.beginObject().field("topic", hint.topic).field("text", hint.text).endObject();
+            json.beginObject()
+                .field("topic", hint.topic)
+                .field("text", hint.text)
+                .field("source", hint.source)
+                .endObject();
         }
         json.endArray();
         const auto writeLines = [&](const char* section) {
