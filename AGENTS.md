@@ -185,6 +185,10 @@ feature and what checks it. Update that table when you add a feature.
 - **`enum class` only**, no plain `enum` in new code.
 - A closed set of alternatives is a **`std::variant` of typed structs** (commands, jobs, Dict
   values, W3D file kinds), not a tag plus loosely typed fields.
+- **Ownership: no `new`/`delete`.** Values and `std::variant` wherever possible; a recursive
+  type (an expression whose binary operator holds two expressions) cannot hold itself by value,
+  so the recursive member is a `std::unique_ptr` (or a container), and only there. Not
+  `unique_ptr` everywhere. This applies to new engine code too.
 - Commands are **parsed once at the C ABI boundary** into typed values; a malformed command is
   refused with its error before anything runs, and the rest of the core sees only typed values.
 - Format with clang-format and the editor's config: `Editor/format.sh` (in place) or
