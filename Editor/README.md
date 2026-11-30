@@ -721,7 +721,9 @@ The Maps mode has a **Map | Scripts** switch above the map (both clients). **Scr
 map's scripts the way WorldBuilder's script dialog does, without changing anything:
 
 - A tree: each player of the SidesList (the neutral one as "(neutral)", like WorldBuilder), its script
-  groups, then its scripts outside a group (WorldBuilder's order), with the player's faction, counts and
+  groups, then its scripts outside a group (WorldBuilder's order); a player (or group) with nothing in it
+  has no disclosure arrow. A map without any script says so above the tree ("This map has no scripts."
+  and what that means in play) and has no search field. Each player row shows its faction, counts and
   its role, and WorldBuilder's marks as tags: S subroutine, D "Deactivate upon success", the
   difficulties when not all three, "Ns" "Evaluate every N seconds"; inactive ones struck through; a
   warning count where a condition or action is shown raw. A search field over names, comments and every
@@ -735,7 +737,9 @@ map's scripts the way WorldBuilder's script dialog does, without changing anythi
   (`Data/Scripts/Scripts.ini`'s `UIName` when the game has it, else the code's) and its internal name.
   A group's details list its scripts; a player's its name in the file, display name, faction (side),
   human, counts.
-- **Hints** where the original is not obvious, checked in its code: what the game runs every frame and
+- **Hints** in plain, short words a map maker reads (no engine names or file paths in the text; where the
+  engine does it is the hint's `source`, shown as its tooltip), where the original is not obvious, checked
+  in its code: what the game runs every frame and
   when Then and Else run (`ScriptEngine::update`, `evaluateConditions`); on a map with two or more start
   positions what a multiplayer or skirmish game does with the players and their scripts
   (`SidesList::prepareForMP_or_Skirmish`: only the players of faction FactionCivilian are kept, with
@@ -806,6 +810,11 @@ Checked (29.11.2026):
   earlier run of the same check on this branch; the step that switches maps is the check's, not the
   Scripts pane's, and is not fixed.
 
+Checked (30.11.2026, the plain-words notes, no arrow without content, a map without scripts): core
+`ctest` 86 test cases (3584 assertions on macOS, 3585 with MSVC x64 in the Windows VM); macOS
+`--ui-check-scripts` (gui-sandbox VM; MD_USA04, "reinforce", Tournament Desert, Bitter Winter) 63 ok,
+0 FAIL; Windows (Parallels VM) 65 ok, 0 FAIL.
+
 ## Test coverage
 
 Every user-facing feature and what checks it. Keep this table when adding a feature.
@@ -816,9 +825,9 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
   maps of the game's archives (real game data).
 - **game**: `scripts/qa/editor/run-play-smoke-macos.sh`: the game (headless, `-testMap`) starts every map
   saved by the editor, untouched and edited.
-- **ui-scripts**: `END Editor --ui-check-scripts <zh> <base> <campaign map> <search text> <multiplayer map> <out.txt>`
+- **ui-scripts**: `END Editor --ui-check-scripts <zh> <base> <campaign map> <search text> <multiplayer map> <map without scripts> <out.txt>`
   (`macos/ScriptsCheck.swift`) in the gui-sandbox VM, real input like **ui**; **Windows ui-scripts**:
-  `END Editor.exe --ui-check-scripts <zh> <base> <campaign map path> <search text> <multiplayer map path> <out.txt>`
+  `END Editor.exe --ui-check-scripts <zh> <base> <campaign map path> <search text> <multiplayer map path> <path of a map without scripts> <out.txt>`
   (`UICheck.cs`, `ScriptsScenario`).
 - **ui-mapobj**: `END Editor --ui-check-mapobjects` in the gui-sandbox VM (step 9), real input like **ui**.
   **Windows ui-mapobj**: `END Editor.exe --ui-check-mapobjects` (the same scenario, UI Automation and
@@ -894,6 +903,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | The map's scripts: players, groups, scripts in WorldBuilder's order, roles, counts, marks | Maps mode, Map \| Scripts | core (Scripts in the store: players, the tree…; Scripts: the PlayerScriptsList is read as the engine reads it), maps (`--all-maps`: every script line of the game's maps has its template), ui-scripts ("the Scripts segment is clicked", "the player … is clicked in the tree", "its group … is clicked") , Windows ui-scripts (same) |
 | A script's If (OR blocks of AND-ed conditions), Then, Else as WorldBuilder's sentences, values highlighted | click a script | core (the sentences and their parts), ui-scripts ("each of its N sentences is shown as the store has it", "a sentence's parameter is one of its parts"), Windows ui-scripts (same) |
 | Hints (multiplayer, mission, roles, flags, special names) | select the map, a player, a script | core (the hints' topics), ui-scripts ("the map's hints are shown", "its role says what the game keeps", "its hints are shown"), Windows ui-scripts |
+| A map without scripts says so; nothing to open (no disclosure arrow on an empty player or group); a player's count ("No scripts") | open a map without scripts (Bitter Winter) | core (a map without scripts says so in plain words), ui-scripts ("it says \"This map has no scripts.\" above the tree", "none of its N players has a disclosure arrow", "its count says \"No scripts\""), Windows ui-scripts ("… can be opened (no expander)") |
 | Search over names, comments, sentences | the tree's search field | ui-scripts ("the tree says N scripts found", "the found script … is clicked"), Windows ui-scripts |
 | The templates match the engine | — | core (Script templates: the core's tables are what the engine's source says) |
 | **Play** | | |
