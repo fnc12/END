@@ -727,7 +727,7 @@ map's scripts the way WorldBuilder's script dialog does, without changing anythi
   its role, and WorldBuilder's marks as tags: S subroutine, D "Deactivate upon success", the
   difficulties when not all three, "Ns" "Evaluate every N seconds"; inactive ones struck through; a
   warning count where a condition or action is shown raw. A search field over names, comments and every
-  sentence ("N scripts found", the tree opened to them, the text marked in the sentences).
+  sentence ("scripts found: N", the tree opened to them, the text marked in the sentences).
 - A script's details: name, WorldBuilder's label (`[ns A D] [E N H]name`), comment, its flags, then
   **If**: the OR blocks, each a box of AND-ed conditions; **Then**: the actions; **Else**: the false
   actions (when it has any), with the condition and action comments. Each line is the sentence of its
@@ -904,7 +904,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | A script's If (OR blocks of AND-ed conditions), Then, Else as WorldBuilder's sentences, values highlighted | click a script | core (the sentences and their parts), ui-scripts ("each of its N sentences is shown as the store has it", "a sentence's parameter is one of its parts"), Windows ui-scripts (same) |
 | Hints (multiplayer, mission, roles, flags, special names) | select the map, a player, a script | core (the hints' topics), ui-scripts ("the map's hints are shown", "its role says what the game keeps", "its hints are shown"), Windows ui-scripts |
 | A map without scripts says so; nothing to open (no disclosure arrow on an empty player or group); a player's count ("No scripts") | open a map without scripts (Bitter Winter) | core (a map without scripts says so in plain words), ui-scripts ("it says \"This map has no scripts.\" above the tree", "none of its N players has a disclosure arrow", "its count says \"No scripts\""), Windows ui-scripts ("… can be opened (no expander)") |
-| Search over names, comments, sentences | the tree's search field | ui-scripts ("the tree says N scripts found", "the found script … is clicked"), Windows ui-scripts |
+| Search over names, comments, sentences | the tree's search field | ui-scripts ("the tree says scripts found: N", "the found script … is clicked"), Windows ui-scripts |
 | The templates match the engine | — | core (Script templates: the core's tables are what the engine's source says) |
 | **Play** | | |
 | Play: save the map with its unsaved edits to the test copy and start the game on it | toolbar Play, ⌘R, Map > Play Map | core (Flow: Play saves the map with its unsaved edits …: the command line, the environment, the user's map left unsaved), ui ("the toolbar's Play is clicked", "the game runs", "with -testMap on the test copy and the settings", "the game started the test copy", "⌘R started the game again", "Map > Play Map started it again") |

@@ -104,7 +104,7 @@ public sealed class ScriptsPanel : Grid
         var hits = needle.Length == 0 ? null : scripts.Nodes.Where(n => !n.IsGroup && n.SearchText.Contains(needle, StringComparison.Ordinal)).ToList();
         var shown = hits == null ? scripts.Nodes
             : scripts.Nodes.Where(n => hits.Contains(n) || (n.IsGroup && hits.Any(h => h.GroupId == n.Id))).ToList();
-        found.Text = hits == null ? "" : $"{hits.Count} scripts found";
+        found.Text = hits == null ? "" : $"scripts found: {hits.Count}";
         found.Visibility = hits == null ? Visibility.Collapsed : Visibility.Visible;
         Tree.Items.Clear();
         foreach (var player in scripts.Players)
@@ -140,8 +140,8 @@ public sealed class ScriptsPanel : Grid
     {
         var parts = new List<string>();
         if (player.Faction.Length > 0) parts.Add(player.Faction);
-        parts.Add(player.ScriptCount == 0 ? "no scripts" : $"{player.ScriptCount} scripts");
-        if (player.GroupCount > 0) parts.Add($"{player.GroupCount} groups");
+        parts.Add(player.ScriptCount == 0 ? "no scripts" : $"scripts: {player.ScriptCount}");
+        if (player.GroupCount > 0) parts.Add($"groups: {player.GroupCount}");
         var text = new StackPanel();
         text.Children.Add(Ui.Text(player.Label, 12, null, FontWeights.SemiBold));
         text.Children.Add(Ui.Text(string.Join(" · ", parts), 10, player.HasNothing ? Ui.Tertiary : Ui.Secondary));
@@ -209,8 +209,8 @@ public sealed class ScriptsPanel : Grid
                 var count = scripts.Nodes.Count(n => !n.IsGroup);
                 Add(Title("Scripts"));
                 Add(Wrapped(scripts.IsEmpty ? "Select a player to see what the game does with it."
-                            : $"{count} scripts in {scripts.Nodes.Count(n => n.IsGroup)} groups of " +
-                              $"{scripts.Players.Count(p => p.ScriptCount > 0)} of {scripts.Players.Count} players. " +
+                            : $"scripts: {count}, groups: {scripts.Nodes.Count(n => n.IsGroup)}, " +
+                              $"players with scripts: {scripts.Players.Count(p => p.ScriptCount > 0)} of {scripts.Players.Count}. " +
                               "Select a player, a group or a script.", Ui.Secondary));
                 AddHints(scripts.Hints);
                 break;
@@ -252,12 +252,12 @@ public sealed class ScriptsPanel : Grid
         CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x22, 0x80, 0x80, 0x80)),
     };
 
-    /// "No scripts", "3 scripts", "12 scripts, 2 groups" (the same as macOS's scriptCountText).
+    /// "No scripts", "scripts: 3", "scripts: 12, groups: 2" (the same as macOS's scriptCountText).
     public static string CountText(int scripts, int groups)
     {
         if (scripts == 0 && groups == 0) return "No scripts";
-        var count = scripts == 1 ? "1 script" : $"{scripts} scripts";
-        return groups == 0 ? count : count + ", " + (groups == 1 ? "1 group" : $"{groups} groups");
+        var count = $"scripts: {scripts}";
+        return groups == 0 ? count : count + $", groups: {groups}";
     }
 
     private void ShowPlayer(ScriptPlayer player)
@@ -279,7 +279,7 @@ public sealed class ScriptsPanel : Grid
         var flags = new WrapPanel();
         flags.Children.Add(Chip(group.Active ? "Active" : "Inactive"));
         if (group.Subroutine) flags.Children.Add(Chip("Subroutine"));
-        flags.Children.Add(Ui.Text($"{scripts.Count} scripts", 12, Ui.Secondary));
+        flags.Children.Add(Ui.Text($"scripts: {scripts.Count}", 12, Ui.Secondary));
         Add(flags);
         if (group.Problem.Length > 0) Add(Wrapped(group.Problem, Ui.Warning));
         AddHints(hints);

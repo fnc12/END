@@ -179,7 +179,7 @@ public sealed class MapScreen : Grid
         Bar.Visibility = mapOnly;
         toggles.Visibility = mapOnly;
         hint.Visibility = mapOnly;
-        paneNote.Text = scripts && ready ? $"{editor.MapScripts.Nodes.Count(n => !n.IsGroup)} scripts, read-only" : "";
+        paneNote.Text = scripts && ready ? $"scripts: {editor.MapScripts.Nodes.Count(n => !n.IsGroup)}, read-only" : "";
         inspectorColumn.Width = !scripts && editor.MapSelection.Count > 0 ? new GridLength(340) : new GridLength(0);
     }
 

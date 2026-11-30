@@ -1557,7 +1557,7 @@ public static class UICheck
             var found = scripts.Nodes.Where(n => !n.IsGroup && n.SearchText.Contains(needle, StringComparison.Ordinal)).ToList();
             Check($"\"{request.Search}\" is typed into the search field", Fill("scripts.search", request.Search, false));
             Settle(600);
-            Check($"the tree says {found.Count} scripts found", Text("scripts.found") == $"{found.Count} scripts found");
+            Check($"the tree says scripts found: {found.Count}", Text("scripts.found") == $"scripts found: {found.Count}");
             if (found.OrderByDescending(n => (n.OrCount, n.FalseActionCount)).FirstOrDefault() is { } hit &&
                 Select(hit.Name, "the found script", hit.Name))
             {

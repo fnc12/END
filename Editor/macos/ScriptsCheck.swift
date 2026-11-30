@@ -248,7 +248,7 @@ enum ScriptsCheck {
             check("\"\(request.search)\" is typed into the search field",
                   await UICheck.fill("", id: "scripts.search", with: request.search, returnKey: false))
             await settle(1)
-            check("the tree says \(found.count) scripts found", shown("scripts.found") == "\(found.count) scripts found")
+            check("the tree says scripts found: \(found.count)", shown("scripts.found") == "scripts found: \(found.count)")
             // The script with the most OR blocks among them, else the first.
             if let hit = found.max(by: { ($0.orCount, $0.falseActionCount) < ($1.orCount, $1.falseActionCount) }) {
                 if await clickTreeRow("scripts.node.\(hit.id)", hit.name, "the found script", detail: hit.name) {

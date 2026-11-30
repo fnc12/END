@@ -162,7 +162,7 @@ struct ScriptsScreen: View {
                         .accessibilityIdentifier("scripts.search")
                 }
                 if !needle.isEmpty {
-                    Text("\(nodes.filter { !$0.isGroup }.count) scripts found")
+                    Text("scripts found: \(nodes.filter { !$0.isGroup }.count)")
                         .font(.caption).foregroundStyle(.secondary).padding(.bottom, 4)
                         .accessibilityIdentifier("scripts.found")
                 }
@@ -258,8 +258,8 @@ struct PlayerRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(player.label).fontWeight(.semibold)
                 Text([player.faction.isEmpty ? nil : player.faction,
-                      player.scriptCount == 0 ? "no scripts" : "\(player.scriptCount) scripts",
-                      player.groupCount == 0 ? nil : "\(player.groupCount) groups"].compactMap { $0 }.joined(separator: " · "))
+                      player.scriptCount == 0 ? "no scripts" : "scripts: \(player.scriptCount)",
+                      player.groupCount == 0 ? nil : "groups: \(player.groupCount)"].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(player.hasNothing ? .tertiary : .secondary)
             }
             Spacer()
@@ -434,8 +434,8 @@ struct MapScriptsSummary: View {
         if scripts.isEmpty {
             Text("Select a player to see what the game does with it.").foregroundStyle(.secondary)
         } else {
-            Text("\(count) scripts in \(scripts.nodes.filter(\.isGroup).count) groups of "
-                 + "\(scripts.players.filter { $0.scriptCount > 0 }.count) of \(scripts.players.count) players. "
+            Text("scripts: \(count), groups: \(scripts.nodes.filter(\.isGroup).count), "
+                 + "players with scripts: \(scripts.players.filter { $0.scriptCount > 0 }.count) of \(scripts.players.count). "
                  + "Select a player, a group or a script.")
                 .foregroundStyle(.secondary)
         }
@@ -443,11 +443,11 @@ struct MapScriptsSummary: View {
     }
 }
 
-/// "No scripts", "3 scripts", "12 scripts, 2 groups".
+/// "No scripts", "scripts: 3", "scripts: 12, groups: 2".
 func scriptCountText(scripts: Int, groups: Int) -> String {
     if scripts == 0 && groups == 0 { return "No scripts" }
-    let count = scripts == 1 ? "1 script" : "\(scripts) scripts"
-    return groups == 0 ? count : count + ", " + (groups == 1 ? "1 group" : "\(groups) groups")
+    let count = "scripts: \(scripts)"
+    return groups == 0 ? count : count + ", groups: \(groups)"
 }
 
 struct PlayerDetail: View {
@@ -482,7 +482,7 @@ struct GroupDetail: View {
         HStack {
             Tag(group.active ? "Active" : "Inactive", "")
             if group.subroutine { Tag("Subroutine", "") }
-            Text("\(scripts.count) scripts").foregroundStyle(.secondary)
+            Text("scripts: \(scripts.count)").foregroundStyle(.secondary)
         }
         if !group.problem.isEmpty { Text(group.problem).foregroundStyle(.orange) }
         HintBox(hints: hints)

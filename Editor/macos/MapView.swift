@@ -1665,7 +1665,7 @@ struct MapScreen: View {
                 .frame(width: 200)
                 .accessibilityIdentifier("map.pane")
                 if pane == .scripts && editor.mapState == "ready" {
-                    Text("\(editor.mapScripts.nodes.filter { !$0.isGroup }.count) scripts, read-only")
+                    Text("scripts: \(editor.mapScripts.nodes.filter { !$0.isGroup }.count), read-only")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
