@@ -39,6 +39,7 @@ public sealed class MapScreen : Grid
     /// The map itself or its scripts (read-only), like the macOS client's segments.
     public readonly StackPanel Pane;
     public readonly ScriptsPanel Scripts;
+    public readonly TriggersPanel Triggers;
     private readonly TextBlock paneNote;
     private readonly UIElement hint, toggles;
     private string pane = "map";
@@ -87,7 +88,7 @@ public sealed class MapScreen : Grid
                            "Ctrl+C Ctrl+V Ctrl+D copy, paste, duplicate, Ctrl+Z undoes. \"Start N\" marks start positions", 10, Ui.Tertiary);
         hintText.Margin = new Thickness(10, 0, 10, 4);
         hint = hintText;
-        Pane = Ui.Segments([("Map", "map"), ("Scripts", "scripts")], "map", SetPane, "map.pane");
+        Pane = Ui.Segments([("Map", "map"), ("Triggers", "triggers"), ("Legacy scripts", "scripts")], "map", SetPane, "map.pane");
         paneNote = Ui.Text("", 11, Ui.Secondary);
         paneNote.Margin = new Thickness(8, 0, 0, 0);
         var paneRow = Ui.Row(Pane, paneNote);
@@ -137,6 +138,8 @@ public sealed class MapScreen : Grid
         // The scripts take the view's place (the map view is a window of its own: nothing shows over it).
         Scripts = new ScriptsPanel(editor) { Visibility = Visibility.Collapsed };
         stack.Children.Add(Scripts);
+        Triggers = new TriggersPanel(editor, window) { Visibility = Visibility.Collapsed };
+        stack.Children.Add(Triggers);
         center.Children.Add(stack);
         Children.Add(center);
 
@@ -173,14 +176,16 @@ public sealed class MapScreen : Grid
     {
         var ready = editor.MapState == "ready";
         var scripts = pane == "scripts";
-        viewFrame.Visibility = ready && !scripts ? Visibility.Visible : Visibility.Hidden;
+        var triggers = pane == "triggers";
+        viewFrame.Visibility = ready && pane == "map" ? Visibility.Visible : Visibility.Hidden;
         Scripts.Visibility = ready && scripts ? Visibility.Visible : Visibility.Collapsed;
-        var mapOnly = scripts ? Visibility.Collapsed : Visibility.Visible;
+        Triggers.Visibility = ready && triggers ? Visibility.Visible : Visibility.Collapsed;
+        var mapOnly = pane == "map" ? Visibility.Visible : Visibility.Collapsed;
         Bar.Visibility = mapOnly;
         toggles.Visibility = mapOnly;
         hint.Visibility = mapOnly;
         paneNote.Text = scripts && ready ? $"scripts: {editor.MapScripts.Nodes.Count(n => !n.IsGroup)}, read-only" : "";
-        inspectorColumn.Width = !scripts && editor.MapSelection.Count > 0 ? new GridLength(340) : new GridLength(0);
+        inspectorColumn.Width = pane == "map" && editor.MapSelection.Count > 0 ? new GridLength(340) : new GridLength(0);
     }
 
     public void Refresh(Changes changes)
@@ -216,6 +221,7 @@ public sealed class MapScreen : Grid
         }
         Bar.Refresh(changes);
         Scripts.Refresh(changes);
+        if (changes.HasFlag(Changes.Triggers) || changes.HasFlag(Changes.Map)) Triggers.Refresh();
         if ((changes & (Changes.Selection | Changes.MapObjects | Changes.Map | Changes.MapModels | Changes.MapEdit)) != 0)
         {
             ShowPane();

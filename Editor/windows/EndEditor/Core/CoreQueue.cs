@@ -32,10 +32,12 @@ public sealed class StoreChanges
     public EditorState? Editor;
     public PlayState? Play;
     public Model? Preview;
+    /// The open map's triggers, when their tables changed (or an Apply was answered).
+    public MapTriggers? Triggers;
 
     public bool IsEmpty => Status == null && Game == null && Maps == null && Objects == null && Map == null &&
                            MapProgress == null && MapEdit == null && MapObjectRows == null && Models == null && Editor == null &&
-                           Play == null && Preview == null;
+                           Play == null && Preview == null && Triggers == null;
 }
 
 /// The core's own thread. Every call of the core's C ABI runs on it: the core is not thread safe, and
@@ -58,6 +60,7 @@ public sealed class CoreQueue : IDisposable
     private long mapRevision = -1, mapModelRevision = -1, lastMapTexture, lastMapModel;
     private MapEditState mapEdit = MapEditState.Initial;
     private double mapProgress = -1;
+    private (long, long) triggerMarks = (-2, -2);
     private string mapProgressMessage = "";
     private long editorRevision = -1, selectionRevision = -1, playRevision = -1, modelRevision = -1;
     private bool geometryRequested;
@@ -295,6 +298,12 @@ public sealed class CoreQueue : IDisposable
             changes.MapEdit = header.Edit;
             if (objectsChanged && header.State == "ready")
                 changes.MapObjectRows = new(reader.MapObjects(), reader.MapLinks(), header.Edit.ObjectRevision);
+        }
+        var marks = reader.TriggerMarks();
+        if (marks != triggerMarks)
+        {
+            triggerMarks = marks;
+            changes.Triggers = header.State == "ready" ? reader.MapTriggers() : new MapTriggers();
         }
         if (header.State == "ready" && header.ModelRevision != mapModelRevision)
         {

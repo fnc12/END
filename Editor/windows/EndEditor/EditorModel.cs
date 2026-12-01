@@ -26,6 +26,7 @@ public enum Changes
     Preview = 1 << 11,
     SaveConflict = 1 << 12,
     Layer = 1 << 13,  // the open map's own objects: command sets, buttons, weapons, notes, map.ini
+    Triggers = 1 << 14,  // the open map's END triggers (map_trigger_*)
 }
 
 /// The client's view of the store, read each tick (100 ms) and after each command. The core
@@ -66,6 +67,8 @@ public sealed class EditorModel
     public List<MapPlayer> MapPlayers = [];
     /// The open map's scripts (the tree; a script's lines are read when it is shown).
     public MapScripts MapScripts = new();
+    /// The open map's END triggers (Views/TriggersPanel.cs).
+    public MapTriggers MapTriggers = new();
     public List<RoadTypeItem> RoadTypes = [];
     public MapEditorState MapEditor = MapEditorState.Initial;
     public List<long> MapSelection = [];
@@ -369,6 +372,11 @@ public sealed class EditorModel
             MapProgress = progress;
             MapMessage = message;
             changes |= Changes.MapEdit;
+        }
+        if (c.Triggers is { } triggers)
+        {
+            MapTriggers = triggers;
+            changes |= Changes.Triggers;
         }
         if (c.MapEdit is { } edit)
         {

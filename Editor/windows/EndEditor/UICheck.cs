@@ -14,7 +14,7 @@ namespace EndEditor;
 
 public sealed record UICheckRequest(string ZeroHour, string Base, string Map, string Template, string SaveName, string GameApp,
                                     string Output, bool MapObjects = false, bool Scripts = false, string Search = "",
-                                    string Multiplayer = "", string Empty = "");
+                                    string Multiplayer = "", string Empty = "", bool Triggers = false);
 
 /// `--ui-check <zh> <base> <map path> <template> <save name> <game exe> <out.txt>`: walks the editor's
 /// features through the real window, as a user does: controls through UI Automation (what
@@ -73,6 +73,17 @@ public static class UICheck
                 Environment.Exit(2);
             }
             return new UICheckRequest(a[0], a[1], a[2], "AmericaInfantryColonelBurton", a[3], a[4], a[5], true);
+        }
+        var triggers = Array.IndexOf(args, "--ui-check-triggers");
+        if (triggers >= 0)
+        {
+            var a = args[(triggers + 1)..];
+            if (a.Length < 5)
+            {
+                Console.Error.WriteLine("usage: --ui-check-triggers <zh> <base> <map path> <saved .endmap> <out.txt>");
+                Environment.Exit(2);
+            }
+            return new UICheckRequest(a[0], a[1], a[2], "", "", "-", a[4], Search: a[3], Triggers: true);
         }
         var scripts = Array.IndexOf(args, "--ui-check-scripts");
         if (scripts >= 0)
@@ -486,6 +497,7 @@ public static class UICheck
             {
                 if (request.MapObjects) MapObjectsScenario();
                 else if (request.Scripts) ScriptsScenario();
+                else if (request.Triggers) TriggersScenario();
                 else Walk();
             }
             catch (Exception error)
@@ -1451,6 +1463,171 @@ public static class UICheck
         /// sentence shown compared with the store; a search typed, a found script; a multiplayer map's
         /// FactionCivilian player and an AI template player with their hints; a map without scripts: it
         /// says so above the tree, no player can be opened (no expander), a player's details say so.
+        [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
+        [DllImport("user32.dll")] private static extern void mouse_event(int flags, int dx, int dy, int data, IntPtr extra);
+
+        /// A drag with the real mouse from one element's middle to another's.
+        private bool DragMouse(string fromId, string toId)
+        {
+            if (Find(fromId) is not { } from || Find(toId) is not { } to) return false;
+            var start = from.Current.BoundingRectangle;
+            var end = to.Current.BoundingRectangle;
+            int x0 = (int)(start.Left + start.Width / 2), y0 = (int)(start.Top + start.Height / 2);
+            int x1 = (int)(end.Left + end.Width / 2), y1 = (int)(end.Top + end.Height / 2);
+            SetCursorPos(x0, y0);
+            Settle(100);
+            mouse_event(0x0002, 0, 0, 0, IntPtr.Zero);  // MOUSEEVENTF_LEFTDOWN
+            Settle(100);
+            for (var step = 1; step <= 20; ++step)
+            {
+                SetCursorPos(x0 + (x1 - x0) * step / 20, y0 + (y1 - y0) * step / 20);
+                mouse_event(0x0001, 0, 0, 0, IntPtr.Zero);  // MOUSEEVENTF_MOVE
+                Settle(30);
+            }
+            mouse_event(0x0004, 0, 0, 0, IntPtr.Zero);  // MOUSEEVENTF_LEFTUP
+            Settle(300);
+            return true;
+        }
+
+        /// `--ui-check-triggers`: the Triggers pane with real input (UI Automation, the mouse for the
+        /// drag), the same flow as macos/TriggersCheck.swift: a category, a trigger, a variable, a
+        /// predefined start value (purple on and off), an event and an action from the function list,
+        /// a nested argument, an if and a line dragged into its Then, the text view applied and a
+        /// broken text refused at its line, undo and redo, saved as an END map and opened again.
+        private void TriggersScenario()
+        {
+            mainHandle = Ui(() => new WindowInteropHelper(window).Handle);
+            Log($"END Editor --ui-check-triggers on {Environment.MachineName}");
+            Ui(() => window.WindowState = WindowState.Maximized);
+            Wait("the game data is read", () => Editor.Status.State is "ready" or "error", 300);
+            Check("the toolbar's Maps segment is clicked", Invoke("toolbar.mode.Maps"));
+            Ui(() => Editor.OpenMap(request.Map));
+            Wait("the map is ready", () => Editor.MapState == "ready", 180);
+            Check("the map is open", Ui(() => Editor.MapState) == "ready");
+            TriggerItem? Trigger(string name) => Ui(() => Editor.MapTriggers.Triggers.FirstOrDefault(t => t.Name == name));
+            TriggerLineItem? Line(string name, string path) => Ui(() =>
+            {
+                var trigger = Editor.MapTriggers.Triggers.FirstOrDefault(t => t.Name == name);
+                return trigger == null ? null : Editor.MapTriggers.Lines.FirstOrDefault(l => l.TriggerId == trigger.Id && l.Path == path && !l.IsHeader);
+            });
+            Check("the segments are Map, Triggers, Legacy scripts", Find("map.pane.scripts") != null && Invoke("map.pane.triggers"));
+            Check("the Triggers pane is shown", Wait("the pane", () => window.MapsScreen.Triggers.IsVisible, 10));
+            Check("the pane says the map has none yet", Text("triggers.counts") == "triggers: 0, variables: 0, errors: 0");
+            var undoStart = Ui(() => Editor.MapEdit.UndoCount);
+
+            Check("New Category… is clicked", Invoke("triggers.newCategory"));
+            Check("the category name is typed", Fill("triggers.newCategoryName", "Oil"));
+            Wait("the category", () => Editor.MapTriggers.Categories.Any(c => c.Name == "Oil"), 10);
+            Check("the category Oil is in the store, purple", Ui(() => Editor.MapTriggers.Categories.FirstOrDefault()?.Purple == true));
+            Check("New Trigger… is clicked", Invoke("triggers.newTrigger"));
+            Check("the trigger name is typed", Fill("triggers.newTriggerName", "Oil income"));
+            Wait("the trigger", () => Editor.MapTriggers.Triggers.Any(t => t.Name == "Oil income"), 10);
+            Check("the trigger is in Oil, purple", Trigger("Oil income") is { Category: "Oil", Purple: true });
+            Check("its details are shown", Find("trigger.add.events/0") != null);
+            Shot("triggers-1-new-trigger");
+
+            Check("Variables… is clicked", Invoke("triggers.variables"));
+            Check("the variable name is typed", Fill("variables.name", "Tension", false));
+            Check("Add is clicked", Invoke("variables.add"));
+            Wait("the variable", () => Editor.MapTriggers.Variables.Any(v => v.Name == "Tension"), 10);
+            Check("the variable Tension is integer 0, purple", Ui(() => Editor.MapTriggers.Variables.FirstOrDefault(v => v.Name == "Tension"))
+                      is { Type: "integer", InitialValue: "0", Purple: true });
+            var derrick = Ui(() => Editor.MapTriggers.Predefined.FirstOrDefault(p => p.Label == "TechOilDerrick")
+                                   ?? Editor.MapTriggers.Predefined.FirstOrDefault(p => p.DefaultValue.Length > 0));
+            if (derrick != null)
+            {
+                Check($"a start value is typed for {derrick.Label}", Fill("predefined.value." + derrick.Label, "777"));
+                Wait("purple", () => Editor.MapTriggers.Predefined.Any(p => p.Reference == derrick.Reference && p.Purple), 10);
+                Check($"{derrick.Label} starts at 777 on this map: purple",
+                      Ui(() => Editor.MapTriggers.Predefined.First(p => p.Reference == derrick.Reference)) is { Purple: true, InitialValue: "777" });
+                Shot("triggers-2-variables-purple");
+                Check("the game's value is typed back", Fill("predefined.value." + derrick.Label, derrick.DefaultValue));
+                Wait("not purple", () => Editor.MapTriggers.Predefined.Any(p => p.Reference == derrick.Reference && !p.Purple), 10);
+                Check("back to the game's value: not purple, nothing stored",
+                      Ui(() => Editor.MapTriggers.Predefined.First(p => p.Reference == derrick.Reference)) is { Purple: false, InitialValue: "" });
+            }
+            else Check("the game data has an object type with an oil income", false);
+            Check("Done is clicked", Invoke("variables.done"));
+
+            Check("the + of Events is clicked", Invoke("trigger.add.events/0"));
+            Check("Periodic event is picked", Invoke("newLine.function.time.every"));
+            Check("Add is clicked", Invoke("newLine.add"));
+            Wait("the event", () => Line("Oil income", "events/0") != null, 10);
+            Check("the event reads \"Every 5 seconds of game time\"", Line("Oil income", "events/0")?.Phrase == "Every 5 seconds of game time");
+            Check("the + of Actions is clicked", Invoke("trigger.add.actions/0"));
+            Check("Set Variable is clicked", Invoke("newLine.set"));
+            Check("Add is clicked", Invoke("newLine.add"));
+            Wait("the action", () => Line("Oil income", "actions/0") != null, 10);
+            Check("the action is set Tension = 0", Line("Oil income", "actions/0")?.Text == "set Tension = 0");
+
+            Check("the value 0 is clicked", Invoke("trigger.arg.actions/0/value"));
+            Check("Function is chosen", Invoke("argument.kind.Function"));
+            Check("Minimum is picked", Invoke("argument.function.min"));
+            Check("OK is clicked", Invoke("argument.ok"));
+            Wait("min", () => Line("Oil income", "actions/0")?.Text == "set Tension = min(0, 0)", 10);
+            Check("the action is set Tension = min(0, 0)", Line("Oil income", "actions/0")?.Text == "set Tension = min(0, 0)");
+            Check("min's second argument is clicked", Invoke("trigger.arg.actions/0/value/argument/1"));
+            Check("Value is chosen", Invoke("argument.kind.Value"));
+            Check("1000 is typed", Fill("argument.value", "1000", false));
+            Check("OK is clicked", Invoke("argument.ok"));
+            Wait("1000", () => Line("Oil income", "actions/0")?.Text == "set Tension = min(0, 1000)", 10);
+            Check("the action is set Tension = min(0, 1000)", Line("Oil income", "actions/0")?.Text == "set Tension = min(0, 1000)");
+            Check("the phrase shows it", Line("Oil income", "actions/0")?.Phrase == "Set Tension to Min(0, 1000)");
+            Shot("triggers-3-nested-argument");
+
+            Check("the + of Actions is clicked", Invoke("trigger.add.actions/1"));
+            Check("If / Then / Else is clicked", Invoke("newLine.if"));
+            Check("Add is clicked", Invoke("newLine.add"));
+            Wait("the if", () => Line("Oil income", "actions/1")?.Kind == "if", 10);
+            Check("the if is the second action", Line("Oil income", "actions/1")?.Text == "if true");
+            Check("the set line is dragged by its handle onto the if's Then",
+                  DragMouse("trigger.handle.actions/0", "trigger.header.actions/1/then/0.then"));
+            Wait("the moved line", () => Line("Oil income", "actions/0/then/0") != null, 10);
+            Check("the set line is in the if's Then", Line("Oil income", "actions/0/then/0")?.Text == "set Tension = min(0, 1000)");
+            Shot("triggers-4-dragged");
+
+            Check("Text is chosen", Invoke("trigger.view.text"));
+            var before = Trigger("Oil income")?.Text ?? "";
+            var edited = before.Replace("time.every(5)", "time.every(10)");
+            Check("the edited text is typed", Fill("trigger.text", edited, false));
+            Check("Apply is clicked", Invoke("trigger.apply"));
+            Wait("applied", () => Editor.MapTriggers.Triggers.Any(t => t.Text == edited), 10);
+            Check("the trigger's text is applied (every 10 seconds)", Trigger("Oil income")?.Text == edited &&
+                  Line("Oil income", "events/0")?.Phrase == "Every 10 seconds of game time");
+            Check("Text is chosen", Find("trigger.text") != null || Invoke("trigger.view.text"));
+            var broken = edited.Replace("time.every(10)", "time.every(10");
+            Check("a broken text is typed", Fill("trigger.text", broken, false));
+            Check("Apply is clicked", Invoke("trigger.apply"));
+            Wait("refused", () => !Editor.MapTriggers.Apply.Ok, 10);
+            Check("the broken text is refused at line 3", Ui(() => Editor.MapTriggers.Apply) is { Ok: false, Line: 3 } && Trigger("Oil income")?.Text == edited);
+            Check("the text view lists the error", Text("trigger.textErrors").Trim() == "errors: 1" && Find("trigger.textError") != null);
+            Shot("triggers-5-text-error");
+            Check("Lines is chosen", Invoke("trigger.view.lines"));
+
+            var steps = Ui(() => Editor.MapEdit.UndoCount) - undoStart;
+            Check($"every edit was one undo step (12 steps: {steps})", steps == 12);
+            Check("Edit > Undo is chosen", Invoke("menu.undo"));
+            Wait("undone", () => Editor.MapTriggers.Triggers.Any(t => t.Text == before), 10);
+            Check("Undo brings the text back (every 5 seconds)", Trigger("Oil income")?.Text == before);
+            Check("Edit > Redo is chosen", Invoke("menu.redo"));
+            Wait("redone", () => Editor.MapTriggers.Triggers.Any(t => t.Text == edited), 10);
+            Check("Redo applies it again", Trigger("Oil income")?.Text == edited);
+
+            var saved = Ui(() => Editor.MapTriggers);
+            var file = request.Search;
+            if (File.Exists(file)) File.Delete(file);
+            Ui(() => Editor.SaveMap(file));
+            Wait("saved", () => File.Exists(file) && !Editor.MapEdit.Edited, 30);
+            Check("the END map is saved", File.Exists(file));
+            Ui(() => Editor.OpenMap(file));
+            Wait("reopened", () => Editor.MapState == "ready" && Editor.MapTriggers.Triggers.Count > 0 &&
+                                   Editor.MapScene.Key.StartsWith(file + "#"), 120);
+            Check("opened again: the same triggers, variables and categories", Ui(() =>
+                Editor.MapTriggers.Triggers.Select(t => t.Text).SequenceEqual(saved.Triggers.Select(t => t.Text)) &&
+                Editor.MapTriggers.Variables.SequenceEqual(saved.Variables) && Editor.MapTriggers.Categories.SequenceEqual(saved.Categories)));
+            Shot("triggers-6-reopened");
+        }
+
         private void ScriptsScenario()
         {
             mainHandle = Ui(() => new WindowInteropHelper(window).Handle);
