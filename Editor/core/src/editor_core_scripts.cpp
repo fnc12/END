@@ -199,8 +199,8 @@ namespace end_editor {
         if (map.scripts.lists.size() > map.sides.size()) {
             mapHint("problem",
                     "The file has more script lists than players (script lists: " +
-                        std::to_string(map.scripts.lists.size()) + ", players: " +
-                        std::to_string(map.sides.size()) + "): the game ignores the extra lists.");
+                        std::to_string(map.scripts.lists.size()) + ", players: " + std::to_string(map.sides.size()) +
+                        "): the game ignores the extra lists.");
         }
         if (anyScripts && multiplayer) {
             mapHint("multiplayer",
