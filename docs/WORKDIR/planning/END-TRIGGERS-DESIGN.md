@@ -1031,6 +1031,43 @@ If BOM-less UTF-8 files turn up in practice, the heuristic can be added later as
   `MapCache`'s own `initMapStringFile` (the legacy parser, `MapUtil.cpp`), so a BOM file's name label
   is not found there (the in-game strings are right); an `.endmap`'s name comes from its rows.
 
+### 7.14 The converter cache (01/12/2026)
+
+7.6's cache, built:
+- **Where**: `Platform::GetUserCacheDirectory()` (`Core/Libraries/Source/Platform/PlatformCacheDirectory.h`,
+  the platform layer): `%LOCALAPPDATA%\GeneralsX\Cache` on Windows, `~/Library/Caches/GeneralsX` on
+  macOS and iOS (HOME is the app's container there), `$XDG_CACHE_HOME/GeneralsX` or
+  `~/.cache/GeneralsX` on Linux; the entries in `<cache>/endmap/`. The system may purge it and backups
+  skip it. Both games share it (the key has the game).
+- **Key** (`end_map::EaMapCacheKey`, in the library so every platform computes the same, a fixed value
+  in the tests): SHA-256 of a tag, the converter version, the format version, the game, then for each
+  source in a fixed order (`.map`, `map.ini`, `solo.ini`, `map.str`, preview, `readme.txt`,
+  `assetusage.txt`) whether it exists and the SHA-256 of its bytes. A missing side file and an empty one
+  are different keys.
+- **Entry** (`EndMapCache`, `Core/GameEngine/Include/Common/EndMapCache.h`): `<key>.endmap`, the converted
+  content written canonically by `EndMapWriter`, and `<key>.digest`, its content digest as text (`CRC`,
+  size, SHA-256). Each is written next to its target and renamed over it, the map first and the digest
+  last.
+- **Use**: `EndMapSource` converts every EA map through it (the map of the game and `MapCache`'s
+  identities). An entry is used only when `EndMapReader` reads it (the same hardened read as any map),
+  `map_info` has the current converter version and the game, and the content's digest equals the stored
+  one; anything else (a cut file, a changed byte, a stale digest, an old converter's file) is converted
+  again and written anew, with one `[EndMapCache] ...` line on stderr. Without a cache directory, or when
+  writing fails, the map is converted as before. The content is the same either way, so a hit costs a
+  read and a digest instead of the conversion; what it adds is the converted map as a file.
+- **Never shipped, never transferred as a cache**: nothing reads another machine's entries.
+- **Checked** (macOS, headless, a throwaway HOME): the first `-testMap` on MD_GLA03_END writes one entry,
+  the second uses it (the file is not touched); the entry cut to 100000 bytes is refused ("not a whole
+  number of pages") and rebuilt, a byte changed inside the chunks blob reads but fails the digest and is
+  rebuilt, a wrong `.digest` is rebuilt; the logic CRC is the same in every case.
+- **Left: sending an EA map as the host's converted `.endmap`** (7.7). The entry is the file to send,
+  but it is not a one-line change: the host would announce the map with `MapContentsMask::endMap` while
+  it plays its own `.map` (clients then resolve `<folder>/<name>.endmap`, which has the same identity, so
+  the simulation is the same), and `doFileTransfer` / `ConnectionManager::sendFile` send a file under its
+  own path, so they need a source path (the entry) separate from the name the receiver stores
+  (`Maps/<name>/<name>.endmap`). No LAN game can be played here to check it; it is the next step for the
+  transfer.
+
 ## 8. Predefined variables
 
 ### 8.1 What they are
@@ -1596,7 +1633,7 @@ None at the moment. The Hormuz numbers and the Kharg asymmetry are left to playt
 |---|---|---|
 | 0. Pinned SQLite | `cmake/sqlite.cmake` with the pinned amalgamation; the editor core, the macOS client (instead of `-lsqlite3`) and the WPF client (instead of the SQLite build inside `Microsoft.Data.Sqlite`) on it (4.1) | the editor's core tests and UI checks on macOS and Windows; the version check reports the pinned number in the core and both clients |
 | 1. Trigger model | EndTriggers library: AST, text form (parse + canonical print), checker (types, event responses, constant folding with the overflow rules), function table descriptions (the Hormuz set as data, per game), predefined variable descriptions, format version 1 | Catch2 tests in the editor core's suite (`ctest`), run by `unit-tests.yml` on Linux, macOS, Windows: round trips text→tree→text and tree→text→tree on fixtures and on generated random trees; every checker error, constant overflow and division by zero included; refused future syntax (`for each`, user arrays); the Hormuz draft as a fixture. `Editor/format.sh --check`. |
-| 2. END map format | **2a, done 01/12/2026 (7.11):** EndMap library: schema (sqlite_orm), canonical content digest (7.3), canonical write (fresh database, `VACUUM`, `sqlite3_serialize`), hardened read-only open from memory with schema check, the EA map converter (7.6); editor: Save as END map, open `.endmap`, the EA round trip unchanged. **2b, done 01/12/2026 (7.12):** engine: every map through `TheEndMap` (an EA map converted at game start), INI layer and strings from the file (INI and GameText loads from memory), chunks through `CachedFileInputStream`, map list with END and legacy identities (7.5), transfer of one `.endmap` file (7.7; untested here), the replay map fallback on both identities, save game self-contained (7.8; untested here). Left: the converter's cache and sending an EA map as the host's converted `.endmap`, Play writing `__EditorTest.endmap` | library tests: write → read → same content, the digest equal for the same content written twice and by different SQLite builds, malformed and hostile files refused (bad header, wrong version, extra tables, oversized rows); converter digests of fixture maps equal on Linux, macOS and Windows; `--roundtrip-maps` still 150/150 byte for byte; every game map started headless through the converter gives the **same logic CRCs** as before the change over the first frames; **Cross-platform Replay Tests unchanged** (same CRC sequences, no re-base; the vanilla replay still logs "resolved via CRC fallback" through the legacy identity); a LAN game: a client without the map gets one file, a client with a stale `map.ini` is offered the transfer, the game stays in sync; save and load mid-game. |
+| 2. END map format | **2a, done 01/12/2026 (7.11):** EndMap library: schema (sqlite_orm), canonical content digest (7.3), canonical write (fresh database, `VACUUM`, `sqlite3_serialize`), hardened read-only open from memory with schema check, the EA map converter (7.6); editor: Save as END map, open `.endmap`, the EA round trip unchanged. **2b, done 01/12/2026 (7.12):** engine: every map through `TheEndMap` (an EA map converted at game start), INI layer and strings from the file (INI and GameText loads from memory), chunks through `CachedFileInputStream`, map list with END and legacy identities (7.5), transfer of one `.endmap` file (7.7; untested here), the replay map fallback on both identities, save game self-contained (7.8; untested here). 7.13: map.str as real UTF-8 (BOM rule); 7.14: the converter cache. Left: sending an EA map as the host's converted `.endmap`, Play writing `__EditorTest.endmap` | library tests: write → read → same content, the digest equal for the same content written twice and by different SQLite builds, malformed and hostile files refused (bad header, wrong version, extra tables, oversized rows); converter digests of fixture maps equal on Linux, macOS and Windows; `--roundtrip-maps` still 150/150 byte for byte; every game map started headless through the converter gives the **same logic CRCs** as before the change over the first frames; **Cross-platform Replay Tests unchanged** (same CRC sequences, no re-base; the vanilla replay still logs "resolved via CRC fallback" through the legacy identity); a LAN game: a client without the map gets one file, a client with a stale `map.ini` is offered the transfer, the game stays in sync; save and load mid-game. |
 | 3. Editor UI | store tables, commands, undo through `LayerFiles`, purple (12.1), save/load of triggers in the map file, the Triggers tab (both clients), Legacy scripts tab, agent endpoints, test-play errors from `play.log` | core tests (each command, refusals, one undo step per edit, saved→undone→saved byte for byte, purple on/off for predefined initials); `--ui-check-triggers` on macOS (gui-sandbox VM) and Windows (VM): create a trigger, nested argument, drag a line, text view apply, undo/redo, save, reopen; the agent server driven with curl; `Editor/README.md` Test coverage table updated. |
 | 4. Engine triggers | compiler and VM in the library (trap and wrap arithmetic, runtime errors, budget); engine glue (`TheEndTriggers`: compile after the INI layer, link after `newMap`, pass in `ScriptEngine::update`, events from `Object::onDie`), the live deposit table and `DepositAmount` (`AutoDepositUpdate` without the sentinel, xfer version 4, `OIL_DERRICK_SET_INCOME` / `_PERCENT` on the table, the two `PLAYER_OIL_DERRICK_*` actions removed with `oil-income-tint` and the editor's script templates updated, 8.4), failed marks and error reporting, CRC marker, save-game block; bytecode cache last | VM unit tests (arithmetic table: every overflow and division case traps, wrapping operators wrap, short-circuit, budget; bytecode hash equal on the three CI platforms); **Cross-platform Replay Tests unchanged** (no END triggers in them: same CRC sequences, no re-base); `run-map-scripting-tests-macos.sh` with the new expected income; `-headless -testMap` on a test `.endmap` built at run time from a game map plus generated triggers (like `scripts/qa/maps/run-map-scripting-tests-macos.sh`), printing variable values and deposit amounts in `TEST_MAP` lines; a trigger that overflows: failed mark, the game goes on, the error line in `play.log`; a malformed trigger row: the game ends at load with the message; save and load mid-game. |
 | 5. Hormuz set | the engine implementations of the section 13 functions, the Hormuz map's triggers, then playtesting for the numbers | headless test map: kills in the area raise `TensionPoints`, players' money and the derrick income in `TEST_MAP` lines match the formula; a recorded replay on the generated test map added to `Tests/replays/` so the replay CI plays it on Windows, macOS and Linux; the owner plays it. |

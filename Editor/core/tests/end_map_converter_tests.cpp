@@ -5,13 +5,16 @@
 #include "test_map_writer.h"
 
 #include "end_map/content_digester.h"
+#include "end_map/ea_map_cache_key.h"
 #include "end_map/ea_map_converter.h"
 #include "end_map/end_map_reader.h"
 #include "end_map/end_map_writer.h"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <string>
+#include <vector>
 
 using namespace end_map;
 using namespace end_map_tests;
@@ -119,4 +122,43 @@ TEST_CASE("EA map converter: fixture maps have the same identity on every platfo
     generals.game = Game::generals;
     checkDigest(eaMapConverter.convert(generals),
                 ExpectedDigest{0x4C59F8F1u, 1514, "7a23a3ee72e0280c552c969e8fbca4c7b26cd7594faecf48595c98b9cbf06d14"});
+}
+
+TEST_CASE("EA map converter: the cache key covers every source, the game and the converter version") {
+    const EaMapCacheKey eaMapCacheKey;
+    const auto map = end_editor_tests::testMap();
+    const auto all = allSources(map);
+    const auto key = eaMapCacheKey.compute(all);
+    CHECK(key == eaMapCacheKey.compute(allSources(map)));  // a function of the bytes alone
+    // A fixed value: every platform computes the same key for the same sources.
+    CHECK(key == "d55c87391bf8cae7b4f33692509729987661359e14732b06887afdc9227ba319");
+
+    std::vector<std::string> keys{key};
+    const std::string otherBytes = "other";
+    const std::string emptyBytes;
+    for (auto field: {&EaMapSources::mapIni,
+                      &EaMapSources::soloIni,
+                      &EaMapSources::mapStringFile,
+                      &EaMapSources::preview,
+                      &EaMapSources::readme,
+                      &EaMapSources::assetUsage}) {
+        auto changed = all;
+        changed.*field = otherBytes;
+        keys.push_back(eaMapCacheKey.compute(changed));
+        auto missing = all;
+        missing.*field = std::nullopt;  // a side file that is not there
+        keys.push_back(eaMapCacheKey.compute(missing));
+        auto empty = all;
+        empty.*field = emptyBytes;  // is not the same as an empty one
+        keys.push_back(eaMapCacheKey.compute(empty));
+    }
+    auto otherMap = all;
+    const auto secondMap = end_editor_tests::testMap(2);
+    otherMap.map = secondMap;
+    keys.push_back(eaMapCacheKey.compute(otherMap));
+    auto generals = all;
+    generals.game = Game::generals;
+    keys.push_back(eaMapCacheKey.compute(generals));
+    std::sort(keys.begin(), keys.end());
+    CHECK(std::adjacent_find(keys.begin(), keys.end()) == keys.end());
 }

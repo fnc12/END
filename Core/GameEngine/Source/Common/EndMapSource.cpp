@@ -22,10 +22,11 @@
 
 #include "Common/EndMapSource.h"
 
+#include "Common/EndMapCache.h"
+
 #include "Common/file.h"
 #include "Common/FileSystem.h"
 
-#include "end_map/ea_map_converter.h"
 #include "end_map/ea_map_sources.h"
 #include "end_map/end_map_reader.h"
 #include "end_map/format.h"
@@ -136,6 +137,8 @@ std::variant<end_map::MapContent, std::string> EndMapSource::readBytes(std::stri
 	eaMapSources.readme = view(readme);
 	eaMapSources.assetUsage = view(assetUsage);
 
-	const end_map::EaMapConverter eaMapConverter;
-	return eaMapConverter.convert(eaMapSources);
+	// GeneralsX @feature fnc12 01/12/2026 Through the converter cache (7.6): the same content, and the
+	// converted map is kept as an .endmap file.
+	const EndMapCache endMapCache;
+	return endMapCache.convert(eaMapSources);
 }

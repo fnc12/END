@@ -75,6 +75,7 @@ set(GAMEENGINE_SRC
     Include/Common/MapReaderWriterInfo.h
     Include/Common/CachedFileInputStream.h
     Include/Common/EndMap.h
+    Include/Common/EndMapCache.h
     Include/Common/EndMapSource.h
     Include/Common/MessageStream.h
     Include/Common/MiniLog.h
@@ -641,6 +642,7 @@ set(GAMEENGINE_SRC
     Source/Common/ReplaySimulation.cpp
     Source/Common/TestMap.cpp
     Source/Common/EndMap.cpp
+    Source/Common/EndMapCache.cpp
     Source/Common/EndMapSource.cpp
     Source/Common/RTS/AcademyStats.cpp
 #    Source/Common/RTS/ActionManager.cpp

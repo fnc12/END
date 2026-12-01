@@ -24,6 +24,7 @@ add_library(end_map STATIC
     src/map_string_reader.cpp
     src/map_string_file.cpp
     src/ea_map_converter.cpp
+    src/ea_map_cache_key.cpp
 )
 target_include_directories(end_map PUBLIC include PRIVATE src)
 target_include_directories(end_map BEFORE PRIVATE ${END_SQLITE_ORM_INCLUDE_DIR})
