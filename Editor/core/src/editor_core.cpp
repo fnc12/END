@@ -1525,8 +1525,19 @@ namespace end_editor {
             return;
         }
         std::string message;
-        const auto target =
-            std::filesystem::path(this->userMapsFolder) / testMapName / (std::string(testMapName) + ".map");
+        // The test copy is an END map file (END-TRIGGERS-DESIGN.md 7.10), what Save as END map
+        // writes: the game reads every map as END map content, so this is the file it plays.
+        const auto testFolder = std::filesystem::path(this->userMapsFolder) / testMapName;
+        const auto target = testFolder / (std::string(testMapName) + std::string(end_map::Format::extension));
+        // A test copy of an older editor (the .map with its preview and side files) would be a
+        // second map in the folder.
+        for (const auto& staleName: {std::string(testMapName) + ".map",
+                                     std::string(testMapName) + ".tga",
+                                     std::string("map.ini"),
+                                     std::string("map.str")}) {
+            std::error_code error;
+            std::filesystem::remove(testFolder / staleName, error);
+        }
         std::string previewError;
         // Type errors in the triggers are compile errors: the game would refuse the map
         // (END-TRIGGERS-DESIGN.md 10.2, 12.3).

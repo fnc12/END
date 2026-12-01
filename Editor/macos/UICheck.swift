@@ -1459,7 +1459,7 @@ enum UICheck {
             await wait("the game", timeout: 20) { editor.play.runs == runsBefore + 1 && editor.play.state != "idle" }
             let play = editor.play
             let testCopy = maps.appendingPathComponent("__EditorTest", isDirectory: true)
-                .appendingPathComponent("__EditorTest.map").path
+                .appendingPathComponent("__EditorTest.endmap").path
             let arguments = play.command.components(separatedBy: "\t")
             log("  started: " + arguments.joined(separator: " ") + " (pid \(play.pid)), log " + play.logPath)
             check("the game runs (\(play.state): \(play.message))", play.state == "running" && play.pid > 0 && kill(pid_t(play.pid), 0) == 0)

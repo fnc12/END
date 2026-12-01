@@ -353,7 +353,7 @@ are not read.
   `Core/Libraries/Source/EndMap` (`map.save_as_end <name>`, or `map.save` / the save panel with a
   `.endmap` name). `map.open` reads an `.endmap` (refused with the reason when it is not one this
   build reads) into the same model; the user Maps folder lists both kinds. The game loads END maps
-  from phase 2b on; Play still writes the test copy as a `.map`.
+  from phase 2b on, and Play writes its test copy as an `.endmap`.
 - The file: every chunk but ObjectsList is copied byte for byte, and so is every object that
   was not changed (also those the engine drops and chunks of other kinds inside ObjectsList); a
   move or a turn rewrites only the position and angle inside its chunk; placed objects are
@@ -420,8 +420,11 @@ game here.
 
 - **Play** (toolbar ▶, ⌘R, Map > Play Map), like the World Editor's Test Map: the core writes the
   open map with its unsaved edits to a test copy in the game's user Maps folder,
-  `Maps/__EditorTest/__EditorTest.map` (+ `.tga`; the user's own file and its "Edited" state are
-  not touched, the copy is not listed among the user's maps), and starts the game app on it:
+  `Maps/__EditorTest/__EditorTest.endmap` (an END map file, written like Save as END map: the map,
+  its map.ini and strings and the preview in one file, which is how the game reads every map; a
+  test copy of an older editor, the `.map` with its `.tga`, `map.ini` and `map.str`, is removed; the
+  user's own file and its "Edited" state are not touched, the copy is not listed among the user's
+  maps), and starts the game app on it:
   `<app>/Contents/MacOS/run.sh -testMap <copy> -testMapFaction <f> -testMapAI <n>
   -testMapAIDifficulty <easy|medium|hard> -testMapStart <n>`, with the editor's game folders as
   `CNC_GENERALS_ZH_PATH` / `CNC_GENERALS_PATH` and `GENERALSX_USER_DATA_DIR` = the folder whose
@@ -565,7 +568,7 @@ A map can have objects of its own and change the game's objects for itself, edit
 the Objects mode while the map is open. The game reads a map's `map.ini` over its own INI before the
 map starts (`GameLogic.cpp`, `INI_LOAD_CREATE_OVERRIDES`) and its `map.str` for strings its string
 table lacks, and multiplayer sends both with the map (`FileTransfer.cpp`); the editor writes them next
-to the map when it saves (and into Play's test copy).
+to the map when it saves an EA map (Play's test copy, an `.endmap`, holds them inside).
 
 **The owner's scenario** (a red, double-size Colonel Burton, only on this map, built in the US
 barracks):
@@ -938,7 +941,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Game values, read-only, with or without a map (fields, weapons, command set) | select any object | Windows ui-mapobj ("its game values and command set are shown without a map: slot 1 the dozer, slot 9 the radar upgrade" for ChinaCommandCenter, "its game values are shown read-only …"), ui-mapobj (macOS: "its game values are shown read-only …", not run in this round) |
 | Move left/right, empty a slot | a slot's actions | core (swap, empty: the object gets a set of its own); not driven in the UI checks |
 | Delete from Map, Revert to Game (and what was made for them) | the buttons | core (Flow: delete a copy, revert a game object, refusals); Windows ui (Delete from Map) |
-| map.ini and map.str written next to the map (and the test copy), byte for byte when unchanged; existing map.ini kept | Save, Save Map As, Play | core (saved, opened again; a broken map.ini saved unchanged), maps (`--roundtrip-map-ini`: 93 of 93), ui-mapobj ("map.ini has …", "the reskin comes before the Object blocks", "the test copy has the map.ini") |
+| map.ini and map.str written next to the map (inside the test copy), byte for byte when unchanged; existing map.ini kept | Save, Save Map As, Play | core (saved, opened again; a broken map.ini saved unchanged), maps (`--roundtrip-map-ini`: 93 of 93), ui-mapobj ("map.ini has …", "the reskin comes before the Object blocks", "the test copy is an END map file with the map.ini") |
 | Validation notes | under each object, the map.ini disclosure | core (Notes: what the game would refuse in a map.ini) |
 | Scale and tint drawn (preview over a 10-unit grid; the map view) | select / place a map object | ui-mapobj ("the preview draws it scaled and tinted", "a right click placed the copy, drawn at scale 2 …"), Windows ui-mapobj ("the map view draws it at scale 2 with tint <1, 0.3, 0.3>", "without the tint the copy is drawn in its own colors (… pixels differ)", "the map view draws it tinted again"); macOS pixels: screenshots, not compared |
 | The game reads it | Play | game (`-headless -testMap … -testMapObject`: template, cost, scale, tint, placed, built_by) |
@@ -950,7 +953,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Search over names, comments, sentences | the tree's search field | ui-scripts ("the tree says scripts found: N", "the found script … is clicked"), Windows ui-scripts |
 | The templates match the engine | — | core (Script templates: the core's tables are what the engine's source says) |
 | **Play** | | |
-| Play: save the map with its unsaved edits to the test copy and start the game on it | toolbar Play, ⌘R, Map > Play Map | core (Flow: Play saves the map with its unsaved edits …: the command line, the environment, the user's map left unsaved), ui ("the toolbar's Play is clicked", "the game runs", "with -testMap on the test copy and the settings", "the game started the test copy", "⌘R started the game again", "Map > Play Map started it again") |
+| Play: save the map with its unsaved edits to the test copy and start the game on it | toolbar Play, ⌘R, Map > Play Map | core (Flow: Play saves the map with its unsaved edits …: the command line, the environment, the user's map left unsaved, the test copy an `.endmap` alone in its folder), ui ("the toolbar's Play is clicked", "the game runs", "with -testMap on the test copy and the settings", "the game started the test copy", "⌘R started the game again", "Map > Play Map started it again") |
 | Play again / Stop Game | ⌘R again, Map > Stop Game | core (Flow: Play again closes the game the last Play started), ui ("the first game is closed", "the game ended") |
 | Play settings: faction, color, start position, AI opponents, AI difficulty, game app, Default, Choose… | toolbar Play Settings | core (Flow: Play settings: defaults, refused values, kept across sessions; Commands: the Play button's settings), ui ("Faction: FactionChina chosen", "Color: Blue chosen", "Start position: 2 chosen", "the AI stepper's up arrow", "the difficulty's Hard is clicked", "the game app typed", "Default is clicked", "Play settings > Choose… opened an app panel"); the app chosen in that panel: not driven (out of process) |
 | The game goes straight into the map (skirmish for maps with start positions, a mission otherwise) | — | game (all maps, untouched and edited: placed units, waypoints, a road), ui (the windowed game in the VM, see below) |

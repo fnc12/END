@@ -325,17 +325,21 @@ enum MapObjectsCheck {
                   reskinLine < objectLine)
             check("map.str has \"Red Burton\"", strings.contains("\"Red Burton\""))
 
-            // Play: the game starts on the test copy (with its map.ini).
+            // Play: the game starts on the test copy, an END map file with the map.ini inside.
             if !request.app.isEmpty && request.app != "-" {
                 check("the copy placed on the map is saved with it", editor.mapScene.objects.contains { $0.templateName == copy })
                 editor.send("play.app\t" + request.app)
                 await settle()
                 check("Map > Play Map is chosen", UICheck.menuBar("Map", "Play Map"))
                 await wait("the game", timeout: 20) { editor.play.state == "running" || editor.play.state == "error" }
-                let testIni = EditorModel.userMapsFolder(forGame: request.zh)
-                    .appendingPathComponent("__EditorTest/map.ini")
+                let testCopy = EditorModel.userMapsFolder(forGame: request.zh)
+                    .appendingPathComponent("__EditorTest/__EditorTest.endmap")
                 check("the game runs (\(editor.play.message))", editor.play.state == "running")
-                check("the test copy has the map.ini", ((try? String(contentsOf: testIni, encoding: .utf8)) ?? "") == ini)
+                // A small map.ini is one blob on one SQLite page, so its bytes are in the file as they are.
+                let testBytes = (try? Data(contentsOf: testCopy)) ?? Data()
+                check("the test copy is an END map file with the map.ini",
+                      testBytes.starts(with: Data("SQLite format 3".utf8)) && !ini.isEmpty
+                          && testBytes.range(of: Data(ini.utf8)) != nil)
                 await settle(8)
                 check("Map > Stop Game is chosen", UICheck.menuBar("Map", "Stop Game"))
                 await wait("the game to end", timeout: 20) { editor.play.state != "running" }

@@ -731,9 +731,15 @@ TEST_CASE("Flow: Play saves the map with its unsaved edits to the test copy and 
     const auto placed = flow.objects().size();
     REQUIRE(flow.reader->get<MapRow>(1).edited);
 
+    // A test copy of an older editor (a .map with its side files) is cleared away.
+    std::filesystem::create_directories(userMaps / "__EditorTest");
+    for (const auto* staleName: {"__EditorTest.map", "__EditorTest.tga", "map.ini", "map.str"}) {
+        std::ofstream(userMaps / "__EditorTest" / staleName) << "old";
+    }
+
     flow.send("map.play");
     auto play = flow.reader->get<PlayRow>(1);
-    const auto testCopy = userMaps / "__EditorTest" / "__EditorTest.map";
+    const auto testCopy = userMaps / "__EditorTest" / "__EditorTest.endmap";
     CHECK(play.state == "running");
     CHECK(play.pid > 0);
     CHECK(play.runs == 1);
@@ -744,11 +750,23 @@ TEST_CASE("Flow: Play saves the map with its unsaved edits to the test copy and 
               "\t-testMapFaction\tFactionChina\t-testMapAI\t2\t-testMapAIDifficulty\thard\t-testMapStart\t2"
               "\t-testMapColor\t2");
     CHECK(flow.editor().note.rfind("Playing Test Map in " + app.filename().string(), 0) == 0);
-    // The test copy has the unsaved edit; the user's map stays unsaved and edited.
-    const auto copy = parsed(readFile(testCopy));
+    // The test copy is an END map file (what Save as END map writes) with the unsaved edit and the
+    // preview inside, alone in its folder; the user's map stays unsaved and edited.
+    const end_map::EndMapReader endMapReader;
+    auto testContent = endMapReader.read(readFile(testCopy));
+    REQUIRE(std::holds_alternative<end_map::MapContent>(testContent));
+    const auto& content = std::get<end_map::MapContent>(testContent);
+    const auto copy = parsed(std::string(content.mapChunks.bytes.begin(), content.mapChunks.bytes.end()));
     CHECK(copy.objects.size() == placed);
     CHECK(copy.objects.back().templateName == "TestTank");
-    CHECK(readFile(userMaps / "__EditorTest" / "__EditorTest.tga").size() == 18 + 128 * 128 * 4 + 26);
+    REQUIRE(content.mapFiles.size() == 1);
+    CHECK(content.mapFiles.at(0).name == "preview.tga");
+    CHECK(content.mapFiles.at(0).bytes.size() == 18 + 128 * 128 * 4 + 26);
+    std::vector<std::string> testFiles;
+    for (const auto& entry: std::filesystem::directory_iterator(userMaps / "__EditorTest")) {
+        testFiles.push_back(entry.path().filename().string());
+    }
+    CHECK(testFiles == std::vector<std::string>{"__EditorTest.endmap"});
     CHECK(flow.reader->get<MapRow>(1).edited);
     CHECK(flow.reader->get<MapRow>(1).savedPath.empty());
     // It is not listed as one of the user's maps.

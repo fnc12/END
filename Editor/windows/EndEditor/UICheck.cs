@@ -900,7 +900,7 @@ public static class UICheck
             var play = Ui(() => Editor.Play);
             Check($"the game runs (pid {play.Pid}): {play.Message}", play.State == "running" && play.Pid > 0 && play.Runs == runsBefore + 1 &&
                                                                      processRuns(play.Pid));
-            var testCopy = Path.Combine(maps, "__EditorTest", "__EditorTest.map");
+            var testCopy = Path.Combine(maps, "__EditorTest", "__EditorTest.endmap");
             Check("with -testMap on the test copy and the settings",
                   play.Command == string.Join('\t', request.GameApp, "-testMap", testCopy, "-testMapFaction", "FactionChina", "-testMapAI", "1",
                                               "-testMapAIDifficulty", "easy", "-testMapStart", "2", "-testMapColor", "2"));
