@@ -933,9 +933,16 @@ Checked (01/12/2026):
 - macOS (`--ui-check-triggers`, gui-sandbox VM, Tournament Desert): 62 ok, 0 FAIL.
 - Windows (`--ui-check-triggers`, Parallels VM): 64 ok, 0 FAIL (the drag with the real mouse); core tests with MSVC x64 there: 131 cases, 130 passed, 1 skipped (the templates test without the engine source), 7863 assertions. The WPF core needs `/bigobj` now (the store has many sqlite_orm types). The Windows screenshots of the run still show an empty "New trigger" dialog over the pane from step 2 (the check passes; not looked into).
 - Not done yet: failed lines from the last test play (the engine runs no triggers before phase 4); copy and
-  paste of lines; the GUI's category filter and search in the function list (macOS has the search); the
-  window of the macOS app still does not open by itself when it is launched with a check's arguments in the
-  gui-sandbox VM (the run script opens one with File > New END Editor Window).
+  paste of lines; the GUI's category filter and search in the function list (macOS has the search).
+- The macOS window when the app is started with arguments (01/12/2026): AppKit takes every command line
+  argument that names an existing file or folder as a document to open, so a launch with a check's
+  arguments (the game folders) got an open-documents event instead of open-application, and SwiftUI's
+  WindowGroup opened no window (the VM's run scripts had opened one with File > New END Editor Window).
+  The app registers `NSTreatUnknownArgumentsAsOpen = NO` before it starts, so its arguments are never
+  documents: in the gui-sandbox VM `open -n "END Editor.app" --args /tmp` had no window before and one
+  after; `--ui-check-triggers` 62 ok, 0 FAIL and `--ui-check-scripts` (MD_USA04, "reinforce", Tournament
+  Desert, Bitter Winter; the segment now "Legacy scripts") 63 ok, 0 FAIL, launched plainly (one earlier run
+  of it had 1 FAIL, a click on the PlyrCivilian row that missed; the rerun passed).
 
 ## Test coverage
 

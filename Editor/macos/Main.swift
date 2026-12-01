@@ -1163,6 +1163,11 @@ struct EndEditorApp: App {
     @State private var model: EditorModel
 
     init() {
+        // The command line's arguments are the editor's own (--ui-check-* and the folders and maps
+        // they name), never documents to open. AppKit takes every argument that names an existing
+        // file or folder as a file to open (an open-documents event instead of the open-application
+        // one), and then SwiftUI's WindowGroup makes no window: the app ran without any.
+        UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO"])
         // Before the model exists: the snapshot tools exit without a window, --perf sets defaults.
         Snapshot.runIfRequested()
         PerfHarness.parseArguments()
