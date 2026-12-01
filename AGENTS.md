@@ -195,6 +195,38 @@ feature and what checks it. Update that table when you add a feature.
   type (an expression whose binary operator holds two expressions) cannot hold itself by value,
   so the recursive member is a `std::unique_ptr` (or a container), and only there. Not
   `unique_ptr` everywhere. This applies to new engine code too.
+- **Strings: classes, not pointers.** A function that looks at a string takes and returns
+  `std::string_view`; one that owns or moves a dynamic string uses `std::string`. No
+  `const char*` parameters or return values unless nothing else works (a C ABI), and no
+  `const std::string&` parameters (take `std::string_view`). Existing code written otherwise
+  is wrong and gets fixed when touched.
+- **Names read like a book: no abbreviations.** `BinaryOperation`, not `BinaryOp`; `expression`,
+  not `expr`. Only abbreviations that are universal and old survive (the standard library's own).
+  Long is fine.
+- **A parameter or field of a custom type is named after its type**, lower camel case:
+  `const BinaryOperation& binaryOperation`. Several of the same type get a distinguishing word in
+  front: `leftBinaryOperation`, `rightBinaryOperation`.
+- **No prefixes that encode the kind of a name** (`m_`, `s_`, `_`, Hungarian). Use `this->` where it
+  must be clear that a name is a member. (Engine code keeps EA's style until it is rewritten.)
+- **One declaration per statement**: never `int a = 0, b = 0;`.
+- **Blank lines**: at least one empty line between any two declarations of structs, classes, enums
+  and functions (also between member functions). Never glue them together.
+- **Enums: one enumerator per line.**
+- **One type per file.** Each struct, class and enum lives in its own header named after it
+  (`check_options.h` holds `CheckOptions`); no headers that pile up many types.
+- **Avoid free functions** for real work: put it in a class named after the job (`Checker` with
+  `check()`), and pass an instance to whoever needs it, even when it has no state, so it can be
+  mocked. A file `checker.h` must hold a class `Checker`. Small utility helpers may stay free.
+- **`override` without `virtual`**: an overriding member function is written `... override`, never
+  `virtual ... override`. Write the shortest form that has no abbreviations and nothing redundant.
+- **Ternary operator only for a one-line choice**; when it does not fit on one line, write
+  `if`/`else`. Prefer `if`/`else` in general.
+- **Container access with `.at()`**, not `[]`, wherever possible: an out-of-range index must throw,
+  never be undefined behaviour.
+- **Source positions are not part of a model node.** A node holds only its meaning; a position is
+  an artifact of the node's text form. Pair them with a template like
+  `template<class T> struct Spanned { SourceSpan sourceSpan; T node; };`, whose comparison compares
+  both, while `spanned.node` compares the node alone. Never an equality that ignores a field.
 - Commands are **parsed once at the C ABI boundary** into typed values; a malformed command is
   refused with its error before anything runs, and the rest of the core sees only typed values.
 - Format with clang-format and the editor's config: `Editor/format.sh` (in place) or
