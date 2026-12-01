@@ -225,6 +225,14 @@ conventions" for how existing engine code moves towards them).
 - **Avoid free functions** for real work: put it in a class named after the job (`Checker` with
   `check()`), and pass an instance to whoever needs it, even when it has no state, so it can be
   mocked. A file `checker.h` must hold a class `Checker`. Small utility helpers may stay free.
+- **No `static` member functions when a non-static one would do.** We write objects: a member
+  function that could be static is still an ordinary member function called on an instance.
+- **No classes made only of static functions** (the C#/Java habit). If there is no object, write
+  free functions instead; that is the case where free functions are right. When a real reason to
+  make it a class appears later (state, mocking, a job of its own), refactor it into one.
+- **Member functions are defined in the `.cpp`, not in the header**, unless there is an explicit
+  reason (a template, a `constexpr` the header needs). Bodies in headers cost compile time for every
+  includer. Small structs with a defaulted `operator==` are fine.
 - **`override` without `virtual`**: an overriding member function is written `... override`, never
   `virtual ... override`. Write the shortest form that has no abbreviations and nothing redundant.
 - **Ternary operator only for a one-line choice**; when it does not fit on one line, write
