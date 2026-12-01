@@ -8,6 +8,10 @@
 namespace end_map {
 
     struct Format {
+        // The first 16 bytes of every SQLite database file: how a reader tells an END map file from
+        // an EA .map (which starts with "CkMp", or a RefPack header when compressed).
+        static constexpr std::string_view sqliteHeaderMagic{"SQLite format 3\0", 16};
+
         // PRAGMA application_id (header bytes 68..71, big endian): "ENDM".
         static constexpr std::int32_t applicationId = 0x454E444D;
 

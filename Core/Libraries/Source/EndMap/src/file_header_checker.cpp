@@ -23,8 +23,7 @@ namespace end_map {
                              "the file is " + std::to_string(bytes.size()) + " bytes, more than " +
                                  std::to_string(readLimits.maximumFileSize)};
         }
-        constexpr std::string_view magic("SQLite format 3\0", 16);
-        if (bytes.size() < 100 || bytes.substr(0, magic.size()) != magic) {
+        if (bytes.size() < 100 || !bytes.starts_with(Format::sqliteHeaderMagic)) {
             return ReadError{ReadErrorKind::badHeader, "not an SQLite database"};
         }
         if (bigEndian(bytes, 16, 2) != std::uint32_t(Format::pageSize)) {

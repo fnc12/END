@@ -3,7 +3,7 @@
 #include "end_map/format.h"
 #include "end_map/game.h"
 #include "end_map/map_file_names.h"
-#include "utf8_text.h"
+#include "end_map/utf8_text.h"
 
 #include <algorithm>
 #include <array>
