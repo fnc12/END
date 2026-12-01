@@ -1,0 +1,501 @@
+// The END triggers in the editor (END-TRIGGERS-DESIGN.md 12, phase 3): every triggers.* command
+// through the C ABI as a client sends it, read back from the store like a client; refusals; one undo
+// step per edit; saved, undone and saved again byte for byte; purple of the predefined initial values;
+// the trigger tables of the .endmap; the agent server's requests. The game data is made up here.
+#include "agent_requests.h"
+#include "commands.h"
+#include "end_editor/editor_core_c.h"
+#include "storage.h"
+#include "test_big_writer.h"
+#include "test_map_writer.h"
+
+#include "end_map/end_map_reader.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <fstream>
+#include <iterator>
+
+using namespace end_editor;
+using namespace end_editor_tests;
+
+namespace {
+    std::string readFile(const std::filesystem::path& path) {
+        std::ifstream file(path, std::ios::binary);
+        return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+    }
+
+    constexpr const char* objectsIni = R"(Object TestDerrick
+  Side = Civilian
+  KindOf = STRUCTURE
+  Behavior = AutoDepositUpdate ModuleTag_05
+    DepositTiming = 3000
+    DepositAmount = 200
+    InitialCaptureBonus = 1000
+  End
+End
+Object TestDerrickReskin
+  Side = Civilian
+  KindOf = STRUCTURE
+  Behavior = AutoDepositUpdate ModuleTag_05
+    DepositTiming = 3000
+  End
+End
+Object TestTank
+  Side = America
+  KindOf = VEHICLE
+End
+)";
+
+    // A game with an oil derrick (DepositAmount 200), the test map opened.
+    class TriggerFlow {
+      public:
+        explicit TriggerFlow(const std::string& name) {
+            this->folder = makeTempFolder(name);
+            this->saved = makeTempFolder(name + "-saved");
+            writeBig(this->folder / "MapsZH.big", {{"Maps\\Test Map\\Test Map.map", refPack(testMap())}});
+            writeBig(this->folder / "INIZH.big",
+                     {{"Data\\INI\\Object\\Test.ini", objectsIni},
+                      {"Data\\INI\\Default\\Object.ini",
+                       "Object DefaultThingTemplate\n  BuildCost = 0\n  BuildTime = 1\n  Scale = 1.0\nEnd\n"}});
+            this->dbPath = (this->folder / "store.sqlite").string();
+            REQUIRE(end_editor_initialize(this->dbPath.c_str()));
+            this->reader.emplace(makeStorage(this->dbPath));
+            this->send("game.open\t" + this->folder.string());
+            this->open("maps/test map/test map.map");
+        }
+
+        ~TriggerFlow() {
+            end_editor_shutdown();
+        }
+
+        void open(const std::string& path) {
+            this->send("map.open\t" + path);
+            INFO(this->reader->get<MapRow>(1).message);
+            REQUIRE(this->reader->get<MapRow>(1).state == "ready");
+        }
+
+        void send(const std::string& command) {
+            const std::string result = end_editor_send(command.c_str());
+            INFO(command);
+            REQUIRE(result.empty());
+            this->run();
+            INFO(this->reader->get<MapEditorRow>(1).note);
+            REQUIRE(this->reader->get<MapEditorRow>(1).noteKind != "error");
+        }
+
+        // A command refused when it is read: its code; when it runs: its note.
+        std::string refused(const std::string& command) {
+            const std::string result = end_editor_send(command.c_str());
+            this->run();
+            const auto editor = this->reader->get<MapEditorRow>(1);
+            if (!result.empty()) {
+                return result + " " + editor.note;
+            }
+            if (editor.noteKind != "error") {
+                return "";
+            }
+            const std::string_view prefix = "error: ";
+            if (editor.note.substr(0, prefix.size()) == prefix) {
+                return editor.note.substr(prefix.size());
+            }
+            return editor.note;
+        }
+
+        void run() {
+            while (end_editor_pending_work() > 0) {
+                end_editor_update();
+            }
+        }
+
+        MapRow map() {
+            return this->reader->get<MapRow>(1);
+        }
+
+        MapTriggerRow trigger(const std::string& name) {
+            using namespace sqlite_orm;
+            auto rows = this->reader->get_all<MapTriggerRow>(where(c(&MapTriggerRow::name) == name));
+            REQUIRE(rows.size() == 1);
+            return rows.front();
+        }
+
+        std::vector<MapTriggerLineRow> lines(const std::string& name) {
+            using namespace sqlite_orm;
+            const auto id = this->trigger(name).id;
+            return this->reader->get_all<MapTriggerLineRow>(where(c(&MapTriggerLineRow::triggerId) == id),
+                                                            order_by(&MapTriggerLineRow::position));
+        }
+
+        MapTriggerLineRow line(const std::string& name, const std::string& path) {
+            for (auto& row: this->lines(name)) {
+                if (row.path == path && row.kind != "section" && row.kind != "then" && row.kind != "else") {
+                    return row;
+                }
+            }
+            FAIL("no line " + path);
+            return {};
+        }
+
+        std::vector<MapTriggerPartRow> parts(std::int64_t lineId) {
+            using namespace sqlite_orm;
+            return this->reader->get_all<MapTriggerPartRow>(where(c(&MapTriggerPartRow::lineId) == lineId),
+                                                            order_by(&MapTriggerPartRow::position));
+        }
+
+        std::optional<MapPredefinedVariableRow> predefined(const std::string& reference) {
+            using namespace sqlite_orm;
+            auto rows = this->reader->get_all<MapPredefinedVariableRow>(
+                where(c(&MapPredefinedVariableRow::reference) == reference));
+            if (rows.empty()) {
+                return std::nullopt;
+            }
+            return rows.front();
+        }
+
+        std::filesystem::path folder, saved;
+        std::string dbPath;
+        std::optional<Storage> reader;
+    };
+
+    // The Hormuz-like set the flow builds, step by step; each step one undo step.
+    const std::vector<std::string> buildSteps{
+        "triggers.category.add\tOil",
+        "triggers.variable.add\tTensionPoints\tinteger\t0",
+        "triggers.variable.add\tTensionLevel\tinteger\t0",
+        "triggers.add\tOil\tOil income",
+        "triggers.line.add\tOil income\tevents/0\ttime.every(5)",
+        "triggers.line.add\tOil income\tactions/0\tset TensionLevel = TensionPoints / 100",
+        "triggers.line.add\tOil income\tactions/1\tset DepositAmount[unit_type(\"TestDerrick\")] = 100",
+        "triggers.arg.set\tOil income\tactions/1/value\t100 + 20 * TensionLevel",
+        "triggers.line.add\tOil income\tactions/2\tif TensionLevel >= 8",
+        "triggers.line.add\tOil income\tactions/2/then/0\toil.set_income(unit_type(\"\"), 500)",
+        "triggers.add\tOil\tStrait fighting",
+        "triggers.line.add\tStrait fighting\tevents/0\tunit.dies()",
+        "triggers.line.add\tStrait fighting\tconditions/0\tarea.contains(area(\"Water Area 1\"), event.unit())",
+        "triggers.line.add\tStrait fighting\tactions/0\tset TensionPoints = min(1000, TensionPoints + 10)",
+        "triggers.comment\tStrait fighting\tA unit dies in the strait:\ntension rises.",
+    };
+}
+
+TEST_CASE("Triggers: the commands are read once, malformed ones refused before they run") {
+    using commands::parse;
+    const auto error = [](std::string_view text) {
+        auto parsed = parse(text);
+        REQUIRE(std::holds_alternative<commands::Error>(parsed));
+        return std::get<commands::Error>(parsed);
+    };
+    CHECK(error("triggers.add\tOil").code == "error:missing_argument");
+    CHECK(error("triggers.line.add\tT\tactions/x\tunit.dies()").code == "error:bad_argument");
+    CHECK(error("triggers.line.add\tT\tevents/0/then/0\tunit.dies()").code == "error:bad_argument");
+    CHECK(error("triggers.flags\tT\tyes\t1").code == "error:bad_argument");
+    CHECK(error("triggers.variable.add\tX\tfloat\t0").code == "error:bad_argument");
+    CHECK(error("triggers.frobnicate").code == "error:unknown_command");
+    // An expression that does not parse: refused with where it is.
+    const auto badArgument = error("triggers.arg.set\tT\tactions/0/argument/0\tmin(1,");
+    CHECK(badArgument.code == "error:bad_argument");
+    REQUIRE(badArgument.sourceSpan);
+    CHECK(badArgument.sourceSpan->line == 1);
+    const auto badLine = error("triggers.line.add\tT\tactions/0\tset = 1");
+    REQUIRE(badLine.sourceSpan);
+    CHECK(badLine.sourceSpan->line == 1);
+    CHECK(badLine.sourceSpan->column == 5);
+    // One line only.
+    CHECK(error("triggers.line.add\tT\tactions/0\tset A = 1; set B = 2").code == "error:bad_argument");
+    const auto badText = error("triggers.set_text\tT\ttrigger \"T\" {\n  events {\n    nope(\n  }\n}\n");
+    REQUIRE(badText.sourceSpan);
+    CHECK(badText.sourceSpan->line == 3);
+
+    auto added = parse("triggers.line.add\tT\tactions/2/then/0\tif X > 1");
+    REQUIRE(std::holds_alternative<commands::Command>(added));
+    auto& edit = std::get<TriggerEdit>(std::get<commands::Command>(added));
+    auto& addTriggerLine = std::get<AddTriggerLine>(edit);
+    CHECK(addTriggerLine.linePath.describe() == "actions/2/then/0");
+    CHECK(std::holds_alternative<etg::Action>(addTriggerLine.triggerLine.node));
+    // The last argument is the rest: a trigger's text may hold tabs.
+    auto text = parse("triggers.set_text\tT\ttrigger \"T\" {\n  events {\n  }\n  actions {\n\t// a\ttab\n  }\n}\n");
+    CHECK(std::holds_alternative<commands::Command>(text));
+}
+
+TEST_CASE("Triggers: a whole set built with the commands, one undo step each, the store as the clients read it") {
+    TriggerFlow flow("end-editor-triggers-flow");
+    const auto empty = flow.map().undoCount;
+    for (std::size_t step = 0; step < buildSteps.size(); ++step) {
+        flow.send(buildSteps.at(step));
+        CHECK(flow.map().undoCount == int(empty + step + 1));
+    }
+    CHECK(flow.map().edited);
+    CHECK(flow.map().triggerErrors == 0);
+
+    // The tree: the category and its triggers, always purple.
+    const auto categories = flow.reader->get_all<MapTriggerCategoryRow>();
+    REQUIRE(categories.size() == 1);
+    CHECK(categories.front().name == "Oil");
+    CHECK(categories.front().triggerCount == 2);
+    CHECK(categories.front().purple);
+    const auto income = flow.trigger("Oil income");
+    CHECK(income.purple);
+    CHECK(income.eventCount == 1);
+    CHECK(income.actionCount == 3);
+    CHECK(income.text == "trigger \"Oil income\" category \"Oil\" {\n"
+                         "  events {\n"
+                         "    time.every(5)\n"
+                         "  }\n"
+                         "  actions {\n"
+                         "    set TensionLevel = TensionPoints / 100\n"
+                         "    set DepositAmount[unit_type(\"TestDerrick\")] = 100 + 20 * TensionLevel\n"
+                         "    if TensionLevel >= 8 {\n"
+                         "      oil.set_income(unit_type(\"\"), 500)\n"
+                         "    }\n"
+                         "  }\n"
+                         "}\n");
+    CHECK(flow.trigger("Strait fighting").comment == "A unit dies in the strait:\ntension rises.");
+
+    // The lines: headers, lines with their paths, the if's blocks.
+    std::vector<std::string> kinds;
+    for (const auto& row: flow.lines("Oil income")) {
+        kinds.push_back(row.kind + " " + row.path);
+    }
+    CHECK(kinds == std::vector<std::string>{"section events/0",
+                                            "event events/0",
+                                            "section conditions/0",
+                                            "section actions/0",
+                                            "set actions/0",
+                                            "set actions/1",
+                                            "if actions/2",
+                                            "then actions/2/then/0",
+                                            "action actions/2/then/0",
+                                            "else actions/2/else/0"});
+    const auto lines = flow.lines("Oil income");
+    CHECK(lines.at(0).addPath == "events/1");
+    CHECK(lines.at(4).dropPath == "actions/1");
+    CHECK(lines.at(9).addPath == "actions/2/else/0");
+    CHECK(flow.line("Oil income", "events/0").phrase == "Every 5 seconds of game time");
+
+    // A nested argument: every part has its path, its type and its text.
+    const auto deposit = flow.line("Oil income", "actions/1");
+    CHECK(deposit.phrase == "Set Deposit amount of Unit type \"TestDerrick\" to 100 + (20 × TensionLevel)");
+    std::vector<std::string> parts;
+    for (const auto& part: flow.parts(deposit.id)) {
+        parts.push_back(part.text + "|" + part.path + "|" + part.valueType + "|" + part.textForm);
+    }
+    CHECK(parts == std::vector<std::string>{
+                       "Set |||",
+                       "Deposit amount of |actions/1/variable|integer|DepositAmount[unit_type(\"TestDerrick\")]",
+                       "Unit type |actions/1/variable/key/0|unit_type|unit_type(\"TestDerrick\")",
+                       "\"TestDerrick\"|actions/1/variable/key/0/argument/0|text|\"TestDerrick\"",
+                       " to |||",
+                       "100|actions/1/value/left|integer|100",
+                       " + (|actions/1/value|integer|100 + 20 * TensionLevel",
+                       "20|actions/1/value/right/left|integer|20",
+                       " × |actions/1/value/right|integer|20 * TensionLevel",
+                       "TensionLevel|actions/1/value/right/right|integer|TensionLevel",
+                       ")|actions/1/value|integer|100 + 20 * TensionLevel",
+                   });
+    CHECK(flow.parts(deposit.id).at(1).slot == "variable");
+    // Set a nested argument deeper: the 20 becomes a call with its own arguments.
+    flow.send("triggers.arg.set\tOil income\tactions/1/value/right/left\tmax(20, TensionPoints)");
+    CHECK(flow.line("Oil income", "actions/1").text ==
+          "set DepositAmount[unit_type(\"TestDerrick\")] = 100 + max(20, TensionPoints) * TensionLevel");
+
+    // A drag: the first action into the if's then block (to = before the move), then back.
+    flow.send("triggers.line.move\tOil income\tactions/0\tactions/2/then/1");
+    CHECK(flow.line("Oil income", "actions/1/then/1").text == "set TensionLevel = TensionPoints / 100");
+    flow.send("triggers.line.move\tOil income\tactions/1/then/1\tactions/0");
+    CHECK(flow.line("Oil income", "actions/0").text == "set TensionLevel = TensionPoints / 100");
+    // Refused: into itself, into another kind of section, nowhere.
+    CHECK(flow.refused("triggers.line.move\tOil income\tactions/2\tactions/2/then/0") ==
+          "A line cannot go into itself");
+    CHECK(flow.refused("triggers.line.move\tOil income\tactions/0\tevents/0") == "Only events go into Events");
+    CHECK(flow.refused("triggers.line.move\tOil income\tactions/7\tactions/0") == "No line actions/7 in this trigger");
+    CHECK(flow.refused("triggers.line.add\tOil income\tevents/0\tset TensionLevel = 1").substr(0, 15) ==
+          "error:bad_argum");
+    CHECK(flow.refused("triggers.arg.set\tOil income\tactions/0/argument/3\t1") ==
+          "No argument actions/0/argument/3 in this trigger");
+
+    // A line turned off is a comment, shown grey; on again it is the line.
+    flow.send("triggers.line.enable\tOil income\tevents/0\t0");
+    const auto off = flow.line("Oil income", "events/0");
+    CHECK(off.kind == "event");
+    CHECK_FALSE(off.enabled);
+    CHECK(off.text == "// time.every(5)");
+    CHECK(flow.refused("triggers.line.enable\tOil income\tactions/2\t0") ==
+          "An if block cannot be turned off as one line; turn off its lines");
+    flow.send("triggers.line.enable\tOil income\tevents/0\t1");
+    CHECK(flow.line("Oil income", "events/0").enabled);
+
+    // Flags, rename (trigger("...") follows), variables renamed in their uses.
+    flow.send("triggers.line.add\tStrait fighting\tactions/1\ttrigger.enable(trigger(\"Oil income\"), false)");
+    flow.send("triggers.flags\tOil income\t1\t0");
+    CHECK_FALSE(flow.trigger("Oil income").initiallyOn);
+    flow.send("triggers.rename\tOil income\tIncome");
+    CHECK(flow.line("Strait fighting", "actions/1").text == "trigger.enable(trigger(\"Income\"), false)");
+    flow.send("triggers.variable.set\tTensionPoints\tTension\tinteger\t5");
+    CHECK(flow.line("Strait fighting", "actions/0").text == "set Tension = min(1000, Tension + 10)");
+    CHECK(flow.refused("triggers.variable.add\tTension\tinteger\t0") == "There is a variable Tension already");
+    CHECK(flow.refused("triggers.variable.add\t9lives\tinteger\t0").substr(0, 20) == "A variable name is a");
+    CHECK(flow.refused("triggers.add\tNowhere\tX") == "No category \"Nowhere\"");
+    CHECK(flow.refused("triggers.add\tOil\tIncome") == "There is a trigger \"Income\" already");
+    CHECK(flow.refused("triggers.category.delete\tOil") ==
+          "The category \"Oil\" has triggers: 2; move or delete them first");
+
+    // Move a trigger out of its category and back, rename the category.
+    flow.send("triggers.move\tIncome\t\t0");
+    CHECK(flow.trigger("Income").category.empty());
+    flow.send("triggers.move\tIncome\tOil\t0");
+    CHECK(flow.trigger("Income").position == 0);
+    flow.send("triggers.category.rename\tOil\tPetroleum");
+    CHECK(flow.trigger("Strait fighting").category == "Petroleum");
+
+    // Checker errors: on their line, with where they are in the trigger's text.
+    flow.send("triggers.line.add\tIncome\tactions/3\tset Missing = 1");
+    CHECK(flow.map().triggerErrors == 1);
+    CHECK(flow.line("Income", "actions/3").error.find("Missing") != std::string::npos);
+    const auto errors = flow.reader->get_all<MapTriggerErrorRow>();
+    REQUIRE(errors.size() == 1);
+    CHECK(errors.front().linePath == "actions/3");
+    CHECK(errors.front().line == 11);  // in the trigger's own text
+    CHECK(errors.front().subject == "Income");
+    // Play refuses while there are errors.
+    flow.send("maps.user\t" + flow.saved.string());
+    CHECK(flow.refused("map.play").substr(0, 26) == "the triggers have errors: ");
+    flow.send("triggers.line.delete\tIncome\tactions/3");
+    CHECK(flow.map().triggerErrors == 0);
+
+    // The text view: applied, or refused with where; an answer in map_trigger_apply.
+    const auto text = flow.trigger("Income").text;
+    auto changed = text;
+    changed.replace(changed.find("time.every(5)"), 13, "time.every(10)");
+    flow.send("triggers.set_text\tIncome\t" + changed);
+    CHECK(flow.trigger("Income").text == changed);
+    CHECK(flow.reader->get<MapTriggerApplyRow>(1).ok);
+    const auto serial = flow.reader->get<MapTriggerApplyRow>(1).serial;
+    CHECK(flow.refused("triggers.set_text\tIncome\ttrigger \"Income\" {\n  events {\n    time.every(\n  }\n}\n")
+              .substr(0, 18) == "error:bad_argument");
+    const auto apply = flow.reader->get<MapTriggerApplyRow>(1);
+    CHECK(apply.serial == serial + 1);
+    CHECK_FALSE(apply.ok);
+    CHECK(apply.triggerName == "Income");
+    CHECK(apply.line == 3);
+    CHECK(flow.trigger("Income").text == changed);  // nothing changed
+
+    // Undo goes back through every step, to the map as it was opened; redo forward again.
+    const auto steps = flow.map().undoCount;
+    const auto finalText = flow.trigger("Income").text;
+    for (int step = 0; step < steps; ++step) {
+        flow.send("map.undo");
+    }
+    CHECK(flow.reader->count<MapTriggerRow>() == 0);
+    CHECK(flow.reader->count<MapTriggerCategoryRow>() == 0);
+    CHECK_FALSE(flow.map().edited);
+    for (int step = 0; step < steps; ++step) {
+        flow.send("map.redo");
+    }
+    CHECK(flow.trigger("Income").text == finalText);
+}
+
+TEST_CASE("Triggers: saved as an END map, undone, saved again byte for byte; opened again the same") {
+    TriggerFlow flow("end-editor-triggers-save");
+    for (const auto& step: buildSteps) {
+        flow.send(step);
+    }
+    flow.send("triggers.initial.set\tDepositAmount[unit_type(\"TestDerrick\")]\t300");
+    // An EA map has no place for them.
+    CHECK(flow.refused("map.save\t" + (flow.saved / "plain.map").string()) ==
+          "not saved, this map has triggers; save it as an END map (.endmap)");
+    const auto first = flow.saved / "first.endmap";
+    flow.send("map.save\t" + first.string());
+    CHECK_FALSE(flow.map().edited);
+    flow.send("triggers.line.add\tOil income\tactions/0\t// later");
+    CHECK(flow.map().edited);
+    flow.send("map.undo");
+    CHECK_FALSE(flow.map().edited);
+    const auto second = flow.saved / "second.endmap";
+    flow.send("map.save\t" + second.string());
+    CHECK(readFile(first) == readFile(second));
+
+    // The file's trigger tables.
+    const end_map::EndMapReader endMapReader;
+    auto read = endMapReader.read(readFile(first));
+    REQUIRE(std::holds_alternative<end_map::MapContent>(read));
+    const auto& content = std::get<end_map::MapContent>(read);
+    REQUIRE(content.triggerCategories.size() == 1);
+    CHECK(content.triggerCategories.front().name == "Oil");
+    REQUIRE(content.triggerVariables.size() == 2);
+    CHECK(content.triggerVariables.at(1).name == "TensionLevel");
+    CHECK(content.triggerVariables.at(1).type == "integer");
+    CHECK(content.triggerVariables.at(1).initialValue == "0");
+    REQUIRE(content.triggers.size() == 2);
+    CHECK(content.triggers.at(0).name == "Oil income");
+    CHECK(content.triggers.at(0).category == "Oil");
+    CHECK(content.triggers.at(0).text == flow.trigger("Oil income").text);
+    REQUIRE(content.predefinedInitials.size() == 1);
+    CHECK(content.predefinedInitials.front().variable == "DepositAmount[unit_type(\"TestDerrick\")]");
+    CHECK(content.predefinedInitials.front().value == "300");
+
+    // Opened again: the same set; saved again: the same file.
+    const auto text = flow.trigger("Strait fighting").text;
+    flow.open(first.string());
+    CHECK(flow.trigger("Strait fighting").text == text);
+    CHECK(flow.predefined("DepositAmount[unit_type(\"TestDerrick\")]")->initialValue == "300");
+    CHECK_FALSE(flow.map().edited);
+    const auto third = flow.saved / "third.endmap";
+    flow.send("map.save\t" + third.string());
+    CHECK(readFile(third) == readFile(first));
+}
+
+TEST_CASE("Triggers: purple predefined initial values, on and off") {
+    TriggerFlow flow("end-editor-triggers-purple");
+    const std::string derrick = "DepositAmount[unit_type(\"TestDerrick\")]";
+    const std::string reskin = "DepositAmount[unit_type(\"TestDerrickReskin\")]";
+    // Every type with an oil income is listed with its INI value; none is purple.
+    auto row = flow.predefined(derrick);
+    REQUIRE(row);
+    CHECK(row->label == "TestDerrick");
+    CHECK(row->defaultValue == "200");
+    CHECK(row->initialValue.empty());
+    CHECK_FALSE(row->purple);
+    CHECK(flow.predefined(reskin)->defaultValue == "0");
+    CHECK_FALSE(flow.predefined("DepositAmount[unit_type(\"TestTank\")]"));
+
+    const auto before = flow.map().undoCount;
+    flow.send("triggers.initial.set\t" + derrick + "\t300");
+    row = flow.predefined(derrick);
+    CHECK(row->initialValue == "300");
+    CHECK(row->purple);
+    CHECK(flow.map().undoCount == before + 1);
+    // Back to the INI value: nothing stored, not purple.
+    flow.send("triggers.initial.set\t" + derrick + "\t200");
+    row = flow.predefined(derrick);
+    CHECK(row->initialValue.empty());
+    CHECK_FALSE(row->purple);
+    CHECK(flow.map().undoCount == before + 2);
+    flow.send("map.undo");
+    CHECK(flow.predefined(derrick)->purple);
+    flow.send("map.undo");
+    CHECK_FALSE(flow.predefined(derrick)->purple);
+    CHECK(flow.refused("triggers.initial.clear\t" + derrick) == derrick + " has no initial value on this map");
+    CHECK(flow.refused("triggers.initial.set\tTension\t1") == "Not a predefined variable: Tension");
+    // A key the game does not have is listed from the map, with an error.
+    flow.send("triggers.initial.set\tDepositAmount[unit_type(\"NoSuchType\")]\t5");
+    const auto unknown = flow.predefined("DepositAmount[unit_type(\"NoSuchType\")]");
+    REQUIRE(unknown);
+    CHECK(unknown->purple);
+    CHECK_FALSE(unknown->error.empty());
+    CHECK(flow.map().triggerErrors == 1);
+    flow.send("triggers.initial.clear\tDepositAmount[unit_type(\"NoSuchType\")]");
+    CHECK(flow.map().triggerErrors == 0);
+}
+
+TEST_CASE("Triggers: the agent server's requests") {
+    auto parsed = agent::parseRequest(agent::Method::get, "/map/triggers/Oil%20income", "");
+    REQUIRE(std::holds_alternative<agent::Request>(parsed));
+    CHECK(std::get<agent::GetTrigger>(std::get<agent::Request>(parsed)).name == "Oil income");
+    parsed = agent::parseRequest(agent::Method::get, "/map/triggers", "");
+    CHECK(std::holds_alternative<agent::GetTriggers>(std::get<agent::Request>(parsed)));
+    parsed = agent::parseRequest(agent::Method::get, "/map/triggers.etg", "");
+    CHECK(std::holds_alternative<agent::GetTriggerSet>(std::get<agent::Request>(parsed)));
+    parsed = agent::parseRequest(agent::Method::get, "/triggers/functions?search=oil", "");
+    CHECK(std::get<agent::GetTriggerFunctions>(std::get<agent::Request>(parsed)).search == "oil");
+    parsed = agent::parseRequest(agent::Method::post, "/map/triggers", "");
+    CHECK(std::get<agent::Refusal>(parsed).status == 405);
+}

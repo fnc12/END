@@ -83,6 +83,22 @@
  *   its weapon, the modules of its special power), "mapobj.build\t<building>\t<unit>[\t<slot>]";
  *   tables objects (layer, display_text, the edited fields), layer, layer_weapons, layer_notes,
  *   command_sets, command_buttons, armors; status.objects_revision grows when they change
+ *   The open map's END triggers (README "Triggers", END-TRIGGERS-DESIGN.md 12; one undo step each,
+ *   saved in an .endmap only): "triggers.category.add|delete\t<name>",
+ *   "triggers.category.rename\t<name>\t<new name>", "triggers.add\t<category>\t<name>",
+ *   "triggers.rename\t<name>\t<new name>", "triggers.delete\t<name>",
+ *   "triggers.move\t<name>\t<category>\t<index>", "triggers.flags\t<name>\t<enabled 0|1>\t<initially on 0|1>",
+ *   "triggers.comment\t<name>\t<text>", "triggers.set_text\t<name>\t<text form>" (the text view's Apply;
+ *   map_trigger_apply answers), "triggers.line.add|set\t<name>\t<path>\t<line>" (paths "events/0",
+ *   "actions/2/then/0"), "triggers.line.move\t<name>\t<from path>\t<to path>",
+ *   "triggers.line.delete\t<name>\t<path>", "triggers.line.enable\t<name>\t<path>\t<0|1>",
+ *   "triggers.arg.set\t<name>\t<argument path>\t<expression>" ("actions/1/value/left"),
+ *   "triggers.variable.add\t<name>\t<type>\t<initial>", "triggers.variable.set\t<name>\t<new name>\t<type>\t<initial>",
+ *   "triggers.variable.delete\t<name>", "triggers.initial.set\t<predefined variable with keys>\t<value>",
+ *   "triggers.initial.clear\t<predefined variable with keys>"; the last argument is the rest of the
+ *   text (tabs too); tables map_trigger_categories, map_triggers, map_trigger_lines,
+ *   map_trigger_parts, map_trigger_errors, map_trigger_variables, map_predefined_variables,
+ *   map_trigger_presets, map_trigger_apply, trigger_functions; map.trigger_revision grows when they change
  *   The agent server (README "Agent server"): "agent.start[\t<port>]" (127.0.0.1, 47800 by default, 0 a
  *   free port), "agent.stop"; error:agent_listen when the port cannot be had, error:agent_command
  *   when the agent itself sends one of them

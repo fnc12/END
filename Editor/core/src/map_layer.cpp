@@ -156,6 +156,7 @@ namespace end_editor {
         this->hadStrings = stringsText.has_value();
         this->files.ini = ini::Document::parse(iniText.value_or(std::string()));
         this->files.strings = MapStrings::parse(stringsText.value_or(std::string()));
+        this->files.triggers.clear();
         this->saved = this->files;
         this->refresh();
     }
@@ -163,6 +164,15 @@ namespace end_editor {
     void MapLayer::restore(const LayerFiles& files) {
         this->files = files;
         this->refresh();
+    }
+
+    void MapLayer::setTriggers(std::string text) {
+        this->files.triggers = std::move(text);
+    }
+
+    void MapLayer::loadTriggers(std::string text) {
+        this->files.triggers = text;
+        this->saved.triggers = std::move(text);
     }
 
     void MapLayer::clear() {

@@ -104,6 +104,9 @@ namespace end_editor {
         }
         void restore(const LayerFiles& files);
         bool empty() const;
+        // The trigger set's text: as an edit left it, or as the map was opened or saved with it.
+        void setTriggers(std::string text);
+        void loadTriggers(std::string text);
 
         // The objects of this map, in map.ini order (overridden command sets last).
         const std::vector<LayerObject>& objects() const {

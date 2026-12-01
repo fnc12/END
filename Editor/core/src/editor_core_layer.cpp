@@ -380,6 +380,8 @@ namespace end_editor {
             this->document->recordLayer(std::move(before), layer.state(), done);
         }
         this->publishLayer(message);
+        // The checker's names are the layer's objects too.
+        this->publishTriggers();
         this->editor.setNote(message, refused ? "error" : "info");
         this->updateMapEditState(message);
         this->publishEditor();
@@ -387,6 +389,10 @@ namespace end_editor {
 
     void EditorCore::restoreLayer(bool undone) {
         this->layer.restore(*this->document->lastLayer());
+        if (this->layer.state().triggers != this->triggers.text()) {
+            this->triggers.load(this->layer.state().triggers);
+        }
+        this->publishTriggers();
         const auto message = (undone ? "Undone: " : "Redone: ") + this->document->lastLayerWhat();
         this->publishLayer(message);
         this->editor.setNote(message);

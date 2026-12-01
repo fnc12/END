@@ -3,6 +3,9 @@
 #include "agent_requests.h"
 #include "data_chunk.h"
 #include "map_file_format.h"
+#include "triggers/commands/trigger_edit.h"
+
+#include "end_triggers/source_span.h"
 
 #include <array>
 #include <cstdint>
@@ -322,7 +325,8 @@ namespace end_editor::commands {
                                  PlaySetting,
                                  AgentControl,
                                  Edit,
-                                 LayerEdit>;
+                                 LayerEdit,
+                                 TriggerEdit>;
 
     // A command that cannot be read: the code send() returns ("error:missing_argument",
     // "error:bad_argument", "error:unknown_command") and, for the map editor's commands, the note
@@ -330,6 +334,9 @@ namespace end_editor::commands {
     struct Error {
         std::string code;
         std::string note;
+        // Where in a text argument it is (triggers.set_text, a line or an expression that does not
+        // parse): the text view shows the error there.
+        std::optional<etg::SourceSpan> sourceSpan;
         bool operator==(const Error&) const = default;
     };
 

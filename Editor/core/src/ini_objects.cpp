@@ -156,6 +156,10 @@ namespace end_editor {
                 this->drawDone = false;
                 this->modelFromDefaultState = false;
             }
+            if (atModule && equalsNoCase(firstWord(rest), "AutoDepositUpdate")) {
+                this->inAutoDeposit = true;
+                info.depositAmount = 0;
+            }
             if (this->blocks.size() == 1 && (equalsNoCase(key, "WeaponSet") || equalsNoCase(key, "ArmorSet"))) {
                 const bool weapons = equalsNoCase(key, "WeaponSet");
                 // The first set replaces the copied ones (DefaultThingTemplate's, or the overridden object's).
@@ -187,6 +191,9 @@ namespace end_editor {
             }
             const bool moduleClosed =
                 this->blocks.empty() || (this->blocks.size() == 1 && isModuleWrapper(this->blocks.front()));
+            if (moduleClosed) {
+                this->inAutoDeposit = false;
+            }
             if (moduleClosed && equalsNoCase(closed, "Draw") && !info.model.empty()) {
                 this->drawDone = true;  // later Draw modules (e.g. the tread or upgrade draws) are not read
             }
@@ -251,6 +258,14 @@ namespace end_editor {
             return;
         }
         const auto module = this->module();
+        if (this->inAutoDeposit) {
+            if (equalsNoCase(key, "DepositAmount")) {
+                if (auto value = readNumber<int>(rest)) {
+                    info.depositAmount = value;
+                }
+            }
+            return;
+        }
         if (equalsNoCase(module, "Body")) {
             if (equalsNoCase(key, "MaxHealth")) {
                 if (auto value = readNumber<float>(rest)) {
@@ -368,6 +383,7 @@ namespace end_editor {
         inheritValue(object.maxHealth, parent.maxHealth);
         inheritValue(object.armor, parent.armor);
         inheritValue(object.weapons, parent.weapons);
+        inheritValue(object.depositAmount, parent.depositAmount);
     }
 
     void resolveInheritance(std::vector<ObjectInfo>& objects) {

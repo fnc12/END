@@ -23,13 +23,19 @@ namespace end_editor {
                                        std::string& mapBytes,
                                        std::optional<std::string>& iniText,
                                        std::optional<std::string>& stringsText,
-                                       MapSideFiles& mapSideFiles) const {
+                                       MapSideFiles& mapSideFiles,
+                                       std::string& triggersText) const {
         const end_map::EndMapReader endMapReader;
         auto read = endMapReader.read(std::move(bytes));
         if (const auto* readError = std::get_if<end_map::ReadError>(&read)) {
             return "not an END map this editor reads: " + readError->message;
         }
         auto& mapContent = std::get<end_map::MapContent>(read);
+        MapTriggers mapTriggers;
+        if (auto problem = mapTriggers.readContent(mapContent); !problem.empty()) {
+            return "the triggers of this END map cannot be read: " + problem;
+        }
+        triggersText = mapTriggers.text();
         mapBytes = toString(mapContent.mapChunks.bytes);
         for (const auto& mapIniRow: mapContent.mapIni) {
             if (mapIniRow.name == end_map::MapFileNames::mapIni) {
@@ -82,7 +88,9 @@ namespace end_editor {
         }
         const end_map::EaMapConverter eaMapConverter;
         const end_map::EndMapWriter endMapWriter;
-        if (const auto writeError = endMapWriter.writeFile(eaMapConverter.convert(eaMapSources), target)) {
+        auto mapContent = eaMapConverter.convert(eaMapSources);
+        this->triggers.writeContent(mapContent);
+        if (const auto writeError = endMapWriter.writeFile(mapContent, target)) {
             return "error: " + writeError->message;
         }
         return "";

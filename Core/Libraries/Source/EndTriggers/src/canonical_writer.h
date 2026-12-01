@@ -28,13 +28,19 @@ namespace etg {
 
         void write(const Expression& expression);
 
+        // One line's parts, without indentation or line break: a call, a variable with its keys,
+        // a comment ("// text").
+        void write(const Call& call);
+
+        void write(const VariableReference& variableReference);
+
+        void write(const Comment& comment);
+
       private:
         std::string& out;
         const FunctionTable& functionTable;
 
         void indent(int level);
-
-        void write(const Comment& comment);
 
         void writeQuoted(std::string_view text);
 
@@ -61,10 +67,6 @@ namespace etg {
         void writeAction(const Comment& comment, int level);
 
         void writeList(const std::vector<Spanned<Expression>>& expressions);
-
-        void write(const Call& call);
-
-        void write(const VariableReference& variableReference);
 
         void writeOperand(const Expression& expression, bool parentheses);
 

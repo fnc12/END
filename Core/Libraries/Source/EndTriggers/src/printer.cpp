@@ -23,4 +23,22 @@ namespace etg {
         CanonicalWriter(out, this->functionTable).write(expression);
         return out;
     }
+
+    std::string Printer::print(const Call& call) const {
+        std::string out;
+        CanonicalWriter(out, this->functionTable).write(call);
+        return out;
+    }
+
+    std::string Printer::print(const VariableReference& variableReference) const {
+        std::string out;
+        CanonicalWriter(out, this->functionTable).write(variableReference);
+        return out;
+    }
+
+    std::string Printer::print(const Comment& comment) const {
+        std::string out;
+        CanonicalWriter(out, this->functionTable).write(comment);
+        return out;
+    }
 }

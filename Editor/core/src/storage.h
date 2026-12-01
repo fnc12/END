@@ -4,6 +4,17 @@
 
 #include <sqlite_orm/sqlite_orm.h>
 
+#include "triggers/map_trigger_category_row.h"
+#include "triggers/map_trigger_row.h"
+#include "triggers/map_trigger_line_row.h"
+#include "triggers/map_trigger_part_row.h"
+#include "triggers/map_trigger_error_row.h"
+#include "triggers/map_trigger_variable_row.h"
+#include "triggers/map_predefined_variable_row.h"
+#include "triggers/trigger_function_row.h"
+#include "triggers/map_trigger_preset_row.h"
+#include "triggers/map_trigger_apply_row.h"
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -234,6 +245,10 @@ namespace end_editor {
         std::string savedPath;
         // map.save_as found another map at its target: the path, until the next save or map change.
         std::string saveConflict;
+        // The trigger tables (map_trigger_*) changed: grows with each change. trigger_errors: the
+        // checker's errors over the whole set (Play refuses while there are any).
+        std::int64_t triggerRevision = 0;
+        int triggerErrors = 0;
     };
 
     // Players of the open map's SidesList: what a placed object can be owned by (its team).
@@ -548,6 +563,8 @@ namespace end_editor {
                             make_index("command_buttons_name", &CommandButtonRow::name),
                             make_index("map_script_lines_script", &MapScriptLineRow::scriptId),
                             make_index("map_script_parts_line", &MapScriptPartRow::lineId),
+                            make_index("map_trigger_lines_trigger", &MapTriggerLineRow::triggerId),
+                            make_index("map_trigger_parts_line", &MapTriggerPartRow::lineId),
                             make_table("status",
                                        make_column("id", &StatusRow::id, primary_key()),
                                        make_column("state", &StatusRow::state),
@@ -723,7 +740,9 @@ namespace end_editor {
                                        make_column("last_object", &MapRow::lastObject),
                                        make_column("edit_message", &MapRow::editMessage),
                                        make_column("saved_path", &MapRow::savedPath),
-                                       make_column("save_conflict", &MapRow::saveConflict)),
+                                       make_column("save_conflict", &MapRow::saveConflict),
+                                       make_column("trigger_revision", &MapRow::triggerRevision),
+                                       make_column("trigger_errors", &MapRow::triggerErrors)),
                             make_table("map_players",
                                        make_column("id", &MapPlayerRow::id, primary_key().autoincrement()),
                                        make_column("name", &MapPlayerRow::name),
@@ -800,6 +819,104 @@ namespace end_editor {
                                        make_column("topic", &MapScriptHintRow::topic),
                                        make_column("text", &MapScriptHintRow::text),
                                        make_column("source", &MapScriptHintRow::source)),
+                            make_table("map_trigger_categories",
+                                       make_column("id", &MapTriggerCategoryRow::id, primary_key().autoincrement()),
+                                       make_column("position", &MapTriggerCategoryRow::position),
+                                       make_column("name", &MapTriggerCategoryRow::name),
+                                       make_column("trigger_count", &MapTriggerCategoryRow::triggerCount),
+                                       make_column("purple", &MapTriggerCategoryRow::purple)),
+                            make_table("map_triggers",
+                                       make_column("id", &MapTriggerRow::id, primary_key().autoincrement()),
+                                       make_column("position", &MapTriggerRow::position),
+                                       make_column("name", &MapTriggerRow::name),
+                                       make_column("category", &MapTriggerRow::category),
+                                       make_column("enabled", &MapTriggerRow::enabled),
+                                       make_column("initially_on", &MapTriggerRow::initiallyOn),
+                                       make_column("comment", &MapTriggerRow::comment),
+                                       make_column("text", &MapTriggerRow::text),
+                                       make_column("error_count", &MapTriggerRow::errorCount),
+                                       make_column("purple", &MapTriggerRow::purple),
+                                       make_column("event_count", &MapTriggerRow::eventCount),
+                                       make_column("condition_count", &MapTriggerRow::conditionCount),
+                                       make_column("action_count", &MapTriggerRow::actionCount)),
+                            make_table("map_trigger_lines",
+                                       make_column("id", &MapTriggerLineRow::id, primary_key().autoincrement()),
+                                       make_column("trigger_id", &MapTriggerLineRow::triggerId),
+                                       make_column("position", &MapTriggerLineRow::position),
+                                       make_column("section", &MapTriggerLineRow::section),
+                                       make_column("kind", &MapTriggerLineRow::kind),
+                                       make_column("path", &MapTriggerLineRow::path),
+                                       make_column("drop_path", &MapTriggerLineRow::dropPath),
+                                       make_column("add_path", &MapTriggerLineRow::addPath),
+                                       make_column("depth", &MapTriggerLineRow::depth),
+                                       make_column("enabled", &MapTriggerLineRow::enabled),
+                                       make_column("text", &MapTriggerLineRow::text),
+                                       make_column("phrase", &MapTriggerLineRow::phrase),
+                                       make_column("error", &MapTriggerLineRow::error)),
+                            make_table("map_trigger_parts",
+                                       make_column("id", &MapTriggerPartRow::id, primary_key().autoincrement()),
+                                       make_column("line_id", &MapTriggerPartRow::lineId),
+                                       make_column("position", &MapTriggerPartRow::position),
+                                       make_column("text", &MapTriggerPartRow::text),
+                                       make_column("path", &MapTriggerPartRow::path),
+                                       make_column("value_type", &MapTriggerPartRow::valueType),
+                                       make_column("slot", &MapTriggerPartRow::slot),
+                                       make_column("text_form", &MapTriggerPartRow::textForm),
+                                       make_column("depth", &MapTriggerPartRow::depth)),
+                            make_table("map_trigger_errors",
+                                       make_column("id", &MapTriggerErrorRow::id, primary_key().autoincrement()),
+                                       make_column("trigger_id", &MapTriggerErrorRow::triggerId),
+                                       make_column("subject", &MapTriggerErrorRow::subject),
+                                       make_column("line_path", &MapTriggerErrorRow::linePath),
+                                       make_column("line", &MapTriggerErrorRow::line),
+                                       make_column("column", &MapTriggerErrorRow::column),
+                                       make_column("length", &MapTriggerErrorRow::length),
+                                       make_column("message", &MapTriggerErrorRow::message)),
+                            make_table("map_trigger_variables",
+                                       make_column("id", &MapTriggerVariableRow::id, primary_key().autoincrement()),
+                                       make_column("position", &MapTriggerVariableRow::position),
+                                       make_column("name", &MapTriggerVariableRow::name),
+                                       make_column("type", &MapTriggerVariableRow::type),
+                                       make_column("initial_value", &MapTriggerVariableRow::initialValue),
+                                       make_column("error", &MapTriggerVariableRow::error),
+                                       make_column("purple", &MapTriggerVariableRow::purple)),
+                            make_table("map_predefined_variables",
+                                       make_column("id", &MapPredefinedVariableRow::id, primary_key().autoincrement()),
+                                       make_column("name", &MapPredefinedVariableRow::name),
+                                       make_column("display_name", &MapPredefinedVariableRow::displayName),
+                                       make_column("reference", &MapPredefinedVariableRow::reference),
+                                       make_column("label", &MapPredefinedVariableRow::label),
+                                       make_column("value_type", &MapPredefinedVariableRow::valueType),
+                                       make_column("default_value", &MapPredefinedVariableRow::defaultValue),
+                                       make_column("initial_value", &MapPredefinedVariableRow::initialValue),
+                                       make_column("error", &MapPredefinedVariableRow::error),
+                                       make_column("purple", &MapPredefinedVariableRow::purple)),
+                            make_table("trigger_functions",
+                                       make_column("id", &TriggerFunctionRow::id, primary_key().autoincrement()),
+                                       make_column("function_id", &TriggerFunctionRow::functionId),
+                                       make_column("kind", &TriggerFunctionRow::kind),
+                                       make_column("category", &TriggerFunctionRow::category),
+                                       make_column("name", &TriggerFunctionRow::name),
+                                       make_column("phrase", &TriggerFunctionRow::phrase),
+                                       make_column("hint", &TriggerFunctionRow::hint),
+                                       make_column("parameter_types", &TriggerFunctionRow::parameterTypes),
+                                       make_column("return_type", &TriggerFunctionRow::returnType),
+                                       make_column("default_text", &TriggerFunctionRow::defaultText),
+                                       make_column("games", &TriggerFunctionRow::games)),
+                            make_table("map_trigger_presets",
+                                       make_column("id", &MapTriggerPresetRow::id, primary_key().autoincrement()),
+                                       make_column("value_type", &MapTriggerPresetRow::valueType),
+                                       make_column("label", &MapTriggerPresetRow::label),
+                                       make_column("text_form", &MapTriggerPresetRow::textForm)),
+                            make_table("map_trigger_apply",
+                                       make_column("id", &MapTriggerApplyRow::id, primary_key()),
+                                       make_column("serial", &MapTriggerApplyRow::serial),
+                                       make_column("trigger_name", &MapTriggerApplyRow::triggerName),
+                                       make_column("ok", &MapTriggerApplyRow::ok),
+                                       make_column("line", &MapTriggerApplyRow::line),
+                                       make_column("column", &MapTriggerApplyRow::column),
+                                       make_column("length", &MapTriggerApplyRow::length),
+                                       make_column("message", &MapTriggerApplyRow::message)),
                             make_table("map_textures",
                                        make_column("id", &MapTextureRow::id, primary_key().autoincrement()),
                                        make_column("name", &MapTextureRow::name),

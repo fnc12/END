@@ -90,6 +90,22 @@ add_library(end_editor_core STATIC
     src/script_templates.cpp
     src/map_scripts.cpp
     src/pinned_sqlite.cpp
+    src/triggers/path_parser.cpp
+    src/triggers/line_parser.cpp
+    src/triggers/line_printer.cpp
+    src/triggers/trigger_command_parser.cpp
+    src/triggers/trigger_lines.cpp
+    src/triggers/argument_finder.cpp
+    src/triggers/reference_renamer.cpp
+    src/triggers/trigger_editor.cpp
+    src/triggers/predefined_defaults.cpp
+    src/triggers/map_triggers.cpp
+    src/triggers/expression_typer.cpp
+    src/triggers/phrase_builder.cpp
+    src/triggers/trigger_publisher.cpp
+    src/triggers/map_predefined_defaults.cpp
+    src/triggers/editor_map_names.cpp
+    src/editor_core_triggers.cpp
 )
 # The END trigger model, shared with the engine later (Core/Libraries/Source/EndTriggers).
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Libraries/Source/EndTriggers ${CMAKE_CURRENT_BINARY_DIR}/end_triggers)
@@ -100,6 +116,7 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Libraries/Source/EndMap 
 target_link_libraries(end_editor_core PUBLIC end_map)
 # The Swift client links it next to the core (Editor/macos/build.sh).
 set_target_properties(end_map PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+set_target_properties(end_triggers PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 # agent_loop.c reaches into libhv's loop struct (event/hevent.h, not an installed header).
 set_source_files_properties(src/agent_loop.c PROPERTIES INCLUDE_DIRECTORIES
     "${libhv_SOURCE_DIR};${libhv_SOURCE_DIR}/base;${libhv_SOURCE_DIR}/event;${libhv_SOURCE_DIR}/ssl")
@@ -180,7 +197,7 @@ if(END_EDITOR_BUILD_TESTS)
         tests/model_tests.cpp tests/map_tests.cpp tests/map_edit_tests.cpp
         tests/map_flow_tests.cpp tests/command_tests.cpp tests/game_launch_tests.cpp tests/agent_server_tests.cpp tests/map_layer_tests.cpp
         tests/map_scripts_tests.cpp tests/end_triggers_text_tests.cpp tests/end_triggers_check_tests.cpp tests/pinned_sqlite_tests.cpp
-        tests/end_map_file_tests.cpp tests/end_map_string_tests.cpp tests/end_map_converter_tests.cpp
+        tests/end_map_file_tests.cpp tests/end_map_string_tests.cpp tests/end_map_converter_tests.cpp tests/editor_triggers_tests.cpp
         tools/script_template_source.cpp
         ${END_EDITOR_MANIFEST})
     # The EndMap tests edit files the way hostile ones are made, with the library's own schema (src/schema.h).

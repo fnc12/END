@@ -43,6 +43,9 @@ namespace end_editor {
         std::optional<std::string> armor;  // the Armor of the ArmorSet with Conditions = None
         // The WeaponSet with Conditions = None: PRIMARY, SECONDARY, TERTIARY ("" empty slots).
         std::optional<std::array<std::string, 3>> weapons;
+        // An AutoDepositUpdate module's DepositAmount (0 when the module does not set it): what the
+        // object pays per payout; none without the module (END-TRIGGERS-DESIGN.md 8.2).
+        std::optional<int> depositAmount;
         std::string sourceFile;
         int line = 0;
     };
@@ -69,6 +72,7 @@ namespace end_editor {
         bool drawDone = false;  // the Draw module that gave the model is finished
         bool drawSeen = false;  // an override's Draw module replaced the copied model
         bool weaponSetSeen = false, armorSetSeen = false;
+        bool inAutoDeposit = false;  // inside an AutoDepositUpdate module
         // The set being read: its conditions are None (or not given).
         bool setIsDefault = true;
         std::array<std::string, 3> setWeapons;

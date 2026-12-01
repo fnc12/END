@@ -16,6 +16,11 @@
 #include "model_loader.h"
 #include "storage.h"
 #include "terrain_ini.h"
+#include "triggers/map_triggers.h"
+
+#include "end_triggers/error.h"
+#include "triggers/predefined_variable_key.h"
+#include "triggers/trigger_preset.h"
 
 #include <algorithm>
 #include <chrono>
@@ -92,6 +97,9 @@ namespace end_editor {
         struct EditLayer {  // mapobj.*
             commands::LayerEdit edit;
         };
+        struct EditTriggers {  // triggers.*
+            TriggerEdit edit;
+        };
         using Job = std::variant<commands::OpenGame,
                                  commands::OpenModel,
                                  commands::PlayAnimation,
@@ -102,6 +110,7 @@ namespace end_editor {
                                  SaveMapTo,
                                  ListMaps,
                                  EditLayer,
+                                 EditTriggers,
                                  commands::PlayMap>;
         // Whether a job of one of these kinds is queued.
         template<class... Kinds>
@@ -124,6 +133,7 @@ namespace end_editor {
         std::string accept(commands::Edit&& command);
         std::string accept(commands::AgentControl&& command);
         std::string accept(commands::LayerEdit&& command);
+        std::string accept(TriggerEdit&& command);
         // The open map, or one queued to open.
         bool hasMap() const;
         // update() without the agent server: runs the next job.
@@ -188,7 +198,8 @@ namespace end_editor {
                                std::string& mapBytes,
                                std::optional<std::string>& iniText,
                                std::optional<std::string>& stringsText,
-                               MapSideFiles& mapSideFiles) const;
+                               MapSideFiles& mapSideFiles,
+                               std::string& triggersText) const;
         // map.play: the open map with its edits to the test copy, then the game started on it.
         void runPlayMap();
         // play.*: a setting of the Play button; "" or an error code (the note says why).
@@ -233,6 +244,30 @@ namespace end_editor {
         std::map<std::string, std::string, std::less<>> scriptConditionNames, scriptActionNames;
         std::map<std::string, std::string> factionSides;  // playable faction -> its side
         void writeScripts(JsonWriter& json, const std::string& search);
+
+        // The open map's END triggers (editor_core_triggers.cpp, END-TRIGGERS-DESIGN.md 12). One
+        // triggers.* edit: one undo step of the map's history (its text is in LayerFiles).
+        void runEditTriggers(TriggerEdit&& edit);
+        // Checks the set and writes it into the store (map_trigger_*), and the map row's
+        // trigger_revision and trigger_errors.
+        void publishTriggers();
+        // The last text view Apply's answer (map_trigger_apply).
+        void writeTriggerApply(std::string_view triggerName,
+                               bool ok,
+                               const etg::SourceSpan& sourceSpan,
+                               std::string_view message);
+        // The keys of the predefined variables the game data has (DepositAmount of each object type
+        // with an oil income) with their defaults on this map, and the argument dialog's presets.
+        std::vector<PredefinedVariableKey> predefinedVariableKeys() const;
+        std::vector<TriggerPreset> triggerPresets() const;
+        // The checker's errors over the set, with this map's names and game.
+        std::vector<etg::Error> checkTriggers() const;
+        void writeTriggers(JsonWriter& json);
+        bool writeTrigger(JsonWriter& json, std::string_view name);
+        void writeTriggerFunctions(JsonWriter& json, std::string_view search);
+        MapTriggers triggers;
+        std::int64_t triggerApplySerial = 0;
+        int triggerErrorCount = 0;
         bool writeScriptDetail(JsonWriter& json, std::int64_t id);
 
         // The open map's own objects (map_layer.h): runs one mapobj.* edit.

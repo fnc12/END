@@ -49,6 +49,15 @@ namespace end_editor::agent {
     struct GetScript {  // GET /map/scripts/<id>: one script or group with its lines and hints
         std::int64_t id = 0;
     };
+    // The END triggers (END-TRIGGERS-DESIGN.md 12.2).
+    struct GetTriggers {};  // GET /map/triggers: categories, triggers, variables, predefined, errors
+    struct GetTrigger {  // GET /map/triggers/<name>: its text, lines with paths, phrases and parts
+        std::string name;  // percent decoded
+    };
+    struct GetTriggerSet {};  // GET /map/triggers.etg: the whole set as etg text
+    struct GetTriggerFunctions {  // GET /triggers/functions[?search=<text>]
+        std::string search;
+    };
     struct GetMaps {  // GET /maps[?search=<text>]
         std::string search;
     };
@@ -66,6 +75,10 @@ namespace end_editor::agent {
                                  GetLayer,
                                  GetScripts,
                                  GetScript,
+                                 GetTriggers,
+                                 GetTrigger,
+                                 GetTriggerSet,
+                                 GetTriggerFunctions,
                                  GetMaps,
                                  GetTemplates>;
 

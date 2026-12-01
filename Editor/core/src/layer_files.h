@@ -11,6 +11,9 @@ namespace end_editor {
     struct LayerFiles {
         ini::Document ini;
         MapStrings strings;
+        // The END trigger set's canonical text (MapTriggers; END-TRIGGERS-DESIGN.md 12.3): an undo
+        // step of a trigger edit goes back to the exact text.
+        std::string triggers;
         bool operator==(const LayerFiles&) const = default;
     };
 }

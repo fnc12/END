@@ -1,6 +1,7 @@
 #include "commands.h"
 
 #include "overloaded.h"
+#include "triggers/trigger_command_parser.h"
 
 #include <array>
 #include <charconv>
@@ -678,6 +679,16 @@ namespace end_editor::commands {
         }
         if (startsWith(name, "mapobj.")) {
             return parseLayerEdit(name, arguments);
+        }
+        if (startsWith(name, "triggers.")) {
+            const TriggerCommandParser triggerCommandParser;
+            auto parsed =
+                triggerCommandParser.parse(name,
+                                           tab == std::string_view::npos ? std::string_view() : text.substr(tab + 1));
+            if (auto* error = std::get_if<Error>(&parsed)) {
+                return std::move(*error);
+            }
+            return Command{std::get<TriggerEdit>(std::move(parsed))};
         }
         if (startsWith(name, "map.") || startsWith(name, "edit.") || startsWith(name, "selection.") ||
             startsWith(name, "placement.") || name == "waypoint.link" || name == "note.clear") {

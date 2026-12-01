@@ -27,6 +27,15 @@ namespace etg {
 
         std::string print(const Expression& expression) const;
 
+        // The text of one line's parts, without indentation or line break (the editor shows and
+        // edits lines one by one): a call (an event or an action), a variable with its keys, a
+        // comment ("// text").
+        std::string print(const Call& call) const;
+
+        std::string print(const VariableReference& variableReference) const;
+
+        std::string print(const Comment& comment) const;
+
       private:
         const FunctionTable& functionTable;
     };

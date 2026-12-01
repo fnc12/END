@@ -2,6 +2,7 @@
 
 #include "game_data.h"
 #include "game_launch.h"
+#include "triggers/trigger_publisher.h"
 #include "map_preview.h"
 #include "map_scene.h"
 #include "overloaded.h"
@@ -77,6 +78,13 @@ namespace end_editor {
         this->setStatus("idle", "", "", 0);
         this->setModelState("", "idle", "");
         this->storage->transaction([&] {
+            const TriggerPublisher triggerPublisher(*this->storage, etg::builtInFunctionTable());
+            triggerPublisher.publishFunctions();
+            triggerPublisher.clear();
+            this->storage->remove_all<MapTriggerApplyRow>();
+            return true;
+        });
+        this->storage->transaction([&] {
             this->storage->remove_all<MapListRow>();
             this->storage->remove_all<RoadTypeRow>();
             this->clearMap();
@@ -108,6 +116,11 @@ namespace end_editor {
     std::string EditorCore::send(std::string_view command) {
         auto parsed = commands::parse(command);
         if (const auto* error = std::get_if<commands::Error>(&parsed)) {
+            // A trigger text the text view applied that does not parse: where, for the view.
+            if (error->sourceSpan && command.substr(0, 18) == "triggers.set_text\t") {
+                const auto rest = command.substr(18);
+                this->writeTriggerApply(rest.substr(0, rest.find('\t')), false, *error->sourceSpan, error->note);
+            }
             // The map editor's commands tell the user why too.
             return error->note.empty() ? error->code : this->refuse(error->code, error->note);
         }
@@ -357,6 +370,13 @@ namespace end_editor {
                                                    [this](const EditLayer& edit) {
                                                        this->storage->transaction([&] {
                                                            this->runEditLayer(edit.edit);
+                                                           return true;
+                                                       });
+                                                       return true;
+                                                   },
+                                                   [this](EditTriggers& edit) {
+                                                       this->storage->transaction([&] {
+                                                           this->runEditTriggers(std::move(edit.edit));
                                                            return true;
                                                        });
                                                        return true;
@@ -641,6 +661,9 @@ namespace end_editor {
         this->storage->remove_all<MapScriptLineRow>();
         this->storage->remove_all<MapScriptPartRow>();
         this->storage->remove_all<MapScriptHintRow>();
+        TriggerPublisher(*this->storage, etg::builtInFunctionTable()).clear();
+        this->triggers.clear();
+        this->triggerErrorCount = 0;
         this->mapModels.clear();
         this->nextMapModel = 0;
         this->mapTextures.clear();
@@ -757,10 +780,16 @@ namespace end_editor {
         std::optional<std::string> endMapIni;
         std::optional<std::string> endMapStrings;
         MapSideFiles endMapSideFiles;
+        std::string endMapTriggers;
         std::string error;
         if (endMap) {
             auto fileBytes = std::move(bytes);
-            error = this->readEndMap(std::move(fileBytes), bytes, endMapIni, endMapStrings, endMapSideFiles);
+            error = this->readEndMap(std::move(fileBytes),
+                                     bytes,
+                                     endMapIni,
+                                     endMapStrings,
+                                     endMapSideFiles,
+                                     endMapTriggers);
             if (!error.empty()) {
                 this->storage->transaction([&] {
                     this->clearMap();
@@ -813,9 +842,12 @@ namespace end_editor {
             if (endMap) {
                 this->layer.load(std::move(endMapIni), std::move(endMapStrings));
                 this->sideFiles = std::move(endMapSideFiles);
+                this->triggers.load(endMapTriggers);
             } else {
                 this->loadMapLayer(path);
+                this->triggers.clear();
             }
+            this->layer.loadTriggers(this->triggers.text());
             this->opening = std::move(opened);
             return true;
         });
@@ -987,6 +1019,7 @@ namespace end_editor {
             row.waterA = look.transparentDiffuse[3];
             row.waterRepeat = look.repeatCount;
             this->storage->replace(row);
+            this->publishTriggers();
             return true;
         });
         if (done) {
@@ -1332,6 +1365,17 @@ namespace end_editor {
         const std::filesystem::path target(path);
         using namespace sqlite_orm;
         std::error_code error;
+        // An EA map has no place for END triggers (END-TRIGGERS-DESIGN.md 7.10).
+        if (mapFileFormatOf(target) == MapFileFormat::ea && !this->triggers.empty()) {
+            const std::string message = "error: not saved, this map has triggers; save it as an END map (.endmap)";
+            this->storage->transaction([&] {
+                this->updateMapEditState(message);
+                this->editor.setNote(message, "error");
+                this->publishEditor();
+                return true;
+            });
+            return;
+        }
         // Save As into the Maps folder does not silently replace another map: the store says
         // which file is in the way, and the client asks before sending "replace".
         if (saveAs && !replace && std::filesystem::exists(target, error) &&
@@ -1481,7 +1525,14 @@ namespace end_editor {
         const auto target =
             std::filesystem::path(this->userMapsFolder) / testMapName / (std::string(testMapName) + ".map");
         std::string previewError;
-        message = this->writeMapFiles(target, previewError);
+        // Type errors in the triggers are compile errors: the game would refuse the map
+        // (END-TRIGGERS-DESIGN.md 10.2, 12.3).
+        if (this->triggerErrorCount > 0) {
+            message = "error: the triggers have errors: " + std::to_string(this->triggerErrorCount) +
+                      "; fix them before Play";
+        } else {
+            message = this->writeMapFiles(target, previewError);
+        }
         const auto app = this->play.app.empty() ? this->defaultGameApp() : this->play.app;
         const auto program = programForApp(app);
         if (message.empty() && program.empty()) {

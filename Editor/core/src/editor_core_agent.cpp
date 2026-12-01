@@ -29,6 +29,10 @@ namespace end_editor {
             R"j({"method":"GET","path":"/map/layer"},)j"
             R"j({"method":"GET","path":"/map/scripts","query":"search=<text> (all)"},)j"
             R"j({"method":"GET","path":"/map/scripts/<id>"},)j"
+            R"j({"method":"GET","path":"/map/triggers"},)j"
+            R"j({"method":"GET","path":"/map/triggers/<name>"},)j"
+            R"j({"method":"GET","path":"/map/triggers.etg"},)j"
+            R"j({"method":"GET","path":"/triggers/functions","query":"search=<text> (all)"},)j"
             R"j({"method":"GET","path":"/maps","query":"search=<text>"},)j"
             R"j({"method":"GET","path":"/templates","query":"search=<text>"}]})j";
     }
@@ -219,6 +223,37 @@ namespace end_editor {
                                       return;
                                   }
                                   json.endObject();
+                                  this->agentServer->reply(connection, 200, body);
+                              },
+                              [&](const agent::GetTriggers&) {
+                                  ok([&] {
+                                      this->writeTriggers(json);
+                                  });
+                              },
+                              [&](const agent::GetTriggerSet&) {
+                                  ok([&] {
+                                      json.field("text", this->triggers.text());
+                                  });
+                              },
+                              [&](const agent::GetTriggerFunctions& get) {
+                                  ok([&] {
+                                      this->writeTriggerFunctions(json, get.search);
+                                  });
+                              },
+                              [&](const agent::GetTrigger& get) {
+                                  json.beginObject().field("ok", true).key("trigger").beginObject();
+                                  if (!this->writeTrigger(json, get.name)) {
+                                      body.clear();
+                                      JsonWriter(body)
+                                          .beginObject()
+                                          .field("ok", false)
+                                          .field("error", "no_trigger")
+                                          .field("message", "no trigger with that name")
+                                          .endObject();
+                                      this->agentServer->reply(connection, 404, body);
+                                      return;
+                                  }
+                                  json.endObject().endObject();
                                   this->agentServer->reply(connection, 200, body);
                               },
                               [&](const agent::GetMaps& get) {

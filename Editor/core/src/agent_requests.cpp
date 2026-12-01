@@ -206,7 +206,9 @@ namespace end_editor::agent {
             const bool known = path == "/" || path == "/state" || path == "/map/objects" || path == "/map/selection" ||
                                path == "/map/players" || path == "/map/layer" || path == "/maps" ||
                                path == "/templates" || path.substr(0, 13) == "/map/objects/" ||
-                               path == "/map/scripts" || path.substr(0, 13) == "/map/scripts/";
+                               path == "/map/scripts" || path.substr(0, 13) == "/map/scripts/" ||
+                               path == "/map/triggers" || path.substr(0, 14) == "/map/triggers/" ||
+                               path == "/map/triggers.etg" || path == "/triggers/functions";
             if (known) {
                 return methodNotAllowed("GET");
             }
@@ -224,10 +226,14 @@ namespace end_editor::agent {
         if (path == "/templates") {
             return filtered<GetTemplates>(query, "search");
         }
+        if (path == "/triggers/functions") {
+            return filtered<GetTriggerFunctions>(query, "search");
+        }
         if (!noQuery) {
             if (path == "/" || path == "/state" || path == "/map/selection" || path == "/map/players" ||
                 path == "/map/layer" || path.substr(0, 13) == "/map/objects/" ||
-                path.substr(0, 13) == "/map/scripts/") {
+                path.substr(0, 13) == "/map/scripts/" || path == "/map/triggers" ||
+                path.substr(0, 14) == "/map/triggers/" || path == "/map/triggers.etg") {
                 return refuse(400, "bad_query", "this path takes no query");
             }
         }
@@ -245,6 +251,19 @@ namespace end_editor::agent {
         }
         if (path == "/map/layer") {
             return Request{GetLayer{}};
+        }
+        if (path == "/map/triggers") {
+            return Request{GetTriggers{}};
+        }
+        if (path == "/map/triggers.etg") {
+            return Request{GetTriggerSet{}};
+        }
+        if (path.substr(0, 14) == "/map/triggers/") {
+            auto name = decode(path.substr(14), false);
+            if (!name || name->empty()) {
+                return refuse(400, "bad_name", "a trigger's name, percent encoded");
+            }
+            return Request{GetTrigger{std::move(*name)}};
         }
         if (path.substr(0, 13) == "/map/objects/") {
             const auto text = path.substr(13);
