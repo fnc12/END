@@ -1364,7 +1364,7 @@ BOOL CWorldBuilderDoc::OnOpenDocument(LPCTSTR lpszPathName)
 	}
 	s.concat("map.str");
 	DEBUG_LOG(("Looking for map-specific text in [%s]", s.str()));
-	TheGameText->initMapStringFile(s);
+	TheGameText->initMapStringFile(s.str());
 
 	WbApp()->setCurrentDirectory(AsciiString(buf));
 	::GetModuleFileName(nullptr, buf, sizeof(buf));

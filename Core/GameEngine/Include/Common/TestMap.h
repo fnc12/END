@@ -44,7 +44,10 @@ class Team;
 // the result is printed as one "TEST_MAP ..." line and the exit code is 0 only when the map
 // loaded and ran all frames, and in a skirmish the local player owns objects. That line also
 // counts the map objects owned by a start position (Common/StartPositionOwner.h): given to the
-// local player, to anyone, and left out.
+// local player, to anyone, and left out. GeneralsX @feature fnc12 01/12/2026 Before it, a
+// "TEST_MAP end_map ..." line says how the map was read (an END map file or an EA map converted, its
+// rows, strings and files, its END and legacy identities) and "TEST_MAP logic_crc ..." gives the
+// logic CRC after the last frame.
 class TestMap
 {
 public:
@@ -64,7 +67,10 @@ public:
 	};
 
 	static Settings s_settings;
-	static Int s_startObjectsLocal, s_startObjects, s_startObjectsSkipped;
+	// GeneralsX @refactor fnc12 01/12/2026 One declaration per statement.
+	static Int s_startObjectsLocal;
+	static Int s_startObjects;
+	static Int s_startObjectsSkipped;
 
 	static Bool isRequested() { return s_settings.map.isNotEmpty(); }
 
@@ -78,6 +84,9 @@ public:
 
 	// Called by the client once the intro is over (like -loadsave and -loadreplay).
 	static void startQueued();
+
+	// -headless: prints how the map was read, a "TEST_MAP end_map ..." line.
+	static void printEndMap();
 
 	// GeneralsX @feature fnc12 27/11/2026 A map object owned by a start position was given to `team`
 	// (null: nobody starts there, it was left out). Counted for the -headless result line.

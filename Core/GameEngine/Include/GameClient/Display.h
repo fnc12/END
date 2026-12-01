@@ -29,6 +29,8 @@
 #pragma once
 
 #include "Common/SubsystemInterface.h"
+
+#include <string_view>
 #include "GameClient/Color.h"
 #include "GameClient/GameFont.h"
 #include "GameClient/View.h"
@@ -104,7 +106,10 @@ public:
 	virtual void getDisplayModeDescription(Int modeIndex, Int *xres, Int *yres, Int *bitDepth) {}	///<return description of mode
  	virtual void setGamma(Real gamma, Real bright, Real contrast, Bool calibrate) {};
 	virtual Bool testMinSpecRequirements(Bool *videoPassed, Bool *cpuPassed, Bool *memPassed,StaticGameLODLevel *idealVideoLevel=nullptr, Real *cpuTime=nullptr) {*videoPassed=*cpuPassed=*memPassed=true; return true;}
-	virtual void doSmartAssetPurgeAndPreload(const char* usageFileName) = 0;
+	// GeneralsX @refactor fnc12 01/12/2026 Takes the asset usage list itself (the map's assetusage.txt
+	// from its END map content, END-TRIGGERS-DESIGN.md 7.4), not a file name: names separated by
+	// whitespace, a name starting with ';' is a comment. Empty: every asset is freed.
+	virtual void doSmartAssetPurgeAndPreload(std::string_view usageText) = 0;
 #if defined(RTS_DEBUG)
 	virtual void dumpAssetUsage(const char* mapname) = 0;
 #endif

@@ -79,8 +79,23 @@ public:
 	Bool m_isMultiplayer;
 	Bool m_isOfficial;
 	Bool m_doesExist; ///< Flag to indicate whether the map physically exists. Should be true.
+
+	// GeneralsX @feature fnc12 01/12/2026 The map's identity is its END identity
+	// (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.3, 7.5): the CRC and length of the canonical
+	// content of its END map content, for an EA map of the content converted from the .map and its side
+	// files, so a changed map.ini is another map. MapCache::findMap computes it when it is asked for
+	// (it is not in MapCache.ini, whose format stays as it is) and MapCache::updateCache forgets it, so
+	// it always covers the files as they are now. What the lobby (MC=, MS=) and replay headers carry.
 	UnsignedInt m_filesize;
 	UnsignedInt m_CRC;
+	Bool hasEndIdentity = FALSE;
+
+	// GeneralsX @feature fnc12 01/12/2026 The identity the engine always had: the size and CRC of the
+	// map file itself (MapCache.ini's fileSize and fileCRC). For an EA map it finds the map of a replay
+	// or lobby that carries it (MapCache::findMapByIdentity); for any map it tells the cache whether the
+	// file changed since its metadata was read.
+	UnsignedInt legacySize = 0;
+	UnsignedInt legacyCRC = 0;
 
 	WinTimeStamp m_timestamp;
 
@@ -112,6 +127,15 @@ public:
 
 	const MapMetaData *findMap(AsciiString mapName);
 
+	// GeneralsX @feature fnc12 01/12/2026 The map whose identity is crc and size, for a replay or game
+	// whose map path is not in the cache: first an EA map with that legacy identity (retail and older
+	// replays carry it), then any map with that END identity. A map whose CRC matches is taken when
+	// none matches both. Nothing when none matches.
+	const MapMetaData *findMapByIdentity(UnsignedInt crc, UnsignedInt size);
+
+	// GeneralsX @feature fnc12 01/12/2026 Whether a map path names an END map file (.endmap).
+	static Bool isEndMapPath(const AsciiString &mapPath);
+
 	// allow us to create a set of shippable maps to be in mapcache.ini.  For use with -buildMapCache.
 	void addShippingMap(AsciiString mapName) { mapName.toLower(); m_allowedMaps.insert(mapName); }
 
@@ -123,8 +147,10 @@ private:
 	Bool loadMapsFromDisk(const AsciiString &mapDir, Bool isOfficial, Bool filterByAllowedMaps = FALSE); // returns true if we needed to (re)parse a map
 	Bool addMap(const AsciiString &mapDir, const AsciiString &fname, const AsciiString &lowerFname, FileInfo &fileInfo, Bool isOfficial); ///< returns true if it had to (re)parse the map
 	void writeCacheINI(const AsciiString &mapDir);
+	void computeEndIdentity(MapMetaData &mapMetaData);
 
-	static const char *const m_mapCacheName;
+	// GeneralsX @refactor fnc12 01/12/2026 No m_ prefix.
+	static const char *const mapCacheName;
 
 	MapNameSet m_allowedMaps;
 	Bool m_doCreateStandardMapCacheINI;

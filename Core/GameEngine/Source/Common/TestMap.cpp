@@ -22,6 +22,7 @@
 
 #include "Common/TestMap.h"
 
+#include "Common/EndMap.h"
 #include "Common/GameEngine.h"
 #include "Common/GlobalData.h"
 #include "Common/MessageStream.h"
@@ -41,6 +42,10 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameNetwork/GameInfo.h"
+
+#include "end_map/content_digester.h"
+
+#include <array>
 
 TestMap::Settings TestMap::s_settings;
 Int TestMap::s_startObjectsLocal = 0;
@@ -88,7 +93,8 @@ const MapMetaData *findTestMap(AsciiString name)
 	if (TheMapCache == nullptr)
 		return nullptr;
 
-	AsciiString candidates[3];
+	// GeneralsX @refactor fnc12 01/12/2026 std::array with .at() access.
+	std::array<AsciiString, 3> candidates;
 	Int count = 0;
 	if (name.find('/') == nullptr && name.find('\\') == nullptr && !name.endsWithNoCase(".map"))
 	{
@@ -99,18 +105,18 @@ const MapMetaData *findTestMap(AsciiString name)
 		path.concat(getNativePathSeparator());
 		path.concat(name);
 		path.concat(".map");
-		candidates[count++] = path;
+		candidates.at(count++) = path;
 	}
 	else
 	{
-		candidates[count++] = name;
-		candidates[count++] = withSeparator(name, '/');
-		candidates[count++] = withSeparator(name, '\\');
+		candidates.at(count++) = name;
+		candidates.at(count++) = withSeparator(name, '/');
+		candidates.at(count++) = withSeparator(name, '\\');
 	}
 
 	for (Int i = 0; i < count; ++i)
 	{
-		AsciiString lower = candidates[i];
+		AsciiString lower = candidates.at(i);
 		lower.toLower();
 		MapCache::iterator it = TheMapCache->find(lower);
 		if (it != TheMapCache->end() && !it->second.m_isOfficial)
@@ -118,7 +124,7 @@ const MapMetaData *findTestMap(AsciiString name)
 			TheMapCache->erase(it);
 			TheMapCache->updateCache();
 		}
-		const MapMetaData *md = TheMapCache->findMap(candidates[i]);
+		const MapMetaData *md = TheMapCache->findMap(candidates.at(i));
 		if (md != nullptr)
 			return md;
 	}
@@ -362,6 +368,44 @@ static void printObjectReport(const AsciiString &name)
 		builders.isEmpty() ? "-" : builders.str());
 }
 
+// GeneralsX @feature fnc12 01/12/2026 How the map was read (END-TRIGGERS-DESIGN.md 7.4): as an END
+// map file or converted from an EA map, its ini rows, strings and files, and its END and legacy
+// identities.
+void TestMap::printEndMap()
+{
+	if (!TheEndMap->isOpen())
+	{
+		fprintf(stderr, "TEST_MAP end_map open=no\n");
+		fflush(stderr);
+		return;
+	}
+	const end_map::MapContent &mapContent = TheEndMap->content();
+	AsciiString iniRows;
+	for (const end_map::MapIniRow &mapIniRow : mapContent.mapIni)
+	{
+		if (iniRows.isNotEmpty())
+			iniRows.concat(',');
+		iniRows.concat(mapIniRow.name.c_str());
+	}
+	AsciiString files;
+	for (const end_map::MapFileRow &mapFileRow : mapContent.mapFiles)
+	{
+		if (files.isNotEmpty())
+			files.concat(',');
+		files.concat(mapFileRow.name.c_str());
+	}
+	const end_map::ContentDigester contentDigester;
+	const end_map::ContentDigest contentDigest = contentDigester.digest(mapContent);
+	const MapMetaData *md = TheMapCache ? TheMapCache->findMap(TheEndMap->mapPath().c_str()) : nullptr;
+	fprintf(stderr, "TEST_MAP end_map open=yes file=%s converter_version=%d chunks=%d ini=%s strings=%d files=%s crc=%08X size=%u"
+		" cache_crc=%08X cache_size=%u legacy_crc=%08X legacy_size=%u\n",
+		TheEndMap->isFromEndMapFile() ? "end_map" : "ea_map", int(mapContent.mapInfo.converterVersion),
+		int(mapContent.mapChunks.bytes.size()), iniRows.isEmpty() ? "-" : iniRows.str(), int(mapContent.mapStrings.size()),
+		files.isEmpty() ? "-" : files.str(), contentDigest.crc, UnsignedInt(contentDigest.size),
+		md ? md->m_CRC : 0, md ? md->m_filesize : 0, md ? md->legacyCRC : 0, md ? md->legacySize : 0);
+	fflush(stderr);
+}
+
 Int TestMap::runHeadless()
 {
 	if (!start(TRUE))
@@ -381,6 +425,8 @@ Int TestMap::runHeadless()
 		fflush(stderr);
 		return 1;
 	}
+	printEndMap();
+
 	// The objects of the map itself (and the players' starting buildings and units).
 	Int loadedObjects = 0;
 	for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
@@ -401,6 +447,9 @@ Int TestMap::runHeadless()
 			++localObjects;
 	}
 	printHeadlessDetails();
+	// GeneralsX @feature fnc12 01/12/2026 The logic CRC after the last frame: two builds that load a
+	// map the same way give the same value for the same seed and frames.
+	fprintf(stderr, "TEST_MAP logic_crc frame=%u crc=%08X\n", TheGameLogic->getFrame(), TheGameLogic->getCRC(CRC_RECALC));
 	if (s_settings.reportObject.isNotEmpty())
 		printObjectReport(s_settings.reportObject);
 	const Bool skirmish = TheGameLogic->getGameMode() == GAME_SKIRMISH;

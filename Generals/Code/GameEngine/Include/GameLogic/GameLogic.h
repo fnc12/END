@@ -39,6 +39,8 @@
 #include "GameLogic/GameMode.h"
 #include "GameLogic/Module/UpdateModule.h"	// needed for DIRECT_UPDATEMODULE_ACCESS
 
+#include <string_view>
+
 /*
 	At one time, we distinguished between sleepy and nonsleepy
 	update modules, and kept a separate list for each. however,
@@ -146,7 +148,8 @@ public:
 
 	// super hack
 	void startNewGame( Bool loadSaveGame );
-	void loadMapINI( AsciiString mapName );
+	// GeneralsX @refactor fnc12 01/12/2026 The map name as std::string_view.
+	void loadMapINI( std::string_view mapName );
 
 	void updateLoadProgress( Int progress );
 	void deleteLoadScreen();

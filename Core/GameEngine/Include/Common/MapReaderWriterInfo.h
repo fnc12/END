@@ -83,24 +83,8 @@ public:
 	virtual Bool eof() = 0;
 };
 
-/** An instance of InputStream that uses a FILE* to read data. */
-class CachedFileInputStream : public ChunkInputStream
-{
-protected:
-	int m_size;
-	char* m_buffer;
-	int m_pos;
-public:
-	CachedFileInputStream();
-	~CachedFileInputStream();
-	Bool open(AsciiString path);	///< Returns true if open succeeded.
-	void close();  ///< Explict close.  Destructor closes if file is left open.
-	virtual Int read(void *pData, Int numBytes) override;
-	virtual UnsignedInt tell() override;
-	virtual Bool absoluteSeek(UnsignedInt pos) override;
-	virtual Bool eof() override;
-	void rewind();
-};
+// GeneralsX @refactor fnc12 01/12/2026 CachedFileInputStream moved to its own header (one type per file).
+#include "Common/CachedFileInputStream.h"
 
 /** An instance of InputStream that uses a FILE* to read data. */
 /* Always using Cached version, as that lets us do compression, etc easily

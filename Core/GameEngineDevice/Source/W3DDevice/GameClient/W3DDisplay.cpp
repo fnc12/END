@@ -3576,31 +3576,33 @@ void W3DDisplay::preloadTextureAssets( AsciiString texture )
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-void W3DDisplay::doSmartAssetPurgeAndPreload(const char* usageFileName)
+void W3DDisplay::doSmartAssetPurgeAndPreload(std::string_view usageText)
 {
-	if (!m_assetManager || !usageFileName || !*usageFileName)
+	if (!m_assetManager)
 		return;
 
 	DynamicVectorClass<StringClass> names(8000);
 
-	// use TheFileSystem here so we can bigify these files
-	File* f = TheFileSystem->openFile(usageFileName, File::READ | File::TEXT);
-	if (f)
+	// GeneralsX @refactor fnc12 01/12/2026 The names of the list, read as File::scanString reads
+	// them from the file: runs of characters between whitespace.
+	std::size_t position = 0;
+	for (;;)
 	{
-		for (;;)
-		{
-			AsciiString tmp;
-			if (f->scanString(tmp) == FALSE)
-				break;
+		while (position < usageText.size() && isspace(static_cast<unsigned char>(usageText.at(position))))
+			++position;
+		if (position >= usageText.size())
+			break;
+		const std::size_t start = position;
+		while (position < usageText.size() && !isspace(static_cast<unsigned char>(usageText.at(position))))
+			++position;
+		const std::string name(usageText.substr(start, position - start));
 
-			// allow for comments in the file. Note that this doesn't allow for comments
-			// with spaces! doh. oh well. better than nothing.
-			if (tmp.str()[0] == ';')
-				continue;
+		// allow for comments in the file. Note that this doesn't allow for comments
+		// with spaces! doh. oh well. better than nothing.
+		if (name.front() == ';')
+			continue;
 
-			names.Add(StringClass(tmp.str()));
-		}
-		f->close();
+		names.Add(StringClass(name.c_str()));
 	}
 
 	// just free everything if there's no exclusion list file (send in an empty list)

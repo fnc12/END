@@ -118,7 +118,7 @@ public:
 #if defined(RTS_DEBUG)
 	virtual void dumpModelAssets(const char *path) override {}
 #endif
-	virtual void doSmartAssetPurgeAndPreload(const char* usageFileName) override {}
+	virtual void doSmartAssetPurgeAndPreload(std::string_view usageText) override {}
 #if defined(RTS_DEBUG)
 	virtual void dumpAssetUsage(const char* mapname) override {}
 #endif

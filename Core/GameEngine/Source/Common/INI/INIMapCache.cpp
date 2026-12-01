@@ -78,10 +78,14 @@ public:
 	Coord3DList m_techPositions;
 	static const FieldParse m_mapFieldParseTable[];		///< the parse table for INI definition
 	const FieldParse *getFieldParse() const { return m_mapFieldParseTable; }
+
+	// GeneralsX @refactor fnc12 01/12/2026 The parsers of the position lists are members, not free functions.
+	static void parseSupplyPositionCoord3D( INI* ini, void * instance, void * /*store*/, const void* /*userData*/ );
+	static void parseTechPositionsCoord3D( INI* ini, void * instance, void * /*store*/, const void* /*userData*/ );
 };
 
 
-void parseSupplyPositionCoord3D( INI* ini, void * instance, void * /*store*/, const void* /*userData*/ )
+void MapMetaDataReader::parseSupplyPositionCoord3D( INI* ini, void * instance, void * /*store*/, const void* /*userData*/ )
 {
 	MapMetaDataReader *mmdr = (MapMetaDataReader *)instance;
 	Coord3D coord3d;
@@ -90,7 +94,7 @@ void parseSupplyPositionCoord3D( INI* ini, void * instance, void * /*store*/, co
 
 }
 
-void parseTechPositionsCoord3D( INI* ini, void * instance, void * /*store*/, const void* /*userData*/ )
+void MapMetaDataReader::parseTechPositionsCoord3D( INI* ini, void * instance, void * /*store*/, const void* /*userData*/ )
 {
 	MapMetaDataReader *mmdr = (MapMetaDataReader *)instance;
 	Coord3D coord3d;
@@ -152,8 +156,12 @@ void INI::parseMapCacheDefinition( INI* ini )
 	md.m_doesExist = TRUE;
 	md.m_isMultiplayer = mdr.m_isMultiplayer != 0;
 	md.m_numPlayers = mdr.m_numPlayers;
-	md.m_filesize = mdr.m_filesize;
-	md.m_CRC = mdr.m_CRC;
+	// GeneralsX @feature fnc12 01/12/2026 fileSize and fileCRC are the map file's own (its legacy
+	// identity); the END identity is computed when the map is looked up (MapCache::findMap).
+	md.legacySize = mdr.m_filesize;
+	md.legacyCRC = mdr.m_CRC;
+	md.m_filesize = 0;
+	md.m_CRC = 0;
 	md.m_timestamp = mdr.m_timestamp;
 
 	md.m_waypoints[TheNameKeyGenerator->keyToName(TheKey_InitialCameraPosition)] = mdr.m_initialCameraPosition;

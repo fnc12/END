@@ -336,7 +336,7 @@ void INI::prepFile( AsciiString filename, INILoadType loadType )
 
 	m_readBufferNext = 0;
 	m_readBufferUsed = file->size();
-	m_readBuffer = file->readEntireAndClose();
+	m_readBuffer.reset(file->readEntireAndClose());
 
 	// save our filename
 	m_filename = filename;
@@ -346,12 +346,33 @@ void INI::prepFile( AsciiString filename, INILoadType loadType )
 }
 
 //-------------------------------------------------------------------------------------------------
+// GeneralsX @feature fnc12 01/12/2026 The text in memory, like prepFile's file of that text.
+//-------------------------------------------------------------------------------------------------
+void INI::prepText( AsciiString sourceName, std::string_view text, INILoadType loadType )
+{
+	if( m_readBuffer != nullptr )
+	{
+
+		DEBUG_CRASH(( "INI::loadText, cannot read '%s', file already open", sourceName.str() ));
+		throw INI_FILE_ALREADY_OPEN;
+
+	}
+
+	m_readBufferNext = 0;
+	m_readBufferUsed = unsigned(text.size());
+	m_readBuffer = std::make_unique<char[]>(text.size() + 1);
+	memcpy(m_readBuffer.get(), text.data(), text.size());
+
+	m_filename = sourceName;
+	m_loadType = loadType;
+}
+
+//-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 void INI::unPrepFile()
 {
 	// delete the buffer
-	delete[] m_readBuffer;
-	m_readBuffer = nullptr;
+	m_readBuffer.reset();
 	m_readBufferNext = 0;
 	m_readBufferUsed = 0;
 
@@ -420,6 +441,30 @@ UnsignedInt INI::load( AsciiString filename, INILoadType loadType, Xfer *pXfer )
 	fprintf(stderr, "[INI] load - prepFile completed\n");
 	fflush(stderr);
 
+	return parsePrepared(filename);
+}
+
+//-------------------------------------------------------------------------------------------------
+// GeneralsX @feature fnc12 01/12/2026 Load and parse INI text held in memory
+//-------------------------------------------------------------------------------------------------
+UnsignedInt INI::loadText( AsciiString sourceName, std::string_view text, INILoadType loadType, Xfer *pXfer )
+{
+	fprintf(stderr, "[INI] loadText('%s') START\n", sourceName.str());
+	fflush(stderr);
+
+	setFPMode(); // so we have consistent Real values for GameLogic -MDC
+
+	s_xfer = pXfer;
+	prepText(sourceName, text, loadType);
+
+	return parsePrepared(sourceName);
+}
+
+//-------------------------------------------------------------------------------------------------
+// GeneralsX @refactor fnc12 01/12/2026 The parse of load, shared with loadText.
+//-------------------------------------------------------------------------------------------------
+UnsignedInt INI::parsePrepared( AsciiString filename )
+{
 	try
 	{
 
@@ -509,7 +554,7 @@ UnsignedInt INI::load( AsciiString filename, INILoadType loadType, Xfer *pXfer )
 void INI::readLine()
 {
 	// sanity
-	DEBUG_ASSERTCRASH( m_readBuffer, ("readLine(), read buffer is null") );
+	DEBUG_ASSERTCRASH( m_readBuffer != nullptr, ("readLine(), read buffer is null") );
 
 	if (m_endOfFile)
 	{

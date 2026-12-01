@@ -39,6 +39,7 @@
 #include "Common/Xfer.h"
 #include "GameNetwork/FileTransfer.h"
 #include "GameNetwork/GameInfo.h"
+#include "GameNetwork/MapContentsMask.h"
 #include "GameNetwork/GameSpy/ThreadUtils.h"
 #include "GameNetwork/GameSpy/StagingRoomGameInfo.h"
 #include "GameNetwork/LANAPI.h"						// for testing packet size
@@ -46,6 +47,8 @@
 #include "WWLib/strtok_r.h"
 #include "WWLib/utf8.h"
 #include "Lib/PathUtil.h"
+
+#include "end_map/format.h"
 
 
 
@@ -526,7 +529,13 @@ void GameInfo::setMap( AsciiString mapName )
 	if (m_inGame && amIHost())
 	{
 		const MapMetaData *mapData = TheMapCache->findMap( mapName );
-		if (mapData)
+		// GeneralsX @feature fnc12 01/12/2026 An END map file holds everything of the map: no side files
+		// are announced or sent, only the file (END-TRIGGERS-DESIGN.md 7.7).
+		if (mapData && MapCache::isEndMapPath(mapName))
+		{
+			m_mapMask = 1 | MapContentsMask::endMap;
+		}
+		else if (mapData)
 		{
 			m_mapMask = 1;
 			AsciiString path = mapName;
@@ -1176,7 +1185,9 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 	Bool optionsOk = true;
 	AsciiString mapName;
 	Int mapContentsMask;
-	UnsignedInt mapCRC, mapSize;
+	// GeneralsX @refactor fnc12 01/12/2026 One declaration per statement.
+	UnsignedInt mapCRC;
+	UnsignedInt mapSize;
 	Int seed = 0;
 	Int crc = 100;
 	Bool sawCRC = FALSE;
@@ -1257,6 +1268,14 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 			legacyPortableMapPath.concat(TheMapCache->getMapExtension());
 
 			AsciiString realMapName = TheGameState->portableMapPathToRealMapPath(legacyPortableMapPath);
+
+			// GeneralsX @feature fnc12 01/12/2026 The map file is an .endmap (END-TRIGGERS-DESIGN.md 7.7):
+			// the path names the map's folder, so the mask says which file it holds.
+			if ((mapContentsMask & MapContentsMask::endMap) != 0 && !realMapName.isEmpty())
+			{
+				realMapName.truncateBy(strlen(TheMapCache->getMapExtension().str()) + 1);
+				realMapName.concat(end_map::Format::extension.data());
+			}
 
 			// GeneralsX @bugfix fbraz 05/05/2026 Recover from malformed replay map fields generated from mixed separator custom map paths.
 			if (realMapName.isEmpty())
@@ -1669,29 +1688,9 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 		// GeneralsX @bugfix fbraz 05/05/2026 Recover old malformed custom-map replay headers by selecting map from cache via CRC/size.
 		if ((!mapName.isEmpty()) && TheMapCache->findMap(mapName) == nullptr)
 		{
-			const MapMetaData* crcMatch = nullptr;
-			const MapMetaData* exactMatch = nullptr;
-
-			for (std::map<AsciiString, MapMetaData>::const_iterator it = TheMapCache->begin(); it != TheMapCache->end(); ++it)
-			{
-				if (it->second.m_CRC != mapCRC)
-				{
-					continue;
-				}
-
-				if (crcMatch == nullptr)
-				{
-					crcMatch = &it->second;
-				}
-
-				if (it->second.m_filesize == mapSize)
-				{
-					exactMatch = &it->second;
-					break;
-				}
-			}
-
-			const MapMetaData* selected = (exactMatch != nullptr) ? exactMatch : crcMatch;
+			// GeneralsX @feature fnc12 01/12/2026 By the legacy identity of an EA map (retail and older
+			// replays) or by the END identity (END-TRIGGERS-DESIGN.md 7.8).
+			const MapMetaData* selected = TheMapCache->findMapByIdentity(mapCRC, mapSize);
 			if (selected != nullptr)
 			{
 				mapName = selected->m_fileName;

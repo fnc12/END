@@ -57,6 +57,9 @@
 #include "Common/FileSystem.h"
 #include "Common/version.h"
 
+#include "end_map/map_string_row.h"
+#include "end_map/utf8_text.h"
+
 
 
 
@@ -154,7 +157,8 @@ class GameTextManager : public GameTextInterface
 
 		virtual AsciiStringVec& getStringsWithLabelPrefix(AsciiString label) override;
 
-		virtual void					initMapStringFile( const AsciiString& filename ) override;
+		virtual void					initMapStringFile( std::string_view filename ) override;
+		virtual void					initMapStrings( const std::vector<end_map::MapStringRow>& mapStringRows ) override;
 
 	protected:
 
@@ -184,8 +188,9 @@ class GameTextManager : public GameTextInterface
 		LanguageID			m_language;
 		UnicodeString		m_failed;
 
-		StringInfo			*m_mapStringInfo;
-		StringLookUp		*m_mapStringLUT;
+		// GeneralsX @refactor fnc12 01/12/2026 The map's string table owns itself (no new/delete).
+		std::vector<StringInfo>		m_mapStringInfo;
+		std::vector<StringLookUp>	m_mapStringLUT;
 		Int							m_mapTextCount;
 
 		/// m_asciiStringVec will be altered every time that getStringsWithLabelPrefix is called,
@@ -202,6 +207,7 @@ class GameTextManager : public GameTextInterface
 		Bool						parseCSF(  const Char *filename, StringInfo *stringInfo, Int textCount, Int& maxLabelLen, FileInstance instance = 0 );
 		Bool						parseStringFile( const char *filename, StringInfo *outStringInfo = nullptr, Int *outTextCount = nullptr );
 		Bool						parseMapStringFile( const char *filename );
+		void						buildMapStringLookUp();
 		Bool						readLine( char *buffer, Int max, File *file );
 		Char						readChar( File *file );
 };
@@ -275,8 +281,6 @@ GameTextManager::GameTextManager()
 #else
 	m_useStringFile(TRUE),
 #endif
-	m_mapStringInfo(nullptr),
-	m_mapStringLUT(nullptr),
 	m_failed(L"***FATAL*** String Manager failed to initialize properly")
 {
 	for(Int i=0; i < MAX_UITEXT_LENGTH; i++)
@@ -538,11 +542,8 @@ void GameTextManager::deinit()
 
 void GameTextManager::reset()
 {
-	delete [] m_mapStringInfo;
-	m_mapStringInfo = nullptr;
-
-	delete [] m_mapStringLUT;
-	m_mapStringLUT = nullptr;
+	m_mapStringInfo.clear();
+	m_mapStringLUT.clear();
 }
 
 
@@ -1294,29 +1295,76 @@ quit:
 // GameTextManager::initMapStringFile
 //============================================================================
 
-void GameTextManager::initMapStringFile( const AsciiString& filename )
+void GameTextManager::initMapStringFile( std::string_view filename )
 {
+	const std::string fileName(filename);
 	m_mapTextCount = 0;
-	getStringCount( filename.str(), m_mapTextCount );
+	getStringCount( fileName.c_str(), m_mapTextCount );
 
-	m_mapStringInfo = NEW StringInfo[m_mapTextCount];
+	m_mapStringInfo.assign(m_mapTextCount, StringInfo());
 
-	parseMapStringFile( filename.str() );
+	parseMapStringFile( fileName.c_str() );
 
-	m_mapStringLUT = NEW StringLookUp[m_mapTextCount];
+	buildMapStringLookUp();
+}
 
-	StringLookUp *lut = m_mapStringLUT;
-	StringInfo *info = m_mapStringInfo;
+//============================================================================
+// GameTextManager::buildMapStringLookUp
+//============================================================================
 
-	for ( Int i = 0; i < m_mapTextCount; i++ )
+void GameTextManager::buildMapStringLookUp()
+{
+	m_mapStringLUT.assign(m_mapStringInfo.size(), StringLookUp());
+	for ( std::size_t i = 0; i < m_mapStringInfo.size(); i++ )
 	{
-		lut->info = info;
-		lut->label = &info->label;
-		lut++;
-		info++;
+		m_mapStringLUT.at(i).info = &m_mapStringInfo.at(i);
+		m_mapStringLUT.at(i).label = &m_mapStringInfo.at(i).label;
 	}
 
-	qsort( m_mapStringLUT, m_mapTextCount, sizeof(StringLookUp), compareLUT  );
+	qsort( m_mapStringLUT.data(), m_mapStringLUT.size(), sizeof(StringLookUp), compareLUT  );
+}
+
+//============================================================================
+// GameTextManager::initMapStrings
+// GeneralsX @feature fnc12 01/12/2026 The rows are what parseMapStringFile made of each entry, its
+// bytes as characters U+0000..U+00FF in UTF-8 (end_map::MapStringFile): turned back into the label's
+// bytes and the text's characters, the language filter applied as parseMapStringFile does. The table
+// has 500 empty entries more than strings, as initMapStringFile makes it (getStringCount).
+//============================================================================
+
+void GameTextManager::initMapStrings( const std::vector<end_map::MapStringRow>& mapStringRows )
+{
+	m_mapTextCount = Int(mapStringRows.size()) + 500;
+	m_mapStringInfo.assign(m_mapTextCount, StringInfo());
+
+	Int listCount = 0;
+	for (const end_map::MapStringRow& mapStringRow : mapStringRows)
+	{
+		AsciiString label;
+		for (std::size_t offset = 0; offset < mapStringRow.label.size();)
+		{
+			label.concat(Char(end_map::Utf8Text::nextCodePoint(mapStringRow.label, offset)));
+		}
+		const Int length = label.getLength();
+		if ( length > m_maxLabelLen )
+		{
+			m_maxLabelLen = length;
+		}
+
+		UnicodeString text;
+		for (std::size_t offset = 0; offset < mapStringRow.text.size();)
+		{
+			text.concat(WideChar(end_map::Utf8Text::nextCodePoint(mapStringRow.text, offset)));
+		}
+		if (TheLanguageFilter)
+			TheLanguageFilter->filterLine(text);
+
+		m_mapStringInfo.at(listCount).label = label;
+		m_mapStringInfo.at(listCount).text = text;
+		++listCount;
+	}
+
+	buildMapStringLookUp();
 }
 
 //============================================================================
@@ -1353,13 +1401,13 @@ Bool GameTextManager::parseMapStringFile( const char *filename )
 
 		for ( Int i = 0; i < listCount; i++ )
 		{
-			if ( stricmp ( m_mapStringInfo[i].label.str(), m_buffer ) == 0)
+			if ( stricmp ( m_mapStringInfo.at(i).label.str(), m_buffer ) == 0)
 			{
 				DEBUG_CRASH ( ("String label '%s' multiply defined!", m_buffer ));
 			}
 		}
 
-		m_mapStringInfo[listCount].label = m_buffer;
+		m_mapStringInfo.at(listCount).label = m_buffer;
 		len = strlen ( m_buffer );
 
 
@@ -1403,8 +1451,8 @@ Bool GameTextManager::parseMapStringFile( const char *filename )
 					if (TheLanguageFilter)
 						TheLanguageFilter->filterLine(text);
 
-					m_mapStringInfo[listCount].text = text;
-					m_mapStringInfo[listCount].speech = m_buffer3;
+					m_mapStringInfo.at(listCount).text = text;
+					m_mapStringInfo.at(listCount).speech = m_buffer3;
 					readString = TRUE;
 				}
 			}
@@ -1463,9 +1511,9 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 		lookUp = (StringLookUp *) bsearch( &key, (void*) m_stringLUT, m_textCount, sizeof(StringLookUp), compareLUT );
 	}
 
-	if ( lookUp == nullptr && m_mapStringLUT && m_mapTextCount )
+	if ( lookUp == nullptr && !m_mapStringLUT.empty() )
 	{
-		lookUp = (StringLookUp *) bsearch( &key, (void*) m_mapStringLUT, m_mapTextCount, sizeof(StringLookUp), compareLUT );
+		lookUp = (StringLookUp *) bsearch( &key, (void*) m_mapStringLUT.data(), m_mapStringLUT.size(), sizeof(StringLookUp), compareLUT );
 	}
 
 	// GeneralsX @bugfix BenderAI 22/05/2026 Fallback to lower-priority CSF when override tables are incomplete.
@@ -1717,11 +1765,9 @@ AsciiStringVec& GameTextManager::getStringsWithLabelPrefix(AsciiString label)
 			}
 		}
 	}
-	if (m_mapStringLUT) {
-		for (int i = 0; i < m_mapTextCount; ++i) {
-			if (strstr(m_mapStringLUT[i].label->str(), label.str()) == m_mapStringLUT[i].label->str()) {
-				m_asciiStringVec.push_back(*m_mapStringLUT[i].label);
-			}
+	for (const StringLookUp& mapStringLookUp : m_mapStringLUT) {
+		if (strstr(mapStringLookUp.label->str(), label.str()) == mapStringLookUp.label->str()) {
+			m_asciiStringVec.push_back(*mapStringLookUp.label);
 		}
 	}
 	// GeneralsX @bugfix UnicodeApocalypse 10/09/2026 Include patch-only labels so consumers like WorldBuilder can discover them.

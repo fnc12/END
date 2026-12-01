@@ -51,6 +51,7 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "Common/CRCDebug.h"
 #include "Common/FramePacer.h"
 #include "Common/GameAudio.h"
+#include "Common/EndMap.h"
 #include "Common/GameEngine.h"
 #include "Common/GameLOD.h"
 #include "Common/GameState.h"
@@ -89,6 +90,9 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "Common/Xfer.h"
 #include "Common/XferCRC.h"
 #include "Common/XferDeepCRC.h"
+
+#include "end_map/map_content.h"
+#include "end_map/map_file_names.h"
 #include "Common/GameSpyMiscPreferences.h"
 
 #include "GameClient/ControlBar.h"
@@ -473,6 +477,9 @@ void GameLogic::init()
 //-------------------------------------------------------------------------------------------------
 void GameLogic::reset()
 {
+	// GeneralsX @feature fnc12 01/12/2026 The game's map is done with.
+	TheEndMap->close();
+
 	m_thingTemplateBuildableOverrides.clear();
 	m_controlBarOverrides.clear();
 
@@ -1472,8 +1479,12 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 	DEBUG_ASSERTCRASH(m_frame == 0, ("framecounter expected to be 0 here"));
 
+	// GeneralsX @feature fnc12 01/12/2026 The map as END map content, before anything of it is loaded:
+	// an END map file as it is, an EA map converted with its side files (END-TRIGGERS-DESIGN.md 7.4).
+	TheEndMap->open(TheGlobalData->m_mapName.str());
+
 	// before loading the map, load the map.ini file in the same directory.
-	loadMapINI( TheGlobalData->m_mapName );
+	loadMapINI( TheGlobalData->m_mapName.str() );
 
 	// load a map
 	TheTerrainLogic->loadMap( TheGlobalData->m_mapName, false );
@@ -2665,7 +2676,12 @@ static void findAndSelectCommandCenter(Object *obj, void* alreadyFound)
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-void GameLogic::loadMapINI( AsciiString mapName )
+// GeneralsX @feature fnc12 01/12/2026 The map's INI layer, strings and asset usage list come from
+// TheEndMap (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.4), which tryStartNewGame opened just
+// before. For an EA map they are the files this function used to load from the map's folder (for a
+// map from a save game: from the folder of the pristine map), in the same order: map.ini, then
+// solo.ini, both with INI_LOAD_CREATE_OVERRIDES, then map.str, then AssetUsage.txt.
+void GameLogic::loadMapINI( std::string_view mapName )
 {
 
 	if (!TheMapCache) {
@@ -2673,68 +2689,41 @@ void GameLogic::loadMapINI( AsciiString mapName )
 		return;
 	}
 
-	//
-	// if map name begins with a "SAVE_DIRECTORY\", then the map refers to a map
-	// that has been extracted from a save game file ... in that case we need to get
-	// the pristine map name string in order to manipulate and load the right map.ini
-	// for that map from it's original location
-	//
-	const char* pristineMapName = TheGameState->isInSaveDirectory(mapName.str())
-		? TheGameState->getSaveGameInfo()->pristineMapName.str()
-		: mapName.str();
-
-	char filename[_MAX_PATH];
-	strlcpy(filename, pristineMapName, ARRAY_SIZE(filename));
-
-	// sanity
-	int length = strlen(filename);
-	if (length < 4) {
+	if (!TheEndMap->isOpen()) {
+		// The map could not be read; its load fails like that of a missing map.
 		return;
 	}
 
-	// cut the map file name off to get the map directory
-	char *separator = getLastPathSeparator(filename);
-	if (separator) {
-		*separator = 0;
-	} else {
-		filename[0] = 0;
-	}
-
-
-	char fullFledgeFilename[_MAX_PATH];
-	snprintf(fullFledgeFilename, ARRAY_SIZE(fullFledgeFilename), "%s/map.ini", filename);
-	if (TheFileSystem->doesFileExist(fullFledgeFilename)) {
-		DEBUG_LOG(("Loading map.ini"));
-		INI ini;
-		ini.load( AsciiString(fullFledgeFilename), INI_LOAD_CREATE_OVERRIDES, nullptr );
-	}
+	const end_map::MapContent& mapContent = TheEndMap->content();
 
 	// TheSuperHackers @todo Implement ini load directory for map folder.
 	// Requires adjustments in map transfer.
-
-	snprintf(fullFledgeFilename, ARRAY_SIZE(fullFledgeFilename), "%s/solo.ini", filename);
-	if (TheFileSystem->doesFileExist(fullFledgeFilename)) {
-		DEBUG_LOG(("Loading solo.ini"));
+	for (const end_map::MapIniRow& mapIniRow : mapContent.mapIni)
+	{
+		DEBUG_LOG(("Loading %s", mapIniRow.name.c_str()));
+		AsciiString sourceName;
+		sourceName.format("%.*s: %s", int(mapName.size()), mapName.data(), mapIniRow.name.c_str());
 		INI ini;
-		ini.load( AsciiString(fullFledgeFilename), INI_LOAD_CREATE_OVERRIDES, nullptr );
+		ini.loadText( sourceName, std::string_view(mapIniRow.text.data(), mapIniRow.text.size()), INI_LOAD_CREATE_OVERRIDES, nullptr );
 	}
 
 	// No error here. There could've just *not* been a map.ini file.
 
-	// now look for a string file
-	snprintf(fullFledgeFilename, ARRAY_SIZE(fullFledgeFilename), "%s\\map.str", filename);
-
-	if (TheFileSystem->doesFileExist(fullFledgeFilename)) {
-		TheGameText->initMapStringFile(fullFledgeFilename);
+	// now the strings
+	if (!mapContent.mapStrings.empty()) {
+		TheGameText->initMapStrings(mapContent.mapStrings);
 	}
 
 	// we want to do this before doing the actual map load!
 	if (TheDisplay)
 	{
-		const char* ASSET_USAGE_FILE_NAME = "AssetUsage.txt";
-		snprintf(fullFledgeFilename, ARRAY_SIZE(fullFledgeFilename), "%s\\%s", filename, ASSET_USAGE_FILE_NAME);
-		// note: call this EVEN IF THE FILE IN QUESTION DOES NOT EXIST.
-		TheDisplay->doSmartAssetPurgeAndPreload(fullFledgeFilename);
+		// note: call this EVEN IF THE MAP HAS NO ASSET USAGE LIST.
+		const end_map::MapFileRow *assetUsage = TheEndMap->fileRow(end_map::MapFileNames::assetUsage);
+		std::string_view usageText;
+		if (assetUsage != nullptr) {
+			usageText = std::string_view(assetUsage->bytes.data(), assetUsage->bytes.size());
+		}
+		TheDisplay->doSmartAssetPurgeAndPreload(usageText);
 	}
 
 }

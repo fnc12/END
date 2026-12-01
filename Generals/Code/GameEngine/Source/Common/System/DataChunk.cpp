@@ -29,7 +29,6 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "stdlib.h"
-#include "Compression.h"
 #include "Common/DataChunk.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
@@ -37,116 +36,7 @@
 // If verbose, lots of debug logging.
 #define not_VERBOSE
 
-CachedFileInputStream::CachedFileInputStream():m_buffer(nullptr),m_size(0)
-{
-}
-
-CachedFileInputStream::~CachedFileInputStream()
-{
-	delete[] m_buffer;
-	m_buffer=nullptr;
-}
-
-Bool CachedFileInputStream::open(AsciiString path)
-{
-	File *file=TheFileSystem->openFile(path.str(), File::READ | File::BINARY);
-	m_size = 0;
-
-	if (file) {
-		m_size=file->size();
-		if (m_size) {
-			m_buffer = file->readEntireAndClose();
-			file = nullptr;
-		}
-		m_pos=0;
-	}
-
-	if (CompressionManager::isDataCompressed(m_buffer, m_size) == 0)
-	{
-		//DEBUG_LOG(("CachedFileInputStream::open() - file %s is uncompressed at %d bytes!", path.str(), m_size));
-	}
-	else
-	{
-		Int uncompLen = CompressionManager::getUncompressedSize(m_buffer, m_size);
-		//DEBUG_LOG(("CachedFileInputStream::open() - file %s is compressed!  It should go from %d to %d", path.str(),
-		//	m_size, uncompLen));
-		char *uncompBuffer = NEW char[uncompLen];
-		Int actualLen = CompressionManager::decompressData(m_buffer, m_size, uncompBuffer, uncompLen);
-		if (actualLen == uncompLen)
-		{
-			//DEBUG_LOG(("Using uncompressed data"));
-			delete[] m_buffer;
-			m_buffer = uncompBuffer;
-			m_size = uncompLen;
-		}
-		else
-		{
-			//DEBUG_LOG(("Decompression failed - using compressed data"));
-			// decompression failed.  Maybe we invalidly thought it was compressed?
-			delete[] uncompBuffer;
-		}
-	}
-	//if (m_size >= 4)
-	//{
-	//	DEBUG_LOG(("File starts as '%c%c%c%c'", m_buffer[0], m_buffer[1],
-	//		m_buffer[2], m_buffer[3]));
-	//}
-
-	if (file)
-	{
-		file->close();
-	}
-	return m_size != 0;
-}
-
-void CachedFileInputStream::close()
-{
-	delete[] m_buffer;
-	m_buffer=nullptr;
-
-	m_pos=0;
-	m_size=0;
-}
-
-Int CachedFileInputStream::read(void *pData, Int numBytes)
-{
-	if (m_buffer) {
-		if ((numBytes+m_pos)>m_size) {
-			numBytes=m_size-m_pos;
-		}
-		if (numBytes) {
-			memcpy(pData,m_buffer+m_pos,numBytes);
-			m_pos+=numBytes;
-		}
-		return(numBytes);
-	}
-	return 0;
-}
-
-UnsignedInt CachedFileInputStream::tell()
-{
-	return m_pos;
-}
-
-Bool CachedFileInputStream::absoluteSeek(UnsignedInt pos)
-{
-	if (pos<0) return false;
-	if (pos>m_size) {
-		pos=m_size;
-	}
-	m_pos=pos;
-	return true;
-}
-
-Bool CachedFileInputStream::eof()
-{
-	return m_size==m_pos;
-}
-
-void CachedFileInputStream::rewind()
-{
-	m_pos=0;
-}
+// GeneralsX @refactor fnc12 01/12/2026 CachedFileInputStream moved to Core (Common/CachedFileInputStream.h).
 
 // -----------------------------------------------------------
 

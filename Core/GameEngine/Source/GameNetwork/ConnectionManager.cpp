@@ -55,15 +55,25 @@
 #include "GameClient/InGameUI.h"
 #include "WWLib/TARGA.h"
 
+#include "end_map/content_digester.h"
+#include "end_map/end_map_reader.h"
+
+#include <string>
+#include <string_view>
+#include <variant>
+
 static Bool hasValidTransferFileExtension(const AsciiString& filePath)
 {
-	static const char* const validExtensions[] = {
+	// GeneralsX @refactor fnc12 01/12/2026 The extensions as std::string_view.
+	// GeneralsX @feature fnc12 01/12/2026 An END map file (END-TRIGGERS-DESIGN.md 7.7).
+	static constexpr std::string_view validExtensions[] = {
 		"map",
 		"ini",
 		"str",
 		"wak",
 		"tga",
-		"txt"
+		"txt",
+		"endmap"
 	};
 
 	const char* fileExt = strrchr(filePath.str(), '.');
@@ -75,9 +85,9 @@ static Bool hasValidTransferFileExtension(const AsciiString& filePath)
 
 	fileExt++;
 
-	for (Int i = 0; i < ARRAY_SIZE(validExtensions); ++i)
+	for (const std::string_view validExtension : validExtensions)
 	{
-		if (stricmp(fileExt, validExtensions[i]) == 0)
+		if (stricmp(fileExt, validExtension.data()) == 0)
 		{
 			return true;
 		}
@@ -95,6 +105,7 @@ enum TransferFileType
 	TransferFileType_Txt,
 	TransferFileType_Tga,
 	TransferFileType_Wak,
+	TransferFileType_EndMap,
 	TransferFileType_Count
 };
 
@@ -112,6 +123,8 @@ static const TransferFileRule transferFileRules[] =
 	{ ".txt", 1 * 1024 * 1024 },
 	{ ".tga", 2 * 1024 * 1024 },
 	{ ".wak", 128 * 1024 },
+	// GeneralsX @feature fnc12 01/12/2026 The file also holds what the side files held.
+	{ ".endmap", 16 * 1024 * 1024 },
 };
 static_assert(ARRAY_SIZE(transferFileRules) == TransferFileType_Count, "Incorrect array size");
 
@@ -156,6 +169,33 @@ static Bool hasValidTransferFileContent(const AsciiString& filePath, const Unsig
 	{
 	case TransferFileType_Map:
 		break;
+
+	// GeneralsX @feature fnc12 01/12/2026 An END map file must read as one (the hardened reader of
+	// untrusted files, END-TRIGGERS-DESIGN.md 7.2), and when it is the game's map its identity must be
+	// the one the host announced (MC=, MS=), so a damaged or different file is never stored.
+	case TransferFileType_EndMap:
+	{
+		const end_map::EndMapReader endMapReader;
+		std::variant<end_map::MapContent, end_map::ReadError> result =
+			endMapReader.read(std::string(reinterpret_cast<const char*>(data), dataSize));
+		if (const end_map::ReadError *readError = std::get_if<end_map::ReadError>(&result))
+		{
+			DEBUG_LOG(("END map file '%s' is refused: %s", filePath.str(), readError->message.c_str()));
+			return false;
+		}
+		if (TheGameInfo != nullptr && TheGameInfo->getMap().compareNoCase(filePath) == 0)
+		{
+			const end_map::ContentDigester contentDigester;
+			const end_map::ContentDigest contentDigest = contentDigester.digest(std::get<end_map::MapContent>(result));
+			if (contentDigest.crc != TheGameInfo->getMapCRC() || contentDigest.size != TheGameInfo->getMapSize())
+			{
+				DEBUG_LOG(("END map file '%s' is not the announced map (CRC %X size %u, announced %X %u).", filePath.str(),
+					contentDigest.crc, UnsignedInt(contentDigest.size), TheGameInfo->getMapCRC(), TheGameInfo->getMapSize()));
+				return false;
+			}
+		}
+		break;
+	}
 
 	case TransferFileType_Ini:
 	{

@@ -42,6 +42,9 @@
 
 #pragma once
 
+#include <string_view>
+#include <vector>
+
 //----------------------------------------------------------------------------
 //           Includes
 //----------------------------------------------------------------------------
@@ -52,6 +55,11 @@
 
 class AsciiString;
 class UnicodeString;
+
+namespace end_map
+{
+	struct MapStringRow;
+}
 
 //----------------------------------------------------------------------------
 //           Type Defines
@@ -84,7 +92,13 @@ class GameTextInterface : public SubsystemInterface
 		// This function is not performance tuned.. Its really only for Worldbuilder. jkmcd
 		virtual AsciiStringVec& getStringsWithLabelPrefix(AsciiString label) = 0;
 
-		virtual void					initMapStringFile( const AsciiString& filename ) = 0;
+		// GeneralsX @refactor fnc12 01/12/2026 The file name as std::string_view.
+		virtual void					initMapStringFile( std::string_view filename ) = 0;
+
+		// GeneralsX @feature fnc12 01/12/2026 The map's strings from the map_strings rows of its END map
+		// content (END-TRIGGERS-DESIGN.md 7.4): the same table initMapStringFile makes of the map.str
+		// the rows were read from, TheLanguageFilter applied the same way.
+		virtual void					initMapStrings( const std::vector<end_map::MapStringRow>& mapStringRows ) = 0;
 
 #if __cplusplus < 201103L // TheSuperHackers @todo Remove function when abandoning VC6
 		inline UnicodeString FETCH_OR_SUBSTITUTE_FORMAT( const Char *label, const WideChar *substituteFormat, ... )

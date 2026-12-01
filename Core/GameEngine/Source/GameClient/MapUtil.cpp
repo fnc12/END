@@ -57,6 +57,11 @@
 #include "GameClient/GadgetListBox.h"
 #include "GameClient/MapUtil.h"
 #include "GameLogic/GameLogic.h"
+#include "Common/EndMapSource.h"
+#include "end_map/content_digester.h"
+#include "end_map/format.h"
+#include "end_map/map_file_names.h"
+#include <variant>
 #include "GameLogic/FPUControl.h"
 #include "GameNetwork/GameInfo.h"
 #include "GameNetwork/NetworkDefs.h"
@@ -64,7 +69,6 @@
 
 //-------------------------------------------------------------------------------
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
-static const char *mapExtension = ".map";
 
 static Int m_width = 0;						///< Height map width.
 static Int m_height = 0;					///< Height map height (y size of array).
@@ -310,7 +314,7 @@ void WaypointMap::update()
 	m_numStartSpots = max(1, m_numStartSpots);
 }
 
-const char *const MapCache::m_mapCacheName = "MapCache.ini";
+const char *const MapCache::mapCacheName = "MapCache.ini";
 
 AsciiString MapCache::getMapDir() const
 {
@@ -333,7 +337,7 @@ AsciiString MapCache::getCachePath( const AsciiString &mapDir )
 {
 	AsciiString path = mapDir;
 	FileSystem::ensureTrailingPathSeparatorInPath(path);
-	path.concat(m_mapCacheName);
+	path.concat(mapCacheName);
 	return path;
 }
 
@@ -360,8 +364,9 @@ void MapCache::writeCacheINI( const AsciiString &mapDir )
 		{
 			const MapMetaData &md = it->second;
 			fprintf(fp, "\nMapCache %s\n", AsciiStringToQuotedPrintable(it->first.str()).str());
-			fprintf(fp, "  fileSize = %u\n", md.m_filesize);
-			fprintf(fp, "  fileCRC = %u\n", md.m_CRC);
+			// GeneralsX @feature fnc12 01/12/2026 The file's own size and CRC, as the format always had.
+			fprintf(fp, "  fileSize = %u\n", md.legacySize);
+			fprintf(fp, "  fileCRC = %u\n", md.legacyCRC);
 			fprintf(fp, "  timestampLo = %d\n", md.m_timestamp.m_lowTimeStamp);
 			fprintf(fp, "  timestampHi = %d\n", md.m_timestamp.m_highTimeStamp);
 			fprintf(fp, "  isOfficial = %s\n", (md.m_isOfficial)?"yes":"no");
@@ -413,6 +418,13 @@ void MapCache::writeCacheINI( const AsciiString &mapDir )
 void MapCache::updateCache()
 {
 	setFPMode();
+
+	// GeneralsX @feature fnc12 01/12/2026 The END identities are computed again when asked for: a side
+	// file (map.ini, map.str, ...) may have changed since.
+	for (MapCache::iterator it = begin(); it != end(); ++it)
+	{
+		it->second.hasEndIdentity = FALSE;
+	}
 
 	const AsciiString mapDir = getMapDir();
 	const AsciiString userMapDir = getUserMapDir();
@@ -527,6 +539,10 @@ Bool MapCache::loadMapsFromDisk( const AsciiString &mapDir, Bool isOfficial, Boo
 
 	TheFileSystem->getFileListInDirectory(toplevelPattern, filenamepattern, filepathList, TRUE);
 
+	// GeneralsX @feature fnc12 01/12/2026 END map files too: Maps/<name>/<name>.endmap.
+	filenamepattern.format("*%s", end_map::Format::extension.data());
+	TheFileSystem->getFileListInDirectory(toplevelPattern, filenamepattern, filepathList, TRUE);
+
 	filepathIt = filepathList.begin();
 
 	for (; filepathIt != filepathList.end(); ++filepathIt)
@@ -543,7 +559,9 @@ Bool MapCache::loadMapsFromDisk( const AsciiString &mapDir, Bool isOfficial, Boo
 		}
 
 		AsciiString filenameLower = szFilenameLower+1;
-		filenameLower.truncateBy(strlen(mapExtension));
+		// GeneralsX @feature fnc12 01/12/2026 The extension's length: .map or .endmap.
+		const char *extensionLower = getExtension(filenameLower.str());
+		filenameLower.truncateBy(extensionLower != nullptr ? strlen(extensionLower) : 0);
 
 		if (filterByAllowedMaps && m_allowedMaps.find(filenameLower) == m_allowedMaps.end())
 		{
@@ -591,7 +609,9 @@ Bool MapCache::addMap(
 		// Found the map in our cache. Check to see if it has changed.
 		const MapMetaData& md = it->second;
 
-		if (md.m_filesize == fileInfo.sizeLow && md.m_CRC != 0)
+		// GeneralsX @feature fnc12 01/12/2026 The file's own size and CRC (the END identity is computed
+		// when asked for).
+		if (md.legacySize == fileInfo.sizeLow && md.legacyCRC != 0)
 		{
 			// Force a lookup so that we don't display the English localization in all builds.
 			if (md.m_nameLookupTag.isEmpty())
@@ -625,7 +645,7 @@ Bool MapCache::addMap(
 			return FALSE;	// OK, it checks out.
 		}
 		DEBUG_LOG(("%s didn't match file in MapCache", fname.str()));
-		DEBUG_LOG(("size: %d / %d", fileInfo.sizeLow, md.m_filesize));
+		DEBUG_LOG(("size: %d / %d", fileInfo.sizeLow, md.legacySize));
 		DEBUG_LOG(("time1: %d / %d", fileInfo.timestampHigh, md.m_timestamp.m_highTimeStamp));
 		DEBUG_LOG(("time2: %d / %d", fileInfo.timestampLow, md.m_timestamp.m_lowTimeStamp));
 	}
@@ -637,7 +657,9 @@ Bool MapCache::addMap(
 	// The map is now loaded.  Pick out what we need.
 	MapMetaData md;
 	md.m_fileName = lowerFname;
-	md.m_filesize = fileInfo.sizeLow;
+	md.legacySize = fileInfo.sizeLow;
+	md.m_filesize = 0;
+	md.m_CRC = 0;
 	md.m_isOfficial = isOfficial;
 	md.m_doesExist = TRUE;
 	md.m_waypoints.update();
@@ -647,7 +669,7 @@ Bool MapCache::addMap(
 	md.m_timestamp.m_lowTimeStamp = fileInfo.timestampLow;
 	md.m_supplyPositions = m_supplyPositions;
 	md.m_techPositions = m_techPositions;
-	md.m_CRC = calcCRC(fname);
+	md.legacyCRC = calcCRC(fname);
 
 	Bool exists = false;
 	AsciiString nameLookupTag = worldDict.getAsciiString(TheKey_mapName, &exists);
@@ -669,11 +691,24 @@ Bool MapCache::addMap(
 	}
 	else
 	{
-		AsciiString stringFileName;
-		stringFileName.format("%s\\%s", mapDir.str(), fname.str());
-		stringFileName.truncateBy(4);
-		stringFileName.concat("\\map.str");
-		TheGameText->initMapStringFile(stringFileName);
+		if (isEndMapPath(lowerFname))
+		{
+			// GeneralsX @feature fnc12 01/12/2026 An END map file holds its strings.
+			const EndMapSource endMapSource;
+			std::variant<end_map::MapContent, std::string> result = endMapSource.read(fname.str(), fname.str());
+			if (const end_map::MapContent *mapContent = std::get_if<end_map::MapContent>(&result))
+			{
+				TheGameText->initMapStrings(mapContent->mapStrings);
+			}
+		}
+		else
+		{
+			AsciiString stringFileName;
+			stringFileName.format("%s\\%s", mapDir.str(), fname.str());
+			stringFileName.truncateBy(4);
+			stringFileName.concat("\\map.str");
+			TheGameText->initMapStringFile(stringFileName.str());
+		}
 		md.m_displayName = TheGameText->fetch(nameLookupTag);
 		if (md.m_numPlayers >= 2)
 		{
@@ -689,9 +724,9 @@ Bool MapCache::addMap(
 
 	(*this)[lowerFname] = md;
 
-	DEBUG_LOG(("  filesize = %d bytes", md.m_filesize));
+	DEBUG_LOG(("  filesize = %d bytes", md.legacySize));
 	DEBUG_LOG(("  displayName = %ls", md.m_displayName.str()));
-	DEBUG_LOG(("  CRC = %X", md.m_CRC));
+	DEBUG_LOG(("  CRC = %X", md.legacyCRC));
 	DEBUG_LOG(("  timestamp = %d", md.m_timestamp));
 	DEBUG_LOG(("  isOfficial = %s", (md.m_isOfficial)?"yes":"no"));
 
@@ -1087,7 +1122,70 @@ const MapMetaData *MapCache::findMap(AsciiString mapName)
 	MapCache::iterator it = find(mapName);
 	if (it == end())
 		return nullptr;
+	// GeneralsX @feature fnc12 01/12/2026 The END identity of the map as its files are now.
+	computeEndIdentity(it->second);
 	return &(it->second);
+}
+
+// GeneralsX @feature fnc12 01/12/2026 The map's END identity: the digest of its END map content
+// (an EA map converted with its side files), unless it is known since the last updateCache.
+void MapCache::computeEndIdentity(MapMetaData &mapMetaData)
+{
+	if (mapMetaData.hasEndIdentity)
+		return;
+	mapMetaData.hasEndIdentity = TRUE;
+	mapMetaData.m_CRC = 0;
+	mapMetaData.m_filesize = 0;
+
+	const EndMapSource endMapSource;
+	std::variant<end_map::MapContent, std::string> result = endMapSource.read(mapMetaData.m_fileName.str(), mapMetaData.m_fileName.str());
+	if (const std::string *error = std::get_if<std::string>(&result))
+	{
+		DEBUG_LOG(("MapCache::computeEndIdentity - '%s': %s", mapMetaData.m_fileName.str(), error->c_str()));
+		return;
+	}
+	const end_map::ContentDigester contentDigester;
+	const end_map::ContentDigest contentDigest = contentDigester.digest(std::get<end_map::MapContent>(result));
+	mapMetaData.m_CRC = contentDigest.crc;
+	mapMetaData.m_filesize = UnsignedInt(contentDigest.size);
+	DEBUG_LOG(("MapCache::computeEndIdentity - '%s': CRC %X, size %u (legacy CRC %X, size %u)", mapMetaData.m_fileName.str(),
+		mapMetaData.m_CRC, mapMetaData.m_filesize, mapMetaData.legacyCRC, mapMetaData.legacySize));
+}
+
+Bool MapCache::isEndMapPath(const AsciiString &mapPath)
+{
+	const char *extension = getExtension(mapPath.str());
+	return extension != nullptr && stricmp(extension, end_map::Format::extension.data()) == 0;
+}
+
+const MapMetaData *MapCache::findMapByIdentity(UnsignedInt crc, UnsignedInt size)
+{
+	// The legacy identity of EA maps: cheap, it is in the cache already.
+	const MapMetaData *crcMatch = nullptr;
+	for (MapCache::const_iterator it = begin(); it != end(); ++it)
+	{
+		if (isEndMapPath(it->second.m_fileName) || it->second.legacyCRC != crc)
+			continue;
+		if (it->second.legacySize == size)
+			return &it->second;
+		if (crcMatch == nullptr)
+			crcMatch = &it->second;
+	}
+	if (crcMatch != nullptr)
+		return crcMatch;
+
+	// The END identity of every map, computed where it is not known yet.
+	for (MapCache::iterator it = begin(); it != end(); ++it)
+	{
+		computeEndIdentity(it->second);
+		if (it->second.m_CRC != crc)
+			continue;
+		if (it->second.m_filesize == size)
+			return &it->second;
+		if (crcMatch == nullptr)
+			crcMatch = &it->second;
+	}
+	return crcMatch;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1127,6 +1225,32 @@ static Bool copyFromBigToDir( const AsciiString& infile, const AsciiString& outf
 	return writeOk;
 }
 
+// ------------------------------------------------------------------------------------------------
+/** GeneralsX @feature fnc12 01/12/2026 The lobby preview an END map file holds (map_files,
+	* preview.tga), written to outfile like copyFromBigToDir writes an EA map's <name>.tga. */
+// ------------------------------------------------------------------------------------------------
+static Bool writeEndMapPreview( const AsciiString& mapName, const AsciiString& outfile )
+{
+	const EndMapSource endMapSource;
+	std::variant<end_map::MapContent, std::string> result = endMapSource.read( mapName.str(), mapName.str() );
+	const end_map::MapContent *mapContent = std::get_if<end_map::MapContent>( &result );
+	if( mapContent == nullptr )
+		return FALSE;
+	for( const end_map::MapFileRow& mapFileRow : mapContent->mapFiles )
+	{
+		if( mapFileRow.name != end_map::MapFileNames::preview )
+			continue;
+		File *filenew = TheFileSystem->openFile( outfile.str(), File::WRITE | File::CREATE | File::BINARY );
+		if( filenew == nullptr )
+			return FALSE;
+		const Int size = Int( mapFileRow.bytes.size() );
+		const Bool writeOk = filenew->write( mapFileRow.bytes.data(), size ) == size;
+		filenew->close();
+		return writeOk;
+	}
+	return FALSE;
+}
+
 Image *getMapPreviewImage( AsciiString mapName )
 {
 	if(!TheGlobalData)
@@ -1135,7 +1259,10 @@ Image *getMapPreviewImage( AsciiString mapName )
 	AsciiString tgaName = mapName;
 	AsciiString name;
 	AsciiString tempName;
-	tgaName.truncateBy(4); // ".map"
+	// GeneralsX @feature fnc12 01/12/2026 The extension's length: ".map" or ".endmap".
+	const char *mapExtension = getExtension(mapName.str());
+	tgaName.truncateBy(mapExtension != nullptr ? strlen(mapExtension) : 0);
+	const Bool isEndMap = MapCache::isEndMapPath(mapName);
 	name = tgaName;
 	tgaName.concat(".tga");
 
@@ -1161,7 +1288,7 @@ Image *getMapPreviewImage( AsciiString mapName )
 	if(!image)
 	{
 
-		if(!TheFileSystem->doesFileExist(tgaName.str()))
+		if(!isEndMap && !TheFileSystem->doesFileExist(tgaName.str()))
 			return nullptr;
 		AsciiString mapPreviewDir;
 		mapPreviewDir.format(MAP_PREVIEW_DIR_PATH, TheGlobalData->getPath_UserData().str());
@@ -1169,7 +1296,7 @@ Image *getMapPreviewImage( AsciiString mapName )
 
 		mapPreviewDir.concat(name);
 
-		const Bool success = copyFromBigToDir(tgaName, mapPreviewDir);
+		const Bool success = isEndMap ? writeEndMapPreview(mapName, mapPreviewDir) : copyFromBigToDir(tgaName, mapPreviewDir);
 
 		if (success)
 		{

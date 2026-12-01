@@ -14,3 +14,7 @@ add_subdirectory(Source/debug)
 add_subdirectory(Source/MiniDumper)
 
 add_subdirectory(Source/Compression)
+
+# GeneralsX @feature fnc12 01/12/2026 The END map file: schema, reader, writer, digest, EA map converter
+# (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7). The editor core adds the same directory by path.
+add_subdirectory(Source/EndMap)

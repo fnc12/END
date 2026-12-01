@@ -73,6 +73,9 @@ set(GAMEENGINE_SRC
     Include/Common/LocalFileSystem.h
     Include/Common/MapObject.h
     Include/Common/MapReaderWriterInfo.h
+    Include/Common/CachedFileInputStream.h
+    Include/Common/EndMap.h
+    Include/Common/EndMapSource.h
     Include/Common/MessageStream.h
     Include/Common/MiniLog.h
     Include/Common/MiscAudio.h
@@ -553,6 +556,7 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/LANAPI.h
     Include/GameNetwork/LANAPICallbacks.h
     Include/GameNetwork/LANGameInfo.h
+    Include/GameNetwork/MapContentsMask.h
     Include/GameNetwork/LANInterfaceDevice.h
     Include/GameNetwork/LANPlayer.h
     Include/GameNetwork/NAT.h
@@ -636,6 +640,8 @@ set(GAMEENGINE_SRC
 #    Source/Common/Recorder.cpp
     Source/Common/ReplaySimulation.cpp
     Source/Common/TestMap.cpp
+    Source/Common/EndMap.cpp
+    Source/Common/EndMapSource.cpp
     Source/Common/RTS/AcademyStats.cpp
 #    Source/Common/RTS/ActionManager.cpp
 #    Source/Common/RTS/Energy.cpp
@@ -659,6 +665,7 @@ set(GAMEENGINE_SRC
     Source/Common/System/ArchiveFileSystem.cpp
     Source/Common/System/AsciiString.cpp
     Source/Common/System/BIGFileSystem.cpp
+    Source/Common/System/CachedFileInputStream.cpp
 #    Source/Common/System/BuildAssistant.cpp
 #    Source/Common/System/CriticalSection.cpp
 #    Source/Common/System/DataChunk.cpp
@@ -1216,6 +1223,8 @@ target_include_directories(corei_gameengine_public INTERFACE
 
 target_link_libraries(corei_gameengine_public INTERFACE
     core_compression
+    # GeneralsX @feature fnc12 01/12/2026 The END map file (Core/Libraries/Source/EndMap).
+    end_map
     core_minidumper
     #core_wwvegas
     corei_platform
