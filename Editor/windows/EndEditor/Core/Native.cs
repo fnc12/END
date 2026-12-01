@@ -10,6 +10,9 @@ internal static partial class Native
     [LibraryImport(Dll, EntryPoint = "end_editor_get_version")]
     private static partial nint GetVersionRaw();
 
+    [LibraryImport(Dll, EntryPoint = "end_editor_sqlite_version")]
+    private static partial nint SqliteVersionRaw();
+
     [LibraryImport(Dll, EntryPoint = "end_editor_initialize", StringMarshalling = StringMarshalling.Utf8)]
     [return: MarshalAs(UnmanagedType.U1)]
     public static partial bool Initialize(string dbPath);
@@ -34,6 +37,8 @@ internal static partial class Native
     public static partial int AgentPort();
 
     public static string Version => Marshal.PtrToStringUTF8(GetVersionRaw()) ?? "";
+    /// The pinned SQLite release the core is built with (cmake/sqlite.cmake).
+    public static string SqliteVersion => Marshal.PtrToStringUTF8(SqliteVersionRaw()) ?? "";
     public static string DbPath => Marshal.PtrToStringUTF8(DbPathRaw()) ?? "";
 
     /// "" when accepted, else "error:<code>".

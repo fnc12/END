@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- END Editor for Windows: a thin WPF client of the C++ editor core (end_editor_core_c.dll).
        Commands go to the core through its C ABI; everything shown is read from the core's SQLite
-       store with the client's own read-only connection. 3D: Direct3D 11 through Vortice. -->
+       store with the client's own read-only connection on the project's pinned SQLite (end_sqlite3.dll). 3D: Direct3D 11 through Vortice. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
@@ -22,7 +22,10 @@
     <StartupObject>EndEditor.Program</StartupObject>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <!-- Only the ADO layer and SQLitePCLRaw's dynamic provider: the native SQLite is the project's
+         pinned build (end_sqlite3.dll below, Core/PinnedSqlite.cs), never a NuGet e_sqlite3. -->
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.15" />
+    <PackageReference Include="SQLitePCLRaw.provider.dynamic_cdecl" Version="2.1.13" />
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
     <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
     <PackageReference Include="Vortice.DXGI" Version="3.8.3" />
@@ -30,5 +33,7 @@
   <ItemGroup>
     <!-- The core, built by build.ps1 (CMake, MSVC x64). -->
     <None Include="$(EndEditorCoreDll)" Condition="'$(EndEditorCoreDll)' != ''" Link="end_editor_core_c.dll" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The pinned SQLite (cmake/sqlite.cmake) from the same CMake build. -->
+    <None Include="$(EndEditorSqliteDll)" Condition="'$(EndEditorSqliteDll)' != ''" Link="end_sqlite3.dll" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

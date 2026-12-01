@@ -3,7 +3,6 @@
 // core's SQLite store with the client's own read-only connection.
 import AppKit
 import Observation
-import SQLite3
 import SwiftUI
 
 struct ObjectItem: Identifiable, Hashable {
@@ -58,7 +57,19 @@ final class StoreReader {
     private var db: OpaquePointer?
 
     init?(path: String) {
+        Self.checkPinnedSqlite()
         guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return nil }
+    }
+
+    /// The client reads with the core's own SQLite (one static library in the app, cmake/sqlite.cmake):
+    /// refuse to run on any other, such as the system's.
+    static func checkPinnedSqlite() {
+        let linked = String(cString: sqlite3_libversion())
+        let pinned = String(cString: end_editor_sqlite_version())
+        guard linked == pinned, sqlite3_libversion_number() == SQLITE_VERSION_NUMBER,
+              sqlite3_compileoption_used("OMIT_LOAD_EXTENSION") == 1 else {
+            fatalError("END Editor: SQLite \(linked) is linked, the pinned build is \(pinned) (cmake/sqlite.cmake)")
+        }
     }
 
     deinit { sqlite3_close(db) }

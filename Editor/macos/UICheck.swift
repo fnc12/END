@@ -575,6 +575,10 @@ enum UICheck {
             }
 
             log("accessibility: this process is \(AXIsProcessTrusted() ? "" : "not ")trusted (own-process requests need no trust)")
+            let sqliteLinked = String(cString: sqlite3_libversion())
+            let sqlitePinned = String(cString: end_editor_sqlite_version())
+            check("SQLite: the store is read with the pinned \(sqlitePinned) (linked \(sqliteLinked))",
+                  sqliteLinked == sqlitePinned && sqlite3_compileoption_used("OMIT_LOAD_EXTENSION") == 1)
             await wait("game") { editor.status.state == "ready" }
             await wait("the window", timeout: 20) { NSApp.windows.contains { $0.isVisible && $0.contentView != nil } }
             guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }),

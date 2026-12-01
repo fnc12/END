@@ -2,6 +2,7 @@
 LIBRARY end_editor_core_c
 EXPORTS
     end_editor_get_version
+    end_editor_sqlite_version
     end_editor_initialize
     end_editor_shutdown
     end_editor_db_path

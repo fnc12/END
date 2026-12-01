@@ -4,7 +4,6 @@
 // sentences of their templates with the parameters put in. The core reads the file and writes it
 // all into the store (map_script_players, map_scripts, map_script_lines, map_script_parts,
 // map_script_hints); this view only shows it.
-import SQLite3
 import SwiftUI
 
 struct ScriptPlayer: Identifiable, Hashable {

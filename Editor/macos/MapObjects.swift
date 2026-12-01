@@ -2,7 +2,6 @@
 // The client shows the store's objects (layer, the edited fields), command sets, buttons, weapons
 // and notes, and turns clicks and typed values into mapobj.* commands; the core decides the rest
 // (what is copied into map.ini, which command set changes, what is valid).
-import SQLite3
 import SwiftUI
 
 struct ButtonItem: Hashable {

@@ -113,8 +113,14 @@ extern "C" {
 /* Library version (static string). */
 const char* end_editor_get_version(void);
 
+/* The SQLite release the core is built with (static string, "3.54.1"): the project's pinned
+ * amalgamation (cmake/sqlite.cmake). A client reading the store checks at start-up that its own
+ * connection's sqlite3_libversion() is this one. */
+const char* end_editor_sqlite_version(void);
+
 /* Opens (creates) the SQLite store at db_path. NULL or "" uses a file in the temp folder.
- * Returns false if the core is already initialized or the store cannot be opened. */
+ * Returns false if the core is already initialized, the store cannot be opened, or the SQLite
+ * linked is not the pinned build (the reason goes to stderr). */
 bool end_editor_initialize(const char* db_path);
 
 /* Closes the store. */

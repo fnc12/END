@@ -13,6 +13,17 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // The store is read with the pinned SQLite only (Core/PinnedSqlite.cs); refuse any other.
+        try
+        {
+            EndEditor.Core.PinnedSqlite.Use();
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine("END Editor: " + error.Message);
+            if (args.Length == 0) MessageBox.Show(error.Message, "END Editor", MessageBoxButton.OK, MessageBoxImage.Error);
+            return 1;
+        }
         if (Snapshot.RunIfRequested(args) is { } snapshot) return snapshot;
         // The core's thread reads a map's blobs (tens of MB of large arrays): no blocking full
         // collections that would stop the UI thread too, only background ones.

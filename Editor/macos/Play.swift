@@ -4,7 +4,6 @@
 // map.save_as saves under a name into the game's user Maps folder (the map row says when another
 // map is in the way).
 import AppKit
-import SQLite3
 import SwiftUI
 
 /// The store's play row.

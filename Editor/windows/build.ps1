@@ -42,7 +42,11 @@ if (-not $SkipTests) {
 }
 
 $dll = Join-Path $coreBuild 'end_editor_core_c.dll'
+# The pinned SQLite (cmake/sqlite.cmake) the client reads the store with, from the same build.
+$sqliteDll = Join-Path $coreBuild 'end_sqlite3.dll'
 & dotnet publish (Join-Path $PSScriptRoot 'EndEditor\EndEditor.csproj') -c Release -r win-x64 --self-contained true `
-    "-p:EndEditorCoreDll=$dll" -o $Out $(if ($Jobs -gt 0) { "-maxcpucount:$Jobs" })
+    "-p:EndEditorCoreDll=$dll" "-p:EndEditorSqliteDll=$sqliteDll" -o $Out $(if ($Jobs -gt 0) { "-maxcpucount:$Jobs" })
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
+# No SQLite but the pinned one in the app (a NuGet e_sqlite3 would be a second build).
+if (Get-ChildItem $Out -Recurse -Filter 'e_sqlite3*') { throw "a NuGet e_sqlite3 is in $Out" }
 Write-Host "built: $(Join-Path $Out 'END Editor.exe')"

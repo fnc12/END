@@ -25,22 +25,15 @@ FetchContent_Declare(sqlite_orm
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 FetchContent_MakeAvailable(sqlite_orm)
 
-# SQLite: the system library on Apple platforms (the Swift client links the same one),
-# the amalgamation everywhere else (Windows has no SQLite development files).
-if(APPLE)
-    find_package(SQLite3 REQUIRED)
-    set(END_EDITOR_SQLITE SQLite::SQLite3)
-else()
-    FetchContent_Declare(sqlite_amalgamation
-        URL https://www.sqlite.org/2024/sqlite-amalgamation-3460100.zip
-        URL_HASH SHA256=77823cb110929c2bcb0f5d48e4833b5c59a8a6e40cdea3936b99e199dbbe5784
-        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-    FetchContent_MakeAvailable(sqlite_amalgamation)
-    add_library(end_editor_sqlite3 STATIC ${sqlite_amalgamation_SOURCE_DIR}/sqlite3.c)
-    target_include_directories(end_editor_sqlite3 PUBLIC ${sqlite_amalgamation_SOURCE_DIR})
-    find_package(Threads REQUIRED)
-    target_link_libraries(end_editor_sqlite3 PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
-    set(END_EDITOR_SQLITE end_editor_sqlite3)
+# SQLite: the project's one pinned amalgamation (cmake/sqlite.cmake), on every platform; never the
+# system library. The macOS client links the same static library and includes its sqlite3.h (both
+# copied below to a known path); on Windows the same build is also a DLL (end_sqlite3.dll) that the
+# WPF client loads for its read-only connection.
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/sqlite.cmake)
+set_target_properties(end_sqlite3 PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+configure_file(${END_SQLITE_SOURCE_DIR}/sqlite3.h ${CMAKE_BINARY_DIR}/include/sqlite3.h COPYONLY)
+if(WIN32)
+    end_sqlite_add_shared_library(end_sqlite3_shared end_sqlite3)
 endif()
 
 # libhv: the event loop of the local agent server (src/agent_server.cpp). No thread of its own: the
@@ -103,6 +96,7 @@ add_library(end_editor_core STATIC
     src/agent_loop.c
     src/script_templates.cpp
     src/map_scripts.cpp
+    src/pinned_sqlite.cpp
 )
 # The END trigger model, shared with the engine later (Core/Libraries/Source/EndTriggers).
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Libraries/Source/EndTriggers ${CMAKE_CURRENT_BINARY_DIR}/end_triggers)
@@ -116,9 +110,9 @@ target_include_directories(end_editor_core
 # Plain -I, not SYSTEM: Apple clang searches /usr/local/include before -isystem paths, so a
 # sqlite_orm installed there would silently replace the pinned one.
 target_include_directories(end_editor_core BEFORE PRIVATE ${sqlite_orm_SOURCE_DIR}/include)
-target_link_libraries(end_editor_core PUBLIC ${END_EDITOR_SQLITE} hv_static)
+target_link_libraries(end_editor_core PUBLIC end_sqlite3 hv_static)
 # zlib unpacks the rare "ZL" compressed maps (one of the 150 maps of the archives). The system's
-# (always on macOS and Linux); where there is none (Windows) its sources are built, like SQLite's.
+# (always on macOS and Linux); where there is none (Windows) its sources are built.
 find_package(ZLIB)
 if(ZLIB_FOUND)
     target_link_libraries(end_editor_core PUBLIC ZLIB::ZLIB)
@@ -156,6 +150,8 @@ set_target_properties(end_editor_core PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${CMAK
 if(WIN32)
     add_library(end_editor_core_c SHARED src/end_editor_core_c.def)
     target_link_libraries(end_editor_core_c PRIVATE end_editor_core)
+    # The client ships the pinned SQLite DLL next to the core's: build them together.
+    add_dependencies(end_editor_core_c end_sqlite3_shared)
     set_target_properties(end_editor_core_c PROPERTIES LINKER_LANGUAGE CXX)
     set(END_EDITOR_MANIFEST src/utf8.manifest)
 endif()
@@ -184,7 +180,7 @@ if(END_EDITOR_BUILD_TESTS)
     add_executable(end_editor_tests tests/big_archive_tests.cpp tests/ini_objects_tests.cpp tests/editor_core_tests.cpp
         tests/model_tests.cpp tests/map_tests.cpp tests/map_edit_tests.cpp
         tests/map_flow_tests.cpp tests/command_tests.cpp tests/game_launch_tests.cpp tests/agent_server_tests.cpp tests/map_layer_tests.cpp
-        tests/map_scripts_tests.cpp tests/end_triggers_text_tests.cpp tests/end_triggers_check_tests.cpp
+        tests/map_scripts_tests.cpp tests/end_triggers_text_tests.cpp tests/end_triggers_check_tests.cpp tests/pinned_sqlite_tests.cpp
         tools/script_template_source.cpp
         ${END_EDITOR_MANIFEST})
     target_include_directories(end_editor_tests PRIVATE src tools)

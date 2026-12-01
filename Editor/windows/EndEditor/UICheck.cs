@@ -480,6 +480,8 @@ public static class UICheck
 
         public void Run()
         {
+            Check($"SQLite: the store is read with the pinned {Native.SqliteVersion} (loaded {PinnedSqlite.Linked})",
+                  PinnedSqlite.Linked == Native.SqliteVersion);
             try
             {
                 if (request.MapObjects) MapObjectsScenario();

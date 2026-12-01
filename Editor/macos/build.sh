@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds "END Editor.app": the C++ core (CMake) and the SwiftUI client, which links the core's
-# static library. Output: build/editor-macos/END Editor.app
+# static library and the project's pinned SQLite (cmake/sqlite.cmake; never the system's -lsqlite3).
+# Output: build/editor-macos/END Editor.app
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$HERE/../.."
@@ -11,16 +12,25 @@ export PATH="/opt/homebrew/bin:$PATH"
 
 cmake -S "$HERE/../core" -B "$CORE_BUILD" -DCMAKE_BUILD_TYPE=Release \
     -DEND_EDITOR_BUILD_TESTS=OFF -DEND_EDITOR_BUILD_CLI=OFF >/dev/null
-cmake --build "$CORE_BUILD" --target end_editor_core
+cmake --build "$CORE_BUILD" --target end_editor_core end_sqlite3
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 swiftc -O -parse-as-library \
     -import-objc-header "$HERE/bridge.h" \
-    -I "$HERE/../core/include" \
+    -I "$HERE/../core/include" -I "$CORE_BUILD/include" \
     "$HERE/Main.swift" "$HERE/CoreQueue.swift" "$HERE/ModelPreview.swift" "$HERE/GifExport.swift" "$HERE/MapView.swift" "$HERE/PerfHarness.swift" "$HERE/UICheck.swift" "$HERE/Play.swift" "$HERE/MapObjects.swift" "$HERE/MapObjectsCheck.swift" "$HERE/Scripts.swift" "$HERE/ScriptsCheck.swift" \
-    -L "$CORE_BUILD/lib" -lend_editor_core -lhv_static -lsqlite3 -lz -lc++ -framework Security -framework CoreFoundation \
+    -L "$CORE_BUILD/lib" -lend_editor_core -lhv_static -lend_sqlite3 -lz -lc++ -framework Security -framework CoreFoundation \
     -o "$APP/Contents/MacOS/END Editor"
+
+# The pinned SQLite is inside the binary, the system's libsqlite3 is not linked.
+BIN="$APP/Contents/MacOS/END Editor"
+if grep -q libsqlite3 <<<"$(otool -L "$BIN")"; then
+    echo "error: $BIN links the system libsqlite3" >&2; exit 1
+fi
+if ! grep -q ' T _sqlite3_libversion$' <<<"$(nm -U "$BIN")"; then
+    echo "error: $BIN does not contain the pinned SQLite" >&2; exit 1
+fi
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

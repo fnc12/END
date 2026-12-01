@@ -1,6 +1,7 @@
 #include "end_editor/editor_core_c.h"
 
 #include "editor_core.h"
+#include "pinned_sqlite.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -45,8 +46,16 @@ const char* end_editor_get_version(void) {
     return "0.1.0";
 }
 
+const char* end_editor_sqlite_version(void) {
+    return END_SQLITE_PINNED_VERSION;
+}
+
 bool end_editor_initialize(const char* db_path) {
     if (core) {
+        return false;
+    }
+    if (const auto mismatch = end_editor::pinnedSqliteMismatch(); !mismatch.empty()) {
+        std::fprintf(stderr, "END Editor: wrong SQLite: %s\n", mismatch.c_str());
         return false;
     }
     std::string path = db_path ? db_path : "";
