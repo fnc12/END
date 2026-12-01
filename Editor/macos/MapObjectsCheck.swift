@@ -335,11 +335,15 @@ enum MapObjectsCheck {
                 let testCopy = EditorModel.userMapsFolder(forGame: request.zh)
                     .appendingPathComponent("__EditorTest/__EditorTest.endmap")
                 check("the game runs (\(editor.play.message))", editor.play.state == "running")
-                // A small map.ini is one blob on one SQLite page, so its bytes are in the file as they are.
+                // Read as the database it is: a map.ini larger than a page (Tournament Desert's own and the
+                // copy's blocks, 4.4 KB) is split over overflow pages, so its bytes are not in the file in one piece.
                 let testBytes = (try? Data(contentsOf: testCopy)) ?? Data()
+                var testIni: String?
+                StoreReader(path: testCopy.path)?.rows("SELECT text FROM map_ini WHERE name = 'map.ini'") { row in
+                    testIni = StoreReader.text(row, 0)
+                }
                 check("the test copy is an END map file with the map.ini",
-                      testBytes.starts(with: Data("SQLite format 3".utf8)) && !ini.isEmpty
-                          && testBytes.range(of: Data(ini.utf8)) != nil)
+                      testBytes.starts(with: Data("SQLite format 3".utf8)) && !ini.isEmpty && testIni == ini)
                 await settle(8)
                 check("Map > Stop Game is chosen", UICheck.menuBar("Map", "Stop Game"))
                 await wait("the game to end", timeout: 20) { editor.play.state != "running" }

@@ -943,6 +943,16 @@ Checked (01/12/2026):
   after; `--ui-check-triggers` 62 ok, 0 FAIL and `--ui-check-scripts` (MD_USA04, "reinforce", Tournament
   Desert, Bitter Winter; the segment now "Legacy scripts") 63 ok, 0 FAIL, launched plainly (one earlier run
   of it had 1 FAIL, a click on the PlyrCivilian row that missed; the rerun passed).
+- Play writes `__EditorTest.endmap` (01/12/2026, gui-sandbox VM, the game built from master): `--ui-check`
+  194 ok and the two wheel and ⌘-swipe zoom failures this VM always has; its Play part passes (the game
+  prints `TEST_MAP start map='…/__editortest/__editortest.endmap' mode=skirmish … faction=FactionChina`).
+  Two things were wrong on the way: the game stopped at start with "FATAL: Unknown exception" because the
+  VM's user Maps folder had the 9-byte "not a map" files of this check's Replace step (fixed in the
+  engine's map cache), and the check looked for `__editortest.map` in the game's start line (now the test
+  copy's own file name). `--ui-check-mapobjects` 91 ok, 0 FAIL with Play: its "the test copy is an END map
+  file with the map.ini" looked for the map.ini's bytes in the file in one piece, but a map.ini larger than
+  a page (Tournament Desert's own plus the copy's blocks, 4.4 KB) is split over SQLite overflow pages; it
+  reads the test copy's `map_ini` row now.
 
 ## Test coverage
 

@@ -1479,7 +1479,9 @@ enum UICheck {
             let startLine = gameLog.components(separatedBy: "\n").first { $0.contains("TEST_MAP start") }
             let lastLines = gameLog.components(separatedBy: "\n").suffix(3).joined(separator: " | ")
             check("the game started the test copy: \(startLine ?? "no TEST_MAP line; last: " + lastLines)",
-                  startLine?.contains("__editortest.map") == true && startLine?.contains("faction=FactionChina") == true)
+                  // The game names the map by its lower-case path; the test copy is __EditorTest.endmap.
+                  startLine?.contains("/" + (testCopy as NSString).lastPathComponent.lowercased() + "'") == true
+                      && startLine?.contains("faction=FactionChina") == true)
             log("  game state \(editor.play.state), exit code \(editor.play.exitCode)")
 
             // ⌘R: Play again closes the first game and starts a second one.
