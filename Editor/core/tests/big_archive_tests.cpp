@@ -1,4 +1,5 @@
 #include "big_archive.h"
+#include "temporary_folder.h"
 #include "test_big_writer.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -9,7 +10,8 @@ using namespace end_editor;
 using namespace end_editor_tests;
 
 TEST_CASE("BIG archive index and file bodies") {
-    const auto folder = makeTempFolder("big");
+    const TemporaryFolder temporaryFolder("big");
+    const auto& folder = temporaryFolder.path();
     const auto path = folder / "Test.big";
     writeBig(path, {{"Data\\INI\\Object\\Tank.ini", "Object Tank\nEnd\n"}, {"Art\\W3D\\tank.w3d", "xyz"}});
 
@@ -26,7 +28,8 @@ TEST_CASE("BIG archive index and file bodies") {
 }
 
 TEST_CASE("Files that are not BIG archives are rejected") {
-    const auto folder = makeTempFolder("not-big");
+    const TemporaryFolder temporaryFolder("not-big");
+    const auto& folder = temporaryFolder.path();
     std::string error;
 
     SECTION("wrong magic") {

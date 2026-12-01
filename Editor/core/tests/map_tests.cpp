@@ -4,6 +4,7 @@
 #include "map_document.h"
 #include "map_file.h"
 #include "map_scene.h"
+#include "temporary_folder.h"
 #include "test_big_writer.h"
 #include "test_map_writer.h"
 #include "test_w3d_writer.h"
@@ -214,7 +215,8 @@ TEST_CASE("Polygon triangulation") {
 }
 
 TEST_CASE("Map scene: terrain, water, objects") {
-    const auto folder = makeTempFolder("map-scene");
+    const TemporaryFolder temporaryFolder("map-scene");
+    const auto& folder = temporaryFolder.path();
     makeMapGameFolder(folder);
     GameFiles files;
     std::vector<std::string> warnings;
@@ -290,7 +292,8 @@ TEST_CASE("Map scene: terrain, water, objects") {
 }
 
 TEST_CASE("EditorCore lists and opens maps") {
-    const auto folder = makeTempFolder("map-core");
+    const TemporaryFolder temporaryFolder("map-core");
+    const auto& folder = temporaryFolder.path();
     makeMapGameFolder(folder);
     const auto dbPath = (folder / "store.sqlite").string();
     EditorCore core(dbPath);
@@ -372,7 +375,8 @@ TEST_CASE("EditorCore lists and opens maps") {
 }
 
 TEST_CASE("A map opens a slice per update: progress, a newer map.open drops it, the preview goes first") {
-    const auto folder = makeTempFolder("map-slices");
+    const TemporaryFolder temporaryFolder("map-slices");
+    const auto& folder = temporaryFolder.path();
     makeMapGameFolder(folder);
     const auto dbPath = (folder / "store.sqlite").string();
     EditorCore core(dbPath);
@@ -450,8 +454,10 @@ TEST_CASE("A map opens a slice per update: progress, a newer map.open drops it, 
 }
 
 TEST_CASE("Terrain.ini copies of later folders fill in missing names") {
-    const auto mod = makeTempFolder("terrain-mod");
-    const auto base = makeTempFolder("terrain-base");
+    const TemporaryFolder modTemporaryFolder("terrain-mod");
+    const auto& mod = modTemporaryFolder.path();
+    const TemporaryFolder baseTemporaryFolder("terrain-base");
+    const auto& base = baseTemporaryFolder.path();
     writeBig(mod / "INIZH.big", {{"Data\\INI\\Terrain.ini", "Terrain TestGrass\n  Texture = TGrass.tga\nEnd\n"}});
     writeBig(base / "INI.big",
              {{"Data\\INI\\Terrain.ini",

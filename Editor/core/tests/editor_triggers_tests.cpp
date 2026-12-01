@@ -6,6 +6,7 @@
 #include "commands.h"
 #include "end_editor/editor_core_c.h"
 #include "storage.h"
+#include "temporary_folder.h"
 #include "test_big_writer.h"
 #include "test_map_writer.h"
 
@@ -50,9 +51,10 @@ End
     // A game with an oil derrick (DepositAmount 200), the test map opened.
     class TriggerFlow {
       public:
-        explicit TriggerFlow(const std::string& name) {
-            this->folder = makeTempFolder(name);
-            this->saved = makeTempFolder(name + "-saved");
+        explicit TriggerFlow(const std::string& name) :
+            gameTemporaryFolder(name), savedTemporaryFolder(name + "-saved") {
+            this->folder = this->gameTemporaryFolder.path();
+            this->saved = this->savedTemporaryFolder.path();  // never inside the game folder
             writeBig(this->folder / "MapsZH.big", {{"Maps\\Test Map\\Test Map.map", refPack(testMap())}});
             writeBig(this->folder / "INIZH.big",
                      {{"Data\\INI\\Object\\Test.ini", objectsIni},
@@ -152,7 +154,10 @@ End
             return rows.front();
         }
 
-        std::filesystem::path folder, saved;
+        TemporaryFolder gameTemporaryFolder;
+        TemporaryFolder savedTemporaryFolder;
+        std::filesystem::path folder;
+        std::filesystem::path saved;
         std::string dbPath;
         std::optional<Storage> reader;
     };

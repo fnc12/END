@@ -1,6 +1,7 @@
 #include "editor_core.h"
 #include "end_editor/editor_core_c.h"
 #include "game_data.h"
+#include "temporary_folder.h"
 #include "test_big_writer.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -33,7 +34,8 @@ TEST_CASE("Object INI paths") {
 }
 
 TEST_CASE("Game folder scan: loose files win, then archives in name order") {
-    const auto folder = makeTempFolder("scan");
+    const TemporaryFolder temporaryFolder("scan");
+    const auto& folder = temporaryFolder.path();
     makeGameFolder(folder);
     const auto scan = scanGameData(folder);
     CHECK(scan.error.empty());
@@ -53,11 +55,13 @@ TEST_CASE("Game folder scan: loose files win, then archives in name order") {
 
 TEST_CASE("Game folder scan errors") {
     CHECK_FALSE(scanGameData("/no/such/folder").error.empty());
-    CHECK_FALSE(scanGameData(makeTempFolder("empty")).error.empty());
+    const TemporaryFolder temporaryFolder("empty");
+    CHECK_FALSE(scanGameData(temporaryFolder.path()).error.empty());
 }
 
 TEST_CASE("EditorCore writes the store a client reads") {
-    const auto folder = makeTempFolder("core");
+    const TemporaryFolder temporaryFolder("core");
+    const auto& folder = temporaryFolder.path();
     makeGameFolder(folder);
     const auto dbPath = (folder / "store.sqlite").string();
 
@@ -92,7 +96,8 @@ TEST_CASE("EditorCore writes the store a client reads") {
 }
 
 TEST_CASE("C ABI") {
-    const auto folder = makeTempFolder("c-abi");
+    const TemporaryFolder temporaryFolder("c-abi");
+    const auto& folder = temporaryFolder.path();
     makeGameFolder(folder);
     const auto dbPath = (folder / "store.sqlite").string();
 

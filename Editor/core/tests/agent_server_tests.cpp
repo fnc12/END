@@ -8,6 +8,7 @@
 #include "editor_core.h"
 #include "end_editor/editor_core_c.h"
 #include "json_writer.h"
+#include "temporary_folder.h"
 #include "test_big_writer.h"
 #include "test_map_writer.h"
 #include "test_w3d_writer.h"
@@ -292,7 +293,8 @@ TEST_CASE("JSON is written as it goes and is always valid") {
 }
 
 TEST_CASE("Agent server: real requests over loopback, answered by updates only, async across them") {
-    const auto folder = makeTempFolder("agent-server");
+    const TemporaryFolder temporaryFolder("agent-server");
+    const auto& folder = temporaryFolder.path();
     makeGameFolder(folder);
     const auto dbPath = (folder / "store.sqlite").string();
     EditorCore core(dbPath);
@@ -475,20 +477,31 @@ TEST_CASE("Agent server: real requests over loopback, answered by updates only, 
 }
 
 TEST_CASE("Agent server: END_EDITOR_AGENT starts it through the C ABI") {
-    const auto folder = makeTempFolder("agent-env");
+    const TemporaryFolder temporaryFolder("agent-env");
+    const auto& folder = temporaryFolder.path();
     const auto dbPath = (folder / "store.sqlite").string();
-    const std::uint16_t port = 47911;
+    // A port of its own: another run of the tests (another checkout) may hold the first one tried.
+    std::uint16_t port = 0;
+    for (std::uint16_t candidate = 47911; candidate < 47961 && port == 0; ++candidate) {
+        const auto setting = std::to_string(candidate);
 #ifdef _WIN32
-    _putenv_s("END_EDITOR_AGENT", "47911");
+        _putenv_s("END_EDITOR_AGENT", setting.c_str());
 #else
-    setenv("END_EDITOR_AGENT", "47911", 1);
+        setenv("END_EDITOR_AGENT", setting.c_str(), 1);
 #endif
-    REQUIRE(end_editor_initialize(dbPath.c_str()));
+        REQUIRE(end_editor_initialize(dbPath.c_str()));
 #ifdef _WIN32
-    _putenv_s("END_EDITOR_AGENT", "");
+        _putenv_s("END_EDITOR_AGENT", "");
 #else
-    unsetenv("END_EDITOR_AGENT");
+        unsetenv("END_EDITOR_AGENT");
 #endif
+        if (end_editor_agent_port() == candidate) {
+            port = candidate;
+        } else {
+            end_editor_shutdown();  // the port is taken: the core started without its server
+        }
+    }
+    REQUIRE(port != 0);
     Client client(port);
     REQUIRE(client.connected);
     client.request("GET", "/state");

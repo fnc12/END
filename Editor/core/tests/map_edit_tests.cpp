@@ -2,6 +2,7 @@
 #include "editor_core.h"
 #include "map_document.h"
 #include "map_file.h"
+#include "temporary_folder.h"
 #include "test_big_writer.h"
 #include "test_map_writer.h"
 
@@ -278,13 +279,15 @@ TEST_CASE("Player colors: Multiplayer.ini's MultiplayerColor entries in file ord
 }
 
 TEST_CASE("EditorCore edits and saves the open map") {
-    const auto folder = makeTempFolder("map-edit");
+    const TemporaryFolder temporaryFolder("map-edit");
+    const auto& folder = temporaryFolder.path();
     writeBig(folder / "MapsZH.big", {{"Maps\\Test Map\\Test Map.map", refPack(testMap())}});
     writeBig(folder / "INIZH.big",
              {{"Data\\INI\\Object\\Rocks.ini",
                "Object TestRock\n  EditorSorting = MISC_NATURAL\nEnd\n"
                "Object TestTree\nEnd\n"}});
-    const auto userMaps = makeTempFolder("map-edit-user") / "Maps";
+    const TemporaryFolder userTemporaryFolder("map-edit-user");
+    const auto userMaps = userTemporaryFolder.path() / "Maps";
     std::filesystem::create_directories(userMaps);
     const auto dbPath = (folder / "store.sqlite").string();
     EditorCore core(dbPath);

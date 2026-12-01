@@ -1,6 +1,7 @@
 // Starting, watching and stopping the game for the Play button (game_launch.h), on every platform:
 // posix_spawn and process groups on macOS and Linux, CreateProcessW and a Job object on Windows.
 #include "game_launch.h"
+#include "temporary_folder.h"
 #include "test_big_writer.h"
 #include "test_fake_game.h"
 
@@ -48,7 +49,8 @@ namespace {
 
 TEST_CASE("Launch: the game gets exactly its arguments and environment, its output goes to the log") {
     // A folder outside the system's code page: the paths cross the C ABI as UTF-8.
-    const auto folder = makeTempFolder("launch-документы");
+    const TemporaryFolder temporaryFolder("launch-документы");
+    const auto& folder = temporaryFolder.path();
     const auto app = makeFakeGame(folder, 0, 7);
     const auto program = programForApp(app.string());
     REQUIRE(program == fakeGameProgram(app).string());
@@ -81,7 +83,8 @@ TEST_CASE("Launch: the game gets exactly its arguments and environment, its outp
 }
 
 TEST_CASE("Launch: a game that is not there is an error, not a process") {
-    const auto folder = makeTempFolder("launch-missing");
+    const TemporaryFolder temporaryFolder("launch-missing");
+    const auto& folder = temporaryFolder.path();
     LaunchRequest request;
     request.program = (folder / "nothing" / "Game.exe").string();
     const auto launched = launchProcess(request);
@@ -90,7 +93,8 @@ TEST_CASE("Launch: a game that is not there is an error, not a process") {
 }
 
 TEST_CASE("Launch: stopping asks the game to quit; forced, its whole process tree ends") {
-    const auto folder = makeTempFolder("launch-stop");
+    const TemporaryFolder temporaryFolder("launch-stop");
+    const auto& folder = temporaryFolder.path();
     LaunchRequest request;
     request.program = programForApp(makeFakeGame(folder, 30).string());
     request.logPath = (folder / "play.log").string();
@@ -122,7 +126,8 @@ TEST_CASE("Launch: stopping asks the game to quit; forced, its whole process tre
 }
 
 TEST_CASE("Launch: what starts a game app, the default app and the base game's user Maps") {
-    const auto folder = makeTempFolder("launch-apps");
+    const TemporaryFolder temporaryFolder("launch-apps");
+    const auto& folder = temporaryFolder.path();
     CHECK(programForApp("").empty());
     CHECK(programForApp((folder / "missing").string()).empty());
 #ifdef _WIN32

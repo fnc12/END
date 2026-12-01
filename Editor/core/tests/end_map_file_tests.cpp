@@ -11,6 +11,7 @@
 #include "end_map/engine_crc.h"
 #include "end_map/sha256.h"
 #include "schema.h"
+#include "temporary_folder.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -30,10 +31,14 @@ namespace {
 
     const ContentDigester contentDigester;
 
+    // The files of these tests, in a folder of this run's own, removed when the tests end.
+    const end_editor_tests::TemporaryFolder& temporaryFolder() {
+        static const end_editor_tests::TemporaryFolder folder("end-map");
+        return folder;
+    }
+
     std::filesystem::path temporaryFile(const std::string& name) {
-        const auto folder = std::filesystem::temp_directory_path() / "end-map-tests";
-        std::filesystem::create_directories(folder);
-        const auto path = folder / name;
+        const auto path = temporaryFolder().path() / name;
         std::filesystem::remove(path);
         return path;
     }

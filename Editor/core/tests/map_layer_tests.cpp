@@ -6,6 +6,7 @@
 #include "ini_text.h"
 #include "map_strings.h"
 #include "storage.h"
+#include "temporary_folder.h"
 #include "test_big_writer.h"
 #include "test_map_writer.h"
 
@@ -151,9 +152,9 @@ End
     // A game with the hero, the sniper and the barracks above and the test map, the core opened on it.
     class LayerFlow {
       public:
-        explicit LayerFlow(const std::string& name) {
-            this->folder = makeTempFolder(name);
-            this->saved = makeTempFolder(name + "-saved");
+        explicit LayerFlow(const std::string& name) : gameTemporaryFolder(name), savedTemporaryFolder(name + "-saved") {
+            this->folder = this->gameTemporaryFolder.path();
+            this->saved = this->savedTemporaryFolder.path();  // never inside the game folder
             writeBig(this->folder / "MapsZH.big", {{"Maps\\Test Map\\Test Map.map", refPack(testMap())}});
             writeBig(this->folder / "INIZH.big",
                      {{"Data\\INI\\Object\\Test.ini", objectsIni},
@@ -216,7 +217,10 @@ End
             return this->reader->get<LayerRow>(1);
         }
 
-        std::filesystem::path folder, saved;
+        TemporaryFolder gameTemporaryFolder;
+        TemporaryFolder savedTemporaryFolder;
+        std::filesystem::path folder;
+        std::filesystem::path saved;
         std::string dbPath;
         std::optional<Storage> reader;
     };

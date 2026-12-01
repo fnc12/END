@@ -42,12 +42,4 @@ namespace end_editor_tests {
         std::ofstream file(path, std::ios::binary);
         file << header << bodies;
     }
-
-    // A fresh empty folder under the temp directory.
-    inline std::filesystem::path makeTempFolder(const std::string& name) {
-        const auto path = std::filesystem::temp_directory_path() / ("end-editor-tests-" + name);
-        std::filesystem::remove_all(path);
-        std::filesystem::create_directories(path);
-        return path;
-    }
 }

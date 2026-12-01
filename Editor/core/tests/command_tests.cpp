@@ -2,6 +2,7 @@
 // when malformed: the error comes back from end_editor_send() and nothing is queued.
 #include "commands.h"
 #include "end_editor/editor_core_c.h"
+#include "temporary_folder.h"
 #include "test_big_writer.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -295,7 +296,8 @@ TEST_CASE("Commands: the placement tool and note.clear need no map") {
 }
 
 TEST_CASE("Commands: a malformed command is refused at the C ABI and nothing is queued") {
-    const auto folder = end_editor_tests::makeTempFolder("commands-abi");
+    const end_editor_tests::TemporaryFolder temporaryFolder("commands-abi");
+    const auto& folder = temporaryFolder.path();
     REQUIRE(end_editor_initialize((folder / "store.sqlite").string().c_str()));
     for (const auto* text: {"map.move\t1\t2\tx",
                             "map.press\tx\t1\t\t",

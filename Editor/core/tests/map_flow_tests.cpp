@@ -7,6 +7,7 @@
 #include "map_file.h"
 #include "map_preview.h"
 #include "storage.h"
+#include "temporary_folder.h"
 #include "test_big_writer.h"
 #include "test_fake_game.h"
 #include "test_map_writer.h"
@@ -48,9 +49,10 @@ namespace {
     // through the C ABI.
     class Flow {
       public:
-        explicit Flow(const std::string& name, int startWaypoints = 1) {
-            this->folder = makeTempFolder(name);
-            this->saved = makeTempFolder(name + "-saved");  // never inside the game folder
+        explicit Flow(const std::string& name, int startWaypoints = 1) :
+            gameTemporaryFolder(name), savedTemporaryFolder(name + "-saved") {
+            this->folder = this->gameTemporaryFolder.path();
+            this->saved = this->savedTemporaryFolder.path();  // never inside the game folder
             writeBig(this->folder / "MapsZH.big", {{"Maps\\Test Map\\Test Map.map", refPack(testMap(startWaypoints))}});
             writeBig(
                 this->folder / "INIZH.big",
@@ -138,7 +140,10 @@ namespace {
             return parsed(readFile(path));
         }
 
-        std::filesystem::path folder, saved;
+        TemporaryFolder gameTemporaryFolder;
+        TemporaryFolder savedTemporaryFolder;
+        std::filesystem::path folder;
+        std::filesystem::path saved;
         std::string dbPath;
         std::optional<decltype(makeStorage(""))> reader;
     };

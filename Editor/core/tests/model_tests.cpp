@@ -1,5 +1,6 @@
 #include "editor_core.h"
 #include "model_loader.h"
+#include "temporary_folder.h"
 #include "test_big_writer.h"
 #include "test_w3d_writer.h"
 #include "texture.h"
@@ -106,7 +107,8 @@ TEST_CASE("What the Draw module hides when idle") {
                                    {2, "HIDER.FLASH"},
                                    {3, "HIDER.GUNFX01"},
                                    {0, "HIDER.HOUSECOLOR01"}});
-    const auto folder = makeTempFolder("hiding");
+    const TemporaryFolder temporaryFolder("hiding");
+    const auto& folder = temporaryFolder.path();
     writeBig(folder / "W3D.big", {{"Art\\W3D\\Hider.w3d", file}});
     GameFiles files;
     std::vector<std::string> warnings;
@@ -238,7 +240,8 @@ TEST_CASE("Textures") {
 }
 
 TEST_CASE("A model with its skeleton, textures and animations") {
-    const auto folder = makeTempFolder("model");
+    const TemporaryFolder temporaryFolder("model");
+    const auto& folder = temporaryFolder.path();
     makeModelFolder(folder);
     GameFiles files;
     std::vector<std::string> warnings;
@@ -272,7 +275,8 @@ TEST_CASE("A model with its skeleton, textures and animations") {
 }
 
 TEST_CASE("EditorCore model commands") {
-    const auto folder = makeTempFolder("core-model");
+    const TemporaryFolder temporaryFolder("core-model");
+    const auto& folder = temporaryFolder.path();
     makeModelFolder(folder);
     const auto dbPath = (folder / "store.sqlite").string();
     EditorCore core(dbPath);

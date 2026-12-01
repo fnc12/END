@@ -925,9 +925,11 @@ Checked (01/12/2026):
   through the C ABI and read back from the store, the refusals at the boundary and when they run, one
   undo step per edit and undo/redo of the whole set, saved → edited → undone → saved byte for byte and
   opened again byte for byte, the `.endmap` trigger rows, purple of a predefined start value on and off,
-  checker errors with their line in the trigger's text, Play refused, the agent requests). Run the core
-  tests with a `TMPDIR` of your own when another checkout runs them at the same time: their fixtures
-  have fixed folder names in the temp folder.
+  checker errors with their line in the trigger's text, Play refused, the agent requests). Each test
+  makes its files in a folder of its own (`tests/temporary_folder.h`: `end-editor-tests-<name>-<random>`
+  in the temp folder, removed when the test ends) and the `END_EDITOR_AGENT` test takes the first free
+  port it can get, so two runs at the same time (two checkouts) do not meet: run twice at once, both
+  passed (131 cases each).
 - macOS (`--ui-check-triggers`, gui-sandbox VM, Tournament Desert): 62 ok, 0 FAIL.
 - Windows (`--ui-check-triggers`, Parallels VM): 64 ok, 0 FAIL (the drag with the real mouse); core tests with MSVC x64 there: 131 cases, 130 passed, 1 skipped (the templates test without the engine source), 7863 assertions. The WPF core needs `/bigobj` now (the store has many sqlite_orm types). The Windows screenshots of the run still show an empty "New trigger" dialog over the pane from step 2 (the check passes; not looked into).
 - Not done yet: failed lines from the last test play (the engine runs no triggers before phase 4); copy and

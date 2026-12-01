@@ -8,6 +8,7 @@
 #include "script_template_source.h"
 #include "script_templates.h"
 #include "storage.h"
+#include "temporary_folder.h"
 #include "test_big_writer.h"
 #include "test_map_writer.h"
 
@@ -375,7 +376,8 @@ TEST_CASE("Parameter text: WorldBuilder's words for each kind of value") {
 }
 
 TEST_CASE("Scripts in the store: players, the tree, sentences with their values, hints") {
-    const auto folder = makeTempFolder("scripts-store");
+    const TemporaryFolder temporaryFolder("scripts-store");
+    const auto& folder = temporaryFolder.path();
     writeBig(folder / "MapsZH.big", {{"Maps\\Script Map\\Script Map.map", refPack(scriptMap())}});
     writeBig(folder / "INIZH.big",
              {{"Data\\INI\\Object\\Rocks.ini", "Object TestTree\nEnd\n"},
@@ -501,7 +503,8 @@ TEST_CASE("Scripts in the store: players, the tree, sentences with their values,
 }
 
 TEST_CASE("Scripts in the store: a map without scripts says so in plain words") {
-    const auto folder = makeTempFolder("scripts-empty");
+    const TemporaryFolder temporaryFolder("scripts-empty");
+    const auto& folder = temporaryFolder.path();
     writeBig(folder / "MapsZH.big", {{"Maps\\Empty Map\\Empty Map.map", refPack(testMap(2, sidesWithoutScripts))}});
     writeBig(folder / "INIZH.big",
              {{"Data\\INI\\Object\\Rocks.ini", "Object TestTree\nEnd\n"},
