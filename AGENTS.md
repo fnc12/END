@@ -177,6 +177,9 @@ feature and what checks it. Update that table when you add a feature.
 
 ### END Editor C++ core style
 
+These rules apply to all C++ in the project, the game engine included (see "Engine code
+conventions" for how existing engine code moves towards them).
+
 - **SQLite: one pinned build, never the system's**, on every platform (Apple included):
   `cmake/sqlite.cmake` (the amalgamation at a pinned version and SHA-256, fixed options, the static
   library `end_sqlite3`). The editor core and both clients use it (macOS links the same static
@@ -207,7 +210,7 @@ feature and what checks it. Update that table when you add a feature.
   `const BinaryOperation& binaryOperation`. Several of the same type get a distinguishing word in
   front: `leftBinaryOperation`, `rightBinaryOperation`.
 - **No prefixes that encode the kind of a name** (`m_`, `s_`, `_`, Hungarian). Use `this->` where it
-  must be clear that a name is a member. (Engine code keeps EA's style until it is rewritten.)
+  must be clear that a name is a member.
 - **One declaration per statement**: never `int a = 0, b = 0;`.
 - **Blank lines**: at least one empty line between any two declarations of structs, classes, enums
   and functions (also between member functions). Never glue them together.
@@ -241,6 +244,15 @@ feature and what checks it. Update that table when you add a feature.
 
 ### Engine code conventions
 
+- **Leave each engine file a little better, one step at a time.** When a task makes you edit an
+  engine file (a first-tier file: one the task itself needs changed), also make at least one
+  style fix from the rules above in that file, when possible: the cheapest one (an `enum` to
+  `enum class`, an enum moved to its own header, a free function moved into a class, a
+  `const char*` parameter to `std::string_view`, ...). Files you only touch because that fix
+  ripples into them (second tier) get only the change the ripple needs, no style fixes of their
+  own. Not more than that: new features come first, the rewrite of EA's code is aesthetic and
+  must not slow them down. A style fix must not change behaviour (replays stay in sync); keep
+  it in its own commit or clearly named in the message.
 - Annotate engine changes: `// GeneralsX @keyword author DD/MM/YYYY Description`, with
   `@bugfix`, `@feature`, `@performance`, `@refactor`, `@tweak` or `@build`. Code taken from an
   upstream PR names the PR.
