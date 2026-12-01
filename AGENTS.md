@@ -118,6 +118,11 @@ feature and what checks it. Update that table when you add a feature.
   cmake -S Tests/Catch2 -B build/unit-tests -DCMAKE_BUILD_TYPE=Release
   cmake --build build/unit-tests && ctest --test-dir build/unit-tests --output-on-failure
   ```
+- **macOS checks run locally before every push.** GitHub's hosted macOS runners often never
+  start a job (it fails after 15 minutes, "not acquired by Runner"). Do not wait for them: build
+  and run the affected macOS tests (unit tests, `Editor/core`, the mac client build) on the
+  development Mac before pushing, headless, and report that result. A hosted macOS job that was
+  never picked up is not a test failure. (A project CI of our own comes later.)
 - **Replays, locally** (headless, throwaway profile, logs in `logs/replay-tests/`, exit code =
   failed replays): `scripts/qa/replays/run-replay-tests-macos.sh [GeneralsXZH.app] [dir]`,
   `run-replay-tests-linux.sh`, `run-replay-tests-windows.ps1 -Game <exe>`. A replay passes only
