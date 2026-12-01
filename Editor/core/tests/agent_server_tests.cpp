@@ -367,6 +367,55 @@ TEST_CASE("Agent server: real requests over loopback, answered by updates only, 
     CHECK(response.status == 200);
     CHECK(response.has(R"("players":[)"));
 
+    // The map's END triggers: made with the triggers.* commands, read back as an agent reads them.
+    for (const auto* command: {"triggers.category.add\tOil",
+                               "triggers.add\tOil\tOil income",
+                               "triggers.variable.add\tTension\tinteger\t0",
+                               "triggers.line.add\tOil income\tevents/0\ttime.every(5)",
+                               "triggers.line.add\tOil income\tactions/0\tset Tension = Tension + 1",
+                               "triggers.add\t\t100% + more"}) {
+        client.request("POST", "/command", command);
+        response = client.await(core);
+        INFO(command);
+        CHECK(response.status == 200);
+    }
+    client.request("GET", "/map/triggers");
+    response = client.await(core);
+    CHECK(response.status == 200);
+    CHECK(response.has(R"("categories":[{"name":"Oil","triggers":1,"purple":true}])"));
+    CHECK(response.has(R"({"name":"Oil income","category":"Oil","enabled":true,"initially_on":true,)"));
+    CHECK(response.has(R"("variables":[{"name":"Tension","type":"integer","initial_value":"0",)"));
+    client.request("GET", "/map/triggers/Oil%20income");
+    response = client.await(core);
+    CHECK(response.status == 200);
+    CHECK(response.has(R"("text":"trigger \"Oil income\" category \"Oil\" {\n  events {\n    time.every(5)\n)"));
+    CHECK(response.has(R"("phrase":"Every 5 seconds of game time")"));
+    CHECK(response.has(R"({"text":"5","path":"events/0/argument/0","type":"integer",)"));
+    client.request("GET", "/map/triggers/100%25%20%2B%20more");  // "%" and "+" in a name
+    response = client.await(core);
+    CHECK(response.status == 200);
+    CHECK(response.has(R"("name":"100% + more")"));
+    client.request("GET", "/map/triggers/Nope");
+    response = client.await(core);
+    CHECK(response.status == 404);
+    CHECK(response.has(R"("error":"no_trigger")"));
+    client.request("GET", "/map/triggers.etg");
+    response = client.await(core);
+    CHECK(response.status == 200);
+    CHECK(response.has(R"({"ok":true,"text":"etg 1\n\ncategory \"Oil\"\n\nvariable integer Tension = 0\n)"));
+    // The search finds a function by its phrase too; its parameter types are a list.
+    client.request("GET", "/triggers/functions?search=game+time");
+    response = client.await(core);
+    CHECK(response.status == 200);
+    CHECK(response.has(R"({"id":"time.every","kind":"event",)"));
+    CHECK(response.has(R"("parameters":["integer"],"returns":"",)"));
+    client.request("GET", "/triggers/functions?search=income+of");
+    response = client.await(core);
+    CHECK(response.has(R"("parameters":["unit_type","integer"],)"));
+    client.request("GET", "/triggers/functions?search=map+init");
+    response = client.await(core);
+    CHECK(response.has(R"("parameters":[],)"));
+
     // map.place: done in the next update; the answer names the new object.
     client.request("POST", "/command", "map.place\tTestTree\t12.5\t7\t0\t");
     response = client.await(core);

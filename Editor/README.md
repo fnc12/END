@@ -221,7 +221,7 @@ Endpoints (JSON answers; `ok` false with an `error` when refused):
 | `GET /map/triggers` | the open map's END triggers: categories, triggers (flags, counts, errors, purple), variables, predefined variables (default, start value, purple), the checker's errors. |
 | `GET /map/triggers/<name>` | one trigger (name percent encoded): its canonical text, its lines (kind, path, phrase, text, error) with their parts (argument path, type, text form), its errors with line and column. 404 when there is none. |
 | `GET /map/triggers.etg` | the whole set as `etg` text (`{"ok":true,"text":"etg 1\n..."}`). |
-| `GET /triggers/functions[?search=<text>]` | the function table (id, kind, category, name, phrase, hint, parameter types, return type, the call with its default arguments). Edits go through `POST /command` with the `triggers.*` commands. |
+| `GET /triggers/functions[?search=<text>]` | the function table (id, kind, category, name, phrase, hint, `parameters`: the list of parameter types, return type, the call with its default arguments). `search`: the functions whose id, name, category, phrase or hint has the text (no case; `game+time` finds "Every {0} seconds of game time"). Edits go through `POST /command` with the `triggers.*` commands. |
 | `GET /maps[?search=<text>]`, `GET /templates[?search=<text>]` | the map list; object templates (name, side, kind_of, model...). |
 | `GET /` | this list. |
 
@@ -1037,7 +1037,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Variables; predefined start values, purple | Variables… | core (purple on and off, a key the game does not have), ui-triggers ("… starts at 777 on this map: purple", "back to the game's value: not purple, nothing stored"), Windows ui-triggers |
 | One undo step per edit | Edit > Undo / Redo | core, ui-triggers ("every edit was one undo step", "Undo brings the text back", "Redo applies it again"), Windows ui-triggers |
 | Saved in the `.endmap`, opened again | Save as END map, open it | core (byte for byte, the rows), ui-triggers ("opened again: the same triggers…"), Windows ui-triggers |
-| Agent server: `/map/triggers`, `/map/triggers/<name>`, `/map/triggers.etg`, `/triggers/functions`, the commands | curl | core (the requests are read); the answers' JSON: not driven with curl yet |
+| Agent server: `/map/triggers`, `/map/triggers/<name>`, `/map/triggers.etg`, `/triggers/functions`, the commands | curl | core (the requests are read; "Agent server: real requests over loopback…": the commands, then each endpoint's answer, a name with `%` and `+`, a 404, the search by phrase, `parameters` as a list); `end-editor-cli --serve` on Tournament Desert driven with curl (01/12/2026, by hand) |
 | **Scripts (read-only)** | | |
 | The map's scripts: players, groups, scripts in WorldBuilder's order, roles, counts, marks | Maps mode, Map \| Scripts | core (Scripts in the store: players, the tree…; Scripts: the PlayerScriptsList is read as the engine reads it), maps (`--all-maps`: every script line of the game's maps has its template), ui-scripts ("the Scripts segment is clicked", "the player … is clicked in the tree", "its group … is clicked") , Windows ui-scripts (same) |
 | A script's If (OR blocks of AND-ed conditions), Then, Else as WorldBuilder's sentences, values highlighted | click a script | core (the sentences and their parts), ui-scripts ("each of its N sentences is shown as the store has it", "a sentence's parameter is one of its parts"), Windows ui-scripts (same) |

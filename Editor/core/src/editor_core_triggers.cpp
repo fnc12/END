@@ -324,9 +324,10 @@ namespace end_editor {
         const auto needle = lower(search);
         json.key("functions").beginArray();
         for (const auto& row: this->storage->iterate<TriggerFunctionRow>(order_by(&TriggerFunctionRow::id))) {
+            // The phrase too: it is what a line reads ("Every 5 seconds of game time").
             if (!needle.empty() &&
-                lower(row.functionId + " " + row.name + " " + row.category + " " + row.hint).find(needle) ==
-                    std::string::npos) {
+                lower(row.functionId + " " + row.name + " " + row.category + " " + row.phrase + " " + row.hint)
+                        .find(needle) == std::string::npos) {
                 continue;
             }
             json.beginObject()
@@ -336,10 +337,18 @@ namespace end_editor {
                 .field("name", row.name)
                 .field("phrase", row.phrase)
                 .field("hint", row.hint)
-                .field("parameters", row.parameterTypes)
-                .field("returns", row.returnType)
-                .field("default", row.defaultText)
-                .endObject();
+                .key("parameters")
+                .beginArray();
+            // The store keeps the types comma separated; the answer is a list of them.
+            for (std::string_view types = row.parameterTypes; !types.empty();) {
+                const auto comma = types.find(',');
+                json.value(types.substr(0, comma));
+                if (comma == std::string_view::npos) {
+                    break;
+                }
+                types.remove_prefix(comma + 1);
+            }
+            json.endArray().field("returns", row.returnType).field("default", row.defaultText).endObject();
         }
         json.endArray();
     }
