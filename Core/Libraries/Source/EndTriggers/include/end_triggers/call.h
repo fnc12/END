@@ -1,6 +1,7 @@
 #pragma once
 
 #include "function_id.h"
+#include "spanned.h"
 
 #include <vector>
 
@@ -11,7 +12,7 @@ namespace etg {
     // A call of a function of the table: an event, a value or an action.
     struct Call {
         FunctionId functionId = 0;
-        std::vector<Expression> arguments;
+        std::vector<Spanned<Expression>> arguments;
 
         bool operator==(const Call& call) const;
     };

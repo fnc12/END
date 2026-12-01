@@ -1,6 +1,7 @@
 #pragma once
 
-// Helpers for building expressions in code (the editor's commands, tests).
+// Helpers for building expressions in code (the editor's commands, tests). A node built in code
+// was written nowhere: the Spanned children they make have empty spans.
 
 #include "expression.h"
 

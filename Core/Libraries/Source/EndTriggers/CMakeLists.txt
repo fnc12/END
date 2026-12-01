@@ -6,6 +6,7 @@
 # include/end_triggers/ is the public model, src/*.h are the parts only the library uses.
 add_library(end_triggers STATIC
     src/model.cpp
+    src/node_comparator.cpp
     src/expression_helpers.cpp
     src/error.cpp
     src/map_names.cpp

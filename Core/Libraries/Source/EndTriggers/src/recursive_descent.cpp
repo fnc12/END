@@ -9,6 +9,7 @@
 #include "end_triggers/value_type.h"
 
 #include <limits>
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -84,22 +85,18 @@ namespace etg {
             }
         }
 
-        // Moves a parsed item into its list and its positions into the list's tree.
-        template<class Entry, class Item>
-        void append(Spanned<Item> spannedItem, std::vector<Entry>& entries, SourceSpanTree& blockTree) {
-            entries.emplace_back(std::move(spannedItem.node));
-            blockTree.parts.push_back(std::move(spannedItem.sourceSpanTree));
-        }
-
         // The top-level comments read so far go to the group of the item after them.
         template<class Entry>
-        void appendComments(std::vector<Spanned<Comment>>& pendingComments,
-                            std::vector<Entry>& entries,
-                            SourceSpanTree& blockTree) {
+        void appendComments(std::vector<Spanned<Comment>>& pendingComments, std::vector<Entry>& entries) {
             for (Spanned<Comment>& spannedComment: pendingComments) {
-                append(std::move(spannedComment), entries, blockTree);
+                entries.emplace_back(std::move(spannedComment));
             }
             pendingComments.clear();
+        }
+
+        // An operand of an operation: the recursive member.
+        std::unique_ptr<Spanned<Expression>> operand(Spanned<Expression> spannedExpression) {
+            return std::make_unique<Spanned<Expression>>(std::move(spannedExpression));
         }
     }
 
@@ -118,7 +115,7 @@ namespace etg {
     }
 
     template<class Entry, class ParseItem>
-    void RecursiveDescent::block(std::vector<Entry>& entries, SourceSpanTree& blockTree, ParseItem parseItem) {
+    void RecursiveDescent::block(std::vector<Entry>& entries, ParseItem parseItem) {
         this->expect(TokenKind::leftBrace, "'{'");
         this->endOfLine();
         bool statementFollows = false;
@@ -134,11 +131,11 @@ namespace etg {
                 this->unexpected("'}'");
             }
             if (tokenKind == TokenKind::comment) {
-                append(this->comment(), entries, blockTree);
+                entries.emplace_back(this->comment());
                 this->endOfLine();
                 continue;
             }
-            append(parseItem(), entries, blockTree);
+            entries.emplace_back(parseItem());
             statementFollows = this->endOfStatement();
         }
     }
@@ -151,8 +148,6 @@ namespace etg {
     Spanned<TriggerMap> RecursiveDescent::wholeTriggerMap() {
         Spanned<TriggerMap> result;
         TriggerMap& triggerMap = result.node;
-        SourceSpanTree& tree = result.sourceSpanTree;
-        tree.parts.resize(4);
         this->skipBlankLines();
         const SourceSpan start = this->mark();
         this->keyword("etg");
@@ -169,14 +164,14 @@ namespace etg {
         }
         triggerMap.formatVersion = formatVersion;
         this->take();
-        tree.sourceSpan = this->spanFrom(start);
+        result.sourceSpan = this->spanFrom(start);
         this->endOfStatement();
         std::vector<Spanned<Comment>> pendingComments;
         for (;;) {
             this->skipBlankLines();
             const TokenKind tokenKind = this->peek().tokenKind;
             if (tokenKind == TokenKind::end) {
-                appendComments(pendingComments, triggerMap.triggers, tree.parts.at(3));
+                appendComments(pendingComments, triggerMap.triggers);
                 return result;
             }
             if (tokenKind == TokenKind::comment) {
@@ -185,17 +180,17 @@ namespace etg {
                 continue;
             }
             if (this->isWord("category")) {
-                appendComments(pendingComments, triggerMap.categories, tree.parts.at(0));
-                append(this->category(), triggerMap.categories, tree.parts.at(0));
+                appendComments(pendingComments, triggerMap.categories);
+                triggerMap.categories.emplace_back(this->category());
             } else if (this->isWord("variable")) {
-                appendComments(pendingComments, triggerMap.variables, tree.parts.at(1));
-                append(this->variableDeclaration(), triggerMap.variables, tree.parts.at(1));
+                appendComments(pendingComments, triggerMap.variables);
+                triggerMap.variables.emplace_back(this->variableDeclaration());
             } else if (this->isWord("initial")) {
-                appendComments(pendingComments, triggerMap.predefinedInitialValues, tree.parts.at(2));
-                append(this->predefinedInitialValue(), triggerMap.predefinedInitialValues, tree.parts.at(2));
+                appendComments(pendingComments, triggerMap.predefinedInitialValues);
+                triggerMap.predefinedInitialValues.emplace_back(this->predefinedInitialValue());
             } else if (this->isWord("trigger")) {
-                appendComments(pendingComments, triggerMap.triggers, tree.parts.at(3));
-                append(this->trigger(), triggerMap.triggers, tree.parts.at(3));
+                appendComments(pendingComments, triggerMap.triggers);
+                triggerMap.triggers.emplace_back(this->trigger());
             } else {
                 this->unexpected("category, variable, initial or trigger");
             }
@@ -337,7 +332,7 @@ namespace etg {
         const SourceSpan start = this->mark();
         Spanned<Comment> result;
         result.node.text = this->take().value;
-        result.sourceSpanTree.sourceSpan = this->spanFrom(start);
+        result.sourceSpan = this->spanFrom(start);
         return result;
     }
 
@@ -346,7 +341,7 @@ namespace etg {
         this->take();
         Spanned<Category> result;
         result.node.name = this->expect(TokenKind::text, "the category's name in quotes").value;
-        result.sourceSpanTree.sourceSpan = this->spanFrom(start);
+        result.sourceSpan = this->spanFrom(start);
         return result;
     }
 
@@ -385,10 +380,8 @@ namespace etg {
                       "arrays are not in format version " + std::to_string(formatVersion));
         }
         this->expect(TokenKind::assign, "'='");
-        Spanned<Expression> initialExpression = this->expression();
-        result.node.initialExpression = std::move(initialExpression.node);
-        result.sourceSpanTree.parts.push_back(std::move(initialExpression.sourceSpanTree));
-        result.sourceSpanTree.sourceSpan = this->spanFrom(start);
+        result.node.initialExpression = this->expression();
+        result.sourceSpan = this->spanFrom(start);
         return result;
     }
 
@@ -397,24 +390,17 @@ namespace etg {
         this->take();
         Spanned<PredefinedInitialValue> result;
         const SourceSpan nameStart = this->mark();
-        Spanned<VariableReference> reference =
-            this->variableReference(this->variableName("a predefined variable"), nameStart);
+        result.node.variableReference = this->variableReference(this->variableName("a predefined variable"), nameStart);
         this->expect(TokenKind::assign, "'='");
-        Spanned<Expression> expression = this->expression();
-        result.node.variableReference = std::move(reference.node);
-        result.node.expression = std::move(expression.node);
-        result.sourceSpanTree.parts.push_back(std::move(reference.sourceSpanTree));
-        result.sourceSpanTree.parts.push_back(std::move(expression.sourceSpanTree));
-        result.sourceSpanTree.sourceSpan = this->spanFrom(start);
+        result.node.expression = this->expression();
+        result.sourceSpan = this->spanFrom(start);
         return result;
     }
 
     Spanned<Trigger> RecursiveDescent::trigger() {
         Spanned<Trigger> result;
         Trigger& trigger = result.node;
-        SourceSpanTree& tree = result.sourceSpanTree;
-        tree.sourceSpan = this->currentSpan();
-        tree.parts.resize(4);
+        result.sourceSpan = this->currentSpan();
         this->take();
         trigger.name = this->expect(TokenKind::text, "the trigger's name in quotes").value;
         if (this->isWord("category")) {
@@ -442,33 +428,27 @@ namespace etg {
         // The trigger's own comment: the comment lines before its events.
         this->skipBlankLines();
         while (this->peek().tokenKind == TokenKind::comment) {
-            append(this->comment(), trigger.comments, tree.parts.at(0));
+            trigger.comments.push_back(this->comment());
             this->endOfLine();
             this->skipBlankLines();
         }
 
-        tree.parts.at(1).sourceSpan = this->currentSpan();
         this->keyword("events");
-        this->block(trigger.events, tree.parts.at(1), [this] {
+        this->block(trigger.events, [this] {
             return this->event();
         });
         this->skipBlankLines();
         this->refuseComment();
         if (this->isWord("conditions")) {
-            tree.parts.at(2).sourceSpan = this->currentSpan();
             this->take();
-            this->block(trigger.conditions, tree.parts.at(2), [this] {
+            this->block(trigger.conditions, [this] {
                 return this->condition();
             });
         }
         this->skipBlankLines();
         this->refuseComment();
-        const SourceSpan actionsSpan = this->currentSpan();
         this->keyword("actions");
-        Spanned<std::vector<Action>> actions = this->actionBlock();
-        trigger.actions = std::move(actions.node);
-        tree.parts.at(3) = std::move(actions.sourceSpanTree);
-        tree.parts.at(3).sourceSpan = actionsSpan;
+        trigger.actions = this->actionBlock();
         this->endOfLine();
         this->skipBlankLines();
         this->refuseComment();
@@ -478,18 +458,17 @@ namespace etg {
 
     Spanned<Event> RecursiveDescent::event() {
         Spanned<Call> call = this->callStatement("an event");
-        return Spanned<Event>{std::move(call.sourceSpanTree), Event{std::move(call.node)}};
+        return Spanned<Event>{call.sourceSpan, Event{std::move(call.node)}};
     }
 
     Spanned<Condition> RecursiveDescent::condition() {
         Spanned<Expression> expression = this->expression();
-        return Spanned<Condition>{std::move(expression.sourceSpanTree), Condition{std::move(expression.node)}};
+        return Spanned<Condition>{expression.sourceSpan, Condition{std::move(expression.node)}};
     }
 
-    Spanned<std::vector<Action>> RecursiveDescent::actionBlock() {
+    std::vector<Spanned<Action>> RecursiveDescent::actionBlock() {
         return this->nested([this] {
-            Spanned<std::vector<Action>> result;
-            result.sourceSpanTree.sourceSpan = this->currentSpan();
+            std::vector<Spanned<Action>> result;
             this->expect(TokenKind::leftBrace, "'{'");
             this->endOfLine();
             bool statementFollows = false;
@@ -505,12 +484,11 @@ namespace etg {
                 }
                 if (tokenKind == TokenKind::comment) {
                     Spanned<Comment> comment = this->comment();
-                    result.node.push_back(Action{std::move(comment.node)});
-                    result.sourceSpanTree.parts.push_back(std::move(comment.sourceSpanTree));
+                    result.push_back(Spanned<Action>{comment.sourceSpan, Action{std::move(comment.node)}});
                     this->endOfLine();
                     continue;
                 }
-                append(this->action(), result.node, result.sourceSpanTree);
+                result.push_back(this->action());
                 statementFollows = this->endOfStatement();
             }
         });
@@ -526,30 +504,24 @@ namespace etg {
             this->expect(TokenKind::assign, "'='");
             Spanned<Expression> expression = this->expression();
             Spanned<Action> result;
-            result.node.node = SetVariable{std::move(reference.node), std::move(expression.node)};
-            result.sourceSpanTree.parts.push_back(std::move(reference.sourceSpanTree));
-            result.sourceSpanTree.parts.push_back(std::move(expression.sourceSpanTree));
-            result.sourceSpanTree.sourceSpan = this->spanFrom(start);
+            result.node.node = SetVariable{std::move(reference), std::move(expression)};
+            result.sourceSpan = this->spanFrom(start);
             return result;
         }
         if (this->isWord("if")) {
             this->take();
             Spanned<Expression> conditionExpression = this->expression();
             const SourceSpan header = this->spanFrom(start);
-            Spanned<std::vector<Action>> thenActions = this->actionBlock();
-            Spanned<std::vector<Action>> elseActions;
+            std::vector<Spanned<Action>> thenActions = this->actionBlock();
+            std::vector<Spanned<Action>> elseActions;
             if (this->isWord("else")) {
                 this->take();
                 elseActions = this->actionBlock();
             }
             Spanned<Action> result;
-            result.node.node = IfThenElse{std::move(conditionExpression.node),
-                                          std::move(thenActions.node),
-                                          std::move(elseActions.node)};
-            result.sourceSpanTree.sourceSpan = header;
-            result.sourceSpanTree.parts.push_back(std::move(conditionExpression.sourceSpanTree));
-            result.sourceSpanTree.parts.push_back(std::move(thenActions.sourceSpanTree));
-            result.sourceSpanTree.parts.push_back(std::move(elseActions.sourceSpanTree));
+            result.node.node =
+                IfThenElse{std::move(conditionExpression), std::move(thenActions), std::move(elseActions)};
+            result.sourceSpan = header;
             return result;
         }
         if (this->isWord("for") || this->isWord("while")) {
@@ -562,7 +534,7 @@ namespace etg {
             this->unexpected("an action (a call, set or if)");
         }
         Spanned<Call> call = this->callStatement("an action");
-        return Spanned<Action>{std::move(call.sourceSpanTree), Action{std::move(call.node)}};
+        return Spanned<Action>{call.sourceSpan, Action{std::move(call.node)}};
     }
 
     bool RecursiveDescent::atCall() const {
@@ -601,7 +573,7 @@ namespace etg {
         this->expect(TokenKind::leftParenthesis, "'('");
         if (this->peek().tokenKind != TokenKind::rightParenthesis) {
             for (;;) {
-                append(this->expression(), result.node.arguments, result.sourceSpanTree);
+                result.node.arguments.push_back(this->expression());
                 if (this->peek().tokenKind != TokenKind::comma) {
                     break;
                 }
@@ -609,7 +581,7 @@ namespace etg {
             }
         }
         this->expect(TokenKind::rightParenthesis, "',' or ')'");
-        result.sourceSpanTree.sourceSpan = this->spanFrom(startSourceSpan);
+        result.sourceSpan = this->spanFrom(startSourceSpan);
         return result;
     }
 
@@ -619,7 +591,7 @@ namespace etg {
         if (this->peek().tokenKind == TokenKind::leftBracket) {
             this->take();
             for (;;) {
-                append(this->expression(), result.node.keys, result.sourceSpanTree);
+                result.node.keys.push_back(this->expression());
                 if (this->peek().tokenKind != TokenKind::comma) {
                     break;
                 }
@@ -627,7 +599,7 @@ namespace etg {
             }
             this->expect(TokenKind::rightBracket, "',' or ']'");
         }
-        result.sourceSpanTree.sourceSpan = this->spanFrom(startSourceSpan);
+        result.sourceSpan = this->spanFrom(startSourceSpan);
         return result;
     }
 
@@ -641,10 +613,9 @@ namespace etg {
                                                      Spanned<Expression> leftExpression,
                                                      Spanned<Expression> rightExpression) const {
         Spanned<Expression> result;
-        result.sourceSpanTree.sourceSpan = this->spanFrom(leftExpression.sourceSpanTree.sourceSpan);
-        result.node = binaryOperation(binaryOperator, std::move(leftExpression.node), std::move(rightExpression.node));
-        result.sourceSpanTree.parts.push_back(std::move(leftExpression.sourceSpanTree));
-        result.sourceSpanTree.parts.push_back(std::move(rightExpression.sourceSpanTree));
+        result.sourceSpan = this->spanFrom(leftExpression.sourceSpan);
+        result.node.node =
+            BinaryOperation{binaryOperator, operand(std::move(leftExpression)), operand(std::move(rightExpression))};
         return result;
     }
 
@@ -677,11 +648,9 @@ namespace etg {
         return this->nested([this] {
             const SourceSpan start = this->mark();
             this->take();
-            Spanned<Expression> operand = this->notExpression();
             Spanned<Expression> result;
-            result.node = unaryOperation(UnaryOperator::logicalNot, std::move(operand.node));
-            result.sourceSpanTree.parts.push_back(std::move(operand.sourceSpanTree));
-            result.sourceSpanTree.sourceSpan = this->spanFrom(start);
+            result.node.node = UnaryOperation{UnaryOperator::logicalNot, operand(this->notExpression())};
+            result.sourceSpan = this->spanFrom(start);
             return result;
         });
     }
@@ -741,13 +710,11 @@ namespace etg {
                               "-" + std::string(number.source) + " does not fit a 32-bit integer");
                 }
                 result.node = integerLiteral(static_cast<std::int32_t>(-static_cast<std::int64_t>(number.magnitude)));
-                result.sourceSpanTree.sourceSpan = this->spanFrom(start);
+                result.sourceSpan = this->spanFrom(start);
                 return result;
             }
-            Spanned<Expression> operand = this->negation();
-            result.node = unaryOperation(UnaryOperator::negate, std::move(operand.node));
-            result.sourceSpanTree.parts.push_back(std::move(operand.sourceSpanTree));
-            result.sourceSpanTree.sourceSpan = this->spanFrom(start);
+            result.node.node = UnaryOperation{UnaryOperator::negate, operand(this->negation())};
+            result.sourceSpan = this->spanFrom(start);
             return result;
         });
     }
@@ -788,18 +755,18 @@ namespace etg {
                 const Token name = this->take();
                 if (this->peek().tokenKind == TokenKind::leftParenthesis) {
                     Spanned<Call> call = this->callArguments(name, start);
-                    return Spanned<Expression>{std::move(call.sourceSpanTree), Expression{std::move(call.node)}};
+                    return Spanned<Expression>{call.sourceSpan, Expression{std::move(call.node)}};
                 }
                 if (name.source.find('.') != std::string_view::npos) {
                     this->unexpected("'(' after the function's name");
                 }
                 Spanned<VariableReference> reference = this->variableReference(std::string(name.source), start);
-                return Spanned<Expression>{std::move(reference.sourceSpanTree), Expression{std::move(reference.node)}};
+                return Spanned<Expression>{reference.sourceSpan, Expression{std::move(reference.node)}};
             }
             default:
                 this->unexpected("an expression");
         }
-        result.sourceSpanTree.sourceSpan = this->spanFrom(start);
+        result.sourceSpan = this->spanFrom(start);
         return result;
     }
 }

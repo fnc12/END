@@ -84,7 +84,7 @@ namespace {
         if (!functionTable) {
             functionTable = &builtInFunctionTable();
         }
-        return checker.check(parsed(text, *functionTable), checkOptions);
+        return checker.check(parsed(text, *functionTable).node, checkOptions);
     }
 
     // Exactly one error, of this kind, at this line and column.
@@ -129,7 +129,8 @@ namespace {
 }
 
 TEST_CASE("end triggers: the Hormuz tension set checks clean", "[end_triggers]") {
-    const Spanned<TriggerMap> triggerMap = parsed(hormuzTension);
+    const Spanned<TriggerMap> spannedTriggerMap = parsed(hormuzTension);
+    const TriggerMap& triggerMap = spannedTriggerMap.node;
     const CheckOptions checkOptions{Game::zeroHour, &hormuzNames};
     const std::vector<Error> errors = checker.check(triggerMap, checkOptions);
     INFO(describe(errors));
@@ -137,7 +138,7 @@ TEST_CASE("end triggers: the Hormuz tension set checks clean", "[end_triggers]")
     // The same set for the base game: every function of the set exists in both games.
     CHECK(checker.check(triggerMap, CheckOptions{Game::generals, &hormuzNames}).empty());
     // The design's example too (with every name accepted).
-    CHECK(checker.check(parsed(designExample)).empty());
+    CHECK(checker.check(parsed(designExample).node).empty());
 
     // A map without the strait: the areas are unknown names, pointed at in their triggers.
     class NoStrait : public HormuzNames {
@@ -159,11 +160,30 @@ TEST_CASE("end triggers: the Hormuz tension set checks clean", "[end_triggers]")
     CHECK(missing.at(0).sourceSpan.line == 26);
     CHECK(missing.at(0).sourceSpan.column == 24);
     CHECK(missing.at(1).triggerIndex == std::size_t(2));
-    // The same tree without its positions: the same errors, at position 0.
-    const std::vector<Error> unplaced = checker.check(triggerMap.node, CheckOptions{Game::zeroHour, &noStrait});
-    REQUIRE(unplaced.size() == 2);
+    CHECK(missing.at(1).sourceSpan.line == 41);
+    CHECK(missing.at(1).sourceSpan.column == 24);
+
+    // A tree built in code has no positions: the same error, at position 0.
+    const auto functionId = [](std::string_view id) {
+        return *builtInFunctionTable().findFunction(id);
+    };
+    Trigger trigger;
+    trigger.name = "Built";
+    trigger.events.emplace_back(Spanned<Event>{{}, Event{Call{functionId("unit.dies"), {}}}});
+    std::vector<Expression> areaArguments;
+    areaArguments.push_back(textLiteral("Strait"));
+    std::vector<Expression> containsArguments;
+    containsArguments.push_back(call(functionId("area"), std::move(areaArguments)));
+    containsArguments.push_back(call(functionId("event.unit")));
+    trigger.conditions.emplace_back(
+        Spanned<Condition>{{}, Condition{call(functionId("area.contains"), std::move(containsArguments))}});
+    TriggerMap built;
+    built.triggers.emplace_back(Spanned<Trigger>{{}, std::move(trigger)});
+    const std::vector<Error> unplaced = checker.check(built, CheckOptions{Game::zeroHour, &noStrait});
+    INFO(describe(unplaced));
+    REQUIRE(unplaced.size() == 1);
     CHECK(unplaced.at(0).errorKind == ErrorKind::unknownName);
-    CHECK(unplaced.at(0).triggerIndex == std::size_t(1));
+    CHECK(unplaced.at(0).triggerIndex == std::size_t(0));
     CHECK(unplaced.at(0).sourceSpan == SourceSpan{});
 }
 
@@ -215,8 +235,10 @@ TEST_CASE("end triggers: names", "[end_triggers]") {
 
     // Trees built in code can hold names the text form cannot carry.
     TriggerMap built;
-    built.variables.emplace_back(Variable{"two words", ValueType::integer, integerLiteral(0)});
-    built.variables.emplace_back(Variable{"if", ValueType::integer, integerLiteral(0)});
+    built.variables.emplace_back(
+        Spanned<Variable>{{}, Variable{"two words", ValueType::integer, Spanned<Expression>{{}, integerLiteral(0)}}});
+    built.variables.emplace_back(
+        Spanned<Variable>{{}, Variable{"if", ValueType::integer, Spanned<Expression>{{}, integerLiteral(0)}}});
     const std::vector<Error> errors = checker.check(built);
     REQUIRE(errors.size() == 2);
     CHECK(errors.at(0).errorKind == ErrorKind::invalidName);

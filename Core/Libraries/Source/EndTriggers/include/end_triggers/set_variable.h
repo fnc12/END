@@ -1,13 +1,14 @@
 #pragma once
 
 #include "expression.h"
+#include "spanned.h"
 
 namespace etg {
 
     // set Variable = expression.
     struct SetVariable {
-        VariableReference variableReference;
-        Expression expression;
+        Spanned<VariableReference> variableReference;
+        Spanned<Expression> expression;
 
         bool operator==(const SetVariable&) const = default;
     };

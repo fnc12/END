@@ -8,6 +8,7 @@
 
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 namespace etg {
@@ -16,6 +17,7 @@ namespace etg {
     // spaces around binary operators, the fewest parentheses the precedence needs, the top-level
     // groups in a fixed order (categories, variables, initial values, triggers) after one blank
     // line each, and one blank line before every trigger and every run of comments between them.
+    // Positions are not looked at: the text of a node is the same wherever it was written.
     class CanonicalWriter {
       public:
         CanonicalWriter(std::string& out, const FunctionTable& functionTable);
@@ -45,10 +47,10 @@ namespace etg {
 
         void writeLine(const Comment& comment);
 
-        template<class Entry>
-        void writeGroup(const std::vector<Entry>& entries);
+        template<class... Entries>
+        void writeGroup(const std::vector<std::variant<Spanned<Entries>...>>& entries);
 
-        void writeActions(const std::vector<Action>& actions, int level);
+        void writeActions(const std::vector<Spanned<Action>>& actions, int level);
 
         void writeAction(const Call& call, int level);
 
@@ -58,7 +60,7 @@ namespace etg {
 
         void writeAction(const Comment& comment, int level);
 
-        void writeList(const std::vector<Expression>& expressions);
+        void writeList(const std::vector<Spanned<Expression>>& expressions);
 
         void write(const Call& call);
 

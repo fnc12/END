@@ -24,7 +24,7 @@
 namespace etg {
 
     // One parse of one text: a recursive descent with one token of lookahead over the lexer, which
-    // builds each node and its positions together. The grammar is line based: every statement
+    // builds each node as a Spanned with its position, its children too. The grammar is line based: every statement
     // (category, variable, initial value, event, condition, action) ends at the end of its line or
     // at a ';' that another statement follows, so an expression never continues on the next line.
     // The first error throws a ParseFailure (parse_failure.h).
@@ -103,10 +103,10 @@ namespace etg {
 
         // "{", lines, "}" of events or conditions: each line is a comment or an item.
         template<class Entry, class ParseItem>
-        void block(std::vector<Entry>& entries, SourceSpanTree& blockTree, ParseItem parseItem);
+        void block(std::vector<Entry>& entries, ParseItem parseItem);
 
         // "{" actions "}"; the caller ends the line (an if's "}" may be followed by else).
-        Spanned<std::vector<Action>> actionBlock();
+        std::vector<Spanned<Action>> actionBlock();
 
         Spanned<Action> action();
 

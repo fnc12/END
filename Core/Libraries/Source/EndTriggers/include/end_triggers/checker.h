@@ -12,7 +12,6 @@
 
 #include "check_options.h"
 #include "error.h"
-#include "spanned.h"
 #include "trigger_map.h"
 
 #include <vector>
@@ -21,11 +20,8 @@ namespace etg {
 
     class Checker {
       public:
-        // The errors in file order (empty: the set compiles), with the positions of the parsed text.
-        std::vector<Error> check(const Spanned<TriggerMap>& spannedTriggerMap,
-                                 const CheckOptions& checkOptions = {}) const;
-
-        // A tree built in code: the same errors, at position 0.
+        // The errors in file order (empty: the set compiles). Each error is at the position of the
+        // Spanned node it is about: where it was written in a parsed text, 0 in a tree built in code.
         std::vector<Error> check(const TriggerMap& triggerMap, const CheckOptions& checkOptions = {}) const;
     };
 }

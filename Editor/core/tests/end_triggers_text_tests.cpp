@@ -1,7 +1,8 @@
 // The EndTriggers text form: canonical text round trips (text -> tree -> text), trees round trip
 // (tree -> text -> tree, on built and on generated random trees), comments kept where they were,
-// ';' between statements, precedence and the negative literal rule, the positions beside the tree
-// (Spanned), and every parse error with its line and column.
+// ';' between statements, precedence and the negative literal rule, the positions of every node
+// (Spanned) and the two comparisons (== with positions, compareNodes without), and every parse
+// error with its line and column.
 #include "end_triggers_fixtures.h"
 
 #include "end_triggers/expression_helpers.h"
@@ -44,6 +45,12 @@ namespace {
         return *found;
     }
 
+    // A node built in code: written nowhere, so its span is empty.
+    template<class T>
+    Spanned<T> unplaced(T node) {
+        return Spanned<T>{{}, std::move(node)};
+    }
+
     std::string roundTripExpression(std::string_view text) {
         return printer.print(parsedValue(parser.parseExpression(text)).node);
     }
@@ -53,30 +60,31 @@ namespace {
       public:
         explicit Generator(std::uint32_t seed) : random(seed) {}
 
-        TriggerMap triggerMap() {
-            TriggerMap result;
+        Spanned<TriggerMap> triggerMap() {
+            Spanned<TriggerMap> spannedResult;
+            TriggerMap& result = spannedResult.node;
             // A top-level comment belongs to the item after it, so in the first three groups
             // comments come before an item; the triggers may also end with comments.
             for (int count = this->pick(3); count > 0; --count) {
                 this->comments(result.categories);
-                result.categories.emplace_back(Category{this->text()});
+                result.categories.emplace_back(unplaced(Category{this->text()}));
             }
             for (int count = this->pick(3); count > 0; --count) {
                 this->comments(result.variables);
-                result.variables.emplace_back(
-                    Variable{this->name(), static_cast<ValueType>(this->pick(8)), this->expression(2)});
+                result.variables.emplace_back(unplaced(
+                    Variable{this->name(), static_cast<ValueType>(this->pick(8)), unplaced(this->expression(2))}));
             }
             for (int count = this->pick(3); count > 0; --count) {
                 this->comments(result.predefinedInitialValues);
-                result.predefinedInitialValues.emplace_back(
-                    PredefinedInitialValue{this->variableReference(2), this->expression(2)});
+                result.predefinedInitialValues.emplace_back(unplaced(
+                    PredefinedInitialValue{unplaced(this->variableReference(2)), unplaced(this->expression(2))}));
             }
             for (int count = this->pick(4); count > 0; --count) {
                 this->comments(result.triggers);
-                result.triggers.emplace_back(this->trigger());
+                result.triggers.emplace_back(unplaced(this->trigger()));
             }
             this->comments(result.triggers);
-            return result;
+            return spannedResult;
         }
 
         Trigger trigger() {
@@ -86,22 +94,22 @@ namespace {
                 result.categoryName = this->text();
             }
             for (int count = this->pick(3); count > 0; --count) {
-                result.comments.push_back(Comment{this->text()});
+                result.comments.push_back(unplaced(Comment{this->text()}));
             }
             result.enabled = this->pick(4) != 0;
             result.initiallyOn = this->pick(4) != 0;
             for (int count = this->pick(4); count > 0; --count) {
                 if (this->pick(4) == 0) {
-                    result.events.emplace_back(Comment{this->text()});
+                    result.events.emplace_back(unplaced(Comment{this->text()}));
                 } else {
-                    result.events.emplace_back(Event{this->call(2)});
+                    result.events.emplace_back(unplaced(Event{this->call(2)}));
                 }
             }
             for (int count = this->pick(4); count > 0; --count) {
                 if (this->pick(4) == 0) {
-                    result.conditions.emplace_back(Comment{this->text()});
+                    result.conditions.emplace_back(unplaced(Comment{this->text()}));
                 } else {
-                    result.conditions.emplace_back(Condition{this->expression(4)});
+                    result.conditions.emplace_back(unplaced(Condition{this->expression(4)}));
                 }
             }
             this->actions(result.actions, 3);
@@ -149,7 +157,7 @@ namespace {
                 return;
             }
             for (int count = 1 + this->pick(2); count > 0; --count) {
-                entries.emplace_back(Comment{this->text()});
+                entries.emplace_back(unplaced(Comment{this->text()}));
             }
         }
 
@@ -196,7 +204,7 @@ namespace {
                 count = this->pick(3);
             }
             for (; count > 0; --count) {
-                result.keys.push_back(this->expression(depth - 1));
+                result.keys.push_back(unplaced(this->expression(depth - 1)));
             }
             return result;
         }
@@ -209,12 +217,12 @@ namespace {
                 count = this->pick(4);
             }
             for (; count > 0; --count) {
-                result.arguments.push_back(this->expression(depth - 1));
+                result.arguments.push_back(unplaced(this->expression(depth - 1)));
             }
             return result;
         }
 
-        void actions(std::vector<Action>& out, int depth) {
+        void actions(std::vector<Spanned<Action>>& out, int depth) {
             for (int count = this->pick(5); count > 0; --count) {
                 int choice = this->pick(3);
                 if (depth > 0) {
@@ -222,20 +230,21 @@ namespace {
                 }
                 switch (choice) {
                     case 0:
-                        out.push_back(Action{this->call(2)});
+                        out.push_back(unplaced(Action{this->call(2)}));
                         break;
                     case 1:
-                        out.push_back(Action{SetVariable{this->variableReference(1), this->expression(3)}});
+                        out.push_back(unplaced(
+                            Action{SetVariable{unplaced(this->variableReference(1)), unplaced(this->expression(3))}}));
                         break;
                     case 2:
-                        out.push_back(Action{Comment{this->text()}});
+                        out.push_back(unplaced(Action{Comment{this->text()}}));
                         break;
                     default: {
                         IfThenElse ifThenElse;
-                        ifThenElse.conditionExpression = this->expression(3);
+                        ifThenElse.conditionExpression = unplaced(this->expression(3));
                         this->actions(ifThenElse.thenActions, depth - 1);
                         this->actions(ifThenElse.elseActions, depth - 1);
-                        out.push_back(Action{std::move(ifThenElse)});
+                        out.push_back(unplaced(Action{std::move(ifThenElse)}));
                         break;
                     }
                 }
@@ -251,20 +260,20 @@ TEST_CASE("end triggers: the design's example round trips", "[end_triggers]") {
     REQUIRE(triggerMap.categories.size() == 1);
     REQUIRE(triggerMap.variables.size() == 2);
     REQUIRE(triggerMap.triggers.size() == 2);
-    const Trigger& fighting = std::get<Trigger>(triggerMap.triggers.at(0));
+    const Trigger& fighting = std::get<Spanned<Trigger>>(triggerMap.triggers.at(0)).node;
     CHECK(fighting.name == "Strait fighting");
     CHECK(fighting.categoryName == "Oil");
     REQUIRE(fighting.comments.size() == 1);
-    CHECK(fighting.comments.at(0).text == "A ship or a unit dies in the strait: tension rises.");
+    CHECK(fighting.comments.at(0).node.text == "A ship or a unit dies in the strait: tension rises.");
     REQUIRE(fighting.events.size() == 1);
-    CHECK(std::get<Event>(fighting.events.at(0)).call.functionId == functionId("unit.dies"));
+    CHECK(std::get<Spanned<Event>>(fighting.events.at(0)).node.call.functionId == functionId("unit.dies"));
     CHECK(fighting.conditions.size() == 2);
-    const Trigger& income = std::get<Trigger>(triggerMap.triggers.at(1));
+    const Trigger& income = std::get<Spanned<Trigger>>(triggerMap.triggers.at(1)).node;
     REQUIRE(income.actions.size() == 3);
-    const auto& ifThenElse = std::get<IfThenElse>(income.actions.at(2).node);
+    const auto& ifThenElse = std::get<IfThenElse>(income.actions.at(2).node.node);
     CHECK(ifThenElse.thenActions.size() == 1);
     REQUIRE(ifThenElse.elseActions.size() == 1);
-    CHECK(std::get<Comment>(ifThenElse.elseActions.at(0).node).text == "nothing");
+    CHECK(std::get<Comment>(ifThenElse.elseActions.at(0).node.node).text == "nothing");
 
     CHECK(printer.print(triggerMap) == designExample);
 }
@@ -275,32 +284,33 @@ TEST_CASE("end triggers: the Hormuz tension set round trips", "[end_triggers]") 
     CHECK(triggerMap.triggers.size() == 6);
     // The comment at the top belongs to the categories after it.
     REQUIRE(triggerMap.categories.size() == 3);
-    CHECK(std::holds_alternative<Comment>(triggerMap.categories.at(0)));
+    CHECK(std::holds_alternative<Spanned<Comment>>(triggerMap.categories.at(0)));
     CHECK(printer.print(triggerMap) == hormuzTension);
-    // One trigger alone, as a row of the map file stores it.
-    const Trigger& oilPrice = std::get<Trigger>(triggerMap.triggers.at(4));
-    const std::string row = printer.print(oilPrice);
+    // One trigger alone, as a row of the map file stores it: the same nodes on other lines.
+    const Spanned<Trigger>& oilPrice = std::get<Spanned<Trigger>>(triggerMap.triggers.at(4));
+    const std::string row = printer.print(oilPrice.node);
     const Spanned<Trigger> single = parsedValue(parser.parseTrigger(row));
-    CHECK(single.node == oilPrice);
+    CHECK(single.compareNodes(oilPrice));
+    CHECK_FALSE(single == oilPrice);
     CHECK(printer.print(single.node) == row);
 }
 
 TEST_CASE("end triggers: tree -> text -> tree on random trees", "[end_triggers]") {
     for (std::uint32_t seed = 1; seed <= 400; ++seed) {
         Generator generator(seed);
-        const TriggerMap triggerMap = generator.triggerMap();
-        const std::string text = printer.print(triggerMap);
+        const Spanned<TriggerMap> triggerMap = generator.triggerMap();
+        const std::string text = printer.print(triggerMap.node);
         INFO("seed " << seed << "\n" << text);
         const Spanned<TriggerMap> parsed = parsedValue(parser.parseTriggerMap(text));
-        REQUIRE(parsed.node == triggerMap);
+        REQUIRE(parsed.compareNodes(triggerMap));
         REQUIRE(printer.print(parsed.node) == text);
     }
     for (std::uint32_t seed = 1; seed <= 2000; ++seed) {
         Generator generator(seed);
-        const Expression expression = generator.expression(6);
-        const std::string text = printer.print(expression);
+        const Spanned<Expression> expression = unplaced(generator.expression(6));
+        const std::string text = printer.print(expression.node);
         INFO("seed " << seed << ": " << text);
-        REQUIRE(parsedValue(parser.parseExpression(text)).node == expression);
+        REQUIRE(parsedValue(parser.parseExpression(text)).compareNodes(expression));
     }
 }
 
@@ -360,13 +370,15 @@ TEST_CASE("end triggers: precedence and parentheses", "[end_triggers]") {
     // The tree: "-5" is a literal, "-(5)" a negation; * binds tighter than +.
     CHECK(std::holds_alternative<IntegerLiteral>(parsedValue(parser.parseExpression("-5")).node.node));
     CHECK(std::holds_alternative<UnaryOperation>(parsedValue(parser.parseExpression("-(5)")).node.node));
-    CHECK(parsedValue(parser.parseExpression("1 + 2 * 3")).node ==
-          binaryOperation(BinaryOperator::add,
-                          integerLiteral(1),
-                          binaryOperation(BinaryOperator::multiply, integerLiteral(2), integerLiteral(3))));
-    CHECK(parsedValue(parser.parseExpression("not a < b")).node ==
-          unaryOperation(UnaryOperator::logicalNot,
-                         binaryOperation(BinaryOperator::less, variableReference("a"), variableReference("b"))));
+    CHECK(parsedValue(parser.parseExpression("1 + 2 * 3"))
+              .compareNodes(unplaced(
+                  binaryOperation(BinaryOperator::add,
+                                  integerLiteral(1),
+                                  binaryOperation(BinaryOperator::multiply, integerLiteral(2), integerLiteral(3))))));
+    CHECK(parsedValue(parser.parseExpression("not a < b"))
+              .compareNodes(unplaced(unaryOperation(
+                  UnaryOperator::logicalNot,
+                  binaryOperation(BinaryOperator::less, variableReference("a"), variableReference("b"))))));
     // Built trees get the parentheses they need.
     CHECK(printer.print(binaryOperation(
               BinaryOperator::subtract,
@@ -416,29 +428,29 @@ trigger "Lines" disabled initially_off {
     const Spanned<TriggerMap> spannedTriggerMap = parsedValue(parser.parseTriggerMap(canonical));
     const TriggerMap& triggerMap = spannedTriggerMap.node;
     REQUIRE(triggerMap.variables.size() == 2);
-    CHECK(std::get<Comment>(triggerMap.variables.at(0)).text == "the flags");
+    CHECK(std::get<Spanned<Comment>>(triggerMap.variables.at(0)).node.text == "the flags");
     REQUIRE(triggerMap.triggers.size() == 3);
-    CHECK(std::get<Comment>(triggerMap.triggers.at(0)).text == "before the trigger");
-    CHECK(std::get<Comment>(triggerMap.triggers.at(2)).text == "the end");
-    const Trigger& trigger = std::get<Trigger>(triggerMap.triggers.at(1));
+    CHECK(std::get<Spanned<Comment>>(triggerMap.triggers.at(0)).node.text == "before the trigger");
+    CHECK(std::get<Spanned<Comment>>(triggerMap.triggers.at(2)).node.text == "the end");
+    const Trigger& trigger = std::get<Spanned<Trigger>>(triggerMap.triggers.at(1)).node;
     CHECK_FALSE(trigger.enabled);
     CHECK_FALSE(trigger.initiallyOn);
     REQUIRE(trigger.comments.size() == 3);
-    CHECK(trigger.comments.at(0).text == "first line");
-    CHECK(trigger.comments.at(1).text.empty());
-    CHECK(trigger.comments.at(2).text == " indented");
+    CHECK(trigger.comments.at(0).node.text == "first line");
+    CHECK(trigger.comments.at(1).node.text.empty());
+    CHECK(trigger.comments.at(2).node.text == " indented");
     // A line turned off is a comment: it says nothing to the game.
     REQUIRE(trigger.events.size() == 2);
-    CHECK(std::get<Comment>(trigger.events.at(0)).text == "unit.dies()");
-    CHECK(std::holds_alternative<Event>(trigger.events.at(1)));
+    CHECK(std::get<Spanned<Comment>>(trigger.events.at(0)).node.text == "unit.dies()");
+    CHECK(std::holds_alternative<Spanned<Event>>(trigger.events.at(1)));
     REQUIRE(trigger.conditions.size() == 2);
-    CHECK(std::get<Comment>(trigger.conditions.at(0)).text == "-x < 0");
+    CHECK(std::get<Spanned<Comment>>(trigger.conditions.at(0)).node.text == "-x < 0");
     REQUIRE(trigger.actions.size() == 3);
-    CHECK(std::get<Comment>(trigger.actions.at(1).node).text == "set Ready = true");
-    const auto& ifThenElse = std::get<IfThenElse>(trigger.actions.at(2).node);
+    CHECK(std::get<Comment>(trigger.actions.at(1).node.node).text == "set Ready = true");
+    const auto& ifThenElse = std::get<IfThenElse>(trigger.actions.at(2).node.node);
     CHECK(ifThenElse.thenActions.empty());
     REQUIRE(ifThenElse.elseActions.size() == 3);
-    CHECK(std::get<Comment>(ifThenElse.elseActions.at(2).node).text == "}");
+    CHECK(std::get<Comment>(ifThenElse.elseActions.at(2).node.node).text == "}");
     CHECK(printer.print(triggerMap) == canonical);
 
     // Blank lines, CRLF line ends, tabs and any order of the top-level items read the same; a
@@ -524,40 +536,106 @@ trigger "U" {
     CHECK(printer.print(parsedCanonical.node) == canonical);
     // The printer writes one statement per line: the compact text prints as the canonical one.
     const Spanned<TriggerMap> parsedCompact = parsedValue(parser.parseTriggerMap(compact));
-    CHECK(parsedCompact.node == parsedCanonical.node);
+    CHECK(parsedCompact.compareNodes(parsedCanonical));
     CHECK(printer.print(parsedCompact.node) == canonical);
     // Same meaning, other positions.
     CHECK_FALSE(parsedCompact == parsedCanonical);
-    const SourceSpanTree& actionsTree = parsedCompact.sourceSpanTree.part(3).part(0).part(3);
-    CHECK(actionsTree.part(0).sourceSpan == SourceSpan{12, 5, 9});
-    CHECK(actionsTree.part(1).sourceSpan == SourceSpan{12, 16, 9});
-    CHECK(actionsTree.part(3).sourceSpan == SourceSpan{15, 8, 9});
+    const auto& actions = std::get<Spanned<Trigger>>(parsedCompact.node.triggers.at(0)).node.actions;
+    REQUIRE(actions.size() == 4);
+    CHECK(actions.at(0).sourceSpan == SourceSpan{12, 5, 9});
+    CHECK(actions.at(1).sourceSpan == SourceSpan{12, 16, 9});
+    CHECK(actions.at(3).sourceSpan == SourceSpan{15, 8, 9});
 }
 
-TEST_CASE("end triggers: positions are beside the tree", "[end_triggers]") {
+TEST_CASE("end triggers: every node has its position", "[end_triggers]") {
     const Spanned<Expression> sum = parsedValue(parser.parseExpression("min(1, x) + 20"));
-    CHECK(sum.sourceSpanTree.sourceSpan == SourceSpan{1, 1, 14});
-    REQUIRE(sum.sourceSpanTree.parts.size() == 2);
-    const SourceSpanTree& minimumTree = sum.sourceSpanTree.part(0);
-    CHECK(minimumTree.sourceSpan.length == 9);
-    CHECK(minimumTree.part(1).sourceSpan == SourceSpan{1, 8, 1});
-    CHECK(sum.sourceSpanTree.part(1).sourceSpan == SourceSpan{1, 13, 2});
+    CHECK(sum.sourceSpan == SourceSpan{1, 1, 14});
+    const auto& addition = std::get<BinaryOperation>(sum.node.node);
+    CHECK(addition.leftExpression->sourceSpan == SourceSpan{1, 1, 9});
+    const auto& minimum = std::get<Call>(addition.leftExpression->node.node);
+    REQUIRE(minimum.arguments.size() == 2);
+    CHECK(minimum.arguments.at(0).sourceSpan == SourceSpan{1, 5, 1});
+    CHECK(minimum.arguments.at(1).sourceSpan == SourceSpan{1, 8, 1});
+    CHECK(addition.rightExpression->sourceSpan == SourceSpan{1, 13, 2});
+    // A parenthesized expression spans what is inside the parentheses.
+    const Spanned<Expression> negated = parsedValue(parser.parseExpression("-(a + b)"));
+    CHECK(negated.sourceSpan == SourceSpan{1, 1, 8});
+    CHECK(std::get<UnaryOperation>(negated.node.node).expression->sourceSpan == SourceSpan{1, 3, 5});
 
-    // Equal nodes written in other places: the nodes compare equal, the spanned values do not.
+    const Spanned<TriggerMap> spannedTriggerMap = parsedValue(parser.parseTriggerMap(designExample));
+    const TriggerMap& triggerMap = spannedTriggerMap.node;
+    CHECK(spannedTriggerMap.sourceSpan == SourceSpan{1, 1, 5});
+    CHECK(std::get<Spanned<Category>>(triggerMap.categories.at(0)).sourceSpan == SourceSpan{3, 1, 14});
+    const auto& tensionPoints = std::get<Spanned<Variable>>(triggerMap.variables.at(0));
+    CHECK(tensionPoints.sourceSpan == SourceSpan{5, 1, 34});
+    CHECK(tensionPoints.node.initialExpression.sourceSpan == SourceSpan{5, 34, 1});
+    const auto& fighting = std::get<Spanned<Trigger>>(triggerMap.triggers.at(0));
+    CHECK(fighting.node.comments.at(0).sourceSpan.line == 9);
+    CHECK(std::get<Spanned<Condition>>(fighting.node.conditions.at(1)).sourceSpan == SourceSpan{15, 5, 35});
+    const auto& income = std::get<Spanned<Trigger>>(triggerMap.triggers.at(1));
+    CHECK(income.sourceSpan == SourceSpan{22, 1, 7});
+    CHECK(std::get<Spanned<Event>>(income.node.events.at(0)).sourceSpan == SourceSpan{24, 5, 13});
+    const Spanned<Action>& set = income.node.actions.at(1);
+    CHECK(set.sourceSpan.line == 28);
+    const auto& setVariable = std::get<SetVariable>(set.node.node);
+    CHECK(setVariable.variableReference.sourceSpan == SourceSpan{28, 9, 42});
+    CHECK(setVariable.variableReference.node.keys.at(0).sourceSpan == SourceSpan{28, 23, 27});
+    CHECK(setVariable.expression.sourceSpan.column == 54);
+    const auto& ifThenElse = std::get<IfThenElse>(income.node.actions.at(2).node.node);
+    CHECK(income.node.actions.at(2).sourceSpan == SourceSpan{29, 5, 20});
+    CHECK(ifThenElse.conditionExpression.sourceSpan == SourceSpan{29, 8, 17});
+    CHECK(ifThenElse.thenActions.at(0).sourceSpan == SourceSpan{30, 7, 38});
+    CHECK(ifThenElse.elseActions.at(0).sourceSpan == SourceSpan{32, 7, 10});  // "// nothing"
+}
+
+TEST_CASE("end triggers: == compares the positions, compareNodes leaves them out", "[end_triggers]") {
+    // Equal nodes written in other places: compareNodes is true, == is not.
+    const Spanned<Expression> sum = parsedValue(parser.parseExpression("min(1, x) + 20"));
     const Spanned<Expression> spaced = parsedValue(parser.parseExpression("min( 1 , x )+20"));
-    CHECK(spaced.node == sum.node);
+    CHECK(spaced.compareNodes(sum));
     CHECK_FALSE(spaced == sum);
     CHECK(parsedValue(parser.parseExpression("min(1, x) + 20")) == sum);
 
-    const Spanned<TriggerMap> spannedTriggerMap = parsedValue(parser.parseTriggerMap(designExample));
-    const SourceSpanTree& incomeTree = spannedTriggerMap.sourceSpanTree.part(3).part(1);
-    CHECK(incomeTree.sourceSpan == SourceSpan{22, 1, 7});
-    CHECK(incomeTree.part(1).part(0).sourceSpan == SourceSpan{24, 5, 13});
-    const SourceSpanTree& setTree = incomeTree.part(3).part(1);
-    CHECK(setTree.sourceSpan.line == 28);
-    CHECK(setTree.part(1).sourceSpan.column == 54);
-    const SourceSpanTree& ifTree = incomeTree.part(3).part(2);
-    CHECK(ifTree.part(2).part(0).sourceSpan == SourceSpan{32, 7, 10});  // "// nothing"
+    // Only a nested span differs: == sees it, compareNodes does not.
+    Spanned<Expression> moved = parsedValue(parser.parseExpression("min(1, x) + 20"));
+    Spanned<Expression>& argument =
+        std::get<Call>(std::get<BinaryOperation>(moved.node.node).leftExpression->node.node).arguments.at(1);
+    argument.sourceSpan.column += 1;
+    CHECK(moved.sourceSpan == sum.sourceSpan);
+    CHECK_FALSE(moved == sum);
+    CHECK(moved.compareNodes(sum));
+    // A nested node differs: neither comparison is true.
+    std::get<VariableReference>(argument.node.node).name = "y";
+    argument.sourceSpan.column -= 1;
+    CHECK_FALSE(moved == sum);
+    CHECK_FALSE(moved.compareNodes(sum));
+
+    // The same deep in a whole set: an action in the else block of an if.
+    const Spanned<TriggerMap> original = parsedValue(parser.parseTriggerMap(designExample));
+    Spanned<TriggerMap> changed = parsedValue(parser.parseTriggerMap(designExample));
+    REQUIRE(changed == original);
+    auto& income = std::get<Spanned<Trigger>>(changed.node.triggers.at(1)).node;
+    Spanned<Action>& nothing = std::get<IfThenElse>(income.actions.at(2).node.node).elseActions.at(0);
+    nothing.sourceSpan.line += 1;
+    CHECK_FALSE(changed == original);
+    CHECK(changed.compareNodes(original));
+    std::get<Comment>(nothing.node.node).text = "something";
+    CHECK_FALSE(changed.compareNodes(original));
+    // A line turned into a comment (another alternative of the block) is another node.
+    Spanned<TriggerMap> reordered = parsedValue(parser.parseTriggerMap(designExample));
+    auto& fighting = std::get<Spanned<Trigger>>(reordered.node.triggers.at(0)).node;
+    fighting.conditions.at(0) = unplaced(Comment{"area.contains(area(\"Strait\"), event.unit())"});
+    CHECK_FALSE(reordered.compareNodes(original));
+
+    // A tree built in code against the parsed one: the same nodes, no positions.
+    std::vector<Expression> minimumArguments;
+    minimumArguments.push_back(integerLiteral(1));
+    minimumArguments.push_back(variableReference("x"));
+    const Spanned<Expression> built = unplaced(
+        binaryOperation(BinaryOperator::add, call(functionId("min"), std::move(minimumArguments)), integerLiteral(20)));
+    CHECK(built.compareNodes(sum));
+    CHECK(sum.compareNodes(built));
+    CHECK_FALSE(built == sum);
 }
 
 TEST_CASE("end triggers: parse errors", "[end_triggers]") {

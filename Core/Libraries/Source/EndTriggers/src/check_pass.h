@@ -7,7 +7,8 @@
 #include "end_triggers/check_options.h"
 #include "end_triggers/error.h"
 #include "end_triggers/printer.h"
-#include "end_triggers/source_span_tree.h"
+#include "end_triggers/source_span.h"
+#include "end_triggers/spanned.h"
 #include "end_triggers/trigger_map.h"
 
 #include <array>
@@ -20,11 +21,11 @@
 
 namespace etg {
 
-    // One check of one trigger set: walks the tree and its positions side by side (the shapes of
-    // source_span_tree.h) and collects the errors in file order.
+    // One check of one trigger set: walks the tree and collects the errors in file order. An error
+    // is reported at the span of the Spanned node it is about.
     class CheckPass {
       public:
-        CheckPass(const TriggerMap& triggerMap, const SourceSpanTree& sourceSpanTree, const CheckOptions& checkOptions);
+        CheckPass(const TriggerMap& triggerMap, const CheckOptions& checkOptions);
 
         std::vector<Error> run();
 
@@ -33,7 +34,6 @@ namespace etg {
         using FoldedArguments = std::array<std::int32_t, 3>;
 
         const TriggerMap& triggerMap;
-        const SourceSpanTree& sourceSpanTree;
         const FunctionTable& functionTable;
         Game game;
         const MapNames& mapNames;
@@ -57,74 +57,67 @@ namespace etg {
 
         void checkPredefinedInitialValues();
 
-        void checkTrigger(const Trigger& trigger, const SourceSpanTree& triggerTree);
+        void checkTrigger(const Spanned<Trigger>& trigger);
 
         // The event responses every event gives (none without events).
         Responses responsesOfEvents(const Trigger& trigger) const;
 
-        void checkActions(const std::vector<Action>& actions, const SourceSpanTree& blockTree);
+        void checkActions(const std::vector<Spanned<Action>>& actions);
 
         // set Variable = value, or a predefined variable's initial value (constant keys): returns
-        // the facts of the value.
+        // the facts of the value. Errors about the variable are at the statement.
         ExpressionFacts checkWrite(const VariableReference& variableReference,
-                                   const SourceSpanTree& referenceTree,
-                                   const Expression& expression,
-                                   const SourceSpanTree& expressionTree,
+                                   const Spanned<Expression>& expression,
                                    SourceSpan statementSourceSpan,
                                    bool userVariableAllowed,
                                    bool constantKeys);
 
         void checkPredefinedKeys(const PredefinedVariableEntry& predefinedVariableEntry,
                                  const VariableReference& variableReference,
-                                 const SourceSpanTree& referenceTree,
                                  SourceSpan sourceSpan,
                                  bool constantKeys);
 
-        // A call standing as a line: an event or an action.
-        void checkStatementCall(const Call& call, const SourceSpanTree& callTree, FunctionKind functionKind);
+        // A call standing as a line (an event or an action), written at callSourceSpan.
+        void checkStatementCall(const Call& call, SourceSpan callSourceSpan, FunctionKind functionKind);
 
         // Checks the arguments; returns the weakest constness of them (folded when there are none)
         // and the folded values of the first ones.
         Constness checkArguments(const FunctionEntry& functionEntry,
                                  const Call& call,
-                                 const SourceSpanTree& callTree,
+                                 SourceSpan callSourceSpan,
                                  FoldedArguments* foldedArguments);
 
         // A name argument: a text in quotes that names something that exists.
-        void checkName(NameKind nameKind, const Expression& argumentExpression, SourceSpan argumentSourceSpan);
+        void checkName(NameKind nameKind, const Spanned<Expression>& argumentExpression);
 
         // unit_type(""): a call of a function whose unit type name parameter gets "".
         bool isEveryType(const FunctionEntry& functionEntry, const Call& call) const;
 
-        ExpressionFacts checkExpression(const Expression& expression,
-                                        const SourceSpanTree& expressionTree,
-                                        bool everyTypeAllowed = false);
+        ExpressionFacts checkExpression(const Spanned<Expression>& expression, bool everyTypeAllowed = false);
 
-        ExpressionFacts checkNode(const IntegerLiteral& integerLiteral, const Expression&, const SourceSpanTree&, bool);
+        // An expression whose span is its holder's (a condition line).
+        ExpressionFacts
+        checkExpression(const Expression& expression, SourceSpan sourceSpan, bool everyTypeAllowed = false);
 
-        ExpressionFacts checkNode(const BooleanLiteral& booleanLiteral, const Expression&, const SourceSpanTree&, bool);
+        ExpressionFacts checkNode(const IntegerLiteral& integerLiteral, const Expression&, SourceSpan, bool);
 
-        ExpressionFacts checkNode(const TextLiteral& textLiteral, const Expression&, const SourceSpanTree&, bool);
+        ExpressionFacts checkNode(const BooleanLiteral& booleanLiteral, const Expression&, SourceSpan, bool);
+
+        ExpressionFacts checkNode(const TextLiteral& textLiteral, const Expression&, SourceSpan, bool);
 
         ExpressionFacts checkNode(const VariableReference& variableReference,
                                   const Expression& expression,
-                                  const SourceSpanTree& expressionTree,
+                                  SourceSpan sourceSpan,
                                   bool);
 
-        ExpressionFacts checkNode(const Call& call,
-                                  const Expression& expression,
-                                  const SourceSpanTree& expressionTree,
-                                  bool everyTypeAllowed);
+        ExpressionFacts
+        checkNode(const Call& call, const Expression& expression, SourceSpan sourceSpan, bool everyTypeAllowed);
 
-        ExpressionFacts checkNode(const UnaryOperation& unaryOperation,
-                                  const Expression& expression,
-                                  const SourceSpanTree& expressionTree,
-                                  bool);
+        ExpressionFacts
+        checkNode(const UnaryOperation& unaryOperation, const Expression& expression, SourceSpan sourceSpan, bool);
 
-        ExpressionFacts checkNode(const BinaryOperation& binaryOperation,
-                                  const Expression& expression,
-                                  const SourceSpanTree& expressionTree,
-                                  bool);
+        ExpressionFacts
+        checkNode(const BinaryOperation& binaryOperation, const Expression& expression, SourceSpan sourceSpan, bool);
 
         // A builtin of folded integer arguments.
         static std::int32_t fold(Builtin builtin, const FoldedArguments& foldedArguments);

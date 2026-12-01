@@ -4,6 +4,7 @@
 #include "boolean_literal.h"
 #include "call.h"
 #include "integer_literal.h"
+#include "spanned.h"
 #include "text_literal.h"
 #include "unary_operation.h"
 #include "variable_reference.h"
@@ -12,8 +13,8 @@
 
 namespace etg {
 
-    // A value: a literal, a variable, a call or an operation. Only what it says: where it was
-    // written is in the parser's Spanned (spanned.h).
+    // A value: a literal, a variable, a call or an operation. Where it was written is in the
+    // Spanned<Expression> that holds it; its own operands, arguments and keys are Spanned too.
     struct Expression {
         std::variant<IntegerLiteral,
                      BooleanLiteral,

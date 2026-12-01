@@ -8,16 +8,16 @@
 
 namespace etg {
 
-    template<class Entry>
-    void CanonicalWriter::writeGroup(const std::vector<Entry>& entries) {
+    template<class... Entries>
+    void CanonicalWriter::writeGroup(const std::vector<std::variant<Spanned<Entries>...>>& entries) {
         if (entries.empty()) {
             return;
         }
         this->out += '\n';
-        for (const Entry& entry: entries) {
+        for (const std::variant<Spanned<Entries>...>& entry: entries) {
             std::visit(
-                [this](const auto& line) {
-                    this->writeLine(line);
+                [this](const auto& spannedLine) {
+                    this->writeLine(spannedLine.node);
                 },
                 entry);
         }
@@ -35,15 +35,15 @@ namespace etg {
         this->writeGroup(triggerMap.predefinedInitialValues);
         // A comment sticks to the trigger after it: no blank line between them.
         bool afterComment = false;
-        for (const std::variant<Trigger, Comment>& entry: triggerMap.triggers) {
+        for (const std::variant<Spanned<Trigger>, Spanned<Comment>>& entry: triggerMap.triggers) {
             if (!afterComment) {
                 this->out += '\n';
             }
-            if (const auto* comment = std::get_if<Comment>(&entry)) {
-                this->writeLine(*comment);
+            if (const auto* comment = std::get_if<Spanned<Comment>>(&entry)) {
+                this->writeLine(comment->node);
                 afterComment = true;
             } else {
-                this->write(std::get<Trigger>(entry));
+                this->write(std::get<Spanned<Trigger>>(entry).node);
                 afterComment = false;
             }
         }
@@ -63,18 +63,18 @@ namespace etg {
             this->out += " initially_off";
         }
         this->out += " {\n";
-        for (const Comment& comment: trigger.comments) {
+        for (const Spanned<Comment>& comment: trigger.comments) {
             this->indent(1);
-            this->writeLine(comment);
+            this->writeLine(comment.node);
         }
         this->indent(1);
         this->out += "events {\n";
-        for (const std::variant<Event, Comment>& entry: trigger.events) {
+        for (const std::variant<Spanned<Event>, Spanned<Comment>>& entry: trigger.events) {
             this->indent(2);
-            if (const auto* event = std::get_if<Event>(&entry)) {
-                this->write(event->call);
+            if (const auto* event = std::get_if<Spanned<Event>>(&entry)) {
+                this->write(event->node.call);
             } else {
-                this->write(std::get<Comment>(entry));
+                this->write(std::get<Spanned<Comment>>(entry).node);
             }
             this->out += '\n';
         }
@@ -83,12 +83,12 @@ namespace etg {
         if (!trigger.conditions.empty()) {
             this->indent(1);
             this->out += "conditions {\n";
-            for (const std::variant<Condition, Comment>& entry: trigger.conditions) {
+            for (const std::variant<Spanned<Condition>, Spanned<Comment>>& entry: trigger.conditions) {
                 this->indent(2);
-                if (const auto* condition = std::get_if<Condition>(&entry)) {
-                    this->write(condition->expression);
+                if (const auto* condition = std::get_if<Spanned<Condition>>(&entry)) {
+                    this->write(condition->node.expression);
                 } else {
-                    this->write(std::get<Comment>(entry));
+                    this->write(std::get<Spanned<Comment>>(entry).node);
                 }
                 this->out += '\n';
             }
@@ -145,15 +145,15 @@ namespace etg {
         this->out += ' ';
         this->out += variable.name;
         this->out += " = ";
-        this->write(variable.initialExpression);
+        this->write(variable.initialExpression.node);
         this->out += '\n';
     }
 
     void CanonicalWriter::writeLine(const PredefinedInitialValue& predefinedInitialValue) {
         this->out += "initial ";
-        this->write(predefinedInitialValue.variableReference);
+        this->write(predefinedInitialValue.variableReference.node);
         this->out += " = ";
-        this->write(predefinedInitialValue.expression);
+        this->write(predefinedInitialValue.expression.node);
         this->out += '\n';
     }
 
@@ -162,14 +162,14 @@ namespace etg {
         this->out += '\n';
     }
 
-    void CanonicalWriter::writeActions(const std::vector<Action>& actions, int level) {
-        for (const Action& action: actions) {
+    void CanonicalWriter::writeActions(const std::vector<Spanned<Action>>& actions, int level) {
+        for (const Spanned<Action>& action: actions) {
             this->indent(level);
             std::visit(
                 [this, level](const auto& node) {
                     this->writeAction(node, level);
                 },
-                action.node);
+                action.node.node);
             this->out += '\n';
         }
     }
@@ -180,14 +180,14 @@ namespace etg {
 
     void CanonicalWriter::writeAction(const SetVariable& setVariable, int) {
         this->out += "set ";
-        this->write(setVariable.variableReference);
+        this->write(setVariable.variableReference.node);
         this->out += " = ";
-        this->write(setVariable.expression);
+        this->write(setVariable.expression.node);
     }
 
     void CanonicalWriter::writeAction(const IfThenElse& ifThenElse, int level) {
         this->out += "if ";
-        this->write(ifThenElse.conditionExpression);
+        this->write(ifThenElse.conditionExpression.node);
         this->out += " {\n";
         this->writeActions(ifThenElse.thenActions, level + 1);
         this->indent(level);
@@ -204,14 +204,14 @@ namespace etg {
         this->write(comment);
     }
 
-    void CanonicalWriter::writeList(const std::vector<Expression>& expressions) {
+    void CanonicalWriter::writeList(const std::vector<Spanned<Expression>>& expressions) {
         bool first = true;
-        for (const Expression& expression: expressions) {
+        for (const Spanned<Expression>& expression: expressions) {
             if (!first) {
                 this->out += ", ";
             }
             first = false;
-            this->write(expression);
+            this->write(expression.node);
         }
     }
 
@@ -258,7 +258,7 @@ namespace etg {
     }
 
     void CanonicalWriter::write(const UnaryOperation& unaryOperation) {
-        const Expression& operand = *unaryOperation.expression;
+        const Expression& operand = unaryOperation.expression->node;
         const Precedence operandPrecedence = precedenceOf(operand);
         if (unaryOperation.unaryOperator == UnaryOperator::logicalNot) {
             this->out += "not ";
@@ -273,8 +273,8 @@ namespace etg {
 
     void CanonicalWriter::write(const BinaryOperation& binaryOperation) {
         const Precedence precedence = precedenceOf(binaryOperation.binaryOperator);
-        const Expression& leftExpression = *binaryOperation.leftExpression;
-        const Expression& rightExpression = *binaryOperation.rightExpression;
+        const Expression& leftExpression = binaryOperation.leftExpression->node;
+        const Expression& rightExpression = binaryOperation.rightExpression->node;
         // Left associative, except comparisons, which do not chain.
         bool leftParentheses = precedenceOf(leftExpression) < precedence;
         if (precedence == Precedence::comparison) {

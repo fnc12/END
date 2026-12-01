@@ -1,5 +1,6 @@
 // The comparisons of the nodes that hold their recursion: written out because an operand behind a
-// std::unique_ptr is compared by value, not by address.
+// std::unique_ptr is compared by value, not by address. They compare everything, the positions of
+// the Spanned children included (node_comparator.h leaves those out).
 
 #include "end_triggers/action.h"
 #include "end_triggers/expression.h"
@@ -11,8 +12,8 @@ namespace etg {
 
     namespace {
         // Both missing, or both present and equal.
-        bool sameOperand(const std::unique_ptr<Expression>& leftExpression,
-                         const std::unique_ptr<Expression>& rightExpression) {
+        bool sameOperand(const std::unique_ptr<Spanned<Expression>>& leftExpression,
+                         const std::unique_ptr<Spanned<Expression>>& rightExpression) {
             if (!leftExpression || !rightExpression) {
                 return !leftExpression && !rightExpression;
             }

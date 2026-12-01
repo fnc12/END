@@ -1,6 +1,7 @@
 #pragma once
 
 #include "expression.h"
+#include "spanned.h"
 
 #include <vector>
 
@@ -10,9 +11,9 @@ namespace etg {
 
     // if condition { then actions } else { else actions }. The action lists are the recursion.
     struct IfThenElse {
-        Expression conditionExpression;
-        std::vector<Action> thenActions;
-        std::vector<Action> elseActions;
+        Spanned<Expression> conditionExpression;
+        std::vector<Spanned<Action>> thenActions;
+        std::vector<Spanned<Action>> elseActions;
 
         bool operator==(const IfThenElse& ifThenElse) const;
     };

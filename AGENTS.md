@@ -227,9 +227,12 @@ conventions" for how existing engine code moves towards them).
 - **Container access with `.at()`**, not `[]`, wherever possible: an out-of-range index must throw,
   never be undefined behaviour.
 - **Source positions are not part of a model node.** A node holds only its meaning; a position is
-  an artifact of the node's text form. Pair them with a template like
-  `template<class T> struct Spanned { SourceSpan sourceSpan; T node; };`, whose comparison compares
-  both, while `spanned.node` compares the node alone. Never an equality that ignores a field.
+  an artifact of the node's text form. Wrap the node, and every child of it that has a position,
+  in a template like `template<class T> struct Spanned { SourceSpan sourceSpan; T node; };`
+  (`std::vector<Spanned<Expression>>`, `std::unique_ptr<Spanned<Expression>>`, ...), never a
+  parallel tree of positions addressed by index. Its `==` compares everything, positions included
+  (never an `==` that ignores a field); a comparison of meaning alone is a separate, named one
+  (`compareNodes`), written once in a class that walks the children.
 - Commands are **parsed once at the C ABI boundary** into typed values; a malformed command is
   refused with its error before anything runs, and the rest of the core sees only typed values.
 - Format with clang-format and the editor's config: `Editor/format.sh` (in place) or

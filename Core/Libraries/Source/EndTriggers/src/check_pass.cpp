@@ -2,6 +2,7 @@
 
 #include "end_triggers/format_version.h"
 #include "end_triggers/keywords.h"
+#include "end_triggers/node_comparator.h"
 
 #include <algorithm>
 #include <utility>
@@ -43,8 +44,8 @@ namespace etg {
         template<class Item, class Entry, class Matches>
         bool anyBefore(const std::vector<Entry>& entries, std::size_t index, Matches matches) {
             for (std::size_t earlier = 0; earlier < index; ++earlier) {
-                const Item* item = std::get_if<Item>(&entries.at(earlier));
-                if (item && matches(*item)) {
+                const Spanned<Item>* item = std::get_if<Spanned<Item>>(&entries.at(earlier));
+                if (item && matches(item->node)) {
                     return true;
                 }
             }
@@ -57,10 +58,8 @@ namespace etg {
         }
     }
 
-    CheckPass::CheckPass(const TriggerMap& triggerMap,
-                         const SourceSpanTree& sourceSpanTree,
-                         const CheckOptions& checkOptions) :
-        triggerMap(triggerMap), sourceSpanTree(sourceSpanTree),
+    CheckPass::CheckPass(const TriggerMap& triggerMap, const CheckOptions& checkOptions) :
+        triggerMap(triggerMap),
         functionTable(checkOptions.functionTable ? *checkOptions.functionTable : builtInFunctionTable()),
         game(checkOptions.game), mapNames(checkOptions.mapNames ? *checkOptions.mapNames : everyNameExists()),
         printer(this->functionTable) {}
@@ -69,14 +68,13 @@ namespace etg {
         this->checkCategories();
         this->checkVariables();
         this->checkPredefinedInitialValues();
-        const SourceSpanTree& triggersTree = this->sourceSpanTree.part(3);
         for (std::size_t index = 0; index < this->triggerMap.triggers.size(); ++index) {
-            const Trigger* trigger = std::get_if<Trigger>(&this->triggerMap.triggers.at(index));
+            const Spanned<Trigger>* trigger = std::get_if<Spanned<Trigger>>(&this->triggerMap.triggers.at(index));
             if (!trigger) {
                 continue;
             }
             this->currentTriggerIndex = index;
-            this->checkTrigger(*trigger, triggersTree.part(index));
+            this->checkTrigger(*trigger);
             this->currentTriggerIndex.reset();
         }
         return std::move(this->errors);
@@ -87,10 +85,10 @@ namespace etg {
     }
 
     const Variable* CheckPass::findUserVariable(std::string_view name) const {
-        for (const std::variant<Variable, Comment>& entry: this->triggerMap.variables) {
-            const Variable* variable = std::get_if<Variable>(&entry);
-            if (variable && variable->name == name) {
-                return variable;
+        for (const std::variant<Spanned<Variable>, Spanned<Comment>>& entry: this->triggerMap.variables) {
+            const Spanned<Variable>* variable = std::get_if<Spanned<Variable>>(&entry);
+            if (variable && variable->node.name == name) {
+                return &variable->node;
             }
         }
         return nullptr;
@@ -112,13 +110,13 @@ namespace etg {
 
     void CheckPass::checkCategories() {
         const auto& categories = this->triggerMap.categories;
-        const SourceSpanTree& categoriesTree = this->sourceSpanTree.part(0);
         for (std::size_t index = 0; index < categories.size(); ++index) {
-            const Category* category = std::get_if<Category>(&categories.at(index));
-            if (!category) {
+            const Spanned<Category>* spannedCategory = std::get_if<Spanned<Category>>(&categories.at(index));
+            if (!spannedCategory) {
                 continue;
             }
-            const SourceSpan sourceSpan = categoriesTree.part(index).sourceSpan;
+            const Category* category = &spannedCategory->node;
+            const SourceSpan sourceSpan = spannedCategory->sourceSpan;
             const auto sameName = [category](const Category& earlierCategory) {
                 return earlierCategory.name == category->name;
             };
@@ -134,14 +132,13 @@ namespace etg {
 
     void CheckPass::checkVariables() {
         const auto& variables = this->triggerMap.variables;
-        const SourceSpanTree& variablesTree = this->sourceSpanTree.part(1);
         for (std::size_t index = 0; index < variables.size(); ++index) {
-            const Variable* variable = std::get_if<Variable>(&variables.at(index));
-            if (!variable) {
+            const Spanned<Variable>* spannedVariable = std::get_if<Spanned<Variable>>(&variables.at(index));
+            if (!spannedVariable) {
                 continue;
             }
-            const SourceSpanTree& variableTree = variablesTree.part(index);
-            const SourceSpan sourceSpan = variableTree.sourceSpan;
+            const Variable* variable = &spannedVariable->node;
+            const SourceSpan sourceSpan = spannedVariable->sourceSpan;
             const auto sameName = [variable](const Variable& earlierVariable) {
                 return earlierVariable.name == variable->name;
             };
@@ -165,19 +162,19 @@ namespace etg {
                                  std::to_string(formatVersion));
                 continue;
             }
-            const SourceSpanTree& initialTree = variableTree.part(0);
-            const ExpressionFacts initialFacts = this->checkExpression(variable->initialExpression, initialTree);
+            const SourceSpan initialSourceSpan = variable->initialExpression.sourceSpan;
+            const ExpressionFacts initialFacts = this->checkExpression(variable->initialExpression);
             if (!initialFacts.valueType) {
                 continue;
             }
             if (*initialFacts.valueType != variable->valueType) {
                 this->report(ErrorKind::typeMismatch,
-                             initialTree.sourceSpan,
+                             initialSourceSpan,
                              "the initial value of " + quote(variable->name) + " must be " +
                                  typeText(variable->valueType) + ", not " + typeText(*initialFacts.valueType));
             } else if (initialFacts.constness == Constness::none) {
                 this->report(ErrorKind::notConstant,
-                             initialTree.sourceSpan,
+                             initialSourceSpan,
                              "the initial value of " + quote(variable->name) + " must be a constant");
             }
         }
@@ -185,23 +182,23 @@ namespace etg {
 
     void CheckPass::checkPredefinedInitialValues() {
         const auto& initialValues = this->triggerMap.predefinedInitialValues;
-        const SourceSpanTree& initialValuesTree = this->sourceSpanTree.part(2);
         for (std::size_t index = 0; index < initialValues.size(); ++index) {
-            const PredefinedInitialValue* initialValue = std::get_if<PredefinedInitialValue>(&initialValues.at(index));
-            if (!initialValue) {
+            const auto* spannedInitialValue = std::get_if<Spanned<PredefinedInitialValue>>(&initialValues.at(index));
+            if (!spannedInitialValue) {
                 continue;
             }
-            const SourceSpanTree& initialValueTree = initialValuesTree.part(index);
-            const SourceSpan sourceSpan = initialValueTree.sourceSpan;
-            const VariableReference& variableReference = initialValue->variableReference;
+            const PredefinedInitialValue& initialValue = spannedInitialValue->node;
+            const SourceSpan sourceSpan = spannedInitialValue->sourceSpan;
+            const VariableReference& variableReference = initialValue.variableReference.node;
             if (!this->functionTable.findPredefinedVariable(variableReference.name)) {
                 this->report(ErrorKind::unknownVariable,
                              sourceSpan,
                              quote(variableReference.name) + " is not a predefined variable");
                 continue;
             }
-            const auto sameVariable = [&variableReference](const PredefinedInitialValue& earlierInitialValue) {
-                return earlierInitialValue.variableReference == variableReference;
+            // The same variable and keys, wherever they were written.
+            const auto sameVariable = [&initialValue](const PredefinedInitialValue& earlierInitialValue) {
+                return earlierInitialValue.variableReference.compareNodes(initialValue.variableReference);
             };
             if (anyBefore<PredefinedInitialValue>(initialValues, index, sameVariable)) {
                 this->report(ErrorKind::duplicateName,
@@ -209,22 +206,19 @@ namespace etg {
                              "the initial value of " + quote(variableReference.name) +
                                  " with these keys is given twice");
             }
-            const SourceSpanTree& expressionTree = initialValueTree.part(1);
-            const ExpressionFacts valueFacts = this->checkWrite(variableReference,
-                                                                initialValueTree.part(0),
-                                                                initialValue->expression,
-                                                                expressionTree,
-                                                                sourceSpan,
-                                                                false,
-                                                                true);
+            const ExpressionFacts valueFacts =
+                this->checkWrite(variableReference, initialValue.expression, sourceSpan, false, true);
             if (valueFacts.valueType && valueFacts.constness == Constness::none) {
-                this->report(ErrorKind::notConstant, expressionTree.sourceSpan, "an initial value must be a constant");
+                this->report(ErrorKind::notConstant,
+                             initialValue.expression.sourceSpan,
+                             "an initial value must be a constant");
             }
         }
     }
 
-    void CheckPass::checkTrigger(const Trigger& trigger, const SourceSpanTree& triggerTree) {
-        const SourceSpan sourceSpan = triggerTree.sourceSpan;
+    void CheckPass::checkTrigger(const Spanned<Trigger>& spannedTrigger) {
+        const Trigger& trigger = spannedTrigger.node;
+        const SourceSpan sourceSpan = spannedTrigger.sourceSpan;
         const auto& triggers = this->triggerMap.triggers;
         const auto sameName = [&trigger](const Trigger& earlierTrigger) {
             return earlierTrigger.name == trigger.name;
@@ -239,38 +233,36 @@ namespace etg {
         }
 
         this->providedResponses = this->responsesOfEvents(trigger);
-        const SourceSpanTree& eventsTree = triggerTree.part(1);
-        for (std::size_t index = 0; index < trigger.events.size(); ++index) {
-            if (const Event* event = std::get_if<Event>(&trigger.events.at(index))) {
-                this->checkStatementCall(event->call, eventsTree.part(index), FunctionKind::event);
+        for (const std::variant<Spanned<Event>, Spanned<Comment>>& entry: trigger.events) {
+            if (const Spanned<Event>* event = std::get_if<Spanned<Event>>(&entry)) {
+                this->checkStatementCall(event->node.call, event->sourceSpan, FunctionKind::event);
             }
         }
-        const SourceSpanTree& conditionsTree = triggerTree.part(2);
-        for (std::size_t index = 0; index < trigger.conditions.size(); ++index) {
-            const Condition* condition = std::get_if<Condition>(&trigger.conditions.at(index));
+        for (const std::variant<Spanned<Condition>, Spanned<Comment>>& entry: trigger.conditions) {
+            const Spanned<Condition>* condition = std::get_if<Spanned<Condition>>(&entry);
             if (!condition) {
                 continue;
             }
-            const SourceSpanTree& conditionTree = conditionsTree.part(index);
-            const ExpressionFacts conditionFacts = this->checkExpression(condition->expression, conditionTree);
+            const ExpressionFacts conditionFacts =
+                this->checkExpression(condition->node.expression, condition->sourceSpan);
             if (conditionFacts.valueType && *conditionFacts.valueType != ValueType::boolean) {
                 this->report(ErrorKind::typeMismatch,
-                             conditionTree.sourceSpan,
+                             condition->sourceSpan,
                              "a condition must be boolean, not " + typeText(*conditionFacts.valueType));
             }
         }
-        this->checkActions(trigger.actions, triggerTree.part(3));
+        this->checkActions(trigger.actions);
         this->providedResponses = Responses::none;
     }
 
     Responses CheckPass::responsesOfEvents(const Trigger& trigger) const {
         std::optional<Responses> responses;
-        for (const std::variant<Event, Comment>& entry: trigger.events) {
-            const Event* event = std::get_if<Event>(&entry);
+        for (const std::variant<Spanned<Event>, Spanned<Comment>>& entry: trigger.events) {
+            const Spanned<Event>* event = std::get_if<Spanned<Event>>(&entry);
             if (!event) {
                 continue;
             }
-            const Responses given = this->functionTable.at(event->call.functionId).providedResponses;
+            const Responses given = this->functionTable.at(event->node.call.functionId).providedResponses;
             if (responses) {
                 responses = *responses & given;
             } else {
@@ -280,39 +272,29 @@ namespace etg {
         return responses.value_or(Responses::none);
     }
 
-    void CheckPass::checkActions(const std::vector<Action>& actions, const SourceSpanTree& blockTree) {
-        for (std::size_t index = 0; index < actions.size(); ++index) {
-            const Action& action = actions.at(index);
-            const SourceSpanTree& actionTree = blockTree.part(index);
-            if (const Call* call = std::get_if<Call>(&action.node)) {
-                this->checkStatementCall(*call, actionTree, FunctionKind::action);
-            } else if (const SetVariable* setVariable = std::get_if<SetVariable>(&action.node)) {
-                this->checkWrite(setVariable->variableReference,
-                                 actionTree.part(0),
-                                 setVariable->expression,
-                                 actionTree.part(1),
-                                 actionTree.sourceSpan,
-                                 true,
-                                 false);
-            } else if (const IfThenElse* ifThenElse = std::get_if<IfThenElse>(&action.node)) {
-                const SourceSpanTree& conditionTree = actionTree.part(0);
-                const ExpressionFacts conditionFacts =
-                    this->checkExpression(ifThenElse->conditionExpression, conditionTree);
+    void CheckPass::checkActions(const std::vector<Spanned<Action>>& actions) {
+        for (const Spanned<Action>& action: actions) {
+            const SourceSpan sourceSpan = action.sourceSpan;
+            if (const Call* call = std::get_if<Call>(&action.node.node)) {
+                this->checkStatementCall(*call, sourceSpan, FunctionKind::action);
+            } else if (const SetVariable* setVariable = std::get_if<SetVariable>(&action.node.node)) {
+                this->checkWrite(setVariable->variableReference.node, setVariable->expression, sourceSpan, true, false);
+            } else if (const IfThenElse* ifThenElse = std::get_if<IfThenElse>(&action.node.node)) {
+                const Spanned<Expression>& conditionExpression = ifThenElse->conditionExpression;
+                const ExpressionFacts conditionFacts = this->checkExpression(conditionExpression);
                 if (conditionFacts.valueType && *conditionFacts.valueType != ValueType::boolean) {
                     this->report(ErrorKind::typeMismatch,
-                                 conditionTree.sourceSpan,
+                                 conditionExpression.sourceSpan,
                                  "an if condition must be boolean, not " + typeText(*conditionFacts.valueType));
                 }
-                this->checkActions(ifThenElse->thenActions, actionTree.part(1));
-                this->checkActions(ifThenElse->elseActions, actionTree.part(2));
+                this->checkActions(ifThenElse->thenActions);
+                this->checkActions(ifThenElse->elseActions);
             }
         }
     }
 
     ExpressionFacts CheckPass::checkWrite(const VariableReference& variableReference,
-                                          const SourceSpanTree& referenceTree,
-                                          const Expression& expression,
-                                          const SourceSpanTree& expressionTree,
+                                          const Spanned<Expression>& expression,
                                           SourceSpan statementSourceSpan,
                                           bool userVariableAllowed,
                                           bool constantKeys) {
@@ -324,7 +306,7 @@ namespace etg {
         }
         const std::string_view name = variableReference.name;
         if (const PredefinedVariableEntry* predefined = this->functionTable.findPredefinedVariable(name)) {
-            this->checkPredefinedKeys(*predefined, variableReference, referenceTree, statementSourceSpan, constantKeys);
+            this->checkPredefinedKeys(*predefined, variableReference, statementSourceSpan, constantKeys);
             if (!predefined->writable) {
                 this->report(ErrorKind::readOnly, statementSourceSpan, quote(name) + " is read-only");
             }
@@ -341,20 +323,20 @@ namespace etg {
         } else {
             this->report(ErrorKind::unknownVariable, statementSourceSpan, "no variable " + quote(name));
         }
-        const ExpressionFacts valueFacts = this->checkExpression(expression, expressionTree);
+        const ExpressionFacts valueFacts = this->checkExpression(expression);
         if (!valueFacts.valueType || !targetType) {
             return valueFacts;
         }
         if (*valueFacts.valueType != *targetType) {
             this->report(ErrorKind::typeMismatch,
-                         expressionTree.sourceSpan,
+                         expression.sourceSpan,
                          quote(name) + " is " + typeText(*targetType) + "; the value is " +
                              typeText(*valueFacts.valueType));
             return ExpressionFacts{};
         }
         if (range && valueFacts.constness == Constness::folded && !range->contains(valueFacts.value)) {
             this->report(ErrorKind::outOfRange,
-                         expressionTree.sourceSpan,
+                         expression.sourceSpan,
                          quote(name) + " takes " + std::to_string(range->minimum) + ".." +
                              std::to_string(range->maximum) + ", not " + std::to_string(valueFacts.value));
         }
@@ -363,7 +345,6 @@ namespace etg {
 
     void CheckPass::checkPredefinedKeys(const PredefinedVariableEntry& predefinedVariableEntry,
                                         const VariableReference& variableReference,
-                                        const SourceSpanTree& referenceTree,
                                         SourceSpan sourceSpan,
                                         bool constantKeys) {
         const std::string_view name = predefinedVariableEntry.name;
@@ -381,46 +362,46 @@ namespace etg {
         std::size_t index = 0;
         for (const ValueType keyValueType: keyValueTypes) {
             const std::size_t keyIndex = index++;
-            const SourceSpanTree& keyTree = referenceTree.part(keyIndex);
-            const ExpressionFacts keyFacts = this->checkExpression(variableReference.keys.at(keyIndex), keyTree);
+            const Spanned<Expression>& keyExpression = variableReference.keys.at(keyIndex);
+            const ExpressionFacts keyFacts = this->checkExpression(keyExpression);
             if (keyFacts.valueType && *keyFacts.valueType != keyValueType) {
                 this->report(ErrorKind::wrongKeys,
-                             keyTree.sourceSpan,
+                             keyExpression.sourceSpan,
                              "key " + std::to_string(keyIndex + 1) + " of " + quote(name) + " must be " +
                                  typeText(keyValueType) + ", not " + typeText(*keyFacts.valueType));
             } else if (keyFacts.valueType && constantKeys && keyFacts.constness == Constness::none) {
                 this->report(ErrorKind::notConstant,
-                             keyTree.sourceSpan,
+                             keyExpression.sourceSpan,
                              "the keys of an initial value must be constants");
             }
         }
     }
 
-    void CheckPass::checkStatementCall(const Call& call, const SourceSpanTree& callTree, FunctionKind functionKind) {
+    void CheckPass::checkStatementCall(const Call& call, SourceSpan callSourceSpan, FunctionKind functionKind) {
         const FunctionEntry& functionEntry = this->functionTable.at(call.functionId);
         if (functionEntry.functionKind != functionKind) {
             this->report(ErrorKind::wrongKind,
-                         callTree.sourceSpan,
+                         callSourceSpan,
                          quote(functionEntry.id) + " is " + std::string(kindName(functionEntry.functionKind)) +
                              ", not " + std::string(kindName(functionKind)));
             return;
         }
-        this->checkArguments(functionEntry, call, callTree, nullptr);
+        this->checkArguments(functionEntry, call, callSourceSpan, nullptr);
     }
 
     Constness CheckPass::checkArguments(const FunctionEntry& functionEntry,
                                         const Call& call,
-                                        const SourceSpanTree& callTree,
+                                        SourceSpan callSourceSpan,
                                         FoldedArguments* foldedArguments) {
         const std::string functionName = quote(functionEntry.id);
         if (!contains(functionEntry.gameSet, this->game)) {
-            this->report(ErrorKind::notInGame, callTree.sourceSpan, functionName + " does not exist in this game");
+            this->report(ErrorKind::notInGame, callSourceSpan, functionName + " does not exist in this game");
         }
         const auto& parameters = functionEntry.parameters;
         if (call.arguments.size() != parameters.size()) {
             this->report(ErrorKind::wrongArgumentCount,
-                         callTree.sourceSpan,
-                         functionName + " takes " + std::to_string(parameters.size()) + " argumentExpression(s), not " +
+                         callSourceSpan,
+                         functionName + " takes " + std::to_string(parameters.size()) + " argument(s), not " +
                              std::to_string(call.arguments.size()));
             return Constness::none;
         }
@@ -428,11 +409,9 @@ namespace etg {
         std::size_t index = 0;
         for (const Parameter& parameter: parameters) {
             const std::size_t argumentIndex = index++;
-            const Expression& argumentExpression = call.arguments.at(argumentIndex);
-            const SourceSpanTree& argumentTree = callTree.part(argumentIndex);
-            const SourceSpan argumentSourceSpan = argumentTree.sourceSpan;
-            const ExpressionFacts argumentFacts =
-                this->checkExpression(argumentExpression, argumentTree, parameter.everyType);
+            const Spanned<Expression>& argumentExpression = call.arguments.at(argumentIndex);
+            const SourceSpan argumentSourceSpan = argumentExpression.sourceSpan;
+            const ExpressionFacts argumentFacts = this->checkExpression(argumentExpression, parameter.everyType);
             if (!argumentFacts.valueType) {
                 constness = Constness::none;
                 continue;
@@ -450,7 +429,7 @@ namespace etg {
                 continue;
             }
             if (parameter.nameKind != NameKind::none) {
-                this->checkName(parameter.nameKind, argumentExpression, argumentSourceSpan);
+                this->checkName(parameter.nameKind, argumentExpression);
             }
             if (parameter.constantOnly && argumentFacts.constness == Constness::none) {
                 this->report(ErrorKind::notConstant,
@@ -469,8 +448,9 @@ namespace etg {
         return constness;
     }
 
-    void CheckPass::checkName(NameKind nameKind, const Expression& argumentExpression, SourceSpan argumentSourceSpan) {
-        const TextLiteral* textLiteral = std::get_if<TextLiteral>(&argumentExpression.node);
+    void CheckPass::checkName(NameKind nameKind, const Spanned<Expression>& argumentExpression) {
+        const SourceSpan argumentSourceSpan = argumentExpression.sourceSpan;
+        const TextLiteral* textLiteral = std::get_if<TextLiteral>(&argumentExpression.node.node);
         if (!textLiteral) {
             this->report(ErrorKind::notConstant, argumentSourceSpan, "a name must be written in quotes");
             return;
@@ -512,7 +492,7 @@ namespace etg {
             if (parameter.nameKind != NameKind::unitType) {
                 continue;
             }
-            const TextLiteral* textLiteral = std::get_if<TextLiteral>(&call.arguments.at(argumentIndex).node);
+            const TextLiteral* textLiteral = std::get_if<TextLiteral>(&call.arguments.at(argumentIndex).node.node);
             if (textLiteral && textLiteral->utf8.empty()) {
                 return true;
             }
@@ -520,23 +500,24 @@ namespace etg {
         return false;
     }
 
-    ExpressionFacts CheckPass::checkExpression(const Expression& expression,
-                                               const SourceSpanTree& expressionTree,
-                                               bool everyTypeAllowed) {
+    ExpressionFacts CheckPass::checkExpression(const Spanned<Expression>& expression, bool everyTypeAllowed) {
+        return this->checkExpression(expression.node, expression.sourceSpan, everyTypeAllowed);
+    }
+
+    ExpressionFacts
+    CheckPass::checkExpression(const Expression& expression, SourceSpan sourceSpan, bool everyTypeAllowed) {
         return std::visit(
             [&](const auto& node) {
-                return this->checkNode(node, expression, expressionTree, everyTypeAllowed);
+                return this->checkNode(node, expression, sourceSpan, everyTypeAllowed);
             },
             expression.node);
     }
 
-    ExpressionFacts
-    CheckPass::checkNode(const IntegerLiteral& integerLiteral, const Expression&, const SourceSpanTree&, bool) {
+    ExpressionFacts CheckPass::checkNode(const IntegerLiteral& integerLiteral, const Expression&, SourceSpan, bool) {
         return ExpressionFacts{ValueType::integer, Constness::folded, integerLiteral.value};
     }
 
-    ExpressionFacts
-    CheckPass::checkNode(const BooleanLiteral& booleanLiteral, const Expression&, const SourceSpanTree&, bool) {
+    ExpressionFacts CheckPass::checkNode(const BooleanLiteral& booleanLiteral, const Expression&, SourceSpan, bool) {
         std::int32_t value = 0;
         if (booleanLiteral.value) {
             value = 1;
@@ -544,39 +525,34 @@ namespace etg {
         return ExpressionFacts{ValueType::boolean, Constness::folded, value};
     }
 
-    ExpressionFacts CheckPass::checkNode(const TextLiteral&, const Expression&, const SourceSpanTree&, bool) {
+    ExpressionFacts CheckPass::checkNode(const TextLiteral&, const Expression&, SourceSpan, bool) {
         return ExpressionFacts{ValueType::text, Constness::constant};
     }
 
-    ExpressionFacts CheckPass::checkNode(const VariableReference& variableReference,
-                                         const Expression&,
-                                         const SourceSpanTree& expressionTree,
-                                         bool) {
+    ExpressionFacts
+    CheckPass::checkNode(const VariableReference& variableReference, const Expression&, SourceSpan sourceSpan, bool) {
         const std::string_view name = variableReference.name;
         if (const PredefinedVariableEntry* predefined = this->functionTable.findPredefinedVariable(name)) {
-            this->checkPredefinedKeys(*predefined, variableReference, expressionTree, expressionTree.sourceSpan, false);
+            this->checkPredefinedKeys(*predefined, variableReference, sourceSpan, false);
             return ExpressionFacts{predefined->valueType};
         }
         const Variable* userVariable = this->findUserVariable(name);
         if (!userVariable) {
-            this->report(ErrorKind::unknownVariable, expressionTree.sourceSpan, "no variable " + quote(name));
+            this->report(ErrorKind::unknownVariable, sourceSpan, "no variable " + quote(name));
             return ExpressionFacts{};
         }
         if (!variableReference.keys.empty()) {
             this->report(ErrorKind::wrongKeys,
-                         expressionTree.sourceSpan,
+                         sourceSpan,
                          quote(name) + " has no keys (arrays are not in format version " +
                              std::to_string(formatVersion) + ")");
         }
         return ExpressionFacts{userVariable->valueType};
     }
 
-    ExpressionFacts CheckPass::checkNode(const Call& call,
-                                         const Expression& expression,
-                                         const SourceSpanTree& expressionTree,
-                                         bool everyTypeAllowed) {
+    ExpressionFacts
+    CheckPass::checkNode(const Call& call, const Expression& expression, SourceSpan sourceSpan, bool everyTypeAllowed) {
         const FunctionEntry& functionEntry = this->functionTable.at(call.functionId);
-        const SourceSpan sourceSpan = expressionTree.sourceSpan;
         if (functionEntry.functionKind != FunctionKind::call) {
             this->report(ErrorKind::wrongKind,
                          sourceSpan,
@@ -592,8 +568,7 @@ namespace etg {
                              " needs an event that gives it; not every event of this trigger does");
         }
         FoldedArguments foldedArguments{};
-        const Constness argumentsConstness =
-            this->checkArguments(functionEntry, call, expressionTree, &foldedArguments);
+        const Constness argumentsConstness = this->checkArguments(functionEntry, call, sourceSpan, &foldedArguments);
         if (!everyTypeAllowed && this->isEveryType(functionEntry, call)) {
             this->report(ErrorKind::everyTypeNotAllowed,
                          sourceSpan,
@@ -631,9 +606,9 @@ namespace etg {
 
     ExpressionFacts CheckPass::checkNode(const UnaryOperation& unaryOperation,
                                          const Expression& expression,
-                                         const SourceSpanTree& expressionTree,
+                                         SourceSpan sourceSpan,
                                          bool) {
-        const ExpressionFacts operandFacts = this->checkExpression(*unaryOperation.expression, expressionTree.part(0));
+        const ExpressionFacts operandFacts = this->checkExpression(*unaryOperation.expression);
         if (!operandFacts.valueType) {
             return ExpressionFacts{};
         }
@@ -644,7 +619,7 @@ namespace etg {
         }
         if (*operandFacts.valueType != wanted) {
             this->report(ErrorKind::typeMismatch,
-                         expressionTree.sourceSpan,
+                         sourceSpan,
                          "'" + std::string(operatorText(unaryOperation.unaryOperator)) + "' needs " + typeText(wanted) +
                              ", not " + typeText(*operandFacts.valueType));
             return ExpressionFacts{};
@@ -660,7 +635,7 @@ namespace etg {
         const ArithmeticResult negated = this->arithmetic.negate(operandFacts.value);
         if (negated.arithmeticError) {
             this->report(ErrorKind::overflow,
-                         expressionTree.sourceSpan,
+                         sourceSpan,
                          std::string(arithmeticErrorText(*negated.arithmeticError)) + " in " +
                              this->printer.print(expression));
             result.constness = Constness::none;
@@ -672,17 +647,14 @@ namespace etg {
 
     ExpressionFacts CheckPass::checkNode(const BinaryOperation& binaryOperation,
                                          const Expression& expression,
-                                         const SourceSpanTree& expressionTree,
+                                         SourceSpan sourceSpan,
                                          bool) {
-        const ExpressionFacts leftFacts =
-            this->checkExpression(*binaryOperation.leftExpression, expressionTree.part(0));
-        const ExpressionFacts rightFacts =
-            this->checkExpression(*binaryOperation.rightExpression, expressionTree.part(1));
+        const ExpressionFacts leftFacts = this->checkExpression(*binaryOperation.leftExpression);
+        const ExpressionFacts rightFacts = this->checkExpression(*binaryOperation.rightExpression);
         if (!leftFacts.valueType || !rightFacts.valueType) {
             return ExpressionFacts{};
         }
         const BinaryOperator binaryOperator = binaryOperation.binaryOperator;
-        const SourceSpan sourceSpan = expressionTree.sourceSpan;
         const auto mismatch = [&](std::string_view needs) {
             this->report(ErrorKind::typeMismatch,
                          sourceSpan,

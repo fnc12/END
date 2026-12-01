@@ -182,18 +182,28 @@ namespace etg {
     enum class UnaryOperator : std::uint8_t { negate, logicalNot };
     using FunctionId = std::uint16_t;  // index into the function table; the file stores the name
 
+    // Where a node is written: 1-based line and byte column, length in bytes; all 0 in a tree
+    // built in code. Every child that is written somewhere is a Spanned of its node.
+    struct SourceSpan { std::uint32_t line, column, length; };
+    template<class T> struct Spanned {
+        SourceSpan sourceSpan;
+        T node;
+        bool operator==(const Spanned&) const = default;  // everything, the spans below included
+        bool compareNodes(const Spanned& spanned) const;   // the nodes only (NodeComparator)
+    };
+
     struct Expression;
 
     struct IntegerLiteral { std::int32_t value = 0; };
     struct BooleanLiteral { bool value = false; };
     struct TextLiteral { std::string utf8; };                 // a map string label or plain text
-    struct VariableReference { std::string name; std::vector<Expression> keys; };  // keys: predefined variables only (8.3)
-    struct Call { FunctionId functionId; std::vector<Expression> arguments; };     // recursion via the container
-    struct UnaryOperation { UnaryOperator unaryOperator; std::unique_ptr<Expression> expression; };
+    struct VariableReference { std::string name; std::vector<Spanned<Expression>> keys; };  // keys: predefined variables only (8.3)
+    struct Call { FunctionId functionId; std::vector<Spanned<Expression>> arguments; };     // recursion via the container
+    struct UnaryOperation { UnaryOperator unaryOperator; std::unique_ptr<Spanned<Expression>> expression; };
     struct BinaryOperation {
         BinaryOperator binaryOperator;
-        std::unique_ptr<Expression> leftExpression;
-        std::unique_ptr<Expression> rightExpression;
+        std::unique_ptr<Spanned<Expression>> leftExpression;
+        std::unique_ptr<Spanned<Expression>> rightExpression;
     };
 
     struct Expression {
@@ -203,13 +213,17 @@ namespace etg {
 
     struct Comment { std::string text; };                     // a "//" line, kept where it was written
     struct Action;
-    struct SetVariable { VariableReference variableReference; Expression expression; };
-    struct IfThenElse { Expression conditionExpression; std::vector<Action> thenActions; std::vector<Action> elseActions; };
-    // later: struct ForEachInteger { std::string counter; Expression from, to; std::vector<Action> body; };
-    //        struct ForEachPlayer { std::vector<Action> body; };
-    struct Action { std::variant<Call, SetVariable, IfThenElse, Comment> node; };
+    struct SetVariable { Spanned<VariableReference> variableReference; Spanned<Expression> expression; };
+    struct IfThenElse {
+        Spanned<Expression> conditionExpression;
+        std::vector<Spanned<Action>> thenActions;
+        std::vector<Spanned<Action>> elseActions;
+    };
+    // later: struct ForEachInteger { std::string counter; Spanned<Expression> from, to; std::vector<Spanned<Action>> body; };
+    //        struct ForEachPlayer { std::vector<Spanned<Action>> body; };
+    struct Action { std::variant<Call, SetVariable, IfThenElse, Comment> node; };  // the line's span is its Spanned's
 
-    struct Event { Call call; };
+    struct Event { Call call; };                              // the span of Spanned<Event> is the call's
     struct Condition { Expression expression; };              // a boolean expression; the list is AND-ed
 
     struct Trigger {
@@ -217,26 +231,21 @@ namespace etg {
         std::string categoryName;
         bool enabled = true;      // WC3 "Enabled": compiled at all
         bool initiallyOn = true;  // WC3 "Initially On": the process starts with it on
-        std::vector<Comment> comments;                        // WC3's trigger comment
-        std::vector<std::variant<Event, Comment>> events;
-        std::vector<std::variant<Condition, Comment>> conditions;
-        std::vector<Action> actions;
+        std::vector<Spanned<Comment>> comments;               // WC3's trigger comment
+        std::vector<std::variant<Spanned<Event>, Spanned<Comment>>> events;
+        std::vector<std::variant<Spanned<Condition>, Spanned<Comment>>> conditions;
+        std::vector<Spanned<Action>> actions;
     };
-    struct Variable { std::string name; ValueType valueType; Expression initialExpression; /* later: array size */ };
-    struct PredefinedInitialValue { VariableReference variableReference; Expression expression; };  // 8.5
+    struct Variable { std::string name; ValueType valueType; Spanned<Expression> initialExpression; /* later: array size */ };
+    struct PredefinedInitialValue { Spanned<VariableReference> variableReference; Spanned<Expression> expression; };  // 8.5
     struct Category { std::string name; };
     struct TriggerMap {
         std::uint32_t formatVersion = 1;
-        std::vector<std::variant<Category, Comment>> categories;
-        std::vector<std::variant<Variable, Comment>> variables;
-        std::vector<std::variant<PredefinedInitialValue, Comment>> predefinedInitialValues;
-        std::vector<std::variant<Trigger, Comment>> triggers;
+        std::vector<std::variant<Spanned<Category>, Spanned<Comment>>> categories;
+        std::vector<std::variant<Spanned<Variable>, Spanned<Comment>>> variables;
+        std::vector<std::variant<Spanned<PredefinedInitialValue>, Spanned<Comment>>> predefinedInitialValues;
+        std::vector<std::variant<Spanned<Trigger>, Spanned<Comment>>> triggers;
     };
-
-    // Positions are beside the tree, not in it.
-    struct SourceSpan { std::uint32_t line, column, length; };
-    struct SourceSpanTree { SourceSpan sourceSpan; std::vector<SourceSpanTree> parts; };  // the node's shape
-    template<class T> struct Spanned { SourceSpanTree sourceSpanTree; T node; };        // what the parser returns
 }
 ```
 
@@ -249,18 +258,28 @@ Notes:
 - Names, not pointers, inside the AST (variables, triggers, areas, object types): the text
   form round-trips and renames are explicit edits. Parsing resolves function names to
   `FunctionId` once; an unknown name is a parse error at the boundary.
-- **Source positions are not part of a node.** A node holds only what it means, so two trees
-  are equal when they say the same, wherever they were written. The parser (`Parser`) returns a
-  `Spanned<T>`: the node, and beside it a `SourceSpanTree` with the node's span and the trees of
-  its parts in the node's own order (an expression's operands and arguments, a trigger's blocks,
-  a block's lines; `source_span_tree.h` lists them). `Spanned`'s equality compares both, honestly;
-  `spanned.node` compares the meaning alone. The wrapper is outside the tree, at the level of
-  whatever was parsed (a whole set, a trigger, an expression), not around each child: a child
-  wrapped in `Spanned` would put positions back into the node and make two equal trees written in
-  different places unequal. So the recursive members stay `std::unique_ptr<Expression>` and
-  containers, and the span tree recurses through its own `std::vector`. The `Checker` walks the
-  two side by side and reports positions from the span tree; a tree built in code is checked
-  with an empty span tree (position 0).
+- **Source positions are not part of a node, they wrap it.** A node struct holds only what it
+  means; where it was written is in the `Spanned<T>` that holds it, and every child that is
+  written somewhere is such a `Spanned`: operands (`std::unique_ptr<Spanned<Expression>>`),
+  arguments and keys (`std::vector<Spanned<Expression>>`), the expressions of `set`, `if`,
+  variables and initial values, every line of a block (events, conditions, actions, comments),
+  and every item of the set (categories, variables, initial values, triggers). The parser
+  (`Parser`) builds the `Spanned` of each child as it reads it and returns the root as a
+  `Spanned<T>` too. A parenthesized expression spans what is inside; an `if` spans its header;
+  a trigger the keyword `trigger`; the set `etg 1`. There is no separate position tree and no
+  "part index" convention: a position is read from the child itself.
+- **Two comparisons.** `Spanned`'s `==` (defaulted) compares everything, the spans at every depth
+  included: two parses of the same text are `==`, the same node written elsewhere is not.
+  `spanned.compareNodes(other)` compares the nodes alone, recursively: `NodeComparator`
+  (`node_comparator.h`) has one template for a `Spanned` (compare its node), one for lists
+  (`std::equal` with both ranges), one for variants and one for the operand pointers, and one
+  overload per kind of node that walks its children with `compare` again. A kind of node without
+  an overload does not compile, so no position is compared by accident. A tree built in code has
+  empty spans; tests compare it with a parsed tree by `compareNodes`, and check positions and
+  byte-exact round trips with `==`.
+- **The checker and the printer.** The `Checker` takes the `TriggerMap` and reports each error at
+  the span of the `Spanned` child it is about (an argument, a key, a line); in a tree built in
+  code that is position 0. The printer never looks at spans.
 - Comments are lines of the document (`Comment`), kept where they were written: in a block they
   are entries of its list, at the top level an entry of the group of the item after them.
   They mean nothing to the game; the checker skips them.
@@ -444,8 +463,9 @@ The grammar sketch of 6.2 left these open or ambiguous; the parser and printer d
   version 1". `#` is not a comment and is refused.
 - **Untrusted input**: nesting (parentheses, unary operators, `if` blocks) is limited to 200
   levels; texts and comments must be valid UTF-8.
-- **Positions**: the parser returns `Spanned<T>` (5.2): errors and the editor's highlighting take
-  line and column from its span tree, and the tree itself has no positions.
+- **Positions**: every written node of the tree is a `Spanned` (5.2): errors and the editor's
+  highlighting take line and column from the node they are about; the node structs themselves
+  hold no positions.
 
 ## 7. The END map file: one map = one file
 
