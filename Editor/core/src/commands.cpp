@@ -211,7 +211,7 @@ namespace end_editor::commands {
             return fail("error:unknown_command");
         }
 
-        Parsed parseSaveAs(const Arguments& arguments) {
+        Parsed parseSaveAs(const Arguments& arguments, MapFileFormat mapFileFormat) {
             const auto name = arguments[0];
             if (name.find_first_not_of(" .") == std::string_view::npos) {
                 return fail("error:missing_argument", "Type a name for the map");
@@ -222,7 +222,7 @@ namespace end_editor::commands {
             if (!arguments[1].empty() && arguments[1] != "replace") {
                 return fail("error:bad_argument", "map.save_as: the second argument is \"replace\" or nothing");
             }
-            return Command{SaveMapAs{std::string(name), arguments[1] == "replace"}};
+            return Command{SaveMapAs{std::string(name), arguments[1] == "replace", mapFileFormat}};
         }
 
         // The editor's commands: map.*, edit.*, placement.*, selection.*, waypoint.link, note.clear.
@@ -651,7 +651,10 @@ namespace end_editor::commands {
             return Command{SaveMap{std::string(arguments[0])}};
         }
         if (name == "map.save_as") {
-            return parseSaveAs(arguments);
+            return parseSaveAs(arguments, MapFileFormat::ea);
+        }
+        if (name == "map.save_as_end") {
+            return parseSaveAs(arguments, MapFileFormat::end);
         }
         if (name == "map.play") {
             return Command{PlayMap{}};

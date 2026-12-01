@@ -212,7 +212,7 @@ public sealed class MainWindow : Window
     public void ChooseMapFile()
     {
         if (Editor.Status.State != "ready") return;
-        var dialog = new OpenFileDialog { Title = "Choose a .map file", Filter = "Maps (*.map)|*.map" };
+        var dialog = new OpenFileDialog { Title = "Choose a .map or .endmap file", Filter = "Maps (*.map;*.endmap)|*.map;*.endmap" };
         if (dialog.ShowDialog(this) != true) return;
         SetMode("Maps");
         Editor.OpenMap(dialog.FileName);

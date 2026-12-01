@@ -1,0 +1,24 @@
+#pragma once
+
+// The constants of the END map file (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.2, 7.3).
+
+#include <cstdint>
+#include <string_view>
+
+namespace end_map {
+
+    struct Format {
+        // PRAGMA application_id (header bytes 68..71, big endian): "ENDM".
+        static constexpr std::int32_t applicationId = 0x454E444D;
+
+        // PRAGMA user_version (header bytes 60..63) and map_info.format_version: the format version
+        // this library reads and writes.
+        static constexpr std::int32_t version = 1;
+
+        // The page size of every file the writer makes; the reader refuses others.
+        static constexpr int pageSize = 4096;
+
+        // The file name extension, lowercase (Linux is case sensitive): Maps/<name>/<name>.endmap.
+        static constexpr std::string_view extension = ".endmap";
+    };
+}

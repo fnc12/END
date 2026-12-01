@@ -14,16 +14,8 @@ option(END_EDITOR_BUILD_TESTS "Build the unit tests" ON)
 
 include(FetchContent)
 
-# sqlite_orm is header only; SOURCE_SUBDIR points at a folder without a CMakeLists.txt so its own
-# build (which needs find_package(SQLite3)) is not added.
-FetchContent_Declare(sqlite_orm
-    # dev after v1.9.1 (2026-11-18): read-only open (connection_control::open_mode) and the
-    # multi_order_by binding fix (#1405) are not released yet.
-    URL https://github.com/fnc12/sqlite_orm/archive/a202bd11574abab0b8e720e5c4e5ae942bd7cd0c.tar.gz
-    URL_HASH SHA256=97a8518abb45446844d7a93654af86a0807d3faaee9ef595535e56afd3b27c1f
-    SOURCE_SUBDIR do-not-build
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-FetchContent_MakeAvailable(sqlite_orm)
+# sqlite_orm: header only, pinned once for the editor and the EndMap library (cmake/sqlite_orm.cmake).
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/sqlite_orm.cmake)
 
 # SQLite: the project's one pinned amalgamation (cmake/sqlite.cmake), on every platform; never the
 # system library. The macOS client links the same static library and includes its sqlite3.h (both
@@ -89,6 +81,7 @@ add_library(end_editor_core STATIC
     src/editor_core_agent.cpp
     src/editor_core_layer.cpp
     src/editor_core_scripts.cpp
+    src/editor_core_end_map.cpp
     src/editor_core_c.cpp
     src/json_writer.cpp
     src/agent_requests.cpp
@@ -101,6 +94,12 @@ add_library(end_editor_core STATIC
 # The END trigger model, shared with the engine later (Core/Libraries/Source/EndTriggers).
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Libraries/Source/EndTriggers ${CMAKE_CURRENT_BINARY_DIR}/end_triggers)
 target_link_libraries(end_editor_core PUBLIC end_triggers)
+# The END map file (.endmap) and the EA map converter, shared with the engine later
+# (Core/Libraries/Source/EndMap). After sqlite.cmake: it links end_sqlite3.
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Libraries/Source/EndMap ${CMAKE_CURRENT_BINARY_DIR}/end_map)
+target_link_libraries(end_editor_core PUBLIC end_map)
+# The Swift client links it next to the core (Editor/macos/build.sh).
+set_target_properties(end_map PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 # agent_loop.c reaches into libhv's loop struct (event/hevent.h, not an installed header).
 set_source_files_properties(src/agent_loop.c PROPERTIES INCLUDE_DIRECTORIES
     "${libhv_SOURCE_DIR};${libhv_SOURCE_DIR}/base;${libhv_SOURCE_DIR}/event;${libhv_SOURCE_DIR}/ssl")
@@ -109,7 +108,7 @@ target_include_directories(end_editor_core
     PRIVATE src)
 # Plain -I, not SYSTEM: Apple clang searches /usr/local/include before -isystem paths, so a
 # sqlite_orm installed there would silently replace the pinned one.
-target_include_directories(end_editor_core BEFORE PRIVATE ${sqlite_orm_SOURCE_DIR}/include)
+target_include_directories(end_editor_core BEFORE PRIVATE ${END_SQLITE_ORM_INCLUDE_DIR})
 target_link_libraries(end_editor_core PUBLIC end_sqlite3 hv_static)
 # zlib unpacks the rare "ZL" compressed maps (one of the 150 maps of the archives). The system's
 # (always on macOS and Linux); where there is none (Windows) its sources are built.
@@ -163,7 +162,7 @@ if(END_EDITOR_BUILD_CLI)
     target_include_directories(end-editor-cli PRIVATE src tools)
     # --script-templates writes the generated tables into the sources.
     target_compile_definitions(end-editor-cli PRIVATE END_EDITOR_CORE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/src")
-    target_include_directories(end-editor-cli BEFORE PRIVATE ${sqlite_orm_SOURCE_DIR}/include)
+    target_include_directories(end-editor-cli BEFORE PRIVATE ${END_SQLITE_ORM_INCLUDE_DIR})
     if(MSVC)
         target_compile_options(end-editor-cli PRIVATE /utf-8)
     endif()
@@ -181,15 +180,17 @@ if(END_EDITOR_BUILD_TESTS)
         tests/model_tests.cpp tests/map_tests.cpp tests/map_edit_tests.cpp
         tests/map_flow_tests.cpp tests/command_tests.cpp tests/game_launch_tests.cpp tests/agent_server_tests.cpp tests/map_layer_tests.cpp
         tests/map_scripts_tests.cpp tests/end_triggers_text_tests.cpp tests/end_triggers_check_tests.cpp tests/pinned_sqlite_tests.cpp
+        tests/end_map_file_tests.cpp tests/end_map_string_tests.cpp tests/end_map_converter_tests.cpp
         tools/script_template_source.cpp
         ${END_EDITOR_MANIFEST})
-    target_include_directories(end_editor_tests PRIVATE src tools)
+    # The EndMap tests edit files the way hostile ones are made, with the library's own schema (src/schema.h).
+    target_include_directories(end_editor_tests PRIVATE src tools ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Libraries/Source/EndMap/src)
     # The script templates test compares the core's tables with the engine's source when this
     # checkout has it (Editor/ copied alone: the test says it skipped).
     target_compile_definitions(end_editor_tests PRIVATE
         END_EDITOR_CORE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/src"
         END_EDITOR_REPOSITORY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../..")
-    target_include_directories(end_editor_tests BEFORE PRIVATE ${sqlite_orm_SOURCE_DIR}/include)
+    target_include_directories(end_editor_tests BEFORE PRIVATE ${END_SQLITE_ORM_INCLUDE_DIR})
     target_link_libraries(end_editor_tests PRIVATE end_editor_core Catch2::Catch2WithMain)
     if(MSVC)
         # The tests' text (map and folder names) is UTF-8 like the core's.

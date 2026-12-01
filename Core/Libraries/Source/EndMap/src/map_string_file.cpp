@@ -1,0 +1,257 @@
+#include "end_map/map_string_file.h"
+
+#include "map_string_reader.h"
+#include "utf8_text.h"
+
+#include <cstdint>
+
+namespace end_map {
+
+    namespace {
+        constexpr std::size_t maximumTextLength = 10 * 1024;  // MAX_UITEXT_LENGTH
+
+        // EOF as the engine's signed Char sees it: the byte 0xFF.
+        constexpr char endOfFileCharacter = char(0xFF);
+
+        // iswspace of the engine's (signed) Char: only ASCII whitespace.
+        bool isSpace(char character) {
+            return character == ' ' || character == '\t' || character == '\n' || character == '\v' ||
+                   character == '\f' || character == '\r';
+        }
+
+        // removeLeadingAndTrailing.
+        std::string_view trim(std::string_view text) {
+            while (!text.empty() && isSpace(text.front())) {
+                text.remove_prefix(1);
+            }
+            while (!text.empty() && isSpace(text.back())) {
+                text.remove_suffix(1);
+            }
+            return text;
+        }
+
+        bool equalsEnd(std::string_view line) {
+            if (line.size() != 3) {
+                return false;
+            }
+            constexpr std::string_view end = "END";
+            for (std::size_t index = 0; index < 3; ++index) {
+                char upper = line.at(index);
+                if (upper >= 'a' && upper <= 'z') {
+                    upper = char(upper - 'a' + 'A');
+                }
+                if (upper != end.at(index)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // readToEndOfQuote: the raw string after the opening quote (escapes not read yet), first from
+        // the rest of its line, then from the file; then the rest of the closing quote's line (the
+        // speech file name, which map strings do not keep) is skipped.
+        std::string readToEndOfQuote(std::string_view rest, MapStringReader& mapStringReader) {
+            std::size_t restOffset = 0;
+            const auto next = [&]() -> std::optional<char> {
+                if (restOffset < rest.size()) {
+                    return rest.at(restOffset++);
+                }
+                return mapStringReader.readCharacter();
+            };
+            std::string raw;
+            bool slash = false;
+            std::size_t left = maximumTextLength;
+            while (left > 0) {
+                auto character = next();
+                if (!character) {
+                    return raw;  // the engine would read on forever
+                }
+                if (*character == endOfFileCharacter) {
+                    return raw;
+                }
+                if (*character == '\n') {
+                    slash = false;
+                    *character = ' ';
+                } else if (*character == '\\') {
+                    slash = !slash;
+                } else if (*character == '"' && !slash) {
+                    break;
+                } else {
+                    slash = false;
+                }
+                if (isSpace(*character)) {
+                    *character = ' ';
+                }
+                raw.push_back(*character);
+                --left;
+            }
+            while (true) {
+                const auto character = next();
+                if (!character || *character == '\n' || *character == endOfFileCharacter) {
+                    break;
+                }
+            }
+            return raw;
+        }
+
+        // translateCopy: the escapes read, each byte one character; it stops at a zero byte.
+        std::u32string translateCopy(std::string_view raw) {
+            std::u32string text;
+            text.reserve(raw.size());
+            bool slash = false;
+            for (const char character: raw) {
+                if (character == '\0') {
+                    break;
+                }
+                if (slash) {
+                    slash = false;
+                    if (character == 't') {
+                        text.push_back(U'\t');
+                    } else if (character == 'n') {
+                        text.push_back(U'\n');
+                    } else {
+                        text.push_back(char32_t(std::uint8_t(character)));
+                    }
+                } else if (character != '\\') {
+                    text.push_back(char32_t(std::uint8_t(character)));
+                } else {
+                    slash = true;
+                }
+            }
+            return text;
+        }
+
+        // stripSpaces, as the engine writes it.
+        std::u32string stripSpaces(const std::u32string& text) {
+            std::u32string stripped;
+            stripped.reserve(text.size());
+            char32_t last = 0;
+            bool skipAll = true;
+            for (const char32_t character: text) {
+                if (character == U' ' && (last == U' ' || skipAll)) {
+                    continue;
+                }
+                if (character == U'\n' || character == U'\t') {
+                    if (last == U' ') {
+                        stripped.pop_back();
+                    }
+                    skipAll = true;
+                    stripped.push_back(character);
+                    last = character;
+                    continue;
+                }
+                stripped.push_back(character);
+                last = character;
+                skipAll = false;
+            }
+            if (last == U' ') {
+                stripped.pop_back();
+            }
+            return stripped;
+        }
+
+        std::string latin1ToUtf8(std::string_view bytes) {
+            std::string text;
+            text.reserve(bytes.size());
+            for (const char character: bytes) {
+                Utf8Text::appendCodePoint(text, char32_t(std::uint8_t(character)));
+            }
+            return text;
+        }
+
+        std::string toUtf8(const std::u32string& characters) {
+            std::string text;
+            text.reserve(characters.size());
+            for (const char32_t character: characters) {
+                Utf8Text::appendCodePoint(text, character);
+            }
+            return text;
+        }
+
+        // A text of the rows back to bytes, one per character; '?' for what one byte cannot hold.
+        std::string utf8ToLatin1(std::string_view text) {
+            std::string bytes;
+            bytes.reserve(text.size());
+            if (!Utf8Text::isValidWithoutZero(text)) {
+                for (const char character: text) {
+                    bytes.push_back(std::uint8_t(character) < 0x80 && character != '\0' ? character : '?');
+                }
+                return bytes;
+            }
+            std::size_t offset = 0;
+            while (offset < text.size()) {
+                const auto codePoint = Utf8Text::nextCodePoint(text, offset);
+                bytes.push_back(codePoint <= 0xFE ? char(std::uint8_t(codePoint)) : '?');
+            }
+            return bytes;
+        }
+    }
+
+    std::vector<MapStringRow> MapStringFile::parse(std::string_view bytes) const {
+        std::vector<MapStringRow> mapStringRows;
+        MapStringReader mapStringReader(bytes);
+        while (true) {
+            const auto labelLine = mapStringReader.readLine(maximumTextLength);
+            if (!labelLine) {
+                break;
+            }
+            const auto label = trim(*labelLine);
+            if (label.empty() || label.substr(0, 2) == "//") {
+                continue;
+            }
+            MapStringRow mapStringRow;
+            mapStringRow.position = std::int64_t(mapStringRows.size());
+            mapStringRow.label = latin1ToUtf8(label);
+            bool readString = false;
+            bool fileEnded = false;
+            while (true) {
+                const auto line = mapStringReader.readLine(maximumTextLength - 1);
+                if (!line) {
+                    fileEnded = true;  // "Unexpected end of string file": the entry stays as read
+                    break;
+                }
+                const auto trimmed = trim(*line);
+                if (!trimmed.empty() && trimmed.front() == '"') {
+                    auto rest = std::string(trimmed.substr(1));
+                    rest.push_back('\n');
+                    const auto raw = readToEndOfQuote(rest, mapStringReader);
+                    if (!readString) {
+                        mapStringRow.text = toUtf8(stripSpaces(translateCopy(raw)));
+                        readString = true;
+                    }
+                } else if (equalsEnd(trimmed)) {
+                    break;
+                }
+            }
+            mapStringRows.push_back(std::move(mapStringRow));
+            if (fileEnded) {
+                break;
+            }
+        }
+        return mapStringRows;
+    }
+
+    std::string MapStringFile::render(const std::vector<MapStringRow>& mapStringRows) const {
+        std::string bytes;
+        for (const auto& mapStringRow: mapStringRows) {
+            bytes += utf8ToLatin1(mapStringRow.label);
+            bytes += "\n\"";
+            for (const char character: utf8ToLatin1(mapStringRow.text)) {
+                if (character == '\\' || character == '"') {
+                    bytes.push_back('\\');
+                    bytes.push_back(character);
+                } else if (character == '\n') {
+                    bytes += "\\n";
+                } else if (character == '\t') {
+                    bytes += "\\t";
+                } else if (isSpace(character)) {
+                    bytes.push_back(' ');
+                } else {
+                    bytes.push_back(character);
+                }
+            }
+            bytes += "\"\nEND\n\n";
+        }
+        return bytes;
+    }
+}

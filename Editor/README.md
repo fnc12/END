@@ -21,7 +21,7 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
   - Client → core: tab separated commands through the C ABI
     (`core/include/end_editor/editor_core_c.h`): `game.open`, `model.open`, `model.animation`,
     `map.open`, `maps.user`, `map.place`, `map.move`, `map.rotate`, `map.delete`, `map.undo`,
-    `map.redo`, `map.save`, `map.save_as`, `map.play`, `play.*`, and the client's input:
+    `map.redo`, `map.save`, `map.save_as`, `map.save_as_end`, `map.play`, `play.*`, and the client's input:
     `map.press`/`drag`/`release`/`click_right`, `edit.*`, `placement.*`, `selection.*`,
     `waypoint.link`, `note.clear`, the map's own objects `mapobj.*` (step 9), and
     `agent.start`/`agent.stop` (the agent server below). Each command is parsed once, at that boundary, into a typed
@@ -347,6 +347,13 @@ are not read.
   data path on macOS plus MapCache's `Maps`, the folder the game scans for user maps; base
   Generals: `…/GeneralsX/Generals/Maps`). That folder is listed in the map list. The core never
   writes inside the game folders, so files in `.big` archives are never touched.
+- END maps (`.endmap`, `docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md` 7): one SQLite file with the
+  map's chunks (the same bytes the `.map` save writes), map.ini, solo.ini, its strings, the preview,
+  readme.txt and assetusage.txt, written through the EA map converter of
+  `Core/Libraries/Source/EndMap` (`map.save_as_end <name>`, or `map.save` / the save panel with a
+  `.endmap` name). `map.open` reads an `.endmap` (refused with the reason when it is not one this
+  build reads) into the same model; the user Maps folder lists both kinds. The game loads END maps
+  from phase 2b on; Play still writes the test copy as a `.map`.
 - The file: every chunk but ObjectsList is copied byte for byte, and so is every object that
   was not changed (also those the engine drops and chunks of other kinds inside ObjectsList); a
   move or a turn rewrites only the position and angle inside its chunk; placed objects are
@@ -913,6 +920,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Road and bridge tools, road type, Esc | Road / Bridge buttons, pop-up, two right clicks | core (Flow: roads and bridges are segments), maps, ui ("the Road button chose the road tool", "the road type pop-up chose …", "the Bridge button chose the bridge tool", "Esc cancelled a started road", "the second right click placed the road segment") |
 | Notes (what to do, what was refused) | the bar | core (Flow: notes last until the next note or map change), ui (the picker's note) |
 | Save Map As (name, Save, Cancel, Replace) | ⇧⌘S / File > Save Map As… / the bar's Save As… | core (Flow: Save Map As a name …; Save Map As writes the map's preview), maps (byte for byte, edits read back), ui ("File > Save Map As… is chosen", "its Cancel is clicked", "saved as …", "with its 128×128 preview", "the sheet asks before it replaces …", "Replace saved over it"); ⇧⌘S typed: not driven (see ⇧⌘Z) |
+| Save as END map (`.endmap`: one file; opened again into the same map, saved again byte for byte; a damaged one refused) | `map.save_as_end`, `map.save` / the save panel with a `.endmap` name, open panel | core (Flow: Save as END map writes one file …; EndMap: written canonically …, hostile files refused, the converter's fixed digests), maps (`--roundtrip-maps` still 150 of 150); the panels' `.endmap` type: not driven (out of process) |
 | Save to another location | the sheet's Other Location… | ui ("Save As > Other Location… opened the save panel in the Maps folder"); the file chosen: not driven (out of process); saving to any path, never into the game folders: core |
 | A saved map in the game | the game's map lists | game (every map loads and runs in the game, see Play) |
 | **Agent server** | | |

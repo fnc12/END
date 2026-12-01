@@ -9,7 +9,9 @@
 #include "map_document.h"
 #include "map_editor.h"
 #include "map_file.h"
+#include "map_file_format.h"
 #include "map_layer.h"
+#include "map_side_files.h"
 #include "map_scene.h"
 #include "model_loader.h"
 #include "storage.h"
@@ -171,9 +173,22 @@ namespace end_editor {
         void queueBeforeModelLoading(Job job);
         void runEditMap(const commands::Edit& edit);
         void runSaveMap(const SaveMapTo& save);
-        // Writes the open document and its preview to `target`; "" when written, else what failed
-        // (a failed preview sets only `previewError`).
+        // Writes the open document and its preview to `target` (an END map when it is a .endmap:
+        // writeEndMapFile); "" when written, else what failed (a failed preview sets only
+        // `previewError`).
         std::string writeMapFiles(const std::filesystem::path& target, std::string& previewError);
+        // Writes the open document as an END map to `target` through the EA map converter
+        // (END-TRIGGERS-DESIGN.md 7.10): map_chunks = what writeMapFiles writes as the .map, map_ini
+        // and map_strings from the layer, solo.ini, readme and asset usage as they were opened, the
+        // preview drawn again; "" when written, else what failed.
+        std::string writeEndMapFile(const std::filesystem::path& target);
+        // An END map's bytes as the .map bytes runOpenMap parses, its layer files and side files;
+        // "" when read, else why it was refused.
+        std::string readEndMap(std::string bytes,
+                               std::string& mapBytes,
+                               std::optional<std::string>& iniText,
+                               std::optional<std::string>& stringsText,
+                               MapSideFiles& mapSideFiles) const;
         // map.play: the open map with its edits to the test copy, then the game started on it.
         void runPlayMap();
         // play.*: a setting of the Play button; "" or an error code (the note says why).
@@ -238,8 +253,11 @@ namespace end_editor {
         void mapChanges(const ObjectInfo& info, std::string_view layer, ObjectRow& row) const;
         // After an undo or redo: the map's files as that step left them, in the store.
         void restoreLayer(bool undone);
-        // Reads the map.ini and map.str next to a map (in the game's archives or on disk).
+        // Reads the map.ini and map.str next to a map (in the game's archives or on disk), and its
+        // side files (sideFiles).
         void loadMapLayer(const std::string& mapPath);
+        // The open map's solo.ini, readme.txt and assetusage.txt.
+        MapSideFiles sideFiles;
         // Writes them next to `target` (or removes stale ones in the user Maps folder when the layer
         // has none); "" when done, else what failed.
         std::string writeLayerFiles(const std::filesystem::path& target);

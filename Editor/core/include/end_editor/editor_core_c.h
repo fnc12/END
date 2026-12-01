@@ -44,7 +44,8 @@
  *       the base game's archives hold most of the models; the first folder wins on clashes
  *   "model.open\t<model name>"        e.g. the Model of an object ("AVLeopard")
  *   "model.animation\t<name>"         one of model_animations, or "" for the bind pose
- *   "map.open\t<path>"                a path from maps ("maps/x/x.map") or a .map file on disk
+ *   "map.open\t<path>"                a path from maps ("maps/x/x.map"), a .map file on disk, or an END
+ *                                     map (.endmap: its chunks, map.ini and strings are inside it)
  *   "maps.user\t<folder>"             the game's user Maps folder (<folder>/<name>/<name>.map), listed
  *                                     in maps; send it before game.open or any time after
  *   "map.place\t<template>\t<x>\t<y>\t<angle>\t<team>"   a new object on the ground (world units,
@@ -53,7 +54,10 @@
  *   "map.undo", "map.redo"
  *   "map.save\t<file>"                writes the map with its edits (uncompressed, every chunk it did not
  *                                     change byte for byte) and its preview <file>.tga; never into the
- *                                     game folders
+ *                                     game folders. A <file> ending in .endmap is an END map: one file
+ *                                     with the same .map bytes, map.ini, map.str and preview inside
+ *   "map.save_as\t<name>[\treplace]"  <user Maps>/<name>/<name>.map; "map.save_as_end" the same as
+ *                                     <name>.endmap (map_row.save_conflict until "replace")
  *   Input, as the client sees it (<x> <y>: the ground point under the cursor, both empty when it is
  *   off the map; <hits>: ids of the objects under the cursor, nearest first, comma separated):
  *   "map.press\t<x>\t<y>\t<modifiers>\t<hits>"   left button down; modifiers: shift,alt,cmd

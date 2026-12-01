@@ -2,6 +2,7 @@
 
 #include "agent_requests.h"
 #include "data_chunk.h"
+#include "map_file_format.h"
 
 #include <array>
 #include <cstdint>
@@ -49,14 +50,16 @@ namespace end_editor::commands {
     struct SetUserMaps {
         std::string folder;
     };
-    // "map.save\t<file>"
+    // "map.save\t<file>": an END map when the file is a .endmap, else EA's .map
     struct SaveMap {
         std::string file;
     };
-    // "map.save_as\t<name>[\treplace]": a name in the user Maps folder
+    // "map.save_as\t<name>[\treplace]": a name in the user Maps folder (<name>/<name>.map);
+    // "map.save_as_end\t<name>[\treplace]": the same as an END map (<name>/<name>.endmap)
     struct SaveMapAs {
         std::string name;
         bool replace = false;
+        MapFileFormat mapFileFormat = MapFileFormat::ea;
     };
     // "map.play"
     struct PlayMap {};

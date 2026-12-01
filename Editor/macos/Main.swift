@@ -4,6 +4,7 @@
 import AppKit
 import Observation
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ObjectItem: Identifiable, Hashable {
     /// The template name: a row keeps its selection when the map's layer rewrites it.
@@ -619,10 +620,15 @@ final class EditorModel {
         }
     }
 
+    /// The map files the open and save panels offer: EA's .map and the END map, .endmap.
+    static let mapFileTypes: [UTType] = [
+        UTType(filenameExtension: "map") ?? .data, UTType(filenameExtension: "endmap") ?? .data,
+    ]
+
     func chooseMapFile() {
         let panel = NSOpenPanel()
-        panel.message = "Choose a .map file"
-        panel.allowedContentTypes = [.init(filenameExtension: "map") ?? .data]
+        panel.message = "Choose a .map or .endmap file"
+        panel.allowedContentTypes = Self.mapFileTypes
         if panel.runModal() == .OK, let url = panel.url { openMap(url.path) }
     }
 
@@ -700,7 +706,8 @@ final class EditorModel {
         let panel = NSSavePanel()
         panel.message = "Maps saved in the game's Maps folder show in the game's map lists"
         panel.directoryURL = maps
-        panel.allowedContentTypes = [.init(filenameExtension: "map") ?? .data]
+        // .endmap saves an END map (one file); the core picks the format by the extension.
+        panel.allowedContentTypes = Self.mapFileTypes
         panel.nameFieldStringValue = mapScene.name.isEmpty ? "New Map" : mapScene.name
         // A sheet on the window rather than runModal: the app keeps running while it is open.
         let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
@@ -717,8 +724,10 @@ final class EditorModel {
     private func save(chosen: URL, maps: URL) {
         var url = chosen
         let name = url.deletingPathExtension().lastPathComponent
+        let fileExtension = url.pathExtension.lowercased() == "endmap" ? "endmap" : "map"
         if url.deletingLastPathComponent().standardizedFileURL == maps.standardizedFileURL {
-            url = maps.appendingPathComponent(name, isDirectory: true).appendingPathComponent(name + ".map")
+            url = maps.appendingPathComponent(name, isDirectory: true)
+                .appendingPathComponent(name + "." + fileExtension)
             if FileManager.default.fileExists(atPath: url.path) && url.path != mapEdit.savedPath {
                 let alert = NSAlert()
                 alert.messageText = "\(name) already exists in the Maps folder. Replace it?"

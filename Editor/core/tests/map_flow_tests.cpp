@@ -11,6 +11,9 @@
 #include "test_fake_game.h"
 #include "test_map_writer.h"
 
+#include "end_map/ea_map_converter.h"
+#include "end_map/end_map_reader.h"
+
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -958,4 +961,82 @@ TEST_CASE("Flow: a start waypoint renamed or moved keeps the store's start and c
     flow.send("map.undo");
     CHECK(flow.object(3)->start == 2);
     CHECK(flow.object(3)->color == int(startPositionColor(2)));
+}
+
+TEST_CASE("Flow: Save as END map writes one file; it opens into the same map and saves the same file again") {
+    Flow flow("flow-end-map");
+    const auto userMaps = flow.saved / "Maps";
+    flow.send("maps.user\t" + userMaps.string());
+    flow.send("placement.template\tTestRock");
+    flow.send("map.click_right\t10\t10\t");
+    flow.send("mapobj.copy\tTestTree\tTestTreeRed");
+    flow.send("mapobj.set\tTestTreeRed\tdisplay_name\tRed Tree");
+    const auto layerIni = flow.reader->get<LayerRow>(1).iniText;
+    REQUIRE_FALSE(layerIni.empty());
+    const auto objectCount = flow.objects().size();
+
+    flow.send("map.save_as_end\tMine");
+    const auto mine = userMaps / "Mine" / "Mine.endmap";
+    auto map = flow.reader->get<MapRow>(1);
+    CHECK(map.savedPath == mine.string());
+    CHECK_FALSE(map.edited);
+    CHECK(flow.editor().note == "Saved " + mine.string());
+    // One file: no .map, preview, map.ini or map.str next to it.
+    std::vector<std::string> files;
+    for (const auto& entry: std::filesystem::directory_iterator(userMaps / "Mine")) {
+        files.push_back(entry.path().filename().string());
+    }
+    CHECK(files == std::vector<std::string>{"Mine.endmap"});
+
+    // Inside: the .map the EA save writes, the layer's map.ini and strings, the preview.
+    const end_map::EndMapReader endMapReader;
+    auto read = endMapReader.read(readFile(mine));
+    REQUIRE(std::holds_alternative<end_map::MapContent>(read));
+    const auto& content = std::get<end_map::MapContent>(read);
+    flow.save("as-ea");
+    const auto eaBytes = readFile(flow.saved / "as-ea.map");
+    CHECK(std::string(content.mapChunks.bytes.begin(), content.mapChunks.bytes.end()) == eaBytes);
+    CHECK(content.mapInfo.converterVersion == end_map::EaMapConverter::version);
+    REQUIRE(content.mapIni.size() == 1);
+    CHECK(std::string(content.mapIni.at(0).text.begin(), content.mapIni.at(0).text.end()) == layerIni);
+    REQUIRE(content.mapStrings.size() == 1);
+    CHECK(content.mapStrings.at(0).text == "Red Tree");
+    REQUIRE(content.mapFiles.size() == 1);
+    CHECK(content.mapFiles.at(0).name == "preview.tga");
+    CHECK(content.mapFiles.at(0).bytes.size() == 18 + 128 * 128 * 4 + 26);
+    // Listed with the user maps.
+    std::vector<std::string> listed;
+    for (const auto& row: flow.reader->iterate<MapListRow>()) {
+        if (row.source == "User maps") {
+            listed.push_back(row.path);
+        }
+    }
+    CHECK(listed == std::vector<std::string>{mine.string()});
+
+    // Opened again: the same objects and layer; saved again: the same file, byte for byte.
+    flow.send("map.open\t" + mine.string());
+    map = flow.reader->get<MapRow>(1);
+    REQUIRE(map.state == "ready");
+    CHECK(map.name == "Mine");
+    CHECK(flow.objects().size() == objectCount);
+    const auto layer = flow.reader->get<LayerRow>(1);
+    CHECK(layer.iniText == layerIni);
+    CHECK(layer.stringsText.find("\"Red Tree\"") != std::string::npos);
+    CHECK_FALSE(layer.edited);
+    const auto before = readFile(mine);
+    flow.send("map.save\t" + mine.string());
+    CHECK(readFile(mine) == before);
+    // And as an EA map from the END map: the same .map.
+    CHECK(flow.save("again-ea").objects.size() == parsed(eaBytes).objects.size());
+    CHECK(readFile(flow.saved / "again-ea.map") == eaBytes);
+
+    // A damaged END map is refused with the reason.
+    auto damaged = before;
+    damaged.at(68) = 'X';
+    const auto bad = flow.saved / "bad.endmap";
+    std::ofstream(bad, std::ios::binary) << damaged;
+    flow.send("map.open\t" + bad.string());
+    map = flow.reader->get<MapRow>(1);
+    CHECK(map.state == "error");
+    CHECK(map.message.find("not an END map") != std::string::npos);
 }

@@ -182,7 +182,7 @@ public sealed class SaveMapDialog : Window
         var dialog = new SaveFileDialog
         {
             Title = "Maps saved in the game's Maps folder show in the game's map lists", InitialDirectory = maps,
-            Filter = "Maps (*.map)|*.map", FileName = editor.MapScene.Name.Length == 0 ? "New Map" : editor.MapScene.Name,
+            Filter = "EA maps (*.map)|*.map|END maps (*.endmap)|*.endmap", FileName = editor.MapScene.Name.Length == 0 ? "New Map" : editor.MapScene.Name,
             DefaultExt = ".map", OverwritePrompt = true,
         };
         if (dialog.ShowDialog(owner) != true) return;
@@ -191,7 +191,9 @@ public sealed class SaveMapDialog : Window
         if (string.Equals(Path.GetFullPath(Path.GetDirectoryName(path)!).TrimEnd('\\'), Path.GetFullPath(maps).TrimEnd('\\'),
                           StringComparison.OrdinalIgnoreCase))
         {
-            path = Path.Combine(maps, name, name + ".map");
+            // .endmap saves an END map (one file); the core picks the format by the extension.
+            var extension = string.Equals(Path.GetExtension(path), ".endmap", StringComparison.OrdinalIgnoreCase) ? ".endmap" : ".map";
+            path = Path.Combine(maps, name, name + extension);
             if (File.Exists(path) && !string.Equals(path, editor.MapEdit.SavedPath, StringComparison.OrdinalIgnoreCase) &&
                 MessageBox.Show(owner, $"{name} already exists in the Maps folder. Replace it?", "Save Map", MessageBoxButton.OKCancel,
                                 MessageBoxImage.Question) != MessageBoxResult.OK)

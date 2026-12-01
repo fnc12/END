@@ -192,25 +192,31 @@ namespace end_editor {
     }
 
     void EditorCore::loadMapLayer(const std::string& mapPath) {
-        std::optional<std::string> iniText, stringsText;
+        std::optional<std::string> iniText;
+        std::optional<std::string> stringsText;
+        this->sideFiles = MapSideFiles{};
         const auto normalized = normalizeArchivePath(mapPath);
         std::string bytes;
+        using Wanted = std::pair<std::string, std::optional<std::string>*>;
+        const std::array<Wanted, 5> wanted{Wanted{"map.ini", &iniText},
+                                           Wanted{"map.str", &stringsText},
+                                           Wanted{"solo.ini", &this->sideFiles.soloIni},
+                                           Wanted{"readme.txt", &this->sideFiles.readme},
+                                           Wanted{"assetusage.txt", &this->sideFiles.assetUsage}};
         if (this->files.exists(normalized)) {
             const auto slash = normalized.rfind('/');
             const auto folder = slash == std::string::npos ? std::string() : normalized.substr(0, slash + 1);
-            if (this->files.read(folder + "map.ini", bytes)) {
-                iniText = bytes;
-            }
-            if (this->files.read(folder + "map.str", bytes)) {
-                stringsText = bytes;
+            for (const auto& [name, text]: wanted) {
+                if (this->files.read(folder + name, bytes)) {
+                    *text = bytes;
+                }
             }
         } else {
             const auto folder = std::filesystem::path(mapPath).parent_path();
-            if (const auto file = findInFolder(folder, "map.ini"); file && readFile(*file, bytes)) {
-                iniText = bytes;
-            }
-            if (const auto file = findInFolder(folder, "map.str"); file && readFile(*file, bytes)) {
-                stringsText = bytes;
+            for (const auto& [name, text]: wanted) {
+                if (const auto file = findInFolder(folder, name); file && readFile(*file, bytes)) {
+                    *text = bytes;
+                }
             }
         }
         this->layer.load(std::move(iniText), std::move(stringsText));

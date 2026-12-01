@@ -1,6 +1,6 @@
 #!/bin/sh
-# Formats the editor's C and C++ sources, and the EndTriggers library it shares with the engine, with
-# Editor/.clang-format (sqlite_orm's style).
+# Formats the editor's C and C++ sources, and the EndTriggers and EndMap libraries it shares with the
+# engine, with Editor/.clang-format (sqlite_orm's style).
 #   Editor/format.sh          format the files in place
 #   Editor/format.sh --check  change nothing; exit with an error when a file is not formatted (CI)
 # CLANG_FORMAT picks the binary; by default Homebrew's LLVM one, else clang-format from PATH.
@@ -25,6 +25,6 @@ esac
 # The style file is named: the shared library lives outside Editor/, where clang-format would not
 # find it.
 # shellcheck disable=SC2086
-find core/src core/include core/cli core/tests core/tools macos ../Core/Libraries/Source/EndTriggers \
+find core/src core/include core/cli core/tests core/tools macos ../Core/Libraries/Source/EndTriggers ../Core/Libraries/Source/EndMap \
     \( -name '*.c' -o -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) -print0 |
     xargs -0 "$CLANG_FORMAT" --style="file:$PWD/.clang-format" $mode

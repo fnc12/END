@@ -6,6 +6,8 @@
 #include "map_scene.h"
 #include "overloaded.h"
 
+#include "end_map/format.h"
+
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -177,7 +179,11 @@ namespace end_editor {
         if (this->userMapsFolder.empty()) {
             return this->refuse("error:no_user_maps", "No user Maps folder to save into (maps.user)");
         }
-        const auto target = std::filesystem::path(this->userMapsFolder) / command.name / (command.name + ".map");
+        std::string extension = ".map";
+        if (command.mapFileFormat == MapFileFormat::end) {
+            extension = std::string(end_map::Format::extension);
+        }
+        const auto target = std::filesystem::path(this->userMapsFolder) / command.name / (command.name + extension);
         this->queueBeforeModelLoading(SaveMapTo{target.string(), true, command.replace});
         return "";
     }
@@ -618,6 +624,7 @@ namespace end_editor {
     }
 
     void EditorCore::clearMap() {
+        this->sideFiles = MapSideFiles{};
         this->storage->remove_all<MapTextureRow>();
         this->storage->remove_all<MapTerrainRow>();
         this->storage->remove_all<MapWaterRow>();
@@ -688,7 +695,7 @@ namespace end_editor {
                 std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) {
                     return char(std::tolower(c));
                 });
-                if (file.is_regular_file(error) && extension == ".map") {
+                if (file.is_regular_file(error) && (extension == ".map" || extension == end_map::Format::extension)) {
                     userMaps.push_back(file.path());
                 }
             }
@@ -745,8 +752,26 @@ namespace end_editor {
             name = std::filesystem::path(path).stem().string();
         }
 
-        MapFile map;
+        // An END map: its chunks are the .map, its layer and side files are inside it.
+        const bool endMap = mapFileFormatOf(path) == MapFileFormat::end;
+        std::optional<std::string> endMapIni;
+        std::optional<std::string> endMapStrings;
+        MapSideFiles endMapSideFiles;
         std::string error;
+        if (endMap) {
+            auto fileBytes = std::move(bytes);
+            error = this->readEndMap(std::move(fileBytes), bytes, endMapIni, endMapStrings, endMapSideFiles);
+            if (!error.empty()) {
+                this->storage->transaction([&] {
+                    this->clearMap();
+                    this->setMapState(path, "error", error);
+                    return true;
+                });
+                return;
+            }
+        }
+
+        MapFile map;
         if (!parseMap(bytes, map, error)) {
             this->storage->transaction([&] {
                 this->clearMap();
@@ -785,7 +810,12 @@ namespace end_editor {
             opened.scene = std::move(scene);
             this->document = std::make_unique<MapDocument>(std::move(map));
             // Its own objects first: the placed ones may be of them.
-            this->loadMapLayer(path);
+            if (endMap) {
+                this->layer.load(std::move(endMapIni), std::move(endMapStrings));
+                this->sideFiles = std::move(endMapSideFiles);
+            } else {
+                this->loadMapLayer(path);
+            }
             this->opening = std::move(opened);
             return true;
         });
@@ -1252,6 +1282,9 @@ namespace end_editor {
             if (isInside(target, folder)) {
                 return "error: not saved, " + target.string() + " is inside the game folder";
             }
+        }
+        if (mapFileFormatOf(target) == MapFileFormat::end) {
+            return this->writeEndMapFile(target);
         }
         const auto bytes = this->document->save();
         std::error_code error;
