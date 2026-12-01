@@ -6,6 +6,8 @@
 
 #include "test_w3d_writer.h"
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
