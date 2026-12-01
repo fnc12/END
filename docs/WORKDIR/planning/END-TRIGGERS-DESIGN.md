@@ -96,9 +96,8 @@ World Editor does not do (event responses used without their event, 5.4).
   **descriptions**, compiler, VM). The editor core builds from `Editor/` with
   `END_EDITOR_REPOSITORY_DIR` (`Editor/core/CMakeLists.txt:191`) already pointing at the
   repository root, so it can add them by path. The engine is already C++20
-  (`cmake/config-build.cmake:92`); EndMap brings SQLite into the game the way the editor core
-  does (the system library on Apple platforms, the amalgamation elsewhere,
-  `Editor/core/CMakeLists.txt:28–31`) and sqlite_orm (header only).
+  (`cmake/config-build.cmake:92`); EndMap brings sqlite_orm (header only) and SQLite into the
+  game (4.1).
 - The engine side adds the **implementations** of the functions (they touch `Object`,
   `Player`, `AutoDepositUpdate`...), indexed by the same function IDs. A unit test fails when a
   description has no implementation or the reverse.
@@ -106,6 +105,41 @@ World Editor does not do (event responses used without their event, 5.4).
   the boundary) → check (names, types, event responses) → compile (AST → `Program`) → link
   (names → engine handles for this game: players by start position, object templates, areas,
   map strings, predefined variables) → run (`Process` each frame).
+
+### 4.1 One pinned SQLite everywhere
+
+**(owner, 01/12)** Never the system SQLite, on no platform (Apple included): every build of the
+game and of the editor bundles **one fixed SQLite release**, the amalgamation at a pinned
+version (the latest release when it is pinned), whatever the OS has, so the project behaves the
+same everywhere.
+
+How SQLite comes in today (checked):
+- The editor core (`Editor/core/CMakeLists.txt:28–43`) links the **system** library on Apple
+  platforms (`find_package(SQLite3)`) and elsewhere fetches the amalgamation with
+  `FetchContent_Declare(sqlite_amalgamation URL https://www.sqlite.org/2024/sqlite-amalgamation-3460100.zip URL_HASH SHA256=...)`
+  (3.46.1, from 2024) and builds it as the static library `end_editor_sqlite3`.
+- The macOS client reads the store through the system library too (`Editor/macos/build.sh:22`,
+  `-lsqlite3`; `import SQLite3` in `Main.swift`, `Play.swift`, `MapObjects.swift`,
+  `Scripts.swift`). The WPF client uses `Microsoft.Data.Sqlite` 10.0.15
+  (`Editor/windows/EndEditor/EndEditor.csproj:25`), which brings its own native SQLite build
+  (SQLitePCLRaw). So today three different SQLite builds touch the editor's store.
+- The game has no SQLite yet.
+
+Plan:
+- One CMake file, `cmake/sqlite.cmake` (proposed), declares the amalgamation once:
+  `FetchContent_Declare` with the release URL and its `URL_HASH SHA256`, built as one static
+  library with fixed compile options (`SQLITE_DQS=0`, `SQLITE_DEFAULT_PAGE_SIZE=4096`,
+  `SQLITE_OMIT_LOAD_EXTENSION`, `SQLITE_DEFAULT_FOREIGN_KEYS=1`, threadsafe as the users need).
+  The editor core includes it instead of its own block (the Apple branch goes), and the game's
+  EndMap library links the same target. Updating SQLite = changing the URL and hash in that one
+  file, on purpose, tested like any dependency update.
+- The macOS client links the core's static SQLite and its `sqlite3.h` (through the bridge
+  header) instead of `-lsqlite3`; the WPF client keeps `Microsoft.Data.Sqlite` only as the ADO
+  layer (`Microsoft.Data.Sqlite.Core` with a SQLitePCLRaw provider bound to a native library
+  built from the same pinned amalgamation, shipped next to the core DLL), or reads the store
+  through the core's C ABI. Either way one SQLite build per release.
+- A start-up check in debug and CI builds compares `sqlite3_libversion_number()` with the
+  pinned number, in the game, the core and both clients.
 
 ## 5. The model in C++
 
@@ -406,16 +440,24 @@ blobs as they are). Two digests are computed from it in one pass:
   and replay headers carry; the fields keep their width, so the protocol does not change.
 - **`SHA-256`**: the key of the caches (7.6, 9.7) and the program hash in save games.
 
-Why not the raw file bytes:
-- SQLite's bytes depend on the library version (the Apple platforms use the system SQLite, a
-  different version per OS release; elsewhere the amalgamation we bundle), on the page size and
-  on the edit history (page order, free pages). Byte-identical output on every platform would
-  need one pinned SQLite build everywhere and the exact same insert sequence forever, and any
-  SQLite update would change the identity of every map at once (needless transfers, replays
-  that no longer find their map).
+Why not the raw file bytes, now that every build has the same pinned SQLite (4.1)?
+- With one pinned SQLite, the same writer and a canonical write (below), the bytes are in
+  practice the same on every platform. But that is not something SQLite promises, and the
+  bytes still carry more than the content:
+  - the page layout depends on the insert and delete history; a file edited in place differs
+    from one written fresh, and only the canonical write hides that;
+  - the header stores the version number of the SQLite library that last wrote the file
+    (bytes 96–99) and a file change counter (bytes 24–27), so a file opened and written again,
+    or written after the pinned version is updated, has new bytes for the same content.
+- A raw-file hash would therefore be enough only for files that are always written fresh by
+  exactly one pinned SQLite, and **every SQLite update would change the identity of every map**
+  (needless transfers, our own replays no longer finding their map by CRC). Converted EA maps
+  are rebuilt on every machine, so they would be hit by each update.
 - The content digest is defined by our format spec, so it is the same for the same content on
-  every platform and every SQLite version. It still covers everything in the file (every table
-  is in it), so the stale side-file gap is closed.
+  every platform, independent of the SQLite version and of how the file was written, and it
+  still covers everything in the file (every table is in it): the stale side-file gap is
+  closed. **The digest stays**; the pinned SQLite makes the files reproducible as well, which
+  helps diffing and caching but is not what the identity rests on.
 
 The files are still written canonically, as hygiene (small, stable files; byte-identical in
 practice on one platform): `page_size` fixed (4096), `journal_mode=DELETE`, no WAL, rows
@@ -512,7 +554,8 @@ the same pipeline. Retail maps, the official campaigns (`Campaign.ini` and their
 - **Deterministic by construction**: the output content is a function of the source files'
   bytes and the converter version only; no timestamps, no paths, no locale, no unordered
   containers, rows in primary-key order. Its identity is the content digest (7.3), so it is the
-  same on every platform for the same converter version whatever SQLite version is linked. A
+  same on every platform for the same converter version (and would stay so across a SQLite
+  update). A
   Catch2 test converts fixture maps (made by `Editor/core/tests/test_map_writer.h`) on the
   three CI platforms and compares the digests with fixed values.
 - **Different converter versions** put a different version into `map_info`, so their digests
@@ -1085,13 +1128,27 @@ quiet; oil income of every derrick follows it ("fighting makes oil expensive").
    `set DepositAmount[unit_type("TechOilDerrick")] = ...` (8.2); `AutoDepositUpdate` uses it at
    its next payout (`update()`, `AutoDepositUpdate.cpp:148`). No per-player loop: one write sets
    the income of every derrick.
-5. Kharg Island (optional): oil has one price for everyone (8.2), so Kharg cannot raise one
-   player's derrick income. Proposal: whoever owns the object named "KhargTerminal" gets a
-   payment every 5 s (`player.give_money`, like EA's `PLAYER_GIVE_MONEY`,
-   `ScriptActions::doGiveMoney`, `ScriptActions.cpp:4083`), and losing the terminal raises
-   tension (+50, as a structure loss); a capture moves the payment (remaining question 1).
+5. Kharg Island: **(owner, 01/12)** the island exists, with **no special rules** for now (an
+   earlier draft's 150 % income bonus was ours, not the owner's, and is dropped). The
+   asymmetry wanted ("whoever holds Kharg has the advantage, the other side is motivated to take
+   it back fast") is to be found by playtesting; the area "Kharg" is used only by the tension
+   rule of item 2.
 6. The income is shown on screen ("Oil $<income>", the existing income display) and a message
    is shown when the level reaches 8 ("Crisis in the strait"); both texts are map strings.
+
+**Ideas to try in playtests (the owner's; not decisions):**
+- (a) six oil derricks on the island;
+- (b) three derricks plus a capturable tech building that keeps spawning defenders, like Zero
+  Hour's `TechReinforcementPad`, so a single infantryman cannot take the island even when its
+  owner is careless;
+- (c) a big "mega" derrick type that pays twice as much and has a bigger capture bonus. It fits
+  the one-price rule: it is its own object type (a map copy of `TechOilDerrick` in the map's INI
+  layer, with its own `DepositAmount` and `InitialCaptureBonus`, the field behind
+  `AutoDepositUpdate::awardInitialCaptureBonus`, `AutoDepositUpdate.cpp:122`), so it has its own
+  `DepositAmount` entry, and the income trigger writes `2 * (100 + 20 * TensionLevel)` to it.
+
+None of them needs a trigger function beyond the set below: (a) and (b) are map objects, (c) is
+map INI data plus one more `set` line.
 
 **Minimal set derived from it.**
 
@@ -1100,15 +1157,12 @@ quiet; oil income of every derrick follows it ("fighting makes oil expensive").
 | Event | `map.init()` | once, frame 0 | first pass |
 | Event | `time.every(seconds)` | periodic | frame counter in the process |
 | Event | `unit.dies()` | any object dies; provides `event.unit`, `event.killer` | `Object::onDie` (`GeneralsMD/Code/GameEngine/Source/GameLogic/Object/Object.cpp:4726`) queues it |
-| Event (optional) | `unit.owner_changes()` | capture; provides `event.unit`, `event.player` | `Object::onCapture` (`Object.cpp:4671`) |
 | Condition | (expressions) | comparisons, `and`, `or`, `not` | VM |
 | Predefined variable | `DepositAmount[unitType]` | the live deposit amount, one per type for everyone (8.2–8.4) | the live deposit table read by `AutoDepositUpdate::getIncome` |
 | Call | `area("Name")` → area | a polygon trigger by name, linked at load | `PolygonTrigger::pointInTrigger` (`PolygonTrigger.h:141`, integer coordinates) |
 | Call | `area.contains(area, unit)` → boolean | the unit's position is inside | same |
 | Call | `unit.is_structure(unit)` → boolean | KindOf STRUCTURE | `Object::isKindOf` |
-| Call | `unit_named("Name")` → unit | a map object by its script name | the script engine's named objects |
-| Call | `unit.owner(unit)` → player | the controlling player | `Object::getControllingPlayer` |
-| Call | `event.unit()`, `event.killer()`, `event.player()` | event responses | the event being handled |
+| Call | `event.unit()`, `event.killer()` | event responses | the event being handled |
 | Call | `start_player(N)`, `player(N)` → player | 1-based; constant when N is | link table (7.4) |
 | Call | `unit_type("Name")` → unit type | an object template; `""` = every type with an AutoDepositUpdate (only where the parameter allows it) | link table |
 | Call | `min(a, b)`, `max(a, b)`, `clamp(x, lo, hi)` | integers | VM |
@@ -1116,7 +1170,6 @@ quiet; oil income of every derrick follows it ("fighting makes oil expensive").
 | Action | `set Var = expr` | user and predefined variables | VM |
 | Action | `if / else` | blocks of actions | VM jumps |
 | Action | `oil.set_income(unitType, amount)` | writes `DepositAmount` of the type (or every type), as `OIL_DERRICK_SET_INCOME` | the live deposit table |
-| Action (optional) | `player.give_money(player, amount)` | as `PLAYER_GIVE_MONEY` (Kharg) | `ScriptActions::doGiveMoney` |
 | Action | `oil.show_income(unitType, text)`, `oil.hide_income(unitType)` | as `OIL_DERRICK_INCOME_DISPLAY` / `_HIDE` | `ScriptActions.cpp:4162`, `:4174` |
 | Action | `message.all(text)` | a message line for every player | `TheInGameUI` (display only) |
 | Action | `trigger.enable(trigger, on)` | turn a trigger on/off | process |
@@ -1147,15 +1200,18 @@ and there is no per-player income.
 | 13 | EA maps (01/12) | converted at game start into an `.endmap` in memory and loaded through the same pipeline; the identity covers the side files (stale `map.ini` gap closed); the conversion is deterministic on every platform for one converter version (identity = canonical content digest); a different converter version means a CRC mismatch and a transfer; converted maps cached by source hashes and converter version; retail replays still resolve their map through the kept legacy `.map` CRC | 7.3–7.8 |
 | 14 | Names (01/12) | `.endmap`, `.endcampaign` | 7.2, 7.9 |
 | 15 | Classic Generals (01/12) | Generals data on the Zero Hour engine with a small compatibility layer, a "Classic Generals" option at game start; later, not now | 11.3, 15 |
+| 16 | SQLite (01/12) | never the system SQLite; every build of the game and the editor bundles one pinned SQLite release (amalgamation); the identity stays the content digest | 4.1, 7.3 |
+| 17 | Kharg (01/12) | the island exists with no special rules; the 150 % bonus is dropped; the asymmetry comes from playtests (ideas listed, not decided) | 13 |
 
 ### 14.2 Remaining questions
 
-1. Kharg Island (13, item 5): with one oil price for everyone, should the Kharg terminal's owner get a periodic payment instead (proposed), or should Kharg act on the shared price (e.g. holding it lowers or raises tension)?
+None at the moment. The Hormuz numbers and the Kharg asymmetry are left to playtesting (13).
 
 ## 15. Phased plan
 
 | Phase | Content | Verified by |
 |---|---|---|
+| 0. Pinned SQLite | `cmake/sqlite.cmake` with the pinned amalgamation; the editor core, the macOS client (instead of `-lsqlite3`) and the WPF client (instead of the SQLite build inside `Microsoft.Data.Sqlite`) on it (4.1) | the editor's core tests and UI checks on macOS and Windows; the version check reports the pinned number in the core and both clients |
 | 1. Trigger model | EndTriggers library: AST, text form (parse + canonical print), checker (types, event responses, constant folding with the overflow rules), function table descriptions (the Hormuz set as data, per game), predefined variable descriptions, format version 1 | Catch2 tests in the editor core's suite (`ctest`), run by `unit-tests.yml` on Linux, macOS, Windows: round trips text→tree→text and tree→text→tree on fixtures and on generated random trees; every checker error, constant overflow and division by zero included; refused future syntax (`for each`, user arrays); the Hormuz draft as a fixture. `Editor/format.sh --check`. |
 | 2. END map format | EndMap library: schema (sqlite_orm), canonical content digest (7.3), canonical write (`VACUUM INTO`), hardened read-only open from memory with schema check, the EA map converter (7.6) and its cache; editor: Save as END map, open `.endmap`, the EA round trip unchanged; engine: every map through `TheEndMap` (an EA map converted at game start), INI layer and strings from the file (INI and GameText loads from memory), chunks through `CachedFileInputStream`, map list with END and legacy identities (7.5), transfer of one file (7.7), the replay map fallback on both identities, save game self-contained (7.8) | library tests: write → read → same content, the digest equal for the same content written twice and by different SQLite builds, malformed and hostile files refused (bad header, wrong version, extra tables, oversized rows); converter digests of fixture maps equal on Linux, macOS and Windows; `--roundtrip-maps` still 150/150 byte for byte; every game map started headless through the converter gives the **same logic CRCs** as before the change over the first frames; **Cross-platform Replay Tests unchanged** (same CRC sequences, no re-base; the vanilla replay still logs "resolved via CRC fallback" through the legacy identity); a LAN game: a client without the map gets one file, a client with a stale `map.ini` is offered the transfer, the game stays in sync; save and load mid-game. |
 | 3. Editor UI | store tables, commands, undo through `LayerFiles`, purple (12.1), save/load of triggers in the map file, the Triggers tab (both clients), Legacy scripts tab, agent endpoints, test-play errors from `play.log` | core tests (each command, refusals, one undo step per edit, saved→undone→saved byte for byte, purple on/off for predefined initials); `--ui-check-triggers` on macOS (gui-sandbox VM) and Windows (VM): create a trigger, nested argument, drag a line, text view apply, undo/redo, save, reopen; the agent server driven with curl; `Editor/README.md` Test coverage table updated. |
