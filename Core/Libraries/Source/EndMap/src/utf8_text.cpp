@@ -49,6 +49,66 @@ namespace end_map {
         return true;
     }
 
+    std::u32string decodeUtf8(std::string_view bytes) {
+        constexpr char32_t replacementCharacter = 0xFFFD;
+        std::u32string characters;
+        characters.reserve(bytes.size());
+        std::size_t offset = 0;
+        while (offset < bytes.size()) {
+            const auto first = std::uint8_t(bytes.at(offset));
+            if (first < 0x80) {
+                characters.push_back(first);
+                ++offset;
+                continue;
+            }
+            // The well formed sequences (the Unicode standard, table 3-7): how many continuation
+            // bytes follow the lead byte, and the range of the first of them.
+            std::size_t continuationCount = 0;
+            std::uint8_t firstMinimum = 0x80;
+            std::uint8_t firstMaximum = 0xBF;
+            if (first >= 0xC2 && first <= 0xDF) {
+                continuationCount = 1;
+            } else if (first >= 0xE0 && first <= 0xEF) {
+                continuationCount = 2;
+                if (first == 0xE0) {
+                    firstMinimum = 0xA0;
+                } else if (first == 0xED) {
+                    firstMaximum = 0x9F;
+                }
+            } else if (first >= 0xF0 && first <= 0xF4) {
+                continuationCount = 3;
+                if (first == 0xF0) {
+                    firstMinimum = 0x90;
+                } else if (first == 0xF4) {
+                    firstMaximum = 0x8F;
+                }
+            } else {
+                characters.push_back(replacementCharacter);
+                ++offset;
+                continue;
+            }
+            char32_t codePoint = first & (0x3F >> continuationCount);
+            std::size_t length = 1;
+            while (length <= continuationCount && offset + length < bytes.size()) {
+                const auto next = std::uint8_t(bytes.at(offset + length));
+                const auto minimum = length == 1 ? firstMinimum : std::uint8_t(0x80);
+                const auto maximum = length == 1 ? firstMaximum : std::uint8_t(0xBF);
+                if (next < minimum || next > maximum) {
+                    break;
+                }
+                codePoint = (codePoint << 6) | (next & 0x3F);
+                ++length;
+            }
+            if (length <= continuationCount) {
+                characters.push_back(replacementCharacter);
+            } else {
+                characters.push_back(codePoint);
+            }
+            offset += length;
+        }
+        return characters;
+    }
+
     void appendUtf8CodePoint(std::string& text, char32_t codePoint) {
         if (codePoint < 0x80) {
             text.push_back(char(codePoint));

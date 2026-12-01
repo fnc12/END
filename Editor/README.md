@@ -659,8 +659,9 @@ shows both files as they will be written, the problems below each object and the
   reading map.ini there), blocks without End, modules outside AddModule/ReplaceModule, ObjectReskin
   of an object that is not defined before it, a reskin after an override of its original, missing
   weapons, command sets and buttons, buttons that build an object not defined before them, slots
-  15–18 (the control bar shows 14), FIRE_WEAPON buttons whose slot has no weapon, non-Latin map.str
-  text (the game reads map.str as Latin-1).
+  15–18 (the control bar shows 14), FIRE_WEAPON buttons whose slot has no weapon, non-Latin text in
+  a map.str without the UTF-8 byte order mark (the game reads such a file as Latin-1; a map.str that
+  is all ASCII gets the mark when the editor puts other letters into it, and is then UTF-8).
 - **Commands** (`mapobj.*`, parsed once into `commands::LayerEdit`, a variant of one struct each):
   `mapobj.copy\t<original>\t<new name>`, `mapobj.override\t<name>`, `mapobj.delete\t<name>`,
   `mapobj.revert\t<name>`, `mapobj.set\t<name>\t<display_name|scale|build_cost|build_time|max_health|

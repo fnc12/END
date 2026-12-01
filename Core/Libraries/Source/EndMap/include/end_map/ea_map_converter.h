@@ -19,7 +19,8 @@ namespace end_map {
       public:
         // Goes up whenever the output for the same sources changes: a different version gives a
         // different identity, and the game then transfers the host's converted map (7.6).
-        static constexpr std::int64_t version = 1;
+        // 1: phase 2a. 2: a map.str with the UTF-8 byte order mark is read as UTF-8 (7.13).
+        static constexpr std::int64_t version = 2;
 
         MapContent convert(const EaMapSources& eaMapSources) const;
     };

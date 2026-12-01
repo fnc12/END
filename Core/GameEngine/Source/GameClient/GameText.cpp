@@ -600,10 +600,10 @@ void GameTextManager::stripSpaces ( WideChar *string )
 
 void GameTextManager::removeLeadingAndTrailing ( Char *buffer )
 {
-	Char *first, *ptr;
+	// GeneralsX @refactor fnc12 01/12/2026 One declaration per statement.
+	Char *first = buffer;
+	Char *ptr = buffer;
 	Char ch;
-
-	ptr = first = buffer;
 
 	while ( (ch = *first) != 0 && iswspace ( ch ))
 	{
@@ -1326,14 +1326,24 @@ void GameTextManager::buildMapStringLookUp()
 
 //============================================================================
 // GameTextManager::initMapStrings
-// GeneralsX @feature fnc12 01/12/2026 The rows are what parseMapStringFile made of each entry, its
-// bytes as characters U+0000..U+00FF in UTF-8 (end_map::MapStringFile): turned back into the label's
-// bytes and the text's characters, the language filter applied as parseMapStringFile does. The table
-// has 500 empty entries more than strings, as initMapStringFile makes it (getStringCount).
+// GeneralsX @feature fnc12 01/12/2026 The rows are what parseMapStringFile made of each entry, as
+// UTF-8 text (end_map::MapStringFile; a legacy map.str gives characters U+0000..U+00FF, one per
+// byte): the language filter applied as parseMapStringFile does. The table has 500 empty entries
+// more than strings, as initMapStringFile makes it (getStringCount).
+// GeneralsX @feature fnc12 01/12/2026 Real UTF-8 (END-TRIGGERS-DESIGN.md 7.13). A label is matched
+// against the byte strings of the map's chunks (scripts, names), which the engine and the END Editor
+// read as Latin-1: its characters go back to those bytes, and a character no byte holds becomes '?'.
+// A text is shown: every character of the Basic Multilingual Plane as it is; one above U+FFFF
+// becomes U+FFFD, because the font code (FontCharsClass::Get_Char_Data) takes 16-bit characters on
+// every platform (WideChar is 16 bits on Windows, 32 elsewhere), so all platforms show the same.
 //============================================================================
 
 void GameTextManager::initMapStrings( const std::vector<end_map::MapStringRow>& mapStringRows )
 {
+	constexpr char32_t largestLabelCharacter = 0xFF;
+	constexpr char32_t largestTextCharacter = 0xFFFF;
+	constexpr char32_t replacementCharacter = 0xFFFD;
+
 	m_mapTextCount = Int(mapStringRows.size()) + 500;
 	m_mapStringInfo.assign(m_mapTextCount, StringInfo());
 
@@ -1343,7 +1353,11 @@ void GameTextManager::initMapStrings( const std::vector<end_map::MapStringRow>& 
 		AsciiString label;
 		for (std::size_t offset = 0; offset < mapStringRow.label.size();)
 		{
-			label.concat(Char(end_map::nextUtf8CodePoint(mapStringRow.label, offset)));
+			const char32_t character = end_map::nextUtf8CodePoint(mapStringRow.label, offset);
+			if (character <= largestLabelCharacter)
+				label.concat(Char(character));
+			else
+				label.concat('?');
 		}
 		const Int length = label.getLength();
 		if ( length > m_maxLabelLen )
@@ -1354,7 +1368,11 @@ void GameTextManager::initMapStrings( const std::vector<end_map::MapStringRow>& 
 		UnicodeString text;
 		for (std::size_t offset = 0; offset < mapStringRow.text.size();)
 		{
-			text.concat(WideChar(end_map::nextUtf8CodePoint(mapStringRow.text, offset)));
+			const char32_t character = end_map::nextUtf8CodePoint(mapStringRow.text, offset);
+			if (character <= largestTextCharacter)
+				text.concat(WideChar(character));
+			else
+				text.concat(WideChar(replacementCharacter));
 		}
 		if (TheLanguageFilter)
 			TheLanguageFilter->filterLine(text);

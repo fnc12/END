@@ -71,7 +71,57 @@ TEST_CASE("map.str: render() is read back as the same rows") {
     CHECK(rows.at(5).label == "END");
     CHECK(rows.at(6).label == "\"quoted");
     CHECK(mapStringFile.parse(mapStringFile.render(rows)) == rows);
-    // Characters one byte cannot hold become '?'.
-    CHECK(mapStringFile.parse(mapStringFile.render(Rows{{0, "MAP:Euro", "5 \xE2\x82\xAC"}})) ==
-          Rows{{0, "MAP:Euro", "5 ?"}});
+    // Every character fits one byte: a legacy file, no byte order mark.
+    CHECK(mapStringFile.render(Rows{{0,
+                                     "MAP:\xC3\xA9",
+                                     "Stra\xC3\x9F"
+                                     "e"}}) == "MAP:\xE9\n\"Stra\xDF"
+                                               "e\"\nEND\n\n");
+    // One that does not (a euro sign, Cyrillic, U+00FF which the engine reads as the end of the
+    // file): UTF-8 with the byte order mark, read back as the same rows.
+    const Rows unicodeRows{
+        {0, "MAP:Euro", "5 \xE2\x82\xAC"},
+        {1, "MAP:\xD0\x98\xD0\xBC\xD1\x8F", "\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82 \"x\""},
+        {2, "MAP:Y", "\xC3\xBF"}};
+    const auto unicodeFile = mapStringFile.render(unicodeRows);
+    CHECK(unicodeFile.substr(0, 3) == "\xEF\xBB\xBF");
+    CHECK(mapStringFile.parse(unicodeFile) == unicodeRows);
+}
+
+TEST_CASE("map.str: the UTF-8 byte order mark makes the file UTF-8") {
+    // Without it the same bytes are legacy, one character each (what the engine always showed).
+    const std::string entry = "MAP:Name\n\"\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82 \xE2\x82\xAC\"\nEND\n";
+    CHECK(mapStringFile.parse("\xEF\xBB\xBF" + entry) ==
+          Rows{{0, "MAP:Name", "\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82 \xE2\x82\xAC"}});
+    CHECK(mapStringFile.parse(entry) ==
+          Rows{{0,
+                "MAP:Name",
+                "\xC3\x90\xC2\x9F\xC3\x91\xC2\x80\xC3\x90\xC2\xB8\xC3\x90\xC2\xB2\xC3\x90\xC2\xB5\xC3\x91\xC2\x82 "
+                "\xC3\xA2\xC2\x82\xC2\xAC"}});
+    // The mark is dropped, so the first label is the label (in a legacy file it would be part of it).
+    CHECK(mapStringFile.parse("\xEF\xBB\xBF"
+                              "MAP:First\n\"a\"\nEND\n") == Rows{{0, "MAP:First", "a"}});
+    // Escapes, spaces and line ends as in a legacy file; an escaped UTF-8 letter stays whole.
+    CHECK(mapStringFile.parse("\xEF\xBB\xBF"
+                              "MAP:E\r\n\"  \\\xD0\x96 \\n  \xD0\xB6  \"\r\nEND\r\n") ==
+          Rows{{0, "MAP:E", "\xD0\x96\n\xD0\xB6"}});
+    // What is not well formed becomes U+FFFD, one for each maximal ill-formed part: a lone
+    // continuation byte, a cut sequence, an overlong form, a surrogate, a Latin-1 byte.
+    CHECK(mapStringFile.parse("\xEF\xBB\xBF"
+                              "MAP:Bad\n\"a\x80"
+                              "b\xE2\x82"
+                              "c\xC0\xAF"
+                              "d\xED\xA0\x80"
+                              "e\xE9"
+                              "f\"\nEND\n") == Rows{{0,
+                                                     "MAP:Bad",
+                                                     "a\xEF\xBF\xBD"
+                                                     "b\xEF\xBF\xBD"
+                                                     "c\xEF\xBF\xBD\xEF\xBF\xBD"
+                                                     "d\xEF\xBF\xBD\xEF\xBF\xBD\xEF\xBF\xBD"
+                                                     "e\xEF\xBF\xBD"
+                                                     "f"}});
+    // A character above U+FFFF is kept in the rows (the engine shows U+FFFD for it).
+    CHECK(mapStringFile.parse("\xEF\xBB\xBF"
+                              "MAP:Emoji\n\"\xF0\x9F\x98\x80\"\nEND\n") == Rows{{0, "MAP:Emoji", "\xF0\x9F\x98\x80"}});
 }

@@ -1,8 +1,10 @@
 #include "end_map/map_string_file.h"
 
-#include "map_string_reader.h"
 #include "end_map/utf8_text.h"
+#include "map_string_encoding.h"
+#include "map_string_reader.h"
 
+#include <algorithm>
 #include <cstdint>
 
 namespace end_map {
@@ -94,9 +96,10 @@ namespace end_map {
             return raw;
         }
 
-        // translateCopy: the escapes read, each byte one character; it stops at a zero byte.
-        std::u32string translateCopy(std::string_view raw) {
-            std::u32string text;
+        // translateCopy: the escapes read, byte by byte (an escaped byte stands for itself, so a
+        // UTF-8 sequence after a backslash stays whole); it stops at a zero byte.
+        std::string translateCopy(std::string_view raw) {
+            std::string text;
             text.reserve(raw.size());
             bool slash = false;
             for (const char character: raw) {
@@ -106,14 +109,14 @@ namespace end_map {
                 if (slash) {
                     slash = false;
                     if (character == 't') {
-                        text.push_back(U'\t');
+                        text.push_back('\t');
                     } else if (character == 'n') {
-                        text.push_back(U'\n');
+                        text.push_back('\n');
                     } else {
-                        text.push_back(char32_t(std::uint8_t(character)));
+                        text.push_back(character);
                     }
                 } else if (character != '\\') {
-                    text.push_back(char32_t(std::uint8_t(character)));
+                    text.push_back(character);
                 } else {
                     slash = true;
                 }
@@ -150,13 +153,20 @@ namespace end_map {
             return stripped;
         }
 
-        std::string latin1ToUtf8(std::string_view bytes) {
-            std::string text;
-            text.reserve(bytes.size());
-            for (const char character: bytes) {
-                appendUtf8CodePoint(text, char32_t(std::uint8_t(character)));
+        constexpr std::string_view byteOrderMark = "\xEF\xBB\xBF";
+
+        // The characters of a file's bytes: legacy, one byte one character U+0000..U+00FF; UTF-8
+        // decoded, U+FFFD for what is not well formed.
+        std::u32string decodeCharacters(std::string_view bytes, MapStringEncoding mapStringEncoding) {
+            if (mapStringEncoding == MapStringEncoding::utf8) {
+                return decodeUtf8(bytes);
             }
-            return text;
+            std::u32string characters;
+            characters.reserve(bytes.size());
+            for (const char character: bytes) {
+                characters.push_back(char32_t(std::uint8_t(character)));
+            }
+            return characters;
         }
 
         std::string toUtf8(const std::u32string& characters) {
@@ -185,10 +195,46 @@ namespace end_map {
             }
             return bytes;
         }
+
+        // Whether one byte of a legacy file holds every character of the text (0xFF cannot: the
+        // engine reads it as the end of the file).
+        bool fitsLegacy(std::string_view text) {
+            if (!isValidUtf8WithoutZero(text)) {
+                return true;  // rendered as ASCII and '?' either way
+            }
+            std::size_t offset = 0;
+            while (offset < text.size()) {
+                if (nextUtf8CodePoint(text, offset) > 0xFE) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // A text of the rows as the bytes of a file of that encoding.
+        std::string encodeText(std::string_view text, MapStringEncoding mapStringEncoding) {
+            if (mapStringEncoding == MapStringEncoding::legacy) {
+                return utf8ToLatin1(text);
+            }
+            if (isValidUtf8WithoutZero(text)) {
+                return std::string(text);
+            }
+            std::string bytes;
+            bytes.reserve(text.size());
+            for (const char character: text) {
+                bytes.push_back(std::uint8_t(character) < 0x80 && character != '\0' ? character : '?');
+            }
+            return bytes;
+        }
     }
 
     std::vector<MapStringRow> MapStringFile::parse(std::string_view bytes) const {
         std::vector<MapStringRow> mapStringRows;
+        auto mapStringEncoding = MapStringEncoding::legacy;
+        if (bytes.substr(0, byteOrderMark.size()) == byteOrderMark) {
+            mapStringEncoding = MapStringEncoding::utf8;
+            bytes.remove_prefix(byteOrderMark.size());
+        }
         MapStringReader mapStringReader(bytes);
         while (true) {
             const auto labelLine = mapStringReader.readLine(maximumTextLength);
@@ -201,7 +247,7 @@ namespace end_map {
             }
             MapStringRow mapStringRow;
             mapStringRow.position = std::int64_t(mapStringRows.size());
-            mapStringRow.label = latin1ToUtf8(label);
+            mapStringRow.label = toUtf8(decodeCharacters(label, mapStringEncoding));
             bool readString = false;
             bool fileEnded = false;
             while (true) {
@@ -216,7 +262,8 @@ namespace end_map {
                     rest.push_back('\n');
                     const auto raw = readToEndOfQuote(rest, mapStringReader);
                     if (!readString) {
-                        mapStringRow.text = toUtf8(stripSpaces(translateCopy(raw)));
+                        mapStringRow.text =
+                            toUtf8(stripSpaces(decodeCharacters(translateCopy(raw), mapStringEncoding)));
                         readString = true;
                     }
                 } else if (equalsEnd(trimmed)) {
@@ -232,11 +279,19 @@ namespace end_map {
     }
 
     std::string MapStringFile::render(const std::vector<MapStringRow>& mapStringRows) const {
+        const bool legacy =
+            std::all_of(mapStringRows.begin(), mapStringRows.end(), [](const MapStringRow& mapStringRow) {
+                return fitsLegacy(mapStringRow.label) && fitsLegacy(mapStringRow.text);
+            });
+        const auto mapStringEncoding = legacy ? MapStringEncoding::legacy : MapStringEncoding::utf8;
         std::string bytes;
+        if (mapStringEncoding == MapStringEncoding::utf8) {
+            bytes += byteOrderMark;
+        }
         for (const auto& mapStringRow: mapStringRows) {
-            bytes += utf8ToLatin1(mapStringRow.label);
+            bytes += encodeText(mapStringRow.label, mapStringEncoding);
             bytes += "\n\"";
-            for (const char character: utf8ToLatin1(mapStringRow.text)) {
+            for (const char character: encodeText(mapStringRow.text, mapStringEncoding)) {
                 if (character == '\\' || character == '"') {
                     bytes.push_back('\\');
                     bytes.push_back(character);

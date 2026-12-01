@@ -552,7 +552,7 @@ namespace end_editor {
                             [](char c) {
                                 return static_cast<unsigned char>(c) >= 0x80;
                             }) &&
-                this->files.strings.find(info.displayName)) {
+                !this->files.strings.isUtf8() && this->files.strings.find(info.displayName)) {
                 note(name,
                      NoteLevel::warning,
                      name + ": the game shows map.str text as Latin-1; other letters come out wrong");

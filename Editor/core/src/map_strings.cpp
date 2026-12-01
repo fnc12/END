@@ -7,6 +7,14 @@
 namespace end_editor {
 
     namespace {
+        constexpr std::string_view byteOrderMark = "\xEF\xBB\xBF";
+
+        bool isAscii(std::string_view text) {
+            return std::all_of(text.begin(), text.end(), [](char c) {
+                return static_cast<unsigned char>(c) < 0x80;
+            });
+        }
+
         // The string between the first quote and the next one that is not escaped; the line ends
         // inside it become spaces (readToEndOfQuote), the escapes are read (translateCopy).
         std::string readQuoted(std::string_view raw) {
@@ -59,6 +67,11 @@ namespace end_editor {
             strings.lineEnd = "\r\n";
         }
         std::size_t position = 0;
+        if (text.substr(0, byteOrderMark.size()) == byteOrderMark) {
+            strings.utf8 = true;
+            strings.parts.push_back(Part{std::string(), std::string(), std::string(byteOrderMark)});
+            position = byteOrderMark.size();
+        }
         Part* entry = nullptr;  // the entry being read (its END not seen yet)
         bool inQuote = false;
         while (position < text.size()) {
@@ -142,7 +155,21 @@ namespace end_editor {
         return nullptr;
     }
 
+    bool MapStrings::isUtf8() const {
+        return this->utf8;
+    }
+
     void MapStrings::set(std::string_view label, std::string_view text) {
+        // The editor's text is UTF-8. A file that is all ASCII so far becomes a UTF-8 file (the byte
+        // order mark in front) when it gets other letters, so the game shows them as they are; a
+        // file with Latin-1 bytes in it stays as it is (the layer's check warns).
+        if (!this->utf8 && (!isAscii(label) || !isAscii(text)) &&
+            std::all_of(this->parts.begin(), this->parts.end(), [](const Part& part) {
+                return isAscii(part.raw);
+            })) {
+            this->utf8 = true;
+            this->parts.insert(this->parts.begin(), Part{std::string(), std::string(), std::string(byteOrderMark)});
+        }
         auto raw = std::string(label) + this->lineEnd + quote(text) + this->lineEnd + "END" + this->lineEnd;
         for (auto& part: this->parts) {
             if (!part.label.empty() && ini::equalsNoCase(part.label, label)) {

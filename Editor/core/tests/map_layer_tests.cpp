@@ -279,6 +279,28 @@ TEST_CASE("map.str renders back byte for byte") {
     CHECK(MapStrings::parse(strings.render()).render() == strings.render());
 }
 
+TEST_CASE("map.str: the UTF-8 byte order mark is kept, and an ASCII file gets it for other letters") {
+    const std::string marked = "\xEF\xBB\xBFMAP:Hero\n\"\xD0\x93\xD0\xB5\xD1\x80\xD0\xBE\xD0\xB9\"\nEND\n";
+    auto strings = MapStrings::parse(marked);
+    CHECK(strings.isUtf8());
+    CHECK(strings.render() == marked);
+    REQUIRE(strings.find("MAP:Hero"));  // the mark is not part of the first label
+    CHECK(*strings.find("MAP:Hero") == "\xD0\x93\xD0\xB5\xD1\x80\xD0\xBE\xD0\xB9");
+
+    auto ascii = MapStrings::parse("MAP:A\n\"a\"\nEND\n");
+    CHECK_FALSE(ascii.isUtf8());
+    ascii.set("MAP:B", "b");
+    CHECK_FALSE(ascii.isUtf8());
+    ascii.set("MAP:C", "\xD0\x96");
+    CHECK(ascii.isUtf8());
+    CHECK(ascii.render() == "\xEF\xBB\xBFMAP:A\n\"a\"\nEND\n\nMAP:B\n\"b\"\nEND\n\nMAP:C\n\"\xD0\x96\"\nEND\n");
+
+    // A file with Latin-1 bytes stays as it is.
+    auto latin1 = MapStrings::parse("MAP:A\n\"\xE9\"\nEND\n");
+    latin1.set("MAP:C", "\xD0\x96");
+    CHECK_FALSE(latin1.isUtf8());
+}
+
 TEST_CASE("Flow: a hero copied for one map, changed, with another unit's ability, built in a barracks") {
     LayerFlow flow("end-editor-layer-flow");
     // No map.ini yet: the game's objects only.

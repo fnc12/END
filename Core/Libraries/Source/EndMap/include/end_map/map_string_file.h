@@ -13,7 +13,10 @@
 // - escapes \\ \' \" \? \t \n, any other escaped character stands for itself;
 // - spaces: none at the start, none before or after a line end or tab, runs of them as one, none at
 //   the end;
-// - each byte is one character U+0000..U+00FF (translateCopy), stored as UTF-8; labels too;
+// - the characters (END-TRIGGERS-DESIGN.md 7.13): a file that starts with the UTF-8 byte order mark
+//   EF BB BF is UTF-8 (the mark is dropped; what is not well formed becomes U+FFFD); any other file
+//   is legacy, each byte one character U+0000..U+00FF, as translateCopy has always made it. Labels
+//   and strings alike; the rows hold real UTF-8 text;
 // - an entry cut off by the end of the file keeps what was read (the engine's lookup table still
 //   holds it); the same label twice gives two rows, like the engine's table.
 // Where the engine's behaviour is undefined or does not end, the parser stops cleanly: a string
@@ -34,7 +37,9 @@ namespace end_map {
         std::vector<MapStringRow> parse(std::string_view bytes) const;
 
         // A map.str that parse() reads back as the same rows (for rows parse() made): each entry as
-        // label, quoted string with escapes, END. A character above U+00FF becomes '?'.
+        // label, quoted string with escapes, END. A legacy file (one byte per character) when every
+        // character is at most U+00FE, so the original engine shows it too; otherwise UTF-8 with the
+        // byte order mark.
         std::string render(const std::vector<MapStringRow>& mapStringRows) const;
     };
 }

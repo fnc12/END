@@ -18,6 +18,10 @@ namespace end_editor {
         std::string render() const;
         bool empty() const;
 
+        // Whether the file starts with the UTF-8 byte order mark, so its strings are UTF-8 to the
+        // game (END-TRIGGERS-DESIGN.md 7.13); without it each byte is one Latin-1 character.
+        bool isUtf8() const;
+
         // The text of a label (compared without case, like the game), or nullptr.
         const std::string* find(std::string_view label) const;
         void set(std::string_view label, std::string_view text);
@@ -45,5 +49,6 @@ namespace end_editor {
         };
         std::vector<Part> parts;
         std::string lineEnd = "\n";
+        bool utf8 = false;  // the file starts with the byte order mark (kept in the first part)
     };
 }

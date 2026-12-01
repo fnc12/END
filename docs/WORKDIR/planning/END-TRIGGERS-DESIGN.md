@@ -835,7 +835,8 @@ ends (whitespace and line ends become spaces, at most 10240 characters, the rest
 line, the speech name, skipped), the escapes of `translateCopy`, `stripSpaces`, a second string of
 an entry dropped, the same label twice kept twice, an entry cut off by the end of the file kept as
 read. Each byte is one character U+0000..U+00FF, as `translateCopy` takes it (labels too), stored
-as UTF-8; 2b turns them back into the engine's strings the same way. Where the engine's behaviour
+as UTF-8; 2b turns them back into the engine's strings the same way. (7.13: a file with the UTF-8
+byte order mark is UTF-8.) Where the engine's behaviour
 is undefined or never ends, the converter stops cleanly: a string still open at the end of the
 file ends there (the engine's `readToEndOfQuote` reads on forever) and a byte 0xFF (EOF to the
 signed `Char`) ends the string at that byte (the engine leaves its buffer unterminated).
@@ -939,6 +940,96 @@ line (file kind, rows, strings, files, END and legacy identities) and `TEST_MAP 
 Desert, Bitter Winter, MD_USA01, MD_GLA01 and MD_GLA03_END (map.ini and a non-empty map.str), on user
 copies and on `.endmap` files made from them, the logic CRC after 900 frames is the same as master's,
 and a map gives the same END identity from the `.big`, from a user folder and as an `.endmap` file.
+
+### 7.13 map.str text as real UTF-8 (01/12/2026)
+
+**(owner)** The `.endmap` stores real UTF-8 text, and moving there should be elegant; the owner
+suggested the byte order mark: a `map.str` that starts with the UTF-8 BOM (EF BB BF) is UTF-8, any
+other one is read the legacy way. Before 7.13 the converter stored each byte as the code point of the
+same value (U+0000..U+00FF), so a UTF-8 file came out as mojibake.
+
+**What the original engine does with bytes >= 0x80 (verified in this tree).**
+- `parseMapStringFile` reads the file in text mode line by line into `Char` buffers (`char`, signed
+  on every target), `readToEndOfQuote` collects the string, `translateCopy`
+  (`Core/GameEngine/Source/GameClient/GameText.cpp`) turns it into `WideChar`s with
+  `*outbuf++ = *inbuf & 0x00FF`. The `& 0xFF` undoes the sign extension of the promoted `char`: byte
+  `0xE9` becomes U+00E9, never 0xFFE9. **Each byte is the Unicode character of the same number:
+  ISO 8859-1 (Latin-1)**, not Windows-1252 and not the system code page: 0x80..0x9F become the C1
+  control characters U+0080..U+009F (no glyph), not "€", "„" or "—".
+- `WideChar` is `wchar_t` (`Dependencies/Precompiled/Precompiled/unichar.h`): 16 bits on Windows,
+  32 on macOS, iOS and Linux. The font code takes 16 bits on every platform:
+  `FontCharsClass::Get_Char_Data` (`Core/Libraries/Source/WWVegas/WW3D2/render2dsentence.cpp`)
+  casts the character to `uint16` first (a GeneralsX fix for the 32-bit `wchar_t`) and draws it
+  through GDI on Windows and FreeType elsewhere, with a fallback font for characters the main one
+  lacks. So any character of the Basic Multilingual Plane can be shown (the game's own strings in
+  `generals.csf` are UTF-16), a character above U+FFFF cannot.
+- So a `map.str` in Latin-1 (German, French, Spanish, ...) showed correctly; one in Windows-1251
+  (Russian) or UTF-8 showed Latin-1 mojibake (UTF-8 "При" as "Ð", a control, "Ñ", a control, "Ð¸"), and
+  there was no way to show Cyrillic or CJK through `map.str` at all.
+- A file with a BOM was already broken: `removeLeadingAndTrailing` trims with `iswspace` of signed
+  bytes, so EF BB BF stays at the front of the first label, that label is never found (its
+  string is lost), and every other string shows UTF-8 as mojibake.
+- `0xFF` reads as EOF (`readChar` returns a signed `Char`), so a Latin-1 "ÿ" ended the string
+  (7.11). Labels are bytes (`AsciiString`) compared without case; they are matched against the
+  byte strings of the map's chunks (scripts, object names), which the engine and the END Editor
+  treat as Latin-1 (`Editor/core/src/map_scripts.h`, `scriptTextToUtf8`).
+
+**What wrote these files.** WorldBuilder never writes `map.str`; it only reads it through the same
+`initMapStringFile` (`GeneralsMD/Code/Tools/WorldBuilder/src/WorldBuilderDoc.cpp`). Map makers
+wrote it in a text editor. Windows Notepad saved "ANSI" (the system code page: 1252 in the West,
+1251 in Russia, ...) by default and wrote a BOM when "UTF-8" was chosen; since Windows 10 1903 it
+saves UTF-8 **without** a BOM by default and offers "UTF-8 with BOM" separately. Notepad++, VS Code and
+others default to UTF-8 without a BOM. The 11 `map.str` files of the retail games (Zero Hour and
+Generals `.big` archives, counted here, nothing copied) are pure ASCII: none has a BOM, a byte
+>= 0x80 or a non-ASCII label.
+
+**Is the BOM rule sound?** Yes:
+- It never changes what a working legacy map shows. A file without a BOM is read exactly as
+  before. A file with a BOM never worked (first string lost, the rest mojibake), so reading it as
+  UTF-8 only repairs it.
+- The BOM is the one encoding signature that is unambiguous: in the legacy reading it would be the
+  three characters "ï»¿" at the start of a label, which nobody writes on purpose. The WHATWG
+  encoding standard (what browsers do) lets a BOM override everything else; Python's `utf-8-sig`,
+  .NET's `StreamReader` and Notepad all strip it and read UTF-8. Unicode calls the UTF-8 BOM
+  "neither required nor recommended", but allowed as a signature, which is this use.
+- It is deterministic and explicit: the result depends on three bytes, not on guessing.
+
+**The alternative considered: "valid UTF-8 means UTF-8".** Many editors (Notepad, Notepad++, VS Code's `files.autoGuessEncoding`, `chardet`) read a BOM-less file as UTF-8 when all of
+it is well formed UTF-8 and it has bytes >= 0x80, because real Latin-1 or Windows-125x text is almost
+never valid UTF-8 ("für" is 66 FC 72; FC cannot start a sequence). It would also catch the files
+modern editors write without a BOM. **Not adopted** (for now): it is a guess, so a legacy file
+that happens to be valid UTF-8 (short strings; Windows-1251 "Р«" is D0 AB, a valid sequence) would
+show differently from the original engine, which the converter promises not to do; and one
+stray byte flips the whole file back. New maps do not need it: the END Editor saves `.endmap`
+(UTF-8 by format) and gives an ASCII `map.str` the BOM when it puts other letters into it (below).
+If BOM-less UTF-8 files turn up in practice, the heuristic can be added later as converter version 3.
+
+**The rule (implemented).**
+- **`.endmap` text is always UTF-8**, well formed, no zero byte (as 7.11 already checked).
+- **The converter** (`MapStringFile::parse`, converter version **2**): a `map.str` that starts with
+  EF BB BF is UTF-8; the BOM is dropped, the bytes are parsed by the same rules as before (lines,
+  quotes, escapes, `END`, the line limits in bytes: UTF-8 is ASCII compatible, so every rule is the
+  same; an escaped multi-byte letter stays whole), then decoded; what is not well formed becomes
+  U+FFFD, one for each maximal ill-formed part (Unicode's recommended practice, as browsers do).
+  Labels and strings alike. Any other file is legacy: each byte one character U+0000..U+00FF,
+  exactly what the original engine displayed (C1 controls included). The version step changes every
+  converted EA map's END identity once (the converter version is in `map_info`); the legacy identity
+  and the logic are unchanged.
+- **`MapStringFile::render`** (the editor opening an `.endmap`, the rows back to a `map.str`): a
+  legacy file when every character is at most U+00FE (the original engine reads it the same), else
+  UTF-8 with the BOM. `parse(render(rows)) == rows` in both cases.
+- **The engine** (`GameTextManager::initMapStrings`): a text is decoded from UTF-8 to the
+  `UnicodeString`; a character above U+FFFF becomes U+FFFD, because the font code takes 16 bits on
+  every platform (a surrogate pair on Windows and a truncated character elsewhere would differ). A
+  label goes back to its Latin-1 bytes (what the chunks' byte strings are matched against); a label
+  character no byte holds becomes '?'. Strings are UI only: no logic CRC changes.
+- **The editor** (`MapStrings`): a BOM is kept byte for byte and is not part of the first label; an
+  ASCII-only `map.str` gets the BOM when the editor sets a string with other letters (so the game
+  shows them), a file with Latin-1 bytes stays as it is and the layer's check still warns about
+  non-Latin text in it.
+- **Left as it was**: the map list's display name of an EA map still comes from
+  `MapCache`'s own `initMapStringFile` (the legacy parser, `MapUtil.cpp`), so a BOM file's name label
+  is not found there (the in-game strings are right); an `.endmap`'s name comes from its rows.
 
 ## 8. Predefined variables
 

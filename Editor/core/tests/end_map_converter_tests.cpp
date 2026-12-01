@@ -107,16 +107,16 @@ TEST_CASE("EA map converter: fixture maps have the same identity on every platfo
     EaMapSources bare;
     bare.map = map;
     checkDigest(eaMapConverter.convert(bare),
-                ExpectedDigest{0x92D7BFD8u, 2471, "35c135d2c9c5bcdf7ae125e6686e4d578dc6df51aefbd8b6e1beb3da7b312099"});
+                ExpectedDigest{0x92DFBFD8u, 2471, "be995a277382a9ea9ae49cde9d9e15549fa08646891e59276e7d36752ba214b5"});
     checkDigest(eaMapConverter.convert(allSources(map)),
-                ExpectedDigest{0xBDC802D4u, 2867, "ba618381d0adf8e2dcafff529f0a491324a47a1dcf4bd106e2b29152316a64b7"});
+                ExpectedDigest{0x3DC802D5u, 2867, "6d6f9be6984a24c34d3ba6a41737ff1d6cf270e8a6b4c5d8318a96bb6c36229b"});
     auto staleIni = allSources(map);
     const std::string otherIni = mapIni + "; edited\r\n";
     staleIni.mapIni = otherIni;
     checkDigest(eaMapConverter.convert(staleIni),
-                ExpectedDigest{0x6447B555u, 2877, "811748139a2e27dd642eb7f37f5763ccde48e5e3ea31e73c6229e3977f13954d"});
+                ExpectedDigest{0x6447B755u, 2877, "7702666a1551fb9e49020596a7b379ec72d642ffc5d99e4843f0dd996b44c8f4"});
     auto generals = allSources(compressed);
     generals.game = Game::generals;
     checkDigest(eaMapConverter.convert(generals),
-                ExpectedDigest{0x4C19F8F1u, 1514, "be012dbeaa6d632cd74acbda16e5964b4c022178ab753ffb14e02df96af1b15d"});
+                ExpectedDigest{0x4C59F8F1u, 1514, "7a23a3ee72e0280c552c969e8fbca4c7b26cd7594faecf48595c98b9cbf06d14"});
 }

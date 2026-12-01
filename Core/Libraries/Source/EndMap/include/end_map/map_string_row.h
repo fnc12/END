@@ -1,8 +1,8 @@
 #pragma once
 
 // map_strings: the map's strings (map.str), one row per entry in file order. The text is what the
-// engine's parseMapStringFile makes of the entry (escapes read, spaces stripped), each source byte
-// one character as translateCopy takes it, encoded as UTF-8 (MapStringFile).
+// engine's parseMapStringFile makes of the entry (escapes read, spaces stripped), as UTF-8 text
+// (MapStringFile: a map.str with the UTF-8 byte order mark is UTF-8, any other one byte per character).
 
 #include <cstdint>
 #include <string>
