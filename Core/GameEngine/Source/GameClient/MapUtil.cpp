@@ -220,7 +220,8 @@ static Bool ParseSizeOnlyInChunk(DataChunkInput &file, DataChunkInfo *info, void
 	return ParseSizeOnly(file, info, userData);
 }
 
-static Bool loadMap( AsciiString filename )
+// GeneralsX @refactor fnc12 01/12/2026 The name by reference.
+static Bool loadMap( const AsciiString &filename )
 {
 	CachedFileInputStream fileStrm;
 
@@ -238,8 +239,10 @@ static Bool loadMap( AsciiString filename )
 	file.registerParser( "HeightMapData", AsciiString::TheEmptyString, ParseSizeOnlyInChunk );
 	file.registerParser( "WorldInfo", AsciiString::TheEmptyString, ParseWorldDictDataChunk );
 	file.registerParser( "ObjectsList", AsciiString::TheEmptyString, ParseObjectsDataChunk );
+	// GeneralsX @bugfix fnc12 01/12/2026 A file that is not a map is refused, not thrown: nothing caught
+	// the throw, so one such file in the user Maps folder stopped the game at start.
 	if (!file.parse(nullptr)) {
-		throw(ERROR_CORRUPT_FILE_FORMAT);
+		return FALSE;
 	}
 
 	m_mapDX = m_width  - 2*m_borderSize;
@@ -653,7 +656,14 @@ Bool MapCache::addMap(
 
 	DEBUG_LOG(("MapCache::addMap(): caching '%s' because '%s' was not found", fname.str(), lowerFname.str()));
 
-	loadMap(fname); // Just load for querying the data, since we aren't playing this map.
+	// GeneralsX @bugfix fnc12 01/12/2026 A map that cannot be read (damaged, or a file of another program
+	// named .map) is left out of the list; its metadata was read from a map that was not there.
+	if (!loadMap(fname)) // Just load for querying the data, since we aren't playing this map.
+	{
+		DEBUG_LOG(("MapCache::addMap(): '%s' is not a map that can be read, left out", fname.str()));
+		resetMap();
+		return FALSE;
+	}
 
 	// The map is now loaded.  Pick out what we need.
 	MapMetaData md;
