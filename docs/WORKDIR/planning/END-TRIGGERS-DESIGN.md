@@ -1,9 +1,9 @@
 # END triggers: design
 
-Status: design, no code yet. First version 30/11/2026 (`72a3b040f`), revised the same day with
-the owner's answers (section 14). Owner decisions are marked **(owner)**; everything else is a
-proposal to confirm. Engine line numbers are from master `ea9535a0f` / `72a3b040f` (the same
-engine code).
+Status: design, no code yet. First version 30/11/2026 (`72a3b040f`), revised with the owner's
+answers of 30/11 and 01/12/2026 (section 14). Owner decisions are marked **(owner)**;
+everything else is a proposal to confirm. Engine line numbers are from master `3960f727c` (the
+engine code is the same as at `ea9535a0f`).
 
 ## 1. Goal and scope
 
@@ -20,8 +20,8 @@ replaces EA's script system for our own maps; it does not remove it.
 | Variables | **(owner)** typed, WC3 style; arrays later; only the types the first map needs at first. Besides the map's own variables there are **predefined variables**: references to live engine values (section 8). |
 | Loops | **(owner)** none inside expressions. Trigger-level loops (WC3 "For each Integer A", "For each player") later; the format and the VM leave room (6.4, 9.6). |
 | Storage | **(owner)** the AST is stored in the map; at map load it is compiled into bytecode for a small register VM like SQLite's VDBE. Bytecode may be cached only under a version hash (VM + function table) and a hash of the trigger data, in the user's cache dir, never shipped with the map. No GC language, no Python, no embedded general-purpose language. |
-| Map file | **(owner)** **one map = one file**: a new single-file END map format (an SQLite database) that holds everything of the map: terrain, objects, the per-map INI layer, strings, triggers. No separate trigger file. EA `.map` maps and campaigns keep playing in a compatibility mode (section 7). |
-| Map identity | **(owner)** the map CRC is the hash of the whole map file, so it covers all of the map's content. |
+| Map file | **(owner)** **one map = one file**: a new single-file END map format (an SQLite database) that holds everything of the map: terrain, objects, the per-map INI layer, strings, triggers. No separate trigger file. **(owner, 01/12)** EA `.map` maps and campaigns keep playing: at game start they are converted into an `.endmap` in memory, so there is one loading path (7.6). Names **(owner)**: `.endmap`, `.endcampaign`. |
+| Map identity | **(owner)** the map's identity covers all of its content, the side files of an EA map included. Proposal adopted: a digest of the canonical content, not of the SQLite bytes (7.3). Retail replays keep finding their maps through the legacy `.map` CRC (7.8). |
 | Determinism | integer and fixed-point arithmetic only, a fixed place in the logic frame, no client-only state (section 9). |
 | Overflow and errors | **(owner)** Swift style: `+ - *` trap on overflow, `&+ &- &*` wrap; a runtime error aborts the trigger run, marks the trigger failed, the game goes on, identically on every client (section 10). |
 | Games | **(owner)** both Zero Hour and the base game; the goal is one client that plays both (Generals data on the Zero Hour engine, a "Classic Generals" option at game start). The trigger system is not Zero Hour-only in design (11.2). |
@@ -29,7 +29,7 @@ replaces EA's script system for our own maps; it does not remove it.
 
 Not in scope now: loops, waits (WC3 `TriggerSleepAction`), user arrays, local variables, custom
 script text (WC3 "Convert to custom text"), the bridge to EA counters and flags (8.4), custom
-campaigns (room kept, 7.8).
+campaigns (room kept, 7.9), Classic Generals mode (11.3).
 
 ## 2. How Warcraft III does it (public knowledge, the parallels)
 
@@ -116,7 +116,7 @@ World Editor does not do (event responses used without their event, 5.4).
 | Document (AST) | `etg::TriggerMap` | editor: while the map is open; engine: during load only | editor only | the map file's trigger tables (7.2) |
 | Program | `etg::Program`: bytecode, constant pool, name table, per-trigger entry points | from load to the end of the game | never | optional bytecode cache (9.7) |
 | Link table | `etg::Links`: names resolved to this game's handles | from load to the end | never | rebuilt on every load, never cached |
-| Process | `etg::Process`: variable values, per-trigger on/off and failed state, next periodic frames, event queue, counters | the game | each frame | save games (7.7), logic CRC (9.8) |
+| Process | `etg::Process`: variable values, per-trigger on/off and failed state, next periodic frames, event queue, counters | the game | each frame | save games (7.8), logic CRC (9.8) |
 
 The program is shared and immutable; everything that changes while the game runs is in the
 process. A trigger's file flag "initially on" is program; "is on now" is process. Predefined
@@ -350,39 +350,35 @@ the map's identity (the CRC in the map cache and the lobby) covers the `.map` on
 with a stale `map.ini` and the same `.map` counts as having the map, gets no transfer and
 desyncs. A separate trigger file would have had the same gap.
 
-**(owner)** A new END map format holds everything that belongs to the map in one file; its
-identity is the hash of that file, so it covers all of the map's content. Old EA maps keep
-working in a compatibility mode (7.6).
+**(owner)** A new END map format holds everything that belongs to the map in one file, and its
+identity covers all of the map's content. **(owner, 01/12)** EA maps are not a second loading
+path: at game start an EA map is converted into an `.endmap` in memory and runs through the
+same pipeline (7.6). One loading path for every map.
 
 ### 7.2 The format
 
 An **SQLite database** (**(owner)** any format would do; SQLite is what the editor core
-already uses through sqlite_orm). Proposed name: `Maps/<name>/<name>.endmap` (lowercase
+already uses through sqlite_orm). **(owner)** Name: `Maps/<name>/<name>.endmap` (lowercase
 extension, Linux is case sensitive). The folder layout of EA maps is kept so the engine's map
 name, user Maps folder and map list code stay valid; the folder holds nothing else.
 
 - The header marks the file: `PRAGMA application_id` is a fixed END tag (bytes 68–71 of the
   SQLite header), `PRAGMA user_version` is the format version (bytes 60–63).
 - The schema is defined once, in sqlite_orm, in `Core/Libraries/Source/EndMap/` and shared by
-  the editor and the engine.
+  the editor, the engine and the converter (7.6).
 
 | Table | Holds | Replaces |
 |---|---|---|
-| `map_info` (one row) | format version, the editor version that wrote it, the game data it is for (Zero Hour / Generals, 11.2) | |
+| `map_info` (one row) | format version, the game data it is for (Zero Hour / Generals, 11.2), the converter version for a converted EA map (7.6) | |
 | `map_chunks` (one row) | the map's EA DataChunk stream as one blob: terrain, blend tiles, objects, polygon triggers, waypoints, sides, teams and EA scripts, world info, lighting, MapPreview. Format version 1 stores exactly the bytes a `.map` would have, so every engine parser and the editor's writer are reused unchanged. Later versions may move parts into their own tables, one at a time, each with a format version step. | the `.map` |
-| `map_ini` | the per-map INI layer as text, one row per file (`map.ini`, `solo.ini`), parsed by the engine's INI parser as today | `map.ini`, `solo.ini` |
+| `map_ini` | the per-map INI layer as text, one row per file (`map.ini`, `solo.ini`) in load order, parsed by the engine's INI parser as today | `map.ini`, `solo.ini` |
 | `map_strings` | label, text (UTF-8): the map's localized strings | `map.str` |
 | `map_files` | name, bytes: the lobby preview image, `readme.txt`, `assetusage.txt` | the `.tga`, `readme.txt`, `assetusage.txt` |
 | `trigger_categories`, `trigger_variables`, `triggers` | the trigger set: categories in order; variables (name, type, initial value as text); triggers (name, category, order, flags, canonical text, section 6) | |
 | `predefined_initials` | the start values of predefined variables that differ from their engine default (8.5) | |
 
-**Identity and determinism.** The map's identity is the hash of the file's bytes as stored and
-transferred. SQLite does not promise the same bytes for the same content across library
-versions or edit histories (page layout, free pages), so two editors may write different bytes
-for the same map. That is fine: different bytes are a different map, and the worst case is a
-transfer that was not needed; a stale copy can never pass as current. The editor still writes
-canonically to keep files small and stable: it saves with `VACUUM INTO` a new file (no free
-pages, no WAL, `journal_mode=DELETE`, a fixed page size), then replaces the old file.
+No row holds a timestamp, a path of the machine that wrote it, or anything else that is not
+map content.
 
 **Untrusted input.** A map file comes from other players over the network. The engine opens it
 read-only from memory: the bytes are read through `TheFileSystem` (so it works for loose files
@@ -393,10 +389,46 @@ application id, the format version and the exact schema (tables and columns the 
 defines) are checked; anything else is a format error (10.1). Only plain `SELECT`s of known
 tables are run.
 
-### 7.3 Loading in the engine
+### 7.3 Identity: a canonical content digest, not the file bytes
+
+**Choice** (the owner asked for a deterministic identity on every platform and for one of the
+two ways to be picked and justified): the map's identity is a **digest of its canonical
+content**, not a hash of the SQLite file's bytes.
+
+The canonical content is a byte stream defined by the format, not by SQLite: the format
+version; then each table in a fixed order; in each table the rows in primary-key order; each
+value as a type tag, a length and its bytes (integers as little-endian `int64`, text as UTF-8,
+blobs as they are). Two digests are computed from it in one pass:
+
+- **`CRC`** (32 bits, the engine's existing `CRC` class, as `calcCRC` uses at
+  `Core/GameEngine/Source/GameClient/MapUtil.cpp:84–106`) and **`size`** (the canonical length):
+  what the lobby (`MC=` / `MS=` in the game options, `GameInfo.cpp:1004–1008`), the map cache
+  and replay headers carry; the fields keep their width, so the protocol does not change.
+- **`SHA-256`**: the key of the caches (7.6, 9.7) and the program hash in save games.
+
+Why not the raw file bytes:
+- SQLite's bytes depend on the library version (the Apple platforms use the system SQLite, a
+  different version per OS release; elsewhere the amalgamation we bundle), on the page size and
+  on the edit history (page order, free pages). Byte-identical output on every platform would
+  need one pinned SQLite build everywhere and the exact same insert sequence forever, and any
+  SQLite update would change the identity of every map at once (needless transfers, replays
+  that no longer find their map).
+- The content digest is defined by our format spec, so it is the same for the same content on
+  every platform and every SQLite version. It still covers everything in the file (every table
+  is in it), so the stale side-file gap is closed.
+
+The files are still written canonically, as hygiene (small, stable files; byte-identical in
+practice on one platform): `page_size` fixed (4096), `journal_mode=DELETE`, no WAL, rows
+inserted in primary-key order, then `VACUUM INTO` a new file that replaces the old one. The
+identity never depends on it.
+
+Cost: computing the digest reads the tables. The map cache does that once per file and keeps
+the result (7.5).
+
+### 7.4 Loading in the engine
 
 `GameLogic::startNewGame` (`GeneralsMD/Code/GameEngine/Source/GameLogic/System/GameLogic.cpp:1230`,
-the work in `tryStartNewGame`) loads a map in this order (verified):
+the work in `tryStartNewGame`) loads a map in this order today (verified):
 
 1. `loadMapINI(TheGlobalData->m_mapName)` (1476): for a map from a save game it takes the
    **pristine** map name (2681–2683), cuts the file name off to the folder (2690–2697), loads
@@ -407,17 +439,18 @@ the work in `tryStartNewGame`) loads a map in this order (verified):
 3. Sides and teams (1499–1668), `ThePlayerList->newGame()` (1675),
    `TheScriptEngine->newMap()` (1681), then objects and the rest.
 
-Changes for an `.endmap`:
+The new path, for every map:
 
 - **Open once, first.** At the top of the map load, before `loadMapINI`, a new `TheEndMap`
-  subsystem reads the file's bytes and opens the database (7.2). It stays open until the load
-  is done; the bytes stay in memory for the game (the save game needs them, 7.7).
+  subsystem gets the map as an `.endmap` in memory: the file's bytes for an `.endmap`, the
+  converter's output for an EA map (7.6). It opens the database (7.2), keeps it open until the
+  load is done and keeps the bytes for the game (the save game needs them, 7.8).
 - **INI layer and strings from the file.** `loadMapINI` takes the `map_ini` rows and the
   `map_strings` table from `TheEndMap` instead of the folder files. `INI::load` reads a file
   by name today (`Core/GameEngine/Include/Common/INI.h:193`); it gets a load from a memory
   buffer (the engine has `RAMFile`, `Core/GameEngine/Include/Common/RAMFile.h:70`), with the
-  map file's name and the row name in its error messages. `GameTextManager` gets a map string
-  load from rows next to `parseMapStringFile` (`Core/GameEngine/Source/GameClient/GameText.cpp:1326`).
+  map's name and the row name (`map.ini`) in its error messages. `GameTextManager` gets a map
+  string load from rows next to `parseMapStringFile` (`Core/GameEngine/Source/GameClient/GameText.cpp:1326`).
   The asset usage preload reads its row.
 - **Chunks from the file.** Every reader of the map's chunks opens a `CachedFileInputStream` on
   the map path: `TerrainLogic::loadMap` (`Core/GameEngine/Source/GameLogic/Map/TerrainLogic.cpp:1214`),
@@ -425,9 +458,9 @@ Changes for an `.endmap`:
   `W3DTerrainVisual::load` (`Core/GameEngineDevice/Source/W3DDevice/GameClient/W3DTerrainVisual.cpp:549`),
   the map cache's metadata read (`Core/GameEngine/Source/GameClient/MapUtil.cpp:220`) and
   `getMapPreviewImage` (`MapUtil.cpp:1130`, the MapPreview chunk at 1228).
-  `CachedFileInputStream` already reads the whole file into a buffer; one change there (open an
-  `.endmap` path → serve its `map_chunks` blob) covers all of them, and the DataChunk parsers do
-  not change.
+  `CachedFileInputStream` already reads the whole file into a buffer; one change there (for the
+  map being loaded, serve the `map_chunks` blob of `TheEndMap`) covers all of them, and the
+  DataChunk parsers do not change.
 - **Triggers.** After the INI layer (object templates of the map exist now): read the trigger
   rows, parse, check and compile them into `TheEndTriggers` (no engine handles needed yet).
   Linking needs the players, so it runs after `TheScriptEngine->newMap()` (1681): resolve
@@ -439,78 +472,137 @@ Changes for an `.endmap`:
   the game data is loaded (the `AGENTS.md` rule is about keys made during engine init). No name
   key number is ever stored in the program, the cache, a save or the CRC; the constant pool
   holds names and the link table is rebuilt every load.
+- **Same simulation for EA maps.** A converted EA map gives the engine the same `.map` bytes,
+  the same `map.ini` / `solo.ini` text in the same order and the same strings, so the game
+  state, and the logic CRCs the replay CI compares, are the same as loading the folder today.
 - The same code serves the base game: the map cache, file transfer and terrain readers are in
   `Core/` already; `loadMapINI` and `startNewGame` have their copies in `Generals/`.
 
-### 7.4 Map list, cache and CRC
+### 7.5 Map list, cache and CRC
 
 - `MapCache` lists maps by `*.map` (`MapUtil.cpp:526`); it lists `*.endmap` too. The metadata
   (players, start and supply positions, the name label) comes from the chunks blob through the
   same parsers.
-- `calcCRC` (`MapUtil.cpp:84–106`) hashes the whole file through `TheFileSystem`; called on an
-  `.endmap` at `addMap` (650) it already covers terrain, objects, INI layer, strings and
-  triggers. A cached entry is reused when the size matches (594); `MapCache.ini` keeps name,
-  size and CRC as today. Nothing else is needed for the identity: there is no other file that
-  could go stale.
+- `MapMetaData::m_CRC` and `m_filesize` become the content digest and the canonical length
+  (7.3) for every map, an EA map's from its conversion (7.6). Today `addMap` computes `m_CRC`
+  with `calcCRC` over the `.map` (650) and reuses a cached entry when the `.map`'s size matches
+  (594); the freshness check now covers every source file (the `.map` and its side files: size
+  and time), so an edited `map.ini` makes a new entry.
+- For EA maps the cache **also keeps the legacy identity**: `m_legacyCRC` / `m_legacySize`, the
+  CRC and size of the `.map` alone exactly as computed today. It is used only to find the map of
+  a replay or lobby that carries the legacy identity (7.8); it never decides that a player
+  "has the map".
 - `GameInfo::setMapCRC` / `setMapSize` (`Core/GameEngine/Source/GameNetwork/GameInfo.cpp:626–700`)
-  mark a player as having the map when CRC and size match: unchanged.
+  mark a player as having the map when `m_CRC` and `m_filesize` match: unchanged code, now
+  comparing content identities. A player with a stale `map.ini` no longer has "the same map".
 
-### 7.5 Map transfer: one file
+### 7.6 EA maps: converted at game start
+
+**(owner, 01/12)** An EA map (the `.map` plus its `map.ini`, `map.str`, `solo.ini`, `.tga`,
+`assetusage.txt`, `readme.txt`) is converted into an `.endmap` in memory and loaded through
+the same pipeline. Retail maps, the official campaigns (`Campaign.ini` and their mission
+`.map`s) and existing user maps keep playing; they simply get an END identity.
+
+- **The converter** is part of the EndMap library: `map_chunks` = the `.map` bytes, `map_ini`
+  rows = the side INI files in the engine's load order (`map.ini`, then `solo.ini`),
+  `map_strings` = `map.str` parsed by the same rules as `parseMapStringFile`, `map_files` = the
+  preview, readme and asset usage files, `map_info` = format version, game, **converter
+  version**. No triggers, no predefined initials. The editor's "Save as END map" (7.10) uses the
+  same converter.
+- **Deterministic by construction**: the output content is a function of the source files'
+  bytes and the converter version only; no timestamps, no paths, no locale, no unordered
+  containers, rows in primary-key order. Its identity is the content digest (7.3), so it is the
+  same on every platform for the same converter version whatever SQLite version is linked. A
+  Catch2 test converts fixture maps (made by `Editor/core/tests/test_map_writer.h`) on the
+  three CI platforms and compares the digests with fixed values.
+- **Different converter versions** put a different version into `map_info`, so their digests
+  differ: such clients see a CRC mismatch and the normal transfer path sends the host's
+  converted `.endmap` (7.7). No special case.
+- **Cache**: converted maps are kept in the user cache dir (`<cache>/endmap/`, found by
+  platform code in `Core/GameEngineDevice/` like the bytecode cache, 9.7), keyed by
+  `SHA-256` of each source file's bytes (and which side files exist) plus the converter
+  version; the entry holds the converted `.endmap` and its digests. A miss converts again
+  (cheap: copies and one parse of `map.str`). Never shipped, never transferred as cache.
+- EA scripts run on every map as today. Predefined variables exist on every map, because they
+  are engine values (8.2); a converted EA map never references them, and the legacy oil income
+  actions write the same values (8.4).
+
+### 7.7 Map transfer: one file
 
 Today the host announces the optional files in a bit mask and sends each before the `.map`
 (verified):
 
-| Step | Today | For an `.endmap` |
+| Step | Today | New |
 |---|---|---|
-| Probe | `GameInfo::setMap` (`GameInfo.cpp:524–618`) sets `m_mapMask` bits: 1 map, 2 `.tga` preview, 4 `map.ini` (564–572), 8 `map.str`, 16 `solo.ini`, 32 `assetusage.txt`, 64 `readme.txt`; the mask goes into the game options as `M=%2.2x` (1004, 1007), read back with `grabHexInt` (1237) | the probe finds no side files: the mask is 1 |
-| Send | `DoAnyMapTransfers` (`Core/GameEngine/Source/GameNetwork/FileTransfer.cpp:216–254`) sends each file whose bit is set, then the map | only the map file goes; no change in this function |
+| Probe | `GameInfo::setMap` (`GameInfo.cpp:524–618`) sets `m_mapMask` bits: 1 map, 2 `.tga` preview, 4 `map.ini` (564–572), 8 `map.str`, 16 `solo.ini`, 32 `assetusage.txt`, 64 `readme.txt`; the mask goes into the game options as `M=%2.2x` (1004, 1007), read back with `grabHexInt` (1237) | there are no side files any more: the mask is 1 |
+| Send | `DoAnyMapTransfers` (`Core/GameEngine/Source/GameNetwork/FileTransfer.cpp:216–254`) sends each file whose bit is set, then the map | only one file goes: the `.endmap`; for an EA map the host's converted `.endmap` (from its cache). The receiver stores it as `Maps/<name>/<name>.endmap`. |
 | Send: packing | `ConnectionManager::sendFile` (`Core/GameEngine/Source/GameNetwork/ConnectionManager.cpp:2306–2343`) sends the whole file as one file command, compressed only for `.tga` | compress `.endmap` too (SQLite pages compress well) |
 | Receive: extension | `hasValidTransferFileExtension` (`ConnectionManager.cpp:58–87`: map, ini, str, wak, tga, txt) refuses others | add `endmap` |
-| Receive: size and content | `TransferFileType` (89–99), `transferFileRules` (107–115: `.map` 5 MB, `.ini` 2 MB, `.str` 512 KB), `hasValidTransferFileContent` (130–) | `TransferFileType_EndMap`, a rule `{ ".endmap", 16 MB }` (proposed: the file also holds what the side files held), and a content check of the SQLite header magic `SQLite format 3\0`, the END application id and a known format version. The full schema check runs at load (7.2). |
+| Receive: size and content | `TransferFileType` (89–99), `transferFileRules` (107–115: `.map` 5 MB, `.ini` 2 MB, `.str` 512 KB), `hasValidTransferFileContent` (130–) | `TransferFileType_EndMap`, a rule `{ ".endmap", 16 MB }` (proposed: the file also holds what the side files held), and a content check of the SQLite header magic `SQLite format 3\0`, the END application id and a known format version. After receiving, the client opens it (7.2) and checks that its digest equals the announced `MC` / `MS`; otherwise it is dropped. |
 
-### 7.6 Compatibility mode: EA `.map` maps and campaigns
-
-- A map that is a `.map` is loaded exactly as today: side files from the folder, the bit mask
-  transfer, the map cache CRC of the `.map` alone. So retail maps, the official campaigns
-  (`Campaign.ini` and their mission `.map`s), existing user maps and the test replays keep
-  playing and keep their CRCs: no re-base.
-- EA scripts run on both kinds of map. END triggers exist only in an `.endmap`. Predefined
-  variables exist on every map, because they are engine values (8.2): EA-format maps simply
-  never reference them, and the legacy oil income actions write the same values (8.4).
-- The stale side-file gap stays for `.map` maps (remaining question 3, section 14).
-
-### 7.7 Save games and replays
+### 7.8 Save games and replays
 
 - A save game embeds the pristine map file (`embedPristineMap`,
-  `GeneralsMD/Code/GameEngine/Source/Common/System/SaveGame/GameStateMap.cpp:78`), whatever its
-  format. For an `.endmap` this embeds everything, triggers included, so on load the INI layer,
-  strings and triggers are read from the embedded copy, not from the original folder
-  (`loadMapINI`'s pristine-name rule stays for `.map` maps). An END save is self-contained.
+  `GeneralsMD/Code/GameEngine/Source/Common/System/SaveGame/GameStateMap.cpp:78`). It embeds
+  the `.endmap` bytes of `TheEndMap`, a converted EA map included, so on load the INI layer,
+  strings and triggers come from the embedded copy, not from the original folder
+  (`loadMapINI`'s pristine-name rule, 2681–2683, is no longer needed for them). A save is
+  self-contained.
 - The trigger process is saved in a new snapshot block next to `CHUNK_ScriptEngine`
-  (`GeneralsMD/Code/GameEngine/Source/Common/System/SaveGame/GameState.cpp:341`) with the hash of
-  the program it belongs to, checked on load as a guard. Predefined variable values are saved
-  where they live (8.2).
-- Replays store the map and its CRC; the CRC of an `.endmap` covers all of it, so a replay
-  played against a changed map is detected as a different map.
+  (`GeneralsMD/Code/GameEngine/Source/Common/System/SaveGame/GameState.cpp:341`) with the
+  `SHA-256` of the program it belongs to, checked on load as a guard. Predefined variable
+  values are saved where they live (8.2).
 
-### 7.8 Room for custom campaigns
+**Replays (verified).** What a replay stores about the map and how playback uses it:
+
+- The header (`RecorderClass`, `GeneralsMD/Code/GameEngine/Source/Common/Recorder.cpp`) holds
+  the exe CRC and INI CRC (written at 600–601) and the game options string from
+  `GameInfoToAsciiString` (618–650): `M=<mask><map path>;MC=<map CRC>;MS=<map size>;SD=<seed>;C=<CRC interval>;...`
+  (`GameInfo.cpp:1004–1008`). The map path is the portable one (`maps/tournament desert`,
+  `userdata/maps/<name>`).
+- Playback does **not** compare the map CRC. `replayMatchesGameVersion` (`Recorder.cpp:1143–1154`)
+  checks only version, exe CRC and INI CRC; `loadQueuedReplay` (1176–) refuses only when the map
+  is not in the map cache; `playbackFile` (1216–) starts the game on `m_gameInfo.getMap()`. In
+  `ParseAsciiStringToGameInfo` (`GameInfo.cpp:1169–1720`) `MC` and `MS` must be present, and
+  their one use is a GeneralsX fallback (1667–1701): when the map path is not found in the
+  cache, the map is looked up **by CRC and size**. `setMapCRC` / `setMapSize` (1716–1717) only
+  set slot availability for a game in a lobby, not for a replay.
+- **The CI depends on that fallback.** The vanilla test replay
+  (`Tests/replays/macos/macos_2p_vanilla_map.rep`: `M=07maps/tournament desert;MC=15F63DEA;MS=144534`)
+  is resolved by it on every run (`logs/replay-tests/macos_2p_vanilla_map.log`: "Replay map
+  resolved via CRC fallback: CRC=0x15F63DEA size=144534 -> 'maps\tournament desert\tournament desert.map'").
+  The two custom-map replays (`macos_2p_custom_map`, `macos_6p_custom_map`) are found by path.
+
+So, to keep retail replays and the CI valid:
+- the fallback matches a header's `MC` / `MS` against the END identity **or** the legacy
+  identity (`m_legacyCRC` / `m_legacySize`, 7.5). Retail and older GeneralsX replays carry the
+  legacy one and keep resolving exactly as today; replays we record carry the END identity;
+- the simulation of a converted EA map is the same as today (7.4), so the logic CRC sequences
+  of the three test replays stay the same on every platform: **no re-base**;
+- a replay played against a map whose side files changed since recording is not caught by
+  the legacy identity (as today); with the END identity in our own replays it is visible
+  (the fallback finds no map with that identity when the path is unknown, and a known path
+  can be compared and warned about).
+
+### 7.9 Room for custom campaigns
 
 **(owner)** Custom campaigns like the Heroes of Might and Magic III editor's will come: a
 campaign is a file with maps and the transitions between them. Room kept, nothing designed:
 
-- a campaign file would be a second SQLite format (`.endcampaign`, proposed) holding its maps
-  as `.endmap` blobs, unchanged, so each map keeps its identity (its hash) inside the campaign;
+- **(owner)** a campaign file is a second SQLite format, `.endcampaign`, holding its maps as
+  `.endmap` blobs, unchanged, so each map keeps its identity (its digest) inside the campaign;
 - transitions (which map follows on a win or a loss) and what carries over between maps (a
   later "campaign variable" kind next to predefined variables) are campaign data; the map
   format gets no campaign fields.
 
-### 7.9 The editor and the two formats
+### 7.10 The editor and the two formats
 
 - The editor still reads and writes EA maps byte for byte (`--roundtrip-maps` stays 150/150).
 - A map with END-only content (triggers, predefined initial values) is saved as `.endmap`;
-  "Save as END map" converts any map: the `map_chunks` blob is the output of the editor's
-  existing `.map` writer, `map_ini` and `map_strings` come from the map's `LayerFiles`
-  (`Editor/core/src/layer_files.h`). Opening an `.endmap` reads them back into the same model.
+  "Save as END map" converts any map with the engine's converter (7.6): the `map_chunks` blob
+  is the output of the editor's existing `.map` writer, `map_ini` and `map_strings` come from
+  the map's `LayerFiles` (`Editor/core/src/layer_files.h`). Opening an `.endmap` reads them back
+  into the same model.
 - Play writes the test copy as `Maps/__EditorTest/__EditorTest.endmap` for an END map.
 
 ## 8. Predefined variables
@@ -540,24 +632,32 @@ Verified facts that shape it:
 - `m_depositAmount` is in the module data: INI data, `const`, shared by every object of the
   type, not saved and not reset per map. It cannot be the live value.
 
+**(owner, 01/12)** One value per object type, **the same for every player**: "Oil has one
+price per barrel in the news — why a separate value for each player?"
+
 So:
 1. At map load, after the INI layer (a map may add its own types with an `AutoDepositUpdate`),
    the engine builds a **live deposit table**: one entry per object template that has an
    `AutoDepositUpdate`, in the thing factory's template order (logic state, the same on every
-   client), each **copied from the INI `DepositAmount`**.
-2. `AutoDepositUpdate::getIncome` reads the table entry of its object's type (then the upgrade
-   boost is added as today, `getUpgradedSupplyBoost`, 229). The per-object
-   `m_scriptIncomeAmount` / `m_scriptIncomePercent` go away; `AutoDepositUpdate::xfer` goes to
-   version 4 without them (a version 3 save's two ints are read and dropped).
+   client), each **copied from the INI `DepositAmount`**. A reskin or build variation shares
+   the entry of the template it is equivalent to, as the legacy actions treat it today
+   (`AutoDepositIncomeFilter` uses `ThingTemplate::isEquivalentTo`,
+   `AutoDepositUpdate.cpp:335–348`; the QA map's reskin `HormuzOilDerrick` counts as a
+   `TechOilDerrick`).
+2. `AutoDepositUpdate::getIncome` reads the table entry of its object's type, whoever owns the
+   object (then the upgrade boost is added as today, `getUpgradedSupplyBoost`, 229). The
+   per-object `m_scriptIncomeAmount` / `m_scriptIncomePercent` go away;
+   `AutoDepositUpdate::xfer` goes to version 4 without them (a version 3 save's two ints are
+   read and dropped).
 3. The table is **saved in the save game** (xfer, as template name and amount pairs, never name
    keys) and in the logic CRC under the END marker (9.8).
 4. The predefined variable `DepositAmount[unitType]` is a reference to the table entry; the
    legacy actions `OIL_DERRICK_SET_INCOME` / `_PERCENT` write the same entries (8.4).
 
-Behaviour that changes from today's legacy actions (they were added on 28/11 and no shipped map
-uses them, so changing them is free): a new value applies to every object of the type,
-including ones built or spawned later (today only existing objects change), and a percent is
-of the INI amount (8.4).
+Behaviour that changes from today's legacy actions (added on 28/11, no shipped map uses them,
+so changing them is free): a new value applies to every object of the type, including ones
+built or spawned later (today only existing objects change), and a percent is of the INI
+amount (8.4).
 
 ### 8.3 Keys, range, syntax
 
@@ -571,26 +671,36 @@ of the INI amount (8.4).
 - `unit_type("")` ("every type with an AutoDepositUpdate") is not a key; the action
   `oil.set_income(unit_type(""), amount)` writes every entry of the table.
 
-### 8.4 Per-player values and the legacy actions (proposal, to confirm)
+### 8.4 The legacy oil income actions
 
-The legacy actions come in two kinds: `OIL_DERRICK_SET_INCOME` / `_PERCENT` (every owner) and
-`PLAYER_OIL_DERRICK_SET_INCOME` / `_PERCENT` (one player's derricks) (`Scripts.h:547–550`,
-`ScriptActions::doSetOilDerrickIncome`, `ScriptActions.cpp:4125`). With one value per type, a
-per-player income needs the player in the key too. Proposal:
+Our six script actions of 28/11 (`Scripts.h:547–552`, `ScriptActions::doSetOilDerrickIncome`,
+`ScriptActions.cpp:4125`):
 
-- The live table is per **(player, object type)**: `DepositAmount[player, unitType]`, every
-  player's entry copied from INI at map load. `DepositAmount[unitType]` (no player) as a
-  **write** sets that type for every player (the neutral one too); as a **read** it is the value
-  of the type when all players have the same, and the checker requires the player form where a
-  map writes per-player values.
-- A derrick pays its **current owner's** entry: a captured derrick pays the new owner's income
-  (today the value sticks to the object). That is what the Hormuz Kharg bonus wants anyway.
-- Legacy actions: `OIL_DERRICK_SET_INCOME` writes every player's entry of the type;
-  `PLAYER_OIL_DERRICK_SET_INCOME` one player's; the `_PERCENT` forms write `INI amount ×
-  percent / 100` (percent of the default, not of a value set before; today a percent and an
-  amount compose).
+| Action | With the live table |
+|---|---|
+| `OIL_DERRICK_SET_INCOME` | writes `DepositAmount` of the type (or of every type) |
+| `OIL_DERRICK_SET_INCOME_PERCENT` | writes `INI amount × percent / 100` (percent of the default; today a percent and an amount set before compose) |
+| `PLAYER_OIL_DERRICK_SET_INCOME`, `PLAYER_OIL_DERRICK_SET_INCOME_PERCENT` | no per-player value exists any more: **removed in the engine phase (recommended)** |
+| `OIL_DERRICK_INCOME_DISPLAY` / `_HIDE` | unchanged (they read the income) |
 
-Remaining question 1 (section 14) asks the owner to confirm this.
+What uses the two player actions (checked with grep over the repository): their enum entries
+(`Scripts.h:549–550`), their templates (`ScriptEngine.cpp:5264–5289`) and dispatch
+(`ScriptActions.cpp:7236–7241`); the editor's generated script templates
+(`Editor/core/src/script_templates.inc:924–927`, regenerated by `end-editor-cli
+--script-templates` and compared by a core test); and only one map: the QA test map's scripts
+`scripts/qa/maps/oil-income-tint/scripts.json` (the `SetOil` script), checked by
+`scripts/qa/maps/run-map-scripting-tests-macos.sh` (the `earned=6370` and `income=750` lines).
+No shipped map uses them.
+
+Recommendation: **remove them** rather than map them onto the global value. Kept, they would
+say "a player's derricks" and change everyone's, which is worse than not having them. With the
+removal, in the same change:
+- the two enum entries go; `OIL_DERRICK_INCOME_DISPLAY` / `_HIDE` move down by two. That is
+  safe: a map stores each action with its name key and the reader rematches by name
+  (`Scripts.cpp:2443–2451`), and the QA map is generated at test time anyway;
+- `oil-income-tint/scripts.json` drops the two player actions and the test's expected numbers
+  are worked out again for the new rules (one price per type, a percent of the INI amount);
+- the editor's script templates are regenerated.
 
 **Bridge to EA counters and flags (later).** **(owner)** wanted, not for Hormuz: ScriptEngine's
 counters and flags (`m_counters`, `m_flags`) exposed as predefined variables that reference
@@ -730,7 +840,7 @@ last thing to build, and only if measuring shows it is worth it.
 
 `GameLogic::getCRC` (`GameLogic.cpp:4447`) covers objects, the random seed and the partition
 manager. The trigger process (variable values, trigger on/off and failed state) and the live
-deposit table are added under their own marker **only when the map is an `.endmap` with END
+deposit table are added under their own marker **only when the map has END
 triggers**, so desyncs in trigger state are seen at once, and the CRC of every other map (all
 current test replays) is unchanged: no re-base.
 
@@ -785,7 +895,9 @@ range, the instruction budget) are handled the same way on every client in the s
 - the current run of the trigger is **aborted** at the failing instruction; the actions before
   it in this run stay done (no rollback);
 - the trigger is **marked failed** in the process (with the first error: the frame, the line
-  path such as `actions/2`, the operation and its operands); the mark is logic state, saved
+  path such as `actions/2`, the operation and its operands). **(owner, 01/12)** The mark is
+  only for reporting: the trigger stays on and runs again at its next event (WC3 and SC2 also
+  only stop the thread). The mark is logic state, saved
   and in the CRC (9.8);
 - the game **continues**; other triggers run normally.
 
@@ -828,7 +940,7 @@ One table, compiled into the shared library, is what the WC3 `TriggerData.txt` a
 | `hint` | one plain sentence |
 | `parameters` | types and defaults: `unitType = unit_type("")`, `integer = 0` |
 | `returns` | a `ValueType` (calls, predefined variables) |
-| `keys`, `range`, `writable` | predefined variables: `DepositAmount`, keys `[player,] unitType`, `0..100000`, read-write |
+| `keys`, `range`, `writable` | predefined variables: `DepositAmount`, key `unitType`, `0..100000`, read-write |
 | `provides` (events) | which event responses it gives (`event.unit`, `event.killer`) |
 | `constant` | can be evaluated at link time (`start_player(N)` with constant N) |
 | `games` | the game data it exists for (11.2) |
@@ -853,6 +965,28 @@ the balance differences are analysed separately). So nothing in the design is Ze
   trees, `Generals/Code/GameEngine/Source/GameLogic/Object/Update/AutoDepositUpdate.cpp`).
 - Until the one-client goal is reached, the base game build (`g_generals`) gets the same
   libraries and glue; the replay CI covers Zero Hour first.
+
+### 11.3 Classic Generals mode (later)
+
+**(owner, 01/12)** Later, not now: the base game's data played on the Zero Hour engine, with a
+"Classic Generals" option at game start. What a comparison of the two games' effective INI
+sets found (names and counts only):
+
+- **The vanilla balance barely changed.** For the objects both games share, Zero Hour changed 0
+  prices, about 9 build times, about 9 health values, 19 weapons and 1 upgrade cost. Zero Hour
+  mostly **adds** content and mechanics: 815 objects only in Zero Hour (468 of them for the
+  generals' sub-factions, 76 for the generals' challenge), new units, structures, upgrades and
+  powers per vanilla faction (for example the GLA fake buildings), against 12 objects only in
+  the base game (the America detention camp, the GLA toxin infantry, some props).
+- **The Zero Hour engine cannot load the base data as it is.** Values the Zero Hour engine does
+  not know: the armor type `FLESHY_SNIPER`, the command option
+  `SPECIAL_POWER_FROM_COMMAND_CENTER` (the base game's 15 "...FromCommandCenter" buttons), the
+  KindOf `AIRFIELD`; the missing `Data\INI\Weather`; and fields the Zero Hour parser drops
+  without a word (`SoundDie`, `SoundDieFire`, `SoundDieToxin`, `TakeoffSpeedForMaxLift`,
+  `ParentFireBoneName`, `ParentFireBoneOnTurret`, `InitialCreditsMin` / `Max`).
+- **Plan**: Generals data on the Zero Hour engine plus a small compatibility layer (those
+  values and fields mapped or supported, a default weather), selected by the option at game
+  start; the trigger function table already takes the game data into account (11.2).
 
 ## 12. Editor
 
@@ -904,7 +1038,7 @@ the balance differences are analysed separately). So nothing in the design is Ze
   `map_trigger_variables`, `map_predefined_variables` (name, keys, default, initial, purple),
   `map_trigger_errors` (10.3), and the function table for the pickers (`trigger_functions`: id,
   kind, category, name, phrase, types, games). The editor's store is not the map file: the map
-  file is written on save (7.9).
+  file is written on save (7.10).
 - Agent server (`Editor/README.md` "Agent server"): `GET /map/triggers` (the tree, flags,
   errors), `GET /map/triggers/<name>` (its text form, lines with paths and phrases),
   `GET /map/triggers.etg` (the whole set as `etg` text), `GET /triggers/functions[?search=]`
@@ -919,7 +1053,7 @@ the balance differences are analysed separately). So nothing in the design is Ze
   records it. An edit = one step; a drag = one step; the text view's Apply = one step. Undo
   restores the exact text, and the tree is parsed again from it (cheap), so no deep copy of
   trees is needed.
-- Save writes the map file (7.2, 7.9) in the user data folder, never the game folder. Play
+- Save writes the map file (7.2, 7.10) in the user data folder, never the game folder. Play
   (`map.play`) refuses when the checker has errors.
 
 ### 12.4 Localization strings viewer (separate item)
@@ -951,9 +1085,11 @@ quiet; oil income of every derrick follows it ("fighting makes oil expensive").
    `set DepositAmount[unit_type("TechOilDerrick")] = ...` (8.2); `AutoDepositUpdate` uses it at
    its next payout (`update()`, `AutoDepositUpdate.cpp:148`). No per-player loop: one write sets
    the income of every derrick.
-5. Kharg Island (optional): whoever owns the object named "KhargTerminal" gets 150 % on
-   their own derricks (everyone else's back to the base), re-applied every 5 s, so a capture
-   moves the bonus (the per-player entries of 8.4).
+5. Kharg Island (optional): oil has one price for everyone (8.2), so Kharg cannot raise one
+   player's derrick income. Proposal: whoever owns the object named "KhargTerminal" gets a
+   payment every 5 s (`player.give_money`, like EA's `PLAYER_GIVE_MONEY`,
+   `ScriptActions::doGiveMoney`, `ScriptActions.cpp:4083`), and losing the terminal raises
+   tension (+50, as a structure loss); a capture moves the payment (remaining question 1).
 6. The income is shown on screen ("Oil $<income>", the existing income display) and a message
    is shown when the level reaches 8 ("Crisis in the strait"); both texts are map strings.
 
@@ -966,29 +1102,31 @@ quiet; oil income of every derrick follows it ("fighting makes oil expensive").
 | Event | `unit.dies()` | any object dies; provides `event.unit`, `event.killer` | `Object::onDie` (`GeneralsMD/Code/GameEngine/Source/GameLogic/Object/Object.cpp:4726`) queues it |
 | Event (optional) | `unit.owner_changes()` | capture; provides `event.unit`, `event.player` | `Object::onCapture` (`Object.cpp:4671`) |
 | Condition | (expressions) | comparisons, `and`, `or`, `not` | VM |
-| Predefined variable | `DepositAmount[[player,] unitType]` | the live deposit amount (8.2–8.4) | the live deposit table read by `AutoDepositUpdate::getIncome` |
+| Predefined variable | `DepositAmount[unitType]` | the live deposit amount, one per type for everyone (8.2–8.4) | the live deposit table read by `AutoDepositUpdate::getIncome` |
 | Call | `area("Name")` → area | a polygon trigger by name, linked at load | `PolygonTrigger::pointInTrigger` (`PolygonTrigger.h:141`, integer coordinates) |
 | Call | `area.contains(area, unit)` → boolean | the unit's position is inside | same |
 | Call | `unit.is_structure(unit)` → boolean | KindOf STRUCTURE | `Object::isKindOf` |
 | Call | `unit_named("Name")` → unit | a map object by its script name | the script engine's named objects |
 | Call | `unit.owner(unit)` → player | the controlling player | `Object::getControllingPlayer` |
 | Call | `event.unit()`, `event.killer()`, `event.player()` | event responses | the event being handled |
-| Call | `start_player(N)`, `player(N)` → player | 1-based; constant when N is | link table (7.3) |
+| Call | `start_player(N)`, `player(N)` → player | 1-based; constant when N is | link table (7.4) |
 | Call | `unit_type("Name")` → unit type | an object template; `""` = every type with an AutoDepositUpdate (only where the parameter allows it) | link table |
 | Call | `min(a, b)`, `max(a, b)`, `clamp(x, lo, hi)` | integers | VM |
 | Call | `label("MAP:...")` → text | a map string | link table |
 | Action | `set Var = expr` | user and predefined variables | VM |
 | Action | `if / else` | blocks of actions | VM jumps |
-| Action | `oil.set_income(unitType, amount)` | writes `DepositAmount` of the type (or every type) for every player, as `OIL_DERRICK_SET_INCOME` | the live deposit table |
+| Action | `oil.set_income(unitType, amount)` | writes `DepositAmount` of the type (or every type), as `OIL_DERRICK_SET_INCOME` | the live deposit table |
+| Action (optional) | `player.give_money(player, amount)` | as `PLAYER_GIVE_MONEY` (Kharg) | `ScriptActions::doGiveMoney` |
 | Action | `oil.show_income(unitType, text)`, `oil.hide_income(unitType)` | as `OIL_DERRICK_INCOME_DISPLAY` / `_HIDE` | `ScriptActions.cpp:4162`, `:4174` |
 | Action | `message.all(text)` | a message line for every player | `TheInGameUI` (display only) |
 | Action | `trigger.enable(trigger, on)` | turn a trigger on/off | process |
 | Types | integer, boolean, player, unit, unit type, area, text, trigger | variables only need **integer** for this map | |
 
 The percent actions of the first draft (`oil.set_income_percent`,
-`oil.player_set_income_percent`) are not needed: a percent is arithmetic on `DepositAmount`.
+`oil.player_set_income_percent`) are not needed: a percent is arithmetic on `DepositAmount`,
+and there is no per-player income.
 
-## 14. Decisions (30/11/2026) and open questions
+## 14. Decisions (30/11 and 01/12/2026) and open questions
 
 ### 14.1 Decisions
 
@@ -1004,21 +1142,23 @@ The percent actions of the first draft (`oil.set_income_percent`,
 | 8 | Games | Zero Hour and the base game; goal: one client for both ("Classic Generals"); the function table is per game data | 11.2 |
 | 9 | Localization | a strings viewer in the editor, a separate item | 12.4 |
 | 10 | Kept rules | AST with `std::variant`, `unique_ptr` only where recursive, flat vector as the alternative; bytecode cache keyed by VM/function-table version and data hash in the user's cache dir; no GC languages; deterministic integer/fixed-point math; program vs process | 5, 9 |
+| 11 | Per-player deposit amounts (01/12) | no: "oil has one price per barrel in the news"; `DepositAmount` is one live value per object type for everyone; `PLAYER_OIL_DERRICK_SET_INCOME` / `_PERCENT` are removed in the engine phase (recommended; used only by the QA map `oil-income-tint`) | 8.2, 8.4 |
+| 12 | Failed triggers (01/12) | a failed trigger stays on and runs again at its next event; "failed" is only a mark for reporting | 10.3 |
+| 13 | EA maps (01/12) | converted at game start into an `.endmap` in memory and loaded through the same pipeline; the identity covers the side files (stale `map.ini` gap closed); the conversion is deterministic on every platform for one converter version (identity = canonical content digest); a different converter version means a CRC mismatch and a transfer; converted maps cached by source hashes and converter version; retail replays still resolve their map through the kept legacy `.map` CRC | 7.3–7.8 |
+| 14 | Names (01/12) | `.endmap`, `.endcampaign` | 7.2, 7.9 |
+| 15 | Classic Generals (01/12) | Generals data on the Zero Hour engine with a small compatibility layer, a "Classic Generals" option at game start; later, not now | 11.3, 15 |
 
 ### 14.2 Remaining questions
 
-1. Per-player deposit amounts (8.4): is a live value per (player, object type), with a captured derrick paying its new owner's amount and the percent actions meaning "percent of the INI amount", the right fit for the `PLAYER_OIL_DERRICK_SET_INCOME*` actions?
-2. A failed trigger (10.3): does it stay on and run again at its next event (proposed: yes, "failed" is a mark for reporting, like WC3 and SC2 which only stop the thread), or is it turned off after its first error?
-3. EA-format `.map` maps keep the CRC of the `.map` alone, so their stale `map.ini` / `map.str` gap stays: leave it (compatibility, no CRC change) or fold the side files into their CRC too (changes the CRC of maps that have side files)?
-4. Names: the extension `.endmap` and the campaign file `.endcampaign` (proposed).
+1. Kharg Island (13, item 5): with one oil price for everyone, should the Kharg terminal's owner get a periodic payment instead (proposed), or should Kharg act on the shared price (e.g. holding it lowers or raises tension)?
 
 ## 15. Phased plan
 
 | Phase | Content | Verified by |
 |---|---|---|
 | 1. Trigger model | EndTriggers library: AST, text form (parse + canonical print), checker (types, event responses, constant folding with the overflow rules), function table descriptions (the Hormuz set as data, per game), predefined variable descriptions, format version 1 | Catch2 tests in the editor core's suite (`ctest`), run by `unit-tests.yml` on Linux, macOS, Windows: round trips text→tree→text and tree→text→tree on fixtures and on generated random trees; every checker error, constant overflow and division by zero included; refused future syntax (`for each`, user arrays); the Hormuz draft as a fixture. `Editor/format.sh --check`. |
-| 2. END map format | EndMap library: schema (sqlite_orm), canonical write (`VACUUM INTO`), hardened read-only open from memory with schema check; editor: Save as END map, open `.endmap`, the EA round trip unchanged; engine: open in the map load, INI layer and strings from the file (INI and GameText loads from memory), chunks through `CachedFileInputStream`, map list and CRC (7.4), transfer of one file (7.5), save game self-contained (7.7) | library tests: write → read → same content, malformed and hostile files refused (bad header, wrong version, extra tables, oversized rows); `--roundtrip-maps` still 150/150 byte for byte; every game map converted to `.endmap` and started headless gives the **same logic CRCs** as its `.map` over the first frames; Cross-platform Replay Tests unchanged (the replays use `.map`); a LAN game: a client without the map gets one file, a client with an older `.endmap` is offered the transfer, the game stays in sync; save and load mid-game from an `.endmap`. |
+| 2. END map format | EndMap library: schema (sqlite_orm), canonical content digest (7.3), canonical write (`VACUUM INTO`), hardened read-only open from memory with schema check, the EA map converter (7.6) and its cache; editor: Save as END map, open `.endmap`, the EA round trip unchanged; engine: every map through `TheEndMap` (an EA map converted at game start), INI layer and strings from the file (INI and GameText loads from memory), chunks through `CachedFileInputStream`, map list with END and legacy identities (7.5), transfer of one file (7.7), the replay map fallback on both identities, save game self-contained (7.8) | library tests: write → read → same content, the digest equal for the same content written twice and by different SQLite builds, malformed and hostile files refused (bad header, wrong version, extra tables, oversized rows); converter digests of fixture maps equal on Linux, macOS and Windows; `--roundtrip-maps` still 150/150 byte for byte; every game map started headless through the converter gives the **same logic CRCs** as before the change over the first frames; **Cross-platform Replay Tests unchanged** (same CRC sequences, no re-base; the vanilla replay still logs "resolved via CRC fallback" through the legacy identity); a LAN game: a client without the map gets one file, a client with a stale `map.ini` is offered the transfer, the game stays in sync; save and load mid-game. |
 | 3. Editor UI | store tables, commands, undo through `LayerFiles`, purple (12.1), save/load of triggers in the map file, the Triggers tab (both clients), Legacy scripts tab, agent endpoints, test-play errors from `play.log` | core tests (each command, refusals, one undo step per edit, saved→undone→saved byte for byte, purple on/off for predefined initials); `--ui-check-triggers` on macOS (gui-sandbox VM) and Windows (VM): create a trigger, nested argument, drag a line, text view apply, undo/redo, save, reopen; the agent server driven with curl; `Editor/README.md` Test coverage table updated. |
-| 4. Engine triggers | compiler and VM in the library (trap and wrap arithmetic, runtime errors, budget); engine glue (`TheEndTriggers`: compile after the INI layer, link after `newMap`, pass in `ScriptEngine::update`, events from `Object::onDie`), the live deposit table and `DepositAmount` (`AutoDepositUpdate` without the sentinel, xfer version 4, the legacy actions on the table), failed marks and error reporting, CRC marker, save-game block; bytecode cache last | VM unit tests (arithmetic table: every overflow and division case traps, wrapping operators wrap, short-circuit, budget; bytecode hash equal on the three CI platforms); **Cross-platform Replay Tests unchanged** (no `.endmap` in them: same CRC sequences, no re-base); `-headless -testMap` on a test `.endmap` built at run time from a game map plus generated triggers (like `scripts/qa/maps/run-map-scripting-tests-macos.sh`), printing variable values and deposit amounts in `TEST_MAP` lines; a trigger that overflows: failed mark, the game goes on, the error line in `play.log`; a malformed trigger row: the game ends at load with the message; save and load mid-game. |
+| 4. Engine triggers | compiler and VM in the library (trap and wrap arithmetic, runtime errors, budget); engine glue (`TheEndTriggers`: compile after the INI layer, link after `newMap`, pass in `ScriptEngine::update`, events from `Object::onDie`), the live deposit table and `DepositAmount` (`AutoDepositUpdate` without the sentinel, xfer version 4, `OIL_DERRICK_SET_INCOME` / `_PERCENT` on the table, the two `PLAYER_OIL_DERRICK_*` actions removed with `oil-income-tint` and the editor's script templates updated, 8.4), failed marks and error reporting, CRC marker, save-game block; bytecode cache last | VM unit tests (arithmetic table: every overflow and division case traps, wrapping operators wrap, short-circuit, budget; bytecode hash equal on the three CI platforms); **Cross-platform Replay Tests unchanged** (no END triggers in them: same CRC sequences, no re-base); `run-map-scripting-tests-macos.sh` with the new expected income; `-headless -testMap` on a test `.endmap` built at run time from a game map plus generated triggers (like `scripts/qa/maps/run-map-scripting-tests-macos.sh`), printing variable values and deposit amounts in `TEST_MAP` lines; a trigger that overflows: failed mark, the game goes on, the error line in `play.log`; a malformed trigger row: the game ends at load with the message; save and load mid-game. |
 | 5. Hormuz set | the engine implementations of the section 13 functions, the Hormuz map's triggers, then playtesting for the numbers | headless test map: kills in the area raise `TensionPoints`, players' money and the derrick income in `TEST_MAP` lines match the formula; a recorded replay on the generated test map added to `Tests/replays/` so the replay CI plays it on Windows, macOS and Linux; the owner plays it. |
-| Later, separate | localization strings viewer (12.4, any time, independent of the phases); the EA counters/flags bridge (8.4); loops and waits (6.4); custom campaigns (7.8); "Classic Generals" on the Zero Hour engine (11.2) | per item |
+| Later, separate | localization strings viewer (12.4, any time, independent of the phases); the EA counters/flags bridge (8.4); loops and waits (6.4); custom campaigns (`.endcampaign`, 7.9); **Classic Generals mode** (11.3: Generals data on the Zero Hour engine with a small compatibility layer, a "Classic Generals" option at game start) | per item |
