@@ -1,7 +1,9 @@
 # END triggers: design
 
-Status: design, no code yet. First version 30/11/2026 (`72a3b040f`), revised with the owner's
-answers of 30/11 and 01/12/2026 (section 14). Owner decisions are marked **(owner)**;
+Status: design; phase 1 (the trigger model) implemented on 01/12/2026 in
+`Core/Libraries/Source/EndTriggers/` (6.5 lists what the implementation had to settle). First
+version 30/11/2026 (`72a3b040f`), revised with the owner's answers of 30/11 and 01/12/2026
+(section 14). Owner decisions are marked **(owner)**;
 everything else is a proposal to confirm. Engine line numbers are from master `3960f727c` (the
 engine code is the same as at `ea9535a0f`).
 
@@ -371,6 +373,32 @@ only and is not parsed back; the text form is.
 - Waits: the interpreter never recurses on the C++ stack and keeps a run's state (trigger,
   program counter, registers) in a plain struct, so a run can be suspended at a `wait`, kept
   in the process, saved and resumed later. Not built now.
+
+### 6.5 What the implementation settled (phase 1, 01/12/2026)
+
+The grammar sketch of 6.2 left these open or ambiguous; the parser and printer do this:
+
+- **Line based.** Every category, variable, initial value, event, condition and action is one
+  line; an expression never continues on the next line (otherwise `a` and a next line `- b` could
+  be one condition `a - b`). An `if` block's `}` and its `else {` are on one line.
+- **Disabled lines** are marked by `-` followed by a space (or tab) at the line's start: `- unit.dies()`.
+  A unary minus is written without a space (`-x < 0` is an enabled condition, `- -x < 0` a
+  disabled one); the printer always writes it that way.
+- **Negative literals**: `-5` (minus right before the digits) is the literal -5, so
+  `-2147483648` is `INT32_MIN`; a negation of a literal prints as `-(5)`, of a negation as
+  `-(-x)`. This keeps `parse(print(tree)) == tree` exact.
+- **Comparisons do not chain** (`a < b < c` is a parse error, as in Swift); write parentheses.
+- **Comments** are allowed at the start of a trigger (its comment: consecutive `#` lines, joined
+  with line breaks) and among actions; elsewhere they are a parse error. One space after `#` is
+  part of the syntax.
+- **A trigger as a value**: `trigger("Name")`, a constant call like `area("Name")`, for
+  `trigger.enable(trigger("Crisis"), false)`. `trigger` is also a keyword; a keyword is read as a
+  call only when `(` follows it directly.
+- **Reserved now** so that later syntax cannot break files: `for`, `each`, `while`, `wait` and
+  user arrays (`variable integer K[8]`, `K[1]` on a user variable) are refused with "not in format
+  version 1".
+- **Untrusted input**: nesting (parentheses, unary operators, `if` blocks) is limited to 200
+  levels; texts and comments must be valid UTF-8.
 
 ## 7. The END map file: one map = one file
 

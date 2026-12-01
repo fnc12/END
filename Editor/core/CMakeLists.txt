@@ -104,6 +104,9 @@ add_library(end_editor_core STATIC
     src/script_templates.cpp
     src/map_scripts.cpp
 )
+# The END trigger model, shared with the engine later (Core/Libraries/Source/EndTriggers).
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Libraries/Source/EndTriggers ${CMAKE_CURRENT_BINARY_DIR}/end_triggers)
+target_link_libraries(end_editor_core PUBLIC end_triggers)
 # agent_loop.c reaches into libhv's loop struct (event/hevent.h, not an installed header).
 set_source_files_properties(src/agent_loop.c PROPERTIES INCLUDE_DIRECTORIES
     "${libhv_SOURCE_DIR};${libhv_SOURCE_DIR}/base;${libhv_SOURCE_DIR}/event;${libhv_SOURCE_DIR}/ssl")
@@ -181,7 +184,8 @@ if(END_EDITOR_BUILD_TESTS)
     add_executable(end_editor_tests tests/big_archive_tests.cpp tests/ini_objects_tests.cpp tests/editor_core_tests.cpp
         tests/model_tests.cpp tests/map_tests.cpp tests/map_edit_tests.cpp
         tests/map_flow_tests.cpp tests/command_tests.cpp tests/game_launch_tests.cpp tests/agent_server_tests.cpp tests/map_layer_tests.cpp
-        tests/map_scripts_tests.cpp tools/script_template_source.cpp
+        tests/map_scripts_tests.cpp tests/end_triggers_text_tests.cpp tests/end_triggers_check_tests.cpp
+        tools/script_template_source.cpp
         ${END_EDITOR_MANIFEST})
     target_include_directories(end_editor_tests PRIVATE src tools)
     # The script templates test compares the core's tables with the engine's source when this

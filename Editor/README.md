@@ -42,6 +42,11 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
     thread: every `end_editor_send` and `end_editor_update` and the store reads for the UI run on
     one serial queue (macOS `macos/CoreQueue.swift`, Windows `EndEditor/Core/CoreQueue.cs`), and the
     UI thread gets only what changed. While the queue has work it runs update after update.
+- `../Core/Libraries/Source/EndTriggers/` — the END trigger model, shared with the engine later
+  (`docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md`, phase 1): the trigger tree (`etg::TriggerMap`), the
+  function table (the Strait of Hormuz set), the text form (parser and canonical printer) and the
+  checker. Plain C++20 without dependencies; the core links it (`end_triggers`) and its tests are in the
+  core's suite (`core/tests/end_triggers_*_tests.cpp`). No store tables, commands or UI yet (phase 3).
 - `macos/` — SwiftUI client. Links the core's static library and the system SQLite.
 - `windows/` — WPF client (.NET 8, C#): `EndEditor/`. Calls the core's DLL (`end_editor_core_c.dll`,
   the same C ABI) through P/Invoke, reads the store with Microsoft.Data.Sqlite (read-only) and draws
@@ -83,7 +88,8 @@ compressed), and the executables run with the UTF-8 code page (`core/src/utf8.ma
 `app.manifest`): paths cross the C ABI as UTF-8 and the core opens files with narrow paths, so a
 Documents folder like OneDrive's `Документы` works.
 
-Code style: the C and C++ sources (`core/`, `macos/bridge.h`) are formatted with clang-format and
+Code style: the C and C++ sources (`core/`, `macos/bridge.h`, and the shared
+`Core/Libraries/Source/EndTriggers/`) are formatted with clang-format and
 `Editor/.clang-format`, a copy of sqlite_orm's (v1.9.1). `Editor/format.sh` formats them in place;
 `Editor/format.sh --check` changes nothing and fails when a file is not formatted (what CI can
 run). It uses Homebrew's LLVM clang-format (`brew install llvm`), or the one in `CLANG_FORMAT`.
