@@ -1,0 +1,23 @@
+#pragma once
+
+#include <cstdint>
+
+namespace etg {
+
+    // Event responses, as bits: what an event provides and what an event response call needs.
+    enum class Responses : std::uint8_t {
+        none = 0,
+        unit = 1,
+        killer = 2,
+    };
+
+    constexpr Responses operator|(Responses leftResponses, Responses rightResponses) {
+        return static_cast<Responses>(static_cast<std::uint8_t>(leftResponses) |
+                                      static_cast<std::uint8_t>(rightResponses));
+    }
+
+    constexpr Responses operator&(Responses leftResponses, Responses rightResponses) {
+        return static_cast<Responses>(static_cast<std::uint8_t>(leftResponses) &
+                                      static_cast<std::uint8_t>(rightResponses));
+    }
+}

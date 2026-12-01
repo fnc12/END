@@ -1,0 +1,50 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string_view>
+
+namespace etg {
+
+    // The value types of the trigger language. Text form: integer, boolean, player, unit,
+    // unit_type, area, text, trigger.
+    enum class ValueType : std::uint8_t {
+        integer,
+        boolean,
+        player,
+        unit,
+        unitType,
+        area,
+        text,
+        trigger,
+    };
+
+    // The text form's names of the types, in the order of ValueType.
+    inline constexpr std::array<std::string_view, 8> valueTypeNames{
+        "integer",
+        "boolean",
+        "player",
+        "unit",
+        "unit_type",
+        "area",
+        "text",
+        "trigger",
+    };
+
+    // The text form's name of a type: "unit_type" for ValueType::unitType.
+    constexpr std::string_view valueTypeName(ValueType valueType) {
+        return valueTypeNames.at(static_cast<std::size_t>(valueType));
+    }
+
+    // The type a text form name stands for; none when it names no type.
+    constexpr std::optional<ValueType> valueTypeFromName(std::string_view name) {
+        for (std::size_t index = 0; index < valueTypeNames.size(); ++index) {
+            if (valueTypeNames.at(index) == name) {
+                return static_cast<ValueType>(index);
+            }
+        }
+        return std::nullopt;
+    }
+}

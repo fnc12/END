@@ -1,17 +1,10 @@
 #pragma once
 
-// What the text form and the checker report: a kind, where (the line and column in the parsed
-// text), a message for people, and for checker errors the trigger it is in.
-
-#include "model.h"
-
-#include <cstddef>
 #include <cstdint>
-#include <optional>
-#include <string>
 
 namespace etg {
 
+    // What went wrong: a parse error of the text form, or a compile error of the checker.
     enum class ErrorKind : std::uint8_t {
         // The text form (parse errors).
         unexpectedCharacter,  // a character no token starts with
@@ -46,15 +39,5 @@ namespace etg {
         notAVariableType,  // a variable of a type that variables cannot have (yet)
         overflow,  // a constant expression that overflows
         divisionByZero,  // a division or remainder by a constant zero
-    };
-
-    struct Error {
-        ErrorKind kind = ErrorKind::unexpectedToken;
-        SourceSpan span;
-        std::string message;
-        std::optional<std::size_t> trigger;  // checker: the index in TriggerMap::triggers
-
-        // "3:14: message"
-        std::string describe() const;
     };
 }

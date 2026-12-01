@@ -3,159 +3,188 @@
 #include <algorithm>
 #include <array>
 #include <limits>
+#include <stdexcept>
+#include <string>
 
 namespace etg {
 
     namespace {
-        using T = ValueType;
-
         // Logic frames per second (LOGICFRAMES_PER_SECOND): a period in seconds becomes frames at
         // compile time, and the frame count fits an int32.
         constexpr std::int32_t framesPerSecond = 30;
+
         // Player slots and start positions, 1-based (the engine's MAX_SLOTS).
         constexpr Range playerNumbers{1, 8};
+
         // DepositAmount and the oil income action: the limit the legacy OIL_DERRICK_SET_INCOME clamps
         // to (ScriptActions.cpp), so that amount * percent / 100 fits an Int.
         constexpr Range depositAmounts{0, 100000};
 
         constexpr std::array<Parameter, 1> everyParameters{
             Parameter{.name = "seconds",
-                      .type = T::integer,
+                      .valueType = ValueType::integer,
                       .defaultText = "5",
                       .range = Range{1, std::numeric_limits<std::int32_t>::max() / framesPerSecond},
                       .constantOnly = true},
         };
+
         constexpr std::array<Parameter, 1> areaParameters{
             Parameter{.name = "name",
-                      .type = T::text,
+                      .valueType = ValueType::text,
                       .defaultText = "\"\"",
                       .constantOnly = true,
-                      .names = NameKind::area},
-        };
-        constexpr std::array<Parameter, 2> areaContainsParameters{
-            Parameter{.name = "area", .type = T::area, .defaultText = "area(\"\")"},
-            Parameter{.name = "unit", .type = T::unit, .defaultText = "event.unit()"},
-        };
-        constexpr std::array<Parameter, 1> unitParameters{
-            Parameter{.name = "unit", .type = T::unit, .defaultText = "event.unit()"},
-        };
-        constexpr std::array<Parameter, 1> playerParameters{
-            Parameter{.name = "number", .type = T::integer, .defaultText = "1", .range = playerNumbers},
-        };
-        constexpr std::array<Parameter, 1> unitTypeParameters{
-            Parameter{.name = "name",
-                      .type = T::text,
-                      .defaultText = "\"\"",
-                      .constantOnly = true,
-                      .names = NameKind::unitType},
-        };
-        constexpr std::array<Parameter, 2> minMaxParameters{
-            Parameter{.name = "a", .type = T::integer, .defaultText = "0"},
-            Parameter{.name = "b", .type = T::integer, .defaultText = "0"},
-        };
-        constexpr std::array<Parameter, 3> clampParameters{
-            Parameter{.name = "value", .type = T::integer, .defaultText = "0"},
-            Parameter{.name = "low", .type = T::integer, .defaultText = "0"},
-            Parameter{.name = "high", .type = T::integer, .defaultText = "0"},
-        };
-        constexpr std::array<Parameter, 1> labelParameters{
-            Parameter{.name = "label",
-                      .type = T::text,
-                      .defaultText = "\"\"",
-                      .constantOnly = true,
-                      .names = NameKind::label},
-        };
-        constexpr std::array<Parameter, 1> triggerParameters{
-            Parameter{.name = "name",
-                      .type = T::text,
-                      .defaultText = "\"\"",
-                      .constantOnly = true,
-                      .names = NameKind::trigger},
-        };
-        constexpr std::array<Parameter, 2> setIncomeParameters{
-            Parameter{.name = "type", .type = T::unitType, .defaultText = "unit_type(\"\")", .everyType = true},
-            Parameter{.name = "amount", .type = T::integer, .defaultText = "100", .range = depositAmounts},
-        };
-        constexpr std::array<Parameter, 2> showIncomeParameters{
-            Parameter{.name = "type", .type = T::unitType, .defaultText = "unit_type(\"\")", .everyType = true},
-            Parameter{.name = "label", .type = T::text, .defaultText = "label(\"\")"},
-        };
-        constexpr std::array<Parameter, 1> hideIncomeParameters{
-            Parameter{.name = "type", .type = T::unitType, .defaultText = "unit_type(\"\")", .everyType = true},
-        };
-        constexpr std::array<Parameter, 1> messageParameters{
-            Parameter{.name = "text", .type = T::text, .defaultText = "label(\"\")"},
-        };
-        constexpr std::array<Parameter, 2> enableTriggerParameters{
-            Parameter{.name = "trigger", .type = T::trigger, .defaultText = "trigger(\"\")"},
-            Parameter{.name = "on", .type = T::boolean, .defaultText = "true"},
+                      .nameKind = NameKind::area},
         };
 
-        constexpr FunctionInfo event(std::string_view id,
-                                     std::string_view category,
-                                     std::string_view name,
-                                     std::string_view phrase,
-                                     std::string_view hint,
-                                     std::span<const Parameter> parameters = {},
-                                     Responses provides = Responses::none) {
-            FunctionInfo info;
-            info.id = id;
-            info.kind = FunctionKind::event;
-            info.category = category;
-            info.name = name;
-            info.phrase = phrase;
-            info.hint = hint;
-            info.parameters = parameters;
-            info.provides = provides;
-            return info;
-        }
-        constexpr FunctionInfo call(std::string_view id,
-                                    std::string_view category,
-                                    std::string_view name,
-                                    std::string_view phrase,
-                                    std::string_view hint,
-                                    std::span<const Parameter> parameters,
-                                    ValueType returns) {
-            FunctionInfo info;
-            info.id = id;
-            info.kind = FunctionKind::call;
-            info.category = category;
-            info.name = name;
-            info.phrase = phrase;
-            info.hint = hint;
-            info.parameters = parameters;
-            info.returns = returns;
-            return info;
-        }
-        constexpr FunctionInfo constantCall(FunctionInfo info, Builtin builtin = Builtin::none) {
-            info.constant = true;
-            info.builtin = builtin;
-            return info;
-        }
-        constexpr FunctionInfo response(FunctionInfo info, Responses needs) {
-            info.needs = needs;
-            return info;
-        }
-        constexpr FunctionInfo action(std::string_view id,
+        constexpr std::array<Parameter, 2> areaContainsParameters{
+            Parameter{.name = "area", .valueType = ValueType::area, .defaultText = "area(\"\")"},
+            Parameter{.name = "unit", .valueType = ValueType::unit, .defaultText = "event.unit()"},
+        };
+
+        constexpr std::array<Parameter, 1> unitParameters{
+            Parameter{.name = "unit", .valueType = ValueType::unit, .defaultText = "event.unit()"},
+        };
+
+        constexpr std::array<Parameter, 1> playerParameters{
+            Parameter{.name = "number", .valueType = ValueType::integer, .defaultText = "1", .range = playerNumbers},
+        };
+
+        constexpr std::array<Parameter, 1> unitTypeParameters{
+            Parameter{.name = "name",
+                      .valueType = ValueType::text,
+                      .defaultText = "\"\"",
+                      .constantOnly = true,
+                      .nameKind = NameKind::unitType},
+        };
+
+        constexpr std::array<Parameter, 2> minimumMaximumParameters{
+            Parameter{.name = "first", .valueType = ValueType::integer, .defaultText = "0"},
+            Parameter{.name = "second", .valueType = ValueType::integer, .defaultText = "0"},
+        };
+
+        constexpr std::array<Parameter, 3> clampParameters{
+            Parameter{.name = "value", .valueType = ValueType::integer, .defaultText = "0"},
+            Parameter{.name = "low", .valueType = ValueType::integer, .defaultText = "0"},
+            Parameter{.name = "high", .valueType = ValueType::integer, .defaultText = "0"},
+        };
+
+        constexpr std::array<Parameter, 1> labelParameters{
+            Parameter{.name = "label",
+                      .valueType = ValueType::text,
+                      .defaultText = "\"\"",
+                      .constantOnly = true,
+                      .nameKind = NameKind::label},
+        };
+
+        constexpr std::array<Parameter, 1> triggerParameters{
+            Parameter{.name = "name",
+                      .valueType = ValueType::text,
+                      .defaultText = "\"\"",
+                      .constantOnly = true,
+                      .nameKind = NameKind::trigger},
+        };
+
+        constexpr std::array<Parameter, 2> setIncomeParameters{
+            Parameter{.name = "type",
+                      .valueType = ValueType::unitType,
+                      .defaultText = "unit_type(\"\")",
+                      .everyType = true},
+            Parameter{.name = "amount", .valueType = ValueType::integer, .defaultText = "100", .range = depositAmounts},
+        };
+
+        constexpr std::array<Parameter, 2> showIncomeParameters{
+            Parameter{.name = "type",
+                      .valueType = ValueType::unitType,
+                      .defaultText = "unit_type(\"\")",
+                      .everyType = true},
+            Parameter{.name = "label", .valueType = ValueType::text, .defaultText = "label(\"\")"},
+        };
+
+        constexpr std::array<Parameter, 1> hideIncomeParameters{
+            Parameter{.name = "type",
+                      .valueType = ValueType::unitType,
+                      .defaultText = "unit_type(\"\")",
+                      .everyType = true},
+        };
+
+        constexpr std::array<Parameter, 1> messageParameters{
+            Parameter{.name = "text", .valueType = ValueType::text, .defaultText = "label(\"\")"},
+        };
+
+        constexpr std::array<Parameter, 2> enableTriggerParameters{
+            Parameter{.name = "trigger", .valueType = ValueType::trigger, .defaultText = "trigger(\"\")"},
+            Parameter{.name = "on", .valueType = ValueType::boolean, .defaultText = "true"},
+        };
+
+        constexpr FunctionEntry event(std::string_view id,
                                       std::string_view category,
                                       std::string_view name,
                                       std::string_view phrase,
                                       std::string_view hint,
-                                      std::span<const Parameter> parameters) {
-            FunctionInfo info;
-            info.id = id;
-            info.kind = FunctionKind::action;
-            info.category = category;
-            info.name = name;
-            info.phrase = phrase;
-            info.hint = hint;
-            info.parameters = parameters;
-            return info;
+                                      std::span<const Parameter> parameters = {},
+                                      Responses providedResponses = Responses::none) {
+            FunctionEntry functionEntry;
+            functionEntry.id = id;
+            functionEntry.functionKind = FunctionKind::event;
+            functionEntry.category = category;
+            functionEntry.name = name;
+            functionEntry.phrase = phrase;
+            functionEntry.hint = hint;
+            functionEntry.parameters = parameters;
+            functionEntry.providedResponses = providedResponses;
+            return functionEntry;
+        }
+
+        constexpr FunctionEntry call(std::string_view id,
+                                     std::string_view category,
+                                     std::string_view name,
+                                     std::string_view phrase,
+                                     std::string_view hint,
+                                     std::span<const Parameter> parameters,
+                                     ValueType returnValueType) {
+            FunctionEntry functionEntry;
+            functionEntry.id = id;
+            functionEntry.functionKind = FunctionKind::call;
+            functionEntry.category = category;
+            functionEntry.name = name;
+            functionEntry.phrase = phrase;
+            functionEntry.hint = hint;
+            functionEntry.parameters = parameters;
+            functionEntry.returnValueType = returnValueType;
+            return functionEntry;
+        }
+
+        constexpr FunctionEntry constantCall(FunctionEntry functionEntry, Builtin builtin = Builtin::none) {
+            functionEntry.constant = true;
+            functionEntry.builtin = builtin;
+            return functionEntry;
+        }
+
+        constexpr FunctionEntry response(FunctionEntry functionEntry, Responses neededResponses) {
+            functionEntry.neededResponses = neededResponses;
+            return functionEntry;
+        }
+
+        constexpr FunctionEntry action(std::string_view id,
+                                       std::string_view category,
+                                       std::string_view name,
+                                       std::string_view phrase,
+                                       std::string_view hint,
+                                       std::span<const Parameter> parameters) {
+            FunctionEntry functionEntry;
+            functionEntry.id = id;
+            functionEntry.functionKind = FunctionKind::action;
+            functionEntry.category = category;
+            functionEntry.name = name;
+            functionEntry.phrase = phrase;
+            functionEntry.hint = hint;
+            functionEntry.parameters = parameters;
+            return functionEntry;
         }
 
         // The Hormuz set (13). Ids are stable forever: append new entries, never reorder or remove
         // after release (the FunctionId is the index).
-        constexpr std::array<FunctionInfo, 21> functions{
+        constexpr std::array<FunctionEntry, 21> functionEntries{
             event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
             event("time.every",
                   "Time",
@@ -170,28 +199,34 @@ namespace etg {
                   "Any object dies; gives the dying unit and its killer.",
                   {},
                   Responses::unit | Responses::killer),
-            call("area", "Area", "Area by name", "Area {0}", "A polygon trigger of the map.", areaParameters, T::area),
+            call("area",
+                 "Area",
+                 "Area by name",
+                 "Area {0}",
+                 "A polygon trigger of the map.",
+                 areaParameters,
+                 ValueType::area),
             call("area.contains",
                  "Area",
                  "Area contains unit",
                  "{0} contains {1}",
                  "Whether the unit's position is inside the area.",
                  areaContainsParameters,
-                 T::boolean),
+                 ValueType::boolean),
             call("unit.is_structure",
                  "Unit",
                  "Unit is a structure",
                  "{0} is a structure",
                  "Whether the unit is a structure.",
                  unitParameters,
-                 T::boolean),
+                 ValueType::boolean),
             response(call("event.unit",
                           "Event response",
                           "Triggering unit",
                           "Triggering unit",
                           "The unit of the event being handled.",
                           {},
-                          T::unit),
+                          ValueType::unit),
                      Responses::unit),
             response(call("event.killer",
                           "Event response",
@@ -199,7 +234,7 @@ namespace etg {
                           "Killing unit",
                           "The unit that killed the dying unit.",
                           {},
-                          T::unit),
+                          ValueType::unit),
                      Responses::killer),
             constantCall(call("start_player",
                               "Player",
@@ -207,44 +242,44 @@ namespace etg {
                               "Player at start position {0}",
                               "The player who starts at the given start position.",
                               playerParameters,
-                              T::player)),
+                              ValueType::player)),
             constantCall(call("player",
                               "Player",
                               "Player",
                               "Player {0}",
                               "The player of the given slot.",
                               playerParameters,
-                              T::player)),
+                              ValueType::player)),
             constantCall(call("unit_type",
                               "Unit type",
                               "Unit type by name",
                               "Unit type {0}",
                               "An object type; \"\" means every type with an oil income where a parameter allows it.",
                               unitTypeParameters,
-                              T::unitType)),
+                              ValueType::unitType)),
             constantCall(call("min",
                               "Math",
                               "Minimum",
                               "Min({0}, {1})",
                               "The smaller of two integers.",
-                              minMaxParameters,
-                              T::integer),
-                         Builtin::min),
+                              minimumMaximumParameters,
+                              ValueType::integer),
+                         Builtin::minimum),
             constantCall(call("max",
                               "Math",
                               "Maximum",
                               "Max({0}, {1})",
                               "The larger of two integers.",
-                              minMaxParameters,
-                              T::integer),
-                         Builtin::max),
+                              minimumMaximumParameters,
+                              ValueType::integer),
+                         Builtin::maximum),
             constantCall(call("clamp",
                               "Math",
                               "Clamp",
                               "{0} clamped to {1}..{2}",
                               "min(max(value, low), high).",
                               clampParameters,
-                              T::integer),
+                              ValueType::integer),
                          Builtin::clamp),
             constantCall(call("label",
                               "Text",
@@ -252,14 +287,14 @@ namespace etg {
                               "String {0}",
                               "A string of the map's string table or of the game's.",
                               labelParameters,
-                              T::text)),
+                              ValueType::text)),
             constantCall(call("trigger",
                               "Trigger",
                               "Trigger by name",
                               "Trigger {0}",
                               "A trigger of this map.",
                               triggerParameters,
-                              T::trigger)),
+                              ValueType::trigger)),
             action("oil.set_income",
                    "Oil derricks",
                    "Set the income of oil derricks",
@@ -292,40 +327,62 @@ namespace etg {
                    enableTriggerParameters),
         };
 
-        constexpr std::array<ValueType, 1> depositKeys{T::unitType};
-        constexpr std::array<PredefinedVariableInfo, 1> variables{
-            PredefinedVariableInfo{.name = "DepositAmount",
-                                   .category = "Oil derricks",
-                                   .displayName = "Deposit amount",
-                                   .hint = "What an object of the type pays per payout, before upgrade boosts; one "
-                                           "value for every player.",
-                                   .type = T::integer,
-                                   .keys = depositKeys,
-                                   .range = depositAmounts},
+        constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::unitType};
+
+        constexpr std::array<PredefinedVariableEntry, 1> predefinedVariableEntries{
+            PredefinedVariableEntry{.name = "DepositAmount",
+                                    .category = "Oil derricks",
+                                    .displayName = "Deposit amount",
+                                    .hint = "What an object of the type pays per payout, before upgrade boosts; one "
+                                            "value for every player.",
+                                    .valueType = ValueType::integer,
+                                    .keyValueTypes = depositKeyValueTypes,
+                                    .range = depositAmounts},
         };
 
-        constexpr FunctionTable table{functions, variables};
+        constexpr FunctionTable builtInTable{functionEntries, predefinedVariableEntries};
     }
 
-    std::optional<FunctionId> FunctionTable::find(std::string_view id) const {
-        const auto found = std::find_if(this->functions.begin(), this->functions.end(), [id](const FunctionInfo& f) {
-            return f.id == id;
-        });
-        if (found == this->functions.end()) {
+    std::span<const FunctionEntry> FunctionTable::functions() const {
+        return this->functionEntries;
+    }
+
+    std::span<const PredefinedVariableEntry> FunctionTable::predefinedVariables() const {
+        return this->predefinedVariableEntries;
+    }
+
+    const FunctionEntry& FunctionTable::at(FunctionId functionId) const {
+        if (functionId >= this->functionEntries.size()) {
+            throw std::out_of_range("no function with id " + std::to_string(functionId));
+        }
+        return this->functionEntries[functionId];  // std::span has no at() before C++26; checked above
+    }
+
+    std::optional<FunctionId> FunctionTable::findFunction(std::string_view id) const {
+        const auto found = std::find_if(this->functionEntries.begin(),
+                                        this->functionEntries.end(),
+                                        [id](const FunctionEntry& functionEntry) {
+                                            return functionEntry.id == id;
+                                        });
+        if (found == this->functionEntries.end()) {
             return std::nullopt;
         }
-        return static_cast<FunctionId>(found - this->functions.begin());
+        return static_cast<FunctionId>(found - this->functionEntries.begin());
     }
 
-    const PredefinedVariableInfo* FunctionTable::findVariable(std::string_view name) const {
-        const auto found =
-            std::find_if(this->variables.begin(), this->variables.end(), [name](const PredefinedVariableInfo& v) {
-                return v.name == name;
-            });
-        return found == this->variables.end() ? nullptr : &*found;
+    const PredefinedVariableEntry* FunctionTable::findPredefinedVariable(std::string_view name) const {
+        const auto found = std::find_if(this->predefinedVariableEntries.begin(),
+                                        this->predefinedVariableEntries.end(),
+                                        [name](const PredefinedVariableEntry& predefinedVariableEntry) {
+                                            return predefinedVariableEntry.name == name;
+                                        });
+        if (found == this->predefinedVariableEntries.end()) {
+            return nullptr;
+        }
+        return &*found;
     }
 
-    const FunctionTable& functionTable() {
-        return table;
+    const FunctionTable& builtInFunctionTable() {
+        return builtInTable;
     }
 }

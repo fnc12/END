@@ -169,16 +169,17 @@ variables are not in the process: their value lives in the engine and is saved t
 
 Following `AGENTS.md` ("END Editor C++ core style"): closed sets are variants of typed structs,
 `enum class` only, no `new`/`delete`, a recursive member is a `std::unique_ptr` (or a
-container) and only there.
+container) and only there, one type per header (`Core/Libraries/Source/EndTriggers/include/end_triggers/`),
+full names. Condensed here (in the code every enumerator and member is on its own line):
 
 ```cpp
 namespace etg {
     enum class ValueType : std::uint8_t { integer, boolean, player, unit, unitType, area, text, trigger };
-    enum class BinaryOp : std::uint8_t {
-        add, sub, mul,                    // trap on overflow
-        wrappingAdd, wrappingSub, wrappingMul,   // &+ &- &*
-        div, mod, eq, ne, lt, le, gt, ge, and_, or_ };
-    enum class UnaryOp : std::uint8_t { neg, not_ };
+    enum class BinaryOperator : std::uint8_t {
+        add, subtract, multiply,                          // trap on overflow
+        wrappingAdd, wrappingSubtract, wrappingMultiply,  // &+ &- &*
+        divide, remainder, equal, notEqual, less, lessOrEqual, greater, greaterOrEqual, logicalAnd, logicalOr };
+    enum class UnaryOperator : std::uint8_t { negate, logicalNot };
     using FunctionId = std::uint16_t;  // index into the function table; the file stores the name
 
     struct Expression;
@@ -186,61 +187,83 @@ namespace etg {
     struct IntegerLiteral { std::int32_t value = 0; };
     struct BooleanLiteral { bool value = false; };
     struct TextLiteral { std::string utf8; };                 // a map string label or plain text
-    struct VariableRef { std::string name; std::vector<Expression> keys; };   // keys: predefined variables only (8.3)
-    struct Call { FunctionId function; std::vector<Expression> arguments; };   // recursion via the container
-    struct Unary { UnaryOp op; std::unique_ptr<Expression> operand; };
-    struct Binary { BinaryOp op; std::unique_ptr<Expression> left, right; };
+    struct VariableReference { std::string name; std::vector<Expression> keys; };  // keys: predefined variables only (8.3)
+    struct Call { FunctionId functionId; std::vector<Expression> arguments; };     // recursion via the container
+    struct UnaryOperation { UnaryOperator unaryOperator; std::unique_ptr<Expression> expression; };
+    struct BinaryOperation {
+        BinaryOperator binaryOperator;
+        std::unique_ptr<Expression> leftExpression;
+        std::unique_ptr<Expression> rightExpression;
+    };
 
     struct Expression {
-        std::variant<IntegerLiteral, BooleanLiteral, TextLiteral, VariableRef, Call, Unary, Binary> node;
-        SourceSpan span;   // line and columns in the trigger's text, for error messages (10.3)
+        std::variant<IntegerLiteral, BooleanLiteral, TextLiteral, VariableReference, Call, UnaryOperation,
+                     BinaryOperation> node;
     };
 
+    struct Comment { std::string text; };                     // a "//" line, kept where it was written
     struct Action;
-    struct ActionCall { Call call; };
-    struct SetVariable { VariableRef variable; Expression value; };
-    struct IfThenElse { Expression condition; std::vector<Action> then, otherwise; };
-    struct Comment { std::string text; };
+    struct SetVariable { VariableReference variableReference; Expression expression; };
+    struct IfThenElse { Expression conditionExpression; std::vector<Action> thenActions; std::vector<Action> elseActions; };
     // later: struct ForEachInteger { std::string counter; Expression from, to; std::vector<Action> body; };
     //        struct ForEachPlayer { std::vector<Action> body; };
-    struct Action {
-        std::variant<ActionCall, SetVariable, IfThenElse, Comment> node;
-        bool enabled = true;
-    };
+    struct Action { std::variant<Call, SetVariable, IfThenElse, Comment> node; };
 
-    struct Event { Call call; bool enabled = true; };
-    struct Condition { Expression test; bool enabled = true; };   // a boolean expression; the list is AND-ed
+    struct Event { Call call; };
+    struct Condition { Expression expression; };              // a boolean expression; the list is AND-ed
 
     struct Trigger {
-        std::string name, category, comment;
+        std::string name;
+        std::string categoryName;
         bool enabled = true;      // WC3 "Enabled": compiled at all
         bool initiallyOn = true;  // WC3 "Initially On": the process starts with it on
-        std::vector<Event> events;
-        std::vector<Condition> conditions;
+        std::vector<Comment> comments;                        // WC3's trigger comment
+        std::vector<std::variant<Event, Comment>> events;
+        std::vector<std::variant<Condition, Comment>> conditions;
         std::vector<Action> actions;
     };
-    struct Variable { std::string name; ValueType type; Expression initial; /* later: std::optional<std::int32_t> arraySize */ };
-    struct PredefinedInitial { std::string name; std::vector<Expression> keys; Expression value; };  // 8.5
+    struct Variable { std::string name; ValueType valueType; Expression initialExpression; /* later: array size */ };
+    struct PredefinedInitialValue { VariableReference variableReference; Expression expression; };  // 8.5
     struct Category { std::string name; };
     struct TriggerMap {
         std::uint32_t formatVersion = 1;
-        std::vector<Category> categories;
-        std::vector<Variable> variables;
-        std::vector<PredefinedInitial> predefinedInitials;
-        std::vector<Trigger> triggers;
+        std::vector<std::variant<Category, Comment>> categories;
+        std::vector<std::variant<Variable, Comment>> variables;
+        std::vector<std::variant<PredefinedInitialValue, Comment>> predefinedInitialValues;
+        std::vector<std::variant<Trigger, Comment>> triggers;
     };
+
+    // Positions are beside the tree, not in it.
+    struct SourceSpan { std::uint32_t line, column, length; };
+    struct SourceSpanTree { SourceSpan sourceSpan; std::vector<SourceSpanTree> parts; };  // the node's shape
+    template<class T> struct Spanned { SourceSpanTree sourceSpanTree; T node; };        // what the parser returns
 }
 ```
 
 Notes:
-- Arithmetic and comparison are `Binary`/`Unary` nodes, not table functions (WC3 uses
-  "Arithmetic" calls): the text form reads `100 + 20 * Tension`, and the GUI shows them as one
-  line with three slots like WC3's.
+- Arithmetic and comparison are `BinaryOperation`/`UnaryOperation` nodes, not table functions
+  (WC3 uses "Arithmetic" calls): the text form reads `100 + 20 * Tension`, and the GUI shows them
+  as one line with three slots like WC3's.
 - Conditions are boolean expressions, so `Or`, `And`, `Not` and comparisons need no special
   condition kinds.
 - Names, not pointers, inside the AST (variables, triggers, areas, object types): the text
   form round-trips and renames are explicit edits. Parsing resolves function names to
   `FunctionId` once; an unknown name is a parse error at the boundary.
+- **Source positions are not part of a node.** A node holds only what it means, so two trees
+  are equal when they say the same, wherever they were written. The parser (`Parser`) returns a
+  `Spanned<T>`: the node, and beside it a `SourceSpanTree` with the node's span and the trees of
+  its parts in the node's own order (an expression's operands and arguments, a trigger's blocks,
+  a block's lines; `source_span_tree.h` lists them). `Spanned`'s equality compares both, honestly;
+  `spanned.node` compares the meaning alone. The wrapper is outside the tree, at the level of
+  whatever was parsed (a whole set, a trigger, an expression), not around each child: a child
+  wrapped in `Spanned` would put positions back into the node and make two equal trees written in
+  different places unequal. So the recursive members stay `std::unique_ptr<Expression>` and
+  containers, and the span tree recurses through its own `std::vector`. The `Checker` walks the
+  two side by side and reports positions from the span tree; a tree built in code is checked
+  with an empty span tree (position 0).
+- Comments are lines of the document (`Comment`), kept where they were written: in a block they
+  are entries of its list, at the top level an entry of the group of the item after them.
+  They mean nothing to the game; the checker skips them.
 
 ### 5.3 Alternative kept: one flat node vector (SQLite style)
 
@@ -286,9 +309,10 @@ where any error is handled like a format error (10.1):
 One grammar is how a trigger is stored in the map file (one row per trigger, 7.2), the agent
 server's form, and what reviewers read; the whole trigger set printed as one text (the `etg`
 form below) is the export and review form. It round-trips: `print(parse(text)) == text` for
-canonical text, `parse(print(tree)) == tree` for any tree. The printer is canonical (fixed
-indentation, one line per event/condition/action, minimal parentheses from precedence), so an
-exported set diffs cleanly in git.
+canonical text, `parse(print(tree)).node == tree` for any tree. The printer (`Printer`) is
+canonical (fixed indentation, one statement per line, minimal parentheses from precedence), so an
+exported set diffs cleanly in git. Text that is not canonical (other spacing, `;` between
+statements, items in another order) parses to the same tree and prints canonically.
 
 ### 6.1 Example
 
@@ -301,7 +325,7 @@ variable integer TensionPoints = 0
 variable integer TensionLevel = 0
 
 trigger "Strait fighting" category "Oil" {
-  # A ship or a unit dies in the strait: tension rises.
+  // A ship or a unit dies in the strait: tension rises.
   events {
     unit.dies()
   }
@@ -324,7 +348,7 @@ trigger "Oil income" category "Oil" {
     if TensionLevel >= 8 {
       message.all(label("MAP:HormuzCrisis"))
     } else {
-      # nothing
+      // nothing
     }
   }
 }
@@ -333,24 +357,27 @@ trigger "Oil income" category "Oil" {
 ### 6.2 Grammar (sketch)
 
 ```
-file       = "etg" INT { category | variable | initial | trigger }
+file       = "etg" INT { comment | category | variable | initial | trigger }
 category   = "category" STRING
 variable   = "variable" type NAME "=" expr
-initial    = "initial" varref "=" expr                   # a predefined variable's start value (8.5)
-trigger    = "trigger" STRING [ "category" STRING ] { flag } "{" [comment] events [conditions] actions "}"
+initial    = "initial" varref "=" expr                   -- a predefined variable's start value (8.5)
+trigger    = "trigger" STRING [ "category" STRING ] { flag } "{" { comment } events [conditions] actions "}"
 flag       = "disabled" | "initially_off"
-events     = "events" "{" { ["-"] call } "}"            # "-" prefix: the line is disabled
-conditions = "conditions" "{" { ["-"] expr } "}"
-actions    = "actions" "{" { action } "}"
-action     = ["-"] ( call | "set" varref "=" expr | if | comment )
-if         = "if" expr "{" { action } "}" [ "else" "{" { action } "}" ]
-comment    = "#" text-to-end-of-line
-varref     = NAME [ "[" expr { "," expr } "]" ]         # keys: predefined variables only in version 1
+events     = "events" "{" { call | comment } "}"
+conditions = "conditions" "{" { expr | comment } "}"
+actions    = "actions" "{" { action | comment } "}"
+action     = call | "set" varref "=" expr | if
+if         = "if" expr "{" { action | comment } "}" [ "else" "{" { action | comment } "}" ]
+comment    = "//" text-to-end-of-line                    -- a line of its own
+varref     = NAME [ "[" expr { "," expr } "]" ]         -- keys: predefined variables only in version 1
 expr       = or ; precedence low→high: or, and, not, comparison (== != < <= > >=),
              + - &+ &-, * / % &*, unary -
 primary    = INT | "true" | "false" | STRING | varref | call | "(" expr ")"
 call       = ID { "." ID } "(" [ expr { "," expr } ] ")"
 ```
+
+Statements (the top-level items, events, conditions, actions) end at the end of their line, or
+at a `;` that another statement follows on the same line (6.5).
 
 - Function IDs are dotted lowercase (`unit.dies`, `oil.set_income`), stable forever; the
   display name and phrase are separate and may change. Predefined variables are CamelCase
@@ -385,27 +412,40 @@ only and is not parsed back; the text form is.
 
 The grammar sketch of 6.2 left these open or ambiguous; the parser and printer do this:
 
-- **Line based.** Every category, variable, initial value, event, condition and action is one
-  line; an expression never continues on the next line (otherwise `a` and a next line `- b` could
-  be one condition `a - b`). An `if` block's `}` and its `else {` are on one line.
-- **Disabled lines** are marked by `-` followed by a space (or tab) at the line's start: `- unit.dies()`.
-  A unary minus is written without a space (`-x < 0` is an enabled condition, `- -x < 0` a
-  disabled one); the printer always writes it that way.
+- **Line based.** Every category, variable, initial value, event, condition and action is a
+  statement that ends at the end of its line; an expression never continues on the next line.
+  An `if` block's `}` and its `else {` are on one line.
+- **Optional `;`, like Swift.** One statement per line is the norm, but `;` may separate several
+  statements on one line (`set A = 1; set B = 2`, `category "A"; category "B"`, `}; set C = 3`
+  after an `if`), and a `;` at the end of a line is allowed. A `;` is not an empty statement
+  (`;;` is an error) and does not end a block (`a; }` is an error); `{` and `}` of a block stay
+  on lines of their own. The printer writes one statement per line, so `a; b` prints back as two
+  lines: the byte-exact round trip holds for canonical text.
+- **Comments are `//` lines** (owner, 01/12: one-line comments, two slashes). A comment is a line
+  of its own (`set X = 1 // why` is an error) and can be at the top level, at the start of a
+  trigger (its comment, WC3's trigger comment), and inside the events, conditions and actions
+  blocks at any depth; not between a trigger's blocks. They are kept in the document where they
+  were written (5.2), so a parsed set prints back byte for byte. A top-level comment belongs to
+  the group of the item after it (comments at the end of the text stay at the end). One space
+  after `//` is part of the syntax.
+- **A line is turned off by commenting it out**: `// unit.dies()`. There is no other way to
+  disable a line (the earlier `- ` prefix is gone). A commented-out line is a comment: it is not
+  parsed and **not type-checked**, and a commented-out event gives no event responses. A trigger
+  is still turned off as a whole with its `disabled` flag, and a disabled trigger is checked.
 - **Negative literals**: `-5` (minus right before the digits) is the literal -5, so
   `-2147483648` is `INT32_MIN`; a negation of a literal prints as `-(5)`, of a negation as
-  `-(-x)`. This keeps `parse(print(tree)) == tree` exact.
+  `-(-x)`. This keeps `parse(print(tree)).node == tree` exact.
 - **Comparisons do not chain** (`a < b < c` is a parse error, as in Swift); write parentheses.
-- **Comments** are allowed at the start of a trigger (its comment: consecutive `#` lines, joined
-  with line breaks) and among actions; elsewhere they are a parse error. One space after `#` is
-  part of the syntax.
 - **A trigger as a value**: `trigger("Name")`, a constant call like `area("Name")`, for
   `trigger.enable(trigger("Crisis"), false)`. `trigger` is also a keyword; a keyword is read as a
   call only when `(` follows it directly.
 - **Reserved now** so that later syntax cannot break files: `for`, `each`, `while`, `wait` and
   user arrays (`variable integer K[8]`, `K[1]` on a user variable) are refused with "not in format
-  version 1".
+  version 1". `#` is not a comment and is refused.
 - **Untrusted input**: nesting (parentheses, unary operators, `if` blocks) is limited to 200
   levels; texts and comments must be valid UTF-8.
+- **Positions**: the parser returns `Spanned<T>` (5.2): errors and the editor's highlighting take
+  line and column from its span tree, and the tree itself has no positions.
 
 ## 7. The END map file: one map = one file
 

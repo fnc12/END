@@ -1,18 +1,22 @@
 // The EndTriggers checker: the Hormuz set compiles, and every compile error kind (names, types,
 // kinds of lines, constants and ranges, event responses, games, constant overflow and division by
-// zero) with where it points; the trap and wrap arithmetic itself; the function table.
+// zero) with where it points; commented-out lines are not checked; the trap and wrap arithmetic
+// itself; the function table.
 #include "end_triggers_fixtures.h"
 
 #include "end_triggers/arithmetic.h"
 #include "end_triggers/checker.h"
-#include "end_triggers/text_form.h"
+#include "end_triggers/expression_helpers.h"
+#include "end_triggers/parser.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 
@@ -20,12 +24,14 @@ using namespace etg;
 using namespace end_triggers_tests;
 
 namespace {
-    TriggerMap parsed(std::string_view text, const FunctionTable& table = functionTable()) {
-        auto result = parseFile(text, table);
-        if (const auto* error = std::get_if<Error>(&result)) {
+    const Checker checker;
+
+    Spanned<TriggerMap> parsed(std::string_view text, const FunctionTable& functionTable = builtInFunctionTable()) {
+        auto parseResult = Parser(functionTable).parseTriggerMap(text);
+        if (const auto* error = std::get_if<Error>(&parseResult)) {
             FAIL(error->describe());
         }
-        return std::move(std::get<TriggerMap>(result));
+        return std::move(std::get<Spanned<TriggerMap>>(parseResult));
     }
 
     std::string describe(const std::vector<Error>& errors) {
@@ -42,13 +48,16 @@ namespace {
         bool hasArea(std::string_view name) const override {
             return name == "Strait" || name == "Kharg";
         }
+
         bool hasUnitType(std::string_view name) const override {
             return name == "TechOilDerrick";
         }
+
         bool hasLabel(std::string_view label) const override {
             return label == "MAP:HormuzOilIncome" || label == "MAP:HormuzCrisis";
         }
     };
+
     const HormuzNames hormuzNames;
 
     // A set with one trigger: the variables, then the trigger's events, conditions and actions.
@@ -70,57 +79,65 @@ namespace {
         return text;
     }
 
-    std::vector<Error> errorsOf(const std::string& text, const CheckOptions& options = {}) {
-        return check(parsed(text, options.table ? *options.table : functionTable()), options);
+    std::vector<Error> errorsOf(std::string_view text, const CheckOptions& checkOptions = {}) {
+        const FunctionTable* functionTable = checkOptions.functionTable;
+        if (!functionTable) {
+            functionTable = &builtInFunctionTable();
+        }
+        return checker.check(parsed(text, *functionTable), checkOptions);
     }
 
     // Exactly one error, of this kind, at this line and column.
-    void expectOne(const std::string& text,
-                   ErrorKind kind,
+    void expectOne(std::string_view text,
+                   ErrorKind errorKind,
                    std::uint32_t line,
                    std::uint32_t column,
-                   const CheckOptions& options = {}) {
+                   const CheckOptions& checkOptions = {}) {
         INFO(text);
-        const std::vector<Error> errors = errorsOf(text, options);
+        const std::vector<Error> errors = errorsOf(text, checkOptions);
         INFO(describe(errors));
         REQUIRE(errors.size() == 1);
-        CHECK(errors[0].kind == kind);
-        CHECK(errors[0].span.line == line);
-        CHECK(errors[0].span.column == column);
-        CHECK_FALSE(errors[0].message.empty());
+        CHECK(errors.at(0).errorKind == errorKind);
+        CHECK(errors.at(0).sourceSpan.line == line);
+        CHECK(errors.at(0).sourceSpan.column == column);
+        CHECK_FALSE(errors.at(0).message.empty());
     }
-    void expectKind(const std::string& text, ErrorKind kind, const CheckOptions& options = {}) {
+
+    void expectKind(std::string_view text, ErrorKind errorKind, const CheckOptions& checkOptions = {}) {
         INFO(text);
-        const std::vector<Error> errors = errorsOf(text, options);
+        const std::vector<Error> errors = errorsOf(text, checkOptions);
         INFO(describe(errors));
-        CHECK(std::any_of(errors.begin(), errors.end(), [kind](const Error& e) {
-            return e.kind == kind;
+        CHECK(std::any_of(errors.begin(), errors.end(), [errorKind](const Error& error) {
+            return error.errorKind == errorKind;
         }));
     }
-    void expectClean(const std::string& text, const CheckOptions& options = {}) {
+
+    void expectClean(std::string_view text, const CheckOptions& checkOptions = {}) {
         INFO(text);
-        const std::vector<Error> errors = errorsOf(text, options);
+        const std::vector<Error> errors = errorsOf(text, checkOptions);
         INFO(describe(errors));
         CHECK(errors.empty());
     }
 
-    // set("", events, "", "    <action>\n"): the action is on line 7, its text from column 5.
+    // set("variable integer X = 0\n\n", events, "", "    <action>\n"): the action is on line 10,
+    // its text from column 5.
     std::string action(std::string_view line, std::string_view variables = "variable integer X = 0\n\n") {
         return set(variables, "    time.every(5)\n", "", "    " + std::string(line) + "\n");
     }
+
     constexpr std::uint32_t actionLine = 10;  // with the variables line and the blank after it
 }
 
 TEST_CASE("end triggers: the Hormuz tension set checks clean", "[end_triggers]") {
-    const TriggerMap map = parsed(hormuzTension);
-    const CheckOptions options{Game::zeroHour, &hormuzNames};
-    const std::vector<Error> errors = check(map, options);
+    const Spanned<TriggerMap> triggerMap = parsed(hormuzTension);
+    const CheckOptions checkOptions{Game::zeroHour, &hormuzNames};
+    const std::vector<Error> errors = checker.check(triggerMap, checkOptions);
     INFO(describe(errors));
     CHECK(errors.empty());
     // The same set for the base game: every function of the set exists in both games.
-    CHECK(check(map, CheckOptions{Game::generals, &hormuzNames}).empty());
+    CHECK(checker.check(triggerMap, CheckOptions{Game::generals, &hormuzNames}).empty());
     // The design's example too (with every name accepted).
-    CHECK(check(parsed(designExample)).empty());
+    CHECK(checker.check(parsed(designExample)).empty());
 
     // A map without the strait: the areas are unknown names, pointed at in their triggers.
     class NoStrait : public HormuzNames {
@@ -129,18 +146,40 @@ TEST_CASE("end triggers: the Hormuz tension set checks clean", "[end_triggers]")
             return name == "Kharg";
         }
     };
+
     const NoStrait noStrait;
-    const std::vector<Error> missing = check(map, CheckOptions{Game::zeroHour, &noStrait});
+    const std::vector<Error> missing = checker.check(triggerMap, CheckOptions{Game::zeroHour, &noStrait});
     INFO(describe(missing));
     REQUIRE(missing.size() == 2);
     for (const Error& error: missing) {
-        CHECK(error.kind == ErrorKind::unknownName);
+        CHECK(error.errorKind == ErrorKind::unknownName);
         CHECK(error.message == "no area 'Strait'");
     }
-    CHECK(missing[0].trigger == std::size_t(1));
-    CHECK(missing[0].span.line == 25);
-    CHECK(missing[0].span.column == 24);
-    CHECK(missing[1].trigger == std::size_t(2));
+    CHECK(missing.at(0).triggerIndex == std::size_t(1));
+    CHECK(missing.at(0).sourceSpan.line == 26);
+    CHECK(missing.at(0).sourceSpan.column == 24);
+    CHECK(missing.at(1).triggerIndex == std::size_t(2));
+    // The same tree without its positions: the same errors, at position 0.
+    const std::vector<Error> unplaced = checker.check(triggerMap.node, CheckOptions{Game::zeroHour, &noStrait});
+    REQUIRE(unplaced.size() == 2);
+    CHECK(unplaced.at(0).errorKind == ErrorKind::unknownName);
+    CHECK(unplaced.at(0).triggerIndex == std::size_t(1));
+    CHECK(unplaced.at(0).sourceSpan == SourceSpan{});
+}
+
+TEST_CASE("end triggers: commented-out lines are comments", "[end_triggers]") {
+    // Not checked: a comment says nothing to the game.
+    expectClean(action("// set Nope = true"));
+    expectClean(set("", "    // explode()\n    time.every(5)\n", "    // 1 + true\n", "    // if 5 {\n"));
+    // Comments do not move the positions of the lines around them.
+    expectOne(set("variable integer X = 0\n", "    // note\n    time.every(5)\n", "    // note\n    X + 1\n", ""),
+              ErrorKind::typeMismatch,
+              11,
+              5);
+    expectOne(action("if true {\n      // note\n      set X = true\n    }"),
+              ErrorKind::typeMismatch,
+              actionLine + 2,
+              15);
 }
 
 TEST_CASE("end triggers: names", "[end_triggers]") {
@@ -166,18 +205,22 @@ TEST_CASE("end triggers: names", "[end_triggers]") {
     // Names must be written as names: a text in quotes.
     expectOne(action("oil.hide_income(unit_type(label(\"MAP:X\")))"), ErrorKind::notConstant, actionLine, 31);
 
-    const CheckOptions hormuz{Game::zeroHour, &hormuzNames};
-    expectOne(action("message.all(label(\"MAP:Nope\"))"), ErrorKind::unknownName, actionLine, 23, hormuz);
-    expectOne(action("oil.hide_income(unit_type(\"Tank\"))"), ErrorKind::unknownName, actionLine, 31, hormuz);
+    const CheckOptions hormuzCheckOptions{Game::zeroHour, &hormuzNames};
+    expectOne(action("message.all(label(\"MAP:Nope\"))"), ErrorKind::unknownName, actionLine, 23, hormuzCheckOptions);
+    expectOne(action("oil.hide_income(unit_type(\"Tank\"))"),
+              ErrorKind::unknownName,
+              actionLine,
+              31,
+              hormuzCheckOptions);
 
     // Trees built in code can hold names the text form cannot carry.
     TriggerMap built;
-    built.variables.push_back(Variable{"two words", ValueType::integer, integer(0)});
-    built.variables.push_back(Variable{"if", ValueType::integer, integer(0)});
-    const std::vector<Error> errors = check(built);
+    built.variables.emplace_back(Variable{"two words", ValueType::integer, integerLiteral(0)});
+    built.variables.emplace_back(Variable{"if", ValueType::integer, integerLiteral(0)});
+    const std::vector<Error> errors = checker.check(built);
     REQUIRE(errors.size() == 2);
-    CHECK(errors[0].kind == ErrorKind::invalidName);
-    CHECK(errors[1].kind == ErrorKind::invalidName);
+    CHECK(errors.at(0).errorKind == ErrorKind::invalidName);
+    CHECK(errors.at(1).errorKind == ErrorKind::invalidName);
 }
 
 TEST_CASE("end triggers: types", "[end_triggers]") {
@@ -272,18 +315,18 @@ TEST_CASE("end triggers: event responses", "[end_triggers]") {
     const std::string uses = "    if unit.is_structure(event.unit()) {\n    }\n";
     expectClean(set("", "    unit.dies()\n", "", uses));
     expectOne(set("", "    time.every(5)\n", "", uses), ErrorKind::missingEventResponse, 8, 26);
-    // Every enabled event must give it.
+    // Every event must give it; a commented-out event is a comment, not an event.
     expectOne(set("", "    unit.dies()\n    map.init()\n", "", uses), ErrorKind::missingEventResponse, 9, 26);
-    expectClean(set("", "    unit.dies()\n    - map.init()\n", "", uses));
-    // All disabled: the trigger never runs; its events decide.
-    expectClean(set("", "    - unit.dies()\n", "", uses));
+    expectClean(set("", "    unit.dies()\n    // map.init()\n", "", uses));
+    // No events: nothing gives it.
+    expectOne(set("", "    // unit.dies()\n", "", uses), ErrorKind::missingEventResponse, 8, 26);
     expectOne(set("", "", "", uses), ErrorKind::missingEventResponse, 7, 26);
     const std::vector<Error> two = errorsOf(set("", "    map.init()\n", "    event.killer() == event.unit()\n", ""));
     REQUIRE(two.size() == 2);
-    CHECK(two[0].kind == ErrorKind::missingEventResponse);
-    CHECK(two[0].span.line == 8);
-    CHECK(two[0].span.column == 5);
-    CHECK(two[1].span.column == 23);
+    CHECK(two.at(0).errorKind == ErrorKind::missingEventResponse);
+    CHECK(two.at(0).sourceSpan.line == 8);
+    CHECK(two.at(0).sourceSpan.column == 5);
+    CHECK(two.at(1).sourceSpan.column == 23);
     // Not in a variable's initial value either (and not a constant).
     expectKind("etg 1\nvariable boolean B = unit.is_structure(event.unit())\n", ErrorKind::missingEventResponse);
 }
@@ -303,8 +346,8 @@ TEST_CASE("end triggers: constant overflow and division by zero", "[end_triggers
     // The message is the runtime's.
     const std::vector<Error> errors = errorsOf(action("set X = 1000000 * 1000000"));
     REQUIRE(errors.size() == 1);
-    CHECK(errors[0].message == "integer overflow in 1000000 * 1000000");
-    CHECK(errors[0].trigger == std::size_t(0));
+    CHECK(errors.at(0).message == "integer overflow in 1000000 * 1000000");
+    CHECK(errors.at(0).triggerIndex == std::size_t(0));
     // A failing constant is an error even where a short circuit would skip it.
     expectOne(action("if false and 1 / 0 == 0 {\n    }"), ErrorKind::divisionByZero, actionLine, 18);
     // Wrapping operators wrap; values that are not constant are left to the runtime.
@@ -319,115 +362,128 @@ TEST_CASE("end triggers: constant overflow and division by zero", "[end_triggers
 
 TEST_CASE("end triggers: read-only variables and games", "[end_triggers]") {
     // A table of its own: an event only Zero Hour has, a read-only predefined variable.
-    static constexpr std::array<FunctionInfo, 3> functions{
-        FunctionInfo{.id = "tick",
-                     .kind = FunctionKind::event,
-                     .category = "Time",
-                     .name = "Tick",
-                     .phrase = "Tick",
-                     .games = GameSet::zeroHour},
-        FunctionInfo{.id = "start",
-                     .kind = FunctionKind::event,
-                     .category = "Time",
-                     .name = "Start",
-                     .phrase = "Start"},
-        FunctionInfo{.id = "noop",
-                     .kind = FunctionKind::action,
-                     .category = "Misc",
-                     .name = "Nothing",
-                     .phrase = "Nothing"},
+    static constexpr std::array<FunctionEntry, 3> functionEntries{
+        FunctionEntry{.id = "tick",
+                      .functionKind = FunctionKind::event,
+                      .category = "Time",
+                      .name = "Tick",
+                      .phrase = "Tick",
+                      .gameSet = GameSet::zeroHour},
+        FunctionEntry{.id = "start",
+                      .functionKind = FunctionKind::event,
+                      .category = "Time",
+                      .name = "Start",
+                      .phrase = "Start"},
+        FunctionEntry{.id = "noop",
+                      .functionKind = FunctionKind::action,
+                      .category = "Misc",
+                      .name = "Nothing",
+                      .phrase = "Nothing"},
     };
-    static constexpr std::array<PredefinedVariableInfo, 1> variables{
-        PredefinedVariableInfo{.name = "Frame",
-                               .type = ValueType::integer,
-                               .writable = false,
-                               .games = GameSet::generals},
+    static constexpr std::array<PredefinedVariableEntry, 1> predefinedVariableEntries{
+        PredefinedVariableEntry{.name = "Frame",
+                                .valueType = ValueType::integer,
+                                .writable = false,
+                                .gameSet = GameSet::generals},
     };
-    static constexpr FunctionTable table{functions, variables};
+    static constexpr FunctionTable functionTable{functionEntries, predefinedVariableEntries};
     const auto text = [](std::string_view event, std::string_view action) {
         return "etg 1\ntrigger \"T\" {\n  events {\n    " + std::string(event) + "\n  }\n  actions {\n    " +
                std::string(action) + "\n  }\n}\n";
     };
-    expectClean(text("tick()", "noop()"), CheckOptions{Game::zeroHour, nullptr, &table});
-    expectOne(text("tick()", "noop()"), ErrorKind::notInGame, 4, 5, CheckOptions{Game::generals, nullptr, &table});
+    expectClean(text("tick()", "noop()"), CheckOptions{Game::zeroHour, nullptr, &functionTable});
+    expectOne(text("tick()", "noop()"),
+              ErrorKind::notInGame,
+              4,
+              5,
+              CheckOptions{Game::generals, nullptr, &functionTable});
     expectOne(text("start()", "set Frame = 1"),
               ErrorKind::readOnly,
               7,
               5,
-              CheckOptions{Game::generals, nullptr, &table});
+              CheckOptions{Game::generals, nullptr, &functionTable});
     const std::vector<Error> both =
-        errorsOf(text("tick()", "set Frame = 1"), CheckOptions{Game::zeroHour, nullptr, &table});
+        errorsOf(text("tick()", "set Frame = 1"), CheckOptions{Game::zeroHour, nullptr, &functionTable});
     INFO(describe(both));
     CHECK(both.size() == 2);
     // The other table's names are not this one's.
-    CHECK(std::holds_alternative<Error>(parseFile(text("unit.dies()", "noop()"), table)));
+    CHECK(std::holds_alternative<Error>(Parser(functionTable).parseTriggerMap(text("unit.dies()", "noop()"))));
 }
 
 TEST_CASE("end triggers: arithmetic", "[end_triggers]") {
-    constexpr std::int32_t max = INT32_MAX, min = INT32_MIN;
+    constexpr std::int32_t largest = INT32_MAX;
+    constexpr std::int32_t smallest = INT32_MIN;
     struct Case {
-        BinaryOp op;
-        std::int32_t a, b, value;
-        std::optional<ArithmeticError> error;
+        BinaryOperator binaryOperator;
+        std::int32_t leftValue;
+        std::int32_t rightValue;
+        std::int32_t value;
+        std::optional<ArithmeticError> arithmeticError;
     };
+
     constexpr auto overflow = ArithmeticError::overflow;
-    constexpr auto zero = ArithmeticError::divisionByZero;
+    constexpr auto byZero = ArithmeticError::divisionByZero;
     const Case cases[] = {
-        {BinaryOp::add, 2, 3, 5, std::nullopt},
-        {BinaryOp::add, max, 1, 0, overflow},
-        {BinaryOp::add, min, -1, 0, overflow},
-        {BinaryOp::sub, min, 1, 0, overflow},
-        {BinaryOp::sub, 0, min, 0, overflow},
-        {BinaryOp::sub, -1, max, min, std::nullopt},
-        {BinaryOp::mul, 46341, 46341, 0, overflow},
-        {BinaryOp::mul, 46340, 46340, 2147395600, std::nullopt},
-        {BinaryOp::mul, min, -1, 0, overflow},
-        {BinaryOp::mul, -65536, 32768, min, std::nullopt},
-        {BinaryOp::wrappingAdd, max, 1, min, std::nullopt},
-        {BinaryOp::wrappingSub, min, 1, max, std::nullopt},
-        {BinaryOp::wrappingMul, 65536, 65536, 0, std::nullopt},
-        {BinaryOp::wrappingMul, max, 2, -2, std::nullopt},
-        {BinaryOp::wrappingMul, min, -1, min, std::nullopt},
-        {BinaryOp::div, 7, 2, 3, std::nullopt},
-        {BinaryOp::div, -7, 2, -3, std::nullopt},
-        {BinaryOp::div, 7, -2, -3, std::nullopt},
-        {BinaryOp::div, 1, 0, 0, zero},
-        {BinaryOp::div, min, -1, 0, overflow},
-        {BinaryOp::div, min, 1, min, std::nullopt},
-        {BinaryOp::mod, 7, 3, 1, std::nullopt},
-        {BinaryOp::mod, -7, 3, -1, std::nullopt},
-        {BinaryOp::mod, 7, -3, 1, std::nullopt},
-        {BinaryOp::mod, 5, 0, 0, zero},
-        {BinaryOp::mod, min, -1, 0, overflow},
-        {BinaryOp::mod, 5, -1, 0, std::nullopt},
+        {BinaryOperator::add, 2, 3, 5, std::nullopt},
+        {BinaryOperator::add, largest, 1, 0, overflow},
+        {BinaryOperator::add, smallest, -1, 0, overflow},
+        {BinaryOperator::subtract, smallest, 1, 0, overflow},
+        {BinaryOperator::subtract, 0, smallest, 0, overflow},
+        {BinaryOperator::subtract, -1, largest, smallest, std::nullopt},
+        {BinaryOperator::multiply, 46341, 46341, 0, overflow},
+        {BinaryOperator::multiply, 46340, 46340, 2147395600, std::nullopt},
+        {BinaryOperator::multiply, smallest, -1, 0, overflow},
+        {BinaryOperator::multiply, -65536, 32768, smallest, std::nullopt},
+        {BinaryOperator::wrappingAdd, largest, 1, smallest, std::nullopt},
+        {BinaryOperator::wrappingSubtract, smallest, 1, largest, std::nullopt},
+        {BinaryOperator::wrappingMultiply, 65536, 65536, 0, std::nullopt},
+        {BinaryOperator::wrappingMultiply, largest, 2, -2, std::nullopt},
+        {BinaryOperator::wrappingMultiply, smallest, -1, smallest, std::nullopt},
+        {BinaryOperator::divide, 7, 2, 3, std::nullopt},
+        {BinaryOperator::divide, -7, 2, -3, std::nullopt},
+        {BinaryOperator::divide, 7, -2, -3, std::nullopt},
+        {BinaryOperator::divide, 1, 0, 0, byZero},
+        {BinaryOperator::divide, smallest, -1, 0, overflow},
+        {BinaryOperator::divide, smallest, 1, smallest, std::nullopt},
+        {BinaryOperator::remainder, 7, 3, 1, std::nullopt},
+        {BinaryOperator::remainder, -7, 3, -1, std::nullopt},
+        {BinaryOperator::remainder, 7, -3, 1, std::nullopt},
+        {BinaryOperator::remainder, 5, 0, 0, byZero},
+        {BinaryOperator::remainder, smallest, -1, 0, overflow},
+        {BinaryOperator::remainder, 5, -1, 0, std::nullopt},
     };
-    for (const Case& c: cases) {
-        INFO(operatorText(c.op) << " " << c.a << " " << c.b);
-        const ArithmeticResult result = arithmetic(c.op, c.a, c.b);
-        CHECK(result.error == c.error);
-        if (!c.error) {
-            CHECK(result.value == c.value);
+    const Arithmetic arithmetic;
+    for (const Case& testCase: cases) {
+        INFO(operatorText(testCase.binaryOperator) << " " << testCase.leftValue << " " << testCase.rightValue);
+        const ArithmeticResult result =
+            arithmetic.apply(testCase.binaryOperator, testCase.leftValue, testCase.rightValue);
+        CHECK(result.arithmeticError == testCase.arithmeticError);
+        if (!testCase.arithmeticError) {
+            CHECK(result.value == testCase.value);
         }
     }
-    CHECK(negate(min).error == overflow);
-    CHECK(negate(max).value == -max);
-    static_assert(arithmetic(BinaryOp::wrappingAdd, INT32_MAX, 1).value == INT32_MIN);
+    CHECK(arithmetic.negate(smallest).arithmeticError == overflow);
+    CHECK(arithmetic.negate(largest).value == -largest);
+    static_assert(Arithmetic{}.apply(BinaryOperator::wrappingAdd, INT32_MAX, 1).value == INT32_MIN);
 }
 
 TEST_CASE("end triggers: the function table", "[end_triggers]") {
-    const FunctionTable& table = functionTable();
+    const FunctionTable& functionTable = builtInFunctionTable();
+    const Parser parser;
     // The Hormuz set (13) and nothing else: no Kharg functions, no per-player income.
     std::set<std::string_view> ids;
-    for (const FunctionInfo& function: table.functions) {
-        CHECK(ids.insert(function.id).second);
-        CHECK_FALSE(function.category.empty());
-        CHECK_FALSE(function.name.empty());
-        CHECK_FALSE(function.phrase.empty());
-        CHECK_FALSE(function.hint.empty());
+    for (const FunctionEntry& functionEntry: functionTable.functions()) {
+        CHECK(ids.insert(functionEntry.id).second);
+        CHECK_FALSE(functionEntry.category.empty());
+        CHECK_FALSE(functionEntry.name.empty());
+        CHECK_FALSE(functionEntry.phrase.empty());
+        CHECK_FALSE(functionEntry.hint.empty());
         // Every parameter has a slot in the phrase, and a default that parses.
-        for (std::size_t i = 0; i < function.parameters.size(); ++i) {
-            CHECK(function.phrase.find("{" + std::to_string(i) + "}") != std::string_view::npos);
-            CHECK(std::holds_alternative<Expression>(parseExpression(function.parameters[i].defaultText)));
+        std::size_t index = 0;
+        for (const Parameter& parameter: functionEntry.parameters) {
+            CHECK(functionEntry.phrase.find("{" + std::to_string(index) + "}") != std::string_view::npos);
+            CHECK(std::holds_alternative<Spanned<Expression>>(parser.parseExpression(parameter.defaultText)));
+            ++index;
         }
     }
     CHECK(ids == std::set<std::string_view>{"map.init",
@@ -451,22 +507,25 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "oil.hide_income",
                                             "message.all",
                                             "trigger.enable"});
-    const PredefinedVariableInfo* deposit = table.findVariable("DepositAmount");
+    const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
-    CHECK(deposit->type == ValueType::integer);
-    REQUIRE(deposit->keys.size() == 1);
-    CHECK(deposit->keys[0] == ValueType::unitType);
+    CHECK(deposit->valueType == ValueType::integer);
+    REQUIRE(deposit->keyValueTypes.size() == 1);
+    CHECK(deposit->keyValueTypes.front() == ValueType::unitType);
     REQUIRE(deposit->range);
-    CHECK(deposit->range->min == 0);
-    CHECK(deposit->range->max == 100000);
+    CHECK(deposit->range->minimum == 0);
+    CHECK(deposit->range->maximum == 100000);
     CHECK(deposit->writable);
-    CHECK(table.variables.size() == 1);
-    CHECK(table[*table.find("unit.dies")].provides == (Responses::unit | Responses::killer));
-    CHECK(table[*table.find("start_player")].constant);
-    CHECK_FALSE(table[*table.find("event.unit")].constant);
-    for (const char* name: {"integer", "boolean", "player", "unit", "unit_type", "area", "text", "trigger"}) {
-        const auto type = typeFromName(name);
-        REQUIRE(type);
-        CHECK(std::string_view(typeName(*type)) == name);
+    CHECK(functionTable.predefinedVariables().size() == 1);
+    CHECK(functionTable.at(*functionTable.findFunction("unit.dies")).providedResponses ==
+          (Responses::unit | Responses::killer));
+    CHECK(functionTable.at(*functionTable.findFunction("start_player")).constant);
+    CHECK_FALSE(functionTable.at(*functionTable.findFunction("event.unit")).constant);
+    CHECK_THROWS_AS(functionTable.at(FunctionId(functionTable.functions().size())), std::out_of_range);
+    for (const std::string_view name:
+         {"integer", "boolean", "player", "unit", "unit_type", "area", "text", "trigger"}) {
+        const auto valueType = valueTypeFromName(name);
+        REQUIRE(valueType);
+        CHECK(valueTypeName(*valueType) == name);
     }
 }

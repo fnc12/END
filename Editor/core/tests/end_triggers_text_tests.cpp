@@ -1,12 +1,16 @@
 // The EndTriggers text form: canonical text round trips (text -> tree -> text), trees round trip
-// (tree -> text -> tree, on built and on generated random trees), precedence and the negative
-// literal rule, and every parse error with its line and column.
+// (tree -> text -> tree, on built and on generated random trees), comments kept where they were,
+// ';' between statements, precedence and the negative literal rule, the positions beside the tree
+// (Spanned), and every parse error with its line and column.
 #include "end_triggers_fixtures.h"
 
-#include "end_triggers/text_form.h"
+#include "end_triggers/expression_helpers.h"
+#include "end_triggers/parser.h"
+#include "end_triggers/printer.h"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cstdint>
 #include <random>
 #include <string>
@@ -16,29 +20,32 @@ using namespace etg;
 using namespace end_triggers_tests;
 
 namespace {
+    const Parser parser;
+    const Printer printer;
+
     template<class T>
-    T parsedValue(Parsed<T>&& parsed) {
-        if (const auto* error = std::get_if<Error>(&parsed)) {
+    Spanned<T> parsedValue(ParseResult<T>&& parseResult) {
+        if (const auto* error = std::get_if<Error>(&parseResult)) {
             FAIL(error->describe());
         }
-        return std::move(std::get<T>(parsed));
+        return std::move(std::get<Spanned<T>>(parseResult));
     }
 
     template<class T>
-    Error parsedError(const Parsed<T>& parsed) {
-        const auto* error = std::get_if<Error>(&parsed);
+    Error parsedError(const ParseResult<T>& parseResult) {
+        const auto* error = std::get_if<Error>(&parseResult);
         REQUIRE(error);
         return *error;
     }
 
-    FunctionId id(std::string_view name) {
-        const auto found = functionTable().find(name);
+    FunctionId functionId(std::string_view id) {
+        const auto found = builtInFunctionTable().findFunction(id);
         REQUIRE(found);
         return *found;
     }
 
     std::string roundTripExpression(std::string_view text) {
-        return toText(parsedValue(parseExpression(text)));
+        return printer.print(parsedValue(parser.parseExpression(text)).node);
     }
 
     // Random trees the text form can carry, from a fixed seed (the same trees on every run).
@@ -46,65 +53,86 @@ namespace {
       public:
         explicit Generator(std::uint32_t seed) : random(seed) {}
 
-        TriggerMap map() {
+        TriggerMap triggerMap() {
             TriggerMap result;
-            for (int i = this->pick(3); i > 0; --i) {
-                result.categories.push_back(Category{this->text()});
+            // A top-level comment belongs to the item after it, so in the first three groups
+            // comments come before an item; the triggers may also end with comments.
+            for (int count = this->pick(3); count > 0; --count) {
+                this->comments(result.categories);
+                result.categories.emplace_back(Category{this->text()});
             }
-            for (int i = this->pick(3); i > 0; --i) {
-                result.variables.push_back(
+            for (int count = this->pick(3); count > 0; --count) {
+                this->comments(result.variables);
+                result.variables.emplace_back(
                     Variable{this->name(), static_cast<ValueType>(this->pick(8)), this->expression(2)});
             }
-            for (int i = this->pick(3); i > 0; --i) {
-                result.predefinedInitials.push_back(PredefinedInitial{this->variableRef(2), this->expression(2)});
+            for (int count = this->pick(3); count > 0; --count) {
+                this->comments(result.predefinedInitialValues);
+                result.predefinedInitialValues.emplace_back(
+                    PredefinedInitialValue{this->variableReference(2), this->expression(2)});
             }
-            for (int i = this->pick(4); i > 0; --i) {
-                result.triggers.push_back(this->trigger());
+            for (int count = this->pick(4); count > 0; --count) {
+                this->comments(result.triggers);
+                result.triggers.emplace_back(this->trigger());
             }
+            this->comments(result.triggers);
             return result;
         }
 
         Trigger trigger() {
             Trigger result;
             result.name = this->text();
-            result.category = this->pick(2) ? this->text() : std::string();
-            for (int i = this->pick(3); i > 0; --i) {
-                if (!result.comment.empty() || this->pick(2)) {
-                    result.comment += '\n';
-                }
-                result.comment += this->text();
+            if (this->pick(2)) {
+                result.categoryName = this->text();
+            }
+            for (int count = this->pick(3); count > 0; --count) {
+                result.comments.push_back(Comment{this->text()});
             }
             result.enabled = this->pick(4) != 0;
             result.initiallyOn = this->pick(4) != 0;
-            for (int i = this->pick(4); i > 0; --i) {
-                result.events.push_back(Event{this->call(2), this->pick(4) != 0});
+            for (int count = this->pick(4); count > 0; --count) {
+                if (this->pick(4) == 0) {
+                    result.events.emplace_back(Comment{this->text()});
+                } else {
+                    result.events.emplace_back(Event{this->call(2)});
+                }
             }
-            for (int i = this->pick(4); i > 0; --i) {
-                result.conditions.push_back(Condition{this->expression(4), this->pick(4) != 0});
+            for (int count = this->pick(4); count > 0; --count) {
+                if (this->pick(4) == 0) {
+                    result.conditions.emplace_back(Comment{this->text()});
+                } else {
+                    result.conditions.emplace_back(Condition{this->expression(4)});
+                }
             }
             this->actions(result.actions, 3);
             return result;
         }
 
         Expression expression(int depth) {
-            const int choice = depth <= 0 ? this->pick(5) : this->pick(8);
+            int choice = this->pick(8);
+            if (depth <= 0) {
+                choice = this->pick(5);
+            }
             switch (choice) {
                 case 0:
-                    return integer(this->integerValue());
+                    return integerLiteral(this->integerValue());
                 case 1:
-                    return boolean(this->pick(2) != 0);
+                    return booleanLiteral(this->pick(2) != 0);
                 case 2:
-                    return etg::text(this->text());
+                    return textLiteral(this->text());
                 case 3:
-                    return Expression{this->variableRef(depth - 1)};
+                    return Expression{this->variableReference(depth - 1)};
                 case 4:
                     return Expression{this->call(depth - 1)};
                 case 5:
-                    return unary(this->pick(2) ? UnaryOp::neg : UnaryOp::not_, this->expression(depth - 1));
+                    if (this->pick(2)) {
+                        return unaryOperation(UnaryOperator::negate, this->expression(depth - 1));
+                    }
+                    return unaryOperation(UnaryOperator::logicalNot, this->expression(depth - 1));
                 default:
-                    return binary(static_cast<BinaryOp>(this->pick(16)),
-                                  this->expression(depth - 1),
-                                  this->expression(depth - 1));
+                    return binaryOperation(static_cast<BinaryOperator>(this->pick(16)),
+                                           this->expression(depth - 1),
+                                           this->expression(depth - 1));
             }
         }
 
@@ -113,6 +141,16 @@ namespace {
 
         int pick(int count) {
             return static_cast<int>(this->random() % static_cast<std::uint32_t>(count));
+        }
+
+        template<class Entry>
+        void comments(std::vector<Entry>& entries) {
+            if (this->pick(3) != 0) {
+                return;
+            }
+            for (int count = 1 + this->pick(2); count > 0; --count) {
+                entries.emplace_back(Comment{this->text()});
+            }
         }
 
         std::int32_t integerValue() {
@@ -130,117 +168,139 @@ namespace {
             }
         }
 
-        // Any one-line UTF-8 text, quotes, backslashes, '#' and leading spaces included.
+        // Any one-line UTF-8 text: quotes, backslashes, slashes, ';' and leading spaces included.
         std::string text() {
-            static constexpr std::string_view pieces[] =
-                {"a", "Z", " ", "\"", "\\", "#", "-", "{", "}", "\t", "é", "油", "MAP:Hormuz", "x y"};
+            static constexpr std::array<std::string_view, 16>
+                pieces{"a", "Z", " ", "\"", "\\", "/", "//", ";", "-", "{", "}", "\t", "é", "油", "MAP:Hormuz", "x y"};
             std::string result;
-            for (int i = this->pick(6); i > 0; --i) {
-                result += pieces[this->pick(static_cast<int>(std::size(pieces)))];
+            for (int count = this->pick(6); count > 0; --count) {
+                result += pieces.at(static_cast<std::size_t>(this->pick(static_cast<int>(pieces.size()))));
             }
             return result;
         }
 
         std::string name() {
-            static constexpr std::string_view names[] = {"A", "TensionPoints", "x_1", "min", "_t", "DepositAmount"};
-            return std::string(names[this->pick(static_cast<int>(std::size(names)))]);
+            static constexpr std::array<std::string_view, 6> names{"A",
+                                                                   "TensionPoints",
+                                                                   "x_1",
+                                                                   "min",
+                                                                   "_t",
+                                                                   "DepositAmount"};
+            return std::string(names.at(static_cast<std::size_t>(this->pick(static_cast<int>(names.size())))));
         }
 
-        VariableRef variableRef(int depth) {
-            VariableRef result{this->name(), {}};
-            for (int i = depth > 0 ? this->pick(3) : 0; i > 0; --i) {
+        VariableReference variableReference(int depth) {
+            VariableReference result{this->name(), {}};
+            int count = 0;
+            if (depth > 0) {
+                count = this->pick(3);
+            }
+            for (; count > 0; --count) {
                 result.keys.push_back(this->expression(depth - 1));
             }
             return result;
         }
 
         Call call(int depth) {
-            const auto& functions = functionTable().functions;
+            const auto functions = builtInFunctionTable().functions();
             Call result{static_cast<FunctionId>(this->pick(static_cast<int>(functions.size()))), {}};
-            for (int i = this->pick(depth > 0 ? 4 : 1); i > 0; --i) {
+            int count = 0;
+            if (depth > 0) {
+                count = this->pick(4);
+            }
+            for (; count > 0; --count) {
                 result.arguments.push_back(this->expression(depth - 1));
             }
             return result;
         }
 
         void actions(std::vector<Action>& out, int depth) {
-            for (int i = this->pick(5); i > 0; --i) {
-                Action action;
-                action.enabled = this->pick(4) != 0;
-                switch (depth > 0 ? this->pick(4) : this->pick(3)) {
+            for (int count = this->pick(5); count > 0; --count) {
+                int choice = this->pick(3);
+                if (depth > 0) {
+                    choice = this->pick(4);
+                }
+                switch (choice) {
                     case 0:
-                        action.node = ActionCall{this->call(2)};
+                        out.push_back(Action{this->call(2)});
                         break;
                     case 1:
-                        action.node = SetVariable{this->variableRef(1), this->expression(3)};
+                        out.push_back(Action{SetVariable{this->variableReference(1), this->expression(3)}});
                         break;
                     case 2:
-                        action.node = Comment{this->text()};
+                        out.push_back(Action{Comment{this->text()}});
                         break;
                     default: {
-                        IfThenElse branch;
-                        branch.condition = this->expression(3);
-                        this->actions(branch.then, depth - 1);
-                        this->actions(branch.otherwise, depth - 1);
-                        action.node = std::move(branch);
+                        IfThenElse ifThenElse;
+                        ifThenElse.conditionExpression = this->expression(3);
+                        this->actions(ifThenElse.thenActions, depth - 1);
+                        this->actions(ifThenElse.elseActions, depth - 1);
+                        out.push_back(Action{std::move(ifThenElse)});
                         break;
                     }
                 }
-                out.push_back(std::move(action));
             }
         }
     };
 }
 
 TEST_CASE("end triggers: the design's example round trips", "[end_triggers]") {
-    const TriggerMap map = parsedValue(parseFile(designExample));
-    CHECK(map.formatVersion == 1);
-    REQUIRE(map.categories.size() == 1);
-    REQUIRE(map.variables.size() == 2);
-    REQUIRE(map.triggers.size() == 2);
-    const Trigger& fighting = map.triggers[0];
+    const Spanned<TriggerMap> spannedTriggerMap = parsedValue(parser.parseTriggerMap(designExample));
+    const TriggerMap& triggerMap = spannedTriggerMap.node;
+    CHECK(triggerMap.formatVersion == 1);
+    REQUIRE(triggerMap.categories.size() == 1);
+    REQUIRE(triggerMap.variables.size() == 2);
+    REQUIRE(triggerMap.triggers.size() == 2);
+    const Trigger& fighting = std::get<Trigger>(triggerMap.triggers.at(0));
     CHECK(fighting.name == "Strait fighting");
-    CHECK(fighting.category == "Oil");
-    CHECK(fighting.comment == "A ship or a unit dies in the strait: tension rises.");
+    CHECK(fighting.categoryName == "Oil");
+    REQUIRE(fighting.comments.size() == 1);
+    CHECK(fighting.comments.at(0).text == "A ship or a unit dies in the strait: tension rises.");
     REQUIRE(fighting.events.size() == 1);
-    CHECK(fighting.events[0].call.function == id("unit.dies"));
+    CHECK(std::get<Event>(fighting.events.at(0)).call.functionId == functionId("unit.dies"));
     CHECK(fighting.conditions.size() == 2);
-    REQUIRE(map.triggers[1].actions.size() == 3);
-    const auto& branch = std::get<IfThenElse>(map.triggers[1].actions[2].node);
-    CHECK(branch.then.size() == 1);
-    REQUIRE(branch.otherwise.size() == 1);
-    CHECK(std::get<Comment>(branch.otherwise[0].node).text == "nothing");
+    const Trigger& income = std::get<Trigger>(triggerMap.triggers.at(1));
+    REQUIRE(income.actions.size() == 3);
+    const auto& ifThenElse = std::get<IfThenElse>(income.actions.at(2).node);
+    CHECK(ifThenElse.thenActions.size() == 1);
+    REQUIRE(ifThenElse.elseActions.size() == 1);
+    CHECK(std::get<Comment>(ifThenElse.elseActions.at(0).node).text == "nothing");
 
-    CHECK(toText(map) == designExample);
+    CHECK(printer.print(triggerMap) == designExample);
 }
 
 TEST_CASE("end triggers: the Hormuz tension set round trips", "[end_triggers]") {
-    const TriggerMap map = parsedValue(parseFile(hormuzTension));
-    CHECK(map.triggers.size() == 6);
-    CHECK(toText(map) == hormuzTension);
+    const Spanned<TriggerMap> spannedTriggerMap = parsedValue(parser.parseTriggerMap(hormuzTension));
+    const TriggerMap& triggerMap = spannedTriggerMap.node;
+    CHECK(triggerMap.triggers.size() == 6);
+    // The comment at the top belongs to the categories after it.
+    REQUIRE(triggerMap.categories.size() == 3);
+    CHECK(std::holds_alternative<Comment>(triggerMap.categories.at(0)));
+    CHECK(printer.print(triggerMap) == hormuzTension);
     // One trigger alone, as a row of the map file stores it.
-    const std::string row = toText(map.triggers[4]);
-    const Trigger single = parsedValue(parseTrigger(row));
-    CHECK(single == map.triggers[4]);
-    CHECK(toText(single) == row);
+    const Trigger& oilPrice = std::get<Trigger>(triggerMap.triggers.at(4));
+    const std::string row = printer.print(oilPrice);
+    const Spanned<Trigger> single = parsedValue(parser.parseTrigger(row));
+    CHECK(single.node == oilPrice);
+    CHECK(printer.print(single.node) == row);
 }
 
 TEST_CASE("end triggers: tree -> text -> tree on random trees", "[end_triggers]") {
     for (std::uint32_t seed = 1; seed <= 400; ++seed) {
         Generator generator(seed);
-        const TriggerMap map = generator.map();
-        const std::string text = toText(map);
+        const TriggerMap triggerMap = generator.triggerMap();
+        const std::string text = printer.print(triggerMap);
         INFO("seed " << seed << "\n" << text);
-        const TriggerMap parsed = parsedValue(parseFile(text));
-        REQUIRE(parsed == map);
-        REQUIRE(toText(parsed) == text);
+        const Spanned<TriggerMap> parsed = parsedValue(parser.parseTriggerMap(text));
+        REQUIRE(parsed.node == triggerMap);
+        REQUIRE(printer.print(parsed.node) == text);
     }
     for (std::uint32_t seed = 1; seed <= 2000; ++seed) {
         Generator generator(seed);
         const Expression expression = generator.expression(6);
-        const std::string text = toText(expression);
+        const std::string text = printer.print(expression);
         INFO("seed " << seed << ": " << text);
-        REQUIRE(parsedValue(parseExpression(text)) == expression);
+        REQUIRE(parsedValue(parser.parseExpression(text)).node == expression);
     }
 }
 
@@ -281,7 +341,7 @@ TEST_CASE("end triggers: precedence and parentheses", "[end_triggers]") {
              "-(not a)",
              "DepositAmount[unit_type(\"TechOilDerrick\")] + 1",
              "Keys[1, a + b]",
-             "\"say \\\"hi\\\" \\\\ 油\"",
+             "\"say \\\"hi\\\" \\\\ // ; 油\"",
              "true or false",
              "clamp(x, 0, 10)",
          }) {
@@ -293,101 +353,211 @@ TEST_CASE("end triggers: precedence and parentheses", "[end_triggers]") {
     CHECK(roundTripExpression("- 5") == "-(5)");
     CHECK(roundTripExpression("a-5") == "a - 5");
     CHECK(roundTripExpression("a&-5") == "a &- 5");
+    CHECK(roundTripExpression("a/b") == "a / b");
     CHECK(roundTripExpression("min( a ,b )") == "min(a, b)");
     CHECK(roundTripExpression("(a + b) + c") == "a + b + c");
 
     // The tree: "-5" is a literal, "-(5)" a negation; * binds tighter than +.
-    CHECK(std::holds_alternative<IntegerLiteral>(parsedValue(parseExpression("-5")).node));
-    CHECK(std::holds_alternative<Unary>(parsedValue(parseExpression("-(5)")).node));
-    CHECK(parsedValue(parseExpression("1 + 2 * 3")) ==
-          binary(BinaryOp::add, integer(1), binary(BinaryOp::mul, integer(2), integer(3))));
-    CHECK(parsedValue(parseExpression("not a < b")) ==
-          unary(UnaryOp::not_, binary(BinaryOp::lt, variable("a"), variable("b"))));
+    CHECK(std::holds_alternative<IntegerLiteral>(parsedValue(parser.parseExpression("-5")).node.node));
+    CHECK(std::holds_alternative<UnaryOperation>(parsedValue(parser.parseExpression("-(5)")).node.node));
+    CHECK(parsedValue(parser.parseExpression("1 + 2 * 3")).node ==
+          binaryOperation(BinaryOperator::add,
+                          integerLiteral(1),
+                          binaryOperation(BinaryOperator::multiply, integerLiteral(2), integerLiteral(3))));
+    CHECK(parsedValue(parser.parseExpression("not a < b")).node ==
+          unaryOperation(UnaryOperator::logicalNot,
+                         binaryOperation(BinaryOperator::less, variableReference("a"), variableReference("b"))));
     // Built trees get the parentheses they need.
-    CHECK(toText(binary(BinaryOp::sub, variable("a"), binary(BinaryOp::add, variable("b"), variable("c")))) ==
-          "a - (b + c)");
-    CHECK(toText(unary(UnaryOp::neg, integer(-5))) == "-(-5)");
-    CHECK(toText(binary(BinaryOp::lt, binary(BinaryOp::lt, integer(1), integer(2)), boolean(true))) ==
-          "(1 < 2) < true");
+    CHECK(printer.print(binaryOperation(
+              BinaryOperator::subtract,
+              variableReference("a"),
+              binaryOperation(BinaryOperator::add, variableReference("b"), variableReference("c")))) == "a - (b + c)");
+    CHECK(printer.print(unaryOperation(UnaryOperator::negate, integerLiteral(-5))) == "-(-5)");
+    CHECK(printer.print(binaryOperation(BinaryOperator::less,
+                                        binaryOperation(BinaryOperator::less, integerLiteral(1), integerLiteral(2)),
+                                        booleanLiteral(true))) == "(1 < 2) < true");
 }
 
-TEST_CASE("end triggers: lines, flags, comments and blank lines", "[end_triggers]") {
+TEST_CASE("end triggers: comments, flags and blank lines", "[end_triggers]") {
     constexpr std::string_view canonical = R"(etg 1
 
+// the flags
 variable boolean Ready = false
 
 initial DepositAmount[unit_type("TechOilDerrick")] = 150
 
+// before the trigger
 trigger "Lines" disabled initially_off {
-  # first line
-  #
-  #  indented
+  // first line
+  //
+  //  indented
   events {
-    - unit.dies()
+    // unit.dies()
     time.every(5)
   }
   conditions {
-    - -x < 0
+    // -x < 0
     -x < 0
   }
   actions {
-    - # off
-    - set Ready = true
+    // off
+    // set Ready = true
     if Ready {
     } else {
-      - if not Ready {
-        message.all("a")
-      }
+      // if not Ready {
+      message.all("a")
+      // }
     }
   }
 }
+
+// the end
 )";
-    const TriggerMap map = parsedValue(parseFile(canonical));
-    const Trigger& trigger = map.triggers.at(0);
+    const Spanned<TriggerMap> spannedTriggerMap = parsedValue(parser.parseTriggerMap(canonical));
+    const TriggerMap& triggerMap = spannedTriggerMap.node;
+    REQUIRE(triggerMap.variables.size() == 2);
+    CHECK(std::get<Comment>(triggerMap.variables.at(0)).text == "the flags");
+    REQUIRE(triggerMap.triggers.size() == 3);
+    CHECK(std::get<Comment>(triggerMap.triggers.at(0)).text == "before the trigger");
+    CHECK(std::get<Comment>(triggerMap.triggers.at(2)).text == "the end");
+    const Trigger& trigger = std::get<Trigger>(triggerMap.triggers.at(1));
     CHECK_FALSE(trigger.enabled);
     CHECK_FALSE(trigger.initiallyOn);
-    CHECK(trigger.comment == "first line\n\n indented");
-    CHECK_FALSE(trigger.events[0].enabled);
-    CHECK(trigger.events[1].enabled);
-    // "- " disables the line; "-x" is a negation.
-    CHECK_FALSE(trigger.conditions[0].enabled);
-    CHECK(trigger.conditions[1].enabled);
-    CHECK(trigger.conditions[0].test == trigger.conditions[1].test);
-    CHECK_FALSE(trigger.actions[0].enabled);
-    CHECK(std::get<Comment>(trigger.actions[0].node).text == "off");
-    CHECK(toText(map) == canonical);
+    REQUIRE(trigger.comments.size() == 3);
+    CHECK(trigger.comments.at(0).text == "first line");
+    CHECK(trigger.comments.at(1).text.empty());
+    CHECK(trigger.comments.at(2).text == " indented");
+    // A line turned off is a comment: it says nothing to the game.
+    REQUIRE(trigger.events.size() == 2);
+    CHECK(std::get<Comment>(trigger.events.at(0)).text == "unit.dies()");
+    CHECK(std::holds_alternative<Event>(trigger.events.at(1)));
+    REQUIRE(trigger.conditions.size() == 2);
+    CHECK(std::get<Comment>(trigger.conditions.at(0)).text == "-x < 0");
+    REQUIRE(trigger.actions.size() == 3);
+    CHECK(std::get<Comment>(trigger.actions.at(1).node).text == "set Ready = true");
+    const auto& ifThenElse = std::get<IfThenElse>(trigger.actions.at(2).node);
+    CHECK(ifThenElse.thenActions.empty());
+    REQUIRE(ifThenElse.elseActions.size() == 3);
+    CHECK(std::get<Comment>(ifThenElse.elseActions.at(2).node).text == "}");
+    CHECK(printer.print(triggerMap) == canonical);
 
-    // Blank lines, CRLF line ends, tabs and any order of the top-level items read the same.
+    // Blank lines, CRLF line ends, tabs and any order of the top-level items read the same; a
+    // top-level comment moves with the item after it.
     constexpr std::string_view loose = "\r\n\r\netg 1\r\n"
-                                       "initial  DepositAmount[unit_type(\"TechOilDerrick\")]=150\r\n"
-                                       "variable boolean Ready = false\r\n\r\n"
+                                       "initial  DepositAmount[unit_type(\"TechOilDerrick\")]=150\r\n\r\n"
+                                       "// the flags\r\nvariable boolean Ready = false\r\n\r\n"
+                                       "// before the trigger\r\n\r\n"
                                        "trigger \"Lines\" initially_off disabled {\r\n"
-                                       "# first line\r\n#\r\n#  indented\r\n\r\n"
-                                       "events {\r\n- unit.dies()\r\n\ttime.every( 5 )\r\n}\r\n\r\n"
-                                       "conditions {\r\n-\t-x<0\r\n-x <0\r\n}\r\n"
-                                       "actions {\r\n- # off\r\n- set Ready=true\r\nif Ready {\r\n} else {\r\n"
-                                       "- if not Ready {\r\nmessage.all(\"a\")\r\n}\r\n}\r\n}\r\n}\r\n\r\n";
-    CHECK(toText(parsedValue(parseFile(loose))) == canonical);
+                                       "// first line\r\n//\r\n//  indented\r\n\r\n"
+                                       "events {\r\n// unit.dies()\r\n\ttime.every( 5 )\r\n}\r\n\r\n"
+                                       "conditions {\r\n// -x < 0\r\n-x <0\r\n}\r\n"
+                                       "actions {\r\n// off\r\n// set Ready = true\r\nif Ready {\r\n} else {\r\n"
+                                       "// if not Ready {\r\nmessage.all(\"a\")\r\n// }\r\n}\r\n}\r\n}\r\n\r\n"
+                                       "// the end\r\n";
+    CHECK(printer.print(parsedValue(parser.parseTriggerMap(loose)).node) == canonical);
+
+    // A text with only comments: they are at the end, in the triggers.
+    const Spanned<TriggerMap> onlyComments = parsedValue(parser.parseTriggerMap("etg 1\n// a\n// b\n"));
+    CHECK(onlyComments.node.triggers.size() == 2);
+    CHECK(printer.print(onlyComments.node) == "etg 1\n\n// a\n// b\n");
 }
 
-TEST_CASE("end triggers: spans", "[end_triggers]") {
-    const Expression sum = parsedValue(parseExpression("min(1, x) + 20"));
-    CHECK(sum.span.line == 1);
-    CHECK(sum.span.column == 1);
-    CHECK(sum.span.length == 14);
-    const auto& node = std::get<Binary>(sum.node);
-    CHECK(node.left->span.length == 9);
-    CHECK(node.right->span.column == 13);
-    CHECK(node.right->span.length == 2);
+TEST_CASE("end triggers: ';' between statements on one line", "[end_triggers]") {
+    constexpr std::string_view canonical = R"(etg 1
 
-    const TriggerMap map = parsedValue(parseFile(designExample));
-    const Trigger& trigger = map.triggers[1];
-    CHECK(trigger.span.line == 22);
-    CHECK(trigger.events[0].span.line == 24);
-    CHECK(trigger.events[0].span.column == 5);
-    CHECK(trigger.actions[1].span.line == 28);
-    const auto& set = std::get<SetVariable>(trigger.actions[1].node);
-    CHECK(set.value.span.column == 54);
+category "A"
+category "B"
+
+variable integer X = 0
+variable integer Y = 1
+
+trigger "T" {
+  events {
+    map.init()
+    unit.dies()
+  }
+  conditions {
+    X < 1
+    Y > 0
+  }
+  actions {
+    set X = 1
+    set Y = 2
+    if X == 1 {
+      set X = 2
+      message.all("a; b")
+    }
+    set Y = 3
+  }
+}
+
+trigger "U" {
+  events {
+  }
+  actions {
+  }
+}
+)";
+    constexpr std::string_view compact = "etg 1\n"
+                                         "category \"A\"; category \"B\";\n"
+                                         "variable integer X = 0; variable integer Y = 1\n"
+                                         "trigger \"T\" {\n"
+                                         "  events {\n"
+                                         "    map.init(); unit.dies()\n"
+                                         "  }\n"
+                                         "  conditions {\n"
+                                         "    X < 1; Y > 0;\n"
+                                         "  }\n"
+                                         "  actions {\n"
+                                         "    set X = 1; set Y = 2\n"
+                                         "    if X == 1 {\n"
+                                         "      set X = 2; message.all(\"a; b\")\n"
+                                         "    }; set Y = 3\n"
+                                         "  }\n"
+                                         "}; trigger \"U\" {\n"
+                                         "  events {\n"
+                                         "  }\n"
+                                         "  actions {\n"
+                                         "  }\n"
+                                         "}\n";
+    const Spanned<TriggerMap> parsedCanonical = parsedValue(parser.parseTriggerMap(canonical));
+    CHECK(printer.print(parsedCanonical.node) == canonical);
+    // The printer writes one statement per line: the compact text prints as the canonical one.
+    const Spanned<TriggerMap> parsedCompact = parsedValue(parser.parseTriggerMap(compact));
+    CHECK(parsedCompact.node == parsedCanonical.node);
+    CHECK(printer.print(parsedCompact.node) == canonical);
+    // Same meaning, other positions.
+    CHECK_FALSE(parsedCompact == parsedCanonical);
+    const SourceSpanTree& actionsTree = parsedCompact.sourceSpanTree.part(3).part(0).part(3);
+    CHECK(actionsTree.part(0).sourceSpan == SourceSpan{12, 5, 9});
+    CHECK(actionsTree.part(1).sourceSpan == SourceSpan{12, 16, 9});
+    CHECK(actionsTree.part(3).sourceSpan == SourceSpan{15, 8, 9});
+}
+
+TEST_CASE("end triggers: positions are beside the tree", "[end_triggers]") {
+    const Spanned<Expression> sum = parsedValue(parser.parseExpression("min(1, x) + 20"));
+    CHECK(sum.sourceSpanTree.sourceSpan == SourceSpan{1, 1, 14});
+    REQUIRE(sum.sourceSpanTree.parts.size() == 2);
+    const SourceSpanTree& minimumTree = sum.sourceSpanTree.part(0);
+    CHECK(minimumTree.sourceSpan.length == 9);
+    CHECK(minimumTree.part(1).sourceSpan == SourceSpan{1, 8, 1});
+    CHECK(sum.sourceSpanTree.part(1).sourceSpan == SourceSpan{1, 13, 2});
+
+    // Equal nodes written in other places: the nodes compare equal, the spanned values do not.
+    const Spanned<Expression> spaced = parsedValue(parser.parseExpression("min( 1 , x )+20"));
+    CHECK(spaced.node == sum.node);
+    CHECK_FALSE(spaced == sum);
+    CHECK(parsedValue(parser.parseExpression("min(1, x) + 20")) == sum);
+
+    const Spanned<TriggerMap> spannedTriggerMap = parsedValue(parser.parseTriggerMap(designExample));
+    const SourceSpanTree& incomeTree = spannedTriggerMap.sourceSpanTree.part(3).part(1);
+    CHECK(incomeTree.sourceSpan == SourceSpan{22, 1, 7});
+    CHECK(incomeTree.part(1).part(0).sourceSpan == SourceSpan{24, 5, 13});
+    const SourceSpanTree& setTree = incomeTree.part(3).part(1);
+    CHECK(setTree.sourceSpan.line == 28);
+    CHECK(setTree.part(1).sourceSpan.column == 54);
+    const SourceSpanTree& ifTree = incomeTree.part(3).part(2);
+    CHECK(ifTree.part(2).part(0).sourceSpan == SourceSpan{32, 7, 10});  // "// nothing"
 }
 
 TEST_CASE("end triggers: parse errors", "[end_triggers]") {
@@ -397,22 +567,22 @@ TEST_CASE("end triggers: parse errors", "[end_triggers]") {
     };
     const std::string deep = std::string(300, '(') + "1" + std::string(300, ')');
 
-    const auto expectFile = [](const std::string& text, ErrorKind kind, std::uint32_t line, std::uint32_t column) {
+    const auto expectFile = [](std::string_view text, ErrorKind errorKind, std::uint32_t line, std::uint32_t column) {
         INFO(text);
-        const Error error = parsedError(parseFile(text));
+        const Error error = parsedError(parser.parseTriggerMap(text));
         INFO(error.describe());
-        CHECK(error.kind == kind);
-        CHECK(error.span.line == line);
-        CHECK(error.span.column == column);
+        CHECK(error.errorKind == errorKind);
+        CHECK(error.sourceSpan.line == line);
+        CHECK(error.sourceSpan.column == column);
         CHECK_FALSE(error.message.empty());
     };
-    const auto expectExpression = [](const std::string& text, ErrorKind kind, std::uint32_t column) {
+    const auto expectExpression = [](std::string_view text, ErrorKind errorKind, std::uint32_t column) {
         INFO(text);
-        const Error error = parsedError(parseExpression(text));
+        const Error error = parsedError(parser.parseExpression(text));
         INFO(error.describe());
-        CHECK(error.kind == kind);
-        CHECK(error.span.line == 1);
-        CHECK(error.span.column == column);
+        CHECK(error.errorKind == errorKind);
+        CHECK(error.sourceSpan.line == 1);
+        CHECK(error.sourceSpan.column == column);
     };
 
     expectFile(header + "category \"A\" $\n", ErrorKind::unexpectedCharacter, 2, 14);
@@ -424,7 +594,7 @@ TEST_CASE("end triggers: parse errors", "[end_triggers]") {
     expectExpression("\"a\xff\"", ErrorKind::invalidUtf8, 3);
     expectExpression("\"\xed\xa0\x80\"", ErrorKind::invalidUtf8, 2);  // a surrogate
     expectExpression("\"\xc0\xaf\"", ErrorKind::invalidUtf8, 2);  // overlong
-    expectFile(actions("# bad \xc3"), ErrorKind::invalidUtf8, 6, 11);
+    expectFile(actions("// bad \xc3"), ErrorKind::invalidUtf8, 6, 12);
     expectExpression("2147483648", ErrorKind::integerTooLarge, 1);
     expectExpression("1 + -2147483649", ErrorKind::integerTooLarge, 5);
     expectExpression("99999999999999999999999", ErrorKind::integerTooLarge, 1);
@@ -435,7 +605,8 @@ TEST_CASE("end triggers: parse errors", "[end_triggers]") {
     expectFile(header + "variable integer X 0\n", ErrorKind::unexpectedToken, 2, 20);
     expectFile(header + "variable integer and = 0\n", ErrorKind::unexpectedToken, 2, 18);
     expectFile(header + "variable integer X = 0 1\n", ErrorKind::unexpectedToken, 2, 24);
-    expectFile(header + "# notes\n", ErrorKind::unexpectedToken, 2, 1);
+    // '#' is no comment.
+    expectFile(header + "# notes\n", ErrorKind::unexpectedCharacter, 2, 1);
     expectFile(header + "banana\n", ErrorKind::unexpectedToken, 2, 1);
     expectFile(actions("explode(1)"), ErrorKind::unknownFunction, 6, 5);
     expectExpression("1 + nothing.here(2)", ErrorKind::unknownFunction, 5);
@@ -449,12 +620,28 @@ TEST_CASE("end triggers: parse errors", "[end_triggers]") {
     expectExpression(deep, ErrorKind::tooDeep, 201);
     expectExpression(std::string(300, '-') + "x", ErrorKind::tooDeep, 200);
 
-    // Structure: comments only at the trigger's start and among actions, else on its own line,
-    // the closing braces, the end of the text.
-    expectFile("etg 1\ntrigger \"T\" {\n  events {\n    # no\n  }\n  actions {\n  }\n}\n",
+    // Comments: on a line of their own, not between the blocks of a trigger.
+    expectFile(actions("message.all(\"a\") // why"), ErrorKind::unexpectedToken, 6, 22);
+    expectFile(header + "category \"A\" // why\n", ErrorKind::unexpectedToken, 2, 14);
+    expectFile("etg 1\ntrigger \"T\" {\n  events {\n  }\n  // no\n  actions {\n  }\n}\n",
                ErrorKind::unexpectedToken,
-               4,
-               5);
+               5,
+               3);
+    expectFile("etg 1\ntrigger \"T\" {\n  events {\n  }\n  actions {\n  }\n  // no\n}\n",
+               ErrorKind::unexpectedToken,
+               7,
+               3);
+    expectExpression("1 // one", ErrorKind::unexpectedToken, 3);
+
+    // ';' separates statements; it is not an empty statement and does not end a block.
+    expectFile(actions("set X = 1;; set Y = 2"), ErrorKind::unexpectedToken, 6, 15);
+    expectFile(actions("; set X = 1"), ErrorKind::unexpectedToken, 6, 5);
+    expectFile(actions("set X = 1; }"), ErrorKind::unexpectedToken, 6, 16);
+    expectFile(actions("set X = 1; // why"), ErrorKind::unexpectedToken, 6, 16);
+    expectFile("etg 1\ntrigger \"T\" {\n  events {;\n  }\n  actions {\n  }\n}\n", ErrorKind::unexpectedToken, 3, 11);
+    expectExpression("1; 2", ErrorKind::unexpectedToken, 2);
+
+    // Structure: an if's else on the line of its '}', the closing braces, the end of the text.
     expectFile(
         "etg 1\ntrigger \"T\" {\n  events {\n  }\n  actions {\n    if true {\n    }\n    else {\n    }\n  }\n}\n",
         ErrorKind::unexpectedToken,
@@ -473,5 +660,6 @@ TEST_CASE("end triggers: parse errors", "[end_triggers]") {
     expectExpression("(1 + 2", ErrorKind::unexpectedToken, 7);
     expectExpression("1 +", ErrorKind::unexpectedToken, 4);
     expectExpression("1 2", ErrorKind::unexpectedToken, 3);
-    CHECK(parsedError(parseTrigger("trigger \"A\" {\n  events {\n  }\n  actions {\n  }\n}\ntrigger")).span.line == 7);
+    CHECK(parsedError(parser.parseTrigger("trigger \"A\" {\n  events {\n  }\n  actions {\n  }\n}\ntrigger"))
+              .sourceSpan.line == 7);
 }

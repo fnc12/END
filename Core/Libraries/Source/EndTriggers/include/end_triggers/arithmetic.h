@@ -4,9 +4,10 @@
 // complement; + - * and unary - trap on overflow, &+ &- &* wrap. Every operation is computed in
 // int64 and range checked, so the check is exact and the same on every platform. / truncates
 // toward zero, % has the sign of the dividend; a zero divisor and INT32_MIN / -1 (or % -1) are
-// errors. The checker folds constants with these functions; the VM will run them.
+// errors. The checker folds constants with it; the VM will run it.
 
-#include "model.h"
+#include "arithmetic_result.h"
+#include "binary_operator.h"
 
 #include <cstdint>
 #include <limits>
@@ -14,80 +15,64 @@
 
 namespace etg {
 
-    enum class ArithmeticError : std::uint8_t { overflow, divisionByZero };
-
-    struct ArithmeticResult {
-        std::int32_t value = 0;
-        std::optional<ArithmeticError> error;
-    };
-
-    namespace detail {
-        constexpr ArithmeticResult checked(std::int64_t wide) {
-            if (wide < std::numeric_limits<std::int32_t>::min() || wide > std::numeric_limits<std::int32_t>::max()) {
-                return {0, ArithmeticError::overflow};
+    class Arithmetic {
+      public:
+        // An integer operator (add ... remainder) on two values; comparisons and and/or are not
+        // arithmetic and give 0.
+        constexpr ArithmeticResult
+        apply(BinaryOperator binaryOperator, std::int32_t leftValue, std::int32_t rightValue) const {
+            const auto wideLeft = static_cast<std::int64_t>(leftValue);
+            const auto wideRight = static_cast<std::int64_t>(rightValue);
+            const auto bitsLeft = static_cast<std::uint32_t>(leftValue);
+            const auto bitsRight = static_cast<std::uint32_t>(rightValue);
+            switch (binaryOperator) {
+                case BinaryOperator::add:
+                    return checked(wideLeft + wideRight);
+                case BinaryOperator::subtract:
+                    return checked(wideLeft - wideRight);
+                case BinaryOperator::multiply:
+                    return checked(wideLeft * wideRight);
+                case BinaryOperator::wrappingAdd:
+                    return wrapped(bitsLeft + bitsRight);
+                case BinaryOperator::wrappingSubtract:
+                    return wrapped(bitsLeft - bitsRight);
+                case BinaryOperator::wrappingMultiply:
+                    return wrapped(bitsLeft * bitsRight);
+                case BinaryOperator::divide:
+                    if (rightValue == 0) {
+                        return ArithmeticResult{0, ArithmeticError::divisionByZero};
+                    }
+                    return checked(wideLeft / wideRight);
+                case BinaryOperator::remainder:
+                    if (rightValue == 0) {
+                        return ArithmeticResult{0, ArithmeticError::divisionByZero};
+                    }
+                    // INT32_MIN % -1 overflows like INT32_MIN / -1 (Swift).
+                    if (rightValue == -1 && leftValue == std::numeric_limits<std::int32_t>::min()) {
+                        return ArithmeticResult{0, ArithmeticError::overflow};
+                    }
+                    return ArithmeticResult{static_cast<std::int32_t>(wideLeft % wideRight), std::nullopt};
+                default:
+                    return ArithmeticResult{0, std::nullopt};
             }
-            return {static_cast<std::int32_t>(wide), std::nullopt};
         }
-        constexpr std::int32_t wrapped(std::uint32_t bits) {
-            return static_cast<std::int32_t>(bits);  // modular since C++20
+
+        // Unary -: traps on INT32_MIN.
+        constexpr ArithmeticResult negate(std::int32_t value) const {
+            return checked(-static_cast<std::int64_t>(value));
         }
-    }
 
-    // An integer operator (add ... mod) on two values; comparisons and and/or are not arithmetic.
-    constexpr ArithmeticResult arithmetic(BinaryOp op, std::int32_t a, std::int32_t b) {
-        const auto wa = static_cast<std::int64_t>(a);
-        const auto wb = static_cast<std::int64_t>(b);
-        switch (op) {
-            case BinaryOp::add:
-                return detail::checked(wa + wb);
-            case BinaryOp::sub:
-                return detail::checked(wa - wb);
-            case BinaryOp::mul:
-                return detail::checked(wa * wb);
-            case BinaryOp::wrappingAdd:
-                return {detail::wrapped(static_cast<std::uint32_t>(a) + static_cast<std::uint32_t>(b)), std::nullopt};
-            case BinaryOp::wrappingSub:
-                return {detail::wrapped(static_cast<std::uint32_t>(a) - static_cast<std::uint32_t>(b)), std::nullopt};
-            case BinaryOp::wrappingMul:
-                return {detail::wrapped(static_cast<std::uint32_t>(a) * static_cast<std::uint32_t>(b)), std::nullopt};
-            case BinaryOp::div:
-                if (b == 0) {
-                    return {0, ArithmeticError::divisionByZero};
-                }
-                return detail::checked(wa / wb);
-            case BinaryOp::mod:
-                if (b == 0) {
-                    return {0, ArithmeticError::divisionByZero};
-                }
-                if (b == -1) {  // INT32_MIN % -1 overflows like INT32_MIN / -1 (Swift)
-                    return a == std::numeric_limits<std::int32_t>::min()
-                               ? ArithmeticResult{0, ArithmeticError::overflow}
-                               : ArithmeticResult{0, std::nullopt};
-                }
-                return {static_cast<std::int32_t>(wa % wb), std::nullopt};
-            default:
-                return {0, std::nullopt};
+      private:
+        static constexpr ArithmeticResult checked(std::int64_t wideValue) {
+            if (wideValue < std::numeric_limits<std::int32_t>::min() ||
+                wideValue > std::numeric_limits<std::int32_t>::max()) {
+                return ArithmeticResult{0, ArithmeticError::overflow};
+            }
+            return ArithmeticResult{static_cast<std::int32_t>(wideValue), std::nullopt};
         }
-    }
 
-    constexpr ArithmeticResult negate(std::int32_t a) {
-        return detail::checked(-static_cast<std::int64_t>(a));
-    }
-
-    // Whether the operator is one of the integer operators above.
-    constexpr bool isArithmetic(BinaryOp op) {
-        return op <= BinaryOp::mod;
-    }
-    constexpr bool isComparison(BinaryOp op) {
-        return op >= BinaryOp::eq && op <= BinaryOp::ge;
-    }
-    constexpr bool isLogical(BinaryOp op) {
-        return op == BinaryOp::and_ || op == BinaryOp::or_;
-    }
-
-    // The message of an arithmetic error, shared by the checker and the runtime (10.3):
-    // "integer overflow", "division by zero".
-    constexpr const char* errorText(ArithmeticError error) {
-        return error == ArithmeticError::overflow ? "integer overflow" : "division by zero";
-    }
+        static constexpr ArithmeticResult wrapped(std::uint32_t bits) {
+            return ArithmeticResult{static_cast<std::int32_t>(bits), std::nullopt};  // modular since C++20
+        }
+    };
 }

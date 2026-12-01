@@ -1,0 +1,79 @@
+#pragma once
+
+#include "end_triggers/action.h"
+#include "end_triggers/expression.h"
+#include "end_triggers/function_table.h"
+#include "end_triggers/trigger.h"
+#include "end_triggers/trigger_map.h"
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace etg {
+
+    // Appends the canonical text of a node to out: two spaces per level, one line per statement,
+    // spaces around binary operators, the fewest parentheses the precedence needs, the top-level
+    // groups in a fixed order (categories, variables, initial values, triggers) after one blank
+    // line each, and one blank line before every trigger and every run of comments between them.
+    class CanonicalWriter {
+      public:
+        CanonicalWriter(std::string& out, const FunctionTable& functionTable);
+
+        void write(const TriggerMap& triggerMap);
+
+        void write(const Trigger& trigger);
+
+        void write(const Expression& expression);
+
+      private:
+        std::string& out;
+        const FunctionTable& functionTable;
+
+        void indent(int level);
+
+        void write(const Comment& comment);
+
+        void writeQuoted(std::string_view text);
+
+        // One line of a top-level group: a category, variable, initial value, or a comment.
+        void writeLine(const Category& category);
+
+        void writeLine(const Variable& variable);
+
+        void writeLine(const PredefinedInitialValue& predefinedInitialValue);
+
+        void writeLine(const Comment& comment);
+
+        template<class Entry>
+        void writeGroup(const std::vector<Entry>& entries);
+
+        void writeActions(const std::vector<Action>& actions, int level);
+
+        void writeAction(const Call& call, int level);
+
+        void writeAction(const SetVariable& setVariable, int level);
+
+        void writeAction(const IfThenElse& ifThenElse, int level);
+
+        void writeAction(const Comment& comment, int level);
+
+        void writeList(const std::vector<Expression>& expressions);
+
+        void write(const Call& call);
+
+        void write(const VariableReference& variableReference);
+
+        void writeOperand(const Expression& expression, bool parentheses);
+
+        void write(const IntegerLiteral& integerLiteral);
+
+        void write(const BooleanLiteral& booleanLiteral);
+
+        void write(const TextLiteral& textLiteral);
+
+        void write(const UnaryOperation& unaryOperation);
+
+        void write(const BinaryOperation& binaryOperation);
+    };
+}

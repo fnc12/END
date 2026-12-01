@@ -15,7 +15,7 @@ variable integer TensionPoints = 0
 variable integer TensionLevel = 0
 
 trigger "Strait fighting" category "Oil" {
-  # A ship or a unit dies in the strait: tension rises.
+  // A ship or a unit dies in the strait: tension rises.
   events {
     unit.dies()
   }
@@ -38,7 +38,7 @@ trigger "Oil income" category "Oil" {
     if TensionLevel >= 8 {
       message.all(label("MAP:HormuzCrisis"))
     } else {
-      # nothing
+      // nothing
     }
   }
 }
@@ -50,6 +50,7 @@ trigger "Oil income" category "Oil" {
     // 100 + 20 * TensionLevel, the income on screen, a message each time the level reaches 8.
     inline constexpr std::string_view hormuzTension = R"(etg 1
 
+// Strait of Hormuz: fighting in the strait raises the tension, the tension raises the oil price.
 category "Tension"
 category "Oil"
 
@@ -57,7 +58,7 @@ variable integer TensionPoints = 0
 variable integer TensionLevel = 0
 
 trigger "Show the income" category "Oil" {
-  # The income of every derrick, on screen for the whole game.
+  // The income of every derrick, on screen for the whole game.
   events {
     map.init()
   }
@@ -67,7 +68,7 @@ trigger "Show the income" category "Oil" {
 }
 
 trigger "Fighting in the strait" category "Tension" {
-  # A unit dies in the strait: tension rises.
+  // A unit dies in the strait: tension rises.
   events {
     unit.dies()
   }
@@ -81,7 +82,7 @@ trigger "Fighting in the strait" category "Tension" {
 }
 
 trigger "Structures lost" category "Tension" {
-  # A structure dies in the strait or on Kharg Island.
+  // A structure dies in the strait or on Kharg Island.
   events {
     unit.dies()
   }
@@ -95,7 +96,7 @@ trigger "Structures lost" category "Tension" {
 }
 
 trigger "Calm" category "Tension" {
-  # Quiet water: tension falls slowly.
+  // Quiet water: tension falls slowly.
   events {
     time.every(10)
   }
@@ -105,7 +106,7 @@ trigger "Calm" category "Tension" {
 }
 
 trigger "Oil price" category "Oil" {
-  # Fighting makes oil expensive: one price per barrel for every derrick.
+  // Fighting makes oil expensive: one price per barrel for every derrick.
   events {
     time.every(5)
   }
@@ -113,14 +114,14 @@ trigger "Oil price" category "Oil" {
     set TensionLevel = TensionPoints / 100
     set DepositAmount[unit_type("TechOilDerrick")] = 100 + 20 * TensionLevel
     if TensionLevel < 8 {
-      # Below the crisis level again: the next crossing is announced.
+      // Below the crisis level again: the next crossing is announced.
       trigger.enable(trigger("Crisis"), true)
     }
   }
 }
 
 trigger "Crisis" category "Tension" {
-  # Shown once each time the level reaches 8.
+  // Shown once each time the level reaches 8.
   events {
     time.every(5)
   }
