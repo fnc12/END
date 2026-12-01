@@ -115,7 +115,14 @@ game and of the editor bundles **one fixed SQLite release**, the amalgamation at
 version (the latest release when it is pinned), whatever the OS has, so the project behaves the
 same everywhere.
 
-How SQLite comes in today (checked):
+**Done (phase 0, 01/12/2026):** `cmake/sqlite.cmake` pins SQLite **3.54.1** (the latest release
+that day; SHA-256 `0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9`) with the
+options below as the static library `end_sqlite3`; the editor core, the macOS client (same static
+library, `sqlite3.h` through the bridge header) and the WPF client (`end_sqlite3.dll` from the same
+source, `Microsoft.Data.Sqlite.Core` + SQLitePCLRaw's dynamic provider) use it, and the start-up
+checks are in place (`Editor/README.md`, "SQLite"). The game links it with phase 2 (EndMap).
+
+How SQLite came in before phase 0 (checked):
 - The editor core (`Editor/core/CMakeLists.txt:28–43`) links the **system** library on Apple
   platforms (`find_package(SQLite3)`) and elsewhere fetches the amalgamation with
   `FetchContent_Declare(sqlite_amalgamation URL https://www.sqlite.org/2024/sqlite-amalgamation-3460100.zip URL_HASH SHA256=...)`

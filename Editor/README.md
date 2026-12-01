@@ -42,14 +42,16 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
     thread: every `end_editor_send` and `end_editor_update` and the store reads for the UI run on
     one serial queue (macOS `macos/CoreQueue.swift`, Windows `EndEditor/Core/CoreQueue.cs`), and the
     UI thread gets only what changed. While the queue has work it runs update after update.
+  - SQLite: one pinned release for the core and both clients, never the system's (below).
 - `../Core/Libraries/Source/EndTriggers/` — the END trigger model, shared with the engine later
   (`docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md`, phase 1): the trigger tree (`etg::TriggerMap`), the
   function table (the Strait of Hormuz set), the text form (parser and canonical printer) and the
   checker. Plain C++20 without dependencies; the core links it (`end_triggers`) and its tests are in the
   core's suite (`core/tests/end_triggers_*_tests.cpp`). No store tables, commands or UI yet (phase 3).
-- `macos/` — SwiftUI client. Links the core's static library and the system SQLite.
+- `macos/` — SwiftUI client. Links the core's static library and the same static pinned SQLite.
 - `windows/` — WPF client (.NET 8, C#): `EndEditor/`. Calls the core's DLL (`end_editor_core_c.dll`,
-  the same C ABI) through P/Invoke, reads the store with Microsoft.Data.Sqlite (read-only) and draws
+  the same C ABI) through P/Invoke, reads the store with Microsoft.Data.Sqlite.Core (read-only) on
+  the pinned SQLite (`end_sqlite3.dll`) and draws
   with Direct3D 11 (Vortice.Windows) in a Win32 child window; the Metal shaders are ported to HLSL
   (`Render/Shaders.cs`). Like the macOS client it decides nothing: input becomes the same commands.
 
@@ -82,6 +84,32 @@ Windows (Visual Studio 2022 or its Build Tools with the C++ x64 tools, CMake, th
 # build\editor-windows\END Editor\END Editor.exe
 powershell -ExecutionPolicy Bypass -File Editor\windows\build.ps1 [-Out <folder>] [-Build <folder>] [-SkipTests]
 ```
+
+**SQLite: one pinned build, never the system's.** `cmake/sqlite.cmake` at the repository root pins
+the amalgamation (3.54.1, URL and SHA-256) and its compile options (`SQLITE_DQS=0`,
+`SQLITE_DEFAULT_PAGE_SIZE=4096`, `SQLITE_DEFAULT_FOREIGN_KEYS=1`, `SQLITE_OMIT_LOAD_EXTENSION`,
+`SQLITE_THREADSAFE=1`) and builds them as the static library `end_sqlite3`, on every platform
+(Apple included). So the core needs the repository's `cmake/` folder next to `Editor/`.
+- The core links it; `end_editor_initialize()` refuses to start (false, the reason on stderr) when the
+  SQLite linked is not that build (`core/src/pinned_sqlite.cpp`: version, source id, options), and
+  `end_editor_sqlite_version()` gives the clients the pinned version. Test: `[sqlite]` in `core/tests/pinned_sqlite_tests.cpp`.
+- macOS: the app links the same `libend_sqlite3.a` (`build/editor-core-release/lib`) and gets
+  `sqlite3.h` through `macos/bridge.h` (copied to `build/editor-core-release/include`); no
+  `import SQLite3`, no `-lsqlite3`. `build.sh` fails if the binary links `libsqlite3` or lacks the
+  pinned SQLite. The store reader (`StoreReader`) stops the app when its SQLite is not the core's.
+- Windows: the core's CMake also builds the same source as `end_sqlite3.dll` (every SQLite function
+  exported), shipped next to `end_editor_core_c.dll`. From NuGet come only `Microsoft.Data.Sqlite.Core`
+  (the ADO layer) and `SQLitePCLRaw.provider.dynamic_cdecl`; `EndEditor/Core/PinnedSqlite.cs` loads
+  `end_sqlite3.dll` by its full path before any connection, binds the provider to it and checks its
+  version against the core's (the app exits with the reason otherwise). `build.ps1` fails if a NuGet
+  `e_sqlite3` lands in the app.
+- The clients read the store with their own read-only connection by design (the core is the only
+  writer, the client draws what the store says), so they need SQLite; the same build keeps the file
+  format and behavior one.
+- The UI checks (`--ui-check` on both platforms) start with the check "SQLite: the store is read
+  with the pinned 3.54.1".
+- Updating SQLite: change the version, URL and hash in `cmake/sqlite.cmake` on purpose (the latest
+  release when it is pinned), then run the core tests and the UI checks on macOS and Windows.
 
 On Windows the core gets zlib from its sources when the system has none (one of the 150 maps is "ZL"
 compressed), and the executables run with the UTF-8 code page (`core/src/utf8.manifest`, the app's

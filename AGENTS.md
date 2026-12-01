@@ -177,6 +177,12 @@ feature and what checks it. Update that table when you add a feature.
 
 ### END Editor C++ core style
 
+- **SQLite: one pinned build, never the system's**, on every platform (Apple included):
+  `cmake/sqlite.cmake` (the amalgamation at a pinned version and SHA-256, fixed options, the static
+  library `end_sqlite3`). The editor core and both clients use it (macOS links the same static
+  library, WPF loads `end_sqlite3.dll` built from it); the game's future EndMap library links the
+  same target. Never `find_package(SQLite3)`, `-lsqlite3`, `import SQLite3` or a NuGet `e_sqlite3`.
+  Updating SQLite = changing that one file on purpose, then the core tests and UI checks.
 - The store is read and written **only through sqlite_orm** (`core/src/storage.h`). No raw SQL
   text. One row is a `select(..., limit(1))`; counts and aggregates are queries, not loops.
 - **Iterate, don't collect**: walk rows, files and INI blocks with iterators or visitors instead
