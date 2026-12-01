@@ -285,16 +285,31 @@ public static class UICheck
             return true;
         }
 
-        /// Types into a text field and presses Enter (the field commits on Enter).
+        /// Types into a text field and presses Enter (the field commits on Enter). The Enter goes to the
+        /// window the field is in, as a key pressed by a user goes to the active window: posted to the
+        /// main window while a dialog's field had the focus, it reached the main window's focused
+        /// button too (New Trigger… opened a second, empty dialog).
         private bool Fill(string id, string text, bool enter = true)
         {
             if (Find(id) is not { } field || !field.TryGetCurrentPattern(ValuePattern.Pattern, out var value)) return false;
             field.SetFocus();
             ((ValuePattern)value).SetValue(text);
             Settle();
-            if (enter) Key(mainHandle, 0x0D);
+            if (enter) Key(WindowOf(field), 0x0D);
             Settle();
             return true;
+        }
+
+        /// The handle of the app's top-level window that holds `element` (the main window when none does).
+        private IntPtr WindowOf(AutomationElement element)
+        {
+            var walker = TreeWalker.ControlViewWalker;
+            for (var node = element; node != null; node = walker.GetParent(node))
+            {
+                var handle = (IntPtr)node.Current.NativeWindowHandle;
+                if (handle != IntPtr.Zero && TopWindows().Contains(handle)) return handle;
+            }
+            return mainHandle;
         }
 
         private string Text(string id) => Find(id, 1) is { } element ? element.Current.Name : "";
@@ -1519,10 +1534,12 @@ public static class UICheck
             Check("the category name is typed", Fill("triggers.newCategoryName", "Oil"));
             Wait("the category", () => Editor.MapTriggers.Categories.Any(c => c.Name == "Oil"), 10);
             Check("the category Oil is in the store, purple", Ui(() => Editor.MapTriggers.Categories.FirstOrDefault()?.Purple == true));
+            Check("the name dialog is closed (Enter added it; no other dialog opened)", Find("triggers.newCategoryName", 1) == null);
             Check("New Trigger… is clicked", Invoke("triggers.newTrigger"));
             Check("the trigger name is typed", Fill("triggers.newTriggerName", "Oil income"));
             Wait("the trigger", () => Editor.MapTriggers.Triggers.Any(t => t.Name == "Oil income"), 10);
             Check("the trigger is in Oil, purple", Trigger("Oil income") is { Category: "Oil", Purple: true });
+            Check("the name dialog is closed (Enter added it; no other dialog opened)", Find("triggers.newTriggerName", 1) == null);
             Check("its details are shown", Find("trigger.add.events/0") != null);
             Shot("triggers-1-new-trigger");
 

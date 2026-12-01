@@ -342,11 +342,12 @@ public sealed class TriggersPanel : Grid
             done(box.Text, category);
             window.Close();
         }
-        box.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Enter) Finish();
-        };
-        var row = Ui.Row(Ui.Button("Cancel", window.Close), Ui.Button("Add", Finish, "triggers.nameAdd"));
+        // A dialog's own buttons: Enter is Add, Esc is Cancel, wherever the focus is in it.
+        var add = Ui.Button("Add", Finish, "triggers.nameAdd");
+        add.IsDefault = true;
+        var cancel = Ui.Button("Cancel", window.Close);
+        cancel.IsCancel = true;
+        var row = Ui.Row(cancel, add);
         row.HorizontalAlignment = HorizontalAlignment.Right;
         panel.Children.Add(row);
         window.Content = panel;
