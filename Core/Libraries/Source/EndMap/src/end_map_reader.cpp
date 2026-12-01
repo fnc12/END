@@ -50,7 +50,7 @@ namespace end_map {
                 throw std::logic_error("the END map writer failed: " + std::get<WriteError>(written).message);
             }
             SchemaDescription schemaDescription;
-            const auto readError = DeserializedDatabase::open(*bytes, ReadLimits{}, [&](auto& storage) {
+            const auto readError = openDeserializedDatabase(*bytes, ReadLimits{}, [&](auto& storage) {
                 schemaDescription.objects = schemaObjects(storage);
                 for (const auto& object: schemaDescription.objects) {
                     if (object.type == "table") {
@@ -194,7 +194,7 @@ namespace end_map {
         MapContent mapContent;
         try {
             auto readError =
-                DeserializedDatabase::open(bytes, readLimits, [&](auto& storage) -> std::optional<ReadError> {
+                openDeserializedDatabase(bytes, readLimits, [&](auto& storage) -> std::optional<ReadError> {
                     const auto quickCheck = storage.pragma.quick_check();
                     if (quickCheck.size() != 1 || quickCheck.at(0) != "ok") {
                         return ReadError{ReadErrorKind::corrupt,

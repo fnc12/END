@@ -29,7 +29,7 @@ namespace end_map {
         }
 
         std::string textProblem(std::string_view table, std::string_view column, std::string_view text) {
-            if (!Utf8Text::isValidWithoutZero(text)) {
+            if (!isValidUtf8WithoutZero(text)) {
                 return std::string(table) + "." + std::string(column) + ": not UTF-8 text without zero bytes";
             }
             return {};

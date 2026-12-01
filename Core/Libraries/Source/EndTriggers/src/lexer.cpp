@@ -150,7 +150,7 @@ namespace etg {
         failParse(ErrorKind::unexpectedCharacter,
                   this->line,
                   this->column,
-                  "unexpected character " + describeCharacter(static_cast<unsigned char>(character)));
+                  "unexpected character " + this->describeCharacter(static_cast<unsigned char>(character)));
     }
 
     void Lexer::scanNumber(Token& token) {
@@ -180,7 +180,7 @@ namespace etg {
         }
     }
 
-    std::string Lexer::describeCharacter(unsigned char character) {
+    std::string Lexer::describeCharacter(unsigned char character) const {
         if (character >= 0x21 && character < 0x7F) {
             return std::string("'") + static_cast<char>(character) + "'";
         }

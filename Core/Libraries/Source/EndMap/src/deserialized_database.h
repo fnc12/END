@@ -15,54 +15,51 @@
 
 namespace end_map {
 
-    class DeserializedDatabase {
-      public:
-        // Opens `bytes` (they must outlive the call) and calls use(storage), which returns its
-        // ReadError or nothing.
-        template<class Use>
-        static std::optional<ReadError> open(std::string& bytes, const ReadLimits& readLimits, Use&& use) {
-            int deserializeResult = SQLITE_ERROR;
-            int configurationResult = SQLITE_OK;
-            auto storage = Schema::makeReadingStorage(
-                ":memory:",
-                sqlite_orm::connection_control{.open_forever = true},
-                sqlite_orm::on_open([&](sqlite3* database) {
-                    for (const auto& [option, value]: {std::pair{SQLITE_DBCONFIG_DEFENSIVE, 1},
-                                                       std::pair{SQLITE_DBCONFIG_TRUSTED_SCHEMA, 0},
-                                                       std::pair{SQLITE_DBCONFIG_ENABLE_TRIGGER, 0},
-                                                       std::pair{SQLITE_DBCONFIG_ENABLE_VIEW, 0}}) {
-                        if (sqlite3_db_config(database, option, value, static_cast<int*>(nullptr)) != SQLITE_OK) {
-                            configurationResult = SQLITE_ERROR;
-                        }
+    // Opens `bytes` (they must outlive the call) and calls use(storage), which returns its ReadError
+    // or nothing. A template: `use` is a generic lambda over the storage type.
+    template<class Use>
+    std::optional<ReadError> openDeserializedDatabase(std::string& bytes, const ReadLimits& readLimits, Use&& use) {
+        int deserializeResult = SQLITE_ERROR;
+        int configurationResult = SQLITE_OK;
+        auto storage = makeReadingStorage(
+            ":memory:",
+            sqlite_orm::connection_control{.open_forever = true},
+            sqlite_orm::on_open([&](sqlite3* database) {
+                for (const auto& [option, value]: {std::pair{SQLITE_DBCONFIG_DEFENSIVE, 1},
+                                                   std::pair{SQLITE_DBCONFIG_TRUSTED_SCHEMA, 0},
+                                                   std::pair{SQLITE_DBCONFIG_ENABLE_TRIGGER, 0},
+                                                   std::pair{SQLITE_DBCONFIG_ENABLE_VIEW, 0}}) {
+                    if (sqlite3_db_config(database, option, value, static_cast<int*>(nullptr)) != SQLITE_OK) {
+                        configurationResult = SQLITE_ERROR;
                     }
-                    const auto size = sqlite3_int64(bytes.size());
-                    deserializeResult = sqlite3_deserialize(database,
-                                                            "main",
-                                                            reinterpret_cast<unsigned char*>(bytes.data()),
-                                                            size,
-                                                            size,
-                                                            SQLITE_DESERIALIZE_READONLY);
-                }));
-            if (configurationResult != SQLITE_OK) {
-                return ReadError{ReadErrorKind::corrupt, "SQLite refused the defensive configuration"};
-            }
-            if (deserializeResult != SQLITE_OK) {
-                return ReadError{ReadErrorKind::corrupt,
-                                 std::string("SQLite cannot open the bytes: ") + sqlite3_errstr(deserializeResult)};
-            }
-            storage.limit.length(readLimits.maximumValueSize);
-            storage.limit.sql_length(100000);
-            storage.limit.column(64);
-            storage.limit.expr_depth(64);
-            storage.limit.compound_select(4);
-            storage.limit.vdbe_op(100000);
-            storage.limit.function_arg(8);
-            storage.limit.attached(0);
-            storage.limit.like_pattern_length(64);
-            storage.limit.variable_number(64);
-            storage.limit.trigger_depth(1);
-            storage.limit.worker_threads(0);
-            return use(storage);
+                }
+                const auto size = sqlite3_int64(bytes.size());
+                deserializeResult = sqlite3_deserialize(database,
+                                                        "main",
+                                                        reinterpret_cast<unsigned char*>(bytes.data()),
+                                                        size,
+                                                        size,
+                                                        SQLITE_DESERIALIZE_READONLY);
+            }));
+        if (configurationResult != SQLITE_OK) {
+            return ReadError{ReadErrorKind::corrupt, "SQLite refused the defensive configuration"};
         }
-    };
+        if (deserializeResult != SQLITE_OK) {
+            return ReadError{ReadErrorKind::corrupt,
+                             std::string("SQLite cannot open the bytes: ") + sqlite3_errstr(deserializeResult)};
+        }
+        storage.limit.length(readLimits.maximumValueSize);
+        storage.limit.sql_length(100000);
+        storage.limit.column(64);
+        storage.limit.expr_depth(64);
+        storage.limit.compound_select(4);
+        storage.limit.vdbe_op(100000);
+        storage.limit.function_arg(8);
+        storage.limit.attached(0);
+        storage.limit.like_pattern_length(64);
+        storage.limit.variable_number(64);
+        storage.limit.trigger_depth(1);
+        storage.limit.worker_threads(0);
+        return use(storage);
+    }
 }

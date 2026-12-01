@@ -8,4 +8,8 @@ namespace end_map {
             this->crc = (this->crc << 1) + std::uint32_t(std::uint8_t(character)) + highBit;
         }
     }
+
+    std::uint32_t EngineCrc::value() const {
+        return this->crc;
+    }
 }

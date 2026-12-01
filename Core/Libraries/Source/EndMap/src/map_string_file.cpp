@@ -154,7 +154,7 @@ namespace end_map {
             std::string text;
             text.reserve(bytes.size());
             for (const char character: bytes) {
-                Utf8Text::appendCodePoint(text, char32_t(std::uint8_t(character)));
+                appendUtf8CodePoint(text, char32_t(std::uint8_t(character)));
             }
             return text;
         }
@@ -163,7 +163,7 @@ namespace end_map {
             std::string text;
             text.reserve(characters.size());
             for (const char32_t character: characters) {
-                Utf8Text::appendCodePoint(text, character);
+                appendUtf8CodePoint(text, character);
             }
             return text;
         }
@@ -172,7 +172,7 @@ namespace end_map {
         std::string utf8ToLatin1(std::string_view text) {
             std::string bytes;
             bytes.reserve(text.size());
-            if (!Utf8Text::isValidWithoutZero(text)) {
+            if (!isValidUtf8WithoutZero(text)) {
                 for (const char character: text) {
                     bytes.push_back(std::uint8_t(character) < 0x80 && character != '\0' ? character : '?');
                 }
@@ -180,7 +180,7 @@ namespace end_map {
             }
             std::size_t offset = 0;
             while (offset < text.size()) {
-                const auto codePoint = Utf8Text::nextCodePoint(text, offset);
+                const auto codePoint = nextUtf8CodePoint(text, offset);
                 bytes.push_back(codePoint <= 0xFE ? char(std::uint8_t(codePoint)) : '?');
             }
             return bytes;

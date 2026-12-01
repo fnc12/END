@@ -585,12 +585,12 @@ namespace etg {
             result.constness = argumentsConstness;
         }
         if (result.constness == Constness::folded) {
-            result.value = fold(functionEntry.builtin, foldedArguments);
+            result.value = this->fold(functionEntry.builtin, foldedArguments);
         }
         return result;
     }
 
-    std::int32_t CheckPass::fold(Builtin builtin, const FoldedArguments& foldedArguments) {
+    std::int32_t CheckPass::fold(Builtin builtin, const FoldedArguments& foldedArguments) const {
         switch (builtin) {
             case Builtin::minimum:
                 return std::min(foldedArguments.at(0), foldedArguments.at(1));

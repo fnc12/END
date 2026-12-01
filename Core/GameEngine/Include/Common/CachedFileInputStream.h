@@ -29,6 +29,7 @@
 // (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.4): for the map TheEndMap has open it serves that
 // map's map_chunks blob, and any other file that is an END map file (an .endmap, a save game's
 // embedded map) gives its map_chunks blob too. The DataChunk readers see the bytes a .map holds.
+// GeneralsX @refactor fnc12 01/12/2026 Overrides written without virtual (AGENTS.md).
 
 /** An instance of InputStream that reads a whole file into memory (unpacking a compressed one). */
 class CachedFileInputStream : public ChunkInputStream
@@ -36,10 +37,10 @@ class CachedFileInputStream : public ChunkInputStream
 public:
 	Bool open(AsciiString path);	///< Returns true if open succeeded.
 	void close();  ///< Explict close.  Destructor closes if file is left open.
-	virtual Int read(void *pData, Int numBytes) override;
-	virtual UnsignedInt tell() override;
-	virtual Bool absoluteSeek(UnsignedInt pos) override;
-	virtual Bool eof() override;
+	Int read(void *pData, Int numBytes) override;
+	UnsignedInt tell() override;
+	Bool absoluteSeek(UnsignedInt pos) override;
+	Bool eof() override;
 	void rewind();
 
 private:

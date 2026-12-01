@@ -1343,7 +1343,7 @@ void GameTextManager::initMapStrings( const std::vector<end_map::MapStringRow>& 
 		AsciiString label;
 		for (std::size_t offset = 0; offset < mapStringRow.label.size();)
 		{
-			label.concat(Char(end_map::Utf8Text::nextCodePoint(mapStringRow.label, offset)));
+			label.concat(Char(end_map::nextUtf8CodePoint(mapStringRow.label, offset)));
 		}
 		const Int length = label.getLength();
 		if ( length > m_maxLabelLen )
@@ -1354,7 +1354,7 @@ void GameTextManager::initMapStrings( const std::vector<end_map::MapStringRow>& 
 		UnicodeString text;
 		for (std::size_t offset = 0; offset < mapStringRow.text.size();)
 		{
-			text.concat(WideChar(end_map::Utf8Text::nextCodePoint(mapStringRow.text, offset)));
+			text.concat(WideChar(end_map::nextUtf8CodePoint(mapStringRow.text, offset)));
 		}
 		if (TheLanguageFilter)
 			TheLanguageFilter->filterLine(text);

@@ -13,9 +13,7 @@ namespace end_map {
       public:
         void add(std::string_view bytes);
 
-        std::uint32_t value() const {
-            return this->crc;
-        }
+        std::uint32_t value() const;
 
       private:
         std::uint32_t crc = 0;

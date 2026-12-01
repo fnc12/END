@@ -13,9 +13,11 @@ add_library(end_triggers STATIC
     src/function_table.cpp
     src/characters.cpp
     src/keywords.cpp
+    src/parse_failure.cpp
     src/lexer.cpp
     src/recursive_descent.cpp
     src/parser.cpp
+    src/precedence.cpp
     src/canonical_writer.cpp
     src/printer.cpp
     src/check_pass.cpp

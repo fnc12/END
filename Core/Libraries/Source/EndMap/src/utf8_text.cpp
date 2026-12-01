@@ -2,7 +2,7 @@
 
 namespace end_map {
 
-    bool Utf8Text::isValidWithoutZero(std::string_view text) {
+    bool isValidUtf8WithoutZero(std::string_view text) {
         std::size_t offset = 0;
         while (offset < text.size()) {
             const auto first = std::uint8_t(text.at(offset));
@@ -49,7 +49,7 @@ namespace end_map {
         return true;
     }
 
-    void Utf8Text::appendCodePoint(std::string& text, char32_t codePoint) {
+    void appendUtf8CodePoint(std::string& text, char32_t codePoint) {
         if (codePoint < 0x80) {
             text.push_back(char(codePoint));
         } else if (codePoint < 0x800) {
@@ -67,7 +67,7 @@ namespace end_map {
         }
     }
 
-    char32_t Utf8Text::nextCodePoint(std::string_view text, std::size_t& offset) {
+    char32_t nextUtf8CodePoint(std::string_view text, std::size_t& offset) {
         const auto first = std::uint8_t(text.at(offset));
         std::size_t length = 1;
         char32_t codePoint = first;

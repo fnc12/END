@@ -83,7 +83,7 @@ namespace end_map {
 
       private:
         template<class Sink>
-        static void writeHeader(Sink& sink, CanonicalValueTag canonicalValueTag, std::uint32_t length) {
+        void writeHeader(Sink& sink, CanonicalValueTag canonicalValueTag, std::uint32_t length) const {
             std::array<char, 5> header{};
             header.at(0) = char(canonicalValueTag);
             for (std::size_t index = 0; index < 4; ++index) {
@@ -93,7 +93,7 @@ namespace end_map {
         }
 
         template<class Sink>
-        static void writeInteger(Sink& sink, std::int64_t value) {
+        void writeInteger(Sink& sink, std::int64_t value) const {
             writeHeader(sink, CanonicalValueTag::integer, 8);
             const auto bits = std::uint64_t(value);
             std::array<char, 8> bytes{};
@@ -104,19 +104,19 @@ namespace end_map {
         }
 
         template<class Sink>
-        static void writeText(Sink& sink, std::string_view text) {
+        void writeText(Sink& sink, std::string_view text) const {
             writeHeader(sink, CanonicalValueTag::text, std::uint32_t(text.size()));
             sink.add(text);
         }
 
         template<class Sink>
-        static void writeBlob(Sink& sink, const std::vector<char>& bytes) {
+        void writeBlob(Sink& sink, const std::vector<char>& bytes) const {
             writeHeader(sink, CanonicalValueTag::blob, std::uint32_t(bytes.size()));
             sink.add(std::string_view(bytes.data(), bytes.size()));
         }
 
         template<class Sink>
-        static void writeTable(Sink& sink, std::string_view name, std::size_t rowCount) {
+        void writeTable(Sink& sink, std::string_view name, std::size_t rowCount) const {
             writeText(sink, name);
             writeInteger(sink, std::int64_t(rowCount));
         }

@@ -16,11 +16,11 @@ namespace end_map {
         }
         try {
             sqlite3* connection = nullptr;
-            auto storage = Schema::makeWritingStorage(":memory:",
-                                                      sqlite_orm::connection_control{.open_forever = true},
-                                                      sqlite_orm::on_open([&connection](sqlite3* database) {
-                                                          connection = database;
-                                                      }));
+            auto storage = makeWritingStorage(":memory:",
+                                              sqlite_orm::connection_control{.open_forever = true},
+                                              sqlite_orm::on_open([&connection](sqlite3* database) {
+                                                  connection = database;
+                                              }));
             storage.sync_schema();
             storage.pragma.application_id(Format::applicationId);
             storage.pragma.user_version(Format::version);

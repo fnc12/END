@@ -14,8 +14,5 @@ namespace etg {
         Error error;
     };
 
-    [[noreturn]] inline void
-    failParse(ErrorKind errorKind, std::uint32_t line, std::uint32_t column, std::string message) {
-        throw ParseFailure{Error{errorKind, SourceSpan{line, column, 1}, std::move(message), std::nullopt}};
-    }
+    [[noreturn]] void failParse(ErrorKind errorKind, std::uint32_t line, std::uint32_t column, std::string message);
 }

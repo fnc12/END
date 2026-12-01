@@ -14,19 +14,9 @@ namespace end_map {
 
     class DigestSink {
       public:
-        void add(std::string_view bytes) {
-            this->engineCrc.add(bytes);
-            this->sha256.add(bytes);
-            this->size += bytes.size();
-        }
+        void add(std::string_view bytes);
 
-        ContentDigest finish() {
-            ContentDigest contentDigest;
-            contentDigest.crc = this->engineCrc.value();
-            contentDigest.size = this->size;
-            contentDigest.sha256 = this->sha256.finish();
-            return contentDigest;
-        }
+        ContentDigest finish();
 
       private:
         EngineCrc engineCrc;

@@ -44,6 +44,6 @@ namespace etg {
 
         void scanText(Token& token);
 
-        static std::string describeCharacter(unsigned char character);
+        std::string describeCharacter(unsigned char character) const;
     };
 }

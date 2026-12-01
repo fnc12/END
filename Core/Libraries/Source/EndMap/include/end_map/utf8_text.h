@@ -9,14 +9,11 @@
 
 namespace end_map {
 
-    class Utf8Text {
-      public:
-        // Well formed UTF-8 (no overlong forms, no surrogates, at most U+10FFFF) without a zero byte.
-        static bool isValidWithoutZero(std::string_view text);
+    // Well formed UTF-8 (no overlong forms, no surrogates, at most U+10FFFF) without a zero byte.
+    bool isValidUtf8WithoutZero(std::string_view text);
 
-        static void appendCodePoint(std::string& text, char32_t codePoint);
+    void appendUtf8CodePoint(std::string& text, char32_t codePoint);
 
-        // The next character of a valid text at `offset`, which moves past it.
-        static char32_t nextCodePoint(std::string_view text, std::size_t& offset);
-    };
+    // The next character of a valid text at `offset`, which moves past it.
+    char32_t nextUtf8CodePoint(std::string_view text, std::size_t& offset);
 }

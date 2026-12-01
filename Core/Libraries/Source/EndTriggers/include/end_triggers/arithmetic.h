@@ -63,7 +63,7 @@ namespace etg {
         }
 
       private:
-        static constexpr ArithmeticResult checked(std::int64_t wideValue) {
+        constexpr ArithmeticResult checked(std::int64_t wideValue) const {
             if (wideValue < std::numeric_limits<std::int32_t>::min() ||
                 wideValue > std::numeric_limits<std::int32_t>::max()) {
                 return ArithmeticResult{0, ArithmeticError::overflow};
@@ -71,7 +71,7 @@ namespace etg {
             return ArithmeticResult{static_cast<std::int32_t>(wideValue), std::nullopt};
         }
 
-        static constexpr ArithmeticResult wrapped(std::uint32_t bits) {
+        constexpr ArithmeticResult wrapped(std::uint32_t bits) const {
             return ArithmeticResult{static_cast<std::int32_t>(bits), std::nullopt};  // modular since C++20
         }
     };

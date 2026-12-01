@@ -120,6 +120,6 @@ namespace etg {
         checkNode(const BinaryOperation& binaryOperation, const Expression& expression, SourceSpan sourceSpan, bool);
 
         // A builtin of folded integer arguments.
-        static std::int32_t fold(Builtin builtin, const FoldedArguments& foldedArguments);
+        std::int32_t fold(Builtin builtin, const FoldedArguments& foldedArguments) const;
     };
 }

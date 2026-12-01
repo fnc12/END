@@ -14,12 +14,14 @@ add_library(end_map STATIC
     src/engine_crc.cpp
     src/sha256.cpp
     src/content_digest.cpp
+    src/digest_sink.cpp
     src/content_digester.cpp
     src/utf8_text.cpp
     src/content_checker.cpp
     src/end_map_writer.cpp
     src/file_header_checker.cpp
     src/end_map_reader.cpp
+    src/map_string_reader.cpp
     src/map_string_file.cpp
     src/ea_map_converter.cpp
 )

@@ -42,16 +42,6 @@ namespace etg {
         }
     }
 
-    inline Precedence precedenceOf(const Expression& expression) {
-        if (const auto* binaryOperation = std::get_if<BinaryOperation>(&expression.node)) {
-            return precedenceOf(binaryOperation->binaryOperator);
-        }
-        if (const auto* unaryOperation = std::get_if<UnaryOperation>(&expression.node)) {
-            if (unaryOperation->unaryOperator == UnaryOperator::logicalNot) {
-                return Precedence::logicalNot;
-            }
-            return Precedence::negation;
-        }
-        return Precedence::primary;
-    }
+    // The precedence of an expression as an operand: its operator's, primary for anything else.
+    Precedence precedenceOf(const Expression& expression);
 }
