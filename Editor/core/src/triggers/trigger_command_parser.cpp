@@ -66,6 +66,7 @@ namespace end_editor {
         commands::Error textRefusal(std::string_view what, const etg::Error& error) {
             auto refused = refusal("error:bad_argument", std::string(what) + ": " + error.describe());
             refused.sourceSpan = error.sourceSpan;
+            refused.sourceMessage = error.message;
             return refused;
         }
 

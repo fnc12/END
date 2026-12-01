@@ -337,6 +337,7 @@ namespace end_editor::commands {
         // Where in a text argument it is (triggers.set_text, a line or an expression that does not
         // parse): the text view shows the error there.
         std::optional<etg::SourceSpan> sourceSpan;
+        std::string sourceMessage;  // the error there, without where
         bool operator==(const Error&) const = default;
     };
 

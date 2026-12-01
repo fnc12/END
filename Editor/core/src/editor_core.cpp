@@ -119,7 +119,10 @@ namespace end_editor {
             // A trigger text the text view applied that does not parse: where, for the view.
             if (error->sourceSpan && command.substr(0, 18) == "triggers.set_text\t") {
                 const auto rest = command.substr(18);
-                this->writeTriggerApply(rest.substr(0, rest.find('\t')), false, *error->sourceSpan, error->note);
+                this->writeTriggerApply(rest.substr(0, rest.find('\t')),
+                                        false,
+                                        *error->sourceSpan,
+                                        error->sourceMessage);
             }
             // The map editor's commands tell the user why too.
             return error->note.empty() ? error->code : this->refuse(error->code, error->note);

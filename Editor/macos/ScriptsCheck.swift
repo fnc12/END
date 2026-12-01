@@ -207,7 +207,7 @@ enum ScriptsCheck {
             check("the store has its scripts: \(scripts.nodes.filter { !$0.isGroup }.count) scripts, "
                   + "\(scripts.nodes.filter(\.isGroup).count) groups, \(scripts.players.count) players",
                   scripts.nodes.contains { !$0.isGroup })
-            check("the Scripts segment is clicked", UICheck.clickSegment("Scripts"))
+            check("the Scripts segment is clicked", UICheck.clickSegment("Legacy scripts"))
             await wait("the tree", timeout: 10) { UICheck.exists("scripts.tree") }
             check("the tree is shown", UICheck.exists("scripts.tree"))
             check("the map's hints are shown before anything is selected",

@@ -1642,10 +1642,12 @@ struct MapLoading: View {
     }
 }
 
-/// What the Maps mode shows of the open map: the map itself or its scripts.
+/// What the Maps mode shows of the open map: the map itself, its END triggers or EA's scripts
+/// (read-only, "Legacy scripts").
 enum MapPane: String, CaseIterable, Identifiable {
-    case map = "Map", scripts = "Scripts"
+    case map = "Map", triggers = "Triggers", scripts = "Scripts"
     var id: String { rawValue }
+    var title: String { self == .scripts ? "Legacy scripts" : rawValue }
 }
 
 /// The map with its controls, the placement bar and the selection's inspector; or its scripts.
@@ -1658,11 +1660,11 @@ struct MapScreen: View {
         VStack(spacing: 0) {
             HStack {
                 Picker("Show", selection: $pane) {
-                    ForEach(MapPane.allCases) { Text($0.rawValue).tag($0) }
+                    ForEach(MapPane.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 200)
+                .frame(width: 330)
                 .accessibilityIdentifier("map.pane")
                 if pane == .scripts && editor.mapState == "ready" {
                     Text("scripts: \(editor.mapScripts.nodes.filter { !$0.isGroup }.count), read-only")
@@ -1678,6 +1680,9 @@ struct MapScreen: View {
                              editor: editor, state: state)
                 if pane == .scripts && editor.mapState == "ready" {
                     ScriptsScreen().background(Color(nsColor: .windowBackgroundColor))
+                }
+                if pane == .triggers && editor.mapState == "ready" {
+                    TriggersScreen().background(Color(nsColor: .windowBackgroundColor))
                 }
                 switch editor.mapState {
                 case "loading": MapLoading()

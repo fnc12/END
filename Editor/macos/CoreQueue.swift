@@ -37,11 +37,13 @@ struct StoreChanges {
     var mapModels: MapModels?
     var editor: Editor?
     var play: PlayState?
+    /// The open map's triggers, when their tables changed (or an Apply was answered).
+    var triggers: MapTriggers?
     var model: Model?
 
     var isEmpty: Bool {
         status == nil && game == nil && objectsData == nil && maps == nil && map == nil && mapProgress == nil && mapEdit == nil
-            && mapObjects == nil && mapModels == nil && editor == nil && play == nil && model == nil
+            && mapObjects == nil && mapModels == nil && editor == nil && play == nil && model == nil && triggers == nil
     }
 }
 
@@ -58,6 +60,7 @@ final class CoreQueue: @unchecked Sendable {
     private var lastMapTexture: Int64 = 0, lastMapModel: Int64 = 0
     private var mapEdit = MapEditState()
     private var mapProgress = -1.0, mapProgressMessage = ""
+    private var triggerMarks: (Int64, Int64) = (-2, -2)
     private var editorRevision: Int64 = -1, selectionRevision: Int64 = -1
     private var playRevision: Int64 = -1
     private var modelRevision: Int64 = -1
@@ -231,6 +234,11 @@ final class CoreQueue: @unchecked Sendable {
                 changes.mapObjects = .init(objects: reader.mapObjects(), links: reader.mapLinks(),
                                            revision: header.edit.objectRevision)
             }
+        }
+        let marks = reader.triggerMarks()
+        if marks != triggerMarks {
+            triggerMarks = marks
+            changes.triggers = header.state == "ready" ? reader.mapTriggers() : MapTriggers()
         }
         if header.state == "ready" && header.modelRevision != mapModelRevision {
             mapModelRevision = header.modelRevision

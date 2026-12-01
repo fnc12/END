@@ -459,6 +459,8 @@ final class EditorModel {
     var mapPlayers: [MapPlayer] = []
     /// The open map's scripts (the tree; a script's lines are read when it is shown).
     var mapScripts = MapScripts()
+    /// The open map's END triggers (Triggers.swift).
+    var mapTriggers = MapTriggers()
     var roadTypes: [RoadTypeItem] = []
     /// The core's editing state (map_editor): tool, template, owner, angle, picker request, note.
     var mapEditor = MapEditorState()
@@ -529,6 +531,7 @@ final class EditorModel {
         UICheck.run(self)
         MapObjectsCheck.run(self)
         ScriptsCheck.run(self)
+        TriggersCheck.run(self)
     }
 
     /// The base Generals folder: most models and textures live in its archives. Chosen by the
@@ -822,6 +825,7 @@ final class EditorModel {
             mapMessage = message
         }
         if let edit = changes.mapEdit { mapEdit = edit }
+        if let fresh = changes.triggers, fresh != mapTriggers { mapTriggers = fresh }
         if let fresh = changes.mapObjects {
             mapScene.objects = fresh.objects
             mapScene.links = fresh.links
@@ -1165,6 +1169,7 @@ struct EndEditorApp: App {
         UICheck.parseArguments()
         MapObjectsCheck.parseArguments()
         ScriptsCheck.parseArguments()
+        TriggersCheck.parseArguments()
         _model = State(initialValue: EditorModel())
     }
     var body: some Scene {
