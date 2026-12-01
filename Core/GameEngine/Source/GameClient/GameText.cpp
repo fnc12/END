@@ -57,6 +57,8 @@
 #include "Common/FileSystem.h"
 #include "Common/version.h"
 
+#include "Common/EndMapSource.h"
+#include "end_map/map_string_file.h"
 #include "end_map/map_string_row.h"
 #include "end_map/utf8_text.h"
 
@@ -206,7 +208,6 @@ class GameTextManager : public GameTextInterface
 		Bool						getCSFInfo ( const Char *filename, Int& textCount, LanguageID& language, FileInstance instance = 0 );
 		Bool						parseCSF(  const Char *filename, StringInfo *stringInfo, Int textCount, Int& maxLabelLen, FileInstance instance = 0 );
 		Bool						parseStringFile( const char *filename, StringInfo *outStringInfo = nullptr, Int *outTextCount = nullptr );
-		Bool						parseMapStringFile( const char *filename );
 		void						buildMapStringLookUp();
 		Bool						readLine( char *buffer, Int max, File *file );
 		Char						readChar( File *file );
@@ -218,7 +219,8 @@ static int __cdecl			compareLUT ( const void *,  const void*);
 static StringLookUp*		buildSortedLUT( StringInfo *info, Int count );
 
 // GeneralsX @bugfix UnicodeApocalypse 10/09/2026 True if a sorted StringLookUp[] has an exact-match label.
-static Bool						lutContainsLabel( StringLookUp *lut, Int count, const AsciiString &label );
+// GeneralsX @refactor fnc12 01/12/2026 Named without the abbreviation (was lutContainsLabel).
+static Bool						lookUpTableContainsLabel( StringLookUp *lut, Int count, const AsciiString &label );
 //----------------------------------------------------------------------------
 //         Private Data
 //----------------------------------------------------------------------------
@@ -1295,17 +1297,24 @@ quit:
 // GameTextManager::initMapStringFile
 //============================================================================
 
+// GeneralsX @bugfix fnc12 01/12/2026 Read by end_map::MapStringFile, the parser the EA map converter
+// uses (END-TRIGGERS-DESIGN.md 7.13), so the map list (MapCache) and WorldBuilder read a map.str the
+// way the game shows it: a file with the UTF-8 byte order mark is UTF-8, any other one is read as
+// before, one byte per character. The engine's own map.str parser (parseMapStringFile) found no label
+// in a file with the mark: the mark stayed at the start of the first label.
 void GameTextManager::initMapStringFile( std::string_view filename )
 {
-	const std::string fileName(filename);
-	m_mapTextCount = 0;
-	getStringCount( fileName.c_str(), m_mapTextCount );
-
-	m_mapStringInfo.assign(m_mapTextCount, StringInfo());
-
-	parseMapStringFile( fileName.c_str() );
-
-	buildMapStringLookUp();
+	const EndMapSource endMapSource;
+	const std::optional<std::string> bytes = endMapSource.readFile(filename);
+	if (!bytes)
+	{
+		m_mapTextCount = 0;
+		m_mapStringInfo.clear();
+		m_mapStringLUT.clear();
+		return;
+	}
+	const end_map::MapStringFile mapStringFile;
+	initMapStrings(mapStringFile.parse(*bytes));
 }
 
 //============================================================================
@@ -1383,112 +1392,6 @@ void GameTextManager::initMapStrings( const std::vector<end_map::MapStringRow>& 
 	}
 
 	buildMapStringLookUp();
-}
-
-//============================================================================
-// GameTextManager::parseMapStringFile
-//============================================================================
-
-Bool GameTextManager::parseMapStringFile( const char *filename )
-{
-	Int listCount = 0;
-	Bool ok = TRUE;
-
-	File *file;
-
-	file = TheFileSystem->openFile(filename, File::READ | File::TEXT);
-	if ( file == nullptr )
-	{
-		return FALSE;
-	}
-
-	while( ok )
-	{
-		Int len;
-		if( !readLine( m_buffer, MAX_UITEXT_LENGTH, file ))
-		{
-			break;
-		}
-
-		removeLeadingAndTrailing ( m_buffer );
-
-		if( ( *(unsigned short *)m_buffer == 0x2F2F) || !m_buffer[0])			//	0x2F2F is Hex for //
-			continue;
-
-		// make sure label is unique
-
-		for ( Int i = 0; i < listCount; i++ )
-		{
-			if ( stricmp ( m_mapStringInfo.at(i).label.str(), m_buffer ) == 0)
-			{
-				DEBUG_CRASH ( ("String label '%s' multiply defined!", m_buffer ));
-			}
-		}
-
-		m_mapStringInfo.at(listCount).label = m_buffer;
-		len = strlen ( m_buffer );
-
-
-		if ( len > m_maxLabelLen )
-		{
-			m_maxLabelLen = len;
-		}
-
-		Bool readString = FALSE;
-		while( ok )
-		{
-			if (!readLine ( m_buffer, sizeof(m_buffer)-1, file ))
-			{
-				DEBUG_CRASH (("Unexpected end of string file"));
-				ok = FALSE;
-				goto quit;
-			}
-
-			removeLeadingAndTrailing ( m_buffer );
-
-			if( m_buffer[0] == '"' )
-			{
-				len = strlen(m_buffer);
-				m_buffer[ len ] = '\n';
-				m_buffer[ len+1] = 0;
-				readToEndOfQuote( file, &m_buffer[1], m_buffer2, m_buffer3, MAX_UITEXT_LENGTH );
-
-
-				if ( readString )
-				{
-					// only one string per label allowed
-						DEBUG_CRASH ( ("String label '%s' has more than one string defined!", m_stringInfo[listCount].label.str()));
-				}
-				else
-				{
-					// Copy string into new home
-					translateCopy( m_tbuffer, m_buffer2 );
-					stripSpaces ( m_tbuffer );
-
-					UnicodeString text = UnicodeString(m_tbuffer);
-					if (TheLanguageFilter)
-						TheLanguageFilter->filterLine(text);
-
-					m_mapStringInfo.at(listCount).text = text;
-					m_mapStringInfo.at(listCount).speech = m_buffer3;
-					readString = TRUE;
-				}
-			}
-			else if ( stricmp ( m_buffer, "END" ) == 0)
-			{
-				break;
-			}
-		}
-
-		listCount++;
-	}
-
-quit:
-
-	file->close();
-	file = nullptr;
-
-	return ok;
 }
 
 //============================================================================
@@ -1776,7 +1679,7 @@ AsciiStringVec& GameTextManager::getStringsWithLabelPrefix(AsciiString label)
 		for (int i = 0; i < m_textCount; ++i) {
 			if (strstr(m_stringLUT[i].label->str(), label.str()) == m_stringLUT[i].label->str()) {
 				// GeneralsX @bugfix UnicodeApocalypse 10/09/2026 Skip labels the patch overrides; the patch loop below adds them instead, so each label is returned once.
-				if (lutContainsLabel(m_patchStringLUT, m_patchTextCount, *m_stringLUT[i].label)) {
+				if (lookUpTableContainsLabel(m_patchStringLUT, m_patchTextCount, *m_stringLUT[i].label)) {
 					continue;
 				}
 				m_asciiStringVec.push_back(*m_stringLUT[i].label);
@@ -1883,10 +1786,10 @@ static StringLookUp* buildSortedLUT( StringInfo *info, Int count )
 }
 
 //============================================================================
-// lutContainsLabel
+// lookUpTableContainsLabel
 //============================================================================
 
-static Bool lutContainsLabel( StringLookUp *lut, Int count, const AsciiString &label )
+static Bool lookUpTableContainsLabel( StringLookUp *lut, Int count, const AsciiString &label )
 {
 	if ( !lut || count <= 0 )
 	{

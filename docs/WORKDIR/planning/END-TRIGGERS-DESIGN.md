@@ -1031,9 +1031,22 @@ If BOM-less UTF-8 files turn up in practice, the heuristic can be added later as
   ASCII-only `map.str` gets the BOM when the editor sets a string with other letters (so the game
   shows them), a file with Latin-1 bytes stays as it is and the layer's check still warns about
   non-Latin text in it.
-- **Left as it was**: the map list's display name of an EA map still comes from
-  `MapCache`'s own `initMapStringFile` (the legacy parser, `MapUtil.cpp`), so a BOM file's name label
-  is not found there (the in-game strings are right); an `.endmap`'s name comes from its rows.
+- **The map list** (fixed 01/12/2026, after the first round left it): the display name of an EA map
+  comes from `MapCache::addMap` (`MapUtil.cpp`), which loads the map's strings to look its name label
+  up. It used the engine's own map.str parser, so a BOM file's label was not found, and it looked for
+  the file at `<maps folder>\\<map path without .map>\\map.str`: the map path is already the whole
+  path, so for a user map no map.str was found at all and a map's own name showed as
+  `MISSING: '<label>'`. Now `GameTextManager::initMapStringFile` reads the file with
+  `end_map::MapStringFile` (this rule; the engine's parser `parseMapStringFile` is gone, so WorldBuilder
+  reads it the same way) and `addMap` finds it where the game does (`EndMapSource::sideFileFolder`, the
+  folder `GameLogic::loadMapINI` cuts from the map path). An `.endmap`'s name comes from its rows.
+  `-headless -testMap` prints `TEST_MAP map_name lookup='<label>' name='<the list's name>'` (UTF-8).
+  Checked with a user map whose map.str has the BOM and a Cyrillic name: before
+  `name='MISSING: 'Test' (2)'`, after `name='Тест BOM map (2)'`; the same file without a BOM and with a
+  Latin-1 `é` (CRLF lines): `name='Café legacy (2)'`. The replays: 3 of 3, the same CRCs.
+  Still EA's: an entry already in `MapCache.ini` with an unchanged size takes its name from the game's
+  strings only (`TheGameText->fetch` without the map's strings), so a user map's own label is found
+  when the cache entry is made, not from the cached entry.
 
 ### 7.14 The converter cache (01/12/2026)
 

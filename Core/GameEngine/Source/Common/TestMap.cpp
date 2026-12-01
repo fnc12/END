@@ -44,8 +44,11 @@
 #include "GameNetwork/GameInfo.h"
 
 #include "end_map/content_digester.h"
+#include "end_map/utf8_text.h"
 
 #include <array>
+#include <string>
+#include <string_view>
 
 TestMap::Settings TestMap::s_settings;
 Int TestMap::s_startObjectsLocal = 0;
@@ -77,12 +80,23 @@ TestMap::Settings::Settings()
 
 namespace
 {
+// GeneralsX @refactor fnc12 01/12/2026 The path walked as a std::string_view, not a char pointer.
 AsciiString withSeparator(const AsciiString &path, char separator)
 {
 	AsciiString result;
-	for (const char *c = path.str(); *c; ++c)
-		result.concat((*c == '/' || *c == '\\') ? separator : *c);
+	for (const char character : std::string_view(path.str()))
+		result.concat((character == '/' || character == '\\') ? separator : character);
 	return result;
+}
+
+// GeneralsX @feature fnc12 01/12/2026 The name the map list shows for the map (MapCache's display
+// name, from its map.str or the game's strings), printed as UTF-8.
+void printMapName(const MapMetaData &mapMetaData)
+{
+	std::string name;
+	for (Int i = 0; i < mapMetaData.m_displayName.getLength(); ++i)
+		end_map::appendUtf8CodePoint(name, char32_t(mapMetaData.m_displayName.getCharAt(i) & 0xFFFF));
+	fprintf(stderr, "TEST_MAP map_name lookup='%s' name='%s'\n", mapMetaData.m_nameLookupTag.str(), name.c_str());
 }
 
 // The map's cache entry, read again from its file: a map saved over with the same size (an editor
@@ -191,6 +205,8 @@ Bool TestMap::start(Bool toCommandList)
 	if (TheGameLogic->isInGame())
 		TheGameLogic->clearGameData(FALSE);
 	s_startObjectsLocal = s_startObjects = s_startObjectsSkipped = 0;
+
+	printMapName(*md);
 
 	if (!md->m_isMultiplayer)
 	{

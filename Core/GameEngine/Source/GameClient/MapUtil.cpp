@@ -85,23 +85,24 @@ static Coord3DList	m_techPositions;
 static Int m_mapDX = 0;
 static Int m_mapDY = 0;
 
-static UnsignedInt calcCRC( AsciiString fname )
+// GeneralsX @refactor fnc12 01/12/2026 Names without abbreviations; the name by reference.
+static UnsignedInt calcCRC( const AsciiString &fileName )
 {
 	CRC theCRC;
 	theCRC.clear();
 
-	File *fp = TheFileSystem->openFile(fname.str(), File::READ);
+	File *fp = TheFileSystem->openFile(fileName.str(), File::READ);
 	if( !fp )
 	{
-		DEBUG_CRASH(("Couldn't open '%s'", fname.str()));
+		DEBUG_CRASH(("Couldn't open '%s'", fileName.str()));
 		return 0;
 	}
 
-	UnsignedByte buf[4096];
-	Int num;
-	while ( (num=fp->read(buf, 4096)) > 0 )
+	UnsignedByte buffer[4096];
+	Int bytesRead;
+	while ( (bytesRead=fp->read(buffer, 4096)) > 0 )
 	{
-		theCRC.computeCRC(buf, num);
+		theCRC.computeCRC(buffer, bytesRead);
 	}
 
 	fp->close();
@@ -703,11 +704,14 @@ Bool MapCache::addMap(
 		}
 		else
 		{
-			AsciiString stringFileName;
-			stringFileName.format("%s\\%s", mapDir.str(), fname.str());
-			stringFileName.truncateBy(4);
-			stringFileName.concat("\\map.str");
-			TheGameText->initMapStringFile(stringFileName.str());
+			// GeneralsX @bugfix fnc12 01/12/2026 The map.str next to the map, found where the game reads
+			// it (EndMapSource::sideFileFolder, as GameLogic::loadMapINI cuts the map path) and read by
+			// the converter's rule (initMapStringFile: a byte order mark means UTF-8). The path was
+			// "<mapDir>\\<map path without .map>\\map.str", but the map path is already the whole
+			// path, so no map.str was ever found and a map's own name showed as "MISSING: '<label>'".
+			const EndMapSource endMapSource;
+			if (const std::optional<std::string> folder = endMapSource.sideFileFolder(fname.str()))
+				TheGameText->initMapStringFile(*folder + "\\map.str");
 		}
 		md.m_displayName = TheGameText->fetch(nameLookupTag);
 		if (md.m_numPlayers >= 2)
