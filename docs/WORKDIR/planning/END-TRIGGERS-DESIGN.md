@@ -1537,6 +1537,38 @@ show them. A separate editor item, not part of the trigger phases:
 - The trigger editor's text arguments (`label("MAP:...")`) pick from it, and a map string can be
   added or edited there (stored in the map's strings, one undo step).
 
+### 12.5 What phase 3 settled (01/12/2026)
+
+- **The map file's trigger rows**: `trigger_categories` (name), `trigger_variables` (name, the type's
+  text form name, the initial value's canonical text), `triggers` (name, category, flags and the
+  trigger's whole canonical text; the columns must agree with the text, else the map is refused),
+  `predefined_initials` (`DepositAmount[unit_type("TechOilDerrick")]`, `150`), positions 0.. in the set's
+  order. The editor's set has **no top-level comments** (there are no rows for them); comments live in
+  the triggers (the trigger's comment, the lines of its blocks).
+- **One history**: `LayerFiles` gets the whole set's canonical text; each `triggers.*` edit is one step
+  next to the object and map.ini edits. An edit parses the text into a fresh tree, edits it, prints it
+  and reads it back (it must read back to the same nodes), so a refused edit changes nothing and the tree
+  always has the canonical text's positions: a checker error's line in a trigger's own text is its line
+  in the set minus the trigger's first line.
+- **Commands as built** (12.2 with these choices): one argument with the variable and its keys for
+  `triggers.initial.set|clear` (`DepositAmount[unit_type("X")]`); `triggers.comment` and
+  `triggers.set_text` take the rest of the command, tabs included; `triggers.variable.set` renames the
+  variable's uses, `triggers.rename` the `trigger("...")` arguments, a category rename its triggers; a
+  category with triggers is not deleted. **Paths**: lines `events/0`, `conditions/1`, `actions/2/then/0`;
+  arguments add `argument/<n>`, `key/<n>`, `variable`, `value`, `condition`, `left`, `right`,
+  `operand`. A move's `to` is a place in the trigger before the move (before the line there, or the
+  end of the list); a line goes only into a section of its kind (comments anywhere), never into itself.
+  A line is turned off by commenting it out and on by reading the comment back as a line of its section;
+  an if block is not turned off as one line. A trigger text that does not parse is refused at the
+  boundary with its position (`map_trigger_apply`).
+- **Purple of a predefined variable**: its default is the object type's INI `DepositAmount` as it is on
+  the map (map.ini over the game); a start value equal to it removes the row. Keys listed: every object
+  type with an `AutoDepositUpdate`, and the map's initial values of other keys (with the checker's error
+  when the type does not exist).
+- **EA maps**: an EA `.map` save is refused while the map has triggers; Play refuses while the checker has
+  errors; its test copy is the `.endmap`, triggers included (the engine runs them from phase 4).
+- Left: failed lines from the last test play (phase 4 runs triggers), copy and paste of lines.
+
 ## 13. Hormuz: first map's needs
 
 **(owner)** The draft mechanic is the right direction ("sexy"); the numbers are found by
@@ -1638,7 +1670,7 @@ None at the moment. The Hormuz numbers and the Kharg asymmetry are left to playt
 | 0. Pinned SQLite | `cmake/sqlite.cmake` with the pinned amalgamation; the editor core, the macOS client (instead of `-lsqlite3`) and the WPF client (instead of the SQLite build inside `Microsoft.Data.Sqlite`) on it (4.1) | the editor's core tests and UI checks on macOS and Windows; the version check reports the pinned number in the core and both clients |
 | 1. Trigger model | EndTriggers library: AST, text form (parse + canonical print), checker (types, event responses, constant folding with the overflow rules), function table descriptions (the Hormuz set as data, per game), predefined variable descriptions, format version 1 | Catch2 tests in the editor core's suite (`ctest`), run by `unit-tests.yml` on Linux, macOS, Windows: round trips text→tree→text and tree→text→tree on fixtures and on generated random trees; every checker error, constant overflow and division by zero included; refused future syntax (`for each`, user arrays); the Hormuz draft as a fixture. `Editor/format.sh --check`. |
 | 2. END map format | **2a, done 01/12/2026 (7.11):** EndMap library: schema (sqlite_orm), canonical content digest (7.3), canonical write (fresh database, `VACUUM`, `sqlite3_serialize`), hardened read-only open from memory with schema check, the EA map converter (7.6); editor: Save as END map, open `.endmap`, the EA round trip unchanged. **2b, done 01/12/2026 (7.12):** engine: every map through `TheEndMap` (an EA map converted at game start), INI layer and strings from the file (INI and GameText loads from memory), chunks through `CachedFileInputStream`, map list with END and legacy identities (7.5), transfer of one `.endmap` file (7.7; untested here), the replay map fallback on both identities, save game self-contained (7.8; untested here). 7.13: map.str as real UTF-8 (BOM rule); 7.14: the converter cache. Left: sending an EA map as the host's converted `.endmap`; Play writes `__EditorTest.endmap` (7.10) | library tests: write → read → same content, the digest equal for the same content written twice and by different SQLite builds, malformed and hostile files refused (bad header, wrong version, extra tables, oversized rows); converter digests of fixture maps equal on Linux, macOS and Windows; `--roundtrip-maps` still 150/150 byte for byte; every game map started headless through the converter gives the **same logic CRCs** as before the change over the first frames; **Cross-platform Replay Tests unchanged** (same CRC sequences, no re-base; the vanilla replay still logs "resolved via CRC fallback" through the legacy identity); a LAN game: a client without the map gets one file, a client with a stale `map.ini` is offered the transfer, the game stays in sync; save and load mid-game. |
-| 3. Editor UI | store tables, commands, undo through `LayerFiles`, purple (12.1), save/load of triggers in the map file, the Triggers tab (both clients), Legacy scripts tab, agent endpoints, test-play errors from `play.log` | core tests (each command, refusals, one undo step per edit, saved→undone→saved byte for byte, purple on/off for predefined initials); `--ui-check-triggers` on macOS (gui-sandbox VM) and Windows (VM): create a trigger, nested argument, drag a line, text view apply, undo/redo, save, reopen; the agent server driven with curl; `Editor/README.md` Test coverage table updated. |
+| 3. Editor UI (**done 01/12/2026**, 12.5) | store tables, commands, undo through `LayerFiles`, purple (12.1), save/load of triggers in the map file, the Triggers tab (both clients), Legacy scripts tab, agent endpoints, test-play errors from `play.log` | core tests (each command, refusals, one undo step per edit, saved→undone→saved byte for byte, purple on/off for predefined initials); `--ui-check-triggers` on macOS (gui-sandbox VM) and Windows (VM): create a trigger, nested argument, drag a line, text view apply, undo/redo, save, reopen; the agent server driven with curl; `Editor/README.md` Test coverage table updated. |
 | 4. Engine triggers | compiler and VM in the library (trap and wrap arithmetic, runtime errors, budget); engine glue (`TheEndTriggers`: compile after the INI layer, link after `newMap`, pass in `ScriptEngine::update`, events from `Object::onDie`), the live deposit table and `DepositAmount` (`AutoDepositUpdate` without the sentinel, xfer version 4, `OIL_DERRICK_SET_INCOME` / `_PERCENT` on the table, the two `PLAYER_OIL_DERRICK_*` actions removed with `oil-income-tint` and the editor's script templates updated, 8.4), failed marks and error reporting, CRC marker, save-game block; bytecode cache last | VM unit tests (arithmetic table: every overflow and division case traps, wrapping operators wrap, short-circuit, budget; bytecode hash equal on the three CI platforms); **Cross-platform Replay Tests unchanged** (no END triggers in them: same CRC sequences, no re-base); `run-map-scripting-tests-macos.sh` with the new expected income; `-headless -testMap` on a test `.endmap` built at run time from a game map plus generated triggers (like `scripts/qa/maps/run-map-scripting-tests-macos.sh`), printing variable values and deposit amounts in `TEST_MAP` lines; a trigger that overflows: failed mark, the game goes on, the error line in `play.log`; a malformed trigger row: the game ends at load with the message; save and load mid-game. |
 | 5. Hormuz set | the engine implementations of the section 13 functions, the Hormuz map's triggers, then playtesting for the numbers | headless test map: kills in the area raise `TensionPoints`, players' money and the derrick income in `TEST_MAP` lines match the formula; a recorded replay on the generated test map added to `Tests/replays/` so the replay CI plays it on Windows, macOS and Linux; the owner plays it. |
 | Later, separate | localization strings viewer (12.4, any time, independent of the phases); the EA counters/flags bridge (8.4); loops and waits (6.4); custom campaigns (`.endcampaign`, 7.9); **Classic Generals mode** (11.3: Generals data on the Zero Hour engine with a small compatibility layer, a "Classic Generals" option at game start) | per item |

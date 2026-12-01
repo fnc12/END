@@ -17,13 +17,16 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
     sessions, and the last run), `factions` and `player_colors`, and the open map's own objects
     (its map.ini and map.str, step 9): `layer`, `layer_weapons`, `layer_notes`, `command_sets`,
     `command_buttons`, `armors`, and the open map's scripts (step 10, read-only): `map_script_players`,
-    `map_scripts`, `map_script_lines`, `map_script_parts`, `map_script_hints` (`core/src/storage.h`).
+    `map_scripts`, `map_script_lines`, `map_script_parts`, `map_script_hints`, and its END triggers (step 11):
+    `map_trigger_categories`, `map_triggers`, `map_trigger_lines`, `map_trigger_parts`, `map_trigger_errors`,
+    `map_trigger_variables`, `map_predefined_variables`, `map_trigger_presets`, `map_trigger_apply`,
+    `trigger_functions` (`core/src/storage.h`).
   - Client → core: tab separated commands through the C ABI
     (`core/include/end_editor/editor_core_c.h`): `game.open`, `model.open`, `model.animation`,
     `map.open`, `maps.user`, `map.place`, `map.move`, `map.rotate`, `map.delete`, `map.undo`,
     `map.redo`, `map.save`, `map.save_as`, `map.save_as_end`, `map.play`, `play.*`, and the client's input:
     `map.press`/`drag`/`release`/`click_right`, `edit.*`, `placement.*`, `selection.*`,
-    `waypoint.link`, `note.clear`, the map's own objects `mapobj.*` (step 9), and
+    `waypoint.link`, `note.clear`, the map's own objects `mapobj.*` (step 9), its END triggers `triggers.*` (step 11), and
     `agent.start`/`agent.stop` (the agent server below). Each command is parsed once, at that boundary, into a typed
     value (`core/src/commands.h`: a `std::variant` of one struct per command with its typed
     fields); a malformed one is refused with its error before anything runs, and the core's jobs
@@ -47,7 +50,8 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
   (`docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md`, phase 1): the trigger tree (`etg::TriggerMap`), the
   function table (the Strait of Hormuz set), the text form (parser and canonical printer) and the
   checker. Plain C++20 without dependencies; the core links it (`end_triggers`) and its tests are in the
-  core's suite (`core/tests/end_triggers_*_tests.cpp`). No store tables, commands or UI yet (phase 3).
+  core's suite (`core/tests/end_triggers_*_tests.cpp`). The editor's trigger tables, commands and the
+  Triggers pane: step 11.
 - `macos/` — SwiftUI client. Links the core's static library and the same static pinned SQLite.
 - `windows/` — WPF client (.NET 8, C#): `EndEditor/`. Calls the core's DLL (`end_editor_core_c.dll`,
   the same C ABI) through P/Invoke, reads the store with Microsoft.Data.Sqlite.Core (read-only) on
@@ -214,6 +218,10 @@ Endpoints (JSON answers; `ok` false with an `error` when refused):
 | `GET /map/selection`, `GET /map/players` | the selected ids; the map's players and their teams (what `map.place` takes as owner). |
 | `GET /map/scripts[?search=<text>]` | the open map's scripts (step 10): the map's hints, then each player (name, faction, role, hint, counts) with its groups and scripts (flags, counts; no lines). `search`: only the scripts whose name, comments or sentences have the text (no case), with their groups. |
 | `GET /map/scripts/<id>` | one script (or group, `map_scripts` id) with its hints and its lines: `if` (OR blocks, each an array of AND-ed conditions), `then`, `else`; each line its type, internal name, template name, status, note, sentence and parts (`value` true for a parameter, with its type and what it stores). 404 when there is none. |
+| `GET /map/triggers` | the open map's END triggers: categories, triggers (flags, counts, errors, purple), variables, predefined variables (default, start value, purple), the checker's errors. |
+| `GET /map/triggers/<name>` | one trigger (name percent encoded): its canonical text, its lines (kind, path, phrase, text, error) with their parts (argument path, type, text form), its errors with line and column. 404 when there is none. |
+| `GET /map/triggers.etg` | the whole set as `etg` text (`{"ok":true,"text":"etg 1\n..."}`). |
+| `GET /triggers/functions[?search=<text>]` | the function table (id, kind, category, name, phrase, hint, parameter types, return type, the call with its default arguments). Edits go through `POST /command` with the `triggers.*` commands. |
 | `GET /maps[?search=<text>]`, `GET /templates[?search=<text>]` | the map list; object templates (name, side, kind_of, model...). |
 | `GET /` | this list. |
 
@@ -860,6 +868,73 @@ Checked (30.11.2026, the plain-words notes, no arrow without content, a map with
 `--ui-check-scripts` (gui-sandbox VM; MD_USA04, "reinforce", Tournament Desert, Bitter Winter) 63 ok,
 0 FAIL; Windows (Parallels VM) 65 ok, 0 FAIL.
 
+## What works (step 11: END triggers, design phase 3)
+
+The Maps mode switch is **Map | Triggers | Legacy scripts** (both clients); Legacy scripts is step 10's
+read-only view of EA's scripts. **Triggers** edits the map's END triggers
+(`docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md`, 12), Warcraft III style:
+
+- On the left the tree: categories (folders) and their triggers, a trigger without a category at the
+  top; "triggers: N, variables: N, errors: N"; New Category…, New Trigger…, Variables…. Purple: what
+  differs from its default (12.1); triggers, categories and the map's variables have no default and are
+  always purple. A trigger with checker errors says "errors: N"; a disabled one is struck through.
+- On the right the trigger: its name (Return renames it, and the `trigger("...")` arguments that name
+  it), its category (moves it), Delete, Enabled, Initially on, its comment, then **Lines | Text**.
+- **Lines**: Events, Conditions, Actions with a + each (and Then / Else under an if); each line is
+  its function's phrase with the arguments as links ("Set **Tension** to **Min(0, 1000)**"), a
+  nested call's arguments links of their own. A click on one opens the argument dialog: Preset
+  (constants of its type: the map's areas, the object types with an oil income, players, string labels,
+  triggers, true and false), Variable (of its type, the predefined ones too), Function (calls that
+  return the type, with their default arguments, changed afterwards by clicking them), Value, for
+  integers Arithmetic, or the expression as Text. A line is dragged by its handle (≡) onto another row
+  (it goes after that row; onto a header to the start of its list; only into a section of its kind,
+  never into itself), and its context menu has Edit Line…, Turn Off / Turn On (a line turned off is a
+  `//` comment, shown grey) and Delete. A line with a checker error is red with the message under it.
+- **Text**: the trigger's canonical text, editable; Apply sends it (`triggers.set_text`): a text that
+  does not parse is refused and the error is listed at its line and column with the line and a caret
+  under the column; the checker's errors of the applied trigger are listed the same way. (macOS: a plain
+  NSTextView, because SwiftUI's TextEditor turns `"` into curly quotes.)
+- **Variables…**: the map's variables (name, type, initial value; Add, Delete), then the predefined
+  variables: `DepositAmount` of every object type with an oil income (an `AutoDepositUpdate` module),
+  its value in the game's INI (the map's map.ini over it), and this map's start value. A start value
+  other than the game's is purple; typing the game's value back (or clearing it) stores nothing.
+
+**The core** (`core/src/triggers/`, `core/src/editor_core_triggers.cpp`): the set is `MapTriggers`, its
+tree and canonical text (the EndTriggers library's `Parser`, `Printer`, `Checker`). Every command
+(`triggers.*`, `include/end_editor/editor_core_c.h`) is read once at the C ABI (`TriggerCommandParser`:
+paths like `actions/2/then/0` and `actions/1/value/left`, lines, expressions and trigger texts into the
+model; malformed is refused before anything runs, a text that does not parse with where it is), runs on
+a fresh tree read from the text (`TriggerEditor`), and the result is printed and read back, so a refused
+edit changes nothing and the tree has the canonical text's positions. The text is part of `LayerFiles`
+(`layer_files.h`): every trigger edit is one step of the map's one undo history, next to the object edits
+and map.ini, and undo restores the exact text. After every change the checker runs with the map's names
+(its polygon triggers, the game's and the map's object types, the map's and the game's string labels) and
+the store gets `map_trigger_categories`, `map_triggers` (with its canonical text), `map_trigger_lines`
+(section headers, lines, Then/Else rows with their paths, where a dropped line goes, the first error),
+`map_trigger_parts` (each piece of a phrase with the argument path, the type it must be, its text form),
+`map_trigger_errors` (with line and column in the trigger's text), `map_trigger_variables`,
+`map_predefined_variables` (purple computed here), `map_trigger_presets`, `map_trigger_apply` (the
+last Apply's answer) and `trigger_functions` (the function table, for the pickers); the map row's
+`trigger_revision` and `trigger_errors`. The `.endmap`'s trigger tables are written on save and read on
+open (a row that does not read back refuses the map); an EA `.map` save is refused while the map has
+triggers ("save it as an END map"); Play refuses while the checker has errors. The INI reader now reads
+an `AutoDepositUpdate`'s `DepositAmount` (`ObjectInfo::depositAmount`).
+
+Checked (01/12/2026):
+- Core: `ctest`: 131 test cases, 8569 assertions on macOS (new `editor_triggers_tests.cpp`: every command
+  through the C ABI and read back from the store, the refusals at the boundary and when they run, one
+  undo step per edit and undo/redo of the whole set, saved → edited → undone → saved byte for byte and
+  opened again byte for byte, the `.endmap` trigger rows, purple of a predefined start value on and off,
+  checker errors with their line in the trigger's text, Play refused, the agent requests). Run the core
+  tests with a `TMPDIR` of your own when another checkout runs them at the same time: their fixtures
+  have fixed folder names in the temp folder.
+- macOS (`--ui-check-triggers`, gui-sandbox VM, Tournament Desert): 62 ok, 0 FAIL.
+- Windows (`--ui-check-triggers`, Parallels VM): 64 ok, 0 FAIL (the drag with the real mouse); core tests with MSVC x64 there: 131 cases, 130 passed, 1 skipped (the templates test without the engine source), 7863 assertions. The WPF core needs `/bigobj` now (the store has many sqlite_orm types). The Windows screenshots of the run still show an empty "New trigger" dialog over the pane from step 2 (the check passes; not looked into).
+- Not done yet: failed lines from the last test play (the engine runs no triggers before phase 4); copy and
+  paste of lines; the GUI's category filter and search in the function list (macOS has the search); the
+  window of the macOS app still does not open by itself when it is launched with a check's arguments in the
+  gui-sandbox VM (the run script opens one with File > New END Editor Window).
+
 ## Test coverage
 
 Every user-facing feature and what checks it. Keep this table when adding a feature.
@@ -874,6 +949,10 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
   (`macos/ScriptsCheck.swift`) in the gui-sandbox VM, real input like **ui**; **Windows ui-scripts**:
   `END Editor.exe --ui-check-scripts <zh> <base> <campaign map path> <search text> <multiplayer map path> <path of a map without scripts> <out.txt>`
   (`UICheck.cs`, `ScriptsScenario`).
+- **ui-triggers**: `END Editor --ui-check-triggers <zh> <base> <map path> <saved .endmap> <out.txt>`
+  (`macos/TriggersCheck.swift`) in the gui-sandbox VM, real input like **ui** (the map is opened and saved
+  through the model); **Windows ui-triggers**: `END Editor.exe --ui-check-triggers` with the same
+  arguments (`UICheck.cs`, `TriggersScenario`: UI Automation, the real mouse for the drag).
 - **ui-mapobj**: `END Editor --ui-check-mapobjects` in the gui-sandbox VM (step 9), real input like **ui**.
   **Windows ui-mapobj**: `END Editor.exe --ui-check-mapobjects` (the same scenario, UI Automation and
   posted messages) in the Windows VM.
@@ -945,6 +1024,18 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Validation notes | under each object, the map.ini disclosure | core (Notes: what the game would refuse in a map.ini) |
 | Scale and tint drawn (preview over a 10-unit grid; the map view) | select / place a map object | ui-mapobj ("the preview draws it scaled and tinted", "a right click placed the copy, drawn at scale 2 …"), Windows ui-mapobj ("the map view draws it at scale 2 with tint <1, 0.3, 0.3>", "without the tint the copy is drawn in its own colors (… pixels differ)", "the map view draws it tinted again"); macOS pixels: screenshots, not compared |
 | The game reads it | Play | game (`-headless -testMap … -testMapObject`: template, cost, scale, tint, placed, built_by) |
+| **Triggers** | | |
+| Map \| Triggers \| Legacy scripts | Maps mode switch | ui-triggers ("the segments are Map, Triggers, Legacy scripts"), Windows ui-triggers |
+| Categories and triggers: add, rename, move, delete, flags, comment | New Category…, New Trigger…, the name field, the category pop-up, Enabled / Initially on | core (Triggers: a whole set built with the commands…), ui-triggers ("the category name is typed", "the trigger is in the category Oil, purple"), Windows ui-triggers |
+| Lines from the function list; set, if | the + of a section, the function list, Set Variable, If / Then / Else | core, ui-triggers ("the event reads \"Every 5 seconds of game time\"", "the action is set Tension = 0", "the if is the second action"), Windows ui-triggers |
+| An argument, a nested one | click it; Function / Value / Preset / Variable / Arithmetic / Text | core (the parts with their paths, a nested argument set deeper), ui-triggers ("the action is set Tension = min(0, 1000)"), Windows ui-triggers |
+| Drag a line | the line's handle onto another row | core (moves within and between lists, refusals), ui-triggers ("the set line is in the if's Then"), Windows ui-triggers (the real mouse) |
+| Turn a line off and on, delete, edit as text | the line's context menu | core (a line turned off is a comment; an if refused) |
+| Text view: Apply, errors at line and column | Lines \| Text, Apply | core (map_trigger_apply, checker errors with their line), ui-triggers ("the trigger's text is applied", "the broken text is refused at line 3", "the text view lists the error"), Windows ui-triggers |
+| Variables; predefined start values, purple | Variables… | core (purple on and off, a key the game does not have), ui-triggers ("… starts at 777 on this map: purple", "back to the game's value: not purple, nothing stored"), Windows ui-triggers |
+| One undo step per edit | Edit > Undo / Redo | core, ui-triggers ("every edit was one undo step", "Undo brings the text back", "Redo applies it again"), Windows ui-triggers |
+| Saved in the `.endmap`, opened again | Save as END map, open it | core (byte for byte, the rows), ui-triggers ("opened again: the same triggers…"), Windows ui-triggers |
+| Agent server: `/map/triggers`, `/map/triggers/<name>`, `/map/triggers.etg`, `/triggers/functions`, the commands | curl | core (the requests are read); the answers' JSON: not driven with curl yet |
 | **Scripts (read-only)** | | |
 | The map's scripts: players, groups, scripts in WorldBuilder's order, roles, counts, marks | Maps mode, Map \| Scripts | core (Scripts in the store: players, the tree…; Scripts: the PlayerScriptsList is read as the engine reads it), maps (`--all-maps`: every script line of the game's maps has its template), ui-scripts ("the Scripts segment is clicked", "the player … is clicked in the tree", "its group … is clicked") , Windows ui-scripts (same) |
 | A script's If (OR blocks of AND-ed conditions), Then, Else as WorldBuilder's sentences, values highlighted | click a script | core (the sentences and their parts), ui-scripts ("each of its N sentences is shown as the store has it", "a sentence's parameter is one of its parts"), Windows ui-scripts (same) |
