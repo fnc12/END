@@ -8,6 +8,7 @@
 #include "file_header_checker.h"
 #include "schema_description.h"
 
+#include <algorithm>
 #include <exception>
 #include <stdexcept>
 #include <string_view>

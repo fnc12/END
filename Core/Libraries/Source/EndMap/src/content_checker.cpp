@@ -5,6 +5,7 @@
 #include "end_map/map_file_names.h"
 #include "utf8_text.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string_view>
