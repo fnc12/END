@@ -186,12 +186,12 @@ sees its edits on screen as they happen. It is off unless asked for.
 - **Only this machine**: it binds 127.0.0.1 only, and refuses (403) a request with an `Origin` header
   (a web page's `fetch` or form) or a `Host` other than `127.0.0.1`/`localhost` (DNS rebinding), so
   a browser cannot drive it. Any local program can, like any local program can write the store.
-- **No thread, nothing blocks.** The server is libhv's event loop (`core/src/agent_server.cpp`, built
-  the way libhv's `examples/tinyhttpd.c` is: `hloop_create_tcp_server`, read/write/close
+- **No thread, nothing blocks.** The server is libhv's event loop (`core/src/agent/agent_server.cpp`,
+  built the way libhv's `examples/tinyhttpd.c` is: `hloop_create_tcp_server`, read/write/close
   callbacks) advanced inside `end_editor_update()` with `hloop_process_events(loop, 0)`: a poll of its
   sockets that never waits. An update first polls the server (accepts, reads; complete requests are
-  read once into typed values, `core/src/agent_requests.h`, and answered or kept waiting), then runs the
-  core's job, then answers the waiting requests whose work is done. A request that needs work over
+  read once into typed values, `core/src/agent/request_parser.h`, and answered or kept waiting), then
+  runs the core's job, then answers the waiting requests whose work is done. A request that needs work over
   several updates (`map.open` writes the map a slice per update) is answered when that work is done,
   and other requests are answered meanwhile, in the same updates. Sockets are non-blocking; a reply the
   socket does not take at once is sent by the next polls. libhv is fetched like the other
@@ -207,6 +207,28 @@ sees its edits on screen as they happen. It is off unless asked for.
   took 19 ms median (3–38 ms, 50 requests).
 - **Clients**: a map the client did not open itself (an agent's `map.open`) switches the macOS window to
   its Maps mode, so it is shown.
+- **Code** (`core/src/agent/`): `AgentService` is what the core holds while the server is on: the
+  transport (`AgentServer`), the `RequestParser`, the `AgentRouter` and the requests whose answer
+  waits. The router answers a typed request with what to send (a status and JSON) or with what the
+  answer waits for; it reaches the editor only through `agent::EditorControl` (run a command, is the
+  work done, the pending jobs, the trigger text; `EditorCore` implements it) and the store only
+  through readers (`readers/`: state, map, catalog, scripts, triggers; `Store*Reader` read the store
+  with sqlite_orm), each injected by reference, so its tests use fakes
+  (`tests/agent_router_tests.cpp`). The readers return models (`model/`, one type per header), and
+  the JSON is nlohmann/json (`cmake/nlohmann_json.cmake`, v3.12.0, pinned): `to_json`/`from_json`
+  overloads per area in `json/`, so an answer is a model assigned to a `Json` (an `ordered_json`:
+  the fields in the order they are written; `tests/agent_json_tests.cpp` checks each shape). An
+  exception while answering (nlohmann's, the store's) is a **500** `{"ok":false,"error":"json_error"
+  or "internal_error","message":...}`, and the update goes on. Whole numbers of a real field are
+  written with a `.0` (`"y":7.0`), the same JSON number as before.
+- **Why the HTTP is read by hand.** libhv has an HTTP server (its C++ part, `http/server`), but it
+  runs its own event loops: `http_server_run` starts worker threads, or with `wait` runs a loop on
+  the caller's thread until the server is stopped, and there is no call that advances it once from
+  someone else's tick, which is what the core's update needs. Building it would also bring libhv's
+  whole C++ layer and its own copy of nlohmann/json. The editor needs little of HTTP (a request line,
+  a few headers, a `Content-Length` body, keep-alive, `100-continue`, the checks above), which
+  `AgentServer::readRequest` reads in one pass over the connection's buffer; chunked bodies are
+  refused (501).
 
 Endpoints (JSON answers; `ok` false with an `error` when refused):
 
@@ -1031,7 +1053,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Save to another location | the sheet's Other Location… | ui ("Save As > Other Location… opened the save panel in the Maps folder"); the file chosen: not driven (out of process); saving to any path, never into the game folders: core |
 | A saved map in the game | the game's map lists | game (every map loads and runs in the game, see Play) |
 | **Agent server** | | |
-| Drive the running editor over HTTP: commands, answers when their work is done (a map opened over several updates), state and store reads, refusals, browsers refused | `END_EDITOR_AGENT=1`, `curl` (see "Agent server") | core ("Agent requests are read once into typed values", "JSON is written as it goes and is always valid", "Agent server: real requests over loopback, answered by updates only, async across them", "Agent server: END_EDITOR_AGENT starts it through the C ABI"); the macOS app in the gui-sandbox VM driven with curl (game.open, map.open, map.place, selection.set; the map shown with the selected objects): by hand, not automated |
+| Drive the running editor over HTTP: commands, answers when their work is done (a map opened over several updates), state and store reads, refusals, browsers refused | `END_EDITOR_AGENT=1`, `curl` (see "Agent server") | core ("Agent requests are read once into typed values", "Agent JSON: ..." (each answer model's exact shape and its round trip), "Agent router: ..." (every request against fakes of the editor and the readers: statuses, a command's answer once its work is done, 409, 202, an exception is a 500), "Agent server: real requests over loopback, answered by updates only, async across them", "Agent server: END_EDITOR_AGENT starts it through the C ABI"); the macOS app in the gui-sandbox VM driven with curl (game.open, map.open, map.place, selection.set; the map shown with the selected objects): by hand, not automated |
 | **Map objects (map.ini, map.str)** | | |
 | The map's own objects in the Objects mode: "This map" in the sidebar, the Map column (Map copy / Map edit / Map), names in game from the string table | open a map, Objects mode | core (Flow: a hero copied for one map…: objects rows, layer), ui-mapobj ("the table marks it \"Map copy\""), Windows ui |
 | Copy to This Map… (a new object), Edit for This Map (an override) | the buttons under "This map" | core (Flow: a hero copied…; Flow: delete a copy, revert…), ui-mapobj ("Copy to This Map… is clicked", "the copy's name is typed", "Edit for This Map is clicked"), Windows ui (copy) |
