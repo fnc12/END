@@ -159,7 +159,7 @@ Plan:
 | Document (AST) | `etg::TriggerMap` | editor: while the map is open; engine: during load only | editor only | the map file's trigger tables (7.2) |
 | Program | `etg::Program`: bytecode, constant pool, name table, per-trigger entry points | from load to the end of the game | never | optional bytecode cache (9.7) |
 | Link table | `etg::Links`: names resolved to this game's handles | from load to the end | never | rebuilt on every load, never cached |
-| Process | `etg::Process`: variable values, per-trigger on/off and failed state, next periodic frames, event queue, counters | the game | each frame | save games (7.8), logic CRC (9.8) |
+| Process | `etg::Process`: variable values, per-trigger on/off and failed state, whether map.init ran (no event queue: engine events run when raised, 9.1) | the game | each frame | save games (7.8), logic CRC (9.8) |
 
 The program is shared and immutable; everything that changes while the game runs is in the
 process. A trigger's file flag "initially on" is program; "is on now" is process. Predefined
@@ -1214,8 +1214,9 @@ return (5622), `TheScriptActions->update()` (5627), `TheScriptConditions->update
 timers, **the per-side EA scripts (5644–5661)**, `updateTeamStates()` (5665), UI interactions
 cleared (5668), sequential scripts (5671).
 
-**Proposal: the END trigger pass runs inside `ScriptEngine::update`, right after the per-side
-loop (after line 5661) and before `updateTeamStates()` (5665).**
+**The END trigger pass (map.init, time.every) runs inside `ScriptEngine::update`, right after the
+per-side loop (after line 5661) and before `updateTeamStates()` (5665). Engine events (unit.dies)
+are not part of the pass: their triggers run at the moment the engine raises them (below).**
 
 - Same gates as EA scripts: nothing runs while the end-game timer counts down or under the
   debug time freeze (5613, 5622).
@@ -1224,10 +1225,26 @@ loop (after line 5661) and before `updateTeamStates()` (5665).**
   (a deposit amount), the END trigger's write is the later one in that frame. The order is
   fixed: EA scripts → END triggers → team states → sequential scripts.
 - Their effects are in this frame's logic CRC (computed at 4079, after the script engine).
-- Engine events (a unit dies during frame F's object updates) are queued in the process and
-  handled in frame F+1's pass, in the order they were raised. Events raised by trigger actions
-  in a pass (later: a variable changes) are appended to the same queue and handled in the same
-  pass, up to a fixed depth. Within one event, triggers run in file order.
+- **Engine events run their triggers when they are raised** (settled 02/12/2026, as in WC3: a
+  trigger runs when its event fires, and the event responses are the live objects). `unit.dies`
+  is raised by `Object::onDie` as its first statement, before the booby trap, the die modules
+  (which may destroy the object: `DestroyDie` calls `GameLogic::destroyObject`, which runs the
+  modules' `onDelete` and takes the object out of its container and the partition manager), the
+  radar, the partition cell maintenance and the team's death notice. There the object is whole:
+  its position, owner, team, container and modules are as they were when it died, so
+  `area.contains(area("Strait"), event.unit())` and `unit.is_structure(event.unit())` see it. The
+  triggers that are on and listen to the event run at once, conditions and actions, in file order,
+  inside whatever logic killed the unit (a weapon in an object update, an EA script action). This
+  is deterministic: `onDie` is only reached from game logic (`ActiveBody::attemptDamage` and
+  `InactiveBody`, both under `GameLogic::update`), which every client runs in the same order on the
+  same state; the trigger runs read and write logic state only. The first phase 4 build queued the
+  event and handled it in the next frame's pass instead: by then the unit could already be gone.
+- **Nesting** (an action that raises an engine event; later, one that kills a unit): the event's
+  triggers run inside that action, before the rest of the run. At most `maximumNestedRuns` (8)
+  runs are in progress at once (`RunNesting`, counted by the virtual machine: the start values,
+  pass runs and event runs alike); an event raised inside 8 runs runs no trigger, and the
+  innermost run, the one whose action raised it, fails with the runtime error `event_depth` when
+  that action returns (10.3). The runs around it go on. Each run has its own instruction budget.
 - "Map initialization" triggers run in the first pass (frame 0), before any other event.
 - Periodic events count logic frames (`LOGICFRAMES_PER_SECOND`, `Core/GameEngine/Include/Common/GameCommon.h:67`);
   seconds in the file are converted to frames once at compile time, in integers.
@@ -1299,8 +1316,9 @@ struct Op { OpCode code; std::int32_t p1 = 0, p2 = 0, p3 = 0; };
 - One `Program` per map: ops, constant pool (names, texts), per trigger the entry of its
   conditions and of its actions, per event kind the list of triggers listening to it, and per
   op the source position (trigger, line path, span) for error messages.
-- A pass: take the queued events; for each event, the triggers that are on and listen to it,
-  in file order: run the conditions, and if true the actions.
+- A pass: map.init (once), then the periodic events due; an engine event when it is raised. For
+  each event, the triggers that are on and listen to it, in file order: run the conditions, and
+  if true the actions.
 
 ### 9.7 Bytecode cache
 
@@ -1361,15 +1379,25 @@ sketches above:
   the checker needs the map's areas, which the chunks bring); link and start (the start values: the
   variables' initial values and the `initial` lines, which write the live deposit table) right after
   `ScriptEngine::newMap`. A map without trigger rows has no END triggers at all.
-- **The pass**: map.init triggers once in the first pass; then the queued engine events in the order they
-  were raised (at most 4096 a pass, events raised during the pass are handled in it); then the periodic
-  events due in this frame, `frame % periodFrames == 0` and frame > 0 (no per-trigger timer state: a
-  period counts from the start of the game, on or off). Within an event, triggers in file order. A
-  disabled trigger keeps its index but has no events and no code.
+- **The pass**: map.init triggers once in the first pass; then the periodic events due in this frame,
+  `frame % periodFrames == 0` and frame > 0 (no per-trigger timer state: a period counts from the start of
+  the game, on or off). Within an event, triggers in file order. A disabled trigger keeps its index but has
+  no events and no code.
+- **Engine events run when raised** (9.1, settled 02/12/2026 after the first build): `Object::onDie` calls
+  `EndTriggers::raiseUnitDies` as its first statement, which calls `VirtualMachine::raiseEvent` and reports
+  that event's failures. The first build queued the event in the process (with its responses, saved and in
+  the CRC) and handled it in the next frame's pass, where a dead unit was often gone already; the queue, its
+  part of the save block and of the logic CRC are removed. `virtualMachineVersion` is 2 (the rules changed,
+  so the program's hash changed too), `CHUNK_EndTriggers` is version 2, and a version 1 save (only dev builds
+  wrote it) is refused at its load with `[EndTriggers] ERROR the save game is from a build that queued engine
+  events ...` instead of being converted. Nesting: at most 8 runs in progress, a deeper event runs nothing
+  and fails the run that raised it with `event_depth` (`RunNesting`, 9.1). An event raised before the
+  process is started (`link()`) is ignored; none is: no object dies during the map load.
 - **Runtime errors**: `RuntimeErrorKind` overflow, division_by_zero, out_of_range (a predefined variable
   written, or an argument given, outside its range: the function table's parameter ranges are checked at
   run time too), no_such_entry (`DepositAmount` of a type without an `AutoDepositUpdate`),
-  instruction_budget (100000 instructions a run). The failed mark keeps the first error (frame,
+  instruction_budget (100000 instructions a run), event_depth (an action raised an engine event inside 8
+  nested runs, 9.1). The failed mark keeps the first error (frame,
   instruction, two operands). Reported once per trigger and kind on stderr, the game's output, which the
   editor writes to `play.log`:
   `TRIGGER_ERROR frame=300 trigger="Overflows" path=actions/0 line=7 column=15 length=10 kind=overflow
@@ -1401,10 +1429,15 @@ sketches above:
   the rows for its key, read and verify its file and, because the checker's names come from the game data
   and the map, check the set anyway; it would cost about what it saves. To be built only if a map ever
   shows a measurable load time here.
+- **Found and fixed**: with the queued event, `area.contains(area, event.unit())` of a unit already
+  removed by the next pass answered false, so "a unit dies inside the strait" could not work. Since the
+  events run when raised, the dying unit is still whole: the headless test counts a ranger, a barracks
+  and the 12 debris objects the barracks throws (they die about 1.5 s later) inside `InnerPerimeter1` of
+  Tournament Desert, the barracks alone through `unit.is_structure`, and nothing for `CombatZone`
+  (`run-end-trigger-tests-macos.sh`). Note for map authors: `unit.dies` fires for every object that dies,
+  debris included, so a scoring trigger checks the kind of unit too.
 - **Left open**: the editor reading `TRIGGER_ERROR` lines from `play.log` (failed lines in the Triggers
-  pane); `area.contains(area, event.unit())` of a unit already removed by the next pass answers false (the
-  event does not carry the dying unit's position yet: phase 5 needs it for "a unit dies inside the
-  strait"); END triggers in the base game.
+  pane); END triggers in the base game.
 
 ## 10. Errors: format, type, runtime
 
@@ -1452,7 +1485,7 @@ load-time checker raises it as a format error (10.1).
 ### 10.3 Runtime errors
 
 **(owner)** Runtime errors (overflow, division by zero, a predefined variable written out of
-range, the instruction budget) are handled the same way on every client in the same frame:
+range, the instruction budget, engine events nested too deep) are handled the same way on every client in the same frame:
 
 - the current run of the trigger is **aborted** at the failing instruction; the actions before
   it in this run stay done (no rollback);
@@ -1707,7 +1740,7 @@ map INI data plus one more `set` line.
 |---|---|---|---|
 | Event | `map.init()` | once, frame 0 | first pass |
 | Event | `time.every(seconds)` | periodic | frame counter in the process |
-| Event | `unit.dies()` | any object dies; provides `event.unit`, `event.killer` | `Object::onDie` (`GeneralsMD/Code/GameEngine/Source/GameLogic/Object/Object.cpp:4726`) queues it |
+| Event | `unit.dies()` | any object dies; provides `event.unit`, `event.killer` (the live objects) | `Object::onDie` (`GeneralsMD/Code/GameEngine/Source/GameLogic/Object/Object.cpp:4729`) raises it first, before its die modules: the triggers run then, while the unit is still in the area (9.1) |
 | Condition | (expressions) | comparisons, `and`, `or`, `not` | VM |
 | Predefined variable | `DepositAmount[unitType]` | the live deposit amount, one per type for everyone (8.2–8.4) | the live deposit table read by `AutoDepositUpdate::getIncome` |
 | Call | `area("Name")` → area | a polygon trigger by name, linked at load | `PolygonTrigger::pointInTrigger` (`PolygonTrigger.h:141`, integer coordinates) |
@@ -1766,6 +1799,6 @@ None at the moment. The Hormuz numbers and the Kharg asymmetry are left to playt
 | 1. Trigger model | EndTriggers library: AST, text form (parse + canonical print), checker (types, event responses, constant folding with the overflow rules), function table descriptions (the Hormuz set as data, per game), predefined variable descriptions, format version 1 | Catch2 tests in the editor core's suite (`ctest`), run by `unit-tests.yml` on Linux, macOS, Windows: round trips text→tree→text and tree→text→tree on fixtures and on generated random trees; every checker error, constant overflow and division by zero included; refused future syntax (`for each`, user arrays); the Hormuz draft as a fixture. `Editor/format.sh --check`. |
 | 2. END map format | **2a, done 01/12/2026 (7.11):** EndMap library: schema (sqlite_orm), canonical content digest (7.3), canonical write (fresh database, `VACUUM`, `sqlite3_serialize`), hardened read-only open from memory with schema check, the EA map converter (7.6); editor: Save as END map, open `.endmap`, the EA round trip unchanged. **2b, done 01/12/2026 (7.12):** engine: every map through `TheEndMap` (an EA map converted at game start), INI layer and strings from the file (INI and GameText loads from memory), chunks through `CachedFileInputStream`, map list with END and legacy identities (7.5), transfer of one `.endmap` file (7.7; untested here), the replay map fallback on both identities, save game self-contained (7.8; untested here). 7.13: map.str as real UTF-8 (BOM rule); 7.14: the converter cache. Left: sending an EA map as the host's converted `.endmap`; Play writes `__EditorTest.endmap` (7.10) | library tests: write → read → same content, the digest equal for the same content written twice and by different SQLite builds, malformed and hostile files refused (bad header, wrong version, extra tables, oversized rows); converter digests of fixture maps equal on Linux, macOS and Windows; `--roundtrip-maps` still 150/150 byte for byte; every game map started headless through the converter gives the **same logic CRCs** as before the change over the first frames; **Cross-platform Replay Tests unchanged** (same CRC sequences, no re-base; the vanilla replay still logs "resolved via CRC fallback" through the legacy identity); a LAN game: a client without the map gets one file, a client with a stale `map.ini` is offered the transfer, the game stays in sync; save and load mid-game. |
 | 3. Editor UI (**done 01/12/2026**, 12.5) | store tables, commands, undo through `LayerFiles`, purple (12.1), save/load of triggers in the map file, the Triggers tab (both clients), Legacy scripts tab, agent endpoints, test-play errors from `play.log` | core tests (each command, refusals, one undo step per edit, saved→undone→saved byte for byte, purple on/off for predefined initials); `--ui-check-triggers` on macOS (gui-sandbox VM) and Windows (VM): create a trigger, nested argument, drag a line, text view apply, undo/redo, save, reopen; the agent server driven with curl; `Editor/README.md` Test coverage table updated. |
-| 4. Engine triggers (**done 02/12/2026**, 9.9; the bytecode cache not built, as measured) | compiler and VM in the library (trap and wrap arithmetic, runtime errors, budget); engine glue (`TheEndTriggers`: compile after the INI layer, link after `newMap`, pass in `ScriptEngine::update`, events from `Object::onDie`), the live deposit table and `DepositAmount` (`AutoDepositUpdate` without the sentinel, xfer version 4, `OIL_DERRICK_SET_INCOME` / `_PERCENT` on the table, the two `PLAYER_OIL_DERRICK_*` actions removed with `oil-income-tint` and the editor's script templates updated, 8.4), failed marks and error reporting, CRC marker, save-game block; bytecode cache last | VM unit tests (arithmetic table: every overflow and division case traps, wrapping operators wrap, short-circuit, budget; bytecode hash equal on the three CI platforms); **Cross-platform Replay Tests unchanged** (no END triggers in them: same CRC sequences, no re-base); `run-map-scripting-tests-macos.sh` with the new expected income; `-headless -testMap` on a test `.endmap` built at run time from a game map plus generated triggers (like `scripts/qa/maps/run-map-scripting-tests-macos.sh`), printing variable values and deposit amounts in `TEST_MAP` lines; a trigger that overflows: failed mark, the game goes on, the error line in `play.log`; a malformed trigger row: the game ends at load with the message; save and load mid-game. |
+| 4. Engine triggers (**done 02/12/2026**, 9.9; the bytecode cache not built, as measured) | compiler and VM in the library (trap and wrap arithmetic, runtime errors, budget); engine glue (`TheEndTriggers`: compile after the INI layer, link after `newMap`, pass in `ScriptEngine::update`, engine events run when `Object::onDie` raises them), the live deposit table and `DepositAmount` (`AutoDepositUpdate` without the sentinel, xfer version 4, `OIL_DERRICK_SET_INCOME` / `_PERCENT` on the table, the two `PLAYER_OIL_DERRICK_*` actions removed with `oil-income-tint` and the editor's script templates updated, 8.4), failed marks and error reporting, CRC marker, save-game block; bytecode cache last | VM unit tests (arithmetic table: every overflow and division case traps, wrapping operators wrap, short-circuit, budget; bytecode hash equal on the three CI platforms); **Cross-platform Replay Tests unchanged** (no END triggers in them: same CRC sequences, no re-base); `run-map-scripting-tests-macos.sh` with the new expected income; `-headless -testMap` on a test `.endmap` built at run time from a game map plus generated triggers (like `scripts/qa/maps/run-map-scripting-tests-macos.sh`), printing variable values and deposit amounts in `TEST_MAP` lines; a trigger that overflows: failed mark, the game goes on, the error line in `play.log`; a malformed trigger row: the game ends at load with the message; save and load mid-game. |
 | 5. Hormuz set | the engine implementations of the section 13 functions, the Hormuz map's triggers, then playtesting for the numbers | headless test map: kills in the area raise `TensionPoints`, players' money and the derrick income in `TEST_MAP` lines match the formula; a recorded replay on the generated test map added to `Tests/replays/` so the replay CI plays it on Windows, macOS and Linux; the owner plays it. |
 | Later, separate | localization strings viewer (12.4, any time, independent of the phases); the EA counters/flags bridge (8.4); loops and waits (6.4); custom campaigns (`.endcampaign`, 7.9); **Classic Generals mode** (11.3: Generals data on the Zero Hour engine with a small compatibility layer, a "Classic Generals" option at game start) | per item |
