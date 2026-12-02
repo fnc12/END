@@ -5,6 +5,7 @@
 #include "end_triggers/node_comparator.h"
 #include "end_triggers/parser.h"
 #include "end_triggers/printer.h"
+#include "end_triggers/trigger_rows_reader.h"
 
 namespace end_editor {
 
@@ -142,62 +143,11 @@ namespace end_editor {
     }
 
     std::string MapTriggers::readContent(const end_map::MapContent& mapContent) {
-        const etg::Parser parser(this->functionTable);
-        etg::TriggerMap triggerMap;
-        for (const auto& triggerCategoryRow: mapContent.triggerCategories) {
-            triggerMap.categories.emplace_back(etg::Spanned<etg::Category>{{}, etg::Category{triggerCategoryRow.name}});
+        auto read = etg::TriggerRowsReader(this->functionTable).read(mapContent);
+        if (auto* problem = std::get_if<std::string>(&read)) {
+            return *problem;
         }
-        for (const auto& triggerVariableRow: mapContent.triggerVariables) {
-            const auto where = "trigger_variables row " + std::to_string(triggerVariableRow.position) + ": ";
-            const auto valueType = etg::valueTypeFromName(triggerVariableRow.type);
-            if (!valueType) {
-                return where + "no type \"" + triggerVariableRow.type + "\"";
-            }
-            auto initial = parser.parseExpression(triggerVariableRow.initialValue);
-            if (auto* error = std::get_if<etg::Error>(&initial)) {
-                return where + error->describe();
-            }
-            etg::Variable variable;
-            variable.name = triggerVariableRow.name;
-            variable.valueType = *valueType;
-            variable.initialExpression = std::move(std::get<etg::Spanned<etg::Expression>>(initial));
-            triggerMap.variables.emplace_back(etg::Spanned<etg::Variable>{{}, std::move(variable)});
-        }
-        for (const auto& predefinedInitialRow: mapContent.predefinedInitials) {
-            const auto where = "predefined_initials row " + std::to_string(predefinedInitialRow.position) + ": ";
-            auto variable = parser.parseExpression(predefinedInitialRow.variable);
-            if (auto* error = std::get_if<etg::Error>(&variable)) {
-                return where + error->describe();
-            }
-            auto& variableExpression = std::get<etg::Spanned<etg::Expression>>(variable);
-            auto* variableReference = std::get_if<etg::VariableReference>(&variableExpression.node.node);
-            if (!variableReference) {
-                return where + "not a variable: " + predefinedInitialRow.variable;
-            }
-            auto value = parser.parseExpression(predefinedInitialRow.value);
-            if (auto* error = std::get_if<etg::Error>(&value)) {
-                return where + error->describe();
-            }
-            etg::PredefinedInitialValue predefinedInitialValue;
-            predefinedInitialValue.variableReference =
-                etg::Spanned<etg::VariableReference>{{}, std::move(*variableReference)};
-            predefinedInitialValue.expression = std::move(std::get<etg::Spanned<etg::Expression>>(value));
-            triggerMap.predefinedInitialValues.emplace_back(
-                etg::Spanned<etg::PredefinedInitialValue>{{}, std::move(predefinedInitialValue)});
-        }
-        for (const auto& triggerRow: mapContent.triggers) {
-            const auto where = "triggers row " + std::to_string(triggerRow.position) + ": ";
-            auto parsed = parser.parseTrigger(triggerRow.text);
-            if (auto* error = std::get_if<etg::Error>(&parsed)) {
-                return where + error->describe();
-            }
-            auto& trigger = std::get<etg::Spanned<etg::Trigger>>(parsed).node;
-            if (trigger.name != triggerRow.name || trigger.categoryName != triggerRow.category ||
-                trigger.enabled != triggerRow.enabled || trigger.initiallyOn != triggerRow.initiallyOn) {
-                return where + "its name, category or flags are not those of its text";
-            }
-            triggerMap.triggers.emplace_back(etg::Spanned<etg::Trigger>{{}, std::move(trigger)});
-        }
+        auto& triggerMap = std::get<etg::TriggerMap>(read);
         if (auto problem = this->commit(std::move(triggerMap)); !problem.empty()) {
             return "the trigger set " + problem;
         }

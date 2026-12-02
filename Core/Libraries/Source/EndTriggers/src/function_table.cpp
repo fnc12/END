@@ -1,5 +1,7 @@
 #include "end_triggers/function_table.h"
 
+#include "end_triggers/logic_frames.h"
+
 #include <algorithm>
 #include <array>
 #include <limits>
@@ -9,10 +11,6 @@
 namespace etg {
 
     namespace {
-        // Logic frames per second (LOGICFRAMES_PER_SECOND): a period in seconds becomes frames at
-        // compile time, and the frame count fits an int32.
-        constexpr std::int32_t framesPerSecond = 30;
-
         // Player slots and start positions, 1-based (the engine's MAX_SLOTS).
         constexpr Range playerNumbers{1, 8};
 
@@ -24,7 +22,8 @@ namespace etg {
             Parameter{.name = "seconds",
                       .valueType = ValueType::integer,
                       .defaultText = "5",
-                      .range = Range{1, std::numeric_limits<std::int32_t>::max() / framesPerSecond},
+                      // The frame count of the period fits an int32.
+                      .range = Range{1, std::numeric_limits<std::int32_t>::max() / logicFramesPerSecond},
                       .constantOnly = true},
         };
 
@@ -165,6 +164,12 @@ namespace etg {
             return functionEntry;
         }
 
+        // An entry the trigger library computes itself (builtin.h).
+        constexpr FunctionEntry computedBy(FunctionEntry functionEntry, Builtin builtin) {
+            functionEntry.builtin = builtin;
+            return functionEntry;
+        }
+
         constexpr FunctionEntry action(std::string_view id,
                                        std::string_view category,
                                        std::string_view name,
@@ -185,13 +190,16 @@ namespace etg {
         // The Hormuz set (13). Ids are stable forever: append new entries, never reorder or remove
         // after release (the FunctionId is the index).
         constexpr std::array<FunctionEntry, 21> functionEntries{
-            event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
-            event("time.every",
-                  "Time",
-                  "Periodic event",
-                  "Every {0} seconds of game time",
-                  "Runs every given number of seconds.",
-                  everyParameters),
+            computedBy(
+                event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
+                Builtin::mapInitialization),
+            computedBy(event("time.every",
+                             "Time",
+                             "Periodic event",
+                             "Every {0} seconds of game time",
+                             "Runs every given number of seconds.",
+                             everyParameters),
+                       Builtin::periodic),
             event("unit.dies",
                   "Unit",
                   "A unit dies",
@@ -220,22 +228,24 @@ namespace etg {
                  "Whether the unit is a structure.",
                  unitParameters,
                  ValueType::boolean),
-            response(call("event.unit",
-                          "Event response",
-                          "Triggering unit",
-                          "Triggering unit",
-                          "The unit of the event being handled.",
-                          {},
-                          ValueType::unit),
-                     Responses::unit),
-            response(call("event.killer",
-                          "Event response",
-                          "Killing unit",
-                          "Killing unit",
-                          "The unit that killed the dying unit.",
-                          {},
-                          ValueType::unit),
-                     Responses::killer),
+            computedBy(response(call("event.unit",
+                                     "Event response",
+                                     "Triggering unit",
+                                     "Triggering unit",
+                                     "The unit of the event being handled.",
+                                     {},
+                                     ValueType::unit),
+                                Responses::unit),
+                       Builtin::eventUnit),
+            computedBy(response(call("event.killer",
+                                     "Event response",
+                                     "Killing unit",
+                                     "Killing unit",
+                                     "The unit that killed the dying unit.",
+                                     {},
+                                     ValueType::unit),
+                                Responses::killer),
+                       Builtin::eventKiller),
             constantCall(call("start_player",
                               "Player",
                               "Player at start position",
@@ -287,14 +297,16 @@ namespace etg {
                               "String {0}",
                               "A string of the map's string table or of the game's.",
                               labelParameters,
-                              ValueType::text)),
+                              ValueType::text),
+                         Builtin::label),
             constantCall(call("trigger",
                               "Trigger",
                               "Trigger by name",
                               "Trigger {0}",
                               "A trigger of this map.",
                               triggerParameters,
-                              ValueType::trigger)),
+                              ValueType::trigger),
+                         Builtin::trigger),
             action("oil.set_income",
                    "Oil derricks",
                    "Set the income of oil derricks",
@@ -319,12 +331,13 @@ namespace etg {
                    "Show {0} to all players",
                    "A message line for every player.",
                    messageParameters),
-            action("trigger.enable",
-                   "Trigger",
-                   "Turn a trigger on or off",
-                   "Turn {0} on: {1}",
-                   "Turns the trigger on or off.",
-                   enableTriggerParameters),
+            computedBy(action("trigger.enable",
+                              "Trigger",
+                              "Turn a trigger on or off",
+                              "Turn {0} on: {1}",
+                              "Turns the trigger on or off.",
+                              enableTriggerParameters),
+                       Builtin::enableTrigger),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::unitType};
@@ -380,6 +393,13 @@ namespace etg {
             return nullptr;
         }
         return &*found;
+    }
+
+    const PredefinedVariableEntry& FunctionTable::predefinedVariableAt(std::size_t predefinedVariableIndex) const {
+        if (predefinedVariableIndex >= this->predefinedVariableEntries.size()) {
+            throw std::out_of_range("no predefined variable with index " + std::to_string(predefinedVariableIndex));
+        }
+        return this->predefinedVariableEntries[predefinedVariableIndex];  // no at() before C++26; checked above
     }
 
     const FunctionTable& builtInFunctionTable() {

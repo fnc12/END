@@ -4,12 +4,27 @@
 
 namespace etg {
 
-    // Functions whose value the checker can fold from constant arguments (the VM computes them the
-    // same way): min, max, clamp.
+    // The functions of the table the trigger library computes itself rather than the engine: min, max
+    // and clamp (the checker folds them from constant arguments, the virtual machine computes them the
+    // same way, arithmetic.h), the events the virtual machine schedules (map.init, time.every), the
+    // event responses, trigger("Name") and label("MAP:...") (resolved by the compiler) and
+    // trigger.enable (the process).
     enum class Builtin : std::uint8_t {
         none,
         minimum,
         maximum,
         clamp,
+        mapInitialization,
+        periodic,
+        eventUnit,
+        eventKiller,
+        trigger,
+        label,
+        enableTrigger,
     };
+
+    // Whether the checker folds a call of it from folded arguments: min, max, clamp.
+    constexpr bool isFoldable(Builtin builtin) {
+        return builtin == Builtin::minimum || builtin == Builtin::maximum || builtin == Builtin::clamp;
+    }
 }

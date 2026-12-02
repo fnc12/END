@@ -579,7 +579,7 @@ namespace etg {
         if (!functionEntry.constant) {
             return result;
         }
-        if (functionEntry.builtin == Builtin::none) {
+        if (!isFoldable(functionEntry.builtin)) {
             result.constness = weakest(argumentsConstness, Constness::constant);
         } else {
             result.constness = argumentsConstness;
@@ -593,12 +593,12 @@ namespace etg {
     std::int32_t CheckPass::fold(Builtin builtin, const FoldedArguments& foldedArguments) const {
         switch (builtin) {
             case Builtin::minimum:
-                return std::min(foldedArguments.at(0), foldedArguments.at(1));
+                return this->arithmetic.minimum(foldedArguments.at(0), foldedArguments.at(1));
             case Builtin::maximum:
-                return std::max(foldedArguments.at(0), foldedArguments.at(1));
+                return this->arithmetic.maximum(foldedArguments.at(0), foldedArguments.at(1));
             case Builtin::clamp:
-                return std::min(std::max(foldedArguments.at(0), foldedArguments.at(1)), foldedArguments.at(2));
-            case Builtin::none:
+                return this->arithmetic.clamp(foldedArguments.at(0), foldedArguments.at(1), foldedArguments.at(2));
+            default:
                 break;
         }
         return 0;

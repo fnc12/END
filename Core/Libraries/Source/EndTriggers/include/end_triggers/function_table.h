@@ -9,6 +9,7 @@
 #include "function_id.h"
 #include "predefined_variable_entry.h"
 
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -33,6 +34,10 @@ namespace etg {
 
         // Null when the table has no such variable.
         const PredefinedVariableEntry* findPredefinedVariable(std::string_view name) const;
+
+        // The predefined variable of that index; throws std::out_of_range for one the table does not
+        // have.
+        const PredefinedVariableEntry& predefinedVariableAt(std::size_t predefinedVariableIndex) const;
 
       private:
         std::span<const FunctionEntry> functionEntries;

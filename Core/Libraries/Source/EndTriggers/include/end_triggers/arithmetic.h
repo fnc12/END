@@ -62,6 +62,20 @@ namespace etg {
             return checked(-static_cast<std::int64_t>(value));
         }
 
+        // min, max and clamp of the function table: they cannot overflow. clamp is
+        // min(max(value, low), high), so a low above high gives high.
+        constexpr std::int32_t minimum(std::int32_t leftValue, std::int32_t rightValue) const {
+            return leftValue < rightValue ? leftValue : rightValue;
+        }
+
+        constexpr std::int32_t maximum(std::int32_t leftValue, std::int32_t rightValue) const {
+            return leftValue > rightValue ? leftValue : rightValue;
+        }
+
+        constexpr std::int32_t clamp(std::int32_t value, std::int32_t lowValue, std::int32_t highValue) const {
+            return minimum(maximum(value, lowValue), highValue);
+        }
+
       private:
         constexpr ArithmeticResult checked(std::int64_t wideValue) const {
             if (wideValue < std::numeric_limits<std::int32_t>::min() ||

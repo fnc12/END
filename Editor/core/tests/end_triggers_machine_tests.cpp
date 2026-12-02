@@ -1,0 +1,631 @@
+// The EndTriggers compiler and virtual machine (END-TRIGGERS-DESIGN.md 9, 10.3): the arithmetic table
+// at run time (every overflow and division case traps, the wrapping operators wrap), short-circuit
+// and/or and the condition list, the instruction budget, failed marks (the run is aborted, what ran
+// stays done, the trigger stays on and runs again), the order of a pass, predefined variables and
+// argument ranges through a mocked engine, the error report, the trigger rows of a map file, and the
+// bytecode hashes every platform must compute (fixed values: the unit tests run on Linux, macOS and
+// Windows).
+#include "end_triggers_fixtures.h"
+
+#include "end_triggers/checker.h"
+#include "end_triggers/compiler.h"
+#include "end_triggers/linker.h"
+#include "end_triggers/parser.h"
+#include "end_triggers/program_writer.h"
+#include "end_triggers/runtime_error_printer.h"
+#include "end_triggers/trigger_rows_reader.h"
+#include "end_triggers/virtual_machine.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdint>
+#include <limits>
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+using namespace etg;
+using namespace end_triggers_tests;
+
+namespace {
+    // The engine of the tests: object types and areas by name, a deposit amount per type, and a
+    // record of every call.
+    class MockEngine : public EngineFunctions {
+      public:
+        std::vector<std::string> calls;
+        std::vector<std::string> messages;
+        std::map<std::int32_t, std::int32_t> depositAmounts{{7, 200}, {9, 20}};
+        std::int32_t areaContains = 1;
+        std::vector<std::int32_t> containedUnits;
+
+        std::int32_t link(const LinkRequest& linkRequest) override {
+            const FunctionEntry& functionEntry = builtInFunctionTable().at(linkRequest.functionId);
+            this->calls.push_back("link " + std::string(functionEntry.id));
+            const LinkArgument& linkArgument = linkRequest.linkArguments.at(0);
+            if (const auto* name = std::get_if<std::string>(&linkArgument.value)) {
+                if (*name == "TechOilDerrick") {
+                    return 7;
+                }
+                if (*name == "GLABlackMarket") {
+                    return 9;
+                }
+                if (name->empty()) {
+                    return 0;
+                }
+                return 8;
+            }
+            return 100 + std::get<std::int32_t>(linkArgument.value);
+        }
+
+        std::int32_t
+        call(const Program& program, FunctionId functionId, std::span<const std::int32_t> arguments) override {
+            const FunctionEntry& functionEntry = builtInFunctionTable().at(functionId);
+            this->calls.emplace_back(functionEntry.id);
+            if (functionEntry.id == "message.all") {
+                this->messages.push_back(program.textConstants.at(static_cast<std::size_t>(arguments[0])).utf8);
+            }
+            if (functionEntry.id == "oil.set_income") {
+                for (auto& [type, amount]: this->depositAmounts) {
+                    if (arguments[0] == 0 || arguments[0] == type) {
+                        amount = arguments[1];
+                    }
+                }
+            }
+            if (functionEntry.id == "area.contains") {
+                this->containedUnits.push_back(arguments[1]);
+                return this->areaContains;
+            }
+            return 0;
+        }
+
+        std::optional<std::int32_t> readPredefinedVariable(std::size_t, std::span<const std::int32_t> keys) override {
+            const auto found = this->depositAmounts.find(keys[0]);
+            if (found == this->depositAmounts.end()) {
+                return std::nullopt;
+            }
+            return found->second;
+        }
+
+        bool writePredefinedVariable(std::size_t, std::span<const std::int32_t> keys, std::int32_t value) override {
+            const auto found = this->depositAmounts.find(keys[0]);
+            if (found == this->depositAmounts.end()) {
+                return false;
+            }
+            found->second = value;
+            return true;
+        }
+    };
+
+    // A checked and compiled set; a parse or checker error fails the test.
+    Program compiled(std::string_view text) {
+        auto parseResult = Parser().parseTriggerMap(text);
+        if (const auto* error = std::get_if<Error>(&parseResult)) {
+            FAIL(error->describe() + "\n" + std::string(text));
+        }
+        const TriggerMap& triggerMap = std::get<Spanned<TriggerMap>>(parseResult).node;
+        const std::vector<Error> errors = Checker().check(triggerMap);
+        if (!errors.empty()) {
+            FAIL(errors.front().describe() + "\n" + std::string(text));
+        }
+        return Compiler().compile(triggerMap);
+    }
+
+    // A program with its links and process, the start values applied.
+    struct RunningSet {
+        Program program;
+        MockEngine mockEngine;
+        Links links;
+        Process process;
+        VirtualMachine virtualMachine;
+
+        // The start values run with the default budget, the triggers with the given one.
+        explicit RunningSet(std::string_view text, std::uint32_t instructionBudget = defaultInstructionBudget) :
+            program(compiled(text)), virtualMachine(builtInFunctionTable(), instructionBudget) {
+            this->links = Linker().link(this->program, this->mockEngine);
+            StartResult startResult = VirtualMachine().start(this->program, this->links, this->mockEngine);
+            REQUIRE_FALSE(startResult.runtimeError);
+            this->process = std::move(startResult.process);
+        }
+
+        std::optional<RuntimeError> run(std::uint32_t triggerIndex, EventResponses eventResponses = {}) {
+            return this->virtualMachine.runTrigger(this->program,
+                                                   this->links,
+                                                   this->process,
+                                                   this->mockEngine,
+                                                   triggerIndex,
+                                                   eventResponses,
+                                                   5);
+        }
+
+        PassResult pass(std::uint32_t frame) {
+            return this->virtualMachine.runPass(this->program, this->links, this->process, this->mockEngine, frame);
+        }
+
+        std::int32_t variable(std::string_view name) const {
+            for (std::size_t index = 0; index < this->program.programVariables.size(); ++index) {
+                if (this->program.programVariables.at(index).name == name) {
+                    return this->process.variableValues.at(index);
+                }
+            }
+            FAIL("no variable " + std::string(name));
+            return 0;
+        }
+    };
+
+    // One trigger "T" on map.init with the given variables and actions (and conditions).
+    std::string oneTrigger(std::string_view variables, std::string_view actions, std::string_view conditions = "") {
+        std::string text = "etg 1\n\n";
+        text += variables;
+        text += "\ntrigger \"T\" {\n  events {\n    map.init()\n  }\n";
+        if (!conditions.empty()) {
+            text += "  conditions {\n";
+            text += conditions;
+            text += "  }\n";
+        }
+        text += "  actions {\n";
+        text += actions;
+        text += "  }\n}\n";
+        return text;
+    }
+
+    struct ArithmeticCase {
+        std::int32_t left = 0;
+        std::string_view operatorText;
+        std::int32_t right = 0;
+        std::optional<std::int32_t> result;
+        std::optional<RuntimeErrorKind> runtimeErrorKind;
+    };
+
+    constexpr std::int32_t minimum = std::numeric_limits<std::int32_t>::min();
+    constexpr std::int32_t maximum = std::numeric_limits<std::int32_t>::max();
+}
+
+TEST_CASE("EndTriggers VM: the arithmetic table at run time", "[end_triggers][vm]") {
+    const std::vector<ArithmeticCase> cases{
+        {2147483646, "+", 1, maximum, std::nullopt},
+        {maximum, "+", 1, std::nullopt, RuntimeErrorKind::overflow},
+        {minimum, "+", -1, std::nullopt, RuntimeErrorKind::overflow},
+        {5, "+", -7, -2, std::nullopt},
+        {minimum, "-", 1, std::nullopt, RuntimeErrorKind::overflow},
+        {maximum, "-", -1, std::nullopt, RuntimeErrorKind::overflow},
+        {0, "-", -2147483647, maximum, std::nullopt},
+        {0, "-", minimum, std::nullopt, RuntimeErrorKind::overflow},
+        {65536, "*", 32768, std::nullopt, RuntimeErrorKind::overflow},
+        {-65536, "*", 32768, minimum, std::nullopt},
+        {1000000, "*", 1000000, std::nullopt, RuntimeErrorKind::overflow},
+        {-1, "*", minimum, std::nullopt, RuntimeErrorKind::overflow},
+        {-46341, "*", 46341, std::nullopt, RuntimeErrorKind::overflow},
+        {46340, "*", -46340, -2147395600, std::nullopt},
+        {maximum, "&+", 1, minimum, std::nullopt},
+        {minimum, "&-", 1, maximum, std::nullopt},
+        {65536, "&*", 65536, 0, std::nullopt},
+        {1000000, "&*", 1000000, -727379968, std::nullopt},
+        {-1, "&*", minimum, minimum, std::nullopt},
+        {7, "/", 2, 3, std::nullopt},
+        {-7, "/", 2, -3, std::nullopt},
+        {7, "/", -2, -3, std::nullopt},
+        {-7, "/", -2, 3, std::nullopt},
+        {7, "/", 0, std::nullopt, RuntimeErrorKind::divisionByZero},
+        {0, "/", 0, std::nullopt, RuntimeErrorKind::divisionByZero},
+        {minimum, "/", -1, std::nullopt, RuntimeErrorKind::overflow},
+        {minimum, "/", 1, minimum, std::nullopt},
+        {7, "%", 2, 1, std::nullopt},
+        {-7, "%", 2, -1, std::nullopt},
+        {7, "%", -2, 1, std::nullopt},
+        {-7, "%", -2, -1, std::nullopt},
+        {7, "%", 0, std::nullopt, RuntimeErrorKind::divisionByZero},
+        {minimum, "%", -1, std::nullopt, RuntimeErrorKind::overflow},
+        {minimum, "%", 2, 0, std::nullopt},
+    };
+    for (const ArithmeticCase& arithmeticCase: cases) {
+        const std::string variables = "variable integer A = " + std::to_string(arithmeticCase.left) +
+                                      "\nvariable integer B = " + std::to_string(arithmeticCase.right) +
+                                      "\nvariable integer R = 12345\n";
+        const std::string actions = "    set R = A " + std::string(arithmeticCase.operatorText) + " B\n";
+        RunningSet game(oneTrigger(variables, actions));
+        INFO(std::to_string(arithmeticCase.left)
+             << " " << arithmeticCase.operatorText << " " << std::to_string(arithmeticCase.right));
+        const std::optional<RuntimeError> error = game.run(0);
+        if (arithmeticCase.runtimeErrorKind) {
+            REQUIRE(error);
+            CHECK(error->runtimeErrorKind == *arithmeticCase.runtimeErrorKind);
+            CHECK(error->firstOperand == arithmeticCase.left);
+            CHECK(error->secondOperand == arithmeticCase.right);
+            CHECK(game.variable("R") == 12345);  // the store did not run
+        } else {
+            CHECK_FALSE(error);
+            CHECK(game.variable("R") == *arithmeticCase.result);
+        }
+    }
+
+    // Unary minus traps on INT32_MIN only.
+    RunningSet negateMinimum(
+        oneTrigger("variable integer A = -2147483648\nvariable integer R = 0\n", "    set R = -A\n"));
+    const std::optional<RuntimeError> error = negateMinimum.run(0);
+    REQUIRE(error);
+    CHECK(error->runtimeErrorKind == RuntimeErrorKind::overflow);
+    RunningSet negateMaximum(
+        oneTrigger("variable integer A = 2147483647\nvariable integer R = 0\n", "    set R = -A\n"));
+    CHECK_FALSE(negateMaximum.run(0));
+    CHECK(negateMaximum.variable("R") == -2147483647);
+
+    // Comparisons, not, min, max, clamp at run time.
+    RunningSet comparisons(
+        oneTrigger("variable integer A = 3\nvariable integer B = 5\nvariable boolean L = false\n"
+                   "variable boolean G = false\nvariable boolean E = true\nvariable boolean N = false\n"
+                   "variable integer M = 0\nvariable integer X = 0\nvariable integer C = 0\n"
+                   "variable integer K = 0\n",
+                   "    set L = A < B\n    set G = A >= B\n    set E = A == B\n    set N = not (A != B)\n"
+                   "    set M = min(A, B)\n    set X = max(A, B)\n    set C = clamp(A * 10, 0, B)\n"
+                   "    set K = clamp(A, B, 0)\n"));
+    CHECK_FALSE(comparisons.run(0));
+    CHECK(comparisons.variable("L") == 1);
+    CHECK(comparisons.variable("G") == 0);
+    CHECK(comparisons.variable("E") == 0);
+    CHECK(comparisons.variable("N") == 0);
+    CHECK(comparisons.variable("M") == 3);
+    CHECK(comparisons.variable("X") == 5);
+    CHECK(comparisons.variable("C") == 5);
+    CHECK(comparisons.variable("K") == 0);  // min(max(3, 5), 0): a low above high gives high
+}
+
+TEST_CASE("EndTriggers VM: and/or short-circuit, the condition list stops at the first false one",
+          "[end_triggers][vm]") {
+    const std::string variables = "variable integer Zero = 0\nvariable boolean R = false\nvariable integer Ran = 0\n";
+    RunningSet andFalse(oneTrigger(variables, "    set R = Zero == 1 and 1 / Zero == 0\n"));
+    CHECK_FALSE(andFalse.run(0));
+    CHECK(andFalse.variable("R") == 0);
+
+    RunningSet orTrue(oneTrigger(variables, "    set R = Zero == 0 or 1 / Zero == 0\n"));
+    CHECK_FALSE(orTrue.run(0));
+    CHECK(orTrue.variable("R") == 1);
+
+    RunningSet andTrue(oneTrigger(variables, "    set R = Zero == 0 and 1 / Zero == 0\n"));
+    const std::optional<RuntimeError> andTrueError = andTrue.run(0);
+    REQUIRE(andTrueError);
+    CHECK(andTrueError->runtimeErrorKind == RuntimeErrorKind::divisionByZero);
+
+    RunningSet orFalse(oneTrigger(variables, "    set R = Zero == 1 or Zero == 0\n"));
+    CHECK_FALSE(orFalse.run(0));
+    CHECK(orFalse.variable("R") == 1);
+
+    // An engine call on the right is not made when the left decides.
+    const std::string dies = R"(etg 1
+
+variable integer Zero = 0
+variable boolean R = true
+
+trigger "T" {
+  events {
+    unit.dies()
+  }
+  actions {
+    set R = Zero == 1 and area.contains(area("Strait"), event.unit())
+    set R = Zero == 0 or area.contains(area("Strait"), event.unit())
+  }
+}
+)";
+    RunningSet shortCircuit(dies);
+    CHECK_FALSE(shortCircuit.run(0, EventResponses{42, 43}));
+    CHECK(shortCircuit.mockEngine.calls == std::vector<std::string>{"link area"});
+
+    // Conditions: the first false one ends the run, the next one (a division by zero) is not
+    // evaluated and the actions do not run.
+    RunningSet conditions(oneTrigger(variables, "    set Ran = 1\n", "    Zero == 1\n    1 / Zero == 0\n"));
+    CHECK_FALSE(conditions.run(0));
+    CHECK(conditions.variable("Ran") == 0);
+    RunningSet conditionsHold(oneTrigger(variables, "    set Ran = 1\n", "    Zero == 0\n    not (Zero == 1)\n"));
+    CHECK_FALSE(conditionsHold.run(0));
+    CHECK(conditionsHold.variable("Ran") == 1);
+}
+
+TEST_CASE("EndTriggers VM: if and else", "[end_triggers][vm]") {
+    const std::string variables = "variable integer A = 9\nvariable integer R = 0\n";
+    const std::string actions =
+        "    if A >= 8 {\n      set R = 1\n    } else {\n      set R = 2\n    }\n    set A = A + 1\n";
+    RunningSet high(oneTrigger(variables, actions));
+    CHECK_FALSE(high.run(0));
+    CHECK(high.variable("R") == 1);
+    CHECK(high.variable("A") == 10);
+    RunningSet low(oneTrigger("variable integer A = 2\nvariable integer R = 0\n", actions));
+    CHECK_FALSE(low.run(0));
+    CHECK(low.variable("R") == 2);
+    RunningSet withoutElse(
+        oneTrigger("variable integer A = 2\nvariable integer R = 0\n", "    if A >= 8 {\n      set R = 1\n    }\n"));
+    CHECK_FALSE(withoutElse.run(0));
+    CHECK(withoutElse.variable("R") == 0);
+}
+
+TEST_CASE("EndTriggers VM: the instruction budget aborts a run", "[end_triggers][vm]") {
+    // set A = 1 is two instructions (load, store), so a budget of 3 stops in the second line.
+    RunningSet game(oneTrigger("variable integer A = 0\nvariable integer B = 0\n", "    set A = 1\n    set B = 2\n"),
+                    3);
+    const std::optional<RuntimeError> error = game.run(0);
+    REQUIRE(error);
+    CHECK(error->runtimeErrorKind == RuntimeErrorKind::instructionBudget);
+    CHECK(error->firstOperand == 3);
+    CHECK(game.variable("A") == 1);  // what ran before stays done
+    CHECK(game.variable("B") == 0);
+    CHECK(game.process.triggerStates.at(0).failure == error);
+    RunningSet enough(oneTrigger("variable integer A = 0\nvariable integer B = 0\n", "    set A = 1\n    set B = 2\n"),
+                      5);
+    CHECK_FALSE(enough.run(0));
+    CHECK(enough.variable("B") == 2);
+}
+
+TEST_CASE("EndTriggers VM: a failed trigger is marked, stays on and runs again; the others run", "[end_triggers][vm]") {
+    const std::string text = R"(etg 1
+
+variable integer Big = 2147483647
+variable integer Count = 0
+variable integer Other = 0
+
+trigger "Overflows" {
+  events {
+    time.every(1)
+  }
+  actions {
+    set Count = Count + 1
+    set Big = Big + Count
+  }
+}
+
+trigger "Counts" {
+  events {
+    time.every(1)
+  }
+  actions {
+    set Other = Other + 1
+  }
+}
+)";
+    RunningSet game(text);
+    const PassResult first = game.pass(30);
+    REQUIRE(first.triggerFailures.size() == 1);
+    CHECK(first.triggerFailures.at(0).triggerIndex == 0);
+    CHECK(first.triggerFailures.at(0).runtimeError.frame == 30);
+    CHECK(first.triggerFailures.at(0).runtimeError.runtimeErrorKind == RuntimeErrorKind::overflow);
+    CHECK(game.variable("Count") == 1);
+    CHECK(game.variable("Other") == 1);
+    CHECK(game.process.triggerStates.at(0).on);
+    REQUIRE(game.process.triggerStates.at(0).failure);
+    CHECK(game.process.triggerStates.at(0).failure->frame == 30);
+
+    const PassResult second = game.pass(60);
+    REQUIRE(second.triggerFailures.size() == 1);
+    CHECK(second.triggerFailures.at(0).runtimeError.frame == 60);
+    CHECK(game.variable("Count") == 2);
+    CHECK(game.variable("Other") == 2);
+    CHECK(game.process.triggerStates.at(0).failure->frame == 30);  // the first error is kept
+    CHECK_FALSE(game.process.triggerStates.at(1).failure);
+
+    // Not a multiple of the period: nothing runs.
+    CHECK(game.pass(61).triggerFailures.empty());
+    CHECK(game.variable("Other") == 2);
+}
+
+TEST_CASE("EndTriggers VM: a pass runs map.init once, queued events in order, then periodic events",
+          "[end_triggers][vm]") {
+    const std::string text = R"(etg 1
+
+variable integer Log = 0
+
+trigger "Init" {
+  events {
+    map.init()
+  }
+  actions {
+    set Log = Log * 10 + 1
+  }
+}
+
+trigger "Dies" {
+  events {
+    unit.dies()
+  }
+  actions {
+    if area.contains(area("Strait"), event.unit()) {
+      set Log = Log * 10 + 2
+    }
+  }
+}
+
+trigger "Every second" {
+  events {
+    time.every(1)
+  }
+  actions {
+    set Log = Log * 10 + 3
+    trigger.enable(trigger("Dies"), false)
+  }
+}
+
+trigger "Off" initially_off {
+  events {
+    map.init()
+  }
+  actions {
+    set Log = 9
+  }
+}
+
+trigger "Disabled" disabled {
+  events {
+    map.init()
+  }
+  actions {
+    set Log = 8
+  }
+}
+)";
+    RunningSet game(text);
+    const FunctionId unitDies = *builtInFunctionTable().findFunction("unit.dies");
+    game.process.queuedEvents.push_back(QueuedEvent{unitDies, EventResponses{11, 0}});
+    game.process.queuedEvents.push_back(QueuedEvent{unitDies, EventResponses{12, 0}});
+    CHECK(game.pass(0).triggerFailures.empty());
+    CHECK(game.variable("Log") == 122);  // init, then both deaths in order; no periodic event at frame 0
+    CHECK(game.mockEngine.containedUnits == std::vector<std::int32_t>{11, 12});
+    CHECK(game.process.mapInitialized);
+    CHECK(game.process.queuedEvents.empty());
+
+    CHECK(game.pass(30).triggerFailures.empty());
+    CHECK(game.variable("Log") == 1223);  // no second map.init; the periodic trigger turns Dies off
+    CHECK_FALSE(game.process.triggerStates.at(1).on);
+    game.process.queuedEvents.push_back(QueuedEvent{unitDies, EventResponses{13, 0}});
+    game.pass(31);
+    CHECK(game.variable("Log") == 1223);  // Dies is off
+    CHECK(game.process.queuedEvents.empty());
+}
+
+TEST_CASE("EndTriggers VM: predefined variables, links and argument ranges through the engine", "[end_triggers][vm]") {
+    const std::string text = R"(etg 1
+
+variable integer Level = 3
+variable integer Read = 0
+
+initial DepositAmount[unit_type("GLABlackMarket")] = 50
+
+trigger "Oil income" {
+  events {
+    map.init()
+  }
+  actions {
+    set DepositAmount[unit_type("TechOilDerrick")] = 100 + 20 * Level
+    set Read = DepositAmount[unit_type("TechOilDerrick")] + DepositAmount[unit_type("GLABlackMarket")]
+    message.all("Oil is expensive")
+    message.all(label("MAP:HormuzCrisis"))
+  }
+}
+
+trigger "Too much" {
+  events {
+    map.init()
+  }
+  actions {
+    set DepositAmount[unit_type("TechOilDerrick")] = Level * 100000
+  }
+}
+
+trigger "No such type" {
+  events {
+    map.init()
+  }
+  actions {
+    set DepositAmount[unit_type("Bunker")] = 5
+  }
+}
+
+trigger "Income argument" {
+  events {
+    map.init()
+  }
+  actions {
+    oil.set_income(unit_type(""), Level - 4)
+  }
+}
+)";
+    RunningSet game(text);
+    CHECK(game.mockEngine.depositAmounts.at(9) == 50);  // the initial value, applied at the start
+    CHECK_FALSE(game.run(0));
+    CHECK(game.mockEngine.depositAmounts.at(7) == 160);
+    CHECK(game.variable("Read") == 210);
+    CHECK(game.mockEngine.messages == std::vector<std::string>{"Oil is expensive", "MAP:HormuzCrisis"});
+    CHECK(game.program.textConstants.at(1).textKind == TextKind::label);
+
+    const std::optional<RuntimeError> tooMuch = game.run(1);
+    REQUIRE(tooMuch);
+    CHECK(tooMuch->runtimeErrorKind == RuntimeErrorKind::outOfRange);
+    CHECK(tooMuch->firstOperand == 300000);
+    CHECK(game.mockEngine.depositAmounts.at(7) == 160);
+
+    const std::optional<RuntimeError> noSuchType = game.run(2);
+    REQUIRE(noSuchType);
+    CHECK(noSuchType->runtimeErrorKind == RuntimeErrorKind::noSuchEntry);
+
+    const std::optional<RuntimeError> argument = game.run(3);
+    REQUIRE(argument);
+    CHECK(argument->runtimeErrorKind == RuntimeErrorKind::outOfRange);
+    CHECK(argument->firstOperand == -1);
+    CHECK(argument->secondOperand == 1);
+    CHECK(game.mockEngine.depositAmounts.at(9) == 50);  // the action was not called
+
+    // Each distinct constant call is linked once, in the order of first use.
+    std::vector<std::string> links;
+    for (const LinkRequest& linkRequest: game.program.linkRequests) {
+        links.push_back(std::get<std::string>(linkRequest.linkArguments.at(0).value));
+    }
+    CHECK(links == std::vector<std::string>{"GLABlackMarket", "TechOilDerrick", "Bunker", ""});
+}
+
+TEST_CASE("EndTriggers VM: the error report and its machine-readable line", "[end_triggers][vm]") {
+    RunningSet game(
+        oneTrigger("variable integer Tension = 3000\nvariable integer R = 0\n", "    set R = Tension * 1000000\n"));
+    const std::optional<RuntimeError> error = game.run(0);
+    REQUIRE(error);
+    const RuntimeErrorPrinter runtimeErrorPrinter;
+    CHECK(runtimeErrorPrinter.describe(game.program, *error) ==
+          "Trigger \"T\" failed: integer overflow in actions/0 (Tension * 1000000: 3000 * 1000000)");
+    CHECK(runtimeErrorPrinter.logLine(game.program, *error) ==
+          "TRIGGER_ERROR frame=5 trigger=\"T\" path=actions/0 line=11 column=13 length=17 kind=overflow "
+          "message=\"Trigger \\\"T\\\" failed: integer overflow in actions/0 (Tension * 1000000: 3000 * 1000000)\"");
+}
+
+TEST_CASE("EndTriggers VM: the trigger rows of a map file", "[end_triggers][vm]") {
+    end_map::MapContent mapContent;
+    const TriggerRowsReader triggerRowsReader;
+    CHECK_FALSE(triggerRowsReader.hasTriggerRows(mapContent));
+    mapContent.triggerVariables.push_back(end_map::TriggerVariableRow{0, "Level", "integer", "2"});
+    mapContent.triggers.push_back(end_map::TriggerRow{
+        0,
+        "Every",
+        "",
+        true,
+        true,
+        "trigger \"Every\" {\n  events {\n    time.every(2)\n  }\n  actions {\n    set Level = Level + 1\n  }\n}\n"});
+    CHECK(triggerRowsReader.hasTriggerRows(mapContent));
+    auto read = triggerRowsReader.read(mapContent);
+    REQUIRE(std::holds_alternative<TriggerMap>(read));
+    const TriggerMap& triggerMap = std::get<TriggerMap>(read);
+    CHECK(Checker().check(triggerMap).empty());
+    const Program program = Compiler().compile(triggerMap);
+    CHECK(std::get<PeriodicEvent>(program.programTriggers.at(0).triggerEvents.at(0).event).periodFrames == 60);
+
+    mapContent.triggers.at(0).text = "trigger \"Every\" {\n  events {\n    time.every(2\n  }\n}\n";
+    auto broken = triggerRowsReader.read(mapContent);
+    REQUIRE(std::holds_alternative<std::string>(broken));
+    CHECK(std::get<std::string>(broken).starts_with("trigger \"Every\" (triggers row 0): 3:"));
+
+    mapContent.triggers.at(0).text = "trigger \"Other\" {\n  events {\n  }\n  actions {\n  }\n}\n";
+    auto mismatched = triggerRowsReader.read(mapContent);
+    REQUIRE(std::holds_alternative<std::string>(mismatched));
+    CHECK(std::get<std::string>(mismatched) ==
+          "trigger \"Every\" (triggers row 0): its name, category or flags are not those of its text");
+
+    mapContent.triggers.clear();
+    mapContent.triggerVariables.at(0).type = "float";
+    auto badType = triggerRowsReader.read(mapContent);
+    REQUIRE(std::holds_alternative<std::string>(badType));
+    CHECK(std::get<std::string>(badType) == "variable \"Level\" (trigger_variables row 0): no type \"float\"");
+}
+
+TEST_CASE("EndTriggers VM: the bytecode is deterministic and its hash is the same on every platform",
+          "[end_triggers][vm]") {
+    const ProgramWriter programWriter;
+    const Program designProgram = compiled(designExample);
+    CHECK(programWriter.hash(designProgram) == programWriter.hash(compiled(designExample)));
+    CHECK(designProgram == compiled(designExample));
+
+    // Fixed values: a change of the compiler, the instruction set or the byte layout changes them
+    // (and must bump virtualMachineVersion); a platform that computes another value would desync.
+    CHECK(programWriter.hash(designProgram) == "1ae9c31841e530060c2d253bd24400d10eb54d54095e0c6e7dee6101d494ca9f");
+    const std::string arithmetic =
+        oneTrigger("variable integer A = -2147483648\nvariable integer B = 7\n"
+                   "variable integer R = 0\nvariable boolean S = false\n",
+                   "    set R = (A &+ B) &* 3 - B / 2 % 5\n    set S = R < B or not (A == B) and true\n"
+                   "    if S {\n      set R = -R\n    } else {\n      set R = clamp(R, 0, 9)\n    }\n",
+                   "    A != B\n");
+    CHECK(programWriter.hash(compiled(arithmetic)) ==
+          "d2273efbbeb20cb28149ad00ec3a0201edd9a99d09abace2e77a2759ebd04958");
+}
