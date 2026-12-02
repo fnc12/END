@@ -203,6 +203,13 @@ conventions" for how existing engine code moves towards them).
   type (an expression whose binary operator holds two expressions) cannot hold itself by value,
   so the recursive member is a `std::unique_ptr` (or a container), and only there. Not
   `unique_ptr` everywhere. This applies to new engine code too.
+- **References, not pointers, where null is not expected.** A parameter, return value or
+  field that must always refer to an object is a reference (`const Object& object`), not a
+  pointer. A pointer only where nothing else technically works (a nullable value, a C ABI, a
+  rebindable member, storage such as `std::unique_ptr`). Where a pointer has to exist, check
+  it for null once, right where it is first used, then make a reference and pass the
+  reference on to every function after that. Applies to engine code too (existing pointer
+  parameters get fixed when touched).
 - **Strings: classes, not pointers.** A function that looks at a string takes and returns
   `std::string_view`; one that owns or moves a dynamic string uses `std::string`. No
   `const char*` parameters or return values unless nothing else works (a C ABI), and no
