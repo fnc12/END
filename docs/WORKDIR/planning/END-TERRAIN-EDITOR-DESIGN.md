@@ -1,0 +1,583 @@
+# END Editor: new maps and terrain editing (design)
+
+Status: design, 02/12/2026. Nothing here is implemented yet. `Editor/README.md` ends step 6 with
+"Next: terrain editing" (`Editor/README.md:522`).
+
+**Goal (owner).** The END Editor creates a new map and edits its terrain, so the owner and the
+users can make the "Strait of Hormuz" map: a sea strait, coasts, islands (Kharg among them), oil
+derricks and named areas. Every tool works with the mouse **and** as text through the agent server,
+so a user can connect the editor to an AI of their own and describe the map
+(`AGENTS.md`, "The editor follows the engine"). WC3's World Editor is the reference for the UX: the
+terrain palette (raise, lower, plateau, smooth, ramp), texture painting with brush size and shape,
+water level, cliffs, the new-map dialog. The engine's data model and names are the law. EA's
+WorldBuilder (`GeneralsMD/Code/Tools/WorldBuilder`, unsupported) is reference only: it shows what
+EA's own tool did with the same data.
+
+Paths: `WHM` = `Core/GameEngineDevice/Source/W3DDevice/GameClient/WorldHeightMap.cpp`,
+`WHM.h` = its header in `Core/GameEngineDevice/Include/W3DDevice/GameClient/`,
+`MRWI.h` = `Core/GameEngine/Include/Common/MapReaderWriterInfo.h`,
+`WB/` = `GeneralsMD/Code/Tools/WorldBuilder/src/`.
+
+Contents:
+1. What a map's terrain is (the engine's data)
+2. What WorldBuilder offers, and what we mirror
+3. Feature set and phases
+4. The text/AI API: editing **and reading** the map
+5. Performance
+6. Showing AI edits in the editor (owner's wish, later phase)
+7. Open / future: AI playtesting (owner's idea)
+8. Open questions for the owner
+
+---
+
+## 1. What a map's terrain is
+
+### 1.1 The container
+
+A map is a DataChunk stream: the tag `CkMp`, a table of contents (name → id), then chunks with a
+10-byte header (id, version, size). A file without the tag is refused (`GeneralsMD/Code/GameEngine/Source/Common/System/DataChunk.cpp:436-439`,
+`WHM:516-519`). A chunk without a registered parser is skipped (`DataChunk.cpp:562-588`). Versions
+are only checked with `>=`, so there is no "maximum version" check anywhere.
+
+Every map the game loads, an EA `.map` or an `.endmap`, now goes through `TheEndMap`
+(`GameLogic.cpp:1489` in `GeneralsMD/Code/GameEngine/Source/GameLogic/System/`): an EA map is
+converted in memory, and the DataChunk readers get the `map_chunks` blob through
+`CachedFileInputStream` (`Core/GameEngine/Source/Common/System/CachedFileInputStream.cpp:31-69`).
+So a new map can be written as an `.endmap` (one SQLite file: `map_chunks`, `map_ini`, `map_strings`,
+`map_files` with `preview.tga`, triggers; `Core/Libraries/Source/EndMap/src/schema.h:19-56`) and
+every engine reader works on it unchanged. `END-TRIGGERS-DESIGN.md` 7 describes the format.
+
+What WorldBuilder writes, and every shipped Zero Hour map has (counted over the 116 maps of
+`MapsZH.big`): `HeightMapData` v4, `BlendTileData` v8, `WorldInfo` v1, `SidesList` v3,
+`ObjectsList` v3, `PolygonTriggers` v4, `GlobalLighting` v3, `WaypointsList` v1
+(`WB/WHeightMapEdit.cpp:570-799`, `WB/WorldBuilderDoc.cpp:280-313`).
+
+### 1.2 Two parses
+
+The game reads the same chunks twice: the logic parse (`W3DTerrainLogic.cpp:130` in
+`GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameLogic/`) registers `HeightMapData`,
+`WorldInfo`, `ObjectsList`, `PolygonTriggers`, `SidesList` (`WHM:499-507`); the render parse
+(`Core/GameEngineDevice/Source/W3DDevice/GameClient/W3DTerrainVisual.cpp:566`) registers
+`HeightMapData`, `BlendTileData`, `GlobalLighting` (`WHM:509-514`). `WaypointsList` is read by
+`TerrainLogic::loadMap` (`Core/GameEngine/Source/GameLogic/Map/TerrainLogic.cpp:1223`). The
+`MapPreview` chunk is never read by the game (`Core/GameEngine/Source/GameClient/MapUtil.cpp:1342-1396`
+is commented out); the preview is the `.tga` (or the `.endmap`'s `preview.tga` row).
+
+There is **no required-chunk check**. What a missing chunk does (from the code, not tried): no
+`BlendTileData` leaves `m_cliffInfoNdxes` null and the fix-up loop at `WHM:522-531` dereferences it;
+no `GlobalLighting` keeps the previous map's lighting in `TheGlobalData`; no `WorldInfo` leaves the
+dictionary empty (`WHM:429`). A new map therefore writes every chunk listed above.
+
+### 1.3 HeightMapData (v4)
+
+| Field | Meaning | Evidence |
+|---|---|---|
+| width, height | samples (vertices) per side, **border included** | `WHM:900-960` |
+| borderSize | samples of border on each side (outside the playable area, drawn darker) | v3+, `WHM:919-923` |
+| boundaries | list of playable rectangles (x, y cells from the border); the game uses boundary 0 (`m_activeBoundary=0`) | v4+, `WHM:929-940`; `W3DTerrainLogic.cpp:113-174` |
+| dataSize + bytes | one byte per sample, `0..255` (`K_MIN_HEIGHT`, `K_MAX_HEIGHT`, `WHM.h:50-51`) | `WHM:958` |
+
+- World units: `MAP_XY_FACTOR = 10` per cell, `MAP_HEIGHT_SCALE = MAP_XY_FACTOR/16 = 0.625` per
+  height step (`Core/GameEngine/Include/Common/MapObject.h:57-58`). Heights span 0..159.375 world
+  units; the playable area's corner is world (0, 0), sample (i, j) is at
+  ((i − border)·10, (j − border)·10) (the editor's `MapRow` comment, `Editor/core/src/storage.h:210-213`).
+- Size limits: each side ≤ `MAX_MAP_DIMENSION` 8192, width·height ≤ `MAX_MAP_AREA` 4096²
+  (`MRWI.h:60-61`), border ≤ (side − 1)/2; `isValidTotalMapSize` (`WHM:857-873`). The editor's reader
+  has the same checks (`Editor/core/src/map_file.cpp:16-34`).
+- Shipped maps: border 10..200 (70 most often); sizes from 160×160 to 710×710 samples
+  (MD_GLA05); multiplayer maps 270×340 (Tournament Desert) to 630×630 (Twilight Flame), most
+  around 390..490 per side (read from `MapsZH.big` for this document).
+- Not in the file: `m_seismicUpdateFlag`, `m_seismicZVelocities`, `m_cellFlipState` (computed,
+  `WHM:949-955`, `WHM:1121-1128`, `WHM:2360`).
+
+### 1.4 BlendTileData (v8): textures, blends, cliffs, passability
+
+Per cell (`width·height` entries, all `Short`; `WHM:1107-1160`):
+
+| Array | Meaning |
+|---|---|
+| `tileNdx` | the base texture: `tile << 2 \| (y & 1) << 1 \| (x & 1)`. A source tile (one 64×64 piece of a texture class image, upscaled to 256 by GeneralsX) covers 2×2 cells; the low bits pick the quarter. The tile of a class at a cell is `firstTile + (x/2) % w + w·((y/2) % w)` for a class of w×w tiles (`WB/WHeightMapEdit.cpp:978-1000`). |
+| `blendTileNdx` | 0 or an index into the blend tile table: a second texture laid over the cell with an alpha ramp |
+| `extraBlendTileNdx` | v6+: a third texture (3-way blends; used when GameData's `Use3WayTerrainBlends` is on, the default 1, `GlobalData.cpp:693`; `WHM:1133-1139`) |
+| `cliffInfoNdx` | v5+: 0 or an index into the cliff UV table (stretched texture coordinates on steep cells) |
+| cliff bits | v7+: **one bit per cell, "passable / impassable"**, rows of `(width+7)/8` bytes in v8 (`WHM:1143-1160`) |
+
+Then the tables:
+- `numBitmapTiles`, `numBlendedTiles`, `numCliffInfo`, the **texture classes** (firstTile, numTiles,
+  width, a legacy int, the Terrain.ini name), the **edge classes** (custom blend edge textures),
+  the **blend tiles** `TBlendTileInfo` (blendNdx, horiz, vert, rightDiagonal, leftDiagonal,
+  inverted bits `INVERTED_MASK 1` / `FLIPPED_MASK 2`, longDiagonal, customBlendEdgeClass, each
+  record ending with `FLAG_VAL 0x7ADA0000` or the parse throws; `TileData.h:34-46`, `WHM:1266-1270`),
+  the **cliff infos** `TCliffInfo` (tileIndex, u0..u3, v0..v3, flip, mutant; `WHM.h:75-83`).
+- Engine limits (`WHM.h:53-56`, `:85`): `NUM_SOURCE_TILES 1024`, `NUM_TEXTURE_CLASSES 256`,
+  `NUM_BLEND_TILES 16192`, `NUM_CLIFF_INFO 32384`. The classes must also fit the terrain atlas:
+  `updateTileTexturePositions` packs them on a grid of `TEXTURE_WIDTH/(TILE_PIXEL_EXTENT+TILE_OFFSET)`
+  slots per side (`WHM:1634-1690`); in this fork that is 8192/(256+8) = 31 (`TileData.h:47-66`).
+  Out-of-range per-cell indices are reset to 0 after reading (`WHM:520-533`).
+- Texture classes come from Terrain.ini `TerrainType` entries: `Texture`, `BlendEdges`, `Class`,
+  `RestrictConstruction` (`Core/GameEngine/Source/Common/TerrainTypes.cpp:42-52`).
+  **`RestrictConstruction` is gameplay**: the build check refuses a footprint over such a tile
+  (`GeneralsMD/Code/GameEngine/Source/Common/System/BuildAssistant.cpp:484-497`). So the texture
+  palette shows it (with "?" help).
+
+### 1.5 Passability is stored, and the engine's rule makes it from heights
+
+- The game's cliff test is the **stored bit**: `W3DTerrainLogic::isCliffCell` →
+  `BaseHeightMapRenderObjClass::isCliffCell` → `getCliffState` (`W3DTerrainLogic.cpp:340-344`,
+  `Core/GameEngineDevice/Source/W3DDevice/GameClient/BaseHeightMap.cpp:1276-1299`). The pathfinder
+  makes a cell `CELL_CLIFF` from it, `CELL_WATER` when a corner is under water, `CELL_OBSTACLE`
+  only from objects (`Core/GameEngine/Source/GameLogic/AI/AIPathfind.cpp:808-842`), then grows
+  cliffs by "pinched" cells (`AIPathfind.cpp:902-946`, `:700-770`). Physics, mines, building
+  placement and the command cursor use the same test (`PhysicsUpdate.cpp:1815`,
+  `GenerateMinefieldBehavior.cpp:198`, `PartitionManager.cpp:3813`, `CommandXlat.cpp:2331`).
+- The rule that makes the bit from heights: a cell is a cliff when max − min of its four corners,
+  in world units, is more than `PATHFIND_CLIFF_SLOPE_LIMIT_F = 9.8` (`WHM:61`, `WHM:2482-2500`):
+  a height step of 16 or more inside one cell. Maps before v7 get every bit from this rule
+  (`WHM:1158-1159`).
+- v7 added "painting passable/impassable" (`MRWI.h:41-42`): WorldBuilder can set a bit by hand, and
+  its `setHeight` recomputes the bits of the four cells around a changed sample, overwriting what
+  was painted there (`WB/WHeightMapEdit.cpp:1651-1658`).
+- The editor today reads the bits and throws them away (`Editor/core/src/map_file.cpp:83-87`);
+  saving copies the chunk bytes, so they survive unchanged.
+
+### 1.6 Water
+
+- A water area is a **polygon trigger** with `isWaterArea` (v2+), a river has `isRiver` and
+  `riverStart` (v3+), v4 adds the layer name (`Core/GameEngine/Source/GameLogic/Map/PolygonTrigger.cpp:135-238`).
+  Points are integers (world units). Its height is the z of point 0
+  (`TerrainLogic.cpp:2225-2248`); `getWaterHandle` takes the highest water polygon containing the
+  point (`TerrainLogic.cpp:2142-2175`); `isUnderwater` is terrain height < water z
+  (`TerrainLogic.cpp:2101-2136`). So **the coast is where the terrain rises above the water
+  polygon's height**, not the polygon's outline: a polygon may cover the whole sea and the land
+  inside it stays dry.
+- Polygons with fewer than 2 points are dropped (`PolygonTrigger.cpp:194-201`).
+- The look comes from Water.ini (`WaterSet`, `WaterTransparency`), which a map can override in its
+  `map.ini` (`Core/GameEngine/Source/Common/INI/INIWater.cpp:89-104`; `W3DWater.cpp:1166-1173`). The
+  editor already draws standing water with Water.ini's look (`Editor/core/src/map_scene.cpp:583-613`).
+- Grid (wave) water needs a `WaveGuide1` waypoint and a matching GameData entry
+  (`TerrainLogic.cpp:1098-1165`): not for the first phases.
+- The areas work running in parallel (polygon triggers in the editor) owns polygon editing; water
+  is the same object with the water flag and a height, so the water tools build on it (4.3).
+
+### 1.7 Objects, start positions, players
+
+- **Start positions** are waypoints named `Player_<n>_Start`, counted from 1 up to the first gap
+  (`MapUtil.cpp:283-319`). `m_numPlayers` is that count and `m_isMultiplayer = numPlayers >= 2`
+  (`MapUtil.cpp:677-678`): **a map with fewer than two is not in the skirmish or multiplayer
+  lists** (`MapUtil.cpp:839`, `:1002-1008`). The start buildings go to `Player_<n>_Start`, an
+  optional `Player_<n>_Rally` is their rally point (`GameLogic.cpp:616-628`). An
+  `InitialCameraPosition` waypoint is read too (`MapUtil.cpp:283-319`).
+- **Tech and supply positions** for the lobby preview are objects with `KINDOF_TECH_BUILDING` /
+  `KINDOF_SUPPLY_SOURCE_ON_PREVIEW` (`MapUtil.cpp:150-157`): placing an oil derrick is enough.
+- **SidesList.** `validateSides` adds the neutral player `""` and team `"team"` when missing and a
+  default team `team<Name>` for each player (`Core/GameEngine/Source/GameLogic/Map/SidesList.cpp:776-868`),
+  so the engine needs no more than the neutral side. But the **skirmish AI** needs a side whose
+  faction matches the AI's side: `Player::init` otherwise turns the AI into a non-skirmish player
+  ("won't really work", `GeneralsMD/Code/GameEngine/Source/Common/RTS/Player.cpp:797-824`), after
+  `prepareForMP_or_Skirmish` moved the map's sides to the skirmish sides and loaded
+  `SkirmishScripts.scb` (`SidesList.cpp:494-603`). Shipped multiplayer maps have exactly that set:
+  Tournament Island's SidesList is the neutral player, `PlyrCivilian` (FactionCivilian) and one
+  `Skirmish<Faction>` side per playable faction, the list WorldBuilder's "Add skirmish players"
+  button makes (`WB/playerlistdlg.cpp:871-890`).
+- **WorldInfo**: `weather` (→ `TheGlobalData->m_weather`, `WHM:750-759`), `mapName` (a string
+  label such as `MAP:BoraBora`, looked up in the map's strings for the map list and save names;
+  without it the file name is shown; `MapUtil.cpp:685-735`), `compression` (WorldBuilder only)
+  (`GeneralsMD/Code/GameEngine/Include/Common/WellKnownKeys.h:894-903`).
+- **GlobalLighting**: time of day, then per time of day terrain and object lights (v2/v3 add two
+  more of each), then an optional shadow color (`WHM:769-841`). The game's own defaults are
+  GameData.ini's `TerrainLighting*` / `TerrainObjectsLighting*` fields
+  (`GeneralsMD/Code/GameEngine/Source/Common/GlobalData.cpp:257-330`).
+
+### 1.8 Map list, preview, transfer
+
+- The user Maps folder is scanned for `*.map` **and** `*.endmap`, each in a folder of its own name
+  (`MapUtil.cpp:532-592`). The cache reuses an entry when the file size is unchanged
+  (`MapUtil.cpp:616-650`); `-testMap` drops a user map's entry first (`TestMap.cpp:116-161`).
+- Preview: 128×128 `<name>.tga` next to an EA map, the `preview.tga` row of an `.endmap`
+  (`MapUtil.cpp:1246-1338`). The editor already renders it like WorldBuilder
+  (`Editor/core/src/map_preview.h`).
+- Transfer: an `.endmap` is one file, limit **16 MB** (`Core/GameEngine/Source/GameNetwork/ConnectionManager.cpp:118-128`),
+  checked by the hardened reader and against the announced content digest
+  (`ConnectionManager.cpp:143-240`). The mask is `0x81`, no side files (`GameInfo.cpp:534-536`).
+
+### 1.9 The minimum valid new multiplayer map
+
+From the loaders above (to be confirmed by the phase 1 test, which starts it headless):
+
+| Part | Content |
+|---|---|
+| `HeightMapData` v4 | (W + 2B) × (H + 2B) samples, one boundary W × H, every sample the base height |
+| `BlendTileData` v8 | one texture class, every cell its tile by `getTileNdxForClass`; blend, extra and cliff indices 0; cliff bits from the heights (all clear on a flat map); counts: bitmap tiles = the class's tiles, blend tiles 1, cliff infos 1 (slot 0 is "none") |
+| `WorldInfo` v1 | `mapName` = a label of the map's strings, `weather` 0 |
+| `SidesList` v3 | neutral + team; `PlyrCivilian`; one `Skirmish<Faction>` per playable faction (PlayerTemplate.ini), each with its `team<Name>`; no scripts (the engine loads `SkirmishScripts.scb`) |
+| `ObjectsList` v3 | `Player_1_Start` .. `Player_N_Start` waypoints (N ≥ 2), each with a `waypointID` |
+| `PolygonTriggers` v4 | empty, or the water areas |
+| `GlobalLighting` v3 | the game's defaults (1.7) |
+| `WaypointsList` v1 | empty |
+| strings | the `mapName` label → the map's name |
+| `preview.tga` | 128×128, made by the editor |
+
+Saved as `Maps/<name>/<name>.endmap` in the user Maps folder (the editor never writes into the game
+folders).
+
+---
+
+## 2. What WorldBuilder offers, and what we mirror
+
+WorldBuilder's tools (`WB/../include/WorldBuilder.h:102-126`) all work the same way: on mouse
+down a copy of the height map, while dragging the copy is changed and the view refreshed, on mouse
+up one undoable swaps it in (`WB/CUndoable.cpp:101-130`). Brushes share a round or square
+falloff: full strength inside width/2, then linear to 0 over `feather` cells
+(`WB/Tool.cpp:71-139`).
+
+| WorldBuilder tool | What it does | Ours |
+|---|---|---|
+| BrushTool | pulls heights toward a target height (plateau); width, feather, height, round/square (`WB/BrushTool.cpp:168-195`, `WB/brushoptions.cpp:177-207`) | **Plateau** |
+| MoundTool / DigTool | raise / lower by `blend · amount` every 60 ms while held (`WB/MoundTool.cpp:162-186`) | **Raise / Lower** |
+| FeatherTool | smooths toward the average over a radius, with a rate (`WB/FeatherTool.cpp:165-227`) | **Smooth** |
+| RampTool | linear ramp between two points with a width (`WB/RampTool.cpp:139-172`) | **Ramp** |
+| MeshMoldTool | presses a `.w3d` mold into the terrain (`WB/MeshMoldTool.cpp:226-262`) | later, if asked |
+| TileTool / BigTileTool | paints a cell's / a square's texture (`WB/TileTool.cpp:149-205`) | **Paint** (round or square brush) |
+| FloodFillTool | fills a texture region; Shift replaces map-wide; also the cliff-texture mode (`WB/FloodFillTool.cpp:105-111`) | **Fill**, **Cliff texture** |
+| AutoEdgeOutTool | blends the edges of a texture region outward (`WB/WHeightMapEdit.cpp:1211-1442`) | automatic after Paint/Fill, and a tool |
+| BlendEdgeTool | blends one cell from a source cell (`WB/BlendEdgeTool.cpp:78-81`) | later (fine work) |
+| EyedropperTool | picks the texture under the cursor (Alt) | **Eyedropper** |
+| BorderTool | edits the playable boundaries (`WB/BorderTool.cpp:121-155`) | later (resize phase) |
+| WaterTool | draws a water polygon, or fills: traces where the water height crosses the terrain (`WB/WaterTool.cpp:197-488`) | **Water area**, **Water fill** |
+| "passable" mode of Tile/BigTile | sets cliff bits by hand (`WB/TerrainMaterial.cpp:514-555`) | **Passability** (open question 8.4) |
+| "Show Impassable Areas" | view of steep cells by a slope angle (`WB/wbview3d.cpp:2192-2194`) | a **passability overlay** from the stored bits (what the game uses) |
+| New / Resize dialogs | width, height, border, initial height; resize with 9 anchors (`WB/NewHeightMap.cpp:122-231`, `WB/WHeightMapEdit.cpp:1782-1911`) | **New map** now, **Resize** later |
+
+**Texture painting.** `setTileNdx` adds the class to the map when needed and clears the cell's
+blend, extra blend and cliff entries (`WB/WHeightMapEdit.cpp:817-833`); `allocateTiles` refuses when
+the tiles would pass `NUM_SOURCE_TILES` or the atlas has no room (`WB/WHeightMapEdit.cpp:887-926`).
+`blendSpecificTiles` picks the blend shape from where the source cell is (same row: horizontal,
+same column: vertical, else a diagonal; a long diagonal flips; `WB/WHeightMapEdit.cpp:1101-1200`) and
+`findOrCreateBlendTile` reuses an identical record (`:1066-1098`). 3-way blends go into the extra
+layer under rules about flips (`:1167-1195`). `autoBlendOut` flood-fills a region, absorbs foreign
+cells surrounded by it and blends every border cell by how many sides it shares (`:1211-1442`).
+`optimizeTiles` rebuilds the classes in order of first use and drops redundant blends
+(`:1666-1774`). **We mirror these rules**: the result must be what the engine draws (the editor's
+renderer already draws blends with the engine's per-corner weights, `Editor/core/src/map_scene.cpp:266-320`),
+and a map painted by us must look like one painted by EA's tool. The known bugs we do not copy:
+the stale `x`/`y` in `optimizeTiles`' cliff remap (`:1765-1768`), `removeCliffMapping` resetting
+the cliff count to 0 instead of 1 (`:2581`), the `[i]`/`[j]` slip at `:270`.
+
+**Cliff textures.** `doCliffAdjustment` stretches the UVs of steep cells along the slope so the
+texture does not smear, matching neighbours and handling tiling wrap (`WB/WHeightMapEdit.cpp:2242-2569`,
+`:2587-2757`, `:3118-3332`); its "steep" test (more than 7.5 units over a cell) differs from the
+passability rule. WorldBuilder runs it only as an explicit flood-fill mode. We mirror it as a tool
+(and maybe automatically, 8.5).
+
+**New document.** WorldBuilder's dialog has no texture field: the map is painted with the last
+texture class loaded from INI (`WB/WHeightMapEdit.cpp:150-155`); defaults height 16, 100×100, border
+30 (`WB/WorldBuilderDoc.cpp:1246-1266`). It clears the sides to the neutral player
+(`WB/WorldBuilderDoc.cpp:1288-1289`), adds a "Default Water" polygon over the whole map at GameData's
+`WaterPositionZ` (`WB/WorldBuilderDoc.cpp:1299-1315`), and **keeps the previous map's WorldInfo and
+lighting** (not reset). We choose the texture explicitly, and the lighting and WorldInfo from the
+game's defaults, not from whatever was open before.
+
+**Saving.** WorldBuilder writes the chunk versions of 1.1; it never checks start positions
+(nothing warns about a missing `Player_1_Start`). We check them (3.2).
+
+---
+
+## 3. Feature set and phases
+
+### 3.1 The core model
+
+The terrain becomes editable data in the core, next to `MapDocument`'s objects
+(`Editor/core/src/map_document.h:49-58`: today every chunk but ObjectsList and WaypointsList is
+copied byte for byte):
+
+- A `MapTerrain` value: width, height, border, boundaries, heights, the four cell arrays, the cliff
+  bits, texture classes, edge classes, blend tiles, cliff infos, plus every field read but not
+  modeled (the legacy int of a class) so that an unchanged terrain encodes to the same bytes.
+- `TerrainEncoder` writes `HeightMapData` v4 and `BlendTileData` v8 (cliff rows of `(width+7)/8`
+  bytes). `MapDocument::save` writes a terrain chunk **only when it changed**; otherwise the
+  original bytes, as today.
+- Terrain edits join the existing undo history (`MapDocument::begin/commit`, `Edit`): a terrain
+  change records the touched cells' before and after (5.3), so one undo goes back through object,
+  layer and terrain edits in order.
+- The rules are classes named after their job (`AGENTS.md` style): `HeightBrush`, `TexturePainter`
+  (getTileNdxForClass, blendSpecificTiles, autoBlendOut, optimizeTiles), `CliffRule`
+  (setCellCliffFlagFromHeights), `CliffTextureMapper` (doCliffAdjustment), `WaterTracer` (the fill
+  mode). Each gets its own core tests.
+- **Deterministic tools.** Brush falloff and height results are computed in integers (fixed point)
+  with a defined rounding, so the same command text gives the same map bytes on every platform.
+  That makes "an AI script builds the map" reproducible and lets CI compare digests.
+
+### 3.2 Phases
+
+Every phase ships its mouse tools, its agent commands, **its read side** (4.4) and its "?" help
+together; "a feature without its agent command is not done" (`AGENTS.md`).
+
+| Phase | Content | Verified by |
+|---|---|---|
+| **T0. Terrain model and writer** | `MapTerrain`, the encoder, the passability bits kept instead of dropped, terrain in the undo history; no tools yet | core tests: encode(parse(chunk)) == chunk for fixtures (`test_map_writer.h`); a new `end-editor-cli --reencode-terrain` over every map of the archives: **all 150 re-encode byte for byte**; `--roundtrip-maps` 150/150 unchanged |
+| **T1. New map** | `map.new` and the New Map sheet: name, playable width and height (cells), border, base height, texture class, number of start positions (2..8; placed on a ring, movable afterwards), saved as `.endmap` (1.9); start positions movable and countable (`map.start`); the map-level check: fewer than two start positions → a warning on save and Play ("not in the multiplayer list") | core tests: the new map parses with no warnings, has every chunk of 1.9, start waypoints 1..N; **the game**: `-testMap <new>.endmap -headless` prints `TEST_MAP ok mode=skirmish positions=N` with AI opponents that own objects; the same run on macOS, Linux and Windows prints **the same `TEST_MAP logic_crc` lines**; the map list shows it with " (N)"; `--ui-check` on both clients: the sheet, the map shown, Play |
+| **T2. Heights** | Raise, Lower, Plateau, Smooth, Ramp; round/square brush, width, feather, strength; the cliff bits follow the engine rule on every changed cell; objects keep their height above the ground (they follow); the shape commands for the AI (4.2) | core tests per tool (exact bytes for a fixture stroke, clamping at 0 and 255, cliff bits by the rule, one undo step per stroke, undo back to identical bytes); `--ui-check` on both clients: a stroke with real mouse events raises the ground under the cursor, undo; `--perf` with a brush drag (5); the T1 game check on a map with hills and a cliff wall: `TEST_MAP ok` and equal logic CRCs on the three platforms |
+| **T3. Textures** | the texture palette (Terrain.ini classes with their `Class`, `BlendEdges`, `RestrictConstruction` and "?" help), Paint, Fill, Eyedropper, automatic edge blending (autoBlendOut rules), 3-way blends, optimize on save; refusal with a note when the map would pass a limit (1.4) | core tests: WorldBuilder's blend rules on fixtures (each blend shape, long diagonal, 3-way, reuse of identical records), limits refused, optimize; the editor's own render compared with the engine's look by `--map-snapshot`; `--ui-check` both clients; a painted map started headless (the engine reads the tables: `TEST_MAP ok`) |
+| **T4. Water** | Water area (a water polygon trigger with a height), Water fill (trace where the water height meets the terrain, like WorldBuilder's fill mode), set the height of a water area; rivers later. Builds on the areas work's polygon editing | core tests: polygon written with the water flag and z on every point, the fill trace on a fixture basin; the game: a unit ordered into the sea does not path there (`CELL_WATER`), a ship does: a `TEST_MAP` line for the pathfinder's cell type at given points (new, small); `--ui-check` both clients |
+| **T5. Passability and cliff textures** | the passability overlay (the stored bits: what the game uses), the Passability brush (if 8.4 says so), Cliff texture (doCliffAdjustment) | core tests: bits written in v8 rows, the cliff UV rules on fixtures; the game: `TEST_MAP` cell types at points on both sides of a painted wall; equal CRCs on the three platforms |
+| **T6. Resize and boundaries** | Resize with anchor, border change, playable boundaries (BorderTool) | core tests: objects, polygons and waypoints shifted with the anchor; the game check |
+| **T7. Showing AI edits** (section 6, later) | the edit stream, agent session state, client animations | section 6 |
+| **Hormuz** (acceptance) | the owner's map, built once with the mouse and once by an AI through the agent server only | the map in the skirmish list, Play, the trigger set of `END-TRIGGERS-DESIGN.md` 13 running on its areas |
+
+Throughout: the **EA map round trip stays unchanged** (`--roundtrip-maps` 150/150 byte for byte;
+`--edit-maps` gains a terrain stroke and its undo, which must give back the original bytes), the
+core tests run on the three CI platforms, `Editor/README.md`'s Test coverage table gets a row per
+feature, and the cross-platform replay tests stay green (no engine change in T0–T4; T4/T5 add only
+`TEST_MAP` output).
+
+A test map for the game checks is **made at run time** by `end-editor-cli` from a command script
+(`map.new`, strokes, paint, water, start positions), never committed and never made of EA assets,
+like `scripts/qa/maps/run-map-scripting-tests-macos.sh` does for triggers.
+
+---
+
+## 4. The text/AI API
+
+The agent server (`Editor/README.md`, "Agent server"; `Editor/core/src/agent/`) already takes one
+command line per `POST /command` and answers reads from readers over the store. Terrain adds
+commands (parsed once into typed values in `commands.h`, refused before anything runs when
+malformed) and, with **equal weight (owner, 02/12/2026)**, reads: the AI must see what it made as
+data, the way a browser agent reads a page through its accessibility tree, and check that its edit
+changed what it intended. An image is the second channel.
+
+### 4.1 Units and shapes
+
+- Positions in world units, origin at the playable area's corner, as `map.place` takes them.
+  Heights in world units (0..159.375), rounded to the 0.625 steps; the answer says the value used.
+- A **shape** is one argument, parsed into `std::variant<Disc, Rectangle, Polygon, Path>`:
+  `disc:<x>,<y>,<radius>`, `rect:<x0>,<y0>,<x1>,<y1>`, `polygon:<x>,<y>;<x>,<y>;...`,
+  `path:<width>;<x>,<y>;<x>,<y>;...` (a band along a polyline: coasts, ramps, roads of ground).
+  `feather` (world units) softens the edge like WorldBuilder's brushes.
+- Names are the engine's: texture classes by their Terrain.ini name, water areas and areas by their
+  polygon trigger name, start positions by n (`Player_<n>_Start`).
+
+### 4.2 Editing commands
+
+Mouse tools (the client sends the tool and its settings; strokes are the existing
+`map.press` / `map.drag` / `map.release` with ground points, the gesture rules stay in the core,
+`Editor/core/src/map_editor.h:14-24`; one stroke = one undo step):
+
+| Command | Meaning |
+|---|---|
+| `terrain.tool\t<raise\|lower\|plateau\|smooth\|ramp\|paint\|fill\|eyedropper\|blend\|cliff_texture\|passability\|water>` | the active tool (`object`, `waypoint`, `road`, `bridge` stay) |
+| `terrain.brush\t<round\|square>\t<width>\t<feather>` | brush shape and size (world units) |
+| `terrain.strength\t<value>` / `terrain.target\t<height>` | raise/lower amount per step; plateau height |
+| `terrain.texture\t<class>` | the texture Paint and Fill use |
+
+Shape commands (what an AI uses; each is one undo step, each answers with its effect, 4.4):
+
+| Command | Meaning (WorldBuilder / engine counterpart) |
+|---|---|
+| `map.new\t<name>\t<width>\t<height>\t<border>\t<base height>\t<texture>\t<start positions>` | a new map (1.9) |
+| `terrain.height\t<shape>\t<set\|raise\|lower\|at_least\|at_most>\t<value>\t<feather>` | plateau / mound / dig; `at_least` raises an island without cutting existing hills, `at_most` digs a sea bed without filling valleys |
+| `terrain.smooth\t<shape>\t<strength>` | FeatherTool |
+| `terrain.ramp\t<x0>,<y0>[,<z0>]\t<x1>,<y1>[,<z1>]\t<width>` | RampTool (ends at the ground when no z) |
+| `terrain.heights\t<x0>,<y0>\t<spacing>\t<columns>\t<rows>\t<values>` | a grid of heights (comma separated, row by row from the south), interpolated onto the samples: an AI draws a coarse relief in one call |
+| `terrain.paint\t<shape>\t<class>[\t<blend auto\|none>]` | TileTool/BigTileTool + autoBlendOut on the edge |
+| `terrain.fill\t<x>,<y>\t<class>[\t<replace>]` | FloodFillTool |
+| `terrain.cliff_texture\t<x>,<y>` | the cliff-texture mode |
+| `terrain.passability\t<shape>\t<auto\|passable\|impassable>` | `auto` = the engine's rule from heights; the others only if 8.4 allows painting |
+| `water.area\t<name>\t<height>\t<polygon>` | a water polygon trigger (creates or replaces it) |
+| `water.fill\t<name>\t<x>,<y>\t<height>` | WaterTool's fill: the outline traced where the water meets the terrain |
+| `water.height\t<name>\t<height>` | every point's z |
+| `map.start\t<n>\t<x>,<y>` / `map.starts\t<count>` | place or move `Player_<n>_Start`; set how many exist |
+| `map.resize\t...`, `map.boundary\t...` | phase T6 |
+
+Areas (named polygon triggers such as "Strait" and "Kharg") come from the areas work; objects
+(derricks) from `map.place`; triggers from `triggers.*`.
+
+**Batches.** `POST /commands` takes several command lines; all are parsed first (one malformed line
+refuses the whole batch with its line number), then run as **one undo step**, and the answer has
+each line's effect. An AI then builds "the strait" as one step the user can undo.
+
+Example, an AI building the start of the strait (heights in world units; `BeachSand` and `IslandSand` stand for Terrain.ini class names):
+
+```bash
+A=http://127.0.0.1:47800
+curl -s -X POST $A/command --data-binary $'map.new\tHormuz\t480\t400\t60\t12.5\tBeachSand\t2'
+curl -s -X POST $A/commands --data-binary $'terrain.height\tpath:900;0,2200;1600,1900;3200,2100;4800,1700\tat_most\t0\t300
+terrain.height\tdisc:2900,1500,250\tat_least\t15\t120
+water.area\tSea\t6.25\tpolygon:0,0;4800,0;4800,4000;0,4000
+terrain.paint\tdisc:2900,1500,280\tIslandSand'
+curl -s "$A/map/snapshot?grid=40&layers=heights,water,passability"
+```
+
+### 4.3 Typed at the boundary
+
+Each command is a struct in `commands.h` (`NewMap`, `TerrainHeight { Shape shape; HeightMode heightMode;
+float value; float feather; }`, ...), `Shape` and `HeightMode` are a `std::variant` and an
+`enum class`; the parser checks numbers, ranges (height 0..159.375, width/height/border by the
+engine's limits, start positions 2..8) and point lists once. What depends on the map (a texture
+class Terrain.ini has, a water area's name, a limit the map would pass) is checked when it runs and
+answered with 409 and a note, as today. Requests (`GET`) are typed the same way in
+`agent/request_parser.h`.
+
+### 4.4 Reading the map (owner, 02/12/2026)
+
+**(owner)** The AI reads the map as structure first; a picture is secondary. The model sees the
+real data and verifies that an edit did what it meant.
+
+Built on the existing `GET /state` and the readers (`Editor/core/src/agent/readers/`: a
+`TerrainReader` beside `MapReader`, injected by reference, fakes in the router tests):
+
+| Request | Answer |
+|---|---|
+| `GET /map/snapshot?grid=<cells>&layers=<list>[&region=x0,y0,x1,y1][&format=json\|text]` | **the map as structure**: `info` (name, size, border, playable rectangle, height range, the map's `revision`), and per layer: `heights` (a grid of `cells` × `cells` world units per entry: min, mean, max), `textures` (dominant texture class per grid cell + a legend: name, cell count, `RestrictConstruction`), `passability` (rows of characters: `.` clear, `#` cliff, `~` water, with the counts), `water` (areas: name, height, points, cells under water), `areas` (polygon triggers: name, layer, points), `objects` (counts by template and kind, and each object with id, template, position, owner; `?template=` filters), `starts` (n, position), `players`. `region` reads a part at full resolution (one entry per cell). `format=text` gives one character per grid cell (height band digit, `~`, `#`, `1`..`8` for start positions, `$` for supply/tech positions) with a legend: a compact view a language model reads well. |
+| `GET /map/terrain/at?x=..&y=..` | one point: ground height, texture, blend, cliff bit, under which water area, which areas contain it, the nearest objects |
+| `GET /map/changes?since=<revision>` | **the diff**: every step since that revision (also undo and redo), each with its source (user or agent), its command line, the cell rectangle it touched, cells changed, height change (min, max, mean), texture cells before → after by class, cliff bits set/cleared, water and areas added/changed/removed, objects placed/moved/removed (ids) |
+| `GET /map/snapshot?...&since=<revision>` | only the grid entries that differ from that revision |
+| every command's answer | `revision` before and after and its own `changes` (the same shape), so "since the last command" needs no second request |
+| `GET /terrain/textures` | Terrain.ini's texture classes: name, `Class`, `BlendEdges`, `RestrictConstruction`, the "?" help, its average color, whether the map uses it |
+| `GET /map/image.png?size=<px>&layers=<list>[&region=...]` | **the second channel**: a top-down picture made by the core on the CPU (the preview's coloring, `Editor/core/src/map_preview.cpp`, at any size, with overlays: water, cliff hatching, area outlines and names, start labels, objects as dots). Works headless (`--serve`). |
+
+The diff comes from the undo history: every `Edit` already knows what it changed before and after;
+a journal keeps per step the summary above (not the data), keyed by the document's `revision`
+(`map_document.h:92-95`), so `since` is cheap. After an undo past a revision the answer says so.
+
+**What exists today for images.** `--map-snapshot` renders a map **file** from disk with the
+client's GPU renderer (default view, `--top`, `--look`), on macOS and Windows; it does not see the
+running editor's unsaved edits. `--snapshot` and `--gif` are for models. The core writes only the
+128×128 preview at save. The agent server has no image endpoint. So: the CPU top-down image above
+first; a 3D view of the live editor (the client renders on request, through a request row in the
+store) only if the AI needs perspective (8.11).
+
+---
+
+## 5. Performance
+
+Targets: a brush stroke updates the picture at the client's frame rate on the biggest shipped maps
+(710×710 samples, MD_GLA05; the "2016-era map size" of the request is read as the sizes the game
+ships) and on a typical 4–6 player map (490×490), in both clients; undo of a full-map operation is
+instant.
+
+**Today's layout.** The core writes terrain as 32×32-cell chunks, one store row each, "so an edit
+can replace only the chunks it touches" (`Editor/core/src/map_scene.h:29-37`); each cell has its own
+four 56-byte vertices (`map_scene.h:17-27`): 224 bytes per cell plus 24 bytes of indices. That is
+about 113 MB of vertices for 710×710 (54 MB for 490×490), and 229 KB + 24 KB per chunk. Both
+clients replace the whole terrain when the scene changes (`Editor/macos/MapView.swift:747`,
+`:803-832`; `Editor/windows/EndEditor/Render/MapRenderer.cs:207-211`, `:308-328`). The whole height
+map is a blob in the `map` row (`storage.h:230`), which the clients use for picking.
+
+**Changes.**
+1. **Dirty chunks only.** An edit marks the cells it changed; normals need one cell around, so the
+   dirty rectangle grows by one; only those chunks are rebuilt (`buildChunks` per chunk,
+   `map_scene.cpp:168`) and their rows replaced, each with a `revision`. The map row gets a
+   `terrain_revision`; a client reads only rows newer than the last it has and re-uploads only
+   those buffers. A brush of width 20 cells touches at most 4 chunks: about 1 MB per update.
+2. **Heights per chunk.** The heights blob moves into the chunk rows (33×33 samples each) so a
+   stroke does not rewrite 0.5 MB per update; picking reads them per chunk.
+3. **Strokes coalesce.** Drag samples arriving within one update are applied together; the store is
+   written once per update (the existing slice rule, about 40 ms and 4 MB, `Editor/README.md`
+   "Layout"). While a stroke is active the client reads the store at its frame rate instead of the
+   10-per-second limit of idle reads.
+4. **Texture changes** rebuild only the atlas when a class is added; painting with classes the map
+   has only rebuilds chunks.
+5. **Optional later:** shared vertices with per-cell attributes in a texture would cut the vertex
+   data by about four; only if the measurements ask for it.
+
+**Undo memory.** A step keeps, per touched 32×32 block, a copy of the block's state before its first
+change in that step (copy on first touch): heights 1 byte per sample, the four cell arrays 8 bytes
+per cell, cliff bits 1 bit; the after state is the current data or the next step's before. A stroke
+over 4 blocks costs about 40 KB; a full-map operation on 710×710 about 4.5 MB. The history is capped
+by bytes (oldest steps dropped), the cap set from measurements; table changes (classes, blend
+tiles) are small and stored whole.
+
+**Measured by** `--perf` with new scenarios on both clients (the gui-sandbox VM and the Windows VM,
+as in step 4 and step 8): a 3-second brush drag on MD_GLA05 and on Tournament Island: frame
+intervals, missed vsyncs, the longest core update, store bytes written per update, main-thread
+time; the UI check fails above a threshold set from the first measurements (as the loading checks
+do).
+
+---
+
+## 6. Showing AI edits in the editor (owner's wish, 02/12/2026; later phase)
+
+**(owner)** When the AI edits, the editor shows it with an effect: for example a "cinematic mode"
+like WC3's black bars at the top and bottom (the user's controls are taken away, they just watch).
+Edits are clearly visible and nicely animated: the terrain rising, a texture spreading, an area
+drawing itself, objects appearing. The camera can move to where the change happens. It is a
+selling point: "watch the AI edit your map". **Not required for the first terrain phases** (T7).
+
+What the core exposes (clients decide nothing, they animate what the store says):
+- **Agent session state** in the store: active or not, since when, the last request, whether a
+  batch is running. The agent server knows it already (a request in flight, `pending_jobs`).
+- **An edit stream**: a table of steps (the same journal as `GET /map/changes`) with the source
+  (agent or user), the kind, the world rectangle, and what an animation needs: for terrain the
+  before heights of the touched chunks (the after state is the current data), for textures the
+  cells and the stroke's start point (to spread from), for areas and water the points in order, for
+  objects the ids. Rows are kept for a short window and dropped after.
+- **Pacing**: an option for the agent server to answer a command only after the client reports its
+  animation done (a store row the client writes back through a command), so an AI's edits are
+  watchable instead of landing all at once.
+
+Open UX questions for the owner:
+- Can the user interrupt (Esc takes control back) and does that pause the AI or only the camera?
+- Does the AI wait for each animation (watchable, slower) or does the editor play them behind (fast
+  AI, a queue to watch)? A speed control?
+- Camera: fly to every change, or only when the change is off screen?
+- Undo while watching: one step per AI request, per batch, or per session?
+- Recording: should the editor record the session as a video or GIF to share?
+
+---
+
+## 7. Open / future: AI playtesting (owner's idea, 02/12/2026)
+
+**(owner)** Before the first public launch, the AI tests the map, headless and visually in the
+game. Fast reactions may need a small fast local model, "like the amygdala", that hands off to a
+big model when thinking is needed; how is not known yet. Recorded as the owner's idea only; the
+model part is not designed here.
+
+What exists: `-testMap` with `-headless` runs a map for a number of logic frames and prints
+`TEST_MAP` lines: start, players and money, deposit amounts, map objects, the END map identity,
+`logic_crc`, save/load (`Core/GameEngine/Source/Common/TestMap.cpp:113-566`). That is a fixed
+script, not an interactive game.
+
+What the game would need (questions, not decisions):
+- A structured read of the game state (players, money, units with positions and orders, the
+  visible map), the game's counterpart of the editor's `GET /map/snapshot`.
+- Commands that act like a player (orders through the same message stream a player's input and a
+  replay use, so logic and CRCs stay the engine's), the counterpart of `POST /command`.
+- Local only and off unless asked, like the editor's agent server; it must not change the
+  simulation or its CRC.
+- Headless (fast, many games) and visual (screenshots of the real game) modes.
+- Open: does the playtest talk to the game directly, or through the editor (Play already starts
+  the game and reads its log)? What should a playtest report: errors, balance numbers, "the AI got
+  stuck at the strait"?
+
+---
+
+## 8. Open questions for the owner
+
+Only decisions the code cannot make:
+
+1. **Format of new maps.** Save new maps only as `.endmap` (one file; Play already writes one), or
+   also offer EA's `.map`?
+2. **Defaults of a new map.** Lighting and WorldInfo from the game's defaults (GameData.ini), or a
+   "new from a shipped map" option that copies a map's lighting and time of day? Should a new map
+   get WorldBuilder's "Default Water" area over the whole map at GameData's `WaterPositionZ`, or no
+   water until the author adds it?
+3. **Skirmish sides.** A new multiplayer map gets `PlyrCivilian` and one `Skirmish<Faction>` side per
+   playable faction from PlayerTemplate.ini (what the skirmish AI needs, 1.7). Automatic, or a
+   choice in the New Map sheet? (This also decides what happens when END has factions of its own.)
+4. **Painted passability.** The engine reads stored bits, so painting "impassable" on flat ground (or
+   "passable" on a steep slope) works in the game. Offer the Passability brush? And should a height
+   edit recompute painted cells, as WorldBuilder does, or keep them?
+5. **Cliff textures.** Stretch the texture of steep cells automatically after each height edit, or
+   only with the explicit tool, as WorldBuilder?
+6. **Height import.** Import heights from a grayscale image (for example a real elevation map of the
+   strait)? If real-world data is used, its license must allow it in a map.
+7. **Largest new map.** The engine takes up to 8192 per side and 4096² samples, but an `.endmap` is
+   transferred only up to 16 MB, and terrain alone is about 9 bytes per cell. Which sizes should
+   the New Map sheet offer?
+8. **Custom blend edges** (the `BlendEdges` textures): mirror them in T3 or later? The editor's
+   renderer does not draw them yet (`map_scene.cpp:316`).
+9. **Rivers** (`isRiver`, flowing water): needed for Hormuz, or later?
+10. **Undo granularity for the AI**: one step per command, per batch (proposed), or per session?
+11. **Image channel**: is the core's top-down image enough for the AI, or should the client's 3D
+    view of the live editor be requested too?
+12. The UX questions of section 6 and the playtesting questions of section 7.
