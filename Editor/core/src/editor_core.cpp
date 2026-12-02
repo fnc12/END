@@ -219,6 +219,18 @@ namespace end_editor {
         return this->setPlaySetting(command);
     }
 
+    std::string EditorCore::accept(commands::ReadPlayLog&& command) {
+        if (!this->hasMap()) {
+            return this->refuse("error:no_map", "Open a map first: the errors are of its triggers");
+        }
+        std::error_code errorCode;
+        if (!std::filesystem::is_regular_file(std::filesystem::path(command.path), errorCode)) {
+            return this->refuse("error:no_such_file", "No such file: " + command.path);
+        }
+        this->queueBeforeModelLoading(std::move(command));
+        return "";
+    }
+
     std::string EditorCore::accept(commands::Edit&& command) {
         if (commands::needsMap(command) && !this->hasMap()) {
             return this->refuse("error:no_map", "No map is open");
@@ -302,6 +314,7 @@ namespace end_editor {
         // dropped without using up the update.
         using commands::OpenGame, commands::OpenModel, commands::PlayAnimation, commands::OpenMap;
         this->pollPlay();
+        this->readPlayLog(false);
         while (!this->jobs.empty()) {
             auto job = std::move(this->jobs.front());
             this->jobs.pop_front();
@@ -369,6 +382,10 @@ namespace end_editor {
                                                    },
                                                    [this](const commands::PlayMap&) {
                                                        this->runPlayMap();
+                                                       return true;
+                                                   },
+                                                   [this](const commands::ReadPlayLog& readPlayLog) {
+                                                       this->runReadPlayLog(readPlayLog);
                                                        return true;
                                                    },
                                                    [this](const ListMaps&) {
@@ -672,6 +689,9 @@ namespace end_editor {
         TriggerPublisher(*this->storage, etg::builtInFunctionTable()).clear();
         this->triggers.clear();
         this->triggerErrorCount = 0;
+        // The last test play's errors were of the map before.
+        this->playLogReader.stop();
+        this->playTriggerErrors.clear();
         this->mapModels.clear();
         this->nextMapModel = 0;
         this->mapTextures.clear();
@@ -1606,6 +1626,8 @@ namespace end_editor {
             request.environment.emplace_back("GENERALSX_USER_DATA_DIR",
                                              std::filesystem::path(this->userMapsFolder).parent_path().string());
             request.logPath = (std::filesystem::path(this->path).parent_path() / "play.log").string();
+            // A new test play: the errors of the last one are gone, its play.log is followed.
+            this->followPlayLog(request.logPath);
             const auto launched = launchProcess(request);
             std::string command = request.program;
             for (const auto& argument: request.arguments) {
@@ -1637,6 +1659,7 @@ namespace end_editor {
         }
         this->storage->transaction([&] {
             this->writePlay();
+            this->publishTriggers();
             this->editor.setNote(message, message.rfind("error", 0) == 0 ? "error" : "info");
             this->publishEditor();
             return true;

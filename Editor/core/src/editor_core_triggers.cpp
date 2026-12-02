@@ -177,7 +177,8 @@ namespace end_editor {
         this->triggerErrorCount = triggerPublisher.publish(this->triggers,
                                                            this->checkTriggers(),
                                                            this->predefinedVariableKeys(),
-                                                           this->triggerPresets());
+                                                           this->triggerPresets(),
+                                                           this->playTriggerErrors);
         using namespace sqlite_orm;
         this->storage->update_all(
             set(c(&MapRow::triggerRevision) = ++this->revision, c(&MapRow::triggerErrors) = this->triggerErrorCount),

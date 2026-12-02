@@ -226,19 +226,26 @@ TEST_CASE("Agent JSON: the scripts tree and one script") {
 TEST_CASE("Agent JSON: the END triggers and the function table") {
     TriggerOverview triggerOverview;
     triggerOverview.triggerCategories = {TriggerCategory{"Oil", 1, true}};
-    triggerOverview.triggerSummaries = {TriggerSummary{"Oil income", "Oil", true, true, "", 1, 0, 2, 1, true}};
+    triggerOverview.triggerSummaries = {TriggerSummary{"Oil income", "Oil", true, true, "", 1, 0, 2, 1, true, true}};
     triggerOverview.triggerVariables = {TriggerVariable{"Tension", "integer", "0", "", true}};
     triggerOverview.predefinedVariables = {
         PredefinedVariable{"DepositAmount[unit_type(\"Oil\")]", "Oil", "1000", "", "", false}};
     triggerOverview.triggerSetErrors = {TriggerSetError{"Oil income", "actions/1", 5, 20, "not an integer"}};
+    // The last test play's runtime errors: one of a trigger, one of a start value (no trigger).
+    triggerOverview.triggerRunErrors = {
+        TriggerRunError{"Oil income", "Oil income", "actions/0", 4, 9, 22, 300, "overflow", "Trigger failed"},
+        TriggerRunError{"", "Tension", "variables/0", 1, 26, 10, 0, "overflow", "The start values failed"}};
     CHECK(shapeOf(triggerOverview) ==
           R"({"categories":[{"name":"Oil","triggers":1,"purple":true}],"triggers":[{"name":"Oil income",)"
           R"("category":"Oil","enabled":true,"initially_on":true,"comment":"","events":1,"conditions":0,)"
-          R"("actions":2,"errors":1,"purple":true}],"variables":[{"name":"Tension","type":"integer",)"
+          R"("actions":2,"errors":1,"purple":true,"failed":true}],"variables":[{"name":"Tension","type":"integer",)"
           R"("initial_value":"0","error":"","purple":true}],"predefined":[{"reference":)"
           R"("DepositAmount[unit_type(\"Oil\")]","label":"Oil","default_value":"1000","initial_value":"",)"
           R"("error":"","purple":false}],"errors":[{"subject":"Oil income","line_path":"actions/1","line":5,)"
-          R"("column":20,"message":"not an integer"}]})");
+          R"("column":20,"message":"not an integer"}],"run_errors":[{"trigger":"Oil income","subject":"Oil income",)"
+          R"("line_path":"actions/0","line":4,"column":9,"length":22,"frame":300,"kind":"overflow",)"
+          R"("message":"Trigger failed"},{"trigger":"","subject":"Tension","line_path":"variables/0","line":1,)"
+          R"("column":26,"length":10,"frame":0,"kind":"overflow","message":"The start values failed"}]})");
 
     // A part: plain text, or a piece of the argument at its path.
     CHECK(shapeOf(TriggerPart{"Every ", "", "", "", ""}) == R"({"text":"Every "})");
@@ -257,14 +264,21 @@ TEST_CASE("Agent JSON: the END triggers and the function table") {
                                               "time.every(5)",
                                               "Every 5 seconds of game time",
                                               "",
+                                              "integer overflow",
                                               {TriggerPart{"Every ", "", "", "", ""}}}};
     triggerDetail.triggerLineErrors = {TriggerLineError{"events/0", 2, 3, 4, "bad"}};
+    triggerDetail.failed = true;
+    triggerDetail.triggerRunErrors = {
+        TriggerRunError{"Oil income", "Oil income", "events/0", 2, 3, 4, 90, "out_of_range", "out"}};
     CHECK(shapeOf(triggerDetail) ==
           R"({"name":"Oil income","category":"Oil","enabled":true,"initially_on":true,"comment":"",)"
           R"("text":"trigger \"Oil income\" {\n}\n","errors":0,"lines":[{"kind":"event","section":"events",)"
           R"j("path":"events/0","depth":1,"enabled":true,"text":"time.every(5)",)j"
-          R"("phrase":"Every 5 seconds of game time","error":"","parts":[{"text":"Every "}]}],)"
-          R"("error_list":[{"line_path":"events/0","line":2,"column":3,"length":4,"message":"bad"}]})");
+          R"("phrase":"Every 5 seconds of game time","error":"","run_error":"integer overflow",)"
+          R"("parts":[{"text":"Every "}]}],)"
+          R"("error_list":[{"line_path":"events/0","line":2,"column":3,"length":4,"message":"bad"}],"failed":true,)"
+          R"("run_errors":[{"trigger":"Oil income","subject":"Oil income","line_path":"events/0","line":2,)"
+          R"("column":3,"length":4,"frame":90,"kind":"out_of_range","message":"out"}]})");
 
     CHECK(
         shapeOf(TriggerFunction{"time.every",

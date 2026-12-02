@@ -221,7 +221,7 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
     // The trigger overview's lists are the answer's own fields.
     CHECK(routerFixture.reply(GetTriggers{}).body ==
           R"({"ok":true,"categories":[{"name":"Oil","triggers":1,"purple":true}],"triggers":[],"variables":[],)"
-          R"("predefined":[],"errors":[]})");
+          R"("predefined":[],"errors":[],"run_errors":[]})");
     CHECK(routerFixture.reply(GetTriggerSet{}).body == R"({"ok":true,"text":"etg 1\n"})");
     CHECK(bodyOf(routerFixture.reply(GetTriggerFunctions{"time"})).at("functions").at(0).at("id") == "time");
 }

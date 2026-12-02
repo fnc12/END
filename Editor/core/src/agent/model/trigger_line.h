@@ -7,7 +7,8 @@
 
 namespace end_editor::agent {
 
-    // A row of a trigger's right side (a section header or a line) with its phrase's parts.
+    // A row of a trigger's right side (a section header or a line) with its phrase's parts; `error`
+    // the checker's message on it, `runError` the last test play's runtime error there.
     struct TriggerLine {
         std::string kind;
         std::string section;
@@ -17,6 +18,7 @@ namespace end_editor::agent {
         std::string text;
         std::string phrase;
         std::string error;
+        std::string runError;
         std::vector<TriggerPart> triggerParts;
 
         bool operator==(const TriggerLine&) const = default;

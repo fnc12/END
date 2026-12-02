@@ -7,6 +7,7 @@
 // bytecode hashes every platform must compute (fixed values: the unit tests run on Linux, macOS and
 // Windows).
 #include "end_triggers_fixtures.h"
+#include "play/trigger_error_line_parser.h"
 
 #include "end_triggers/checker.h"
 #include "end_triggers/compiler.h"
@@ -729,6 +730,19 @@ TEST_CASE("EndTriggers VM: the error report and its machine-readable line", "[en
     CHECK(runtimeErrorPrinter.logLine(game.program, *error) ==
           "TRIGGER_ERROR frame=5 trigger=\"T\" path=actions/0 line=11 column=13 length=17 kind=overflow "
           "message=\"Trigger \\\"T\\\" failed: integer overflow in actions/0 (Tension * 1000000: 3000 * 1000000)\"");
+    // What the editor reads back from it (play.log of a test play).
+    const end_editor::TriggerErrorLineParser triggerErrorLineParser;
+    const auto triggerErrorLineResult = triggerErrorLineParser.parse(runtimeErrorPrinter.logLine(game.program, *error));
+    REQUIRE(std::holds_alternative<end_editor::PlayTriggerError>(triggerErrorLineResult));
+    const auto& playTriggerError = std::get<end_editor::PlayTriggerError>(triggerErrorLineResult);
+    CHECK(playTriggerError.frame == error->frame);
+    CHECK(playTriggerError.triggerName == "T");
+    CHECK(playTriggerError.linePath == "actions/0");
+    CHECK(playTriggerError.line == 11);
+    CHECK(playTriggerError.column == 13);
+    CHECK(playTriggerError.length == 17);
+    CHECK(playTriggerError.runtimeErrorKind == RuntimeErrorKind::overflow);
+    CHECK(playTriggerError.message == runtimeErrorPrinter.describe(game.program, *error));
 }
 
 TEST_CASE("EndTriggers VM: the trigger rows of a map file", "[end_triggers][vm]") {

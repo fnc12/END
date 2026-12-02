@@ -11,7 +11,8 @@ namespace end_editor {
     // where a line dropped on this row goes (after it; a header's: the start of its list);
     // `add_path` a header's end of its list (a new line), "" for lines. `enabled` false: a line
     // turned off (a comment that reads as a line of its section). `error`: the checker's first
-    // message on the line.
+    // message on the line. `run_error`: the message of the last test play's runtime error at this
+    // line's path (map_trigger_run_errors), "" none.
     struct MapTriggerLineRow {
         std::int64_t id = 0;
         std::int64_t triggerId = 0;
@@ -26,5 +27,6 @@ namespace end_editor {
         std::string text;
         std::string phrase;
         std::string error;
+        std::string runError;
     };
 }

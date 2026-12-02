@@ -99,6 +99,10 @@
  *   text (tabs too); tables map_trigger_categories, map_triggers, map_trigger_lines,
  *   map_trigger_parts, map_trigger_errors, map_trigger_variables, map_predefined_variables,
  *   map_trigger_presets, map_trigger_apply, trigger_functions; map.trigger_revision grows when they change
+ *   The last test play's END trigger runtime errors (END-TRIGGERS-DESIGN.md 10.4): map.play follows
+ *   the game's play.log and reads its TRIGGER_ERROR lines; "play.read_log\t<path>" reads those of any
+ *   game output file instead (error:no_such_file); tables map_trigger_run_errors,
+ *   map_triggers.failed, map_trigger_lines.run_error; a new play, play.read_log or map clears them
  *   The agent server (README "Agent server"): "agent.start[\t<port>]" (127.0.0.1, 47800 by default, 0 a
  *   free port), "agent.stop"; error:agent_listen when the port cannot be had, error:agent_command
  *   when the agent itself sends one of them

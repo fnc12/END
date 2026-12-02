@@ -1,7 +1,9 @@
 // The END triggers in the editor (END-TRIGGERS-DESIGN.md 12, phase 3): every triggers.* command
 // through the C ABI as a client sends it, read back from the store like a client; refusals; one undo
 // step per edit; saved, undone and saved again byte for byte; purple of the predefined initial values;
-// the trigger tables of the .endmap; the agent server's requests. The game data is made up here.
+// the trigger tables of the .endmap; the agent server's requests; the last test play's runtime
+// errors read from its play.log. The game data is made up here.
+#include "agent/readers/store_trigger_reader.h"
 #include "agent/request_parser.h"
 #include "commands.h"
 #include "end_editor/editor_core_c.h"
@@ -14,8 +16,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <iterator>
+#include <thread>
 
 using namespace end_editor;
 using namespace end_editor_tests;
@@ -489,6 +494,149 @@ TEST_CASE("Triggers: purple predefined initial values, on and off") {
     CHECK(flow.map().triggerErrors == 1);
     flow.send("triggers.initial.clear\tDepositAmount[unit_type(\"NoSuchType\")]");
     CHECK(flow.map().triggerErrors == 0);
+}
+
+TEST_CASE("Triggers: the last test play's runtime errors from its play.log, on the triggers and lines") {
+    TriggerFlow flow("end-editor-triggers-play-errors");
+    for (const auto& step: buildSteps) {
+        flow.send(step);
+    }
+    const std::string oilName = "Нефть «доход»";
+    flow.send("triggers.add\tOil\t" + oilName);
+    flow.send("triggers.line.add\t" + oilName + "\tevents/0\ttime.every(1)");
+    flow.send("triggers.line.add\t" + oilName + "\tactions/0\tset TensionPoints = TensionPoints * 1000000");
+    REQUIRE(flow.map().triggerErrors == 0);
+    const auto runErrors = [&] {
+        return flow.reader->get_all<MapTriggerRunErrorRow>(sqlite_orm::order_by(&MapTriggerRunErrorRow::id));
+    };
+    CHECK(runErrors().empty());
+    CHECK_FALSE(flow.trigger("Oil income").failed);
+
+    // A play.log as the game writes it: other output, a line of a trigger in an if's then, one of
+    // the UTF-8 trigger (a Windows line end), a cut line, a start value's, one of a trigger the
+    // map does not have (renamed since).
+    const auto log = flow.saved / "play.log";
+    std::ofstream(log, std::ios::binary)
+        << "TEST_MAP start map='x'\n"
+        << "TRIGGER_ERROR frame=150 trigger=\"Oil income\" path=actions/2/then/0 line=8 column=7 length=36 "
+           "kind=out_of_range message=\"Trigger \\\"Oil income\\\" failed: value out of range in actions/2/then/0\"\n"
+        << "TRIGGER_ERROR frame=30 trigger=\"" << oilName
+        << "\" path=actions/0 line=6 column=9 length=40 kind=overflow message=\"Trigger \\\"" << oilName
+        << "\\\" failed: integer overflow in actions/0\"\r\n"
+        << "TRIGGER_ERROR frame=31 trigger=\"Oil inc\n"
+        << "TRIGGER_ERROR frame=0 trigger=\"\" path=variables/1 line=1 column=1 length=3 kind=division_by_zero "
+           "message=\"The start values failed: division by zero in variables/1\"\n"
+        << "TRIGGER_ERROR frame=60 trigger=\"Gone\" path=actions/0 line=4 column=5 length=6 kind=overflow "
+           "message=\"Trigger \\\"Gone\\\" failed\"";
+    flow.send("play.read_log\t" + log.string());
+    auto rows = runErrors();
+    REQUIRE(rows.size() == 4);
+    const auto income = flow.trigger("Oil income");
+    CHECK(income.failed);
+    CHECK(rows.at(0).triggerId == income.id);
+    CHECK(rows.at(0).triggerName == "Oil income");
+    CHECK(rows.at(0).subject == "Oil income");
+    CHECK(rows.at(0).linePath == "actions/2/then/0");
+    CHECK(rows.at(0).line == 8);
+    CHECK(rows.at(0).column == 7);
+    CHECK(rows.at(0).length == 36);
+    CHECK(rows.at(0).frame == 150);
+    CHECK(rows.at(0).kind == "out_of_range");
+    CHECK(rows.at(0).message == "Trigger \"Oil income\" failed: value out of range in actions/2/then/0");
+    // The failing line: its row, red with the message; the other lines are not.
+    const auto failing = flow.line("Oil income", "actions/2/then/0");
+    CHECK(rows.at(0).lineId == failing.id);
+    CHECK(failing.runError == rows.at(0).message);
+    CHECK(failing.text == "oil.set_income(unit_type(\"\"), 500)");
+    for (const auto& line: flow.lines("Oil income")) {
+        if (line.id != failing.id) {
+            CHECK(line.runError.empty());
+        }
+    }
+    CHECK(rows.at(1).triggerId == flow.trigger(oilName).id);
+    CHECK(rows.at(1).lineId == flow.line(oilName, "actions/0").id);
+    CHECK(flow.line(oilName, "actions/0").runError ==
+          "Trigger \"" + oilName + "\" failed: integer overflow in actions/0");
+    CHECK(flow.trigger(oilName).failed);
+    CHECK_FALSE(flow.trigger("Strait fighting").failed);
+    // A start value: about the variable, no trigger.
+    CHECK(rows.at(2).triggerId == 0);
+    CHECK(rows.at(2).subject == "TensionLevel");
+    CHECK(rows.at(2).kind == "division_by_zero");
+    // A trigger the map does not have: listed, about nothing that is there.
+    CHECK(rows.at(3).triggerId == 0);
+    CHECK(rows.at(3).lineId == 0);
+    CHECK(rows.at(3).subject == "Gone");
+
+    // What the agent server answers (GET /map/triggers, /map/triggers/<name>).
+    const agent::StoreTriggerReader storeTriggerReader(*flow.reader);
+    const auto triggerOverview = storeTriggerReader.triggerOverview();
+    CHECK(triggerOverview.triggerRunErrors.size() == 4);
+    CHECK(triggerOverview.triggerRunErrors.at(2).subject == "TensionLevel");
+    const auto triggerDetail = storeTriggerReader.triggerDetail("Oil income");
+    REQUIRE(triggerDetail);
+    CHECK(triggerDetail->failed);
+    REQUIRE(triggerDetail->triggerRunErrors.size() == 1);
+    CHECK(triggerDetail->triggerRunErrors.front().linePath == "actions/2/then/0");
+    CHECK(std::count_if(triggerDetail->triggerLines.begin(), triggerDetail->triggerLines.end(), [](const auto& line) {
+              return !line.runError.empty();
+          }) == 1);
+
+    // An edit publishes the triggers again: the marks stay (the last test play is still the last).
+    flow.send("triggers.comment\tOil income\tEdited after the play");
+    CHECK(flow.trigger("Oil income").failed);
+    CHECK(flow.line("Oil income", "actions/2/then/0").runError == rows.at(0).message);
+    CHECK(runErrors().size() == 4);
+
+    // A log without errors: none any more.
+    const auto clean = flow.saved / "clean.log";
+    std::ofstream(clean, std::ios::binary) << "TEST_MAP ok frames=30\n";
+    flow.send("play.read_log\t" + clean.string());
+    CHECK(runErrors().empty());
+    CHECK_FALSE(flow.trigger("Oil income").failed);
+    CHECK(flow.line("Oil income", "actions/2/then/0").runError.empty());
+    CHECK(flow.refused("play.read_log\t" + (flow.saved / "none.log").string()).starts_with("error:no_such_file"));
+    CHECK(flow.refused("play.read_log").starts_with("error:missing_argument"));
+
+#ifndef _WIN32
+    // Play: the new test play's play.log is followed while the game runs, the errors of the last one
+    // are gone. The stand-in game writes one TRIGGER_ERROR line to its error output, as the game does.
+    flow.send("play.read_log\t" + log.string());
+    REQUIRE(runErrors().size() == 4);
+    flow.send("maps.user\t" + (flow.saved / "Maps").string());
+    const auto app = flow.saved / "Errors.app";
+    std::filesystem::create_directories(app / "Contents" / "MacOS");
+    const auto script = app / "Contents" / "MacOS" / "run.sh";
+    std::ofstream(script) << "#!/bin/sh\n"
+                          << "echo 'TEST_MAP start'\n"
+                          << "printf '%s\\n' 'TRIGGER_ERROR frame=300 trigger=\"Strait fighting\" path=conditions/0 "
+                             "line=6 column=5 length=44 kind=no_such_entry message=\"no such entry\"' >&2\n"
+                          << "sleep 1\nexit 0\n";
+    std::filesystem::permissions(script, std::filesystem::perms::owner_all);
+    flow.send("play.app\t" + app.string());
+    flow.send("map.play");
+    CHECK(flow.reader->get<PlayRow>(1).state == "running");
+    const auto start = std::chrono::steady_clock::now();
+    while ((flow.reader->get<PlayRow>(1).state == "running" || runErrors().size() != 1) &&
+           std::chrono::steady_clock::now() - start < std::chrono::seconds(20)) {
+        end_editor_update();
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    rows = runErrors();
+    REQUIRE(rows.size() == 1);
+    CHECK(rows.front().triggerName == "Strait fighting");
+    CHECK(rows.front().kind == "no_such_entry");
+    CHECK(rows.front().lineId == flow.line("Strait fighting", "conditions/0").id);
+    CHECK(flow.trigger("Strait fighting").failed);
+    CHECK_FALSE(flow.trigger("Oil income").failed);
+    CHECK(flow.line("Strait fighting", "conditions/0").runError == "no such entry");
+#endif
+
+    // Another map (here the same one opened again): the errors were of the map before.
+    flow.send("play.read_log\t" + log.string());
+    REQUIRE_FALSE(runErrors().empty());
+    flow.open("maps/test map/test map.map");
+    CHECK(runErrors().empty());
 }
 
 TEST_CASE("Triggers: the agent server's requests") {

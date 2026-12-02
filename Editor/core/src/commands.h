@@ -3,6 +3,7 @@
 #include "agent/agent_defaults.h"
 #include "data_chunk.h"
 #include "map_file_format.h"
+#include "play/read_play_log.h"
 #include "triggers/commands/trigger_edit.h"
 
 #include "end_triggers/source_span.h"
@@ -323,6 +324,7 @@ namespace end_editor::commands {
                                  SaveMapAs,
                                  PlayMap,
                                  PlaySetting,
+                                 ReadPlayLog,
                                  AgentControl,
                                  Edit,
                                  LayerEdit,

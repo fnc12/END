@@ -660,6 +660,12 @@ namespace end_editor::commands {
         if (name == "map.play") {
             return Command{PlayMap{}};
         }
+        if (name == "play.read_log") {
+            if (arguments[0].empty()) {
+                return fail("error:missing_argument", "play.read_log: missing path");
+            }
+            return Command{ReadPlayLog{std::string(arguments[0])}};
+        }
         if (startsWith(name, "play.")) {
             return parsePlaySetting(name, arguments);
         }

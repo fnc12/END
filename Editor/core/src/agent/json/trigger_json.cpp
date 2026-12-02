@@ -29,6 +29,7 @@ namespace end_editor::agent {
         json["actions"] = triggerSummary.actions;
         json["errors"] = triggerSummary.errors;
         json["purple"] = triggerSummary.purple;
+        json["failed"] = triggerSummary.failed;
     }
 
     void from_json(const Json& json, TriggerSummary& triggerSummary) {
@@ -42,6 +43,7 @@ namespace end_editor::agent {
         json.at("actions").get_to(triggerSummary.actions);
         json.at("errors").get_to(triggerSummary.errors);
         json.at("purple").get_to(triggerSummary.purple);
+        json.at("failed").get_to(triggerSummary.failed);
     }
 
     void to_json(Json& json, const TriggerVariable& triggerVariable) {
@@ -97,6 +99,31 @@ namespace end_editor::agent {
         json.at("message").get_to(triggerSetError.message);
     }
 
+    void to_json(Json& json, const TriggerRunError& triggerRunError) {
+        json = Json::object();
+        json["trigger"] = triggerRunError.trigger;
+        json["subject"] = triggerRunError.subject;
+        json["line_path"] = triggerRunError.linePath;
+        json["line"] = triggerRunError.line;
+        json["column"] = triggerRunError.column;
+        json["length"] = triggerRunError.length;
+        json["frame"] = triggerRunError.frame;
+        json["kind"] = triggerRunError.kind;
+        json["message"] = triggerRunError.message;
+    }
+
+    void from_json(const Json& json, TriggerRunError& triggerRunError) {
+        json.at("trigger").get_to(triggerRunError.trigger);
+        json.at("subject").get_to(triggerRunError.subject);
+        json.at("line_path").get_to(triggerRunError.linePath);
+        json.at("line").get_to(triggerRunError.line);
+        json.at("column").get_to(triggerRunError.column);
+        json.at("length").get_to(triggerRunError.length);
+        json.at("frame").get_to(triggerRunError.frame);
+        json.at("kind").get_to(triggerRunError.kind);
+        json.at("message").get_to(triggerRunError.message);
+    }
+
     void to_json(Json& json, const TriggerOverview& triggerOverview) {
         json = Json::object();
         json["categories"] = triggerOverview.triggerCategories;
@@ -104,6 +131,7 @@ namespace end_editor::agent {
         json["variables"] = triggerOverview.triggerVariables;
         json["predefined"] = triggerOverview.predefinedVariables;
         json["errors"] = triggerOverview.triggerSetErrors;
+        json["run_errors"] = triggerOverview.triggerRunErrors;
     }
 
     void from_json(const Json& json, TriggerOverview& triggerOverview) {
@@ -112,6 +140,7 @@ namespace end_editor::agent {
         json.at("variables").get_to(triggerOverview.triggerVariables);
         json.at("predefined").get_to(triggerOverview.predefinedVariables);
         json.at("errors").get_to(triggerOverview.triggerSetErrors);
+        json.at("run_errors").get_to(triggerOverview.triggerRunErrors);
     }
 
     void to_json(Json& json, const TriggerPart& triggerPart) {
@@ -149,6 +178,7 @@ namespace end_editor::agent {
         json["text"] = triggerLine.text;
         json["phrase"] = triggerLine.phrase;
         json["error"] = triggerLine.error;
+        json["run_error"] = triggerLine.runError;
         json["parts"] = triggerLine.triggerParts;
     }
 
@@ -161,6 +191,7 @@ namespace end_editor::agent {
         json.at("text").get_to(triggerLine.text);
         json.at("phrase").get_to(triggerLine.phrase);
         json.at("error").get_to(triggerLine.error);
+        json.at("run_error").get_to(triggerLine.runError);
         json.at("parts").get_to(triggerLine.triggerParts);
     }
 
@@ -192,6 +223,8 @@ namespace end_editor::agent {
         json["errors"] = triggerDetail.errors;
         json["lines"] = triggerDetail.triggerLines;
         json["error_list"] = triggerDetail.triggerLineErrors;
+        json["failed"] = triggerDetail.failed;
+        json["run_errors"] = triggerDetail.triggerRunErrors;
     }
 
     void from_json(const Json& json, TriggerDetail& triggerDetail) {
@@ -204,5 +237,7 @@ namespace end_editor::agent {
         json.at("errors").get_to(triggerDetail.errors);
         json.at("lines").get_to(triggerDetail.triggerLines);
         json.at("error_list").get_to(triggerDetail.triggerLineErrors);
+        json.at("failed").get_to(triggerDetail.failed);
+        json.at("run_errors").get_to(triggerDetail.triggerRunErrors);
     }
 }

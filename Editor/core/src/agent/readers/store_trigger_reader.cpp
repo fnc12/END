@@ -28,6 +28,18 @@ namespace end_editor::agent {
             }
             return parameters;
         }
+
+        TriggerRunError triggerRunError(MapTriggerRunErrorRow&& mapTriggerRunErrorRow) {
+            return TriggerRunError{std::move(mapTriggerRunErrorRow.triggerName),
+                                   std::move(mapTriggerRunErrorRow.subject),
+                                   std::move(mapTriggerRunErrorRow.linePath),
+                                   mapTriggerRunErrorRow.line,
+                                   mapTriggerRunErrorRow.column,
+                                   mapTriggerRunErrorRow.length,
+                                   mapTriggerRunErrorRow.frame,
+                                   std::move(mapTriggerRunErrorRow.kind),
+                                   std::move(mapTriggerRunErrorRow.message)};
+        }
     }
 
     StoreTriggerReader::StoreTriggerReader(Storage& storage) : storage(storage) {}
@@ -51,7 +63,8 @@ namespace end_editor::agent {
                                                                       mapTriggerRow.conditionCount,
                                                                       mapTriggerRow.actionCount,
                                                                       mapTriggerRow.errorCount,
-                                                                      mapTriggerRow.purple});
+                                                                      mapTriggerRow.purple,
+                                                                      mapTriggerRow.failed});
         }
         for (auto& mapTriggerVariableRow:
              this->storage.iterate<MapTriggerVariableRow>(order_by(&MapTriggerVariableRow::position))) {
@@ -78,6 +91,10 @@ namespace end_editor::agent {
                                                                        mapTriggerErrorRow.column,
                                                                        std::move(mapTriggerErrorRow.message)});
         }
+        for (auto& mapTriggerRunErrorRow:
+             this->storage.iterate<MapTriggerRunErrorRow>(order_by(&MapTriggerRunErrorRow::id))) {
+            triggerOverview.triggerRunErrors.push_back(triggerRunError(std::move(mapTriggerRunErrorRow)));
+        }
         return triggerOverview;
     }
 
@@ -97,6 +114,7 @@ namespace end_editor::agent {
         triggerDetail.comment = std::move(mapTriggerRow.comment);
         triggerDetail.text = std::move(mapTriggerRow.text);
         triggerDetail.errors = mapTriggerRow.errorCount;
+        triggerDetail.failed = mapTriggerRow.failed;
         for (auto& mapTriggerLineRow:
              this->storage.iterate<MapTriggerLineRow>(where(c(&MapTriggerLineRow::triggerId) == mapTriggerRow.id),
                                                       order_by(&MapTriggerLineRow::position))) {
@@ -109,6 +127,7 @@ namespace end_editor::agent {
             triggerLine.text = std::move(mapTriggerLineRow.text);
             triggerLine.phrase = std::move(mapTriggerLineRow.phrase);
             triggerLine.error = std::move(mapTriggerLineRow.error);
+            triggerLine.runError = std::move(mapTriggerLineRow.runError);
             for (auto& mapTriggerPartRow:
                  this->storage.iterate<MapTriggerPartRow>(where(c(&MapTriggerPartRow::lineId) == mapTriggerLineRow.id),
                                                           order_by(&MapTriggerPartRow::position))) {
@@ -133,6 +152,11 @@ namespace end_editor::agent {
                                                                        mapTriggerErrorRow.column,
                                                                        mapTriggerErrorRow.length,
                                                                        std::move(mapTriggerErrorRow.message)});
+        }
+        for (auto& mapTriggerRunErrorRow: this->storage.iterate<MapTriggerRunErrorRow>(
+                 where(c(&MapTriggerRunErrorRow::triggerId) == mapTriggerRow.id),
+                 order_by(&MapTriggerRunErrorRow::id))) {
+            triggerDetail.triggerRunErrors.push_back(triggerRunError(std::move(mapTriggerRunErrorRow)));
         }
         return triggerDetail;
     }

@@ -8,13 +8,35 @@
 
 #include "end_triggers/printer.h"
 
+#include <charconv>
 #include <map>
+#include <optional>
 
 namespace end_editor {
 
     namespace {
         // The first error of each text line of one part of the set.
         using ErrorsByLine = std::multimap<std::uint32_t, const etg::Error*>;
+
+        // The last test play's first runtime error message at each line path of one trigger.
+        using RunErrorsByPath = std::map<std::string, std::string, std::less<>>;
+
+        // The line rows of one trigger by their path.
+        using LineIdsByPath = std::map<std::string, std::int64_t, std::less<>>;
+
+        // The index in "variables/3", "initials/0" of a start value's path with that prefix.
+        std::optional<std::size_t> startValueIndex(std::string_view linePath, std::string_view prefix) {
+            if (!linePath.starts_with(prefix)) {
+                return std::nullopt;
+            }
+            const std::string_view digits = linePath.substr(prefix.size());
+            std::size_t index = 0;
+            const auto [at, error] = std::from_chars(digits.data(), digits.data() + digits.size(), index);
+            if (digits.empty() || error != std::errc() || at != digits.data() + digits.size()) {
+                return std::nullopt;
+            }
+            return index;
+        }
 
         std::string firstError(const ErrorsByLine& errorsByLine, std::uint32_t line) {
             const auto found = errorsByLine.find(line);
@@ -31,9 +53,11 @@ namespace end_editor {
                        const etg::TriggerMap& triggerMap,
                        const etg::FunctionTable& functionTable,
                        std::int64_t triggerId,
-                       const ErrorsByLine& errorsByLine) :
+                       const ErrorsByLine& errorsByLine,
+                       const RunErrorsByPath& runErrorsByPath) :
                 storage(storage), phraseBuilder(triggerMap, functionTable), lineParser(functionTable),
-                linePrinter(functionTable), triggerId(triggerId), errorsByLine(errorsByLine) {}
+                linePrinter(functionTable), triggerId(triggerId), errorsByLine(errorsByLine),
+                runErrorsByPath(runErrorsByPath) {}
 
             void write(const etg::Trigger& trigger) {
                 this->header("events", "Events", "events/0", "events/" + std::to_string(trigger.events.size()), 0);
@@ -81,6 +105,11 @@ namespace end_editor {
                 return this->linePaths;
             }
 
+            // The row of every line written, by its path (where a runtime error is), taken once written.
+            LineIdsByPath takeLineIds() {
+                return std::move(this->lineIdsByPath);
+            }
+
           private:
             void header(std::string_view section,
                         std::string_view title,
@@ -126,8 +155,13 @@ namespace end_editor {
                 row.text = std::move(text);
                 row.phrase = this->phraseBuilder.join(phraseParts);
                 row.error = firstError(this->errorsByLine, sourceLine);
+                if (const auto runError = this->runErrorsByPath.find(row.path);
+                    runError != this->runErrorsByPath.end()) {
+                    row.runError = runError->second;
+                }
                 this->linePaths.emplace(sourceLine, row.path);
                 const auto lineId = this->storage.insert(row);
+                this->lineIdsByPath.emplace(row.path, lineId);
                 int partPosition = 0;
                 for (auto& phrasePart: phraseParts) {
                     MapTriggerPartRow part;
@@ -249,8 +283,10 @@ namespace end_editor {
             LinePrinter linePrinter;
             std::int64_t triggerId = 0;
             const ErrorsByLine& errorsByLine;
+            const RunErrorsByPath& runErrorsByPath;
             int position = 0;
             std::map<std::uint32_t, std::string> linePaths;
+            LineIdsByPath lineIdsByPath;
         };
 
         std::string_view functionKindName(etg::FunctionKind functionKind) {
@@ -273,6 +309,7 @@ namespace end_editor {
         this->storage.remove_all<MapTriggerPartRow>();
         this->storage.remove_all<MapTriggerLineRow>();
         this->storage.remove_all<MapTriggerErrorRow>();
+        this->storage.remove_all<MapTriggerRunErrorRow>();
         this->storage.remove_all<MapTriggerRow>();
         this->storage.remove_all<MapTriggerCategoryRow>();
         this->storage.remove_all<MapTriggerVariableRow>();
@@ -317,7 +354,8 @@ namespace end_editor {
     int TriggerPublisher::publish(const MapTriggers& mapTriggers,
                                   const std::vector<etg::Error>& errors,
                                   const std::vector<PredefinedVariableKey>& predefinedVariableKeys,
-                                  const std::vector<TriggerPreset>& triggerPresets) const {
+                                  const std::vector<TriggerPreset>& triggerPresets,
+                                  const std::vector<PlayTriggerError>& playTriggerErrors) const {
         this->clear();
         const auto& triggerMap = mapTriggers.triggerMap();
         const etg::Printer printer(this->functionTable);
@@ -344,7 +382,17 @@ namespace end_editor {
                 this->storage.insert(row);
             }
         }
+        std::map<std::string, RunErrorsByPath, std::less<>> runErrorsByTrigger;
+        for (const auto& playTriggerError: playTriggerErrors) {
+            if (!playTriggerError.triggerName.empty()) {
+                runErrorsByTrigger[playTriggerError.triggerName].emplace(playTriggerError.linePath,
+                                                                         playTriggerError.message);
+            }
+        }
+        // The rows written of each trigger, by its name: its id and its lines.
+        std::map<std::string, std::pair<std::int64_t, LineIdsByPath>, std::less<>> writtenTriggers;
         const ErrorsByLine noErrors;
+        const RunErrorsByPath noRunErrors;
         position = 0;
         for (std::size_t index = 0; index < triggerMap.triggers.size(); ++index) {
             const auto* spanned = std::get_if<etg::Spanned<etg::Trigger>>(&triggerMap.triggers.at(index));
@@ -368,12 +416,21 @@ namespace end_editor {
             }
             row.text = mapTriggers.triggerText(trigger);
             row.errorCount = int(errorsByLine.size());
+            const auto runErrors = runErrorsByTrigger.find(trigger.name);
+            row.failed = runErrors != runErrorsByTrigger.end();
+            const auto& runErrorsByPath = row.failed ? runErrors->second : noRunErrors;
             row.eventCount = int(trigger.events.size());
             row.conditionCount = int(trigger.conditions.size());
             row.actionCount = int(trigger.actions.size());
             const auto triggerId = this->storage.insert(row);
-            LineWriter lineWriter(this->storage, triggerMap, this->functionTable, triggerId, errorsByLine);
+            LineWriter lineWriter(this->storage,
+                                  triggerMap,
+                                  this->functionTable,
+                                  triggerId,
+                                  errorsByLine,
+                                  runErrorsByPath);
             lineWriter.write(trigger);
+            writtenTriggers.emplace(trigger.name, std::make_pair(triggerId, lineWriter.takeLineIds()));
             const auto firstLine = spanned->sourceSpan.line;
             for (const auto& [line, error]: errorsByLine) {
                 MapTriggerErrorRow errorRow;
@@ -390,9 +447,13 @@ namespace end_editor {
                 this->storage.insert(errorRow);
             }
         }
+        // What a start value error is about: the variable, or the predefined variable and its keys.
+        std::vector<std::string> variableNames;
+        std::vector<std::string> initialReferences;
         position = 0;
         for (const auto& entry: triggerMap.variables) {
             if (const auto* variable = std::get_if<etg::Spanned<etg::Variable>>(&entry)) {
+                variableNames.push_back(variable->node.name);
                 MapTriggerVariableRow row;
                 row.position = position++;
                 row.name = variable->node.name;
@@ -407,7 +468,8 @@ namespace end_editor {
         std::map<std::string, const etg::Spanned<etg::PredefinedInitialValue>*> initials;
         for (const auto& entry: triggerMap.predefinedInitialValues) {
             if (const auto* initial = std::get_if<etg::Spanned<etg::PredefinedInitialValue>>(&entry)) {
-                initials.emplace(printer.print(initial->node.variableReference.node), initial);
+                initialReferences.push_back(printer.print(initial->node.variableReference.node));
+                initials.emplace(initialReferences.back(), initial);
             }
         }
         const auto writePredefined = [&](std::string_view name,
@@ -450,6 +512,35 @@ namespace end_editor {
         for (const auto& triggerPreset: triggerPresets) {
             this->storage.insert(
                 MapTriggerPresetRow{0, triggerPreset.valueType, triggerPreset.label, triggerPreset.textForm});
+        }
+        for (const auto& playTriggerError: playTriggerErrors) {
+            MapTriggerRunErrorRow row;
+            row.triggerName = playTriggerError.triggerName;
+            row.subject = playTriggerError.triggerName;
+            row.linePath = playTriggerError.linePath;
+            row.line = playTriggerError.line;
+            row.column = playTriggerError.column;
+            row.length = playTriggerError.length;
+            row.frame = playTriggerError.frame;
+            row.kind = std::string(etg::runtimeErrorKindName(playTriggerError.runtimeErrorKind));
+            row.message = playTriggerError.message;
+            if (!playTriggerError.triggerName.empty()) {
+                const auto written = writtenTriggers.find(playTriggerError.triggerName);
+                if (written != writtenTriggers.end()) {
+                    row.triggerId = written->second.first;
+                    const auto lineId = written->second.second.find(playTriggerError.linePath);
+                    if (lineId != written->second.second.end()) {
+                        row.lineId = lineId->second;
+                    }
+                }
+            } else if (const auto variableIndex = startValueIndex(playTriggerError.linePath, "variables/");
+                       variableIndex && *variableIndex < variableNames.size()) {
+                row.subject = variableNames.at(*variableIndex);
+            } else if (const auto initialIndex = startValueIndex(playTriggerError.linePath, "initials/");
+                       initialIndex && *initialIndex < initialReferences.size()) {
+                row.subject = initialReferences.at(*initialIndex);
+            }
+            this->storage.insert(row);
         }
         return int(errors.size());
     }

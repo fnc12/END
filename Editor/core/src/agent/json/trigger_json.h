@@ -8,6 +8,7 @@
 #include "agent/model/trigger_line_error.h"
 #include "agent/model/trigger_overview.h"
 #include "agent/model/trigger_part.h"
+#include "agent/model/trigger_run_error.h"
 #include "agent/model/trigger_set_error.h"
 #include "agent/model/trigger_summary.h"
 #include "agent/model/trigger_variable.h"
@@ -36,7 +37,11 @@ namespace end_editor::agent {
 
     void from_json(const Json& json, TriggerSetError& triggerSetError);
 
-    // "categories", "triggers", "variables", "predefined", "errors".
+    void to_json(Json& json, const TriggerRunError& triggerRunError);
+
+    void from_json(const Json& json, TriggerRunError& triggerRunError);
+
+    // "categories", "triggers", "variables", "predefined", "errors", "run_errors".
     void to_json(Json& json, const TriggerOverview& triggerOverview);
 
     void from_json(const Json& json, TriggerOverview& triggerOverview);
@@ -54,7 +59,7 @@ namespace end_editor::agent {
 
     void from_json(const Json& json, TriggerLineError& triggerLineError);
 
-    // Its fields, "lines", "error_list".
+    // Its fields, "lines", "error_list", "failed", "run_errors".
     void to_json(Json& json, const TriggerDetail& triggerDetail);
 
     void from_json(const Json& json, TriggerDetail& triggerDetail);

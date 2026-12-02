@@ -14,6 +14,9 @@
 #include "map_side_files.h"
 #include "map_scene.h"
 #include "model_loader.h"
+#include "play/play_log_reader.h"
+#include "play/play_trigger_error.h"
+#include "play/trigger_error_line_parser.h"
 #include "storage.h"
 #include "terrain_ini.h"
 #include "triggers/map_triggers.h"
@@ -116,7 +119,8 @@ namespace end_editor {
                                  ListMaps,
                                  EditLayer,
                                  EditTriggers,
-                                 commands::PlayMap>;
+                                 commands::PlayMap,
+                                 commands::ReadPlayLog>;
         // Whether a job of one of these kinds is queued.
         template<class... Kinds>
         bool queued() const {
@@ -135,6 +139,7 @@ namespace end_editor {
         std::string accept(commands::SaveMapAs&& command);
         std::string accept(commands::PlayMap&& command);
         std::string accept(commands::PlaySetting&& command);
+        std::string accept(commands::ReadPlayLog&& command);
         std::string accept(commands::Edit&& command);
         std::string accept(commands::AgentControl&& command);
         std::string accept(commands::LayerEdit&& command);
@@ -350,6 +355,23 @@ namespace end_editor {
         PlayRow play;  // the Play button's settings and its last run (the store's play row)
         // play.stop asked the game to quit at this time; it is ended for good 3 s later.
         std::optional<std::chrono::steady_clock::time_point> playStopAsked;
+
+        // The END trigger runtime errors of the last test play (END-TRIGGERS-DESIGN.md 10.3,
+        // editor_core_play_errors.cpp): its play.log (or the file of play.read_log) is followed as
+        // it grows, its TRIGGER_ERROR lines read into playTriggerErrors and written into the store
+        // with the triggers (map_trigger_run_errors, the failed marks). A new Play, play.read_log or
+        // another map starts them again.
+        void runReadPlayLog(const commands::ReadPlayLog& readPlayLog);
+        // Follows the log from its start, without the errors there were.
+        void followPlayLog(std::string logPath);
+        // Reads what the log got since the last time (every quarter of a second, or at once while
+        // more is left, or `now`), and publishes the triggers again when it had new errors: then true.
+        bool readPlayLog(bool now);
+        PlayLogReader playLogReader;
+        TriggerErrorLineParser triggerErrorLineParser;
+        std::vector<PlayTriggerError> playTriggerErrors;
+        std::optional<std::chrono::steady_clock::time_point> playLogReadAt;
+        bool playLogHasMore = false;
 
         bool servingAgent = false;  // a command of the agent is being sent (agent.* is refused)
         // agent.start; none when it is off. Last: it reads the store, so it goes first.

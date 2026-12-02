@@ -9,6 +9,7 @@
 #include "triggers/map_trigger_line_row.h"
 #include "triggers/map_trigger_part_row.h"
 #include "triggers/map_trigger_error_row.h"
+#include "triggers/map_trigger_run_error_row.h"
 #include "triggers/map_trigger_variable_row.h"
 #include "triggers/map_predefined_variable_row.h"
 #include "triggers/trigger_function_row.h"
@@ -835,6 +836,7 @@ namespace end_editor {
                                        make_column("comment", &MapTriggerRow::comment),
                                        make_column("text", &MapTriggerRow::text),
                                        make_column("error_count", &MapTriggerRow::errorCount),
+                                       make_column("failed", &MapTriggerRow::failed),
                                        make_column("purple", &MapTriggerRow::purple),
                                        make_column("event_count", &MapTriggerRow::eventCount),
                                        make_column("condition_count", &MapTriggerRow::conditionCount),
@@ -852,7 +854,8 @@ namespace end_editor {
                                        make_column("enabled", &MapTriggerLineRow::enabled),
                                        make_column("text", &MapTriggerLineRow::text),
                                        make_column("phrase", &MapTriggerLineRow::phrase),
-                                       make_column("error", &MapTriggerLineRow::error)),
+                                       make_column("error", &MapTriggerLineRow::error),
+                                       make_column("run_error", &MapTriggerLineRow::runError)),
                             make_table("map_trigger_parts",
                                        make_column("id", &MapTriggerPartRow::id, primary_key().autoincrement()),
                                        make_column("line_id", &MapTriggerPartRow::lineId),
@@ -872,6 +875,19 @@ namespace end_editor {
                                        make_column("column", &MapTriggerErrorRow::column),
                                        make_column("length", &MapTriggerErrorRow::length),
                                        make_column("message", &MapTriggerErrorRow::message)),
+                            make_table("map_trigger_run_errors",
+                                       make_column("id", &MapTriggerRunErrorRow::id, primary_key().autoincrement()),
+                                       make_column("trigger_id", &MapTriggerRunErrorRow::triggerId),
+                                       make_column("line_id", &MapTriggerRunErrorRow::lineId),
+                                       make_column("trigger_name", &MapTriggerRunErrorRow::triggerName),
+                                       make_column("subject", &MapTriggerRunErrorRow::subject),
+                                       make_column("line_path", &MapTriggerRunErrorRow::linePath),
+                                       make_column("line", &MapTriggerRunErrorRow::line),
+                                       make_column("column", &MapTriggerRunErrorRow::column),
+                                       make_column("length", &MapTriggerRunErrorRow::length),
+                                       make_column("frame", &MapTriggerRunErrorRow::frame),
+                                       make_column("kind", &MapTriggerRunErrorRow::kind),
+                                       make_column("message", &MapTriggerRunErrorRow::message)),
                             make_table("map_trigger_variables",
                                        make_column("id", &MapTriggerVariableRow::id, primary_key().autoincrement()),
                                        make_column("position", &MapTriggerVariableRow::position),
