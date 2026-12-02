@@ -1,1 +1,7 @@
 Editor/core/src/*.inc text eol=lf
+# GeneralsX @build fnc12 02/12/2026 END test data read byte for byte (the canonical trigger text, the
+# map strings, the recipes of the generated test maps): LF on every platform, also in a Windows checkout.
+scripts/qa/maps/**/*.etg text eol=lf
+scripts/qa/maps/**/*.str text eol=lf
+scripts/qa/maps/**/*.json text eol=lf
+Tests/replays/*.json text eol=lf
