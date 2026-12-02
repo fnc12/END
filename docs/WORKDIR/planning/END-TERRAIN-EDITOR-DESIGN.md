@@ -581,3 +581,32 @@ Only decisions the code cannot make:
 11. **Image channel**: is the core's top-down image enough for the AI, or should the client's 3D
     view of the live editor be requested too?
 12. The UX questions of section 6 and the playtesting questions of section 7.
+
+## Decisions (owner, 02/12/2026)
+
+Answers to the open questions above; where the owner asked "what is right", the choice is the one
+that mirrors the engine and EA's own tool (WorldBuilder), and he accepted that rule.
+
+1. **Format**: new maps are saved only as `.endmap`.
+2. **Defaults of a new map**: lighting and WorldInfo are written explicitly from the game's own
+   defaults (GameData.ini), never inherited from the previously open map (WorldBuilder's bug). A
+   new map gets WorldBuilder's "Default Water" area over the whole map at GameData's
+   `WaterPositionZ`, as EA's tool does: terrain below that height is sea. Copying lighting from a
+   shipped map can come later as a separate command.
+3. **Skirmish sides**: added automatically to a new multiplayer map (`PlyrCivilian` + one
+   `Skirmish<Faction>` per playable faction), the set every shipped multiplayer map has and the
+   skirmish AI needs.
+4. **Painted passability**: the Passability brush is offered. A height edit recomputes the cells
+   it touches, as WorldBuilder does; the overlay shows the stored bits so the author sees it.
+5. **Cliff textures**: only with the explicit tool, as WorldBuilder (not decided by the owner;
+   mirrors EA, can be revisited).
+6. **Height import from an image**: not needed. The goal is an interesting map on a recognizable
+   theme, not a copy of the real strait; coasts are drawn with shapes (by hand or by an AI).
+7. **Largest new map**: the sizes that fit the 16 MB `.endmap` transfer limit (not decided by the
+   owner; to be measured in T1).
+8. **Custom blend edges**: later.
+9. **Rivers**: later, if the playtests of the map's gameplay ask for them.
+10. **Undo for the AI**: both. `cancel last command` undoes one command, `cancel last batch` undoes
+    the whole last batch (a batch is one undo step, its commands can also be undone one by one).
+11. **Image channel**: the core's top-down image first; the client's 3D view later.
+
