@@ -8,6 +8,7 @@
 #include "map_preview.h"
 #include "storage.h"
 #include "temporary_folder.h"
+#include "test_commands.h"
 #include "test_big_writer.h"
 #include "test_fake_game.h"
 #include "test_map_writer.h"
@@ -74,7 +75,7 @@ namespace {
             this->dbPath = (this->folder / "store.sqlite").string();
             REQUIRE(end_editor_initialize(this->dbPath.c_str()));
             this->reader.emplace(makeStorage(this->dbPath));
-            this->send("game.open\t" + this->folder.string());
+            this->send("game.open\t" + argument(this->folder));
             this->send("map.open\tmaps/test map/test map.map");
             REQUIRE(this->reader->get<MapRow>(1).state == "ready");
         }
@@ -136,7 +137,7 @@ namespace {
         }
         MapFile save(const std::string& name) {
             const auto path = this->saved / (name + ".map");
-            this->send("map.save\t" + path.string());
+            this->send("map.save\t" + argument(path));
             REQUIRE(this->reader->get<MapRow>(1).savedPath == path.string());
             return parsed(readFile(path));
         }
@@ -529,7 +530,7 @@ TEST_CASE("Flow: a multiplayer map's start positions own objects; Start 1's are 
     }
 
     // Read back: the object belongs to start position 1 again.
-    flow.send("map.open\t" + (flow.saved / "starts.map").string());
+    flow.send("map.open\t" + argument(flow.saved / "starts.map"));
     REQUIRE(flow.reader->get<MapRow>(1).state == "ready");
     CHECK(flow.object(1)->owner == "teamStart1");
     CHECK(flow.reader->count<MapPlayerRow>(sqlite_orm::where(sqlite_orm::c(&MapPlayerRow::start) > 0)) == 2);
@@ -724,9 +725,9 @@ namespace {
 TEST_CASE("Flow: Play saves the map with its unsaved edits to the test copy and starts the game on it") {
     Flow flow("flow-play");
     const auto userMaps = flow.saved / "Maps";
-    flow.send("maps.user\t" + userMaps.string());
+    flow.send("maps.user\t" + argument(userMaps));
     const auto app = makeFakeGame(flow.saved);
-    flow.send("play.app\t" + app.string());
+    flow.send("play.app\t" + argument(app));
     flow.send("play.faction\tFactionChina");
     flow.send("play.ai\t2");
     flow.send("play.difficulty\thard");
@@ -776,7 +777,7 @@ TEST_CASE("Flow: Play saves the map with its unsaved edits to the test copy and 
     CHECK(flow.reader->get<MapRow>(1).edited);
     CHECK(flow.reader->get<MapRow>(1).savedPath.empty());
     // It is not listed as one of the user's maps.
-    flow.send("maps.user\t" + userMaps.string());
+    flow.send("maps.user\t" + argument(userMaps));
     for (const auto& row: flow.reader->iterate<MapListRow>()) {
         CHECK(row.name != "__EditorTest");
     }
@@ -806,8 +807,8 @@ TEST_CASE("Flow: Play saves the map with its unsaved edits to the test copy and 
 
 TEST_CASE("Flow: Play again closes the game the last Play started; play.stop closes it") {
     Flow flow("flow-play-again");
-    flow.send("maps.user\t" + (flow.saved / "Maps").string());
-    flow.send("play.app\t" + makeFakeGame(flow.saved, 30).string());
+    flow.send("maps.user\t" + argument(flow.saved / "Maps"));
+    flow.send("play.app\t" + argument(makeFakeGame(flow.saved, 30)));
     flow.send("map.play");
     const auto first = flow.reader->get<PlayRow>(1);
     REQUIRE(first.state == "running");
@@ -828,8 +829,8 @@ TEST_CASE("Flow: Play again closes the game the last Play started; play.stop clo
 
 TEST_CASE("Flow: a game that does not quit when asked is ended (Play again, play.stop)") {
     Flow flow("flow-play-stubborn");
-    flow.send("maps.user\t" + (flow.saved / "Maps").string());
-    flow.send("play.app\t" + makeFakeGame(flow.saved, 30, 0, true).string());
+    flow.send("maps.user\t" + argument(flow.saved / "Maps"));
+    flow.send("play.app\t" + argument(makeFakeGame(flow.saved, 30, 0, true)));
     flow.send("map.play");
     const auto first = flow.reader->get<PlayRow>(1);
     REQUIRE(first.state == "running");
@@ -863,11 +864,11 @@ TEST_CASE("Flow: Play settings: defaults, refused values, kept across sessions")
     CHECK(play.appResolved == defaultGameApp(home, false));
     // The base game's user Maps folder means the base game's app (GeneralsX's and the original
     // game's user data folders on Windows).
-    flow.send("maps.user\t" + (flow.saved / "GeneralsX" / "Generals" / "Maps").string());
+    flow.send("maps.user\t" + argument(flow.saved / "GeneralsX" / "Generals" / "Maps"));
     CHECK(flow.reader->get<PlayRow>(1).appResolved == defaultGameApp(home, true));
-    flow.send("maps.user\t" + (flow.saved / "Command and Conquer Generals Data" / "Maps").string());
+    flow.send("maps.user\t" + argument(flow.saved / "Command and Conquer Generals Data" / "Maps"));
     CHECK(flow.reader->get<PlayRow>(1).appResolved == defaultGameApp(home, true));
-    flow.send("maps.user\t" + (flow.saved / "Command and Conquer Generals Zero Hour Data" / "Maps").string());
+    flow.send("maps.user\t" + argument(flow.saved / "Command and Conquer Generals Zero Hour Data" / "Maps"));
     CHECK(flow.reader->get<PlayRow>(1).appResolved == defaultGameApp(home, false));
 
     // The playable factions of PlayerTemplate.ini, what the faction menu offers.
@@ -901,7 +902,7 @@ TEST_CASE("Flow: Play settings: defaults, refused values, kept across sessions")
     flow.send("play.app\t/nowhere/Game.app");
 
     // Without a game app there: the map is still written, the store says what is missing.
-    flow.send("maps.user\t" + (flow.saved / "Maps").string());
+    flow.send("maps.user\t" + argument(flow.saved / "Maps"));
     flow.send("map.play");
     play = flow.reader->get<PlayRow>(1);
     CHECK(play.state == "error");
@@ -926,7 +927,7 @@ TEST_CASE("Flow: Save Map As a name: into the user Maps folder, asking before it
     Flow flow("flow-save-as");
     const auto userMaps = flow.saved / "Maps";
     CHECK(flow.refused("map.save_as\tMine") == "error:no_user_maps");
-    flow.send("maps.user\t" + userMaps.string());
+    flow.send("maps.user\t" + argument(userMaps));
     CHECK(flow.refused("map.save_as\t") == "error:missing_argument");
     CHECK(flow.refused("map.save_as\ta/b") == "error:bad_argument");
     CHECK(flow.editor().noteKind == "error");
@@ -990,7 +991,7 @@ TEST_CASE("Flow: a start waypoint renamed or moved keeps the store's start and c
 TEST_CASE("Flow: Save as END map writes one file; it opens into the same map and saves the same file again") {
     Flow flow("flow-end-map");
     const auto userMaps = flow.saved / "Maps";
-    flow.send("maps.user\t" + userMaps.string());
+    flow.send("maps.user\t" + argument(userMaps));
     flow.send("placement.template\tTestRock");
     flow.send("map.click_right\t10\t10\t");
     flow.send("mapobj.copy\tTestTree\tTestTreeRed");
@@ -1038,7 +1039,7 @@ TEST_CASE("Flow: Save as END map writes one file; it opens into the same map and
     CHECK(listed == std::vector<std::string>{mine.string()});
 
     // Opened again: the same objects and layer; saved again: the same file, byte for byte.
-    flow.send("map.open\t" + mine.string());
+    flow.send("map.open\t" + argument(mine));
     map = flow.reader->get<MapRow>(1);
     REQUIRE(map.state == "ready");
     CHECK(map.name == "Mine");
@@ -1048,7 +1049,7 @@ TEST_CASE("Flow: Save as END map writes one file; it opens into the same map and
     CHECK(layer.stringsText.find("\"Red Tree\"") != std::string::npos);
     CHECK_FALSE(layer.edited);
     const auto before = readFile(mine);
-    flow.send("map.save\t" + mine.string());
+    flow.send("map.save\t" + argument(mine));
     CHECK(readFile(mine) == before);
     // And as an EA map from the END map: the same .map.
     CHECK(flow.save("again-ea").objects.size() == parsed(eaBytes).objects.size());
@@ -1059,7 +1060,7 @@ TEST_CASE("Flow: Save as END map writes one file; it opens into the same map and
     damaged.at(68) = 'X';
     const auto bad = flow.saved / "bad.endmap";
     std::ofstream(bad, std::ios::binary) << damaged;
-    flow.send("map.open\t" + bad.string());
+    flow.send("map.open\t" + argument(bad));
     map = flow.reader->get<MapRow>(1);
     CHECK(map.state == "error");
     CHECK(map.message.find("not an END map") != std::string::npos);
@@ -1222,7 +1223,7 @@ TEST_CASE("Polygon triggers: create, edit, rename and delete, one undo step each
 TEST_CASE("Polygon triggers: saved into the map and the END map, opened again the same") {
     Flow flow("polygons-save");
     const auto untouched = flow.saved / "untouched.map";
-    flow.send("map.save\t" + untouched.string());
+    flow.send("map.save\t" + argument(untouched));
     const auto untouchedBytes = readFile(untouched);
 
     flow.send("polygon.create\tStrait\t0,0;20,0;20,15;0,15");
@@ -1240,7 +1241,7 @@ TEST_CASE("Polygon triggers: saved into the map and the END map, opened again th
     CHECK(saved.warnings.empty());
     // Opened again: the same polygon triggers, none of them purple (that is the map now).
     const auto before = polygonRows(*flow.reader);
-    flow.send("map.open\t" + (flow.saved / "areas.map").string());
+    flow.send("map.open\t" + argument(flow.saved / "areas.map"));
     auto reopened = polygonRows(*flow.reader);
     REQUIRE(reopened.size() == 3);
     for (std::size_t i = 0; i < reopened.size(); ++i) {
@@ -1256,8 +1257,8 @@ TEST_CASE("Polygon triggers: saved into the map and the END map, opened again th
 
     // As an END map: the same chunk inside.
     const auto endMap = flow.saved / "areas.endmap";
-    flow.send("map.save\t" + endMap.string());
-    flow.send("map.open\t" + endMap.string());
+    flow.send("map.save\t" + argument(endMap));
+    flow.send("map.open\t" + argument(endMap));
     reopened = polygonRows(*flow.reader);
     REQUIRE(reopened.size() == 3);
     CHECK(reopened.at(2).polygon.name == "Strait");
@@ -1270,7 +1271,7 @@ TEST_CASE("Polygon triggers: saved into the map and the END map, opened again th
     flow.send("map.undo");
     flow.send("map.undo");
     const auto undone = flow.saved / "undone.map";
-    flow.send("map.save\t" + undone.string());
+    flow.send("map.save\t" + argument(undone));
     CHECK(readFile(undone) == untouchedBytes);
 }
 

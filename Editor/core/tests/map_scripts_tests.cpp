@@ -9,6 +9,7 @@
 #include "script_templates.h"
 #include "storage.h"
 #include "temporary_folder.h"
+#include "test_commands.h"
 #include "test_big_writer.h"
 #include "test_map_writer.h"
 
@@ -397,7 +398,7 @@ TEST_CASE("Scripts in the store: players, the tree, sentences with their values,
             end_editor_update();
         }
     };
-    REQUIRE(std::string(end_editor_send(("game.open\t" + folder.string()).c_str())).empty());
+    REQUIRE(std::string(end_editor_send(("game.open\t" + argument(folder)).c_str())).empty());
     run();
     REQUIRE(std::string(end_editor_send("map.open\tmaps/script map/script map.map")).empty());
     run();
@@ -519,7 +520,7 @@ TEST_CASE("Scripts in the store: a map without scripts says so in plain words") 
             end_editor_update();
         }
     };
-    REQUIRE(std::string(end_editor_send(("game.open\t" + folder.string()).c_str())).empty());
+    REQUIRE(std::string(end_editor_send(("game.open\t" + argument(folder)).c_str())).empty());
     run();
     REQUIRE(std::string(end_editor_send("map.open\tmaps/empty map/empty map.map")).empty());
     run();

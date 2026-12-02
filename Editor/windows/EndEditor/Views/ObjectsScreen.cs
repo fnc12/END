@@ -156,7 +156,7 @@ public sealed class ObjectsScreen : Grid
         Preview.Renderer.Playback.Scale = item.Scale > 0 ? item.Scale : 1;
         Preview.Renderer.Playback.Tint = item.Tint;
         editor.ShowModel(item);
-        editor.Send("placement.template\t" + item.Name);  // what a right click on a map places
+        editor.Send(CommandText.Of("placement.template", item.Name));  // what a right click on a map places
         details.Children.Add(Ui.Header(item.DisplayText.Length > 0 ? $"{item.Name}  —  {item.DisplayText}" : item.Name));
         MapObjectPanel.Build(details, editor, item, Window.GetWindow(this));
         details.Children.Add(Ui.Header("Definition"));

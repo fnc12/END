@@ -173,10 +173,10 @@ public sealed class EditorModel
     public void OpenGame(string path, string? chosenBase = null)
     {
         if (chosenBase != null) Settings.BaseGameDir = chosenBase;
-        Send("maps.user\t" + GameFolders.UserMapsFolder(path));
-        var command = "game.open\t" + path;
+        Send(CommandText.Of("maps.user", GameFolders.UserMapsFolder(path)));
+        var command = CommandText.Of("game.open", path);
         var baseDir = GameFolders.BaseGameDir(path, Settings.BaseGameDir);
-        if (baseDir != null && !string.Equals(baseDir, path, StringComparison.OrdinalIgnoreCase)) command += "\t" + baseDir;
+        if (baseDir != null && !string.Equals(baseDir, path, StringComparison.OrdinalIgnoreCase)) command = CommandText.Of("game.open", path, baseDir);
         Send(command, result =>
         {
             if (result.Length == 0)
@@ -212,7 +212,7 @@ public sealed class EditorModel
         ModelState = "loading";
         ModelMessage = name;
         Changed?.Invoke(Changes.Preview);
-        Send("model.open\t" + request, result =>
+        Send(CommandText.Of("model.open", name, item?.MuzzleFlashes ?? "", item?.HiddenSubObjects ?? ""), result =>
         {
             if (result.Length == 0 || modelRequest != request) return;
             ModelState = "error";
@@ -221,7 +221,7 @@ public sealed class EditorModel
         });
     }
 
-    public void PlayAnimation(string name) => Send("model.animation\t" + name);
+    public void PlayAnimation(string name) => Send(CommandText.Of("model.animation", name));
 
     public void OpenMap(string path)
     {
@@ -231,7 +231,7 @@ public sealed class EditorModel
         MapMessage = "Reading the map";
         MapProgress = 0;
         Changed?.Invoke(Changes.Map | Changes.MapEdit);
-        Send("map.open\t" + path, result =>
+        Send(CommandText.Of("map.open", path), result =>
         {
             if (result.Length == 0 || mapRequest != path) return;
             mapRequest = null;
@@ -258,7 +258,7 @@ public sealed class EditorModel
     public void Redo() => Send("map.redo");
     public void PlayMap() => Send("map.play");
     public void StopGame() => Send("play.stop");
-    public void SaveMap(string file) => Send("map.save\t" + file);
+    public void SaveMap(string file) => Send(CommandText.Of("map.save", file));
 
     // MARK: The open map's own objects (mapobj.*)
 

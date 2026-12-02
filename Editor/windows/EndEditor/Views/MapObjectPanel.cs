@@ -88,9 +88,9 @@ public static class MapObjectPanel
                 Ui.Button("Copy to This Map…", () =>
                 {
                     if (NamePrompt.Ask(window, "Copy to This Map", $"A new object of this map, made from {name}:", name + "Copy") is { } copy)
-                        Send($"mapobj.copy\t{name}\t{copy}");
+                        Send(CommandText.Of("mapobj.copy", name, copy));
                 }, "mapobj.copy"),
-                Ui.Button("Edit for This Map", () => Send("mapobj.override\t" + name), "mapobj.override")));
+                Ui.Button("Edit for This Map", () => Send(CommandText.Of("mapobj.override", name)), "mapobj.override")));
             GameValues(panel, editor, item, window);
             return;
         }
@@ -109,20 +109,20 @@ public static class MapObjectPanel
         };
         panel.Children.Add(Ui.Row(badge, Ui.Text(kindText, 11, Ui.Secondary)));
 
-        panel.Children.Add(Changed("Name in game", Ui.CommitField(item.DisplayText, text => Send($"mapobj.set\t{name}\tdisplay_name\t{text}"), "mapobj.displayName"),
+        panel.Children.Add(Changed("Name in game", Ui.CommitField(item.DisplayText, text => Send(CommandText.Of("mapobj.set", name, "display_name", text)), "mapobj.displayName"),
                                    item.Changed("display_name")));
-        panel.Children.Add(Changed("Scale", NumberField(Invariant(item.Scale), v => Send($"mapobj.set\t{name}\tscale\t{Invariant(v)}"), "mapobj.scale"),
+        panel.Children.Add(Changed("Scale", NumberField(Invariant(item.Scale), v => Send(CommandText.Of("mapobj.set", name, "scale", Invariant(v))), "mapobj.scale"),
                                    item.Changed("scale")));
         panel.Children.Add(Changed("Color tint", TintEditor(editor, item), item.Changed("tint")));
         panel.Children.Add(Changed("Build cost", NumberField(item.BuildCost.ToString(CultureInfo.InvariantCulture),
-                                                             v => Send($"mapobj.set\t{name}\tbuild_cost\t{(int)Math.Round(v)}"), "mapobj.buildCost"),
+                                                             v => Send(CommandText.Of("mapobj.set", name, "build_cost", ((int)Math.Round(v)).ToString(CultureInfo.InvariantCulture))), "mapobj.buildCost"),
                                    item.Changed("build_cost")));
-        panel.Children.Add(Changed("Build time (s)", NumberField(Invariant(item.BuildTime), v => Send($"mapobj.set\t{name}\tbuild_time\t{Invariant(v)}"), "mapobj.buildTime"),
+        panel.Children.Add(Changed("Build time (s)", NumberField(Invariant(item.BuildTime), v => Send(CommandText.Of("mapobj.set", name, "build_time", Invariant(v))), "mapobj.buildTime"),
                                    item.Changed("build_time")));
-        panel.Children.Add(Changed("Health", NumberField(Invariant(item.MaxHealth), v => Send($"mapobj.set\t{name}\tmax_health\t{Invariant(v)}"), "mapobj.maxHealth"),
+        panel.Children.Add(Changed("Health", NumberField(Invariant(item.MaxHealth), v => Send(CommandText.Of("mapobj.set", name, "max_health", Invariant(v))), "mapobj.maxHealth"),
                                    item.Changed("max_health")));
         panel.Children.Add(Changed("Armor", Ui.Choice(editor.Armors.Select(a => (a, a)), item.Armor,
-                                                      armor => Send($"mapobj.set\t{name}\tarmor\t{armor}"), "mapobj.armor"),
+                                                      armor => Send(CommandText.Of("mapobj.set", name, "armor", armor)), "mapobj.armor"),
                                    item.Changed("armor")));
 
         panel.Children.Add(Ui.Header("Weapons"));
@@ -132,7 +132,7 @@ public static class MapObjectPanel
         {
             var label = Ui.Text(weapon.Weapon + (weapon.MapWeapon ? "  (this map's copy)" : ""), 11, weapon.MapWeapon ? Purple : null);
             label.Width = 230;
-            var damage = NumberField(weapon.HasDamage ? Invariant(weapon.Damage) : "", v => Send($"mapobj.damage\t{name}\t{weapon.Slot}\t{Invariant(v)}"),
+            var damage = NumberField(weapon.HasDamage ? Invariant(weapon.Damage) : "", v => Send(CommandText.Of("mapobj.damage", name, weapon.Slot, Invariant(v))),
                                      "mapobj.damage." + weapon.Slot, 70);
             damage.ToolTip = "PrimaryDamage; changing it makes the map's own copy of the weapon";
             if (weapon.MapWeapon) damage.Foreground = Purple;
@@ -155,17 +155,17 @@ public static class MapObjectPanel
         AddItem("Build Unit…", "mapobj.add.build", () =>
         {
             if (ObjectPicker.Ask(window, editor, $"What {name} builds (into the next free slot)") is { } unit)
-                editor.Send($"mapobj.train\t{name}\t{unit}");
+                editor.Send(CommandText.Of("mapobj.train", name, unit));
         });
         AddItem("Ability from Another Object…", "mapobj.add.ability", () =>
         {
             if (AbilityPicker.Ask(window, editor, name) is var (source, button))
-                editor.Send($"mapobj.ability\t{name}\t{source}\t{button}");
+                editor.Send(CommandText.Of("mapobj.ability", name, source, button));
         });
         AddItem("Command Button…", "mapobj.add.button", () =>
         {
             if (ButtonPicker.Ask(window, editor, $"A command button for the next free slot of {name}") is { } button)
-                editor.Send($"mapobj.add\t{name}\t{button}");
+                editor.Send(CommandText.Of("mapobj.add", name, button));
         });
         var add = Ui.Button("+ Add Button", () => { }, "mapobj.add").Tip("A button into the next free slot of the command set");
         add.ContextMenu = addMenu;
@@ -183,8 +183,8 @@ public static class MapObjectPanel
             panel.Children.Add(Wrapped(Ui.Text("Not shown in the game (slots 15–18): " + string.Join(", ", extra), 11, Ui.Warning)));
 
         panel.Children.Add(Ui.Row(item.Layer == "override"
-            ? Ui.Button("Revert to Game", () => Send("mapobj.revert\t" + name), "mapobj.revert")
-            : Ui.Button("Delete from Map", () => Send("mapobj.delete\t" + name), "mapobj.delete")));
+            ? Ui.Button("Revert to Game", () => Send(CommandText.Of("mapobj.revert", name)), "mapobj.revert")
+            : Ui.Button("Delete from Map", () => Send(CommandText.Of("mapobj.delete", name)), "mapobj.delete")));
 
         foreach (var note in editor.LayerNotes.Where(n => n.Object == name))
             panel.Children.Add(NoteText(note));
@@ -265,7 +265,8 @@ public static class MapObjectPanel
         void Paint() => swatch.Background = new SolidColorBrush(Color.FromRgb(
             (byte)Math.Clamp(tint[0] * 160, 0, 255), (byte)Math.Clamp(tint[1] * 160, 0, 255), (byte)Math.Clamp(tint[2] * 160, 0, 255)));
         Paint();
-        void Send() => editor.Send(FormattableString.Invariant($"mapobj.tint\t{item.Name}\t{tint[0]:0.###}\t{tint[1]:0.###}\t{tint[2]:0.###}"));
+        void Send() => editor.Send(CommandText.Of("mapobj.tint", item.Name, FormattableString.Invariant($"{tint[0]:0.###}"),
+                                            FormattableString.Invariant($"{tint[1]:0.###}"), FormattableString.Invariant($"{tint[2]:0.###}")));
         var rows = new StackPanel();
         string[] names = ["R", "G", "B"];
         for (int i = 0; i < 3; ++i)
@@ -358,17 +359,17 @@ public static class MapObjectPanel
         Item("Ability from Another Object…", "mapobj.slot.ability", () =>
         {
             if (AbilityPicker.Ask(window, editor, name) is var (source, button))
-                editor.Send($"mapobj.ability\t{name}\t{source}\t{button}\t{slot}");
+                editor.Send(CommandText.Of("mapobj.ability", name, source, button, slot.ToString(CultureInfo.InvariantCulture)));
         });
         Item("Build Unit…", "mapobj.slot.build", () =>
         {
             if (ObjectPicker.Ask(window, editor, $"What {name} builds in slot {slot}") is { } unit)
-                editor.Send($"mapobj.build\t{name}\t{unit}\t{slot}");
+                editor.Send(CommandText.Of("mapobj.build", name, unit, slot.ToString(CultureInfo.InvariantCulture)));
         });
         menu.Items.Add(new Separator());
-        Item("Move Left", "mapobj.slot.left", () => editor.Send($"mapobj.swap\t{name}\t{slot}\t{slot - 1}"), slot > 1);
-        Item("Move Right", "mapobj.slot.right", () => editor.Send($"mapobj.swap\t{name}\t{slot}\t{slot + 1}"), slot < 14);
-        Item("Empty Slot", "mapobj.slot.empty", () => editor.Send($"mapobj.button\t{name}\t{slot}"), filled);
+        Item("Move Left", "mapobj.slot.left", () => editor.Send(CommandText.Of("mapobj.swap", name, $"{slot}", $"{slot - 1}")), slot > 1);
+        Item("Move Right", "mapobj.slot.right", () => editor.Send(CommandText.Of("mapobj.swap", name, $"{slot}", $"{slot + 1}")), slot < 14);
+        Item("Empty Slot", "mapobj.slot.empty", () => editor.Send(CommandText.Of("mapobj.button", name, $"{slot}")), filled);
         return menu;
     }
 }

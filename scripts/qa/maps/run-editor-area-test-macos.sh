@@ -12,9 +12,10 @@
 #   1. polygon.create "Strait" (a square around Player_1_Start) and "Kharg" (far from it), from
 #      coordinates; GET /map/polygons reads them back with their points;
 #   2. a trigger "Strait deaths" counting the deaths inside area("Strait") and one counting those in
-#      area("Kharg"), added line by line (triggers.line.add; an agent's command is one line): the
-#      editor's checker has no error (both names are known); a trigger naming area("Nowhere") is an
-#      error of the checker (the control), then deleted;
+#      area("Kharg"), each written whole in one command (triggers.set_text with the trigger's text,
+#      its line breaks written \n in the one command line): the editor's checker has no error (both
+#      names are known); a trigger naming area("Nowhere") is an error of the checker (the control),
+#      then deleted;
 #   3. map.save as an END map into the user Maps folder of a throwaway profile, then the game
 #      (-headless -testMap, 900 frames = 30 s, seed 1): the triggers are active with both areas linked
 #      (links=2), DeathsInStrait = 1
@@ -72,7 +73,7 @@ for _ in $(seq 1 120); do
     curl -s -m 2 "${A}/state" > /dev/null 2>&1 && break
     sleep 0.5
 done
-send() {  # one command line; prints the answer
+send() {  # one command line (a line break inside an argument written \n); prints the answer
     curl -s -m 120 -X POST "${A}/command" --data-binary "$1" | tee -a "${LOG_DIR}/agent.log"
     echo >> "${LOG_DIR}/agent.log"
 }
@@ -106,16 +107,16 @@ send $'triggers.category.add\tAreas' > /dev/null
 send $'triggers.variable.add\tDeathsInStrait\tinteger\t0' > /dev/null
 send $'triggers.variable.add\tDeathsInKharg\tinteger\t0' > /dev/null
 for area in Strait Kharg; do
-    # Line by line, as the Triggers tab's "+" adds them (an agent's command is one line of text).
+    # The whole trigger in one command, as the Triggers tab's Text view applies it: the text's line
+    # breaks are written \n (in single quotes bash keeps the backslash), so the command is one line.
     send "$(printf 'triggers.add\tAreas\t%s deaths' "${area}")" > /dev/null
-    ok=0
-    for line in "events/0	object.did_die()" \
-                "conditions/0	area.contains(area(\"${area}\"), event.object())" \
-                "actions/0	set DeathsIn${area} = DeathsIn${area} + 1"; do
-        answer="$(send "$(printf 'triggers.line.add\t%s deaths\t%s' "${area}" "${line}")")"
-        [[ "$(json 'j["ok"]' <<<"${answer}")" == True ]] || ok=1
-    done
-    check "the trigger \"${area} deaths\" has its event, condition and action" "${ok}"
+    text='trigger "AREA deaths" category "Areas" {\n  events {\n    object.did_die()\n  }\n'
+    text+='  conditions {\n    area.contains(area("AREA"), event.object())\n  }\n'
+    text+='  actions {\n    set DeathsInAREA = DeathsInAREA + 1\n  }\n}\n'
+    answer="$(send "$(printf 'triggers.set_text\t%s deaths\t%s' "${area}" "${text//AREA/${area}}")")"
+    lines="$(curl -s "${A}/map/triggers/${area}%20deaths" | json '" ".join(l["kind"] for l in j["trigger"]["lines"])')"
+    check "the trigger \"${area} deaths\" has its event, condition and action, set in one command (${lines})" \
+        "$([[ "$(json 'j["ok"]' <<<"${answer}")" == True && "$(wc -w <<<"${lines}")" -ge 3 ]]; echo $?)"
 done
 errors="$(curl -s "${A}/map/triggers" | json 'len(j["errors"])')"
 check "the checker has no error: area(\"Strait\") and area(\"Kharg\") are this map's" "$([[ "${errors}" == 0 ]]; echo $?)"

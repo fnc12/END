@@ -55,14 +55,14 @@ public sealed class TriggersPanel : Grid
         var left = new DockPanel { Margin = new Thickness(6) };
         var buttons = new WrapPanel();
         buttons.Children.Add(Ui.Button("New Category…", () => NameDialog("New category", "triggers.newCategoryName", null,
-                                                                          (name, _) => editor.Send(Command("triggers.category.add", name))),
+                                                                          (name, _) => editor.Send(CommandText.Of("triggers.category.add", name))),
                                        "triggers.newCategory"));
         buttons.Children.Add(Ui.Button("New Trigger…", () => NameDialog("New trigger", "triggers.newTriggerName",
                                                                          editor.MapTriggers.Categories.Select(c => c.Name).ToList(),
                                                                          (name, category) =>
                                                                          {
                                                                              selected = name;
-                                                                             editor.Send(Command("triggers.add", category, name));
+                                                                             editor.Send(CommandText.Of("triggers.add", category, name));
                                                                          }),
                                        "triggers.newTrigger"));
         buttons.Children.Add(Ui.Button("Variables…", () => new VariablesDialog(editor, owner).Show(), "triggers.variables"));
@@ -98,9 +98,6 @@ public sealed class TriggersPanel : Grid
         PreviewMouseLeftButtonUp += (_, e) => DragEnd(e);
     }
 
-    /// A command and its tab separated arguments.
-    public static string Command(string name, params string[] arguments) => string.Join("\t", new[] { name }.Concat(arguments));
-
     public static string Quoted(string text) => "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
 
     private Window? nameWindow;  // one name dialog at a time
@@ -124,7 +121,7 @@ public sealed class TriggersPanel : Grid
             }.Id("triggers.category." + category.Name);
             var menu = new ContextMenu();
             var delete = new MenuItem { Header = "Delete Category" };
-            delete.Click += (_, _) => editor.Send(Command("triggers.category.delete", category.Name));
+            delete.Click += (_, _) => editor.Send(CommandText.Of("triggers.category.delete", category.Name));
             menu.Items.Add(delete);
             folder.ContextMenu = menu;
             foreach (var trigger in triggers.Triggers.Where(t => t.Category == category.Name)) folder.Items.Add(TreeRow(trigger));
@@ -203,21 +200,21 @@ public sealed class TriggersPanel : Grid
         {
             if (fresh.Length == 0 || fresh == trigger.Name) return;
             selected = fresh;
-            editor.Send(Command("triggers.rename", trigger.Name, fresh));
+            editor.Send(CommandText.Of("triggers.rename", trigger.Name, fresh));
         }, "trigger.name", 300);
         name.FontSize = 15;
         name.Foreground = trigger.Purple ? Purple : SystemColors.ControlTextBrush;
         var categories = new List<(string, string)> { ("(none)", "") };
         categories.AddRange(editor.MapTriggers.Categories.Select(c => (c.Name, c.Name)));
-        var category = Ui.Choice(categories, trigger.Category, c => editor.Send(Command("triggers.move", trigger.Name, c, "1000000")),
+        var category = Ui.Choice(categories, trigger.Category, c => editor.Send(CommandText.Of("triggers.move", trigger.Name, c, "1000000")),
                                  "trigger.category", 180);
         detail.Children.Add(Ui.Row(name, Ui.Text("  Category ", 12, Ui.Secondary), category,
-                                   Ui.Button("Delete", () => editor.Send(Command("triggers.delete", trigger.Name)), "trigger.delete")));
+                                   Ui.Button("Delete", () => editor.Send(CommandText.Of("triggers.delete", trigger.Name)), "trigger.delete")));
         var enabled = Ui.Check("Enabled", trigger.Enabled,
-                               on => editor.Send(Command("triggers.flags", trigger.Name, on ? "1" : "0", trigger.InitiallyOn ? "1" : "0")),
+                               on => editor.Send(CommandText.Of("triggers.flags", trigger.Name, on ? "1" : "0", trigger.InitiallyOn ? "1" : "0")),
                                "trigger.enabled");
         var initially = Ui.Check("Initially on", trigger.InitiallyOn,
-                                 on => editor.Send(Command("triggers.flags", trigger.Name, trigger.Enabled ? "1" : "0", on ? "1" : "0")),
+                                 on => editor.Send(CommandText.Of("triggers.flags", trigger.Name, trigger.Enabled ? "1" : "0", on ? "1" : "0")),
                                  "trigger.initiallyOn");
         var view = Ui.Segments([("Lines", "lines"), ("Text", "text")], showText ? "text" : "lines", value =>
         {
@@ -226,7 +223,7 @@ public sealed class TriggersPanel : Grid
         }, "trigger.view");
         detail.Children.Add(Ui.Row(enabled, initially, new Border { Width = 30 }, view));
         var comment = Ui.CommitField(trigger.Comment.Replace("\n", " / "), text =>
-            editor.Send(Command("triggers.comment", trigger.Name, text.Replace(" / ", "\n"))), "trigger.comment");
+            editor.Send(CommandText.Of("triggers.comment", trigger.Name, text.Replace(" / ", "\n"))), "trigger.comment");
         detail.Children.Add(Ui.Field("Comment", comment, 80));
         if (showText) FillText(trigger);
         else FillLines(trigger);
@@ -296,8 +293,8 @@ public sealed class TriggersPanel : Grid
                 AddMenu(menu, "Edit Line…", () => new NewLineDialog(editor, owner, trigger.Name, line.Section, line.Path, line).Show());
                 if ((line.Kind != "if" && line.Kind != "comment") || !line.Enabled)
                     AddMenu(menu, line.Enabled ? "Turn Off" : "Turn On",
-                            () => editor.Send(Command("triggers.line.enable", trigger.Name, line.Path, line.Enabled ? "0" : "1")));
-                AddMenu(menu, "Delete", () => editor.Send(Command("triggers.line.delete", trigger.Name, line.Path)));
+                            () => editor.Send(CommandText.Of("triggers.line.enable", trigger.Name, line.Path, line.Enabled ? "0" : "1")));
+                AddMenu(menu, "Delete", () => editor.Send(CommandText.Of("triggers.line.delete", trigger.Name, line.Path)));
                 stack.ContextMenu = menu;
                 row = stack.Id("trigger.line." + line.Path);
                 AutomationProperties.SetName(row, line.Phrase);
@@ -351,7 +348,7 @@ public sealed class TriggersPanel : Grid
         ReleaseMouseCapture();
         var target = rows.FirstOrDefault(r => r.Row == row).Line;
         if (target != null && Selected is { } trigger)
-            editor.Send(Command("triggers.line.move", trigger.Name, line.Path, target.DropPath));
+            editor.Send(CommandText.Of("triggers.line.move", trigger.Name, line.Path, target.DropPath));
     }
 
     private void FillText(TriggerItem trigger)
@@ -388,7 +385,7 @@ public sealed class TriggersPanel : Grid
         detail.Children.Add(Ui.Row(Ui.Button("Apply", () =>
         {
             appliedSerial = editor.MapTriggers.Apply.Serial + 1;
-            editor.Send(Command("triggers.set_text", trigger.Name, box.Text));
+            editor.Send(CommandText.Of("triggers.set_text", trigger.Name, box.Text));
         }, "trigger.apply"), Ui.Button("Revert", () =>
         {
             draft = trigger.Text;
@@ -504,7 +501,7 @@ public sealed class NewLineDialog : Window
         var row = Ui.Row(Ui.Button("Cancel", Close, "newLine.cancel"), Ui.Button(line == null ? "Add" : "Change", () =>
         {
             if (text.Text.Length == 0) return;
-            editor.Send(TriggersPanel.Command(line == null ? "triggers.line.add" : "triggers.line.set", triggerName, path, text.Text));
+            editor.Send(CommandText.Of(line == null ? "triggers.line.add" : "triggers.line.set", triggerName, path, text.Text));
             Close();
         }, "newLine.add"));
         row.HorizontalAlignment = HorizontalAlignment.Right;
@@ -602,7 +599,7 @@ public sealed class ArgumentDialog : Window
         var row = Ui.Row(Ui.Button("Cancel", Close), Ui.Button("OK", () =>
         {
             if (text.Text.Length == 0) return;
-            editor.Send(TriggersPanel.Command("triggers.arg.set", triggerName, part.Path, text.Text));
+            editor.Send(CommandText.Of("triggers.arg.set", triggerName, part.Path, text.Text));
             Close();
         }, "argument.ok"));
         row.HorizontalAlignment = HorizontalAlignment.Right;
@@ -649,7 +646,7 @@ public sealed class VariablesDialog : Window
         {
             panel.Children.Add(Ui.Row(Ui.Text(variable.Name, 12, variable.Purple ? TriggersPanel.Purple : null).Id("variables.row." + variable.Name),
                                       Ui.Text("  " + variable.Type + "  = " + variable.InitialValue + "  ", 12, Ui.Secondary),
-                                      Ui.Button("Delete", () => editor.Send(TriggersPanel.Command("triggers.variable.delete", variable.Name)),
+                                      Ui.Button("Delete", () => editor.Send(CommandText.Of("triggers.variable.delete", variable.Name)),
                                                 "variables.delete." + variable.Name)));
             if (variable.Error.Length > 0) panel.Children.Add(Ui.Text(variable.Error, 11, Ui.ErrorBrush));
         }
@@ -663,7 +660,7 @@ public sealed class VariablesDialog : Window
                                   Ui.Button("Add", () =>
                                   {
                                       if (name.Length == 0) return;
-                                      editor.Send(TriggersPanel.Command("triggers.variable.add", name, type, initial));
+                                      editor.Send(CommandText.Of("triggers.variable.add", name, type, initial));
                                       name = "";
                                   }, "variables.add")));
         panel.Children.Add(Ui.Header("Predefined variables"));
@@ -675,8 +672,8 @@ public sealed class VariablesDialog : Window
             label.ToolTip = item.Reference;
             AutomationProperties.SetItemStatus(label, item.Purple ? "purple" : "plain");
             var value = Ui.CommitField(item.InitialValue, fresh => editor.Send(fresh.Length == 0
-                                                                                  ? TriggersPanel.Command("triggers.initial.clear", item.Reference)
-                                                                                  : TriggersPanel.Command("triggers.initial.set", item.Reference, fresh)),
+                                                                                  ? CommandText.Of("triggers.initial.clear", item.Reference)
+                                                                                  : CommandText.Of("triggers.initial.set", item.Reference, fresh)),
                                        "predefined.value." + item.Label, 100);
             value.Foreground = item.Purple ? TriggersPanel.Purple : SystemColors.ControlTextBrush;
             panel.Children.Add(Ui.Row(label, Ui.Text($"game: {(item.DefaultValue.Length == 0 ? "?" : item.DefaultValue)}  ", 12, Ui.Secondary), value,

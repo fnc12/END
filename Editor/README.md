@@ -34,6 +34,16 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
     value (`core/src/commands.h`: a `std::variant` of one struct per command with its typed
     fields); a malformed one is refused with its error before anything runs, and the core's jobs
     and the map editor get only those values.
+  - **Command format**: one line of text, the name and then its arguments separated by tabs. Inside an
+    argument a line break is written `\n`, a tab `\t` and a backslash `\\` ("just pass the newline as a
+    character"); any other backslash, and a line break as it is, is refused with `error:bad_argument` and a
+    note that says what to write. So one command carries a whole multi-line trigger text
+    (`triggers.set_text`), a comment of several lines, a name with a backslash or a Windows path
+    (`C:\\Users\\me\\Maps\\x.endmap`). The escapes are decoded once, when the command is read
+    (`core/src/command_argument_codec.h`, `CommandArgumentCodec`: split at the tabs, then decoded), so the
+    rest of the core sees plain text; the clients escape every argument they send (macOS `editorCommand`,
+    Windows `CommandText.Of`, the CLI's `arg`; a `\r\n` is one line break). The `triggers.*` and
+    `polygon.*` commands' last argument is still the rest of the line, tabs included.
   - Editing state and rules live in the core too (`core/src/map_editor.h`): the placement tool,
     a right click waiting for an object, the selection, mouse gestures, the clipboard and the
     note shown to the user. The client turns events into commands, adding only what needs its
@@ -237,7 +247,7 @@ Endpoints (JSON answers; `ok` false with an `error` when refused):
 
 | Request | What it does |
 |---|---|
-| `POST /command` | the body is **one command line**, tab separated, exactly as `include/end_editor/editor_core_c.h` lists them (`map.open`, `map.place`, `map.move`, `selection.set`, `map.save`, `map.undo`, ...). Query: `wait=none\|work\|models` (default `work`), `timeout=<ms>` (default 30000, at most 600000). |
+| `POST /command` | the body is **one command line**, tab separated, exactly as `include/end_editor/editor_core_c.h` lists them (`map.open`, `map.place`, `map.move`, `selection.set`, `map.save`, `map.undo`, ...); inside an argument `\n` is a line break, `\t` a tab, `\\` a backslash (above, "Command format"), so a whole trigger text is one request; a body with a line break as it is (two lines) is refused (400 `one_command`). Query: `wait=none\|work\|models` (default `work`), `timeout=<ms>` (default 30000, at most 600000). |
 | `GET /wait` | answers once the work is done: `until=work\|models`, `timeout=<ms>`. |
 | `GET /state` | status, map (without blobs), editor (tool, note, selection count...), model, play, `pending_jobs`. |
 | `GET /map/objects[?template=<name>]` | the open map's objects (id, template, kind, x, y, z, height, angle in radians, owner, flags, start). |
@@ -285,7 +295,17 @@ curl -s -X POST $A/command --data-binary $'polygon.create\tStrait\t1200,1400;160
 curl -s "$A/map/polygons?search=strait"
 curl -s -X POST $A/command --data-binary $'polygon.rename\t12\tHormuz'
 curl -s -X POST $A/command --data-binary $'polygon.show\t1'
+# a whole trigger in one command: its line breaks written \n (in bash's $'...' that is \\n), a name
+# with a backslash written \\ (\\\\ in $'...')
+curl -s -X POST $A/command --data-binary $'triggers.add\t\tStrait deaths'
+curl -s -X POST $A/command --data-binary $'triggers.set_text\tStrait deaths\ttrigger "Strait deaths" {\\n  events {\\n    object.did_die()\\n  }\\n  conditions {\\n    area.contains(area("Hormuz"), event.object())\\n  }\\n  actions {\\n    // counted later\\n  }\\n}\\n'
+curl -s "$A/map/triggers/Strait%20deaths"                       # its lines, read back
+curl -s -X POST $A/command --data-binary $'triggers.add\t\tBack\\\\slash'   # the trigger "Back\slash"
 ```
+
+From a file, a script escapes the text first, e.g. `text="$(sed -e 's/\\/\\\\/g' trigger.etg | awk '{printf "%s\\n", $0}')"`
+then `curl ... --data-binary "$(printf 'triggers.set_text\t%s\t%s' "Strait deaths" "$text")"` (`printf` reads escapes only
+in its format, not in a `%s` argument).
 
 Checked (28.11.2026): core tests 71 test cases on macOS (2201 assertions) and with MSVC x64 in the
 Windows 11 ARM64 VM (2202); the loopback test 200 runs in a row without a failure. The macOS app in
@@ -1169,8 +1189,8 @@ Checked (02/12/2026):
   and Edit > Redo, Delete and undo, the checkbox off; screenshots). The core's MSVC tests: in CI (Unit Tests).
 
 Not yet: editing the water and river flags, a water area's height and a river's banks (a water tool); the
-layer's name labels for very small polygon triggers overlap; the agent server takes one line per command, so a
-whole trigger text (`triggers.set_text`) cannot be sent through it, only line by line.
+layer's name labels for very small polygon triggers overlap. (A whole trigger text is one command since
+02/12/2026: its line breaks are written `\n`, "Command format" above.)
 
 ## Test coverage
 

@@ -39,7 +39,13 @@
  *           segments (two object ids); road_types: Roads.ini's road and bridge types
  * Column details: src/storage.h.
  *
- * INBOUND (client -> core): tab separated commands through end_editor_send():
+ * INBOUND (client -> core): commands through end_editor_send(), one line of text each: the name,
+ * then its arguments, separated by tabs. Inside an argument a line break is written \n, a tab \t
+ * and a backslash \\ (a Windows path "C:\\Maps\\x.endmap", a trigger's text "trigger \"T\" {\n...");
+ * any other backslash, and a line break as it is, is refused (error:bad_argument, the note says
+ * what to write). The escapes are decoded once, when the command is read (src/commands.h,
+ * CommandArgumentCodec), so the core works with the plain text; a client escapes every argument
+ * it sends (macOS editorCommand, Windows CommandText.Of). The agent server takes the same lines.
  *   "game.open\t<Zero Hour folder>[\t<base Generals folder>]"
  *       the base game's archives hold most of the models; the first folder wins on clashes
  *   "model.open\t<model name>"        e.g. the Model of an object ("AVLeopard")
@@ -107,7 +113,7 @@
  *   "triggers.variable.add\t<name>\t<type>\t<initial>", "triggers.variable.set\t<name>\t<new name>\t<type>\t<initial>",
  *   "triggers.variable.delete\t<name>", "triggers.initial.set\t<predefined variable with keys>\t<value>",
  *   "triggers.initial.clear\t<predefined variable with keys>"; the last argument is the rest of the
- *   text (tabs too); tables map_trigger_categories, map_triggers, map_trigger_lines,
+ *   line (tabs too); a whole trigger text is one argument with its line breaks written \n; tables map_trigger_categories, map_triggers, map_trigger_lines,
  *   map_trigger_parts, map_trigger_errors, map_trigger_variables, map_predefined_variables,
  *   map_trigger_presets, map_trigger_apply, trigger_functions; map.trigger_revision grows when they change
  *   The last test play's END trigger runtime errors (END-TRIGGERS-DESIGN.md 10.4): map.play follows

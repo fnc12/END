@@ -201,7 +201,7 @@ struct PolygonTriggerDetail: View {
             HStack {
                 Text("Name").foregroundStyle(purple)
                 CommitField(title: "Name", value: polygon.name, identifier: "polygons.name") { name in
-                    editor.send("polygon.rename\t\(polygon.id)\t" + name)
+                    editor.send(editorCommand("polygon.rename", "\(polygon.id)", name))
                 }
             }
             HStack(spacing: 4) {

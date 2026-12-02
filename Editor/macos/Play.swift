@@ -93,12 +93,12 @@ struct PlaySettingsView: View {
     var body: some View {
         let play = editor.play
         Form {
-            Picker("Faction", selection: Binding(get: { play.faction }, set: { editor.send("play.faction\t" + $0) })) {
+            Picker("Faction", selection: Binding(get: { play.faction }, set: { editor.send(editorCommand("play.faction", $0)) })) {
                 Text("Random").tag("Random")
                 ForEach(editor.factions) { faction in Text(faction.name).tag(faction.name) }
             }
             .accessibilityIdentifier("play.faction")
-            Picker("Color", selection: Binding(get: { play.color }, set: { editor.send("play.color\t" + $0) })) {
+            Picker("Color", selection: Binding(get: { play.color }, set: { editor.send(editorCommand("play.color", $0)) })) {
                 Text("Random").tag("Random")
                 // The first entry of a name is the one play.color means.
                 ForEach(editor.playerColors.filter { color in
@@ -121,7 +121,7 @@ struct PlaySettingsView: View {
                 .accessibilityIdentifier("play.ai")
             }
             Picker("AI difficulty", selection: Binding(get: { play.aiDifficulty },
-                                                       set: { editor.send("play.difficulty\t" + $0) })) {
+                                                       set: { editor.send(editorCommand("play.difficulty", $0)) })) {
                 Text("Easy").tag("easy")
                 Text("Medium").tag("medium")
                 Text("Hard").tag("hard")
@@ -129,7 +129,7 @@ struct PlaySettingsView: View {
             .pickerStyle(.segmented)
             .accessibilityIdentifier("play.difficulty")
             LabeledContent("Game app") {
-                CommitField(title: "Game app", value: play.app, identifier: "play.app") { editor.send("play.app\t" + $0) }
+                CommitField(title: "Game app", value: play.app, identifier: "play.app") { editor.send(editorCommand("play.app", $0)) }
                     .frame(width: 260)
             }
             HStack {
@@ -159,7 +159,7 @@ struct PlaySettingsView: View {
         panel.canChooseDirectories = false
         panel.treatsFilePackagesAsDirectories = false
         panel.allowedContentTypes = [.application, .unixExecutable]
-        if panel.runModal() == .OK, let url = panel.url { editor.send("play.app\t" + url.path) }
+        if panel.runModal() == .OK, let url = panel.url { editor.send(editorCommand("play.app", url.path)) }
     }
 }
 
@@ -225,7 +225,7 @@ struct SaveMapSheet: View {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         sent = true
         let replace = editor.saveConflict == target
-        editor.send("map.save_as\t" + name + (replace ? "\treplace" : ""))
+        editor.send(replace ? editorCommand("map.save_as", name, "replace") : editorCommand("map.save_as", name))
     }
 }
 

@@ -60,7 +60,8 @@ namespace end_editor::agent {
                 Endpoint{"POST",
                          "/command",
                          "wait=none|work|models (work), timeout=<ms> (30000)",
-                         "one command line, tab separated, as editor_core_c.h lists them"},
+                         "one command line, tab separated, as editor_core_c.h lists them; in an argument \\n is a line "
+                         "break, \\t a tab, \\\\ a backslash"},
                 Endpoint{"GET", "/wait", "until=work|models (work), timeout=<ms> (30000)", ""},
                 Endpoint{"GET", "/state", "", ""},
                 Endpoint{"GET", "/map/objects", "template=<name> (all)", ""},

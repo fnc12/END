@@ -1,5 +1,6 @@
 #pragma once
 
+#include "command_arguments.h"
 #include "commands.h"
 #include "polygons/commands/polygon_trigger_edit.h"
 
@@ -18,9 +19,9 @@ namespace end_editor {
         // Whether `name` is one of its commands.
         bool handles(std::string_view name) const;
 
-        // `name` is the whole command name ("polygon.create"), `arguments` the text after its tab.
+        // `name` is the whole command name ("polygon.create"), `arguments` what follows it (decoded).
         std::variant<PolygonTriggerEdit, commands::Error> parse(std::string_view name,
-                                                                std::string_view arguments) const;
+                                                                const commands::CommandArguments& arguments) const;
 
       private:
         std::optional<std::vector<PolygonPoint>> parsePoints(std::string_view text) const;

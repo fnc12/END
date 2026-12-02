@@ -1,6 +1,7 @@
 #include "editor_core.h"
 #include "model_loader.h"
 #include "temporary_folder.h"
+#include "test_commands.h"
 #include "test_big_writer.h"
 #include "test_w3d_writer.h"
 #include "texture.h"
@@ -283,7 +284,7 @@ TEST_CASE("EditorCore model commands") {
     auto storage = makeStorage(dbPath);
 
     CHECK(core.send("model.open\tTBox") == "error:no_game");
-    REQUIRE(core.send("game.open\t" + folder.string()).empty());
+    REQUIRE(core.send("game.open\t" + argument(folder)).empty());
     core.update();
     REQUIRE(core.send("model.open\tTBox").empty());
     CHECK(storage.get<ModelRow>(1).state == "loading");

@@ -199,7 +199,7 @@ struct MapObjectSection: View {
                         copying = true
                     }
                     .accessibilityIdentifier("mapobj.copy")
-                    Button("Edit for This Map") { model.send("mapobj.override\t" + item.name) }
+                    Button("Edit for This Map") { model.send(editorCommand("mapobj.override", item.name)) }
                         .accessibilityIdentifier("mapobj.override")
                     Spacer()
                     MapUndoButtons()
@@ -232,13 +232,13 @@ struct MapObjectSection: View {
         let name = copyName.trimmingCharacters(in: .whitespaces)
         copying = false
         guard !name.isEmpty else { return }
-        model.send("mapobj.copy\t\(item.name)\t\(name)") { [select] result in
+        model.send(editorCommand("mapobj.copy", item.name, name)) { [select] result in
             if result.isEmpty { select(name) }
         }
     }
 
     private func set(_ field: String, _ value: String) {
-        model.send("mapobj.set\t\(item.name)\t\(field)\t\(value)")
+        model.send(editorCommand("mapobj.set", item.name, field, value))
     }
 
     @ViewBuilder private var editor: some View {
@@ -292,7 +292,7 @@ struct MapObjectSection: View {
                     Spacer()
                     LayerField(title: "Damage", value: weapon.damage.map(number) ?? "", width: 64,
                                 identifier: "mapobj.damage." + weapon.slot, bare: true, changed: weapon.mapWeapon) {
-                        model.send("mapobj.damage\t\(name)\t\(weapon.slot)\t\($0)")
+                        model.send(editorCommand("mapobj.damage", name, weapon.slot, $0))
                     }
                 }
             }
@@ -338,10 +338,10 @@ struct MapObjectSection: View {
         Section {
             HStack {
                 if item.layer == "override" {
-                    Button("Revert to Game") { model.send("mapobj.revert\t" + name) }
+                    Button("Revert to Game") { model.send(editorCommand("mapobj.revert", name)) }
                         .accessibilityIdentifier("mapobj.revert")
                 } else {
-                    Button("Delete from Map", role: .destructive) { model.send("mapobj.delete\t" + name) }
+                    Button("Delete from Map", role: .destructive) { model.send(editorCommand("mapobj.delete", name)) }
                         .accessibilityIdentifier("mapobj.delete")
                 }
                 Spacer()
@@ -443,7 +443,8 @@ struct TintEditor: View {
     }
 
     private func send() {
-        model.send(String(format: "mapobj.tint\t%@\t%.3f\t%.3f\t%.3f", item.name, tint.x, tint.y, tint.z))
+        model.send(editorCommand("mapobj.tint", item.name, String(format: "%.3f", tint.x), String(format: "%.3f", tint.y),
+                                 String(format: "%.3f", tint.z)))
     }
 }
 
@@ -502,9 +503,9 @@ struct CommandSetGrid: View {
                 Text("Slot \(slot)" + (name.map { ": " + $0 } ?? " (empty)")).font(.headline)
                 if name != nil {
                     HStack {
-                        action("Move Left", "left", disabled: slot == 1) { model.send("mapobj.swap\t\(item.name)\t\(slot)\t\(slot - 1)") }
-                        action("Move Right", "right", disabled: slot == 14) { model.send("mapobj.swap\t\(item.name)\t\(slot)\t\(slot + 1)") }
-                        action("Empty Slot", "empty") { model.send("mapobj.button\t\(item.name)\t\(slot)") }
+                        action("Move Left", "left", disabled: slot == 1) { model.send(editorCommand("mapobj.swap", item.name, "\(slot)", "\(slot - 1)")) }
+                        action("Move Right", "right", disabled: slot == 14) { model.send(editorCommand("mapobj.swap", item.name, "\(slot)", "\(slot + 1)")) }
+                        action("Empty Slot", "empty") { model.send(editorCommand("mapobj.button", item.name, "\(slot)")) }
                     }
                     Divider()
                 }
@@ -578,7 +579,8 @@ struct AbilitySheet: View {
                 List(slots, id: \.key) { entry in
                     let button = model.commandButtons[entry.value]
                     Button {
-                        model.send("mapobj.ability\t\(target.name)\t\(source.name)\t\(entry.value)" + (slot == 0 ? "" : "\t\(slot)"))
+                        model.send(slot == 0 ? editorCommand("mapobj.ability", target.name, source.name, entry.value)
+                                   : editorCommand("mapobj.ability", target.name, source.name, entry.value, "\(slot)"))
                         close()
                     } label: {
                         HStack {
@@ -618,7 +620,8 @@ struct BuildUnitSheet: View {
             Text((slot == 0 ? "The next free slot" : "Slot \(slot)") + " of \(building.name) builds…").font(.headline)
             ObjectList(prefix: "build.object", choose: { unit in
                 // + (slot 0): the next free slot, refused when it builds the unit already or is full.
-                model.send(slot == 0 ? "mapobj.train\t\(building.name)\t\(unit.name)" : "mapobj.build\t\(building.name)\t\(unit.name)\t\(slot)")
+                model.send(slot == 0 ? editorCommand("mapobj.train", building.name, unit.name)
+                                     : editorCommand("mapobj.build", building.name, unit.name, "\(slot)"))
                 close()
             }, filter: { $0.buildCost > 0 || !$0.layer.isEmpty })
             HStack {
@@ -653,7 +656,7 @@ struct ButtonSheet: View {
             TextField("Name", text: $search).textFieldStyle(.roundedBorder).accessibilityIdentifier("button.search")
             List(Array(shown), id: \.name) { button in
                 Button {
-                    model.send("mapobj.add\t\(target.name)\t\(button.name)")
+                    model.send(editorCommand("mapobj.add", target.name, button.name))
                     close()
                 } label: {
                     HStack {

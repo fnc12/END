@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using EndEditor.Core;
 
 namespace EndEditor;
 
@@ -45,7 +46,7 @@ public static class Program
             if (check != null) editor.Start(check.ZeroHour, check.Base);
             else editor.Start();
             var playApp = Array.IndexOf(args, "--play-app");
-            if (check == null && playApp >= 0 && playApp + 1 < args.Length) editor.Send("play.app\t" + args[playApp + 1]);
+            if (check == null && playApp >= 0 && playApp + 1 < args.Length) editor.Send(CommandText.Of("play.app", args[playApp + 1]));
             if (check != null) UICheck.Run(check, window);
         };
         window.Closed += (_, _) => editor.Shutdown();

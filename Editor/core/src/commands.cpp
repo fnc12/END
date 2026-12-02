@@ -1,5 +1,6 @@
 #include "commands.h"
 
+#include "command_argument_codec.h"
 #include "overloaded.h"
 #include "polygons/polygon_trigger_command_parser.h"
 #include "triggers/trigger_command_parser.h"
@@ -11,37 +12,6 @@
 namespace end_editor::commands {
 
     namespace {
-        // The tab separated arguments after a command's name. None when the text has no tab at
-        // all; "name\t" has one empty argument. Arguments past the last one a command reads are
-        // not looked at.
-        class Arguments {
-          public:
-            explicit Arguments(std::string_view text) {
-                std::size_t start = 0;
-                while (this->count < this->parts.size()) {
-                    const auto tab = text.find('\t', start);
-                    this->parts[this->count++] = text.substr(start, tab == std::string_view::npos ? tab : tab - start);
-                    if (tab == std::string_view::npos) {
-                        break;
-                    }
-                    start = tab + 1;
-                }
-            }
-            Arguments() = default;
-
-            std::size_t size() const {
-                return this->count;
-            }
-            // "" past the end.
-            std::string_view operator[](std::size_t index) const {
-                return index < this->count ? this->parts[index] : std::string_view();
-            }
-
-          private:
-            std::array<std::string_view, 6> parts;  // no command has more
-            std::size_t count = 0;
-        };
-
         using Parsed = std::variant<Command, Error>;
 
         Parsed edit(Edit value) {
@@ -144,7 +114,7 @@ namespace end_editor::commands {
             return fail("error:bad_argument", std::string(name) + ": not a list of object ids");
         }
 
-        Parsed parseProperty(std::string_view name, const Arguments& arguments) {
+        Parsed parseProperty(std::string_view name, const CommandArguments& arguments) {
             if (arguments.size() < 3 || arguments[0].empty()) {
                 return missing(name);
             }
@@ -177,7 +147,7 @@ namespace end_editor::commands {
             return edit(SetProperty{std::move(value)});
         }
 
-        Parsed parsePlaySetting(std::string_view name, const Arguments& arguments) {
+        Parsed parsePlaySetting(std::string_view name, const CommandArguments& arguments) {
             const auto argument = arguments[0];
             if (name == "play.app") {
                 return play(SetPlayApp{std::string(argument)});
@@ -213,7 +183,7 @@ namespace end_editor::commands {
             return fail("error:unknown_command");
         }
 
-        Parsed parseSaveAs(const Arguments& arguments, MapFileFormat mapFileFormat) {
+        Parsed parseSaveAs(const CommandArguments& arguments, MapFileFormat mapFileFormat) {
             const auto name = arguments[0];
             if (name.find_first_not_of(" .") == std::string_view::npos) {
                 return fail("error:missing_argument", "Type a name for the map");
@@ -228,7 +198,7 @@ namespace end_editor::commands {
         }
 
         // The editor's commands: map.*, edit.*, placement.*, selection.*, waypoint.link, note.clear.
-        Parsed parseEdit(std::string_view name, const Arguments& arguments) {
+        Parsed parseEdit(std::string_view name, const CommandArguments& arguments) {
             std::optional<Point> at;
             if (name == "map.place") {
                 if (arguments.size() < 5 || arguments[0].empty()) {
@@ -421,7 +391,7 @@ namespace end_editor::commands {
         }
 
         // "mapobj.*": the open map's own objects.
-        Parsed parseLayerEdit(std::string_view name, const Arguments& arguments) {
+        Parsed parseLayerEdit(std::string_view name, const CommandArguments& arguments) {
             const auto object = std::string(arguments[0]);
             if (object.empty()) {
                 return missing(name);
@@ -633,9 +603,22 @@ namespace end_editor::commands {
     }
 
     std::variant<Command, Error> parse(std::string_view text) {
+        // One line: a line break inside an argument is written \n (CommandArgumentCodec).
+        if (text.find_first_of("\r\n") != std::string_view::npos) {
+            return fail("error:bad_argument",
+                        "A command is one line: write a line break in an argument as \\n (a tab as \\t, a "
+                        "backslash as \\\\)");
+        }
         const auto tab = text.find('\t');
         const auto name = text.substr(0, tab);
-        const auto arguments = tab == std::string_view::npos ? Arguments() : Arguments(text.substr(tab + 1));
+        CommandArguments arguments;
+        if (tab != std::string_view::npos) {
+            auto decoded = CommandArgumentCodec().decode(text.substr(tab + 1));
+            if (auto* error = std::get_if<Error>(&decoded)) {
+                return std::move(*error);
+            }
+            arguments = std::get<CommandArguments>(std::move(decoded));
+        }
 
         if (name == "game.open") {
             if (arguments[0].empty()) {
@@ -707,9 +690,7 @@ namespace end_editor::commands {
             return parseLayerEdit(name, arguments);
         }
         if (const PolygonTriggerCommandParser polygonTriggerCommandParser; polygonTriggerCommandParser.handles(name)) {
-            auto parsed = polygonTriggerCommandParser.parse(name,
-                                                            tab == std::string_view::npos ? std::string_view()
-                                                                                          : text.substr(tab + 1));
+            auto parsed = polygonTriggerCommandParser.parse(name, arguments);
             if (auto* error = std::get_if<Error>(&parsed)) {
                 return std::move(*error);
             }
@@ -717,9 +698,7 @@ namespace end_editor::commands {
         }
         if (startsWith(name, "triggers.")) {
             const TriggerCommandParser triggerCommandParser;
-            auto parsed =
-                triggerCommandParser.parse(name,
-                                           tab == std::string_view::npos ? std::string_view() : text.substr(tab + 1));
+            auto parsed = triggerCommandParser.parse(name, arguments);
             if (auto* error = std::get_if<Error>(&parsed)) {
                 return std::move(*error);
             }

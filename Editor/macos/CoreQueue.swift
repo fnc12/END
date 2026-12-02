@@ -5,6 +5,29 @@
 // the main thread (EditorModel.apply).
 import Foundation
 
+/// A command line for the core (editor_core_c.h): its name and arguments, tab separated, each
+/// argument escaped the way the core reads it once (a line break \n, a tab \t, a backslash \\;
+/// "\r\n" is one line break). Every command with text from the user or a path goes through it.
+func editorCommand(_ name: String, _ arguments: String...) -> String {
+    ([name] + arguments.map(escapedArgument)).joined(separator: "\t")
+}
+
+/// One argument of a command, escaped (see editorCommand).
+func escapedArgument(_ text: String) -> String {
+    var escaped = ""
+    escaped.reserveCapacity(text.utf8.count)
+    // Swift treats "\r\n" as one Character.
+    for character in text {
+        switch character {
+        case "\\": escaped += "\\\\"
+        case "\t": escaped += "\\t"
+        case "\n", "\r", "\r\n": escaped += "\\n"
+        default: escaped.append(character)
+        }
+    }
+    return escaped
+}
+
 /// What a read of the store found changed since the read before (nil: unchanged).
 struct StoreChanges {
     struct GameData {

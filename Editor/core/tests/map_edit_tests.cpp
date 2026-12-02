@@ -3,6 +3,7 @@
 #include "map_document.h"
 #include "map_file.h"
 #include "temporary_folder.h"
+#include "test_commands.h"
 #include "test_big_writer.h"
 #include "test_map_writer.h"
 
@@ -299,8 +300,8 @@ TEST_CASE("EditorCore edits and saves the open map") {
     };
 
     CHECK(core.send("map.place\tTestRock\t1\t1\t0\tteam") == "error:no_map");
-    REQUIRE(core.send("maps.user\t" + userMaps.string()).empty());
-    REQUIRE(core.send("game.open\t" + folder.string()).empty());
+    REQUIRE(core.send("maps.user\t" + argument(userMaps)).empty());
+    REQUIRE(core.send("game.open\t" + argument(folder)).empty());
     run();
     REQUIRE(core.send("map.open\tmaps/test map/test map.map").empty());
     run();
@@ -355,7 +356,7 @@ TEST_CASE("EditorCore edits and saves the open map") {
     const auto saved = userMaps / "Edited" / "Edited.map";
     const auto listRevision = reader.get<StatusRow>(1).mapListRevision;
     const auto statusRevision = reader.get<StatusRow>(1).revision;
-    REQUIRE(core.send("map.save\t" + saved.string()).empty());
+    REQUIRE(core.send("map.save\t" + argument(saved)).empty());
     run();
     row = reader.get<MapRow>(1);
     CHECK(row.editMessage == "Saved " + saved.string());
@@ -373,13 +374,13 @@ TEST_CASE("EditorCore edits and saves the open map") {
     REQUIRE(file.objects.size() == 2);
     CHECK(file.objects[1].templateName == "TestRock");
 
-    REQUIRE(core.send("map.open\t" + maps[0].path).empty());
+    REQUIRE(core.send("map.open\t" + argument(maps[0].path)).empty());
     run();
     CHECK(reader.get<MapRow>(1).state == "ready");
     CHECK(reader.count<MapObjectRow>() == 2);
 
     // Never into the game folder.
-    REQUIRE(core.send("map.save\t" + (folder / "Maps" / "x" / "x.map").string()).empty());
+    REQUIRE(core.send("map.save\t" + argument(folder / "Maps" / "x" / "x.map")).empty());
     run();
     CHECK(reader.get<MapRow>(1).editMessage.rfind("error: not saved", 0) == 0);
     CHECK_FALSE(std::filesystem::exists(folder / "Maps" / "x" / "x.map"));

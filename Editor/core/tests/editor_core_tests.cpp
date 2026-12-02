@@ -2,6 +2,7 @@
 #include "end_editor/editor_core_c.h"
 #include "game_data.h"
 #include "temporary_folder.h"
+#include "test_commands.h"
 #include "test_big_writer.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -74,7 +75,7 @@ TEST_CASE("EditorCore writes the store a client reads") {
 
     CHECK(core.send("game.open") == "error:missing_argument");
     CHECK(core.send("no.such.command") == "error:unknown_command");
-    REQUIRE(core.send("game.open\t" + folder.string()).empty());
+    REQUIRE(core.send("game.open\t" + argument(folder)).empty());
     CHECK(status().state == "loading");
     const auto loadingRevision = status().revision;
 
@@ -89,7 +90,7 @@ TEST_CASE("EditorCore writes the store a client reads") {
     CHECK(reader.count<ObjectRow>() == 3);
 
     // Opening a folder without data replaces the list and reports the error.
-    REQUIRE(core.send("game.open\t" + (folder / "nothing").string()).empty());
+    REQUIRE(core.send("game.open\t" + argument(folder / "nothing")).empty());
     core.update();
     CHECK(status().state == "error");
     CHECK(reader.count<ObjectRow>() == 0);
@@ -106,7 +107,7 @@ TEST_CASE("C ABI") {
     CHECK_FALSE(end_editor_initialize(dbPath.c_str()));
     CHECK(std::string(end_editor_db_path()) == dbPath);
     CHECK(std::string(end_editor_send(nullptr)) == "error:null_command");
-    CHECK(std::string(end_editor_send(("game.open\t" + folder.string()).c_str())).empty());
+    CHECK(std::string(end_editor_send(("game.open\t" + argument(folder)).c_str())).empty());
     end_editor_update();
     end_editor_shutdown();
     CHECK(std::string(end_editor_db_path()).empty());

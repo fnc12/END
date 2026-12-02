@@ -5,22 +5,6 @@
 namespace end_editor {
 
     namespace {
-        // The tab separated arguments; the last one a command reads is the rest of the text.
-        std::vector<std::string_view> splitArguments(std::string_view text, std::size_t count) {
-            std::vector<std::string_view> arguments;
-            arguments.reserve(count);
-            while (arguments.size() + 1 < count) {
-                const auto tab = text.find('\t');
-                if (tab == std::string_view::npos) {
-                    break;
-                }
-                arguments.push_back(text.substr(0, tab));
-                text.remove_prefix(tab + 1);
-            }
-            arguments.push_back(text);
-            return arguments;
-        }
-
         commands::Error error(std::string_view code, std::string note) {
             return commands::Error{std::string(code), std::move(note), std::nullopt, {}};
         }
@@ -79,8 +63,8 @@ namespace end_editor {
         return polygonPoints;
     }
 
-    std::variant<PolygonTriggerEdit, commands::Error> PolygonTriggerCommandParser::parse(std::string_view name,
-                                                                                         std::string_view text) const {
+    std::variant<PolygonTriggerEdit, commands::Error>
+    PolygonTriggerCommandParser::parse(std::string_view name, const commands::CommandArguments& arguments) const {
         if (name == "placement.polygon") {
             return PolygonTriggerEdit{UsePolygonTriggerTool{}};
         }
@@ -88,23 +72,23 @@ namespace end_editor {
             return PolygonTriggerEdit{ClosePolygonTrigger{}};
         }
         if (name == "polygon.show") {
-            if (text != "1" && text != "0") {
+            const auto shown = arguments.rest(0);
+            if (shown != "1" && shown != "0") {
                 return bad(name, "1 shows the layer, 0 hides it");
             }
-            return PolygonTriggerEdit{ShowPolygonTriggers{text == "1"}};
+            return PolygonTriggerEdit{ShowPolygonTriggers{shown == "1"}};
         }
         if (name == "polygon.select") {
-            const auto arguments = splitArguments(text, 2);
             SelectPolygonTrigger selectPolygonTrigger;
-            if (arguments.at(0).empty()) {
+            if (arguments[0].empty()) {
                 return PolygonTriggerEdit{selectPolygonTrigger};
             }
-            selectPolygonTrigger.id = this->parseId(arguments.at(0));
+            selectPolygonTrigger.id = this->parseId(arguments[0]);
             if (!selectPolygonTrigger.id) {
                 return bad(name, "a polygon trigger id is a whole number");
             }
-            if (arguments.size() > 1 && !arguments.at(1).empty()) {
-                const auto point = this->parseIndex(arguments.at(1));
+            if (!arguments.rest(1).empty()) {
+                const auto point = this->parseIndex(arguments.rest(1));
                 if (!point) {
                     return bad(name, "a point index is a whole number from 0");
                 }
@@ -113,27 +97,26 @@ namespace end_editor {
             return PolygonTriggerEdit{selectPolygonTrigger};
         }
         if (name == "polygon.create") {
-            const auto arguments = splitArguments(text, 2);
             if (arguments.size() < 2) {
                 return missing(name, "points (x,y;x,y;x,y)");
             }
-            auto polygonPoints = this->parsePoints(arguments.at(1));
+            auto polygonPoints = this->parsePoints(arguments.rest(1));
             if (!polygonPoints) {
                 return bad(name, "points are x,y pairs separated by ; (\"100,200;300,200;300,400\")");
             }
-            return PolygonTriggerEdit{CreatePolygonTrigger{std::string(arguments.at(0)), std::move(*polygonPoints)}};
+            return PolygonTriggerEdit{CreatePolygonTrigger{std::string(arguments[0]), std::move(*polygonPoints)}};
         }
         // The others name a polygon trigger by its id first.
-        const auto arguments = splitArguments(text, 4);
-        if (arguments.at(0).empty()) {
+        if (arguments[0].empty()) {
             return missing(name, "polygon trigger id");
         }
-        const auto id = this->parseId(arguments.at(0));
+        const auto id = this->parseId(arguments[0]);
         if (!id) {
             return bad(name, "a polygon trigger id is a whole number");
         }
+        // The last argument a command reads is the rest of the line.
         const auto argument = [&](std::size_t index) {
-            return index < arguments.size() ? arguments.at(index) : std::string_view();
+            return index == 3 ? arguments.rest(3) : std::string(arguments[index]);
         };
         if (name == "polygon.delete") {
             return PolygonTriggerEdit{DeletePolygonTrigger{*id}};
@@ -142,15 +125,13 @@ namespace end_editor {
             if (arguments.size() < 2) {
                 return missing(name, "name");
             }
-            // The rest of the text is the name (a name has no tab: splitArguments(2)).
-            const auto rest = splitArguments(text, 2);
-            return PolygonTriggerEdit{RenamePolygonTrigger{*id, std::string(rest.at(1))}};
+            // The rest of the line is the name.
+            return PolygonTriggerEdit{RenamePolygonTrigger{*id, arguments.rest(1)}};
         }
         if (name == "polygon.points") {
-            const auto rest = splitArguments(text, 2);
             std::optional<std::vector<PolygonPoint>> polygonPoints;
-            if (rest.size() > 1) {
-                polygonPoints = this->parsePoints(rest.at(1));
+            if (arguments.size() > 1) {
+                polygonPoints = this->parsePoints(arguments.rest(1));
             }
             if (!polygonPoints) {
                 return bad(name, "points are x,y pairs separated by ; (\"100,200;300,200;300,400\")");

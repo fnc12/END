@@ -317,7 +317,7 @@ public sealed class PlacementBar : DockPanel
         {
             if (pickerList.SelectedItem is TemplateEntry entry)
             {
-                editor.Send("placement.template\t" + entry.Item.Name);
+                editor.Send(CommandText.Of("placement.template", entry.Item.Name));
                 pickerList.SelectedItem = null;
             }
         };
@@ -361,7 +361,7 @@ public sealed class PlacementBar : DockPanel
                 toolOptions.Children.Add(templateButton);
                 toolOptions.Children.Add(Ui.Text("Owner", 12, Ui.Secondary));
                 toolOptions.Children.Add(Ui.Choice(editor.MapPlayers.Select(p => (p.Label, p.Team)), state.Team,
-                                                   team => editor.Send("placement.owner\t" + team), "placement.owner", 180)
+                                                   team => editor.Send(CommandText.Of("placement.owner", team)), "placement.owner", 180)
                                              .Tip("Placed objects belong to this player's default team"));
                 toolOptions.Children.Add(Ui.Button("−", () => editor.Send("placement.angle\t" + EditorModel.Number(state.Angle - 15)),
                                                    "placement.angle.down"));
@@ -373,7 +373,7 @@ public sealed class PlacementBar : DockPanel
             case "bridge":
                 var bridge = state.Tool == "bridge";
                 toolOptions.Children.Add(Ui.Choice(editor.RoadTypes.Where(t => t.Bridge == bridge).Select(t => (t.Name, t.Name)), state.RoadType,
-                                                   type => editor.Send((bridge ? "placement.bridge\t" : "placement.road\t") + type),
+                                                   type => editor.Send(CommandText.Of(bridge ? "placement.bridge" : "placement.road", type)),
                                                    "placement.road", 240));
                 toolOptions.Children.Add(Ui.Text(state.RoadStart == null ? "Right-click the start, then the end" : "Right-click the end, Esc cancels",
                                                  11, Ui.Secondary));

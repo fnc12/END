@@ -559,9 +559,9 @@ final class EditorModel {
     }
 
     func openGame(at path: String) {
-        send("maps.user\t" + Self.userMapsFolder(forGame: path).path)
-        var command = "game.open\t" + path
-        if let base = baseGameDir(for: path), base != path { command += "\t" + base }
+        send(editorCommand("maps.user", Self.userMapsFolder(forGame: path).path))
+        var command = editorCommand("game.open", path)
+        if let base = baseGameDir(for: path), base != path { command = editorCommand("game.open", path, base) }
         send(command) { [weak self] result in
             if result.isEmpty {
                 UserDefaults.standard.set(path, forKey: Self.lastGameDirKey)
@@ -607,7 +607,7 @@ final class EditorModel {
         // Shown at once; the store says "loading" too once the core queue gets to the command.
         modelState = "loading"
         modelMessage = name
-        send("model.open\t" + request) { [weak self] result in
+        send(editorCommand("model.open", name, item?.muzzleFlashes ?? "", item?.hiddenSubObjects ?? "")) { [weak self] result in
             guard let self, !result.isEmpty, self.modelName == request else { return }
             self.modelState = "error"
             self.modelMessage = result
@@ -615,7 +615,7 @@ final class EditorModel {
     }
 
     func playAnimation(_ name: String) {
-        send("model.animation\t" + name)
+        send(editorCommand("model.animation", name))
     }
 
     func openMap(_ path: String) {
@@ -624,7 +624,7 @@ final class EditorModel {
         mapState = "loading"
         mapMessage = "Reading the map"
         mapProgress = 0
-        send("map.open\t" + path) { [weak self] result in
+        send(editorCommand("map.open", path)) { [weak self] result in
             guard let self, !result.isEmpty, self.mapRequest == path else { return }
             self.mapRequest = nil
             self.mapState = "error"
@@ -752,7 +752,7 @@ final class EditorModel {
     }
 
     func saveMap(to url: URL) {
-        send("map.save\t" + url.path)
+        send(editorCommand("map.save", url.path))
     }
 
     /// Takes what the core queue read from the store. Properties are set only when they change:
@@ -965,10 +965,10 @@ struct ObjectBrowser: View {
         } detail: {
             if let id = selection, let item = model.objects.first(where: { $0.id == id }) {
                 ObjectDetail(item: item, select: { name in selection = name })
-                    .onAppear { model.showModel(of: item); model.send("placement.template\t" + item.name) }
+                    .onAppear { model.showModel(of: item); model.send(editorCommand("placement.template", item.name)) }
                     .onChange(of: item) { _, newItem in
                         model.showModel(of: newItem)
-                        model.send("placement.template\t" + newItem.name)  // what a right click on a map places
+                        model.send(editorCommand("placement.template", newItem.name))  // what a right click on a map places
                     }
             } else {
                 Text("Select an object").foregroundStyle(.secondary)
@@ -1101,7 +1101,7 @@ enum Snapshot {
         let db = NSTemporaryDirectory() + "end-editor-map-snapshot.sqlite"
         guard end_editor_initialize(db), let reader = StoreReader(path: String(cString: end_editor_db_path())) else { exit(1) }
         let started = Date()
-        for command in ["game.open\t" + values[0] + "\t" + values[1], "map.open\t" + values[2]] {
+        for command in [editorCommand("game.open", values[0], values[1]), editorCommand("map.open", values[2])] {
             let result = String(cString: end_editor_send(command))
             guard result.isEmpty else { print("\(command): \(result)"); exit(1) }
             end_editor_update()
@@ -1160,9 +1160,9 @@ enum Snapshot {
         let db = NSTemporaryDirectory() + "end-editor-snapshot.sqlite"
         guard end_editor_initialize(db), let reader = StoreReader(path: String(cString: end_editor_db_path())) else { exit(1) }
         var commands: [String] = []
-        commands.append("game.open\t" + zh + "\t" + base)
-        commands.append("model.open\t" + model)
-        if animation != "-" { commands.append("model.animation\t" + animation) }
+        commands.append(editorCommand("game.open", zh, base))
+        commands.append(editorCommand("model.open", model))
+        if animation != "-" { commands.append(editorCommand("model.animation", animation)) }
         for command in commands {
             let result = String(cString: end_editor_send(command))
             guard result.isEmpty else { print("\(command): \(result)"); exit(1) }

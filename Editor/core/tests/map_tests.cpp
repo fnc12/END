@@ -5,6 +5,7 @@
 #include "map_file.h"
 #include "map_scene.h"
 #include "temporary_folder.h"
+#include "test_commands.h"
 #include "test_big_writer.h"
 #include "test_map_writer.h"
 #include "test_w3d_writer.h"
@@ -300,7 +301,7 @@ TEST_CASE("EditorCore lists and opens maps") {
     auto reader = makeStorage(dbPath);
 
     CHECK(core.send("map.open\tmaps/test map/test map.map") == "error:no_game");
-    REQUIRE(core.send("game.open\t" + folder.string()).empty());
+    REQUIRE(core.send("game.open\t" + argument(folder)).empty());
     core.update();
     REQUIRE(reader.get<StatusRow>(1).state == "ready");
     auto maps = reader.get_all<MapListRow>(sqlite_orm::order_by(&MapListRow::path));
@@ -320,7 +321,7 @@ TEST_CASE("EditorCore lists and opens maps") {
     };
 
     CHECK(core.send("map.open") == "error:missing_argument");
-    REQUIRE(core.send("map.open\t" + maps[1].path).empty());
+    REQUIRE(core.send("map.open\t" + argument(maps[1].path)).empty());
     CHECK(reader.get<MapRow>(1).state == "loading");
     auto row = opened();
     REQUIRE(row.state == "ready");
@@ -363,9 +364,9 @@ TEST_CASE("EditorCore lists and opens maps") {
     CHECK(reader.count<MapModelTextureRow>() == 1);
 
     // The loose, uncompressed copy, and a file path.
-    REQUIRE(core.send("map.open\t" + maps[0].path).empty());
+    REQUIRE(core.send("map.open\t" + argument(maps[0].path)).empty());
     CHECK(opened().state == "ready");
-    REQUIRE(core.send("map.open\t" + (folder / "Maps" / "Loose" / "Loose.map").string()).empty());
+    REQUIRE(core.send("map.open\t" + argument(folder / "Maps" / "Loose" / "Loose.map")).empty());
     CHECK(opened().state == "ready");
     CHECK(reader.get<MapRow>(1).name == "Loose");
     REQUIRE(core.send("map.open\tmaps/none/none.map").empty());
@@ -382,7 +383,7 @@ TEST_CASE("A map opens a slice per update: progress, a newer map.open drops it, 
     EditorCore core(dbPath);
     core.setSliceBudget(std::chrono::milliseconds(0));  // one step per update
     auto reader = makeStorage(dbPath);
-    REQUIRE(core.send("game.open\t" + folder.string()).empty());
+    REQUIRE(core.send("game.open\t" + argument(folder)).empty());
     core.update();
     const auto loose = (folder / "Maps" / "Loose" / "Loose.map").string();
 
@@ -434,7 +435,7 @@ TEST_CASE("A map opens a slice per update: progress, a newer map.open drops it, 
     core.update();
     core.update();
     CHECK(reader.get<MapRow>(1).state == "loading");
-    REQUIRE(core.send("map.open\t" + loose).empty());
+    REQUIRE(core.send("map.open\t" + argument(loose)).empty());
     std::vector<std::string> states;
     while (core.hasPendingWork()) {
         core.update();

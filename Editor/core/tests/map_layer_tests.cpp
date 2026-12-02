@@ -7,6 +7,7 @@
 #include "map_strings.h"
 #include "storage.h"
 #include "temporary_folder.h"
+#include "test_commands.h"
 #include "test_big_writer.h"
 #include "test_map_writer.h"
 
@@ -167,7 +168,7 @@ End
             this->dbPath = (this->folder / "store.sqlite").string();
             REQUIRE(end_editor_initialize(this->dbPath.c_str()));
             this->reader.emplace(makeStorage(this->dbPath));
-            this->send("game.open\t" + this->folder.string());
+            this->send("game.open\t" + argument(this->folder));
             this->send("map.open\tmaps/test map/test map.map");
             REQUIRE(this->reader->get<MapRow>(1).state == "ready");
         }
@@ -404,11 +405,11 @@ TEST_CASE("Flow: a hero copied for one map, changed, with another unit's ability
 
     // Saved: map.ini and map.str next to the map; opened again, the same layer.
     const auto mapFile = flow.saved / "Red" / "Red.map";
-    flow.send("map.save\t" + mapFile.string());
+    flow.send("map.save\t" + argument(mapFile));
     CHECK(readFile(flow.saved / "Red" / "map.ini") == ini);
     CHECK(contains(readFile(flow.saved / "Red" / "map.str"), "\"Red Hero\""));
     CHECK_FALSE(flow.layer().edited);
-    flow.send("map.open\t" + mapFile.string());
+    flow.send("map.open\t" + argument(mapFile));
     CHECK(flow.layer().iniText == ini);
     CHECK(flow.object("TestHeroRed")->buildCost == 3000);
     CHECK(flow.object("TestHeroRed")->layer == "copy");
@@ -471,14 +472,14 @@ TEST_CASE("Notes: what the game would refuse in a map.ini") {
     LayerFlow flow("end-editor-layer-notes");
     const auto mapFolder = flow.saved / "Noted";
     std::filesystem::create_directories(mapFolder);
-    flow.send("map.save\t" + (mapFolder / "Noted.map").string());
+    flow.send("map.save\t" + argument(mapFolder / "Noted.map"));
     std::ofstream(mapFolder / "map.ini", std::ios::binary)
         << "Object TestHero\n  Body = ActiveBody ModuleTag_09\n  End\nEnd\n"
            "ObjectReskin Ghost NoSuchObject\nEnd\n"
            "CommandSet TestHeroCommandSet\n  16 = Command_Stop\n  5 = Command_Nothing\nEnd\n"
            "Wether\nEnd\n"
            "End\n";
-    flow.send("map.open\t" + (mapFolder / "Noted.map").string());
+    flow.send("map.open\t" + argument(mapFolder / "Noted.map"));
     std::vector<std::string> notes;
     for (const auto& note: flow.reader->get_all<LayerNoteRow>()) {
         notes.push_back(note.level + ": " + note.text);
@@ -498,7 +499,7 @@ TEST_CASE("Notes: what the game would refuse in a map.ini") {
     CHECK(flow.layer().errorCount >= 5);
     // Opened and saved unchanged, the file is as it was.
     const auto before = readFile(mapFolder / "map.ini");
-    flow.send("map.save\t" + (mapFolder / "Noted.map").string());
+    flow.send("map.save\t" + argument(mapFolder / "Noted.map"));
     CHECK(readFile(mapFolder / "map.ini") == before);
 }
 
@@ -580,13 +581,13 @@ TEST_CASE("Undo and redo: map object edits and placed objects in one history, th
 
     // Saved, undone, saved again: the files are what that step had, byte for byte.
     const auto mapFile = flow.saved / "Undo" / "Undo.map";
-    flow.send("map.save\t" + mapFile.string());
+    flow.send("map.save\t" + argument(mapFile));
     CHECK_FALSE(map().edited);
     flow.send("map.undo");
     flow.send("map.undo");
     CHECK(map().edited);
     CHECK(flow.layer().edited);
-    flow.send("map.save\t" + mapFile.string());
+    flow.send("map.save\t" + argument(mapFile));
     CHECK(readFile(flow.saved / "Undo" / "map.ini") == texts[4].first);
     CHECK(readFile(flow.saved / "Undo" / "map.str") == texts[4].second);
 
@@ -609,11 +610,11 @@ TEST_CASE("Undo and redo: map object edits and placed objects in one history, th
     // text is the file's again, byte for byte.
     const auto folder = flow.saved / "Handmade";
     std::filesystem::create_directories(folder);
-    flow.send("map.save\t" + (folder / "Handmade.map").string());
+    flow.send("map.save\t" + argument(folder / "Handmade.map"));
     const std::string handmade = "; by hand\r\nObject TestSniper\r\n  BuildCost = 700   ; cheap\r\nEnd\r\n";
     std::ofstream(folder / "map.ini", std::ios::binary) << handmade;
     std::filesystem::remove(folder / "map.str");
-    flow.send("map.open\t" + (folder / "Handmade.map").string());
+    flow.send("map.open\t" + argument(folder / "Handmade.map"));
     REQUIRE(flow.layer().iniText == handmade);
     flow.send("mapobj.set\tTestSniper\tbuild_cost\t900");
     flow.send("mapobj.set\tTestSniper\tscale\t1.5");

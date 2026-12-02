@@ -15,24 +15,18 @@ namespace end_editor {
     namespace {
         using Parsed = std::variant<TriggerEdit, commands::Error>;
 
-        // The arguments of a command: the first ones split at tabs, the last one the rest of the
-        // text (a trigger's text may hold tabs).
+        // The arguments a command reads: the first ones as they are, the last one the rest of the
+        // line (tabs included).
         class TriggerArguments {
           public:
-            TriggerArguments(std::string_view text, std::size_t wanted) {
-                std::size_t start = 0;
-                while (this->count < wanted && this->count < this->parts.size()) {
+            TriggerArguments(const commands::CommandArguments& arguments, std::size_t wanted) {
+                while (this->count < wanted && this->count < this->parts.size() && this->count < arguments.size()) {
                     if (this->count + 1 == wanted) {
-                        this->parts.at(this->count++) = text.substr(start);
-                        break;
+                        this->parts.at(this->count) = arguments.rest(this->count);
+                    } else {
+                        this->parts.at(this->count) = std::string(arguments[this->count]);
                     }
-                    const auto tab = text.find('\t', start);
-                    if (tab == std::string_view::npos) {
-                        this->parts.at(this->count++) = text.substr(start);
-                        break;
-                    }
-                    this->parts.at(this->count++) = text.substr(start, tab - start);
-                    start = tab + 1;
+                    ++this->count;
                 }
             }
 
@@ -48,7 +42,7 @@ namespace end_editor {
             }
 
           private:
-            std::array<std::string_view, 5> parts;
+            std::array<std::string, 5> parts;
             std::size_t count = 0;
         };
 
@@ -119,8 +113,8 @@ namespace end_editor {
     TriggerCommandParser::TriggerCommandParser(const etg::FunctionTable& functionTable) :
         functionTable(functionTable) {}
 
-    std::variant<TriggerEdit, commands::Error> TriggerCommandParser::parse(std::string_view name,
-                                                                           std::string_view arguments) const {
+    std::variant<TriggerEdit, commands::Error>
+    TriggerCommandParser::parse(std::string_view name, const commands::CommandArguments& arguments) const {
         const PathParser pathParser;
         const etg::Parser parser(this->functionTable);
         const LineParser lineParser(this->functionTable);

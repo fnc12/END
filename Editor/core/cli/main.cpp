@@ -37,6 +37,7 @@
 //                  drives over HTTP. The loop ticks the core every 10 ms when it is idle.
 #include "end_editor/editor_core_c.h"
 
+#include "command_argument_codec.h"
 #include "compression.h"
 #include "game_catalog.h"
 #include "game_data.h"
@@ -181,6 +182,11 @@ namespace {
         return db->select(&MapListRow::path,
                           where(instr(&MapListRow::path, only) > 0 and std::move(condition)),
                           order_by(&MapListRow::path));
+    }
+
+    // One argument of a command, escaped (\n, \t, \\): a Windows path's backslashes too.
+    std::string arg(std::string_view text) {
+        return end_editor::commands::CommandArgumentCodec().encode(text);
     }
 
     bool send(const std::string& command) {
@@ -385,7 +391,7 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    if (!send("game.open\t" + gameDir + (baseDir.empty() ? "" : "\t" + baseDir))) {
+    if (!send("game.open\t" + arg(gameDir) + (baseDir.empty() ? "" : "\t" + arg(baseDir)))) {
         return 1;
     }
     if (servePort) {
@@ -419,7 +425,7 @@ int main(int argc, char** argv) {
     std::printf("-- warnings (first 20)\n");
     print(select(&WarningRow::text, limit(20)));
 
-    std::string openCommand = modelName.empty() ? "" : "model.open\t" + modelName;
+    std::string openCommand = modelName.empty() ? "" : "model.open\t" + arg(modelName);
     if (!objectName.empty()) {
         const auto row =
             front(db->select(columns(&ObjectRow::model, &ObjectRow::muzzleFlashes, &ObjectRow::hiddenSubObjects),
@@ -430,14 +436,14 @@ int main(int argc, char** argv) {
             return 1;
         }
         const auto& [model, muzzleFlashes, hidden] = *row;
-        const auto request = model + "\t" + muzzleFlashes + "\t" + hidden;
+        const auto request = arg(model) + "\t" + arg(muzzleFlashes) + "\t" + arg(hidden);
         openCommand = "model.open\t" + request;
         std::printf("-- object %s: %s\n", objectName.c_str(), request.c_str());
     }
     if (!openCommand.empty()) {
         send(openCommand);
         if (!animation.empty()) {
-            send("model.animation\t" + animation);
+            send("model.animation\t" + arg(animation));
         }
         std::printf("-- model\n");
         print(select(columns(&ModelRow::name,
@@ -481,7 +487,7 @@ int main(int argc, char** argv) {
         std::vector<std::string> failed;
         int ready = 0, withAnimations = 0, untextured = 0;
         for (const auto& model: models) {
-            send("model.open\t" + model);
+            send("model.open\t" + arg(model));
             const auto [state, message] =
                 front(db->select(columns(&ModelRow::state, &ModelRow::message), where(c(&ModelRow::id) == 1), limit(1)))
                     .value_or(std::tuple<std::string, std::string>());
@@ -507,7 +513,7 @@ int main(int argc, char** argv) {
         }
     }
     if (!mapPath.empty()) {
-        if (!send("map.open\t" + mapPath)) {
+        if (!send("map.open\t" + arg(mapPath))) {
             return 1;
         }
         while (end_editor_pending_work() > 0) {
@@ -611,7 +617,7 @@ int main(int argc, char** argv) {
         std::vector<std::string> failed;
         for (const auto& path: paths) {
             const auto openStart = std::chrono::steady_clock::now();
-            send("map.open\t" + path);
+            send("map.open\t" + arg(path));
             // A map is written a slice per update: until it is ready (its models are not waited for).
             while (end_editor_pending_work() > 0 &&
                    front(db->select(&MapRow::state, where(c(&MapRow::id) == 1), limit(1))).value_or("") == "loading") {
@@ -736,8 +742,8 @@ int main(int argc, char** argv) {
                 std::printf("   %s: cannot read the original\n", path.c_str());
                 continue;
             }
-            send("map.open\t" + path);
-            send("map.save\t" + out);
+            send("map.open\t" + arg(path));
+            send("map.save\t" + arg(out));
             while (savedPath() != out && end_editor_pending_work() > 0 && editMessage().rfind("error", 0) != 0) {
                 end_editor_update();
             }
@@ -797,7 +803,7 @@ int main(int argc, char** argv) {
                                                  abs(c(&MapObjectRow::y) - y) < 0.01));
         };
         for (const auto& path: paths) {
-            send("map.open\t" + path);
+            send("map.open\t" + arg(path));
             const int before = db->count<MapObjectRow>();
             if (before < 3 || !placed) {
                 ++good;  // nothing to edit
@@ -831,14 +837,15 @@ int main(int argc, char** argv) {
                 "map.move\t1\t" + at(x1) + "\t" + at(y1),
                 "map.rotate\t2\t1",
                 "map.delete\t" + removed,
-                "map.place\t" + template_ + "\t" + at(cx) + "\t" + at(cy) + "\t0.5\t" + owner,
-                "map.place\t" + template_ + "\t" + at(cx + 50) + "\t" + at(cy) + "\t0\t" + owner,
+                "map.place\t" + arg(template_) + "\t" + at(cx) + "\t" + at(cy) + "\t0.5\t" + arg(owner),
+                "map.place\t" + arg(template_) + "\t" + at(cx + 50) + "\t" + at(cy) + "\t0\t" + arg(owner),
                 "map.undo",
                 "map.redo",
-                "map.place\t" + template_ + "\t" + at(cx + 100) + "\t" + at(cy) + "\t0\t" + owner,
+                "map.place\t" + arg(template_) + "\t" + at(cx + 100) + "\t" + at(cy) + "\t0\t" + arg(owner),
                 "map.undo"};
             if (slotTeam) {
-                edits.push_back("map.place\t" + template_ + "\t" + at(cx + 150) + "\t" + at(cy) + "\t0\t" + *slotTeam);
+                edits.push_back("map.place\t" + arg(template_) + "\t" + at(cx + 150) + "\t" + at(cy) + "\t0\t" +
+                                arg(*slotTeam));
             }
             for (const auto& command: edits) {
                 end_editor_send(command.c_str());
@@ -867,7 +874,7 @@ int main(int argc, char** argv) {
                                               "map.click_right\t" + at(cx + 30) + "\t" + at(cy - 60) + "\t"};
             if (road) {
                 commands.insert(commands.end(),
-                                {"placement.road\t" + *road,
+                                {"placement.road\t" + arg(*road),
                                  "map.click_right\t" + at(cx - 60) + "\t" + at(cy) + "\t",
                                  "map.click_right\t" + at(cx - 60) + "\t" + at(cy + 40) + "\t"});
             }
@@ -877,7 +884,7 @@ int main(int argc, char** argv) {
                                  "," + at(cy - 40) + ";" + at(cx + 40) + "," + at(cy + 40) + ";" + at(cx - 40) + "," +
                                  at(cy + 40),
                              "polygon.move_point\t-1\t0\t0\t0"});
-            commands.push_back("map.save\t" + out);
+            commands.push_back("map.save\t" + arg(out));
             for (const auto& command: commands) {
                 if (command.rfind("polygon.move_point", 0) == 0) {
                     // The new one's id, then its first point 5 units east, and a new name.
@@ -896,7 +903,7 @@ int main(int argc, char** argv) {
             }
             wait();
             const auto saveMessage = editMessage();
-            send("map.open\t" + out);
+            send("map.open\t" + arg(out));
             const int after = db->count<MapObjectRow>();
             const int added = 1 + 2 + (road ? 2 : 0);  // paste, waypoints, road
             auto preview = std::filesystem::path(out);
@@ -989,13 +996,13 @@ int main(int argc, char** argv) {
             ++index;
             const auto saveAs = [&](const std::string& name) {
                 const auto file = (std::filesystem::path(playDir) / name / (name + ".map")).string();
-                end_editor_send(("map.save\t" + file).c_str());
+                end_editor_send(("map.save\t" + arg(file)).c_str());
                 while (end_editor_pending_work() > 0) {
                     end_editor_update();
                 }
                 return savedPath() == file ? file : std::string("-");
             };
-            send("map.open\t" + path);
+            send("map.open\t" + arg(path));
             while (end_editor_pending_work() > 0) {
                 end_editor_update();
             }
@@ -1020,9 +1027,9 @@ int main(int argc, char** argv) {
             }
             int placed = 0;
             if (vehicle) {
-                commands.push_back("placement.template\t" + *vehicle);
+                commands.push_back("placement.template\t" + arg(*vehicle));
                 if (team) {
-                    commands.push_back("placement.owner\t" + *team);
+                    commands.push_back("placement.owner\t" + arg(*team));
                 }
                 for (int i = 0; i < 3; ++i) {
                     commands.push_back("map.click_right\t" + at(cx + 40 * i) + "\t" + at(cy) + "\t");
@@ -1035,7 +1042,7 @@ int main(int argc, char** argv) {
             }
             if (road) {
                 commands.insert(commands.end(),
-                                {"placement.road\t" + *road,
+                                {"placement.road\t" + arg(*road),
                                  "map.click_right\t" + at(cx - 80) + "\t" + at(cy) + "\t",
                                  "map.click_right\t" + at(cx - 80) + "\t" + at(cy + 80) + "\t"});
             }

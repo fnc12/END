@@ -192,7 +192,10 @@ namespace end_editor::agent {
                 return refuse(400, "missing_command", "the body is one command line, e.g. map.undo");
             }
             if (body.find_first_of("\r\n") != std::string_view::npos) {
-                return refuse(400, "one_command", "one command per request");
+                return refuse(400,
+                              "one_command",
+                              "one command per request, on one line: write a line break inside an argument as \\n "
+                              "(a tab as \\t, a backslash as \\\\)");
             }
             run.text = body;
             return Request{run};

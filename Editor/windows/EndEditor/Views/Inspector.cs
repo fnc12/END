@@ -53,7 +53,7 @@ public sealed class Inspector : StackPanel
             var mine = properties.FirstOrDefault(p => p.Key == key);
             return mine != null && others.All(list => list.Contains(mine)) ? mine : null;
         }
-        void Set(string key, string type, string value) => editor.Send($"selection.property\t{key}\t{type}\t{value}");
+        void Set(string key, string type, string value) => editor.Send(CommandText.Of("selection.property", key, type, value));
 
         Children.Add(Ui.Header(single ? first.TemplateName : $"{objects.Count} objects").Id("inspector.title"));
         if (single)
@@ -74,19 +74,19 @@ public sealed class Inspector : StackPanel
             if (first.Flags != 0) Children.Add(Ui.Field("Flags", Ui.Text($"0x{first.Flags:X}")));
         }
         var angle = Ui.CommitField(objects.All(o => o.Angle == first.Angle) ? Degrees(first.Angle) : "",
-                                   text => editor.Send("selection.angle\t" + Decimal(text)), "inspector.angle", 60);
+                                   text => editor.Send(CommandText.Of("selection.angle", Decimal(text))), "inspector.angle", 60);
         Children.Add(Ui.Field("Angle", Ui.Row(angle, Ui.Text("°"),
                                                Ui.Button("−", () => editor.Send("edit.rotate\t-15"), "inspector.angleDown"),
                                                Ui.Button("+", () => editor.Send("edit.rotate\t15"), "inspector.angleUp"))));
         Children.Add(Ui.Field("Height", Ui.CommitField(objects.All(o => o.Height == first.Height) ? Ui.Invariant(first.Height) : "",
-                                                       text => editor.Send("selection.height\t" + Decimal(text)), "inspector.height", 80)
+                                                       text => editor.Send(CommandText.Of("selection.height", Decimal(text))), "inspector.height", 80)
                                          .WithAlignment()));
         var sameOwner = objects.All(o => o.Owner == first.Owner);
         var owners = new List<(string, string)>();
         if (!sameOwner) owners.Add(("Several", ""));
         owners.AddRange(editor.MapPlayers.Select(p => (p.Label, p.Team)));
         if (first.Owner.Length > 0 && editor.MapPlayers.All(p => p.Team != first.Owner)) owners.Add((first.Owner, first.Owner));
-        Children.Add(Ui.Field("Owner", Ui.Choice(owners, sameOwner ? first.Owner : "", team => editor.Send("selection.owner\t" + team),
+        Children.Add(Ui.Field("Owner", Ui.Choice(owners, sameOwner ? first.Owner : "", team => editor.Send(CommandText.Of("selection.owner", team)),
                                                  "inspector.owner")));
         Children.Add(Ui.Field("Name", Ui.CommitField(Shared("objectName")?.Value ?? "",
                                                      text => Set("objectName", Shared("objectName")?.Type == "unicode" ? "unicode" : "string", text),
@@ -112,7 +112,7 @@ public sealed class Inspector : StackPanel
         {
             var field = Ui.CommitField(property.Value, text => Set(property.Key, property.Type, text), "inspector.property." + property.Key);
             field.ToolTip = property.Type;
-            var remove = Ui.Button("−", () => editor.Send("selection.unset\t" + property.Key), "inspector.remove." + property.Key)
+            var remove = Ui.Button("−", () => editor.Send(CommandText.Of("selection.unset", property.Key)), "inspector.remove." + property.Key)
                 .Tip($"Remove {property.Key}");
             var row = new DockPanel();
             DockPanel.SetDock(remove, Dock.Right);

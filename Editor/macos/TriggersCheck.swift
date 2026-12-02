@@ -345,7 +345,7 @@ enum TriggersCheck {
                 #"TRIGGER_ERROR frame=0 trigger="" path=variables/0 line=1 column=26 length=1 kind=division_by_zero message="The start values failed: division by zero in variables/0 (0 / 0)""#,
             ]
             try? (logLines.joined(separator: "\n") + "\n").write(to: playLog, atomically: true, encoding: .utf8)
-            editor.send(triggerCommand("play.read_log", playLog.path))
+            editor.send(editorCommand("play.read_log", playLog.path))
             _ = await wait("the test play's errors", timeout: 10) { editor.mapTriggers.runErrors.count == 2 }
             check("the store has the log's two errors (the cut line skipped)", editor.mapTriggers.runErrors.count == 2
                   && editor.mapTriggers.runErrors.first?.linePath == "actions/0/then/0"
@@ -374,7 +374,7 @@ enum TriggersCheck {
             check("Lines is chosen", UICheck.clickSegment("Lines"))
             // A test play without errors (the next Play does the same with its own play.log).
             try? "TEST_MAP ok frames=300\n".write(to: playLog, atomically: true, encoding: .utf8)
-            editor.send(triggerCommand("play.read_log", playLog.path))
+            editor.send(editorCommand("play.read_log", playLog.path))
             _ = await wait("no errors", timeout: 10) { editor.mapTriggers.runErrors.isEmpty }
             await settle()
             check("a log without errors clears them", editor.mapTriggers.runErrors.isEmpty && trigger("Oil income")?.failed == false

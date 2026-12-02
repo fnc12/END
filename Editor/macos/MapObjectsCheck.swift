@@ -328,7 +328,7 @@ enum MapObjectsCheck {
             // Play: the game starts on the test copy, an END map file with the map.ini inside.
             if !request.app.isEmpty && request.app != "-" {
                 check("the copy placed on the map is saved with it", editor.mapScene.objects.contains { $0.templateName == copy })
-                editor.send("play.app\t" + request.app)
+                editor.send(editorCommand("play.app", request.app))
                 await settle()
                 check("Map > Play Map is chosen", UICheck.menuBar("Map", "Play Map"))
                 await wait("the game", timeout: 20) { editor.play.state == "running" || editor.play.state == "error" }

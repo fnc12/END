@@ -144,7 +144,7 @@ public sealed class PolygonTriggerPanel : StackPanel
         var purple = polygon.Changed ? Purple : SystemColors.ControlTextBrush;
         var nameLabel = Ui.Text("Name", 12, purple);
         nameLabel.Width = 60;
-        var name = Ui.CommitField(polygon.Name, text => editor.Send($"polygon.rename\t{polygon.Id}\t{text}"), "polygons.name", 200);
+        var name = Ui.CommitField(polygon.Name, text => editor.Send(CommandText.Of("polygon.rename", $"{polygon.Id}", text)), "polygons.name", 200);
         detail.Children.Add(Ui.Row(nameLabel, name));
         detail.Children.Add(Ui.Row(Ui.Text("Kind", 12), new Border { Width = 6 }, Ui.Text(polygon.KindTitle, 12, Ui.Secondary).Id("polygons.kind"),
                                    HelpMark(polygon.Kind)));

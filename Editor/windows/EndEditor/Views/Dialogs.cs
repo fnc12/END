@@ -29,19 +29,19 @@ public sealed class PlaySettingsView : StackPanel
         Children.Add(Ui.Header("Play Settings"));
         var factions = new List<(string, string)> { ("Random", "Random") };
         factions.AddRange(editor.Factions.Select(f => (f.Name, f.Name)));
-        Children.Add(Ui.Field("Faction", Ui.Choice(factions, play.Faction, f => editor.Send("play.faction\t" + f), "play.faction")));
+        Children.Add(Ui.Field("Faction", Ui.Choice(factions, play.Faction, f => editor.Send(CommandText.Of("play.faction", f)), "play.faction")));
         var colors = new List<(string, string)> { ("Random", "Random") };
         // The first entry of a name is the one play.color means.
         colors.AddRange(editor.PlayerColors.Where(c => editor.PlayerColors.First(o => o.Name == c.Name).Index == c.Index)
                             .Select(c => (c.Label, c.Name)));
-        Children.Add(Ui.Field("Color", Ui.Choice(colors, play.Color, c => editor.Send("play.color\t" + c), "play.color")));
+        Children.Add(Ui.Field("Color", Ui.Choice(colors, play.Color, c => editor.Send(CommandText.Of("play.color", c)), "play.color")));
         Children.Add(Ui.Field("Start position", Ui.Choice(new[] { ("Random", 0) }.Concat(Enumerable.Range(1, 8).Select(i => (i.ToString(), i))),
                                                           play.StartPosition, s => editor.Send($"play.start\t{s}"), "play.start", 100)));
         Children.Add(Ui.Field("AI opponents", Ui.Choice(Enumerable.Range(0, 8).Select(i => (i.ToString(), i)), play.AiCount,
                                                         n => editor.Send($"play.ai\t{n}"), "play.ai", 100)));
         Children.Add(Ui.Field("AI difficulty", Ui.Segments([("Easy", "easy"), ("Medium", "medium"), ("Hard", "hard")], play.AiDifficulty,
-                                                           d => editor.Send("play.difficulty\t" + d), "play.difficulty")));
-        Children.Add(Ui.Field("Game app", Ui.CommitField(play.App, app => editor.Send("play.app\t" + app.Trim()), "play.app")));
+                                                           d => editor.Send(CommandText.Of("play.difficulty", d)), "play.difficulty")));
+        Children.Add(Ui.Field("Game app", Ui.CommitField(play.App, app => editor.Send(CommandText.Of("play.app", app.Trim())), "play.app")));
         var defaultButton = Ui.Button("Default", () => editor.Send("play.app\t"), "play.default");
         defaultButton.IsEnabled = play.App.Length > 0;
         Children.Add(Ui.Row(Ui.Button("Choose…", ChooseApp, "play.choose"), defaultButton));
@@ -67,7 +67,7 @@ public sealed class PlaySettingsView : StackPanel
         };
         if (editor.Play.AppResolved is { Length: > 0 } current && Path.GetDirectoryName(current) is { } folder && Directory.Exists(folder))
             dialog.InitialDirectory = folder;
-        if (dialog.ShowDialog() == true) editor.Send("play.app\t" + dialog.FileName);
+        if (dialog.ShowDialog() == true) editor.Send(CommandText.Of("play.app", dialog.FileName));
     }
 }
 
@@ -169,7 +169,7 @@ public sealed class SaveMapDialog : Window
         if (MapName.Length == 0) return;
         sent = true;
         var replace = string.Equals(editor.SaveConflict, Target, StringComparison.OrdinalIgnoreCase);
-        editor.Send("map.save_as\t" + MapName + (replace ? "\treplace" : ""));
+        editor.Send(replace ? CommandText.Of("map.save_as", MapName, "replace") : CommandText.Of("map.save_as", MapName));
     }
 
     /// The sheet's "Other Location…": any .map file, through the system dialog; into the user Maps

@@ -76,6 +76,8 @@ add_library(end_editor_core STATIC
     src/terrain_ini.cpp
     src/map_scene.cpp
     src/map_document.cpp
+    src/command_arguments.cpp
+    src/command_argument_codec.cpp
     src/commands.cpp
     src/map_editor.cpp
     src/polygons/polygon_trigger_command_parser.cpp

@@ -157,11 +157,6 @@ extension StoreReader {
     }
 }
 
-/// A trigger command's arguments: tabs separate them, so none may hold one (the last one may).
-func triggerCommand(_ name: String, _ arguments: String...) -> String {
-    ([name] + arguments).joined(separator: "\t")
-}
-
 /// "text" for a text literal: quotes and backslashes escaped.
 func triggerQuoted(_ text: String) -> String {
     "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
@@ -252,7 +247,7 @@ struct TriggersScreen: View {
                                 }
                             }
                             .contextMenu {
-                                Button("Delete Category") { editor.send(triggerCommand("triggers.category.delete", category.name)) }
+                                Button("Delete Category") { editor.send(editorCommand("triggers.category.delete", category.name)) }
                             }
                         }
                     }
@@ -285,13 +280,13 @@ struct TriggersScreen: View {
             case .newTrigger:
                 NameSheet(title: "New trigger", placeholder: "Trigger name", id: "triggers.newTriggerName",
                           categories: triggers.categories.map(\.name)) { name, category in
-                    editor.send(triggerCommand("triggers.add", category, name))
+                    editor.send(editorCommand("triggers.add", category, name))
                     selected = name
                 }
             case .newCategory:
                 NameSheet(title: "New category", placeholder: "Category name", id: "triggers.newCategoryName",
                           categories: nil) { name, _ in
-                    editor.send(triggerCommand("triggers.category.add", name))
+                    editor.send(editorCommand("triggers.category.add", name))
                 }
             }
         }
@@ -412,27 +407,27 @@ struct TriggerDetail: View {
                     .accessibilityIdentifier("trigger.name")
                     .onSubmit {
                         guard !name.isEmpty, name != trigger.name else { return }
-                        editor.send(triggerCommand("triggers.rename", trigger.name, name))
+                        editor.send(editorCommand("triggers.rename", trigger.name, name))
                         rename(name)
                     }
                 Picker("Category", selection: Binding(get: { trigger.category }, set: {
-                    editor.send(triggerCommand("triggers.move", trigger.name, $0, "1000000"))
+                    editor.send(editorCommand("triggers.move", trigger.name, $0, "1000000"))
                 })) {
                     Text("(none)").tag("")
                     ForEach(editor.mapTriggers.categories, id: \.name) { Text($0.name).tag($0.name) }
                 }
                 .frame(width: 220)
                 .accessibilityIdentifier("trigger.category")
-                Button("Delete", role: .destructive) { editor.send(triggerCommand("triggers.delete", trigger.name)) }
+                Button("Delete", role: .destructive) { editor.send(editorCommand("triggers.delete", trigger.name)) }
                     .accessibilityIdentifier("trigger.delete")
             }
             HStack(spacing: 16) {
                 Toggle("Enabled", isOn: Binding(get: { trigger.enabled }, set: {
-                    editor.send(triggerCommand("triggers.flags", trigger.name, $0 ? "1" : "0", trigger.initiallyOn ? "1" : "0"))
+                    editor.send(editorCommand("triggers.flags", trigger.name, $0 ? "1" : "0", trigger.initiallyOn ? "1" : "0"))
                 }))
                 .accessibilityIdentifier("trigger.enabled")
                 Toggle("Initially on", isOn: Binding(get: { trigger.initiallyOn }, set: {
-                    editor.send(triggerCommand("triggers.flags", trigger.name, trigger.enabled ? "1" : "0", $0 ? "1" : "0"))
+                    editor.send(editorCommand("triggers.flags", trigger.name, trigger.enabled ? "1" : "0", $0 ? "1" : "0"))
                 }))
                 .accessibilityIdentifier("trigger.initiallyOn")
                 Spacer()
@@ -449,7 +444,7 @@ struct TriggerDetail: View {
             TextField("Comment", text: $comment, axis: .vertical)
                 .lineLimit(1...4)
                 .accessibilityIdentifier("trigger.comment")
-                .onSubmit { editor.send(triggerCommand("triggers.comment", trigger.name, comment)) }
+                .onSubmit { editor.send(editorCommand("triggers.comment", trigger.name, comment)) }
             Divider()
             if showText {
                 TriggerTextView(trigger: trigger)
@@ -560,7 +555,7 @@ struct TriggerLinesView: View {
                             .onEnded { value in
                                 dragPoint = value.location
                                 if let target {
-                                    editor.send(triggerCommand("triggers.line.move", trigger.name, line.path, target.dropPath))
+                                    editor.send(editorCommand("triggers.line.move", trigger.name, line.path, target.dropPath))
                                 }
                                 dragging = nil
                                 dragPoint = nil
@@ -587,10 +582,10 @@ struct TriggerLinesView: View {
                 Button("Edit Line…") { sheet = .editLine(line) }
                 if line.kind != "if" && line.kind != "comment" || !line.enabled {
                     Button(line.enabled ? "Turn Off" : "Turn On") {
-                        editor.send(triggerCommand("triggers.line.enable", trigger.name, line.path, line.enabled ? "0" : "1"))
+                        editor.send(editorCommand("triggers.line.enable", trigger.name, line.path, line.enabled ? "0" : "1"))
                     }
                 }
-                Button("Delete", role: .destructive) { editor.send(triggerCommand("triggers.line.delete", trigger.name, line.path)) }
+                Button("Delete", role: .destructive) { editor.send(editorCommand("triggers.line.delete", trigger.name, line.path)) }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("trigger.line.\(line.path)")
@@ -718,7 +713,7 @@ struct TriggerTextView: View {
             HStack {
                 Button("Apply") {
                     appliedSerial = editor.mapTriggers.apply.serial + 1
-                    editor.send(triggerCommand("triggers.set_text", trigger.name, draft))
+                    editor.send(editorCommand("triggers.set_text", trigger.name, draft))
                 }
                 .disabled(draft == trigger.text)
                 .accessibilityIdentifier("trigger.apply")
@@ -851,7 +846,7 @@ struct NewLineSheet: View {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(line == nil ? "Add" : "Change") {
-                    editor.send(triggerCommand(line == nil ? "triggers.line.add" : "triggers.line.set", triggerName, path, text))
+                    editor.send(editorCommand(line == nil ? "triggers.line.add" : "triggers.line.set", triggerName, path, text))
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -953,7 +948,7 @@ struct ArgumentSheet: View {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("OK") {
-                    editor.send(triggerCommand("triggers.arg.set", triggerName, part.path, text))
+                    editor.send(editorCommand("triggers.arg.set", triggerName, part.path, text))
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -996,7 +991,7 @@ struct VariablesSheet: View {
                         Text(variable.name).foregroundStyle(variable.purple ? triggerPurple : .primary)
                         Text(variable.type)
                         Text(variable.initialValue)
-                        Button("Delete") { editor.send(triggerCommand("triggers.variable.delete", variable.name)) }
+                        Button("Delete") { editor.send(editorCommand("triggers.variable.delete", variable.name)) }
                             .accessibilityIdentifier("variables.delete.\(variable.name)")
                     }
                     if !variable.error.isEmpty {
@@ -1014,7 +1009,7 @@ struct VariablesSheet: View {
                 .labelsHidden().frame(width: 110)
                 TextField("Initial value", text: $initial).frame(width: 120).accessibilityIdentifier("variables.initial")
                 Button("Add") {
-                    editor.send(triggerCommand("triggers.variable.add", name, type, initial))
+                    editor.send(editorCommand("triggers.variable.add", name, type, initial))
                     name = ""
                 }
                 .disabled(name.isEmpty)
@@ -1047,8 +1042,8 @@ struct VariablesSheet: View {
                                 .accessibilityIdentifier("predefined.value.\(item.label)")
                                 .onSubmit {
                                     let fresh = initials[item.reference] ?? ""
-                                    editor.send(fresh.isEmpty ? triggerCommand("triggers.initial.clear", item.reference)
-                                                              : triggerCommand("triggers.initial.set", item.reference, fresh))
+                                    editor.send(fresh.isEmpty ? editorCommand("triggers.initial.clear", item.reference)
+                                                              : editorCommand("triggers.initial.set", item.reference, fresh))
                                     initials[item.reference] = nil
                                 }
                             Text(item.error).foregroundStyle(.red)

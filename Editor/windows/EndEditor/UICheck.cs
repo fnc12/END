@@ -1671,7 +1671,7 @@ public static class UICheck
                 """TRIGGER_ERROR frame=150 trigger="Oil income" path=actions/0/then/0 line=7 column=21 length=12 kind=overflow message="Trigger \"Oil income\" failed: integer overflow in actions/0/then/0 (min(0, 1000): 0 * 0)" """.TrimEnd(),
                 """TRIGGER_ERROR frame=151 trigger="Oil inc""",
                 """TRIGGER_ERROR frame=0 trigger="" path=variables/0 line=1 column=26 length=1 kind=division_by_zero message="The start values failed: division by zero in variables/0 (0 / 0)" """.TrimEnd()) + "\r\n");
-            Ui(() => Editor.Send(global::EndEditor.Views.TriggersPanel.Command("play.read_log", playLog)));
+            Ui(() => Editor.Send(CommandText.Of("play.read_log", playLog)));
             Wait("the test play's errors", () => Editor.MapTriggers.RunErrors.Count == 2, 10);
             Check("the store has the log's two errors (the cut line skipped)", Ui(() => Editor.MapTriggers.RunErrors.Count == 2 &&
                   Editor.MapTriggers.RunErrors[0].LinePath == "actions/0/then/0" && Editor.MapTriggers.RunErrors[1].Subject == "Tension"));
@@ -1692,7 +1692,7 @@ public static class UICheck
             Check("Lines is chosen", Invoke("trigger.view.lines"));
             // A test play without errors (the next Play does the same with its own play.log).
             File.WriteAllText(playLog, "TEST_MAP ok frames=300\r\n");
-            Ui(() => Editor.Send(global::EndEditor.Views.TriggersPanel.Command("play.read_log", playLog)));
+            Ui(() => Editor.Send(CommandText.Of("play.read_log", playLog)));
             Wait("no errors", () => Editor.MapTriggers.RunErrors.Count == 0, 10);
             Settle(500);
             Check("a log without errors clears them", Ui(() => Editor.MapTriggers.RunErrors.Count == 0) && Trigger("Oil income")?.Failed == false &&

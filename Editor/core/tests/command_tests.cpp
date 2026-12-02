@@ -1,5 +1,6 @@
 // The client's text commands read into typed values (commands::parse), and refused at the C ABI
 // when malformed: the error comes back from end_editor_send() and nothing is queued.
+#include "command_argument_codec.h"
 #include "commands.h"
 #include "end_editor/editor_core_c.h"
 #include "temporary_folder.h"
@@ -295,6 +296,37 @@ TEST_CASE("Commands: the placement tool and note.clear need no map") {
     CHECK(needsMap(edit<Press>("map.press\t1\t1\t\t")));
 }
 
+TEST_CASE("Commands: an argument writes a line break as \\n, a tab as \\t, a backslash as \\\\") {
+    const CommandArgumentCodec codec;
+    CHECK(codec.encode("plain") == "plain");
+    CHECK(codec.encode("a\nb\tc\\d") == "a\\nb\\tc\\\\d");
+    CHECK(codec.encode("one\r\ntwo\rthree") == "one\\ntwo\\nthree");  // Windows line ends are one break
+    CHECK(codec.encode("C:\\Users\\me\\Maps") == "C:\\\\Users\\\\me\\\\Maps");
+    for (const auto* text: {"", "x", "a\nb", "\t\t", "\\", "\\n is not a line break", "Документы\\Карта"}) {
+        INFO(text);
+        const auto decoded = codec.decode(codec.encode(text));
+        REQUIRE(std::holds_alternative<CommandArguments>(decoded));
+        const auto& arguments = std::get<CommandArguments>(decoded);
+        REQUIRE(arguments.size() == 1);
+        CHECK(arguments[0] == text);
+    }
+    // Decoded once when the command is read: the typed value holds the plain text.
+    CHECK(core<OpenMap>("map.open\tC:\\\\Maps\\\\a\\\\a.endmap").path == "C:\\Maps\\a\\a.endmap");
+    CHECK(edit<SetProperty>("selection.property\tobjectName\tstring\tTwo\\nlines\\tand a \\\\").value.data ==
+          DictValue::Data{AsciiText{"Two\nlines\tand a \\"}});
+    CHECK(std::get<CopyObject>(core<LayerEdit>("mapobj.copy\tTestTree\tTree \\\\ Red")).name == "Tree \\ Red");
+    // Any other backslash is refused with what to write instead, and so is a line break as it is.
+    CHECK(error("map.open\tC:\\Maps") ==
+          Error{"error:bad_argument",
+                "\\M is not an escape: in an argument \\n is a line break, \\t a tab and \\\\ a backslash"});
+    CHECK(error("map.open\tC:\\") ==
+          Error{"error:bad_argument", "An argument ends with a lone \\: write a backslash as \\\\"});
+    CHECK(error("triggers.comment\tT\tone\ntwo") ==
+          Error{"error:bad_argument",
+                "A command is one line: write a line break in an argument as \\n (a tab as \\t, a backslash as \\\\)"});
+    CHECK(code("map.undo\r\n") == "error:bad_argument");
+}
+
 TEST_CASE("Commands: a malformed command is refused at the C ABI and nothing is queued") {
     const end_editor_tests::TemporaryFolder temporaryFolder("commands-abi");
     const auto& folder = temporaryFolder.path();
@@ -303,7 +335,8 @@ TEST_CASE("Commands: a malformed command is refused at the C ABI and nothing is 
                             "map.press\tx\t1\t\t",
                             "selection.property\tobjectInitialHealth\tint\tlots",
                             "play.ai\t9",
-                            "map.save_as\ta/b"}) {
+                            "map.save_as\ta/b",
+                            "map.open\tC:\\Maps\\x.map"}) {
         INFO(text);
         CHECK(std::string(end_editor_send(text)) == "error:bad_argument");
         CHECK(end_editor_pending_work() == 0);

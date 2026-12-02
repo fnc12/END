@@ -9,6 +9,7 @@
 #include "editor_core.h"
 #include "end_editor/editor_core_c.h"
 #include "temporary_folder.h"
+#include "test_commands.h"
 #include "test_big_writer.h"
 #include "test_map_writer.h"
 #include "test_w3d_writer.h"
@@ -312,7 +313,7 @@ TEST_CASE("Agent server: real requests over loopback, answered by updates only, 
     CHECK(core.agentPort() == port);
 
     // game.open: answered once its work is done.
-    client.request("POST", "/command", "game.open\t" + folder.string());
+    client.request("POST", "/command", "game.open\t" + argument(folder));
     response = client.await(core);
     CHECK(response.status == 200);
     CHECK(response.has(R"("ok":true,"done":true)"));
@@ -384,6 +385,41 @@ TEST_CASE("Agent server: real requests over loopback, answered by updates only, 
     response = client.await(core);
     CHECK(response.status == 200);
     CHECK(response.has(R"({"ok":true,"text":"etg 1\n\ncategory \"Oil\"\n\nvariable integer Tension = 0\n)"));
+    // A whole trigger in one request: its line breaks written \n in the one command line, and a
+    // name with a backslash written \\. A line break as it is stays refused.
+    client.request("POST",
+                   "/command",
+                   "triggers.set_text\tOil income\t"
+                   R"(trigger "Oil income" category "Oil" {\n  events {\n    )"
+                   R"(time.every(7)\n  }\n  actions {\n    set Tension = Tension + 2\n    // two lines\n  }\n}\n)");
+    response = client.await(core);
+    CHECK(response.status == 200);
+    client.request("GET", "/map/triggers/Oil%20income");
+    response = client.await(core);
+    CHECK(response.has(R"("text":"trigger \"Oil income\" category \"Oil\" {\n  events {\n    time.every(7)\n  }\n  )"
+                       R"(actions {\n    set Tension = Tension + 2\n    // two lines\n  }\n}\n")"));
+    client.request("POST",
+                   "/command",
+                   "triggers.add\tOil\t"
+                   R"(Back\\slash)");
+    CHECK(client.await(core).status == 200);
+    client.request("GET", "/map/triggers/Back%5Cslash");
+    response = client.await(core);
+    CHECK(response.status == 200);
+    CHECK(response.has(R"("name":"Back\\slash")"));
+    client.request("POST",
+                   "/command",
+                   "triggers.add\tOil\t"
+                   R"(Back\slash)");
+    response = client.await(core);
+    CHECK(response.status == 400);
+    CHECK(response.has(R"("error":"error:bad_argument")"));
+    client.request("POST", "/command", "triggers.comment\tOil income\tone\ntwo");
+    response = client.await(core);
+    CHECK(response.status == 400);
+    CHECK(response.has(R"("error":"one_command")"));
+    client.request("POST", "/command", "triggers.delete\tBack\\\\slash");
+    CHECK(client.await(core).status == 200);
     // The search finds a function by its phrase too; its parameter types are a list.
     client.request("GET", "/triggers/functions?search=game+time");
     response = client.await(core);

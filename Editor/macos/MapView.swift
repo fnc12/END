@@ -1996,9 +1996,9 @@ struct PlacementBar: View {
                 .popover(isPresented: Binding(get: { state.picker },
                                               set: { if !$0 && editor.mapEditor.picker { editor.send("placement.cancel") } }),
                          arrowEdge: .top) {
-                    TemplatePicker { name in editor.send("placement.template\t" + name) }
+                    TemplatePicker { name in editor.send(editorCommand("placement.template", name)) }
                 }
-            Picker("Owner", selection: Binding(get: { state.team }, set: { editor.send("placement.owner\t" + $0) })) {
+            Picker("Owner", selection: Binding(get: { state.team }, set: { editor.send(editorCommand("placement.owner", $0)) })) {
                 ForEach(editor.mapPlayers) { player in Text(player.label).tag(player.team) }
             }
             .frame(maxWidth: 200)
@@ -2013,7 +2013,7 @@ struct PlacementBar: View {
         case "road", "bridge":
             let bridge = state.tool == "bridge"
             Picker(bridge ? "Bridge" : "Road", selection: Binding(get: { state.roadType }, set: {
-                editor.send((bridge ? "placement.bridge\t" : "placement.road\t") + $0)
+                editor.send(editorCommand(bridge ? "placement.bridge" : "placement.road", $0))
             })) {
                 ForEach(editor.roadTypes.filter { $0.bridge == bridge }) { type in Text(type.name).tag(type.name) }
             }
@@ -2149,7 +2149,7 @@ private struct SelectionForm: View {
     }
 
     private func set(_ key: String, _ type: String, _ value: String) {
-        editor.send("selection.property\t\(key)\t\(type)\t\(value)")
+        editor.send(editorCommand("selection.property", key, type, value))
     }
 
     var body: some View {
@@ -2184,7 +2184,7 @@ private struct SelectionForm: View {
                     HStack(spacing: 4) {
                         CommitField(title: "Angle", value: objects.allSatisfy { $0.angle == first.angle }
                                     ? Self.degrees(first.angle) : "", identifier: "inspector.angle") {
-                            editor.send("selection.angle\t" + $0.replacingOccurrences(of: ",", with: "."))
+                            editor.send(editorCommand("selection.angle", $0.replacingOccurrences(of: ",", with: ".")))
                         }
                         .frame(width: 60)
                         Text("°")
@@ -2196,12 +2196,12 @@ private struct SelectionForm: View {
                 LabeledContent("Height") {
                     CommitField(title: "Height", value: objects.allSatisfy { $0.height == first.height }
                                 ? String(format: "%.1f", first.height) : "", identifier: "inspector.height") {
-                        editor.send("selection.height\t" + $0.replacingOccurrences(of: ",", with: "."))
+                        editor.send(editorCommand("selection.height", $0.replacingOccurrences(of: ",", with: ".")))
                     }
                     .frame(width: 80)
                 }
                 Picker("Owner", selection: Binding(get: { objects.allSatisfy { $0.owner == first.owner } ? first.owner : "" },
-                                                   set: { editor.send("selection.owner\t" + $0) })) {
+                                                   set: { editor.send(editorCommand("selection.owner", $0)) })) {
                     if !objects.allSatisfy({ $0.owner == first.owner }) { Text("Several").tag("") }
                     ForEach(editor.mapPlayers) { player in Text(player.label).tag(player.team) }
                     if !first.owner.isEmpty && !editor.mapPlayers.contains(where: { $0.team == first.owner }) {
@@ -2246,7 +2246,7 @@ private struct SelectionForm: View {
                                 set(property.key, property.type, $0)
                             }
                             .help(property.type)
-                            Button { editor.send("selection.unset\t" + property.key) } label: {
+                            Button { editor.send(editorCommand("selection.unset", property.key)) } label: {
                                 Image(systemName: "minus.circle")
                             }
                             .buttonStyle(.borderless).help("Remove \(property.key)")

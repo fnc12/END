@@ -9,6 +9,7 @@
 #include "end_editor/editor_core_c.h"
 #include "storage.h"
 #include "temporary_folder.h"
+#include "test_commands.h"
 #include "test_big_writer.h"
 #include "test_map_writer.h"
 
@@ -68,7 +69,7 @@ End
             this->dbPath = (this->folder / "store.sqlite").string();
             REQUIRE(end_editor_initialize(this->dbPath.c_str()));
             this->reader.emplace(makeStorage(this->dbPath));
-            this->send("game.open\t" + this->folder.string());
+            this->send("game.open\t" + argument(this->folder));
             this->open("maps/test map/test map.map");
         }
 
@@ -77,7 +78,7 @@ End
         }
 
         void open(const std::string& path) {
-            this->send("map.open\t" + path);
+            this->send("map.open\t" + argument(path));
             INFO(this->reader->get<MapRow>(1).message);
             REQUIRE(this->reader->get<MapRow>(1).state == "ready");
         }
@@ -183,7 +184,7 @@ End
         "triggers.line.add\tStrait fighting\tevents/0\tobject.did_die()",
         "triggers.line.add\tStrait fighting\tconditions/0\tarea.contains(area(\"Water Area 1\"), event.object())",
         "triggers.line.add\tStrait fighting\tactions/0\tset TensionPoints = min(1000, TensionPoints + 10)",
-        "triggers.comment\tStrait fighting\tAn object dies in the strait:\ntension rises.",
+        "triggers.comment\tStrait fighting\tAn object dies in the strait:\\ntension rises.",
     };
 }
 
@@ -211,7 +212,8 @@ TEST_CASE("Triggers: the commands are read once, malformed ones refused before t
     CHECK(badLine.sourceSpan->column == 5);
     // One line only.
     CHECK(error("triggers.line.add\tT\tactions/0\tset A = 1; set B = 2").code == "error:bad_argument");
-    const auto badText = error("triggers.set_text\tT\ttrigger \"T\" {\n  events {\n    nope(\n  }\n}\n");
+    // A trigger's text is one argument: its line breaks are written \n (the command is one line).
+    const auto badText = error("triggers.set_text\tT\ttrigger \"T\" {\\n  events {\\n    nope(\\n  }\\n}\\n");
     REQUIRE(badText.sourceSpan);
     CHECK(badText.sourceSpan->line == 3);
 
@@ -221,9 +223,20 @@ TEST_CASE("Triggers: the commands are read once, malformed ones refused before t
     auto& addTriggerLine = std::get<AddTriggerLine>(edit);
     CHECK(addTriggerLine.linePath.describe() == "actions/2/then/0");
     CHECK(std::holds_alternative<etg::Action>(addTriggerLine.triggerLine.node));
-    // The last argument is the rest: a trigger's text may hold tabs.
-    auto text = parse("triggers.set_text\tT\ttrigger \"T\" {\n  events {\n  }\n  actions {\n\t// a\ttab\n  }\n}\n");
-    CHECK(std::holds_alternative<commands::Command>(text));
+    // A whole trigger in one command: line breaks and tabs escaped; the last argument is also the
+    // rest of the line, so a tab written as it is stays in the text.
+    for (const auto* command:
+         {"triggers.set_text\tT\ttrigger \"T\" {\\n  events {\\n  }\\n  actions {\\n\\t// a\\ttab\\n  }\\n}\\n",
+          "triggers.set_text\tT\ttrigger \"T\" {\\n  events {\\n  }\\n  actions {\\n\t// a\ttab\\n  }\\n}\\n"}) {
+        auto text = parse(command);
+        REQUIRE(std::holds_alternative<commands::Command>(text));
+        auto& setTriggerText = std::get<SetTriggerText>(std::get<TriggerEdit>(std::get<commands::Command>(text)));
+        CHECK(setTriggerText.name == "T");
+    }
+    // The same text with its line breaks as they are is refused: a command is one line.
+    const auto rawLines = error("triggers.set_text\tT\ttrigger \"T\" {\n  events {\n  }\n}\n");
+    CHECK(rawLines.code == "error:bad_argument");
+    CHECK(rawLines.note.find("\\n") != std::string::npos);
 }
 
 TEST_CASE("Triggers: a whole set built with the commands, one undo step each, the store as the clients read it") {
@@ -366,7 +379,7 @@ TEST_CASE("Triggers: a whole set built with the commands, one undo step each, th
     CHECK(errors.front().line == 11);  // in the trigger's own text
     CHECK(errors.front().subject == "Income");
     // Play refuses while there are errors.
-    flow.send("maps.user\t" + flow.saved.string());
+    flow.send("maps.user\t" + argument(flow.saved));
     CHECK(flow.refused("map.play").substr(0, 26) == "the triggers have errors: ");
     flow.send("triggers.line.delete\tIncome\tactions/3");
     CHECK(flow.map().triggerErrors == 0);
@@ -375,11 +388,12 @@ TEST_CASE("Triggers: a whole set built with the commands, one undo step each, th
     const auto text = flow.trigger("Income").text;
     auto changed = text;
     changed.replace(changed.find("time.every(5)"), 13, "time.every(10)");
-    flow.send("triggers.set_text\tIncome\t" + changed);
+    flow.send("triggers.set_text\tIncome\t" + argument(changed));
     CHECK(flow.trigger("Income").text == changed);
     CHECK(flow.reader->get<MapTriggerApplyRow>(1).ok);
     const auto serial = flow.reader->get<MapTriggerApplyRow>(1).serial;
-    CHECK(flow.refused("triggers.set_text\tIncome\ttrigger \"Income\" {\n  events {\n    time.every(\n  }\n}\n")
+    CHECK(flow.refused("triggers.set_text\tIncome\t" +
+                       argument("trigger \"Income\" {\n  events {\n    time.every(\n  }\n}\n"))
               .substr(0, 18) == "error:bad_argument");
     const auto apply = flow.reader->get<MapTriggerApplyRow>(1);
     CHECK(apply.serial == serial + 1);
@@ -496,17 +510,17 @@ TEST_CASE("Triggers: saved as an END map, undone, saved again byte for byte; ope
     }
     flow.send("triggers.initial.set\tDepositAmount[object_type(\"TestDerrick\")]\t300");
     // An EA map has no place for them.
-    CHECK(flow.refused("map.save\t" + (flow.saved / "plain.map").string()) ==
+    CHECK(flow.refused("map.save\t" + argument(flow.saved / "plain.map")) ==
           "not saved, this map has triggers; save it as an END map (.endmap)");
     const auto first = flow.saved / "first.endmap";
-    flow.send("map.save\t" + first.string());
+    flow.send("map.save\t" + argument(first));
     CHECK_FALSE(flow.map().edited);
     flow.send("triggers.line.add\tOil income\tactions/0\t// later");
     CHECK(flow.map().edited);
     flow.send("map.undo");
     CHECK_FALSE(flow.map().edited);
     const auto second = flow.saved / "second.endmap";
-    flow.send("map.save\t" + second.string());
+    flow.send("map.save\t" + argument(second));
     CHECK(readFile(first) == readFile(second));
 
     // The file's trigger tables.
@@ -535,7 +549,7 @@ TEST_CASE("Triggers: saved as an END map, undone, saved again byte for byte; ope
     CHECK(flow.predefined("DepositAmount[object_type(\"TestDerrick\")]")->initialValue == "300");
     CHECK_FALSE(flow.map().edited);
     const auto third = flow.saved / "third.endmap";
-    flow.send("map.save\t" + third.string());
+    flow.send("map.save\t" + argument(third));
     CHECK(readFile(third) == readFile(first));
 }
 
@@ -614,7 +628,7 @@ TEST_CASE("Triggers: the last test play's runtime errors from its play.log, on t
            "message=\"The start values failed: division by zero in variables/1\"\n"
         << "TRIGGER_ERROR frame=60 trigger=\"Gone\" path=actions/0 line=4 column=5 length=6 kind=overflow "
            "message=\"Trigger \\\"Gone\\\" failed\"";
-    flow.send("play.read_log\t" + log.string());
+    flow.send("play.read_log\t" + argument(log));
     auto rows = runErrors();
     REQUIRE(rows.size() == 4);
     const auto income = flow.trigger("Oil income");
@@ -677,19 +691,19 @@ TEST_CASE("Triggers: the last test play's runtime errors from its play.log, on t
     // A log without errors: none any more.
     const auto clean = flow.saved / "clean.log";
     std::ofstream(clean, std::ios::binary) << "TEST_MAP ok frames=30\n";
-    flow.send("play.read_log\t" + clean.string());
+    flow.send("play.read_log\t" + argument(clean));
     CHECK(runErrors().empty());
     CHECK_FALSE(flow.trigger("Oil income").failed);
     CHECK(flow.line("Oil income", "actions/2/then/0").runError.empty());
-    CHECK(flow.refused("play.read_log\t" + (flow.saved / "none.log").string()).starts_with("error:no_such_file"));
+    CHECK(flow.refused("play.read_log\t" + argument(flow.saved / "none.log")).starts_with("error:no_such_file"));
     CHECK(flow.refused("play.read_log").starts_with("error:missing_argument"));
 
 #ifndef _WIN32
     // Play: the new test play's play.log is followed while the game runs, the errors of the last one
     // are gone. The stand-in game writes one TRIGGER_ERROR line to its error output, as the game does.
-    flow.send("play.read_log\t" + log.string());
+    flow.send("play.read_log\t" + argument(log));
     REQUIRE(runErrors().size() == 4);
-    flow.send("maps.user\t" + (flow.saved / "Maps").string());
+    flow.send("maps.user\t" + argument(flow.saved / "Maps"));
     const auto app = flow.saved / "Errors.app";
     std::filesystem::create_directories(app / "Contents" / "MacOS");
     const auto script = app / "Contents" / "MacOS" / "run.sh";
@@ -699,7 +713,7 @@ TEST_CASE("Triggers: the last test play's runtime errors from its play.log, on t
                              "line=6 column=5 length=44 kind=no_such_entry message=\"no such entry\"' >&2\n"
                           << "sleep 1\nexit 0\n";
     std::filesystem::permissions(script, std::filesystem::perms::owner_all);
-    flow.send("play.app\t" + app.string());
+    flow.send("play.app\t" + argument(app));
     flow.send("map.play");
     CHECK(flow.reader->get<PlayRow>(1).state == "running");
     const auto start = std::chrono::steady_clock::now();
@@ -719,7 +733,7 @@ TEST_CASE("Triggers: the last test play's runtime errors from its play.log, on t
 #endif
 
     // Another map (here the same one opened again): the errors were of the map before.
-    flow.send("play.read_log\t" + log.string());
+    flow.send("play.read_log\t" + argument(log));
     REQUIRE_FALSE(runErrors().empty());
     flow.open("maps/test map/test map.map");
     CHECK(runErrors().empty());
