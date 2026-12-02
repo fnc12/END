@@ -1320,6 +1320,14 @@ enum UICheck {
             check("its Cancel is clicked", press("save.cancel"))
             await wait("the sheet to close", timeout: 5) { !sheetUp() }
             check("Cancel closed it and saved nothing", !sheetUp() && editor.mapEdit.savedPath.isEmpty && editor.mapEdit.edited)
+            // ⌘S on an EA map: it has no file of its own to write over, so Save As asks for a name.
+            post(key: "s", code: 1, modifiers: .command, window: window)
+            await wait("the sheet", timeout: 5) { sheetUp() }
+            check("⌘S on the EA map opened the Save Map As sheet", sheetUp())
+            press("save.cancel")
+            await wait("the sheet to close", timeout: 5) { !sheetUp() }
+            check("File > Save Map is in the menu", NSApp.mainMenu?.items.first { $0.title == "File" }?.submenu?.items
+                .contains { $0.title == "Save Map" && $0.keyEquivalent == "s" && $0.keyEquivalentModifierMask == .command } == true)
 
             // The bar's Save As…, a name typed, Save.
             @MainActor func saveAs(_ name: String) async -> Bool {
@@ -1364,6 +1372,18 @@ enum UICheck {
             await wait("the sheet to close", timeout: 5) { !sheetUp() }
             check("Replace saved over it", editor.mapEdit.savedPath == takenPath && !sheetUp()
                   && (try? Data(contentsOf: URL(fileURLWithPath: takenPath)).prefix(15)) == Data("SQLite format 3".utf8))
+            // ⌘S over the .endmap it was saved as: an edit undone (the map is edited again), ⌘S writes
+            // the same file, no sheet.
+            let takenDate = (try? FileManager.default.attributesOfItem(atPath: takenPath)[.modificationDate]) as? Date
+            post(key: "z", code: 6, modifiers: .command, window: window)
+            await wait("an edit", timeout: 5) { editor.mapEdit.edited }
+            try? await Task.sleep(nanoseconds: 1_100_000_000)
+            post(key: "s", code: 1, modifiers: .command, window: window)
+            await wait("save", timeout: 20) { !editor.mapEdit.edited }
+            let savedDate = (try? FileManager.default.attributesOfItem(atPath: takenPath)[.modificationDate]) as? Date
+            check("⌘S saved over \(taken).endmap, no sheet: \(editor.mapEditor.note)",
+                  !editor.mapEdit.edited && editor.mapEdit.savedPath == takenPath && !sheetUp()
+                  && takenDate != nil && savedDate != nil && savedDate! > takenDate!)
             await wait("the map list", timeout: 5) { editor.maps.contains { $0.path == savedPath } }
 
             // 11. The saved map, opened from the list.

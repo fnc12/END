@@ -710,6 +710,18 @@ final class EditorModel {
         saveSheetShown = true
     }
 
+    /// ⌘S, File > Save Map: over the END map it was saved to or opened from; else Save As, since an
+    /// opened EA map has no saved file (the core sets saved_path only for an .endmap) and is saved
+    /// as <name>.endmap, never over its .map.
+    func saveMap() {
+        guard canEditMap else { return }
+        if !mapEdit.savedPath.isEmpty && FileManager.default.fileExists(atPath: mapEdit.savedPath) {
+            saveMap(to: URL(fileURLWithPath: mapEdit.savedPath))
+        } else {
+            saveMapAs()
+        }
+    }
+
     /// Map > Map Properties…: the map's name in the map list and its strings.
     func showMapProperties() {
         guard canEditMap else { return }
@@ -1224,7 +1236,7 @@ struct EndEditorApp: App {
     }
 }
 
-/// Undo, redo, copy, paste, duplicate and "Save Map As…" for map edits. A text field being edited
+/// Undo, redo, copy, paste, duplicate, "Save Map" and "Save Map As…" for map edits. A text field being edited
 /// keeps its own undo and pasteboard.
 struct MapCommands: Commands {
     let model: EditorModel
@@ -1251,7 +1263,10 @@ struct MapCommands: Commands {
             Button("Duplicate") { model.duplicate() }.keyboardShortcut("d")
             Button("Select All") { if editingText { send("selectAll:") } else { model.selectAll() } }.keyboardShortcut("a")
         }
-        CommandGroup(after: .saveItem) {
+        CommandGroup(replacing: .saveItem) {
+            // Like Windows' Ctrl+S: over the opened or saved .endmap, else Save As (an EA map).
+            Button("Save Map") { model.saveMap() }
+                .keyboardShortcut("s")
             Button("Save Map As…") { model.saveMapAs() }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
         }
