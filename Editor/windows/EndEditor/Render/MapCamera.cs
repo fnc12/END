@@ -26,6 +26,17 @@ public sealed class MapCamera
     }
 
     /// Frames the playable area from the south.
+    /// Frames a polygon trigger from the south (the list's Frame, a double click on its row).
+    public void Frame(MapPolygonTrigger polygon, MapScene scene)
+    {
+        var center = polygon.Center;
+        Target = new Vector3(center.X, center.Y, scene.GroundHeight(center.X, center.Y));
+        Yaw = -MathF.PI / 2;
+        Pitch = 1.1f;
+        var size = MathF.Max(MathF.Max(polygon.Bounds.Z - polygon.Bounds.X, polygon.Bounds.W - polygon.Bounds.Y), 60);
+        Distance = Math.Clamp(size * 0.5f / MathF.Tan(FovY / 2) * 1.6f, 40, 30000);
+    }
+
     public void Frame(MapScene scene, bool top = false)
     {
         var rect = scene.Playable;

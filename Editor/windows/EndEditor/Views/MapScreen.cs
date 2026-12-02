@@ -33,6 +33,14 @@ public sealed class MapScreen : Grid
     private readonly Border viewFrame;
     public readonly PlacementBar Bar;
     public readonly Inspector Inspector;
+    /// The polygon triggers' list and the selected one, in the inspector's column while no object is
+    /// selected and the layer is shown (or one is selected).
+    public readonly PolygonTriggerPanel Polygons;
+    private readonly ScrollViewer inspectorScroll;
+    private readonly CheckBox showPolygons;
+    private readonly StackPanel polygonsHelp;
+    private bool showingPolygons;
+    private int polygonTermCount = -1;
     private readonly ColumnDefinition inspectorColumn;
     private readonly ProgressBar modelProgress;
     private readonly TextBlock modelText, mapMessage;
@@ -103,7 +111,13 @@ public sealed class MapScreen : Grid
         var showMarkers = Ui.Check("Markers", true, on => { View!.Renderer.ShowMarkers = on; }, "map.showMarkers")
             .Tip("Waypoints and their links, roads, sounds and objects whose model is missing");
         var showWater = Ui.Check("Water", true, on => { View!.Renderer.ShowWater = on; }, "map.showWater");
-        var checks = Ui.Row(showModels, showMarkers, showWater);
+        // The layer is the core's (polygon.show): the box shows what the store says.
+        showPolygons = Ui.Check("Polygon triggers", false, on =>
+        {
+            if (!showingPolygons && on != editor.PolygonTriggerEditor.Shown) editor.Send("polygon.show\t" + (on ? "1" : "0"));
+        }, "map.showPolygons");
+        polygonsHelp = new StackPanel { Orientation = Orientation.Horizontal };
+        var checks = Ui.Row(showModels, showMarkers, showWater, showPolygons, polygonsHelp);
         DockPanel.SetDock(checks, Dock.Left);
         togglePanel.Children.Add(checks);
         modelProgress = new ProgressBar { Width = 100, Height = 10, Margin = new Thickness(8, 0, 4, 0), Visibility = Visibility.Collapsed };
@@ -144,7 +158,8 @@ public sealed class MapScreen : Grid
         Children.Add(center);
 
         Inspector = new Inspector(editor);
-        var inspectorScroll = new ScrollViewer { Content = Inspector, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(10) };
+        Polygons = new PolygonTriggerPanel(editor, polygon => View.Renderer.Camera.Frame(polygon, editor.MapScene));
+        inspectorScroll = new ScrollViewer { Content = Inspector, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(10) };
         var inspectorBorder = new Border { Child = inspectorScroll, BorderBrush = SystemColors.ActiveBorderBrush, BorderThickness = new Thickness(1, 0, 0, 0) };
         SetColumn(inspectorBorder, 3);
         Children.Add(inspectorBorder);
@@ -185,7 +200,11 @@ public sealed class MapScreen : Grid
         toggles.Visibility = mapOnly;
         hint.Visibility = mapOnly;
         paneNote.Text = scripts && ready ? $"scripts: {editor.MapScripts.Nodes.Count(n => !n.IsGroup)}, read-only" : "";
-        inspectorColumn.Width = pane == "map" && editor.MapSelection.Count > 0 ? new GridLength(340) : new GridLength(0);
+        var polygons = editor.MapSelection.Count == 0 &&
+                       (editor.PolygonTriggerEditor.Shown || editor.PolygonTriggerEditor.Selected != null) && ready;
+        object content = polygons ? Polygons : Inspector;
+        if (!ReferenceEquals(inspectorScroll.Content, content)) inspectorScroll.Content = content;
+        inspectorColumn.Width = pane == "map" && (editor.MapSelection.Count > 0 || polygons) ? new GridLength(340) : new GridLength(0);
     }
 
     public void Refresh(Changes changes)
@@ -227,6 +246,21 @@ public sealed class MapScreen : Grid
             ShowPane();
             Inspector.Refresh(changes);
         }
+        if ((changes & (Changes.Polygons | Changes.Map)) != 0)
+        {
+            showingPolygons = true;
+            showPolygons.IsChecked = editor.PolygonTriggerEditor.Shown;
+            showingPolygons = false;
+            if (polygonTermCount != editor.PolygonTriggerTerms.Count)
+            {
+                polygonTermCount = editor.PolygonTriggerTerms.Count;
+                polygonsHelp.Children.Clear();
+                if (editor.PolygonTriggerTerms.TryGetValue("polygon_trigger", out var term))
+                    polygonsHelp.Children.Add(Ui.HelpMark(term.Help, "polygon.help.layer"));
+            }
+            ShowPane();
+            Polygons.Refresh(changes);
+        }
     }
 }
 
@@ -248,7 +282,8 @@ public sealed class PlacementBar : DockPanel
     {
         this.editor = editor;
         Margin = new Thickness(10, 6, 10, 0);
-        tools = Ui.Segments([("Object", "object"), ("Waypoint", "waypoint"), ("Road", "road"), ("Bridge", "bridge")], "object",
+        tools = Ui.Segments([("Object", "object"), ("Waypoint", "waypoint"), ("Road", "road"), ("Bridge", "bridge"),
+                             ("Polygon Trigger", "polygon")], "object",
                             tool => editor.Send("placement." + tool), "placement.tool");
         tools.ToolTip = "What a right click on the map places";
         SetDock(tools, Dock.Left);
@@ -343,12 +378,26 @@ public sealed class PlacementBar : DockPanel
                 toolOptions.Children.Add(Ui.Text(state.RoadStart == null ? "Right-click the start, then the end" : "Right-click the end, Esc cancels",
                                                  11, Ui.Secondary));
                 break;
+            case "polygon":
+                var draft = editor.PolygonTriggerEditor.Draft.Count;
+                if (editor.PolygonTriggerTerms.TryGetValue("polygon_trigger", out var term))
+                    toolOptions.Children.Add(Ui.HelpMark(term.Help, "polygon.help.tool"));
+                toolOptions.Children.Add(Ui.Text(draft == 0 ? "Right-click the points of a new polygon trigger"
+                                                     : $"{draft} points: right-click the next, or the first one (Enter) to close it; Esc cancels",
+                                                 11, Ui.Secondary).Id("placement.polygonDraft"));
+                var close = Ui.Button("Close", () => editor.Send("polygon.close"), "placement.polygonClose");
+                close.IsEnabled = draft >= 3;
+                toolOptions.Children.Add(close);
+                break;
             default:
                 toolOptions.Children.Add(Ui.Text("Right-click places a waypoint linked from the selected one; right-click a waypoint to link it",
                                                  11, Ui.Secondary));
                 break;
         }
+        builtDraft = editor.PolygonTriggerEditor.Draft.Count;
     }
+
+    private int builtDraft = -1;
 
     private MapEditorState built = MapEditorState.Initial with { Tool = "" };
 
@@ -359,7 +408,8 @@ public sealed class PlacementBar : DockPanel
         if ((changes & (Changes.Editor | Changes.Map | Changes.Objects)) != 0 &&
             (state.Tool != built.Tool || state.TemplateName != built.TemplateName || state.Team != built.Team ||
              state.Angle != built.Angle || state.RoadType != built.RoadType || (state.RoadStart == null) != (built.RoadStart == null) ||
-             changes.HasFlag(Changes.Map)))
+             changes.HasFlag(Changes.Map)) ||
+            (changes.HasFlag(Changes.Polygons) && state.Tool == "polygon" && builtDraft != editor.PolygonTriggerEditor.Draft.Count))
         {
             built = state;
             BuildToolOptions(state);

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -14,7 +15,7 @@ namespace EndEditor;
 
 public sealed record UICheckRequest(string ZeroHour, string Base, string Map, string Template, string SaveName, string GameApp,
                                     string Output, bool MapObjects = false, bool Scripts = false, string Search = "",
-                                    string Multiplayer = "", string Empty = "", bool Triggers = false);
+                                    string Multiplayer = "", string Empty = "", bool Triggers = false, bool Polygons = false);
 
 /// `--ui-check <zh> <base> <map path> <template> <save name> <game exe> <out.txt>`: walks the editor's
 /// features through the real window, as a user does: controls through UI Automation (what
@@ -84,6 +85,17 @@ public static class UICheck
                 Environment.Exit(2);
             }
             return new UICheckRequest(a[0], a[1], a[2], "", "", "-", a[4], Search: a[3], Triggers: true);
+        }
+        var polygons = Array.IndexOf(args, "--ui-check-polygons");
+        if (polygons >= 0)
+        {
+            var a = args[(polygons + 1)..];
+            if (a.Length < 4)
+            {
+                Console.Error.WriteLine("usage: --ui-check-polygons <zh> <base> <map path> <out.txt>");
+                Environment.Exit(2);
+            }
+            return new UICheckRequest(a[0], a[1], a[2], "", "", "-", a[3], Polygons: true);
         }
         var scripts = Array.IndexOf(args, "--ui-check-scripts");
         if (scripts >= 0)
@@ -513,6 +525,7 @@ public static class UICheck
                 if (request.MapObjects) MapObjectsScenario();
                 else if (request.Scripts) ScriptsScenario();
                 else if (request.Triggers) TriggersScenario();
+                else if (request.Polygons) PolygonsScenario();
                 else Walk();
             }
             catch (Exception error)
@@ -1943,6 +1956,148 @@ public static class UICheck
         }
 
         /// Runs a UI Automation pattern call and says it ran.
+        /// `--ui-check-polygons`: the polygon triggers of the Maps mode with real input, like the macOS
+        /// client's (macos/PolygonTriggersCheck.swift): the "Polygon triggers" checkbox (the layer, the list,
+        /// a name label for each), the list searched and a row selected and framed, the "?" of the term, the
+        /// Polygon Trigger tool's right clicks and a right click on the first point (a new one, purple),
+        /// renamed in its field, a point dragged on the map, Ctrl+Z and Edit > Redo, Delete and undo, the
+        /// checkbox off. Everything compared with the store; screenshots at each step.
+        private void PolygonsScenario()
+        {
+            mainHandle = Ui(() => new WindowInteropHelper(window).Handle);
+            Log($"END Editor --ui-check-polygons on {Environment.MachineName}, GPU {Gpu.Shared.AdapterName}{(Gpu.Shared.Software ? " (WARP)" : "")}");
+            Ui(() => window.WindowState = WindowState.Maximized);
+            Wait("the game data is read", () => Editor.Status.State is "ready" or "error", 300);
+            Check($"the game folder is open: {Ui(() => Editor.Status.Message)}", Ui(() => Editor.Status.State) == "ready");
+            Check("the toolbar's Maps segment is clicked", Invoke("toolbar.mode.Maps"));
+            var mapName = Ui(() => Editor.Maps.FirstOrDefault(m => m.Path == request.Map)?.Name ?? "");
+            Check($"the map list's search is typed into ({mapName})", mapName.Length > 0 && Fill("maps.search", mapName, false));
+            Check($"the map {mapName} is clicked in the map list", SelectItem("maps.list", mapName));
+            Wait("the map is ready", () => Editor.MapState == "ready" && Editor.MapScene.Key.StartsWith(request.Map + "#"), 180);
+            mapHandle = Ui(() => window.MapsScreen.View.Host.Window);
+            Wait("the map view's upload", () => Renderer.ShownSceneKey == Editor.MapScene.Key, 60);
+            Settle(600);
+            var stored = Ui(() => Editor.MapScene.PolygonTriggers.ToList());
+            Log($"map {mapName}: {stored.Count} polygon triggers ({stored.Count(p => p.Kind == "area")} areas, " +
+                $"{stored.Count(p => p.Kind != "area")} water/river)");
+            if (!Check("the store has the map's polygon triggers with their points", stored.Count > 0 && stored.All(p => p.Points.Count >= 2)))
+                return;
+            Check("the layer is off at first, no name labels", !Ui(() => Editor.PolygonTriggerEditor.Shown) && Ui(() => Renderer.PolygonLabels.Count) == 0);
+
+            // 1. The layer: the checkbox, the list, a name label for each one in view.
+            Check("the \"Polygon triggers\" checkbox is clicked", Invoke("map.showPolygons"));
+            Wait("the layer", () => Editor.PolygonTriggerEditor.Shown, 10);
+            Check("the store says the layer is shown", Ui(() => Editor.PolygonTriggerEditor.Shown));
+            Check($"the list of polygon triggers is shown with the count {stored.Count}", Find("polygons.list", 10) != null &&
+                  Text("polygons.count") == stored.Count.ToString(CultureInfo.InvariantCulture));
+            Ui(() => Renderer.Camera.Frame(Editor.MapScene, top: true));
+            Settle(800);
+            var size = ViewSize;
+            var inView = stored.Count(p => Shown(new Vector3(p.Center.X, p.Center.Y, 0)) is { } v && v.X >= 0 && v.Y >= 0 && v.X < size.X && v.Y < size.Y);
+            var labels = Ui(() => Renderer.PolygonLabels.Count);
+            Check($"the map draws a name label for each of the {inView} in view ({labels} drawn)", labels >= inView && labels > 0);
+            Shot("polygons-01-layer-on");
+
+            // 2. The "?" of the term: the core's help.
+            var help = Ui(() => Editor.PolygonTriggerTerms.GetValueOrDefault("polygon_trigger")?.Help ?? "");
+            Check("the \"?\" of the layer has the core's help of polygon triggers",
+                  help.Length > 0 && Find("polygon.help.layer") is { } mark && mark.Current.HelpText == help);
+            Check("it is clicked: its pop-up shows the help", Invoke("polygon.help.layer") && Find("polygon.help.layer.text", 5)?.Current.Name == help);
+            Key(mainHandle, 0x1B);
+
+            // 3. Search and select: a row selected selects it on the map; Frame moves the camera to it.
+            var target = stored.FirstOrDefault(p => p.Kind == "area") ?? stored[0];
+            Check($"\"{target.Name}\" is typed into the list's search", Fill("polygons.search", target.Name, false));
+            Settle(400);
+            Check("its row is selected", SelectItem("polygons.list", target.Name.Length == 0 ? "(no name)" : target.Name));
+            Wait("the selection", () => Editor.PolygonTriggerEditor.Selected == target.Id, 10);
+            Check($"the store selected polygon trigger {target.Id}", Ui(() => Editor.PolygonTriggerEditor.Selected) == target.Id);
+            Check("its name is in the name field", Find("polygons.name") is { } nameField &&
+                  nameField.TryGetCurrentPattern(ValuePattern.Pattern, out var nameValue) && ((ValuePattern)nameValue).Current.Value == target.Name);
+            Check($"its kind is shown: {target.KindTitle}", Text("polygons.kind") == target.KindTitle);
+            Check("Frame is clicked", Invoke("polygons.frame"));
+            Settle(500);
+            var cameraTarget = Ui(() => Renderer.Camera.Target);
+            Check("the camera looks at it", Vector2.Distance(new Vector2(cameraTarget.X, cameraTarget.Y), target.Center) < 1);
+            Shot("polygons-02-selected-framed");
+            Check("the search is cleared", Fill("polygons.search", "", false));
+
+            // 4. The polygon tool: four right clicks, then the first point again.
+            Ui(() => Renderer.Camera.Frame(Editor.MapScene, top: true));
+            Settle(600);
+            Check("the Polygon Trigger tool is chosen in the placement bar", Invoke("placement.tool.polygon"));
+            Wait("the tool", () => Editor.MapEditor.Tool == "polygon", 10);
+            Check("the store's tool is polygon", Ui(() => Editor.MapEditor.Tool) == "polygon");
+            size = ViewSize;
+            var middle = size / 2;
+            Vector2[] corners = [middle + new Vector2(-90, -60), middle + new Vector2(90, -60), middle + new Vector2(110, 70), middle + new Vector2(-80, 60)];
+            if (!Check("the four points are on the ground", corners.All(c => GroundAt(c) != null))) return;
+            var countBefore = stored.Count;
+            for (int n = 0; n < corners.Length; ++n)
+            {
+                RightClick(corners[n]);
+                Wait($"point {n + 1}", () => Editor.PolygonTriggerEditor.Draft.Count == n + 1, 10);
+            }
+            Check("four right clicks: four points drawn (the store's map_polygon_draft)", Ui(() => Editor.PolygonTriggerEditor.Draft.Count) == 4);
+            Shot("polygons-03-drawing");
+            RightClick(corners[0] + new Vector2(2, 1));
+            Wait("the new polygon trigger", () => Editor.MapScene.PolygonTriggers.Count == countBefore + 1, 10);
+            var made = Ui(() => Editor.MapScene.PolygonTriggers.LastOrDefault());
+            if (!Check("a right click on the first point made it", made != null && Ui(() => Editor.MapScene.PolygonTriggers.Count) == countBefore + 1) || made == null)
+                return;
+            Check($"it is \"{made.Name}\" with 4 points", made.Points.Count == 4 && made.Name == $"Area {made.Id}");
+            Check("it is new, so purple, and selected", made.Added && made.Changed && Ui(() => Editor.PolygonTriggerEditor.Selected) == made.Id);
+            var scene = Ui(() => Editor.MapScene);
+            Check("its points are on the ground (whole units)", made.Points.All(p => MathF.Abs(p.Z - scene.GroundHeight(p.X, p.Y)) <= 1 && p.X == MathF.Round(p.X)));
+            var undoAfterCreate = Ui(() => Editor.MapEdit.UndoCount);
+            Shot("polygons-04-created");
+
+            // 5. Renamed in its name field.
+            Check("\"Strait\" is typed into its name field", Fill("polygons.name", "Strait"));
+            Wait("the name", () => Editor.MapScene.PolygonTriggers.LastOrDefault()?.Name == "Strait", 10);
+            Check("the store renamed it Strait, one undo step", Ui(() => Editor.MapScene.PolygonTriggers.LastOrDefault()?.Name) == "Strait" &&
+                  Ui(() => Editor.MapEdit.UndoCount) == undoAfterCreate + 1);
+
+            // 6. A point dragged on the map: one step when released, the point where the mouse went.
+            Check("the Object tool is chosen again", Invoke("placement.tool.object"));
+            Settle(300);
+            if (Shown(made.Points[2]) is not { } corner) return;
+            var end = corner + new Vector2(48, -24);
+            Drag(corner, end);
+            Wait("the moved point", () => Editor.MapScene.PolygonTriggers.LastOrDefault()?.Points[2] != made.Points[2], 10);
+            var moved = Ui(() => Editor.MapScene.PolygonTriggers.LastOrDefault());
+            var endGround = GroundAt(end);
+            Check($"its point 2 is where the mouse let go ({moved?.Points[2]})", moved != null && endGround is { } g &&
+                  Vector2.Distance(new Vector2(moved.Points[2].X, moved.Points[2].Y), new Vector2(g.X, g.Y)) < 8);
+            Check("one undo step", Ui(() => Editor.MapEdit.UndoCount) == undoAfterCreate + 2);
+            Shot("polygons-05-point-dragged");
+
+            // 7. Ctrl+Z undoes the drag, Edit > Redo puts it back.
+            Key(mapHandle, 'Z', 0x11);
+            Wait("undo", () => Editor.MapScene.PolygonTriggers.LastOrDefault()?.Points[2] == made.Points[2], 10);
+            Check("Ctrl+Z put point 2 back", Ui(() => Editor.MapScene.PolygonTriggers.LastOrDefault()?.Points[2]) == made.Points[2]);
+            Check("Edit > Redo is chosen", Invoke("menu.redo"));
+            Wait("redo", () => Editor.MapScene.PolygonTriggers.LastOrDefault()?.Points[2] == moved?.Points[2], 10);
+            Check("and it moved again", Ui(() => Editor.MapScene.PolygonTriggers.LastOrDefault()?.Points[2]) == moved?.Points[2]);
+
+            // 8. Deleted with its Delete button, then undone.
+            Check("its Delete button is clicked", Invoke("polygons.delete"));
+            Wait("deleted", () => Editor.MapScene.PolygonTriggers.Count == countBefore, 10);
+            Check("the store deleted it", Ui(() => Editor.MapScene.PolygonTriggers.Count) == countBefore);
+            Key(mapHandle, 'Z', 0x11);
+            Wait("back", () => Editor.MapScene.PolygonTriggers.Count == countBefore + 1, 10);
+            Check("Ctrl+Z brought Strait back, selected", Ui(() => Editor.MapScene.PolygonTriggers.LastOrDefault()?.Name) == "Strait" &&
+                  Ui(() => Editor.PolygonTriggerEditor.Selected) == made.Id);
+            Shot("polygons-06-strait");
+
+            // 9. The layer off: the labels go, the selected one stays drawn.
+            Check("the checkbox is clicked off", Invoke("map.showPolygons"));
+            Wait("hidden", () => !Editor.PolygonTriggerEditor.Shown, 10);
+            Settle(600);
+            Check($"the store says hidden; only the selected one's label is left ({Ui(() => Renderer.PolygonLabels.Count)})",
+                  !Ui(() => Editor.PolygonTriggerEditor.Shown) && Ui(() => Renderer.PolygonLabels.All(l => l.Id == made.Id)));
+        }
+
         private static bool Do(Action action)
         {
             action();

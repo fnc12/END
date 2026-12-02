@@ -12,9 +12,13 @@ public sealed class StoreChanges
     public sealed record OpenedMap(string State, string Message, double Progress, int ModelCount, MapScene Scene,
                                    List<string> Warnings, MapEditState Edit, List<MapPlayer> Players, MapScripts Scripts);
     public sealed record MapObjects(List<MapObjectItem> Objects, List<MapLink> Links, long Revision);
+    /// The polygon triggers and the water areas, when an edit, undo or redo changed them.
+    public sealed record PolygonTriggerRows(List<MapPolygonTrigger> PolygonTriggers, List<(byte[] Vertices, byte[] Indices)> Water,
+                                            long Revision);
     /// Models loaded since the read before, with their new textures.
     public sealed record MapModels(int Count, int Loaded, Dictionary<string, TextureData> Textures, List<MapModelData> Models);
-    public sealed record EditorState(MapEditorState State, MapGesture Gesture, List<long>? Selection, string SaveConflict);
+    public sealed record EditorState(MapEditorState State, MapGesture Gesture, List<long>? Selection, string SaveConflict,
+                                     PolygonTriggerEditorState Polygons);
     /// The preview's model row; Preview and Animations when they changed.
     public sealed record Model(string Name, string State, string Message, PreviewModel? Preview, List<string>? Animations);
 
@@ -28,6 +32,8 @@ public sealed class StoreChanges
     public (double Progress, string Message)? MapProgress;  // while it loads, without a new revision
     public MapEditState? MapEdit;
     public MapObjects? MapObjectRows;
+    public PolygonTriggerRows? PolygonTriggers;
+    public Dictionary<string, PolygonTriggerTerm>? PolygonTriggerTerms;
     public MapModels? Models;
     public EditorState? Editor;
     public PlayState? Play;
@@ -37,7 +43,8 @@ public sealed class StoreChanges
 
     public bool IsEmpty => Status == null && Game == null && Maps == null && Objects == null && Map == null &&
                            MapProgress == null && MapEdit == null && MapObjectRows == null && Models == null && Editor == null &&
-                           Play == null && Preview == null && Triggers == null;
+                           Play == null && Preview == null && Triggers == null && PolygonTriggers == null &&
+                           PolygonTriggerTerms == null;
 }
 
 /// The core's own thread. Every call of the core's C ABI runs on it: the core is not thread safe, and
@@ -231,7 +238,7 @@ public sealed class CoreQueue : IDisposable
                 selectionRevision = state.SelectionRevision;
                 selection = reader.MapSelection();
             }
-            changes.Editor = new(state, gesture, selection, reader.SaveConflict());
+            changes.Editor = new(state, gesture, selection, reader.SaveConflict(), reader.PolygonTriggerEditor());
         }
         if (reader.Play() is { } play && play.Revision != playRevision)
         {
@@ -281,6 +288,8 @@ public sealed class CoreQueue : IDisposable
             var ready = header.State == "ready";
             var scene = ready ? reader.MapScene() : new MapScene();
             scene.ObjectsRevision = header.Edit.ObjectRevision;
+            scene.PolygonRevision = header.Edit.PolygonRevision;
+            if (ready) changes.PolygonTriggerTerms = reader.PolygonTriggerTerms();
             changes.Map = new(header.State, header.Message, header.Progress, header.ModelCount, scene,
                               ready ? reader.MapWarnings() : [], header.Edit, ready ? reader.MapPlayers() : [],
                               ready ? reader.MapScripts() : new MapScripts());
@@ -294,6 +303,8 @@ public sealed class CoreQueue : IDisposable
         if (header.Edit != mapEdit)
         {
             var objectsChanged = header.Edit.ObjectRevision != mapEdit.ObjectRevision;
+            if (header.Edit.PolygonRevision != mapEdit.PolygonRevision && header.State == "ready")
+                changes.PolygonTriggers = new(reader.MapPolygonTriggers(), reader.MapWater(), header.Edit.PolygonRevision);
             mapEdit = header.Edit;
             changes.MapEdit = header.Edit;
             if (objectsChanged && header.State == "ready")

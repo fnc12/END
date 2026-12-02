@@ -27,6 +27,7 @@ public enum Changes
     SaveConflict = 1 << 12,
     Layer = 1 << 13,  // the open map's own objects: command sets, buttons, weapons, notes, map.ini
     Triggers = 1 << 14,  // the open map's END triggers (map_trigger_*)
+    Polygons = 1 << 15,  // the polygon triggers, the layer, the selected one, the points being drawn
 }
 
 /// The client's view of the store, read each tick (100 ms) and after each command. The core
@@ -73,6 +74,10 @@ public sealed class EditorModel
     public MapEditorState MapEditor = MapEditorState.Initial;
     public List<long> MapSelection = [];
     public MapGesture MapGesture = MapGesture.None;
+    /// The polygon trigger layer, the selected one and the points being drawn (map_editor,
+    /// map_polygon_draft); the "?" help of their terms.
+    public PolygonTriggerEditorState PolygonTriggerEditor = PolygonTriggerEditorState.Initial;
+    public Dictionary<string, PolygonTriggerTerm> PolygonTriggerTerms = [];
     /// The ground point under the cursor while it is over the map: where Ctrl+V pastes.
     public Vector2? CursorGround;
     public PlayState Play = PlayState.Initial;
@@ -321,6 +326,11 @@ public sealed class EditorModel
                 MapSelection = selection;
                 changes |= Changes.Selection;
             }
+            if (!editor.Polygons.Same(PolygonTriggerEditor))
+            {
+                PolygonTriggerEditor = editor.Polygons;
+                changes |= Changes.Polygons;
+            }
             var compared = editor.State with { Revision = MapEditor.Revision };
             if (compared != MapEditor) changes |= Changes.Editor;
             MapEditor = editor.State;
@@ -365,7 +375,7 @@ public sealed class EditorModel
             MapEdit = map.Edit;
             MapPlayers = map.Players;
             MapScripts = map.Scripts;
-            changes |= Changes.Map | Changes.MapObjects | Changes.MapEdit | Changes.MapModels;
+            changes |= Changes.Map | Changes.MapObjects | Changes.MapEdit | Changes.MapModels | Changes.Polygons;
         }
         if (c.MapProgress is var (progress, message))
         {
@@ -389,6 +399,18 @@ public sealed class EditorModel
             MapScene.Links = objects.Links;
             MapScene.ObjectsRevision = objects.Revision;
             changes |= Changes.MapObjects;
+        }
+        if (c.PolygonTriggers is { } polygons)
+        {
+            MapScene.PolygonTriggers = polygons.PolygonTriggers;
+            MapScene.Water = polygons.Water;
+            MapScene.PolygonRevision = polygons.Revision;
+            changes |= Changes.Polygons;
+        }
+        if (c.PolygonTriggerTerms is { } terms)
+        {
+            PolygonTriggerTerms = terms;
+            changes |= Changes.Polygons;
         }
         if (c.Models is { } models)
         {

@@ -29,7 +29,7 @@ public sealed class MapView : Border
         Renderer = new MapRenderer();
         Host.Renderer = Renderer;
         Renderer.OverlaySource = () => new MapOverlay(editor.MapSelection, editor.MapGesture, editor.MapEditor.RoadStart,
-                                                      editor.MapEditor.Pending, band);
+                                                      editor.MapEditor.Pending, band, editor.PolygonTriggerEditor);
         Child = Host;
         AutomationProperties.SetAutomationId(this, "map.view");
         Host.MouseDownAt += OnMouseDown;
@@ -46,7 +46,7 @@ public sealed class MapView : Border
     public void Refresh(Changes changes)
     {
         // Uploaded off the UI thread: drawn once they are on the GPU.
-        if ((changes & (Changes.Map | Changes.MapObjects)) != 0) Renderer.Present(editor.MapScene);
+        if ((changes & (Changes.Map | Changes.MapObjects | Changes.Polygons)) != 0) Renderer.Present(editor.MapScene);
         if (editor.MapScene.Key != sceneKey)
         {
             sceneKey = editor.MapScene.Key;
@@ -63,6 +63,14 @@ public sealed class MapView : Border
         Ground(point) is { } g ? EditorModel.Number(g.X) + "\t" + EditorModel.Number(g.Y) : "\t";
 
     private string HitsArgument(Vector2 point) => string.Join(',', Renderer.Hits(point, Size));
+
+    /// "\t<radius>": how far 8 points of the view reach on the ground under the cursor (world units),
+    /// what counts as on a polygon trigger's point or edge; "" off the map.
+    private string PickRadiusArgument(Vector2 point)
+    {
+        if (Ground(point) is not { } here || Ground(point + new Vector2(8 * Host.Scale, 0)) is not { } there) return "";
+        return "\t" + EditorModel.Number(MathF.Max(Vector2.Distance(here, there), 1));
+    }
 
     private static string ModifiersArgument(KeyModifiers modifiers)
     {
@@ -83,7 +91,7 @@ public sealed class MapView : Border
         }
         if (button == MouseButton.Right)
         {
-            editor.Send("map.click_right\t" + GroundArgument(point) + "\t" + HitsArgument(point));
+            editor.Send("map.click_right\t" + GroundArgument(point) + "\t" + HitsArgument(point) + PickRadiusArgument(point));
             return;
         }
         if (button != MouseButton.Left) return;
@@ -98,7 +106,8 @@ public sealed class MapView : Border
         pressRun = false;
         var serial = ++pressSerial;
         heldMoves.Clear();
-        editor.Send("map.press\t" + GroundArgument(point) + "\t" + ModifiersArgument(modifiers) + "\t" + HitsArgument(point), _ =>
+        editor.Send("map.press\t" + GroundArgument(point) + "\t" + ModifiersArgument(modifiers) + "\t" + HitsArgument(point) +
+                    PickRadiusArgument(point), _ =>
         {
             if (serial != pressSerial) return;
             pressRun = true;
@@ -187,6 +196,9 @@ public sealed class MapView : Border
                 return true;
             case 0x1B:  // Esc
                 editor.Send("edit.cancel");
+                return true;
+            case 0x0D when editor.MapEditor.Tool == "polygon":  // Enter closes the polygon trigger being drawn
+                editor.Send("polygon.close");
                 return true;
             case 0x12:  // Alt alone: no menu bar focus while it turns the camera
                 return true;

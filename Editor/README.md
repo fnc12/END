@@ -20,14 +20,16 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
     `map_scripts`, `map_script_lines`, `map_script_parts`, `map_script_hints`, and its END triggers (step 11):
     `map_trigger_categories`, `map_triggers`, `map_trigger_lines`, `map_trigger_parts`, `map_trigger_errors`,
     `map_trigger_variables`, `map_predefined_variables`, `map_trigger_presets`, `map_trigger_apply`,
-    `trigger_functions`, and the last test play's runtime errors `map_trigger_run_errors` (`core/src/storage.h`).
+    `trigger_functions`, and the last test play's runtime errors `map_trigger_run_errors`, and its polygon triggers
+    (step 12): `map_polygons`, `map_polygon_points`, `map_polygon_draft`, `polygon_trigger_terms` (`core/src/storage.h`).
   - Client → core: tab separated commands through the C ABI
     (`core/include/end_editor/editor_core_c.h`): `game.open`, `model.open`, `model.animation`,
     `map.open`, `maps.user`, `map.place`, `map.move`, `map.rotate`, `map.delete`, `map.undo`,
     `map.redo`, `map.save`, `map.save_as`, `map.save_as_end`, `map.play`, `play.*` (`play.read_log`: a game
     output file's END trigger errors), and the client's input:
     `map.press`/`drag`/`release`/`click_right`, `edit.*`, `placement.*`, `selection.*`,
-    `waypoint.link`, `note.clear`, the map's own objects `mapobj.*` (step 9), its END triggers `triggers.*` (step 11), and
+    `waypoint.link`, `note.clear`, the map's own objects `mapobj.*` (step 9), its END triggers `triggers.*` (step 11), its
+    polygon triggers `polygon.*` and `placement.polygon` (step 12), and
     `agent.start`/`agent.stop` (the agent server below). Each command is parsed once, at that boundary, into a typed
     value (`core/src/commands.h`: a `std::variant` of one struct per command with its typed
     fields); a malformed one is refused with its error before anything runs, and the core's jobs
@@ -248,11 +250,13 @@ Endpoints (JSON answers; `ok` false with an `error` when refused):
 | `GET /map/triggers/<name>` | one trigger (name percent encoded): its canonical text, its lines (kind, path, phrase, text, error, `run_error`) with their parts (argument path, type, text form), its errors with line and column, `failed` and its `run_errors`. 404 when there is none. |
 | `GET /map/triggers.etg` | the whole set as `etg` text (`{"ok":true,"text":"etg 1\n..."}`). |
 | `GET /triggers/functions[?search=<text>]` | the function table (id, kind, category, name, phrase, hint, `help` (the "?" of an engine term, "" for the rest), `parameters`: the list of parameter types, return type, the call with its default arguments). `search`: the functions whose id, name, category, phrase or hint has the text (no case; `game+time` finds "Every {0} seconds of game time"). Edits go through `POST /command` with the `triggers.*` commands. |
+| `GET /map/polygons[?search=<text>]` | the open map's polygon triggers (step 12) in file order: id (the map's m_triggerID, what `polygon.*` takes), name, kind (`area`, `water`, `river`), the water and river flags, river start, layer, `added` / `changed` (purple), `point_count`, `points` ([x, y, z] whole world units). `search`: those whose name has the text (no case). Edits go through `POST /command` with the `polygon.*` commands. |
+| `GET /map/polygons/<id>` | one polygon trigger by its id (404 when there is none). |
 | `GET /maps[?search=<text>]`, `GET /templates[?search=<text>]` | the map list; object templates (name, side, kind_of, model...). |
 | `GET /` | this list. |
 
 A command's answer, after its work: **200** `{"ok":true,"done":true,"object":<id of the object it
-placed or changed>,"state":{...}}`; **400** `{"ok":false,"error":"error:no_map","note":"No map is
+placed or changed>,"polygon_trigger":<id of the polygon trigger it made or changed>,"state":{...}}`; **400** `{"ok":false,"error":"error:no_map","note":"No map is
 open"}` when the core refuses it at once (malformed, no map, unknown template: the codes of
 `editor_core_c.h`); **409** `{"ok":false,"done":true,"error":"error:refused","note":"No such object"}`
 when the editor refused it when it ran (an id or team the map does not have); **202**
@@ -276,6 +280,11 @@ curl -s -X POST $A/command --data-binary $'selection.set\t785,786'
 curl -s -X POST $A/command --data-binary $'map.save\t/Users/me/Desktop/test.map'
 curl -s -X POST "$A/command?wait=none" --data-binary $'map.open\tmaps/gla07/gla07.map'   # 202 at once
 curl -s "$A/wait?until=models&timeout=120000"                   # then wait for it and its models
+# polygon triggers (step 12): an area from coordinates, its points back, a rename, the layer shown
+curl -s -X POST $A/command --data-binary $'polygon.create\tStrait\t1200,1400;1600,1400;1600,1700;1200,1700'
+curl -s "$A/map/polygons?search=strait"
+curl -s -X POST $A/command --data-binary $'polygon.rename\t12\tHormuz'
+curl -s -X POST $A/command --data-binary $'polygon.show\t1'
 ```
 
 Checked (28.11.2026): core tests 71 test cases on macOS (2201 assertions) and with MSVC x64 in the
@@ -1054,6 +1063,115 @@ Checked (02/12/2026):
   a "?" inside a list row's button is neither clickable nor in the accessibility tree; it sits beside it.
 - Windows (`--ui-check-triggers`, Parallels VM): 110 ok, 0 FAIL (the same step with the pop-up).
 
+## What works (step 12: polygon triggers, the areas of triggers)
+
+The map's named areas for scripts and triggers (`area("Strait")`, END-TRIGGERS-DESIGN.md 13) are the
+engine's **polygon triggers**, and the editor calls them that (the "?" of the term says that scripts call
+one a trigger area and END triggers `area("Name")`).
+
+**What a polygon trigger is in the engine** (`Core/GameEngine/Include/GameLogic/PolygonTrigger.h`,
+`Core/GameEngine/Source/GameLogic/Map/PolygonTrigger.cpp`):
+- Saved in the map's `PolygonTriggers` chunk (`ParsePolygonTriggersDataChunk` / `WritePolygonTriggersDataChunk`,
+  `K_TRIGGERS_VERSION_1..4` in `MapReaderWriterInfo.h`): a count, then per trigger its name (`m_triggerName`), from
+  version 4 (Zero Hour) its layer name (`m_layerName`, WorldBuilder's layers only), its id (`m_triggerID`), from
+  version 2 the water flag (`m_isWaterArea`), from version 3 the river flag (`m_isRiver`) and the river start
+  (`m_riverStart`), then its points (`ICoord3D`: whole x, y, z). A trigger of fewer than 2 points is dropped while
+  reading; a version 1 chunk gets a default water area. `s_currentID` is one past the largest id read.
+  `m_exportWithScripts`, `m_shouldRender` and `m_selected` are not saved (WorldBuilder's).
+- Uses: scripts find one by its name and take the first of that name (`TerrainLogic::getTriggerAreaByName`;
+  "enters/exits/inside area" conditions, guard and attack areas, `Object` tracks the areas it is in); END triggers
+  link `area("Name")` to the first one of that name (`EndTriggerFunctions::linkArea`) and test `area.contains` with
+  `pointInTrigger` (a ray to +x crosses the outline an odd number of times: no inside with fewer than 3 points).
+  With the water flag it is a water area: drawn flat at its first point's height (`W3DWater::renderWater`, needs 3
+  points), what is below it there is under water (`TerrainLogic::getWaterHandle`, `getWaterHandleByName`); with the
+  river flag too a river (`drawRiverWater`, its points the two banks counted from the river start). A saved game
+  refers to them by id (`GameLogic::xfer`).
+- WorldBuilder (`PolygonTool.cpp`, `WaypointOptions.cpp`, `WaterOptions.cpp`): a new one is named "Area <id>";
+  points are whole units, an area's point gets the ground's height, a water polygon keeps its height; moving the
+  whole polygon keeps the heights (`MovePolygonUndoable`); a name used by another polygon trigger or a waypoint is
+  refused ("Name already in use").
+
+**The editor** (both clients):
+- **The layer**: the "Polygon triggers" checkbox under the map (`polygon.show`, kept by the core): every polygon
+  trigger outlined with its name; an area (no water flag) filled see-through; water areas and rivers keep their water
+  and get a blue outline and "(water)" / "(river)" after the name. Purple: added or changed since the map was opened.
+  The selected one is drawn brighter with handles on its points, also with the layer off.
+- **The list** (the inspector column while no object is selected): name, kind, point count, purple; a search field;
+  a row selects it on the map (`polygon.select`), Frame or a double click moves the camera to it. The selected one:
+  its name (Return renames it, `polygon.rename`), kind, the water and river flags, the river start, the layer and
+  the id, each with its "?", and its points; Delete.
+- **Editing on the map**: the placement bar's **Polygon Trigger** tool (`placement.polygon`): right clicks add
+  points (drawn joined), a right click on the first one (or Return, or Close) makes it ("Area <id>", selected), Esc
+  drops it, Delete takes back the last point. With one selected (any tool): a press on one of its points drags the
+  point, on an edge inserts a point there and drags it, inside it moves the whole polygon; one undo step at the
+  release. A click on the ground with the layer shown selects the (smallest) polygon trigger there. Delete removes
+  the point clicked last, else the polygon trigger. Selecting objects and a polygon trigger exclude each other.
+- **Water and river flags are shown, not edited**: what they do is clear in the engine (above), but a water area
+  also needs its water height (its first point's z), and a river WorldBuilder's bank layout and river start; that
+  belongs with a water tool the editor does not have yet. New polygon triggers are areas (no flags, no layer). A water
+  area's points can be moved; they keep its height, and its water follows (`map_water` is written again).
+- Undo and redo go through the map's one history (`MapDocument`), with the objects, the map's own objects and the
+  triggers. Saved into the `.map` (and the `.endmap`, which holds the same chunks): the `PolygonTriggers` chunk is
+  written in the layout of its version only when the polygon triggers differ from the map's as read, so an untouched
+  map stays byte for byte; a map without the chunk gets one (version 4) at the end.
+
+**Commands** (`core/src/polygons/commands/`, one type per header, read by `PolygonTriggerCommandParser`, run by
+`PolygonTriggerEditor`; ids are the map's `m_triggerID`; points are `x,y` pairs separated by `;`, world units):
+`polygon.create\t<name>\t<points>` ("" names it "Area <id>"; three points or more), `polygon.points\t<id>\t<points>`
+(all of them), `polygon.move_point\t<id>\t<index>\t<x>\t<y>`, `polygon.insert_point\t<id>\t<index>\t<x>\t<y>`
+(0 .. the count), `polygon.delete_point\t<id>\t<index>` (refused below three points), `polygon.move\t<id>\t<dx>\t<dy>`,
+`polygon.rename\t<id>\t<name>` (refused when another polygon trigger or a waypoint has it, or it is empty),
+`polygon.delete\t<id>`, `polygon.select[\t<id>[\t<point>]]` (none without an id), `polygon.show\t<1|0>`,
+`polygon.close`, `placement.polygon`. `map.press` and `map.click_right` take an optional last argument, the pick
+radius (the client's 8 view points at the cursor in world units; 10 when not given). Each edit is one undo step; a
+refused one makes none and leaves an error note (the agent server's 409).
+
+**Store**: `map_polygons` (trigger id, position, name, layer, kind, flags, river start, point count, added, changed,
+bounds, the triangles that fill it), `map_polygon_points`, `map_polygon_draft` (the points being drawn), the map row's
+`polygon_revision`, `polygon_count`, `last_polygon`, `map_editor`'s `polygons_shown`, `polygon_selected`, `polygon`,
+`polygon_point`, `polygon_press_x/y`, `draft_count`, and `polygon_trigger_terms` (the "?" help).
+
+**An agent** (above, "Agent server"): `GET /map/polygons`, `GET /map/polygons/<id>` and the commands; e.g. "Strait"
+and "Kharg" from coordinates in `scripts/qa/maps/run-editor-area-test-macos.sh`.
+
+**In the game**: `scripts/qa/maps/run-editor-area-test-macos.sh [GeneralsXZH.app] [end-editor-cli]` drives
+`end-editor-cli --serve` with curl: Tournament Desert with a ranger an EA script kills at Player_1_Start at 20 s;
+"Strait" around Player_1_Start and "Kharg" far from it made with `polygon.create`; triggers counting the deaths in
+`area("Strait")` and `area("Kharg")` (the checker has no error; a control trigger with `area("Nowhere")` is its
+error); saved as an END map; the game `-headless -testMap` 900 frames: DeathsInStrait = 1, DeathsInKharg = 0, so
+the editor's area is the one the game linked.
+
+**UI checks**: `END Editor --ui-check-polygons <zh> <base> <map path> <out.txt>` (macOS,
+`macos/PolygonTriggersCheck.swift`) and `END Editor.exe --ui-check-polygons <zh> <base> <map path> <out.txt>`
+(Windows, `UICheck.cs` `PolygonsScenario`) walk it with real input: the checkbox (the list and a name label for
+each one in view), the "?" (the core's help), the list's search and a row (selected in the store), Frame (the camera
+on it), the Polygon Trigger tool's four right clicks and the first point again ("Area <id>", purple, selected, its
+points on the ground), the name field (renamed, one undo step), a point dragged on the map (where the mouse let go,
+one step), ⌘Z / Ctrl+Z and Edit > Redo, Delete and its undo, the checkbox off; screenshots at each step.
+
+Checked (02/12/2026):
+- Core: `ctest` 172 test cases on macOS (4 of polygon triggers: the store and help, every command with its
+  refusals and one undo step each, saved into the `.map` and the `.endmap` and opened again, undone back to the
+  untouched bytes, drawn / picked / dragged / deleted with the mouse commands; the commands' parsing; the agent
+  requests, router and JSON shapes).
+- All 150 maps of the archives: `--roundtrip-maps` 150 of 150 byte for byte; `--edit-maps` 150 of 150 (with a
+  polygon trigger drawn, a point moved and renamed on each).
+- The game (built from this branch): `run-editor-area-test-macos.sh` 17 of 17 (DeathsInStrait = 1, links=2).
+- macOS `--ui-check-polygons` in the gui-sandbox VM (Tournament Desert, 7 polygon triggers: 5 areas, 2 water
+  areas): 36 ok, 0 FAIL. It found three bugs on the VM's 1024x768 screen, fixed: an edit's prune of the objects'
+  selection dropped the selected polygon trigger; the panel asked for more height than the window had (the
+  window's layout was pushed and the Metal view covered the bars); the placement bar's one row was wider than the
+  screen next to the inspector (the tool picker has a row of its own now). The check hides the map list (as a user
+  on a small screen does); where the VM's sidebar was not clickable it opens the map through the model (logged).
+- Windows (Parallels VM "Windows 11 (2)", the x64 app, MSVC): the app and the core DLL build; `--ui-check-polygons`
+  on Tournament Desert: 42 ok, 0 FAIL (the map opened from the list, the checkbox, the "?" pop-up, search and
+  select, Frame, four right clicks and the first point, rename, a point dragged with posted mouse messages, Ctrl+Z
+  and Edit > Redo, Delete and undo, the checkbox off; screenshots). The core's MSVC tests: in CI (Unit Tests).
+
+Not yet: editing the water and river flags, a water area's height and a river's banks (a water tool); the
+layer's name labels for very small polygon triggers overlap; the agent server takes one line per command, so a
+whole trigger text (`triggers.set_text`) cannot be sent through it, only line by line.
+
 ## Test coverage
 
 Every user-facing feature and what checks it. Keep this table when adding a feature.
@@ -1125,6 +1243,16 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Save as END map (`.endmap`: one file; opened again into the same map, saved again byte for byte; a damaged one refused) | `map.save_as_end`, `map.save` / the save panel with a `.endmap` name, open panel | core (Flow: Save as END map writes one file …; EndMap: written canonically …, hostile files refused, the converter's fixed digests), maps (`--roundtrip-maps` still 150 of 150); the panels' `.endmap` type: not driven (out of process) |
 | Save to another location | the sheet's Other Location… | ui ("Save As > Other Location… opened the save panel in the Maps folder"); the file chosen: not driven (out of process); saving to any path, never into the game folders: core |
 | A saved map in the game | the game's map lists | game (every map loads and runs in the game, see Play) |
+| **Polygon triggers** | | |
+| The layer: outlines and names, areas filled, water and rivers marked, purple, the selected one with handles | the "Polygon triggers" checkbox | core (Polygon triggers: in the store with their kind, points and help), ui-polygons ("the \"Polygon triggers\" checkbox is clicked", "the map draws a name label for each of the N in view", "the checkbox is clicked off: … only the selected one's label is left"), Windows ui-polygons (same); how it looks: screenshots |
+| The list: search, select, Frame; the selected one's name, kind, flags, layer, id, points; the "?" of each term | the inspector column | core (help of every term), ui-polygons ("the list … is shown with the count", "its row is clicked", "the store selected polygon trigger", "its kind is shown", "Frame is clicked: the camera looks at it", "the \"?\" … its popover shows the core's help"), Windows ui-polygons |
+| Draw a new one: right clicks, the first point closes it, Esc, Delete takes the last point | the Polygon Trigger tool | core (Polygon triggers: drawn with the polygon tool…), ui-polygons ("four right clicks: four points drawn", "a right click on the first point made \"Area N\" with 4 points", "it is new, so purple, and selected", "its points are on the ground"), Windows ui-polygons |
+| Move a point, insert a point on an edge, move it all, delete a point or it | drag on the selected one; Delete | core (… picked, dragged and deleted on the map; create, edit, rename and delete, one undo step each, refusals make none), ui-polygons ("the press took its point 2", "its point 2 is where the mouse let go", "one undo step", "its Delete button is clicked"), Windows ui-polygons |
+| Rename (unique among polygon triggers and waypoints), refusals | the name field | core (refusals: fewer than 3 points, a name in use, a waypoint's name, empty, no such id or point), ui-polygons ("\"Strait\" is typed into its name field: the store renamed it, one undo step"), Windows ui-polygons |
+| Undo, redo | ⌘Z / Ctrl+Z, Edit > Redo | core (every step undone back to the map as read, redone), ui-polygons ("⌘Z put point 2 back", "Edit > Redo is chosen: it moved again", "⌘Z brought Strait back, selected"), Windows ui-polygons |
+| Saved in the `.map` and `.endmap`, opened again; an untouched map byte for byte | Save, Save as END map | core (saved into the map and the END map, opened again the same; every edit undone: the untouched bytes), maps (`--roundtrip-maps` 150 of 150; `--edit-maps` draws, moves a point of and renames one on every map: 150 of 150) |
+| Agent server: `GET /map/polygons`, `/map/polygons/<id>`, the `polygon.*` commands | curl | core (requests read, the router against fakes, the JSON shapes), game script (`run-editor-area-test-macos.sh`: Strait and Kharg from coordinates, a refused duplicate name) |
+| The game links an area made in the editor | Play / `-testMap` | game (`run-editor-area-test-macos.sh`: DeathsInStrait = 1, DeathsInKharg = 0; the checker's error for an unknown area) |
 | **Agent server** | | |
 | Drive the running editor over HTTP: commands, answers when their work is done (a map opened over several updates), state and store reads, refusals, browsers refused | `END_EDITOR_AGENT=1`, `curl` (see "Agent server") | core ("Agent requests are read once into typed values", "Agent JSON: ..." (each answer model's exact shape and its round trip), "Agent router: ..." (every request against fakes of the editor and the readers: statuses, a command's answer once its work is done, 409, 202, an exception is a 500), "Agent server: real requests over loopback, answered by updates only, async across them", "Agent server: END_EDITOR_AGENT starts it through the C ABI"); the macOS app in the gui-sandbox VM driven with curl (game.open, map.open, map.place, selection.set; the map shown with the selected objects): by hand, not automated |
 | **Map objects (map.ini, map.str)** | | |

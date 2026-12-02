@@ -17,13 +17,16 @@ namespace EndEditor.Render;
 
 /// What the renderer draws over the map besides the store's objects.
 public sealed record MapOverlay(IReadOnlyList<long> Selection, MapGesture Gesture, Vector2? RoadStart, Vector2? Pending,
-                                (Vector2 A, Vector2 B)? Band)
+                                (Vector2 A, Vector2 B)? Band, PolygonTriggerEditorState? Polygons = null)
 {
     public static readonly MapOverlay Empty = new([], MapGesture.None, null, null, null);
 
+    /// The polygon trigger layer, the selected one, the points being drawn.
+    public PolygonTriggerEditorState PolygonState => Polygons ?? PolygonTriggerEditorState.Initial;
+
     public bool Same(MapOverlay other) =>
         Selection.SequenceEqual(other.Selection) && Gesture == other.Gesture && RoadStart == other.RoadStart &&
-        Pending == other.Pending && Band == other.Band;
+        Pending == other.Pending && Band == other.Band && PolygonState.Same(other.PolygonState);
 }
 
 /// A start waypoint's label as the view last drew it, in pixels (origin top left): `Anchor` is the
@@ -91,6 +94,11 @@ public sealed class MapRenderer : IViewRenderer
     private bool batchesDirty = true;
     // The scene objects the batches show (their revision and list), to see an edit of a scene changed in place.
     private long shownObjectsRevision = -1;
+    private long shownPolygonRevision = -1;
+    private readonly Dictionary<(string Text, uint Color, float Scale), (ID3D11ShaderResourceView Texture, Vector2 Size)> nameTextures = [];
+    /// The polygon trigger name labels of the last frame drawn in the view (id, frame in pixels), what the
+    /// UI check reads.
+    public IReadOnlyList<(long Id, Rect Frame)> PolygonLabels { get; private set; } = [];
     private object? shownObjects;
     private (bool Models, bool Markers) batchOptions = (true, true);
     private int contentGeneration;
@@ -191,6 +199,16 @@ public sealed class MapRenderer : IViewRenderer
             // what the batches were built from, not with Scene, which may be the same object.
             if (newScene.ObjectsRevision != shownObjectsRevision || !ReferenceEquals(newScene.Objects, shownObjects))
                 MarkDirty();
+            if (newScene.PolygonRevision != shownPolygonRevision)
+            {
+                // A water area's points moved: its water follows (a few small meshes).
+                foreach (var mesh in water) Release(mesh);
+                water.Clear();
+                foreach (var (v, i) in newScene.Water)
+                    if (Mesh(v, i) is { } mesh) water.Add(mesh);
+                shownPolygonRevision = newScene.PolygonRevision;
+                MarkDirty();
+            }
             Scene = newScene;
             shownObjectsRevision = newScene.ObjectsRevision;
             shownObjects = newScene.Objects;
@@ -198,6 +216,7 @@ public sealed class MapRenderer : IViewRenderer
         }
         shownObjectsRevision = newScene.ObjectsRevision;
         shownObjects = newScene.Objects;
+        shownPolygonRevision = newScene.PolygonRevision;
         sceneKey = newScene.Key;
         Scene = newScene;
         atlas?.Dispose();
@@ -723,6 +742,9 @@ public sealed class MapRenderer : IViewRenderer
         }
         Lines(posts, new Vector4(0.3f, 1, 0.5f, 1));
 
+        var names = DrawPolygonTriggers(size, scale);
+        if (record) PolygonLabels = names;
+
         labelScale = scale;
         var labels = ShowMarkers ? PlaceStartLabels(size, scale) : [];
         if (record) StartLabels = labels;
@@ -800,6 +822,158 @@ public sealed class MapRenderer : IViewRenderer
         Lines([new(clip.X, clip.Y, 0), new(clip.Z, clip.Y, 0), new(clip.Z, clip.Y, 0), new(clip.Z, clip.W, 0),
                new(clip.Z, clip.W, 0), new(clip.X, clip.W, 0), new(clip.X, clip.W, 0), new(clip.X, clip.Y, 0)],
               new Vector4(0.0f, 0.47f, 0.84f, 1), screen: true);
+    }
+
+    // MARK: Polygon triggers
+
+    /// A polygon trigger as drawn: the selected one being dragged shows where it goes (a point, a point
+    /// inserted on an edge, the whole polygon), like an object being moved.
+    private List<Vector3> DisplayedPoints(MapPolygonTrigger polygon)
+    {
+        var state = overlay.PolygonState;
+        var gesture = overlay.Gesture;
+        var points = new List<Vector3>(polygon.Points);
+        if (state.Selected != polygon.Id || !gesture.Kind.StartsWith("polygon_", StringComparison.Ordinal)) return points;
+        var drag = gesture.Drag;
+        Vector3 OnGround(Vector2 xy, float old) => new(xy.X, xy.Y, polygon.Water ? old : Scene.GroundHeight(xy.X, xy.Y));
+        switch (gesture.Kind)
+        {
+            case "polygon_point" when state.Point >= 0 && state.Point < points.Count:
+                var p = points[state.Point];
+                points[state.Point] = OnGround(new Vector2(p.X, p.Y) + drag, p.Z);
+                break;
+            case "polygon_insert" when state.Point >= 0 && state.Point <= points.Count:
+                points.Insert(state.Point, OnGround(state.Press + drag, points.Count > 0 ? points[0].Z : 0));
+                break;
+            case "polygon_move":
+                for (int i = 0; i < points.Count; ++i) points[i] = new Vector3(points[i].X + drag.X, points[i].Y + drag.Y, points[i].Z);
+                break;
+        }
+        return points;
+    }
+
+    /// The layer (polygon.show): every polygon trigger's outline and name, an area filled see-through;
+    /// water areas and rivers keep their water and get a blue outline. Purple: added or changed in this
+    /// session. The selected one (shown also with the layer off) brighter, with handles on its points;
+    /// the polygon tool's points being drawn. Returns the name labels drawn (pixels).
+    private List<(long Id, Rect Frame)> DrawPolygonTriggers(Vector2 size, float scale)
+    {
+        var context = gpu.Context;
+        var state = overlay.PolygonState;
+        var lift = new Vector3(0, 0, 1.5f);
+        var names = new List<(long Id, string Text, uint Color, Vector3 Anchor)>();
+        var dragging = overlay.Gesture.Kind.StartsWith("polygon_", StringComparison.Ordinal);
+        foreach (var polygon in Scene.PolygonTriggers)
+        {
+            var selected = state.Selected == polygon.Id;
+            if (!(state.Shown || selected) || polygon.Points.Count < 2) continue;
+            var points = DisplayedPoints(polygon);
+            var water = polygon.Kind != "area";
+            var baseColor = polygon.Changed ? new Vector4(0.62f, 0.32f, 0.95f, 1)
+                : water ? new Vector4(0.35f, 0.7f, 1, 1) : new Vector4(1, 0.78f, 0.25f, 1);
+            if (!water && points.Count >= 3)
+            {
+                // The core's triangles while the points are as stored; a dragged one as a fan.
+                var triangles = new List<Vector3>();
+                if (!(selected && dragging))
+                {
+                    foreach (var index in polygon.Indices)
+                        if (index < points.Count) triangles.Add(points[(int)index] + lift);
+                }
+                else
+                {
+                    for (int i = 1; i + 1 < points.Count; ++i) triangles.AddRange([points[0] + lift, points[i] + lift, points[i + 1] + lift]);
+                }
+                context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
+                context.OMSetBlendState(alpha);
+                Lines(triangles, new Vector4(baseColor.X, baseColor.Y, baseColor.Z, selected ? 0.32f : 0.18f));
+                context.OMSetBlendState(opaque);
+                context.IASetPrimitiveTopology(PrimitiveTopology.LineList);
+            }
+            var outline = new List<Vector3>();
+            for (int i = 0; i < points.Count; ++i) outline.AddRange([points[i] + lift, points[(i + 1) % points.Count] + lift]);
+            Lines(outline, selected ? Vector4.One : baseColor);
+            if (selected)
+            {
+                // Handles: a small cross on each point, the selected point's taller.
+                var handles = new List<Vector3>();
+                for (int i = 0; i < points.Count; ++i)
+                {
+                    var handle = i == state.Point ? 7f : 4f;
+                    var p = points[i] + lift;
+                    handles.AddRange([p + new Vector3(-handle, 0, 0), p + new Vector3(handle, 0, 0), p + new Vector3(0, -handle, 0),
+                                      p + new Vector3(0, handle, 0), p, p + new Vector3(0, 0, i == state.Point ? 16 : 8)]);
+                }
+                Lines(handles, new Vector4(1, 0.9f, 0.2f, 1));
+            }
+            var center = polygon.Center;
+            var label = polygon.Name + (polygon.Kind == "water" ? " (water)" : polygon.Kind == "river" ? " (river)" : "");
+            var color = polygon.Changed ? 0x9E52F2u : water ? 0x59B3FFu : 0xFFC740u;
+            names.Add((polygon.Id, label, color, new Vector3(center.X, center.Y, Scene.GroundHeight(center.X, center.Y) + 4)));
+        }
+        // The polygon tool's points so far, joined, the first one marked.
+        if (state.Draft.Count > 0)
+        {
+            var draft = state.Draft.Select(p => new Vector3(p.X, p.Y, Scene.GroundHeight(p.X, p.Y)) + lift).ToList();
+            var path = new List<Vector3>();
+            for (int i = 0; i + 1 < draft.Count; ++i) path.AddRange([draft[i], draft[i + 1]]);
+            path.AddRange([draft[0], draft[0] + new Vector3(0, 0, 14), draft[0] + new Vector3(-5, 0, 0), draft[0] + new Vector3(5, 0, 0)]);
+            Lines(path, new Vector4(0.3f, 1, 0.5f, 1));
+        }
+        // Their names over everything, farther ones first.
+        var drawn = new List<(long Id, Rect Frame)>();
+        if (names.Count == 0 || size.X <= 0 || size.Y <= 0) return drawn;
+        context.IASetPrimitiveTopology(PrimitiveTopology.TriangleStrip);
+        context.VSSetShader(labelVs);
+        context.PSSetShader(labelPs);
+        context.OMSetBlendState(premultiplied);
+        context.PSSetSampler(0, labelSampler);
+        var eye = Camera.Eye;
+        foreach (var name in names.OrderByDescending(n => Vector3.Distance(eye, n.Anchor)))
+        {
+            if (Camera.ViewPoint(name.Anchor, size) is not { } point) continue;
+            var (texture, labelSize) = NameTexture(name.Text, name.Color, scale);
+            var anchor = new Vector2(MathF.Round(point.X), MathF.Round(point.Y));
+            var frame = new Rect(anchor.X - MathF.Floor(labelSize.X / 2), anchor.Y - MathF.Floor(labelSize.Y / 2), labelSize.X, labelSize.Y);
+            gpu.Write(partBuffer, new PartUniforms { Rect = ClipRect(frame, size) });
+            context.PSSetShaderResource(0, texture);
+            context.Draw(4, 0);
+            drawn.Add((name.Id, frame));
+        }
+        context.PSSetSampler(0, sampler);
+        context.IASetPrimitiveTopology(PrimitiveTopology.LineList);
+        context.VSSetShader(lineVs);
+        context.PSSetShader(linePs);
+        context.OMSetBlendState(opaque);
+        return drawn;
+    }
+
+    /// A polygon trigger's name: a dark see-through pill, the text in its layer color; size in pixels.
+    private (ID3D11ShaderResourceView Texture, Vector2 Size) NameTexture(string text, uint color, float scale)
+    {
+        var key = (text, color, scale);
+        if (nameTextures.TryGetValue(key, out var cached)) return cached;
+        var ink = new SolidColorBrush(System.Windows.Media.Color.FromRgb((byte)(color >> 16), (byte)(color >> 8), (byte)color));
+        var formatted = new FormattedText(text.Length == 0 ? "(no name)" : text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                                          new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold,
+                                                       FontStretches.Normal), 12, ink, scale);
+        var labelSize = new Size(Math.Ceiling(formatted.Width) + 12, 20);
+        int width = (int)Math.Ceiling(labelSize.Width * scale), height = (int)Math.Ceiling(labelSize.Height * scale);
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRoundedRectangle(new SolidColorBrush(System.Windows.Media.Color.FromArgb(153, 0, 0, 0)), null,
+                                    new Rect(0, 0, labelSize.Width, labelSize.Height), 6, 6);
+            dc.DrawText(formatted, new Point(6, (labelSize.Height - formatted.Height) / 2));
+        }
+        var bitmap = new RenderTargetBitmap(width, height, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var pixels = new byte[width * height * 4];
+        bitmap.CopyPixels(pixels, width * 4, 0);
+        var texture = gpu.Texture(new TextureData(width, height, pixels), false, Format.B8G8R8A8_UNorm)!;
+        var result = (texture, new Vector2(width, height));
+        nameTextures[key] = result;
+        return result;
     }
 
     // MARK: Start labels
