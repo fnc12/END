@@ -4,6 +4,7 @@
 #include "data_chunk.h"
 #include "map_file_format.h"
 #include "play/read_play_log.h"
+#include "polygons/commands/polygon_trigger_edit.h"
 #include "triggers/commands/trigger_edit.h"
 
 #include "end_triggers/source_span.h"
@@ -25,10 +26,7 @@
 namespace end_editor::commands {
 
     using Ids = std::vector<std::int64_t>;  // map_objects ids
-    struct Point {  // a ground point (world units)
-        float x = 0, y = 0;
-        bool operator==(const Point&) const = default;
-    };
+    using Point = PolygonPoint;  // a ground point (world units)
 
     // "game.open\t<Zero Hour folder>[\t<base Generals folder>]"
     struct OpenGame {
@@ -125,10 +123,15 @@ namespace end_editor::commands {
     struct Modifiers {  // "shift,alt,cmd"
         bool shift = false, alt = false, cmd = false;
     };
-    struct Press {  // "map.press\t<x>\t<y>\t<modifiers>\t<hits>"
+    // How near (world units) a point or an edge of a polygon trigger counts as under the cursor
+    // when the client does not say (the optional last argument of map.press and map.click_right:
+    // the client's few pixels at the cursor, in world units).
+    inline constexpr float defaultPickRadius = 10;
+    struct Press {  // "map.press\t<x>\t<y>\t<modifiers>\t<hits>[\t<pick radius>]"
         std::optional<Point> at;
         Modifiers modifiers;
         Ids hits;
+        float pickRadius = defaultPickRadius;
     };
     struct Drag {  // "map.drag\t<x>\t<y>"
         std::optional<Point> at;
@@ -136,9 +139,10 @@ namespace end_editor::commands {
     struct Release {  // "map.release\t<ids inside the rubber band>"
         Ids band;
     };
-    struct RightClick {  // "map.click_right\t<x>\t<y>\t<hits>"
+    struct RightClick {  // "map.click_right\t<x>\t<y>\t<hits>[\t<pick radius>]"
         std::optional<Point> at;
         Ids hits;
+        float pickRadius = defaultPickRadius;
     };
     struct DeleteSelection {};  // "edit.delete"
     struct RotateSelection {  // "edit.rotate\t<degrees>"
@@ -222,7 +226,8 @@ namespace end_editor::commands {
                               SetAngle,
                               SetProperty,
                               UnsetProperty,
-                              LinkWaypoints>;
+                              LinkWaypoints,
+                              PolygonTriggerEdit>;
     // False for the placement tool and note.clear, which work with no map open.
     bool needsMap(const Edit& edit);
 

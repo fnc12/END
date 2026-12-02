@@ -1,11 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace end_editor::agent {
 
-    // The user's tool, selection, clipboard and note (the map_editor row): "editor" of a state.
+    // The user's tool, selection, clipboard, note and polygon triggers (the map_editor row): "editor" of a state.
     struct MapEditorState {
         std::string tool;
         std::string templateName;
@@ -19,6 +20,10 @@ namespace end_editor::agent {
         std::int64_t noteSerial = 0;
         int selectionCount = 0;
         int clipboardCount = 0;
+        bool polygonsShown = false;
+        std::optional<std::int64_t> polygon;  // the selected polygon trigger's id
+        int polygonPoint = -1;
+        int draftCount = 0;
 
         bool operator==(const MapEditorState&) const = default;
     };

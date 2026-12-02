@@ -250,6 +250,11 @@ namespace end_editor {
         // checker's errors over the whole set (Play refuses while there are any).
         std::int64_t triggerRevision = 0;
         int triggerErrors = 0;
+        // The polygon trigger tables (map_polygons, map_polygon_points, map_water) changed: grows with
+        // each change. last_polygon: the polygon trigger the last edit, undo or redo changed (0 none).
+        std::int64_t polygonRevision = 0;
+        int polygonCount = 0;
+        std::int64_t lastPolygon = 0;
     };
 
     // Players of the open map's SidesList: what a placed object can be owned by (its team).
@@ -487,7 +492,60 @@ namespace end_editor {
         std::int64_t selectionRevision = 0;
         int selectionCount = 0;
         int clipboardCount = 0;
+        // The polygon triggers: the layer shown, the selected one (polygon_selected, its trigger id
+        // and selected point, -1 none), where a gesture on it started; the points being drawn are in
+        // map_polygon_draft (draft_count of them).
+        bool polygonsShown = false;
+        bool polygonSelected = false;
+        std::int64_t polygon = 0;
+        int polygonPoint = -1;
+        double polygonPressX = 0, polygonPressY = 0;
+        int draftCount = 0;
         std::int64_t revision = 0;
+    };
+
+    // The open map's polygon triggers (the engine's PolygonTrigger: map_file.h MapPolygon), in file
+    // order (position). trigger_id: its id in the map (m_triggerID), what polygon.* commands take.
+    // kind: "area" (scripts and triggers only), "water" (the water flag), "river" (water and river
+    // flags). added, changed: not as the map was read (drawn purple). x0 y0 x1 y1: its bounds.
+    // indices: uint32 triangles over its points (in position order), how the map view fills it.
+    struct MapPolygonRow {
+        std::int64_t id = 0;
+        std::int64_t triggerId = 0;
+        int position = 0;
+        std::string name;
+        std::string layer;
+        std::string kind;
+        bool water = false;
+        bool river = false;
+        int riverStart = 0;
+        int pointCount = 0;
+        bool added = false;
+        bool changed = false;
+        double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        std::vector<char> indices;
+    };
+
+    // A point of a polygon trigger, whole world units (z: its height).
+    struct MapPolygonPointRow {
+        std::int64_t id = 0;
+        std::int64_t triggerId = 0;
+        int position = 0;
+        int x = 0, y = 0, z = 0;
+    };
+
+    // The points of the polygon trigger being drawn with the polygon tool, in order (world units).
+    struct MapPolygonDraftRow {
+        std::int64_t id = 0;
+        double x = 0, y = 0;
+    };
+
+    // The "?" help of the polygon trigger terms (polygons/polygon_trigger_help.h).
+    struct PolygonTriggerTermRow {
+        std::int64_t id = 0;
+        std::string term;
+        std::string title;
+        std::string help;
     };
 
     // The selected objects, in the order they were selected (id).
@@ -743,7 +801,10 @@ namespace end_editor {
                                        make_column("saved_path", &MapRow::savedPath),
                                        make_column("save_conflict", &MapRow::saveConflict),
                                        make_column("trigger_revision", &MapRow::triggerRevision),
-                                       make_column("trigger_errors", &MapRow::triggerErrors)),
+                                       make_column("trigger_errors", &MapRow::triggerErrors),
+                                       make_column("polygon_revision", &MapRow::polygonRevision),
+                                       make_column("polygon_count", &MapRow::polygonCount),
+                                       make_column("last_polygon", &MapRow::lastPolygon)),
                             make_table("map_players",
                                        make_column("id", &MapPlayerRow::id, primary_key().autoincrement()),
                                        make_column("name", &MapPlayerRow::name),
@@ -1031,10 +1092,51 @@ namespace end_editor {
                                        make_column("selection_revision", &MapEditorRow::selectionRevision),
                                        make_column("selection_count", &MapEditorRow::selectionCount),
                                        make_column("clipboard_count", &MapEditorRow::clipboardCount),
+                                       make_column("polygons_shown", &MapEditorRow::polygonsShown),
+                                       make_column("polygon_selected", &MapEditorRow::polygonSelected),
+                                       make_column("polygon", &MapEditorRow::polygon),
+                                       make_column("polygon_point", &MapEditorRow::polygonPoint),
+                                       make_column("polygon_press_x", &MapEditorRow::polygonPressX),
+                                       make_column("polygon_press_y", &MapEditorRow::polygonPressY),
+                                       make_column("draft_count", &MapEditorRow::draftCount),
                                        make_column("revision", &MapEditorRow::revision)),
                             make_table("map_selection",
                                        make_column("id", &MapSelectionRow::id, primary_key().autoincrement()),
                                        make_column("object_id", &MapSelectionRow::objectId)),
+                            make_table("map_polygons",
+                                       make_column("id", &MapPolygonRow::id, primary_key().autoincrement()),
+                                       make_column("trigger_id", &MapPolygonRow::triggerId),
+                                       make_column("position", &MapPolygonRow::position),
+                                       make_column("name", &MapPolygonRow::name),
+                                       make_column("layer", &MapPolygonRow::layer),
+                                       make_column("kind", &MapPolygonRow::kind),
+                                       make_column("water", &MapPolygonRow::water),
+                                       make_column("river", &MapPolygonRow::river),
+                                       make_column("river_start", &MapPolygonRow::riverStart),
+                                       make_column("point_count", &MapPolygonRow::pointCount),
+                                       make_column("added", &MapPolygonRow::added),
+                                       make_column("changed", &MapPolygonRow::changed),
+                                       make_column("x0", &MapPolygonRow::x0),
+                                       make_column("y0", &MapPolygonRow::y0),
+                                       make_column("x1", &MapPolygonRow::x1),
+                                       make_column("y1", &MapPolygonRow::y1),
+                                       make_column("indices", &MapPolygonRow::indices)),
+                            make_table("map_polygon_points",
+                                       make_column("id", &MapPolygonPointRow::id, primary_key().autoincrement()),
+                                       make_column("trigger_id", &MapPolygonPointRow::triggerId),
+                                       make_column("position", &MapPolygonPointRow::position),
+                                       make_column("x", &MapPolygonPointRow::x),
+                                       make_column("y", &MapPolygonPointRow::y),
+                                       make_column("z", &MapPolygonPointRow::z)),
+                            make_table("map_polygon_draft",
+                                       make_column("id", &MapPolygonDraftRow::id, primary_key().autoincrement()),
+                                       make_column("x", &MapPolygonDraftRow::x),
+                                       make_column("y", &MapPolygonDraftRow::y)),
+                            make_table("polygon_trigger_terms",
+                                       make_column("id", &PolygonTriggerTermRow::id, primary_key().autoincrement()),
+                                       make_column("term", &PolygonTriggerTermRow::term),
+                                       make_column("title", &PolygonTriggerTermRow::title),
+                                       make_column("help", &PolygonTriggerTermRow::help)),
                             make_table("map_links",
                                        make_column("id", &MapLinkRow::id, primary_key().autoincrement()),
                                        make_column("kind", &MapLinkRow::kind),

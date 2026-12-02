@@ -197,6 +197,7 @@ namespace end_editor {
         }
 
         void parsePolygons(DataChunkReader& file, const DataChunkReader::Chunk& chunk, MapFile& map) {
+            map.polygonsVersion = std::max<std::uint16_t>(chunk.version, 1);
             auto count = file.readInt();
             while (count-- > 0) {
                 MapPolygon polygon;

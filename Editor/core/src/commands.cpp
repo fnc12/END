@@ -1,6 +1,7 @@
 #include "commands.h"
 
 #include "overloaded.h"
+#include "polygons/polygon_trigger_command_parser.h"
 #include "triggers/trigger_command_parser.h"
 
 #include <array>
@@ -281,6 +282,13 @@ namespace end_editor::commands {
                 if (!parseIds(arguments[3], press.hits)) {
                     return badIds(name);
                 }
+                if (!arguments[4].empty()) {
+                    const auto radius = parseNumber(arguments[4]);
+                    if (!radius || *radius < 0) {
+                        return fail("error:bad_argument", std::string(name) + ": the pick radius is a number from 0");
+                    }
+                    press.pickRadius = float(*radius);
+                }
                 return edit(std::move(press));
             }
             if (name == "map.drag") {
@@ -303,6 +311,13 @@ namespace end_editor::commands {
                 }
                 if (!parseIds(arguments[2], click.hits)) {
                     return badIds(name);
+                }
+                if (!arguments[3].empty()) {
+                    const auto radius = parseNumber(arguments[3]);
+                    if (!radius || *radius < 0) {
+                        return fail("error:bad_argument", std::string(name) + ": the pick radius is a number from 0");
+                    }
+                    click.pickRadius = float(*radius);
                 }
                 return edit(std::move(click));
             }
@@ -582,6 +597,11 @@ namespace end_editor::commands {
         return std::visit(Overloaded{[](const UseObjectTool&) {
                                          return false;
                                      },
+                                     [](const PolygonTriggerEdit& polygonTriggerEdit) {
+                                         // The layer and the tool work without a map, like the placement tool.
+                                         return !std::holds_alternative<ShowPolygonTriggers>(polygonTriggerEdit) &&
+                                                !std::holds_alternative<UsePolygonTriggerTool>(polygonTriggerEdit);
+                                     },
                                      [](const ChooseTemplate&) {
                                          return false;
                                      },
@@ -685,6 +705,15 @@ namespace end_editor::commands {
         }
         if (startsWith(name, "mapobj.")) {
             return parseLayerEdit(name, arguments);
+        }
+        if (const PolygonTriggerCommandParser polygonTriggerCommandParser; polygonTriggerCommandParser.handles(name)) {
+            auto parsed = polygonTriggerCommandParser.parse(name,
+                                                            tab == std::string_view::npos ? std::string_view()
+                                                                                          : text.substr(tab + 1));
+            if (auto* error = std::get_if<Error>(&parsed)) {
+                return std::move(*error);
+            }
+            return edit(Edit{std::get<PolygonTriggerEdit>(std::move(parsed))});
         }
         if (startsWith(name, "triggers.")) {
             const TriggerCommandParser triggerCommandParser;

@@ -6,6 +6,7 @@
 #include "agent/json/layer_json.h"
 #include "agent/json/map_object_json.h"
 #include "agent/json/player_json.h"
+#include "agent/json/polygon_trigger_json.h"
 #include "agent/json/script_json.h"
 #include "agent/json/state_json.h"
 #include "agent/json/trigger_function_json.h"
@@ -48,6 +49,7 @@ namespace end_editor::agent {
             }
             if (editorState.mapState) {
                 commandMarks.objectRevision = editorState.mapState->objectRevision;
+                commandMarks.polygonRevision = editorState.mapState->polygonRevision;
             }
             return commandMarks;
         }
@@ -66,6 +68,8 @@ namespace end_editor::agent {
                 Endpoint{"GET", "/map/selection", "", ""},
                 Endpoint{"GET", "/map/players", "", ""},
                 Endpoint{"GET", "/map/layer", "", ""},
+                Endpoint{"GET", "/map/polygons", "search=<text> (all)", ""},
+                Endpoint{"GET", "/map/polygons/<id>", "", ""},
                 Endpoint{"GET", "/map/scripts", "search=<text> (all)", ""},
                 Endpoint{"GET", "/map/scripts/<id>", "", ""},
                 Endpoint{"GET", "/map/triggers", "", ""},
@@ -182,6 +186,9 @@ namespace end_editor::agent {
             if (after.objectRevision != before.objectRevision && mapState && mapState->lastObject > 0) {
                 waitAnswer.object = mapState->lastObject;
             }
+            if (after.polygonRevision != before.polygonRevision && mapState && mapState->lastPolygon != 0) {
+                waitAnswer.polygonTrigger = mapState->lastPolygon;
+            }
         }
         return jsonReply(status, Json(waitAnswer));
     }
@@ -236,6 +243,22 @@ namespace end_editor::agent {
     Reply AgentRouter::reply(const GetLayer&) const {
         auto json = success();
         json["layer"] = this->mapReader.layer();
+        return jsonReply(200, json);
+    }
+
+    Reply AgentRouter::reply(const GetPolygonTriggers& getPolygonTriggers) const {
+        auto json = success();
+        json["polygon_triggers"] = this->mapReader.polygonTriggers(getPolygonTriggers.search);
+        return jsonReply(200, json);
+    }
+
+    Reply AgentRouter::reply(const GetPolygonTrigger& getPolygonTrigger) const {
+        const auto polygonTrigger = this->mapReader.polygonTrigger(getPolygonTrigger.id);
+        if (!polygonTrigger) {
+            return failed(404, "no_polygon_trigger", "no polygon trigger with that id");
+        }
+        auto json = success();
+        json["polygon_trigger"] = *polygonTrigger;
         return jsonReply(200, json);
     }
 

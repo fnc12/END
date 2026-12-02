@@ -63,6 +63,10 @@ namespace end_editor::agent {
 
         Reply reply(const GetLayer& getLayer) const;
 
+        Reply reply(const GetPolygonTriggers& getPolygonTriggers) const;
+
+        Reply reply(const GetPolygonTrigger& getPolygonTrigger) const;
+
         Reply reply(const GetScripts& getScripts) const;
 
         Reply reply(const GetScript& getScript) const;

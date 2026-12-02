@@ -211,6 +211,14 @@ namespace end_editor {
         void writeMapLinks();
         // The map_editor row and map_selection, when they changed.
         void publishEditor();
+        // The open map's polygon triggers (editor_core_polygons.cpp): map_polygons and their points,
+        // and with `water` the water areas again (map_water), the map row's polygon_revision.
+        void publishPolygons(bool water);
+        // map_polygon_draft, when the points being drawn changed.
+        void publishPolygonDraft();
+        // polygon_trigger_terms: the "?" help of the polygon trigger terms.
+        void writePolygonTerms();
+        std::vector<PolygonPoint> publishedDraft;
         // A refused command: the note right away (send() returns the error code too).
         std::string refuse(const std::string& error, const std::string& note);
         // An edit that names a template or a road type the game does not have: the error code.

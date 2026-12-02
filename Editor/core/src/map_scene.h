@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -87,6 +88,11 @@ namespace end_editor {
 
     // One object as the scene shows it: kind, model, world height, owner color.
     PlacedObject resolveObject(const MapFile& map, const MapObject& object, const ObjectLookup& findObject);
+
+    // A water area or river as the game draws it (W3DWater's renderWater): a polygon trigger with
+    // the water flag and three points or more, flat at its first point's height (a river: each
+    // point's own). None for any other polygon trigger.
+    std::optional<WaterArea> waterAreaOf(const MapPolygon& polygon);
 
     // Ear clipping of a simple polygon (either winding). Falls back to a fan for what it cannot
     // clip (self-intersecting outlines).

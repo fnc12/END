@@ -39,6 +39,10 @@ namespace end_editor {
         state.picker = false;
         state.gesture.clear();
         state.drag = {};
+        // The layer stays as the user left it; the selection and the drawing were of the map before.
+        state.polygonTriggerState.selected.reset();
+        state.polygonTriggerState.point = -1;
+        state.polygonTriggerState.draft.clear();
         this->pressHits.clear();
         if (std::find(this->teams.begin(), this->teams.end(), state.team) == this->teams.end()) {
             state.team = defaultTeam;
@@ -52,6 +56,11 @@ namespace end_editor {
                 std::find(shown.begin(), shown.end(), id) == shown.end()) {
                 shown.push_back(id);
             }
+        }
+        if (!shown.empty()) {
+            // Objects and a polygon trigger are not selected together (Delete takes one or the other).
+            this->current.polygonTriggerState.selected.reset();
+            this->current.polygonTriggerState.point = -1;
         }
         if (shown != this->current.selection) {
             this->current.selection = std::move(shown);
@@ -96,6 +105,12 @@ namespace end_editor {
         if (!at) {
             this->setNote("Right-click on the map's ground to place", "error");
             return false;
+        }
+        if (state.tool == "polygon") {
+            return this->noted(this->polygonTriggerEditor.addDraftPoint(*this->document,
+                                                                        state.polygonTriggerState,
+                                                                        *at,
+                                                                        edit.pickRadius));
         }
         if (state.tool == "object") {
             if (state.templateName.empty()) {
@@ -174,7 +189,26 @@ namespace end_editor {
         }
         auto& state = this->current;
         state.drag = {};
-        if ((keys.alt || keys.cmd) && !keys.shift) {
+        auto grab = PolygonTriggerGrab::none;
+        if (edit.at && !keys.alt && !keys.cmd && !keys.shift && this->pressHits.empty()) {
+            grab =
+                this->polygonTriggerEditor.grab(*this->document, state.polygonTriggerState, *edit.at, edit.pickRadius);
+        } else if (edit.at && !keys.alt && !keys.cmd && !keys.shift && state.polygonTriggerState.selected) {
+            // An object in front of the selected polygon trigger's point still lets the point be taken.
+            auto polygonTriggerState = state.polygonTriggerState;
+            if (this->polygonTriggerEditor.grab(*this->document, polygonTriggerState, *edit.at, edit.pickRadius) ==
+                PolygonTriggerGrab::point) {
+                state.polygonTriggerState = polygonTriggerState;
+                grab = PolygonTriggerGrab::point;
+            }
+        }
+        if (grab == PolygonTriggerGrab::point) {
+            state.gesture = "press_polygon_point";
+        } else if (grab == PolygonTriggerGrab::insert) {
+            state.gesture = "press_polygon_insert";
+        } else if (grab == PolygonTriggerGrab::move) {
+            state.gesture = "press_polygon_move";
+        } else if ((keys.alt || keys.cmd) && !keys.shift) {
             state.gesture = "press_orbit";  // turns the camera
         } else if (keys.shift) {
             state.gesture = "press_band";  // a click adds or removes, a drag selects a rectangle
@@ -199,8 +233,10 @@ namespace end_editor {
             state.gesture = "pan";
         } else if (state.gesture == "press_move") {
             state.gesture = "move";
+        } else if (state.gesture.starts_with("press_polygon_")) {
+            state.gesture = state.gesture.substr(6);
         }
-        if (state.gesture == "move" && at && this->pressAt) {
+        if ((state.gesture == "move" || state.gesture.starts_with("polygon_")) && at && this->pressAt) {
             state.drag = {at->x - this->pressAt->x, at->y - this->pressAt->y};
         }
         return true;
@@ -214,9 +250,29 @@ namespace end_editor {
         state.gesture.clear();
         state.drag = {};
         const auto nearest = this->pressHits.empty() ? 0 : this->pressHits.front();
+        if (gesture.starts_with("press_polygon_") || gesture.starts_with("polygon_")) {
+            const auto kind = gesture.substr(gesture.rfind('_') + 1);
+            const auto grab = kind == "point"    ? PolygonTriggerGrab::point
+                              : kind == "insert" ? PolygonTriggerGrab::insert
+                                                 : PolygonTriggerGrab::move;
+            return this->noted(this->polygonTriggerEditor.release(*this->document,
+                                                                  state.polygonTriggerState,
+                                                                  grab,
+                                                                  Point{drag.x, drag.y}));
+        }
         if (gesture == "press_pan" || gesture == "press_move") {
-            // A click: the object under the cursor (the nearest), nothing when there is none.
+            // A click: the object under the cursor (the nearest), nothing when there is none. On the
+            // ground with the polygon trigger layer shown: the polygon trigger there.
             this->select(nearest != 0 ? Ids{nearest} : Ids{});
+            if (nearest == 0) {
+                auto& polygonTriggerState = state.polygonTriggerState;
+                polygonTriggerState.point = -1;
+                polygonTriggerState.selected.reset();
+                if (polygonTriggerState.shown && this->pressAt) {
+                    polygonTriggerState.selected =
+                        this->polygonTriggerEditor.polygonAt(*this->document, *this->pressAt);
+                }
+            }
             return true;
         }
         if (gesture == "press_band") {
@@ -255,6 +311,14 @@ namespace end_editor {
             state.roadStart.reset();
             this->setNote(state.tool == "bridge" ? "Bridge cancelled" : "Road cancelled");
             return true;
+        }
+        if (!state.polygonTriggerState.draft.empty()) {
+            state.polygonTriggerState.draft.pop_back();
+            this->setNote("Removed the last point of the polygon trigger being drawn");
+            return true;
+        }
+        if (state.polygonTriggerState.selected) {
+            return this->noted(this->polygonTriggerEditor.deleteSelected(*this->document, state.polygonTriggerState));
         }
         if (state.selection.empty()) {
             this->setNote("Nothing selected to delete");
@@ -402,6 +466,12 @@ namespace end_editor {
             }
         }
         this->select(changed.empty() ? this->current.selection : changed);
+        auto& polygonTriggerState = this->current.polygonTriggerState;
+        if (changed.empty() && this->document->lastChangedPolygons() && this->document->lastPolygonId() != 0) {
+            polygonTriggerState.selected = this->document->lastPolygonId();
+            polygonTriggerState.point = -1;
+        }
+        this->polygonTriggerEditor.prune(*this->document, polygonTriggerState);
         return true;
     }
 
@@ -443,13 +513,15 @@ namespace end_editor {
 
     bool MapEditor::apply(const commands::Cancel&) {
         auto& state = this->current;
-        if (state.gesture == "move") {
+        if (state.gesture == "move" || state.gesture.starts_with("polygon_") ||
+            state.gesture.starts_with("press_polygon_")) {
             state.gesture.clear();
             state.drag = {};
         }
         state.picker = false;
         state.pending.reset();
         state.roadStart.reset();
+        state.polygonTriggerState.draft.clear();
         return true;
     }
 
@@ -598,6 +670,37 @@ namespace end_editor {
         return this->document->toggleLink(selection[0], selection[1]);
     }
 
+    bool MapEditor::noted(const PolygonTriggerOutcome& polygonTriggerOutcome) {
+        if (!polygonTriggerOutcome.note.empty() || polygonTriggerOutcome.error) {
+            this->setNote(polygonTriggerOutcome.note, polygonTriggerOutcome.error ? "error" : "info");
+        }
+        return polygonTriggerOutcome.done;
+    }
+
+    bool MapEditor::apply(const PolygonTriggerEdit& edit) {
+        auto& state = this->current;
+        if (const auto* showPolygonTriggers = std::get_if<ShowPolygonTriggers>(&edit)) {
+            state.polygonTriggerState.shown = showPolygonTriggers->shown;
+            return true;
+        }
+        if (std::holds_alternative<UsePolygonTriggerTool>(edit)) {
+            state.tool = "polygon";
+            state.picker = false;
+            state.pending.reset();
+            state.roadStart.reset();
+            state.polygonTriggerState.shown = true;  // what is drawn is seen
+            this->setNote("Right-click the polygon trigger's points on the ground; right-click the first one (or "
+                          "Close) to make it");
+            return true;
+        }
+        const bool wasSelected = state.polygonTriggerState.selected.has_value();
+        const bool done = this->noted(this->polygonTriggerEditor.run(edit, *this->document, state.polygonTriggerState));
+        if (state.polygonTriggerState.selected && (!wasSelected || done)) {
+            this->select({});  // a polygon trigger selected: no objects
+        }
+        return done;
+    }
+
     bool MapEditor::run(const commands::Edit& edit) {
         auto& state = this->current;
         this->noteSet = false;
@@ -617,6 +720,9 @@ namespace end_editor {
             if (!this->noteSet && !state.note.empty()) {
                 this->setNote("");  // a note lasts until the map changes
             }
+        }
+        if (state.tool != "polygon") {
+            state.polygonTriggerState.draft.clear();
         }
         state.clipboardCount = this->clipboard.size();
         return done;

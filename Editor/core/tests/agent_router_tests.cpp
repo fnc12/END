@@ -93,7 +93,38 @@ namespace {
             return {};
         }
 
+        std::vector<PolygonTrigger> polygonTriggers(std::string_view search) const override {
+            this->polygonSearches.emplace_back(search);
+            return {PolygonTrigger{12,
+                                   "Strait",
+                                   "area",
+                                   false,
+                                   false,
+                                   0,
+                                   "",
+                                   true,
+                                   true,
+                                   {{0, 0, 5}, {100, 0, 5}, {100, 50, 6}}}};
+        }
+
+        std::optional<PolygonTrigger> polygonTrigger(std::int64_t id) const override {
+            if (id != 12) {
+                return std::nullopt;
+            }
+            return PolygonTrigger{12,
+                                  "Strait",
+                                  "area",
+                                  false,
+                                  false,
+                                  0,
+                                  "",
+                                  true,
+                                  true,
+                                  {{0, 0, 5}, {100, 0, 5}, {100, 50, 6}}};
+        }
+
         mutable std::vector<std::string> templateNames;
+        mutable std::vector<std::string> polygonSearches;
     };
 
     class FakeCatalogReader : public CatalogReader {
@@ -198,7 +229,7 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
     auto body = bodyOf(reply);
     CHECK(body.at("ok") == true);
     CHECK(body.at("server") == "END Editor agent server");
-    CHECK(body.at("endpoints").size() == 16);
+    CHECK(body.at("endpoints").size() == 18);
     CHECK(body.at("endpoints").at(0).at("path") == "/command");
     CHECK(body.at("endpoints").at(2).dump() == R"({"method":"GET","path":"/state"})");
 
@@ -224,6 +255,11 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
           R"("predefined":[],"errors":[],"run_errors":[]})");
     CHECK(routerFixture.reply(GetTriggerSet{}).body == R"({"ok":true,"text":"etg 1\n"})");
     CHECK(bodyOf(routerFixture.reply(GetTriggerFunctions{"time"})).at("functions").at(0).at("id") == "time");
+    const auto polygonTriggers = bodyOf(routerFixture.reply(GetPolygonTriggers{"str"}));
+    CHECK(routerFixture.fakeMapReader.polygonSearches == std::vector<std::string>{"str"});
+    CHECK(polygonTriggers.at("polygon_triggers").at(0).at("name") == "Strait");
+    CHECK(polygonTriggers.at("polygon_triggers").at(0).at("points").dump() == "[[0,0,5],[100,0,5],[100,50,6]]");
+    CHECK(routerFixture.reply(GetPolygonTrigger{12}).body.rfind(R"({"ok":true,"polygon_trigger":{"id":12,)", 0) == 0);
 }
 
 TEST_CASE("Agent router: what is not there is a 404, a request that cannot be read its refusal") {
@@ -237,6 +273,9 @@ TEST_CASE("Agent router: what is not there is a 404, a request that cannot be re
     reply = routerFixture.reply(GetTrigger{"Nope"});
     CHECK(reply.status == 404);
     CHECK(bodyOf(reply).at("error") == "no_trigger");
+    reply = routerFixture.reply(GetPolygonTrigger{13});
+    CHECK(reply.status == 404);
+    CHECK(bodyOf(reply).at("error") == "no_polygon_trigger");
 
     reply = routerFixture.agentRouter.refuse(Refusal{405, "method_not_allowed", "use GET"});
     CHECK(reply.status == 405);

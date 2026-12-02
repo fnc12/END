@@ -69,7 +69,8 @@ namespace end_editor {
 
         explicit MapDocument(MapFile map);
 
-        // The file as read; its `objects` are moved into objects() (map().objects is empty).
+        // The file as read; its `objects` are moved into objects() (map().objects is empty), and its
+        // `polygons` are the polygon triggers as they are now, with the edits.
         const MapFile& map() const {
             return this->file;
         }
@@ -132,6 +133,31 @@ namespace end_editor {
         // Adds the link from one waypoint to another, or removes it when it is there.
         bool toggleLink(std::int64_t from, std::int64_t to);
 
+        // The polygon triggers (the engine's PolygonTrigger; map_file.h MapPolygon), by their id
+        // (m_triggerID). Each returns false (0) when there is no such one or nothing would change.
+        const MapPolygon* findPolygon(std::int32_t id) const;
+        // Adds a polygon trigger at the end of the list with a new id (one past the largest the map
+        // has had, like the engine's s_currentID). Returns the id.
+        std::int32_t addPolygon(MapPolygon polygon);
+        // Replaces one (its id stays).
+        bool setPolygon(std::int32_t id, MapPolygon polygon);
+        bool removePolygon(std::int32_t id);
+        // The id addPolygon() gives the next one.
+        std::int32_t nextPolygon() const {
+            return this->nextPolygonId;
+        }
+        // Whether the polygon trigger is not the map's as it was read: added, or changed.
+        bool polygonAdded(std::int32_t id) const;
+        bool polygonChanged(const MapPolygon& polygon) const;
+        // Whether the last edit, undo or redo changed the polygon triggers, and the one it changed
+        // last (0 when it removed it or changed none).
+        bool lastChangedPolygons() const {
+            return this->changedPolygons;
+        }
+        std::int32_t lastPolygonId() const {
+            return this->changedPolygon;
+        }
+
         // A change of the map's own files (map.ini, map.str: its objects, map_layer.h), recorded in the
         // same history as the object edits: one undo goes back through both in the order they were
         // made. Inside a group it joins the group's step; `what` is what the step did ("" keeps the
@@ -187,6 +213,9 @@ namespace end_editor {
             std::vector<Change> changes;
             bool links = false;
             std::vector<Link> linksBefore, linksAfter;
+            bool polygons = false;
+            std::vector<MapPolygon> polygonsBefore, polygonsAfter;
+            std::int32_t polygon = 0;  // the polygon trigger it changed last
             std::optional<LayerChange> layer;
         };
         // Starts a group for one edit call unless one is open; commits it when it ends.
@@ -204,6 +233,10 @@ namespace end_editor {
         std::size_t indexOf(std::int64_t id) const;
         Object& touch(std::size_t index);
         void touchLinks();
+        // Before a polygon trigger edit: the list as it was goes into the open step.
+        void touchPolygons(std::int32_t id);
+        std::size_t polygonIndex(std::int32_t id) const;
+        std::string encodePolygons() const;
         std::uint32_t nameId(const std::string& name);
         std::string encodeObject(const MapObject& object);
         std::string uniqueId(const std::string& name);
@@ -216,6 +249,8 @@ namespace end_editor {
         MapFile file;
         std::vector<Object> entries;
         std::vector<Link> waypointLinks;
+        std::vector<MapPolygon> polygonsAsRead;
+        std::int32_t nextPolygonId = 1;
         std::vector<std::string> addedNames;  // appended to the table of contents, in id order
         std::uint32_t nextNameId = 1;
         std::int64_t nextId = 1;
@@ -228,6 +263,8 @@ namespace end_editor {
         bool savedAtValid = true;  // false when the saved state was undone past and edited over
         std::vector<std::int64_t> changed;
         bool changedLinks = false;
+        bool changedPolygons = false;
+        std::int32_t changedPolygon = 0;
         std::int64_t editRevision = 0;
         const LayerFiles* lastLayerFiles = nullptr;
         std::string lastLayerLabel;

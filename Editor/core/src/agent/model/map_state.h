@@ -25,6 +25,9 @@ namespace end_editor::agent {
         std::string editMessage;
         std::string savedPath;
         std::string saveConflict;
+        std::int64_t polygonRevision = 0;
+        int polygonCount = 0;
+        std::int64_t lastPolygon = 0;
 
         bool operator==(const MapState&) const = default;
     };

@@ -22,6 +22,7 @@
 #include <cmath>
 #include <csignal>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <optional>
@@ -1062,4 +1063,290 @@ TEST_CASE("Flow: Save as END map writes one file; it opens into the same map and
     map = flow.reader->get<MapRow>(1);
     CHECK(map.state == "error");
     CHECK(map.message.find("not an END map") != std::string::npos);
+}
+
+namespace {
+    struct PolygonRows {
+        MapPolygonRow polygon;
+        std::vector<std::array<int, 3>> points;
+    };
+
+    // The store's polygon triggers in file order, each with its points.
+    std::vector<PolygonRows> polygonRows(Storage& reader) {
+        using namespace sqlite_orm;
+        std::vector<PolygonRows> rows;
+        for (auto& polygon: reader.iterate<MapPolygonRow>(order_by(&MapPolygonRow::position))) {
+            PolygonRows polygonRows{polygon, {}};
+            for (const auto& point:
+                 reader.iterate<MapPolygonPointRow>(where(c(&MapPolygonPointRow::triggerId) == polygon.triggerId),
+                                                    order_by(&MapPolygonPointRow::position))) {
+                polygonRows.points.push_back({point.x, point.y, point.z});
+            }
+            rows.push_back(std::move(polygonRows));
+        }
+        return rows;
+    }
+
+    int groundAt(float x, float y) {
+        return int(std::floor(groundHeight(parsed(testMap()), x, y) + 0.5f));
+    }
+}
+
+TEST_CASE("Polygon triggers: in the store with their kind, points and help") {
+    Flow flow("polygons-store");
+    auto rows = polygonRows(*flow.reader);
+    REQUIRE(rows.size() == 2);
+    CHECK(rows.at(0).polygon.triggerId == 1);
+    CHECK(rows.at(0).polygon.name == "Water Area 1");
+    CHECK(rows.at(0).polygon.kind == "water");
+    CHECK(rows.at(0).points == std::vector<std::array<int, 3>>{{0, 0, 7}, {20, 0, 7}, {20, 10, 7}, {0, 10, 7}});
+    CHECK(rows.at(0).polygon.x1 == 20);
+    CHECK(rows.at(1).polygon.kind == "area");
+    CHECK(rows.at(1).polygon.pointCount == 3);
+    CHECK_FALSE(rows.at(1).polygon.changed);
+    CHECK(flow.reader->get<MapRow>(1).polygonCount == 2);
+    // The "?" help of every term the clients show.
+    std::vector<std::string> terms;
+    for (const auto& term:
+         flow.reader->iterate<PolygonTriggerTermRow>(sqlite_orm::order_by(&PolygonTriggerTermRow::id))) {
+        CHECK_FALSE(term.help.empty());
+        terms.push_back(term.term);
+    }
+    CHECK(terms == std::vector<std::string>{"polygon_trigger", "area", "water", "river", "river_start", "layer", "id"});
+    // The layer: off until shown, kept with no map.
+    CHECK_FALSE(flow.editor().polygonsShown);
+    flow.send("polygon.show\t1");
+    CHECK(flow.editor().polygonsShown);
+}
+
+TEST_CASE("Polygon triggers: create, edit, rename and delete, one undo step each, refusals make none") {
+    Flow flow("polygons-edit");
+    const auto undoCount = [&] {
+        return flow.reader->get<MapRow>(1).undoCount;
+    };
+    flow.send("polygon.create\tStrait\t0,0;20,0;20,15;0,15");
+    auto rows = polygonRows(*flow.reader);
+    REQUIRE(rows.size() == 3);
+    const auto& strait = rows.at(2);
+    CHECK(strait.polygon.triggerId == 3);  // one past the largest id of the map
+    CHECK(strait.polygon.name == "Strait");
+    CHECK(strait.polygon.kind == "area");
+    CHECK(strait.polygon.added);
+    CHECK(strait.polygon.changed);
+    CHECK(strait.points.at(2) == std::array<int, 3>{20, 15, groundAt(20, 15)});  // on the ground
+    CHECK(flow.editor().polygonSelected);
+    CHECK(flow.editor().polygon == 3);
+    CHECK(flow.reader->get<MapRow>(1).lastPolygon == 3);
+    CHECK(flow.reader->get<MapRow>(1).edited);
+    CHECK(undoCount() == 1);
+
+    // Refused, with a note and no step.
+    const auto refusedNote = [&](const std::string& command) {
+        CHECK(flow.refused(command).empty());  // read fine: refused when it runs
+        CHECK(flow.editor().noteKind == "error");
+        CHECK(undoCount() == 1);
+        return flow.editor().note;
+    };
+    CHECK(refusedNote("polygon.create\tTwo\t0,0;10,0").find("three points") != std::string::npos);
+    CHECK(refusedNote("polygon.create\tNot water\t0,0;10,0;10,10").find("in use") != std::string::npos);
+    CHECK(refusedNote("polygon.create\tPlayer_1_Start\t0,0;10,0;10,10").find("waypoint") != std::string::npos);
+    CHECK(refusedNote("polygon.rename\t3\tNot water").find("in use") != std::string::npos);
+    CHECK(refusedNote("polygon.rename\t3\t").find("needs a name") != std::string::npos);
+    CHECK(refusedNote("polygon.delete\t99") == "This map has no polygon trigger 99");
+    CHECK(refusedNote("polygon.move_point\t3\t4\t1\t1").find("no point 4") != std::string::npos);
+    CHECK(refusedNote("polygon.insert_point\t3\t5\t1\t1").find("0 to 4") != std::string::npos);
+    CHECK(refusedNote("polygon.delete_point\t2\t0").find("three points") != std::string::npos);
+    CHECK(refusedNote("polygon.points\t3\t1,1;2,2").find("three points") != std::string::npos);
+    CHECK(flow.refused("polygon.create\tX\t0,0;oops") == "error:bad_argument");
+    CHECK(flow.refused("polygon.move\tthree\t1\t1") == "error:bad_argument");
+    CHECK(flow.refused("polygon.show\tyes") == "error:bad_argument");
+
+    // Each edit: one step.
+    flow.send("polygon.move_point\t3\t2\t25\t17");
+    CHECK(polygonRows(*flow.reader).at(2).points.at(2) == std::array<int, 3>{25, 17, groundAt(25, 17)});
+    CHECK(undoCount() == 2);
+    flow.send("polygon.insert_point\t3\t4\t-5\t5");
+    CHECK(polygonRows(*flow.reader).at(2).points.size() == 5);
+    CHECK(polygonRows(*flow.reader).at(2).points.at(4)[0] == -5);
+    CHECK(undoCount() == 3);
+    flow.send("polygon.delete_point\t3\t4");
+    CHECK(polygonRows(*flow.reader).at(2).points.size() == 4);
+    CHECK(undoCount() == 4);
+    flow.send("polygon.move\t3\t2.4\t-1.6");  // whole units, the heights stay
+    rows = polygonRows(*flow.reader);
+    CHECK(rows.at(2).points.at(0) == std::array<int, 3>{2, -2, groundAt(0, 0)});
+    CHECK(undoCount() == 5);
+    flow.send("polygon.rename\t3\tKharg");
+    CHECK(polygonRows(*flow.reader).at(2).polygon.name == "Kharg");
+    CHECK(flow.editor().note == "Renamed polygon trigger 'Strait' to 'Kharg'");
+    CHECK(undoCount() == 6);
+    // A water area keeps its height (WorldBuilder keeps a water polygon's z).
+    flow.send("polygon.move_point\t1\t0\t1\t1");
+    rows = polygonRows(*flow.reader);
+    CHECK(rows.at(0).points.at(0) == std::array<int, 3>{1, 1, 7});
+    CHECK(rows.at(0).polygon.changed);
+    CHECK_FALSE(rows.at(0).polygon.added);
+    CHECK(undoCount() == 7);
+    flow.send("polygon.points\t2\t0,0;6,0;6,6;0,6");
+    CHECK(polygonRows(*flow.reader).at(1).points.size() == 4);
+    CHECK(undoCount() == 8);
+    flow.send("polygon.delete\t2");
+    CHECK(polygonRows(*flow.reader).size() == 2);
+    CHECK(undoCount() == 9);
+
+    // Undone back to the map as read: nothing purple, nothing added; redone again.
+    for (int step = 0; step < 9; ++step) {
+        flow.send("map.undo");
+    }
+    rows = polygonRows(*flow.reader);
+    REQUIRE(rows.size() == 2);
+    CHECK_FALSE(rows.at(0).polygon.changed);
+    CHECK_FALSE(rows.at(1).polygon.changed);
+    CHECK_FALSE(flow.reader->get<MapRow>(1).edited);
+    for (int step = 0; step < 9; ++step) {
+        flow.send("map.redo");
+    }
+    rows = polygonRows(*flow.reader);
+    REQUIRE(rows.size() == 2);
+    CHECK(rows.at(1).polygon.name == "Kharg");
+    CHECK(rows.at(1).points.at(0) == std::array<int, 3>{2, -2, groundAt(0, 0)});
+    // The water area's water in the store follows its points.
+    const auto water = flow.reader->get_all<MapWaterRow>();
+    REQUIRE(water.size() == 1);
+    float first[3];
+    std::memcpy(first, water.at(0).vertices.data(), sizeof(first));
+    CHECK(first[0] == 1);
+    CHECK(first[2] == 7);
+}
+
+TEST_CASE("Polygon triggers: saved into the map and the END map, opened again the same") {
+    Flow flow("polygons-save");
+    const auto untouched = flow.saved / "untouched.map";
+    flow.send("map.save\t" + untouched.string());
+    const auto untouchedBytes = readFile(untouched);
+
+    flow.send("polygon.create\tStrait\t0,0;20,0;20,15;0,15");
+    flow.send("polygon.rename\t2\tKharg");
+    auto saved = flow.save("areas");
+    REQUIRE(saved.polygons.size() == 3);
+    CHECK(saved.polygonsVersion == 4);
+    CHECK(saved.polygons.at(1).name == "Kharg");
+    CHECK(saved.polygons.at(1).id == 2);
+    CHECK(saved.polygons.at(2).name == "Strait");
+    CHECK(saved.polygons.at(2).id == 3);
+    CHECK(saved.polygons.at(2).points.size() == 4);
+    CHECK(saved.polygons.at(0).water);
+    CHECK(saved.polygons.at(0).points.at(0) == std::array<std::int32_t, 3>{0, 0, 7});
+    CHECK(saved.warnings.empty());
+    // Opened again: the same polygon triggers, none of them purple (that is the map now).
+    const auto before = polygonRows(*flow.reader);
+    flow.send("map.open\t" + (flow.saved / "areas.map").string());
+    auto reopened = polygonRows(*flow.reader);
+    REQUIRE(reopened.size() == 3);
+    for (std::size_t i = 0; i < reopened.size(); ++i) {
+        CHECK(reopened.at(i).polygon.name == before.at(i).polygon.name);
+        CHECK(reopened.at(i).points == before.at(i).points);
+        CHECK_FALSE(reopened.at(i).polygon.changed);
+    }
+    // A new one gets an id past the largest again.
+    flow.send("polygon.create\t\t0,0;5,0;5,5");
+    CHECK(polygonRows(*flow.reader).at(3).polygon.triggerId == 4);
+    CHECK(polygonRows(*flow.reader).at(3).polygon.name == "Area 4");  // WorldBuilder's default name
+    flow.send("map.undo");
+
+    // As an END map: the same chunk inside.
+    const auto endMap = flow.saved / "areas.endmap";
+    flow.send("map.save\t" + endMap.string());
+    flow.send("map.open\t" + endMap.string());
+    reopened = polygonRows(*flow.reader);
+    REQUIRE(reopened.size() == 3);
+    CHECK(reopened.at(2).polygon.name == "Strait");
+    CHECK(reopened.at(2).points == before.at(2).points);
+
+    // Every edit undone: the file is the untouched one again, byte for byte.
+    flow.send("map.open\tmaps/test map/test map.map");
+    flow.send("polygon.create\tStrait\t0,0;20,0;20,15;0,15");
+    flow.send("polygon.move_point\t1\t0\t3\t3");
+    flow.send("map.undo");
+    flow.send("map.undo");
+    const auto undone = flow.saved / "undone.map";
+    flow.send("map.save\t" + undone.string());
+    CHECK(readFile(undone) == untouchedBytes);
+}
+
+TEST_CASE("Polygon triggers: drawn with the polygon tool, picked, dragged and deleted on the map") {
+    Flow flow("polygons-mouse");
+    flow.send("placement.polygon");
+    CHECK(flow.editor().tool == "polygon");
+    CHECK(flow.editor().polygonsShown);
+    flow.send("map.click_right\t0\t0\t\t2");
+    flow.send("map.click_right\t20\t0\t\t2");
+    CHECK(flow.editor().draftCount == 2);
+    // Esc drops the drawing; drawn again.
+    flow.send("edit.cancel");
+    CHECK(flow.editor().draftCount == 0);
+    CHECK(flow.reader->count<MapPolygonDraftRow>() == 0);
+    flow.send("map.click_right\t0\t0\t\t2");
+    flow.send("map.click_right\t20\t0\t\t2");
+    flow.send("map.click_right\t20\t15\t\t2");
+    CHECK(flow.reader->count<MapPolygonDraftRow>() == 3);
+    flow.send("map.click_right\t0.5\t0.5\t\t2");  // on the first point: made
+    auto rows = polygonRows(*flow.reader);
+    REQUIRE(rows.size() == 3);
+    CHECK(rows.at(2).polygon.name == "Area 3");
+    CHECK(rows.at(2).points.size() == 3);
+    CHECK(flow.editor().draftCount == 0);
+    CHECK(flow.editor().polygon == 3);
+    CHECK(flow.reader->get<MapRow>(1).undoCount == 1);
+
+    // A press on its point drags the point: one step on release.
+    flow.send("map.press\t20.5\t15.5\t\t\t2");
+    CHECK(flow.editor().gesture == "press_polygon_point");
+    CHECK(flow.editor().polygonPoint == 2);
+    flow.send("map.drag\t22\t17");
+    CHECK(flow.editor().gesture == "polygon_point");
+    CHECK(flow.editor().dragX == Approx(1.5));
+    CHECK(polygonRows(*flow.reader).at(2).points.at(2)[0] == 20);  // not moved until released
+    flow.send("map.release\t");
+    CHECK(polygonRows(*flow.reader).at(2).points.at(2)[0] == 22);  // 20 + 1.5, whole units
+    CHECK(flow.reader->get<MapRow>(1).undoCount == 2);
+    // On an edge: a point inserted there.
+    flow.send("map.press\t10\t0.5\t\t\t2");
+    CHECK(flow.editor().gesture == "press_polygon_insert");
+    flow.send("map.release\t");
+    rows = polygonRows(*flow.reader);
+    CHECK(rows.at(2).points.size() == 4);
+    CHECK(rows.at(2).points.at(1)[0] == 10);
+    CHECK(flow.editor().polygonPoint == 1);
+    // Delete removes the selected point, then (no point selected) the polygon trigger.
+    flow.send("edit.delete");
+    CHECK(polygonRows(*flow.reader).at(2).points.size() == 3);
+    // Inside: the whole polygon moves.
+    flow.send("map.press\t12\t5\t\t\t2");
+    CHECK(flow.editor().gesture == "press_polygon_move");
+    flow.send("map.drag\t13\t7");
+    flow.send("map.release\t");
+    CHECK(polygonRows(*flow.reader).at(2).points.at(0) == std::array<int, 3>{1, 2, groundAt(0, 0)});
+    CHECK(flow.reader->get<MapRow>(1).undoCount == 5);
+    // A click on the ground elsewhere: the polygon trigger there (the layer is shown), or none.
+    flow.send("map.press\t2\t8\t\t\t2");
+    flow.send("map.release\t");
+    CHECK(flow.editor().polygon == 1);  // the water area
+    flow.send("map.press\t-8\t-8\t\t\t2");
+    flow.send("map.release\t");
+    CHECK_FALSE(flow.editor().polygonSelected);
+    flow.send("polygon.select\t3");
+    flow.send("edit.delete");
+    CHECK(polygonRows(*flow.reader).size() == 2);
+    CHECK_FALSE(flow.editor().polygonSelected);
+    // Undo brings it back and selects it.
+    flow.send("map.undo");
+    CHECK(polygonRows(*flow.reader).size() == 3);
+    CHECK(flow.editor().polygon == 3);
+    // Selecting objects drops the polygon trigger's selection.
+    flow.send("edit.select_all");
+    CHECK_FALSE(flow.editor().polygonSelected);
+    flow.send("polygon.select\t3\t1");
+    CHECK(flow.selection().empty());
+    CHECK(flow.editor().polygonPoint == 1);
 }

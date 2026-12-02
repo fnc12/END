@@ -129,4 +129,57 @@ namespace end_editor::agent {
         }
         return layer;
     }
+
+    PolygonTrigger StoreMapReader::polygonTriggerOf(MapPolygonRow mapPolygonRow) const {
+        using namespace sqlite_orm;
+        PolygonTrigger polygonTrigger{mapPolygonRow.triggerId,
+                                      std::move(mapPolygonRow.name),
+                                      std::move(mapPolygonRow.kind),
+                                      mapPolygonRow.water,
+                                      mapPolygonRow.river,
+                                      mapPolygonRow.riverStart,
+                                      std::move(mapPolygonRow.layer),
+                                      mapPolygonRow.added,
+                                      mapPolygonRow.changed,
+                                      {}};
+        polygonTrigger.points.reserve(std::size_t(mapPolygonRow.pointCount));
+        for (const auto& [x, y, z]:
+             this->storage.select(columns(&MapPolygonPointRow::x, &MapPolygonPointRow::y, &MapPolygonPointRow::z),
+                                  where(c(&MapPolygonPointRow::triggerId) == mapPolygonRow.triggerId),
+                                  order_by(&MapPolygonPointRow::position))) {
+            polygonTrigger.points.push_back({x, y, z});
+        }
+        return polygonTrigger;
+    }
+
+    std::vector<PolygonTrigger> StoreMapReader::polygonTriggers(std::string_view search) const {
+        using namespace sqlite_orm;
+        std::vector<PolygonTrigger> polygonTriggers;
+        const auto lowered = [](std::string_view text) {
+            std::string result(text);
+            for (auto& character: result) {
+                if (character >= 'A' && character <= 'Z') {
+                    character = char(character - 'A' + 'a');
+                }
+            }
+            return result;
+        };
+        const auto wanted = lowered(search);
+        for (auto& mapPolygonRow: this->storage.iterate<MapPolygonRow>(order_by(&MapPolygonRow::position))) {
+            if (!wanted.empty() && lowered(mapPolygonRow.name).find(wanted) == std::string::npos) {
+                continue;
+            }
+            polygonTriggers.push_back(this->polygonTriggerOf(std::move(mapPolygonRow)));
+        }
+        return polygonTriggers;
+    }
+
+    std::optional<PolygonTrigger> StoreMapReader::polygonTrigger(std::int64_t id) const {
+        using namespace sqlite_orm;
+        auto mapPolygonRows = this->storage.get_all<MapPolygonRow>(where(c(&MapPolygonRow::triggerId) == id), limit(1));
+        if (mapPolygonRows.empty()) {
+            return std::nullopt;
+        }
+        return this->polygonTriggerOf(std::move(mapPolygonRows.front()));
+    }
 }

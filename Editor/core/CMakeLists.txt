@@ -78,11 +78,15 @@ add_library(end_editor_core STATIC
     src/map_document.cpp
     src/commands.cpp
     src/map_editor.cpp
+    src/polygons/polygon_trigger_command_parser.cpp
+    src/polygons/polygon_trigger_editor.cpp
+    src/polygons/polygon_trigger_help.cpp
     src/map_preview.cpp
     src/game_launch.cpp
     src/editor_core.cpp
     src/editor_core_agent.cpp
     src/editor_core_layer.cpp
+    src/editor_core_polygons.cpp
     src/editor_core_scripts.cpp
     src/editor_core_end_map.cpp
     src/editor_core_c.cpp
@@ -95,6 +99,7 @@ add_library(end_editor_core STATIC
     src/agent/json/state_json.cpp
     src/agent/json/map_object_json.cpp
     src/agent/json/player_json.cpp
+    src/agent/json/polygon_trigger_json.cpp
     src/agent/json/layer_json.cpp
     src/agent/json/catalog_json.cpp
     src/agent/json/script_json.cpp

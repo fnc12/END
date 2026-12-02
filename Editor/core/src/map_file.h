@@ -70,14 +70,18 @@ namespace end_editor {
     constexpr std::int32_t mapObjectRoadCornerAngled = 0x08, mapObjectRoadCornerTight = 0x40;
     constexpr std::int32_t mapObjectBridgePoint1 = 0x10, mapObjectBridgePoint2 = 0x20;
 
+    // A polygon trigger of the PolygonTriggers chunk (the engine's PolygonTrigger,
+    // Core/GameEngine/Include/GameLogic/PolygonTrigger.h): what scripts call a trigger area, and with
+    // `water` a water area (a river with `river` too).
     struct MapPolygon {
-        std::string name;
-        std::string layer;
-        std::int32_t id = 0;
-        bool water = false;
-        bool river = false;
-        std::int32_t riverStart = 0;
-        std::vector<std::array<std::int32_t, 3>> points;  // world units
+        std::string name;  // m_triggerName: scripts find it by this name (the first of that name)
+        std::string layer;  // m_layerName (chunk version 4): WorldBuilder's layer, the game ignores it
+        std::int32_t id = 0;  // m_triggerID
+        bool water = false;  // m_isWaterArea (version 2)
+        bool river = false;  // m_isRiver (version 3)
+        std::int32_t riverStart = 0;  // m_riverStart (version 3)
+        std::vector<std::array<std::int32_t, 3>> points;  // world units, whole numbers
+        bool operator==(const MapPolygon&) const = default;
     };
 
     struct MapLight {
@@ -119,6 +123,7 @@ namespace end_editor {
         MapScripts scripts;  // SidesList's PlayerScriptsList (map_scripts.h)
         std::vector<MapObject> objects;
         std::vector<MapPolygon> polygons;
+        std::uint16_t polygonsVersion = 0;  // of the PolygonTriggers chunk, 0 when the map has none
         // WaypointsList: links between waypoints, by their waypointID (from, to).
         std::vector<std::array<std::int32_t, 2>> waypointLinks;
         bool hasLighting = false;

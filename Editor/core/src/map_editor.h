@@ -2,6 +2,8 @@
 
 #include "commands.h"
 #include "map_document.h"
+#include "polygons/polygon_trigger_editor.h"
+#include "polygons/polygon_trigger_state.h"
 
 #include <cstdint>
 #include <functional>
@@ -31,7 +33,7 @@ namespace end_editor {
         };
         // What the store's map_editor row shows (see storage.h).
         struct State {
-            std::string tool = "object";  // "object" | "waypoint" | "road" | "bridge"
+            std::string tool = "object";  // "object" | "waypoint" | "road" | "bridge" | "polygon"
             std::string templateName;  // the object a right click places ("" none chosen yet)
             std::string roadType;  // road tools: a Roads.ini Road (or Bridge) name
             std::string team;  // owner of placed objects
@@ -39,16 +41,19 @@ namespace end_editor {
             bool picker = false;  // the client shows the template picker
             std::optional<Point> pending;  // a right click waiting for a template
             std::optional<Point> roadStart;  // road tools: the first point
-            // "" | "click" (pressed, not moved yet: press_pan, press_move, press_band, press_orbit)
-            // | "pan" | "orbit" | "move" | "band"
+            // "" | "click" (pressed, not moved yet: press_pan, press_move, press_band, press_orbit,
+            // press_polygon_point, press_polygon_insert, press_polygon_move) | "pan" | "orbit" | "move"
+            // | "band" | "polygon_point" | "polygon_insert" | "polygon_move" (the selected polygon
+            // trigger's point, a point inserted on its edge, the whole polygon)
             std::string gesture;
-            Point drag;  // "move": how far the selection is dragged (world units)
+            Point drag;  // "move", "polygon_*": how far it is dragged (world units)
             std::string note;
             std::string noteKind;  // "info" | "error"
             std::int64_t noteSerial = 0;  // grows with every note
             std::vector<std::int64_t> selection;
             std::int64_t selectionRevision = 0;
             std::size_t clipboardCount = 0;
+            PolygonTriggerState polygonTriggerState;
             bool operator==(const State&) const = default;
         };
 
@@ -110,6 +115,9 @@ namespace end_editor {
         bool apply(const commands::SetProperty& edit);
         bool apply(const commands::UnsetProperty& edit);
         bool apply(const commands::LinkWaypoints& edit);
+        bool apply(const PolygonTriggerEdit& edit);
+        // A polygon trigger edit's note; its result.
+        bool noted(const PolygonTriggerOutcome& polygonTriggerOutcome);
         bool undoOrRedo(bool undo);
         void select(Ids ids);
         bool selected(std::int64_t id) const;
@@ -121,6 +129,7 @@ namespace end_editor {
         Point middle(const Ids& ids) const;
 
         Game game;
+        PolygonTriggerEditor polygonTriggerEditor;
         MapDocument* document = nullptr;
         std::vector<std::string> teams;
         Point center;

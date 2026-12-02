@@ -261,6 +261,12 @@ TEST_CASE("Agent requests are read once into typed values") {
     CHECK(refusal(Method::get, "/maps?search=%G0").error == "bad_query");
     CHECK(refusal(Method::get, "/maps?search=%4").error == "bad_query");
     CHECK(request<agent::GetTemplates>(Method::get, "/templates?search=Tank").search == "Tank");
+    CHECK(request<agent::GetPolygonTriggers>(Method::get, "/map/polygons").search.empty());
+    CHECK(request<agent::GetPolygonTriggers>(Method::get, "/map/polygons?search=Strait").search == "Strait");
+    CHECK(request<agent::GetPolygonTrigger>(Method::get, "/map/polygons/12").id == 12);
+    CHECK(refusal(Method::get, "/map/polygons/x").error == "bad_id");
+    CHECK(refusal(Method::get, "/map/polygons/12?x=1").error == "bad_query");
+    CHECK(refusal(Method::post, "/map/polygons").status == 405);
     CHECK(refusal(Method::get, "/state?x=1").error == "bad_query");
     CHECK(refusal(Method::post, "/state").status == 405);
     CHECK(refusal(Method::get, "/nothing").status == 404);

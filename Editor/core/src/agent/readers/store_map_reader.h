@@ -20,7 +20,13 @@ namespace end_editor::agent {
 
         Layer layer() const override;
 
+        std::vector<PolygonTrigger> polygonTriggers(std::string_view search) const override;
+
+        std::optional<PolygonTrigger> polygonTrigger(std::int64_t id) const override;
+
       private:
+        PolygonTrigger polygonTriggerOf(MapPolygonRow mapPolygonRow) const;
+
         Storage& storage;
     };
 }

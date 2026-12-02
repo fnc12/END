@@ -593,24 +593,30 @@ namespace end_editor {
             }
         }
         for (const auto& polygon: map.polygons) {
-            if ((!polygon.water && !polygon.river) || polygon.points.size() < 3) {
-                continue;
+            if (auto area = waterAreaOf(polygon)) {
+                scene.water.push_back(std::move(*area));
             }
-            WaterArea area;
-            area.name = polygon.name;
-            area.river = polygon.river;
-            area.height = float(polygon.points.front()[2]);
-            std::vector<std::array<float, 2>> outline;
-            outline.reserve(polygon.points.size());
-            area.vertices.reserve(polygon.points.size() * 3);
-            for (const auto& point: polygon.points) {
-                outline.push_back({float(point[0]), float(point[1])});
-                area.vertices.insert(area.vertices.end(),
-                                     {float(point[0]), float(point[1]), polygon.river ? float(point[2]) : area.height});
-            }
-            area.indices = triangulatePolygon(outline);
-            scene.water.push_back(std::move(area));
         }
         return scene;
+    }
+
+    std::optional<WaterArea> waterAreaOf(const MapPolygon& polygon) {
+        if (!polygon.water || polygon.points.size() < 3) {
+            return std::nullopt;
+        }
+        WaterArea area;
+        area.name = polygon.name;
+        area.river = polygon.river;
+        area.height = float(polygon.points.front()[2]);
+        std::vector<std::array<float, 2>> outline;
+        outline.reserve(polygon.points.size());
+        area.vertices.reserve(polygon.points.size() * 3);
+        for (const auto& point: polygon.points) {
+            outline.push_back({float(point[0]), float(point[1])});
+            area.vertices.insert(area.vertices.end(),
+                                 {float(point[0]), float(point[1]), polygon.river ? float(point[2]) : area.height});
+        }
+        area.indices = triangulatePolygon(outline);
+        return area;
     }
 }

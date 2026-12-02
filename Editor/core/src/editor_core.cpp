@@ -60,6 +60,7 @@ namespace end_editor {
         // move of a gesture is a commit.
         this->storage->pragma.synchronous(1);  // NORMAL
         this->storage->sync_schema();
+        this->writePolygonTerms();
         if (auto previous = this->storage->get_pointer<StatusRow>(1)) {
             this->revision = previous->revision;
         }
@@ -681,6 +682,8 @@ namespace end_editor {
         this->storage->remove_all<MapWarningRow>();
         this->storage->remove_all<MapPlayerRow>();
         this->storage->remove_all<MapLinkRow>();
+        this->storage->remove_all<MapPolygonRow>();
+        this->storage->remove_all<MapPolygonPointRow>();
         this->storage->remove_all<MapScriptPlayerRow>();
         this->storage->remove_all<MapScriptRow>();
         this->storage->remove_all<MapScriptLineRow>();
@@ -1048,6 +1051,7 @@ namespace end_editor {
             row.waterRepeat = look.repeatCount;
             this->storage->replace(row);
             this->publishTriggers();
+            this->publishPolygons(false);  // the water areas are written already, from the scene
             return true;
         });
         if (done) {
@@ -1267,6 +1271,9 @@ namespace end_editor {
             if (this->document->lastLayer()) {
                 this->restoreLayer(std::holds_alternative<commands::Undo>(edit));
             }
+            if (this->document->lastChangedPolygons()) {
+                this->publishPolygons(true);
+            }
             this->updateMapEditState(this->editor.state().note);
         }
         this->publishEditor();
@@ -1333,6 +1340,15 @@ namespace end_editor {
         row.selectionRevision = state.selectionRevision;
         row.selectionCount = int(state.selection.size());
         row.clipboardCount = int(state.clipboardCount);
+        const auto& polygonTriggerState = state.polygonTriggerState;
+        row.polygonsShown = polygonTriggerState.shown;
+        row.polygonSelected = polygonTriggerState.selected.has_value();
+        row.polygon = polygonTriggerState.selected.value_or(0);
+        row.polygonPoint = polygonTriggerState.point;
+        row.polygonPressX = polygonTriggerState.press.x;
+        row.polygonPressY = polygonTriggerState.press.y;
+        row.draftCount = int(polygonTriggerState.draft.size());
+        this->publishPolygonDraft();
         row.revision = ++this->revision;
         this->storage->replace(row);
         this->published = state;

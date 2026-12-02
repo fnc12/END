@@ -4,6 +4,7 @@
 #include "agent/model/map_object.h"
 #include "agent/model/map_object_detail.h"
 #include "agent/model/player.h"
+#include "agent/model/polygon_trigger.h"
 
 #include <cstdint>
 #include <optional>
@@ -13,7 +14,7 @@
 namespace end_editor::agent {
 
     // Reads the open map: its placed objects, the selection, its players and its own objects (the
-    // layer).
+    // layer), its polygon triggers.
     class MapReader {
       public:
         virtual ~MapReader() = default;
@@ -30,5 +31,12 @@ namespace end_editor::agent {
         virtual std::vector<Player> players() const = 0;
 
         virtual Layer layer() const = 0;
+
+        // The polygon triggers in file order, with their points; those whose name has `search` (no
+        // case) when it is not "".
+        virtual std::vector<PolygonTrigger> polygonTriggers(std::string_view search) const = 0;
+
+        // None when the map has no polygon trigger with that id.
+        virtual std::optional<PolygonTrigger> polygonTrigger(std::int64_t id) const = 0;
     };
 }

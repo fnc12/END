@@ -32,26 +32,32 @@ namespace end_editor::agent {
                     lastObject,
                     editMessage,
                     savedPath,
-                    saveConflict]: this->storage.select(columns(&MapRow::path,
-                                                                &MapRow::name,
-                                                                &MapRow::state,
-                                                                &MapRow::message,
-                                                                &MapRow::progress,
-                                                                &MapRow::width,
-                                                                &MapRow::height,
-                                                                &MapRow::objectCount,
-                                                                &MapRow::modelCount,
-                                                                &MapRow::modelsLoaded,
-                                                                &MapRow::objectRevision,
-                                                                &MapRow::undoCount,
-                                                                &MapRow::redoCount,
-                                                                &MapRow::edited,
-                                                                &MapRow::lastObject,
-                                                                &MapRow::editMessage,
-                                                                &MapRow::savedPath,
-                                                                &MapRow::saveConflict),
-                                                        where(c(&MapRow::id) == 1),
-                                                        limit(1))) {
+                    saveConflict,
+                    polygonRevision,
+                    polygonCount,
+                    lastPolygon]: this->storage.select(columns(&MapRow::path,
+                                                               &MapRow::name,
+                                                               &MapRow::state,
+                                                               &MapRow::message,
+                                                               &MapRow::progress,
+                                                               &MapRow::width,
+                                                               &MapRow::height,
+                                                               &MapRow::objectCount,
+                                                               &MapRow::modelCount,
+                                                               &MapRow::modelsLoaded,
+                                                               &MapRow::objectRevision,
+                                                               &MapRow::undoCount,
+                                                               &MapRow::redoCount,
+                                                               &MapRow::edited,
+                                                               &MapRow::lastObject,
+                                                               &MapRow::editMessage,
+                                                               &MapRow::savedPath,
+                                                               &MapRow::saveConflict,
+                                                               &MapRow::polygonRevision,
+                                                               &MapRow::polygonCount,
+                                                               &MapRow::lastPolygon),
+                                                       where(c(&MapRow::id) == 1),
+                                                       limit(1))) {
             editorState.mapState = MapState{std::move(path),
                                             std::move(name),
                                             std::move(state),
@@ -69,7 +75,10 @@ namespace end_editor::agent {
                                             lastObject,
                                             std::move(editMessage),
                                             std::move(savedPath),
-                                            std::move(saveConflict)};
+                                            std::move(saveConflict),
+                                            polygonRevision,
+                                            polygonCount,
+                                            lastPolygon};
         }
         if (const auto mapEditorRow = this->storage.get_pointer<MapEditorRow>(1)) {
             editorState.mapEditorState = MapEditorState{mapEditorRow->tool,
@@ -83,7 +92,14 @@ namespace end_editor::agent {
                                                         mapEditorRow->noteKind,
                                                         mapEditorRow->noteSerial,
                                                         mapEditorRow->selectionCount,
-                                                        mapEditorRow->clipboardCount};
+                                                        mapEditorRow->clipboardCount,
+                                                        mapEditorRow->polygonsShown,
+                                                        std::nullopt,
+                                                        mapEditorRow->polygonPoint,
+                                                        mapEditorRow->draftCount};
+            if (mapEditorRow->polygonSelected) {
+                editorState.mapEditorState->polygon = mapEditorRow->polygon;
+            }
         }
         // The preview's model row without its pose.
         for (auto& [name, state, message, animation]:

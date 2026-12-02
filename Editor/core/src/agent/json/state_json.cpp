@@ -41,6 +41,9 @@ namespace end_editor::agent {
         json["edit_message"] = mapState.editMessage;
         json["saved_path"] = mapState.savedPath;
         json["save_conflict"] = mapState.saveConflict;
+        json["polygon_revision"] = mapState.polygonRevision;
+        json["polygon_count"] = mapState.polygonCount;
+        json["last_polygon"] = mapState.lastPolygon;
     }
 
     void from_json(const Json& json, MapState& mapState) {
@@ -62,6 +65,9 @@ namespace end_editor::agent {
         json.at("edit_message").get_to(mapState.editMessage);
         json.at("saved_path").get_to(mapState.savedPath);
         json.at("save_conflict").get_to(mapState.saveConflict);
+        json.at("polygon_revision").get_to(mapState.polygonRevision);
+        json.at("polygon_count").get_to(mapState.polygonCount);
+        json.at("last_polygon").get_to(mapState.lastPolygon);
     }
 
     void to_json(Json& json, const MapEditorState& mapEditorState) {
@@ -78,6 +84,14 @@ namespace end_editor::agent {
         json["note_serial"] = mapEditorState.noteSerial;
         json["selection_count"] = mapEditorState.selectionCount;
         json["clipboard_count"] = mapEditorState.clipboardCount;
+        json["polygons_shown"] = mapEditorState.polygonsShown;
+        if (mapEditorState.polygon) {
+            json["polygon"] = *mapEditorState.polygon;
+        } else {
+            json["polygon"] = nullptr;
+        }
+        json["polygon_point"] = mapEditorState.polygonPoint;
+        json["draft_count"] = mapEditorState.draftCount;
     }
 
     void from_json(const Json& json, MapEditorState& mapEditorState) {
@@ -93,6 +107,13 @@ namespace end_editor::agent {
         json.at("note_serial").get_to(mapEditorState.noteSerial);
         json.at("selection_count").get_to(mapEditorState.selectionCount);
         json.at("clipboard_count").get_to(mapEditorState.clipboardCount);
+        json.at("polygons_shown").get_to(mapEditorState.polygonsShown);
+        mapEditorState.polygon.reset();
+        if (!json.at("polygon").is_null()) {
+            mapEditorState.polygon = json.at("polygon").get<std::int64_t>();
+        }
+        json.at("polygon_point").get_to(mapEditorState.polygonPoint);
+        json.at("draft_count").get_to(mapEditorState.draftCount);
     }
 
     void to_json(Json& json, const ModelState& modelState) {

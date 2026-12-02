@@ -278,6 +278,10 @@ namespace end_editor {
         for (const auto& link: this->waypointLinks) {
             this->nextWaypointId = std::max({this->nextWaypointId, link[0] + 1, link[1] + 1});
         }
+        this->polygonsAsRead = this->file.polygons;
+        for (const auto& polygon: this->polygonsAsRead) {
+            this->nextPolygonId = std::max(this->nextPolygonId, polygon.id + 1);
+        }
     }
 
     const MapDocument::Object* MapDocument::find(std::int64_t id) const {
@@ -384,7 +388,11 @@ namespace end_editor {
         if (edit.layer && edit.layer->before == edit.layer->after) {
             edit.layer.reset();
         }
-        if (edit.changes.empty() && !edit.links && !edit.layer) {
+        if (edit.polygons) {
+            edit.polygonsAfter = this->file.polygons;
+            edit.polygons = edit.polygonsAfter != edit.polygonsBefore;
+        }
+        if (edit.changes.empty() && !edit.links && !edit.layer && !edit.polygons) {
             return;
         }
         this->changed.clear();
@@ -392,6 +400,8 @@ namespace end_editor {
             this->changed.push_back(this->entries[change.index].id);
         }
         this->changedLinks = edit.links;
+        this->changedPolygons = edit.polygons;
+        this->changedPolygon = edit.polygons && this->findPolygon(edit.polygon) ? edit.polygon : 0;
         ++this->editRevision;
         this->record(std::move(edit));
     }
@@ -418,6 +428,105 @@ namespace end_editor {
                 this->nameId("WaypointsList");  // save() appends the chunk
             }
         }
+    }
+
+    void MapDocument::touchPolygons(std::int32_t id) {
+        if (!this->open.polygons) {
+            this->open.polygons = true;
+            this->open.polygonsBefore = this->file.polygons;
+            if (this->file.polygonsVersion == 0) {
+                this->nameId("PolygonTriggers");  // save() appends the chunk
+            }
+        }
+        this->open.polygon = id;
+    }
+
+    std::size_t MapDocument::polygonIndex(std::int32_t id) const {
+        const auto& polygons = this->file.polygons;
+        const auto found = std::find_if(polygons.begin(), polygons.end(), [id](const MapPolygon& polygon) {
+            return polygon.id == id;
+        });
+        return std::size_t(found - polygons.begin());
+    }
+
+    const MapPolygon* MapDocument::findPolygon(std::int32_t id) const {
+        const auto index = this->polygonIndex(id);
+        return index < this->file.polygons.size() ? &this->file.polygons.at(index) : nullptr;
+    }
+
+    std::int32_t MapDocument::addPolygon(MapPolygon polygon) {
+        Step step(*this);
+        polygon.id = this->nextPolygonId++;
+        this->touchPolygons(polygon.id);
+        this->file.polygons.push_back(std::move(polygon));
+        return this->file.polygons.back().id;
+    }
+
+    bool MapDocument::setPolygon(std::int32_t id, MapPolygon polygon) {
+        const auto index = this->polygonIndex(id);
+        if (index >= this->file.polygons.size()) {
+            return false;
+        }
+        polygon.id = id;
+        if (this->file.polygons.at(index) == polygon) {
+            return false;
+        }
+        Step step(*this);
+        this->touchPolygons(id);
+        this->file.polygons.at(index) = std::move(polygon);
+        return true;
+    }
+
+    bool MapDocument::removePolygon(std::int32_t id) {
+        const auto index = this->polygonIndex(id);
+        if (index >= this->file.polygons.size()) {
+            return false;
+        }
+        Step step(*this);
+        this->touchPolygons(id);
+        this->file.polygons.erase(this->file.polygons.begin() + std::ptrdiff_t(index));
+        return true;
+    }
+
+    bool MapDocument::polygonAdded(std::int32_t id) const {
+        return std::none_of(this->polygonsAsRead.begin(), this->polygonsAsRead.end(), [id](const MapPolygon& polygon) {
+            return polygon.id == id;
+        });
+    }
+
+    bool MapDocument::polygonChanged(const MapPolygon& polygon) const {
+        return std::none_of(this->polygonsAsRead.begin(), this->polygonsAsRead.end(), [&](const MapPolygon& read) {
+            return read == polygon;
+        });
+    }
+
+    std::string MapDocument::encodePolygons() const {
+        // PolygonTrigger::WritePolygonTriggersDataChunk, in the layout its reader gives the chunk's
+        // version: the layer name from version 4, the water flag from 2, the river from 3.
+        const auto version = this->file.polygonsVersion == 0 ? 4 : this->file.polygonsVersion;
+        std::string data;
+        putU32(data, std::uint32_t(this->file.polygons.size()));
+        for (const auto& polygon: this->file.polygons) {
+            putAscii(data, polygon.name);
+            if (version >= 4) {
+                putAscii(data, polygon.layer);
+            }
+            putU32(data, std::uint32_t(polygon.id));
+            if (version >= 2) {
+                data.push_back(char(polygon.water ? 1 : 0));
+            }
+            if (version >= 3) {
+                data.push_back(char(polygon.river ? 1 : 0));
+                putU32(data, std::uint32_t(polygon.riverStart));
+            }
+            putU32(data, std::uint32_t(polygon.points.size()));
+            for (const auto& point: polygon.points) {
+                for (const auto coordinate: point) {
+                    putU32(data, std::uint32_t(coordinate));
+                }
+            }
+        }
+        return data;
     }
 
     std::string MapDocument::encodeObject(const MapObject& object) {
@@ -717,7 +826,12 @@ namespace end_editor {
         if (edit.links) {
             this->waypointLinks = forward ? edit.linksAfter : edit.linksBefore;
         }
+        if (edit.polygons) {
+            this->file.polygons = forward ? edit.polygonsAfter : edit.polygonsBefore;
+        }
         this->changedLinks = edit.links;
+        this->changedPolygons = edit.polygons;
+        this->changedPolygon = edit.polygons && this->findPolygon(edit.polygon) ? edit.polygon : 0;
         ++this->editRevision;
     }
 
@@ -755,6 +869,7 @@ namespace end_editor {
         std::string out;
         out.reserve(data.size() + 4096);
         const bool linksChanged = this->waypointLinks != this->file.waypointLinks;
+        const bool polygonsChanged = this->file.polygons != this->polygonsAsRead;
         const auto has = [&](const char* name) {
             return std::any_of(this->file.chunks.begin(), this->file.chunks.end(), [&](const MapChunkSpan& chunk) {
                 return chunk.name == name;
@@ -768,7 +883,8 @@ namespace end_editor {
         std::vector<std::string> used;
         for (const auto& name: this->addedNames) {
             bool needed = (name == "ObjectsList" && anyShown && !has("ObjectsList")) ||
-                          (name == "WaypointsList" && linksChanged && !has("WaypointsList"));
+                          (name == "WaypointsList" && linksChanged && !has("WaypointsList")) ||
+                          (name == "PolygonTriggers" && polygonsChanged && !has("PolygonTriggers"));
             for (std::size_t i = this->file.objectChunks.size(); i < this->entries.size() && !needed; ++i) {
                 needed = !this->entries[i].removed && name == "Object";
             }
@@ -841,8 +957,17 @@ namespace end_editor {
                 putU32(out, std::uint32_t(link[1]));
             }
         };
+        const auto writePolygons = [&](std::uint32_t nameId, std::uint16_t version) {
+            const auto polygons = this->encodePolygons();
+            putU32(out, nameId);
+            putU16(out, version);
+            putU32(out, std::uint32_t(polygons.size()));
+            out += polygons;
+        };
         std::size_t at = this->file.tableEnd;
-        bool wroteObjects = false, wroteLinks = false;
+        bool wroteObjects = false;
+        bool wroteLinks = false;
+        bool wrotePolygons = false;
         for (const auto& chunk: this->file.chunks) {
             out.append(data, at, chunk.header - at);  // nothing, unless the file has gaps
             std::uint32_t nameId = 0;
@@ -857,6 +982,9 @@ namespace end_editor {
             } else if (chunk.name == "WaypointsList" && linksChanged && !wroteLinks) {
                 writeLinks(nameId, chunk.version);
                 wroteLinks = true;
+            } else if (chunk.name == "PolygonTriggers" && polygonsChanged && !wrotePolygons) {
+                writePolygons(nameId, this->file.polygonsVersion);
+                wrotePolygons = true;
             } else {
                 out.append(data, chunk.header, chunk.end - chunk.header);
             }
@@ -870,6 +998,9 @@ namespace end_editor {
         }
         if (linksChanged && !has("WaypointsList")) {
             writeLinks(idOf("WaypointsList"), 1);  // K_WAYPOINTS_VERSION_1, last like WorldBuilder writes it
+        }
+        if (polygonsChanged && !has("PolygonTriggers")) {
+            writePolygons(idOf("PolygonTriggers"), 4);  // K_TRIGGERS_VERSION_4, Zero Hour's
         }
         return out;
     }

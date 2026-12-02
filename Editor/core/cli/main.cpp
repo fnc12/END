@@ -13,8 +13,9 @@
 //                  and compares the file with the unpacked original, byte for byte.
 // --edit-maps <folder> opens every listed map, moves, turns, deletes and places objects (with an
 //                  undo and a redo), raises one and edits its properties, copies and pastes it,
-//                  places a linked pair of waypoints and a road, saves, opens the saved file and
-//                  checks what it holds (and that the preview .tga is next to it).
+//                  places a linked pair of waypoints and a road, draws a polygon trigger (moves a
+//                  point of it, renames it), saves, opens the saved file and checks what it holds
+//                  (and that the preview .tga is next to it).
 // --play-maps <user Maps folder> saves every listed map twice into the folder, the way the game
 //                  finds user maps (<folder>/<name>/<name>.map): untouched (EdU<n>) and edited (EdE<n>:
 //                  an object moved and one turned, three vehicles placed in the middle, a path of three
@@ -47,6 +48,7 @@
 #include "storage.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <chrono>
 #include <thread>
@@ -804,6 +806,7 @@ int main(int argc, char** argv) {
             const auto team = firstTeam();
             const auto road = firstRoad();
             const auto& template_ = *placed;
+            const int polygonsBefore = db->count<MapPolygonRow>();
             // A multiplayer map: one more object, owned by whoever starts at start position 1.
             const auto slotTeam = front(db->select(&MapPlayerRow::team, where(c(&MapPlayerRow::start) == 1), limit(1)));
             slotMaps += slotTeam.has_value();
@@ -868,8 +871,27 @@ int main(int argc, char** argv) {
                                  "map.click_right\t" + at(cx - 60) + "\t" + at(cy) + "\t",
                                  "map.click_right\t" + at(cx - 60) + "\t" + at(cy + 40) + "\t"});
             }
+            // A polygon trigger: drawn as a square around the middle, a point moved, renamed.
+            commands.insert(commands.end(),
+                            {"polygon.create\tEditCheckArea\t" + at(cx - 40) + "," + at(cy - 40) + ";" + at(cx + 40) +
+                                 "," + at(cy - 40) + ";" + at(cx + 40) + "," + at(cy + 40) + ";" + at(cx - 40) + "," +
+                                 at(cy + 40),
+                             "polygon.move_point\t-1\t0\t0\t0"});
             commands.push_back("map.save\t" + out);
             for (const auto& command: commands) {
+                if (command.rfind("polygon.move_point", 0) == 0) {
+                    // The new one's id, then its first point 5 units east, and a new name.
+                    while (end_editor_pending_work() > 0) {
+                        end_editor_update();
+                    }
+                    const auto created = front(db->select(&MapPolygonRow::triggerId,
+                                                          where(c(&MapPolygonRow::name) == "EditCheckArea"),
+                                                          limit(1)));
+                    const auto id = std::to_string(created.value_or(-1));
+                    end_editor_send(("polygon.move_point\t" + id + "\t0\t" + at(cx - 35) + "\t" + at(cy - 40)).c_str());
+                    end_editor_send(("polygon.rename\t" + id + "\tEditCheckArea2").c_str());
+                    continue;
+                }
                 end_editor_send(command.c_str());
             }
             wait();
@@ -889,7 +911,20 @@ int main(int argc, char** argv) {
                                   near(cx, cy + 60),
                                   waypointLinks() - waypointsBefore,
                                   roadLinks() - roadsBefore};
-            const bool step5 = raised == 2 && checks[1] == 2 && checks[2] == 1 && checks[3] == 1 &&
+            // The polygon trigger, read back: one more, with its 4 points and the moved one.
+            const int polygonsAfter = db->count<MapPolygonRow>();
+            const auto drawn = front(
+                db->select(&MapPolygonRow::triggerId, where(c(&MapPolygonRow::name) == "EditCheckArea2"), limit(1)));
+            const auto firstX = drawn ? front(db->select(&MapPolygonPointRow::x,
+                                                         where(c(&MapPolygonPointRow::triggerId) == *drawn and
+                                                               c(&MapPolygonPointRow::position) == 0),
+                                                         limit(1)))
+                                      : std::nullopt;
+            const bool polygonOk =
+                polygonsAfter == polygonsBefore + 1 && drawn &&
+                db->count<MapPolygonPointRow>(where(c(&MapPolygonPointRow::triggerId) == *drawn)) == 4 &&
+                firstX == int(std::floor(cx - 35 + 0.5));
+            const bool step5 = polygonOk && raised == 2 && checks[1] == 2 && checks[2] == 1 && checks[3] == 1 &&
                                checks[4] == (road ? 1 : 0) &&
                                std::filesystem::file_size(preview, sizeError) == 18 + 128 * 128 * 4 + 26;
             // Saved with originalOwner "teamStart1", and read back as that start position's object.
@@ -910,7 +945,8 @@ int main(int argc, char** argv) {
             good += ok;
             if (!ok) {
                 std::printf("   %s: %d objects before, %d after, step 5: %d raised, %d health, %d pasted, %+d links, "
-                            "%+d roads; %d after the first edits, expected %d; middle %d, cx+50 %d, cx+100 %d (%s)\n",
+                            "%+d roads; %d after the first edits, expected %d; middle %d, cx+50 %d, cx+100 %d; "
+                            "polygon triggers %d -> %d (%s)\n",
                             path.c_str(),
                             before,
                             after,
@@ -924,6 +960,8 @@ int main(int argc, char** argv) {
                             near(cx, cy),
                             near(cx + 50, cy),
                             near(cx + 100, cy),
+                            polygonsBefore,
+                            polygonsAfter,
                             saveMessage.c_str());
             }
         }

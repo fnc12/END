@@ -62,6 +62,9 @@ namespace end_editor::agent {
         if (waitAnswer.object) {
             json["object"] = *waitAnswer.object;
         }
+        if (waitAnswer.polygonTrigger) {
+            json["polygon_trigger"] = *waitAnswer.polygonTrigger;
+        }
         json["state"] = waitAnswer.editorState;
     }
 
@@ -71,6 +74,7 @@ namespace end_editor::agent {
         waitAnswer.error.reset();
         waitAnswer.note.reset();
         waitAnswer.object.reset();
+        waitAnswer.polygonTrigger.reset();
         if (json.contains("error")) {
             waitAnswer.error = json.at("error").get<std::string>();
         }
@@ -79,6 +83,9 @@ namespace end_editor::agent {
         }
         if (json.contains("object")) {
             waitAnswer.object = json.at("object").get<std::int64_t>();
+        }
+        if (json.contains("polygon_trigger")) {
+            waitAnswer.polygonTrigger = json.at("polygon_trigger").get<std::int64_t>();
         }
         json.at("state").get_to(waitAnswer.editorState);
     }

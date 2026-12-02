@@ -321,3 +321,58 @@ TEST_CASE("Commands: a malformed command is refused at the C ABI and nothing is 
     }
     end_editor_shutdown();
 }
+
+namespace {
+    template<class T>
+    T polygonEdit(std::string_view text) {
+        auto parsed = edit<PolygonTriggerEdit>(text);
+        INFO(std::string(text));
+        REQUIRE(std::holds_alternative<T>(parsed));
+        return std::get<T>(std::move(parsed));
+    }
+}
+
+TEST_CASE("Commands: polygon triggers") {
+    const auto create = polygonEdit<CreatePolygonTrigger>("polygon.create\tStrait\t100,200;300.5,200;300,-400;");
+    CHECK(create.name == "Strait");
+    CHECK(create.polygonPoints == std::vector<PolygonPoint>{{100, 200}, {300.5f, 200}, {300, -400}});
+    CHECK(polygonEdit<CreatePolygonTrigger>("polygon.create\t\t1,2").name.empty());
+    CHECK(polygonEdit<SetPolygonTriggerPoints>("polygon.points\t7\t1,2;3,4;5,6").polygonPoints.size() == 3);
+    const auto movePoint = polygonEdit<MovePolygonTriggerPoint>("polygon.move_point\t7\t2\t10\t-20");
+    CHECK(movePoint.id == 7);
+    CHECK(movePoint.index == 2);
+    CHECK(movePoint.polygonPoint == PolygonPoint{10, -20});
+    CHECK(polygonEdit<InsertPolygonTriggerPoint>("polygon.insert_point\t7\t3\t1\t1").index == 3);
+    CHECK(polygonEdit<DeletePolygonTriggerPoint>("polygon.delete_point\t7\t0").index == 0);
+    CHECK(polygonEdit<MovePolygonTrigger>("polygon.move\t7\t5\t-5").offset == PolygonPoint{5, -5});
+    CHECK(polygonEdit<RenamePolygonTrigger>("polygon.rename\t7\tKharg Island").name == "Kharg Island");
+    CHECK(polygonEdit<DeletePolygonTrigger>("polygon.delete\t7").id == 7);
+    CHECK_FALSE(polygonEdit<SelectPolygonTrigger>("polygon.select").id.has_value());
+    const auto select = polygonEdit<SelectPolygonTrigger>("polygon.select\t7\t1");
+    CHECK(select.id == 7);
+    CHECK(select.point == 1);
+    CHECK(polygonEdit<ShowPolygonTriggers>("polygon.show\t0").shown == false);
+    polygonEdit<ClosePolygonTrigger>("polygon.close");
+    polygonEdit<UsePolygonTriggerTool>("placement.polygon");
+    // The pick radius of map.press and map.click_right (the client's pixels in world units).
+    CHECK(edit<Press>("map.press\t1\t2\t\t\t4.5").pickRadius == 4.5f);
+    CHECK(edit<Press>("map.press\t1\t2\t\t").pickRadius == defaultPickRadius);
+    CHECK(edit<RightClick>("map.click_right\t1\t2\t\t3").pickRadius == 3);
+
+    CHECK(code("polygon.create\tStrait") == "error:missing_argument");
+    CHECK(code("polygon.create\tStrait\t1,2;3") == "error:bad_argument");
+    CHECK(code("polygon.create\tStrait\t1,x") == "error:bad_argument");
+    CHECK(code("polygon.delete") == "error:missing_argument");
+    CHECK(code("polygon.delete\tseven") == "error:bad_argument");
+    CHECK(code("polygon.move_point\t7\t-1\t1\t1") == "error:bad_argument");
+    CHECK(code("polygon.move_point\t7\t1\t1") == "error:bad_argument");
+    CHECK(code("polygon.rename\t7") == "error:missing_argument");
+    CHECK(code("polygon.show\t") == "error:bad_argument");
+    CHECK(code("polygon.select\t7\tx") == "error:bad_argument");
+    CHECK(code("polygon.nothing\t7") == "error:unknown_command");
+    CHECK(code("map.press\t1\t2\t\t\t-1") == "error:bad_argument");
+    // polygon.show and the tool need no map, the others do.
+    CHECK_FALSE(needsMap(Edit{PolygonTriggerEdit{ShowPolygonTriggers{}}}));
+    CHECK_FALSE(needsMap(Edit{PolygonTriggerEdit{UsePolygonTriggerTool{}}}));
+    CHECK(needsMap(Edit{PolygonTriggerEdit{DeletePolygonTrigger{}}}));
+}
