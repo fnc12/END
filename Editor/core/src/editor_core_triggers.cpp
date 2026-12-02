@@ -117,7 +117,7 @@ namespace end_editor {
             }
             PredefinedVariableKey key;
             key.name = "DepositAmount";
-            key.reference = "DepositAmount[unit_type(" + quotedText(name) + ")]";
+            key.reference = "DepositAmount[object_type(" + quotedText(name) + ")]";
             key.label = name;
             key.defaultValue = *objectInfo->depositAmount;
             keys.push_back(std::move(key));
@@ -146,9 +146,9 @@ namespace end_editor {
             presets.push_back(
                 TriggerPreset{"player", "Player " + std::to_string(number), "player(" + std::to_string(number) + ")"});
         }
-        presets.push_back(TriggerPreset{"unit_type", "Every type with an oil income", "unit_type(\"\")"});
+        presets.push_back(TriggerPreset{"object_type", "Every type with an oil income", "object_type(\"\")"});
         for (const auto& key: this->predefinedVariableKeys()) {
-            presets.push_back(TriggerPreset{"unit_type", key.label, "unit_type(" + quotedText(key.label) + ")"});
+            presets.push_back(TriggerPreset{"object_type", key.label, "object_type(" + quotedText(key.label) + ")"});
         }
         if (this->document) {
             std::set<std::string> areas;

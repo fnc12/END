@@ -1028,10 +1028,12 @@ The trigger language's death events follow the engine: `object.did_die()` (was `
 `Object::onDie`: the object is already dead and the kill counted, but still on the map),
 `object.will_destroy()` and `object.did_destroy()` (`GameLogic::destroyObject`, before anything and at
 its end, when the object is DESTROYED); no `will_die`. Conditions in the engine's terms:
-`object.is_kind_of(unit, kind_of("STRUCTURE"))`, `object.test_status(unit, object_status("SOLD"))`,
+`object.is_kind_of(event.object(), kind_of("STRUCTURE"))`, `object.test_status(event.object(), object_status("SOLD"))`,
 `event.death_type() == death_type("CRUSHED")` and `event.kill_scored()`; `kind_of`, `object_status` and
 `death_type` are typed values with the engine's own names (the checker refuses any other), and the argument
-dialog offers all of them as presets. Every engine term in the Triggers tab has a small "?": the lines that
+dialog offers all of them as presets. The language uses the engine's word for what dies, an `Object`: the
+value type `object`, `event.object()`, `object_type("X")` (a ThingTemplate), `object.is_structure`;
+never "unit" (the engine has no Unit class). Every engine term in the Triggers tab has a small "?": the lines that
 use one (`trigger.help.<path>`), the function lists (`newLine.help.<id>`, `argument.functionHelp.<id>`) and
 the argument dialog of a KindOf, ObjectStatus or DeathType (`argument.help`); hover shows the text as a
 tooltip, a click opens it (macOS a popover, Windows a pop-up; `<id>.text` is the shown text). The text is

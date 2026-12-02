@@ -386,7 +386,7 @@ TEST_CASE("Agent server: real requests over loopback, answered by updates only, 
     CHECK(response.has(R"("parameters":["integer"],"returns":"",)"));
     client.request("GET", "/triggers/functions?search=income+of");
     response = client.await(core);
-    CHECK(response.has(R"("parameters":["unit_type","integer"],)"));
+    CHECK(response.has(R"("parameters":["object_type","integer"],)"));
     client.request("GET", "/triggers/functions?search=map+init");
     response = client.await(core);
     CHECK(response.has(R"("parameters":[],)"));

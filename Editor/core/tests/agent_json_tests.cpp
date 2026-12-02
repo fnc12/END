@@ -229,7 +229,7 @@ TEST_CASE("Agent JSON: the END triggers and the function table") {
     triggerOverview.triggerSummaries = {TriggerSummary{"Oil income", "Oil", true, true, "", 1, 0, 2, 1, true, true}};
     triggerOverview.triggerVariables = {TriggerVariable{"Tension", "integer", "0", "", true}};
     triggerOverview.predefinedVariables = {
-        PredefinedVariable{"DepositAmount[unit_type(\"Oil\")]", "Oil", "1000", "", "", false}};
+        PredefinedVariable{"DepositAmount[object_type(\"Oil\")]", "Oil", "1000", "", "", false}};
     triggerOverview.triggerSetErrors = {TriggerSetError{"Oil income", "actions/1", 5, 20, "not an integer"}};
     // The last test play's runtime errors: one of a trigger, one of a start value (no trigger).
     triggerOverview.triggerRunErrors = {
@@ -240,7 +240,7 @@ TEST_CASE("Agent JSON: the END triggers and the function table") {
           R"("category":"Oil","enabled":true,"initially_on":true,"comment":"","events":1,"conditions":0,)"
           R"("actions":2,"errors":1,"purple":true,"failed":true}],"variables":[{"name":"Tension","type":"integer",)"
           R"("initial_value":"0","error":"","purple":true}],"predefined":[{"reference":)"
-          R"("DepositAmount[unit_type(\"Oil\")]","label":"Oil","default_value":"1000","initial_value":"",)"
+          R"("DepositAmount[object_type(\"Oil\")]","label":"Oil","default_value":"1000","initial_value":"",)"
           R"("error":"","purple":false}],"errors":[{"subject":"Oil income","line_path":"actions/1","line":5,)"
           R"("column":20,"message":"not an integer"}],"run_errors":[{"trigger":"Oil income","subject":"Oil income",)"
           R"("line_path":"actions/0","line":4,"column":9,"length":22,"frame":300,"kind":"overflow",)"

@@ -9,7 +9,7 @@
 // The code of a trigger: its conditions (each a jump to the end when false: the list is AND-ed and
 // stops at the first false one), then its actions, then a halt. and/or jump past their right
 // operand (short-circuit), if/else jump around their blocks. Constant calls of engine functions
-// (area("X"), unit_type("X"), start_player(1)) become link requests; texts and labels text
+// (area("X"), object_type("X"), start_player(1)) become link requests; texts and labels text
 // constants; trigger("X") the trigger's index. The start values of the variables and of the
 // predefined variables are one more piece of code, run once when the process starts.
 

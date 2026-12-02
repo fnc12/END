@@ -15,13 +15,13 @@ variable integer TensionPoints = 0
 variable integer TensionLevel = 0
 
 trigger "Strait fighting" category "Oil" {
-  // A ship or a unit dies in the strait: tension rises.
+  // A ship or another object dies in the strait: tension rises.
   events {
     object.did_die()
   }
   conditions {
-    area.contains(area("Strait"), event.unit())
-    not unit.is_structure(event.unit())
+    area.contains(area("Strait"), event.object())
+    not object.is_structure(event.object())
   }
   actions {
     set TensionPoints = min(1000, TensionPoints + 10)
@@ -34,7 +34,7 @@ trigger "Oil income" category "Oil" {
   }
   actions {
     set TensionLevel = TensionPoints / 100
-    set DepositAmount[unit_type("TechOilDerrick")] = 100 + 20 * TensionLevel
+    set DepositAmount[object_type("TechOilDerrick")] = 100 + 20 * TensionLevel
     if TensionLevel >= 8 {
       message.all(label("MAP:HormuzCrisis"))
     } else {
@@ -45,7 +45,7 @@ trigger "Oil income" category "Oil" {
 )";
 
     // The Strait of Hormuz tension mechanic (END-TRIGGERS-DESIGN.md 13) with the playtest's
-    // starting numbers: TensionPoints 0..1000, +10 when a unit dies in the strait, +50 when a
+    // starting numbers: TensionPoints 0..1000, +10 when an object dies in the strait, +50 when a
     // structure dies in the strait or on Kharg, -5 every 10 s, every 5 s each derrick pays
     // 100 + 20 * TensionLevel, the income on screen, a message each time the level reaches 8.
     inline constexpr std::string_view hormuzTension = R"(etg 1
@@ -63,18 +63,18 @@ trigger "Show the income" category "Oil" {
     map.init()
   }
   actions {
-    oil.show_income(unit_type("TechOilDerrick"), label("MAP:HormuzOilIncome"))
+    oil.show_income(object_type("TechOilDerrick"), label("MAP:HormuzOilIncome"))
   }
 }
 
 trigger "Fighting in the strait" category "Tension" {
-  // A unit dies in the strait: tension rises.
+  // An object dies in the strait: tension rises.
   events {
     object.did_die()
   }
   conditions {
-    area.contains(area("Strait"), event.unit())
-    not unit.is_structure(event.unit())
+    area.contains(area("Strait"), event.object())
+    not object.is_structure(event.object())
   }
   actions {
     set TensionPoints = min(1000, TensionPoints + 10)
@@ -87,8 +87,8 @@ trigger "Structures lost" category "Tension" {
     object.did_die()
   }
   conditions {
-    unit.is_structure(event.unit())
-    area.contains(area("Strait"), event.unit()) or area.contains(area("Kharg"), event.unit())
+    object.is_structure(event.object())
+    area.contains(area("Strait"), event.object()) or area.contains(area("Kharg"), event.object())
   }
   actions {
     set TensionPoints = min(1000, TensionPoints + 50)
@@ -112,7 +112,7 @@ trigger "Oil price" category "Oil" {
   }
   actions {
     set TensionLevel = TensionPoints / 100
-    set DepositAmount[unit_type("TechOilDerrick")] = 100 + 20 * TensionLevel
+    set DepositAmount[object_type("TechOilDerrick")] = 100 + 20 * TensionLevel
     if TensionLevel < 8 {
       // Below the crisis level again: the next crossing is announced.
       trigger.enable(trigger("Crisis"), true)

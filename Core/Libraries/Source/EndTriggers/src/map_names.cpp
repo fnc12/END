@@ -6,7 +6,7 @@ namespace etg {
         return true;
     }
 
-    bool MapNames::hasUnitType(std::string_view) const {
+    bool MapNames::hasObjectType(std::string_view) const {
         return true;
     }
 

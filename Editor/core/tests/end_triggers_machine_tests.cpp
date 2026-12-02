@@ -50,7 +50,7 @@ namespace {
         std::function<void()> onMessage;
         std::map<std::int32_t, std::int32_t> depositAmounts{{7, 200}, {9, 20}};
         std::int32_t areaContains = 1;
-        std::vector<std::int32_t> containedUnits;
+        std::vector<std::int32_t> containedObjects;
         // The KindOf flags and the ObjectStatus flags each object has: (object ID, the engine's
         // enumerator).
         std::set<std::pair<std::int32_t, std::int32_t>> kindsOf;
@@ -113,7 +113,7 @@ namespace {
                 return this->statuses.contains({arguments[0], arguments[1]}) ? 1 : 0;
             }
             if (functionEntry.id == "area.contains") {
-                this->containedUnits.push_back(arguments[1]);
+                this->containedObjects.push_back(arguments[1]);
                 return this->areaContains;
             }
             return 0;
@@ -358,8 +358,8 @@ trigger "T" {
     object.did_die()
   }
   actions {
-    set R = Zero == 1 and area.contains(area("Strait"), event.unit())
-    set R = Zero == 0 or area.contains(area("Strait"), event.unit())
+    set R = Zero == 1 and area.contains(area("Strait"), event.object())
+    set R = Zero == 0 or area.contains(area("Strait"), event.object())
   }
 }
 )";
@@ -482,7 +482,7 @@ trigger "Dies" {
     object.did_die()
   }
   actions {
-    if area.contains(area("Strait"), event.unit()) {
+    if area.contains(area("Strait"), event.object()) {
       set Log = Log * 10 + 2
     }
   }
@@ -521,19 +521,19 @@ trigger "Disabled" disabled {
     CHECK(game.variable("Log") == 1);  // init; no periodic event at frame 0
     CHECK(game.process.mapInitialized);
 
-    // Each death runs its trigger at once, with that unit as event.unit().
+    // Each death runs its trigger at once, with that object as event.object().
     CHECK(game.objectDidDie(EventResponses{11, 0}).triggerFailures.empty());
     CHECK(game.variable("Log") == 12);
     CHECK(game.objectDidDie(EventResponses{12, 0}).triggerFailures.empty());
     CHECK(game.variable("Log") == 122);
-    CHECK(game.mockEngine.containedUnits == std::vector<std::int32_t>{11, 12});
+    CHECK(game.mockEngine.containedObjects == std::vector<std::int32_t>{11, 12});
 
     CHECK(game.pass(30).triggerFailures.empty());
     CHECK(game.variable("Log") == 1223);  // no second map.init; the periodic trigger turns Dies off
     CHECK_FALSE(game.process.triggerStates.at(1).on);
     CHECK(game.objectDidDie(EventResponses{13, 0}).triggerFailures.empty());
     CHECK(game.variable("Log") == 1223);  // Dies is off
-    CHECK(game.mockEngine.containedUnits == std::vector<std::int32_t>{11, 12});
+    CHECK(game.mockEngine.containedObjects == std::vector<std::int32_t>{11, 12});
 }
 
 TEST_CASE("EndTriggers VM: the object events and conditions in the engine's terms", "[end_triggers][vm]") {
@@ -552,7 +552,7 @@ trigger "Structures" {
     object.did_die()
   }
   conditions {
-    object.is_kind_of(event.unit(), kind_of("STRUCTURE"))
+    object.is_kind_of(event.object(), kind_of("STRUCTURE"))
   }
   actions {
     set Structures = Structures + 1
@@ -589,7 +589,7 @@ trigger "Will destroy" {
   }
   actions {
     set WillDestroy = WillDestroy * 10 + 1
-    if object.is_kind_of(event.unit(), kind_of("STRUCTURE")) {
+    if object.is_kind_of(event.object(), kind_of("STRUCTURE")) {
       set WillDestroy = WillDestroy + 1
     }
   }
@@ -601,7 +601,7 @@ trigger "Did destroy" {
   }
   actions {
     set DidDestroy = DidDestroy * 10 + 1
-    if object.test_status(event.unit(), object_status("DESTROYED")) {
+    if object.test_status(event.object(), object_status("DESTROYED")) {
       set DestroyedSeen = DestroyedSeen + 1
     }
   }
@@ -686,7 +686,7 @@ trigger "Dies" {
   }
   actions {
     set Log = Log * 10 + 2
-    set Seen = area.contains(area("Strait"), event.unit())
+    set Seen = area.contains(area("Strait"), event.object())
   }
 }
 )";
@@ -702,7 +702,7 @@ trigger "Dies" {
     };
     CHECK(game.pass(0).triggerFailures.empty());
     CHECK(game.variable("Log") == 123);  // Dies ran inside message.all, before the rest of Kills
-    CHECK(game.mockEngine.containedUnits == std::vector<std::int32_t>{21});  // its own event.unit()
+    CHECK(game.mockEngine.containedObjects == std::vector<std::int32_t>{21});  // its own event.object()
     CHECK(depths == std::vector<std::uint32_t>{1});
     CHECK(nestedFailures.empty());
     CHECK(game.virtualMachine.nestedRuns() == 0);
@@ -812,15 +812,15 @@ TEST_CASE("EndTriggers VM: predefined variables, links and argument ranges throu
 variable integer Level = 3
 variable integer Read = 0
 
-initial DepositAmount[unit_type("GLABlackMarket")] = 50
+initial DepositAmount[object_type("GLABlackMarket")] = 50
 
 trigger "Oil income" {
   events {
     map.init()
   }
   actions {
-    set DepositAmount[unit_type("TechOilDerrick")] = 100 + 20 * Level
-    set Read = DepositAmount[unit_type("TechOilDerrick")] + DepositAmount[unit_type("GLABlackMarket")]
+    set DepositAmount[object_type("TechOilDerrick")] = 100 + 20 * Level
+    set Read = DepositAmount[object_type("TechOilDerrick")] + DepositAmount[object_type("GLABlackMarket")]
     message.all("Oil is expensive")
     message.all(label("MAP:HormuzCrisis"))
   }
@@ -831,7 +831,7 @@ trigger "Too much" {
     map.init()
   }
   actions {
-    set DepositAmount[unit_type("TechOilDerrick")] = Level * 100000
+    set DepositAmount[object_type("TechOilDerrick")] = Level * 100000
   }
 }
 
@@ -840,7 +840,7 @@ trigger "No such type" {
     map.init()
   }
   actions {
-    set DepositAmount[unit_type("Bunker")] = 5
+    set DepositAmount[object_type("Bunker")] = 5
   }
 }
 
@@ -849,7 +849,7 @@ trigger "Income argument" {
     map.init()
   }
   actions {
-    oil.set_income(unit_type(""), Level - 4)
+    oil.set_income(object_type(""), Level - 4)
   }
 }
 )";
@@ -958,8 +958,10 @@ TEST_CASE("EndTriggers VM: the bytecode is deterministic and its hash is the sam
     CHECK(designProgram == compiled(designExample));
 
     // Fixed values: a change of the compiler, the instruction set or the byte layout changes them
-    // (and must bump virtualMachineVersion); a platform that computes another value would desync.
-    CHECK(programWriter.hash(designProgram) == "23c2df6c18ff65823e48981663cfe49d14eb05963d415fdb7b5e88f633323b89");
+    // (and must bump virtualMachineVersion); a platform that computes another value would desync. The
+    // program also holds its source texts, so a change of the fixture's text changes it too (02/12/2026:
+    // event.unit() and unit.is_structure became event.object() and object.is_structure).
+    CHECK(programWriter.hash(designProgram) == "eb3482c79efe866e840874f9b4c7e9981be983e5880d3c5c7802971c2ec2d389");
     const std::string arithmetic =
         oneTrigger("variable integer A = -2147483648\nvariable integer B = 7\n"
                    "variable integer R = 0\nvariable boolean S = false\n",

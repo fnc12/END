@@ -17,16 +17,16 @@ namespace etg {
         "whole and on the map: its position, owner, container and modules are as they were. Its die "
         "modules (the Die blocks of its INI: rubble, debris, slow death) run right after the triggers; "
         "the object leaves the world later, at object.will_destroy. "
-        "It fires for every object, not only units: buildings, and also debris - the pieces a dying "
+        "It fires for every object, not only infantry and vehicles: buildings, and also debris - the pieces a dying "
         "object throws are objects of their own (CreateDebris and CreateObject in an "
         "ObjectCreationList) and fire it when they die. To leave them out, add a KindOf condition: "
-        "object.is_kind_of(event.unit(), kind_of(\"STRUCTURE\")), or INFANTRY, VEHICLE. "
+        "object.is_kind_of(event.object(), kind_of(\"STRUCTURE\")), or INFANTRY, VEHICLE. "
         "Multiplayer note: the generic debris (CreateDebris) is skipped when the dynamic level of detail "
         "asks for it (DebrisSkipMask of DynamicGameLOD in GameLOD.ini, chosen by each computer's frame "
         "rate). The game's GameLOD.ini sets DebrisSkipMask to 0 at every level, so every computer makes "
         "the same debris; with another GameLOD.ini a trigger that counts debris would count differently "
         "on a slow computer. "
-        "Gives event.unit() (the dead object), event.killer(), event.death_type() and "
+        "Gives event.object() (the dead object), event.killer(), event.death_type() and "
         "event.kill_scored().";
 
     inline constexpr std::string_view objectWillDestroyHelp =
@@ -36,7 +36,7 @@ namespace etg {
         "(DeletionUpdate), one replaced by an upgrade (ReplaceObjectUpgrade), a script deleting it. "
         "The object is still complete and has not got ObjectStatus DESTROYED yet; its destroy modules "
         "have not run. Debris objects fire it too (filter them with a KindOf condition). "
-        "Gives event.unit().";
+        "Gives event.object().";
 
     inline constexpr std::string_view objectDidDestroyHelp =
         "An object has left the world: GameLogic::destroyObject, at its end. The object now has "
@@ -45,7 +45,7 @@ namespace etg {
         "may still read it - its id, type, position, owner - but nothing acts on it any more: the engine "
         "itself does nothing to a DESTROYED object (destroyObject ignores one), and neither do the "
         "trigger actions. Debris objects fire it too (filter them with a KindOf condition). "
-        "Gives event.unit().";
+        "Gives event.object().";
 
     inline constexpr std::string_view kindOfHelp =
         "KindOf: what kind of thing an object is, as flags - the KindOf field of its Object block in the "

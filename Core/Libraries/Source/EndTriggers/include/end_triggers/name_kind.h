@@ -8,7 +8,7 @@ namespace etg {
     enum class NameKind : std::uint8_t {
         none,
         area,
-        unitType,
+        objectType,
         label,
         trigger,
         kindOf,  // the engine's KindOf names (kind_of_names.h)

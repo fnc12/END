@@ -12,7 +12,8 @@ namespace end_editor {
             return std::nullopt;
         }
         const auto* call = std::get_if<etg::Call>(&variableReference.keys.front().node.node);
-        if (!call || call->functionId != this->functionTable.findFunction("unit_type") || call->arguments.size() != 1) {
+        if (!call || call->functionId != this->functionTable.findFunction("object_type") ||
+            call->arguments.size() != 1) {
             return std::nullopt;
         }
         const auto* textLiteral = std::get_if<etg::TextLiteral>(&call->arguments.front().node.node);

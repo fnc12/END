@@ -92,7 +92,7 @@ EndTriggerFunctions::EndTriggerFunctions()
 	this->linkImplementations.assign(functionEntries.size(), nullptr);
 	const std::array<std::pair<std::string_view, Implementation>, 10> namedImplementations{{
 		{"area.contains", &EndTriggerFunctions::areaContains},
-		{"unit.is_structure", &EndTriggerFunctions::unitIsStructure},
+		{"object.is_structure", &EndTriggerFunctions::objectIsStructure},
 		{"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
 		{"object.test_status", &EndTriggerFunctions::objectTestStatus},
 		{"start_player", &EndTriggerFunctions::startPlayer},
@@ -104,7 +104,7 @@ EndTriggerFunctions::EndTriggerFunctions()
 	}};
 	const std::array<std::pair<std::string_view, LinkImplementation>, 7> namedLinkImplementations{{
 		{"area", &EndTriggerFunctions::linkArea},
-		{"unit_type", &EndTriggerFunctions::linkUnitType},
+		{"object_type", &EndTriggerFunctions::linkObjectType},
 		{"start_player", &EndTriggerFunctions::linkStartPlayer},
 		{"player", &EndTriggerFunctions::linkPlayer},
 		{"kind_of", &EndTriggerFunctions::linkKindOf},
@@ -163,7 +163,7 @@ EndTriggerFunctions::EndTriggerFunctions()
 void EndTriggerFunctions::clear()
 {
 	this->linkedAreas.clear();
-	this->linkedUnitTypes.clear();
+	this->linkedObjectTypes.clear();
 }
 
 const std::string &EndTriggerFunctions::missingImplementations() const
@@ -197,7 +197,7 @@ std::optional<std::int32_t> EndTriggerFunctions::readPredefinedVariable(std::siz
 {
 	if (predefinedVariableIndex != this->depositAmountIndex || keys.size() != 1)
 		return std::nullopt;
-	const ThingTemplate *thingTemplate = this->unitTypeOf(keys[0]);
+	const ThingTemplate *thingTemplate = this->objectTypeOf(keys[0]);
 	if (thingTemplate == nullptr)
 		return std::nullopt;
 	return TheLiveDepositTable->amountOf(*thingTemplate);
@@ -207,7 +207,7 @@ bool EndTriggerFunctions::writePredefinedVariable(std::size_t predefinedVariable
 {
 	if (predefinedVariableIndex != this->depositAmountIndex || keys.size() != 1)
 		return false;
-	const ThingTemplate *thingTemplate = this->unitTypeOf(keys[0]);
+	const ThingTemplate *thingTemplate = this->objectTypeOf(keys[0]);
 	if (thingTemplate == nullptr)
 		return false;
 	return TheLiveDepositTable->setAmountOf(*thingTemplate, value);
@@ -224,7 +224,7 @@ const PolygonTrigger *EndTriggerFunctions::findArea(std::string_view name) const
 	return nullptr;
 }
 
-const ThingTemplate *EndTriggerFunctions::findUnitType(std::string_view name) const
+const ThingTemplate *EndTriggerFunctions::findObjectType(std::string_view name) const
 {
 	if (TheThingFactory == nullptr)
 		return nullptr;
@@ -263,16 +263,16 @@ std::int32_t EndTriggerFunctions::linkArea(const etg::LinkRequest &linkRequest)
 	return static_cast<std::int32_t>(this->linkedAreas.size());
 }
 
-std::int32_t EndTriggerFunctions::linkUnitType(const etg::LinkRequest &linkRequest)
+std::int32_t EndTriggerFunctions::linkObjectType(const etg::LinkRequest &linkRequest)
 {
 	const std::string &name = std::get<std::string>(linkRequest.linkArguments.at(0).value);
 	if (name.empty())
 		return 0;
-	const ThingTemplate *thingTemplate = this->findUnitType(name);
+	const ThingTemplate *thingTemplate = this->findObjectType(name);
 	if (thingTemplate == nullptr)
 		return -1;
-	this->linkedUnitTypes.push_back(*thingTemplate);
-	return static_cast<std::int32_t>(this->linkedUnitTypes.size());
+	this->linkedObjectTypes.push_back(*thingTemplate);
+	return static_cast<std::int32_t>(this->linkedObjectTypes.size());
 }
 
 std::int32_t EndTriggerFunctions::linkStartPlayer(const etg::LinkRequest &linkRequest)
@@ -302,9 +302,9 @@ std::int32_t EndTriggerFunctions::linkDeathType(const etg::LinkRequest &linkRequ
 	return indexInNames(TheDeathNames, std::get<std::string>(linkRequest.linkArguments.at(0).value));
 }
 
-const Object *EndTriggerFunctions::objectOf(std::int32_t unit) const
+const Object *EndTriggerFunctions::objectOf(std::int32_t objectID) const
 {
-	return TheGameLogic->findObjectByID(static_cast<ObjectID>(unit));
+	return TheGameLogic->findObjectByID(static_cast<ObjectID>(objectID));
 }
 
 std::int32_t EndTriggerFunctions::objectIsKindOf(const etg::Program &, std::span<const std::int32_t> arguments)
@@ -344,7 +344,7 @@ std::int32_t EndTriggerFunctions::areaContains(const etg::Program &, std::span<c
 	return 0;
 }
 
-std::int32_t EndTriggerFunctions::unitIsStructure(const etg::Program &, std::span<const std::int32_t> arguments)
+std::int32_t EndTriggerFunctions::objectIsStructure(const etg::Program &, std::span<const std::int32_t> arguments)
 {
 	const Object *object = this->objectOf(arguments[0]);
 	if (object != nullptr && object->isKindOf(KINDOF_STRUCTURE))
@@ -388,16 +388,16 @@ std::int32_t EndTriggerFunctions::playerOfSlot(std::int32_t slot) const
 	return -1;
 }
 
-const ThingTemplate *EndTriggerFunctions::unitTypeOf(std::int32_t unitType) const
+const ThingTemplate *EndTriggerFunctions::objectTypeOf(std::int32_t objectType) const
 {
-	if (unitType < 1 || static_cast<std::size_t>(unitType) > this->linkedUnitTypes.size())
+	if (objectType < 1 || static_cast<std::size_t>(objectType) > this->linkedObjectTypes.size())
 		return nullptr;
-	return &this->linkedUnitTypes.at(static_cast<std::size_t>(unitType - 1)).get();
+	return &this->linkedObjectTypes.at(static_cast<std::size_t>(objectType - 1)).get();
 }
 
-std::string EndTriggerFunctions::unitTypeName(std::int32_t unitType) const
+std::string EndTriggerFunctions::objectTypeName(std::int32_t objectType) const
 {
-	const ThingTemplate *thingTemplate = this->unitTypeOf(unitType);
+	const ThingTemplate *thingTemplate = this->objectTypeOf(objectType);
 	if (thingTemplate == nullptr)
 		return std::string();
 	return thingTemplate->getName().str();
@@ -405,15 +405,15 @@ std::string EndTriggerFunctions::unitTypeName(std::int32_t unitType) const
 
 std::int32_t EndTriggerFunctions::setOilIncome(const etg::Program &, std::span<const std::int32_t> arguments)
 {
-	// unit_type("") (0) is every type; a type the table does not have changes nothing, as the legacy
+	// object_type("") (0) is every type; a type the table does not have changes nothing, as the legacy
 	// OIL_DERRICK_SET_INCOME.
-	const std::int32_t unitType = arguments[0];
-	if (unitType == 0)
+	const std::int32_t objectType = arguments[0];
+	if (objectType == 0)
 	{
 		TheLiveDepositTable->setEveryAmount(arguments[1]);
 		return 0;
 	}
-	if (const ThingTemplate *thingTemplate = this->unitTypeOf(unitType))
+	if (const ThingTemplate *thingTemplate = this->objectTypeOf(objectType))
 		TheLiveDepositTable->setAmountOf(*thingTemplate, arguments[1]);
 	return 0;
 }
@@ -421,14 +421,14 @@ std::int32_t EndTriggerFunctions::setOilIncome(const etg::Program &, std::span<c
 std::int32_t EndTriggerFunctions::showOilIncome(const etg::Program &program, std::span<const std::int32_t> arguments)
 {
 	if (TheInGameUI != nullptr)
-		TheInGameUI->addIncomeDisplay(AsciiString(this->unitTypeName(arguments[0]).c_str()), this->text(program, arguments[1]));
+		TheInGameUI->addIncomeDisplay(AsciiString(this->objectTypeName(arguments[0]).c_str()), this->text(program, arguments[1]));
 	return 0;
 }
 
 std::int32_t EndTriggerFunctions::hideOilIncome(const etg::Program &, std::span<const std::int32_t> arguments)
 {
 	if (TheInGameUI != nullptr)
-		TheInGameUI->removeIncomeDisplay(AsciiString(this->unitTypeName(arguments[0]).c_str()));
+		TheInGameUI->removeIncomeDisplay(AsciiString(this->objectTypeName(arguments[0]).c_str()));
 	return 0;
 }
 

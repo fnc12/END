@@ -465,8 +465,8 @@ namespace etg {
                     this->report(ErrorKind::unknownName, argumentSourceSpan, "no area " + quote(name));
                 }
                 break;
-            case NameKind::unitType:  // "": every type, checked by the parameter it is passed to
-                if (!name.empty() && !this->mapNames.hasUnitType(name)) {
+            case NameKind::objectType:  // "": every type, checked by the parameter it is passed to
+                if (!name.empty() && !this->mapNames.hasObjectType(name)) {
                     this->report(ErrorKind::unknownName, argumentSourceSpan, "no object type " + quote(name));
                 }
                 break;
@@ -507,7 +507,7 @@ namespace etg {
             if (argumentIndex >= call.arguments.size()) {
                 break;
             }
-            if (parameter.nameKind != NameKind::unitType) {
+            if (parameter.nameKind != NameKind::objectType) {
                 continue;
             }
             const TextLiteral* textLiteral = std::get_if<TextLiteral>(&call.arguments.at(argumentIndex).node.node);

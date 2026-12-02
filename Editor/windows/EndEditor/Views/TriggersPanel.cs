@@ -658,7 +658,7 @@ public sealed class VariablesDialog : Window
         nameBox.TextChanged += (_, _) => name = nameBox.Text;
         var initialBox = new TextBox { Text = initial, Width = 110 }.Id("variables.initial");
         initialBox.TextChanged += (_, _) => initial = initialBox.Text;
-        var types = new[] { "integer", "boolean", "player", "unit", "unit_type", "area", "text", "trigger" }.Select(t => (t, t));
+        var types = new[] { "integer", "boolean", "player", "object", "object_type", "area", "text", "trigger" }.Select(t => (t, t));
         panel.Children.Add(Ui.Row(nameBox, Ui.Choice(types, type, t => type = t, "variables.type", 110), initialBox,
                                   Ui.Button("Add", () =>
                                   {

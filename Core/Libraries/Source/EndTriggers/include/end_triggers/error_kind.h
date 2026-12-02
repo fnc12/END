@@ -31,10 +31,10 @@ namespace etg {
         wrongKind,  // an action used as a value, a call as an event, ...
         notConstant,  // where a constant is needed (event arguments, initial values)
         outOfRange,  // a constant outside its parameter's or predefined variable's range
-        everyTypeNotAllowed,  // unit_type("") where a parameter does not take every type
+        everyTypeNotAllowed,  // object_type("") where a parameter does not take every type
         wrongKeys,  // keys of a predefined variable (count, types), or keys on a user variable
         readOnly,  // a write to a read-only predefined variable
-        missingEventResponse,  // event.unit() in a trigger with an event that does not give it
+        missingEventResponse,  // event.object() in a trigger with an event that does not give it
         notInGame,  // a function or predefined variable the map's game does not have
         notAVariableType,  // a variable of a type that variables cannot have (yet)
         overflow,  // a constant expression that overflows

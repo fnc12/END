@@ -175,15 +175,15 @@ End
         "triggers.add\tOil\tOil income",
         "triggers.line.add\tOil income\tevents/0\ttime.every(5)",
         "triggers.line.add\tOil income\tactions/0\tset TensionLevel = TensionPoints / 100",
-        "triggers.line.add\tOil income\tactions/1\tset DepositAmount[unit_type(\"TestDerrick\")] = 100",
+        "triggers.line.add\tOil income\tactions/1\tset DepositAmount[object_type(\"TestDerrick\")] = 100",
         "triggers.arg.set\tOil income\tactions/1/value\t100 + 20 * TensionLevel",
         "triggers.line.add\tOil income\tactions/2\tif TensionLevel >= 8",
-        "triggers.line.add\tOil income\tactions/2/then/0\toil.set_income(unit_type(\"\"), 500)",
+        "triggers.line.add\tOil income\tactions/2/then/0\toil.set_income(object_type(\"\"), 500)",
         "triggers.add\tOil\tStrait fighting",
         "triggers.line.add\tStrait fighting\tevents/0\tobject.did_die()",
-        "triggers.line.add\tStrait fighting\tconditions/0\tarea.contains(area(\"Water Area 1\"), event.unit())",
+        "triggers.line.add\tStrait fighting\tconditions/0\tarea.contains(area(\"Water Area 1\"), event.object())",
         "triggers.line.add\tStrait fighting\tactions/0\tset TensionPoints = min(1000, TensionPoints + 10)",
-        "triggers.comment\tStrait fighting\tA unit dies in the strait:\ntension rises.",
+        "triggers.comment\tStrait fighting\tAn object dies in the strait:\ntension rises.",
     };
 }
 
@@ -252,13 +252,13 @@ TEST_CASE("Triggers: a whole set built with the commands, one undo step each, th
                          "  }\n"
                          "  actions {\n"
                          "    set TensionLevel = TensionPoints / 100\n"
-                         "    set DepositAmount[unit_type(\"TestDerrick\")] = 100 + 20 * TensionLevel\n"
+                         "    set DepositAmount[object_type(\"TestDerrick\")] = 100 + 20 * TensionLevel\n"
                          "    if TensionLevel >= 8 {\n"
-                         "      oil.set_income(unit_type(\"\"), 500)\n"
+                         "      oil.set_income(object_type(\"\"), 500)\n"
                          "    }\n"
                          "  }\n"
                          "}\n");
-    CHECK(flow.trigger("Strait fighting").comment == "A unit dies in the strait:\ntension rises.");
+    CHECK(flow.trigger("Strait fighting").comment == "An object dies in the strait:\ntension rises.");
 
     // The lines: headers, lines with their paths, the if's blocks.
     std::vector<std::string> kinds;
@@ -283,15 +283,15 @@ TEST_CASE("Triggers: a whole set built with the commands, one undo step each, th
 
     // A nested argument: every part has its path, its type and its text.
     const auto deposit = flow.line("Oil income", "actions/1");
-    CHECK(deposit.phrase == "Set Deposit amount of Unit type \"TestDerrick\" to 100 + (20 × TensionLevel)");
+    CHECK(deposit.phrase == "Set Deposit amount of Object type \"TestDerrick\" to 100 + (20 × TensionLevel)");
     std::vector<std::string> parts;
     for (const auto& part: flow.parts(deposit.id)) {
         parts.push_back(part.text + "|" + part.path + "|" + part.valueType + "|" + part.textForm);
     }
     CHECK(parts == std::vector<std::string>{
                        "Set |||",
-                       "Deposit amount of |actions/1/variable|integer|DepositAmount[unit_type(\"TestDerrick\")]",
-                       "Unit type |actions/1/variable/key/0|unit_type|unit_type(\"TestDerrick\")",
+                       "Deposit amount of |actions/1/variable|integer|DepositAmount[object_type(\"TestDerrick\")]",
+                       "Object type |actions/1/variable/key/0|object_type|object_type(\"TestDerrick\")",
                        "\"TestDerrick\"|actions/1/variable/key/0/argument/0|text|\"TestDerrick\"",
                        " to |||",
                        "100|actions/1/value/left|integer|100",
@@ -305,7 +305,7 @@ TEST_CASE("Triggers: a whole set built with the commands, one undo step each, th
     // Set a nested argument deeper: the 20 becomes a call with its own arguments.
     flow.send("triggers.arg.set\tOil income\tactions/1/value/right/left\tmax(20, TensionPoints)");
     CHECK(flow.line("Oil income", "actions/1").text ==
-          "set DepositAmount[unit_type(\"TestDerrick\")] = 100 + max(20, TensionPoints) * TensionLevel");
+          "set DepositAmount[object_type(\"TestDerrick\")] = 100 + max(20, TensionPoints) * TensionLevel");
 
     // A drag: the first action into the if's then block (to = before the move), then back.
     flow.send("triggers.line.move\tOil income\tactions/0\tactions/2/then/1");
@@ -408,8 +408,8 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
     flow.send("triggers.add\t\tDeaths");
     flow.send("triggers.line.add\tDeaths\tevents/0\tobject.did_die()");
     flow.send("triggers.line.add\tDeaths\tevents/1\tobject.did_destroy()");
-    flow.send("triggers.line.add\tDeaths\tconditions/0\tobject.is_kind_of(event.unit(), kind_of(\"STRUCTURE\"))");
-    flow.send("triggers.line.add\tDeaths\tconditions/1\tarea.contains(area(\"Water Area 1\"), event.unit())");
+    flow.send("triggers.line.add\tDeaths\tconditions/0\tobject.is_kind_of(event.object(), kind_of(\"STRUCTURE\"))");
+    flow.send("triggers.line.add\tDeaths\tconditions/1\tarea.contains(area(\"Water Area 1\"), event.object())");
     flow.send("triggers.line.add\tDeaths\tactions/0\tmessage.all(\"gone\")");
     CHECK(flow.map().triggerErrors == 0);
 
@@ -475,7 +475,7 @@ TEST_CASE("Triggers: saved as an END map, undone, saved again byte for byte; ope
     for (const auto& step: buildSteps) {
         flow.send(step);
     }
-    flow.send("triggers.initial.set\tDepositAmount[unit_type(\"TestDerrick\")]\t300");
+    flow.send("triggers.initial.set\tDepositAmount[object_type(\"TestDerrick\")]\t300");
     // An EA map has no place for them.
     CHECK(flow.refused("map.save\t" + (flow.saved / "plain.map").string()) ==
           "not saved, this map has triggers; save it as an END map (.endmap)");
@@ -506,14 +506,14 @@ TEST_CASE("Triggers: saved as an END map, undone, saved again byte for byte; ope
     CHECK(content.triggers.at(0).category == "Oil");
     CHECK(content.triggers.at(0).text == flow.trigger("Oil income").text);
     REQUIRE(content.predefinedInitials.size() == 1);
-    CHECK(content.predefinedInitials.front().variable == "DepositAmount[unit_type(\"TestDerrick\")]");
+    CHECK(content.predefinedInitials.front().variable == "DepositAmount[object_type(\"TestDerrick\")]");
     CHECK(content.predefinedInitials.front().value == "300");
 
     // Opened again: the same set; saved again: the same file.
     const auto text = flow.trigger("Strait fighting").text;
     flow.open(first.string());
     CHECK(flow.trigger("Strait fighting").text == text);
-    CHECK(flow.predefined("DepositAmount[unit_type(\"TestDerrick\")]")->initialValue == "300");
+    CHECK(flow.predefined("DepositAmount[object_type(\"TestDerrick\")]")->initialValue == "300");
     CHECK_FALSE(flow.map().edited);
     const auto third = flow.saved / "third.endmap";
     flow.send("map.save\t" + third.string());
@@ -522,8 +522,8 @@ TEST_CASE("Triggers: saved as an END map, undone, saved again byte for byte; ope
 
 TEST_CASE("Triggers: purple predefined initial values, on and off") {
     TriggerFlow flow("end-editor-triggers-purple");
-    const std::string derrick = "DepositAmount[unit_type(\"TestDerrick\")]";
-    const std::string reskin = "DepositAmount[unit_type(\"TestDerrickReskin\")]";
+    const std::string derrick = "DepositAmount[object_type(\"TestDerrick\")]";
+    const std::string reskin = "DepositAmount[object_type(\"TestDerrickReskin\")]";
     // Every type with an oil income is listed with its INI value; none is purple.
     auto row = flow.predefined(derrick);
     REQUIRE(row);
@@ -532,7 +532,7 @@ TEST_CASE("Triggers: purple predefined initial values, on and off") {
     CHECK(row->initialValue.empty());
     CHECK_FALSE(row->purple);
     CHECK(flow.predefined(reskin)->defaultValue == "0");
-    CHECK_FALSE(flow.predefined("DepositAmount[unit_type(\"TestTank\")]"));
+    CHECK_FALSE(flow.predefined("DepositAmount[object_type(\"TestTank\")]"));
 
     const auto before = flow.map().undoCount;
     flow.send("triggers.initial.set\t" + derrick + "\t300");
@@ -553,13 +553,13 @@ TEST_CASE("Triggers: purple predefined initial values, on and off") {
     CHECK(flow.refused("triggers.initial.clear\t" + derrick) == derrick + " has no initial value on this map");
     CHECK(flow.refused("triggers.initial.set\tTension\t1") == "Not a predefined variable: Tension");
     // A key the game does not have is listed from the map, with an error.
-    flow.send("triggers.initial.set\tDepositAmount[unit_type(\"NoSuchType\")]\t5");
-    const auto unknown = flow.predefined("DepositAmount[unit_type(\"NoSuchType\")]");
+    flow.send("triggers.initial.set\tDepositAmount[object_type(\"NoSuchType\")]\t5");
+    const auto unknown = flow.predefined("DepositAmount[object_type(\"NoSuchType\")]");
     REQUIRE(unknown);
     CHECK(unknown->purple);
     CHECK_FALSE(unknown->error.empty());
     CHECK(flow.map().triggerErrors == 1);
-    flow.send("triggers.initial.clear\tDepositAmount[unit_type(\"NoSuchType\")]");
+    flow.send("triggers.initial.clear\tDepositAmount[object_type(\"NoSuchType\")]");
     CHECK(flow.map().triggerErrors == 0);
 }
 
@@ -614,7 +614,7 @@ TEST_CASE("Triggers: the last test play's runtime errors from its play.log, on t
     const auto failing = flow.line("Oil income", "actions/2/then/0");
     CHECK(rows.at(0).lineId == failing.id);
     CHECK(failing.runError == rows.at(0).message);
-    CHECK(failing.text == "oil.set_income(unit_type(\"\"), 500)");
+    CHECK(failing.text == "oil.set_income(object_type(\"\"), 500)");
     for (const auto& line: flow.lines("Oil income")) {
         if (line.id != failing.id) {
             CHECK(line.runError.empty());

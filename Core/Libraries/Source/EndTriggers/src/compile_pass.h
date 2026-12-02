@@ -102,7 +102,7 @@ namespace etg {
                          std::uint32_t targetRegister);
 
         // Whether a call of the function is resolved once at link time when its arguments are
-        // constants: an engine value that is constant (start_player, unit_type) or a lookup whose
+        // constants: an engine value that is constant (start_player, object_type) or a lookup whose
         // parameters are all constants (area).
         bool isLinked(const FunctionEntry& functionEntry) const;
 

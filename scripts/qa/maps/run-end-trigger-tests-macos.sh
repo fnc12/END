@@ -14,7 +14,7 @@
 #     writing DepositAmount[TechOilDerrick] = 100 + 20 * Level, an initial DepositAmount of the black
 #     market (30), a DepositAmount written once at map.init (Chem_GLABlackMarket 45), object.did_die
 #     counting non-structures, object.did_die counting the deaths inside the map's area
-#     InnerPerimeter1 (which holds Player_1_Start), the structure deaths there (unit.is_structure) and
+#     InnerPerimeter1 (which holds Player_1_Start), the structure deaths there (object.is_structure) and
 #     the deaths inside CombatZone, and a trigger that overflows every 10 s. The area checks only work
 #     because an object.did_die trigger runs inside Object::onDie, while the dead object is still
 #     whole. The object events in the engine's terms (END-TRIGGERS-DESIGN.md 9.10): a KindOf condition

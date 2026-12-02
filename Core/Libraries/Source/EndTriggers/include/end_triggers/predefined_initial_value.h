@@ -6,7 +6,7 @@
 namespace etg {
 
     // A predefined variable's start value at map load (END-TRIGGERS-DESIGN.md 8.5):
-    // initial DepositAmount[unit_type("TechOilDerrick")] = 150.
+    // initial DepositAmount[object_type("TechOilDerrick")] = 150.
     struct PredefinedInitialValue {
         Spanned<VariableReference> variableReference;
         Spanned<Expression> expression;

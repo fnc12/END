@@ -16,7 +16,7 @@ namespace etg {
         std::string_view defaultText{};  // the GUI's default argument, in the text form
         std::optional<Range> range{};  // a constant argument outside it is an error
         bool constantOnly = false;  // the argument must be a constant (known at load)
-        bool everyType = false;  // a unit type parameter that takes unit_type("") (every type)
+        bool everyType = false;  // an object type parameter that takes object_type("") (every type)
         NameKind nameKind = NameKind::none;
     };
 }

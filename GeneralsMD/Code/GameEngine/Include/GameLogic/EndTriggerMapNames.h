@@ -34,7 +34,7 @@ public:
 
 	bool hasArea(std::string_view name) const override;
 
-	bool hasUnitType(std::string_view name) const override;
+	bool hasObjectType(std::string_view name) const override;
 
 	bool hasLabel(std::string_view label) const override;
 

@@ -16,7 +16,7 @@ namespace etg {
         clamp,
         mapInitialization,
         periodic,
-        eventUnit,
+        eventObject,
         eventKiller,
         eventDeathType,
         eventKillScored,

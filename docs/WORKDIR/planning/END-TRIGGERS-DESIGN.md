@@ -174,7 +174,7 @@ full names. Condensed here (in the code every enumerator and member is on its ow
 
 ```cpp
 namespace etg {
-    enum class ValueType : std::uint8_t { integer, boolean, player, unit, unitType, area, text, trigger };
+    enum class ValueType : std::uint8_t { integer, boolean, player, object, objectType, area, text, trigger };
     enum class BinaryOperator : std::uint8_t {
         add, subtract, multiply,                          // trap on overflow
         wrappingAdd, wrappingSubtract, wrappingMultiply,  // &+ &- &*
@@ -314,7 +314,7 @@ where any error is handled like a format error (10.1):
   message the runtime would give (10.3);
 - a write to a read-only predefined variable, or a constant written to a predefined variable
   outside its range (8.3), is an error;
-- **event responses** (`event.unit()`, `event.killer()`, `event.player()`) are used only in a
+- **event responses** (`event.object()`, `event.killer()`, `event.player()`) are used only in a
   trigger whose every event provides them (WC3 lets "Triggering unit" be used anywhere and
   returns null);
 - a trigger used by `trigger.enable()` exists; variable initial values are constants
@@ -344,13 +344,13 @@ variable integer TensionPoints = 0
 variable integer TensionLevel = 0
 
 trigger "Strait fighting" category "Oil" {
-  // A ship or a unit dies in the strait: tension rises.
+  // A ship or another object dies in the strait: tension rises.
   events {
     object.did_die()
   }
   conditions {
-    area.contains(area("Strait"), event.unit())
-    not unit.is_structure(event.unit())
+    area.contains(area("Strait"), event.object())
+    not object.is_structure(event.object())
   }
   actions {
     set TensionPoints = min(1000, TensionPoints + 10)
@@ -363,7 +363,7 @@ trigger "Oil income" category "Oil" {
   }
   actions {
     set TensionLevel = TensionPoints / 100
-    set DepositAmount[unit_type("TechOilDerrick")] = 100 + 20 * TensionLevel
+    set DepositAmount[object_type("TechOilDerrick")] = 100 + 20 * TensionLevel
     if TensionLevel >= 8 {
       message.all(label("MAP:HormuzCrisis"))
     } else {
@@ -412,7 +412,7 @@ at a `;` that another statement follows on the same line (6.5).
 ### 6.3 The GUI form
 
 The GUI shows each line as its function's phrase with the arguments put in, WC3 style:
-`set DepositAmount[unit_type("TechOilDerrick")] = 100 + 20 * TensionLevel` reads "Set **Deposit
+`set DepositAmount[object_type("TechOilDerrick")] = 100 + 20 * TensionLevel` reads "Set **Deposit
 amount** of **Oil derrick** to **(100 + (20 x TensionLevel))**". The phrase form is for reading
 only and is not parsed back; the text form is.
 
@@ -1133,7 +1133,7 @@ So:
    read and dropped).
 3. The table is **saved in the save game** (xfer, as template name and amount pairs, never name
    keys) and in the logic CRC under the END marker (9.8).
-4. The predefined variable `DepositAmount[unitType]` is a reference to the table entry; the
+4. The predefined variable `DepositAmount[objectType]` is a reference to the table entry; the
    legacy actions `OIL_DERRICK_SET_INCOME` / `_PERCENT` write the same entries (8.4).
 
 Behaviour that changes from today's legacy actions (added on 28/11, no shipped map uses them,
@@ -1143,15 +1143,15 @@ amount (8.4).
 
 ### 8.3 Keys, range, syntax
 
-- `DepositAmount[unit_type("TechOilDerrick")]`: a predefined variable can have keys (here an
+- `DepositAmount[object_type("TechOilDerrick")]`: a predefined variable can have keys (here an
   object type). User variables have no keys in version 1 (user arrays come later with their own
   syntax, 6.2); the checker knows each predefined variable's key types.
 - Range: `DepositAmount` is `0..100000` (the limit the legacy action clamps to today,
   `ScriptActions.cpp:4135–4140`, chosen so that amount × percent / 100 fits an `Int`). Writing
   a value outside the range is a runtime error (10.3) from a trigger; a constant outside it is a
   compile error. The legacy actions keep clamping, as EA-style actions do.
-- `unit_type("")` ("every type with an AutoDepositUpdate") is not a key; the action
-  `oil.set_income(unit_type(""), amount)` writes every entry of the table.
+- `object_type("")` ("every type with an AutoDepositUpdate") is not a key; the action
+  `oil.set_income(object_type(""), amount)` writes every entry of the table.
 
 ### 8.4 The legacy oil income actions
 
@@ -1194,7 +1194,7 @@ step by step. Not in the first phases.
 
 A map can give a predefined variable a start value: the `initial` line of the text form, stored
 in `predefined_initials` (7.2), applied at link time after the table is built from INI.
-`initial DepositAmount[unit_type("TechOilDerrick")] = 150`. Only entries that differ from the
+`initial DepositAmount[object_type("TechOilDerrick")] = 150`. Only entries that differ from the
 INI value are stored (12.1).
 
 ## 9. Determinism
@@ -1234,13 +1234,13 @@ events, 9.10) are not part of the pass: their triggers run at the moment the eng
   modules' `onDelete` and takes the object out of its container and the partition manager), the
   radar, the partition cell maintenance and the team's death notice. There the object is whole:
   its position, owner, team, container and modules are as they were when it died, so
-  `area.contains(area("Strait"), event.unit())` and `unit.is_structure(event.unit())` see it. The
+  `area.contains(area("Strait"), event.object())` and `object.is_structure(event.object())` see it. The
   triggers that are on and listen to the event run at once, conditions and actions, in file order,
   inside whatever logic killed the object (a weapon in an object update, an EA script action). This
   is deterministic: `onDie` is only reached from game logic (`ActiveBody::attemptDamage` and
   `InactiveBody`, both under `GameLogic::update`), which every client runs in the same order on the
   same state; the trigger runs read and write logic state only. The first phase 4 build queued the
-  event and handled it in the next frame's pass instead: by then the unit could already be gone.
+  event and handled it in the next frame's pass instead: by then the object could already be gone.
 - **Nesting** (an action that raises an engine event; later, one that kills an object): the event's
   triggers run inside that action, before the rest of the run. At most `maximumNestedRuns` (8)
   runs are in progress at once (`RunNesting`, counted by the virtual machine: the start values,
@@ -1268,7 +1268,7 @@ events, 9.10) are not part of the pass: their triggers run at the moment the eng
 
 ### 9.3 Iteration and randomness
 
-- Functions that walk objects (counts in an area, later "for each unit") walk in object ID
+- Functions that walk objects (counts in an area, later "for each object") walk in object ID
   order (or `TheGameLogic`'s object list order, which is logic state); never a hash map's
   order or pointer order.
 - A random function uses the logic random generator only (`GameLogicRandomValue`), never the
@@ -1312,9 +1312,9 @@ struct Op { OpCode code; std::int32_t p1 = 0, p2 = 0, p3 = 0; };
 ```
 
 - Registers and variables are `std::int32_t` cells: the checker has proven the types, so
-  booleans are 0/1, a player a player index, a unit an `ObjectID`, a unit type / area / text an
-  index into the link table. No tagged values, no heap, nothing to collect or free. A unit
-  that died is an ID that no longer resolves; functions treat it as "no unit".
+  booleans are 0/1, a player a player index, an object its `ObjectID`, an object type / area / text an
+  index into the link table. No tagged values, no heap, nothing to collect or free. An object
+  that died is an ID that no longer resolves; functions treat it as "no object".
 - One `Program` per map: ops, constant pool (names, texts), per trigger the entry of its
   conditions and of its actions, per event kind the list of triggers listening to it, and per
   op the source position (trigger, line path, span) for error messages.
@@ -1366,16 +1366,16 @@ sketches above:
   expression compiled into register r uses r and above; a statement starts at 0).
 - **What the library computes itself** (`Builtin` grew): `min`, `max`, `clamp` (one implementation in
   `Arithmetic` for the checker and the VM), `map.init` and `time.every` (scheduled by the VM),
-  `event.unit()` / `event.killer()` (`LoadEventResponse`), `trigger("X")` (the trigger's index),
+  `event.object()` / `event.killer()` (`LoadEventResponse`), `trigger("X")` (the trigger's index),
   `label("X")` (a text constant marked as a label) and `trigger.enable` (the process). Everything else is
   `EngineFunctions` (`link`, `call`, `readPredefinedVariable`, `writePredefinedVariable`), which the engine
   implements and the tests mock.
 - **Linking**: a call is linked once per load (a `LinkRequest`, resolved by `Linker` into `Links`) when its
-  arguments are all constants and the function is `constant` (`start_player`, `player`, `unit_type`) or a
+  arguments are all constants and the function is `constant` (`start_player`, `player`, `object_type`) or a
   lookup whose parameters are all constant (`area`). A text value is the index of a `TextConstant` (plain
   or label). Engine values: an area is its 1-based index among the linked areas (0 none), an object type
   its 1-based index among the linked types (0 every type, -1 no such type), a player its player index (-1
-  none), a unit its object ID. Names are found by walking the polygon trigger and thing template lists,
+  none), an object its object ID. Names are found by walking the polygon trigger and thing template lists,
   never through `NAMEKEY`, so a map load makes no name key.
 - **Where the load runs it**: compile right after `TerrainLogic::loadMap` (not right after the INI layer:
   the checker needs the map's areas, which the chunks bring); link and start (the start values: the
@@ -1388,7 +1388,7 @@ sketches above:
 - **Engine events run when raised** (9.1, settled 02/12/2026 after the first build): `Object::onDie` calls
   `EndTriggers::raiseUnitDies` (now `raiseObjectDidDie`, 9.10) as its first statement, which calls `VirtualMachine::raiseEvent` and reports
   that event's failures. The first build queued the event in the process (with its responses, saved and in
-  the CRC) and handled it in the next frame's pass, where a dead unit was often gone already; the queue, its
+  the CRC) and handled it in the next frame's pass, where a dead object was often gone already; the queue, its
   part of the save block and of the logic CRC are removed. `virtualMachineVersion` is 2 (the rules changed,
   so the program's hash changed too), `CHUNK_EndTriggers` is version 2, and a version 1 save (only dev builds
   wrote it) is refused at its load with `[EndTriggers] ERROR the save game is from a build that queued engine
@@ -1433,11 +1433,11 @@ sketches above:
   the rows for its key, read and verify its file and, because the checker's names come from the game data
   and the map, check the set anyway; it would cost about what it saves. To be built only if a map ever
   shows a measurable load time here.
-- **Found and fixed**: with the queued event, `area.contains(area, event.unit())` of a unit already
-  removed by the next pass answered false, so "a unit dies inside the strait" could not work. Since the
-  events run when raised, the dying unit is still whole: the headless test counts a ranger, a barracks
+- **Found and fixed**: with the queued event, `area.contains(area, event.object())` of an object already
+  removed by the next pass answered false, so "an object dies inside the strait" could not work. Since the
+  events run when raised, the dying object is still whole: the headless test counts a ranger, a barracks
   and the 12 debris objects the barracks throws (they die about 1.5 s later) inside `InnerPerimeter1` of
-  Tournament Desert, the barracks alone through `unit.is_structure`, and nothing for `CombatZone`
+  Tournament Desert, the barracks alone through `object.is_structure`, and nothing for `CombatZone`
   (`run-end-trigger-tests-macos.sh`). Note for map authors: `unit.dies` (now `object.did_die`) fires for
   every object that dies, debris included, so a scoring trigger checks the object's KindOf too (9.10).
 - **Left open**: END triggers in the base game. (The editor reading the `TRIGGER_ERROR` lines from
@@ -1451,12 +1451,26 @@ class: what dies and what leaves the world is an `Object`, debris included. So:
 
 | Event | Raised in | The object then | Gives |
 |---|---|---|---|
-| `object.did_die()` (was `unit.dies`, the same function index 2) | `Object::onDie`, first statement | already counted dead (`ActiveBody::internalChangeHealth` / `InactiveBody` made it effectively dead) and, when it has a killer, the kill already scored (`Object::scoreTheKill` ran just before); still whole and on the map; its die modules run after the triggers | `event.unit()`, `event.killer()`, `event.death_type()`, `event.kill_scored()` |
-| `object.will_destroy()` | `GameLogic::destroyObject`, after its "already destroyed" return, before the destroy modules | complete, not DESTROYED | `event.unit()` |
-| `object.did_destroy()` | `GameLogic::destroyObject`, last statement | `OBJECT_STATUS_DESTROYED` set, destroy modules and `Object::onDestroy` ran (out of its container), deleted at the end of the frame (`processDestroyList`) | `event.unit()` |
+| `object.did_die()` (was `unit.dies`, the same function index 2) | `Object::onDie`, first statement | already counted dead (`ActiveBody::internalChangeHealth` / `InactiveBody` made it effectively dead) and, when it has a killer, the kill already scored (`Object::scoreTheKill` ran just before); still whole and on the map; its die modules run after the triggers | `event.object()`, `event.killer()`, `event.death_type()`, `event.kill_scored()` |
+| `object.will_destroy()` | `GameLogic::destroyObject`, after its "already destroyed" return, before the destroy modules | complete, not DESTROYED | `event.object()` |
+| `object.did_destroy()` | `GameLogic::destroyObject`, last statement | `OBJECT_STATUS_DESTROYED` set, destroy modules and `Object::onDestroy` ran (out of its container), deleted at the end of the frame (`processDestroyList`) | `event.object()` |
 
 - **No `will_die`.** There is no moment in the engine where an object is alive and certain to die
   (`onDie` is reached once the health is already 0, or from `kill()`); none is invented.
+- **Naming (owner, 02/12/2026).** An event is named will... or did... after the engine's state at the
+  moment it is raised (`will_destroy`: not destroyed yet; `did_die`: already dead), never "on...". Its
+  responses use the engine's words: what the event is about is an `Object` (the value type `object`,
+  `event.object()`; a type of object is `object_type("X")`, a ThingTemplate), never "unit", which the
+  engine does not have (Thing → Object / Drawable; infantry, vehicle, structure are KindOf flags). Until
+  02/12/2026 these were `unit`, `event.unit()`, `unit_type` and `unit.is_structure`; they were renamed
+  with no alias, as nothing was published. The rename changed no instruction, function index or VM rule,
+  so `virtualMachineVersion` (3) and the format version (1) stay; a program's bytes change only through
+  the source texts it holds.
+- **A possible future event, not implemented: "someone kills someone".** It would be raised where the
+  engine credits a kill, `Object::scoreTheKill(const Object* victim)` (called on the killer), and named
+  after that moment, for example `object.did_score_kill`; it would give `event.killer()` and
+  `event.victim()`, the engine's two words for the two sides, not `event.object()`. `object.did_die`
+  keeps `event.object()` (the dead object) and `event.killer()`.
 - **A destroyed object (`object.did_destroy`)**: `GameLogic::findObjectByID` still finds it until the
   end of the frame, with its id, type, position and owner as they were, so the trigger functions read
   it (`area.contains`, `object.is_kind_of`, `object.test_status`: DESTROYED is set). Nothing acts on
@@ -1465,8 +1479,8 @@ class: what dies and what leaves the world is an `Object`, debris included. So:
   exists yet): one that would change an object does nothing to a DESTROYED one. And if a
   `will_destroy` trigger's action ever destroys its object, `destroyObject` stops after the raise, as
   for any destroyed object.
-- **Conditions in the engine's terms**: `object.is_kind_of(unit, kind_of("STRUCTURE"))`
-  (`Object::isKindOf`), `object.test_status(unit, object_status("DESTROYED"))` (`Object::testStatus`),
+- **Conditions in the engine's terms**: `object.is_kind_of(event.object(), kind_of("STRUCTURE"))`
+  (`Object::isKindOf`), `object.test_status(event.object(), object_status("DESTROYED"))` (`Object::testStatus`),
   `event.death_type() == death_type("CRUSHED")` (the damage's `m_deathType`), `event.kill_scored()`.
   `kind_of`, `object_status` and `death_type` are value types of their own (the language is typed; a
   KindOf is not an integer or a text), made by a constant call with the engine's name, linked once per
@@ -1658,10 +1672,10 @@ One table, compiled into the shared library, is what the WC3 `TriggerData.txt` a
 | `phrase` | "Set the income of {0} to {1}" |
 | `hint` | one plain sentence |
 | `help` | the "?" of an engine term (12.6): what it is in the engine and where it comes from; empty for the rest |
-| `parameters` | types and defaults: `unitType = unit_type("")`, `integer = 0` |
+| `parameters` | types and defaults: `objectType = object_type("")`, `integer = 0` |
 | `returns` | a `ValueType` (calls, predefined variables) |
-| `keys`, `range`, `writable` | predefined variables: `DepositAmount`, key `unitType`, `0..100000`, read-write |
-| `provides` (events) | which event responses it gives (`event.unit`, `event.killer`) |
+| `keys`, `range`, `writable` | predefined variables: `DepositAmount`, key `objectType`, `0..100000`, read-write |
+| `provides` (events) | which event responses it gives (`event.object`, `event.killer`) |
 | `constant` | can be evaluated at link time (`start_player(N)` with constant N) |
 | `games` | the game data it exists for (11.2) |
 
@@ -1795,7 +1809,7 @@ show them. A separate editor item, not part of the trigger phases:
 - **The map file's trigger rows**: `trigger_categories` (name), `trigger_variables` (name, the type's
   text form name, the initial value's canonical text), `triggers` (name, category, flags and the
   trigger's whole canonical text; the columns must agree with the text, else the map is refused),
-  `predefined_initials` (`DepositAmount[unit_type("TechOilDerrick")]`, `150`), positions 0.. in the set's
+  `predefined_initials` (`DepositAmount[object_type("TechOilDerrick")]`, `150`), positions 0.. in the set's
   order. The editor's set has **no top-level comments** (there are no rows for them); comments live in
   the triggers (the trigger's comment, the lines of its blocks).
 - **One history**: `LayerFiles` gets the whole set's canonical text; each `triggers.*` edit is one step
@@ -1804,7 +1818,7 @@ show them. A separate editor item, not part of the trigger phases:
   always has the canonical text's positions: a checker error's line in a trigger's own text is its line
   in the set minus the trigger's first line.
 - **Commands as built** (12.2 with these choices): one argument with the variable and its keys for
-  `triggers.initial.set|clear` (`DepositAmount[unit_type("X")]`); `triggers.comment` and
+  `triggers.initial.set|clear` (`DepositAmount[object_type("X")]`); `triggers.comment` and
   `triggers.set_text` take the rest of the command, tabs included; `triggers.variable.set` renames the
   variable's uses, `triggers.rename` the `trigger("...")` arguments, a category rename its triggers; a
   category with triggers is not deleted. **Paths**: lines `events/0`, `conditions/1`, `actions/2/then/0`;
@@ -1849,10 +1863,10 @@ playtesting. The numbers below are starting values for the first playtest.
 quiet; oil income of every derrick follows it ("fighting makes oil expensive").
 
 1. Integer `TensionPoints` 0..1000, `TensionLevel = TensionPoints / 100` (0..10).
-2. A unit dies inside the area "Strait": +10; a structure dies inside "Strait" or "Kharg": +50.
+2. An object dies inside the area "Strait": +10; a structure dies inside "Strait" or "Kharg": +50.
 3. Every 10 s: −5 (not below 0).
 4. Every 5 s: every oil derrick pays `100 + 20 * TensionLevel` per payout:
-   `set DepositAmount[unit_type("TechOilDerrick")] = ...` (8.2); `AutoDepositUpdate` uses it at
+   `set DepositAmount[object_type("TechOilDerrick")] = ...` (8.2); `AutoDepositUpdate` uses it at
    its next payout (`update()`, `AutoDepositUpdate.cpp:148`). No per-player loop: one write sets
    the income of every derrick.
 5. Kharg Island: **(owner, 01/12)** the island exists, with **no special rules** for now (an
@@ -1883,25 +1897,25 @@ map INI data plus one more `set` line.
 |---|---|---|---|
 | Event | `map.init()` | once, frame 0 | first pass |
 | Event | `time.every(seconds)` | periodic | frame counter in the process |
-| Event | `object.did_die()` (was `unit.dies()`) | any object did die, debris too; provides `event.unit`, `event.killer` (the live objects), `event.death_type`, `event.kill_scored` | `Object::onDie` (`GeneralsMD/Code/GameEngine/Source/GameLogic/Object/Object.cpp`) raises it first, before its die modules: the triggers run then, while the object is still in the area (9.1, 9.10) |
+| Event | `object.did_die()` (was `unit.dies()`) | any object did die, debris too; provides `event.object`, `event.killer` (the live objects), `event.death_type`, `event.kill_scored` | `Object::onDie` (`GeneralsMD/Code/GameEngine/Source/GameLogic/Object/Object.cpp`) raises it first, before its die modules: the triggers run then, while the object is still in the area (9.1, 9.10) |
 | Condition | (expressions) | comparisons, `and`, `or`, `not` | VM |
-| Predefined variable | `DepositAmount[unitType]` | the live deposit amount, one per type for everyone (8.2–8.4) | the live deposit table read by `AutoDepositUpdate::getIncome` |
+| Predefined variable | `DepositAmount[objectType]` | the live deposit amount, one per type for everyone (8.2–8.4) | the live deposit table read by `AutoDepositUpdate::getIncome` |
 | Call | `area("Name")` → area | a polygon trigger by name, linked at load | `PolygonTrigger::pointInTrigger` (`PolygonTrigger.h:141`, integer coordinates) |
-| Call | `area.contains(area, unit)` → boolean | the unit's position is inside | same |
-| Call | `unit.is_structure(unit)` → boolean | KindOf STRUCTURE | `Object::isKindOf` |
-| Call | `object.is_kind_of(unit, kind_of("..."))` → boolean | any KindOf, the engine's names (9.10); a debris filter for item 2 | `Object::isKindOf` |
-| Call | `event.unit()`, `event.killer()` | event responses | the event being handled |
+| Call | `area.contains(area, object)` → boolean | the object's position is inside | same |
+| Call | `object.is_structure(object)` → boolean | KindOf STRUCTURE | `Object::isKindOf` |
+| Call | `object.is_kind_of(event.object(), kind_of("..."))` → boolean | any KindOf, the engine's names (9.10); a debris filter for item 2 | `Object::isKindOf` |
+| Call | `event.object()`, `event.killer()` | event responses | the event being handled |
 | Call | `start_player(N)`, `player(N)` → player | 1-based; constant when N is | link table (7.4) |
-| Call | `unit_type("Name")` → unit type | an object template; `""` = every type with an AutoDepositUpdate (only where the parameter allows it) | link table |
+| Call | `object_type("Name")` → object type | an object template; `""` = every type with an AutoDepositUpdate (only where the parameter allows it) | link table |
 | Call | `min(a, b)`, `max(a, b)`, `clamp(x, lo, hi)` | integers | VM |
 | Call | `label("MAP:...")` → text | a map string | link table |
 | Action | `set Var = expr` | user and predefined variables | VM |
 | Action | `if / else` | blocks of actions | VM jumps |
-| Action | `oil.set_income(unitType, amount)` | writes `DepositAmount` of the type (or every type), as `OIL_DERRICK_SET_INCOME` | the live deposit table |
-| Action | `oil.show_income(unitType, text)`, `oil.hide_income(unitType)` | as `OIL_DERRICK_INCOME_DISPLAY` / `_HIDE` | `ScriptActions.cpp:4162`, `:4174` |
+| Action | `oil.set_income(objectType, amount)` | writes `DepositAmount` of the type (or every type), as `OIL_DERRICK_SET_INCOME` | the live deposit table |
+| Action | `oil.show_income(objectType, text)`, `oil.hide_income(objectType)` | as `OIL_DERRICK_INCOME_DISPLAY` / `_HIDE` | `ScriptActions.cpp:4162`, `:4174` |
 | Action | `message.all(text)` | a message line for every player | `TheInGameUI` (display only) |
 | Action | `trigger.enable(trigger, on)` | turn a trigger on/off | process |
-| Types | integer, boolean, player, unit, unit type, area, text, trigger | variables only need **integer** for this map | |
+| Types | integer, boolean, player, object, object type, area, text, trigger | variables only need **integer** for this map | |
 
 The percent actions of the first draft (`oil.set_income_percent`,
 `oil.player_set_income_percent`) are not needed: a percent is arithmetic on `DepositAmount`,

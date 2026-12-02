@@ -2,7 +2,7 @@
 
 // One instruction of the compiled program (END-TRIGGERS-DESIGN.md 9.6): a register machine over a
 // flat array of instructions, like SQLite's VDBE. Registers and variables are int32 cells (the
-// checker has proven the types: booleans are 0/1, a unit an object ID, a text an index into the
+// checker has proven the types: booleans are 0/1, an object its object ID, a text an index into the
 // program's text constants, an area, an object type or a player a linked value); jumps name an
 // instruction index. Each kind of instruction is a struct of its own; the operation is one of them.
 

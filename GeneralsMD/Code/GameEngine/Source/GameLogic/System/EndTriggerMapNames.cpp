@@ -36,9 +36,9 @@ bool EndTriggerMapNames::hasArea(std::string_view name) const
 	return this->endTriggerFunctions.findArea(name) != nullptr;
 }
 
-bool EndTriggerMapNames::hasUnitType(std::string_view name) const
+bool EndTriggerMapNames::hasObjectType(std::string_view name) const
 {
-	return this->endTriggerFunctions.findUnitType(name) != nullptr;
+	return this->endTriggerFunctions.findObjectType(name) != nullptr;
 }
 
 bool EndTriggerMapNames::hasLabel(std::string_view label) const

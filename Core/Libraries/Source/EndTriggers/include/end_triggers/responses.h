@@ -7,7 +7,7 @@ namespace etg {
     // Event responses, as bits: what an event provides and what an event response call needs.
     enum class Responses : std::uint8_t {
         none = 0,
-        unit = 1,
+        object = 1,
         killer = 2,
         deathType = 4,
         killScored = 8,

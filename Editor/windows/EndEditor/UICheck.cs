@@ -1717,8 +1717,8 @@ public static class UICheck
             Check("Object is of a KindOf is picked", Invoke("newLine.function.object.is_kind_of"));
             Check("Add is clicked", Invoke("newLine.add"));
             Wait("the condition", () => Line("Deaths", "conditions/0") != null, 10);
-            Check("the condition is object.is_kind_of(event.unit(), kind_of(\"STRUCTURE\"))",
-                  Line("Deaths", "conditions/0")?.Text == "object.is_kind_of(event.unit(), kind_of(\"STRUCTURE\"))" &&
+            Check("the condition is object.is_kind_of(event.object(), kind_of(\"STRUCTURE\"))",
+                  Line("Deaths", "conditions/0")?.Text == "object.is_kind_of(event.object(), kind_of(\"STRUCTURE\"))" &&
                   Line("Deaths", "conditions/0")?.Help.StartsWith("object.is_kind_of: KindOf: ", StringComparison.Ordinal) == true);
             Check("the KindOf argument is clicked", Invoke("trigger.arg.conditions/0/condition/argument/1"));
             Check("the argument dialog has the \"?\" of KindOf", Find("argument.help") != null);
@@ -1734,7 +1734,7 @@ public static class UICheck
             Check("OK is clicked", Invoke("argument.ok"));
             Wait("INFANTRY", () => Line("Deaths", "conditions/0")?.Text.Contains("INFANTRY") == true, 10);
             Check("the condition is now KindOf INFANTRY",
-                  Line("Deaths", "conditions/0")?.Text == "object.is_kind_of(event.unit(), kind_of(\"INFANTRY\"))");
+                  Line("Deaths", "conditions/0")?.Text == "object.is_kind_of(event.object(), kind_of(\"INFANTRY\"))");
             Check("no errors", Ui(() => Editor.MapTriggers.ErrorTotal) == 0);
         }
 

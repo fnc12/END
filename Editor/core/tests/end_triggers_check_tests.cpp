@@ -55,7 +55,7 @@ namespace {
             return name == "Strait" || name == "Kharg";
         }
 
-        bool hasUnitType(std::string_view name) const override {
+        bool hasObjectType(std::string_view name) const override {
             return name == "TechOilDerrick";
         }
 
@@ -180,7 +180,7 @@ TEST_CASE("end triggers: the Hormuz tension set checks clean", "[end_triggers]")
     areaArguments.push_back(textLiteral("Strait"));
     std::vector<Expression> containsArguments;
     containsArguments.push_back(call(functionId("area"), std::move(areaArguments)));
-    containsArguments.push_back(call(functionId("event.unit")));
+    containsArguments.push_back(call(functionId("event.object")));
     trigger.conditions.emplace_back(
         Spanned<Condition>{{}, Condition{call(functionId("area.contains"), std::move(containsArguments))}});
     TriggerMap built;
@@ -229,14 +229,14 @@ TEST_CASE("end triggers: names", "[end_triggers]") {
     expectOne(action("trigger.enable(trigger(\"Other\"), true)"), ErrorKind::unknownName, actionLine, 28);
     expectClean(action("trigger.enable(trigger(\"T\"), true)"));
     // Names must be written as names: a text in quotes.
-    expectOne(action("oil.hide_income(unit_type(label(\"MAP:X\")))"), ErrorKind::notConstant, actionLine, 31);
+    expectOne(action("oil.hide_income(object_type(label(\"MAP:X\")))"), ErrorKind::notConstant, actionLine, 33);
 
     const CheckOptions hormuzCheckOptions{Game::zeroHour, &hormuzNames};
     expectOne(action("message.all(label(\"MAP:Nope\"))"), ErrorKind::unknownName, actionLine, 23, hormuzCheckOptions);
-    expectOne(action("oil.hide_income(unit_type(\"Tank\"))"),
+    expectOne(action("oil.hide_income(object_type(\"Tank\"))"),
               ErrorKind::unknownName,
               actionLine,
-              31,
+              33,
               hormuzCheckOptions);
 
     // Trees built in code can hold names the text form cannot carry.
@@ -264,7 +264,7 @@ TEST_CASE("end triggers: types", "[end_triggers]") {
     expectOne(action("if start_player(1) < player(2) {\n    }"), ErrorKind::typeMismatch, actionLine, 8);
     expectClean(action("if start_player(1) == player(2) {\n    }"));
     expectOne(action("message.all(5)"), ErrorKind::typeMismatch, actionLine, 17);
-    expectOne(action("oil.set_income(unit_type(\"A\"), \"100\")"), ErrorKind::typeMismatch, actionLine, 36);
+    expectOne(action("oil.set_income(object_type(\"A\"), \"100\")"), ErrorKind::typeMismatch, actionLine, 38);
     expectOne(action("set X = min(1)"), ErrorKind::wrongArgumentCount, actionLine, 13);
     expectOne(action("oil.hide_income()"), ErrorKind::wrongArgumentCount, actionLine, 5);
     // An error below is reported once, not again by every node above it.
@@ -272,7 +272,7 @@ TEST_CASE("end triggers: types", "[end_triggers]") {
 
     // Variables of format version 1: integer, boolean, player.
     expectClean("etg 1\nvariable integer A = -5\nvariable boolean B = not true\nvariable player P = start_player(1)\n");
-    expectOne("etg 1\nvariable unit U = event.unit()\n", ErrorKind::notAVariableType, 2, 1);
+    expectOne("etg 1\nvariable object U = event.object()\n", ErrorKind::notAVariableType, 2, 1);
     expectOne("etg 1\nvariable area R = area(\"A\")\n", ErrorKind::notAVariableType, 2, 1);
     expectOne("etg 1\nvariable boolean B = 1\n", ErrorKind::typeMismatch, 2, 22);
 }
@@ -283,7 +283,7 @@ TEST_CASE("end triggers: kinds of lines", "[end_triggers]") {
     expectOne(action("object.did_die()"), ErrorKind::wrongKind, actionLine, 5);
     expectOne(action("area(\"A\")"), ErrorKind::wrongKind, actionLine, 5);
     expectOne(action("set X = time.every(5)"), ErrorKind::wrongKind, actionLine, 13);
-    expectOne(action("if oil.hide_income(unit_type(\"\")) {\n    }"), ErrorKind::wrongKind, actionLine, 8);
+    expectOne(action("if oil.hide_income(object_type(\"\")) {\n    }"), ErrorKind::wrongKind, actionLine, 8);
 }
 
 TEST_CASE("end triggers: constants and ranges", "[end_triggers]") {
@@ -299,26 +299,26 @@ TEST_CASE("end triggers: constants and ranges", "[end_triggers]") {
     expectOne("etg 1\nvariable player P = player(9)\n", ErrorKind::outOfRange, 2, 28);
     // DepositAmount and the income action take 0..100000; a constant outside is an error, also
     // when it is folded.
-    expectOne(action("set DepositAmount[unit_type(\"TechOilDerrick\")] = 100001"),
+    expectOne(action("set DepositAmount[object_type(\"TechOilDerrick\")] = 100001"),
               ErrorKind::outOfRange,
               actionLine,
-              54);
-    expectOne(action("set DepositAmount[unit_type(\"A\")] = min(200000, 100001)"),
+              56);
+    expectOne(action("set DepositAmount[object_type(\"A\")] = min(200000, 100001)"),
               ErrorKind::outOfRange,
               actionLine,
-              41);
-    expectOne(action("oil.set_income(unit_type(\"\"), -1)"), ErrorKind::outOfRange, actionLine, 35);
-    expectClean(action("set DepositAmount[unit_type(\"A\")] = X * 1000"));
-    expectClean(action("oil.set_income(unit_type(\"\"), 100000)"));
+              43);
+    expectOne(action("oil.set_income(object_type(\"\"), -1)"), ErrorKind::outOfRange, actionLine, 37);
+    expectClean(action("set DepositAmount[object_type(\"A\")] = X * 1000"));
+    expectClean(action("oil.set_income(object_type(\"\"), 100000)"));
     // A predefined variable's initial value: a constant, in range, once per key.
     expectClean(
-        "etg 1\ninitial DepositAmount[unit_type(\"A\")] = 150\ninitial DepositAmount[unit_type(\"B\")] = 150\n");
-    expectOne("etg 1\ninitial DepositAmount[unit_type(\"A\")] = -1\n", ErrorKind::outOfRange, 2, 41);
-    expectOne("etg 1\nvariable integer V = 1\ninitial DepositAmount[unit_type(\"A\")] = V\n",
+        "etg 1\ninitial DepositAmount[object_type(\"A\")] = 150\ninitial DepositAmount[object_type(\"B\")] = 150\n");
+    expectOne("etg 1\ninitial DepositAmount[object_type(\"A\")] = -1\n", ErrorKind::outOfRange, 2, 43);
+    expectOne("etg 1\nvariable integer V = 1\ninitial DepositAmount[object_type(\"A\")] = V\n",
               ErrorKind::notConstant,
               3,
-              41);
-    expectOne("etg 1\ninitial DepositAmount[unit_type(\"A\")] = 1\ninitial DepositAmount[unit_type(\"A\")] = 2\n",
+              43);
+    expectOne("etg 1\ninitial DepositAmount[object_type(\"A\")] = 1\ninitial DepositAmount[object_type(\"A\")] = 2\n",
               ErrorKind::duplicateName,
               3,
               1);
@@ -327,36 +327,39 @@ TEST_CASE("end triggers: constants and ranges", "[end_triggers]") {
 
 TEST_CASE("end triggers: keys and every type", "[end_triggers]") {
     expectOne(action("set DepositAmount = 5"), ErrorKind::wrongKeys, actionLine, 5);
-    expectOne(action("set X = DepositAmount[unit_type(\"A\"), 1]"), ErrorKind::wrongKeys, actionLine, 13);
+    expectOne(action("set X = DepositAmount[object_type(\"A\"), 1]"), ErrorKind::wrongKeys, actionLine, 13);
     expectOne(action("set X = DepositAmount[1]"), ErrorKind::wrongKeys, actionLine, 27);
     expectOne(action("set X[1] = 5"), ErrorKind::wrongKeys, actionLine, 5);
     expectOne(action("set X = X[1]"), ErrorKind::wrongKeys, actionLine, 13);
-    // unit_type("") means every type only where a parameter says so; it is never a key.
-    expectOne(action("set DepositAmount[unit_type(\"\")] = 5"), ErrorKind::everyTypeNotAllowed, actionLine, 23);
-    expectOne("etg 1\ninitial DepositAmount[unit_type(\"\")] = 5\n", ErrorKind::everyTypeNotAllowed, 2, 23);
-    expectClean(action("oil.set_income(unit_type(\"\"), 5)"));
-    expectClean(action("oil.show_income(unit_type(\"\"), label(\"MAP:A\"))"));
-    expectOne(action("if unit_type(\"\") == unit_type(\"A\") {\n    }"), ErrorKind::everyTypeNotAllowed, actionLine, 8);
+    // object_type("") means every type only where a parameter says so; it is never a key.
+    expectOne(action("set DepositAmount[object_type(\"\")] = 5"), ErrorKind::everyTypeNotAllowed, actionLine, 23);
+    expectOne("etg 1\ninitial DepositAmount[object_type(\"\")] = 5\n", ErrorKind::everyTypeNotAllowed, 2, 23);
+    expectClean(action("oil.set_income(object_type(\"\"), 5)"));
+    expectClean(action("oil.show_income(object_type(\"\"), label(\"MAP:A\"))"));
+    expectOne(action("if object_type(\"\") == object_type(\"A\") {\n    }"),
+              ErrorKind::everyTypeNotAllowed,
+              actionLine,
+              8);
 }
 
 TEST_CASE("end triggers: event responses", "[end_triggers]") {
-    const std::string uses = "    if unit.is_structure(event.unit()) {\n    }\n";
+    const std::string uses = "    if object.is_structure(event.object()) {\n    }\n";
     expectClean(set("", "    object.did_die()\n", "", uses));
-    expectOne(set("", "    time.every(5)\n", "", uses), ErrorKind::missingEventResponse, 8, 26);
+    expectOne(set("", "    time.every(5)\n", "", uses), ErrorKind::missingEventResponse, 8, 28);
     // Every event must give it; a commented-out event is a comment, not an event.
-    expectOne(set("", "    object.did_die()\n    map.init()\n", "", uses), ErrorKind::missingEventResponse, 9, 26);
+    expectOne(set("", "    object.did_die()\n    map.init()\n", "", uses), ErrorKind::missingEventResponse, 9, 28);
     expectClean(set("", "    object.did_die()\n    // map.init()\n", "", uses));
     // No events: nothing gives it.
-    expectOne(set("", "    // object.did_die()\n", "", uses), ErrorKind::missingEventResponse, 8, 26);
-    expectOne(set("", "", "", uses), ErrorKind::missingEventResponse, 7, 26);
-    const std::vector<Error> two = errorsOf(set("", "    map.init()\n", "    event.killer() == event.unit()\n", ""));
+    expectOne(set("", "    // object.did_die()\n", "", uses), ErrorKind::missingEventResponse, 8, 28);
+    expectOne(set("", "", "", uses), ErrorKind::missingEventResponse, 7, 28);
+    const std::vector<Error> two = errorsOf(set("", "    map.init()\n", "    event.killer() == event.object()\n", ""));
     REQUIRE(two.size() == 2);
     CHECK(two.at(0).errorKind == ErrorKind::missingEventResponse);
     CHECK(two.at(0).sourceSpan.line == 8);
     CHECK(two.at(0).sourceSpan.column == 5);
     CHECK(two.at(1).sourceSpan.column == 23);
     // Not in a variable's initial value either (and not a constant).
-    expectKind("etg 1\nvariable boolean B = unit.is_structure(event.unit())\n", ErrorKind::missingEventResponse);
+    expectKind("etg 1\nvariable boolean B = object.is_structure(event.object())\n", ErrorKind::missingEventResponse);
 }
 
 TEST_CASE("end triggers: constant overflow and division by zero", "[end_triggers]") {
@@ -385,7 +388,7 @@ TEST_CASE("end triggers: constant overflow and division by zero", "[end_triggers
     expectClean(action("set X = X * 1000000"));
     expectClean(action("set X = X / -1"));
     // A folded wrap is the value the range check sees: 2147483647 &+ 2 is -2147483647.
-    expectOne(action("oil.set_income(unit_type(\"\"), 2147483647 &+ 2)"), ErrorKind::outOfRange, actionLine, 35);
+    expectOne(action("oil.set_income(object_type(\"\"), 2147483647 &+ 2)"), ErrorKind::outOfRange, actionLine, 37);
 }
 
 TEST_CASE("end triggers: read-only variables and games", "[end_triggers]") {
@@ -519,12 +522,12 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "object.did_die",
                                             "area",
                                             "area.contains",
-                                            "unit.is_structure",
-                                            "event.unit",
+                                            "object.is_structure",
+                                            "event.object",
                                             "event.killer",
                                             "start_player",
                                             "player",
-                                            "unit_type",
+                                            "object_type",
                                             "min",
                                             "max",
                                             "clamp",
@@ -548,27 +551,33 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
     REQUIRE(deposit->keyValueTypes.size() == 1);
-    CHECK(deposit->keyValueTypes.front() == ValueType::unitType);
+    CHECK(deposit->keyValueTypes.front() == ValueType::objectType);
     REQUIRE(deposit->range);
     CHECK(deposit->range->minimum == 0);
     CHECK(deposit->range->maximum == 100000);
     CHECK(deposit->writable);
     CHECK(functionTable.predefinedVariables().size() == 1);
     CHECK(functionTable.at(*functionTable.findFunction("object.did_die")).providedResponses ==
-          (Responses::unit | Responses::killer | Responses::deathType | Responses::killScored));
-    CHECK(functionTable.at(*functionTable.findFunction("object.will_destroy")).providedResponses == Responses::unit);
-    CHECK(functionTable.at(*functionTable.findFunction("object.did_destroy")).providedResponses == Responses::unit);
+          (Responses::object | Responses::killer | Responses::deathType | Responses::killScored));
+    CHECK(functionTable.at(*functionTable.findFunction("object.will_destroy")).providedResponses == Responses::object);
+    CHECK(functionTable.at(*functionTable.findFunction("object.did_destroy")).providedResponses == Responses::object);
     // unit.dies was renamed in place: its index, which compiled programs hold, is the same.
     CHECK(functionTable.findFunction("object.did_die") == FunctionId(2));
     CHECK_FALSE(functionTable.findFunction("unit.dies"));
+    // The engine has no units, only objects (Thing -> Object): no function or type keeps the old word.
+    for (const std::string_view oldName: {"event.unit", "unit.is_structure", "unit_type"}) {
+        CHECK_FALSE(functionTable.findFunction(oldName));
+    }
+    CHECK_FALSE(valueTypeFromName("unit"));
+    CHECK_FALSE(valueTypeFromName("unit_type"));
     CHECK(functionTable.at(*functionTable.findFunction("start_player")).constant);
-    CHECK_FALSE(functionTable.at(*functionTable.findFunction("event.unit")).constant);
+    CHECK_FALSE(functionTable.at(*functionTable.findFunction("event.object")).constant);
     CHECK_THROWS_AS(functionTable.at(FunctionId(functionTable.functions().size())), std::out_of_range);
     for (const std::string_view name: {"integer",
                                        "boolean",
                                        "player",
-                                       "unit",
-                                       "unit_type",
+                                       "object",
+                                       "object_type",
                                        "area",
                                        "text",
                                        "trigger",
@@ -585,40 +594,41 @@ TEST_CASE("end triggers: the object events and the engine's enumerations", "[end
     // The engine's names, typed: kind_of, object_status and death_type take only them.
     expectClean(set("",
                     "    object.did_die()\n",
-                    "    object.is_kind_of(event.unit(), kind_of(\"STRUCTURE\"))\n"
-                    "    not object.test_status(event.unit(), object_status(\"DESTROYED\"))\n"
+                    "    object.is_kind_of(event.object(), kind_of(\"STRUCTURE\"))\n"
+                    "    not object.test_status(event.object(), object_status(\"DESTROYED\"))\n"
                     "    event.death_type() == death_type(\"EXPLODED\")\n"
                     "    event.kill_scored()\n",
                     ""));
-    expectOne(set("", "    object.did_die()\n", "    object.is_kind_of(event.unit(), kind_of(\"BUILDING\"))\n", ""),
+    expectOne(set("", "    object.did_die()\n", "    object.is_kind_of(event.object(), kind_of(\"BUILDING\"))\n", ""),
               ErrorKind::unknownName,
               8,
-              45);
-    expectOne(set("", "    object.did_die()\n", "    object.test_status(event.unit(), object_status(\"DEAD\"))\n", ""),
-              ErrorKind::unknownName,
-              8,
-              52);
+              47);
+    expectOne(
+        set("", "    object.did_die()\n", "    object.test_status(event.object(), object_status(\"DEAD\"))\n", ""),
+        ErrorKind::unknownName,
+        8,
+        54);
     expectOne(set("", "    object.did_die()\n", "    event.death_type() == death_type(\"SHOT\")\n", ""),
               ErrorKind::unknownName,
               8,
               38);
     // The names are the engine's, written exactly: no lower case, no KINDOF_ prefix.
-    expectKind(set("", "    object.did_die()\n", "    object.is_kind_of(event.unit(), kind_of(\"structure\"))\n", ""),
+    expectKind(set("", "    object.did_die()\n", "    object.is_kind_of(event.object(), kind_of(\"structure\"))\n", ""),
                ErrorKind::unknownName);
     expectKind(
-        set("", "    object.did_die()\n", "    object.is_kind_of(event.unit(), kind_of(\"KINDOF_STRUCTURE\"))\n", ""),
+        set("", "    object.did_die()\n", "    object.is_kind_of(event.object(), kind_of(\"KINDOF_STRUCTURE\"))\n", ""),
         ErrorKind::unknownName);
     // A name, not a computed text; and the types do not mix.
-    expectKind(set("", "    object.did_die()\n", "    object.is_kind_of(event.unit(), kind_of(\"A\" + \"B\"))\n", ""),
+    expectKind(set("", "    object.did_die()\n", "    object.is_kind_of(event.object(), kind_of(\"A\" + \"B\"))\n", ""),
                ErrorKind::typeMismatch);
     expectOne(set("", "    object.did_die()\n", "    event.death_type() == kind_of(\"STRUCTURE\")\n", ""),
               ErrorKind::typeMismatch,
               8,
               5);
-    expectOne(set("", "    object.did_die()\n", "    object.is_kind_of(event.unit(), object_status(\"SOLD\"))\n", ""),
+    expectOne(set("", "    object.did_die()\n", "    object.is_kind_of(event.object(), object_status(\"SOLD\"))\n", ""),
               ErrorKind::typeMismatch,
               8,
-              37);
+              39);
     // Not a variable type of format version 1 (a later format may allow it).
     expectKind(set("variable kind_of Kind = kind_of(\"INFANTRY\")\n", "    object.will_destroy()\n", "", ""),
                ErrorKind::notAVariableType);
@@ -626,17 +636,17 @@ TEST_CASE("end triggers: the object events and the engine's enumerations", "[end
     // The death type and the kill are given by object.did_die only; the object by all three.
     for (const std::string_view event: {"object.will_destroy()", "object.did_destroy()"}) {
         const std::string events = "    " + std::string(event) + "\n";
-        expectClean(set("", events, "    object.test_status(event.unit(), object_status(\"DESTROYED\"))\n", ""));
+        expectClean(set("", events, "    object.test_status(event.object(), object_status(\"DESTROYED\"))\n", ""));
         expectOne(set("", events, "    event.death_type() == death_type(\"NORMAL\")\n", ""),
                   ErrorKind::missingEventResponse,
                   8,
                   5);
         expectOne(set("", events, "    event.kill_scored()\n", ""), ErrorKind::missingEventResponse, 8, 5);
-        expectOne(set("", events, "    event.killer() == event.unit()\n", ""), ErrorKind::missingEventResponse, 8, 5);
+        expectOne(set("", events, "    event.killer() == event.object()\n", ""), ErrorKind::missingEventResponse, 8, 5);
     }
     expectClean(set("",
                     "    object.did_die()\n    object.will_destroy()\n    object.did_destroy()\n",
-                    "    object.is_kind_of(event.unit(), kind_of(\"VEHICLE\"))\n",
+                    "    object.is_kind_of(event.object(), kind_of(\"VEHICLE\"))\n",
                     ""));
     expectOne(set("", "    object.did_die()\n    object.did_destroy()\n", "    event.kill_scored()\n", ""),
               ErrorKind::missingEventResponse,
@@ -644,7 +654,7 @@ TEST_CASE("end triggers: the object events and the engine's enumerations", "[end
               5);
     // The events are events, the conditions calls.
     expectOne(action("object.did_destroy()"), ErrorKind::wrongKind, actionLine, 5);
-    expectOne(set("", "    object.is_kind_of(event.unit(), kind_of(\"STRUCTURE\"))\n", "", ""),
+    expectOne(set("", "    object.is_kind_of(event.object(), kind_of(\"STRUCTURE\"))\n", "", ""),
               ErrorKind::wrongKind,
               5,
               5);
@@ -701,6 +711,6 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(valueTypeHelp(ValueType::kindOf) == help("kind_of"));
     CHECK(valueTypeHelp(ValueType::objectStatus) == help("object_status"));
     CHECK(valueTypeHelp(ValueType::deathType) == help("death_type"));
-    CHECK(valueTypeHelp(ValueType::unit).empty());
+    CHECK(valueTypeHelp(ValueType::object).empty());
     CHECK(valueTypeHelp(ValueType::integer).empty());
 }

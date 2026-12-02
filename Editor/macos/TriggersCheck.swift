@@ -425,8 +425,8 @@ enum TriggersCheck {
                 await press("newLine.add", "Add is pressed")
             }
             _ = await wait("the condition", timeout: 5) { line("Deaths", "conditions/0") != nil }
-            check("the condition is object.is_kind_of(event.unit(), kind_of(\"STRUCTURE\"))",
-                  line("Deaths", "conditions/0")?.text == "object.is_kind_of(event.unit(), kind_of(\"STRUCTURE\"))"
+            check("the condition is object.is_kind_of(event.object(), kind_of(\"STRUCTURE\"))",
+                  line("Deaths", "conditions/0")?.text == "object.is_kind_of(event.object(), kind_of(\"STRUCTURE\"))"
                   && line("Deaths", "conditions/0")?.help.hasPrefix("object.is_kind_of: KindOf: ") == true)
             _ = await wait("the KindOf argument", timeout: 5) { UICheck.exists("trigger.arg.conditions/0/condition/argument/1") }
             await press("trigger.arg.conditions/0/condition/argument/1", "the KindOf argument is clicked")
@@ -449,7 +449,7 @@ enum TriggersCheck {
             }
             _ = await wait("INFANTRY", timeout: 5) { line("Deaths", "conditions/0")?.text.contains("INFANTRY") == true }
             check("the condition is now KindOf INFANTRY",
-                  line("Deaths", "conditions/0")?.text == "object.is_kind_of(event.unit(), kind_of(\"INFANTRY\"))")
+                  line("Deaths", "conditions/0")?.text == "object.is_kind_of(event.object(), kind_of(\"INFANTRY\"))")
             check("no errors", editor.mapTriggers.errorTotal == 0)
 
             log("failed: \(failures)")

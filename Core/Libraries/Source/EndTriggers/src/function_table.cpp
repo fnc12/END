@@ -39,20 +39,20 @@ namespace etg {
 
         constexpr std::array<Parameter, 2> areaContainsParameters{
             Parameter{.name = "area", .valueType = ValueType::area, .defaultText = "area(\"\")"},
-            Parameter{.name = "unit", .valueType = ValueType::unit, .defaultText = "event.unit()"},
+            Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
         };
 
-        constexpr std::array<Parameter, 1> unitParameters{
-            Parameter{.name = "unit", .valueType = ValueType::unit, .defaultText = "event.unit()"},
+        constexpr std::array<Parameter, 1> objectParameters{
+            Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
         };
 
         constexpr std::array<Parameter, 2> kindOfParameters{
-            Parameter{.name = "unit", .valueType = ValueType::unit, .defaultText = "event.unit()"},
+            Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
             Parameter{.name = "kind", .valueType = ValueType::kindOf, .defaultText = "kind_of(\"STRUCTURE\")"},
         };
 
         constexpr std::array<Parameter, 2> testStatusParameters{
-            Parameter{.name = "unit", .valueType = ValueType::unit, .defaultText = "event.unit()"},
+            Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
             Parameter{.name = "status",
                       .valueType = ValueType::objectStatus,
                       .defaultText = "object_status(\"DESTROYED\")"},
@@ -86,12 +86,12 @@ namespace etg {
             Parameter{.name = "number", .valueType = ValueType::integer, .defaultText = "1", .range = playerNumbers},
         };
 
-        constexpr std::array<Parameter, 1> unitTypeParameters{
+        constexpr std::array<Parameter, 1> objectTypeParameters{
             Parameter{.name = "name",
                       .valueType = ValueType::text,
                       .defaultText = "\"\"",
                       .constantOnly = true,
-                      .nameKind = NameKind::unitType},
+                      .nameKind = NameKind::objectType},
         };
 
         constexpr std::array<Parameter, 2> minimumMaximumParameters{
@@ -123,24 +123,24 @@ namespace etg {
 
         constexpr std::array<Parameter, 2> setIncomeParameters{
             Parameter{.name = "type",
-                      .valueType = ValueType::unitType,
-                      .defaultText = "unit_type(\"\")",
+                      .valueType = ValueType::objectType,
+                      .defaultText = "object_type(\"\")",
                       .everyType = true},
             Parameter{.name = "amount", .valueType = ValueType::integer, .defaultText = "100", .range = depositAmounts},
         };
 
         constexpr std::array<Parameter, 2> showIncomeParameters{
             Parameter{.name = "type",
-                      .valueType = ValueType::unitType,
-                      .defaultText = "unit_type(\"\")",
+                      .valueType = ValueType::objectType,
+                      .defaultText = "object_type(\"\")",
                       .everyType = true},
             Parameter{.name = "label", .valueType = ValueType::text, .defaultText = "label(\"\")"},
         };
 
         constexpr std::array<Parameter, 1> hideIncomeParameters{
             Parameter{.name = "type",
-                      .valueType = ValueType::unitType,
-                      .defaultText = "unit_type(\"\")",
+                      .valueType = ValueType::objectType,
+                      .defaultText = "object_type(\"\")",
                       .everyType = true},
         };
 
@@ -253,7 +253,7 @@ namespace etg {
                          "An object did die",
                          "Object::onDie: dead, the kill counted, still whole on the map; debris too.",
                          {},
-                         Responses::unit | Responses::killer | Responses::deathType | Responses::killScored),
+                         Responses::object | Responses::killer | Responses::deathType | Responses::killScored),
                    objectDidDieHelp),
             call("area",
                  "Area",
@@ -264,34 +264,34 @@ namespace etg {
                  ValueType::area),
             call("area.contains",
                  "Area",
-                 "Area contains unit",
+                 "Area contains object",
                  "{0} contains {1}",
-                 "Whether the unit's position is inside the area.",
+                 "Whether the object's position is inside the area.",
                  areaContainsParameters,
                  ValueType::boolean),
-            call("unit.is_structure",
-                 "Unit",
-                 "Unit is a structure",
+            call("object.is_structure",
+                 "Object",
+                 "Object is a structure",
                  "{0} is a structure",
-                 "Whether the unit is a structure.",
-                 unitParameters,
+                 "Whether the object is a structure.",
+                 objectParameters,
                  ValueType::boolean),
-            computedBy(response(call("event.unit",
+            computedBy(response(call("event.object",
                                      "Event response",
-                                     "Triggering unit",
-                                     "Triggering unit",
-                                     "The unit of the event being handled.",
+                                     "Triggering object",
+                                     "Triggering object",
+                                     "The object of the event being handled.",
                                      {},
-                                     ValueType::unit),
-                                Responses::unit),
-                       Builtin::eventUnit),
+                                     ValueType::object),
+                                Responses::object),
+                       Builtin::eventObject),
             computedBy(response(call("event.killer",
                                      "Event response",
-                                     "Killing unit",
-                                     "Killing unit",
+                                     "Killer",
+                                     "Killer",
                                      "The object that killed the object of object.did_die.",
                                      {},
-                                     ValueType::unit),
+                                     ValueType::object),
                                 Responses::killer),
                        Builtin::eventKiller),
             constantCall(call("start_player",
@@ -308,13 +308,13 @@ namespace etg {
                               "The player of the given slot.",
                               playerParameters,
                               ValueType::player)),
-            constantCall(call("unit_type",
-                              "Unit type",
-                              "Unit type by name",
-                              "Unit type {0}",
+            constantCall(call("object_type",
+                              "Object type",
+                              "Object type by name",
+                              "Object type {0}",
                               "An object type; \"\" means every type with an oil income where a parameter allows it.",
-                              unitTypeParameters,
-                              ValueType::unitType)),
+                              objectTypeParameters,
+                              ValueType::objectType)),
             constantCall(call("min",
                               "Math",
                               "Minimum",
@@ -392,7 +392,7 @@ namespace etg {
                          "An object will be destroyed",
                          "GameLogic::destroyObject, first: about to leave the world, still complete.",
                          {},
-                         Responses::unit),
+                         Responses::object),
                    objectWillDestroyHelp),
             helped(event("object.did_destroy",
                          "Object",
@@ -400,7 +400,7 @@ namespace etg {
                          "An object did get destroyed",
                          "GameLogic::destroyObject, last: DESTROYED, deleted at the end of the frame.",
                          {},
-                         Responses::unit),
+                         Responses::object),
                    objectDidDestroyHelp),
             helped(call("object.is_kind_of",
                         "Object",
@@ -464,7 +464,7 @@ namespace etg {
                    deathTypeHelp),
         };
 
-        constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::unitType};
+        constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};
 
         constexpr std::array<PredefinedVariableEntry, 1> predefinedVariableEntries{
             PredefinedVariableEntry{.name = "DepositAmount",

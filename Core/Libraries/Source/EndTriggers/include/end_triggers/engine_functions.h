@@ -1,7 +1,7 @@
 #pragma once
 
 // What the engine gives the virtual machine (END-TRIGGERS-DESIGN.md 4): the implementations of the
-// function table's entries that are not builtins (areas, units, players, object types, the oil
+// function table's entries that are not builtins (areas, objects, players, object types, the oil
 // actions, messages) and the live values behind the predefined variables. The engine implements it
 // on its objects; the tests mock it. Every value is an int32 cell (instruction.h).
 

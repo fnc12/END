@@ -186,7 +186,7 @@ void EndTriggers::raiseObjectDidDie(const Object &object, const DamageInfo &dama
 	if (!canRaiseObjectEvents())
 		return;
 	etg::EventResponses eventResponses;
-	eventResponses.unit = static_cast<std::int32_t>(object.getID());
+	eventResponses.object = static_cast<std::int32_t>(object.getID());
 	eventResponses.killer = static_cast<std::int32_t>(damageInfo.in.m_sourceID);
 	eventResponses.deathType = static_cast<std::int32_t>(damageInfo.in.m_deathType);
 	eventResponses.killScored = killScored ? 1 : 0;
@@ -198,7 +198,7 @@ void EndTriggers::raiseObjectWillDestroy(const Object &object)
 	if (!canRaiseObjectEvents())
 		return;
 	etg::EventResponses eventResponses;
-	eventResponses.unit = static_cast<std::int32_t>(object.getID());
+	eventResponses.object = static_cast<std::int32_t>(object.getID());
 	raise(this->objectWillDestroyID, object, eventResponses);
 }
 
@@ -207,7 +207,7 @@ void EndTriggers::raiseObjectDidDestroy(const Object &object)
 	if (!canRaiseObjectEvents())
 		return;
 	etg::EventResponses eventResponses;
-	eventResponses.unit = static_cast<std::int32_t>(object.getID());
+	eventResponses.object = static_cast<std::int32_t>(object.getID());
 	raise(this->objectDidDestroyID, object, eventResponses);
 }
 

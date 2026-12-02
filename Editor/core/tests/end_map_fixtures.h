@@ -52,7 +52,7 @@ namespace end_map_tests {
         mapContent.triggers.push_back(TriggerRow{0, "Kills raise tension", "Oil", true, false, "trigger ..."});
         mapContent.triggers.push_back(TriggerRow{1, "Off", "", false, true, ""});
         mapContent.predefinedInitials.push_back(
-            PredefinedInitialRow{0, "DepositAmount[unit_type(\"TechOilDerrick\")]", "150"});
+            PredefinedInitialRow{0, "DepositAmount[object_type(\"TechOilDerrick\")]", "150"});
         return mapContent;
     }
 

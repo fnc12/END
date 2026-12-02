@@ -19,7 +19,7 @@ namespace end_editor {
 
     // A line as the GUI shows it (END-TRIGGERS-DESIGN.md 6.3): its function's phrase with the
     // arguments put in, WC3 style; every argument is a part with its path, nested calls and
-    // operations too, so each can be clicked and changed. "Set Deposit amount of Unit type
+    // operations too, so each can be clicked and changed. "Set Deposit amount of Object type
     // "TechOilDerrick" to (100 + (20 × TensionLevel))". For reading only: never parsed back.
     class PhraseBuilder {
       public:

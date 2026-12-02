@@ -21,7 +21,7 @@ namespace end_editor {
                            });
     }
 
-    bool EditorMapNames::hasUnitType(std::string_view name) const {
+    bool EditorMapNames::hasObjectType(std::string_view name) const {
         return this->hasObject && this->hasObject(name);
     }
 

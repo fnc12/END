@@ -11,7 +11,7 @@
 namespace etg {
 
     // A predefined variable of the function table (END-TRIGGERS-DESIGN.md 8.1): a reference to a
-    // live engine value, DepositAmount[unitType].
+    // live engine value, DepositAmount[objectType].
     struct PredefinedVariableEntry {
         std::string_view name{};  // CamelCase
         std::string_view category{};

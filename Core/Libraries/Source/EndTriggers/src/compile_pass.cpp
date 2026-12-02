@@ -302,8 +302,8 @@ namespace etg {
         this->useRegisters(targetRegister + 1);
         const FunctionEntry& functionEntry = this->functionTable.at(call.functionId);
         switch (functionEntry.builtin) {
-            case Builtin::eventUnit:
-                this->emit(LoadEventResponse{Responses::unit, targetRegister}, sourceIndex);
+            case Builtin::eventObject:
+                this->emit(LoadEventResponse{Responses::object, targetRegister}, sourceIndex);
                 return;
             case Builtin::eventKiller:
                 this->emit(LoadEventResponse{Responses::killer, targetRegister}, sourceIndex);

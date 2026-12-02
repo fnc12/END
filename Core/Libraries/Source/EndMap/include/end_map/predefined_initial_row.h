@@ -2,7 +2,7 @@
 
 // predefined_initials: the start values of predefined variables that differ from their engine
 // default (END-TRIGGERS-DESIGN.md 8.5), in order: the variable reference and the value as text
-// (DepositAmount[unit_type("TechOilDerrick")], 150).
+// (DepositAmount[object_type("TechOilDerrick")], 150).
 
 #include <cstdint>
 #include <string>

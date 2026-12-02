@@ -104,8 +104,8 @@ namespace etg {
     std::optional<RuntimeError> ExecutionRun::execute(const LoadEventResponse& loadEventResponse) {
         std::int32_t value = 0;
         switch (loadEventResponse.responses) {
-            case Responses::unit:
-                value = this->eventResponses.unit;
+            case Responses::object:
+                value = this->eventResponses.object;
                 break;
             case Responses::killer:
                 value = this->eventResponses.killer;

@@ -90,7 +90,7 @@ namespace etg {
         // A name argument: a text in quotes that names something that exists.
         void checkName(NameKind nameKind, const Spanned<Expression>& argumentExpression);
 
-        // unit_type(""): a call of a function whose unit type name parameter gets "".
+        // object_type(""): a call of a function whose object type name parameter gets "".
         bool isEveryType(const FunctionEntry& functionEntry, const Call& call) const;
 
         ExpressionFacts checkExpression(const Spanned<Expression>& expression, bool everyTypeAllowed = false);

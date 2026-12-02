@@ -264,7 +264,7 @@ TEST_CASE("end triggers: the design's example round trips", "[end_triggers]") {
     CHECK(fighting.name == "Strait fighting");
     CHECK(fighting.categoryName == "Oil");
     REQUIRE(fighting.comments.size() == 1);
-    CHECK(fighting.comments.at(0).node.text == "A ship or a unit dies in the strait: tension rises.");
+    CHECK(fighting.comments.at(0).node.text == "A ship or another object dies in the strait: tension rises.");
     REQUIRE(fighting.events.size() == 1);
     CHECK(std::get<Spanned<Event>>(fighting.events.at(0)).node.call.functionId == functionId("object.did_die"));
     CHECK(fighting.conditions.size() == 2);
@@ -349,7 +349,7 @@ TEST_CASE("end triggers: precedence and parentheses", "[end_triggers]") {
              "a == (b == c)",
              "(a < b) == (c < d)",
              "-(not a)",
-             "DepositAmount[unit_type(\"TechOilDerrick\")] + 1",
+             "DepositAmount[object_type(\"TechOilDerrick\")] + 1",
              "Keys[1, a + b]",
              "\"say \\\"hi\\\" \\\\ // ; 油\"",
              "true or false",
@@ -396,7 +396,7 @@ TEST_CASE("end triggers: comments, flags and blank lines", "[end_triggers]") {
 // the flags
 variable boolean Ready = false
 
-initial DepositAmount[unit_type("TechOilDerrick")] = 150
+initial DepositAmount[object_type("TechOilDerrick")] = 150
 
 // before the trigger
 trigger "Lines" disabled initially_off {
@@ -456,7 +456,7 @@ trigger "Lines" disabled initially_off {
     // Blank lines, CRLF line ends, tabs and any order of the top-level items read the same; a
     // top-level comment moves with the item after it.
     constexpr std::string_view loose = "\r\n\r\netg 1\r\n"
-                                       "initial  DepositAmount[unit_type(\"TechOilDerrick\")]=150\r\n\r\n"
+                                       "initial  DepositAmount[object_type(\"TechOilDerrick\")]=150\r\n\r\n"
                                        "// the flags\r\nvariable boolean Ready = false\r\n\r\n"
                                        "// before the trigger\r\n\r\n"
                                        "trigger \"Lines\" initially_off disabled {\r\n"
@@ -571,16 +571,16 @@ TEST_CASE("end triggers: every node has its position", "[end_triggers]") {
     CHECK(tensionPoints.node.initialExpression.sourceSpan == SourceSpan{5, 34, 1});
     const auto& fighting = std::get<Spanned<Trigger>>(triggerMap.triggers.at(0));
     CHECK(fighting.node.comments.at(0).sourceSpan.line == 9);
-    CHECK(std::get<Spanned<Condition>>(fighting.node.conditions.at(1)).sourceSpan == SourceSpan{15, 5, 35});
+    CHECK(std::get<Spanned<Condition>>(fighting.node.conditions.at(1)).sourceSpan == SourceSpan{15, 5, 39});
     const auto& income = std::get<Spanned<Trigger>>(triggerMap.triggers.at(1));
     CHECK(income.sourceSpan == SourceSpan{22, 1, 7});
     CHECK(std::get<Spanned<Event>>(income.node.events.at(0)).sourceSpan == SourceSpan{24, 5, 13});
     const Spanned<Action>& set = income.node.actions.at(1);
     CHECK(set.sourceSpan.line == 28);
     const auto& setVariable = std::get<SetVariable>(set.node.node);
-    CHECK(setVariable.variableReference.sourceSpan == SourceSpan{28, 9, 42});
-    CHECK(setVariable.variableReference.node.keys.at(0).sourceSpan == SourceSpan{28, 23, 27});
-    CHECK(setVariable.expression.sourceSpan.column == 54);
+    CHECK(setVariable.variableReference.sourceSpan == SourceSpan{28, 9, 44});
+    CHECK(setVariable.variableReference.node.keys.at(0).sourceSpan == SourceSpan{28, 23, 29});
+    CHECK(setVariable.expression.sourceSpan.column == 56);
     const auto& ifThenElse = std::get<IfThenElse>(income.node.actions.at(2).node.node);
     CHECK(income.node.actions.at(2).sourceSpan == SourceSpan{29, 5, 20});
     CHECK(ifThenElse.conditionExpression.sourceSpan == SourceSpan{29, 8, 17});
@@ -624,7 +624,7 @@ TEST_CASE("end triggers: == compares the positions, compareNodes leaves them out
     // A line turned into a comment (another alternative of the block) is another node.
     Spanned<TriggerMap> reordered = parsedValue(parser.parseTriggerMap(designExample));
     auto& fighting = std::get<Spanned<Trigger>>(reordered.node.triggers.at(0)).node;
-    fighting.conditions.at(0) = unplaced(Comment{"area.contains(area(\"Strait\"), event.unit())"});
+    fighting.conditions.at(0) = unplaced(Comment{"area.contains(area(\"Strait\"), event.object())"});
     CHECK_FALSE(reordered.compareNodes(original));
 
     // A tree built in code against the parsed one: the same nodes, no positions.

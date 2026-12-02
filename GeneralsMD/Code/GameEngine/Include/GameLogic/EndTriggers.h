@@ -82,7 +82,7 @@ public:
 	void update();
 
 	// An object did die (Object::onDie, before its die modules): the object.did_die triggers run now,
-	// with the object as event.unit(), the damage's source as event.killer(), its death type as
+	// with the object as event.object(), the damage's source as event.killer(), its death type as
 	// event.death_type() and whether noteScoredKill() was told of this death as event.kill_scored().
 	void raiseObjectDidDie(const Object &object, const DamageInfo &damageInfo);
 

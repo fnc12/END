@@ -13,7 +13,7 @@ namespace etg {
 
         virtual bool hasArea(std::string_view name) const;
 
-        virtual bool hasUnitType(std::string_view name) const;
+        virtual bool hasObjectType(std::string_view name) const;
 
         virtual bool hasLabel(std::string_view label) const;
     };

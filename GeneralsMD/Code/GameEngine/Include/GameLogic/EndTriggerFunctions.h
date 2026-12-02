@@ -35,15 +35,15 @@ class ThingTemplate;
 class UnicodeString;
 
 // GeneralsX @feature fnc12 02/12/2026 The engine's implementations of the END trigger function table
-// (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 4, 11, 13): areas, units, players, object types, the oil
+// (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 4, 11, 13): areas, objects, players, object types, the oil
 // actions, messages, and the live value behind DepositAmount (the live deposit table). Each entry of
 // the table that the trigger library does not compute itself is paired with its implementation by
 // its id when the object is made; missingImplementations() names an entry without one (the headless
 // test map prints it, and a debug build stops).
 //
 // Values are int32 cells: an area is its 1-based index in the areas linked this game (0: none), an
-// object type its 1-based index in the types linked (0: every type), a unit an object ID (one that no
-// longer resolves is no unit), a player its player index (-1: none), a KindOf, an ObjectStatus or a
+// object type its 1-based index in the types linked (0: every type), an object its object ID (one that no
+// longer resolves is no object), a player its player index (-1: none), a KindOf, an ObjectStatus or a
 // DeathType the engine's enumerator (KindOfType, ObjectStatusTypes, DeathType; -1: a name the engine
 // does not have, which the checker never lets through).
 //
@@ -77,7 +77,7 @@ public:
 	const PolygonTrigger *findArea(std::string_view name) const;
 
 	// The object template of that name, null when there is none.
-	const ThingTemplate *findUnitType(std::string_view name) const;
+	const ThingTemplate *findObjectType(std::string_view name) const;
 
 	// The names of the engine's KindOf, ObjectStatus and DeathType that differ from the trigger
 	// library's lists (kind_of_names.h, ...), as "KindOf,DeathType"; "" when all are the same.
@@ -90,7 +90,7 @@ private:
 
 	std::int32_t linkArea(const etg::LinkRequest &linkRequest);
 
-	std::int32_t linkUnitType(const etg::LinkRequest &linkRequest);
+	std::int32_t linkObjectType(const etg::LinkRequest &linkRequest);
 
 	std::int32_t linkStartPlayer(const etg::LinkRequest &linkRequest);
 
@@ -104,7 +104,7 @@ private:
 
 	std::int32_t areaContains(const etg::Program &program, std::span<const std::int32_t> arguments);
 
-	std::int32_t unitIsStructure(const etg::Program &program, std::span<const std::int32_t> arguments);
+	std::int32_t objectIsStructure(const etg::Program &program, std::span<const std::int32_t> arguments);
 
 	std::int32_t objectIsKindOf(const etg::Program &program, std::span<const std::int32_t> arguments);
 
@@ -122,18 +122,18 @@ private:
 
 	std::int32_t messageToAll(const etg::Program &program, std::span<const std::int32_t> arguments);
 
-	// The object of a unit value (an object ID), DESTROYED ones included; null when it no longer
+	// The object of an object value (an object ID), DESTROYED ones included; null when it no longer
 	// resolves.
-	const Object *objectOf(std::int32_t unit) const;
+	const Object *objectOf(std::int32_t objectID) const;
 
 	// The player index of the player of a slot (0-based), -1 when there is none.
 	std::int32_t playerOfSlot(std::int32_t slot) const;
 
 	// The template of an object type value; null for every type (0).
-	const ThingTemplate *unitTypeOf(std::int32_t unitType) const;
+	const ThingTemplate *objectTypeOf(std::int32_t objectType) const;
 
 	// The name an income display is kept by: the type's name, "" for every type.
-	std::string unitTypeName(std::int32_t unitType) const;
+	std::string objectTypeName(std::int32_t objectType) const;
 
 	// A text value: a plain text as it is, a label looked up in the map's and the game's strings
 	// (the label itself when there is none).
@@ -149,5 +149,5 @@ private:
 
 	std::vector<std::reference_wrapper<const PolygonTrigger>> linkedAreas;
 
-	std::vector<std::reference_wrapper<const ThingTemplate>> linkedUnitTypes;
+	std::vector<std::reference_wrapper<const ThingTemplate>> linkedObjectTypes;
 };
