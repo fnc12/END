@@ -30,6 +30,7 @@ namespace end_editor::agent {
         json["errors"] = triggerSummary.errors;
         json["purple"] = triggerSummary.purple;
         json["failed"] = triggerSummary.failed;
+        json["run_order"] = triggerSummary.runOrder;
     }
 
     void from_json(const Json& json, TriggerSummary& triggerSummary) {
@@ -44,6 +45,7 @@ namespace end_editor::agent {
         json.at("errors").get_to(triggerSummary.errors);
         json.at("purple").get_to(triggerSummary.purple);
         json.at("failed").get_to(triggerSummary.failed);
+        json.at("run_order").get_to(triggerSummary.runOrder);
     }
 
     void to_json(Json& json, const TriggerVariable& triggerVariable) {

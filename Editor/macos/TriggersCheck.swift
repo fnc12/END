@@ -489,6 +489,55 @@ enum TriggersCheck {
             check("the action line has a \"?\"", UICheck.exists("trigger.help.actions/0"))
             check("no errors", editor.mapTriggers.errorTotal == 0)
 
+            // 13. The run order: one list for the map. A trigger of another category is made (it runs
+            // last), moved earlier past the triggers of the first category with Earlier, then later again;
+            // its number in the tree and the detail follow; the "?" says what the order is.
+            @MainActor func order() -> [String] { editor.mapTriggers.triggers.sorted { $0.position < $1.position }.map(\.name) }
+            await press("triggers.newCategory", "New Category… is pressed")
+            if await sheetUp("triggers.newCategoryName") {
+                check("the category name is typed", await UICheck.fill("Category name", id: "triggers.newCategoryName", with: "Tension"))
+            }
+            _ = await wait("the category", timeout: 5) { editor.mapTriggers.categories.contains { $0.name == "Tension" } }
+            await press("triggers.newTrigger", "New Trigger… is pressed")
+            if await sheetUp("triggers.newTriggerName") {
+                check("the trigger name is typed", await UICheck.fill("Trigger name", id: "triggers.newTriggerName", with: "Calm"))
+            }
+            _ = await wait("Calm", timeout: 5) { trigger("Calm") != nil }
+            _ = await wait("its details", timeout: 5) { shown("trigger.name") == "Calm" || UICheck.exists("trigger.runOrder") }
+            check("its category is chosen in the pop-up", await UICheck.pick("Tension", from: "trigger.category"))
+            _ = await wait("Calm in Tension", timeout: 5) { trigger("Calm")?.category == "Tension" }
+            let total = editor.mapTriggers.triggers.count
+            check("Calm (Tension) runs last, \(total) of \(total): \(order())", order().last == "Calm" && trigger("Calm")?.category == "Tension")
+            _ = await wait("the detail's run order", timeout: 5) { shown("trigger.runOrder") == "Run order: \(total) of \(total)" }
+            check("the detail says Run order: \(total) of \(total) (\(shown("trigger.runOrder")))",
+                  shown("trigger.runOrder") == "Run order: \(total) of \(total)")
+            for step in 1..<total {
+                await press("trigger.runEarlier", "Earlier is pressed (\(step))")
+                _ = await wait("earlier", timeout: 5) { trigger("Calm")?.position == total - 1 - step }
+            }
+            check("Calm runs first now, past the other category's triggers: \(order())",
+                  order().first == "Calm" && trigger("Calm")?.category == "Tension")
+            _ = await wait("the detail's run order", timeout: 5) { shown("trigger.runOrder") == "Run order: 1 of \(total)" }
+            check("the detail says Run order: 1 of \(total), Earlier is off",
+                  shown("trigger.runOrder") == "Run order: 1 of \(total)" && UICheck.axFind("trigger.runEarlier").map { (UICheck.axValue($0, kAXEnabledAttribute) as? Bool) == false } == true)
+            check("the tree's row shows 1.", UICheck.axFind("triggers.tree.Calm").map { row in
+                UICheck.axFirst(under: row, limit: 50) { UICheck.axText($0).contains("1.") } != nil } == true)
+            await shot("triggers-13-run-order")
+            await press("trigger.runLater", "Later is pressed")
+            _ = await wait("later", timeout: 5) { trigger("Calm")?.position == 1 }
+            check("Calm runs second: \(order())", order().dropFirst().first == "Calm")
+            await press("trigger.help.run_order", "the \"?\" of the run order is clicked")
+            _ = await wait("its popover", timeout: 5) { UICheck.exists("trigger.help.run_order.text") }
+            check("it says the run order is one list for the map, categories do not change it",
+                  shown("trigger.help.run_order.text").contains("one list for the whole map")
+                  && shown("trigger.help.run_order.text").contains("Categories are only folders"))
+            await shotWithPopover("triggers-14-help-run-order")
+            await press("trigger.help.run_order", "the \"?\" is clicked again: closed")
+            let runUndo = editor.mapEdit.undoCount
+            check("Edit > Undo is chosen", UICheck.menuBar("Edit", "Undo"))
+            _ = await wait("undone", timeout: 5) { trigger("Calm")?.position == 0 }
+            check("undo put Calm first again (one step)", trigger("Calm")?.position == 0 && editor.mapEdit.undoCount == runUndo - 1)
+
             log("failed: \(failures)")
             exit(failures)
         }

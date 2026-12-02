@@ -755,3 +755,110 @@ TEST_CASE("Triggers: the agent server's requests") {
     parsed = requestParser.parse(agent::Method::post, "/map/triggers", "");
     CHECK(std::get<agent::Refusal>(parsed).status == 405);
 }
+
+TEST_CASE("Triggers: the run order is one list for the map, kept by every command, the text and the file") {
+    TriggerFlow flow("end-editor-triggers-order");
+    const auto order = [&] {
+        std::vector<std::string> names;
+        for (const auto& row: flow.reader->get_all<MapTriggerRow>(sqlite_orm::order_by(&MapTriggerRow::position))) {
+            names.push_back(row.name);
+        }
+        return names;
+    };
+    // Added one by one across categories: they run in the order they were added.
+    flow.send("triggers.category.add\tTension");
+    flow.send("triggers.category.add\tOil");
+    flow.send("triggers.add\tOil\tShow the income");
+    flow.send("triggers.add\tTension\tFighting");
+    flow.send("triggers.add\tTension\tCalm");
+    flow.send("triggers.add\tOil\tOil price");
+    flow.send("triggers.add\t\tLoose");
+    CHECK(order() == std::vector<std::string>{"Show the income", "Fighting", "Calm", "Oil price", "Loose"});
+
+    // Moved in the run order, past triggers of other categories; each one undo step.
+    const auto steps = flow.map().undoCount;
+    flow.send("triggers.run_order\tOil price\t1");
+    CHECK(order() == std::vector<std::string>{"Show the income", "Oil price", "Fighting", "Calm", "Loose"});
+    CHECK(flow.trigger("Oil price").category == "Oil");
+    CHECK(flow.map().undoCount == steps + 1);
+    flow.send("triggers.run_order\tShow the income\t99");  // past the end: the last
+    CHECK(order() == std::vector<std::string>{"Oil price", "Fighting", "Calm", "Loose", "Show the income"});
+    CHECK(flow.refused("triggers.run_order\tCalm\t2") == "\"Calm\" runs 3 of 5 already");
+    CHECK(flow.refused("triggers.run_order\tNope\t0") == "No trigger \"Nope\"");
+    CHECK(flow.refused("triggers.run_order\tCalm\t-1").rfind("error:bad_argument", 0) == 0);
+    flow.send("map.undo");
+    flow.send("map.undo");
+    CHECK(order() == std::vector<std::string>{"Show the income", "Fighting", "Calm", "Oil price", "Loose"});
+
+    // The whole set as text, in a written order across categories: kept as written.
+    const std::string text = "etg 1\n"
+                             "\n"
+                             "category \"Tension\"\n"
+                             "category \"Oil\"\n"
+                             "\n"
+                             "variable integer TensionPoints = 0\n"
+                             "\n"
+                             "trigger \"Show the income\" category \"Oil\" {\n"
+                             "  events {\n  }\n  actions {\n  }\n"
+                             "}\n"
+                             "\n"
+                             "trigger \"Fighting\" category \"Tension\" {\n"
+                             "  events {\n  }\n  actions {\n  }\n"
+                             "}\n"
+                             "\n"
+                             "trigger \"Calm\" category \"Tension\" {\n"
+                             "  events {\n"
+                             "    time.every(10)\n"
+                             "  }\n"
+                             "  actions {\n"
+                             "    set TensionPoints = max(0, TensionPoints - 5)\n"
+                             "  }\n"
+                             "}\n"
+                             "\n"
+                             "trigger \"Oil price\" category \"Oil\" {\n"
+                             "  events {\n  }\n  actions {\n  }\n"
+                             "}\n"
+                             "\n"
+                             "trigger \"Crisis\" category \"Tension\" {\n"
+                             "  events {\n  }\n  actions {\n  }\n"
+                             "}\n";
+    const auto before = flow.map().undoCount;
+    CHECK(flow.refused("triggers.set_all_text\t" + argument(text)).empty());
+    CHECK(flow.map().undoCount == before + 1);
+    CHECK(order() == std::vector<std::string>{"Show the income", "Fighting", "Calm", "Oil price", "Crisis"});
+    // The text reads back as it was written (it is canonical), order and all.
+    CHECK(flow.reader->get_all<MapTriggerVariableRow>().size() == 1);
+    agent::StoreTriggerReader storeTriggerReader(*flow.reader);
+    const auto overview = storeTriggerReader.triggerOverview();
+    CHECK(overview.triggerSummaries.at(3).name == "Oil price");
+    CHECK(overview.triggerSummaries.at(3).runOrder == 3);
+    // Refused, nothing changed: a text that does not parse, a comment outside the triggers, a name
+    // twice, a category the text does not list.
+    CHECK(flow.refused("triggers.set_all_text\tetg 1\\ntrigger {").rfind("error:bad_argument The text:", 0) == 0);
+    CHECK(flow.refused("triggers.set_all_text\tetg 1\\n// note\\ncategory \"A\"\\n") ==
+          "The map file has no place for a comment outside a trigger: put it inside one (its first lines are the "
+          "trigger's comment)");
+    CHECK(flow.refused("triggers.set_all_text\tetg 1\\ntrigger \"A\" {\\n  events {\\n  }\\n  actions {\\n  "
+                       "}\\n}\\ntrigger \"A\" {\\n  events {\\n  }\\n  actions {\\n  }\\n}\\n") ==
+          "The trigger \"A\" is there twice");
+    CHECK(flow.refused("triggers.set_all_text\tetg 1\\ntrigger \"A\" category \"B\" {\\n  events {\\n  }\\n  actions "
+                       "{\\n  }\\n}\\n") == "The trigger \"A\" is in the category \"B\", which the text does not list");
+    CHECK(order() == std::vector<std::string>{"Show the income", "Fighting", "Calm", "Oil price", "Crisis"});
+
+    // Saved: the file's rows in the run order; opened again the same.
+    const auto path = flow.saved / "order.endmap";
+    flow.send("map.save\t" + argument(path));
+    const auto content = endMapContent(path);
+    std::vector<std::string> rows;
+    for (const auto& triggerRow: content.triggers) {
+        rows.push_back(triggerRow.name);
+    }
+    CHECK(rows == std::vector<std::string>{"Show the income", "Fighting", "Calm", "Oil price", "Crisis"});
+    flow.open(path.string());
+    CHECK(order() == std::vector<std::string>{"Show the income", "Fighting", "Calm", "Oil price", "Crisis"});
+    // The whole set undone back in one step.
+    flow.open("maps/test map/test map.map");
+    flow.send("triggers.set_all_text\t" + argument(text));
+    flow.send("map.undo");
+    CHECK(order().empty());
+}

@@ -271,7 +271,7 @@ TEST_CASE("Map properties: saved into the .endmap, opened again; undone back, sa
     CHECK(mapStrings.front() == agent::MapString{"MAP:HormuzPlaytest", "Hormuz Playtest", false, "map name"});
 
     // The "?" help of the terms the UI shows.
-    for (const auto* term: {"world_info", "map_name", "list_name", "map_str"}) {
+    for (const auto* term: {"world_info", "map_name", "list_name", "map_str", "run_order"}) {
         using namespace sqlite_orm;
         INFO(term);
         CHECK(flow.reader->count<EditorTermRow>(where(c(&EditorTermRow::term) == std::string(term))) == 1);

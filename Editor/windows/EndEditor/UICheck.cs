@@ -1811,6 +1811,49 @@ public static class UICheck
                   message?.Help.Contains("DISPLAY_TEXT") == true);
             Check("the action line has a \"?\"", Find("trigger.help.actions/0") != null);
             Check("no errors", Ui(() => Editor.MapTriggers.ErrorTotal) == 0);
+
+            // The run order: one list for the map. A trigger of another category is made (it runs last),
+            // moved earlier past the triggers of the first category with Earlier, then later again; its
+            // number in the tree and the detail follow; the "?" says what the order is; undone in one step.
+            List<string> Order() => Ui(() => Editor.MapTriggers.Triggers.OrderBy(t => t.Position).Select(t => t.Name).ToList());
+            Check("New Category… is clicked", Invoke("triggers.newCategory"));
+            Check("the category name is typed", Fill("triggers.newCategoryName", "Tension"));
+            Wait("the category", () => Editor.MapTriggers.Categories.Any(c => c.Name == "Tension"), 10);
+            Check("New Trigger… is clicked", Invoke("triggers.newTrigger"));
+            Check("the trigger name is typed", Fill("triggers.newTriggerName", "Calm"));
+            Wait("Calm", () => Editor.MapTriggers.Triggers.Any(t => t.Name == "Calm"), 10);
+            Wait("its details", () => Find("trigger.runOrder", 0.2) != null, 10);
+            Check("its category is chosen in the pop-up", Choose("trigger.category", "Tension"));
+            Wait("Calm in Tension", () => Editor.MapTriggers.Triggers.Any(t => t.Name == "Calm" && t.Category == "Tension"), 10);
+            var total = Ui(() => Editor.MapTriggers.Triggers.Count);
+            Check($"Calm (Tension) runs last: {string.Join(", ", Order())}", Order().LastOrDefault() == "Calm" && Trigger("Calm")?.Category == "Tension");
+            Wait("the detail's run order", () => Text("trigger.runOrder") == $"Run order: {total} of {total}", 10);
+            Check($"the detail says Run order: {total} of {total}", Text("trigger.runOrder") == $"Run order: {total} of {total}");
+            for (var step = 1; step < total; step++)
+            {
+                var expected = total - 1 - step;
+                Check($"Earlier is clicked ({step})", Invoke("trigger.runEarlier"));
+                Wait("earlier", () => Editor.MapTriggers.Triggers.Any(t => t.Name == "Calm" && t.Position == expected), 10);
+            }
+            Check($"Calm runs first now, past the other category's triggers: {string.Join(", ", Order())}",
+                  Order().FirstOrDefault() == "Calm" && Trigger("Calm")?.Category == "Tension");
+            Wait("the detail's run order", () => Text("trigger.runOrder") == $"Run order: 1 of {total}", 10);
+            Check($"the detail says Run order: 1 of {total}, Earlier is off",
+                  Text("trigger.runOrder") == $"Run order: 1 of {total}" && Find("trigger.runEarlier") is { Current.IsEnabled: false });
+            Shot("triggers-13-run-order");
+            Check("Later is clicked", Invoke("trigger.runLater"));
+            Wait("later", () => Editor.MapTriggers.Triggers.Any(t => t.Name == "Calm" && t.Position == 1), 10);
+            Check($"Calm runs second: {string.Join(", ", Order())}", Order().ElementAtOrDefault(1) == "Calm");
+            Check("the \"?\" of the run order is clicked", Invoke("trigger.help.run_order"));
+            var runOrderHelp = Text("trigger.help.run_order.text");
+            Check("it says the run order is one list for the map, categories do not change it",
+                  runOrderHelp.Contains("one list for the whole map") && runOrderHelp.Contains("Categories are only folders"));
+            Shot("triggers-14-help-run-order");
+            Check("the \"?\" is clicked again: closed", Invoke("trigger.help.run_order"));
+            var runUndo = Ui(() => Editor.MapEdit.UndoCount);
+            Check("Edit > Undo is chosen", Invoke("menu.undo"));
+            Wait("undone", () => Editor.MapTriggers.Triggers.Any(t => t.Name == "Calm" && t.Position == 0), 10);
+            Check("undo put Calm first again (one step)", Trigger("Calm")?.Position == 0 && Ui(() => Editor.MapEdit.UndoCount) == runUndo - 1);
         }
 
         /// `--ui-check-map-properties`: Map > Map Properties… with real input (UI Automation), the same flow as

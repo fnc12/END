@@ -329,6 +329,9 @@ struct TriggerTreeRow: View {
     let trigger: TriggerItem
     var body: some View {
         HStack {
+            // Its place in the run order (one list for the map; categories do not change it).
+            Text("\(trigger.position + 1).").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .help("Runs \(trigger.position + 1) in the map's run order")
             Image(systemName: "bolt").foregroundStyle(trigger.enabled ? triggerPurple : .secondary)
             Text(trigger.name).foregroundStyle(trigger.purple ? triggerPurple : .primary)
                 .strikethrough(!trigger.enabled)
@@ -420,6 +423,22 @@ struct TriggerDetail: View {
                 .accessibilityIdentifier("trigger.category")
                 Button("Delete", role: .destructive) { editor.send(editorCommand("triggers.delete", trigger.name)) }
                     .accessibilityIdentifier("trigger.delete")
+            }
+            HStack(spacing: 6) {
+                let count = editor.mapTriggers.triggers.count
+                Text("Run order: \(trigger.position + 1) of \(count)")
+                    .accessibilityIdentifier("trigger.runOrder")
+                Button("Earlier") {
+                    editor.send(editorCommand("triggers.run_order", trigger.name, String(trigger.position - 1)))
+                }
+                .disabled(trigger.position == 0)
+                .accessibilityIdentifier("trigger.runEarlier")
+                Button("Later") {
+                    editor.send(editorCommand("triggers.run_order", trigger.name, String(trigger.position + 1)))
+                }
+                .disabled(trigger.position + 1 >= count)
+                .accessibilityIdentifier("trigger.runLater")
+                HelpMark(text: editor.editorTerms["run_order"]?.help ?? "", id: "trigger.help.run_order")
             }
             HStack(spacing: 16) {
                 Toggle("Enabled", isOn: Binding(get: { trigger.enabled }, set: {

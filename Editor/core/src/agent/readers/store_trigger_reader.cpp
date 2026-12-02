@@ -64,7 +64,8 @@ namespace end_editor::agent {
                                                                       mapTriggerRow.actionCount,
                                                                       mapTriggerRow.errorCount,
                                                                       mapTriggerRow.purple,
-                                                                      mapTriggerRow.failed});
+                                                                      mapTriggerRow.failed,
+                                                                      mapTriggerRow.position});
         }
         for (auto& mapTriggerVariableRow:
              this->storage.iterate<MapTriggerVariableRow>(order_by(&MapTriggerVariableRow::position))) {

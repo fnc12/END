@@ -45,6 +45,20 @@ namespace end_editor {
                 "without case. What uses them: WorldInfo's mapName, an object's DisplayName = MAP:<object> in "
                 "map.ini, and the triggers' label(\"MAP:...\") (message.all, oil.show_income). A text with letters "
                 "beyond ASCII makes the file UTF-8: the editor writes the byte order mark, which tells the game so."},
+            EditorTermRow{
+                0,
+                "triggers",
+                "run_order",
+                "Run order",
+                "The order in which the game runs the triggers: one list for the whole map, the order of the map "
+                "file's trigger rows (END-TRIGGERS-DESIGN.md 9.6). Categories are only folders and do not change "
+                "it. When an event happens, every trigger that is on and listens to it runs in this order, its "
+                "conditions and then its actions, before the next trigger starts. In a frame the game runs the Map "
+                "initialization triggers first (once, at the start), then the periodic ones that are due "
+                "(time.every), each in run order; an engine event (object.did_die) runs its triggers at the moment "
+                "the engine raises it, also in run order. So with Calm before Oil price, when both are due Calm "
+                "lowers TensionPoints first and Oil price sees the lower value. A new trigger runs last; Earlier and "
+                "Later (triggers.run_order) move it, also past triggers of other categories."},
         };
     }
 }

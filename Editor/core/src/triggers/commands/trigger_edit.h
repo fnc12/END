@@ -13,6 +13,8 @@
 #include "set_trigger_flags.h"
 #include "set_trigger_comment.h"
 #include "set_trigger_text.h"
+#include "set_trigger_run_order.h"
+#include "set_trigger_set_text.h"
 #include "add_trigger_line.h"
 #include "set_trigger_line.h"
 #include "move_trigger_line.h"
@@ -39,6 +41,8 @@ namespace end_editor {
                                      SetTriggerFlags,
                                      SetTriggerComment,
                                      SetTriggerText,
+                                     SetTriggerRunOrder,
+                                     SetTriggerSetText,
                                      AddTriggerLine,
                                      SetTriggerLine,
                                      MoveTriggerLine,

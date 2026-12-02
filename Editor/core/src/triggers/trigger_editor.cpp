@@ -257,9 +257,8 @@ namespace end_editor {
         etg::Trigger trigger;
         trigger.name = addTrigger.name;
         trigger.categoryName = addTrigger.categoryName;
-        const auto at = this->categoryEnd(addTrigger.categoryName);
-        this->triggerMap.triggers.insert(this->triggerMap.triggers.begin() + std::ptrdiff_t(at),
-                                         etg::Spanned<etg::Trigger>{{}, std::move(trigger)});
+        // Last in the run order: triggers added one by one run in the order they were added.
+        this->triggerMap.triggers.emplace_back(etg::Spanned<etg::Trigger>{{}, std::move(trigger)});
         return done("Added the trigger " + quoted(addTrigger.name));
     }
 
@@ -363,6 +362,87 @@ namespace end_editor {
             this->renameTriggerReferences(setTriggerText.name, name);
         }
         return done(quoted(name) + ": text applied");
+    }
+
+    TriggerEditResult TriggerEditor::edit(SetTriggerRunOrder&& setTriggerRunOrder) {
+        const auto index = this->triggerIndex(setTriggerRunOrder.name);
+        if (!index) {
+            return refused("No trigger " + quoted(setTriggerRunOrder.name));
+        }
+        auto& triggers = this->triggerMap.triggers;
+        // The position among the triggers (the set's top-level comments are not counted).
+        std::size_t current = 0;
+        for (std::size_t position = 0; position < *index; ++position) {
+            current += std::holds_alternative<etg::Spanned<etg::Trigger>>(triggers.at(position)) ? 1 : 0;
+        }
+        auto entry = std::move(triggers.at(*index));
+        triggers.erase(triggers.begin() + std::ptrdiff_t(*index));
+        auto at = triggers.size();
+        std::size_t seen = 0;
+        for (std::size_t position = 0; position < triggers.size(); ++position) {
+            if (std::holds_alternative<etg::Spanned<etg::Trigger>>(triggers.at(position))) {
+                if (seen == setTriggerRunOrder.position) {
+                    at = position;
+                    break;
+                }
+                ++seen;
+            }
+        }
+        triggers.insert(triggers.begin() + std::ptrdiff_t(at), std::move(entry));
+        const auto count = std::size_t(std::count_if(triggers.begin(), triggers.end(), [](const auto& item) {
+            return std::holds_alternative<etg::Spanned<etg::Trigger>>(item);
+        }));
+        const auto runs = std::min(setTriggerRunOrder.position, count - 1);
+        if (runs == current) {
+            return refused(quoted(setTriggerRunOrder.name) + " runs " + std::to_string(runs + 1) + " of " +
+                           std::to_string(count) + " already");
+        }
+        return done(quoted(setTriggerRunOrder.name) + " runs " + std::to_string(runs + 1) + " of " +
+                    std::to_string(count));
+    }
+
+    TriggerEditResult TriggerEditor::edit(SetTriggerSetText&& setTriggerSetText) {
+        auto& triggerMap = setTriggerSetText.triggerMap;
+        const auto hasComment = [](const auto& entries) {
+            return std::any_of(entries.begin(), entries.end(), [](const auto& entry) {
+                return std::holds_alternative<etg::Spanned<etg::Comment>>(entry);
+            });
+        };
+        if (hasComment(triggerMap.categories) || hasComment(triggerMap.variables) ||
+            hasComment(triggerMap.predefinedInitialValues) || hasComment(triggerMap.triggers)) {
+            return refused("The map file has no place for a comment outside a trigger: put it inside one (its first "
+                           "lines are the trigger's comment)");
+        }
+        std::vector<std::string> categoryNames;
+        for (const auto& entry: triggerMap.categories) {
+            const auto& name = std::get<etg::Spanned<etg::Category>>(entry).node.name;
+            if (auto problem = nameProblem(name, "Categories"); !problem.empty()) {
+                return refused(problem);
+            }
+            if (std::find(categoryNames.begin(), categoryNames.end(), name) != categoryNames.end()) {
+                return refused("The category " + quoted(name) + " is there twice");
+            }
+            categoryNames.push_back(name);
+        }
+        std::vector<std::string> triggerNames;
+        for (const auto& entry: triggerMap.triggers) {
+            const auto& trigger = std::get<etg::Spanned<etg::Trigger>>(entry).node;
+            if (auto problem = nameProblem(trigger.name, "Triggers"); !problem.empty()) {
+                return refused(problem);
+            }
+            if (std::find(triggerNames.begin(), triggerNames.end(), trigger.name) != triggerNames.end()) {
+                return refused("The trigger " + quoted(trigger.name) + " is there twice");
+            }
+            if (!trigger.categoryName.empty() &&
+                std::find(categoryNames.begin(), categoryNames.end(), trigger.categoryName) == categoryNames.end()) {
+                return refused("The trigger " + quoted(trigger.name) + " is in the category " +
+                               quoted(trigger.categoryName) + ", which the text does not list");
+            }
+            triggerNames.push_back(trigger.name);
+        }
+        this->triggerMap = std::move(triggerMap);
+        return done("The trigger set: " + std::to_string(triggerNames.size()) + " triggers in " +
+                    std::to_string(categoryNames.size()) + " categories, in their written order");
     }
 
     TriggerEditResult TriggerEditor::edit(AddTriggerLine&& addTriggerLine) {

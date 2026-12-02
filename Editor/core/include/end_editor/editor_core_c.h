@@ -114,11 +114,14 @@
  *   map.properties_revision grows when they change
  *   The open map's END triggers (README "Triggers", END-TRIGGERS-DESIGN.md 12; one undo step each,
  *   saved in an .endmap only): "triggers.category.add|delete\t<name>",
- *   "triggers.category.rename\t<name>\t<new name>", "triggers.add\t<category>\t<name>",
+ *   "triggers.category.rename\t<name>\t<new name>", "triggers.add\t<category>\t<name>" (runs last),
  *   "triggers.rename\t<name>\t<new name>", "triggers.delete\t<name>",
- *   "triggers.move\t<name>\t<category>\t<index>", "triggers.flags\t<name>\t<enabled 0|1>\t<initially on 0|1>",
+ *   "triggers.move\t<name>\t<category>\t<index>" (among its category's triggers, so its run order changes
+ *   too), "triggers.run_order\t<name>\t<position>" (its place in the run order, 0 first: one list for the
+ *   map, the order the game runs triggers in; its category stays), "triggers.flags\t<name>\t<enabled 0|1>\t<initially on 0|1>",
  *   "triggers.comment\t<name>\t<text>", "triggers.set_text\t<name>\t<text form>" (the text view's Apply;
- *   map_trigger_apply answers), "triggers.line.add|set\t<name>\t<path>\t<line>" (paths "events/0",
+ *   map_trigger_apply answers), "triggers.set_all_text\t<etg text>" (the whole set as
+ *   GET /map/triggers.etg gives it, its triggers in their written order), "triggers.line.add|set\t<name>\t<path>\t<line>" (paths "events/0",
  *   "actions/2/then/0"), "triggers.line.move\t<name>\t<from path>\t<to path>",
  *   "triggers.line.delete\t<name>\t<path>", "triggers.line.enable\t<name>\t<path>\t<0|1>",
  *   "triggers.arg.set\t<name>\t<argument path>\t<expression>" ("actions/1/value/left"),

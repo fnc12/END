@@ -42,6 +42,10 @@ namespace end_editor {
 
         TriggerEditResult edit(SetTriggerText&& setTriggerText);
 
+        TriggerEditResult edit(SetTriggerRunOrder&& setTriggerRunOrder);
+
+        TriggerEditResult edit(SetTriggerSetText&& setTriggerSetText);
+
         TriggerEditResult edit(AddTriggerLine&& addTriggerLine);
 
         TriggerEditResult edit(SetTriggerLine&& setTriggerLine);

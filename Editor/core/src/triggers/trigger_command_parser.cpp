@@ -240,6 +240,29 @@ namespace end_editor {
             return SetTriggerText{std::string(parts.at(0)),
                                   std::move(std::get<etg::Spanned<etg::Trigger>>(parsed).node)};
         }
+        if (name == "triggers.run_order") {
+            const auto parts = argumentsOf(2);
+            if (parts.size() < 2 || parts.at(0).empty()) {
+                return missing(name);
+            }
+            const auto position = parseIndex(parts.at(1));
+            if (!position) {
+                return refusal("error:bad_argument",
+                               std::string(name) + ": the position is a whole number (0 runs first)");
+            }
+            return SetTriggerRunOrder{std::string(parts.at(0)), *position};
+        }
+        if (name == "triggers.set_all_text") {
+            const auto text = arguments.rest(0);
+            if (text.empty()) {
+                return missing(name);
+            }
+            auto parsed = parser.parseTriggerMap(text);
+            if (auto* error = std::get_if<etg::Error>(&parsed)) {
+                return textRefusal("The text", *error);
+            }
+            return SetTriggerSetText{std::move(std::get<etg::Spanned<etg::TriggerMap>>(parsed).node)};
+        }
         if (name == "triggers.line.add" || name == "triggers.line.set") {
             const auto parts = argumentsOf(3);
             if (parts.size() < 3 || parts.at(0).empty()) {

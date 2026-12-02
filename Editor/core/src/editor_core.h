@@ -217,7 +217,7 @@ namespace end_editor {
         void publishPolygonDraft();
         // polygon_trigger_terms: the "?" help of the polygon trigger terms.
         void writePolygonTerms();
-        // editor_terms: the "?" help of the map's properties and its strings.
+        // editor_terms: the "?" help of the map's properties, its strings and the run order.
         void writeEditorTerms();
         // The open map's properties (editor_core_properties.cpp): map_properties (its name in the
         // game's map list), map_world_info, map_strings (its map.str entries), and the map row's

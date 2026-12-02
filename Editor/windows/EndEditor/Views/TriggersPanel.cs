@@ -176,7 +176,9 @@ public sealed class TriggersPanel : Grid
 
     private TreeViewItem TreeRow(TriggerItem trigger)
     {
-        var header = Ui.Row(new TextBlock { Text = "⚡ " + trigger.Name, Foreground = trigger.Purple ? Purple : SystemColors.ControlTextBrush,
+        // Its place in the run order (one list for the map; categories do not change it).
+        var header = Ui.Row(Ui.Text($"{trigger.Position + 1}. ", 11, Ui.Secondary).Tip($"Runs {trigger.Position + 1} in the map's run order"),
+                            new TextBlock { Text = "⚡ " + trigger.Name, Foreground = trigger.Purple ? Purple : SystemColors.ControlTextBrush,
                                             TextDecorations = trigger.Enabled ? null : TextDecorations.Strikethrough });
         if (trigger.ErrorCount > 0) header.Children.Add(Ui.Text($"  errors: {trigger.ErrorCount}", 11, Ui.ErrorBrush));
         if (trigger.Failed) header.Children.Add(Ui.Text("  ⚠ failed in test play", 11, Ui.ErrorBrush).Id("triggers.failed." + trigger.Name));
@@ -221,6 +223,16 @@ public sealed class TriggersPanel : Grid
             showText = value == "text";
             FillDetail();
         }, "trigger.view");
+        var count = editor.MapTriggers.Triggers.Count;
+        var earlier = Ui.Button("Earlier", () => editor.Send(CommandText.Of("triggers.run_order", trigger.Name, (trigger.Position - 1).ToString())),
+                                "trigger.runEarlier");
+        earlier.IsEnabled = trigger.Position > 0;
+        var later = Ui.Button("Later", () => editor.Send(CommandText.Of("triggers.run_order", trigger.Name, (trigger.Position + 1).ToString())),
+                              "trigger.runLater");
+        later.IsEnabled = trigger.Position + 1 < count;
+        var runOrderHelp = editor.EditorTerms.TryGetValue("run_order", out var term) ? term.Help : "";
+        detail.Children.Add(Ui.Row(Ui.Text($"Run order: {trigger.Position + 1} of {count}").Id("trigger.runOrder"), earlier, later,
+                                   Ui.HelpMark(runOrderHelp, "trigger.help.run_order")));
         detail.Children.Add(Ui.Row(enabled, initially, new Border { Width = 30 }, view));
         var comment = Ui.CommitField(trigger.Comment.Replace("\n", " / "), text =>
             editor.Send(CommandText.Of("triggers.comment", trigger.Name, text.Replace(" / ", "\n"))), "trigger.comment");
