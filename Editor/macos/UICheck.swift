@@ -100,6 +100,9 @@ enum UICheck {
         try? Data("not a map".utf8).write(to: taken.appendingPathComponent(values[4] + "Taken.map"))
         // Launch settings, like a user who used the app before: the Maps mode and the folders.
         UserDefaults.standard.set(EditorMode.maps.rawValue, forKey: "editorMode")
+        // The map pane, not the Triggers or Legacy scripts pane a previous run left open: the
+        // placement checks right-click the map.
+        UserDefaults.standard.set(MapPane.map.rawValue, forKey: "mapPane")
         UserDefaults.standard.set(values[1], forKey: "baseGameDir")
         UserDefaults.standard.set(values[0], forKey: "lastGameDir")
     }
