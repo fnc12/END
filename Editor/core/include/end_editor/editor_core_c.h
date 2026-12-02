@@ -58,12 +58,14 @@
  *                                     radians), owned by a team (map_players.team)
  *   "map.move\t<id>\t<x>\t<y>", "map.rotate\t<id>\t<angle>", "map.delete\t<id>"   (map_objects ids)
  *   "map.undo", "map.redo"
- *   "map.save\t<file>"                writes the map with its edits (uncompressed, every chunk it did not
- *                                     change byte for byte) and its preview <file>.tga; never into the
- *                                     game folders. A <file> ending in .endmap is an END map: one file
- *                                     with the same .map bytes, map.ini, map.str and preview inside
- *   "map.save_as\t<name>[\treplace]"  <user Maps>/<name>/<name>.map; "map.save_as_end" the same as
- *                                     <name>.endmap (map_row.save_conflict until "replace")
+ *   "map.save\t<file.endmap>"         writes the map with its edits as an END map: one file with the EA
+ *                                     .map bytes (every chunk it did not change byte for byte), map.ini,
+ *                                     map.str and the preview inside; never into the game folders. Save
+ *                                     always writes an END map: a <file> not ending in .endmap (an EA
+ *                                     .map) is refused (error:bad_argument). An opened .endmap is the
+ *                                     map's saved_path (Save writes over it), an opened EA map has none
+ *   "map.save_as\t<name>[\treplace]"  <user Maps>/<name>/<name>.endmap (map_row.save_conflict until
+ *                                     "replace")
  *   Input, as the client sees it (<x> <y>: the ground point under the cursor, both empty when it is
  *   off the map; <hits>: ids of the objects under the cursor, nearest first, comma separated):
  *   "map.press\t<x>\t<y>\t<modifiers>\t<hits>[\t<pick radius>]"   left button down; modifiers:

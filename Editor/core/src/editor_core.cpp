@@ -196,11 +196,9 @@ namespace end_editor {
         if (this->userMapsFolder.empty()) {
             return this->refuse("error:no_user_maps", "No user Maps folder to save into (maps.user)");
         }
-        std::string extension = ".map";
-        if (command.mapFileFormat == MapFileFormat::end) {
-            extension = std::string(end_map::Format::extension);
-        }
-        const auto target = std::filesystem::path(this->userMapsFolder) / command.name / (command.name + extension);
+        // Always an END map (Save writes .endmap, like .doc becomes .docx).
+        const auto target = std::filesystem::path(this->userMapsFolder) / command.name /
+                            (command.name + std::string(end_map::Format::extension));
         this->queueBeforeModelLoading(SaveMapTo{target.string(), true, command.replace});
         return "";
     }
@@ -1049,6 +1047,14 @@ namespace end_editor {
             row.waterB = look.standingColor[2] * look.diffuse[2];
             row.waterA = look.transparentDiffuse[3];
             row.waterRepeat = look.repeatCount;
+            // Save writes an END map: an opened .endmap is saved over (like an opened .docx), an EA
+            // .map is not (Save asks for an .endmap name, like Save As).
+            if (mapFileFormatOf(opened.path) == MapFileFormat::end &&
+                std::none_of(this->gameFolders.begin(), this->gameFolders.end(), [&](const auto& folder) {
+                    return isInside(opened.path, folder);
+                })) {
+                row.savedPath = opened.path;
+            }
             this->storage->replace(row);
             this->publishTriggers();
             this->publishPolygons(false);  // the water areas are written already, from the scene
@@ -1354,49 +1360,15 @@ namespace end_editor {
         this->published = state;
     }
 
-    std::string EditorCore::writeMapFiles(const std::filesystem::path& target, std::string& previewError) {
+    std::string EditorCore::writeMapFiles(const std::filesystem::path& target) {
         for (const auto& folder: this->gameFolders) {
             if (isInside(target, folder)) {
                 return "error: not saved, " + target.string() + " is inside the game folder";
             }
         }
-        if (mapFileFormatOf(target) == MapFileFormat::end) {
-            return this->writeEndMapFile(target);
-        }
-        const auto bytes = this->document->save();
-        std::error_code error;
-        if (target.has_parent_path()) {
-            std::filesystem::create_directories(target.parent_path(), error);
-        }
-        // Written next to the target, then renamed over it: a failed write leaves no half file.
-        auto temporary = target;
-        temporary += ".saving";
-        {
-            std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-            file.write(bytes.data(), std::streamsize(bytes.size()));
-            if (!file) {
-                std::filesystem::remove(temporary, error);
-                return "error: cannot write " + temporary.string();
-            }
-        }
-        std::filesystem::rename(temporary, target, error);
-        if (error) {
-            const auto message = "error: cannot write " + target.string() + ": " + error.message();
-            std::filesystem::remove(temporary, error);
-            return message;
-        }
-        // The game's map lists show <name>.tga from next to the map (WorldBuilder writes it too).
-        auto preview = target;
-        preview.replace_extension(".tga");
-        const auto image =
-            encodeTga(mapPreviewSize, mapPreviewSize, renderMapPreview(this->document->map(), this->tileColors));
-        std::ofstream file(preview, std::ios::binary | std::ios::trunc);
-        file.write(image.data(), std::streamsize(image.size()));
-        if (!file) {
-            previewError = "error: saved, but cannot write the preview " + preview.string();
-        }
-        // The map's own objects: map.ini and map.str next to it.
-        return this->writeLayerFiles(target);
+        // Always an END map: map.save refuses any other name (commands.cpp), Save As and Play
+        // name an .endmap.
+        return this->writeEndMapFile(target);
     }
 
     void EditorCore::runSaveMap(const SaveMapTo& save) {
@@ -1409,17 +1381,6 @@ namespace end_editor {
         const std::filesystem::path target(path);
         using namespace sqlite_orm;
         std::error_code error;
-        // An EA map has no place for END triggers (END-TRIGGERS-DESIGN.md 7.10).
-        if (mapFileFormatOf(target) == MapFileFormat::ea && !this->triggers.empty()) {
-            const std::string message = "error: not saved, this map has triggers; save it as an END map (.endmap)";
-            this->storage->transaction([&] {
-                this->updateMapEditState(message);
-                this->editor.setNote(message, "error");
-                this->publishEditor();
-                return true;
-            });
-            return;
-        }
         // Save As into the Maps folder does not silently replace another map: the store says
         // which file is in the way, and the client asks before sending "replace".
         if (saveAs && !replace && std::filesystem::exists(target, error) &&
@@ -1435,8 +1396,7 @@ namespace end_editor {
             });
             return;
         }
-        std::string previewError;
-        auto message = this->writeMapFiles(target, previewError);
+        auto message = this->writeMapFiles(target);
         this->storage->transaction([&] {
             if (message.empty()) {
                 this->document->markSaved();
@@ -1444,7 +1404,7 @@ namespace end_editor {
                 this->publishLayer("");
                 this->storage->update_all(set(c(&MapRow::saveConflict) = "", c(&MapRow::savedPath) = path),
                                           where(c(&MapRow::id) == 1));
-                message = previewError.empty() ? "Saved " + path : previewError;
+                message = "Saved " + path;
             } else {
                 this->storage->update_all(set(c(&MapRow::saveConflict) = ""), where(c(&MapRow::id) == 1));
             }
@@ -1570,8 +1530,8 @@ namespace end_editor {
         // writes: the game reads every map as END map content, so this is the file it plays.
         const auto testFolder = std::filesystem::path(this->userMapsFolder) / testMapName;
         const auto target = testFolder / (std::string(testMapName) + std::string(end_map::Format::extension));
-        // A test copy of an older editor (the .map with its preview and side files) would be a
-        // second map in the folder.
+        // Play writes only that file. A test copy an older editor left (the .map with its preview
+        // and side files) would be a second map in the folder.
         for (const auto& staleName: {std::string(testMapName) + ".map",
                                      std::string(testMapName) + ".tga",
                                      std::string("map.ini"),
@@ -1579,14 +1539,13 @@ namespace end_editor {
             std::error_code error;
             std::filesystem::remove(testFolder / staleName, error);
         }
-        std::string previewError;
         // Type errors in the triggers are compile errors: the game would refuse the map
         // (END-TRIGGERS-DESIGN.md 10.2, 12.3).
         if (this->triggerErrorCount > 0) {
             message = "error: the triggers have errors: " + std::to_string(this->triggerErrorCount) +
                       "; fix them before Play";
         } else {
-            message = this->writeMapFiles(target, previewError);
+            message = this->writeMapFiles(target);
         }
         const auto app = this->play.app.empty() ? this->defaultGameApp() : this->play.app;
         const auto program = programForApp(app);

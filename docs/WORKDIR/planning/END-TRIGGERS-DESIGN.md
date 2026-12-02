@@ -860,7 +860,10 @@ row to "error" with the reason); the chunks go to the same `parseMap`, `map.ini`
 nothing is written next to the file. Opened and saved again, an END map is the same file byte for
 byte. The user Maps folder lists `.endmap` files too; the macOS and WPF open and save panels
 offer the type. Play still writes a `.map` test copy (the game reads END maps from 2b on; an
-`.endmap` since 01/12/2026, 7.10).
+`.endmap` since 01/12/2026, 7.10). Since 02/12/2026 Save writes only END maps: `map.save` takes only an
+`.endmap` name, `map.save_as` writes `<name>/<name>.endmap` (`map.save_as_end` folded into it), the save
+panels offer only `.endmap`; the EA `.map` bytes live on as `map_chunks` (the byte-for-byte checks read
+them there).
 
 **Left for 2b** (the engine half of 15 row 2): `TheEndMap` in `GameLogic` (open once from
 memory, `EndMapReader` on the bytes from `TheFileSystem`, the EA conversion at game start);
@@ -1832,7 +1835,9 @@ show them. A separate editor item, not part of the trigger phases:
   the map (map.ini over the game); a start value equal to it removes the row. Keys listed: every object
   type with an `AutoDepositUpdate`, and the map's initial values of other keys (with the checker's error
   when the type does not exist).
-- **EA maps**: an EA `.map` save is refused while the map has triggers; Play refuses while the checker has
+- **EA maps**: opened, never written: since 02/12/2026 every save is an `.endmap` (an EA map is saved as
+  `<name>.endmap`, like a `.doc` as a `.docx`; `map.save` of a `.map` is refused), so the earlier refusal of
+  an EA `.map` save while the map has triggers is moot. Play refuses while the checker has
   errors; its test copy is the `.endmap`, triggers included (the engine runs them from phase 4).
 - Left: copy and paste of lines. (Failed lines from the last test play: done 02/12/2026, 10.4.)
 

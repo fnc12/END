@@ -218,7 +218,8 @@ public sealed class MainWindow : Window
         Editor.OpenMap(dialog.FileName);
     }
 
-    /// Ctrl+S: over the file it was saved to last, else Save As.
+    /// Ctrl+S: over the END map it was saved to or opened from, else Save As (an EA map is saved as an
+    /// .endmap, never over its .map: the core sets SavedPath only for END maps).
     public void SaveMap()
     {
         if (!Editor.CanEditMap) return;

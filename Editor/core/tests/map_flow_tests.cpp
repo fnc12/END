@@ -135,11 +135,12 @@ namespace {
         std::vector<MapLinkRow> links() {
             return this->reader->get_all<MapLinkRow>(sqlite_orm::order_by(&MapLinkRow::id));
         }
+        // Saved as an END map; the EA .map inside it (its map_chunks), parsed.
         MapFile save(const std::string& name) {
-            const auto path = this->saved / (name + ".map");
+            const auto path = this->saved / (name + ".endmap");
             this->send("map.save\t" + argument(path));
             REQUIRE(this->reader->get<MapRow>(1).savedPath == path.string());
-            return parsed(readFile(path));
+            return parsed(endMapChunks(path));
         }
 
         TemporaryFolder gameTemporaryFolder;
@@ -530,7 +531,7 @@ TEST_CASE("Flow: a multiplayer map's start positions own objects; Start 1's are 
     }
 
     // Read back: the object belongs to start position 1 again.
-    flow.send("map.open\t" + argument(flow.saved / "starts.map"));
+    flow.send("map.open\t" + argument(flow.saved / "starts.endmap"));
     REQUIRE(flow.reader->get<MapRow>(1).state == "ready");
     CHECK(flow.object(1)->owner == "teamStart1");
     CHECK(flow.reader->count<MapPlayerRow>(sqlite_orm::where(sqlite_orm::c(&MapPlayerRow::start) > 0)) == 2);
@@ -651,17 +652,21 @@ TEST_CASE("Flow: roads and bridges are segments of two points of a Roads.ini typ
     CHECK(file.objects[5].flags == mapObjectBridgePoint2);
 }
 
-TEST_CASE("Flow: Save Map As writes the map's preview next to it") {
+TEST_CASE("Flow: Save Map As writes the map's preview into the END map") {
     Flow flow("flow-preview");
     flow.save("previewed");
-    const auto tga = readFile(flow.saved / "previewed.tga");
+    const auto content = endMapContent(flow.saved / "previewed.endmap");
+    REQUIRE(content.mapFiles.size() == 1);
+    CHECK(content.mapFiles.at(0).name == "preview.tga");
+    const std::string tga(content.mapFiles.at(0).bytes.begin(), content.mapFiles.at(0).bytes.end());
     REQUIRE(tga.size() == 18 + 128 * 128 * 4 + 26);  // like the shipped previews
     CHECK(tga[2] == 2);
     CHECK(std::uint8_t(tga[12]) == 128);
     CHECK(std::uint8_t(tga[14]) == 128);
     CHECK(tga[16] == 32);
     CHECK(tga.substr(tga.size() - 18, 17) == "TRUEVISION-XFILE.");
-    CHECK(flow.editor().note == "Saved " + (flow.saved / "previewed.map").string());
+    CHECK(flow.editor().note == "Saved " + (flow.saved / "previewed.endmap").string());
+    CHECK_FALSE(std::filesystem::exists(flow.saved / "previewed.tga"));
 }
 
 TEST_CASE("Map preview: tile colors lit by height, water areas blue") {
@@ -935,12 +940,15 @@ TEST_CASE("Flow: Save Map As a name: into the user Maps folder, asking before it
     flow.send("placement.template\tTestRock");
     flow.send("map.click_right\t10\t10\t");
     flow.send("map.save_as\tMine");
-    const auto mine = userMaps / "Mine" / "Mine.map";
+    // Always an END map (Save is Save As with the .endmap name): nothing but the one file.
+    const auto mine = userMaps / "Mine" / "Mine.endmap";
     auto map = flow.reader->get<MapRow>(1);
     CHECK(map.savedPath == mine.string());
     CHECK_FALSE(map.edited);
     CHECK(map.saveConflict.empty());
-    CHECK(readFile(userMaps / "Mine" / "Mine.tga").size() == 18 + 128 * 128 * 4 + 26);
+    CHECK(endMapContent(mine).mapFiles.at(0).bytes.size() == 18 + 128 * 128 * 4 + 26);
+    CHECK_FALSE(std::filesystem::exists(userMaps / "Mine" / "Mine.map"));
+    CHECK_FALSE(std::filesystem::exists(userMaps / "Mine" / "Mine.tga"));
     const auto saved = readFile(mine);
     // Its own file again: no question.
     flow.send("map.click_right\t30\t10\t");
@@ -950,18 +958,19 @@ TEST_CASE("Flow: Save Map As a name: into the user Maps folder, asking before it
 
     // Another map's name: not replaced until asked.
     std::filesystem::create_directories(userMaps / "Other");
-    std::ofstream(userMaps / "Other" / "Other.map") << "someone else's map";
+    const auto other = userMaps / "Other" / "Other.endmap";
+    std::ofstream(other) << "someone else's map";
     flow.send("map.save_as\tOther");
     map = flow.reader->get<MapRow>(1);
-    CHECK(map.saveConflict == (userMaps / "Other" / "Other.map").string());
+    CHECK(map.saveConflict == other.string());
     CHECK(map.savedPath == mine.string());
     CHECK(flow.editor().noteKind == "error");
-    CHECK(readFile(userMaps / "Other" / "Other.map") == "someone else's map");
+    CHECK(readFile(other) == "someone else's map");
     flow.send("map.save_as\tOther\treplace");
     map = flow.reader->get<MapRow>(1);
     CHECK(map.saveConflict.empty());
-    CHECK(map.savedPath == (userMaps / "Other" / "Other.map").string());
-    CHECK(parsed(readFile(userMaps / "Other" / "Other.map")).objects.size() == flow.objects().size());
+    CHECK(map.savedPath == other.string());
+    CHECK(parsed(endMapChunks(other)).objects.size() == flow.objects().size());
     // Both are listed as user maps.
     std::vector<std::string> names;
     for (const auto& row: flow.reader->iterate<MapListRow>()) {
@@ -988,7 +997,7 @@ TEST_CASE("Flow: a start waypoint renamed or moved keeps the store's start and c
     CHECK(flow.object(3)->color == int(startPositionColor(2)));
 }
 
-TEST_CASE("Flow: Save as END map writes one file; it opens into the same map and saves the same file again") {
+TEST_CASE("Flow: Save Map As writes one END map file; it opens into the same map and saves the same file again") {
     Flow flow("flow-end-map");
     const auto userMaps = flow.saved / "Maps";
     flow.send("maps.user\t" + argument(userMaps));
@@ -1000,7 +1009,7 @@ TEST_CASE("Flow: Save as END map writes one file; it opens into the same map and
     REQUIRE_FALSE(layerIni.empty());
     const auto objectCount = flow.objects().size();
 
-    flow.send("map.save_as_end\tMine");
+    flow.send("map.save_as\tMine");
     const auto mine = userMaps / "Mine" / "Mine.endmap";
     auto map = flow.reader->get<MapRow>(1);
     CHECK(map.savedPath == mine.string());
@@ -1013,14 +1022,10 @@ TEST_CASE("Flow: Save as END map writes one file; it opens into the same map and
     }
     CHECK(files == std::vector<std::string>{"Mine.endmap"});
 
-    // Inside: the .map the EA save writes, the layer's map.ini and strings, the preview.
-    const end_map::EndMapReader endMapReader;
-    auto read = endMapReader.read(readFile(mine));
-    REQUIRE(std::holds_alternative<end_map::MapContent>(read));
-    const auto& content = std::get<end_map::MapContent>(read);
-    flow.save("as-ea");
-    const auto eaBytes = readFile(flow.saved / "as-ea.map");
-    CHECK(std::string(content.mapChunks.bytes.begin(), content.mapChunks.bytes.end()) == eaBytes);
+    // Inside: the EA .map bytes the document writes, the layer's map.ini and strings, the preview.
+    const auto content = endMapContent(mine);
+    const auto eaBytes = endMapChunks(mine);
+    parsed(eaBytes);
     CHECK(content.mapInfo.converterVersion == end_map::EaMapConverter::version);
     REQUIRE(content.mapIni.size() == 1);
     CHECK(std::string(content.mapIni.at(0).text.begin(), content.mapIni.at(0).text.end()) == layerIni);
@@ -1051,9 +1056,14 @@ TEST_CASE("Flow: Save as END map writes one file; it opens into the same map and
     const auto before = readFile(mine);
     flow.send("map.save\t" + argument(mine));
     CHECK(readFile(mine) == before);
-    // And as an EA map from the END map: the same .map.
-    CHECK(flow.save("again-ea").objects.size() == parsed(eaBytes).objects.size());
-    CHECK(readFile(flow.saved / "again-ea.map") == eaBytes);
+    // Opened from an END map, Save writes over it (like an opened .docx); saved elsewhere: the
+    // same chunks.
+    CHECK(map.savedPath == mine.string());
+    CHECK(flow.save("again").objects.size() == parsed(eaBytes).objects.size());
+    CHECK(endMapChunks(flow.saved / "again.endmap") == eaBytes);
+    // An EA .map is never written.
+    CHECK(flow.refused("map.save\t" + argument(flow.saved / "again.map")) == "error:bad_argument");
+    CHECK_FALSE(std::filesystem::exists(flow.saved / "again.map"));
 
     // A damaged END map is refused with the reason.
     auto damaged = before;
@@ -1220,11 +1230,11 @@ TEST_CASE("Polygon triggers: create, edit, rename and delete, one undo step each
     CHECK(first[2] == 7);
 }
 
-TEST_CASE("Polygon triggers: saved into the map and the END map, opened again the same") {
+TEST_CASE("Polygon triggers: saved into the END map's chunks, opened again the same") {
     Flow flow("polygons-save");
-    const auto untouched = flow.saved / "untouched.map";
+    const auto untouched = flow.saved / "untouched.endmap";
     flow.send("map.save\t" + argument(untouched));
-    const auto untouchedBytes = readFile(untouched);
+    const auto untouchedBytes = endMapChunks(untouched);
 
     flow.send("polygon.create\tStrait\t0,0;20,0;20,15;0,15");
     flow.send("polygon.rename\t2\tKharg");
@@ -1241,7 +1251,7 @@ TEST_CASE("Polygon triggers: saved into the map and the END map, opened again th
     CHECK(saved.warnings.empty());
     // Opened again: the same polygon triggers, none of them purple (that is the map now).
     const auto before = polygonRows(*flow.reader);
-    flow.send("map.open\t" + argument(flow.saved / "areas.map"));
+    flow.send("map.open\t" + argument(flow.saved / "areas.endmap"));
     auto reopened = polygonRows(*flow.reader);
     REQUIRE(reopened.size() == 3);
     for (std::size_t i = 0; i < reopened.size(); ++i) {
@@ -1255,7 +1265,7 @@ TEST_CASE("Polygon triggers: saved into the map and the END map, opened again th
     CHECK(polygonRows(*flow.reader).at(3).polygon.name == "Area 4");  // WorldBuilder's default name
     flow.send("map.undo");
 
-    // As an END map: the same chunk inside.
+    // Saved again over the END map it was opened from: the same chunk inside.
     const auto endMap = flow.saved / "areas.endmap";
     flow.send("map.save\t" + argument(endMap));
     flow.send("map.open\t" + argument(endMap));
@@ -1270,9 +1280,9 @@ TEST_CASE("Polygon triggers: saved into the map and the END map, opened again th
     flow.send("polygon.move_point\t1\t0\t3\t3");
     flow.send("map.undo");
     flow.send("map.undo");
-    const auto undone = flow.saved / "undone.map";
+    const auto undone = flow.saved / "undone.endmap";
     flow.send("map.save\t" + argument(undone));
-    CHECK(readFile(undone) == untouchedBytes);
+    CHECK(endMapChunks(undone) == untouchedBytes);
 }
 
 TEST_CASE("Polygon triggers: drawn with the polygon tool, picked, dragged and deleted on the map") {

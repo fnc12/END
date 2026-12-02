@@ -93,7 +93,14 @@ TEST_CASE("Commands: the game, models and maps") {
     CHECK(error("map.open") == Error{"error:missing_argument", ""});
     CHECK(core<SetUserMaps>("maps.user\t/u/Maps").folder == "/u/Maps");
     CHECK(core<SetUserMaps>("maps.user").folder.empty());
-    CHECK(core<SaveMap>("map.save\t/tmp/x.map").file == "/tmp/x.map");
+    // Save writes an END map (like .doc becomes .docx): an EA .map, or any other name, is refused.
+    CHECK(core<SaveMap>("map.save\t/tmp/x.endmap").file == "/tmp/x.endmap");
+    CHECK(core<SaveMap>("map.save\t/tmp/X.ENDMAP").file == "/tmp/X.ENDMAP");
+    CHECK(
+        error("map.save\t/tmp/x.map") ==
+        Error{"error:bad_argument",
+              "map.save writes an END map: the file name ends in .endmap (an EA .map is only opened, never written)"});
+    CHECK(code("map.save\t/tmp/x") == "error:bad_argument");
     CHECK(error("map.save\t") == Error{"error:missing_argument", ""});
     core<PlayMap>("map.play");
 
@@ -106,6 +113,8 @@ TEST_CASE("Commands: the game, models and maps") {
     CHECK(error("map.save_as\ta/b") == Error{"error:bad_argument", "A map name cannot have / \\ or : in it"});
     CHECK(code("map.save_as\ta:b") == "error:bad_argument");
     CHECK(code("map.save_as\tMine\tplease") == "error:bad_argument");
+    // One way to save under a name: map.save_as writes the END map (the old map.save_as_end is gone).
+    CHECK(code("map.save_as_end\tMine") == "error:unknown_command");
 
     CHECK(error("no.such.command") == Error{"error:unknown_command", ""});
     CHECK(code("") == "error:unknown_command");
@@ -336,6 +345,7 @@ TEST_CASE("Commands: a malformed command is refused at the C ABI and nothing is 
                             "selection.property\tobjectInitialHealth\tint\tlots",
                             "play.ai\t9",
                             "map.save_as\ta/b",
+                            "map.save\t/tmp/x.map",
                             "map.open\tC:\\Maps\\x.map"}) {
         INFO(text);
         CHECK(std::string(end_editor_send(text)) == "error:bad_argument");

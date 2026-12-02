@@ -39,23 +39,6 @@ namespace end_editor {
             }
             return std::nullopt;
         }
-
-        bool writeFile(const std::filesystem::path& path, const std::string& bytes) {
-            auto temporary = path;
-            temporary += ".saving";
-            {
-                std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-                file.write(bytes.data(), std::streamsize(bytes.size()));
-                if (!file) {
-                    std::error_code error;
-                    std::filesystem::remove(temporary, error);
-                    return false;
-                }
-            }
-            std::error_code error;
-            std::filesystem::rename(temporary, path, error);
-            return !error;
-        }
     }
 
     const ObjectInfo* EditorCore::findGameObject(std::string_view templateName) const {
@@ -220,32 +203,6 @@ namespace end_editor {
             }
         }
         this->layer.load(std::move(iniText), std::move(stringsText));
-    }
-
-    std::string EditorCore::writeLayerFiles(const std::filesystem::path& target) {
-        const auto folder = target.parent_path();
-        const bool ours = !this->userMapsFolder.empty() && [&] {
-            std::error_code error;
-            const auto relative =
-                std::filesystem::weakly_canonical(folder, error)
-                    .lexically_relative(std::filesystem::weakly_canonical(this->userMapsFolder, error));
-            return !relative.empty() && *relative.begin() != "..";
-        }();
-        for (const auto& [name, text]: {std::pair{std::string("map.ini"), this->layer.iniText()},
-                                        std::pair{std::string("map.str"), this->layer.stringsText()}}) {
-            auto existing = findInFolder(folder, name);
-            if (text) {
-                const auto path = existing.value_or(folder / name);
-                if (!writeFile(path, *text)) {
-                    return "error: saved the map, but cannot write " + path.string();
-                }
-            } else if (existing && ours) {
-                // A map.ini left from before would change the map; the layer has none now.
-                std::error_code error;
-                std::filesystem::remove(*existing, error);
-            }
-        }
-        return "";
     }
 
     void EditorCore::runEditLayer(const commands::LayerEdit& edit) {

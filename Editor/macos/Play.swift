@@ -1,7 +1,7 @@
 // The Play button (like the World Editor's "Test Map") and the Save Map As sheet. Both only send
 // commands: map.play saves the map with its edits to the core's test copy and starts the game on it
 // (the play row says what was started and whether it still runs), play.* change its settings, and
-// map.save_as saves under a name into the game's user Maps folder (the map row says when another
+// map.save_as saves an END map under a name into the game's user Maps folder (the map row says when another
 // map is in the way).
 import AppKit
 import SwiftUI
@@ -163,9 +163,10 @@ struct PlaySettingsView: View {
     }
 }
 
-/// Save Map As: a name for the map in the game's user Maps folder (<Maps>/<name>/<name>.map, the
-/// layout the game looks for; its preview <name>.tga next to it), or any file through the system
-/// panel.
+/// Save Map As: a name for the map in the game's user Maps folder (<Maps>/<name>/<name>.endmap, the
+/// layout the game looks for: one END map file with its preview, map.ini and strings inside), or any
+/// .endmap through the system panel. An EA map opened is saved as an END map like this (never as a
+/// .map), the way an old .doc is saved as a .docx.
 struct SaveMapSheet: View {
     @Environment(EditorModel.self) private var editor
     @Environment(\.dismiss) private var dismiss
@@ -173,7 +174,7 @@ struct SaveMapSheet: View {
     @State private var sent = false
 
     private var target: String {
-        editor.userMapsFolder.appendingPathComponent(name, isDirectory: true).appendingPathComponent(name + ".map").path
+        editor.userMapsFolder.appendingPathComponent(name, isDirectory: true).appendingPathComponent(name + ".endmap").path
     }
 
     var body: some View {

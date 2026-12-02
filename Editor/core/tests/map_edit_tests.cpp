@@ -353,7 +353,7 @@ TEST_CASE("EditorCore edits and saves the open map") {
     CHECK(reader.count<MapObjectRow>() == 2);
 
     // Saved into the user maps folder: it shows in the map list and opens with the edits.
-    const auto saved = userMaps / "Edited" / "Edited.map";
+    const auto saved = userMaps / "Edited" / "Edited.endmap";
     const auto listRevision = reader.get<StatusRow>(1).mapListRevision;
     const auto statusRevision = reader.get<StatusRow>(1).revision;
     REQUIRE(core.send("map.save\t" + argument(saved)).empty());
@@ -370,7 +370,7 @@ TEST_CASE("EditorCore edits and saves the open map") {
     CHECK(maps[0].name == "Edited");
     CHECK(maps[0].source == "User maps");
     CHECK(maps[0].path == saved.string());
-    const auto file = parsed(readFile(saved));
+    const auto file = parsed(endMapChunks(saved));
     REQUIRE(file.objects.size() == 2);
     CHECK(file.objects[1].templateName == "TestRock");
 
@@ -380,10 +380,13 @@ TEST_CASE("EditorCore edits and saves the open map") {
     CHECK(reader.count<MapObjectRow>() == 2);
 
     // Never into the game folder.
-    REQUIRE(core.send("map.save\t" + argument(folder / "Maps" / "x" / "x.map")).empty());
+    REQUIRE(core.send("map.save\t" + argument(folder / "Maps" / "x" / "x.endmap")).empty());
     run();
     CHECK(reader.get<MapRow>(1).editMessage.rfind("error: not saved", 0) == 0);
-    CHECK_FALSE(std::filesystem::exists(folder / "Maps" / "x" / "x.map"));
+    CHECK_FALSE(std::filesystem::exists(folder / "Maps" / "x" / "x.endmap"));
+    // Save writes an END map: an EA .map is refused before anything runs.
+    CHECK(core.send("map.save\t" + argument(userMaps / "Edited" / "Edited.map")) == "error:bad_argument");
+    CHECK_FALSE(std::filesystem::exists(userMaps / "Edited" / "Edited.map"));
 }
 
 TEST_CASE("MapDocument groups, heights of old objects, properties and existing waypoint links") {

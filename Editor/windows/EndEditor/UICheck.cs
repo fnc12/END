@@ -10,6 +10,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using EndEditor.Core;
 using EndEditor.Render;
+using Microsoft.Data.Sqlite;
 
 namespace EndEditor;
 
@@ -479,6 +480,24 @@ public static class UICheck
             return (Renderer.RenderPixels(w, h, window.MapsScreen.View.Host.Scale), w, h);
         });
 
+        /// One value of a saved END map, read as the database it is (read-only, its own connection).
+        private static object? EndMapValue(string path, string sql)
+        {
+            if (!File.Exists(path)) return null;
+            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false
+            }.ToString());
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = sql;
+            return command.ExecuteScalar();
+        }
+
+        private static long EndMapNumber(string path, string sql) => EndMapValue(path, sql) is long number ? number : 0;
+
+        private static string EndMapText(string path, string sql) => EndMapValue(path, sql) as string ?? "";
+
         private static double Brightness(byte[] pixels, int width, int x0, int y0, int x1, int y1)
         {
             double sum = 0;
@@ -888,7 +907,7 @@ public static class UICheck
 
             // Save Map As.
             var maps = Ui(() => Editor.UserMapsFolder);
-            var target = Path.Combine(maps, request.SaveName, request.SaveName + ".map");
+            var target = Path.Combine(maps, request.SaveName, request.SaveName + ".endmap");
             if (File.Exists(target)) File.Delete(target);
             Check("the bar's Save As… is clicked", Invoke("placement.saveAs"));
             Check("the Save Map As sheet shows", Find("save.name") != null);
@@ -899,11 +918,13 @@ public static class UICheck
             Wait("the sheet closes", () => window.SaveSheet == null, 20);
             Check($"saved as {target}", File.Exists(target) && string.Equals(Ui(() => Editor.MapEdit.SavedPath), target, StringComparison.OrdinalIgnoreCase) &&
                                         !Ui(() => Editor.MapEdit.Edited));
-            Check("with its 128×128 preview", File.Exists(Path.ChangeExtension(target, ".tga")) &&
-                                              new FileInfo(Path.ChangeExtension(target, ".tga")).Length == 18 + 128 * 128 * 4 + 26);
+            Check("with its 128×128 preview inside, the EA map chunks inside, nothing next to it",
+                  EndMapNumber(target, "SELECT length(bytes) FROM map_files WHERE name = 'preview.tga'") == 18 + 128 * 128 * 4 + 26 &&
+                  EndMapNumber(target, "SELECT length(bytes) FROM map_chunks WHERE substr(bytes, 1, 4) = CAST('CkMp' AS BLOB)") > 0 &&
+                  !File.Exists(Path.ChangeExtension(target, ".map")) && !File.Exists(Path.ChangeExtension(target, ".tga")));
             Check("it is listed in the map list", Wait("the saved map is listed", () => Editor.Maps.Any(m => m.Name == request.SaveName), 10));
             var otherName = request.SaveName + "Other";
-            var otherFile = Path.Combine(maps, otherName, otherName + ".map");
+            var otherFile = Path.Combine(maps, otherName, otherName + ".endmap");
             Directory.CreateDirectory(Path.GetDirectoryName(otherFile)!);
             File.WriteAllText(otherFile, "someone else's map");
             Click(PointOn(placed.Id) ?? firstShown);
@@ -1456,11 +1477,12 @@ public static class UICheck
             Check("File > Save Map As… is chosen", Invoke("menu.saveAs") && Find("save.name") != null);
             Check("the name is typed", Fill("save.name", request.SaveName, false));
             Check("Save is clicked", Invoke("save.save"));
-            var target = Path.Combine(folder, request.SaveName + ".map");
+            var target = Path.Combine(folder, request.SaveName + ".endmap");
             Check($"saved as {target}", Wait("the save", () => File.Exists(target) && !Editor.MapEdit.Edited, 30));
-            var ini = File.Exists(Path.Combine(folder, "map.ini")) ? File.ReadAllText(Path.Combine(folder, "map.ini")) : "";
-            var strings = File.Exists(Path.Combine(folder, "map.str")) ? File.ReadAllText(Path.Combine(folder, "map.str")) : "";
-            Check("map.ini on the disk is the text the editor showed", ini == iniWithButton);
+            // An END map: its map.ini and strings inside, read as the database it is.
+            var ini = EndMapText(target, "SELECT CAST(text AS TEXT) FROM map_ini WHERE name = 'map.ini'");
+            var strings = EndMapText(target, "SELECT group_concat(text, char(10)) FROM map_strings");
+            Check("map.ini in the END map is the text the editor showed", ini == iniWithButton);
             foreach (var line in new[] { $"ObjectReskin {copy} {original}", $"Object {copy}", "  Scale = 2.0", "  ColorTint = R:1.0 G:0.3 B:0.3",
                                          "  BuildCost = 3000", "Weapon = TERTIARY GLAJarmenKellVehiclePilotSniperRifle", $"CommandButton {snipe}",
                                          $"CommandButton {build}", $"CommandSet {barracksSet}", $"5 = {build}" })
@@ -1469,7 +1491,7 @@ public static class UICheck
             var reskinLine = Array.FindIndex(lines, l => l.StartsWith("ObjectReskin "));
             Check($"the reskin (line {reskinLine + 1}) comes before the Object blocks",
                   reskinLine >= 0 && reskinLine < Array.FindIndex(lines, l => l.StartsWith("Object ")));
-            Check("map.str has \"Red Burton\"", strings.Contains("\"Red Burton\""));
+            Check("map.str has \"Red Burton\"", strings.Split('\n').Contains("Red Burton"));
             Check("the copy placed on the map is saved with it", Ui(() => Editor.MapScene.Objects.Any(o => o.TemplateName == copy)));
             // Undone past the save: the map's own map.ini again and the map edited; redone: as saved.
             var steps = Ui(() => Editor.MapEdit.UndoCount) - undoAtOpen;

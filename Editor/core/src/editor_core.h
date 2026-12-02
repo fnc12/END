@@ -95,7 +95,7 @@ namespace end_editor {
         struct EditMap {
             commands::Edit edit;
         };
-        // map.save (any file) and map.save_as (a file in the user Maps folder).
+        // map.save (any .endmap file) and map.save_as (an .endmap in the user Maps folder).
         struct SaveMapTo {
             std::string path;
             bool saveAs = false;  // does not replace another file unless `replace`
@@ -171,12 +171,11 @@ namespace end_editor {
         void queueBeforeModelLoading(Job job);
         void runEditMap(const commands::Edit& edit);
         void runSaveMap(const SaveMapTo& save);
-        // Writes the open document and its preview to `target` (an END map when it is a .endmap:
-        // writeEndMapFile); "" when written, else what failed (a failed preview sets only
-        // `previewError`).
-        std::string writeMapFiles(const std::filesystem::path& target, std::string& previewError);
+        // Writes the open document to `target`, an END map (writeEndMapFile), never into the game
+        // folders; "" when written, else what failed.
+        std::string writeMapFiles(const std::filesystem::path& target);
         // Writes the open document as an END map to `target` through the EA map converter
-        // (END-TRIGGERS-DESIGN.md 7.10): map_chunks = what writeMapFiles writes as the .map, map_ini
+        // (END-TRIGGERS-DESIGN.md 7.10): map_chunks = the EA .map bytes (MapDocument::save), map_ini
         // and map_strings from the layer, solo.ini, readme and asset usage as they were opened, the
         // preview drawn again; "" when written, else what failed.
         std::string writeEndMapFile(const std::filesystem::path& target);
@@ -284,9 +283,6 @@ namespace end_editor {
         void loadMapLayer(const std::string& mapPath);
         // The open map's solo.ini, readme.txt and assetusage.txt.
         MapSideFiles sideFiles;
-        // Writes them next to `target` (or removes stale ones in the user Maps folder when the layer
-        // has none); "" when done, else what failed.
-        std::string writeLayerFiles(const std::filesystem::path& target);
         GameCatalog catalog;  // command buttons and sets, weapons, armors, the string table
         MapLayer layer;
         std::set<std::string> publishedLayerObjects, publishedLayerSets, publishedLayerButtons;

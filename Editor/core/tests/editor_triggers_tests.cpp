@@ -509,9 +509,11 @@ TEST_CASE("Triggers: saved as an END map, undone, saved again byte for byte; ope
         flow.send(step);
     }
     flow.send("triggers.initial.set\tDepositAmount[object_type(\"TestDerrick\")]\t300");
-    // An EA map has no place for them.
+    // Save writes only END maps: an EA .map is refused before anything runs.
     CHECK(flow.refused("map.save\t" + argument(flow.saved / "plain.map")) ==
-          "not saved, this map has triggers; save it as an END map (.endmap)");
+          "error:bad_argument map.save writes an END map: the file name ends in .endmap (an EA .map is only opened, "
+          "never written)");
+    CHECK_FALSE(std::filesystem::exists(flow.saved / "plain.map"));
     const auto first = flow.saved / "first.endmap";
     flow.send("map.save\t" + argument(first));
     CHECK_FALSE(flow.map().edited);

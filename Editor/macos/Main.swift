@@ -632,10 +632,12 @@ final class EditorModel {
         }
     }
 
-    /// The map files the open and save panels offer: EA's .map and the END map, .endmap.
+    /// The map files the open panel offers: EA's .map and the END map, .endmap.
     static let mapFileTypes: [UTType] = [
         UTType(filenameExtension: "map") ?? .data, UTType(filenameExtension: "endmap") ?? .data,
     ]
+    /// What the save panel offers: only the END map (Save writes .endmap, like .doc becomes .docx).
+    static let endMapFileTypes: [UTType] = [UTType(filenameExtension: "endmap") ?? .data]
 
     func chooseMapFile() {
         let panel = NSOpenPanel()
@@ -708,8 +710,8 @@ final class EditorModel {
         send("map.play")
     }
 
-    /// The sheet's "Other Location…": any .map file, through the system save panel; into the
-    /// user Maps folder as Maps/<name>/<name>.map (the layout the game looks for). Never over the
+    /// The sheet's "Other Location…": any .endmap file, through the system save panel; into the
+    /// user Maps folder as Maps/<name>/<name>.endmap (the layout the game looks for). Never over the
     /// game's own files (the core refuses).
     func saveMapToOtherLocation() {
         guard canEditMap else { return }
@@ -718,8 +720,8 @@ final class EditorModel {
         let panel = NSSavePanel()
         panel.message = "Maps saved in the game's Maps folder show in the game's map lists"
         panel.directoryURL = maps
-        // .endmap saves an END map (one file); the core picks the format by the extension.
-        panel.allowedContentTypes = Self.mapFileTypes
+        // Only END maps: the core writes no EA .map.
+        panel.allowedContentTypes = Self.endMapFileTypes
         panel.nameFieldStringValue = mapScene.name.isEmpty ? "New Map" : mapScene.name
         // A sheet on the window rather than runModal: the app keeps running while it is open.
         let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
@@ -736,10 +738,12 @@ final class EditorModel {
     private func save(chosen: URL, maps: URL) {
         var url = chosen
         let name = url.deletingPathExtension().lastPathComponent
-        let fileExtension = url.pathExtension.lowercased() == "endmap" ? "endmap" : "map"
+        if url.pathExtension.lowercased() != "endmap" {
+            url = url.deletingPathExtension().appendingPathExtension("endmap")
+        }
         if url.deletingLastPathComponent().standardizedFileURL == maps.standardizedFileURL {
             url = maps.appendingPathComponent(name, isDirectory: true)
-                .appendingPathComponent(name + "." + fileExtension)
+                .appendingPathComponent(name + ".endmap")
             if FileManager.default.fileExists(atPath: url.path) && url.path != mapEdit.savedPath {
                 let alert = NSAlert()
                 alert.messageText = "\(name) already exists in the Maps folder. Replace it?"

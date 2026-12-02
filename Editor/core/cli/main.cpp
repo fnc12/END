@@ -9,15 +9,16 @@
 // --all-maps opens every listed map (without models) and counts errors and warnings, and sums up
 //                  their scripts (map_scripts...: players, groups, scripts, conditions and actions,
 //                  those without a template or with other parameters than it; each one printed).
-// --roundtrip-maps <folder> opens every listed map, saves it unchanged into the folder (map.save)
-//                  and compares the file with the unpacked original, byte for byte.
+// --roundtrip-maps <folder> opens every listed map, saves it unchanged into the folder (map.save, an
+//                  END map) and compares the EA .map bytes inside it (map_chunks) with the unpacked
+//                  original, byte for byte.
 // --edit-maps <folder> opens every listed map, moves, turns, deletes and places objects (with an
 //                  undo and a redo), raises one and edits its properties, copies and pastes it,
 //                  places a linked pair of waypoints and a road, draws a polygon trigger (moves a
 //                  point of it, renames it), saves, opens the saved file and checks what it holds
-//                  (and that the preview .tga is next to it).
+//                  (an END map; and that its preview .tga is inside it).
 // --play-maps <user Maps folder> saves every listed map twice into the folder, the way the game
-//                  finds user maps (<folder>/<name>/<name>.map): untouched (EdU<n>) and edited (EdE<n>:
+//                  finds user maps (<folder>/<name>/<name>.endmap): untouched (EdU<n>) and edited (EdE<n>:
 //                  an object moved and one turned, three vehicles placed in the middle, a path of three
 //                  waypoints, a road segment). Prints one line per map for scripts/qa/editor:
 //                  PLAYMAP <n> <original path> <untouched file> <edited file> <vehicles placed>
@@ -38,6 +39,7 @@
 #include "end_editor/editor_core_c.h"
 
 #include "command_argument_codec.h"
+#include "end_map/end_map_reader.h"
 #include "compression.h"
 #include "game_catalog.h"
 #include "game_data.h"
@@ -187,6 +189,40 @@ namespace {
     // One argument of a command, escaped (\n, \t, \\): a Windows path's backslashes too.
     std::string arg(std::string_view text) {
         return end_editor::commands::CommandArgumentCodec().encode(text);
+    }
+
+    // What an END map file holds; nullopt when it cannot be read.
+    std::optional<end_map::MapContent> endMapContent(const std::string& path) {
+        std::ifstream file(std::filesystem::path(path), std::ios::binary);
+        const std::string bytes{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+        auto read = end_map::EndMapReader().read(bytes);
+        if (!std::holds_alternative<end_map::MapContent>(read)) {
+            return std::nullopt;
+        }
+        return std::get<end_map::MapContent>(std::move(read));
+    }
+
+    // The EA .map bytes inside an END map (its map_chunks); "" when there are none.
+    std::string endMapChunks(const std::string& path) {
+        const auto content = endMapContent(path);
+        if (!content) {
+            return {};
+        }
+        return {content->mapChunks.bytes.begin(), content->mapChunks.bytes.end()};
+    }
+
+    // The size of the preview inside an END map (0 when it has none).
+    std::size_t endMapPreviewSize(const std::string& path) {
+        const auto content = endMapContent(path);
+        if (!content) {
+            return 0;
+        }
+        for (const auto& mapFile: content->mapFiles) {
+            if (mapFile.name == "preview.tga") {
+                return mapFile.bytes.size();
+            }
+        }
+        return 0;
     }
 
     bool send(const std::string& command) {
@@ -734,7 +770,8 @@ int main(int argc, char** argv) {
         files.mount(folders, warnings, error);
         std::filesystem::create_directories(roundTripDir);
         const auto paths = mapPaths("");
-        const auto out = (std::filesystem::path(roundTripDir) / "roundtrip.map").string();
+        // Saved as the END map Save writes; its map_chunks are the EA .map bytes, compared.
+        const auto out = (std::filesystem::path(roundTripDir) / "roundtrip.endmap").string();
         int identical = 0;
         std::string packed, original, saved;
         for (const auto& path: paths) {
@@ -747,8 +784,7 @@ int main(int argc, char** argv) {
             while (savedPath() != out && end_editor_pending_work() > 0 && editMessage().rfind("error", 0) != 0) {
                 end_editor_update();
             }
-            std::ifstream file(out, std::ios::binary);
-            saved.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+            saved = endMapChunks(out);
             if (saved == original) {
                 ++identical;
                 continue;
@@ -769,7 +805,7 @@ int main(int argc, char** argv) {
 
     if (!editDir.empty()) {
         std::filesystem::create_directories(editDir);
-        const auto out = (std::filesystem::path(editDir) / "edited.map").string();
+        const auto out = (std::filesystem::path(editDir) / "edited.endmap").string();
         const auto placed =
             front(db->select(&ObjectRow::name,
                              where(c(&ObjectRow::model) != "" and like(&ObjectRow::kindOf, "%VEHICLE%")),
@@ -906,9 +942,7 @@ int main(int argc, char** argv) {
             send("map.open\t" + arg(out));
             const int after = db->count<MapObjectRow>();
             const int added = 1 + 2 + (road ? 2 : 0);  // paste, waypoints, road
-            auto preview = std::filesystem::path(out);
-            std::error_code sizeError;
-            preview.replace_extension(".tga");
+            const auto previewSize = endMapPreviewSize(out);
             const int raised = db->count<MapObjectRow>(
                 join<MapPropertyRow>(on(c(&MapPropertyRow::objectId) == &MapObjectRow::id)),
                 where(c(&MapObjectRow::height) == 15 and c(&MapPropertyRow::key) == "objectName" and
@@ -932,8 +966,7 @@ int main(int argc, char** argv) {
                 db->count<MapPolygonPointRow>(where(c(&MapPolygonPointRow::triggerId) == *drawn)) == 4 &&
                 firstX == int(std::floor(cx - 35 + 0.5));
             const bool step5 = polygonOk && raised == 2 && checks[1] == 2 && checks[2] == 1 && checks[3] == 1 &&
-                               checks[4] == (road ? 1 : 0) &&
-                               std::filesystem::file_size(preview, sizeError) == 18 + 128 * 128 * 4 + 26;
+                               checks[4] == (road ? 1 : 0) && previewSize == 18 + 128 * 128 * 4 + 26;
             // Saved with originalOwner "teamStart1", and read back as that start position's object.
             const bool slotOwned =
                 !slotTeam || db->count<MapObjectRow>(where(c(&MapObjectRow::owner) == *slotTeam and
@@ -995,7 +1028,7 @@ int main(int argc, char** argv) {
         for (const auto& path: paths) {
             ++index;
             const auto saveAs = [&](const std::string& name) {
-                const auto file = (std::filesystem::path(playDir) / name / (name + ".map")).string();
+                const auto file = (std::filesystem::path(playDir) / name / (name + ".endmap")).string();
                 end_editor_send(("map.save\t" + arg(file)).c_str());
                 while (end_editor_pending_work() > 0) {
                     end_editor_update();

@@ -21,7 +21,7 @@
 // three linked waypoints, link two with the inspector's button, undo and redo with the bar's
 // buttons; a road, Esc on a started road, ⌘Z and Edit > Redo; the map view's Models / Markers /
 // Water checkboxes, a pan, an orbit and a scroll zoom; Save Map As: the sheet from File > Save Map
-// As… and Cancel, then the bar's Save As…, a name typed, Save (the .map and its 128×128 .tga), a
+// As… and Cancel, then the bar's Save As…, a name typed, Save (an .endmap with its 128×128 preview), a
 // name another map has (the sheet asks, Replace); the saved map opened from the list; the Play
 // settings (faction and start pop-ups, the AI stepper, the difficulty buttons, the game app typed),
 // an unsaved edit, the toolbar's Play (the game process runs with the right arguments on the test
@@ -97,7 +97,7 @@ enum UICheck {
         }
         let taken = maps.appendingPathComponent(values[4] + "Taken", isDirectory: true)
         try? FileManager.default.createDirectory(at: taken, withIntermediateDirectories: true)
-        try? Data("not a map".utf8).write(to: taken.appendingPathComponent(values[4] + "Taken.map"))
+        try? Data("not a map".utf8).write(to: taken.appendingPathComponent(values[4] + "Taken.endmap"))
         // Launch settings, like a user who used the app before: the Maps mode and the folders.
         UserDefaults.standard.set(EditorMode.maps.rawValue, forKey: "editorMode")
         // The map pane, not the Triggers or Legacy scripts pane a previous run left open: the
@@ -1330,23 +1330,31 @@ enum UICheck {
                 return press("save.save")
             }
             check("Save As… opened the sheet, \(saveName) typed, Save clicked", await saveAs(saveName))
-            let target = maps.appendingPathComponent(saveName, isDirectory: true).appendingPathComponent(saveName + ".map").path
+            let target = maps.appendingPathComponent(saveName, isDirectory: true).appendingPathComponent(saveName + ".endmap").path
             await wait("save", timeout: 20) { editor.mapEdit.savedPath == target }
             await wait("the sheet to close", timeout: 5) { !sheetUp() }
             let savedPath = editor.mapEdit.savedPath
             check("saved as \(target): \(editor.mapEditor.note)", savedPath == target && !editor.mapEdit.edited && !sheetUp())
-            @MainActor func previewSize(_ map: String) -> Int {
-                let preview = URL(fileURLWithPath: map).deletingPathExtension().appendingPathExtension("tga")
-                return (try? FileManager.default.attributesOfItem(atPath: preview.path)[.size] as? Int) ?? 0
+            // An END map, read as the database it is: the preview and the EA map chunks inside, no
+            // .map or .tga next to it.
+            @MainActor func endMapValue(_ map: String, _ sql: String) -> Int {
+                var value = 0
+                StoreReader(path: map)?.rows(sql) { row in value = Int(sqlite3_column_int64(row, 0)) }
+                return value
             }
-            check("with its 128×128 preview \(saveName).tga (\(previewSize(target)) bytes)",
-                  previewSize(target) == 18 + 128 * 128 * 4 + 26)
-            check("the .map is the edited map (\((try? Data(contentsOf: URL(fileURLWithPath: target)).count) ?? 0) bytes)",
-                  (try? Data(contentsOf: URL(fileURLWithPath: target)).prefix(4)) == Data("CkMp".utf8))
+            let previewSize = endMapValue(target, "SELECT length(bytes) FROM map_files WHERE name = 'preview.tga'")
+            check("with its 128×128 preview inside (\(previewSize) bytes)", previewSize == 18 + 128 * 128 * 4 + 26)
+            let chunks = endMapValue(target, "SELECT length(bytes) FROM map_chunks WHERE substr(bytes, 1, 4) = CAST('CkMp' AS BLOB)")
+            let sideFiles = ["map", "tga"].filter {
+                FileManager.default.fileExists(atPath: URL(fileURLWithPath: target).deletingPathExtension().appendingPathExtension($0).path)
+            }
+            check("the .endmap holds the edited map (\(chunks) bytes of chunks), nothing next to it \(sideFiles)",
+                  (try? Data(contentsOf: URL(fileURLWithPath: target)).prefix(15)) == Data("SQLite format 3".utf8)
+                  && chunks > 0 && sideFiles.isEmpty)
 
             // A name another map has: the sheet asks, Replace replaces it.
             let taken = saveName + "Taken"
-            let takenPath = maps.appendingPathComponent(taken, isDirectory: true).appendingPathComponent(taken + ".map").path
+            let takenPath = maps.appendingPathComponent(taken, isDirectory: true).appendingPathComponent(taken + ".endmap").path
             check("Save As… with the name \(taken) another map has", await saveAs(taken))
             await wait("the question", timeout: 10) { editor.saveConflict == takenPath }
             check("the sheet asks before it replaces \(taken)", sheetUp() && exists("save.conflict")
@@ -1355,7 +1363,7 @@ enum UICheck {
             await wait("replace", timeout: 20) { editor.mapEdit.savedPath == takenPath }
             await wait("the sheet to close", timeout: 5) { !sheetUp() }
             check("Replace saved over it", editor.mapEdit.savedPath == takenPath && !sheetUp()
-                  && (try? Data(contentsOf: URL(fileURLWithPath: takenPath)).prefix(4)) == Data("CkMp".utf8))
+                  && (try? Data(contentsOf: URL(fileURLWithPath: takenPath)).prefix(15)) == Data("SQLite format 3".utf8))
             await wait("the map list", timeout: 5) { editor.maps.contains { $0.path == savedPath } }
 
             // 11. The saved map, opened from the list.

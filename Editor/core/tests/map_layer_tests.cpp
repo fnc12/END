@@ -403,11 +403,15 @@ TEST_CASE("Flow: a hero copied for one map, changed, with another unit's ability
     CHECK(row.scale == Approx(2));
     CHECK(row.tintB == Approx(0.3));
 
-    // Saved: map.ini and map.str next to the map; opened again, the same layer.
-    const auto mapFile = flow.saved / "Red" / "Red.map";
+    // Saved: map.ini and map.str inside the END map; opened again, the same layer.
+    const auto mapFile = flow.saved / "Red" / "Red.endmap";
     flow.send("map.save\t" + argument(mapFile));
-    CHECK(readFile(flow.saved / "Red" / "map.ini") == ini);
-    CHECK(contains(readFile(flow.saved / "Red" / "map.str"), "\"Red Hero\""));
+    const auto content = endMapContent(mapFile);
+    REQUIRE(content.mapIni.size() == 1);
+    CHECK(std::string(content.mapIni.at(0).text.begin(), content.mapIni.at(0).text.end()) == ini);
+    CHECK(std::any_of(content.mapStrings.begin(), content.mapStrings.end(), [](const auto& mapString) {
+        return mapString.text == "Red Hero";
+    }));
     CHECK_FALSE(flow.layer().edited);
     flow.send("map.open\t" + argument(mapFile));
     CHECK(flow.layer().iniText == ini);
@@ -470,9 +474,10 @@ TEST_CASE("Flow: delete a copy, revert a game object, refusals") {
 
 TEST_CASE("Notes: what the game would refuse in a map.ini") {
     LayerFlow flow("end-editor-layer-notes");
+    // An EA map in a folder of its own, with a map.ini written by hand.
     const auto mapFolder = flow.saved / "Noted";
     std::filesystem::create_directories(mapFolder);
-    flow.send("map.save\t" + argument(mapFolder / "Noted.map"));
+    std::ofstream(mapFolder / "Noted.map", std::ios::binary) << testMap();
     std::ofstream(mapFolder / "map.ini", std::ios::binary)
         << "Object TestHero\n  Body = ActiveBody ModuleTag_09\n  End\nEnd\n"
            "ObjectReskin Ghost NoSuchObject\nEnd\n"
@@ -497,9 +502,12 @@ TEST_CASE("Notes: what the game would refuse in a map.ini") {
     CHECK(has("\"Wether\" is not a block the game knows"));
     CHECK(has("End without a block"));
     CHECK(flow.layer().errorCount >= 5);
-    // Opened and saved unchanged, the file is as it was.
+    // Opened and saved unchanged (as an END map), the file is as it was.
     const auto before = readFile(mapFolder / "map.ini");
-    flow.send("map.save\t" + argument(mapFolder / "Noted.map"));
+    flow.send("map.save\t" + argument(mapFolder / "Noted.endmap"));
+    const auto content = endMapContent(mapFolder / "Noted.endmap");
+    REQUIRE(content.mapIni.size() == 1);
+    CHECK(std::string(content.mapIni.at(0).text.begin(), content.mapIni.at(0).text.end()) == before);
     CHECK(readFile(mapFolder / "map.ini") == before);
 }
 
@@ -580,7 +588,7 @@ TEST_CASE("Undo and redo: map object edits and placed objects in one history, th
     CHECK(note() == "Redone: TestBarracks builds TestHeroRed");
 
     // Saved, undone, saved again: the files are what that step had, byte for byte.
-    const auto mapFile = flow.saved / "Undo" / "Undo.map";
+    const auto mapFile = flow.saved / "Undo" / "Undo.endmap";
     flow.send("map.save\t" + argument(mapFile));
     CHECK_FALSE(map().edited);
     flow.send("map.undo");
@@ -588,8 +596,13 @@ TEST_CASE("Undo and redo: map object edits and placed objects in one history, th
     CHECK(map().edited);
     CHECK(flow.layer().edited);
     flow.send("map.save\t" + argument(mapFile));
-    CHECK(readFile(flow.saved / "Undo" / "map.ini") == texts[4].first);
-    CHECK(readFile(flow.saved / "Undo" / "map.str") == texts[4].second);
+    const auto content = endMapContent(mapFile);
+    REQUIRE(content.mapIni.size() == 1);
+    CHECK(std::string(content.mapIni.at(0).text.begin(), content.mapIni.at(0).text.end()) == texts[4].first);
+    REQUIRE_FALSE(content.mapStrings.empty());
+    for (const auto& mapString: content.mapStrings) {
+        CHECK(contains(texts[4].second, mapString.label + "\n\"" + mapString.text + "\"\nEND"));
+    }
 
     // A new edit drops what could be redone.
     flow.send("mapobj.set\tTestHeroRed\tbuild_cost\t3000");
@@ -610,10 +623,9 @@ TEST_CASE("Undo and redo: map object edits and placed objects in one history, th
     // text is the file's again, byte for byte.
     const auto folder = flow.saved / "Handmade";
     std::filesystem::create_directories(folder);
-    flow.send("map.save\t" + argument(folder / "Handmade.map"));
+    std::ofstream(folder / "Handmade.map", std::ios::binary) << testMap();
     const std::string handmade = "; by hand\r\nObject TestSniper\r\n  BuildCost = 700   ; cheap\r\nEnd\r\n";
     std::ofstream(folder / "map.ini", std::ios::binary) << handmade;
-    std::filesystem::remove(folder / "map.str");
     flow.send("map.open\t" + argument(folder / "Handmade.map"));
     REQUIRE(flow.layer().iniText == handmade);
     flow.send("mapobj.set\tTestSniper\tbuild_cost\t900");

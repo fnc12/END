@@ -301,16 +301,20 @@ enum MapObjectsCheck {
                 check("the map view is shown", false)
             }
 
-            // Save Map As: map.ini and map.str next to the map.
+            // Save Map As: an END map with the map.ini and map.str inside.
             check("File > Save Map As… is chosen", UICheck.menuBar("File", "Save Map As…"))
             await wait("the sheet", timeout: 5) { window.attachedSheet?.isVisible == true }
             check("the name is typed", await UICheck.fill("Name of the map", with: request.save, returnKey: false))
             await settle()
             check("Save is clicked", UICheck.press("save.save"))
             let folder = EditorModel.userMapsFolder(forGame: request.zh).appendingPathComponent(request.save, isDirectory: true)
-            await wait("save", timeout: 20) { editor.mapEdit.savedPath.hasSuffix(request.save + ".map") }
-            let ini = (try? String(contentsOf: folder.appendingPathComponent("map.ini"), encoding: .utf8)) ?? ""
-            let strings = (try? String(contentsOf: folder.appendingPathComponent("map.str"), encoding: .utf8)) ?? ""
+            await wait("save", timeout: 20) { editor.mapEdit.savedPath.hasSuffix(request.save + ".endmap") }
+            // Read as the database the END map is (map_ini, map_strings).
+            let saved = StoreReader(path: folder.appendingPathComponent(request.save + ".endmap").path)
+            var ini = ""
+            saved?.rows("SELECT text FROM map_ini WHERE name = 'map.ini'") { row in ini = StoreReader.text(row, 0) }
+            var strings: [String] = []
+            saved?.rows("SELECT text FROM map_strings") { row in strings.append(StoreReader.text(row, 0)) }
             check("saved: \(editor.mapEditor.note)", !editor.mapEdit.savedPath.isEmpty && !editor.layer.edited)
             for line in ["ObjectReskin \(copy) \(original)", "Object \(copy)", "  Scale = 2.0", "  ColorTint = R:1.0 G:0.3 B:0.3",
                          "  BuildCost = 3000", "Weapon = TERTIARY GLAJarmenKellVehiclePilotSniperRifle",
@@ -323,7 +327,7 @@ enum MapObjectsCheck {
             let objectLine = lines.firstIndex { $0.hasPrefix("Object ") } ?? -1
             check("map.ini: the reskin (line \(reskinLine + 1)) comes before the Object blocks (line \(objectLine + 1))",
                   reskinLine < objectLine)
-            check("map.str has \"Red Burton\"", strings.contains("\"Red Burton\""))
+            check("map.str has \"Red Burton\"", strings.contains("Red Burton"))
 
             // Play: the game starts on the test copy, an END map file with the map.ini inside.
             if !request.app.isEmpty && request.app != "-" {

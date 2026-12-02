@@ -25,7 +25,7 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
   - Client → core: tab separated commands through the C ABI
     (`core/include/end_editor/editor_core_c.h`): `game.open`, `model.open`, `model.animation`,
     `map.open`, `maps.user`, `map.place`, `map.move`, `map.rotate`, `map.delete`, `map.undo`,
-    `map.redo`, `map.save`, `map.save_as`, `map.save_as_end`, `map.play`, `play.*` (`play.read_log`: a game
+    `map.redo`, `map.save`, `map.save_as` (both write an END map, `.endmap`), `map.play`, `play.*` (`play.read_log`: a game
     output file's END trigger errors), and the client's input:
     `map.press`/`drag`/`release`/`click_right`, `edit.*`, `placement.*`, `selection.*`,
     `waypoint.link`, `note.clear`, the map's own objects `mapobj.*` (step 9), its END triggers `triggers.*` (step 11), its
@@ -406,17 +406,29 @@ are not read.
   buttons in the placement bar) cover place, move, turn and delete; a text field being edited
   keeps its own undo.
 - Saving: File > Save Map As… (⇧⌘S) writes the map with its edits, by default as
-  `~/Library/Application Support/GeneralsX/GeneralsZH/Maps/<name>/<name>.map` (GlobalData's user
+  `~/Library/Application Support/GeneralsX/GeneralsZH/Maps/<name>/<name>.map` (since 02/12/2026
+  `<name>.endmap`, below; GlobalData's user
   data path on macOS plus MapCache's `Maps`, the folder the game scans for user maps; base
   Generals: `…/GeneralsX/Generals/Maps`). That folder is listed in the map list. The core never
   writes inside the game folders, so files in `.big` archives are never touched.
 - END maps (`.endmap`, `docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md` 7): one SQLite file with the
   map's chunks (the same bytes the `.map` save writes), map.ini, solo.ini, its strings, the preview,
   readme.txt and assetusage.txt, written through the EA map converter of
-  `Core/Libraries/Source/EndMap` (`map.save_as_end <name>`, or `map.save` / the save panel with a
-  `.endmap` name). `map.open` reads an `.endmap` (refused with the reason when it is not one this
-  build reads) into the same model; the user Maps folder lists both kinds. The game loads END maps
-  from phase 2b on, and Play writes its test copy as an `.endmap`.
+  `Core/Libraries/Source/EndMap`. `map.open` reads an `.endmap` (refused with the reason when it is
+  not one this build reads) into the same model; the user Maps folder lists both kinds. The game
+  loads END maps from phase 2b on, and Play writes its test copy as an `.endmap`.
+- **Save always writes an END map** (02/12/2026, the owner: like Word saves an old `.doc` as a
+  `.docx`). EA `.map` files (the game's archives, the user Maps folder, any file) are opened, never
+  written: `map.save <file>` takes only a name ending in `.endmap` (any other is refused at once,
+  `error:bad_argument` "map.save writes an END map: the file name ends in .endmap…", the agent server
+  answers 400), `map.save_as <name>` writes `<user Maps>/<name>/<name>.endmap`, and the save panels
+  offer only `.endmap`. One way to save under a name: `map.save_as_end` is gone (folded into
+  `map.save_as`). An opened `.endmap` (not in the game folders) is the map's saved file, so Save
+  (Windows Ctrl+S) writes over it; an opened EA map has none, so Save is Save As with its name,
+  `<name>.endmap`, next to nothing else (no `.map`, `.tga`, map.ini or map.str is written). The EA
+  `.map` writer stays in the core (`MapDocument::save`): it makes the `.endmap`'s `map_chunks`, and the
+  byte-for-byte checks read those chunks back (`--roundtrip-maps`, `--edit-maps`, the core tests'
+  `endMapChunks`).
 - The file: every chunk but ObjectsList is copied byte for byte, and so is every object that
   was not changed (also those the engine drops and chunks of other kinds inside ObjectsList); a
   move or a turn rewrites only the position and angle inside its chunk; placed objects are
@@ -517,7 +529,7 @@ game here.
   local_objects=… local_faction=…` line and exits 0 only when the map started, ran every frame and
   (skirmish) the local player owns objects. It is a second instance, so it starts while the game runs.
 - **Save Map As** is an in-app sheet: a name (`map.save_as <name>` → `<user Maps>/<name>/<name>.map`
-  and its 128×128 `.tga`), Save, Cancel, Replace when another map has that name (the core refuses
+  and its 128×128 `.tga`; since 02/12/2026 one `<name>.endmap` with the preview inside), Save, Cancel, Replace when another map has that name (the core refuses
   until asked again with `replace`; `map.save_conflict` names the file), Other Location… for the
   system panel (any path, never into the game folders).
 - The map view: a trackpad two-finger swipe pans, ⌘ + swipe, a mouse wheel or pinch zooms (merged
@@ -976,8 +988,8 @@ and the "?" `help` of that type when it is an engine term), the lines' `help` (t
 last Apply's answer) and `trigger_functions` (the function table, for the pickers, with each engine
 term's `help`); the map row's
 `trigger_revision` and `trigger_errors`. The `.endmap`'s trigger tables are written on save and read on
-open (a row that does not read back refuses the map); an EA `.map` save is refused while the map has
-triggers ("save it as an END map"); Play refuses while the checker has errors. The INI reader now reads
+open (a row that does not read back refuses the map); Save writes only END maps (02/12/2026), so there
+is no EA `.map` save to refuse; Play refuses while the checker has errors. The INI reader now reads
 an `AutoDepositUpdate`'s `DepositAmount` (`ObjectInfo::depositAmount`).
 
 Checked (01/12/2026):
@@ -1259,8 +1271,8 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Waypoint tool: paths, link two | Waypoint button, right clicks, Link Waypoints | core (Flow: waypoints are placed as linked paths), maps, ui ("three right clicks placed three waypoints", "linked into a path", "the inspector's Link Waypoints is clicked") |
 | Road and bridge tools, road type, Esc | Road / Bridge buttons, pop-up, two right clicks | core (Flow: roads and bridges are segments), maps, ui ("the Road button chose the road tool", "the road type pop-up chose …", "the Bridge button chose the bridge tool", "Esc cancelled a started road", "the second right click placed the road segment") |
 | Notes (what to do, what was refused) | the bar | core (Flow: notes last until the next note or map change), ui (the picker's note) |
-| Save Map As (name, Save, Cancel, Replace) | ⇧⌘S / File > Save Map As… / the bar's Save As… | core (Flow: Save Map As a name …; Save Map As writes the map's preview), maps (byte for byte, edits read back), ui ("File > Save Map As… is chosen", "its Cancel is clicked", "saved as …", "with its 128×128 preview", "the sheet asks before it replaces …", "Replace saved over it"); ⇧⌘S typed: not driven (see ⇧⌘Z) |
-| Save as END map (`.endmap`: one file; opened again into the same map, saved again byte for byte; a damaged one refused) | `map.save_as_end`, `map.save` / the save panel with a `.endmap` name, open panel | core (Flow: Save as END map writes one file …; EndMap: written canonically …, hostile files refused, the converter's fixed digests), maps (`--roundtrip-maps` still 150 of 150); the panels' `.endmap` type: not driven (out of process) |
+| Save Map As (name, Save, Cancel, Replace): always `<name>/<name>.endmap` | ⇧⌘S / File > Save Map As… / the bar's Save As… | core (Flow: Save Map As a name …; Save Map As writes the map's preview into the END map), maps (byte for byte, edits read back), ui ("File > Save Map As… is chosen", "its Cancel is clicked", "saved as ….endmap", "with its 128×128 preview inside", "the .endmap holds the edited map …, nothing next to it", "the sheet asks before it replaces …", "Replace saved over it"), Windows ui ("with its 128×128 preview inside, the EA map chunks inside, nothing next to it"); ⇧⌘S typed: not driven (see ⇧⌘Z) |
+| Save writes only END maps (`.endmap`: one file; opened again into the same map, saved again byte for byte; a damaged one refused; `map.save` of a `.map` refused; an opened `.endmap` saved over by Save, an EA map saved as `<name>.endmap`) | `map.save`, `map.save_as`, Windows Save (Ctrl+S), the save panels (`.endmap` only), open panel | core (Commands: the game, models and maps; Flow: Save Map As writes one END map file …; EditorCore edits and saves the open map; Triggers: saved as an END map …; EndMap: written canonically …, hostile files refused, the converter's fixed digests), maps (`--roundtrip-maps` 150 of 150 on the `.endmap`'s chunks); the panels' `.endmap` type: not driven (out of process) |
 | Save to another location | the sheet's Other Location… | ui ("Save As > Other Location… opened the save panel in the Maps folder"); the file chosen: not driven (out of process); saving to any path, never into the game folders: core |
 | A saved map in the game | the game's map lists | game (every map loads and runs in the game, see Play) |
 | **Polygon triggers** | | |
@@ -1270,7 +1282,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Move a point, insert a point on an edge, move it all, delete a point or it | drag on the selected one; Delete | core (… picked, dragged and deleted on the map; create, edit, rename and delete, one undo step each, refusals make none), ui-polygons ("the press took its point 2", "its point 2 is where the mouse let go", "one undo step", "its Delete button is clicked"), Windows ui-polygons |
 | Rename (unique among polygon triggers and waypoints), refusals | the name field | core (refusals: fewer than 3 points, a name in use, a waypoint's name, empty, no such id or point), ui-polygons ("\"Strait\" is typed into its name field: the store renamed it, one undo step"), Windows ui-polygons |
 | Undo, redo | ⌘Z / Ctrl+Z, Edit > Redo | core (every step undone back to the map as read, redone), ui-polygons ("⌘Z put point 2 back", "Edit > Redo is chosen: it moved again", "⌘Z brought Strait back, selected"), Windows ui-polygons |
-| Saved in the `.map` and `.endmap`, opened again; an untouched map byte for byte | Save, Save as END map | core (saved into the map and the END map, opened again the same; every edit undone: the untouched bytes), maps (`--roundtrip-maps` 150 of 150; `--edit-maps` draws, moves a point of and renames one on every map: 150 of 150) |
+| Saved in the `.endmap` (its chunks), opened again; an untouched map byte for byte | Save, Save Map As | core (saved into the END map's chunks, opened again the same; every edit undone: the untouched bytes), maps (`--roundtrip-maps` 150 of 150; `--edit-maps` draws, moves a point of and renames one on every map: 150 of 150) |
 | Agent server: `GET /map/polygons`, `/map/polygons/<id>`, the `polygon.*` commands | curl | core (requests read, the router against fakes, the JSON shapes), game script (`run-editor-area-test-macos.sh`: Strait and Kharg from coordinates, a refused duplicate name) |
 | The game links an area made in the editor | Play / `-testMap` | game (`run-editor-area-test-macos.sh`: DeathsInStrait = 1, DeathsInKharg = 0; the checker's error for an unknown area) |
 | **Agent server** | | |
@@ -1287,7 +1299,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Game values, read-only, with or without a map (fields, weapons, command set) | select any object | Windows ui-mapobj ("its game values and command set are shown without a map: slot 1 the dozer, slot 9 the radar upgrade" for ChinaCommandCenter, "its game values are shown read-only …"), ui-mapobj (macOS: "its game values are shown read-only …", not run in this round) |
 | Move left/right, empty a slot | a slot's actions | core (swap, empty: the object gets a set of its own); not driven in the UI checks |
 | Delete from Map, Revert to Game (and what was made for them) | the buttons | core (Flow: delete a copy, revert a game object, refusals); Windows ui (Delete from Map) |
-| map.ini and map.str written next to the map (inside the test copy), byte for byte when unchanged; existing map.ini kept | Save, Save Map As, Play | core (saved, opened again; a broken map.ini saved unchanged), maps (`--roundtrip-map-ini`: 93 of 93), ui-mapobj ("map.ini has …", "the reskin comes before the Object blocks", "the test copy is an END map file with the map.ini") |
+| map.ini and map.str written inside the END map (and the test copy), byte for byte when unchanged; an EA map's own map.ini read and kept | Save, Save Map As, Play | core (saved, opened again; a broken map.ini saved unchanged), maps (`--roundtrip-map-ini`: 93 of 93), ui-mapobj ("map.ini has …" read from the saved `.endmap`, "the reskin comes before the Object blocks", "the test copy is an END map file with the map.ini") |
 | Validation notes | under each object, the map.ini disclosure | core (Notes: what the game would refuse in a map.ini) |
 | Scale and tint drawn (preview over a 10-unit grid; the map view) | select / place a map object | ui-mapobj ("the preview draws it scaled and tinted", "a right click placed the copy, drawn at scale 2 …"), Windows ui-mapobj ("the map view draws it at scale 2 with tint <1, 0.3, 0.3>", "without the tint the copy is drawn in its own colors (… pixels differ)", "the map view draws it tinted again"); macOS pixels: screenshots, not compared |
 | The game reads it | Play | game (`-headless -testMap … -testMapObject`: template, cost, scale, tint, placed, built_by) |
@@ -1301,7 +1313,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Text view: Apply, errors at line and column | Lines \| Text, Apply | core (map_trigger_apply, checker errors with their line), ui-triggers ("the trigger's text is applied", "the broken text is refused at line 3", "the text view lists the error"), Windows ui-triggers |
 | Variables; predefined start values, purple | Variables… | core (purple on and off, a key the game does not have), ui-triggers ("… starts at 777 on this map: purple", "back to the game's value: not purple, nothing stored"), Windows ui-triggers |
 | One undo step per edit | Edit > Undo / Redo | core, ui-triggers ("every edit was one undo step", "Undo brings the text back", "Redo applies it again"), Windows ui-triggers |
-| Saved in the `.endmap`, opened again | Save as END map, open it | core (byte for byte, the rows), ui-triggers ("opened again: the same triggers…"), Windows ui-triggers |
+| Saved in the `.endmap`, opened again | Save, open it | core (byte for byte, the rows), ui-triggers ("opened again: the same triggers…"), Windows ui-triggers |
 | The last test play's runtime errors: failed trigger marked, the failing line red with the error, the list that selects the line, the text view at line and column | Play (or `play.read_log`), the "Last test play" list | core (Play errors: …; Triggers: the last test play's runtime errors from its play.log…), ui-triggers ("the tree marks the category Oil (closed)…", "its category opens: the tree marks Oil income failed in test play", "the failing line is red with the error", "the text view lists the test play's error at line 7, column 21", "a log without errors clears them"), Windows ui-triggers (same); the game's log end to end (`end-editor-cli --serve`, 02/12/2026, by hand) |
 | Object events (`object.did_die`, `object.will_destroy`, `object.did_destroy`) and the engine's KindOf, ObjectStatus, DeathType, the kill scored | the function list, the argument dialog's presets | core (end triggers: the object events and the engine's enumerations; EndTriggers VM: the object events and conditions in the engine's terms), the game (`run-end-trigger-tests-macos.sh`: the barracks did die once and its debris too, will/did destroy after, a KindOf condition leaving only the building, DESTROYED only at did_destroy, the same events after a save and load) |
 | The "?" help of the engine terms | hover or click the "?" of a line, of a function in the lists, of the argument dialog | core (Triggers: the "?" help of the engine terms, from the core…; end triggers: the engine's names and the "?" help…), ui-triggers ("the line's \"?\" is clicked", "the popover shows the core's help: dead, the kill counted, still on the map, debris", "it says what KindOf is in the engine"), Windows ui-triggers (same, with the pop-up) |

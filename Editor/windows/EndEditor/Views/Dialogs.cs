@@ -140,7 +140,8 @@ public sealed class SaveMapDialog : Window
     }
 
     private string MapName => NameBox.Text.Trim();
-    public string Target => Path.Combine(editor.UserMapsFolder, MapName, MapName + ".map");
+    /// Always an END map (an EA map opened is saved as one, never as a .map).
+    public string Target => Path.Combine(editor.UserMapsFolder, MapName, MapName + ".endmap");
 
     private void Update()
     {
@@ -172,8 +173,8 @@ public sealed class SaveMapDialog : Window
         editor.Send(replace ? CommandText.Of("map.save_as", MapName, "replace") : CommandText.Of("map.save_as", MapName));
     }
 
-    /// The sheet's "Other Location…": any .map file, through the system dialog; into the user Maps
-    /// folder as Maps\<name>\<name>.map (the layout the game looks for). Never over the game's own
+    /// The sheet's "Other Location…": any .endmap file, through the system dialog; into the user Maps
+    /// folder as Maps\<name>\<name>.endmap (the layout the game looks for). Never over the game's own
     /// files (the core refuses).
     public static void SaveToOtherLocation(EditorModel editor, Window owner)
     {
@@ -182,18 +183,17 @@ public sealed class SaveMapDialog : Window
         var dialog = new SaveFileDialog
         {
             Title = "Maps saved in the game's Maps folder show in the game's map lists", InitialDirectory = maps,
-            Filter = "EA maps (*.map)|*.map|END maps (*.endmap)|*.endmap", FileName = editor.MapScene.Name.Length == 0 ? "New Map" : editor.MapScene.Name,
-            DefaultExt = ".map", OverwritePrompt = true,
+            Filter = "END maps (*.endmap)|*.endmap", FileName = editor.MapScene.Name.Length == 0 ? "New Map" : editor.MapScene.Name,
+            DefaultExt = ".endmap", AddExtension = true, OverwritePrompt = true,
         };
         if (dialog.ShowDialog(owner) != true) return;
-        var path = dialog.FileName;
+        // Only END maps: the core writes no EA .map.
+        var path = Path.ChangeExtension(dialog.FileName, ".endmap");
         var name = Path.GetFileNameWithoutExtension(path);
         if (string.Equals(Path.GetFullPath(Path.GetDirectoryName(path)!).TrimEnd('\\'), Path.GetFullPath(maps).TrimEnd('\\'),
                           StringComparison.OrdinalIgnoreCase))
         {
-            // .endmap saves an END map (one file); the core picks the format by the extension.
-            var extension = string.Equals(Path.GetExtension(path), ".endmap", StringComparison.OrdinalIgnoreCase) ? ".endmap" : ".map";
-            path = Path.Combine(maps, name, name + extension);
+            path = Path.Combine(maps, name, name + ".endmap");
             if (File.Exists(path) && !string.Equals(path, editor.MapEdit.SavedPath, StringComparison.OrdinalIgnoreCase) &&
                 MessageBox.Show(owner, $"{name} already exists in the Maps folder. Replace it?", "Save Map", MessageBoxButton.OKCancel,
                                 MessageBoxImage.Question) != MessageBoxResult.OK)
