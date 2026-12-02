@@ -90,6 +90,16 @@ add_library(end_editor_core STATIC
     src/agent_requests.cpp
     src/agent_server.cpp
     src/agent_loop.c
+    src/agent/json/json_text.cpp
+    src/agent/json/state_json.cpp
+    src/agent/json/map_object_json.cpp
+    src/agent/json/player_json.cpp
+    src/agent/json/layer_json.cpp
+    src/agent/json/catalog_json.cpp
+    src/agent/json/script_json.cpp
+    src/agent/json/trigger_json.cpp
+    src/agent/json/trigger_function_json.cpp
+    src/agent/json/answer_json.cpp
     src/script_templates.cpp
     src/map_scripts.cpp
     src/pinned_sqlite.cpp
@@ -198,7 +208,8 @@ if(END_EDITOR_BUILD_TESTS)
     FetchContent_MakeAvailable(Catch2)
     add_executable(end_editor_tests tests/big_archive_tests.cpp tests/ini_objects_tests.cpp tests/editor_core_tests.cpp
         tests/model_tests.cpp tests/map_tests.cpp tests/map_edit_tests.cpp
-        tests/map_flow_tests.cpp tests/command_tests.cpp tests/game_launch_tests.cpp tests/agent_server_tests.cpp tests/map_layer_tests.cpp
+        tests/map_flow_tests.cpp tests/command_tests.cpp tests/game_launch_tests.cpp tests/agent_server_tests.cpp tests/agent_json_tests.cpp
+        tests/map_layer_tests.cpp
         tests/map_scripts_tests.cpp tests/end_triggers_text_tests.cpp tests/end_triggers_check_tests.cpp tests/pinned_sqlite_tests.cpp
         tests/end_map_file_tests.cpp tests/end_map_string_tests.cpp tests/temporary_folder.cpp tests/end_map_converter_tests.cpp tests/editor_triggers_tests.cpp
         tests/end_triggers_machine_tests.cpp
