@@ -1169,28 +1169,41 @@ enum UICheck {
                   state.target != camTarget && state.distance == camDistance)
             // Off the middle of the view, so a zoom around the middle would move the ground under it.
             let aside = CGPoint(x: view.bounds.width * 0.3, y: view.bounds.height * 0.75)
-            @MainActor func zoomKeepsGround(_ what: String, _ zoom: () -> CGPoint?) async {
+            @MainActor func zoomKeepsGround(_ what: String, _ zoom: (CGPoint) -> CGPoint?) async {
                 // A wheel event of 0 lines first: it changes nothing and tells where events posted
-                // there land (a few points off the asked place).
-                guard let at = scroll(units: .line, continuous: false, by: 0, at: aside) else {
+                // there land (a posted scroll event's location is the window's origin off the asked
+                // place: an NSEvent made from a CGEvent has no window, so its location in the window
+                // is the screen point; the view gets the same point, so the app zooms where it lands).
+                guard let probe = scroll(units: .line, continuous: false, by: 0, at: aside) else {
+                    return check("\(what): the scroll event was posted", false)
+                }
+                // The cursor must be over the map's ground to zoom around it (off the map the view zooms
+                // around its middle, on purpose). How much of the view the map covers depends on the
+                // camera and the window's size, so the point aside is moved towards the middle until it
+                // lands on the ground.
+                guard let wanted = groundPoint(near: probe) else {
+                    return check("\(what): ground under a point off the middle of the view", false)
+                }
+                let postAt = CGPoint(x: wanted.x - (probe.x - aside.x), y: wanted.y - (probe.y - aside.y))
+                guard let at = scroll(units: .line, continuous: false, by: 0, at: postAt) else {
                     return check("\(what): the scroll event was posted", false)
                 }
                 await settle()
                 let distance = state.distance, groundBefore = ground(at)
-                let landed = zoom()
+                let landed = zoom(postAt)
                 await settle()
                 let groundAfter = ground(landed ?? at)
                 let drift = groundBefore.flatMap { b in groundAfter.map { simd_distance(SIMD2(b.x, b.y), SIMD2($0.x, $0.y)) } }
-                check("\(what) zooms (distance \(distance) -> \(state.distance)) around the ground under the cursor "
+                check("\(what) zooms at \(at) (distance \(distance) -> \(state.distance)) around the ground under the cursor "
                       + "(it moved \(drift.map { String(format: "%.2f", $0) } ?? "?") of \(String(format: "%.0f", distance)))",
                       state.distance != distance && (drift ?? .infinity) < max(distance * 0.002, 0.5))
             }
             // Back to where the view looked before the swipe, so the point aside is on the map.
             state.target = camTarget
             await settle()
-            await zoomKeepsGround("a mouse wheel") { scroll(units: .line, continuous: false, by: -3, at: aside) }
+            await zoomKeepsGround("a mouse wheel") { scroll(units: .line, continuous: false, by: -3, at: $0) }
             await zoomKeepsGround("⌘ with a two-finger swipe") {
-                scroll(units: .pixel, continuous: true, by: 40, flags: .maskCommand, at: aside)
+                scroll(units: .pixel, continuous: true, by: 40, flags: .maskCommand, at: $0)
             }
             _ = distanceBefore
 
