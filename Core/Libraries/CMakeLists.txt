@@ -18,3 +18,8 @@ add_subdirectory(Source/Compression)
 # GeneralsX @feature fnc12 01/12/2026 The END map file: schema, reader, writer, digest, EA map converter
 # (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7). The editor core adds the same directory by path.
 add_subdirectory(Source/EndMap)
+
+# GeneralsX @feature fnc12 02/12/2026 The END trigger system: model, text form, checker, compiler and
+# virtual machine (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 5, 9). The editor core adds the same
+# directory by path.
+add_subdirectory(Source/EndTriggers)

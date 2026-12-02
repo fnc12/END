@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Setup",
+    "comment": "Test data: player0 gets an oil derrick and a black market, and a ranger that is killed at 20 s.",
+    "oneShot": true,
+    "conditions": [[{"type": "CONDITION_TRUE"}]],
+    "actions": [
+      {"type": "CREATE_UNNAMED_ON_TEAM_AT_WAYPOINT",
+       "params": [["OBJECT_TYPE", "TechOilDerrick"], ["TEAM", "teamplayer0"], ["WAYPOINT", "Player_1_Start"]]},
+      {"type": "CREATE_UNNAMED_ON_TEAM_AT_WAYPOINT",
+       "params": [["OBJECT_TYPE", "GLABlackMarket"], ["TEAM", "teamplayer0"], ["WAYPOINT", "Player_1_Start"]]},
+      {"type": "CREATE_NAMED_ON_TEAM_AT_WAYPOINT",
+       "params": [["UNIT", "TestVictim"], ["OBJECT_TYPE", "AmericaInfantryRanger"], ["TEAM", "teamplayer0"], ["WAYPOINT", "Player_1_Start"]]},
+      {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "KillVictim"], ["REAL", 20.0]]}
+    ]
+  },
+  {
+    "name": "Kill",
+    "comment": "At 20 s the ranger dies: one unit.dies event for the END triggers.",
+    "oneShot": true,
+    "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "KillVictim"]]}]],
+    "actions": [
+      {"type": "NAMED_KILL", "params": [["UNIT", "TestVictim"]]}
+    ]
+  }
+]

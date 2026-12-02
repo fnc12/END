@@ -43,6 +43,9 @@
 #include "Common/FramePacer.h"
 #include "Common/GameAudio.h"
 #include "Common/EndMap.h"
+#include "Common/INIException.h"
+
+#include "end_triggers/trigger_rows_reader.h"
 #include "Common/GameEngine.h"
 #include "Common/GameLOD.h"
 #include "Common/GameState.h"
@@ -1268,6 +1271,17 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 	// load a map
 	TheTerrainLogic->loadMap( TheGlobalData->m_mapName, false );
+
+	// GeneralsX @feature fnc12 02/12/2026 The base game runs no END triggers yet (Zero Hour does,
+	// END-TRIGGERS-DESIGN.md 11.2): a map with trigger rows is refused at the load like a malformed
+	// map.ini instead of being played without them.
+	if (TheEndMap->isOpen() && etg::TriggerRowsReader().hasTriggerRows(TheEndMap->content()))
+	{
+		AsciiString message;
+		message.format("Error in map '%s': it has END triggers, which only Zero Hour runs for now", TheEndMap->mapPath().c_str());
+		fprintf(stderr, "[EndTriggers] ERROR %s\n", message.str());
+		throw INIException(message.str());
+	}
 	// anytime the world's size changes, must reset the partition mgr
 	//ThePartitionManager->init();
 
@@ -3280,7 +3294,9 @@ static void unitTimings()
 			}
 #endif
 			DEBUG_LOG(("Doing thing %s -", btt->getName().str()));
-			Int i, j;
+			// GeneralsX @refactor fnc12 02/12/2026 One declaration per statement.
+			Int i;
+			Int j;
 			for (i=0; i<10; i++) {
 				for (j=0; j<10; j++) {
 					Team *team = ThePlayerList->getNthPlayer(1)->getDefaultTeam();

@@ -61,6 +61,7 @@
 #include "GameClient/TerrainVisual.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/GhostObject.h"
+#include "GameLogic/EndTriggers.h"
 #include "GameLogic/LiveDepositTable.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/ScriptEngine.h"
@@ -343,6 +344,8 @@ void GameState::init()
 	addSnapshotBlock( "CHUNK_ScriptEngine",						TheScriptEngine,					SNAPSHOT_SAVELOAD );
 	// GeneralsX @feature fnc12 02/12/2026 The live deposit table (built at the map load, CHUNK_GameStateMap).
 	addSnapshotBlock( "CHUNK_LiveDepositTable",				TheLiveDepositTable,			SNAPSHOT_SAVELOAD );
+	// GeneralsX @feature fnc12 02/12/2026 The END triggers' process (compiled and linked at the map load).
+	addSnapshotBlock( "CHUNK_EndTriggers",						TheEndTriggers,						SNAPSHOT_SAVELOAD );
 	addSnapshotBlock( "CHUNK_SidesList",							TheSidesList,							SNAPSHOT_SAVELOAD );
 	addSnapshotBlock( "CHUNK_TacticalView",						TheTacticalView,					SNAPSHOT_SAVELOAD );
 	addSnapshotBlock( "CHUNK_GameClient",							TheGameClient,						SNAPSHOT_SAVELOAD );

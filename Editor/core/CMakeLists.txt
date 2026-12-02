@@ -173,7 +173,7 @@ if(WIN32)
 endif()
 
 if(END_EDITOR_BUILD_CLI)
-    add_executable(end-editor-cli cli/main.cpp tools/script_template_source.cpp ${END_EDITOR_MANIFEST})
+    add_executable(end-editor-cli cli/main.cpp tools/script_template_source.cpp tools/end_map_maker.cpp ${END_EDITOR_MANIFEST})
     target_link_libraries(end-editor-cli PRIVATE end_editor_core)
     # The round-trip check reads the original map bytes with the core's own file and unpacking code.
     target_include_directories(end-editor-cli PRIVATE src tools)

@@ -1,0 +1,7 @@
+trigger "Raw row" {
+  events {
+    time.every(
+  }
+  actions {
+  }
+}

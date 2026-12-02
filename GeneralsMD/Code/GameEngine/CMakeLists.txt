@@ -485,6 +485,9 @@ set(GAMEENGINE_SRC
     Include/GameLogic/ScriptEngine.h
     Include/GameLogic/LiveDepositEntry.h
     Include/GameLogic/LiveDepositTable.h
+    Include/GameLogic/EndTriggerFunctions.h
+    Include/GameLogic/EndTriggerMapNames.h
+    Include/GameLogic/EndTriggers.h
     Include/GameLogic/Scripts.h
 #    Include/GameLogic/SidesList.h
     Include/GameLogic/Squad.h
@@ -1079,6 +1082,9 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/System/Damage.cpp
     Source/GameLogic/System/GameLogic.cpp
     Source/GameLogic/System/LiveDepositTable.cpp
+    Source/GameLogic/System/EndTriggerFunctions.cpp
+    Source/GameLogic/System/EndTriggerMapNames.cpp
+    Source/GameLogic/System/EndTriggers.cpp
 #    Source/GameLogic/System/GameLogicDispatch.cpp
 #    Source/GameLogic/System/RankInfo.cpp
 #    Source/GameNetwork/Connection.cpp

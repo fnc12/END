@@ -1,0 +1,61 @@
+etg 1
+
+category "Test"
+
+variable integer Ticks = 0
+variable integer Level = 0
+variable integer Deaths = 0
+variable integer Big = 2147483000
+variable boolean Crisis = false
+
+initial DepositAmount[unit_type("GLABlackMarket")] = 30
+
+trigger "Start" category "Test" {
+  // Test data for scripts/qa/maps/run-end-trigger-tests-macos.sh: arbitrary values, not game design.
+  events {
+    map.init()
+  }
+  actions {
+    set Level = 1
+    // Written once: after a save and a load it must still be there (the table is saved).
+    set DepositAmount[unit_type("Chem_GLABlackMarket")] = 45
+    message.all("END triggers run")
+  }
+}
+
+trigger "Every 5 seconds" category "Test" {
+  events {
+    time.every(5)
+  }
+  actions {
+    set Ticks = Ticks + 1
+    set Level = clamp(Ticks, 0, 3)
+    set DepositAmount[unit_type("TechOilDerrick")] = 100 + 20 * Level
+    if Level >= 3 and not Crisis {
+      set Crisis = true
+      message.all("Crisis")
+    }
+  }
+}
+
+trigger "Deaths" category "Test" {
+  events {
+    unit.dies()
+  }
+  conditions {
+    not unit.is_structure(event.unit())
+  }
+  actions {
+    set Deaths = Deaths + 1
+  }
+}
+
+trigger "Overflows" category "Test" {
+  // Overflows at its first run (frame 300): the trigger is marked failed, the game goes on.
+  events {
+    time.every(10)
+  }
+  actions {
+    set Big = Big + 1000
+  }
+}

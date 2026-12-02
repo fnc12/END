@@ -134,6 +134,7 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "GameLogic/VictoryConditions.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/GhostObject.h"
+#include "GameLogic/EndTriggers.h"
 #include "GameLogic/LiveDepositTable.h"
 
 #include "Common/DataChunk.h"
@@ -480,8 +481,9 @@ void GameLogic::reset()
 {
 	// GeneralsX @feature fnc12 01/12/2026 The game's map is done with.
 	TheEndMap->close();
-	// GeneralsX @feature fnc12 02/12/2026 And its live deposit table.
+	// GeneralsX @feature fnc12 02/12/2026 And its live deposit table and END triggers.
 	TheLiveDepositTable->clear();
+	TheEndTriggers->reset();
 
 	m_thingTemplateBuildableOverrides.clear();
 	m_controlBarOverrides.clear();
@@ -1495,6 +1497,12 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 	// load a map
 	TheTerrainLogic->loadMap( TheGlobalData->m_mapName, false );
+
+	// GeneralsX @feature fnc12 02/12/2026 The map's END triggers: read, checked and compiled now that the
+	// INI layer's object types and the map's areas exist (END-TRIGGERS-DESIGN.md 7.4). A malformed row
+	// or a type error ends the load like a malformed map.ini (10.1, 10.2).
+	if (TheEndMap->isOpen())
+		TheEndTriggers->compile(TheEndMap->content(), TheEndMap->mapPath());
 	// anytime the world's size changes, must reset the partition mgr
 	//ThePartitionManager->init();
 
@@ -1697,6 +1705,10 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 	// Tell the script engine that a newe set of scripts is loaded.
 	TheScriptEngine->newMap();
+
+	// GeneralsX @feature fnc12 02/12/2026 The END triggers linked to this game's players, object types and
+	// areas, and their process started (END-TRIGGERS-DESIGN.md 7.4).
+	TheEndTriggers->link();
 
 	// update the loadscreen
 	updateLoadProgress(LOAD_PROGRESS_POST_SCRIPT_ENGINE_NEW_MAP);
@@ -4552,6 +4564,19 @@ UnsignedInt GameLogic::getCRC( Int mode, AsciiString deepCRCFileName )
 	if (isInGameLogicUpdate())
 	{
 		CRCGEN_LOG(("CRC after AI for frame %d is 0x%8.8X", m_frame, xferCRC->getCRC()));
+	}
+
+	// GeneralsX @feature fnc12 02/12/2026 The END triggers' process and the live deposit table, only on a
+	// map with END triggers (END-TRIGGERS-DESIGN.md 9.8): the CRC of every other map stays as it was.
+	if (TheEndTriggers->isActive())
+	{
+		marker = "MARKER:EndTriggers";
+		xferCRC->xferAsciiString(&marker);
+		xferCRC->xferSnapshot( TheEndTriggers );
+		if (isInGameLogicUpdate())
+		{
+			CRCGEN_LOG(("CRC after END triggers for frame %d is 0x%8.8X", m_frame, xferCRC->getCRC()));
+		}
 	}
 
 	if (xferCRC->getXferMode() == XFER_SAVE)

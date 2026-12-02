@@ -1227,6 +1227,8 @@ target_link_libraries(corei_gameengine_public INTERFACE
     core_compression
     # GeneralsX @feature fnc12 01/12/2026 The END map file (Core/Libraries/Source/EndMap).
     end_map
+    # GeneralsX @feature fnc12 02/12/2026 The END trigger system (Core/Libraries/Source/EndTriggers).
+    end_triggers
     core_minidumper
     #core_wwvegas
     corei_platform

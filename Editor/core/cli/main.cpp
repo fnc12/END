@@ -27,6 +27,10 @@
 //                  ScriptEngine.cpp (tools/script_template_source.h) and writes the core's tables of
 //                  them, src/script_parameter_types.inc and src/script_templates.inc, next to this
 //                  file's sources (needs no game folder).
+// --end-map <in.map> <triggers.etg> <out.endmap> [<raw trigger row>]  an END map file for the game's
+//                  test maps (tools/end_map_maker.h): the EA map (and its map.ini) converted, with the
+//                  trigger set of the text and, when given, one more trigger row exactly as the file
+//                  holds it (needs no game folder).
 // --serve <port>   opens the game and runs the agent server on 127.0.0.1:<port> (47800 the
 //                  default; README "Agent server") until it is stopped: a headless editor an agent
 //                  drives over HTTP. The loop ticks the core every 10 ms when it is idle.
@@ -38,6 +42,7 @@
 #include "game_files.h"
 #include "map_layer.h"
 #include "map_strings.h"
+#include "end_map_maker.h"
 #include "script_template_source.h"
 #include "storage.h"
 
@@ -335,6 +340,20 @@ int main(int argc, char** argv) {
             servePort = next();
         } else if (arg == "--script-templates") {
             return writeScriptTemplates(next());
+        } else if (arg == "--end-map") {
+            const std::string inputMap = next();
+            const std::string triggerSet = next();
+            const std::string outputMap = next();
+            std::optional<std::filesystem::path> rawRow;
+            if (i + 1 < argc) {
+                rawRow = next();
+            }
+            const std::string problem = end_editor_tools::EndMapMaker().make(inputMap, triggerSet, outputMap, rawRow);
+            if (!problem.empty()) {
+                std::fprintf(stderr, "%s\n", problem.c_str());
+                return 1;
+            }
+            return 0;
         } else if (arg == "--only") {
             onlyMaps = next();  // --all-maps, --edit-maps: only maps whose path has this text
         } else {

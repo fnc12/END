@@ -64,6 +64,7 @@ public:
 		Int frames;
 		Int seed; // 0: the clock
 		AsciiString reportObject; // -testMapObject
+		Int saveFrame; // -testMapSaveFrame: save at this frame, load the save at once and go on (0: no)
 	};
 
 	static Settings s_settings;
@@ -71,8 +72,13 @@ public:
 	static Int s_startObjectsLocal;
 	static Int s_startObjects;
 	static Int s_startObjectsSkipped;
+	static Int s_loadedObjects; // the objects right after the map load (-headless)
 
 	static Bool isRequested() { return s_settings.map.isNotEmpty(); }
+
+	// GeneralsX @feature fnc12 02/12/2026 Whether this game was started by -testMap (the editor's test
+	// play): END trigger runtime errors are also shown on screen then (END-TRIGGERS-DESIGN.md 10.3).
+	static Bool isTestPlay();
 
 	// Queues the new game: through TheMessageStream when the client runs, straight to
 	// TheCommandList in -headless mode (the message stream is not processed there).
@@ -87,6 +93,18 @@ public:
 
 	// -headless: prints how the map was read, a "TEST_MAP end_map ..." line.
 	static void printEndMap();
+
+private:
+	static Bool s_testPlay;
+
+	// GeneralsX @feature fnc12 02/12/2026 -testMapSaveFrame: saves the game, loads the save at once and
+	// prints "TEST_MAP save_load ..." with the logic CRC before and after; FALSE when either failed.
+	static Bool saveAndLoad();
+
+	// The frames of the headless game; FALSE when the map load failed the way a malformed map.ini does.
+	static Bool runFrames(UnsignedInt frames);
+
+public:
 
 	// GeneralsX @feature fnc12 27/11/2026 A map object owned by a start position was given to `team`
 	// (null: nobody starts there, it was left out). Counted for the -headless result line.

@@ -24,6 +24,8 @@
 
 #include "Common/EndMap.h"
 #include "Common/GameEngine.h"
+#include "Common/GameState.h"
+#include "Common/INIException.h"
 #include "Common/GlobalData.h"
 #include "Common/MessageStream.h"
 #include "Common/MultiplayerSettings.h"
@@ -43,6 +45,7 @@
 #include "GameLogic/Object.h"
 #include "GameNetwork/GameInfo.h"
 #if RTS_ZEROHOUR
+#include "GameLogic/EndTriggers.h"
 #include "GameLogic/LiveDepositTable.h"
 #endif
 
@@ -54,9 +57,11 @@
 #include <string_view>
 
 TestMap::Settings TestMap::s_settings;
+Bool TestMap::s_testPlay = FALSE;
 Int TestMap::s_startObjectsLocal = 0;
 Int TestMap::s_startObjects = 0;
 Int TestMap::s_startObjectsSkipped = 0;
+Int TestMap::s_loadedObjects = 0;
 
 void TestMap::noteStartPositionObject(const Team *team)
 {
@@ -78,7 +83,13 @@ TestMap::Settings::Settings()
 	, color(-1)
 	, frames(300)
 	, seed(0)
+	, saveFrame(0)
 {
+}
+
+Bool TestMap::isTestPlay()
+{
+	return s_testPlay;
 }
 
 namespace
@@ -209,6 +220,7 @@ Bool TestMap::start(Bool toCommandList)
 	if (TheGameLogic->isInGame())
 		TheGameLogic->clearGameData(FALSE);
 	s_startObjectsLocal = s_startObjects = s_startObjectsSkipped = 0;
+	s_testPlay = TRUE;
 
 	printMapName(*md);
 
@@ -433,6 +445,85 @@ void TestMap::printEndMap()
 	fflush(stderr);
 }
 
+Bool TestMap::runFrames(UnsignedInt frames)
+{
+	try
+	{
+		// The first updates run the new game message, which loads the map, and its first frame.
+		for (Int i = 0; i < 10 && TheGameLogic->getFrame() < 1 && !TheGameEngine->getQuitting(); ++i)
+		{
+			TheGameClient->updateHeadless();
+			TheGameLogic->UPDATE();
+		}
+		if (!TheGameLogic->isInGame() || TheGameLogic->isInShellGame() || TheGameLogic->getFrame() < 1)
+		{
+			fprintf(stderr, "TEST_MAP error: the map did not start\n");
+			fflush(stderr);
+			return FALSE;
+		}
+		printEndMap();
+
+		// The objects of the map itself (and the players' starting buildings and units).
+		s_loadedObjects = 0;
+		for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+			++s_loadedObjects;
+		Bool saved = FALSE;
+		while (TheGameLogic->getFrame() < frames && !TheGameEngine->getQuitting())
+		{
+			if (!saved && s_settings.saveFrame > 0 && TheGameLogic->getFrame() >= static_cast<UnsignedInt>(s_settings.saveFrame))
+			{
+				saved = TRUE;
+				if (!saveAndLoad())
+					return FALSE;
+			}
+			TheGameClient->updateHeadless();
+			TheGameLogic->UPDATE();
+		}
+	}
+	catch (INIException &e)
+	{
+		// GeneralsX @feature fnc12 02/12/2026 A malformed map ends the game here as GameEngine::execute
+		// ends it in a windowed game (a map.ini, or an END map's trigger rows, END-TRIGGERS-DESIGN.md 10.1).
+		fprintf(stderr, "TEST_MAP error: the map load failed: %s\n", e.mFailureMessage ? e.mFailureMessage : "");
+		fflush(stderr);
+		if (e.mFailureMessage)
+			RELEASE_CRASH((e.mFailureMessage));
+		else
+			RELEASE_CRASH(("Uncaught Exception in GameEngine::update"));
+	}
+	return TRUE;
+}
+
+Bool TestMap::saveAndLoad()
+{
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	const UnsignedInt crcBefore = TheGameLogic->getCRC(CRC_RECALC);
+	const SaveResult saveResult = TheGameState->saveGame("TestMapSaveLoad.sav", UnicodeString(L"TestMap"), SAVE_FILE_TYPE_NORMAL);
+	if (saveResult.saveCode != SC_OK)
+	{
+		fprintf(stderr, "TEST_MAP error: the save at frame %u failed (code %d)\n", frame, int(saveResult.saveCode));
+		fflush(stderr);
+		return FALSE;
+	}
+	AvailableGameInfo availableGameInfo;
+	availableGameInfo.filename = saveResult.filename;
+	availableGameInfo.saveGameInfo.saveFileType = SAVE_FILE_TYPE_NORMAL;
+	availableGameInfo.next = nullptr;
+	availableGameInfo.prev = nullptr;
+	const SaveCode loadCode = TheGameState->loadGame(availableGameInfo);
+	if (loadCode != SC_OK)
+	{
+		fprintf(stderr, "TEST_MAP error: loading the save of frame %u failed (code %d)\n", frame, int(loadCode));
+		fflush(stderr);
+		return FALSE;
+	}
+	const UnsignedInt crcAfter = TheGameLogic->getCRC(CRC_RECALC);
+	fprintf(stderr, "TEST_MAP save_load frame=%u loaded_frame=%u crc_before=%08X crc_after=%08X\n", frame, TheGameLogic->getFrame(),
+		crcBefore, crcAfter);
+	fflush(stderr);
+	return TRUE;
+}
+
 Int TestMap::runHeadless()
 {
 	if (!start(TRUE))
@@ -440,29 +531,8 @@ Int TestMap::runHeadless()
 	s_settings.map.clear();
 
 	const UnsignedInt frames = s_settings.frames > 0 ? static_cast<UnsignedInt>(s_settings.frames) : 300u;
-	// The first updates run the new game message, which loads the map, and its first frame.
-	for (Int i = 0; i < 10 && TheGameLogic->getFrame() < 1 && !TheGameEngine->getQuitting(); ++i)
-	{
-		TheGameClient->updateHeadless();
-		TheGameLogic->UPDATE();
-	}
-	if (!TheGameLogic->isInGame() || TheGameLogic->isInShellGame() || TheGameLogic->getFrame() < 1)
-	{
-		fprintf(stderr, "TEST_MAP error: the map did not start\n");
-		fflush(stderr);
+	if (!runFrames(frames))
 		return 1;
-	}
-	printEndMap();
-
-	// The objects of the map itself (and the players' starting buildings and units).
-	Int loadedObjects = 0;
-	for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
-		++loadedObjects;
-	while (TheGameLogic->getFrame() < frames && !TheGameEngine->getQuitting())
-	{
-		TheGameClient->updateHeadless();
-		TheGameLogic->UPDATE();
-	}
 
 	Player *localPlayer = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
 	Int objects = 0;
@@ -474,6 +544,10 @@ Int TestMap::runHeadless()
 			++localObjects;
 	}
 	printHeadlessDetails();
+#if RTS_ZEROHOUR
+	// GeneralsX @feature fnc12 02/12/2026 The END triggers: the variables and each trigger's state.
+	TheEndTriggers->printTestLines();
+#endif
 	// GeneralsX @feature fnc12 01/12/2026 The logic CRC after the last frame: two builds that load a
 	// map the same way give the same value for the same seed and frames.
 	fprintf(stderr, "TEST_MAP logic_crc frame=%u crc=%08X\n", TheGameLogic->getFrame(), TheGameLogic->getCRC(CRC_RECALC));
@@ -486,7 +560,7 @@ Int TestMap::runHeadless()
 	fprintf(stderr, "TEST_MAP %s frames=%u mode=%s players=%d loaded_objects=%d objects=%d local_objects=%d local_faction=%s"
 		" start_owned_local=%d start_owned=%d start_owned_skipped=%d\n",
 		ok ? "ok" : "error", TheGameLogic->getFrame(), skirmish ? "skirmish" : "single_player",
-		ThePlayerList ? ThePlayerList->getPlayerCount() : 0, loadedObjects, objects, localObjects,
+		ThePlayerList ? ThePlayerList->getPlayerCount() : 0, s_loadedObjects, objects, localObjects,
 		pt ? pt->getName().str() : "-", s_startObjectsLocal, s_startObjects, s_startObjectsSkipped);
 	fflush(stderr);
 	return ok ? 0 : 1;

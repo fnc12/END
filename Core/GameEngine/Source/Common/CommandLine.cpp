@@ -67,14 +67,15 @@ extern Bool g_useStringFile;
 #endif
 
 // Retval is number of cmd-line args eaten
-typedef Int (*FuncPtr)( char *args[], int num );
+// GeneralsX @refactor fnc12 02/12/2026 A named alias without abbreviations.
+using ParameterParser = Int (*)( char *args[], int num );
 
 static const UnsignedByte F_NOCASE = 1; // Case-insensitive
 
 struct CommandLineParam
 {
 	const char *name;
-	FuncPtr func;
+	ParameterParser func;
 };
 
 static void ConvertShortMapPathToLongMapPath(AsciiString &mapName)
@@ -1311,6 +1312,17 @@ Int parseTestMapObject(char *args[], int num)
 	return 1;
 }
 
+// GeneralsX @feature fnc12 02/12/2026 -testMapSaveFrame <frame> (Common/TestMap.h)
+Int parseTestMapSaveFrame(char *args[], int num)
+{
+	if (num > 1)
+	{
+		TestMap::s_settings.saveFrame = atoi(args[1]);
+		return 2;
+	}
+	return 1;
+}
+
 Int parseTestMapFrames(char *args[], int num)
 {
 	if (num > 1)
@@ -1369,6 +1381,7 @@ static CommandLineParam paramsForStartup[] =
 	{ "-testMapFrames", parseTestMapFrames },
 	{ "-testMapSeed", parseTestMapSeed },
 	{ "-testMapObject", parseTestMapObject },
+	{ "-testMapSaveFrame", parseTestMapSaveFrame },
 };
 
 // Parsed on its own, before GameData.ini is loaded, so the mod's archives are mounted

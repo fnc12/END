@@ -1,0 +1,13 @@
+etg 1
+
+variable integer Ticks = 0
+
+trigger "Type error" {
+  // A boolean written to an integer: a compile error, the game refuses the map at load.
+  events {
+    time.every(5)
+  }
+  actions {
+    set Ticks = true
+  }
+}

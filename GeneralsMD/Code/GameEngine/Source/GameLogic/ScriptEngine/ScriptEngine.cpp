@@ -56,6 +56,7 @@
 #include "GameLogic/ScriptActions.h"
 #include "GameLogic/ScriptConditions.h"
 #include "GameLogic/ScriptEngine.h"
+#include "GameLogic/EndTriggers.h"
 #include "GameLogic/SidesList.h"
 
 
@@ -5633,6 +5634,11 @@ void ScriptEngine::update()
 		}
 		m_currentPlayer = nullptr;
 	}
+
+	// GeneralsX @feature fnc12 02/12/2026 The END trigger pass (END-TRIGGERS-DESIGN.md 9.1): after the EA
+	// scripts (their writes come first), before the team states and UI interactions are reset; under
+	// the same gates (not while the end-game timer runs down, not under the debug time freeze).
+	TheEndTriggers->update();
 
 	// Reset the entered/exited flag in teams, so the next update sets them
 	// correctly.  Also, execute any team created scripts.

@@ -63,6 +63,7 @@
 
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/EndTriggers.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/FiringTracker.h"
 #include "GameLogic/GameLogic.h"
@@ -234,7 +235,9 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 	// most overridden version of tt, so this is okay.
 	tt = (const ThingTemplate *) tt->getFinalOverride();
 
-	Int i, modIdx;
+	// GeneralsX @refactor fnc12 02/12/2026 One declaration per statement.
+	Int i;
+	Int modIdx;
 	AsciiString modName;
 
 	m_formationOffset.x = m_formationOffset.y = 0.0f;
@@ -4742,6 +4745,9 @@ void Object::onDie( DamageInfo *damageInfo )
 		if (die)
 			die->onDie(damageInfo);
 	}
+
+	// GeneralsX @feature fnc12 02/12/2026 unit.dies for the END triggers: queued, handled in the next pass.
+	TheEndTriggers->queueUnitDies(*this, damageInfo->in.m_sourceID);
 
 	// When objects die we remove from the radar as they're really not interesting anymore
 	if( m_radarData )

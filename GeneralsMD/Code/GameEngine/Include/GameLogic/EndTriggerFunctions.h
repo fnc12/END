@@ -1,0 +1,125 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2026 TheSuperHackers
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+#pragma once
+
+#include "end_triggers/engine_functions.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+class PolygonTrigger;
+class ThingTemplate;
+class UnicodeString;
+
+// GeneralsX @feature fnc12 02/12/2026 The engine's implementations of the END trigger function table
+// (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 4, 11, 13): areas, units, players, object types, the oil
+// actions, messages, and the live value behind DepositAmount (the live deposit table). Each entry of
+// the table that the trigger library does not compute itself is paired with its implementation by
+// its id when the object is made; missingImplementations() names an entry without one (the headless
+// test map prints it, and a debug build stops).
+//
+// Values are int32 cells: an area is its 1-based index in the areas linked this game (0: none), an
+// object type its 1-based index in the types linked (0: every type), a unit an object ID (one that no
+// longer resolves is no unit), a player its player index (-1: none). Engine values of floats are
+// truncated toward zero (a position becomes the integer coordinates PolygonTrigger works in). Names
+// are looked up by walking the lists, never through NAMEKEY, so linking makes no name key.
+class EndTriggerFunctions : public etg::EngineFunctions
+{
+public:
+	EndTriggerFunctions();
+
+	// Forgets what was linked (a new map).
+	void clear();
+
+	std::int32_t link(const etg::LinkRequest &linkRequest) override;
+
+	std::int32_t call(const etg::Program &program, etg::FunctionId functionId, std::span<const std::int32_t> arguments) override;
+
+	std::optional<std::int32_t> readPredefinedVariable(std::size_t predefinedVariableIndex, std::span<const std::int32_t> keys) override;
+
+	bool writePredefinedVariable(std::size_t predefinedVariableIndex, std::span<const std::int32_t> keys, std::int32_t value) override;
+
+	// The ids of the table's entries the engine must implement and does not ("" when there are none).
+	const std::string &missingImplementations() const;
+
+	// The polygon trigger of that name on the map being played, null when there is none.
+	const PolygonTrigger *findArea(std::string_view name) const;
+
+	// The object template of that name, null when there is none.
+	const ThingTemplate *findUnitType(std::string_view name) const;
+
+private:
+	using Implementation = std::int32_t (EndTriggerFunctions::*)(const etg::Program &program, std::span<const std::int32_t> arguments);
+
+	using LinkImplementation = std::int32_t (EndTriggerFunctions::*)(const etg::LinkRequest &linkRequest);
+
+	std::int32_t linkArea(const etg::LinkRequest &linkRequest);
+
+	std::int32_t linkUnitType(const etg::LinkRequest &linkRequest);
+
+	std::int32_t linkStartPlayer(const etg::LinkRequest &linkRequest);
+
+	std::int32_t linkPlayer(const etg::LinkRequest &linkRequest);
+
+	std::int32_t areaContains(const etg::Program &program, std::span<const std::int32_t> arguments);
+
+	std::int32_t unitIsStructure(const etg::Program &program, std::span<const std::int32_t> arguments);
+
+	std::int32_t startPlayer(const etg::Program &program, std::span<const std::int32_t> arguments);
+
+	std::int32_t player(const etg::Program &program, std::span<const std::int32_t> arguments);
+
+	std::int32_t setOilIncome(const etg::Program &program, std::span<const std::int32_t> arguments);
+
+	std::int32_t showOilIncome(const etg::Program &program, std::span<const std::int32_t> arguments);
+
+	std::int32_t hideOilIncome(const etg::Program &program, std::span<const std::int32_t> arguments);
+
+	std::int32_t messageToAll(const etg::Program &program, std::span<const std::int32_t> arguments);
+
+	// The player index of the player of a slot (0-based), -1 when there is none.
+	std::int32_t playerOfSlot(std::int32_t slot) const;
+
+	// The template of an object type value; null for every type (0).
+	const ThingTemplate *unitTypeOf(std::int32_t unitType) const;
+
+	// The name an income display is kept by: the type's name, "" for every type.
+	std::string unitTypeName(std::int32_t unitType) const;
+
+	// A text value: a plain text as it is, a label looked up in the map's and the game's strings
+	// (the label itself when there is none).
+	UnicodeString text(const etg::Program &program, std::int32_t textIndex) const;
+
+	std::vector<Implementation> implementations;
+
+	std::vector<LinkImplementation> linkImplementations;
+
+	std::string missingIds;
+
+	std::optional<std::size_t> depositAmountIndex;
+
+	std::vector<const PolygonTrigger *> linkedAreas;
+
+	std::vector<const ThingTemplate *> linkedUnitTypes;
+};
