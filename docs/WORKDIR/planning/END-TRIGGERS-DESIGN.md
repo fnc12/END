@@ -1869,7 +1869,8 @@ quiet; oil income of every derrick follows it ("fighting makes oil expensive").
 2. An object dies inside the area "Strait": +10; a structure dies inside "Strait" or "Kharg": +50.
    In the engine's terms (13.1): the +10 is for a unit, KindOf `INFANTRY` or `VEHICLE` (aircraft
    are `VEHICLE` too), the +50 for KindOf `STRUCTURE`; debris and hulls are objects with neither
-   flag and add nothing.
+   flag and add nothing. **(owner, 02/12)** Confirmed: "unit" = KindOf `INFANTRY` or `VEHICLE`,
+   "structure" = KindOf `STRUCTURE`.
 3. Every 10 s: −5 (not below 0).
 4. Every 5 s: every oil derrick pays `100 + 20 * TensionLevel` per payout:
    `set DepositAmount[object_type("TechOilDerrick")] = ...` (8.2); `AutoDepositUpdate` uses it at
@@ -1945,7 +1946,8 @@ and there is no per-player income.
   (`Object::scoreTheKill`, 9.10's kill scored), so a unit is KindOf `INFANTRY` or `VEHICLE` (aircraft
   have `VEHICLE` too) and a structure KindOf `STRUCTURE`. Debris (`GenericDebris`: KindOf
   `UNATTACKABLE` only) and hulls (`...DeadHull`, the `HULK` objects) have neither, so they add
-  nothing. This is a mapping of the owner's words, not a new rule.
+  nothing. This is a mapping of the owner's words, not a new rule; **the owner confirmed it on
+  02/12/2026** (14.1, 18).
 - **The set as data**: `scripts/qa/maps/hormuz/hormuz.etg` (the core's tests read the same file), with
   `map.str` for its two labels (`MAP:HormuzOilIncome` "Oil", `MAP:HormuzCrisis` "Crisis in the
   strait"). The crisis message is shown once each time the level reaches 8 ("Crisis" turns itself
@@ -1994,6 +1996,7 @@ and there is no per-player income.
 | 15 | Classic Generals (01/12) | Generals data on the Zero Hour engine with a small compatibility layer, a "Classic Generals" option at game start; later, not now | 11.3, 15 |
 | 16 | SQLite (01/12) | never the system SQLite; every build of the game and the editor bundles one pinned SQLite release (amalgamation); the identity stays the content digest | 4.1, 7.3 |
 | 17 | Kharg (01/12) | the island exists with no special rules; the 150 % bonus is dropped; the asymmetry comes from playtests (ideas listed, not decided) | 13 |
+| 18 | Unit and structure (02/12) | in the Hormuz rules a "unit" is KindOf `INFANTRY` or `VEHICLE` (aircraft included), a "structure" KindOf `STRUCTURE`; debris and hulls are neither | 13, 13.1 |
 
 ### 14.2 Remaining questions
 
