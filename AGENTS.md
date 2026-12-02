@@ -199,6 +199,11 @@ feature and what checks it. Update that table when you add a feature.
 - **Every engine term in the UI gets a small "?" help**: hover or click shows what it is in the
   engine, in plain words (and where it comes from: an INI field, a flag set). The editor is made
   for people who have never read the engine code.
+- **Everything a person can do in the editor, an AI can do through text.** Every editing feature
+  (creating a map, terrain, water, areas, objects, triggers, saving, Play) is a core command
+  reachable through the agent server (`Editor/README.md`, "Agent server"), not only through the
+  clients' mouse UI. Users connect the editor to their own AI and build a map by describing it.
+  A feature without its agent command is not done.
 
 ### END Editor C++ core style
 
