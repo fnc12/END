@@ -52,11 +52,7 @@ void LiveDepositTable::build()
 			const AutoDepositUpdateModuleData *moduleData = static_cast<const AutoDepositUpdateModuleData *>(moduleInfo.getNthData(index));
 			if (moduleData == nullptr)
 				continue;
-			LiveDepositEntry liveDepositEntry;
-			liveDepositEntry.thingTemplate = thingTemplate;
-			liveDepositEntry.iniAmount = moduleData->m_depositAmount;
-			liveDepositEntry.amount = moduleData->m_depositAmount;
-			this->depositEntries.push_back(liveDepositEntry);
+			this->depositEntries.push_back(LiveDepositEntry{*thingTemplate, moduleData->m_depositAmount, moduleData->m_depositAmount});
 			break;
 		}
 	}
@@ -76,29 +72,35 @@ std::optional<Int> LiveDepositTable::amountOf(const ThingTemplate &thingTemplate
 {
 	for (const LiveDepositEntry &liveDepositEntry : this->depositEntries)
 	{
-		if (sameType(*liveDepositEntry.thingTemplate, thingTemplate))
+		if (sameType(liveDepositEntry.thingTemplate.get(), thingTemplate))
 			return liveDepositEntry.amount;
 	}
 	for (const LiveDepositEntry &liveDepositEntry : this->depositEntries)
 	{
-		if (liveDepositEntry.thingTemplate->isEquivalentTo(&thingTemplate))
+		if (liveDepositEntry.thingTemplate.get().isEquivalentTo(&thingTemplate))
 			return liveDepositEntry.amount;
 	}
 	return std::nullopt;
 }
 
-bool LiveDepositTable::setAmountOf(const ThingTemplate *thingTemplate, Int amount)
+bool LiveDepositTable::setAmountOf(const ThingTemplate &thingTemplate, Int amount)
 {
 	bool found = false;
 	for (LiveDepositEntry &liveDepositEntry : this->depositEntries)
 	{
-		if (thingTemplate == nullptr || liveDepositEntry.thingTemplate->isEquivalentTo(thingTemplate))
+		if (liveDepositEntry.thingTemplate.get().isEquivalentTo(&thingTemplate))
 		{
 			liveDepositEntry.amount = amount;
 			found = true;
 		}
 	}
 	return found;
+}
+
+void LiveDepositTable::setEveryAmount(Int amount)
+{
+	for (LiveDepositEntry &liveDepositEntry : this->depositEntries)
+		liveDepositEntry.amount = amount;
 }
 
 std::vector<LiveDepositEntry> &LiveDepositTable::entries()
@@ -142,7 +144,7 @@ void LiveDepositTable::xfer(Xfer *xfer)
 			xfer->xferInt(&amount);
 			for (LiveDepositEntry &liveDepositEntry : this->depositEntries)
 			{
-				if (liveDepositEntry.thingTemplate->getName() == name)
+				if (liveDepositEntry.thingTemplate.get().getName() == name)
 					liveDepositEntry.amount = amount;
 			}
 		}
@@ -150,7 +152,7 @@ void LiveDepositTable::xfer(Xfer *xfer)
 	}
 	for (LiveDepositEntry &liveDepositEntry : this->depositEntries)
 	{
-		AsciiString name = liveDepositEntry.thingTemplate->getName();
+		AsciiString name = liveDepositEntry.thingTemplate.get().getName();
 		xfer->xferAsciiString(&name);
 		xfer->xferInt(&liveDepositEntry.amount);
 	}

@@ -334,19 +334,19 @@ AutoDepositIncomeFilter::AutoDepositIncomeFilter( const AsciiString& objectType 
 // ------------------------------------------------------------------------------------------------
 AutoDepositUpdate *AutoDepositIncomeFilter::match( Object *obj ) const
 {
-	if (!matchesType(obj->getTemplate()))
+	if (!matchesType(*obj->getTemplate()))
 		return nullptr;
 	return AutoDepositUpdate::findOn(obj);
 }
 
 // ------------------------------------------------------------------------------------------------
-Bool AutoDepositIncomeFilter::matchesType( const ThingTemplate *thingTemplate ) const
+Bool AutoDepositIncomeFilter::matchesType( const ThingTemplate &thingTemplate ) const
 {
 	if (m_anyType)
 		return TRUE;
 	for (const ThingTemplate *filterTemplate : m_templates)
 	{
-		if (thingTemplate->isEquivalentTo(filterTemplate))
+		if (thingTemplate.isEquivalentTo(filterTemplate))
 			return TRUE;
 	}
 	return FALSE;

@@ -162,7 +162,7 @@ bool EndTriggerFunctions::writePredefinedVariable(std::size_t predefinedVariable
 	const ThingTemplate *thingTemplate = this->unitTypeOf(keys[0]);
 	if (thingTemplate == nullptr)
 		return false;
-	return TheLiveDepositTable->setAmountOf(thingTemplate, value);
+	return TheLiveDepositTable->setAmountOf(*thingTemplate, value);
 }
 
 const PolygonTrigger *EndTriggerFunctions::findArea(std::string_view name) const
@@ -194,7 +194,7 @@ std::int32_t EndTriggerFunctions::linkArea(const etg::LinkRequest &linkRequest)
 	const PolygonTrigger *polygonTrigger = this->findArea(std::get<std::string>(linkRequest.linkArguments.at(0).value));
 	if (polygonTrigger == nullptr)
 		return 0;
-	this->linkedAreas.push_back(polygonTrigger);
+	this->linkedAreas.push_back(*polygonTrigger);
 	return static_cast<std::int32_t>(this->linkedAreas.size());
 }
 
@@ -206,7 +206,7 @@ std::int32_t EndTriggerFunctions::linkUnitType(const etg::LinkRequest &linkReque
 	const ThingTemplate *thingTemplate = this->findUnitType(name);
 	if (thingTemplate == nullptr)
 		return -1;
-	this->linkedUnitTypes.push_back(thingTemplate);
+	this->linkedUnitTypes.push_back(*thingTemplate);
 	return static_cast<std::int32_t>(this->linkedUnitTypes.size());
 }
 
@@ -236,7 +236,7 @@ std::int32_t EndTriggerFunctions::areaContains(const etg::Program &, std::span<c
 	point.x = static_cast<Int>(position->x);
 	point.y = static_cast<Int>(position->y);
 	point.z = static_cast<Int>(position->z);
-	if (this->linkedAreas.at(static_cast<std::size_t>(area - 1))->pointInTrigger(point))
+	if (this->linkedAreas.at(static_cast<std::size_t>(area - 1)).get().pointInTrigger(point))
 		return 1;
 	return 0;
 }
@@ -289,7 +289,7 @@ const ThingTemplate *EndTriggerFunctions::unitTypeOf(std::int32_t unitType) cons
 {
 	if (unitType < 1 || static_cast<std::size_t>(unitType) > this->linkedUnitTypes.size())
 		return nullptr;
-	return this->linkedUnitTypes.at(static_cast<std::size_t>(unitType - 1));
+	return &this->linkedUnitTypes.at(static_cast<std::size_t>(unitType - 1)).get();
 }
 
 std::string EndTriggerFunctions::unitTypeName(std::int32_t unitType) const
@@ -307,11 +307,11 @@ std::int32_t EndTriggerFunctions::setOilIncome(const etg::Program &, std::span<c
 	const std::int32_t unitType = arguments[0];
 	if (unitType == 0)
 	{
-		TheLiveDepositTable->setAmountOf(nullptr, arguments[1]);
+		TheLiveDepositTable->setEveryAmount(arguments[1]);
 		return 0;
 	}
 	if (const ThingTemplate *thingTemplate = this->unitTypeOf(unitType))
-		TheLiveDepositTable->setAmountOf(thingTemplate, arguments[1]);
+		TheLiveDepositTable->setAmountOf(*thingTemplate, arguments[1]);
 	return 0;
 }
 

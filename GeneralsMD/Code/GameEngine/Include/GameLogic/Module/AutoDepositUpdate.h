@@ -164,7 +164,7 @@ public:
 	AutoDepositUpdate *match( Object *obj ) const;
 
 	/// Whether objects of the type pass the filter.
-	Bool matchesType( const ThingTemplate *thingTemplate ) const;
+	Bool matchesType( const ThingTemplate &thingTemplate ) const;
 
 private:
 	std::vector<const ThingTemplate *> m_templates;

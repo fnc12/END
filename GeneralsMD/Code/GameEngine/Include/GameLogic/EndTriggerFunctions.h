@@ -22,6 +22,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -119,7 +120,7 @@ private:
 
 	std::optional<std::size_t> depositAmountIndex;
 
-	std::vector<const PolygonTrigger *> linkedAreas;
+	std::vector<std::reference_wrapper<const PolygonTrigger>> linkedAreas;
 
-	std::vector<const ThingTemplate *> linkedUnitTypes;
+	std::vector<std::reference_wrapper<const ThingTemplate>> linkedUnitTypes;
 };

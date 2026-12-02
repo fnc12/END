@@ -46,9 +46,12 @@ public:
 	// equivalent to (a reskin, a build variation). None for a type without an AutoDepositUpdate.
 	std::optional<Int> amountOf(const ThingTemplate &thingTemplate) const;
 
-	// Sets the amount of every entry of a type equivalent to the given one (every entry for null);
-	// returns whether there was any.
-	bool setAmountOf(const ThingTemplate *thingTemplate, Int amount);
+	// Sets the amount of every entry of a type equivalent to the given one; returns whether there
+	// was any.
+	bool setAmountOf(const ThingTemplate &thingTemplate, Int amount);
+
+	// Sets the amount of every entry.
+	void setEveryAmount(Int amount);
 
 	std::vector<LiveDepositEntry> &entries();
 

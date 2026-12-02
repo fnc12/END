@@ -207,30 +207,30 @@ void EndTriggers::printTestLines() const
 	}
 }
 
-void EndTriggers::xferProcess(Xfer *xfer)
+void EndTriggers::xferProcess(Xfer &xfer)
 {
 	UnsignedInt variableCount = static_cast<UnsignedInt>(this->process.variableValues.size());
-	xfer->xferUnsignedInt(&variableCount);
+	xfer.xferUnsignedInt(&variableCount);
 	if (variableCount != this->process.variableValues.size())
 		throw XFER_INVALID_PARAMETERS;
 	for (std::int32_t &value : this->process.variableValues)
 	{
 		Int cell = value;
-		xfer->xferInt(&cell);
+		xfer.xferInt(&cell);
 		value = cell;
 	}
 
 	UnsignedInt triggerCount = static_cast<UnsignedInt>(this->process.triggerStates.size());
-	xfer->xferUnsignedInt(&triggerCount);
+	xfer.xferUnsignedInt(&triggerCount);
 	if (triggerCount != this->process.triggerStates.size())
 		throw XFER_INVALID_PARAMETERS;
 	for (etg::TriggerState &triggerState : this->process.triggerStates)
 	{
 		Bool on = triggerState.on;
-		xfer->xferBool(&on);
+		xfer.xferBool(&on);
 		triggerState.on = on;
 		Bool failed = triggerState.failure.has_value();
-		xfer->xferBool(&failed);
+		xfer.xferBool(&failed);
 		if (!failed)
 		{
 			triggerState.failure.reset();
@@ -242,35 +242,35 @@ void EndTriggers::xferProcess(Xfer *xfer)
 		UnsignedInt instructionIndex = runtimeError.instructionIndex;
 		Int firstOperand = runtimeError.firstOperand;
 		Int secondOperand = runtimeError.secondOperand;
-		xfer->xferUnsignedByte(&kind);
-		xfer->xferUnsignedInt(&frame);
-		xfer->xferUnsignedInt(&instructionIndex);
-		xfer->xferInt(&firstOperand);
-		xfer->xferInt(&secondOperand);
+		xfer.xferUnsignedByte(&kind);
+		xfer.xferUnsignedInt(&frame);
+		xfer.xferUnsignedInt(&instructionIndex);
+		xfer.xferInt(&firstOperand);
+		xfer.xferInt(&secondOperand);
 		if (kind > static_cast<UnsignedByte>(etg::RuntimeErrorKind::instructionBudget) || instructionIndex >= this->program->instructions.size())
 			throw XFER_INVALID_PARAMETERS;
 		triggerState.failure = etg::RuntimeError{static_cast<etg::RuntimeErrorKind>(kind), frame, instructionIndex, firstOperand, secondOperand};
 	}
 
 	UnsignedInt queuedCount = static_cast<UnsignedInt>(this->process.queuedEvents.size());
-	xfer->xferUnsignedInt(&queuedCount);
-	if (xfer->getXferMode() == XFER_LOAD)
+	xfer.xferUnsignedInt(&queuedCount);
+	if (xfer.getXferMode() == XFER_LOAD)
 		this->process.queuedEvents.assign(queuedCount, etg::QueuedEvent{});
 	for (etg::QueuedEvent &queuedEvent : this->process.queuedEvents)
 	{
 		UnsignedShort functionId = queuedEvent.functionId;
 		Int unit = queuedEvent.eventResponses.unit;
 		Int killer = queuedEvent.eventResponses.killer;
-		xfer->xferUnsignedShort(&functionId);
-		xfer->xferInt(&unit);
-		xfer->xferInt(&killer);
+		xfer.xferUnsignedShort(&functionId);
+		xfer.xferInt(&unit);
+		xfer.xferInt(&killer);
 		queuedEvent.functionId = functionId;
 		queuedEvent.eventResponses.unit = unit;
 		queuedEvent.eventResponses.killer = killer;
 	}
 
 	Bool mapInitialized = this->process.mapInitialized;
-	xfer->xferBool(&mapInitialized);
+	xfer.xferBool(&mapInitialized);
 	this->process.mapInitialized = mapInitialized;
 }
 
@@ -278,7 +278,7 @@ void EndTriggers::crc(Xfer *xfer)
 {
 	if (!isActive())
 		return;
-	xferProcess(xfer);
+	xferProcess(*xfer);
 	TheLiveDepositTable->crc(xfer);
 }
 
@@ -311,7 +311,7 @@ void EndTriggers::xfer(Xfer *xfer)
 		DEBUG_CRASH(("EndTriggers::xfer - the save's trigger program %s is not the map's %s", hash.str(), this->programHash.c_str()));
 		throw XFER_INVALID_PARAMETERS;
 	}
-	xferProcess(xfer);
+	xferProcess(*xfer);
 }
 
 void EndTriggers::loadPostProcess()

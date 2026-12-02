@@ -4136,7 +4136,7 @@ void ScriptActions::doSetOilDerrickIncome(const AsciiString& objectType, Int val
 	const AutoDepositIncomeFilter filter(objectType);
 	for (LiveDepositEntry &liveDepositEntry : TheLiveDepositTable->entries())
 	{
-		if (!filter.matchesType(liveDepositEntry.thingTemplate))
+		if (!filter.matchesType(liveDepositEntry.thingTemplate.get()))
 			continue;
 		Int amount = liveDepositEntry.iniAmount;
 		if (isPercent)

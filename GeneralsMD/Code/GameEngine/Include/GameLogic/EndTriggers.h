@@ -87,7 +87,8 @@ public:
 	void loadPostProcess() override;
 
 private:
-	void xferProcess(Xfer *xfer);
+	// GeneralsX @refactor fnc12 02/12/2026 The Xfer by reference (the Snapshot overrides take the pointer).
+	void xferProcess(Xfer &xfer);
 
 	void report(const etg::TriggerFailure &triggerFailure);
 

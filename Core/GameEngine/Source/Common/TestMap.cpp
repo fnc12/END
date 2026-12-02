@@ -356,7 +356,7 @@ static void printHeadlessDetails()
 	// GeneralsX @feature fnc12 02/12/2026 The live deposit table: what each type pays now and its INI amount.
 	for (const LiveDepositEntry &liveDepositEntry : TheLiveDepositTable->entries())
 	{
-		fprintf(stderr, "TEST_MAP deposit_amount type=%s amount=%d ini=%d\n", liveDepositEntry.thingTemplate->getName().str(),
+		fprintf(stderr, "TEST_MAP deposit_amount type=%s amount=%d ini=%d\n", liveDepositEntry.thingTemplate.get().getName().str(),
 			liveDepositEntry.amount, liveDepositEntry.iniAmount);
 	}
 #endif
