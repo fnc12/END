@@ -170,6 +170,8 @@ needs_rebuild() {
 }
 
 # Builds one app at the checked out commit into "$2" (a .app path). Output goes to "$3".
+# Every step checks its own result: build_app runs as an `if` condition, where bash ignores set -e,
+# also in subshells.
 build_app() {
     local app="$1" out="$2" build_log="$3"
     if [[ " ${END_APPS_FAKE_BUILD_FAILURE:-} " == *" ${app} "* ]]; then
@@ -177,8 +179,7 @@ build_app() {
         return 1
     fi
     (
-        set -e
-        cd "${SRC}"
+        cd "${SRC}" || exit 1
         export GX_BUILD_JOBS="${JOBS}"
         export CMAKE_BUILD_PARALLEL_LEVEL="${JOBS}"
         case "${app}" in
@@ -188,13 +189,14 @@ build_app() {
                     # cmake --build re-runs the configure step by itself when a CMake file changed.
                     configure_args=(--build-only)
                 fi
-                "${LOW_PRIORITY[@]}" ./scripts/build/macos/build-macos-zh.sh "${configure_args[@]}"
-                GX_BUNDLE_APP_OUTPUT="${out}" "${LOW_PRIORITY[@]}" ./scripts/build/macos/bundle-macos-zh.sh
+                # (bash 3.2 calls an empty "${array[@]}" unbound under set -u.)
+                "${LOW_PRIORITY[@]}" ./scripts/build/macos/build-macos-zh.sh ${configure_args[@]+"${configure_args[@]}"} || exit 1
+                GX_BUNDLE_APP_OUTPUT="${out}" "${LOW_PRIORITY[@]}" ./scripts/build/macos/bundle-macos-zh.sh || exit 1
                 ;;
             editor)
-                "${LOW_PRIORITY[@]}" ./Editor/macos/build.sh
+                "${LOW_PRIORITY[@]}" ./Editor/macos/build.sh || exit 1
                 rm -rf "${out}"
-                ditto "build/editor-macos/END Editor.app" "${out}"
+                ditto "build/editor-macos/END Editor.app" "${out}" || exit 1
                 ;;
         esac
     ) >> "${build_log}" 2>&1
@@ -310,6 +312,7 @@ ensure_clone() {
 run_update() {
     rotate_log
     if ! acquire_lock; then
+        echo "another update runs (pid $(cat "${LOCK}/pid" 2>/dev/null)); nothing done" >&2
         return 0
     fi
     trap release_lock EXIT
@@ -356,7 +359,13 @@ print_status() {
              "staged: $(bundle_commit "${STAGED}/${name}" | cut -c1-9)"
     done
     echo "last checked master: $(cut -c1-9 "${STATE}/checked" 2>/dev/null)"
-    launchctl print "gui/$(id -u)/${LABEL}" 2>/dev/null | grep -E '^\s*(state|last exit code)' || echo "LaunchAgent ${LABEL} not loaded"
+    local agent
+    if agent="$(launchctl print "gui/$(id -u)/${LABEL}" 2>/dev/null)"; then
+        grep -m 1 -E $'^\tstate = ' <<<"${agent}"
+        grep -m 1 -E $'^\tlast exit code = ' <<<"${agent}"
+    else
+        echo "LaunchAgent ${LABEL} not loaded"
+    fi
 }
 
 install_agent() {
