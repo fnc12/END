@@ -76,6 +76,9 @@ build/editor-core/end-editor-cli ~/GeneralsX/GeneralsZH --base ~/GeneralsX/Gener
 # every map saved unchanged and compared with the original; every map edited, saved, read back
 build/editor-core/end-editor-cli ~/GeneralsX/GeneralsZH --base ~/GeneralsX/Generals --roundtrip-maps /tmp/rt
 build/editor-core/end-editor-cli ~/GeneralsX/GeneralsZH --base ~/GeneralsX/Generals --edit-maps /tmp/ed
+# an END map file for the game's test maps (no game folder): an EA .map (and its map.ini) with a
+# trigger set in the text form, and optionally one more raw trigger row (scripts/qa/maps/run-end-trigger-tests-macos.sh)
+build/editor-core/end-editor-cli --end-map in.map triggers.etg out.endmap [raw-row.txt]
 
 # macOS app -> build/editor-macos/END Editor.app
 Editor/macos/build.sh
@@ -932,7 +935,9 @@ Checked (01/12/2026):
   passed (131 cases each).
 - macOS (`--ui-check-triggers`, gui-sandbox VM, Tournament Desert): 62 ok, 0 FAIL.
 - Windows (`--ui-check-triggers`, Parallels VM): 64 ok, 0 FAIL (the drag with the real mouse); core tests with MSVC x64 there: 131 cases, 130 passed, 1 skipped (the templates test without the engine source), 7863 assertions. The WPF core needs `/bigobj` now (the store has many sqlite_orm types). The Windows screenshots of that run showed an empty "New trigger" dialog over the pane from step 2: the check posted Enter to the main window while the dialog's name field had the focus; the field took it (Add), and so did the main window's New Trigger… button, which held that window's keyboard focus after the check's UI Automation Invoke, and its Enter opened a second dialog (a stack trace of the second `NameDialog` showed `ButtonBase.OnKeyDown`). A user's key goes to the active window, the dialog, so a user did not see it. Fixed (01/12/2026): the check sends Enter to the window the field is in and checks that the dialog is gone afterwards ("the name dialog is closed…", which fails on the old code); the name dialog has Add as its default button and Cancel as its cancel button (Enter and Esc wherever its focus is) instead of its own Enter handler. Then: `--ui-check-triggers` 66 ok, 0 FAIL, no dialog left in the screenshots; `--ui-check-scripts` 66 ok, 0 FAIL (the segment "Legacy scripts"); `--ui-check` 181 ok, 0 FAIL, Play gave the stand-in game `-testMap …\Maps\__EditorTest\__EditorTest.endmap`; core tests with MSVC x64 131 cases (130 passed, 1 skipped), 7921 assertions.
-- Not done yet: failed lines from the last test play (the engine runs no triggers before phase 4); copy and
+- Not done yet: failed lines from the last test play (the game runs the triggers since phase 4 and writes one
+  `TRIGGER_ERROR frame=… trigger="…" path=… line=… column=… length=… kind=… message="…"` line per failed
+  trigger and kind to its output, `play.log`, design 9.9; the core does not read them yet); copy and
   paste of lines; the GUI's category filter and search in the function list (macOS has the search).
 - The macOS window when the app is started with arguments (01/12/2026): AppKit takes every command line
   argument that names an existing file or folder as a document to open, so a launch with a check's

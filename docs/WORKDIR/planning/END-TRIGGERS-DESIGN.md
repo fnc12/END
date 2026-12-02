@@ -1,7 +1,7 @@
 # END triggers: design
 
-Status: design; phase 1 (the trigger model) implemented on 01/12/2026 in
-`Core/Libraries/Source/EndTriggers/` (6.5 lists what the implementation had to settle). First
+Status: design; phases 0 to 3 implemented on 01/12/2026 (6.5, 7.11 to 7.14 and 12.5 list what they
+settled), phase 4 (the compiler, the virtual machine and the engine glue) on 02/12/2026 (9.9). First
 version 30/11/2026 (`72a3b040f`), revised with the owner's answers of 30/11 and 01/12/2026
 (section 14). Owner decisions are marked **(owner)**;
 everything else is a proposal to confirm. Engine line numbers are from master `3960f727c` (the
@@ -1123,7 +1123,9 @@ So:
    the entry of the template it is equivalent to, as the legacy actions treat it today
    (`AutoDepositIncomeFilter` uses `ThingTemplate::isEquivalentTo`,
    `AutoDepositUpdate.cpp:335–348`; the QA map's reskin `HormuzOilDerrick` counts as a
-   `TechOilDerrick`).
+   `TechOilDerrick`). (Built in phase 4, 9.9: a reskin keeps an entry of its own with its own INI
+   amount, so no existing payout changes, and every write through a type writes the entries of all
+   the types equivalent to it, so they move together.)
 2. `AutoDepositUpdate::getIncome` reads the table entry of its object's type, whoever owns the
    object (then the upgrade boost is added as today, `getUpgradedSupplyBoost`, 229). The
    per-object `m_scriptIncomeAmount` / `m_scriptIncomePercent` go away;
@@ -1172,7 +1174,8 @@ What uses the two player actions (checked with grep over the repository): their 
 `scripts/qa/maps/run-map-scripting-tests-macos.sh` (the `earned=6370` and `income=750` lines).
 No shipped map uses them.
 
-Recommendation: **remove them** rather than map them onto the global value. Kept, they would
+Recommendation: **remove them** rather than map them onto the global value (**done in phase 4**,
+02/12/2026: `oil-income-tint` now expects 5470 earned and a display of 300). Kept, they would
 say "a player's derricks" and change everyone's, which is worse than not having them. With the
 removal, in the same change:
 - the two enum entries go; `OIL_DERRICK_INCOME_DISPLAY` / `_HIDE` move down by two. That is
@@ -1302,7 +1305,8 @@ struct Op { OpCode code; std::int32_t p1 = 0, p2 = 0, p3 = 0; };
 ### 9.7 Bytecode cache
 
 Compiling a map's triggers is expected to take well under a millisecond; the cache is the
-last thing to build, and only if measuring shows it is worth it.
+last thing to build, and only if measuring shows it is worth it. (Measured in phase 4, 9.9: it is
+not; not built.)
 
 - Key: `SHA-256` of the trigger rows (their canonical text in order); the cache file also stores
   a magic, the VM version, the function table hash (a hash of every entry's ID, kind, parameter
@@ -1323,6 +1327,84 @@ manager. The trigger process (variable values, trigger on/off and failed state) 
 deposit table are added under their own marker **only when the map has END
 triggers**, so desyncs in trigger state are seen at once, and the CRC of every other map (all
 current test replays) is unchanged: no re-base.
+
+### 9.9 What phase 4 settled (02/12/2026)
+
+Phase 4 is built: the compiler and the virtual machine in `Core/Libraries/Source/EndTriggers/`, the engine
+glue in Zero Hour (`GeneralsMD/Code/GameEngine/.../GameLogic/EndTriggers`, `EndTriggerFunctions`,
+`EndTriggerMapNames`, `LiveDepositTable`). What the build had to settle, and where it differs from the
+sketches above:
+
+- **Instructions are typed structs, not an opcode with loose operands** (9.6 sketched `enum class OpCode` +
+  `struct Op { p1, p2, p3 }`). `AGENTS.md` asks for a closed set of alternatives as a `std::variant` of
+  typed structs, so `etg::Instruction` holds `Operation = std::variant<LoadInteger, LoadLink, LoadVariable,
+  StoreVariable, LoadPredefinedVariable, StorePredefinedVariable, LoadEventResponse, ApplyBinaryOperator,
+  ApplyUnaryOperator, Jump, JumpIfFalse, JumpIfTrue, CallFunction, Halt>` (one header each) and the index
+  of its `InstructionSource` (trigger, line path, span in the trigger's own text, the canonical text of the
+  expression). The program is still one flat vector with register and jump indices, VDBE style. There is
+  no `copy`: every expression is compiled into the register it is used in (a stack discipline: an
+  expression compiled into register r uses r and above; a statement starts at 0).
+- **What the library computes itself** (`Builtin` grew): `min`, `max`, `clamp` (one implementation in
+  `Arithmetic` for the checker and the VM), `map.init` and `time.every` (scheduled by the VM),
+  `event.unit()` / `event.killer()` (`LoadEventResponse`), `trigger("X")` (the trigger's index),
+  `label("X")` (a text constant marked as a label) and `trigger.enable` (the process). Everything else is
+  `EngineFunctions` (`link`, `call`, `readPredefinedVariable`, `writePredefinedVariable`), which the engine
+  implements and the tests mock.
+- **Linking**: a call is linked once per load (a `LinkRequest`, resolved by `Linker` into `Links`) when its
+  arguments are all constants and the function is `constant` (`start_player`, `player`, `unit_type`) or a
+  lookup whose parameters are all constant (`area`). A text value is the index of a `TextConstant` (plain
+  or label). Engine values: an area is its 1-based index among the linked areas (0 none), an object type
+  its 1-based index among the linked types (0 every type, -1 no such type), a player its player index (-1
+  none), a unit its object ID. Names are found by walking the polygon trigger and thing template lists,
+  never through `NAMEKEY`, so a map load makes no name key.
+- **Where the load runs it**: compile right after `TerrainLogic::loadMap` (not right after the INI layer:
+  the checker needs the map's areas, which the chunks bring); link and start (the start values: the
+  variables' initial values and the `initial` lines, which write the live deposit table) right after
+  `ScriptEngine::newMap`. A map without trigger rows has no END triggers at all.
+- **The pass**: map.init triggers once in the first pass; then the queued engine events in the order they
+  were raised (at most 4096 a pass, events raised during the pass are handled in it); then the periodic
+  events due in this frame, `frame % periodFrames == 0` and frame > 0 (no per-trigger timer state: a
+  period counts from the start of the game, on or off). Within an event, triggers in file order. A
+  disabled trigger keeps its index but has no events and no code.
+- **Runtime errors**: `RuntimeErrorKind` overflow, division_by_zero, out_of_range (a predefined variable
+  written, or an argument given, outside its range: the function table's parameter ranges are checked at
+  run time too), no_such_entry (`DepositAmount` of a type without an `AutoDepositUpdate`),
+  instruction_budget (100000 instructions a run). The failed mark keeps the first error (frame,
+  instruction, two operands). Reported once per trigger and kind on stderr, the game's output, which the
+  editor writes to `play.log`:
+  `TRIGGER_ERROR frame=300 trigger="Overflows" path=actions/0 line=7 column=15 length=10 kind=overflow
+  message="Trigger \"Overflows\" failed: integer overflow in actions/0 (Big + 1000: 2147483000 + 1000)"`
+  (texts quoted with the text form's escapes; line and column in the trigger's own text, its map file
+  row); in a `-testMap` game (the editor's test play) also a red line on screen. Phase 3 left the editor's
+  reading of these lines open; the format is now fixed, the editor does not read it yet.
+- **Format and type errors at load**: `[EndTriggers] ERROR Error in map '<map>', trigger "<name>" (triggers
+  row <n>): <line>:<column>: <message>` for a row that does not read, `... trigger "<name>" <line>:<column>:
+  <message>` for a checker error, then an `INIException` with that text: the game ends like for a
+  malformed `map.ini` (`RELEASE_CRASH`, exit 1; a `-headless` game too).
+- **The live deposit table** (8.2): one entry per template with an `AutoDepositUpdate`, each with its own
+  INI amount (a reskin gets an entry of its own, a copy of its own INI value, so no existing payout
+  changes). An object reads the entry of its own type, else of the first type it is equivalent to; a
+  write through a type (`DepositAmount[...]`, `oil.set_income`, the legacy actions) writes every entry of
+  a type equivalent to it, so a reskin and its parent always move together. Saved as
+  `CHUNK_LiveDepositTable` (template names and amounts).
+- **Logic CRC and save games** (9.8, 7.8): `MARKER:EndTriggers` with the process and the live deposit table,
+  only when the map has END triggers. `CHUNK_EndTriggers`: whether the map has triggers, the program's
+  SHA-256 (`ProgramWriter::hash` over its fixed byte layout; a mismatch refuses the load) and the process.
+  A save and load does not keep the logic CRC on any map, EA maps without END triggers included
+  (checked on the stock Tournament Desert: other CRC right after the load), so the test compares the
+  trigger state instead.
+- **The base game** runs no END triggers yet: a map with trigger rows is refused at its load (11.2 stays
+  the goal).
+- **Bytecode cache (9.7): not built**, by 9.7's own condition. Measured (macOS, release, this library):
+  a set of 4 triggers of 20 lines parses in 0.13 ms, checks in 0.05 ms and compiles in 0.1 ms; 200 such
+  triggers (40000 instructions, far beyond Hormuz) 2.9, 0.4 and 3.7 ms. A cache would still have to hash
+  the rows for its key, read and verify its file and, because the checker's names come from the game data
+  and the map, check the set anyway; it would cost about what it saves. To be built only if a map ever
+  shows a measurable load time here.
+- **Left open**: the editor reading `TRIGGER_ERROR` lines from `play.log` (failed lines in the Triggers
+  pane); `area.contains(area, event.unit())` of a unit already removed by the next pass answers false (the
+  event does not carry the dying unit's position yet: phase 5 needs it for "a unit dies inside the
+  strait"); END triggers in the base game.
 
 ## 10. Errors: format, type, runtime
 
@@ -1684,6 +1766,6 @@ None at the moment. The Hormuz numbers and the Kharg asymmetry are left to playt
 | 1. Trigger model | EndTriggers library: AST, text form (parse + canonical print), checker (types, event responses, constant folding with the overflow rules), function table descriptions (the Hormuz set as data, per game), predefined variable descriptions, format version 1 | Catch2 tests in the editor core's suite (`ctest`), run by `unit-tests.yml` on Linux, macOS, Windows: round trips text→tree→text and tree→text→tree on fixtures and on generated random trees; every checker error, constant overflow and division by zero included; refused future syntax (`for each`, user arrays); the Hormuz draft as a fixture. `Editor/format.sh --check`. |
 | 2. END map format | **2a, done 01/12/2026 (7.11):** EndMap library: schema (sqlite_orm), canonical content digest (7.3), canonical write (fresh database, `VACUUM`, `sqlite3_serialize`), hardened read-only open from memory with schema check, the EA map converter (7.6); editor: Save as END map, open `.endmap`, the EA round trip unchanged. **2b, done 01/12/2026 (7.12):** engine: every map through `TheEndMap` (an EA map converted at game start), INI layer and strings from the file (INI and GameText loads from memory), chunks through `CachedFileInputStream`, map list with END and legacy identities (7.5), transfer of one `.endmap` file (7.7; untested here), the replay map fallback on both identities, save game self-contained (7.8; untested here). 7.13: map.str as real UTF-8 (BOM rule); 7.14: the converter cache. Left: sending an EA map as the host's converted `.endmap`; Play writes `__EditorTest.endmap` (7.10) | library tests: write → read → same content, the digest equal for the same content written twice and by different SQLite builds, malformed and hostile files refused (bad header, wrong version, extra tables, oversized rows); converter digests of fixture maps equal on Linux, macOS and Windows; `--roundtrip-maps` still 150/150 byte for byte; every game map started headless through the converter gives the **same logic CRCs** as before the change over the first frames; **Cross-platform Replay Tests unchanged** (same CRC sequences, no re-base; the vanilla replay still logs "resolved via CRC fallback" through the legacy identity); a LAN game: a client without the map gets one file, a client with a stale `map.ini` is offered the transfer, the game stays in sync; save and load mid-game. |
 | 3. Editor UI (**done 01/12/2026**, 12.5) | store tables, commands, undo through `LayerFiles`, purple (12.1), save/load of triggers in the map file, the Triggers tab (both clients), Legacy scripts tab, agent endpoints, test-play errors from `play.log` | core tests (each command, refusals, one undo step per edit, saved→undone→saved byte for byte, purple on/off for predefined initials); `--ui-check-triggers` on macOS (gui-sandbox VM) and Windows (VM): create a trigger, nested argument, drag a line, text view apply, undo/redo, save, reopen; the agent server driven with curl; `Editor/README.md` Test coverage table updated. |
-| 4. Engine triggers | compiler and VM in the library (trap and wrap arithmetic, runtime errors, budget); engine glue (`TheEndTriggers`: compile after the INI layer, link after `newMap`, pass in `ScriptEngine::update`, events from `Object::onDie`), the live deposit table and `DepositAmount` (`AutoDepositUpdate` without the sentinel, xfer version 4, `OIL_DERRICK_SET_INCOME` / `_PERCENT` on the table, the two `PLAYER_OIL_DERRICK_*` actions removed with `oil-income-tint` and the editor's script templates updated, 8.4), failed marks and error reporting, CRC marker, save-game block; bytecode cache last | VM unit tests (arithmetic table: every overflow and division case traps, wrapping operators wrap, short-circuit, budget; bytecode hash equal on the three CI platforms); **Cross-platform Replay Tests unchanged** (no END triggers in them: same CRC sequences, no re-base); `run-map-scripting-tests-macos.sh` with the new expected income; `-headless -testMap` on a test `.endmap` built at run time from a game map plus generated triggers (like `scripts/qa/maps/run-map-scripting-tests-macos.sh`), printing variable values and deposit amounts in `TEST_MAP` lines; a trigger that overflows: failed mark, the game goes on, the error line in `play.log`; a malformed trigger row: the game ends at load with the message; save and load mid-game. |
+| 4. Engine triggers (**done 02/12/2026**, 9.9; the bytecode cache not built, as measured) | compiler and VM in the library (trap and wrap arithmetic, runtime errors, budget); engine glue (`TheEndTriggers`: compile after the INI layer, link after `newMap`, pass in `ScriptEngine::update`, events from `Object::onDie`), the live deposit table and `DepositAmount` (`AutoDepositUpdate` without the sentinel, xfer version 4, `OIL_DERRICK_SET_INCOME` / `_PERCENT` on the table, the two `PLAYER_OIL_DERRICK_*` actions removed with `oil-income-tint` and the editor's script templates updated, 8.4), failed marks and error reporting, CRC marker, save-game block; bytecode cache last | VM unit tests (arithmetic table: every overflow and division case traps, wrapping operators wrap, short-circuit, budget; bytecode hash equal on the three CI platforms); **Cross-platform Replay Tests unchanged** (no END triggers in them: same CRC sequences, no re-base); `run-map-scripting-tests-macos.sh` with the new expected income; `-headless -testMap` on a test `.endmap` built at run time from a game map plus generated triggers (like `scripts/qa/maps/run-map-scripting-tests-macos.sh`), printing variable values and deposit amounts in `TEST_MAP` lines; a trigger that overflows: failed mark, the game goes on, the error line in `play.log`; a malformed trigger row: the game ends at load with the message; save and load mid-game. |
 | 5. Hormuz set | the engine implementations of the section 13 functions, the Hormuz map's triggers, then playtesting for the numbers | headless test map: kills in the area raise `TensionPoints`, players' money and the derrick income in `TEST_MAP` lines match the formula; a recorded replay on the generated test map added to `Tests/replays/` so the replay CI plays it on Windows, macOS and Linux; the owner plays it. |
 | Later, separate | localization strings viewer (12.4, any time, independent of the phases); the EA counters/flags bridge (8.4); loops and waits (6.4); custom campaigns (`.endcampaign`, 7.9); **Classic Generals mode** (11.3: Generals data on the Zero Hour engine with a small compatibility layer, a "Classic Generals" option at game start) | per item |
