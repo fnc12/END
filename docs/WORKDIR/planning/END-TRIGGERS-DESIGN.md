@@ -1552,6 +1552,35 @@ class: what dies and what leaves the world is an `Object`, debris included. So:
 - **The "?" help** of every engine term is in the function table (`FunctionEntry::help`, and
   `valueTypeHelp` for the three types), 12.6.
 
+### 9.11 The run order (settled 03/12/2026)
+
+Checked in the compiler and the virtual machine (`CompilePass::compile`, `VirtualMachine::runListening`):
+
+- **One list for the whole map.** A trigger's index is its place among the set's triggers, which is the
+  order of the map file's `triggers` rows (`position`), which is the order the text prints them. The
+  categories are folders for the editor only: neither the compiler nor the VM reads a trigger's category.
+- **Within one event, in that order.** `runListening` walks the triggers from index 0 to the last and, for
+  each, its events in their order; every one that is on and listens runs its conditions and, when they
+  hold, its actions to the end before the next trigger starts. A trigger listening twice to what is due
+  (two `time.every` that both divide this frame) runs twice.
+- **Within a frame's pass**: the Map initialization triggers first (once, in the first pass), then the
+  periodic ones due in this frame (`frame % periodFrames == 0`, frame > 0), each group in run order. An
+  engine event (`object.did_die`, 9.10) runs its listeners in run order at the moment it is raised, nested
+  inside whatever logic raised it (9.1).
+- **What it means for a map author**: two triggers due at the same moment see each other's writes in run
+  order. Hormuz's "Calm" (every 10 s, lowers `TensionPoints`) written before "Oil price" (every 5 s, reads
+  `TensionPoints` into `TensionLevel` and the price) makes the price at 10 s, 20 s... follow the lowered
+  tension; the other order prices with the tension from before the calm.
+- **The editor** (until 03/12/2026 it kept each category's triggers together: `triggers.add` put a new
+  trigger after its category's last one, so a written order across categories could not be reproduced):
+  a new trigger runs last; `triggers.run_order <name> <position>` moves it in the run order (0 first),
+  past triggers of other categories, its category unchanged; `triggers.move` (the tree, a category
+  change) puts it among its category's triggers and so changes the run order too; `triggers.set_all_text
+  <etg text>` replaces the whole set and keeps the written order; the text form, the `.endmap` rows and
+  `GET /map/triggers.etg` keep it. Both clients show each trigger's number in the tree and "Run order: n of
+  m" with Earlier / Later and a "?" in the trigger's detail; the agent server's `/map/triggers` has
+  `run_order`.
+
 ## 10. Errors: format, type, runtime
 
 ### 10.1 Format errors behave like a malformed INI (verified)
@@ -1861,6 +1890,18 @@ show them. A separate editor item, not part of the trigger phases:
   `object.did_die` that the object is already dead and the kill counted but it is still on the map, that
   debris are objects too and fire it, how to leave them out with a KindOf condition, and the dynamic LOD
   note of 9.10.
+
+### 12.7 The map's strings and name in the editor (03/12/2026)
+
+Part of 12.4, built for the Hormuz playtest map (its agent had to write map.str and WorldInfo's
+`mapName` by hand): `map.str.set <label> <text>` and `map.str.delete <label>` edit the map's strings
+one entry at a time (one undo step each; the text a command's escaped argument, so a line break is
+`\n`), `map.world_info.set mapName string MAP:<label>` gives the map its name in the game's map list
+(the label, looked up like any text: the game's string table first, then map.str), and Map > Map
+Properties… in both clients shows the name the list will show, the WorldInfo values and the strings
+with Add / Change / Delete, each with its "?". The agent server reads them at `GET /map/properties`
+and `GET /map/strings`. Not yet: the strings table with search over the game's strings and the
+trigger argument dialog picking a label from it.
 
 ## 13. Hormuz: first map's needs
 

@@ -21,14 +21,16 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
     `map_trigger_categories`, `map_triggers`, `map_trigger_lines`, `map_trigger_parts`, `map_trigger_errors`,
     `map_trigger_variables`, `map_predefined_variables`, `map_trigger_presets`, `map_trigger_apply`,
     `trigger_functions`, and the last test play's runtime errors `map_trigger_run_errors`, and its polygon triggers
-    (step 12): `map_polygons`, `map_polygon_points`, `map_polygon_draft`, `polygon_trigger_terms` (`core/src/storage.h`).
+    (step 12): `map_polygons`, `map_polygon_points`, `map_polygon_draft`, `polygon_trigger_terms`, and its properties
+    and strings (step 13): `map_properties`, `map_world_info`, `map_strings`, `editor_terms` (`core/src/storage.h`).
   - Client → core: tab separated commands through the C ABI
     (`core/include/end_editor/editor_core_c.h`): `game.open`, `model.open`, `model.animation`,
     `map.open`, `maps.user`, `map.place`, `map.move`, `map.rotate`, `map.delete`, `map.undo`,
     `map.redo`, `map.save`, `map.save_as` (both write an END map, `.endmap`), `map.play`, `play.*` (`play.read_log`: a game
     output file's END trigger errors), and the client's input:
     `map.press`/`drag`/`release`/`click_right`, `edit.*`, `placement.*`, `selection.*`,
-    `waypoint.link`, `note.clear`, the map's own objects `mapobj.*` (step 9), its END triggers `triggers.*` (step 11), its
+    `waypoint.link`, `note.clear`, the map's own objects `mapobj.*` (step 9), its WorldInfo and strings `map.world_info.*`,
+    `map.str.*` (step 13), its END triggers `triggers.*` (step 11), its
     polygon triggers `polygon.*` and `placement.polygon` (step 12), and
     `agent.start`/`agent.stop` (the agent server below). Each command is parsed once, at that boundary, into a typed
     value (`core/src/commands.h`: a `std::variant` of one struct per command with its typed
@@ -253,10 +255,12 @@ Endpoints (JSON answers; `ok` false with an `error` when refused):
 | `GET /map/objects[?template=<name>]` | the open map's objects (id, template, kind, x, y, z, height, angle in radians, owner, flags, start). |
 | `GET /map/objects/<id>` | one object with its properties (404 when there is none). |
 | `GET /map/layer` | the open map's own objects (layer, fields, weapons, command set buttons), its map.ini and map.str text, the notes. |
+| `GET /map/properties` | the open map's name in the game's map list: `map_name` (WorldInfo's mapName, a string label), `list_name` (what the list shows), `list_name_source` (`map.str`, `game`, `missing`, `file`), `start_positions`, `purple`, and every `world_info` value (key, type, value). 404 without a map. |
+| `GET /map/strings` | the open map's map.str entries in file order: label, text, `game_label` (the game's string table has it too, and wins), `used_by`. |
 | `GET /map/selection`, `GET /map/players` | the selected ids; the map's players and their teams (what `map.place` takes as owner). |
 | `GET /map/scripts[?search=<text>]` | the open map's scripts (step 10): the map's hints, then each player (name, faction, role, hint, counts) with its groups and scripts (flags, counts; no lines). `search`: only the scripts whose name, comments or sentences have the text (no case), with their groups. |
 | `GET /map/scripts/<id>` | one script (or group, `map_scripts` id) with its hints and its lines: `if` (OR blocks, each an array of AND-ed conditions), `then`, `else`; each line its type, internal name, template name, status, note, sentence and parts (`value` true for a parameter, with its type and what it stores). 404 when there is none. |
-| `GET /map/triggers` | the open map's END triggers: categories, triggers (flags, counts, errors, purple, `failed` in the last test play), variables, predefined variables (default, start value, purple), the checker's errors, and the last test play's runtime errors `run_errors` (trigger, subject, line path, line, column, length, frame, kind, message). |
+| `GET /map/triggers` | the open map's END triggers: categories, triggers (flags, counts, errors, purple, `failed` in the last test play, `run_order`: 0 runs first), variables, predefined variables (default, start value, purple), the checker's errors, and the last test play's runtime errors `run_errors` (trigger, subject, line path, line, column, length, frame, kind, message). |
 | `GET /map/triggers/<name>` | one trigger (name percent encoded): its canonical text, its lines (kind, path, phrase, text, error, `run_error`) with their parts (argument path, type, text form), its errors with line and column, `failed` and its `run_errors`. 404 when there is none. |
 | `GET /map/triggers.etg` | the whole set as `etg` text (`{"ok":true,"text":"etg 1\n..."}`). |
 | `GET /triggers/functions[?search=<text>]` | the function table (id, kind, category, name, phrase, hint, `help` (the "?" of an engine term, "" for the rest), `parameters`: the list of parameter types, return type, the call with its default arguments). `search`: the functions whose id, name, category, phrase or hint has the text (no case; `game+time` finds "Every {0} seconds of game time"). Edits go through `POST /command` with the `triggers.*` commands. |
@@ -1204,6 +1208,81 @@ Not yet: editing the water and river flags, a water area's height and a river's 
 layer's name labels for very small polygon triggers overlap. (A whole trigger text is one command since
 02/12/2026: its line breaks are written `\n`, "Command format" above.)
 
+## What works (step 13: the map's name and strings, the triggers' run order, ⌘S; 03/12/2026)
+
+What an agent building the "Hormuz Playtest" map through the editor had to do by hand (Python on the file):
+the map's name, its map.str, and the order of its triggers.
+
+**The map's name** (WorldInfo's `mapName`). In the engine the map list (`MapCache::addMap`) takes WorldInfo's
+`mapName`, the label of a string, and shows that string (`GameTextManager::fetch`: the game's string table
+first, then the map's map.str; `MISSING: '<label>'` when nobody has it), the file name when there is no mapName,
+and ` (n)` after it on a map of n start positions. WorldBuilder's Map Settings edits it.
+`map.world_info.set\t<key>\t<bool|int|real|string|unicode>\t<value>` and `map.world_info.unset\t<key>` (one undo
+step each; `MapDocument` writes the WorldInfo chunk again only when it differs from the map as read; mapName is
+a string of plain ASCII on one line; a map without a WorldInfo chunk is refused, the chunk must come before
+SidesList). Store: `map_world_info`, `map_properties` (mapName, the list's name worked out like the map cache,
+where it came from: `map.str`, `game`, `missing` or `file`), the map row's `properties_revision`.
+
+**The map's strings** (map.str, inside an END map). `map.str.set\t<label>\t<text>` adds an entry or changes its
+text (labels compared without case; the text is the rest of the line, a line break written `\n`),
+`map.str.delete\t<label>`; one undo step each, on the line-for-line `MapStrings`. Refused: an empty label, spaces,
+quotes or letters beyond ASCII in it (the game matches labels against the map's byte strings), `END`, the same text
+again, a label that is not there. Store: `map_strings` (each entry, `game_label` when the game's own string table
+has the label, so the game shows its text instead, `used_by`: the map name, an object's DisplayName, a trigger's
+`label()`).
+
+**Both clients**: Map > Map Properties…: the map name field (purple when set; Set, Remove), the name the map list
+will show and where it comes from (red with "Add <label> to the map's strings…" when the label has no string),
+the WorldInfo values, the map.str entries (a click on one fills the fields; Add / Change, Delete). Every term has
+its "?" with the core's text (`editor_terms`: WorldInfo, mapName, the list's name, map.str).
+
+**The run order of the triggers** (END-TRIGGERS-DESIGN.md 9.11). In the game it is one list for the whole map,
+the order of the map file's trigger rows; categories are folders of the editor, the compiler and the VM never read
+them. Within an event the triggers that listen run in that order, each one's conditions and actions before the
+next; in a frame the Map initialization triggers first, then the periodic ones due, engine events when they are
+raised. Until now the editor kept each category's triggers together (`triggers.add` put a new one after its
+category's last one), so the written order "Calm" before "Oil price" could not be made. Now: a new trigger runs last
+(added one by one, they run in the order they were added); `triggers.run_order\t<name>\t<position>` (0 first)
+moves one past triggers of other categories, its category unchanged; `triggers.move` (the tree, a category change)
+puts it among its category's triggers, so the order changes too; `triggers.set_all_text\t<etg text>` replaces the
+whole set from what `GET /map/triggers.etg` gives, in its written order (refused: a text that does not parse, comments
+outside the triggers, a name twice, a category the text does not list). Both clients: each trigger's number in the
+tree, "Run order: n of m", Earlier / Later and the "?" in its detail; `/map/triggers` has `run_order`.
+
+**macOS ⌘S**: File > Save Map writes over the `.endmap` the map was opened from or saved as; an opened EA map asks
+for a name with the Save Map As sheet (saved as `<name>.endmap`), like Windows' Ctrl+S.
+
+**The playtest map again, through commands only** (03/12/2026): `end-editor-cli --serve` driven with HTTP:
+`map.open` TournamentB, `map.world_info.set mapName string MAP:HormuzPlaytest`, three `map.str.set`, two
+`polygon.create` (Strait, Kharg, the installed map's points), one `triggers.set_all_text` with the set in its written
+order, `map.save` to a scratch `.endmap`. Compared with the installed `Hormuz Playtest.endmap` (a copy of it opened):
+the EA map chunks byte for byte the same (WorldInfo with mapName, the two polygon triggers), the same map.str rows,
+categories, variables and every trigger's text; the run order differs on purpose (the installed one has "Oil
+price" second, the order the old editor could make; the rebuilt one runs it after "Calm", as written).
+`GET /map/triggers.etg` gives back the text sent, byte for byte.
+
+Checked (03/12/2026):
+- Core: `ctest` 178 test cases, 16920 assertions on macOS (new: `map_properties_tests.cpp`; the run order in
+  `editor_triggers_tests.cpp`; the agent requests, router and JSON shapes); MSVC x64 in the Parallels VM "Windows 11
+  (2)": 178 cases (177 passed, 1 skipped), 16197 assertions.
+- Real game data: `--roundtrip-maps` 150 of 150 byte for byte; `--edit-maps` 150 of 150 (now with a mapName and its
+  string set on each and read back).
+- The game (`/Applications/END.app`, built from this branch's base; the game code is unchanged):
+  `run-end-trigger-tests-macos.sh` 100 of 100.
+- The agent server (`end-editor-cli --serve`) with HTTP: every new command and its refusals (409 with the note),
+  `/map/properties`, `/map/strings`, `run_order` in `/map/triggers`, a bad query (400), a POST (405); the playtest
+  map rebuilt as above.
+- macOS (gui-sandbox VM): `--ui-check` 202 ok (with ⌘S; the road Esc and cursor zoom checks fixed the same day),
+  `--ui-check-map-properties` 42 ok, `--ui-check-triggers` 140 ok (with the run order), `--ui-check-polygons` 36 ok,
+  `--ui-check-mapobjects` 91 ok, 0 FAIL. It found that a trigger given a category went into a closed folder of
+  the tree (fixed: the selected trigger's category opens).
+- Windows (Parallels "Windows 11 (2)", the WPF app): `--ui-check` 181 ok, `--ui-check-map-properties` 42 ok,
+  `--ui-check-triggers` 146 ok, `--ui-check-polygons` 42 ok, `--ui-check-mapobjects` 106 ok, 0 FAIL.
+
+Not yet: the game's strings in the strings list (search over generals.csf) and a label picked from it in the
+trigger argument dialog (END-TRIGGERS-DESIGN.md 12.4); editing WorldInfo keys other than mapName in the UI (the
+command takes any); a whole-set text view in the clients (`triggers.set_all_text` is the agent's).
+
 ## Test coverage
 
 Every user-facing feature and what checks it. Keep this table when adding a feature.
@@ -1218,6 +1297,9 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
   (`macos/ScriptsCheck.swift`) in the gui-sandbox VM, real input like **ui**; **Windows ui-scripts**:
   `END Editor.exe --ui-check-scripts <zh> <base> <campaign map path> <search text> <multiplayer map path> <path of a map without scripts> <out.txt>`
   (`UICheck.cs`, `ScriptsScenario`).
+- **ui-mapprops**: `END Editor --ui-check-map-properties <zh> <base> <map path> <saved .endmap> <out.txt>`
+  (`macos/MapPropertiesCheck.swift`) in the gui-sandbox VM, real input like **ui**; **Windows ui-mapprops**:
+  `END Editor.exe --ui-check-map-properties` with the same arguments (`UICheck.cs`, `MapPropertiesScenario`).
 - **ui-triggers**: `END Editor --ui-check-triggers <zh> <base> <map path> <saved .endmap> <out.txt>`
   (`macos/TriggersCheck.swift`) in the gui-sandbox VM, real input like **ui** (the map is opened and saved
   through the model); **Windows ui-triggers**: `END Editor.exe --ui-check-triggers` with the same
@@ -1272,7 +1354,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Road and bridge tools, road type, Esc | Road / Bridge buttons, pop-up, two right clicks | core (Flow: roads and bridges are segments), maps, ui ("the Road button chose the road tool", "the road type pop-up chose …", "the Bridge button chose the bridge tool", "Esc cancelled a started road", "the second right click placed the road segment") |
 | Notes (what to do, what was refused) | the bar | core (Flow: notes last until the next note or map change), ui (the picker's note) |
 | Save Map As (name, Save, Cancel, Replace): always `<name>/<name>.endmap` | ⇧⌘S / File > Save Map As… / the bar's Save As… | core (Flow: Save Map As a name …; Save Map As writes the map's preview into the END map), maps (byte for byte, edits read back), ui ("File > Save Map As… is chosen", "its Cancel is clicked", "saved as ….endmap", "with its 128×128 preview inside", "the .endmap holds the edited map …, nothing next to it", "the sheet asks before it replaces …", "Replace saved over it"), Windows ui ("with its 128×128 preview inside, the EA map chunks inside, nothing next to it"); ⇧⌘S typed: not driven (see ⇧⌘Z) |
-| Save writes only END maps (`.endmap`: one file; opened again into the same map, saved again byte for byte; a damaged one refused; `map.save` of a `.map` refused; an opened `.endmap` saved over by Save, an EA map saved as `<name>.endmap`) | `map.save`, `map.save_as`, Windows Save (Ctrl+S), the save panels (`.endmap` only), open panel | core (Commands: the game, models and maps; Flow: Save Map As writes one END map file …; EditorCore edits and saves the open map; Triggers: saved as an END map …; EndMap: written canonically …, hostile files refused, the converter's fixed digests), maps (`--roundtrip-maps` 150 of 150 on the `.endmap`'s chunks); the panels' `.endmap` type: not driven (out of process) |
+| Save writes only END maps (`.endmap`: one file; opened again into the same map, saved again byte for byte; a damaged one refused; `map.save` of a `.map` refused; an opened `.endmap` saved over by Save, an EA map saved as `<name>.endmap`) | `map.save`, `map.save_as`, Save (⌘S, Ctrl+S), ui ("⌘S on the EA map opened the Save Map As sheet", "File > Save Map is in the menu", "⌘S saved over ….endmap, no sheet"), the save panels (`.endmap` only), open panel | core (Commands: the game, models and maps; Flow: Save Map As writes one END map file …; EditorCore edits and saves the open map; Triggers: saved as an END map …; EndMap: written canonically …, hostile files refused, the converter's fixed digests), maps (`--roundtrip-maps` 150 of 150 on the `.endmap`'s chunks); the panels' `.endmap` type: not driven (out of process) |
 | Save to another location | the sheet's Other Location… | ui ("Save As > Other Location… opened the save panel in the Maps folder"); the file chosen: not driven (out of process); saving to any path, never into the game folders: core |
 | A saved map in the game | the game's map lists | game (every map loads and runs in the game, see Play) |
 | **Polygon triggers** | | |
@@ -1303,6 +1385,12 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Validation notes | under each object, the map.ini disclosure | core (Notes: what the game would refuse in a map.ini) |
 | Scale and tint drawn (preview over a 10-unit grid; the map view) | select / place a map object | ui-mapobj ("the preview draws it scaled and tinted", "a right click placed the copy, drawn at scale 2 …"), Windows ui-mapobj ("the map view draws it at scale 2 with tint <1, 0.3, 0.3>", "without the tint the copy is drawn in its own colors (… pixels differ)", "the map view draws it tinted again"); macOS pixels: screenshots, not compared |
 | The game reads it | Play | game (`-headless -testMap … -testMapObject`: template, cost, scale, tint, placed, built_by) |
+| **Map properties and strings** | | |
+| The map's name: WorldInfo's mapName, the name the map list shows and where it comes from | Map > Map Properties…, the name field, Set / Remove | core (Map properties: mapName and the map list's name, map.str entries…; saved into the .endmap…), maps (`--edit-maps` gives every map a mapName and its string, read back: 150 of 150), ui-mapprops ("WorldInfo's mapName is MAP:UICheckName, purple, one undo step", "the list shows MISSING…", "the list shows UI check map…", "no mapName: the list shows the file name…"), Windows ui-mapprops |
+| map.str entries: add, change, delete, one undo step each, what uses each, the game's own label warned | the strings list, Add / Change, Delete, a row click | core (the commands, refusals, undo and redo, the .endmap's rows), ui-mapprops ("map.str has two entries…", "the row's label and text are in the fields", "the delete is undone (one step)", "redone"), Windows ui-mapprops |
+| The "?" of WorldInfo, mapName, the list's name, map.str | the "?" marks | core (editor_terms), ui-mapprops ("it says mapName is a label the map list looks up"), Windows ui-mapprops |
+| Saved in the `.endmap`, opened again | Save | core (the WorldInfo chunk written again, the others as they were; undone back to byte for byte), ui-mapprops ("opened again: mapName MAP:UICheckName…"), Windows ui-mapprops |
+| Agent server: `/map/properties`, `/map/strings`, `map.world_info.*`, `map.str.*` | curl | core (the requests are read, the router's answers, the store readers), curl against `end-editor-cli --serve` (the playtest map rebuilt) |
 | **Triggers** | | |
 | Map \| Triggers \| Legacy scripts | Maps mode switch | ui-triggers ("the segments are Map, Triggers, Legacy scripts"), Windows ui-triggers |
 | Categories and triggers: add, rename, move, delete, flags, comment | New Category…, New Trigger…, the name field, the category pop-up, Enabled / Initially on | core (Triggers: a whole set built with the commands…), ui-triggers ("the category name is typed", "the trigger is in the category Oil, purple"), Windows ui-triggers |
@@ -1313,6 +1401,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Text view: Apply, errors at line and column | Lines \| Text, Apply | core (map_trigger_apply, checker errors with their line), ui-triggers ("the trigger's text is applied", "the broken text is refused at line 3", "the text view lists the error"), Windows ui-triggers |
 | Variables; predefined start values, purple | Variables… | core (purple on and off, a key the game does not have), ui-triggers ("… starts at 777 on this map: purple", "back to the game's value: not purple, nothing stored"), Windows ui-triggers |
 | One undo step per edit | Edit > Undo / Redo | core, ui-triggers ("every edit was one undo step", "Undo brings the text back", "Redo applies it again"), Windows ui-triggers |
+| The run order: one list for the map, across categories; a new trigger runs last; Earlier / Later; the whole set as text in its written order | the tree's numbers, Run order with Earlier / Later and its "?" | core (Triggers: the run order is one list for the map…), ui-triggers ("Calm (Tension) runs last…", "Calm runs first now, past the other category's triggers…", "it says the run order is one list for the map…", "undo put Calm first again (one step)"), Windows ui-triggers; `triggers.set_all_text`: core and curl |
 | Saved in the `.endmap`, opened again | Save, open it | core (byte for byte, the rows), ui-triggers ("opened again: the same triggers…"), Windows ui-triggers |
 | The last test play's runtime errors: failed trigger marked, the failing line red with the error, the list that selects the line, the text view at line and column | Play (or `play.read_log`), the "Last test play" list | core (Play errors: …; Triggers: the last test play's runtime errors from its play.log…), ui-triggers ("the tree marks the category Oil (closed)…", "its category opens: the tree marks Oil income failed in test play", "the failing line is red with the error", "the text view lists the test play's error at line 7, column 21", "a log without errors clears them"), Windows ui-triggers (same); the game's log end to end (`end-editor-cli --serve`, 02/12/2026, by hand) |
 | Object events (`object.did_die`, `object.will_destroy`, `object.did_destroy`) and the engine's KindOf, ObjectStatus, DeathType, the kill scored | the function list, the argument dialog's presets | core (end triggers: the object events and the engine's enumerations; EndTriggers VM: the object events and conditions in the engine's terms), the game (`run-end-trigger-tests-macos.sh`: the barracks did die once and its debris too, will/did destroy after, a KindOf condition leaving only the building, DESTROYED only at did_destroy, the same events after a save and load) |
