@@ -28,6 +28,7 @@ public enum Changes
     Layer = 1 << 13,  // the open map's own objects: command sets, buttons, weapons, notes, map.ini
     Triggers = 1 << 14,  // the open map's END triggers (map_trigger_*)
     Polygons = 1 << 15,  // the polygon triggers, the layer, the selected one, the points being drawn
+    Properties = 1 << 16,  // the open map's properties and strings (map_properties, map_world_info, map_strings)
 }
 
 /// The client's view of the store, read each tick (100 ms) and after each command. The core
@@ -78,6 +79,10 @@ public sealed class EditorModel
     /// map_polygon_draft); the "?" help of their terms.
     public PolygonTriggerEditorState PolygonTriggerEditor = PolygonTriggerEditorState.Initial;
     public Dictionary<string, PolygonTriggerTerm> PolygonTriggerTerms = [];
+    /// The open map's name in the map list, WorldInfo and map.str (Views/MapPropertiesDialog.cs), and the
+    /// "?" help of the terms it and the triggers' run order show (editor_terms).
+    public MapPropertiesData MapProperties = new();
+    public Dictionary<string, EditorTerm> EditorTerms = [];
     /// The ground point under the cursor while it is over the map: where Ctrl+V pastes.
     public Vector2? CursorGround;
     public PlayState Play = PlayState.Initial;
@@ -411,6 +416,16 @@ public sealed class EditorModel
         {
             PolygonTriggerTerms = terms;
             changes |= Changes.Polygons;
+        }
+        if (c.MapProperties is { } properties)
+        {
+            MapProperties = properties;
+            changes |= Changes.Properties;
+        }
+        if (c.EditorTerms is { } editorTerms)
+        {
+            EditorTerms = editorTerms;
+            changes |= Changes.Properties | Changes.Triggers;
         }
         if (c.Models is { } models)
         {

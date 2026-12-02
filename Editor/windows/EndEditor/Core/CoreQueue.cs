@@ -40,11 +40,14 @@ public sealed class StoreChanges
     public Model? Preview;
     /// The open map's triggers, when their tables changed (or an Apply was answered).
     public MapTriggers? Triggers;
+    /// The open map's properties and strings, when they changed; the editor's "?" terms with a map.
+    public MapPropertiesData? MapProperties;
+    public Dictionary<string, EditorTerm>? EditorTerms;
 
     public bool IsEmpty => Status == null && Game == null && Maps == null && Objects == null && Map == null &&
                            MapProgress == null && MapEdit == null && MapObjectRows == null && Models == null && Editor == null &&
                            Play == null && Preview == null && Triggers == null && PolygonTriggers == null &&
-                           PolygonTriggerTerms == null;
+                           PolygonTriggerTerms == null && MapProperties == null && EditorTerms == null;
 }
 
 /// The core's own thread. Every call of the core's C ABI runs on it: the core is not thread safe, and
@@ -68,6 +71,7 @@ public sealed class CoreQueue : IDisposable
     private MapEditState mapEdit = MapEditState.Initial;
     private double mapProgress = -1;
     private (long, long) triggerMarks = (-2, -2);
+    private long propertiesRevision = -2;
     private string mapProgressMessage = "";
     private long editorRevision = -1, selectionRevision = -1, playRevision = -1, modelRevision = -1;
     private bool geometryRequested;
@@ -289,7 +293,11 @@ public sealed class CoreQueue : IDisposable
             var scene = ready ? reader.MapScene() : new MapScene();
             scene.ObjectsRevision = header.Edit.ObjectRevision;
             scene.PolygonRevision = header.Edit.PolygonRevision;
-            if (ready) changes.PolygonTriggerTerms = reader.PolygonTriggerTerms();
+            if (ready)
+            {
+                changes.PolygonTriggerTerms = reader.PolygonTriggerTerms();
+                changes.EditorTerms = reader.EditorTerms();
+            }
             changes.Map = new(header.State, header.Message, header.Progress, header.ModelCount, scene,
                               ready ? reader.MapWarnings() : [], header.Edit, ready ? reader.MapPlayers() : [],
                               ready ? reader.MapScripts() : new MapScripts());
@@ -309,6 +317,12 @@ public sealed class CoreQueue : IDisposable
             changes.MapEdit = header.Edit;
             if (objectsChanged && header.State == "ready")
                 changes.MapObjectRows = new(reader.MapObjects(), reader.MapLinks(), header.Edit.ObjectRevision);
+        }
+        var properties = reader.PropertiesRevision();
+        if (properties != propertiesRevision)
+        {
+            propertiesRevision = properties;
+            changes.MapProperties = header.State == "ready" ? reader.MapProperties() : new MapPropertiesData();
         }
         var marks = reader.TriggerMarks();
         if (marks != triggerMarks)

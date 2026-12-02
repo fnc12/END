@@ -491,6 +491,11 @@ final class EditorModel {
     var saveConflict = ""
     /// The Save Map As sheet is up (⇧⌘S, the placement bar's Save As… button).
     var saveSheetShown = false
+    /// The open map's properties and strings (MapProperties.swift), the Map Properties sheet, and the
+    /// "?" help of the terms it and the triggers' run order show (editor_terms).
+    var mapProperties = MapPropertiesData()
+    var mapPropertiesShown = false
+    var editorTerms: [String: EditorTerm] = [:]
     /// The map path of the last map.open until the store shows that map: changes of the map
     /// before it (a load it superseded) are not shown.
     @ObservationIgnored private var mapRequest: String?
@@ -541,6 +546,7 @@ final class EditorModel {
         ScriptsCheck.run(self)
         TriggersCheck.run(self)
         PolygonTriggersCheck.run(self)
+        MapPropertiesCheck.run(self)
     }
 
     /// The base Generals folder: most models and textures live in its archives. Chosen by the
@@ -704,6 +710,12 @@ final class EditorModel {
         saveSheetShown = true
     }
 
+    /// Map > Map Properties…: the map's name in the map list and its strings.
+    func showMapProperties() {
+        guard canEditMap else { return }
+        mapPropertiesShown = true
+    }
+
     /// ⌘R, the toolbar's Play: the map with its unsaved edits goes to the core's test copy and the
     /// game starts on it.
     func playMap() {
@@ -840,6 +852,8 @@ final class EditorModel {
         }
         if let edit = changes.mapEdit { mapEdit = edit }
         if let fresh = changes.triggers, fresh != mapTriggers { mapTriggers = fresh }
+        if let fresh = changes.mapProperties, fresh != mapProperties { mapProperties = fresh }
+        if let terms = changes.editorTerms, terms != editorTerms { editorTerms = terms }
         if let fresh = changes.mapObjects {
             mapScene.objects = fresh.objects
             mapScene.links = fresh.links
@@ -901,6 +915,9 @@ struct ContentView: View {
         .onChange(of: model.externalMapOpens) { mode = .maps }
         .sheet(isPresented: Binding(get: { model.saveSheetShown }, set: { model.saveSheetShown = $0 })) {
             SaveMapSheet()
+        }
+        .sheet(isPresented: Binding(get: { model.mapPropertiesShown }, set: { model.mapPropertiesShown = $0 })) {
+            MapPropertiesSheet()
         }
         .alert("Editor core", isPresented: .constant(model.coreError != nil)) {
             Button("OK") { model.coreError = nil }
@@ -1196,6 +1213,7 @@ struct EndEditorApp: App {
         ScriptsCheck.parseArguments()
         TriggersCheck.parseArguments()
         PolygonTriggersCheck.parseArguments()
+        MapPropertiesCheck.parseArguments()
         _model = State(initialValue: EditorModel())
     }
     var body: some Scene {
@@ -1239,6 +1257,7 @@ struct MapCommands: Commands {
         }
         CommandMenu("Map") {
             // Without a map the core refuses with a note (see Duplicate).
+            Button("Map Properties…") { model.showMapProperties() }
             Button("Play Map") { model.playMap() }.keyboardShortcut("r")
             Button("Stop Game") { model.send("play.stop") }
         }

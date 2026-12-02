@@ -55,6 +55,7 @@ public sealed class MainWindow : Window
                               Item("Select _All", editor.SelectAll, "Ctrl+A", "menu.selectAll"),
                               Item("De_lete", () => editor.Send("edit.delete"), "Del", "menu.delete")));
         menu.Items.Add(MenuOf("_Map",
+                              Item("Map P_roperties…", ShowMapProperties, id: "menu.mapProperties"),
                               Item("_Play Map", editor.PlayMap, "Ctrl+R", "menu.play"),
                               Item("_Stop Game", editor.StopGame, id: "menu.stop")));
         root.Children.Add(menu);
@@ -225,6 +226,22 @@ public sealed class MainWindow : Window
         if (!Editor.CanEditMap) return;
         if (Editor.MapEdit.SavedPath.Length > 0 && File.Exists(Editor.MapEdit.SavedPath)) Editor.SaveMap(Editor.MapEdit.SavedPath);
         else SaveMapAs();
+    }
+
+    /// Map > Map Properties…: the map's name in the map list and its strings (not modal: the map stays usable).
+    public MapPropertiesDialog? PropertiesDialog { get; private set; }
+
+    public void ShowMapProperties()
+    {
+        if (!Editor.CanEditMap) return;
+        if (PropertiesDialog != null)
+        {
+            PropertiesDialog.Activate();
+            return;
+        }
+        PropertiesDialog = new MapPropertiesDialog(Editor, this);
+        PropertiesDialog.Closed += (_, _) => PropertiesDialog = null;
+        PropertiesDialog.Show();
     }
 
     /// The Save Map As sheet; its Other Location… opens the system dialog once it is gone.

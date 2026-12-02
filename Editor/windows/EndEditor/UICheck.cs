@@ -16,7 +16,8 @@ namespace EndEditor;
 
 public sealed record UICheckRequest(string ZeroHour, string Base, string Map, string Template, string SaveName, string GameApp,
                                     string Output, bool MapObjects = false, bool Scripts = false, string Search = "",
-                                    string Multiplayer = "", string Empty = "", bool Triggers = false, bool Polygons = false);
+                                    string Multiplayer = "", string Empty = "", bool Triggers = false, bool Polygons = false,
+                                    bool MapProperties = false);
 
 /// `--ui-check <zh> <base> <map path> <template> <save name> <game exe> <out.txt>`: walks the editor's
 /// features through the real window, as a user does: controls through UI Automation (what
@@ -86,6 +87,17 @@ public static class UICheck
                 Environment.Exit(2);
             }
             return new UICheckRequest(a[0], a[1], a[2], "", "", "-", a[4], Search: a[3], Triggers: true);
+        }
+        var properties = Array.IndexOf(args, "--ui-check-map-properties");
+        if (properties >= 0)
+        {
+            var a = args[(properties + 1)..];
+            if (a.Length < 5)
+            {
+                Console.Error.WriteLine("usage: --ui-check-map-properties <zh> <base> <map path> <saved .endmap> <out.txt>");
+                Environment.Exit(2);
+            }
+            return new UICheckRequest(a[0], a[1], a[2], "", "", "-", a[4], Search: a[3], MapProperties: true);
         }
         var polygons = Array.IndexOf(args, "--ui-check-polygons");
         if (polygons >= 0)
@@ -233,6 +245,7 @@ public static class UICheck
             ["menu.zeroHourFolder"] = "File", ["menu.baseFolder"] = "File", ["menu.openMap"] = "File", ["menu.save"] = "File",
             ["menu.saveAs"] = "File", ["menu.undo"] = "Edit", ["menu.redo"] = "Edit", ["menu.copy"] = "Edit", ["menu.paste"] = "Edit",
             ["menu.duplicate"] = "Edit", ["menu.selectAll"] = "Edit", ["menu.delete"] = "Edit", ["menu.play"] = "Map", ["menu.stop"] = "Map",
+            ["menu.mapProperties"] = "Map",
         };
 
         /// Opens a menu of the menu bar, as a click on it does.
@@ -545,6 +558,7 @@ public static class UICheck
                 else if (request.Scripts) ScriptsScenario();
                 else if (request.Triggers) TriggersScenario();
                 else if (request.Polygons) PolygonsScenario();
+                else if (request.MapProperties) MapPropertiesScenario();
                 else Walk();
             }
             catch (Exception error)
@@ -1797,6 +1811,103 @@ public static class UICheck
                   message?.Help.Contains("DISPLAY_TEXT") == true);
             Check("the action line has a \"?\"", Find("trigger.help.actions/0") != null);
             Check("no errors", Ui(() => Editor.MapTriggers.ErrorTotal) == 0);
+        }
+
+        /// `--ui-check-map-properties`: Map > Map Properties… with real input (UI Automation), the same flow as
+        /// macos/MapPropertiesCheck.swift: the dialog from the Map menu; the "?" of its terms; a label typed as
+        /// the map's mapName (the list shows MISSING), "Add <label> to the map's strings…" and its text (the
+        /// list shows the text); a second string added, clicked, changed and deleted; the delete undone and
+        /// redone through the Edit menu; saved as an END map and opened again; the name removed (the list
+        /// shows the file name).
+        private void MapPropertiesScenario()
+        {
+            mainHandle = Ui(() => new WindowInteropHelper(window).Handle);
+            Log($"END Editor --ui-check-map-properties on {Environment.MachineName}");
+            Ui(() => window.WindowState = WindowState.Maximized);
+            Wait("the game data is read", () => Editor.Status.State is "ready" or "error", 300);
+            Check("the toolbar's Maps segment is clicked", Invoke("toolbar.mode.Maps"));
+            Ui(() => Editor.OpenMap(request.Map));
+            Wait("the map is ready", () => Editor.MapState == "ready" && Editor.MapProperties.Revision >= 0, 180);
+            Check("the map is open, its properties in the store", Ui(() => Editor.MapState == "ready" && Editor.MapProperties.WorldInfo.Count > 0));
+            MapNameInfo Name() => Ui(() => Editor.MapProperties.Name);
+            List<string> Strings() => Ui(() => Editor.MapProperties.Strings.Select(s => $"{s.Label}={s.Text}").ToList());
+            var original = Name();
+            Log($"      as read: mapName {original.MapName}, the list shows {original.ListName} ({original.ListNameSource})");
+
+            Check("Map > Map Properties… is chosen", Invoke("menu.mapProperties"));
+            Check("the dialog shows the map's name in the list", Wait("the dialog", () => Find("properties.listName", 0.2) != null, 10)
+                  && Text("properties.listName") == original.ListName);
+            foreach (var term in new[] { "map_name", "list_name", "world_info", "map_str" })
+                Check($"the \"?\" of {term} is there", Find("properties.help." + term) != null);
+            Check("the \"?\" of mapName is clicked", Invoke("properties.help.map_name"));
+            var nameHelp = Text("properties.help.map_name.text");
+            Check("it says mapName is a label the map list looks up", nameHelp.Contains("MapCache::addMap") && nameHelp.Contains("label"));
+            Shot("properties-1-help-map-name");
+            Check("the \"?\" is clicked again: closed", Invoke("properties.help.map_name"));
+
+            var undoStart = Ui(() => Editor.MapEdit.UndoCount);
+            Check("MAP:UICheckName is typed as the map name", Fill("properties.mapName", "MAP:UICheckName"));
+            Wait("the name", () => Editor.MapProperties.Name.MapName == "MAP:UICheckName", 10);
+            Check("WorldInfo's mapName is MAP:UICheckName, purple, one undo step",
+                  Name() is { MapName: "MAP:UICheckName", Purple: true } && Ui(() => Editor.MapEdit.UndoCount) == undoStart + 1);
+            Wait("the dialog's list name", () => Text("properties.listName").StartsWith("MISSING: 'MAP:UICheckName'", StringComparison.Ordinal), 10);
+            Check($"the list shows {Text("properties.listName")}: no string has the label",
+                  Name().ListNameSource == "missing" && Text("properties.listName") == Name().ListName);
+            Check("Add MAP:UICheckName to the map's strings… is clicked", Invoke("properties.addNameString"));
+            Check("its text is typed", Fill("properties.stringText", "UI check map", false));
+            Check("Add is clicked", Invoke("properties.stringSet"));
+            Wait("the string", () => Editor.MapProperties.Strings.Any(s => s.Label == "MAP:UICheckName" && s.Text == "UI check map"), 10);
+            Check("map.str has MAP:UICheckName = UI check map, used by the map name",
+                  Ui(() => Editor.MapProperties.Strings.FirstOrDefault(s => s.Label == "MAP:UICheckName")) is { Text: "UI check map", UsedBy: "map name" });
+            Wait("the dialog's list name", () => Text("properties.listName").StartsWith("UI check map", StringComparison.Ordinal), 10);
+            Check($"the list shows {Text("properties.listName")}, from this map's strings",
+                  Name().ListNameSource == "map.str" && Text("properties.listName") == Name().ListName);
+            Shot("properties-2-name");
+
+            Check("MAP:UICheckOther is typed as a label", Fill("properties.stringLabel", "MAP:UICheckOther", false));
+            Check("its text is typed", Fill("properties.stringText", "Other", false));
+            Check("Add is clicked", Invoke("properties.stringSet"));
+            Wait("the second string", () => Editor.MapProperties.Strings.Count == 2, 10);
+            Check($"map.str has two entries: {string.Join(", ", Strings())}",
+                  Strings().SequenceEqual(["MAP:UICheckName=UI check map", "MAP:UICheckOther=Other"]));
+            Check("its row is clicked", Invoke("properties.string.MAP:UICheckOther"));
+            Check("the button says Change", Find("properties.stringSet") is { } setButton && setButton.Current.Name == "Change");
+            Check("Other text is typed", Fill("properties.stringText", "Other text", false));
+            Check("Change is clicked", Invoke("properties.stringSet"));
+            Wait("the changed string", () => Editor.MapProperties.Strings.Any(s => s.Text == "Other text"), 10);
+            Check("MAP:UICheckOther = Other text", Strings().Contains("MAP:UICheckOther=Other text"));
+            var beforeDelete = Ui(() => Editor.MapEdit.UndoCount);
+            Check("its Delete is clicked", Invoke("properties.string.delete.MAP:UICheckOther"));
+            Wait("deleted", () => Editor.MapProperties.Strings.Count == 1, 10);
+            Check("map.str has one entry again", Strings().SequenceEqual(["MAP:UICheckName=UI check map"]));
+            Check("Edit > Undo is chosen", Invoke("menu.undo"));
+            Wait("undone", () => Editor.MapProperties.Strings.Count == 2, 10);
+            Check("the delete is undone (one step)", Strings().Contains("MAP:UICheckOther=Other text") && Ui(() => Editor.MapEdit.UndoCount) == beforeDelete);
+            Check("Edit > Redo is chosen", Invoke("menu.redo"));
+            Wait("redone", () => Editor.MapProperties.Strings.Count == 1, 10);
+            Check("redone", Strings().SequenceEqual(["MAP:UICheckName=UI check map"]));
+            Check("Done is clicked", Invoke("properties.done"));
+
+            var saved = request.Search;
+            if (File.Exists(saved)) File.Delete(saved);
+            Ui(() => Editor.SaveMap(saved));
+            Wait("saved", () => Editor.MapEdit.SavedPath == saved && !Editor.MapEdit.Edited, 30);
+            Ui(() => Editor.OpenMap(saved));
+            Wait("the saved map", () => Editor.MapState == "ready" && Editor.MapProperties.Name.MapName == "MAP:UICheckName", 120);
+            Check($"opened again: mapName MAP:UICheckName, the list shows {Name().ListName}",
+                  Name().MapName == "MAP:UICheckName" && Name().ListName.StartsWith("UI check map", StringComparison.Ordinal) &&
+                  Strings().SequenceEqual(["MAP:UICheckName=UI check map"]));
+
+            Check("Map > Map Properties… is chosen", Invoke("menu.mapProperties"));
+            Check("Remove is clicked", Wait("the dialog", () => Find("properties.removeName", 0.2) != null, 10) && Invoke("properties.removeName"));
+            Wait("no name", () => Editor.MapProperties.Name.MapName.Length == 0, 10);
+            var fileName = Path.GetFileName(saved);
+            Check($"no mapName: the list shows the file name {Name().ListName}",
+                  Name() is { ListNameSource: "file", Purple: false } && Name().ListName.StartsWith(fileName, StringComparison.Ordinal));
+            Wait("the dialog's list name", () => Text("properties.listName") == Name().ListName, 10);
+            Check("the dialog shows it", Text("properties.listName") == Name().ListName);
+            Shot("properties-3-file-name");
+            Check("Done is clicked", Invoke("properties.done"));
         }
 
         private void ScriptsScenario()

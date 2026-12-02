@@ -69,12 +69,15 @@ struct StoreChanges {
     var play: PlayState?
     /// The open map's triggers, when their tables changed (or an Apply was answered).
     var triggers: MapTriggers?
+    /// The open map's properties and strings, when they changed; the editor's "?" terms once.
+    var mapProperties: MapPropertiesData?
+    var editorTerms: [String: EditorTerm]?
     var model: Model?
 
     var isEmpty: Bool {
         status == nil && game == nil && objectsData == nil && maps == nil && map == nil && mapProgress == nil && mapEdit == nil
             && mapObjects == nil && mapModels == nil && editor == nil && play == nil && model == nil && triggers == nil
-            && polygonTriggers == nil && polygonTriggerTerms == nil
+            && polygonTriggers == nil && polygonTriggerTerms == nil && mapProperties == nil && editorTerms == nil
     }
 }
 
@@ -92,6 +95,7 @@ final class CoreQueue: @unchecked Sendable {
     private var mapEdit = MapEditState()
     private var mapProgress = -1.0, mapProgressMessage = ""
     private var triggerMarks: (Int64, Int64) = (-2, -2)
+    private var propertiesRevision: Int64 = -2
     private var editorRevision: Int64 = -1, selectionRevision: Int64 = -1
     private var playRevision: Int64 = -1
     private var modelRevision: Int64 = -1
@@ -250,7 +254,10 @@ final class CoreQueue: @unchecked Sendable {
             var scene = ready ? reader.mapScene() : MapScene()
             scene.objectsRevision = header.edit.objectRevision
             scene.polygonRevision = header.edit.polygonRevision
-            if ready { changes.polygonTriggerTerms = reader.polygonTriggerTerms() }
+            if ready {
+                changes.polygonTriggerTerms = reader.polygonTriggerTerms()
+                changes.editorTerms = reader.editorTerms()
+            }
             changes.map = .init(state: header.state, message: header.message, progress: header.progress,
                                 modelCount: header.modelCount, scene: scene, warnings: ready ? reader.mapWarnings() : [],
                                 edit: header.edit, players: ready ? reader.mapPlayers() : [],
@@ -273,6 +280,11 @@ final class CoreQueue: @unchecked Sendable {
                 changes.mapObjects = .init(objects: reader.mapObjects(), links: reader.mapLinks(),
                                            revision: header.edit.objectRevision)
             }
+        }
+        let properties = reader.propertiesRevision()
+        if properties != propertiesRevision {
+            propertiesRevision = properties
+            changes.mapProperties = header.state == "ready" ? reader.mapProperties() : MapPropertiesData()
         }
         let marks = reader.triggerMarks()
         if marks != triggerMarks {
