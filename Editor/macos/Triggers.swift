@@ -2,7 +2,9 @@
 // categories and triggers on the left; the selected trigger on the right, its events, conditions
 // and actions as phrases with the arguments underlined (click one to change it, nested ones too),
 // lines dragged by their handle, turned off and on, deleted; a text view of the trigger with Apply
-// and the errors at their line and column; a variables dialog with the predefined variables.
+// and the errors at their line and column; a variables dialog with the predefined variables; the
+// last test play's runtime errors (END-TRIGGERS-DESIGN.md 10.3): the failed triggers marked in the
+// tree, the failing line red with the error, a list of them that selects the trigger and its line.
 // Purple: what differs from its default. The core decides everything (triggers.* commands); this
 // view draws the store's map_trigger_* tables.
 import SwiftUI
@@ -11,18 +13,24 @@ struct TriggerCategoryItem: Hashable { var name: String, triggerCount: Int, purp
 
 struct TriggerItem: Identifiable, Hashable {
     var id: Int64, position: Int, name: String, category: String, enabled: Bool, initiallyOn: Bool
-    var comment: String, text: String, errorCount: Int, purple: Bool
+    var comment: String, text: String, errorCount: Int, purple: Bool, failed: Bool
 }
 
 struct TriggerPartItem: Hashable { var text: String, path: String, valueType: String, slot: String, textForm: String, depth: Int }
 
 struct TriggerLineItem: Identifiable, Hashable {
     var id: Int64, triggerId: Int64, section: String, kind: String, path: String, dropPath: String, addPath: String
-    var depth: Int, enabled: Bool, text: String, phrase: String, error: String, parts: [TriggerPartItem]
+    var depth: Int, enabled: Bool, text: String, phrase: String, error: String, runError: String, parts: [TriggerPartItem]
     var isHeader: Bool { kind == "section" || kind == "then" || kind == "else" }
 }
 
 struct TriggerErrorItem: Hashable { var triggerId: Int64, subject: String, linePath: String, line: Int, column: Int, message: String }
+/// A runtime error of the last test play (map_trigger_run_errors): triggerId and lineId 0 when the map
+/// has no such trigger or line (a start value's error, or one edited away since).
+struct TriggerRunErrorItem: Hashable {
+    var triggerId: Int64, lineId: Int64, triggerName: String, subject: String, linePath: String
+    var line: Int, column: Int, frame: Int64, kind: String, message: String
+}
 struct TriggerVariableItem: Hashable { var name: String, type: String, initialValue: String, error: String, purple: Bool }
 struct PredefinedVariableItem: Hashable {
     var name: String, displayName: String, reference: String, label: String, valueType: String
@@ -42,6 +50,7 @@ struct MapTriggers: Equatable {
     var triggers: [TriggerItem] = []
     var lines: [TriggerLineItem] = []
     var errors: [TriggerErrorItem] = []
+    var runErrors: [TriggerRunErrorItem] = []
     var variables: [TriggerVariableItem] = []
     var predefined: [PredefinedVariableItem] = []
     var presets: [TriggerPresetItem] = []
@@ -68,18 +77,18 @@ extension StoreReader {
                                                          purple: sqlite3_column_int(s, 2) != 0))
         }
         rows("""
-            SELECT id, position, name, category, enabled, initially_on, comment, text, error_count, purple
+            SELECT id, position, name, category, enabled, initially_on, comment, text, error_count, purple, failed
             FROM map_triggers ORDER BY position
             """) { s in
             result.triggers.append(TriggerItem(
                 id: sqlite3_column_int64(s, 0), position: Int(sqlite3_column_int(s, 1)), name: Self.text(s, 2),
                 category: Self.text(s, 3), enabled: sqlite3_column_int(s, 4) != 0, initiallyOn: sqlite3_column_int(s, 5) != 0,
                 comment: Self.text(s, 6), text: Self.text(s, 7), errorCount: Int(sqlite3_column_int(s, 8)),
-                purple: sqlite3_column_int(s, 9) != 0))
+                purple: sqlite3_column_int(s, 9) != 0, failed: sqlite3_column_int(s, 10) != 0))
         }
         var index: [Int64: Int] = [:]
         rows("""
-            SELECT id, trigger_id, section, kind, path, drop_path, add_path, depth, enabled, text, phrase, error
+            SELECT id, trigger_id, section, kind, path, drop_path, add_path, depth, enabled, text, phrase, error, run_error
             FROM map_trigger_lines ORDER BY trigger_id, position
             """) { s in
             index[sqlite3_column_int64(s, 0)] = result.lines.count
@@ -87,7 +96,7 @@ extension StoreReader {
                 id: sqlite3_column_int64(s, 0), triggerId: sqlite3_column_int64(s, 1), section: Self.text(s, 2),
                 kind: Self.text(s, 3), path: Self.text(s, 4), dropPath: Self.text(s, 5), addPath: Self.text(s, 6),
                 depth: Int(sqlite3_column_int(s, 7)), enabled: sqlite3_column_int(s, 8) != 0, text: Self.text(s, 9),
-                phrase: Self.text(s, 10), error: Self.text(s, 11), parts: []))
+                phrase: Self.text(s, 10), error: Self.text(s, 11), runError: Self.text(s, 12), parts: []))
         }
         rows("SELECT line_id, text, path, value_type, slot, text_form, depth FROM map_trigger_parts ORDER BY line_id, position") { s in
             guard let at = index[sqlite3_column_int64(s, 0)] else { return }
@@ -99,6 +108,16 @@ extension StoreReader {
             result.errors.append(TriggerErrorItem(triggerId: sqlite3_column_int64(s, 0), subject: Self.text(s, 1),
                                                   linePath: Self.text(s, 2), line: Int(sqlite3_column_int(s, 3)),
                                                   column: Int(sqlite3_column_int(s, 4)), message: Self.text(s, 5)))
+        }
+        rows("""
+            SELECT trigger_id, line_id, trigger_name, subject, line_path, line, column, frame, kind, message
+            FROM map_trigger_run_errors ORDER BY id
+            """) { s in
+            result.runErrors.append(TriggerRunErrorItem(
+                triggerId: sqlite3_column_int64(s, 0), lineId: sqlite3_column_int64(s, 1), triggerName: Self.text(s, 2),
+                subject: Self.text(s, 3), linePath: Self.text(s, 4), line: Int(sqlite3_column_int(s, 5)),
+                column: Int(sqlite3_column_int(s, 6)), frame: sqlite3_column_int64(s, 7), kind: Self.text(s, 8),
+                message: Self.text(s, 9)))
         }
         rows("SELECT name, type, initial_value, error, purple FROM map_trigger_variables ORDER BY position") { s in
             result.variables.append(TriggerVariableItem(name: Self.text(s, 0), type: Self.text(s, 1), initialValue: Self.text(s, 2),
@@ -172,6 +191,10 @@ struct TriggersScreen: View {
     @AppStorage("selectedTrigger") private var selected = ""
     @State private var sheet: TriggerSheet?
     @State private var showText = false
+    /// The line a click on a test play error chose: shown marked and scrolled to.
+    @State private var focusedLine = ""
+    /// The categories shown open in the tree (a click on a test play error opens its trigger's).
+    @State private var openCategories: Set<String> = []
 
     private var triggers: MapTriggers { editor.mapTriggers }
     private var trigger: TriggerItem? { triggers.triggers.first { $0.name == selected } }
@@ -191,20 +214,42 @@ struct TriggersScreen: View {
                     .font(.caption).foregroundStyle(triggers.errorTotal > 0 ? .red : .secondary)
                     .padding(8)
                     .accessibilityIdentifier("triggers.counts")
+                if !triggers.runErrors.isEmpty {
+                    TestPlayErrorsView(runErrors: triggers.runErrors) { runError in
+                        if runError.triggerName.isEmpty {
+                            sheet = .variables
+                        } else if let chosen = triggers.triggers.first(where: { $0.id == runError.triggerId }) {
+                            selected = chosen.name
+                            showText = false
+                            focusedLine = runError.linePath
+                            if !chosen.category.isEmpty { openCategories.insert(chosen.category) }
+                        }
+                    }
+                }
                 List(selection: Binding(get: { selected.isEmpty ? nil : selected }, set: { selected = $0 ?? "" })) {
                     ForEach(triggers.triggers.filter { $0.category.isEmpty }) { item in
                         TriggerTreeRow(trigger: item).tag(item.name)
                     }
                     ForEach(triggers.categories, id: \.name) { category in
                         let inside = triggers.triggers.filter { $0.category == category.name }
-                        DisclosureGroup {
+                        DisclosureGroup(isExpanded: Binding(get: { openCategories.contains(category.name) }, set: { open in
+                            if open { openCategories.insert(category.name) } else { openCategories.remove(category.name) }
+                        })) {
                             ForEach(inside) { item in TriggerTreeRow(trigger: item).tag(item.name) }
                         } label: {
-                            Label(category.name, systemImage: "folder")
-                                .foregroundStyle(category.purple ? triggerPurple : .primary)
-                                .contextMenu {
-                                    Button("Delete Category") { editor.send(triggerCommand("triggers.category.delete", category.name)) }
+                            HStack {
+                                Label(category.name, systemImage: "folder")
+                                    .foregroundStyle(category.purple ? triggerPurple : .primary)
+                                // A failed trigger inside is seen with the category closed too.
+                                if inside.contains(where: \.failed) {
+                                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                                        .help("A trigger in it failed in the last test play")
+                                        .accessibilityIdentifier("triggers.categoryFailed.\(category.name)")
                                 }
+                            }
+                            .contextMenu {
+                                Button("Delete Category") { editor.send(triggerCommand("triggers.category.delete", category.name)) }
+                            }
                         }
                     }
                 }
@@ -214,7 +259,8 @@ struct TriggersScreen: View {
             .frame(width: 270)
             Divider()
             if let trigger {
-                TriggerDetail(trigger: trigger, showText: $showText, sheet: $sheet, rename: { selected = $0 })
+                TriggerDetail(trigger: trigger, showText: $showText, sheet: $sheet, focusedLine: $focusedLine,
+                              rename: { selected = $0 })
                     .id(trigger.id)
             } else {
                 Text(triggers.triggers.isEmpty ? "This map has no triggers yet: New Trigger… adds one." : "Choose a trigger")
@@ -248,6 +294,38 @@ struct TriggersScreen: View {
     }
 }
 
+/// The last test play's runtime errors, red, one row each; a click selects the trigger and its line
+/// (a start value's error opens the variables).
+struct TestPlayErrorsView: View {
+    let runErrors: [TriggerRunErrorItem]
+    let choose: (TriggerRunErrorItem) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Last test play: \(runErrors.count) runtime error\(runErrors.count == 1 ? "" : "s")")
+                .font(.caption.bold()).foregroundStyle(.red)
+                .accessibilityIdentifier("triggers.runErrors")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Array(runErrors.enumerated()), id: \.offset) { index, runError in
+                        Button { choose(runError) } label: {
+                            Text("\(runError.subject.isEmpty ? "Start values" : runError.subject), \(runError.linePath), frame \(runError.frame): \(runError.message)")
+                                .font(.caption).foregroundStyle(.red).multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(.plain)
+                        .help(runError.triggerId == 0 && !runError.triggerName.isEmpty ? "This map has no trigger \(runError.triggerName) any more" : "Show the line")
+                        .accessibilityIdentifier("triggers.runError.\(index)")
+                    }
+                }
+            }
+            .frame(maxHeight: 110)
+        }
+        .padding(.horizontal, 8)
+        .padding(.bottom, 6)
+    }
+}
+
 struct TriggerTreeRow: View {
     let trigger: TriggerItem
     var body: some View {
@@ -257,6 +335,11 @@ struct TriggerTreeRow: View {
                 .strikethrough(!trigger.enabled)
             if trigger.errorCount > 0 {
                 Text("errors: \(trigger.errorCount)").font(.caption).foregroundStyle(.red)
+            }
+            if trigger.failed {
+                Label("failed in test play", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(.red)
+                    .accessibilityIdentifier("triggers.failed.\(trigger.name)")
             }
         }
         .accessibilityElement(children: .contain)
@@ -309,6 +392,7 @@ struct TriggerDetail: View {
     let trigger: TriggerItem
     @Binding var showText: Bool
     @Binding var sheet: TriggerSheet?
+    @Binding var focusedLine: String
     let rename: (String) -> Void
     @State private var name = ""
     @State private var comment = ""
@@ -366,7 +450,7 @@ struct TriggerDetail: View {
             if showText {
                 TriggerTextView(trigger: trigger)
             } else {
-                TriggerLinesView(trigger: trigger, lines: lines, sheet: $sheet)
+                TriggerLinesView(trigger: trigger, lines: lines, sheet: $sheet, focusedLine: $focusedLine)
             }
         }
         .padding(12)
@@ -388,12 +472,15 @@ struct LineFramesKey: PreferenceKey {
 }
 
 /// Events, conditions and actions as phrases. A line is dragged by its handle (≡) onto another row:
-/// it goes after that row (onto a header: to the start of its list).
+/// it goes after that row (onto a header: to the start of its list). A line the last test play failed
+/// at is red with the error; the focused one (chosen in the test play's errors) is marked and
+/// scrolled to.
 struct TriggerLinesView: View {
     @Environment(EditorModel.self) private var editor
     let trigger: TriggerItem
     let lines: [TriggerLineItem]
     @Binding var sheet: TriggerSheet?
+    @Binding var focusedLine: String
     @State private var frames: [Int64: CGRect] = [:]
     @State private var dragging: TriggerLineItem?
     @State private var dragPoint: CGPoint?
@@ -403,24 +490,40 @@ struct TriggerLinesView: View {
         return lines.first { $0.id != dragging.id && (frames[$0.id]?.contains(dragPoint) ?? false) }
     }
 
+    private func rowBackground(_ line: TriggerLineItem) -> Color {
+        if target?.id == line.id { return Color.accentColor.opacity(0.25) }
+        if !line.isHeader && !focusedLine.isEmpty && line.path == focusedLine { return Color.red.opacity(0.15) }
+        return Color.clear
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(lines) { line in
-                    row(line)
-                        .background(GeometryReader { geometry in
-                            Color.clear.preference(key: LineFramesKey.self,
-                                                   value: [line.id: geometry.frame(in: .named("triggerLines"))])
-                        })
-                        .background(target?.id == line.id ? Color.accentColor.opacity(0.25) : Color.clear)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(lines) { line in
+                        row(line)
+                            .background(GeometryReader { geometry in
+                                Color.clear.preference(key: LineFramesKey.self,
+                                                       value: [line.id: geometry.frame(in: .named("triggerLines"))])
+                            })
+                            .background(rowBackground(line))
+                            .id(line.id)
+                    }
                 }
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.vertical, 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .coordinateSpace(name: "triggerLines")
+            .onPreferenceChange(LineFramesKey.self) { frames = $0 }
+            .onAppear { scroll(proxy) }
+            .onChange(of: focusedLine) { _, _ in scroll(proxy) }
         }
-        .coordinateSpace(name: "triggerLines")
-        .onPreferenceChange(LineFramesKey.self) { frames = $0 }
         .accessibilityIdentifier("trigger.lines")
+    }
+
+    private func scroll(_ proxy: ScrollViewProxy) {
+        guard !focusedLine.isEmpty, let line = lines.first(where: { !$0.isHeader && $0.path == focusedLine }) else { return }
+        proxy.scrollTo(line.id, anchor: .center)
     }
 
     @ViewBuilder private func row(_ line: TriggerLineItem) -> some View {
@@ -463,10 +566,16 @@ struct TriggerLinesView: View {
                 if !line.error.isEmpty {
                     Text(line.error).font(.caption).foregroundStyle(.red).padding(.leading, 22)
                 }
+                if !line.runError.isEmpty {
+                    Label("Test play: \(line.runError)", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption).foregroundStyle(.red).padding(.leading, 22)
+                        .accessibilityIdentifier("trigger.runError.\(line.path)")
+                }
             }
             .padding(.leading, indent + 12)
             .opacity(line.enabled ? 1 : 0.45)
             .contentShape(Rectangle())
+            .onTapGesture { focusedLine = line.path }
             .contextMenu {
                 Button("Edit Line…") { sheet = .editLine(line) }
                 if line.kind != "if" && line.kind != "comment" || !line.enabled {
@@ -483,19 +592,22 @@ struct TriggerLinesView: View {
 }
 
 /// A line's phrase: plain words, the arguments underlined and clickable (a nested argument by its
-/// own words), the line red when the checker has an error on it, grey when it is turned off.
+/// own words), the line red when the checker has an error on it or the last test play failed there,
+/// grey when it is turned off.
 struct PhraseView: View {
     let line: TriggerLineItem
     let open: (TriggerPartItem) -> Void
+
+    private var red: Bool { !line.error.isEmpty || !line.runError.isEmpty }
 
     var body: some View {
         FlowLayout(spacing: 0) {
             ForEach(Array(line.parts.enumerated()), id: \.offset) { _, part in
                 if part.path.isEmpty || !line.enabled {
-                    Text(part.text).foregroundStyle(line.error.isEmpty ? Color.primary : Color.red)
+                    Text(part.text).foregroundStyle(red ? Color.red : Color.primary)
                 } else {
                     Button { open(part) } label: {
-                        Text(part.text).underline().foregroundStyle(line.error.isEmpty ? Color.accentColor : Color.red)
+                        Text(part.text).underline().foregroundStyle(red ? Color.red : Color.accentColor)
                     }
                     .buttonStyle(.plain)
                     .help("\(part.valueType): \(part.textForm)")
@@ -536,8 +648,8 @@ struct FlowLayout: Layout {
 }
 
 /// The trigger as text (its canonical text form), editable; Apply sends it; the parse error of the
-/// last Apply and the checker's errors are listed at their line and column, the line shown with a
-/// caret under the column.
+/// last Apply, the checker's errors and the last test play's runtime errors are listed at their line
+/// and column, the line shown with a caret under the column.
 struct TriggerTextView: View {
     @Environment(EditorModel.self) private var editor
     let trigger: TriggerItem
@@ -555,6 +667,8 @@ struct TriggerTextView: View {
         if draft == trigger.text {
             result += editor.mapTriggers.errors.filter { $0.triggerId == trigger.id }
                 .map { Problem(line: $0.line, column: $0.column, message: $0.message) }
+            result += editor.mapTriggers.runErrors.filter { $0.triggerId == trigger.id }
+                .map { Problem(line: $0.line, column: $0.column, message: "test play: " + $0.message) }
         }
         return result
     }

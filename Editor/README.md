@@ -20,11 +20,12 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
     `map_scripts`, `map_script_lines`, `map_script_parts`, `map_script_hints`, and its END triggers (step 11):
     `map_trigger_categories`, `map_triggers`, `map_trigger_lines`, `map_trigger_parts`, `map_trigger_errors`,
     `map_trigger_variables`, `map_predefined_variables`, `map_trigger_presets`, `map_trigger_apply`,
-    `trigger_functions` (`core/src/storage.h`).
+    `trigger_functions`, and the last test play's runtime errors `map_trigger_run_errors` (`core/src/storage.h`).
   - Client → core: tab separated commands through the C ABI
     (`core/include/end_editor/editor_core_c.h`): `game.open`, `model.open`, `model.animation`,
     `map.open`, `maps.user`, `map.place`, `map.move`, `map.rotate`, `map.delete`, `map.undo`,
-    `map.redo`, `map.save`, `map.save_as`, `map.save_as_end`, `map.play`, `play.*`, and the client's input:
+    `map.redo`, `map.save`, `map.save_as`, `map.save_as_end`, `map.play`, `play.*` (`play.read_log`: a game
+    output file's END trigger errors), and the client's input:
     `map.press`/`drag`/`release`/`click_right`, `edit.*`, `placement.*`, `selection.*`,
     `waypoint.link`, `note.clear`, the map's own objects `mapobj.*` (step 9), its END triggers `triggers.*` (step 11), and
     `agent.start`/`agent.stop` (the agent server below). Each command is parsed once, at that boundary, into a typed
@@ -243,8 +244,8 @@ Endpoints (JSON answers; `ok` false with an `error` when refused):
 | `GET /map/selection`, `GET /map/players` | the selected ids; the map's players and their teams (what `map.place` takes as owner). |
 | `GET /map/scripts[?search=<text>]` | the open map's scripts (step 10): the map's hints, then each player (name, faction, role, hint, counts) with its groups and scripts (flags, counts; no lines). `search`: only the scripts whose name, comments or sentences have the text (no case), with their groups. |
 | `GET /map/scripts/<id>` | one script (or group, `map_scripts` id) with its hints and its lines: `if` (OR blocks, each an array of AND-ed conditions), `then`, `else`; each line its type, internal name, template name, status, note, sentence and parts (`value` true for a parameter, with its type and what it stores). 404 when there is none. |
-| `GET /map/triggers` | the open map's END triggers: categories, triggers (flags, counts, errors, purple), variables, predefined variables (default, start value, purple), the checker's errors. |
-| `GET /map/triggers/<name>` | one trigger (name percent encoded): its canonical text, its lines (kind, path, phrase, text, error) with their parts (argument path, type, text form), its errors with line and column. 404 when there is none. |
+| `GET /map/triggers` | the open map's END triggers: categories, triggers (flags, counts, errors, purple, `failed` in the last test play), variables, predefined variables (default, start value, purple), the checker's errors, and the last test play's runtime errors `run_errors` (trigger, subject, line path, line, column, length, frame, kind, message). |
+| `GET /map/triggers/<name>` | one trigger (name percent encoded): its canonical text, its lines (kind, path, phrase, text, error, `run_error`) with their parts (argument path, type, text form), its errors with line and column, `failed` and its `run_errors`. 404 when there is none. |
 | `GET /map/triggers.etg` | the whole set as `etg` text (`{"ok":true,"text":"etg 1\n..."}`). |
 | `GET /triggers/functions[?search=<text>]` | the function table (id, kind, category, name, phrase, hint, `parameters`: the list of parameter types, return type, the call with its default arguments). `search`: the functions whose id, name, category, phrase or hint has the text (no case; `game+time` finds "Every {0} seconds of game time"). Edits go through `POST /command` with the `triggers.*` commands. |
 | `GET /maps[?search=<text>]`, `GET /templates[?search=<text>]` | the map list; object templates (name, side, kind_of, model...). |
@@ -462,7 +463,8 @@ game here.
   -testMapAIDifficulty <easy|medium|hard> -testMapStart <n>`, with the editor's game folders as
   `CNC_GENERALS_ZH_PATH` / `CNC_GENERALS_PATH` and `GENERALSX_USER_DATA_DIR` = the folder whose
   `Maps` has the copy. The game runs on its own (own session; its output goes to `play.log` next to
-  the store); the `play` row says running / exited (exit code) / error. Play again closes the game
+  the store, which the core follows for the END trigger runtime errors, "Test play errors" in step 11);
+  the `play` row says running / exited (exit code) / error. Play again closes the game
   the last Play started (its whole process group: `run.sh` runs the game as its child; killed when it
   does not quit within 3 s); Map > Stop Game closes it.
 - **Play Settings** (toolbar ⚙): faction (`PlayerTemplate.ini`'s playable factions, or Random),
@@ -957,10 +959,8 @@ Checked (01/12/2026):
   passed (131 cases each).
 - macOS (`--ui-check-triggers`, gui-sandbox VM, Tournament Desert): 62 ok, 0 FAIL.
 - Windows (`--ui-check-triggers`, Parallels VM): 64 ok, 0 FAIL (the drag with the real mouse); core tests with MSVC x64 there: 131 cases, 130 passed, 1 skipped (the templates test without the engine source), 7863 assertions. The WPF core needs `/bigobj` now (the store has many sqlite_orm types). The Windows screenshots of that run showed an empty "New trigger" dialog over the pane from step 2: the check posted Enter to the main window while the dialog's name field had the focus; the field took it (Add), and so did the main window's New Trigger… button, which held that window's keyboard focus after the check's UI Automation Invoke, and its Enter opened a second dialog (a stack trace of the second `NameDialog` showed `ButtonBase.OnKeyDown`). A user's key goes to the active window, the dialog, so a user did not see it. Fixed (01/12/2026): the check sends Enter to the window the field is in and checks that the dialog is gone afterwards ("the name dialog is closed…", which fails on the old code); the name dialog has Add as its default button and Cancel as its cancel button (Enter and Esc wherever its focus is) instead of its own Enter handler. Then: `--ui-check-triggers` 66 ok, 0 FAIL, no dialog left in the screenshots; `--ui-check-scripts` 66 ok, 0 FAIL (the segment "Legacy scripts"); `--ui-check` 181 ok, 0 FAIL, Play gave the stand-in game `-testMap …\Maps\__EditorTest\__EditorTest.endmap`; core tests with MSVC x64 131 cases (130 passed, 1 skipped), 7921 assertions.
-- Not done yet: failed lines from the last test play (the game runs the triggers since phase 4 and writes one
-  `TRIGGER_ERROR frame=… trigger="…" path=… line=… column=… length=… kind=… message="…"` line per failed
-  trigger and kind to its output, `play.log`, design 9.9; the core does not read them yet); copy and
-  paste of lines; the GUI's category filter and search in the function list (macOS has the search).
+- Not done yet: copy and paste of lines; the GUI's category filter and search in the function list
+  (macOS has the search). (Failed lines from the last test play: "Test play errors" below.)
 - The macOS window when the app is started with arguments (01/12/2026): AppKit takes every command line
   argument that names an existing file or folder as a document to open, so a launch with a check's
   arguments (the game folders) got an open-documents event instead of open-application, and SwiftUI's
@@ -980,6 +980,43 @@ Checked (01/12/2026):
   file with the map.ini" looked for the map.ini's bytes in the file in one piece, but a map.ini larger than
   a page (Tournament Desert's own plus the copy's blocks, 4.4 KB) is split over SQLite overflow pages; it
   reads the test copy's `map_ini` row now.
+
+### Test play errors (02/12/2026, design 10.4)
+
+The game writes one `TRIGGER_ERROR frame=… trigger="…" path=… line=… column=… length=… kind=… message="…"`
+line per failed trigger and kind of error to its output (design 9.9; the format is unchanged). Play's
+`play.log` is followed by the core while the game runs (`core/src/play/`: `PlayLogReader`, a whole line at
+a time; `TriggerErrorLineParser`, a line into a typed `PlayTriggerError` or a refusal: a cut or malformed
+line is skipped whole) and once more when it ended; `play.read_log\t<path>` reads any game output file the
+same way (a game started by hand, the UI checks). A new Play, `play.read_log` or another map starts again
+without the errors before. The errors are kept for the open map and written with the triggers:
+`map_trigger_run_errors` (in the log's order, with the trigger and line rows they name; 0 when the map
+has no trigger of that name or no line at that path, e.g. edited away), `map_triggers.failed`,
+`map_trigger_lines.run_error`; an edit after the play keeps them. Both clients: the failed trigger is
+marked "failed in test play" in the tree (macOS: a ⚠ on its category too, which may be closed), the
+failing line is red with "Test play: <message>" under it, the text view lists it at its line and column,
+and "Last test play: N runtime errors" above the tree lists them; a click on one selects its trigger and
+line (marked and scrolled to; macOS opens its category; a start value's error opens Variables…). The
+agent server has them in `/map/triggers` and `/map/triggers/<name>`.
+
+Checked (02/12/2026):
+- Core: `ctest` 162 test cases, 9740 assertions on macOS (new `play_trigger_errors_tests.cpp`: the
+  design's line, every kind, a start value, UTF-8 names with escapes, fields in another order and
+  unknown ones, every cut of a line and the malformed ones refused with their reason, `PlayLogReader`
+  on a growing log (partial lines, `\r\n`, a too long line, a log written again, 2.6 MB in parts);
+  `editor_triggers_tests.cpp`: a play.log read into the store, the trigger, line and line row of each
+  error, a start value's variable, a trigger the map does not have, the agent reader's answer, the marks
+  kept by an edit, cleared by a log without errors, by Play (a stand-in game that writes one line, on
+  macOS and Linux) and by opening the map; `end_triggers_machine_tests.cpp`: the VM's own
+  `RuntimeErrorPrinter::logLine` read back field by field).
+- End to end (macOS, the game built from this branch): `run-end-trigger-tests-macos.sh` 31 of 31; its
+  `EndTriggerTest.endmap` opened in `end-editor-cli --serve`, `play.read_log` of the headless game's log:
+  `/map/triggers` has one run error, `Overflows` failed; its line 7, column 15, length 10 in the
+  trigger's text is `Big + 1000` of `set Big = Big + 1000`, the line `actions/0` has the error.
+- macOS (`--ui-check-triggers`, gui-sandbox VM, Tournament Desert): 74 ok, 0 FAIL (step 10: a play.log
+  with two errors, a cut line and other output; the marks, the red line, the click, the text view, then
+  a log without errors).
+- Windows (`--ui-check-triggers`, Parallels VM): 77 ok, 0 FAIL; core tests with MSVC x64 there 162 cases (161 passed, 1 skipped), 9017 assertions. Found on the way: the text view kept the last map's draft and Apply answer when a map was opened again (the check's step 9 left a broken text there); it starts from the trigger's text on another map now.
 
 ## Test coverage
 
@@ -1081,6 +1118,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Variables; predefined start values, purple | Variables… | core (purple on and off, a key the game does not have), ui-triggers ("… starts at 777 on this map: purple", "back to the game's value: not purple, nothing stored"), Windows ui-triggers |
 | One undo step per edit | Edit > Undo / Redo | core, ui-triggers ("every edit was one undo step", "Undo brings the text back", "Redo applies it again"), Windows ui-triggers |
 | Saved in the `.endmap`, opened again | Save as END map, open it | core (byte for byte, the rows), ui-triggers ("opened again: the same triggers…"), Windows ui-triggers |
+| The last test play's runtime errors: failed trigger marked, the failing line red with the error, the list that selects the line, the text view at line and column | Play (or `play.read_log`), the "Last test play" list | core (Play errors: …; Triggers: the last test play's runtime errors from its play.log…), ui-triggers ("the tree marks the category Oil (closed)…", "its category opens: the tree marks Oil income failed in test play", "the failing line is red with the error", "the text view lists the test play's error at line 7, column 21", "a log without errors clears them"), Windows ui-triggers (same); the game's log end to end (`end-editor-cli --serve`, 02/12/2026, by hand) |
 | Agent server: `/map/triggers`, `/map/triggers/<name>`, `/map/triggers.etg`, `/triggers/functions`, the commands | curl | core (the requests are read; "Agent server: real requests over loopback…": the commands, then each endpoint's answer, a name with `%` and `+`, a 404, the search by phrase, `parameters` as a list); `end-editor-cli --serve` on Tournament Desert driven with curl (01/12/2026, by hand) |
 | **Scripts (read-only)** | | |
 | The map's scripts: players, groups, scripts in WorldBuilder's order, roles, counts, marks | Maps mode, Map \| Scripts | core (Scripts in the store: players, the tree…; Scripts: the PlayerScriptsList is read as the engine reads it), maps (`--all-maps`: every script line of the game's maps has its template), ui-scripts ("the Scripts segment is clicked", "the player … is clicked in the tree", "its group … is clicked") , Windows ui-scripts (same) |

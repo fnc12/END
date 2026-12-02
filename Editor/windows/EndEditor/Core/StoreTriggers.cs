@@ -1,24 +1,29 @@
 namespace EndEditor.Core;
 
 /// The open map's END triggers as the core wrote them into the store (map_trigger_categories,
-/// map_triggers, map_trigger_lines, map_trigger_parts, map_trigger_errors, map_trigger_variables,
+/// map_triggers, map_trigger_lines, map_trigger_parts, map_trigger_errors, map_trigger_run_errors, map_trigger_variables,
 /// map_predefined_variables, map_trigger_presets, map_trigger_apply, trigger_functions): what the
 /// Triggers pane shows (the same as macos/Triggers.swift).
 public sealed record TriggerCategoryItem(string Name, int TriggerCount, bool Purple);
 
 public sealed record TriggerItem(long Id, int Position, string Name, string Category, bool Enabled, bool InitiallyOn,
-                                 string Comment, string Text, int ErrorCount, bool Purple);
+                                 string Comment, string Text, int ErrorCount, bool Purple, bool Failed);
 
 public sealed record TriggerPartItem(string Text, string Path, string ValueType, string Slot, string TextForm, int Depth);
 
 public sealed record TriggerLineItem(long Id, long TriggerId, string Section, string Kind, string Path, string DropPath,
                                      string AddPath, int Depth, bool Enabled, string Text, string Phrase, string Error,
-                                     List<TriggerPartItem> Parts)
+                                     string RunError, List<TriggerPartItem> Parts)
 {
     public bool IsHeader => Kind is "section" or "then" or "else";
 }
 
 public sealed record TriggerErrorItem(long TriggerId, string Subject, string LinePath, int Line, int Column, string Message);
+
+/// A runtime error of the last test play (END-TRIGGERS-DESIGN.md 10.3): TriggerId and LineId 0 when the
+/// map has no such trigger or line (a start value's error, or one edited away since).
+public sealed record TriggerRunErrorItem(long TriggerId, long LineId, string TriggerName, string Subject, string LinePath, int Line,
+                                         int Column, long Frame, string Kind, string Message);
 
 public sealed record TriggerVariableItem(string Name, string Type, string InitialValue, string Error, bool Purple);
 
@@ -40,6 +45,7 @@ public sealed class MapTriggers
     public List<TriggerItem> Triggers = [];
     public List<TriggerLineItem> Lines = [];
     public List<TriggerErrorItem> Errors = [];
+    public List<TriggerRunErrorItem> RunErrors = [];
     public List<TriggerVariableItem> Variables = [];
     public List<PredefinedVariableItem> Predefined = [];
     public List<TriggerPresetItem> Presets = [];
@@ -65,19 +71,20 @@ public sealed partial class StoreReader
         Rows("SELECT name, trigger_count, purple FROM map_trigger_categories ORDER BY position",
              r => result.Categories.Add(new TriggerCategoryItem(Text(r, 0), r.GetInt32(1), r.GetInt32(2) != 0)));
         Rows("""
-             SELECT id, position, name, category, enabled, initially_on, comment, text, error_count, purple
+             SELECT id, position, name, category, enabled, initially_on, comment, text, error_count, purple, failed
              FROM map_triggers ORDER BY position
              """,
              r => result.Triggers.Add(new TriggerItem(r.GetInt64(0), r.GetInt32(1), Text(r, 2), Text(r, 3), r.GetInt32(4) != 0,
-                                                      r.GetInt32(5) != 0, Text(r, 6), Text(r, 7), r.GetInt32(8), r.GetInt32(9) != 0)));
+                                                      r.GetInt32(5) != 0, Text(r, 6), Text(r, 7), r.GetInt32(8), r.GetInt32(9) != 0,
+                                                      r.GetInt32(10) != 0)));
         var index = new Dictionary<long, TriggerLineItem>();
         Rows("""
-             SELECT id, trigger_id, section, kind, path, drop_path, add_path, depth, enabled, text, phrase, error
+             SELECT id, trigger_id, section, kind, path, drop_path, add_path, depth, enabled, text, phrase, error, run_error
              FROM map_trigger_lines ORDER BY trigger_id, position
              """, r =>
         {
             var line = new TriggerLineItem(r.GetInt64(0), r.GetInt64(1), Text(r, 2), Text(r, 3), Text(r, 4), Text(r, 5), Text(r, 6),
-                                           r.GetInt32(7), r.GetInt32(8) != 0, Text(r, 9), Text(r, 10), Text(r, 11), []);
+                                           r.GetInt32(7), r.GetInt32(8) != 0, Text(r, 9), Text(r, 10), Text(r, 11), Text(r, 12), []);
             index[line.Id] = line;
             result.Lines.Add(line);
         });
@@ -88,6 +95,12 @@ public sealed partial class StoreReader
         });
         Rows("SELECT trigger_id, subject, line_path, line, column, message FROM map_trigger_errors ORDER BY id",
              r => result.Errors.Add(new TriggerErrorItem(r.GetInt64(0), Text(r, 1), Text(r, 2), r.GetInt32(3), r.GetInt32(4), Text(r, 5))));
+        Rows("""
+             SELECT trigger_id, line_id, trigger_name, subject, line_path, line, column, frame, kind, message
+             FROM map_trigger_run_errors ORDER BY id
+             """,
+             r => result.RunErrors.Add(new TriggerRunErrorItem(r.GetInt64(0), r.GetInt64(1), Text(r, 2), Text(r, 3), Text(r, 4), r.GetInt32(5),
+                                                               r.GetInt32(6), r.GetInt64(7), Text(r, 8), Text(r, 9))));
         Rows("SELECT name, type, initial_value, error, purple FROM map_trigger_variables ORDER BY position",
              r => result.Variables.Add(new TriggerVariableItem(Text(r, 0), Text(r, 1), Text(r, 2), Text(r, 3), r.GetInt32(4) != 0)));
         Rows("""

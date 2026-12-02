@@ -6,7 +6,11 @@
 // list; an argument replaced by a function, then that function's own argument (nested) typed; an if
 // added and a line dragged by its handle into the if's Then; the text view edited and applied, and a
 // broken text applied (the error at its line and column); undo and redo through the Edit menu; the
-// map saved as an END map and opened again, its triggers the same. What the window shows is compared
+// map saved as an END map and opened again, its triggers the same; a test play's play.log with END
+// trigger runtime errors read (play.read_log, what Play does with the game's output): the failed
+// trigger marked in the tree, the failing line red with the error, the error's entry clicked to
+// select it, the text view listing it at its line and column, then a log without errors clearing
+// them. What the window shows is compared
 // with the store after each step. Each "SHOT <name>" also writes <name>.png of the window next to the
 // out file. The exit code is the number of failed checks. The map is opened and saved through the
 // model (the map list and the save panels have their own checks in --ui-check).
@@ -296,6 +300,53 @@ enum TriggersCheck {
                   && editor.mapTriggers.variables == saved.variables && editor.mapTriggers.categories == saved.categories)
             check("the pane shows them", UICheck.exists("triggers.tree.Oil income") || UICheck.exists("triggers.counts"))
             await shot("triggers-6-reopened")
+
+            // 10. The last test play's runtime errors, from a play.log as the game writes it (other
+            // output, a cut line, a start value's error): the trigger marked failed, its line red.
+            let failedMessage = "Trigger \"Oil income\" failed: integer overflow in actions/0/then/0 (min(0, 1000): 0 * 0)"
+            let playLog = shots.appendingPathComponent("triggers-play.log")
+            let logLines = [
+                "TEST_MAP start map='__editortest.endmap'",
+                #"TRIGGER_ERROR frame=150 trigger="Oil income" path=actions/0/then/0 line=7 column=21 length=12 kind=overflow message="Trigger \"Oil income\" failed: integer overflow in actions/0/then/0 (min(0, 1000): 0 * 0)""#,
+                #"TRIGGER_ERROR frame=151 trigger="Oil inc"#,
+                #"TRIGGER_ERROR frame=0 trigger="" path=variables/0 line=1 column=26 length=1 kind=division_by_zero message="The start values failed: division by zero in variables/0 (0 / 0)""#,
+            ]
+            try? (logLines.joined(separator: "\n") + "\n").write(to: playLog, atomically: true, encoding: .utf8)
+            editor.send(triggerCommand("play.read_log", playLog.path))
+            _ = await wait("the test play's errors", timeout: 10) { editor.mapTriggers.runErrors.count == 2 }
+            check("the store has the log's two errors (the cut line skipped)", editor.mapTriggers.runErrors.count == 2
+                  && editor.mapTriggers.runErrors.first?.linePath == "actions/0/then/0"
+                  && editor.mapTriggers.runErrors.last?.subject == "Tension")
+            check("Oil income is failed in the store", trigger("Oil income")?.failed == true
+                  && line("Oil income", "actions/0/then/0")?.runError == failedMessage)
+            _ = await wait("the failed mark", timeout: 5) { UICheck.exists("triggers.categoryFailed.Oil") }
+            check("the tree marks the category Oil (closed) as holding a failed trigger", UICheck.exists("triggers.categoryFailed.Oil"))
+            check("the pane lists the last test play's errors",
+                  shown("triggers.runErrors") == "Last test play: 2 runtime errors" && UICheck.exists("triggers.runError.1"))
+            await press("triggers.runError.0", "the error of Oil income is clicked")
+            _ = await wait("the trigger's mark", timeout: 5) { UICheck.exists("triggers.failed.Oil income") }
+            check("its category opens: the tree marks Oil income failed in test play", UICheck.exists("triggers.failed.Oil income"))
+            _ = await wait("its line", timeout: 5) { UICheck.exists("trigger.runError.actions/0/then/0") }
+            check("the failing line is red with the error",
+                  shown("trigger.runError.actions/0/then/0").contains(failedMessage))
+            check("only that line has it", editor.mapTriggers.lines.filter { !$0.runError.isEmpty }.count == 1)
+            await shot("triggers-7-test-play-error")
+            check("Text is chosen", UICheck.clickSegment("Text"))
+            _ = await wait("the text view", timeout: 5) { UICheck.exists("trigger.textError") }
+            check("the text view lists the test play's error at line 7, column 21",
+                  shown("trigger.textErrors") == "errors: 1"
+                  && UICheck.axFind("trigger.textError").map { UICheck.axText($0).joined(separator: " ") }?
+                      .contains("line 7, column 21: test play: " + failedMessage) == true)
+            await shot("triggers-8-test-play-error-text")
+            check("Lines is chosen", UICheck.clickSegment("Lines"))
+            // A test play without errors (the next Play does the same with its own play.log).
+            try? "TEST_MAP ok frames=300\n".write(to: playLog, atomically: true, encoding: .utf8)
+            editor.send(triggerCommand("play.read_log", playLog.path))
+            _ = await wait("no errors", timeout: 10) { editor.mapTriggers.runErrors.isEmpty }
+            await settle()
+            check("a log without errors clears them", editor.mapTriggers.runErrors.isEmpty && trigger("Oil income")?.failed == false
+                  && !UICheck.exists("triggers.failed.Oil income") && !UICheck.exists("triggers.categoryFailed.Oil")
+                  && !UICheck.exists("triggers.runErrors"))
 
             log("failed: \(failures)")
             exit(failures)

@@ -1508,7 +1508,10 @@ public static class UICheck
         /// drag), the same flow as macos/TriggersCheck.swift: a category, a trigger, a variable, a
         /// predefined start value (purple on and off), an event and an action from the function list,
         /// a nested argument, an if and a line dragged into its Then, the text view applied and a
-        /// broken text refused at its line, undo and redo, saved as an END map and opened again.
+        /// broken text refused at its line, undo and redo, saved as an END map and opened again; a test
+        /// play's play.log with END trigger runtime errors read (play.read_log): the failed trigger
+        /// marked, its line red with the error, the error's entry clicked, the text view's list, then a
+        /// log without errors clearing them.
         private void TriggersScenario()
         {
             mainHandle = Ui(() => new WindowInteropHelper(window).Handle);
@@ -1643,6 +1646,42 @@ public static class UICheck
                 Editor.MapTriggers.Triggers.Select(t => t.Text).SequenceEqual(saved.Triggers.Select(t => t.Text)) &&
                 Editor.MapTriggers.Variables.SequenceEqual(saved.Variables) && Editor.MapTriggers.Categories.SequenceEqual(saved.Categories)));
             Shot("triggers-6-reopened");
+
+            // The last test play's runtime errors, from a play.log as the game writes it (other output, a
+            // cut line, a start value's error, Windows line ends): the trigger marked failed, its line red.
+            const string failedMessage = "Trigger \"Oil income\" failed: integer overflow in actions/0/then/0 (min(0, 1000): 0 * 0)";
+            var playLog = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(request.Output))!, "triggers-play.log");
+            File.WriteAllText(playLog, string.Join("\r\n",
+                "TEST_MAP start map='__editortest.endmap'",
+                """TRIGGER_ERROR frame=150 trigger="Oil income" path=actions/0/then/0 line=7 column=21 length=12 kind=overflow message="Trigger \"Oil income\" failed: integer overflow in actions/0/then/0 (min(0, 1000): 0 * 0)" """.TrimEnd(),
+                """TRIGGER_ERROR frame=151 trigger="Oil inc""",
+                """TRIGGER_ERROR frame=0 trigger="" path=variables/0 line=1 column=26 length=1 kind=division_by_zero message="The start values failed: division by zero in variables/0 (0 / 0)" """.TrimEnd()) + "\r\n");
+            Ui(() => Editor.Send(global::EndEditor.Views.TriggersPanel.Command("play.read_log", playLog)));
+            Wait("the test play's errors", () => Editor.MapTriggers.RunErrors.Count == 2, 10);
+            Check("the store has the log's two errors (the cut line skipped)", Ui(() => Editor.MapTriggers.RunErrors.Count == 2 &&
+                  Editor.MapTriggers.RunErrors[0].LinePath == "actions/0/then/0" && Editor.MapTriggers.RunErrors[1].Subject == "Tension"));
+            Check("Oil income is failed in the store", Trigger("Oil income")?.Failed == true &&
+                  Line("Oil income", "actions/0/then/0")?.RunError == failedMessage);
+            Check("the tree marks Oil income failed in test play", Find("triggers.failed.Oil income") != null);
+            Check("the pane lists the last test play's errors",
+                  Text("triggers.runErrors") == "Last test play: 2 runtime errors" && Find("triggers.runError.1") != null);
+            Check("the error of Oil income is clicked", Invoke("triggers.runError.0"));
+            Wait("its line", () => Find("trigger.runError.actions/0/then/0", 0.2) != null, 10);
+            Check("the failing line is red with the error", Text("trigger.runError.actions/0/then/0").Contains(failedMessage));
+            Check("only that line has it", Ui(() => Editor.MapTriggers.Lines.Count(l => l.RunError.Length > 0)) == 1);
+            Shot("triggers-7-test-play-error");
+            Check("Text is chosen", Invoke("trigger.view.text"));
+            Check("the text view lists the test play's error at line 7, column 21", Text("trigger.textErrors").Trim() == "errors: 1" &&
+                  Text("trigger.textError").Contains("line 7, column 21: test play: " + failedMessage));
+            Shot("triggers-8-test-play-error-text");
+            Check("Lines is chosen", Invoke("trigger.view.lines"));
+            // A test play without errors (the next Play does the same with its own play.log).
+            File.WriteAllText(playLog, "TEST_MAP ok frames=300\r\n");
+            Ui(() => Editor.Send(global::EndEditor.Views.TriggersPanel.Command("play.read_log", playLog)));
+            Wait("no errors", () => Editor.MapTriggers.RunErrors.Count == 0, 10);
+            Settle(500);
+            Check("a log without errors clears them", Ui(() => Editor.MapTriggers.RunErrors.Count == 0) && Trigger("Oil income")?.Failed == false &&
+                  Find("triggers.failed.Oil income", 1) == null && Find("triggers.runErrors", 1) == null);
         }
 
         private void ScriptsScenario()

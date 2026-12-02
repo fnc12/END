@@ -1404,7 +1404,9 @@ sketches above:
   message="Trigger \"Overflows\" failed: integer overflow in actions/0 (Big + 1000: 2147483000 + 1000)"`
   (texts quoted with the text form's escapes; line and column in the trigger's own text, its map file
   row); in a `-testMap` game (the editor's test play) also a red line on screen. Phase 3 left the editor's
-  reading of these lines open; the format is now fixed, the editor does not read it yet.
+  reading of these lines open; the format is fixed, and the editor reads it since 02/12/2026 (10.4). The
+  fields are `name=value` separated by spaces, every one of these once; a reader skips a field it does
+  not know, so a later game may add one without breaking an older editor.
 - **Format and type errors at load**: `[EndTriggers] ERROR Error in map '<map>', trigger "<name>" (triggers
   row <n>): <line>:<column>: <message>` for a row that does not read, `... trigger "<name>" <line>:<column>:
   <message>` for a checker error, then an `INIException` with that text: the game ends like for a
@@ -1436,8 +1438,8 @@ sketches above:
   Tournament Desert, the barracks alone through `unit.is_structure`, and nothing for `CombatZone`
   (`run-end-trigger-tests-macos.sh`). Note for map authors: `unit.dies` fires for every object that dies,
   debris included, so a scoring trigger checks the kind of unit too.
-- **Left open**: the editor reading `TRIGGER_ERROR` lines from `play.log` (failed lines in the Triggers
-  pane); END triggers in the base game.
+- **Left open**: END triggers in the base game. (The editor reading the `TRIGGER_ERROR` lines from
+  `play.log` is done: 10.4.)
 
 ## 10. Errors: format, type, runtime
 
@@ -1517,6 +1519,34 @@ Comparison:
 
 A trigger debugger (breakpoints, stepping, watching variables, like SC2's) fits the VM (a run
 is a plain struct, 6.4) and the editor's link to the test game; not planned now.
+
+### 10.4 The test play's errors in the editor (settled 02/12/2026)
+
+- **The line format is 9.9's, unchanged**: `trigger` and `path` find the trigger and its line in the
+  editor (the engine's paths count comments like the editor's: `actions/2/then/0`, `conditions/1`), and
+  `line`, `column`, `length` are in the trigger's own text, the same text the editor shows. A start
+  value's error (`trigger=""`, `variables/<n>`, `initials/<n>`) is about the n-th variable or predefined
+  start value. Nothing in it is logic state; it is client output only.
+- **Reading** (`Editor/core/src/play/`): `TriggerErrorLineParser` turns one line into a
+  `PlayTriggerError` (frame, trigger name, line path, line, column, length, `RuntimeErrorKind`, message)
+  or a `TriggerErrorLineRefusal` with the reason: every field once, texts UTF-8 with the text form's
+  escapes, numbers whole and in range; a cut or malformed line is refused whole and skipped.
+  `PlayLogReader` follows the file as it grows (a whole line at a time, at most 1 MB a read, a line
+  longer than 64 KB skipped, a file written again from its start read again).
+- **When**: Play (`map.play`) starts a new set: the last play's errors are gone and its `play.log` is
+  followed from the core's tick (every 250 ms while the game runs, once more when it ended).
+  `play.read_log <path>` does the same with any game output file (a log of a game started by hand, the
+  UI checks' fixtures). Opening another map clears them. They are kept in the core for the current map
+  and published with the triggers, so an edit after the play keeps the marks (on the trigger and line
+  that have that name and path now).
+- **Store**: `map_trigger_run_errors` (the log's errors in order, with the trigger and line rows they
+  name, 0 when the map has no such trigger or line), `map_triggers.failed`,
+  `map_trigger_lines.run_error`. Agent server: `run_errors` in `GET /map/triggers` and
+  `/map/triggers/<name>`, `failed` on a trigger, `run_error` on a line.
+- **Both clients**: the failed trigger is marked in the tree (macOS also on a closed category), the
+  failing line is red with "Test play: <message>" under it, the text view lists the error at its line
+  and column; "Last test play: N runtime errors" lists them, and a click on one selects its trigger and
+  line (marked, scrolled to; a start value's error opens the variables).
 
 ## 11. The function table
 
@@ -1695,7 +1725,7 @@ show them. A separate editor item, not part of the trigger phases:
   when the type does not exist).
 - **EA maps**: an EA `.map` save is refused while the map has triggers; Play refuses while the checker has
   errors; its test copy is the `.endmap`, triggers included (the engine runs them from phase 4).
-- Left: failed lines from the last test play (phase 4 runs triggers), copy and paste of lines.
+- Left: copy and paste of lines. (Failed lines from the last test play: done 02/12/2026, 10.4.)
 
 ## 13. Hormuz: first map's needs
 

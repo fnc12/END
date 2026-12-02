@@ -12,22 +12,29 @@ namespace EndEditor.Views;
 /// right, its events, conditions and actions as phrases with the arguments as links (a click opens the
 /// argument dialog, nested ones too), lines dragged by their handle (≡) onto another row, turned off
 /// and on, deleted; a text view with Apply and the errors at their line and column; the variables
-/// dialog. Purple: what differs from its default. The core decides; this panel draws the store.
+/// dialog; the last test play's runtime errors (END-TRIGGERS-DESIGN.md 10.3): the failed triggers
+/// marked in the tree, the failing line red with the error, a list of them that selects the trigger
+/// and its line. Purple: what differs from its default. The core decides; this panel draws the store.
 public sealed class TriggersPanel : Grid
 {
     public static readonly Brush Purple = new SolidColorBrush(Color.FromRgb(0x9E, 0x40, 0xD9));
     private static readonly Brush LinkBrush = new SolidColorBrush(Color.FromRgb(0x0A, 0x5F, 0xC8));
     private static readonly Brush DropBrush = new SolidColorBrush(Color.FromArgb(0x40, 0x0A, 0x5F, 0xC8));
+    private static readonly Brush FocusBrush = new SolidColorBrush(Color.FromArgb(0x30, 0xE0, 0x20, 0x20));
 
     private readonly EditorModel editor;
     private readonly Window owner;
     private readonly TreeView tree;
     private readonly TextBlock counts;
+    private readonly StackPanel runErrors;
+    // The line a click on a test play error (or on the line) chose: marked and scrolled to.
+    private string focusedLine = "";
     private readonly StackPanel detail;
     private string selected = "";
     private bool showText;
     private string draft = "";
     private string draftOf = "";
+    private string draftMap = "";
     private long appliedSerial = -1;
     // A drag of a line by its handle: the line, and the rows it can be dropped on.
     private TriggerLineItem? dragging;
@@ -63,6 +70,9 @@ public sealed class TriggersPanel : Grid
         counts.Margin = new Thickness(2, 4, 0, 4);
         DockPanel.SetDock(counts, Dock.Top);
         left.Children.Add(counts);
+        runErrors = new StackPanel { Margin = new Thickness(2, 0, 0, 6) };
+        DockPanel.SetDock(runErrors, Dock.Top);
+        left.Children.Add(runErrors);
         tree = new TreeView().Id("triggers.tree");
         tree.SelectedItemChanged += (_, _) =>
         {
@@ -70,6 +80,7 @@ public sealed class TriggersPanel : Grid
             {
                 selected = name;
                 showText = false;
+                focusedLine = "";
                 FillDetail();
             }
         };
@@ -99,6 +110,7 @@ public sealed class TriggersPanel : Grid
         var triggers = editor.MapTriggers;
         counts.Text = $"triggers: {triggers.Triggers.Count}, variables: {triggers.Variables.Count}, errors: {triggers.ErrorTotal}";
         counts.Foreground = triggers.ErrorTotal > 0 ? Ui.ErrorBrush : Ui.Secondary;
+        FillRunErrors(triggers);
         tree.Items.Clear();
         foreach (var trigger in triggers.Triggers.Where(t => t.Category.Length == 0)) tree.Items.Add(TreeRow(trigger));
         foreach (var category in triggers.Categories)
@@ -119,11 +131,56 @@ public sealed class TriggersPanel : Grid
         FillDetail();
     }
 
+    /// The last test play's runtime errors, red, one row each; a click selects the trigger and its line
+    /// (a start value's error opens the variables).
+    private void FillRunErrors(MapTriggers triggers)
+    {
+        runErrors.Children.Clear();
+        if (triggers.RunErrors.Count == 0) return;
+        var count = triggers.RunErrors.Count;
+        runErrors.Children.Add(Ui.Text($"Last test play: {count} runtime error{(count == 1 ? "" : "s")}", 11, Ui.ErrorBrush, FontWeights.SemiBold)
+                                   .Id("triggers.runErrors"));
+        var list = new StackPanel();
+        for (var index = 0; index < count; index++)
+        {
+            var runError = triggers.RunErrors[index];
+            var subject = runError.Subject.Length == 0 ? "Start values" : runError.Subject;
+            var entry = new Button
+            {
+                Content = new TextBlock { Text = $"{subject}, {runError.LinePath}, frame {runError.Frame}: {runError.Message}",
+                                          TextWrapping = TextWrapping.Wrap, FontSize = 11 },
+                Foreground = Ui.ErrorBrush, Background = Brushes.Transparent, BorderThickness = new Thickness(0),
+                HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(0, 1, 0, 1), Cursor = Cursors.Hand,
+                ToolTip = runError.TriggerId == 0 && runError.TriggerName.Length > 0
+                    ? $"This map has no trigger {runError.TriggerName} any more" : "Show the line",
+            }.Id("triggers.runError." + index);
+            AutomationProperties.SetName(entry, $"{subject}, {runError.LinePath}: {runError.Message}");
+            entry.Click += (_, _) => ChooseRunError(runError);
+            list.Children.Add(entry);
+        }
+        runErrors.Children.Add(new ScrollViewer { Content = list, MaxHeight = 120, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+    }
+
+    private void ChooseRunError(TriggerRunErrorItem runError)
+    {
+        if (runError.TriggerName.Length == 0)
+        {
+            new VariablesDialog(editor, owner).Show();
+            return;
+        }
+        if (runError.TriggerId == 0) return;
+        selected = runError.TriggerName;
+        showText = false;
+        focusedLine = runError.LinePath;
+        Refresh();
+    }
+
     private TreeViewItem TreeRow(TriggerItem trigger)
     {
         var header = Ui.Row(new TextBlock { Text = "⚡ " + trigger.Name, Foreground = trigger.Purple ? Purple : SystemColors.ControlTextBrush,
                                             TextDecorations = trigger.Enabled ? null : TextDecorations.Strikethrough });
         if (trigger.ErrorCount > 0) header.Children.Add(Ui.Text($"  errors: {trigger.ErrorCount}", 11, Ui.ErrorBrush));
+        if (trigger.Failed) header.Children.Add(Ui.Text("  ⚠ failed in test play", 11, Ui.ErrorBrush).Id("triggers.failed." + trigger.Name));
         var item = new TreeViewItem { Header = header, Tag = trigger.Name, IsSelected = trigger.Name == selected }
             .Id("triggers.tree." + trigger.Name);
         AutomationProperties.SetName(item, trigger.Name);
@@ -201,7 +258,8 @@ public sealed class TriggersPanel : Grid
                 var phrase = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
                 foreach (var part in line.Parts)
                 {
-                    var color = line.Error.Length > 0 ? Ui.ErrorBrush : (Brush?)null;
+                    // Red: the checker has an error on it, or the last test play failed there.
+                    var color = line.Error.Length > 0 || line.RunError.Length > 0 ? Ui.ErrorBrush : (Brush?)null;
                     if (part.Path.Length == 0 || !line.Enabled)
                     {
                         phrase.Children.Add(new TextBlock { Text = part.Text, Foreground = color ?? SystemColors.ControlTextBrush, FontSize = 13 });
@@ -221,7 +279,15 @@ public sealed class TriggersPanel : Grid
                 var stack = new StackPanel();
                 stack.Children.Add(Ui.Row(handle, phrase));
                 if (line.Error.Length > 0) stack.Children.Add(Ui.Text("    " + line.Error, 11, Ui.ErrorBrush));
+                if (line.RunError.Length > 0)
+                    stack.Children.Add(Ui.Text("    ⚠ Test play: " + line.RunError, 11, Ui.ErrorBrush).Id("trigger.runError." + line.Path));
                 stack.Opacity = line.Enabled ? 1 : 0.45;
+                var path = line.Path;
+                stack.MouseLeftButtonDown += (_, _) =>
+                {
+                    focusedLine = path;
+                    MarkFocused();
+                };
                 var menu = new ContextMenu();
                 AddMenu(menu, "Edit Line…", () => new NewLineDialog(editor, owner, trigger.Name, line.Section, line.Path, line).Show());
                 if ((line.Kind != "if" && line.Kind != "comment") || !line.Enabled)
@@ -236,6 +302,17 @@ public sealed class TriggersPanel : Grid
             rows.Add((frame, line));
             detail.Children.Add(frame);
         }
+        MarkFocused();
+        if (rows.FirstOrDefault(r => !r.Line.IsHeader && r.Line.Path == focusedLine).Row is { } focused)
+            focused.Loaded += (_, _) => focused.BringIntoView();
+    }
+
+    /// The focused line's row has a light red background.
+    private void MarkFocused()
+    {
+        foreach (var (row, line) in rows)
+            if (row is Border border && row != dropRow)
+                border.Background = !line.IsHeader && focusedLine.Length > 0 && line.Path == focusedLine ? FocusBrush : Brushes.Transparent;
     }
 
     private static void AddMenu(ContextMenu menu, string title, Action action)
@@ -254,8 +331,8 @@ public sealed class TriggersPanel : Grid
         if (dragging == null) return;
         var row = RowAt(e);
         if (row == dropRow) return;
-        if (dropRow is Border before) before.Background = Brushes.Transparent;
         dropRow = row;
+        MarkFocused();
         if (dropRow is Border now) now.Background = DropBrush;
     }
 
@@ -266,6 +343,7 @@ public sealed class TriggersPanel : Grid
         var row = RowAt(e);
         dragging = null;
         dropRow = null;
+        MarkFocused();
         ReleaseMouseCapture();
         var target = rows.FirstOrDefault(r => r.Row == row).Line;
         if (target != null && Selected is { } trigger)
@@ -274,6 +352,13 @@ public sealed class TriggersPanel : Grid
 
     private void FillText(TriggerItem trigger)
     {
+        // A map opened (again) starts from the trigger's text, without the last Apply's answer.
+        if (draftMap != editor.MapScene.Key)
+        {
+            draftMap = editor.MapScene.Key;
+            draftOf = "";
+            appliedSerial = -1;
+        }
         if (draftOf != trigger.Name + "\n" + trigger.Text)
         {
             draft = trigger.Text;
@@ -291,7 +376,11 @@ public sealed class TriggersPanel : Grid
         if (apply.Serial == appliedSerial && !apply.Ok && apply.TriggerName == trigger.Name)
             errors.Add((apply.Line, apply.Column, apply.Message));
         if (draft == trigger.Text)
+        {
             errors.AddRange(editor.MapTriggers.Errors.Where(error => error.TriggerId == trigger.Id).Select(error => (error.Line, error.Column, error.Message)));
+            errors.AddRange(editor.MapTriggers.RunErrors.Where(error => error.TriggerId == trigger.Id)
+                                .Select(error => (error.Line, error.Column, "test play: " + error.Message)));
+        }
         detail.Children.Add(Ui.Row(Ui.Button("Apply", () =>
         {
             appliedSerial = editor.MapTriggers.Apply.Serial + 1;
