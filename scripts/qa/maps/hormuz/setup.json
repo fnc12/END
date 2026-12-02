@@ -1,0 +1,88 @@
+{
+  "areas": [
+    {"name": "Strait", "points": [[600, 2600], [800, 2500], [1300, 3000], [1300, 3250], [1000, 3200], [700, 2850]]},
+    {"name": "Kharg", "points": [[100, 3400], [950, 3400], [950, 3000], [650, 2650], [350, 2600], [100, 2800]]}
+  ],
+  "scripts": [
+    {
+      "name": "Setup",
+      "comment": "Test data: player0 gets an oil derrick near its base; units and structures in the strait, on Kharg and on the shore (outside both areas).",
+      "oneShot": true,
+      "conditions": [[{"type": "CONDITION_TRUE"}]],
+      "actions": [
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "TestDerrick"], ["OBJECT_TYPE", "TechOilDerrick"], ["TEAM", "teamplayer0"], ["COORD3D", [2050, 2550, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "StraitRanger"], ["OBJECT_TYPE", "AmericaInfantryRanger"], ["TEAM", "teamplayer0"], ["COORD3D", [880, 2680, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "StraitHumvee"], ["OBJECT_TYPE", "AmericaVehicleHumvee"], ["TEAM", "teamplayer0"], ["COORD3D", [940, 2760, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "StraitBarracks"], ["OBJECT_TYPE", "AmericaBarracks"], ["TEAM", "teamplayer0"], ["COORD3D", [850, 2620, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "KhargRanger"], ["OBJECT_TYPE", "AmericaInfantryRanger"], ["TEAM", "teamplayer0"], ["COORD3D", [420, 3200, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "ShoreRanger"], ["OBJECT_TYPE", "AmericaInfantryRanger"], ["TEAM", "teamplayer0"], ["COORD3D", [2160, 2450, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "ShorePlant"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [1900, 2350, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "KhargPlant1"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [300, 2850, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "KhargPlant2"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [420, 2850, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "KhargPlant3"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [540, 2850, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "KhargPlant4"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [660, 2850, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "KhargPlant5"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [300, 2970, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "KhargPlant6"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [420, 2970, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "KhargPlant7"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [540, 2970, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "KhargPlant8"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [660, 2970, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "KhargPlant9"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [300, 3090, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "KhargPlant10"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [420, 3090, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "KhargPlant11"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [540, 3090, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "KhargPlant12"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [660, 3090, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "KhargPlant13"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [300, 3210, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "KhargPlant14"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [420, 3210, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "KhargPlant15"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [540, 3210, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "KhargPlant16"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [660, 3210, 0]], ["ANGLE", 0.0]]},
+        {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "KillUnits"], ["REAL", 12.0]]},
+        {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "KillStructures"], ["REAL", 22.0]]},
+        {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "KillKharg"], ["REAL", 32.0]]}
+      ]
+    },
+    {
+      "name": "KillUnits",
+      "comment": "At 12 s: a ranger and a humvee in the strait (+10 each), a ranger on Kharg and one on the shore (nothing).",
+      "oneShot": true,
+      "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "KillUnits"]]}]],
+      "actions": [
+        {"type": "NAMED_KILL", "params": [["UNIT", "StraitRanger"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "StraitHumvee"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "KhargRanger"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "ShoreRanger"]]}
+      ]
+    },
+    {
+      "name": "KillStructures",
+      "comment": "At 22 s: the barracks in the strait (+50; its debris die later and add nothing), a power plant on the shore (nothing).",
+      "oneShot": true,
+      "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "KillStructures"]]}]],
+      "actions": [
+        {"type": "NAMED_KILL", "params": [["UNIT", "StraitBarracks"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "ShorePlant"]]}
+      ]
+    },
+    {
+      "name": "KillKharg",
+      "comment": "At 32 s: sixteen power plants on Kharg (+50 each: 800, the level reaches 8).",
+      "oneShot": true,
+      "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "KillKharg"]]}]],
+      "actions": [
+        {"type": "NAMED_KILL", "params": [["UNIT", "KhargPlant1"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "KhargPlant2"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "KhargPlant3"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "KhargPlant4"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "KhargPlant5"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "KhargPlant6"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "KhargPlant7"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "KhargPlant8"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "KhargPlant9"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "KhargPlant10"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "KhargPlant11"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "KhargPlant12"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "KhargPlant13"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "KhargPlant14"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "KhargPlant15"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "KhargPlant16"]]}
+      ]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 #pragma once
 
 // end-editor-cli --end-map: an END map file for the game's test maps (scripts/qa/maps), made from an EA
-// .map (with its map.ini next to it, when there is one) and a trigger set in the text form. Needs no
+// .map (with its map.ini and map.str next to it, when there are) and a trigger set in the text form. Needs no
 // game folder. The set is parsed, not checked, so a test map can carry a type error; a raw trigger
 // row is written as it is (one that does not parse), so the game's refusal at load can be tested.
 

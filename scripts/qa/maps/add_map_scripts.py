@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add scripts to a Zero Hour map, for headless tests of script actions.
+"""Add scripts (and areas) to a Zero Hour map, for headless tests of script actions and END triggers.
 
     add_map_scripts.py <in.map> <out.map> <scripts.json>
     add_map_scripts.py --extract <archive.big> <path in the archive> <out file>
@@ -20,6 +20,12 @@ Condition, action and parameter types are the names of the enums in
 GeneralsMD/Code/GameEngine/Include/GameLogic/Scripts.h; the numbers are read from there,
 and the engine also matches actions and conditions by name (ScriptAction::ParseAction).
 A parameter value is an int, a real, a string, or [x, y, z] for COORD3D.
+
+scripts.json may instead be an object {"scripts": [...], "areas": [...]}: the scripts as above,
+and areas appended to the map's polygon triggers (the areas of END triggers' area("Name"), EA's
+trigger areas), each {"name": "Strait", "points": [[x, y], ...]} in world coordinates (whole
+numbers, at least 3 points; not a water area). Layout: GameLogic/Map/PolygonTrigger.cpp
+(PolygonTrigger::ParsePolygonTriggersDataChunk).
 Layout: Common/System/DataChunk.cpp, GameLogic/Map/SidesList.cpp (the PlayerScriptsList
 chunk is the last part of the SidesList chunk) and GameLogic/ScriptEngine/Scripts.cpp
 (Script, OrCondition, Condition, ScriptAction, Parameter::WriteParameter).
@@ -296,9 +302,52 @@ def civilian_side(chunky, sides_header, sides_data):
     return 0
 
 
+def add_areas(chunky, areas):
+    """Append polygon triggers to the PolygonTriggers chunk (version 3 or 4) of the map."""
+    body = chunky.body
+    header, data, end = chunky.find("PolygonTriggers", 0, len(body))
+    version, = struct.unpack_from("<H", body, header + 4)
+    count, = struct.unpack_from("<i", body, data)
+    pos, max_id = data + 4, 0
+    for _ in range(count):  # the highest trigger id of the map's own areas
+        for _ in range(2 if version >= 4 else 1):  # name, layer name
+            length, = struct.unpack_from("<H", body, pos)
+            pos += 2 + length
+        trigger_id, = struct.unpack_from("<i", body, pos)
+        max_id = max(max_id, trigger_id)
+        pos += 4 + (1 if version >= 2 else 0) + (5 if version >= 3 else 0)
+        points, = struct.unpack_from("<i", body, pos)
+        pos += 4 + 12 * points
+    if pos != end or version < 3:
+        raise ValueError("unexpected PolygonTriggers chunk (version %d)" % version)
+    w = Writer(chunky)
+    for area in areas:
+        if len(area["points"]) < 3:
+            raise ValueError("area %s needs at least 3 points" % area["name"])
+        max_id += 1
+        w.ascii(area["name"])
+        if version >= 4:
+            w.ascii("")  # layer name
+        w.int(max_id)
+        w.byte(0)  # not a water area
+        w.byte(0)  # not a river
+        w.int(0)  # river start
+        w.int(len(area["points"]))
+        for x, y in area["points"]:
+            w.int(int(x))
+            w.int(int(y))
+            w.int(0)
+    body[end:end] = w.data
+    struct.pack_into("<i", body, data, count + len(areas))
+    chunky.resize(header, len(w.data))
+
+
 def add_scripts(in_map, out_map, spec):
     actions, conditions, param_types = enums()
     chunky = Chunky(load_map(in_map))
+    if isinstance(spec, dict):
+        add_areas(chunky, spec.get("areas", []))
+        spec = spec.get("scripts", [])
     body = chunky.body
     sides, sides_data, sides_end = chunky.find("SidesList", 0, len(body))
     # PlayerScriptsList ends the SidesList chunk: find the header whose chunk ends exactly there.

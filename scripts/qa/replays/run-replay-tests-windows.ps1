@@ -8,7 +8,9 @@
 # Defaults: replays are macos_*.rep from GeneralsReplays\GeneralsXZH\Replays and
 # Tests\replays\macos (a later dir replaces a replay with the same name); with -ReplayDir
 # only that dir is used. Old 4-byte wide char replays are converted with
-# convert_wchar32_replay.py when Python is found. Maps come from GeneralsReplays\GeneralsXZH\Maps.
+# convert_wchar32_replay.py when Python is found. Maps come from GeneralsReplays\GeneralsXZH\Maps
+# and from the END test maps built from the game's own maps (-GeneratedMapsDir, default
+# build\replay-maps: scripts\qa\maps\make_test_maps.py).
 # Game data: -ZeroHourData / -GeneralsData, else CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH,
 # else the InstallPath registry values.
 #
@@ -28,7 +30,8 @@ param(
     [string]$WorkDir = $env:TEMP,
     [string]$ExtraArgs = "",
     [int]$TimeoutSeconds = 900,
-    [string]$KeepDebug = ""
+    [string]$KeepDebug = "",
+    [string]$GeneratedMapsDir = ""
 )
 $ErrorActionPreference = 'Stop'
 
@@ -70,6 +73,8 @@ $userData = Join-Path $WorkDir ("replay-profile-" + [guid]::NewGuid().ToString('
 New-Item -ItemType Directory -Force (Join-Path $userData 'Maps'), (Join-Path $userData 'Replays'), $logDir | Out-Null
 $mapsDir = Join-Path $projectRoot 'GeneralsReplays\GeneralsXZH\Maps'
 if (Test-Path $mapsDir) { Copy-Item (Join-Path $mapsDir '*') (Join-Path $userData 'Maps') -Recurse -Force }
+if (-not $GeneratedMapsDir) { $GeneratedMapsDir = Join-Path $projectRoot 'build\replay-maps' }
+if (Test-Path $GeneratedMapsDir) { Copy-Item (Join-Path $GeneratedMapsDir '*') (Join-Path $userData 'Maps') -Recurse -Force }
 
 # The game makes the folder of the exe its working directory (unless -useCwd) and reads the .big
 # archives and the loose files (e.g. Data\Scripts\SkirmishScripts.scb) from CNC_GENERALS_ZH_PATH,

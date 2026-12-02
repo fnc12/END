@@ -18,3 +18,19 @@ They are still needed: `GeneralsReplays/GeneralsXZH/Maps` holds the custom maps.
 one with the same name in `GeneralsReplays`. Re-base again only after a deliberate
 change of the simulation or of the CRC format: play the replay with
 `-ignoreReplaySyncErrors`, then run `rewrite_replay_crc.py` on the log.
+
+## Our own recordings
+
+`macos_1p_hormuz_end_triggers.rep` (02/12/2026, not from GeneralsXReplays): a skirmish of 3330
+frames on `HormuzTest`, the END test map with the Hormuz tension triggers
+(`docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md` 13.1). The map is not in the repository (it is
+built from the game's Tournament B): `scripts/qa/maps/make_test_maps.py <Zero Hour data>
+<end-editor-cli> build/replay-maps` builds it from `Tests/replays/generated-maps.json`, and the
+replay runners copy `build/replay-maps` into the profile's Maps folder. Recorded headless with the
+game itself (the player gives no orders; the map's EA scripts and the AI play):
+
+    make_test_maps.py ~/GeneralsX/GeneralsZH build/editor-core/end-editor-cli <profile>/Maps HormuzTest
+    run.sh -headless -testMap <profile>/Maps/HormuzTest/HormuzTest.endmap -testMapFrames 3330 -testMapSeed 1
+
+with HOME at a throwaway profile; the replay is the one file in `<profile>/Replays`. Record it again
+(rather than re-base it) when the test map's recipe or the triggers change on purpose.

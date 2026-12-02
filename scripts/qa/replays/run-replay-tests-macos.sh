@@ -8,7 +8,9 @@
 # GeneralsReplays/GeneralsXZH/Replays and Tests/replays/macos (replays are
 # deterministic per platform, so only macOS recordings). Replays in the old
 # 4-byte wide char format are converted on the fly. With a replay dir given,
-# only that dir is used. Maps come from GeneralsReplays/GeneralsXZH/Maps.
+# only that dir is used. Maps come from GeneralsReplays/GeneralsXZH/Maps and from the END test
+# maps built from the game's own maps (GENERATED_MAPS_DIR, default build/replay-maps:
+# scripts/qa/maps/make_test_maps.py, the recipes in Tests/replays/generated-maps.json).
 # Logs: logs/replay-tests/. A replay passes only if the game exits 0 AND actually
 # compared CRCs (at least one REPLAY_CRC_COMPARE line) AND none of them mismatched.
 # The compared CRCs are also written to logs/replay-tests/<name>.crc (frame, CRC), so
@@ -34,6 +36,7 @@ fi
 CONVERTER="${PROJECT_ROOT}/scripts/replays/convert_wchar32_replay.py"
 LOG_DIR="${PROJECT_ROOT}/logs/replay-tests"
 MAPS_DIR="${PROJECT_ROOT}/GeneralsReplays/GeneralsXZH/Maps"
+GENERATED_MAPS_DIR="${GENERATED_MAPS_DIR:-${PROJECT_ROOT}/build/replay-maps}"
 TIMEOUT_SECONDS="${REPLAY_TIMEOUT:-600}"
 
 ZH_DATA="$(cd "${CNC_GENERALS_ZH_PATH:-${HOME}/GeneralsX/GeneralsZH}" && pwd -P)" || { echo "Zero Hour data not found" >&2; exit 100; }
@@ -45,6 +48,7 @@ trap '[ -n "${KEEP_DEBUG:-}" ] && cp -R "${PROFILE}/Library/Application Support/
 USER_DATA="${PROFILE}/Library/Application Support/GeneralsX/GeneralsZH"
 mkdir -p "${USER_DATA}/Maps" "${USER_DATA}/Replays" "${LOG_DIR}"
 [[ -d "${MAPS_DIR}" ]] && cp -R "${MAPS_DIR}/." "${USER_DATA}/Maps/"
+[[ -d "${GENERATED_MAPS_DIR}" ]] && cp -R "${GENERATED_MAPS_DIR}/." "${USER_DATA}/Maps/"
 
 shopt -s nullglob
 # A replay in a later dir replaces one with the same name in an earlier dir, so

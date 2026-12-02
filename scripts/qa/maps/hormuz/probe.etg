@@ -1,0 +1,37 @@
+etg 1
+
+// Test data for scripts/qa/maps/run-end-trigger-tests-macos.sh, added to the Hormuz set on the test map
+// HormuzProbe: counts what the Hormuz set must leave out, so the test can show that it did.
+category "Probe"
+
+variable integer StraitOtherDeaths = 0
+variable integer KhargUnitDeaths = 0
+
+trigger "Probe: other deaths in the strait" category "Probe" {
+  // Debris, hulls: objects that are neither a unit nor a structure, dying in the strait.
+  events {
+    object.did_die()
+  }
+  conditions {
+    area.contains(area("Strait"), event.object())
+    not object.is_kind_of(event.object(), kind_of("INFANTRY"))
+    not object.is_kind_of(event.object(), kind_of("VEHICLE"))
+    not object.is_kind_of(event.object(), kind_of("STRUCTURE"))
+  }
+  actions {
+    set StraitOtherDeaths = StraitOtherDeaths + 1
+  }
+}
+
+trigger "Probe: units dying on Kharg" category "Probe" {
+  events {
+    object.did_die()
+  }
+  conditions {
+    area.contains(area("Kharg"), event.object())
+    object.is_kind_of(event.object(), kind_of("INFANTRY")) or object.is_kind_of(event.object(), kind_of("VEHICLE"))
+  }
+  actions {
+    set KhargUnitDeaths = KhargUnitDeaths + 1
+  }
+}

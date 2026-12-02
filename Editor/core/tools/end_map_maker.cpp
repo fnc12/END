@@ -28,6 +28,7 @@ namespace end_editor_tools {
             return "cannot read " + mapPath.string();
         }
         const std::optional<std::string> mapIni = this->readFile(mapPath.parent_path() / "map.ini");
+        const std::optional<std::string> mapStringFile = this->readFile(mapPath.parent_path() / "map.str");
         const std::optional<std::string> triggerSet = this->readFile(triggerSetPath);
         if (!triggerSet) {
             return "cannot read " + triggerSetPath.string();
@@ -37,6 +38,9 @@ namespace end_editor_tools {
         eaMapSources.map = *mapBytes;
         if (mapIni) {
             eaMapSources.mapIni = *mapIni;
+        }
+        if (mapStringFile) {
+            eaMapSources.mapStringFile = *mapStringFile;
         }
         end_map::MapContent mapContent = end_map::EaMapConverter().convert(eaMapSources);
 

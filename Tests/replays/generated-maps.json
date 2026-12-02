@@ -1,0 +1,19 @@
+[
+  {
+    "name": "HormuzTest",
+    "comment": "The Hormuz tension triggers (END-TRIGGERS-DESIGN.md 13) on a stock map with sea and islands, the areas Strait and Kharg added; macos_1p_hormuz_end_triggers.rep plays on it.",
+    "stock": "Maps\\TournamentB\\TournamentB.map",
+    "setup": "scripts/qa/maps/hormuz/setup.json",
+    "strings": "scripts/qa/maps/hormuz/map.str",
+    "triggers": ["scripts/qa/maps/hormuz/hormuz.etg"]
+  },
+  {
+    "name": "HormuzProbe",
+    "comment": "The same map with probe triggers added (run-end-trigger-tests-macos.sh only): what the Hormuz set leaves out.",
+    "stock": "Maps\\TournamentB\\TournamentB.map",
+    "setup": "scripts/qa/maps/hormuz/setup.json",
+    "strings": "scripts/qa/maps/hormuz/map.str",
+    "triggers": ["scripts/qa/maps/hormuz/hormuz.etg", "scripts/qa/maps/hormuz/probe.etg"],
+    "replays": false
+  }
+]

@@ -48,6 +48,27 @@
 #     with the message.
 #   - EndTriggerBrokenRow (an empty set plus end-triggers/broken-row.txt as a raw row): a trigger row
 #     that does not parse ends the game at the load, with the message.
+#   - HormuzTest and HormuzProbe (END-TRIGGERS-DESIGN.md 13, phase 5): the Hormuz set
+#     (hormuz/hormuz.etg, the owner's starting numbers) on Tournament B, a stock map with sea and
+#     islands, with the areas Strait (the channel to the north-west island and the shore of the
+#     main island) and Kharg (that island) added (hormuz/setup.json, scripts/qa/maps/make_test_maps.py;
+#     the replay macos_1p_hormuz_end_triggers.rep plays on the same HormuzTest). EA scripts give
+#     player0 an oil derrick, kill at 12 s a ranger and a humvee in the strait (+10 each) and a ranger
+#     on Kharg and one on the shore (nothing), at 22 s a barracks in the strait (+50; its debris and the
+#     humvee's dead hull die later and add nothing) and a power plant on the shore (nothing), at 32 s
+#     sixteen power plants on Kharg (+800). Worked out from the rules (-5 every 10 s, TensionLevel =
+#     TensionPoints / 100, every 5 s DepositAmount = 100 + 20 * TensionLevel, the derrick pays every
+#     12 s from 360):
+#       frames  TensionPoints                              level  DepositAmount  player0 earned
+#       390     20 (0, +20 at 360)                         0      100            100 (360)
+#       690     65 (15 at 600, +50 at 660)                 0      100            100
+#       1650    850 (60 at 900, +800 at 960, -5 at 1200, 1500)  8  260 (from 1050) 720 (100, 100, 260, 260)
+#       3330    820 (eight decays since 960)               8      260            2020 (2 * 100 + 7 * 260)
+#     "Crisis in the strait" once, at 1050 (the first price at level 8); the income display shows
+#     "Oil" and the price; money = 10000 + earned. HormuzProbe adds probe triggers (hormuz/probe.etg)
+#     and shows that objects which are neither units nor structures (debris, hulls) did die inside
+#     the strait, and a unit on Kharg, while TensionPoints is the same: the KindOf conditions left
+#     them out.
 # Logs: logs/end-triggers/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and
@@ -87,6 +108,8 @@ make_map() {  # name, trigger set, [raw row]
 make_map EndTriggerTest "${TEST_DIR}/triggers.etg"
 make_map EndTriggerTypeError "${TEST_DIR}/type-error.etg"
 make_map EndTriggerBrokenRow "${PROFILE}/empty.etg" "${TEST_DIR}/broken-row.txt"
+python3 -I "${PROJECT_ROOT}/scripts/qa/maps/make_test_maps.py" "${ZH_DATA}" "${CLI}" "${USER_MAPS}" HormuzTest HormuzProbe > /dev/null \
+    || { echo "could not build the Hormuz test maps" >&2; exit 100; }
 
 play() {  # map name, log name, extra arguments...
     local map="$1" log="${LOG_DIR}/$2.log"
@@ -94,7 +117,7 @@ play() {  # map name, log name, extra arguments...
     ( cd "${APP}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
       perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -testMap "${USER_MAPS}/${map}/${map}.endmap" \
-          -testMapFrames "${FRAMES}" -testMapSeed 1 "$@" ) > "${log}" 2>&1
+          -testMapFrames "${PLAY_FRAMES:-${FRAMES}}" -testMapSeed 1 "$@" ) > "${log}" 2>&1
     echo "exit $?" >> "${log}"
 }
 
@@ -122,6 +145,10 @@ play EndTriggerTest EndTriggerTest
 play EndTriggerTest EndTriggerSaveLoad -testMapSaveFrame 900
 play EndTriggerTypeError EndTriggerTypeError
 play EndTriggerBrokenRow EndTriggerBrokenRow
+for frames in 390 690 1650 3330; do
+    PLAY_FRAMES="${frames}" play HormuzTest "Hormuz${frames}"
+done
+PLAY_FRAMES=3330 play HormuzProbe HormuzProbe
 
 log="${LOG_DIR}/EndTriggerTest.log"
 grep -a -E "^(TEST_MAP|TRIGGER_ERROR)" "${log}" | grep -v -E 'deposit_amount type=(Slth|GC|Demo|Chem|Fake)' | sed "s/^/  EndTriggerTest: /"
@@ -209,6 +236,58 @@ if diff <(object_events "${log}") <(object_events "${saved}") > /dev/null; then
 else
     echo "FAIL  save and load: other object events than without"
     diff <(object_events "${log}") <(object_events "${saved}") | sed 's/^/  /'
+    fail=$((fail + 1))
+fi
+
+# The Hormuz set (END-TRIGGERS-DESIGN.md 13) over time: the values the header works out.
+hormuz_check() {  # frames, TensionPoints, TensionLevel, DepositAmount, earned
+    local log="${LOG_DIR}/Hormuz$1.log"
+    grep -a -E "^(TEST_MAP (trigger|deposit_amount type=TechOilDerrick|oil_income|player index=[0-9]+ name='player0'|ok|end_triggers )|TRIGGER_ERROR)" "${log}" \
+        | sed "s/^/  Hormuz$1: /"
+    check "Hormuz $1: the map ran" "${log}" "^TEST_MAP ok frames=$1 "
+    check "Hormuz $1: six triggers, every function implemented" "${log}" \
+        "^TEST_MAP end_triggers active=yes triggers=6 variables=2 .* missing_functions=-$"
+    check "Hormuz $1: TensionPoints = $2" "${log}" "^TEST_MAP trigger_variable name=TensionPoints value=$2$"
+    check "Hormuz $1: TensionLevel = $3" "${log}" "^TEST_MAP trigger_variable name=TensionLevel value=$3$"
+    check "Hormuz $1: DepositAmount[TechOilDerrick] = 100 + 20 * $3 = $4" "${log}" \
+        "^TEST_MAP deposit_amount type=TechOilDerrick amount=$4 ini=200$"
+    check "Hormuz $1: the income display shows Oil \$$4" "${log}" \
+        "^TEST_MAP oil_income_display type='TechOilDerrick' text='Oil' income=$4$"
+    check "Hormuz $1: player0 earned $5, money 10000 + $5" "${log}" \
+        "^TEST_MAP player index=[0-9]+ name='player0' money=$((10000 + $5)) earned=$5$"
+    check_count "Hormuz $1: no trigger failed" "${log}" "^(TRIGGER_ERROR|TEST_MAP trigger name=.* failed=1)" 0
+}
+hormuz_check 390 20 0 100 100
+check "Hormuz 390: the ranger and the humvee in the strait, the rangers on Kharg and on the shore died at 360" \
+    "${LOG_DIR}/Hormuz390.log" "^TEST_MAP object_event event=object.did_die frame=360 .* type=AmericaVehicleHumvee "
+check_count "Hormuz 390: three rangers died" "${LOG_DIR}/Hormuz390.log" \
+    "^TEST_MAP object_event event=object.did_die frame=360 .* type=AmericaInfantryRanger " 3
+check_count "Hormuz 390: no crisis yet" "${LOG_DIR}/Hormuz390.log" "^TEST_MAP trigger_message " 0
+hormuz_check 690 65 0 100 100
+check "Hormuz 690: the barracks died at 660" "${LOG_DIR}/Hormuz690.log" \
+    "^TEST_MAP object_event event=object.did_die frame=660 .* type=AmericaBarracks "
+hormuz_check 1650 850 8 260 720
+check_count "Hormuz 1650: seventeen power plants died (one on the shore, sixteen on Kharg)" "${LOG_DIR}/Hormuz1650.log" \
+    "^TEST_MAP object_event event=object.did_die .* type=AmericaPowerPlant " 17
+hormuz_check 3330 820 8 260 2020
+for frames in 1650 3330; do
+    check_count "Hormuz ${frames}: \"Crisis in the strait\" once, at 1050" "${LOG_DIR}/Hormuz${frames}.log" \
+        "^TEST_MAP trigger_message frame=1050 text='Crisis in the strait'$" 1
+    check_count "Hormuz ${frames}: no other message" "${LOG_DIR}/Hormuz${frames}.log" "^TEST_MAP trigger_message " 1
+    check "Hormuz ${frames}: Crisis turned itself off" "${LOG_DIR}/Hormuz${frames}.log" \
+        '^TEST_MAP trigger name="Crisis" on=0 failed=0 '
+done
+probe="${LOG_DIR}/HormuzProbe.log"
+grep -a -E "^TEST_MAP (trigger_variable|ok)" "${probe}" | sed "s/^/  HormuzProbe: /"
+check "HormuzProbe: the map ran" "${probe}" "^TEST_MAP ok frames=3330 "
+check "HormuzProbe: the same TensionPoints with the probes" "${probe}" "^TEST_MAP trigger_variable name=TensionPoints value=820$"
+check "HormuzProbe: debris or hulls did die inside the strait (and added nothing)" "${probe}" \
+    "^TEST_MAP trigger_variable name=StraitOtherDeaths value=[1-9][0-9]*$"
+check "HormuzProbe: a unit did die on Kharg (and added nothing)" "${probe}" "^TEST_MAP trigger_variable name=KhargUnitDeaths value=1$"
+if (( $(grep -a -c "^TEST_MAP object_event event=object.did_die .* type=GenericDebris " "${probe}") > 0 )); then
+    echo "PASS  HormuzProbe: GenericDebris deaths seen"
+else
+    echo "FAIL  HormuzProbe: no GenericDebris died"
     fail=$((fail + 1))
 fi
 

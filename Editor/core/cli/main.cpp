@@ -28,7 +28,7 @@
 //                  them, src/script_parameter_types.inc and src/script_templates.inc, next to this
 //                  file's sources (needs no game folder).
 // --end-map <in.map> <triggers.etg> <out.endmap> [<raw trigger row>]  an END map file for the game's
-//                  test maps (tools/end_map_maker.h): the EA map (and its map.ini) converted, with the
+//                  test maps (tools/end_map_maker.h): the EA map (and its map.ini and map.str) converted, with the
 //                  trigger set of the text and, when given, one more trigger row exactly as the file
 //                  holds it (needs no game folder).
 // --serve <port>   opens the game and runs the agent server on 127.0.0.1:<port> (47800 the
