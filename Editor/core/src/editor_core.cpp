@@ -61,6 +61,7 @@ namespace end_editor {
         this->storage->pragma.synchronous(1);  // NORMAL
         this->storage->sync_schema();
         this->writePolygonTerms();
+        this->writeEditorTerms();
         if (auto previous = this->storage->get_pointer<StatusRow>(1)) {
             this->revision = previous->revision;
         }
@@ -682,6 +683,7 @@ namespace end_editor {
         this->storage->remove_all<MapLinkRow>();
         this->storage->remove_all<MapPolygonRow>();
         this->storage->remove_all<MapPolygonPointRow>();
+        this->storage->remove_all<MapStringEntryRow>();
         this->storage->remove_all<MapScriptPlayerRow>();
         this->storage->remove_all<MapScriptRow>();
         this->storage->remove_all<MapScriptLineRow>();
@@ -1058,6 +1060,7 @@ namespace end_editor {
             this->storage->replace(row);
             this->publishTriggers();
             this->publishPolygons(false);  // the water areas are written already, from the scene
+            this->publishProperties();
             return true;
         });
         if (done) {

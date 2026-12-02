@@ -322,6 +322,17 @@ namespace end_editor {
                     object = add.name;
                     auto error = layer.addButton(add.name, add.button);
                     return std::pair{error, std::string(add.name + " has " + add.button)};
+                },
+                [&](const SetMapString& set) {
+                    const bool added = layer.state().strings.find(set.label) == nullptr;
+                    auto error = layer.setString(set.label, set.text);
+                    return std::pair{
+                        error,
+                        std::string("map.str: " + set.label + (added ? " added: \"" : " is \"") + set.text + "\"")};
+                },
+                [&](const DeleteMapString& remove) {
+                    auto error = layer.removeString(remove.label);
+                    return std::pair{error, std::string("map.str: " + remove.label + " deleted")};
                 }},
             edit);
         const auto& [error, done] = result;
@@ -337,8 +348,9 @@ namespace end_editor {
             this->document->recordLayer(std::move(before), layer.state(), done);
         }
         this->publishLayer(message);
-        // The checker's names are the layer's objects too.
+        // The checker's names are the layer's objects too; the map's name may be one of its strings.
         this->publishTriggers();
+        this->publishProperties();
         this->editor.setNote(message, refused ? "error" : "info");
         this->updateMapEditState(message);
         this->publishEditor();
@@ -350,6 +362,7 @@ namespace end_editor {
             this->triggers.load(this->layer.state().triggers);
         }
         this->publishTriggers();
+        this->publishProperties();
         const auto message = (undone ? "Undone: " : "Redone: ") + this->document->lastLayerWhat();
         this->publishLayer(message);
         this->editor.setNote(message);

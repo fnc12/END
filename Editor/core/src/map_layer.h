@@ -141,6 +141,9 @@ namespace end_editor {
         std::string remove(const std::string& name);  // a copy or the map's own object
         std::string revert(const std::string& name);  // an override: back to the game's object
         std::string setDisplayName(const std::string& name, const std::string& text);
+        // An entry of map.str added or its text changed; removed. Labels are compared without case.
+        std::string setString(const std::string& label, const std::string& text);
+        std::string removeString(const std::string& label);
         std::string setScale(const std::string& name, float scale);
         std::string setTint(const std::string& name, const std::array<float, 3>& tint);
         std::string setBuildCost(const std::string& name, int cost);

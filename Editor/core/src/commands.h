@@ -3,6 +3,8 @@
 #include "agent/agent_defaults.h"
 #include "data_chunk.h"
 #include "play/read_play_log.h"
+#include "map_properties/commands/delete_map_string.h"
+#include "map_properties/commands/set_map_string.h"
 #include "polygons/commands/polygon_trigger_edit.h"
 #include "triggers/commands/trigger_edit.h"
 
@@ -316,7 +318,9 @@ namespace end_editor::commands {
                                    CopyAbility,
                                    AddBuildButton,
                                    TrainUnit,
-                                   AddButton>;
+                                   AddButton,
+                                   SetMapString,
+                                   DeleteMapString>;
 
     using Command = std::variant<OpenGame,
                                  OpenModel,

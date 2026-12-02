@@ -83,12 +83,14 @@ add_library(end_editor_core STATIC
     src/polygons/polygon_trigger_command_parser.cpp
     src/polygons/polygon_trigger_editor.cpp
     src/polygons/polygon_trigger_help.cpp
+    src/map_properties/editor_term_help.cpp
     src/map_preview.cpp
     src/game_launch.cpp
     src/editor_core.cpp
     src/editor_core_agent.cpp
     src/editor_core_layer.cpp
     src/editor_core_polygons.cpp
+    src/editor_core_properties.cpp
     src/editor_core_scripts.cpp
     src/editor_core_end_map.cpp
     src/editor_core_c.cpp
@@ -102,6 +104,7 @@ add_library(end_editor_core STATIC
     src/agent/json/map_object_json.cpp
     src/agent/json/player_json.cpp
     src/agent/json/polygon_trigger_json.cpp
+    src/agent/json/map_properties_json.cpp
     src/agent/json/layer_json.cpp
     src/agent/json/catalog_json.cpp
     src/agent/json/script_json.cpp
@@ -230,6 +233,7 @@ if(END_EDITOR_BUILD_TESTS)
         tests/map_scripts_tests.cpp tests/end_triggers_text_tests.cpp tests/end_triggers_check_tests.cpp tests/pinned_sqlite_tests.cpp
         tests/end_map_file_tests.cpp tests/end_map_string_tests.cpp tests/temporary_folder.cpp tests/end_map_converter_tests.cpp tests/editor_triggers_tests.cpp
         tests/end_triggers_machine_tests.cpp tests/end_triggers_fixtures.cpp tests/play_trigger_errors_tests.cpp
+        tests/map_properties_tests.cpp
         tools/script_template_source.cpp
         ${END_EDITOR_MANIFEST})
     # The EndMap tests edit files the way hostile ones are made, with the library's own schema (src/schema.h).

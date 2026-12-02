@@ -67,6 +67,9 @@ namespace end_editor {
             this->writeTriggerApply(applied, !refused, etg::SourceSpan{}, refused ? result.error : "");
         }
         this->publishTriggers();
+        if (!refused) {
+            this->publishProperties();  // which triggers use a map string
+        }
         this->editor.setNote(message, refused ? "error" : "info");
         this->updateMapEditState(message);
         this->publishEditor();

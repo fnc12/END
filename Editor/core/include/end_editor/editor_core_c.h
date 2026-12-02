@@ -102,6 +102,11 @@
  *   its weapon, the modules of its special power), "mapobj.build\t<building>\t<unit>[\t<slot>]";
  *   tables objects (layer, display_text, the edited fields), layer, layer_weapons, layer_notes,
  *   command_sets, command_buttons, armors; status.objects_revision grows when they change
+ *   The open map's strings, its map.str (inside an END map; one undo step each): "map.str.set\t<label>\t<text>"
+ *   (adds the entry or changes its text; labels are compared without case; the text is the rest of the
+ *   line, a line break in it written \n), "map.str.delete\t<label>"; table map_strings (each entry, whether
+ *   the game's string table has its label too, what of the map uses it), the "?" help in editor_terms;
+ *   map.properties_revision grows when they change
  *   The open map's END triggers (README "Triggers", END-TRIGGERS-DESIGN.md 12; one undo step each,
  *   saved in an .endmap only): "triggers.category.add|delete\t<name>",
  *   "triggers.category.rename\t<name>\t<new name>", "triggers.add\t<category>\t<name>",

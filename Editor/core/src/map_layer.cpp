@@ -1001,6 +1001,35 @@ namespace end_editor {
         return this->done();
     }
 
+    std::string MapLayer::setString(const std::string& label, const std::string& text) {
+        // A label is one line of map.str (parseMapStringFile reads the line, trimmed, as the label)
+        // that the game matches against the map's byte strings: plain ASCII without spaces at its ends.
+        if (label.empty()) {
+            return "A string needs a label, such as MAP:MyMapName";
+        }
+        const bool plain = std::all_of(label.begin(), label.end(), [](char character) {
+            return character > 0x20 && character < 0x7F && character != '"';
+        });
+        if (!plain) {
+            return "A label is plain ASCII letters without spaces or quotes, such as MAP:MyMapName";
+        }
+        if (ini::equalsNoCase(label, "END")) {
+            return "END ends an entry in map.str; it cannot be a label";
+        }
+        if (const auto* existing = this->files.strings.find(label); existing && *existing == text) {
+            return "map.str has " + label + " with this text already";
+        }
+        this->files.strings.set(label, text);
+        return this->done();
+    }
+
+    std::string MapLayer::removeString(const std::string& label) {
+        if (!this->files.strings.remove(label)) {
+            return "map.str has no " + label;
+        }
+        return this->done();
+    }
+
     std::string MapLayer::setScale(const std::string& name, float scale) {
         if (!this->anyObject(name)) {
             return "No object " + name;

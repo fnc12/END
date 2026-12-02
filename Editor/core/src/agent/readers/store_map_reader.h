@@ -24,6 +24,8 @@ namespace end_editor::agent {
 
         std::optional<PolygonTrigger> polygonTrigger(std::int64_t id) const override;
 
+        std::vector<MapString> mapStrings() const override;
+
       private:
         PolygonTrigger polygonTriggerOf(MapPolygonRow mapPolygonRow) const;
 

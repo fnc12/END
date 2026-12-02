@@ -4,6 +4,7 @@
 #include "agent/requests/get_layer.h"
 #include "agent/requests/get_map_object.h"
 #include "agent/requests/get_map_objects.h"
+#include "agent/requests/get_map_strings.h"
 #include "agent/requests/get_maps.h"
 #include "agent/requests/get_players.h"
 #include "agent/requests/get_polygon_trigger.h"
@@ -37,6 +38,7 @@ namespace end_editor::agent {
                                  GetSelection,
                                  GetPlayers,
                                  GetLayer,
+                                 GetMapStrings,
                                  GetPolygonTriggers,
                                  GetPolygonTrigger,
                                  GetScripts,

@@ -5,6 +5,7 @@
 #include "agent/json/json_text.h"
 #include "agent/json/layer_json.h"
 #include "agent/json/map_object_json.h"
+#include "agent/json/map_properties_json.h"
 #include "agent/json/player_json.h"
 #include "agent/json/polygon_trigger_json.h"
 #include "agent/json/script_json.h"
@@ -69,6 +70,7 @@ namespace end_editor::agent {
                 Endpoint{"GET", "/map/selection", "", ""},
                 Endpoint{"GET", "/map/players", "", ""},
                 Endpoint{"GET", "/map/layer", "", ""},
+                Endpoint{"GET", "/map/strings", "", ""},
                 Endpoint{"GET", "/map/polygons", "search=<text> (all)", ""},
                 Endpoint{"GET", "/map/polygons/<id>", "", ""},
                 Endpoint{"GET", "/map/scripts", "search=<text> (all)", ""},
@@ -244,6 +246,12 @@ namespace end_editor::agent {
     Reply AgentRouter::reply(const GetLayer&) const {
         auto json = success();
         json["layer"] = this->mapReader.layer();
+        return jsonReply(200, json);
+    }
+
+    Reply AgentRouter::reply(const GetMapStrings&) const {
+        auto json = success();
+        json["strings"] = this->mapReader.mapStrings();
         return jsonReply(200, json);
     }
 

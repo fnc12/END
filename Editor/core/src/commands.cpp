@@ -391,6 +391,21 @@ namespace end_editor::commands {
             return Command{std::move(value)};
         }
 
+        // "map.str.set\t<label>\t<text>", "map.str.delete\t<label>": the map's string file. The text is
+        // the rest of the command (tabs too).
+        Parsed parseMapString(std::string_view name, const CommandArguments& arguments) {
+            if (arguments[0].empty()) {
+                return missing(name);
+            }
+            if (name == "map.str.set") {
+                if (arguments.size() < 2) {
+                    return missing(name);
+                }
+                return layer(SetMapString{std::string(arguments[0]), arguments.rest(1)});
+            }
+            return layer(DeleteMapString{std::string(arguments[0])});
+        }
+
         // "mapobj.*": the open map's own objects.
         Parsed parseLayerEdit(std::string_view name, const CommandArguments& arguments) {
             const auto object = std::string(arguments[0]);
@@ -692,6 +707,9 @@ namespace end_editor::commands {
         }
         if (startsWith(name, "mapobj.")) {
             return parseLayerEdit(name, arguments);
+        }
+        if (name == "map.str.set" || name == "map.str.delete") {
+            return parseMapString(name, arguments);
         }
         if (const PolygonTriggerCommandParser polygonTriggerCommandParser; polygonTriggerCommandParser.handles(name)) {
             auto parsed = polygonTriggerCommandParser.parse(name, arguments);

@@ -268,6 +268,8 @@ TEST_CASE("Agent requests are read once into typed values") {
     CHECK(refusal(Method::get, "/map/polygons/x").error == "bad_id");
     CHECK(refusal(Method::get, "/map/polygons/12?x=1").error == "bad_query");
     CHECK(refusal(Method::post, "/map/polygons").status == 405);
+    request<agent::GetMapStrings>(Method::get, "/map/strings");
+    CHECK(refusal(Method::get, "/map/strings?x=1").error == "bad_query");
     CHECK(refusal(Method::get, "/state?x=1").error == "bad_query");
     CHECK(refusal(Method::post, "/state").status == 405);
     CHECK(refusal(Method::get, "/nothing").status == 404);

@@ -4,6 +4,8 @@
 
 #include <sqlite_orm/sqlite_orm.h>
 
+#include "map_properties/editor_term_row.h"
+#include "map_properties/map_string_entry_row.h"
 #include "triggers/map_trigger_category_row.h"
 #include "triggers/map_trigger_row.h"
 #include "triggers/map_trigger_line_row.h"
@@ -255,6 +257,8 @@ namespace end_editor {
         std::int64_t polygonRevision = 0;
         int polygonCount = 0;
         std::int64_t lastPolygon = 0;
+        // The map's strings (map_strings) changed: grows with each change.
+        std::int64_t propertiesRevision = 0;
     };
 
     // Players of the open map's SidesList: what a placed object can be owned by (its team).
@@ -804,7 +808,8 @@ namespace end_editor {
                                        make_column("trigger_errors", &MapRow::triggerErrors),
                                        make_column("polygon_revision", &MapRow::polygonRevision),
                                        make_column("polygon_count", &MapRow::polygonCount),
-                                       make_column("last_polygon", &MapRow::lastPolygon)),
+                                       make_column("last_polygon", &MapRow::lastPolygon),
+                                       make_column("properties_revision", &MapRow::propertiesRevision)),
                             make_table("map_players",
                                        make_column("id", &MapPlayerRow::id, primary_key().autoincrement()),
                                        make_column("name", &MapPlayerRow::name),
@@ -1137,6 +1142,19 @@ namespace end_editor {
                                        make_column("term", &PolygonTriggerTermRow::term),
                                        make_column("title", &PolygonTriggerTermRow::title),
                                        make_column("help", &PolygonTriggerTermRow::help)),
+                            make_table("map_strings",
+                                       make_column("id", &MapStringEntryRow::id, primary_key().autoincrement()),
+                                       make_column("position", &MapStringEntryRow::position),
+                                       make_column("label", &MapStringEntryRow::label),
+                                       make_column("text", &MapStringEntryRow::text),
+                                       make_column("game_label", &MapStringEntryRow::gameLabel),
+                                       make_column("used_by", &MapStringEntryRow::usedBy)),
+                            make_table("editor_terms",
+                                       make_column("id", &EditorTermRow::id, primary_key().autoincrement()),
+                                       make_column("subject", &EditorTermRow::subject),
+                                       make_column("term", &EditorTermRow::term),
+                                       make_column("title", &EditorTermRow::title),
+                                       make_column("help", &EditorTermRow::help)),
                             make_table("map_links",
                                        make_column("id", &MapLinkRow::id, primary_key().autoincrement()),
                                        make_column("kind", &MapLinkRow::kind),

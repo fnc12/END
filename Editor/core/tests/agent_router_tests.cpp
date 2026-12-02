@@ -123,6 +123,10 @@ namespace {
                                   {{0, 0, 5}, {100, 0, 5}, {100, 50, 6}}};
         }
 
+        std::vector<MapString> mapStrings() const override {
+            return {MapString{"MAP:Strait", "Strait", false, "map name"}};
+        }
+
         mutable std::vector<std::string> templateNames;
         mutable std::vector<std::string> polygonSearches;
     };
@@ -229,7 +233,7 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
     auto body = bodyOf(reply);
     CHECK(body.at("ok") == true);
     CHECK(body.at("server") == "END Editor agent server");
-    CHECK(body.at("endpoints").size() == 18);
+    CHECK(body.at("endpoints").size() == 19);
     CHECK(body.at("endpoints").at(0).at("path") == "/command");
     CHECK(body.at("endpoints").at(2).dump() == R"({"method":"GET","path":"/state"})");
 
@@ -260,6 +264,8 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
     CHECK(polygonTriggers.at("polygon_triggers").at(0).at("name") == "Strait");
     CHECK(polygonTriggers.at("polygon_triggers").at(0).at("points").dump() == "[[0,0,5],[100,0,5],[100,50,6]]");
     CHECK(routerFixture.reply(GetPolygonTrigger{12}).body.rfind(R"({"ok":true,"polygon_trigger":{"id":12,)", 0) == 0);
+    CHECK(routerFixture.reply(GetMapStrings{}).body ==
+          R"({"ok":true,"strings":[{"label":"MAP:Strait","text":"Strait","game_label":false,"used_by":"map name"}]})");
 }
 
 TEST_CASE("Agent router: what is not there is a 404, a request that cannot be read its refusal") {
