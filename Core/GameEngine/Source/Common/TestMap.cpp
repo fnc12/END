@@ -33,6 +33,7 @@
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
 #include "Common/RandomValue.h"
+#include "Common/Recorder.h"
 #include "Common/Team.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
@@ -344,10 +345,11 @@ static void printHeadlessDetails()
 			entry.second = *tint;
 		}
 	}
-	for (std::map<AsciiString, std::pair<Int, RGBColor> >::const_iterator it = tintedDrawables.begin(); it != tintedDrawables.end(); ++it)
+	// GeneralsX @refactor fnc12 02/12/2026 A range for over references instead of an iterator loop.
+	for (const auto &[objectType, drawables] : tintedDrawables)
 	{
-		fprintf(stderr, "TEST_MAP color_tint object=%s drawables=%d R=%.3f G=%.3f B=%.3f\n", it->first.str(), it->second.first,
-			it->second.second.red, it->second.second.green, it->second.second.blue);
+		fprintf(stderr, "TEST_MAP color_tint object=%s drawables=%d R=%.3f G=%.3f B=%.3f\n", objectType.str(), drawables.first,
+			drawables.second.red, drawables.second.green, drawables.second.blue);
 	}
 
 #if RTS_ZEROHOUR
@@ -450,9 +452,13 @@ Bool TestMap::runFrames(UnsignedInt frames)
 	try
 	{
 		// The first updates run the new game message, which loads the map, and its first frame.
+		// GeneralsX @feature fnc12 02/12/2026 Each frame passes the message stream on to the command list
+		// as GameEngine::update does, so the logic CRC messages reach the recorder and the game's replay
+		// (the replay of a -headless test map) has them: replay playback compares them.
 		for (Int i = 0; i < 10 && TheGameLogic->getFrame() < 1 && !TheGameEngine->getQuitting(); ++i)
 		{
 			TheGameClient->updateHeadless();
+			TheMessageStream->propagateMessages();
 			TheGameLogic->UPDATE();
 		}
 		if (!TheGameLogic->isInGame() || TheGameLogic->isInShellGame() || TheGameLogic->getFrame() < 1)
@@ -477,6 +483,7 @@ Bool TestMap::runFrames(UnsignedInt frames)
 					return FALSE;
 			}
 			TheGameClient->updateHeadless();
+			TheMessageStream->propagateMessages();
 			TheGameLogic->UPDATE();
 		}
 	}
@@ -551,6 +558,10 @@ Int TestMap::runHeadless()
 	// GeneralsX @feature fnc12 01/12/2026 The logic CRC after the last frame: two builds that load a
 	// map the same way give the same value for the same seed and frames.
 	fprintf(stderr, "TEST_MAP logic_crc frame=%u crc=%08X\n", TheGameLogic->getFrame(), TheGameLogic->getCRC(CRC_RECALC));
+	// GeneralsX @feature fnc12 02/12/2026 The replay of the game ends here, with its frame count, as a
+	// game that is quit ends it (a test replay can be recorded headless: Tests/replays/macos/README.md).
+	if (TheRecorder != nullptr && TheRecorder->getMode() == RECORDERMODETYPE_RECORD)
+		TheRecorder->stopRecording();
 	if (s_settings.reportObject.isNotEmpty())
 		printObjectReport(s_settings.reportObject);
 	const Bool skirmish = TheGameLogic->getGameMode() == GAME_SKIRMISH;
