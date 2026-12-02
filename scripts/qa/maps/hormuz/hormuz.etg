@@ -1,0 +1,87 @@
+etg 1
+
+// Strait of Hormuz (END-TRIGGERS-DESIGN.md 13): fighting in the strait raises the tension, the
+// tension raises the oil price. The owner's starting numbers for the first playtest.
+category "Tension"
+category "Oil"
+
+variable integer TensionPoints = 0
+variable integer TensionLevel = 0
+
+trigger "Show the income" category "Oil" {
+  // The income of every derrick, on screen for the whole game.
+  events {
+    map.init()
+  }
+  actions {
+    oil.show_income(object_type("TechOilDerrick"), label("MAP:HormuzOilIncome"))
+  }
+}
+
+trigger "Fighting in the strait" category "Tension" {
+  // A unit (KindOf INFANTRY or VEHICLE: aircraft are VEHICLE too) dies in the strait. Debris and
+  // hulks are objects of their own without these KindOf flags, so they do not count.
+  events {
+    object.did_die()
+  }
+  conditions {
+    area.contains(area("Strait"), event.object())
+    object.is_kind_of(event.object(), kind_of("INFANTRY")) or object.is_kind_of(event.object(), kind_of("VEHICLE"))
+  }
+  actions {
+    set TensionPoints = min(1000, TensionPoints + 10)
+  }
+}
+
+trigger "Structures lost" category "Tension" {
+  // A structure (KindOf STRUCTURE) dies in the strait or on Kharg Island.
+  events {
+    object.did_die()
+  }
+  conditions {
+    object.is_kind_of(event.object(), kind_of("STRUCTURE"))
+    area.contains(area("Strait"), event.object()) or area.contains(area("Kharg"), event.object())
+  }
+  actions {
+    set TensionPoints = min(1000, TensionPoints + 50)
+  }
+}
+
+trigger "Calm" category "Tension" {
+  // Quiet water: tension falls slowly.
+  events {
+    time.every(10)
+  }
+  actions {
+    set TensionPoints = max(0, TensionPoints - 5)
+  }
+}
+
+trigger "Oil price" category "Oil" {
+  // Fighting makes oil expensive: one price per barrel for every derrick.
+  events {
+    time.every(5)
+  }
+  actions {
+    set TensionLevel = TensionPoints / 100
+    set DepositAmount[object_type("TechOilDerrick")] = 100 + 20 * TensionLevel
+    if TensionLevel < 8 {
+      // Below the crisis level again: the next crossing is announced.
+      trigger.enable(trigger("Crisis"), true)
+    }
+  }
+}
+
+trigger "Crisis" category "Tension" {
+  // Shown once each time the level reaches 8.
+  events {
+    time.every(5)
+  }
+  conditions {
+    TensionLevel >= 8
+  }
+  actions {
+    message.all(label("MAP:HormuzCrisis"))
+    trigger.enable(trigger("Crisis"), false)
+  }
+}

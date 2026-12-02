@@ -1735,6 +1735,32 @@ public static class UICheck
             Wait("INFANTRY", () => Line("Deaths", "conditions/0")?.Text.Contains("INFANTRY") == true, 10);
             Check("the condition is now KindOf INFANTRY",
                   Line("Deaths", "conditions/0")?.Text == "object.is_kind_of(event.object(), kind_of(\"INFANTRY\"))");
+
+            // The Hormuz set's engine terms (END-TRIGGERS-DESIGN.md 13): their "?" in the function lists,
+            // and an action line with its help.
+            Check("the + of Conditions is clicked again", Invoke("trigger.add.conditions/1"));
+            foreach (var function in new[] { "area.contains", "object.is_structure" })
+                Check($"the condition list has the \"?\" of {function}", Find("newLine.help." + function) != null);
+            Check("Cancel is clicked", Invoke("newLine.cancel"));
+            Wait("the list closed", () => Find("newLine.function.area.contains", 0.2) == null, 5);
+            Check("the + of Actions is clicked", Invoke("trigger.add.actions/0"));
+            foreach (var function in new[] { "oil.set_income", "oil.show_income", "oil.hide_income", "message.all" })
+                Check($"the action list has the \"?\" of {function}", Find("newLine.help." + function) != null);
+            Check("trigger.enable, no engine term, has none", Find("newLine.help.trigger.enable", 1) == null);
+            Check("the \"?\" of oil.show_income is clicked", Invoke("newLine.help.oil.show_income"));
+            Check("it names EA's script action", Text("newLine.help.oil.show_income.text").Contains("OIL_DERRICK_INCOME_DISPLAY"));
+            Shot("triggers-12-help-income-display");
+            Check("the \"?\" is clicked again: closed", Invoke("newLine.help.oil.show_income"));
+            Check("Message to all players is picked", Invoke("newLine.function.message.all"));
+            Check("the line is typed", Fill("newLine.text", "message.all(\"Crisis in the strait\")", false));
+            Check("Add is clicked", Invoke("newLine.add"));
+            Wait("the action", () => Line("Deaths", "actions/0") != null, 10);
+            var message = Line("Deaths", "actions/0");
+            Check("the action is message.all, its help says where EA's DISPLAY_TEXT shows text",
+                  message?.Text == "message.all(\"Crisis in the strait\")" &&
+                  message?.Help.StartsWith("message.all: A message line on every player's screen", StringComparison.Ordinal) == true &&
+                  message?.Help.Contains("DISPLAY_TEXT") == true);
+            Check("the action line has a \"?\"", Find("trigger.help.actions/0") != null);
             Check("no errors", Ui(() => Editor.MapTriggers.ErrorTotal) == 0);
         }
 

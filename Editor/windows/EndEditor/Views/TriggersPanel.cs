@@ -501,7 +501,7 @@ public sealed class NewLineDialog : Window
         }
         if (section == "conditions") panel.Children.Add(Ui.Button("Comparison", () => text.Text = "0 == 0", "newLine.comparison"));
         panel.Children.Add(text);
-        var row = Ui.Row(Ui.Button("Cancel", Close), Ui.Button(line == null ? "Add" : "Change", () =>
+        var row = Ui.Row(Ui.Button("Cancel", Close, "newLine.cancel"), Ui.Button(line == null ? "Add" : "Change", () =>
         {
             if (text.Text.Length == 0) return;
             editor.Send(TriggersPanel.Command(line == null ? "triggers.line.add" : "triggers.line.set", triggerName, path, text.Text));

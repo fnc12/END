@@ -12,6 +12,10 @@ namespace etg {
                 return objectStatusHelp;
             case ValueType::deathType:
                 return deathTypeHelp;
+            case ValueType::area:
+                return areaHelp;
+            case ValueType::objectType:
+                return objectTypeHelp;
             default:
                 return "";
         }

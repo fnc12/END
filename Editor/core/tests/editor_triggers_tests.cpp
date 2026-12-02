@@ -423,14 +423,21 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
     const auto kindOf = flow.line("Deaths", "conditions/0");
     CHECK(kindOf.help.starts_with("object.is_kind_of: KindOf: "));
     CHECK(kindOf.help.find("\n\nkind_of: ") == std::string::npos);  // the same term, written once
-    CHECK(flow.line("Deaths", "conditions/1").help.empty());
-    CHECK(flow.line("Deaths", "actions/0").help.empty());
+    // The Hormuz set's terms (END-TRIGGERS-DESIGN.md 13): the area and its test, the message.
+    const auto contains = flow.line("Deaths", "conditions/1");
+    CHECK(contains.help.starts_with("area.contains: Whether the object's position is inside the area"));
+    CHECK(contains.help.find("PolygonTrigger::pointInTrigger") != std::string::npos);
+    CHECK(contains.help.find("\n\narea: An area: a polygon trigger of the map") != std::string::npos);
+    CHECK(flow.line("Deaths", "actions/0").help.starts_with("message.all: A message line on every player's screen"));
+    CHECK(flow.line("Deaths", "actions/0").help.find("DISPLAY_TEXT") != std::string::npos);
     // The KindOf argument: its type's help on its part (the argument dialog's "?").
     bool kindOfPart = false;
     for (const auto& part: flow.parts(kindOf.id)) {
         if (part.valueType == "kind_of") {
             kindOfPart = true;
             CHECK(part.help.starts_with("KindOf: "));
+        } else if (part.valueType == "area") {
+            CHECK(part.help.starts_with("An area: "));
         } else {
             CHECK(part.help.empty());
         }
@@ -452,9 +459,21 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
         if (function.functionId == "event.kill_scored") {
             CHECK(function.help.find("ScoreKeeper::addObjectDestroyed") != std::string::npos);
         }
+        if (function.functionId == "oil.show_income" || function.functionId == "oil.hide_income") {
+            CHECK(function.help.find("OIL_DERRICK_INCOME_DISPLAY") != std::string::npos);
+        }
+        if (function.functionId == "oil.set_income") {
+            CHECK(function.help.starts_with("DepositAmount: "));
+        }
+        // Not engine terms: the trigger system's own events, math and triggers.
+        if (function.functionId == "time.every" || function.functionId == "map.init" || function.functionId == "min" ||
+            function.functionId == "max" || function.functionId == "clamp" || function.functionId == "trigger" ||
+            function.functionId == "trigger.enable") {
+            CHECK(function.help.empty());
+        }
         CHECK(function.functionId != "unit.dies");
     }
-    CHECK(helped == 10);
+    CHECK(helped == 21);
 
     // The argument dialog's presets: every engine name of the three enumerations, in its order.
     const auto presets = [&](const std::string& valueType) {

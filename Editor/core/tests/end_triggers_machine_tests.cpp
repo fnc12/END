@@ -55,6 +55,12 @@ namespace {
         // enumerator).
         std::set<std::pair<std::int32_t, std::int32_t>> kindsOf;
         std::set<std::pair<std::int32_t, std::int32_t>> statuses;
+        // The areas by name (area("..."): its link value), and the area each object stands in. When
+        // objectAreas is empty, area.contains answers areaContains for every object.
+        std::map<std::string, std::int32_t> areas{{"Strait", 31}, {"Kharg", 32}};
+        std::map<std::int32_t, std::int32_t> objectAreas;
+        // The income displays on screen: (object type, text) by type.
+        std::map<std::int32_t, std::string> incomeDisplays;
 
         std::int32_t link(const LinkRequest& linkRequest) override {
             const FunctionEntry& functionEntry = builtInFunctionTable().at(linkRequest.functionId);
@@ -73,6 +79,10 @@ namespace {
             }
             if (functionEntry.id == "death_type") {
                 return enumerator(deathTypeNames);
+            }
+            if (functionEntry.id == "area") {
+                const auto found = this->areas.find(std::get<std::string>(linkArgument.value));
+                return found == this->areas.end() ? 0 : found->second;
             }
             if (const auto* name = std::get_if<std::string>(&linkArgument.value)) {
                 if (*name == "TechOilDerrick") {
@@ -114,7 +124,21 @@ namespace {
             }
             if (functionEntry.id == "area.contains") {
                 this->containedObjects.push_back(arguments[1]);
-                return this->areaContains;
+                if (this->objectAreas.empty()) {
+                    return this->areaContains;
+                }
+                const auto found = this->objectAreas.find(arguments[1]);
+                return found != this->objectAreas.end() && found->second == arguments[0] ? 1 : 0;
+            }
+            if (functionEntry.id == "oil.show_income") {
+                this->incomeDisplays[arguments[0]] =
+                    program.textConstants.at(static_cast<std::size_t>(arguments[1])).utf8;
+            }
+            if (functionEntry.id == "oil.hide_income") {
+                this->incomeDisplays.erase(arguments[0]);
+            }
+            if (functionEntry.id == "start_player" || functionEntry.id == "player") {
+                return 100 + arguments[0];
             }
             return 0;
         }
@@ -884,6 +908,168 @@ trigger "Income argument" {
         links.push_back(std::get<std::string>(linkRequest.linkArguments.at(0).value));
     }
     CHECK(links == std::vector<std::string>{"GLABlackMarket", "TechOilDerrick", "Bunker", ""});
+}
+
+namespace {
+    // The engine's enumerator of a KindOf name, as the game links kind_of("...").
+    std::int32_t kindOfIndex(std::string_view name) {
+        return static_cast<std::int32_t>(std::find(kindOfNames.begin(), kindOfNames.end(), name) - kindOfNames.begin());
+    }
+
+    // What the Hormuz set (scripts/qa/maps/hormuz/hormuz.etg) does in a pass, worked out by hand from
+    // END-TRIGGERS-DESIGN.md 13: in file order, "Calm" (every 10 s) before "Oil price" and "Crisis"
+    // (every 5 s).
+    struct HormuzModel {
+        std::int32_t tensionPoints = 0;
+        std::int32_t tensionLevel = 0;
+        std::int32_t depositAmount = 200;  // the INI amount of the mock until the first price
+        bool crisisOn = true;
+        int crisisMessages = 0;
+
+        void pass(std::uint32_t frame) {
+            if (frame % 300 == 0) {
+                this->tensionPoints = std::max(0, this->tensionPoints - 5);
+            }
+            if (frame % 150 == 0) {
+                this->tensionLevel = this->tensionPoints / 100;
+                this->depositAmount = 100 + 20 * this->tensionLevel;
+                if (this->tensionLevel < 8) {
+                    this->crisisOn = true;
+                }
+                if (this->crisisOn && this->tensionLevel >= 8) {
+                    ++this->crisisMessages;
+                    this->crisisOn = false;
+                }
+            }
+        }
+
+        void structureDied() {
+            this->tensionPoints = std::min(1000, this->tensionPoints + 50);
+        }
+    };
+}
+
+TEST_CASE("EndTriggers VM: the Hormuz set through the engine: tension, oil price, income display, crisis",
+          "[end_triggers][vm]") {
+    const std::string text = hormuzTension();
+    RunningSet game(text);
+    MockEngine& engine = game.mockEngine;
+    const std::int32_t strait = engine.areas.at("Strait");
+    const std::int32_t kharg = engine.areas.at("Kharg");
+    const std::int32_t infantry = kindOfIndex("INFANTRY");
+    const std::int32_t vehicle = kindOfIndex("VEHICLE");
+    const std::int32_t structure = kindOfIndex("STRUCTURE");
+    REQUIRE(static_cast<std::size_t>(structure) < kindOfNames.size());
+
+    // map.init: the income of TechOilDerrick (link 7) on screen with the map's label.
+    CHECK(game.pass(0).triggerFailures.empty());
+    CHECK(engine.incomeDisplays == std::map<std::int32_t, std::string>{{7, "MAP:HormuzOilIncome"}});
+    CHECK(engine.depositAmounts.at(7) == 200);  // the INI amount until the first price, at 5 s
+
+    // Who dies where, and what it adds: a unit in the strait 10, a structure in the strait or on
+    // Kharg 50; debris (no KindOf of these), a unit on Kharg or anything elsewhere nothing.
+    struct Death {
+        std::int32_t objectID = 0;
+        std::optional<std::int32_t> kindOf;
+        std::int32_t area = 0;
+        std::int32_t added = 0;
+    };
+
+    const std::vector<Death> deaths{
+        {11, infantry, strait, 10},
+        {12, vehicle, strait, 10},
+        {13, std::nullopt, strait, 0},  // debris of the barracks
+        {14, structure, strait, 50},
+        {15, structure, kharg, 50},
+        {16, infantry, kharg, 0},
+        {17, vehicle, 0, 0},
+        {18, structure, 0, 0},
+    };
+    std::int32_t expectedPoints = 0;
+    for (const Death& death: deaths) {
+        if (death.kindOf) {
+            engine.kindsOf.insert({death.objectID, *death.kindOf});
+        }
+        if (death.area != 0) {
+            engine.objectAreas[death.objectID] = death.area;
+        }
+        CHECK(game.objectDidDie(EventResponses{death.objectID, 0}).triggerFailures.empty());
+        expectedPoints += death.added;
+        INFO("object " << death.objectID);
+        CHECK(game.variable("TensionPoints") == expectedPoints);
+    }
+    CHECK(expectedPoints == 120);
+
+    // Then every 5 s for 100 minutes: the decay, the price formula and the crisis message, frame by
+    // frame as the model has them. At 40 s twenty structures die on Kharg (the value stops at 1000);
+    // the tension falls below level 8 by itself, and at 500 s four structures in the strait bring
+    // it back over: the message comes once each time the level reaches 8.
+    HormuzModel model;
+    model.tensionPoints = expectedPoints;
+    std::int32_t nextObjectID = 100;
+    for (std::uint32_t frame = 150; frame <= 180000; frame += 150) {
+        if (frame == 1200 || frame == 15000) {
+            const int count = frame == 1200 ? 20 : 4;
+            for (int index = 0; index < count; ++index) {
+                const std::int32_t objectID = nextObjectID++;
+                engine.kindsOf.insert({objectID, structure});
+                engine.objectAreas[objectID] = frame == 1200 ? kharg : strait;
+                CHECK(game.objectDidDie(EventResponses{objectID, 0}).triggerFailures.empty());
+                model.structureDied();
+            }
+            CHECK(game.variable("TensionPoints") == model.tensionPoints);
+        }
+        INFO("frame " << frame);
+        REQUIRE(game.pass(frame).triggerFailures.empty());
+        model.pass(frame);
+        REQUIRE(game.variable("TensionPoints") == model.tensionPoints);
+        REQUIRE(game.variable("TensionLevel") == model.tensionLevel);
+        REQUIRE(engine.depositAmounts.at(7) == model.depositAmount);
+        REQUIRE(static_cast<int>(engine.messages.size()) == model.crisisMessages);
+    }
+    CHECK(model.crisisMessages == 2);
+    CHECK(engine.messages == std::vector<std::string>{"MAP:HormuzCrisis", "MAP:HormuzCrisis"});
+    CHECK(model.tensionPoints == 0);  // never below 0
+    CHECK(engine.depositAmounts.at(7) == 100);
+    CHECK(engine.depositAmounts.at(9) == 20);  // only TechOilDerrick has the price
+    CHECK(engine.incomeDisplays.size() == 1);
+}
+
+TEST_CASE("EndTriggers VM: min, max, clamp; players linked or called; the income display shown and hidden",
+          "[end_triggers][vm]") {
+    RunningSet game(oneTrigger("variable integer A = -2\nvariable integer B = 7\nvariable integer Smaller = 0\n"
+                               "variable integer Larger = 0\nvariable integer High = 0\nvariable integer Low = 0\n"
+                               "variable integer Linked = 0\nvariable integer Called = 0\n",
+                               "    set Smaller = min(A, B)\n    set Larger = max(A, B)\n"
+                               "    set High = clamp(B, 0, 3)\n    set Low = clamp(A, 0, 3)\n"
+                               "    if start_player(2) == player(2) {\n      set Linked = 1\n    }\n"
+                               "    if player(A + 4) == start_player(2) {\n      set Called = 1\n    }\n"
+                               "    oil.show_income(object_type(\"GLABlackMarket\"), \"Market\")\n"
+                               "    oil.show_income(object_type(\"\"), label(\"MAP:Oil\"))\n"
+                               "    oil.hide_income(object_type(\"GLABlackMarket\"))\n"));
+    CHECK_FALSE(game.run(0));
+    CHECK(game.variable("Smaller") == -2);
+    CHECK(game.variable("Larger") == 7);
+    CHECK(game.variable("High") == 3);
+    CHECK(game.variable("Low") == 0);
+    CHECK(game.variable("Linked") == 1);  // both linked at the load: 102 and 102
+    CHECK(game.variable("Called") == 1);  // player(A + 4) called at run time: 102
+    const auto& calls = game.mockEngine.calls;
+    CHECK(std::count(calls.begin(), calls.end(), "link start_player") == 1);
+    CHECK(std::count(calls.begin(), calls.end(), "link player") == 1);
+    CHECK(std::count(calls.begin(), calls.end(), "player") == 1);
+    CHECK(std::count(calls.begin(), calls.end(), "start_player") == 0);
+    CHECK(std::count(calls.begin(), calls.end(), "min") == 0);  // the library computes them
+    CHECK(game.mockEngine.incomeDisplays == std::map<std::int32_t, std::string>{{0, "MAP:Oil"}});
+
+    // A slot outside 1..8 at run time is a runtime error, like any argument outside its range.
+    RunningSet outside(oneTrigger("variable integer A = 9\nvariable integer Seen = 0\n",
+                                  "    if player(A) == player(1) {\n      set Seen = 1\n    }\n"));
+    const std::optional<RuntimeError> runtimeError = outside.run(0);
+    REQUIRE(runtimeError);
+    CHECK(runtimeError->runtimeErrorKind == RuntimeErrorKind::outOfRange);
+    CHECK(runtimeError->firstOperand == 9);
+    CHECK(outside.variable("Seen") == 0);
 }
 
 TEST_CASE("EndTriggers VM: the error report and its machine-readable line", "[end_triggers][vm]") {

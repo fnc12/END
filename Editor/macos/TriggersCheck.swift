@@ -450,6 +450,43 @@ enum TriggersCheck {
             _ = await wait("INFANTRY", timeout: 5) { line("Deaths", "conditions/0")?.text.contains("INFANTRY") == true }
             check("the condition is now KindOf INFANTRY",
                   line("Deaths", "conditions/0")?.text == "object.is_kind_of(event.object(), kind_of(\"INFANTRY\"))")
+
+            // 12. The Hormuz set's engine terms (END-TRIGGERS-DESIGN.md 13): their "?" in the function lists,
+            // and an action line with its help.
+            await press("trigger.add.conditions/1", "the + of Conditions is pressed again")
+            if await sheetUp("newLine.function.area.contains") {
+                for function in ["area.contains", "object.is_structure"] {
+                    check("the condition list has the \"?\" of \(function)", UICheck.exists("newLine.help.\(function)"))
+                }
+                UICheck.post(key: "\u{1b}", code: 53, modifiers: [], window: NSApp.keyWindow ?? window)
+                await settle()
+            }
+            _ = await wait("the list closed", timeout: 5) { !UICheck.exists("newLine.function.area.contains") }
+            await press("trigger.add.actions/0", "the + of Actions is pressed")
+            if await sheetUp("newLine.function.message.all") {
+                for function in ["oil.set_income", "oil.show_income", "oil.hide_income", "message.all"] {
+                    check("the action list has the \"?\" of \(function)", UICheck.exists("newLine.help.\(function)"))
+                }
+                check("trigger.enable, no engine term, has none", !UICheck.exists("newLine.help.trigger.enable"))
+                await press("newLine.help.oil.show_income", "the \"?\" of oil.show_income is clicked")
+                _ = await wait("its popover", timeout: 5) { UICheck.exists("newLine.help.oil.show_income.text") }
+                check("it names EA's script action", shown("newLine.help.oil.show_income.text").contains("OIL_DERRICK_INCOME_DISPLAY"))
+                await shotWithPopover("triggers-12-help-income-display")
+                UICheck.post(key: "\u{1b}", code: 53, modifiers: [], window: NSApp.keyWindow ?? window)
+                await settle()
+                await press("newLine.function.message.all", "Message to all players is picked")
+                check("the line is typed", await UICheck.fill("The line as text", id: "newLine.text",
+                                                              with: "message.all(\"Crisis in the strait\")", returnKey: false))
+                await press("newLine.add", "Add is pressed")
+            }
+            _ = await wait("the action", timeout: 5) { line("Deaths", "actions/0") != nil }
+            let message = line("Deaths", "actions/0")
+            check("the action is message.all, its help says where EA's DISPLAY_TEXT shows text",
+                  message?.text == "message.all(\"Crisis in the strait\")"
+                  && message?.help.hasPrefix("message.all: A message line on every player's screen") == true
+                  && message?.help.contains("DISPLAY_TEXT") == true)
+            _ = await wait("its \"?\"", timeout: 5) { UICheck.exists("trigger.help.actions/0") }
+            check("the action line has a \"?\"", UICheck.exists("trigger.help.actions/0"))
             check("no errors", editor.mapTriggers.errorTotal == 0)
 
             log("failed: \(failures)")

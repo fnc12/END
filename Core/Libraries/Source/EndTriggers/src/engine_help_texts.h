@@ -75,4 +75,66 @@ namespace etg {
         "civilians or observers), the object is not KindOf IGNORED_IN_GUI, scoring is on, the object is "
         "not UNDER_CONSTRUCTION, and it is a STRUCTURE with KindOf SCORE or SCORE_DESTROY, or INFANTRY or "
         "VEHICLE with SCORE or SCORE_DESTROY. False for a death without a killer (a script's kill).";
+
+    inline constexpr std::string_view areaHelp =
+        "An area: a polygon trigger of the map, a named polygon drawn on the map in the map editor (EA's "
+        "scripts call it a trigger area). The map keeps its corner points as whole numbers (its "
+        "PolygonTriggers chunk). The water of a map is drawn with polygon triggers too (\"Water Area 1\", "
+        "rivers), and the skirmish maps have InnerPerimeter<N> and OuterPerimeter<N> around start "
+        "position N, which the skirmish AI uses. area(\"Name\") finds the map's polygon trigger of that "
+        "name once, when the map loads; a name the map does not have is an error in the editor and at "
+        "the load.";
+
+    inline constexpr std::string_view areaContainsHelp =
+        "Whether the object's position is inside the area, the test EA's script conditions use "
+        "(PolygonTrigger::pointInTrigger): the position cut to whole numbers, then only x and y count "
+        "(height does not), so the answer is the same on every computer. An object on the border line "
+        "may count as inside or outside, by the polygon's own rule. At object.did_die the object still "
+        "stands where it died.";
+
+    inline constexpr std::string_view objectTypeHelp =
+        "An object type: an Object block of the game's INI (or of the map's own INI) by its name - "
+        "TechOilDerrick, AmericaInfantryRanger - what the engine calls a thing template. object_type(\"\") "
+        "means every type that has an AutoDepositUpdate, where a parameter allows it (the oil actions). "
+        "A name the game data and the map do not have is an error.";
+
+    inline constexpr std::string_view depositAmountHelp =
+        "DepositAmount: what an object with an AutoDepositUpdate module (an oil derrick, a black market) "
+        "pays its owner at each payout, before the upgrade boosts (UpgradedBoost) - the DepositAmount "
+        "field of that module in the INI. It pays every DepositTiming milliseconds (another field of the "
+        "module) and only to a player, not while neutral. The game copies the INI value once per object "
+        "type at the map load; a trigger or the script action OIL_DERRICK_SET_INCOME changes it for "
+        "every object of the type, for every player, from the next payout on. 0..100000.";
+
+    inline constexpr std::string_view incomeDisplayHelp =
+        "The income display: a line \"<text> $<income>\" on every player's screen, under the counters and "
+        "timers of EA's scripts, as the script action OIL_DERRICK_INCOME_DISPLAY shows it "
+        "(InGameUI::addIncomeDisplay). The income is what the objects of the type on the map pay per "
+        "payout before upgrade boosts (their DepositAmount), the highest when they differ, and it "
+        "follows every change. One display per object type: showing it again replaces it, "
+        "oil.hide_income (OIL_DERRICK_INCOME_HIDE) removes it. Display only: it changes nothing in the "
+        "game itself; a save game keeps it.";
+
+    inline constexpr std::string_view messageHelp =
+        "A message line on every player's screen, at the top, where EA's script action DISPLAY_TEXT puts "
+        "its text (InGameUI::message); the lines fade after a few seconds. Display only: it changes "
+        "nothing in the game itself. With label(\"MAP:...\") each player reads it in the language of "
+        "the strings.";
+
+    inline constexpr std::string_view labelHelp =
+        "A string by its label: from the map's string file (map.str, labels like MAP:HormuzCrisis) or "
+        "from the game's strings (generals.csf, labels like GUI:LastReplay), as EA's scripts look up "
+        "theirs (TheGameText). Each player sees the text of the strings installed with the game, so a "
+        "translated game shows it translated. A label that neither the map nor the game has is an "
+        "error.";
+
+    inline constexpr std::string_view startPlayerHelp =
+        "The player who starts at start position N: the map's waypoint Player_N_Start, where the game "
+        "puts the slot that picked (or was given) that position when the game starts. No player when "
+        "no slot starts there. Found once at the load when N is a constant.";
+
+    inline constexpr std::string_view playerHelp =
+        "The player of game slot N, counted from 1 in the order of the game setup screen; the engine "
+        "names it player<N-1> (player0 is the first slot). No player when the slot is empty or closed. "
+        "Found once at the load when N is a constant.";
 }

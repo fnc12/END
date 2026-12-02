@@ -135,7 +135,8 @@ namespace {
 }
 
 TEST_CASE("end triggers: the Hormuz tension set checks clean", "[end_triggers]") {
-    const Spanned<TriggerMap> spannedTriggerMap = parsed(hormuzTension);
+    const std::string hormuzText = hormuzTension();
+    const Spanned<TriggerMap> spannedTriggerMap = parsed(hormuzText);
     const TriggerMap& triggerMap = spannedTriggerMap.node;
     const CheckOptions checkOptions{Game::zeroHour, &hormuzNames};
     const std::vector<Error> errors = checker.check(triggerMap, checkOptions);
@@ -163,10 +164,10 @@ TEST_CASE("end triggers: the Hormuz tension set checks clean", "[end_triggers]")
         CHECK(error.message == "no area 'Strait'");
     }
     CHECK(missing.at(0).triggerIndex == std::size_t(1));
-    CHECK(missing.at(0).sourceSpan.line == 26);
+    CHECK(missing.at(0).sourceSpan.line == 28);
     CHECK(missing.at(0).sourceSpan.column == 24);
     CHECK(missing.at(1).triggerIndex == std::size_t(2));
-    CHECK(missing.at(1).sourceSpan.line == 41);
+    CHECK(missing.at(1).sourceSpan.line == 43);
     CHECK(missing.at(1).sourceSpan.column == 24);
 
     // A tree built in code has no positions: the same error, at position 0.
@@ -691,7 +692,19 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  "event.kill_scored",
                                                  "kind_of",
                                                  "object_status",
-                                                 "death_type"};
+                                                 "death_type",
+                                                 // The Hormuz set (END-TRIGGERS-DESIGN.md 13).
+                                                 "area",
+                                                 "area.contains",
+                                                 "object.is_structure",
+                                                 "start_player",
+                                                 "player",
+                                                 "object_type",
+                                                 "label",
+                                                 "oil.set_income",
+                                                 "oil.show_income",
+                                                 "oil.hide_income",
+                                                 "message.all"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -713,4 +726,17 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(valueTypeHelp(ValueType::deathType) == help("death_type"));
     CHECK(valueTypeHelp(ValueType::object).empty());
     CHECK(valueTypeHelp(ValueType::integer).empty());
+    // The Hormuz set: where each term comes from in the engine and in EA's scripts.
+    CHECK(help("area").find("polygon trigger") != std::string_view::npos);
+    CHECK(help("area.contains").find("PolygonTrigger::pointInTrigger") != std::string_view::npos);
+    CHECK(help("object.is_structure") == help("object.is_kind_of"));
+    CHECK(help("oil.set_income").find("DepositTiming") != std::string_view::npos);
+    CHECK(help("oil.show_income") == help("oil.hide_income"));
+    CHECK(help("oil.show_income").find("OIL_DERRICK_INCOME_DISPLAY") != std::string_view::npos);
+    CHECK(help("message.all").find("DISPLAY_TEXT") != std::string_view::npos);
+    CHECK(help("label").find("map.str") != std::string_view::npos);
+    CHECK(help("start_player").find("Player_N_Start") != std::string_view::npos);
+    CHECK(help("player").find("player0") != std::string_view::npos);
+    CHECK(valueTypeHelp(ValueType::area) == help("area"));
+    CHECK(valueTypeHelp(ValueType::objectType) == help("object_type"));
 }
