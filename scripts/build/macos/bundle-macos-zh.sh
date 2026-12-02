@@ -502,6 +502,17 @@ exec "${SCRIPT_DIR}/GeneralsXZH.app/Contents/MacOS/run.sh" "$@"
 RUNNER
 chmod +x "${STAGE_DIR}/run.sh"
 
+# GeneralsX @build fnc12 02/12/2026 GX_BUNDLE_APP_OUTPUT=<path>.app writes the bundle there instead of the zip
+# (scripts/tooling/update-end-apps-macos.sh stages END.app this way).
+if [[ -n "${GX_BUNDLE_APP_OUTPUT:-}" ]]; then
+    rm -rf "${GX_BUNDLE_APP_OUTPUT}"
+    mkdir -p "$(dirname "${GX_BUNDLE_APP_OUTPUT}")"
+    ditto "${APP_DIR}" "${GX_BUNDLE_APP_OUTPUT}"
+    echo ""
+    echo "Bundle complete: ${GX_BUNDLE_APP_OUTPUT}"
+    exit 0
+fi
+
 # Create zip containing only the .app bundle directly at the root
 # GeneralsX @bugfix Meeseeks 14/09/2026 Package .app directly at zip root to prevent nested folders on extract.
 echo ""

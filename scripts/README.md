@@ -44,6 +44,37 @@ Reserved for modern Windows toolchain (VS2022 + SDL3 + DXVK + MiniAudio)
 
 ### `tooling/` - Code Analysis & Utilities
 
+#### `tooling/update-end-apps-macos.sh` - END apps from master on the development Mac
+Keeps `/Applications/END.app` (the game, Zero Hour, bundle id `studio.fnc.end`) and
+`/Applications/END Editor.app` (`studio.fnc.end-editor`) at the latest `fork/master`, so the owner
+always plays and tests what was merged, starting both from Launchpad or Spotlight ("END"). Their
+version (Finder > Get Info, About) is `<commit date>-<short commit>`, the full commit is the
+`ENDCommit` key of `Info.plist`. The editor's Play button starts `/Applications/END.app` by default.
+
+- The LaunchAgent `studio.fnc.end-apps-update` (`~/Library/LaunchAgents/studio.fnc.end-apps-update.plist`)
+  runs it every 10 minutes and at login. Install or reinstall it with
+  `scripts/tooling/update-end-apps-macos.sh --install-agent`; it then runs the copy of the script in
+  its build clone, which follows master.
+- A run fetches master into its own clone, `~/GeneralsX/var/end-apps-build.noindex/src` (build dirs,
+  staged bundles and build logs next to it; `.noindex` keeps them out of Spotlight), and returns at
+  once when that commit was already handled. Otherwise it rebuilds what changed since the installed
+  bundle's commit (the game for engine and build changes, the editor for `Editor/`, `cmake/` and
+  `EndMap`/`EndTriggers`), incrementally, with `nice -n 15 taskpolicy -c utility -d throttle` and 4
+  jobs (`END_APPS_JOBS`), then swaps the new bundle in with rename. While an app runs, its new
+  bundle stays staged and the first run after it quits swaps it in. A failed build keeps the
+  installed app and is retried only on a newer master. One run at a time (a lock in `state/`).
+- Settings: `~/GeneralsX/var/end-apps-update.env` (sourced; `VCPKG_ROOT`, `VULKAN_SDK` for
+  `build/macos/build-macos-zh.sh`).
+- Log: `~/GeneralsX/var/end-apps-update.log` (rotated at 2 MB), one build log per app and commit in
+  `~/GeneralsX/var/end-apps-build.noindex/logs/`. `--status` prints the installed and staged commits.
+- Stop: `launchctl bootout gui/$(id -u)/studio.fnc.end-apps-update` (or `--uninstall-agent`, which also
+  removes the plist; the apps stay). Update now: `launchctl kickstart gui/$(id -u)/studio.fnc.end-apps-update`;
+  rebuild and reinstall even an already handled master: `update-end-apps-macos.sh --force`.
+- Tests of its paths (with `END_APPS_INSTALL_DIR`, `END_APPS_STATE`, `END_APPS_STAGED`, `END_APPS_LOG`
+  pointing at a scratch folder): `END_APPS_BASE_COMMIT=<older commit>` pretends the installed bundles
+  are that old, `END_APPS_FAKE_RUNNING="game editor"` treats the apps as running,
+  `END_APPS_FAKE_BUILD_FAILURE="game editor"` makes their builds fail.
+
 #### `tooling/clang-tidy/` - Custom clang-tidy Plugin
 - `plugin/` - Custom clang-tidy checks source (C++ checks for AsciiString, Singleton patterns)
 - `run.py` - Unified clang-tidy runner with batch processing and quiet output

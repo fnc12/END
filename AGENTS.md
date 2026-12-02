@@ -62,6 +62,13 @@ cmake --preset macos-vulkan
 cmake --build build/macos-vulkan --target z_generals     # g_generals for the base game
 ```
 
+On the development Mac, `/Applications/END.app` (the game) and `/Applications/END Editor.app` follow
+`fork/master` by themselves: the LaunchAgent `studio.fnc.end-apps-update` runs
+`scripts/tooling/update-end-apps-macos.sh` every 10 minutes (own clone and build dirs in
+`~/GeneralsX/var/end-apps-build.noindex/`, low priority, incremental, no swap while the app runs).
+Log `~/GeneralsX/var/end-apps-update.log`; stop with `launchctl bootout gui/$(id -u)/studio.fnc.end-apps-update`,
+update now with `launchctl kickstart gui/$(id -u)/studio.fnc.end-apps-update`. Details in `scripts/README.md`.
+
 Linux (the build needs the Docker image; the scripts make it):
 
 ```bash

@@ -133,7 +133,8 @@ fi
 
 # ── Build ────────────────────────────────────────────────────────────────────
 
-JOBS=$(( ($(sysctl -n hw.logicalcpu) + 1) / 2 ))
+# GeneralsX @build fnc12 02/12/2026 GX_BUILD_JOBS caps the parallel jobs (the END apps updater builds in the background).
+JOBS="${GX_BUILD_JOBS:-$(( ($(sysctl -n hw.logicalcpu) + 1) / 2 ))}"
 echo "Building GeneralsXZH (${JOBS} parallel jobs)..."
 
 cmake --build "${BUILD_DIR}" --target z_generals -j"${JOBS}" 2>&1 | tee -a "${LOG_FILE}"
