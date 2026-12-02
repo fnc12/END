@@ -584,8 +584,10 @@ Only decisions the code cannot make:
 
 ## Decisions (owner, 02/12/2026)
 
-Answers to the open questions above; where the owner asked "what is right", the choice is the one
-that mirrors the engine and EA's own tool (WorldBuilder), and he accepted that rule.
+Answers to the open questions above. Items 1, 6, 9 and 10 and the Passability brush in 4 are the
+owner's answers. Where he asked "what is right" (2, 3, the recompute in 4) or did not answer
+(5, 7, 8, 11), the entry is a **proposal** that mirrors the engine and EA's own tool
+(WorldBuilder), waiting for his confirmation.
 
 1. **Format**: new maps are saved only as `.endmap`.
 2. **Defaults of a new map**: lighting and WorldInfo are written explicitly from the game's own
