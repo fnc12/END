@@ -1840,7 +1840,10 @@ show them. A separate editor item, not part of the trigger phases:
 
 - **(owner)** Every engine term shown in the Triggers tab has a small "?": hover shows the help as a
   tooltip, a click opens it in a popover (macOS) or a pop-up (Windows). The terms: the three object
-  events, KindOf, ObjectStatus, DeathType and the kill scored (9.10).
+  events, KindOf, ObjectStatus, DeathType and the kill scored (9.10); since phase 5 (13.1) also the
+  area (polygon trigger) and its test, the object type, the start position and the slot's player, the
+  string label, DepositAmount, the income display and the message line, and the argument types area
+  and object type.
 - **One source**: the texts are in the trigger library (`src/engine_help_texts.h`), carried by the
   function table (`FunctionEntry::help`) and `valueTypeHelp(ValueType)`. The core publishes them:
   `trigger_functions.help` (the function lists: "?" next to a function), `map_trigger_lines.help` (the "?"
@@ -1864,6 +1867,9 @@ quiet; oil income of every derrick follows it ("fighting makes oil expensive").
 
 1. Integer `TensionPoints` 0..1000, `TensionLevel = TensionPoints / 100` (0..10).
 2. An object dies inside the area "Strait": +10; a structure dies inside "Strait" or "Kharg": +50.
+   In the engine's terms (13.1): the +10 is for a unit, KindOf `INFANTRY` or `VEHICLE` (aircraft
+   are `VEHICLE` too), the +50 for KindOf `STRUCTURE`; debris and hulls are objects with neither
+   flag and add nothing.
 3. Every 10 s: −5 (not below 0).
 4. Every 5 s: every oil derrick pays `100 + 20 * TensionLevel` per payout:
    `set DepositAmount[object_type("TechOilDerrick")] = ...` (8.2); `AutoDepositUpdate` uses it at
@@ -1893,33 +1899,77 @@ map INI data plus one more `set` line.
 
 **Minimal set derived from it.**
 
-| Kind | ID | Meaning | Engine hook |
+| Kind | ID | Meaning | Engine hook (all in the engine since phase 4; `:<line>` is `GeneralsMD/Code/GameEngine/Source/GameLogic/System/EndTriggerFunctions.cpp`) |
 |---|---|---|---|
-| Event | `map.init()` | once, frame 0 | first pass |
-| Event | `time.every(seconds)` | periodic | frame counter in the process |
+| Event | `map.init()` | once, frame 0 | first pass (the library: `VirtualMachine::runPass`) |
+| Event | `time.every(seconds)` | periodic | frame counter in the process (the library); the pass runs in `ScriptEngine::update` (`ScriptEngine.cpp:5641`) |
 | Event | `object.did_die()` (was `unit.dies()`) | any object did die, debris too; provides `event.object`, `event.killer` (the live objects), `event.death_type`, `event.kill_scored` | `Object::onDie` (`GeneralsMD/Code/GameEngine/Source/GameLogic/Object/Object.cpp`) raises it first, before its die modules: the triggers run then, while the object is still in the area (9.1, 9.10) |
 | Condition | (expressions) | comparisons, `and`, `or`, `not` | VM |
 | Predefined variable | `DepositAmount[objectType]` | the live deposit amount, one per type for everyone (8.2–8.4) | the live deposit table read by `AutoDepositUpdate::getIncome` |
-| Call | `area("Name")` → area | a polygon trigger by name, linked at load | `PolygonTrigger::pointInTrigger` (`PolygonTrigger.h:141`, integer coordinates) |
-| Call | `area.contains(area, object)` → boolean | the object's position is inside | same |
-| Call | `object.is_structure(object)` → boolean | KindOf STRUCTURE | `Object::isKindOf` |
-| Call | `object.is_kind_of(event.object(), kind_of("..."))` → boolean | any KindOf, the engine's names (9.10); a debris filter for item 2 | `Object::isKindOf` |
+| Call | `area("Name")` → area | a polygon trigger by name, linked at load | `EndTriggerFunctions::linkArea` (`EndTriggerFunctions.cpp:257`, the map's polygon trigger list walked by name) |
+| Call | `area.contains(area, object)` → boolean | the object's position is inside | `EndTriggerFunctions::areaContains` (`:328`): `PolygonTrigger::pointInTrigger` (`PolygonTrigger.h:141`) on the position cut to integers, as EA's trigger area conditions (`ScriptConditions.cpp:426`) |
+| Call | `object.is_structure(object)` → boolean | KindOf STRUCTURE | `EndTriggerFunctions::objectIsStructure` (`:347`), `Object::isKindOf` |
+| Call | `object.is_kind_of(event.object(), kind_of("..."))` → boolean | any KindOf, the engine's names (9.10); a debris filter for item 2 | `EndTriggerFunctions::objectIsKindOf` (`:310`), `Object::isKindOf` |
 | Call | `event.object()`, `event.killer()` | event responses | the event being handled |
-| Call | `start_player(N)`, `player(N)` → player | 1-based; constant when N is | link table (7.4) |
-| Call | `object_type("Name")` → object type | an object template; `""` = every type with an AutoDepositUpdate (only where the parameter allows it) | link table |
+| Call | `start_player(N)`, `player(N)` → player | 1-based; constant when N is | `linkStartPlayer` / `linkPlayer` (`:278`, `:285`), at run time `startPlayer` / `player` (`:355`, `:371`): the slot's start position, the player named `player<slot>` |
+| Call | `object_type("Name")` → object type | an object template; `""` = every type with an AutoDepositUpdate (only where the parameter allows it) | `linkObjectType` (`:266`, the thing factory's templates walked by name) |
 | Call | `min(a, b)`, `max(a, b)`, `clamp(x, lo, hi)` | integers | VM |
-| Call | `label("MAP:...")` → text | a map string | link table |
+| Call | `label("MAP:...")` → text | a map string | a text constant marked as a label (the library); looked up with `TheGameText->fetch` when shown (`EndTriggerFunctions::text`, `:449`); a label the map and the game lack is a compile error (`EndTriggerMapNames::hasLabel`) |
 | Action | `set Var = expr` | user and predefined variables | VM |
 | Action | `if / else` | blocks of actions | VM jumps |
-| Action | `oil.set_income(objectType, amount)` | writes `DepositAmount` of the type (or every type), as `OIL_DERRICK_SET_INCOME` | the live deposit table |
-| Action | `oil.show_income(objectType, text)`, `oil.hide_income(objectType)` | as `OIL_DERRICK_INCOME_DISPLAY` / `_HIDE` | `ScriptActions.cpp:4162`, `:4174` |
-| Action | `message.all(text)` | a message line for every player | `TheInGameUI` (display only) |
-| Action | `trigger.enable(trigger, on)` | turn a trigger on/off | process |
+| Action | `oil.set_income(objectType, amount)` | writes `DepositAmount` of the type (or every type), as `OIL_DERRICK_SET_INCOME` | `setOilIncome` (`:406`), the live deposit table |
+| Action | `oil.show_income(objectType, text)`, `oil.hide_income(objectType)` | as `OIL_DERRICK_INCOME_DISPLAY` / `_HIDE` | `showOilIncome` / `hideOilIncome` (`:421`, `:428`): `InGameUI::addIncomeDisplay` / `removeIncomeDisplay` (`InGameUI.cpp:803`, `:821`), what `ScriptActions::doDisplayOilDerrickIncome` / `doHideOilDerrickIncome` call; display only |
+| Action | `message.all(text)` | a message line for every player | `messageToAll` (`:435`): `InGameUI::messageNoFormat`, the message lines of EA's `DISPLAY_TEXT` (`ScriptActions::doDisplayText` → `InGameUI::message`, which also runs the text through printf formatting; ours shows it as it is); display only |
+| Action | `trigger.enable(trigger, on)` | turn a trigger on/off | process (the library) |
 | Types | integer, boolean, player, object, object type, area, text, trigger | variables only need **integer** for this map | |
 
 The percent actions of the first draft (`oil.set_income_percent`,
 `oil.player_set_income_percent`) are not needed: a percent is arithmetic on `DepositAmount`,
 and there is no per-player income.
+
+### 13.1 What phase 5 settled (02/12/2026)
+
+- **Nothing of the minimal set was missing in the engine.** Phase 4 had built every entry: the
+  library computes `map.init`, `time.every`, `min` / `max` / `clamp`, `label`, `trigger`,
+  `trigger.enable` and the event responses; `EndTriggerFunctions` implements the rest (the table
+  above names each hook), and its constructor names any entry without an implementation (the
+  headless test prints `missing_functions=-`). Phase 5 added the "?" help of the set's engine terms
+  (12.6): `area`, `area.contains`, `object.is_structure`, `object_type`, `start_player`, `player`,
+  `label`, `oil.set_income` (DepositAmount, DepositTiming), `oil.show_income` / `oil.hide_income`
+  (OIL_DERRICK_INCOME_DISPLAY), `message.all` (DISPLAY_TEXT), and the argument types area and object
+  type. The trigger system's own words (`map.init`, `time.every`, `min`, `max`, `clamp`, `trigger`,
+  `trigger.enable`) have none.
+- **Item 2 in the engine's words.** The owner's draft said "a unit dies"; the engine has no unit
+  class, and every object fires `object.did_die`, debris included (9.10). The engine's own split of
+  what dies is KindOf: the score counts a `STRUCTURE`, or `INFANTRY` / `VEHICLE`
+  (`Object::scoreTheKill`, 9.10's kill scored), so a unit is KindOf `INFANTRY` or `VEHICLE` (aircraft
+  have `VEHICLE` too) and a structure KindOf `STRUCTURE`. Debris (`GenericDebris`: KindOf
+  `UNATTACKABLE` only) and hulls (`...DeadHull`, the `HULK` objects) have neither, so they add
+  nothing. This is a mapping of the owner's words, not a new rule.
+- **The set as data**: `scripts/qa/maps/hormuz/hormuz.etg` (the core's tests read the same file), with
+  `map.str` for its two labels (`MAP:HormuzOilIncome` "Oil", `MAP:HormuzCrisis` "Crisis in the
+  strait"). The crisis message is shown once each time the level reaches 8 ("Crisis" turns itself
+  off and "Oil price" turns it on again below 8).
+- **The test map** is built at run time from the stock Tournament B (sea, a main island with the four
+  start positions, two small islands with two derricks each): `make_test_maps.py` adds the areas
+  `Strait` (the channel to the north-west island and the main island's shore) and `Kharg` (that
+  island) as polygon triggers and EA scripts that kill units and structures there
+  (`add_map_scripts.py` writes polygon triggers now), then `end-editor-cli --end-map` makes the
+  `.endmap`. The areas agent's editor commands were not there yet, so the EA map's PolygonTriggers chunk
+  is written directly. Over 390, 690, 1650 and 3330 frames the headless game gives exactly the values
+  the rules give (TensionPoints 20, 65, 850, 820; DepositAmount 100, 100, 260, 260; player0 earned 100,
+  100, 720, 2020), the crisis message once at frame 1050, and a probe set on the same map shows that 47
+  debris and hull deaths in the strait and a ranger's death on Kharg added nothing
+  (`run-end-trigger-tests-macos.sh`).
+- **The replay**: a `-headless -testMap` game now passes the message stream on to the command list each
+  frame, as `GameEngine::update` does, and ends its replay with the frame count when it stops, so a test
+  replay can be recorded headless (before, the logic CRC messages never reached the recorder and the
+  replay held only its header). `Tests/replays/macos/macos_1p_hormuz_end_triggers.rep` (3330 frames, 32
+  CRCs) plays on the generated map; the replay CI builds `end-editor-cli` and the map on each platform
+  first (`Tests/replays/generated-maps.json`). The replay fails when a rule changes: with +20 instead of
+  +10 it mismatched at frame 400.
+- **Left for the owner**: the playtest itself (a real Hormuz map with the strait and Kharg drawn on it, the
+  numbers), and the candidate maps for it (the diary of 02/12/2026).
 
 ## 14. Decisions (30/11 and 01/12/2026) and open questions
 
@@ -1958,5 +2008,5 @@ None at the moment. The Hormuz numbers and the Kharg asymmetry are left to playt
 | 2. END map format | **2a, done 01/12/2026 (7.11):** EndMap library: schema (sqlite_orm), canonical content digest (7.3), canonical write (fresh database, `VACUUM`, `sqlite3_serialize`), hardened read-only open from memory with schema check, the EA map converter (7.6); editor: Save as END map, open `.endmap`, the EA round trip unchanged. **2b, done 01/12/2026 (7.12):** engine: every map through `TheEndMap` (an EA map converted at game start), INI layer and strings from the file (INI and GameText loads from memory), chunks through `CachedFileInputStream`, map list with END and legacy identities (7.5), transfer of one `.endmap` file (7.7; untested here), the replay map fallback on both identities, save game self-contained (7.8; untested here). 7.13: map.str as real UTF-8 (BOM rule); 7.14: the converter cache. Left: sending an EA map as the host's converted `.endmap`; Play writes `__EditorTest.endmap` (7.10) | library tests: write → read → same content, the digest equal for the same content written twice and by different SQLite builds, malformed and hostile files refused (bad header, wrong version, extra tables, oversized rows); converter digests of fixture maps equal on Linux, macOS and Windows; `--roundtrip-maps` still 150/150 byte for byte; every game map started headless through the converter gives the **same logic CRCs** as before the change over the first frames; **Cross-platform Replay Tests unchanged** (same CRC sequences, no re-base; the vanilla replay still logs "resolved via CRC fallback" through the legacy identity); a LAN game: a client without the map gets one file, a client with a stale `map.ini` is offered the transfer, the game stays in sync; save and load mid-game. |
 | 3. Editor UI (**done 01/12/2026**, 12.5) | store tables, commands, undo through `LayerFiles`, purple (12.1), save/load of triggers in the map file, the Triggers tab (both clients), Legacy scripts tab, agent endpoints, test-play errors from `play.log` | core tests (each command, refusals, one undo step per edit, saved→undone→saved byte for byte, purple on/off for predefined initials); `--ui-check-triggers` on macOS (gui-sandbox VM) and Windows (VM): create a trigger, nested argument, drag a line, text view apply, undo/redo, save, reopen; the agent server driven with curl; `Editor/README.md` Test coverage table updated. |
 | 4. Engine triggers (**done 02/12/2026**, 9.9; the bytecode cache not built, as measured) | compiler and VM in the library (trap and wrap arithmetic, runtime errors, budget); engine glue (`TheEndTriggers`: compile after the INI layer, link after `newMap`, pass in `ScriptEngine::update`, engine events run when `Object::onDie` raises them), the live deposit table and `DepositAmount` (`AutoDepositUpdate` without the sentinel, xfer version 4, `OIL_DERRICK_SET_INCOME` / `_PERCENT` on the table, the two `PLAYER_OIL_DERRICK_*` actions removed with `oil-income-tint` and the editor's script templates updated, 8.4), failed marks and error reporting, CRC marker, save-game block; bytecode cache last | VM unit tests (arithmetic table: every overflow and division case traps, wrapping operators wrap, short-circuit, budget; bytecode hash equal on the three CI platforms); **Cross-platform Replay Tests unchanged** (no END triggers in them: same CRC sequences, no re-base); `run-map-scripting-tests-macos.sh` with the new expected income; `-headless -testMap` on a test `.endmap` built at run time from a game map plus generated triggers (like `scripts/qa/maps/run-map-scripting-tests-macos.sh`), printing variable values and deposit amounts in `TEST_MAP` lines; a trigger that overflows: failed mark, the game goes on, the error line in `play.log`; a malformed trigger row: the game ends at load with the message; save and load mid-game. |
-| 5. Hormuz set | the engine implementations of the section 13 functions, the Hormuz map's triggers, then playtesting for the numbers | headless test map: kills in the area raise `TensionPoints`, players' money and the derrick income in `TEST_MAP` lines match the formula; a recorded replay on the generated test map added to `Tests/replays/` so the replay CI plays it on Windows, macOS and Linux; the owner plays it. |
+| 5. Hormuz set (**built 02/12/2026**, 13.1; the playtest is open) | the engine implementations of the section 13 functions, the Hormuz map's triggers, then playtesting for the numbers | headless test map: kills in the area raise `TensionPoints`, players' money and the derrick income in `TEST_MAP` lines match the formula; a recorded replay on the generated test map added to `Tests/replays/` so the replay CI plays it on Windows, macOS and Linux; the owner plays it. |
 | Later, separate | localization strings viewer (12.4, any time, independent of the phases); the EA counters/flags bridge (8.4); loops and waits (6.4); custom campaigns (`.endcampaign`, 7.9); **Classic Generals mode** (11.3: Generals data on the Zero Hour engine with a small compatibility layer, a "Classic Generals" option at game start) | per item |
