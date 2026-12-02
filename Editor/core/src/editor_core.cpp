@@ -287,9 +287,14 @@ namespace end_editor {
     }
 
     void EditorCore::update() {
-        this->serveAgent();
+        // The agent server first (new requests), then the work, then the answers that waited for it.
+        if (this->agentService) {
+            this->agentService->serve();
+        }
         this->runJobs();
-        this->answerAgent();
+        if (this->agentService) {
+            this->agentService->answer();
+        }
     }
 
     void EditorCore::runJobs() {

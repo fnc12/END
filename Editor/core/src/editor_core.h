@@ -1,10 +1,10 @@
 #pragma once
 
-#include "agent_server.h"
+#include "agent/agent_service.h"
+#include "agent/editor_control.h"
 #include "commands.h"
 #include "game_catalog.h"
 #include "game_files.h"
-#include "json_writer.h"
 #include "ini_objects.h"
 #include "map_document.h"
 #include "map_editor.h"
@@ -39,8 +39,8 @@
 namespace end_editor {
 
     // The editor logic behind the C ABI (editor_core_c.h). Not thread safe: the client calls it
-    // from one thread.
-    class EditorCore {
+    // from one thread. The agent server (agent/) drives it through agent::EditorControl.
+    class EditorCore : public agent::EditorControl {
       public:
         // Opens (creates) the store and sets status to "idle". Throws std::system_error on failure.
         explicit EditorCore(std::string dbPath);
@@ -70,14 +70,19 @@ namespace end_editor {
         bool hasPendingWork() const {
             return !this->jobs.empty();
         }
-        std::size_t pendingJobCount() const {
-            return this->jobs.size();
-        }
+
+        std::size_t pendingJobCount() const override;
 
         // The agent server's port (agent.start), 0 when it is off.
-        std::uint16_t agentPort() const {
-            return this->agentServer ? this->agentServer->port() : 0;
-        }
+        std::uint16_t agentPort() const;
+
+        // agent::EditorControl (editor_core_agent.cpp): send() for the agent, which may not stop or
+        // move its own server; whether the work an agent waits for is done; the trigger set's text.
+        std::string runCommand(std::string_view command) override;
+
+        bool settled(agent::Until until) const override;
+
+        std::string triggerSetText() const override;
 
       private:
         // Queued work, run by update(). The client's commands that become jobs are queued as they
@@ -138,28 +143,6 @@ namespace end_editor {
         bool hasMap() const;
         // update() without the agent server: runs the next job.
         void runJobs();
-
-        // The agent server (editor_core_agent.cpp). An update starts with serveAgent(): the loop is
-        // advanced once without waiting, new requests are read and answered, or, for a command
-        // or a wait whose work is not done yet, kept in agentWaits; it ends with answerAgent(),
-        // which answers those whose work is done (or whose time is up) after the update's job.
-        void serveAgent();
-        void answerAgent();
-        void handleAgent(const AgentServer::Request& request);
-        // Whether the work an agent waits for is done.
-        bool settled(agent::Until until) const;
-        // The state an answer carries: status, map, editor, model, play, pending jobs.
-        void writeAgentState(JsonWriter& json);
-        // A request's answer: a list or one row of the store.
-        void writeMapObjects(JsonWriter& json, const std::string& templateName);
-        bool writeMapObject(JsonWriter& json, std::int64_t id);
-        void writeSelection(JsonWriter& json);
-        void writePlayers(JsonWriter& json);
-        void writeLayer(JsonWriter& json);
-        void writeMaps(JsonWriter& json, const std::string& search);
-        void writeTemplates(JsonWriter& json, const std::string& search);
-        // map_editor's note serial and map's object revision: what a command changed.
-        std::pair<std::int64_t, std::int64_t> agentMarks();
 
         void setStatus(const std::string& state,
                        const std::string& message,
@@ -243,7 +226,6 @@ namespace end_editor {
         // Scripts.ini: internal name -> the name WorldBuilder lists a condition or an action under.
         std::map<std::string, std::string, std::less<>> scriptConditionNames, scriptActionNames;
         std::map<std::string, std::string> factionSides;  // playable faction -> its side
-        void writeScripts(JsonWriter& json, const std::string& search);
 
         // The open map's END triggers (editor_core_triggers.cpp, END-TRIGGERS-DESIGN.md 12). One
         // triggers.* edit: one undo step of the map's history (its text is in LayerFiles).
@@ -262,13 +244,9 @@ namespace end_editor {
         std::vector<TriggerPreset> triggerPresets() const;
         // The checker's errors over the set, with this map's names and game.
         std::vector<etg::Error> checkTriggers() const;
-        void writeTriggers(JsonWriter& json);
-        bool writeTrigger(JsonWriter& json, std::string_view name);
-        void writeTriggerFunctions(JsonWriter& json, std::string_view search);
         MapTriggers triggers;
         std::int64_t triggerApplySerial = 0;
         int triggerErrorCount = 0;
-        bool writeScriptDetail(JsonWriter& json, std::int64_t id);
 
         // The open map's own objects (map_layer.h): runs one mapobj.* edit.
         void runEditLayer(const commands::LayerEdit& edit);
@@ -373,17 +351,8 @@ namespace end_editor {
         // play.stop asked the game to quit at this time; it is ended for good 3 s later.
         std::optional<std::chrono::steady_clock::time_point> playStopAsked;
 
-        std::unique_ptr<AgentServer> agentServer;  // agent.start; none when it is off
-        // A command or a wait of the agent whose work is not done yet.
-        struct AgentWait {
-            AgentServer::ConnectionId connection = 0;
-            agent::Until until = agent::Until::work;
-            std::chrono::steady_clock::time_point deadline;
-            bool command = false;  // POST /command: the answer says how it went
-            std::int64_t noteSerial = 0;  // before the command
-            std::int64_t objectRevision = 0;
-        };
-        std::vector<AgentWait> agentWaits;
         bool servingAgent = false;  // a command of the agent is being sent (agent.* is refused)
+        // agent.start; none when it is off. Last: it reads the store, so it goes first.
+        std::unique_ptr<agent::AgentService> agentService;
     };
 }

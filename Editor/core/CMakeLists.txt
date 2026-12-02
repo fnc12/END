@@ -31,7 +31,7 @@ if(WIN32)
     end_sqlite_add_shared_library(end_sqlite3_shared end_sqlite3)
 endif()
 
-# libhv: the event loop of the local agent server (src/agent_server.cpp). No thread of its own: the
+# libhv: the event loop of the local agent server (src/agent/agent_server.cpp). No thread of its own: the
 # core advances the loop without waiting in each end_editor_update(). Only libhv's C core is built
 # (base, event, util; no C++ layer, HTTP library or examples; its ssl/ glue for the system's own TLS
 # is part of that core and links Security.framework on macOS, but nothing uses TLS). The options
@@ -86,10 +86,11 @@ add_library(end_editor_core STATIC
     src/editor_core_scripts.cpp
     src/editor_core_end_map.cpp
     src/editor_core_c.cpp
-    src/json_writer.cpp
-    src/agent_requests.cpp
-    src/agent_server.cpp
-    src/agent_loop.c
+    src/agent/request_parser.cpp
+    src/agent/agent_server.cpp
+    src/agent/agent_loop.c
+    src/agent/agent_router.cpp
+    src/agent/agent_service.cpp
     src/agent/json/json_text.cpp
     src/agent/json/state_json.cpp
     src/agent/json/map_object_json.cpp
@@ -100,6 +101,11 @@ add_library(end_editor_core STATIC
     src/agent/json/trigger_json.cpp
     src/agent/json/trigger_function_json.cpp
     src/agent/json/answer_json.cpp
+    src/agent/readers/store_state_reader.cpp
+    src/agent/readers/store_map_reader.cpp
+    src/agent/readers/store_catalog_reader.cpp
+    src/agent/readers/store_script_reader.cpp
+    src/agent/readers/store_trigger_reader.cpp
     src/script_templates.cpp
     src/map_scripts.cpp
     src/pinned_sqlite.cpp
@@ -131,7 +137,7 @@ target_link_libraries(end_editor_core PUBLIC end_map)
 set_target_properties(end_map PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 set_target_properties(end_triggers PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 # agent_loop.c reaches into libhv's loop struct (event/hevent.h, not an installed header).
-set_source_files_properties(src/agent_loop.c PROPERTIES INCLUDE_DIRECTORIES
+set_source_files_properties(src/agent/agent_loop.c PROPERTIES INCLUDE_DIRECTORIES
     "${libhv_SOURCE_DIR};${libhv_SOURCE_DIR}/base;${libhv_SOURCE_DIR}/event;${libhv_SOURCE_DIR}/ssl")
 target_include_directories(end_editor_core
     PUBLIC include
@@ -209,7 +215,7 @@ if(END_EDITOR_BUILD_TESTS)
     add_executable(end_editor_tests tests/big_archive_tests.cpp tests/ini_objects_tests.cpp tests/editor_core_tests.cpp
         tests/model_tests.cpp tests/map_tests.cpp tests/map_edit_tests.cpp
         tests/map_flow_tests.cpp tests/command_tests.cpp tests/game_launch_tests.cpp tests/agent_server_tests.cpp tests/agent_json_tests.cpp
-        tests/map_layer_tests.cpp
+        tests/agent_router_tests.cpp tests/map_layer_tests.cpp
         tests/map_scripts_tests.cpp tests/end_triggers_text_tests.cpp tests/end_triggers_check_tests.cpp tests/pinned_sqlite_tests.cpp
         tests/end_map_file_tests.cpp tests/end_map_string_tests.cpp tests/temporary_folder.cpp tests/end_map_converter_tests.cpp tests/editor_triggers_tests.cpp
         tests/end_triggers_machine_tests.cpp

@@ -1,6 +1,7 @@
-#include "agent_server.h"
+#include "agent/agent_server.h"
 
-#include "json_writer.h"
+#include "agent/json/answer_json.h"
+#include "agent/json/json_text.h"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -10,6 +11,8 @@
 #include "hv/hlog.h"
 #include "hv/hloop.h"
 #include "hv/hsocket.h"
+
+#include <nlohmann/json.hpp>
 
 #ifndef _WIN32
 #include <fcntl.h>
@@ -22,14 +25,14 @@
 
 extern "C" void end_editor_agent_loop_adopt(hloop_t* loop);  // agent_loop.c
 
-namespace end_editor {
+namespace end_editor::agent {
 
     namespace {
         constexpr std::size_t maxHead = 16 * 1024;  // request line and headers
         constexpr std::size_t maxBody = 1024 * 1024;
         constexpr std::size_t maxConnections = 32;
 
-        const char* reason(int status) {
+        std::string_view reason(int status) {
             switch (status) {
                 case 100:
                     return "Continue";
@@ -51,6 +54,8 @@ namespace end_editor {
                     return "Payload Too Large";
                 case 431:
                     return "Request Header Fields Too Large";
+                case 500:
+                    return "Internal Server Error";
                 case 501:
                     return "Not Implemented";
                 case 503:
@@ -58,14 +63,18 @@ namespace end_editor {
                 case 505:
                     return "HTTP Version Not Supported";
                 default:
-                    return status < 400 ? "OK" : "Error";
+                    if (status < 400) {
+                        return "OK";
+                    }
+                    return "Error";
             }
         }
 
-        bool equalNoCase(std::string_view a, std::string_view b) {
-            return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
-                       return std::tolower(static_cast<unsigned char>(x)) ==
-                              std::tolower(static_cast<unsigned char>(y));
+        bool equalNoCase(std::string_view left, std::string_view right) {
+            return left.size() == right.size() &&
+                   std::equal(left.begin(), left.end(), right.begin(), [](char leftCharacter, char rightCharacter) {
+                       return std::tolower(static_cast<unsigned char>(leftCharacter)) ==
+                              std::tolower(static_cast<unsigned char>(rightCharacter));
                    });
         }
 
@@ -92,10 +101,10 @@ namespace end_editor {
         // Keeps the game a Play starts (posix_spawn) from inheriting the server's sockets.
         void closeOnExec(hio_t* io) {
 #ifndef _WIN32
-            const int fd = hio_fd(io);
-            const int flags = fcntl(fd, F_GETFD);
+            const int descriptor = hio_fd(io);
+            const int flags = fcntl(descriptor, F_GETFD);
             if (flags >= 0) {
-                fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
+                fcntl(descriptor, F_SETFD, flags | FD_CLOEXEC);
             }
 #else
             (void)io;
@@ -126,6 +135,14 @@ namespace end_editor {
         hloop_free(&this->loop);
     }
 
+    std::uint16_t AgentServer::port() const {
+        return this->boundPort;
+    }
+
+    bool AgentServer::connected(ConnectionId connectionId) const {
+        return this->connections.count(connectionId) > 0;
+    }
+
     void AgentServer::poll() {
         end_editor_agent_loop_adopt(this->loop);
         // Never waits (timeout 0). A connection accepted in one pass is read in the next, so a few
@@ -134,18 +151,18 @@ namespace end_editor {
         }
     }
 
-    std::optional<AgentServer::Request> AgentServer::next() {
+    std::optional<HttpRequest> AgentServer::next() {
         if (this->requests.empty()) {
             return std::nullopt;
         }
-        auto request = std::move(this->requests.front());
+        auto httpRequest = std::move(this->requests.front());
         this->requests.pop_front();
-        return request;
+        return httpRequest;
     }
 
     void AgentServer::onAccept(hio_t* io) {
-        auto* self = static_cast<AgentServer*>(hevent_userdata(io));  // the listener's, copied by libhv
-        if (self->connections.size() >= maxConnections) {
+        auto& agentServer = *static_cast<AgentServer*>(hevent_userdata(io));  // the listener's, copied by libhv
+        if (agentServer.connections.size() >= maxConnections) {
             hio_close(io);
             return;
         }
@@ -154,36 +171,36 @@ namespace end_editor {
         hio_setcb_close(io, &AgentServer::onClose);
         Connection connection;
         connection.io = io;
-        self->connections.emplace(hio_id(io), std::move(connection));
+        agentServer.connections.emplace(hio_id(io), std::move(connection));
         hio_read(io);
     }
 
     void AgentServer::onRead(hio_t* io, void* data, int size) {
-        auto* self = static_cast<AgentServer*>(hevent_userdata(io));
-        const auto id = hio_id(io);
-        const auto found = self->connections.find(id);
-        if (found == self->connections.end() || size <= 0) {
+        auto& agentServer = *static_cast<AgentServer*>(hevent_userdata(io));
+        const ConnectionId connectionId = hio_id(io);
+        const auto found = agentServer.connections.find(connectionId);
+        if (found == agentServer.connections.end() || size <= 0) {
             return;
         }
         auto& connection = found->second;
         if (connection.buffer.size() + std::size_t(size) > maxHead + maxBody) {
-            self->fail(connection, 413, "too_large");
+            agentServer.fail(connection, 413, "too_large");
             return;
         }
         connection.buffer.append(static_cast<const char*>(data), std::size_t(size));
         if (!connection.busy) {
-            self->readRequest(id, connection);
+            agentServer.readRequest(connectionId, connection);
         }
     }
 
     void AgentServer::onClose(hio_t* io) {
-        auto* self = static_cast<AgentServer*>(hevent_userdata(io));
-        if (self) {
-            self->connections.erase(hio_id(io));
+        auto* agentServer = static_cast<AgentServer*>(hevent_userdata(io));
+        if (agentServer) {
+            agentServer->connections.erase(hio_id(io));
         }
     }
 
-    void AgentServer::readRequest(ConnectionId id, Connection& connection) {
+    void AgentServer::readRequest(ConnectionId connectionId, Connection& connection) {
         const std::string_view buffer = connection.buffer;
         const auto headEnd = buffer.find("\r\n\r\n");
         if (headEnd == std::string_view::npos || headEnd > maxHead) {
@@ -214,7 +231,9 @@ namespace end_editor {
         }
 
         std::size_t contentLength = 0;
-        bool expectContinue = false, keepAlive = version == "HTTP/1.1", hasHost = false;
+        bool expectContinue = false;
+        bool keepAlive = version == "HTTP/1.1";
+        bool hasHost = false;
         std::size_t at = lineEnd + 2;
         while (at < headEnd) {
             const auto end = buffer.find("\r\n", at);
@@ -273,18 +292,20 @@ namespace end_editor {
             return;
         }
 
-        Request request;
-        request.connection = id;
-        request.method = methodName == "GET"    ? agent::Method::get
-                         : methodName == "POST" ? agent::Method::post
-                                                : agent::Method::other;
-        request.target.assign(target);
-        request.body.assign(buffer.substr(bodyStart, contentLength));
+        HttpRequest httpRequest;
+        httpRequest.connectionId = connectionId;
+        if (methodName == "GET") {
+            httpRequest.method = Method::get;
+        } else if (methodName == "POST") {
+            httpRequest.method = Method::post;
+        }
+        httpRequest.target.assign(target);
+        httpRequest.body.assign(buffer.substr(bodyStart, contentLength));
         connection.buffer.erase(0, bodyStart + contentLength);
         connection.keepAlive = keepAlive;
         connection.continued = false;
         connection.busy = true;
-        this->requests.push_back(std::move(request));
+        this->requests.push_back(std::move(httpRequest));
     }
 
     void AgentServer::write(Connection& connection, int status, std::string_view json) {
@@ -297,23 +318,25 @@ namespace end_editor {
         message += reason(status);
         message += "\r\nContent-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: ";
         message.append(number, std::to_chars(number, number + sizeof(number), json.size()).ptr);
-        message += connection.keepAlive ? "\r\nConnection: keep-alive\r\n\r\n" : "\r\nConnection: close\r\n\r\n";
+        if (connection.keepAlive) {
+            message += "\r\nConnection: keep-alive\r\n\r\n";
+        } else {
+            message += "\r\nConnection: close\r\n\r\n";
+        }
         message += json;
         // Sent now as far as the socket takes it; libhv keeps the rest for the next polls.
         hio_write(connection.io, message.data(), message.size());
     }
 
     void AgentServer::fail(Connection& connection, int status, std::string_view error) {
-        std::string json;
-        JsonWriter(json).beginObject().field("ok", false).field("error", error).endObject();
         connection.keepAlive = false;
         connection.busy = true;  // nothing more is read from it
-        this->write(connection, status, json);
+        this->write(connection, status, jsonText(Json(Failure{std::string(error), std::nullopt, std::nullopt})));
         hio_close(connection.io);  // after the reply is written; `connection` may be gone now
     }
 
-    void AgentServer::reply(ConnectionId id, int status, std::string_view json) {
-        const auto found = this->connections.find(id);
+    void AgentServer::reply(ConnectionId connectionId, int status, std::string_view json) {
+        const auto found = this->connections.find(connectionId);
         if (found == this->connections.end()) {
             return;
         }
@@ -326,6 +349,6 @@ namespace end_editor {
             return;
         }
         // A request the client sent meanwhile (pipelined).
-        this->readRequest(id, connection);
+        this->readRequest(connectionId, connection);
     }
 }

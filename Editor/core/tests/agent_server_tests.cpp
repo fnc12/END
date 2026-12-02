@@ -1,13 +1,13 @@
-// The agent server: requests read into typed values, JSON written as it goes, and real HTTP over
-// loopback against a core that is only ticked (update()), never run on a thread of its own. The
+// The agent server: requests read into typed values, and real HTTP over loopback against a core
+// that is only ticked (update()), never run on a thread of its own (the JSON and the router have
+// tests of their own: agent_json_tests.cpp, agent_router_tests.cpp). The
 // test's client is non-blocking and lives on the test's thread too: everything the server does
 // happens inside an update, so a request that needs several updates (map.open a slice per update)
 // is answered only after them, and other requests are answered meanwhile.
-#include "agent_requests.h"
+#include "agent/request_parser.h"
 #include "compression.h"
 #include "editor_core.h"
 #include "end_editor/editor_core_c.h"
-#include "json_writer.h"
 #include "temporary_folder.h"
 #include "test_big_writer.h"
 #include "test_map_writer.h"
@@ -16,7 +16,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
-#include <cmath>
 #include <cstdlib>
 #include <optional>
 #include <thread>
@@ -206,7 +205,8 @@ namespace {
 
     template<class T>
     T request(agent::Method method, std::string_view target, std::string_view body = {}) {
-        auto parsed = agent::parseRequest(method, target, body);
+        const agent::RequestParser requestParser;
+        auto parsed = requestParser.parse(method, target, body);
         INFO(target);
         REQUIRE(std::holds_alternative<agent::Request>(parsed));
         auto& request = std::get<agent::Request>(parsed);
@@ -214,7 +214,8 @@ namespace {
         return std::get<T>(request);
     }
     agent::Refusal refusal(agent::Method method, std::string_view target, std::string_view body = {}) {
-        auto parsed = agent::parseRequest(method, target, body);
+        const agent::RequestParser requestParser;
+        auto parsed = requestParser.parse(method, target, body);
         INFO(target);
         REQUIRE(std::holds_alternative<agent::Refusal>(parsed));
         return std::get<agent::Refusal>(parsed);
@@ -264,32 +265,6 @@ TEST_CASE("Agent requests are read once into typed values") {
     CHECK(refusal(Method::post, "/state").status == 405);
     CHECK(refusal(Method::get, "/nothing").status == 404);
     CHECK(refusal(Method::other, "/nothing").status == 404);
-}
-
-TEST_CASE("JSON is written as it goes and is always valid") {
-    std::string out;
-    JsonWriter json(out);
-    json.beginObject()
-        .field("text", "a\"b\\c\n\t\x01")
-        .field("utf8", "\xD0\x94\xE2\x82\xAC")
-        .field("broken", "x\xFFy\xC3")
-        .field("int", std::int64_t(-7))
-        .field("real", 0.25)
-        .field("nan", std::nan(""))
-        .field("yes", true)
-        .key("list")
-        .beginArray()
-        .value(1)
-        .value("two")
-        .beginObject()
-        .endObject()
-        .null()
-        .endArray()
-        .endObject();
-    CHECK(out == R"({"text":"a\"b\\c\n\t\u0001","utf8":")"
-                 "\xD0\x94\xE2\x82\xAC"
-                 "\",\"broken\":\"x\\ufffdy\\ufffd\","
-                 R"("int":-7,"real":0.25,"nan":null,"yes":true,"list":[1,"two",{},null]})");
 }
 
 TEST_CASE("Agent server: real requests over loopback, answered by updates only, async across them") {
@@ -429,7 +404,7 @@ TEST_CASE("Agent server: real requests over loopback, answered by updates only, 
     response = client.await(core);
     CHECK(response.status == 200);
     CHECK(response.has(R"("template":"TestTree")"));
-    CHECK(response.has(R"("x":12.5,"y":7)"));
+    CHECK(response.has(R"("x":12.5,"y":7.0,)"));
     CHECK(response.has(R"("properties":[)"));
     client.request("GET", "/map/objects?template=TestTree");
     CHECK(client.await(core).has(R"("id":)" + std::to_string(placed) + ","));

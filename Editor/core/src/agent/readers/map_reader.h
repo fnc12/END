@@ -1,0 +1,34 @@
+#pragma once
+
+#include "agent/model/layer.h"
+#include "agent/model/map_object.h"
+#include "agent/model/map_object_detail.h"
+#include "agent/model/player.h"
+
+#include <cstdint>
+#include <optional>
+#include <string_view>
+#include <vector>
+
+namespace end_editor::agent {
+
+    // Reads the open map: its placed objects, the selection, its players and its own objects (the
+    // layer).
+    class MapReader {
+      public:
+        virtual ~MapReader() = default;
+
+        // In id order; those of one template when `templateName` is not "".
+        virtual std::vector<MapObject> mapObjects(std::string_view templateName) const = 0;
+
+        // None when the map has no object with that id.
+        virtual std::optional<MapObjectDetail> mapObjectDetail(std::int64_t id) const = 0;
+
+        // The selected objects' ids, in the order they were selected.
+        virtual std::vector<std::int64_t> selection() const = 0;
+
+        virtual std::vector<Player> players() const = 0;
+
+        virtual Layer layer() const = 0;
+    };
+}

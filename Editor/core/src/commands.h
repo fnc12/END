@@ -1,6 +1,6 @@
 #pragma once
 
-#include "agent_requests.h"
+#include "agent/agent_defaults.h"
 #include "data_chunk.h"
 #include "map_file_format.h"
 #include "triggers/commands/trigger_edit.h"

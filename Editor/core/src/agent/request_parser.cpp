@@ -1,4 +1,4 @@
-#include "agent_requests.h"
+#include "agent/request_parser.h"
 
 #include <charconv>
 #include <optional>
@@ -6,19 +6,19 @@
 namespace end_editor::agent {
 
     namespace {
-        Refusal refuse(int status, const char* error, std::string message) {
-            return Refusal{status, error, std::move(message)};
+        Refusal refuse(int status, std::string_view error, std::string message) {
+            return Refusal{status, std::string(error), std::move(message)};
         }
 
-        int hexDigit(char c) {
-            if (c >= '0' && c <= '9') {
-                return c - '0';
+        int hexDigit(char character) {
+            if (character >= '0' && character <= '9') {
+                return character - '0';
             }
-            if (c >= 'a' && c <= 'f') {
-                return c - 'a' + 10;
+            if (character >= 'a' && character <= 'f') {
+                return character - 'a' + 10;
             }
-            if (c >= 'A' && c <= 'F') {
-                return c - 'A' + 10;
+            if (character >= 'A' && character <= 'F') {
+                return character - 'A' + 10;
             }
             return -1;
         }
@@ -28,22 +28,23 @@ namespace end_editor::agent {
         std::optional<std::string> decode(std::string_view text, bool query) {
             std::string result;
             result.reserve(text.size());
-            for (std::size_t i = 0; i < text.size(); ++i) {
-                const char c = text[i];
-                if (c == '%') {
-                    if (i + 2 >= text.size()) {
+            for (std::size_t index = 0; index < text.size(); ++index) {
+                const char character = text.at(index);
+                if (character == '%') {
+                    if (index + 2 >= text.size()) {
                         return std::nullopt;
                     }
-                    const int high = hexDigit(text[i + 1]), low = hexDigit(text[i + 2]);
+                    const int high = hexDigit(text.at(index + 1));
+                    const int low = hexDigit(text.at(index + 2));
                     if (high < 0 || low < 0) {
                         return std::nullopt;
                     }
                     result += char(high * 16 + low);
-                    i += 2;
-                } else if (c == '+' && query) {
+                    index += 2;
+                } else if (character == '+' && query) {
                     result += ' ';
                 } else {
-                    result += c;
+                    result += character;
                 }
             }
             return result;
@@ -89,23 +90,25 @@ namespace end_editor::agent {
         }
 
         std::optional<std::chrono::milliseconds> parseTimeout(std::string_view text) {
-            std::int64_t ms = 0;
+            std::int64_t milliseconds = 0;
             const auto end = text.data() + text.size();
-            const auto [last, error] = std::from_chars(text.data(), end, ms);
-            if (text.empty() || error != std::errc() || last != end || ms < 0 || ms > maxTimeout.count()) {
+            const auto [last, error] = std::from_chars(text.data(), end, milliseconds);
+            if (text.empty() || error != std::errc() || last != end || milliseconds < 0 ||
+                milliseconds > maxTimeout.count()) {
                 return std::nullopt;
             }
-            return std::chrono::milliseconds(ms);
+            return std::chrono::milliseconds(milliseconds);
         }
 
         // ?wait= (a command) or ?until= (GET /wait) and ?timeout=; any other name is refused.
         std::optional<Refusal> readWaiting(std::string_view query,
-                                           const char* untilName,
+                                           std::string_view untilName,
                                            bool allowNone,
                                            Until& until,
                                            std::chrono::milliseconds& timeout) {
             Query pairs(query);
-            std::string_view name, value;
+            std::string_view name;
+            std::string_view value;
             while (pairs.next(name, value)) {
                 if (name == untilName) {
                     const auto parsed = parseUntil(value, allowNone);
@@ -133,7 +136,8 @@ namespace end_editor::agent {
         std::variant<std::string, Refusal> readFilter(std::string_view query, std::string_view filterName) {
             std::string filter;
             Query pairs(query);
-            std::string_view name, value;
+            std::string_view name;
+            std::string_view value;
             while (pairs.next(name, value)) {
                 if (name != filterName) {
                     return refuse(400, "bad_query", "unknown query parameter " + std::string(name));
@@ -156,12 +160,13 @@ namespace end_editor::agent {
             return Request{Get{std::get<std::string>(std::move(filter))}};
         }
 
-        std::variant<Request, Refusal> methodNotAllowed(const char* allowed) {
-            return refuse(405, "method_not_allowed", std::string("use ") + allowed);
+        std::variant<Request, Refusal> methodNotAllowed(std::string_view allowed) {
+            return refuse(405, "method_not_allowed", "use " + std::string(allowed));
         }
     }
 
-    std::variant<Request, Refusal> parseRequest(Method method, std::string_view target, std::string_view body) {
+    std::variant<Request, Refusal>
+    RequestParser::parse(Method method, std::string_view target, std::string_view body) const {
         const auto mark = target.find('?');
         const auto path = target.substr(0, mark);
         const auto query = mark == std::string_view::npos ? std::string_view() : target.substr(mark + 1);

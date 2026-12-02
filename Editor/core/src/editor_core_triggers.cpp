@@ -1,6 +1,6 @@
 // The open map's END triggers in the editor (END-TRIGGERS-DESIGN.md 12): the triggers.* commands,
 // one undo step each through the map's LayerFiles, the checker on every change, the store the
-// clients draw (map_trigger_*), and the agent server's answers about them.
+// clients draw (map_trigger_*).
 #include "editor_core.h"
 
 #include "game_launch.h"
@@ -11,20 +11,11 @@
 #include "end_triggers/checker.h"
 
 #include <algorithm>
-#include <cctype>
 #include <set>
 
 namespace end_editor {
 
     namespace {
-        std::string lower(std::string_view text) {
-            std::string result(text);
-            std::transform(result.begin(), result.end(), result.begin(), [](unsigned char character) {
-                return char(std::tolower(character));
-            });
-            return result;
-        }
-
         std::string quotedText(std::string_view text) {
             std::string result = "\"";
             for (const char character: text) {
@@ -191,165 +182,5 @@ namespace end_editor {
         this->storage->update_all(
             set(c(&MapRow::triggerRevision) = ++this->revision, c(&MapRow::triggerErrors) = this->triggerErrorCount),
             where(c(&MapRow::id) == 1));
-    }
-
-    void EditorCore::writeTriggers(JsonWriter& json) {
-        using namespace sqlite_orm;
-        json.key("categories").beginArray();
-        for (const auto& row:
-             this->storage->iterate<MapTriggerCategoryRow>(order_by(&MapTriggerCategoryRow::position))) {
-            json.beginObject()
-                .field("name", row.name)
-                .field("triggers", row.triggerCount)
-                .field("purple", row.purple)
-                .endObject();
-        }
-        json.endArray();
-        json.key("triggers").beginArray();
-        for (const auto& row: this->storage->iterate<MapTriggerRow>(order_by(&MapTriggerRow::position))) {
-            json.beginObject()
-                .field("name", row.name)
-                .field("category", row.category)
-                .field("enabled", row.enabled)
-                .field("initially_on", row.initiallyOn)
-                .field("comment", row.comment)
-                .field("events", row.eventCount)
-                .field("conditions", row.conditionCount)
-                .field("actions", row.actionCount)
-                .field("errors", row.errorCount)
-                .field("purple", row.purple)
-                .endObject();
-        }
-        json.endArray();
-        json.key("variables").beginArray();
-        for (const auto& row:
-             this->storage->iterate<MapTriggerVariableRow>(order_by(&MapTriggerVariableRow::position))) {
-            json.beginObject()
-                .field("name", row.name)
-                .field("type", row.type)
-                .field("initial_value", row.initialValue)
-                .field("error", row.error)
-                .field("purple", row.purple)
-                .endObject();
-        }
-        json.endArray();
-        json.key("predefined").beginArray();
-        for (const auto& row:
-             this->storage->iterate<MapPredefinedVariableRow>(order_by(&MapPredefinedVariableRow::id))) {
-            json.beginObject()
-                .field("reference", row.reference)
-                .field("label", row.label)
-                .field("default_value", row.defaultValue)
-                .field("initial_value", row.initialValue)
-                .field("error", row.error)
-                .field("purple", row.purple)
-                .endObject();
-        }
-        json.endArray();
-        json.key("errors").beginArray();
-        for (const auto& row: this->storage->iterate<MapTriggerErrorRow>(order_by(&MapTriggerErrorRow::id))) {
-            json.beginObject()
-                .field("subject", row.subject)
-                .field("line_path", row.linePath)
-                .field("line", row.line)
-                .field("column", row.column)
-                .field("message", row.message)
-                .endObject();
-        }
-        json.endArray();
-    }
-
-    bool EditorCore::writeTrigger(JsonWriter& json, std::string_view name) {
-        using namespace sqlite_orm;
-        const auto found =
-            this->storage->get_all<MapTriggerRow>(where(c(&MapTriggerRow::name) == std::string(name)), limit(1));
-        if (found.empty()) {
-            return false;
-        }
-        const auto& trigger = found.front();
-        json.field("name", trigger.name)
-            .field("category", trigger.category)
-            .field("enabled", trigger.enabled)
-            .field("initially_on", trigger.initiallyOn)
-            .field("comment", trigger.comment)
-            .field("text", trigger.text)
-            .field("errors", trigger.errorCount);
-        json.key("lines").beginArray();
-        for (const auto& line:
-             this->storage->iterate<MapTriggerLineRow>(where(c(&MapTriggerLineRow::triggerId) == trigger.id),
-                                                       order_by(&MapTriggerLineRow::position))) {
-            json.beginObject()
-                .field("kind", line.kind)
-                .field("section", line.section)
-                .field("path", line.path)
-                .field("depth", line.depth)
-                .field("enabled", line.enabled)
-                .field("text", line.text)
-                .field("phrase", line.phrase)
-                .field("error", line.error);
-            json.key("parts").beginArray();
-            for (const auto& part:
-                 this->storage->iterate<MapTriggerPartRow>(where(c(&MapTriggerPartRow::lineId) == line.id),
-                                                           order_by(&MapTriggerPartRow::position))) {
-                json.beginObject().field("text", part.text);
-                if (!part.path.empty()) {
-                    json.field("path", part.path)
-                        .field("type", part.valueType)
-                        .field("slot", part.slot)
-                        .field("text_form", part.textForm);
-                }
-                json.endObject();
-            }
-            json.endArray().endObject();
-        }
-        json.endArray();
-        json.key("error_list").beginArray();
-        for (const auto& row:
-             this->storage->iterate<MapTriggerErrorRow>(where(c(&MapTriggerErrorRow::triggerId) == trigger.id),
-                                                        order_by(&MapTriggerErrorRow::id))) {
-            json.beginObject()
-                .field("line_path", row.linePath)
-                .field("line", row.line)
-                .field("column", row.column)
-                .field("length", row.length)
-                .field("message", row.message)
-                .endObject();
-        }
-        json.endArray();
-        return true;
-    }
-
-    void EditorCore::writeTriggerFunctions(JsonWriter& json, std::string_view search) {
-        using namespace sqlite_orm;
-        const auto needle = lower(search);
-        json.key("functions").beginArray();
-        for (const auto& row: this->storage->iterate<TriggerFunctionRow>(order_by(&TriggerFunctionRow::id))) {
-            // The phrase too: it is what a line reads ("Every 5 seconds of game time").
-            if (!needle.empty() &&
-                lower(row.functionId + " " + row.name + " " + row.category + " " + row.phrase + " " + row.hint)
-                        .find(needle) == std::string::npos) {
-                continue;
-            }
-            json.beginObject()
-                .field("id", row.functionId)
-                .field("kind", row.kind)
-                .field("category", row.category)
-                .field("name", row.name)
-                .field("phrase", row.phrase)
-                .field("hint", row.hint)
-                .key("parameters")
-                .beginArray();
-            // The store keeps the types comma separated; the answer is a list of them.
-            for (std::string_view types = row.parameterTypes; !types.empty();) {
-                const auto comma = types.find(',');
-                json.value(types.substr(0, comma));
-                if (comma == std::string_view::npos) {
-                    break;
-                }
-                types.remove_prefix(comma + 1);
-            }
-            json.endArray().field("returns", row.returnType).field("default", row.defaultText).endObject();
-        }
-        json.endArray();
     }
 }

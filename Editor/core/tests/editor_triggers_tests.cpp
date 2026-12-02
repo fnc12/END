@@ -2,7 +2,7 @@
 // through the C ABI as a client sends it, read back from the store like a client; refusals; one undo
 // step per edit; saved, undone and saved again byte for byte; purple of the predefined initial values;
 // the trigger tables of the .endmap; the agent server's requests. The game data is made up here.
-#include "agent_requests.h"
+#include "agent/request_parser.h"
 #include "commands.h"
 #include "end_editor/editor_core_c.h"
 #include "storage.h"
@@ -492,15 +492,16 @@ TEST_CASE("Triggers: purple predefined initial values, on and off") {
 }
 
 TEST_CASE("Triggers: the agent server's requests") {
-    auto parsed = agent::parseRequest(agent::Method::get, "/map/triggers/Oil%20income", "");
+    const agent::RequestParser requestParser;
+    auto parsed = requestParser.parse(agent::Method::get, "/map/triggers/Oil%20income", "");
     REQUIRE(std::holds_alternative<agent::Request>(parsed));
     CHECK(std::get<agent::GetTrigger>(std::get<agent::Request>(parsed)).name == "Oil income");
-    parsed = agent::parseRequest(agent::Method::get, "/map/triggers", "");
+    parsed = requestParser.parse(agent::Method::get, "/map/triggers", "");
     CHECK(std::holds_alternative<agent::GetTriggers>(std::get<agent::Request>(parsed)));
-    parsed = agent::parseRequest(agent::Method::get, "/map/triggers.etg", "");
+    parsed = requestParser.parse(agent::Method::get, "/map/triggers.etg", "");
     CHECK(std::holds_alternative<agent::GetTriggerSet>(std::get<agent::Request>(parsed)));
-    parsed = agent::parseRequest(agent::Method::get, "/triggers/functions?search=oil", "");
+    parsed = requestParser.parse(agent::Method::get, "/triggers/functions?search=oil", "");
     CHECK(std::get<agent::GetTriggerFunctions>(std::get<agent::Request>(parsed)).search == "oil");
-    parsed = agent::parseRequest(agent::Method::post, "/map/triggers", "");
+    parsed = requestParser.parse(agent::Method::post, "/map/triggers", "");
     CHECK(std::get<agent::Refusal>(parsed).status == 405);
 }

@@ -1,0 +1,357 @@
+// The agent server's router (agent/agent_router.h) against fakes of the editor and the store's
+// readers: which answer each request gets (status, the JSON around the models), what a command's
+// answer says once its work is done, and that an exception while answering is a 500 answer, not a
+// stopped update. No sockets, no store, no clock: the time is passed in.
+#include "agent/agent_router.h"
+#include "agent/json/json.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <nlohmann/json.hpp>
+
+#include <chrono>
+#include <functional>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+using namespace end_editor::agent;
+
+namespace {
+    class FakeEditorControl : public EditorControl {
+      public:
+        std::string runCommand(std::string_view command) override {
+            this->commands.emplace_back(command);
+            if (this->whileRunning) {
+                this->whileRunning();
+            }
+            return this->result;
+        }
+
+        bool settled(Until until) const override {
+            return until == Until::none || this->workDone;
+        }
+
+        std::size_t pendingJobCount() const override {
+            return this->pendingJobs;
+        }
+
+        std::string triggerSetText() const override {
+            return "etg 1\n";
+        }
+
+        std::vector<std::string> commands;
+
+        std::function<void()> whileRunning;  // what the command changes in the store
+
+        std::string result;
+
+        bool workDone = true;
+
+        std::size_t pendingJobs = 0;
+    };
+
+    class FakeStateReader : public StateReader {
+      public:
+        EditorState editorState() const override {
+            if (this->throwing) {
+                throw std::runtime_error("the store is gone");
+            }
+            return this->state;
+        }
+
+        EditorState state;
+
+        bool throwing = false;
+    };
+
+    class FakeMapReader : public MapReader {
+      public:
+        std::vector<MapObject> mapObjects(std::string_view templateName) const override {
+            this->templateNames.emplace_back(templateName);
+            return {MapObject{5, "TestTree", "model", 1, 2, 0, 0, 0, "", 0, 0}};
+        }
+
+        std::optional<MapObjectDetail> mapObjectDetail(std::int64_t id) const override {
+            if (id != 5) {
+                return std::nullopt;
+            }
+            return MapObjectDetail{MapObject{5, "TestTree", "model", 1, 2, 0, 0, 0, "", 0, 0}, {}};
+        }
+
+        std::vector<std::int64_t> selection() const override {
+            return {5, 7};
+        }
+
+        std::vector<Player> players() const override {
+            return {Player{"Player_1", "Player 1", "teamPlayer_1", false, 1}};
+        }
+
+        Layer layer() const override {
+            // A model nlohmann cannot read: a stand-in for any of its exceptions.
+            static_cast<void>(Json(42).get<std::string>());
+            return {};
+        }
+
+        mutable std::vector<std::string> templateNames;
+    };
+
+    class FakeCatalogReader : public CatalogReader {
+      public:
+        std::vector<MapEntry> maps(std::string_view search) const override {
+            return {MapEntry{"maps/" + std::string(search) + ".map", std::string(search), "MapsZH.big"}};
+        }
+
+        std::vector<TemplateEntry> templates(std::string_view) const override {
+            return {};
+        }
+    };
+
+    class FakeScriptReader : public ScriptReader {
+      public:
+        ScriptTree scriptTree(std::string_view) const override {
+            return ScriptTree{{ScriptHint{"empty", "No scripts.", ""}}, {}};
+        }
+
+        std::optional<ScriptDetail> scriptDetail(std::int64_t) const override {
+            return std::nullopt;
+        }
+    };
+
+    class FakeTriggerReader : public TriggerReader {
+      public:
+        TriggerOverview triggerOverview() const override {
+            TriggerOverview triggerOverview;
+            triggerOverview.triggerCategories = {TriggerCategory{"Oil", 1, true}};
+            return triggerOverview;
+        }
+
+        std::optional<TriggerDetail> triggerDetail(std::string_view) const override {
+            return std::nullopt;
+        }
+
+        std::vector<TriggerFunction> triggerFunctions(std::string_view search) const override {
+            return {TriggerFunction{std::string(search), "event", "", "", "", "", {}, "", ""}};
+        }
+    };
+
+    // The router with its fakes; `now` is the test's clock.
+    struct RouterFixture {
+        FakeEditorControl fakeEditorControl;
+
+        FakeStateReader fakeStateReader;
+
+        FakeMapReader fakeMapReader;
+
+        FakeCatalogReader fakeCatalogReader;
+
+        FakeScriptReader fakeScriptReader;
+
+        FakeTriggerReader fakeTriggerReader;
+
+        AgentRouter agentRouter{fakeEditorControl,
+                                fakeStateReader,
+                                fakeMapReader,
+                                fakeCatalogReader,
+                                fakeScriptReader,
+                                fakeTriggerReader};
+
+        std::chrono::steady_clock::time_point now{std::chrono::seconds(100)};
+
+        Reply reply(const Request& request) {
+            auto routeOutcome = this->agentRouter.route(request, this->now);
+            REQUIRE(std::holds_alternative<Reply>(routeOutcome));
+            return std::get<Reply>(std::move(routeOutcome));
+        }
+
+        PendingAnswer pending(const Request& request) {
+            auto routeOutcome = this->agentRouter.route(request, this->now);
+            REQUIRE(std::holds_alternative<PendingAnswer>(routeOutcome));
+            return std::get<PendingAnswer>(std::move(routeOutcome));
+        }
+    };
+
+    Json bodyOf(const Reply& reply) {
+        return Json::parse(reply.body);
+    }
+
+    EditorState stateWithNote(std::int64_t noteSerial, std::string_view noteKind, std::int64_t objectRevision) {
+        EditorState editorState;
+        MapEditorState mapEditorState;
+        mapEditorState.note = "No such object";
+        mapEditorState.noteKind = std::string(noteKind);
+        mapEditorState.noteSerial = noteSerial;
+        editorState.mapEditorState = mapEditorState;
+        MapState mapState;
+        mapState.objectRevision = objectRevision;
+        mapState.lastObject = 9;
+        editorState.mapState = mapState;
+        return editorState;
+    }
+}
+
+TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
+    RouterFixture routerFixture;
+
+    auto reply = routerFixture.reply(GetHelp{});
+    CHECK(reply.status == 200);
+    auto body = bodyOf(reply);
+    CHECK(body.at("ok") == true);
+    CHECK(body.at("server") == "END Editor agent server");
+    CHECK(body.at("endpoints").size() == 16);
+    CHECK(body.at("endpoints").at(0).at("path") == "/command");
+    CHECK(body.at("endpoints").at(2).dump() == R"({"method":"GET","path":"/state"})");
+
+    routerFixture.fakeStateReader.state.statusState = StatusState{"idle", "", "", 0, 0};
+    routerFixture.fakeEditorControl.pendingJobs = 3;
+    CHECK(routerFixture.reply(GetState{}).body ==
+          R"({"ok":true,"state":{"status":{"state":"idle","message":"","game_dir":"","object_count":0,"revision":0},)"
+          R"("pending_jobs":3}})");
+
+    reply = routerFixture.reply(GetMapObjects{"TestTree"});
+    CHECK(routerFixture.fakeMapReader.templateNames == std::vector<std::string>{"TestTree"});
+    CHECK(bodyOf(reply).at("objects").at(0).at("template") == "TestTree");
+    CHECK(routerFixture.reply(GetMapObject{5}).body.rfind(R"({"ok":true,"object":{"id":5,)", 0) == 0);
+    CHECK(routerFixture.reply(GetSelection{}).body == R"({"ok":true,"ids":[5,7]})");
+    CHECK(bodyOf(routerFixture.reply(GetPlayers{})).at("players").at(0).at("display_name") == "Player 1");
+    CHECK(bodyOf(routerFixture.reply(GetMaps{"desert"})).at("maps").at(0).at("path") == "maps/desert.map");
+    CHECK(routerFixture.reply(GetTemplates{"x"}).body == R"({"ok":true,"templates":[]})");
+    CHECK(routerFixture.reply(GetScripts{""}).body ==
+          R"({"ok":true,"scripts":{"hints":[{"topic":"empty","text":"No scripts.","source":""}],"players":[]}})");
+    // The trigger overview's lists are the answer's own fields.
+    CHECK(routerFixture.reply(GetTriggers{}).body ==
+          R"({"ok":true,"categories":[{"name":"Oil","triggers":1,"purple":true}],"triggers":[],"variables":[],)"
+          R"("predefined":[],"errors":[]})");
+    CHECK(routerFixture.reply(GetTriggerSet{}).body == R"({"ok":true,"text":"etg 1\n"})");
+    CHECK(bodyOf(routerFixture.reply(GetTriggerFunctions{"time"})).at("functions").at(0).at("id") == "time");
+}
+
+TEST_CASE("Agent router: what is not there is a 404, a request that cannot be read its refusal") {
+    RouterFixture routerFixture;
+    auto reply = routerFixture.reply(GetMapObject{6});
+    CHECK(reply.status == 404);
+    CHECK(reply.body == R"({"ok":false,"error":"no_object","message":"no map object with that id"})");
+    reply = routerFixture.reply(GetScript{1});
+    CHECK(reply.status == 404);
+    CHECK(bodyOf(reply).at("error") == "no_script");
+    reply = routerFixture.reply(GetTrigger{"Nope"});
+    CHECK(reply.status == 404);
+    CHECK(bodyOf(reply).at("error") == "no_trigger");
+
+    reply = routerFixture.agentRouter.refuse(Refusal{405, "method_not_allowed", "use GET"});
+    CHECK(reply.status == 405);
+    CHECK(reply.body == R"({"ok":false,"error":"method_not_allowed","message":"use GET"})");
+}
+
+TEST_CASE("Agent router: a command refused at once is a 400 with the editor's new note") {
+    RouterFixture routerFixture;
+    routerFixture.fakeStateReader.state = stateWithNote(1, "info", 0);
+    routerFixture.fakeEditorControl.result = "error:no_map";
+    routerFixture.fakeEditorControl.whileRunning = [&routerFixture] {
+        routerFixture.fakeStateReader.state = stateWithNote(2, "error", 0);
+    };
+    auto reply = routerFixture.reply(RunCommand{"map.place\tTestTree\t1\t1\t0\t"});
+    CHECK(routerFixture.fakeEditorControl.commands == std::vector<std::string>{"map.place\tTestTree\t1\t1\t0\t"});
+    CHECK(reply.status == 400);
+    CHECK(reply.body == R"({"ok":false,"error":"error:no_map","note":"No such object"})");
+
+    // No new note: only the error code.
+    routerFixture.fakeEditorControl.whileRunning = nullptr;
+    reply = routerFixture.reply(RunCommand{"map.fly"});
+    CHECK(reply.status == 400);
+    CHECK(reply.body == R"({"ok":false,"error":"error:no_map"})");
+}
+
+TEST_CASE("Agent router: a command is answered once its work is done") {
+    RouterFixture routerFixture;
+    routerFixture.fakeStateReader.state = stateWithNote(1, "info", 10);
+    const auto pendingAnswer = routerFixture.pending(RunCommand{"map.place\tTestTree\t1\t1\t0\t"});
+    CHECK(pendingAnswer.until == Until::work);
+    CHECK(pendingAnswer.deadline == routerFixture.now + defaultTimeout);
+    CHECK(pendingAnswer.commandMarks == CommandMarks{1, 10});
+
+    // Not done, time not up: it waits.
+    routerFixture.fakeEditorControl.workDone = false;
+    CHECK_FALSE(routerFixture.agentRouter.answer(pendingAnswer, routerFixture.now));
+
+    // Done: the object it made (the revision moved), no note (the serial did not).
+    routerFixture.fakeEditorControl.workDone = true;
+    routerFixture.fakeStateReader.state = stateWithNote(1, "info", 11);
+    auto reply = routerFixture.agentRouter.answer(pendingAnswer, routerFixture.now);
+    REQUIRE(reply);
+    CHECK(reply->status == 200);
+    auto body = bodyOf(*reply);
+    CHECK(body.at("ok") == true);
+    CHECK(body.at("done") == true);
+    CHECK(body.at("object") == 9);
+    CHECK_FALSE(body.contains("note"));
+    CHECK(body.at("state").at("map").at("object_revision") == 11);
+
+    // Refused when it ran: an error note is a 409.
+    routerFixture.fakeStateReader.state = stateWithNote(2, "error", 10);
+    reply = routerFixture.agentRouter.answer(pendingAnswer, routerFixture.now);
+    REQUIRE(reply);
+    CHECK(reply->status == 409);
+    body = bodyOf(*reply);
+    CHECK(body.at("ok") == false);
+    CHECK(body.at("error") == "error:refused");
+    CHECK(body.at("note") == "No such object");
+    CHECK_FALSE(body.contains("object"));
+
+    // An info note is said, and it is not a refusal.
+    routerFixture.fakeStateReader.state = stateWithNote(2, "info", 10);
+    reply = routerFixture.agentRouter.answer(pendingAnswer, routerFixture.now);
+    REQUIRE(reply);
+    CHECK(reply->status == 200);
+    CHECK(bodyOf(*reply).at("note") == "No such object");
+}
+
+TEST_CASE("Agent router: wait=none and a time that is up answer 202, not done") {
+    RouterFixture routerFixture;
+    routerFixture.fakeEditorControl.workDone = false;
+    const auto quick = routerFixture.pending(RunCommand{"map.undo", Until::work, std::chrono::milliseconds(0)});
+    CHECK(quick.until == Until::none);
+    auto reply = routerFixture.agentRouter.answer(quick, routerFixture.now);
+    REQUIRE(reply);
+    CHECK(reply->status == 202);
+    CHECK(reply->body == R"({"ok":true,"done":false,"state":{"pending_jobs":0}})");
+
+    const auto waiting = routerFixture.pending(Wait{Until::models, std::chrono::milliseconds(50)});
+    CHECK_FALSE(waiting.commandMarks);
+    CHECK_FALSE(routerFixture.agentRouter.answer(waiting, routerFixture.now + std::chrono::milliseconds(49)));
+    reply = routerFixture.agentRouter.answer(waiting, routerFixture.now + std::chrono::milliseconds(50));
+    REQUIRE(reply);
+    CHECK(reply->status == 202);
+    CHECK(bodyOf(*reply).at("done") == false);
+
+    // A wait whose work is done: 200, done, no command fields.
+    routerFixture.fakeEditorControl.workDone = true;
+    reply = routerFixture.agentRouter.answer(waiting, routerFixture.now);
+    REQUIRE(reply);
+    CHECK(reply->status == 200);
+    CHECK(reply->body == R"({"ok":true,"done":true,"state":{"pending_jobs":0}})");
+}
+
+TEST_CASE("Agent router: an exception while answering is a 500 answer") {
+    RouterFixture routerFixture;
+    // nlohmann's.
+    auto reply = routerFixture.reply(GetLayer{});
+    CHECK(reply.status == 500);
+    auto body = bodyOf(reply);
+    CHECK(body.at("ok") == false);
+    CHECK(body.at("error") == "json_error");
+    CHECK(body.at("message").get<std::string>().find("type must be string") != std::string::npos);
+
+    // Any other, here the store's: also while a waiting command is answered.
+    routerFixture.fakeStateReader.throwing = true;
+    reply = routerFixture.reply(GetState{});
+    CHECK(reply.status == 500);
+    CHECK(reply.body == R"({"ok":false,"error":"internal_error","message":"the store is gone"})");
+    reply = routerFixture.reply(RunCommand{"map.undo"});
+    CHECK(reply.status == 500);
+    CHECK(routerFixture.fakeEditorControl.commands.empty());  // the store failed before it was sent
+    const auto answer = routerFixture.agentRouter.answer(PendingAnswer{Until::work, routerFixture.now, CommandMarks{}},
+                                                         routerFixture.now);
+    REQUIRE(answer);
+    CHECK(answer->status == 500);
+}
