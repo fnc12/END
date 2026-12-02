@@ -13,15 +13,18 @@
 namespace etg {
 
     // An event, a call (returns a value) or an action of the function table: its stable id (what
-    // files store), its GUI category, name, phrase and hint, its parameters and result, and the
-    // games that have it.
+    // files store), its GUI category, name, phrase and hint, the "?" help of an engine term, its
+    // parameters and result, and the games that have it.
     struct FunctionEntry {
-        std::string_view id{};  // stable forever: unit.dies, oil.set_income
+        std::string_view id{};  // stable forever: object.did_die, oil.set_income
         FunctionKind functionKind = FunctionKind::call;
         std::string_view category{};  // GUI grouping
         std::string_view name{};  // GUI list
         std::string_view phrase{};  // GUI line, {0} {1} ... are the parameters
         std::string_view hint{};
+        // An engine term (an event at an engine moment, KindOf, ObjectStatus, DeathType): what it is in
+        // the engine, in plain words, and where it comes from; "" for the rest. The editor's "?".
+        std::string_view help{};
         std::span<const Parameter> parameters{};
         ValueType returnValueType = ValueType::integer;  // calls only
         Responses providedResponses = Responses::none;  // events: the event responses they give

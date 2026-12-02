@@ -2,6 +2,8 @@
 
 #include "end_triggers/logic_frames.h"
 
+#include "engine_help_texts.h"
+
 #include <algorithm>
 #include <array>
 #include <limits>
@@ -42,6 +44,42 @@ namespace etg {
 
         constexpr std::array<Parameter, 1> unitParameters{
             Parameter{.name = "unit", .valueType = ValueType::unit, .defaultText = "event.unit()"},
+        };
+
+        constexpr std::array<Parameter, 2> kindOfParameters{
+            Parameter{.name = "unit", .valueType = ValueType::unit, .defaultText = "event.unit()"},
+            Parameter{.name = "kind", .valueType = ValueType::kindOf, .defaultText = "kind_of(\"STRUCTURE\")"},
+        };
+
+        constexpr std::array<Parameter, 2> testStatusParameters{
+            Parameter{.name = "unit", .valueType = ValueType::unit, .defaultText = "event.unit()"},
+            Parameter{.name = "status",
+                      .valueType = ValueType::objectStatus,
+                      .defaultText = "object_status(\"DESTROYED\")"},
+        };
+
+        constexpr std::array<Parameter, 1> kindOfNameParameters{
+            Parameter{.name = "name",
+                      .valueType = ValueType::text,
+                      .defaultText = "\"STRUCTURE\"",
+                      .constantOnly = true,
+                      .nameKind = NameKind::kindOf},
+        };
+
+        constexpr std::array<Parameter, 1> objectStatusNameParameters{
+            Parameter{.name = "name",
+                      .valueType = ValueType::text,
+                      .defaultText = "\"DESTROYED\"",
+                      .constantOnly = true,
+                      .nameKind = NameKind::objectStatus},
+        };
+
+        constexpr std::array<Parameter, 1> deathTypeNameParameters{
+            Parameter{.name = "name",
+                      .valueType = ValueType::text,
+                      .defaultText = "\"NORMAL\"",
+                      .constantOnly = true,
+                      .nameKind = NameKind::deathType},
         };
 
         constexpr std::array<Parameter, 1> playerParameters{
@@ -164,6 +202,12 @@ namespace etg {
             return functionEntry;
         }
 
+        // An engine term: its "?" help in the editor (engine_help_texts.h).
+        constexpr FunctionEntry helped(FunctionEntry functionEntry, std::string_view help) {
+            functionEntry.help = help;
+            return functionEntry;
+        }
+
         // An entry the trigger library computes itself (builtin.h).
         constexpr FunctionEntry computedBy(FunctionEntry functionEntry, Builtin builtin) {
             functionEntry.builtin = builtin;
@@ -187,9 +231,10 @@ namespace etg {
             return functionEntry;
         }
 
-        // The Hormuz set (13). Ids are stable forever: append new entries, never reorder or remove
+        // The Hormuz set (13), then the object events and conditions in the engine's terms. Ids are
+        // stable forever: append new entries, never reorder or remove
         // after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 21> functionEntries{
+        constexpr std::array<FunctionEntry, 30> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -200,13 +245,16 @@ namespace etg {
                              "Runs every given number of seconds.",
                              everyParameters),
                        Builtin::periodic),
-            event("unit.dies",
-                  "Unit",
-                  "A unit dies",
-                  "A unit dies",
-                  "Any object dies; gives the dying unit and its killer.",
-                  {},
-                  Responses::unit | Responses::killer),
+            // Was unit.dies (the engine has no units, only objects, and the event's name says that the
+            // death has happened): the same index, so the programs compiled from it are the same.
+            helped(event("object.did_die",
+                         "Object",
+                         "An object did die",
+                         "An object did die",
+                         "Object::onDie: dead, the kill counted, still whole on the map; debris too.",
+                         {},
+                         Responses::unit | Responses::killer | Responses::deathType | Responses::killScored),
+                   objectDidDieHelp),
             call("area",
                  "Area",
                  "Area by name",
@@ -241,7 +289,7 @@ namespace etg {
                                      "Event response",
                                      "Killing unit",
                                      "Killing unit",
-                                     "The unit that killed the dying unit.",
+                                     "The object that killed the object of object.did_die.",
                                      {},
                                      ValueType::unit),
                                 Responses::killer),
@@ -338,6 +386,82 @@ namespace etg {
                               "Turns the trigger on or off.",
                               enableTriggerParameters),
                        Builtin::enableTrigger),
+            helped(event("object.will_destroy",
+                         "Object",
+                         "An object will be destroyed",
+                         "An object will be destroyed",
+                         "GameLogic::destroyObject, first: about to leave the world, still complete.",
+                         {},
+                         Responses::unit),
+                   objectWillDestroyHelp),
+            helped(event("object.did_destroy",
+                         "Object",
+                         "An object did get destroyed",
+                         "An object did get destroyed",
+                         "GameLogic::destroyObject, last: DESTROYED, deleted at the end of the frame.",
+                         {},
+                         Responses::unit),
+                   objectDidDestroyHelp),
+            helped(call("object.is_kind_of",
+                        "Object",
+                        "Object is of a KindOf",
+                        "{0} is KindOf {1}",
+                        "Whether the object's type has the KindOf flag (Object::isKindOf).",
+                        kindOfParameters,
+                        ValueType::boolean),
+                   kindOfHelp),
+            helped(call("object.test_status",
+                        "Object",
+                        "Object has an ObjectStatus",
+                        "{0} has ObjectStatus {1}",
+                        "Whether the object has the status flag now (Object::testStatus).",
+                        testStatusParameters,
+                        ValueType::boolean),
+                   objectStatusHelp),
+            helped(computedBy(response(call("event.death_type",
+                                            "Event response",
+                                            "Death type",
+                                            "Death type",
+                                            "How the object of object.did_die died (its DeathType).",
+                                            {},
+                                            ValueType::deathType),
+                                       Responses::deathType),
+                              Builtin::eventDeathType),
+                   deathTypeHelp),
+            helped(computedBy(response(call("event.kill_scored",
+                                            "Event response",
+                                            "Kill scored",
+                                            "Kill scored",
+                                            "Whether the killer's player counted the death in its score.",
+                                            {},
+                                            ValueType::boolean),
+                                       Responses::killScored),
+                              Builtin::eventKillScored),
+                   killScoredHelp),
+            helped(constantCall(call("kind_of",
+                                     "KindOf",
+                                     "KindOf by name",
+                                     "KindOf {0}",
+                                     "One of the engine's KindOf flags.",
+                                     kindOfNameParameters,
+                                     ValueType::kindOf)),
+                   kindOfHelp),
+            helped(constantCall(call("object_status",
+                                     "ObjectStatus",
+                                     "ObjectStatus by name",
+                                     "ObjectStatus {0}",
+                                     "One of the engine's ObjectStatus flags.",
+                                     objectStatusNameParameters,
+                                     ValueType::objectStatus)),
+                   objectStatusHelp),
+            helped(constantCall(call("death_type",
+                                     "DeathType",
+                                     "DeathType by name",
+                                     "DeathType {0}",
+                                     "One of the engine's death types.",
+                                     deathTypeNameParameters,
+                                     ValueType::deathType)),
+                   deathTypeHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::unitType};

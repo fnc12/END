@@ -1,8 +1,11 @@
 #include "check_pass.h"
 
+#include "end_triggers/death_type_names.h"
 #include "end_triggers/format_version.h"
 #include "end_triggers/keywords.h"
+#include "end_triggers/kind_of_names.h"
 #include "end_triggers/node_comparator.h"
+#include "end_triggers/object_status_names.h"
 
 #include <algorithm>
 #include <utility>
@@ -475,6 +478,21 @@ namespace etg {
             case NameKind::trigger:
                 if (!this->hasTrigger(name)) {
                     this->report(ErrorKind::unknownName, argumentSourceSpan, "no trigger " + quote(name));
+                }
+                break;
+            case NameKind::kindOf:
+                if (std::find(kindOfNames.begin(), kindOfNames.end(), name) == kindOfNames.end()) {
+                    this->report(ErrorKind::unknownName, argumentSourceSpan, "no KindOf " + quote(name));
+                }
+                break;
+            case NameKind::objectStatus:
+                if (std::find(objectStatusNames.begin(), objectStatusNames.end(), name) == objectStatusNames.end()) {
+                    this->report(ErrorKind::unknownName, argumentSourceSpan, "no ObjectStatus " + quote(name));
+                }
+                break;
+            case NameKind::deathType:
+                if (std::find(deathTypeNames.begin(), deathTypeNames.end(), name) == deathTypeNames.end()) {
+                    this->report(ErrorKind::unknownName, argumentSourceSpan, "no DeathType " + quote(name));
                 }
                 break;
             case NameKind::none:

@@ -246,27 +246,29 @@ void ScoreKeeper::addObjectCaptured( const Object *o )
 
 
 
-void ScoreKeeper::addObjectDestroyed( const Object *o)
+// GeneralsX @feature fnc12 02/12/2026 Returns whether the object was counted (an END trigger reads it).
+// GeneralsX @refactor fnc12 02/12/2026 The player index without an abbreviation.
+Bool ScoreKeeper::addObjectDestroyed( const Object *o)
 {
 
 	if (TheGameLogic->isScoringEnabled() == FALSE) {
-		return;
+		return FALSE;
 	}
 
-	Int playerIdx = o->getControllingPlayer()->getPlayerIndex();
+	Int playerIndex = o->getControllingPlayer()->getPlayerIndex();
 
 	Bool addToCount = FALSE;
 	if(o->getTemplate()->isKindOfMulti(scoringBuildingMask, KINDOFMASK_NONE))
 	{
 		if (!(o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))) {
-			++m_totalBuildingsDestroyed[playerIdx];
+			++m_totalBuildingsDestroyed[playerIndex];
 			addToCount = TRUE;
 		}
 	}
 	else if (o->getTemplate()->isKindOfMulti(scoringBuildingDestroyMask, KINDOFMASK_NONE))
 	{
 		if (!(o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))) {
-			++m_totalBuildingsDestroyed[playerIdx];
+			++m_totalBuildingsDestroyed[playerIndex];
 			addToCount = TRUE;
 		}
 	}
@@ -275,7 +277,7 @@ void ScoreKeeper::addObjectDestroyed( const Object *o)
 		if (o->getTemplate()->isKindOf(KINDOF_SCORE) || o->getTemplate()->isKindOf(KINDOF_SCORE_DESTROY))
 		{
 			if (!(o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))) {
-				m_totalUnitsDestroyed[playerIdx]++;
+				m_totalUnitsDestroyed[playerIndex]++;
 				addToCount = TRUE;
 			}
 		}
@@ -284,11 +286,12 @@ void ScoreKeeper::addObjectDestroyed( const Object *o)
 	if(addToCount)
 	{
 		Int existingCount = 0;
-		ObjectCountMapIt it = m_objectsDestroyed[playerIdx].find(o->getTemplate());
-		if (it != m_objectsDestroyed[playerIdx].end())
+		ObjectCountMapIt it = m_objectsDestroyed[playerIndex].find(o->getTemplate());
+		if (it != m_objectsDestroyed[playerIndex].end())
 			existingCount = it->second;
-		m_objectsDestroyed[playerIdx][o->getTemplate()] = existingCount + 1;
+		m_objectsDestroyed[playerIndex][o->getTemplate()] = existingCount + 1;
 	}
+	return addToCount;
 }
 
 void ScoreKeeper::addObjectLost( const Object *o )

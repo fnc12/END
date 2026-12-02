@@ -6,7 +6,8 @@
 
 namespace etg {
 
-    // r[target] = an event response of the event being handled (event.unit(), event.killer()).
+    // r[target] = an event response of the event being handled (event.unit(), event.killer(), event.death_type(),
+    // event.kill_scored()); responses is the one bit of the response.
     struct LoadEventResponse {
         Responses responses = Responses::unit;
         std::uint32_t targetRegister = 0;

@@ -266,7 +266,7 @@ TEST_CASE("end triggers: the design's example round trips", "[end_triggers]") {
     REQUIRE(fighting.comments.size() == 1);
     CHECK(fighting.comments.at(0).node.text == "A ship or a unit dies in the strait: tension rises.");
     REQUIRE(fighting.events.size() == 1);
-    CHECK(std::get<Spanned<Event>>(fighting.events.at(0)).node.call.functionId == functionId("unit.dies"));
+    CHECK(std::get<Spanned<Event>>(fighting.events.at(0)).node.call.functionId == functionId("object.did_die"));
     CHECK(fighting.conditions.size() == 2);
     const Trigger& income = std::get<Spanned<Trigger>>(triggerMap.triggers.at(1)).node;
     REQUIRE(income.actions.size() == 3);
@@ -404,7 +404,7 @@ trigger "Lines" disabled initially_off {
   //
   //  indented
   events {
-    // unit.dies()
+    // object.did_die()
     time.every(5)
   }
   conditions {
@@ -441,7 +441,7 @@ trigger "Lines" disabled initially_off {
     CHECK(trigger.comments.at(2).node.text == " indented");
     // A line turned off is a comment: it says nothing to the game.
     REQUIRE(trigger.events.size() == 2);
-    CHECK(std::get<Spanned<Comment>>(trigger.events.at(0)).node.text == "unit.dies()");
+    CHECK(std::get<Spanned<Comment>>(trigger.events.at(0)).node.text == "object.did_die()");
     CHECK(std::holds_alternative<Spanned<Event>>(trigger.events.at(1)));
     REQUIRE(trigger.conditions.size() == 2);
     CHECK(std::get<Spanned<Comment>>(trigger.conditions.at(0)).node.text == "-x < 0");
@@ -461,7 +461,7 @@ trigger "Lines" disabled initially_off {
                                        "// before the trigger\r\n\r\n"
                                        "trigger \"Lines\" initially_off disabled {\r\n"
                                        "// first line\r\n//\r\n//  indented\r\n\r\n"
-                                       "events {\r\n// unit.dies()\r\n\ttime.every( 5 )\r\n}\r\n\r\n"
+                                       "events {\r\n// object.did_die()\r\n\ttime.every( 5 )\r\n}\r\n\r\n"
                                        "conditions {\r\n// -x < 0\r\n-x <0\r\n}\r\n"
                                        "actions {\r\n// off\r\n// set Ready = true\r\nif Ready {\r\n} else {\r\n"
                                        "// if not Ready {\r\nmessage.all(\"a\")\r\n// }\r\n}\r\n}\r\n}\r\n\r\n"
@@ -486,7 +486,7 @@ variable integer Y = 1
 trigger "T" {
   events {
     map.init()
-    unit.dies()
+    object.did_die()
   }
   conditions {
     X < 1
@@ -515,7 +515,7 @@ trigger "U" {
                                          "variable integer X = 0; variable integer Y = 1\n"
                                          "trigger \"T\" {\n"
                                          "  events {\n"
-                                         "    map.init(); unit.dies()\n"
+                                         "    map.init(); object.did_die()\n"
                                          "  }\n"
                                          "  conditions {\n"
                                          "    X < 1; Y > 0;\n"
@@ -688,7 +688,7 @@ TEST_CASE("end triggers: parse errors", "[end_triggers]") {
     expectFile(header + "banana\n", ErrorKind::unexpectedToken, 2, 1);
     expectFile(actions("explode(1)"), ErrorKind::unknownFunction, 6, 5);
     expectExpression("1 + nothing.here(2)", ErrorKind::unknownFunction, 5);
-    expectExpression("unit.dies", ErrorKind::unexpectedToken, 10);
+    expectExpression("object.did_die", ErrorKind::unexpectedToken, 15);
     expectFile(header + "trigger \"T\" disabled initially_off disabled {\n}\n", ErrorKind::duplicateFlag, 2, 36);
     expectFile(header + "variable integer Kills[8] = 0\n", ErrorKind::futureSyntax, 2, 23);
     expectFile(actions("for each integer A from 1 to 10 {"), ErrorKind::futureSyntax, 6, 5);
@@ -726,7 +726,7 @@ TEST_CASE("end triggers: parse errors", "[end_triggers]") {
         8,
         5);
     expectFile("etg 1\ntrigger \"T\" {\n  events {\n  }\n  actions {\n", ErrorKind::unexpectedToken, 6, 1);
-    expectFile("etg 1\ntrigger \"T\" {\n  events { unit.dies() }\n  actions {\n  }\n}\n",
+    expectFile("etg 1\ntrigger \"T\" {\n  events { object.did_die() }\n  actions {\n  }\n}\n",
                ErrorKind::unexpectedToken,
                3,
                12);

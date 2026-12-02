@@ -165,7 +165,7 @@ namespace etg {
         }
     }
 
-    // A name, or a dotted function id: unit.dies, oil.set_income.
+    // A name, or a dotted function id: object.did_die, oil.set_income.
     void Lexer::scanName(Token& token) {
         token.tokenKind = TokenKind::name;
         this->advance(1);

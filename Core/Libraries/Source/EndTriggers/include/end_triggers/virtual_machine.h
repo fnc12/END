@@ -2,7 +2,7 @@
 
 // The virtual machine (END-TRIGGERS-DESIGN.md 9): runs a Program on a Process. A pass, once per logic
 // frame: the map initialization triggers in the first pass, then the periodic events due in this
-// frame. An engine event (unit.dies) is not part of a pass: the engine raises it at the moment it
+// frame. An engine event (object.did_die) is not part of a pass: the engine raises it at the moment it
 // happens (raiseEvent), and the triggers listening to it run then, while its event responses are
 // live objects. For each event the triggers that are on and listen to it run in file order. A run
 // executes the trigger's conditions and, when all of them hold, its actions. An action may raise an

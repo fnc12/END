@@ -1,13 +1,18 @@
 // The EndTriggers checker: the Hormuz set compiles, and every compile error kind (names, types,
 // kinds of lines, constants and ranges, event responses, games, constant overflow and division by
 // zero) with where it points; commented-out lines are not checked; the trap and wrap arithmetic
-// itself; the function table.
+// itself; the function table; the object events and the engine's enumerations (KindOf,
+// ObjectStatus, DeathType) with their "?" help.
 #include "end_triggers_fixtures.h"
 
 #include "end_triggers/arithmetic.h"
 #include "end_triggers/checker.h"
+#include "end_triggers/death_type_names.h"
 #include "end_triggers/expression_helpers.h"
+#include "end_triggers/kind_of_names.h"
+#include "end_triggers/object_status_names.h"
 #include "end_triggers/parser.h"
+#include "end_triggers/value_type_help.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -16,6 +21,7 @@
 #include <cstdint>
 #include <optional>
 #include <set>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -169,7 +175,7 @@ TEST_CASE("end triggers: the Hormuz tension set checks clean", "[end_triggers]")
     };
     Trigger trigger;
     trigger.name = "Built";
-    trigger.events.emplace_back(Spanned<Event>{{}, Event{Call{functionId("unit.dies"), {}}}});
+    trigger.events.emplace_back(Spanned<Event>{{}, Event{Call{functionId("object.did_die"), {}}}});
     std::vector<Expression> areaArguments;
     areaArguments.push_back(textLiteral("Strait"));
     std::vector<Expression> containsArguments;
@@ -274,7 +280,7 @@ TEST_CASE("end triggers: types", "[end_triggers]") {
 TEST_CASE("end triggers: kinds of lines", "[end_triggers]") {
     expectOne(set("", "    message.all(\"a\")\n", "", ""), ErrorKind::wrongKind, 5, 5);
     expectOne(set("", "    min(1, 2)\n", "", ""), ErrorKind::wrongKind, 5, 5);
-    expectOne(action("unit.dies()"), ErrorKind::wrongKind, actionLine, 5);
+    expectOne(action("object.did_die()"), ErrorKind::wrongKind, actionLine, 5);
     expectOne(action("area(\"A\")"), ErrorKind::wrongKind, actionLine, 5);
     expectOne(action("set X = time.every(5)"), ErrorKind::wrongKind, actionLine, 13);
     expectOne(action("if oil.hide_income(unit_type(\"\")) {\n    }"), ErrorKind::wrongKind, actionLine, 8);
@@ -335,13 +341,13 @@ TEST_CASE("end triggers: keys and every type", "[end_triggers]") {
 
 TEST_CASE("end triggers: event responses", "[end_triggers]") {
     const std::string uses = "    if unit.is_structure(event.unit()) {\n    }\n";
-    expectClean(set("", "    unit.dies()\n", "", uses));
+    expectClean(set("", "    object.did_die()\n", "", uses));
     expectOne(set("", "    time.every(5)\n", "", uses), ErrorKind::missingEventResponse, 8, 26);
     // Every event must give it; a commented-out event is a comment, not an event.
-    expectOne(set("", "    unit.dies()\n    map.init()\n", "", uses), ErrorKind::missingEventResponse, 9, 26);
-    expectClean(set("", "    unit.dies()\n    // map.init()\n", "", uses));
+    expectOne(set("", "    object.did_die()\n    map.init()\n", "", uses), ErrorKind::missingEventResponse, 9, 26);
+    expectClean(set("", "    object.did_die()\n    // map.init()\n", "", uses));
     // No events: nothing gives it.
-    expectOne(set("", "    // unit.dies()\n", "", uses), ErrorKind::missingEventResponse, 8, 26);
+    expectOne(set("", "    // object.did_die()\n", "", uses), ErrorKind::missingEventResponse, 8, 26);
     expectOne(set("", "", "", uses), ErrorKind::missingEventResponse, 7, 26);
     const std::vector<Error> two = errorsOf(set("", "    map.init()\n", "    event.killer() == event.unit()\n", ""));
     REQUIRE(two.size() == 2);
@@ -429,7 +435,7 @@ TEST_CASE("end triggers: read-only variables and games", "[end_triggers]") {
     INFO(describe(both));
     CHECK(both.size() == 2);
     // The other table's names are not this one's.
-    CHECK(std::holds_alternative<Error>(Parser(functionTable).parseTriggerMap(text("unit.dies()", "noop()"))));
+    CHECK(std::holds_alternative<Error>(Parser(functionTable).parseTriggerMap(text("object.did_die()", "noop()"))));
 }
 
 TEST_CASE("end triggers: arithmetic", "[end_triggers]") {
@@ -510,7 +516,7 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
     }
     CHECK(ids == std::set<std::string_view>{"map.init",
                                             "time.every",
-                                            "unit.dies",
+                                            "object.did_die",
                                             "area",
                                             "area.contains",
                                             "unit.is_structure",
@@ -528,7 +534,16 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "oil.show_income",
                                             "oil.hide_income",
                                             "message.all",
-                                            "trigger.enable"});
+                                            "trigger.enable",
+                                            "object.will_destroy",
+                                            "object.did_destroy",
+                                            "object.is_kind_of",
+                                            "object.test_status",
+                                            "event.death_type",
+                                            "event.kill_scored",
+                                            "kind_of",
+                                            "object_status",
+                                            "death_type"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -539,15 +554,153 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
     CHECK(deposit->range->maximum == 100000);
     CHECK(deposit->writable);
     CHECK(functionTable.predefinedVariables().size() == 1);
-    CHECK(functionTable.at(*functionTable.findFunction("unit.dies")).providedResponses ==
-          (Responses::unit | Responses::killer));
+    CHECK(functionTable.at(*functionTable.findFunction("object.did_die")).providedResponses ==
+          (Responses::unit | Responses::killer | Responses::deathType | Responses::killScored));
+    CHECK(functionTable.at(*functionTable.findFunction("object.will_destroy")).providedResponses == Responses::unit);
+    CHECK(functionTable.at(*functionTable.findFunction("object.did_destroy")).providedResponses == Responses::unit);
+    // unit.dies was renamed in place: its index, which compiled programs hold, is the same.
+    CHECK(functionTable.findFunction("object.did_die") == FunctionId(2));
+    CHECK_FALSE(functionTable.findFunction("unit.dies"));
     CHECK(functionTable.at(*functionTable.findFunction("start_player")).constant);
     CHECK_FALSE(functionTable.at(*functionTable.findFunction("event.unit")).constant);
     CHECK_THROWS_AS(functionTable.at(FunctionId(functionTable.functions().size())), std::out_of_range);
-    for (const std::string_view name:
-         {"integer", "boolean", "player", "unit", "unit_type", "area", "text", "trigger"}) {
+    for (const std::string_view name: {"integer",
+                                       "boolean",
+                                       "player",
+                                       "unit",
+                                       "unit_type",
+                                       "area",
+                                       "text",
+                                       "trigger",
+                                       "kind_of",
+                                       "object_status",
+                                       "death_type"}) {
         const auto valueType = valueTypeFromName(name);
         REQUIRE(valueType);
         CHECK(valueTypeName(*valueType) == name);
     }
+}
+
+TEST_CASE("end triggers: the object events and the engine's enumerations", "[end_triggers]") {
+    // The engine's names, typed: kind_of, object_status and death_type take only them.
+    expectClean(set("",
+                    "    object.did_die()\n",
+                    "    object.is_kind_of(event.unit(), kind_of(\"STRUCTURE\"))\n"
+                    "    not object.test_status(event.unit(), object_status(\"DESTROYED\"))\n"
+                    "    event.death_type() == death_type(\"EXPLODED\")\n"
+                    "    event.kill_scored()\n",
+                    ""));
+    expectOne(set("", "    object.did_die()\n", "    object.is_kind_of(event.unit(), kind_of(\"BUILDING\"))\n", ""),
+              ErrorKind::unknownName,
+              8,
+              45);
+    expectOne(set("", "    object.did_die()\n", "    object.test_status(event.unit(), object_status(\"DEAD\"))\n", ""),
+              ErrorKind::unknownName,
+              8,
+              52);
+    expectOne(set("", "    object.did_die()\n", "    event.death_type() == death_type(\"SHOT\")\n", ""),
+              ErrorKind::unknownName,
+              8,
+              38);
+    // The names are the engine's, written exactly: no lower case, no KINDOF_ prefix.
+    expectKind(set("", "    object.did_die()\n", "    object.is_kind_of(event.unit(), kind_of(\"structure\"))\n", ""),
+               ErrorKind::unknownName);
+    expectKind(
+        set("", "    object.did_die()\n", "    object.is_kind_of(event.unit(), kind_of(\"KINDOF_STRUCTURE\"))\n", ""),
+        ErrorKind::unknownName);
+    // A name, not a computed text; and the types do not mix.
+    expectKind(set("", "    object.did_die()\n", "    object.is_kind_of(event.unit(), kind_of(\"A\" + \"B\"))\n", ""),
+               ErrorKind::typeMismatch);
+    expectOne(set("", "    object.did_die()\n", "    event.death_type() == kind_of(\"STRUCTURE\")\n", ""),
+              ErrorKind::typeMismatch,
+              8,
+              5);
+    expectOne(set("", "    object.did_die()\n", "    object.is_kind_of(event.unit(), object_status(\"SOLD\"))\n", ""),
+              ErrorKind::typeMismatch,
+              8,
+              37);
+    // Not a variable type of format version 1 (a later format may allow it).
+    expectKind(set("variable kind_of Kind = kind_of(\"INFANTRY\")\n", "    object.will_destroy()\n", "", ""),
+               ErrorKind::notAVariableType);
+
+    // The death type and the kill are given by object.did_die only; the object by all three.
+    for (const std::string_view event: {"object.will_destroy()", "object.did_destroy()"}) {
+        const std::string events = "    " + std::string(event) + "\n";
+        expectClean(set("", events, "    object.test_status(event.unit(), object_status(\"DESTROYED\"))\n", ""));
+        expectOne(set("", events, "    event.death_type() == death_type(\"NORMAL\")\n", ""),
+                  ErrorKind::missingEventResponse,
+                  8,
+                  5);
+        expectOne(set("", events, "    event.kill_scored()\n", ""), ErrorKind::missingEventResponse, 8, 5);
+        expectOne(set("", events, "    event.killer() == event.unit()\n", ""), ErrorKind::missingEventResponse, 8, 5);
+    }
+    expectClean(set("",
+                    "    object.did_die()\n    object.will_destroy()\n    object.did_destroy()\n",
+                    "    object.is_kind_of(event.unit(), kind_of(\"VEHICLE\"))\n",
+                    ""));
+    expectOne(set("", "    object.did_die()\n    object.did_destroy()\n", "    event.kill_scored()\n", ""),
+              ErrorKind::missingEventResponse,
+              9,
+              5);
+    // The events are events, the conditions calls.
+    expectOne(action("object.did_destroy()"), ErrorKind::wrongKind, actionLine, 5);
+    expectOne(set("", "    object.is_kind_of(event.unit(), kind_of(\"STRUCTURE\"))\n", "", ""),
+              ErrorKind::wrongKind,
+              5,
+              5);
+}
+
+TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine terms", "[end_triggers]") {
+    // The engine's lists (KindOf.cpp, ObjectStatusTypes.cpp, Damage.h), in the order of their
+    // enumerations: the game checks at a map load that its own lists are the same.
+    CHECK(kindOfNames.size() == 117);
+    CHECK(kindOfNames.front() == "OBSTACLE");
+    CHECK(kindOfNames.at(7) == "STRUCTURE");
+    CHECK(kindOfNames.back() == "NO_ATTACK_WARNING");
+    CHECK(objectStatusNames.size() == 45);
+    CHECK(objectStatusNames.at(1) == "DESTROYED");
+    CHECK(objectStatusNames.back() == "DEPLOYED");
+    CHECK(deathTypeNames.size() == 21);
+    CHECK(deathTypeNames.front() == "NORMAL");
+    CHECK(deathTypeNames.back() == "POISONED_GAMMA");
+    for (const auto& names: {std::span<const std::string_view>(kindOfNames),
+                             std::span<const std::string_view>(objectStatusNames),
+                             std::span<const std::string_view>(deathTypeNames)}) {
+        const std::set<std::string_view> unique(names.begin(), names.end());
+        CHECK(unique.size() == names.size());
+    }
+
+    // Every engine term has its help; the rest has none.
+    const FunctionTable& functionTable = builtInFunctionTable();
+    const std::set<std::string_view> engineTerms{"object.did_die",
+                                                 "object.will_destroy",
+                                                 "object.did_destroy",
+                                                 "object.is_kind_of",
+                                                 "object.test_status",
+                                                 "event.death_type",
+                                                 "event.kill_scored",
+                                                 "kind_of",
+                                                 "object_status",
+                                                 "death_type"};
+    for (const FunctionEntry& functionEntry: functionTable.functions()) {
+        INFO(functionEntry.id);
+        CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
+    }
+    const auto help = [&](std::string_view id) {
+        return functionTable.at(*functionTable.findFunction(id)).help;
+    };
+    // did_die: already dead, the kill counted, still on the map; debris too, and how to leave it out.
+    CHECK(help("object.did_die").find("already counts the object as dead") != std::string_view::npos);
+    CHECK(help("object.did_die").find("kill is already counted") != std::string_view::npos);
+    CHECK(help("object.did_die").find("still whole and on the map") != std::string_view::npos);
+    CHECK(help("object.did_die").find("debris") != std::string_view::npos);
+    CHECK(help("object.did_die").find("kind_of(\"STRUCTURE\")") != std::string_view::npos);
+    CHECK(help("object.did_die").find("DebrisSkipMask") != std::string_view::npos);
+    CHECK(help("object.did_destroy").find("DESTROYED") != std::string_view::npos);
+    CHECK(help("kind_of") == help("object.is_kind_of"));
+    CHECK(valueTypeHelp(ValueType::kindOf) == help("kind_of"));
+    CHECK(valueTypeHelp(ValueType::objectStatus) == help("object_status"));
+    CHECK(valueTypeHelp(ValueType::deathType) == help("death_type"));
+    CHECK(valueTypeHelp(ValueType::unit).empty());
+    CHECK(valueTypeHelp(ValueType::integer).empty());
 }

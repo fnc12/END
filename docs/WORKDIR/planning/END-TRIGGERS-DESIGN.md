@@ -346,7 +346,7 @@ variable integer TensionLevel = 0
 trigger "Strait fighting" category "Oil" {
   // A ship or a unit dies in the strait: tension rises.
   events {
-    unit.dies()
+    object.did_die()
   }
   conditions {
     area.contains(area("Strait"), event.unit())
@@ -398,7 +398,7 @@ call       = ID { "." ID } "(" [ expr { "," expr } ] ")"
 Statements (the top-level items, events, conditions, actions) end at the end of their line, or
 at a `;` that another statement follows on the same line (6.5).
 
-- Function IDs are dotted lowercase (`unit.dies`, `oil.set_income`), stable forever; the
+- Function IDs are dotted lowercase (`object.did_die`, `oil.set_income`), stable forever; the
   display name and phrase are separate and may change. Predefined variables are CamelCase
   names (`DepositAmount`) from the function table's variable section (8.3).
 - Reserved for later: user arrays `variable integer Kills[8] = 0` and `Kills[i]`, `for each
@@ -447,7 +447,7 @@ The grammar sketch of 6.2 left these open or ambiguous; the parser and printer d
   were written (5.2), so a parsed set prints back byte for byte. A top-level comment belongs to
   the group of the item after it (comments at the end of the text stay at the end). One space
   after `//` is part of the syntax.
-- **A line is turned off by commenting it out**: `// unit.dies()`. There is no other way to
+- **A line is turned off by commenting it out**: `// object.did_die()`. There is no other way to
   disable a line (the earlier `- ` prefix is gone). A commented-out line is a comment: it is not
   parsed and **not type-checked**, and a commented-out event gives no event responses. A trigger
   is still turned off as a whole with its `disabled` flag, and a disabled trigger is checked.
@@ -1215,8 +1215,9 @@ timers, **the per-side EA scripts (5644–5661)**, `updateTeamStates()` (5665), 
 cleared (5668), sequential scripts (5671).
 
 **The END trigger pass (map.init, time.every) runs inside `ScriptEngine::update`, right after the
-per-side loop (after line 5661) and before `updateTeamStates()` (5665). Engine events (unit.dies)
-are not part of the pass: their triggers run at the moment the engine raises them (below).**
+per-side loop (after line 5661) and before `updateTeamStates()` (5665). Engine events (the object
+events, 9.10) are not part of the pass: their triggers run at the moment the engine raises them
+(below).**
 
 - Same gates as EA scripts: nothing runs while the end-game timer counts down or under the
   debug time freeze (5613, 5622).
@@ -1226,20 +1227,21 @@ are not part of the pass: their triggers run at the moment the engine raises the
   fixed: EA scripts → END triggers → team states → sequential scripts.
 - Their effects are in this frame's logic CRC (computed at 4079, after the script engine).
 - **Engine events run their triggers when they are raised** (settled 02/12/2026, as in WC3: a
-  trigger runs when its event fires, and the event responses are the live objects). `unit.dies`
-  is raised by `Object::onDie` as its first statement, before the booby trap, the die modules
+  trigger runs when its event fires, and the event responses are the live objects).
+  `object.did_die` (until 02/12/2026 `unit.dies`; 9.10 has the other object events) is raised by
+  `Object::onDie` as its first statement, before the booby trap, the die modules
   (which may destroy the object: `DestroyDie` calls `GameLogic::destroyObject`, which runs the
   modules' `onDelete` and takes the object out of its container and the partition manager), the
   radar, the partition cell maintenance and the team's death notice. There the object is whole:
   its position, owner, team, container and modules are as they were when it died, so
   `area.contains(area("Strait"), event.unit())` and `unit.is_structure(event.unit())` see it. The
   triggers that are on and listen to the event run at once, conditions and actions, in file order,
-  inside whatever logic killed the unit (a weapon in an object update, an EA script action). This
+  inside whatever logic killed the object (a weapon in an object update, an EA script action). This
   is deterministic: `onDie` is only reached from game logic (`ActiveBody::attemptDamage` and
   `InactiveBody`, both under `GameLogic::update`), which every client runs in the same order on the
   same state; the trigger runs read and write logic state only. The first phase 4 build queued the
   event and handled it in the next frame's pass instead: by then the unit could already be gone.
-- **Nesting** (an action that raises an engine event; later, one that kills a unit): the event's
+- **Nesting** (an action that raises an engine event; later, one that kills an object): the event's
   triggers run inside that action, before the rest of the run. At most `maximumNestedRuns` (8)
   runs are in progress at once (`RunNesting`, counted by the virtual machine: the start values,
   pass runs and event runs alike); an event raised inside 8 runs runs no trigger, and the
@@ -1384,7 +1386,7 @@ sketches above:
   the game, on or off). Within an event, triggers in file order. A disabled trigger keeps its index but has
   no events and no code.
 - **Engine events run when raised** (9.1, settled 02/12/2026 after the first build): `Object::onDie` calls
-  `EndTriggers::raiseUnitDies` as its first statement, which calls `VirtualMachine::raiseEvent` and reports
+  `EndTriggers::raiseUnitDies` (now `raiseObjectDidDie`, 9.10) as its first statement, which calls `VirtualMachine::raiseEvent` and reports
   that event's failures. The first build queued the event in the process (with its responses, saved and in
   the CRC) and handled it in the next frame's pass, where a dead unit was often gone already; the queue, its
   part of the save block and of the logic CRC are removed. `virtualMachineVersion` is 2 (the rules changed,
@@ -1436,10 +1438,102 @@ sketches above:
   events run when raised, the dying unit is still whole: the headless test counts a ranger, a barracks
   and the 12 debris objects the barracks throws (they die about 1.5 s later) inside `InnerPerimeter1` of
   Tournament Desert, the barracks alone through `unit.is_structure`, and nothing for `CombatZone`
-  (`run-end-trigger-tests-macos.sh`). Note for map authors: `unit.dies` fires for every object that dies,
-  debris included, so a scoring trigger checks the kind of unit too.
+  (`run-end-trigger-tests-macos.sh`). Note for map authors: `unit.dies` (now `object.did_die`) fires for
+  every object that dies, debris included, so a scoring trigger checks the object's KindOf too (9.10).
 - **Left open**: END triggers in the base game. (The editor reading the `TRIGGER_ERROR` lines from
   `play.log` is done: 10.4.)
+
+### 9.10 The object events in the engine's terms (02/12/2026)
+
+**(owner)** Death events mirror the engine's own taxonomy and are named will.../did... (Apple style:
+the name says whether the state has already changed; no "on", no plain past). The engine has no Unit
+class: what dies and what leaves the world is an `Object`, debris included. So:
+
+| Event | Raised in | The object then | Gives |
+|---|---|---|---|
+| `object.did_die()` (was `unit.dies`, the same function index 2) | `Object::onDie`, first statement | already counted dead (`ActiveBody::internalChangeHealth` / `InactiveBody` made it effectively dead) and, when it has a killer, the kill already scored (`Object::scoreTheKill` ran just before); still whole and on the map; its die modules run after the triggers | `event.unit()`, `event.killer()`, `event.death_type()`, `event.kill_scored()` |
+| `object.will_destroy()` | `GameLogic::destroyObject`, after its "already destroyed" return, before the destroy modules | complete, not DESTROYED | `event.unit()` |
+| `object.did_destroy()` | `GameLogic::destroyObject`, last statement | `OBJECT_STATUS_DESTROYED` set, destroy modules and `Object::onDestroy` ran (out of its container), deleted at the end of the frame (`processDestroyList`) | `event.unit()` |
+
+- **No `will_die`.** There is no moment in the engine where an object is alive and certain to die
+  (`onDie` is reached once the health is already 0, or from `kill()`); none is invented.
+- **A destroyed object (`object.did_destroy`)**: `GameLogic::findObjectByID` still finds it until the
+  end of the frame, with its id, type, position and owner as they were, so the trigger functions read
+  it (`area.contains`, `object.is_kind_of`, `object.test_status`: DESTROYED is set). Nothing acts on
+  it: the engine itself does nothing more to a DESTROYED object (`destroyObject` returns at once for
+  one; the AI was stopped; the modules were told `onDelete`). The rule for actions on objects (none
+  exists yet): one that would change an object does nothing to a DESTROYED one. And if a
+  `will_destroy` trigger's action ever destroys its object, `destroyObject` stops after the raise, as
+  for any destroyed object.
+- **Conditions in the engine's terms**: `object.is_kind_of(unit, kind_of("STRUCTURE"))`
+  (`Object::isKindOf`), `object.test_status(unit, object_status("DESTROYED"))` (`Object::testStatus`),
+  `event.death_type() == death_type("CRUSHED")` (the damage's `m_deathType`), `event.kill_scored()`.
+  `kind_of`, `object_status` and `death_type` are value types of their own (the language is typed; a
+  KindOf is not an integer or a text), made by a constant call with the engine's name, linked once per
+  load to the engine's enumerator (`KindOfType`, `ObjectStatusTypes`, `DeathType`): at run time the VM
+  holds the enumerator, never a string. The names are exactly the engine's (`KindOfMaskType::s_bitNameList`,
+  `ObjectStatusMaskType::s_bitNameList`, `TheDeathNames`); the library keeps a copy
+  (`kind_of_names.h`, `object_status_names.h`, `death_type_names.h`) so the editor's checker knows them
+  without the engine; the game `static_assert`s the sizes and compares every name at a map load with
+  triggers (a difference refuses the map; `TEST_MAP end_triggers_engine_names ... different=-`). They are
+  not variable types in format version 1.
+- **`event.kill_scored()`** is what the engine decided, captured where it decided it, not worked out
+  again: `ScoreKeeper::addObjectDestroyed` returns whether it counted the victim (scoring on, a STRUCTURE
+  with SCORE or SCORE_DESTROY, or INFANTRY / VEHICLE with SCORE or SCORE_DESTROY, not UNDER_CONSTRUCTION),
+  and `Object::scoreTheKill` (after its own filters: a playable side, not IGNORED_IN_GUI, ENEMIES, another
+  player) tells `EndTriggers::noteScoredKill(victim)`. Every caller of `scoreTheKill` kills or destroys the
+  victim right after; the next `object.did_die` takes the note (true when it is that victim in that frame)
+  and clears it, whoever dies. The note is not saved and not in the CRC: a note left from an earlier frame
+  is never taken, and a loaded game has none, which answers the same.
+- **When no object event runs**: before `link()`, after `EndTriggers::reset()`, and while a save game
+  loads (`TheGameState->isInLoadGame()`). Checked callers: `destroyObject` is called only from game logic
+  (object modules, AI, scripts, the command list in `GameLogic::update`, `TerrainLogic` bridges); the
+  teardown paths are `GameLogic::reset` (it resets the triggers first, then `destroyAllObjectsImmediate`),
+  the engine's shutdown (`GameEngine::~GameEngine` calls `reset()` before deleting the subsystems, so
+  `~GameLogic`'s own `destroyAllObjectsImmediate` finds the triggers reset; the end of a match and leaving
+  an editor test play go through it) and the load of a save game (`GameLogic::prepareLogicForObjectLoad`
+  destroys the map's bridges, towers and walls to load them from the save: inside `GameState::loadGame`).
+- **Nesting**: die modules that call `destroyObject` (`DestroyDie`, slow death, `SpawnBehavior`) run after
+  the `did_die` raise has returned, so `will_destroy`/`did_destroy` there are not nested in a run; destroy
+  modules that destroy other objects (contained ones) raise their events between the outer
+  `will_destroy` and `did_destroy`, also outside any run. Runs nest only when a trigger action raises an
+  event (none of today's actions destroys or kills); then the limit of 8 runs and `event_depth` apply as
+  for every engine event (9.1).
+- **Debris and the dynamic LOD.** `CreateDebris` in an ObjectCreationList makes real logic Objects (the
+  template `GenericDebris`, `TheThingFactory->newObject`, an `ObjectID` each; `ObjectCreationList.cpp`
+  `GenericObjectCreationNugget::reallyCreate`), and they die and are destroyed like any object, so the
+  object events fire for them (the test: the barracks' 12 debris). The generic debris is skipped when
+  `TheGameLODManager->isDebrisSkipped()` (`ObjectCreationList.cpp:1355`), which is
+  `(++m_numDebrisGenerations & m_dynamicDebrisSkipMask) != m_dynamicDebrisSkipMask` (`GameLOD.h:236`),
+  the mask of the dynamic LOD level that each client picks from its own frame rate (`W3DDisplay::draw`,
+  `findDynamicLODLevel(m_averageFPS)`). The game's `GameLOD.ini` sets `DebrisSkipMask=0` (and
+  `SlowDeathScale=1.0`, which also shortens slow deaths in logic, `SlowDeathBehavior.cpp:234`, `:385`) at
+  every `DynamicGameLOD` level, with EA's own comment that the other values were commented out to prevent
+  desyncs; with a 0 mask `isDebrisSkipped()` is always false, so every client makes the same debris and a
+  trigger on debris deaths is in sync. The risk is real only with another `GameLOD.ini` (a mod, a loose
+  file): it is loaded without the INI CRC (`GameLODManager::init`, `loadFileDirectory(..., nullptr)`), and
+  then the engine itself already desyncs (a skipped debris object shifts every later `ObjectID`), triggers
+  or not. The END mod's data must keep `DebrisSkipMask=0` and `SlowDeathScale=1.0`. Nothing in the LOD is
+  changed; the "?" of `object.did_die` says it for map authors.
+- **Save and load**: `virtualMachineVersion` is 3 (`LoadEventResponse` loads two more responses; new
+  value types); the program's hash covers it, so a save of a map with END triggers from a version 2 build
+  is refused by the hash guard, now with an `[EndTriggers] ERROR the save game's END trigger program ...`
+  line. `CHUNK_EndTriggers` stays version 2: its layout (the process) did not change, and a save of a map
+  without END triggers loads as before.
+- **What the game showed** (`run-end-trigger-tests-macos.sh`, Tournament Desert, 81 s; a `-headless`
+  game prints every object event as `TEST_MAP object_event event=... frame=... id=... type=...`): 14
+  `object.did_die` (the ranger, the barracks, 12 of its `GenericDebris`), 42 `object.will_destroy` and
+  `object.did_destroy`, each pair in one frame: the skirmish AI's command center at frame 0 (the AI takes
+  its pre-placed one away, `AISkirmishPlayer`, without a death), the ranger after its slow death, the
+  barracks at once in its death's frame, and 39 `GenericDebris`, 27 of them destroyed in their first frame
+  without ever dying. So "objects destroyed" and "objects that died" are different sets, as in the engine.
+  After a save and load the same events happen (none while the save loads), the debris in other frames.
+- **Left open**: an in-game check of `event.kill_scored()` true. The test map could not get a scored kill
+  from scripts: objects created for the AI player's team at a start position were not attacked or killed
+  (not investigated further); the unit tests cover the response, and the capture is the engine's own
+  decision (`addObjectDestroyed`'s result).
+- **The "?" help** of every engine term is in the function table (`FunctionEntry::help`, and
+  `valueTypeHelp` for the three types), 12.6.
 
 ## 10. Errors: format, type, runtime
 
@@ -1563,6 +1657,7 @@ One table, compiled into the shared library, is what the WC3 `TriggerData.txt` a
 | `name` (GUI list) | "Set the income of oil derricks" |
 | `phrase` | "Set the income of {0} to {1}" |
 | `hint` | one plain sentence |
+| `help` | the "?" of an engine term (12.6): what it is in the engine and where it comes from; empty for the rest |
 | `parameters` | types and defaults: `unitType = unit_type("")`, `integer = 0` |
 | `returns` | a `ValueType` (calls, predefined variables) |
 | `keys`, `range`, `writable` | predefined variables: `DepositAmount`, key `unitType`, `0..100000`, read-write |
@@ -1727,6 +1822,24 @@ show them. A separate editor item, not part of the trigger phases:
   errors; its test copy is the `.endmap`, triggers included (the engine runs them from phase 4).
 - Left: copy and paste of lines. (Failed lines from the last test play: done 02/12/2026, 10.4.)
 
+### 12.6 The "?" help of the engine terms (02/12/2026)
+
+- **(owner)** Every engine term shown in the Triggers tab has a small "?": hover shows the help as a
+  tooltip, a click opens it in a popover (macOS) or a pop-up (Windows). The terms: the three object
+  events, KindOf, ObjectStatus, DeathType and the kill scored (9.10).
+- **One source**: the texts are in the trigger library (`src/engine_help_texts.h`), carried by the
+  function table (`FunctionEntry::help`) and `valueTypeHelp(ValueType)`. The core publishes them:
+  `trigger_functions.help` (the function lists: "?" next to a function), `map_trigger_lines.help` (the "?"
+  of a line: every engine term the line uses, once each, as `<function id>: <help>` paragraphs;
+  `EngineTermHelp`) and `map_trigger_parts.help` (an argument of type `kind_of`, `object_status`,
+  `death_type`: the "?" of the argument dialog). The argument dialog offers every engine name of the three
+  enumerations as presets, in the engine's order. The agent server's `GET /triggers/functions` has `help`.
+- The texts say where a term comes from (the INI `KindOf` field, the engine's status flags, the
+  damage's death type, `Object::scoreTheKill` and `ScoreKeeper::addObjectDestroyed`), and for
+  `object.did_die` that the object is already dead and the kill counted but it is still on the map, that
+  debris are objects too and fire it, how to leave them out with a KindOf condition, and the dynamic LOD
+  note of 9.10.
+
 ## 13. Hormuz: first map's needs
 
 **(owner)** The draft mechanic is the right direction ("sexy"); the numbers are found by
@@ -1770,12 +1883,13 @@ map INI data plus one more `set` line.
 |---|---|---|---|
 | Event | `map.init()` | once, frame 0 | first pass |
 | Event | `time.every(seconds)` | periodic | frame counter in the process |
-| Event | `unit.dies()` | any object dies; provides `event.unit`, `event.killer` (the live objects) | `Object::onDie` (`GeneralsMD/Code/GameEngine/Source/GameLogic/Object/Object.cpp:4729`) raises it first, before its die modules: the triggers run then, while the unit is still in the area (9.1) |
+| Event | `object.did_die()` (was `unit.dies()`) | any object did die, debris too; provides `event.unit`, `event.killer` (the live objects), `event.death_type`, `event.kill_scored` | `Object::onDie` (`GeneralsMD/Code/GameEngine/Source/GameLogic/Object/Object.cpp`) raises it first, before its die modules: the triggers run then, while the object is still in the area (9.1, 9.10) |
 | Condition | (expressions) | comparisons, `and`, `or`, `not` | VM |
 | Predefined variable | `DepositAmount[unitType]` | the live deposit amount, one per type for everyone (8.2–8.4) | the live deposit table read by `AutoDepositUpdate::getIncome` |
 | Call | `area("Name")` → area | a polygon trigger by name, linked at load | `PolygonTrigger::pointInTrigger` (`PolygonTrigger.h:141`, integer coordinates) |
 | Call | `area.contains(area, unit)` → boolean | the unit's position is inside | same |
 | Call | `unit.is_structure(unit)` → boolean | KindOf STRUCTURE | `Object::isKindOf` |
+| Call | `object.is_kind_of(unit, kind_of("..."))` → boolean | any KindOf, the engine's names (9.10); a debris filter for item 2 | `Object::isKindOf` |
 | Call | `event.unit()`, `event.killer()` | event responses | the event being handled |
 | Call | `start_player(N)`, `player(N)` → player | 1-based; constant when N is | link table (7.4) |
 | Call | `unit_type("Name")` → unit type | an object template; `""` = every type with an AutoDepositUpdate (only where the parameter allows it) | link table |

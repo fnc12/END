@@ -4409,10 +4409,18 @@ void GameLogic::destroyObject( Object *obj )
 	if (!obj || obj->isDestroyed())
 		return;
 
+	// GeneralsX @feature fnc12 02/12/2026 object.will_destroy for the END triggers: the object is still
+	// complete, nothing of its destruction has happened (END-TRIGGERS-DESIGN.md 9.1). A trigger action that
+	// destroyed it already leaves nothing more to do, as for any destroyed object.
+	TheEndTriggers->raiseObjectWillDestroy(*obj);
+	if (obj->isDestroyed())
+		return;
+
 	// run the object onDestroy event if provided
-	for (BehaviorModule** m = obj->getBehaviorModules(); *m; ++m)
+	// GeneralsX @refactor fnc12 02/12/2026 The loop variable without an abbreviation.
+	for (BehaviorModule** behaviorModule = obj->getBehaviorModules(); *behaviorModule; ++behaviorModule)
 	{
-		DestroyModuleInterface* destroy = (*m)->getDestroy();
+		DestroyModuleInterface* destroy = (*behaviorModule)->getDestroy();
 		if (destroy)
 			destroy->onDestroy();
 	}
@@ -4448,7 +4456,10 @@ void GameLogic::destroyObject( Object *obj )
 		}
 	}
 
-
+	// GeneralsX @feature fnc12 02/12/2026 object.did_destroy for the END triggers: the object is DESTROYED,
+	// out of its container, and is deleted at the end of this frame (processDestroyList); the triggers may
+	// read it, nothing acts on it any more (END-TRIGGERS-DESIGN.md 9.1).
+	TheEndTriggers->raiseObjectDidDestroy(*obj);
 }
 
 // ------------------------------------------------------------------------------------------------

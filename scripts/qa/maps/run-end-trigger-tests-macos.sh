@@ -12,11 +12,23 @@
 # (arbitrary values, not game design):
 #   - EndTriggerTest (end-triggers/triggers.etg): map.init, time.every(5) raising Level to 3 and
 #     writing DepositAmount[TechOilDerrick] = 100 + 20 * Level, an initial DepositAmount of the black
-#     market (30), a DepositAmount written once at map.init (Chem_GLABlackMarket 45), unit.dies
-#     counting non-structures, unit.dies counting the deaths inside the map's area InnerPerimeter1
-#     (which holds Player_1_Start), the structure deaths there (unit.is_structure) and the deaths
-#     inside CombatZone, and a trigger that overflows every 10 s. The area checks only work because a
-#     unit.dies trigger runs inside Object::onDie, while the dying unit is still whole.
+#     market (30), a DepositAmount written once at map.init (Chem_GLABlackMarket 45), object.did_die
+#     counting non-structures, object.did_die counting the deaths inside the map's area
+#     InnerPerimeter1 (which holds Player_1_Start), the structure deaths there (unit.is_structure) and
+#     the deaths inside CombatZone, and a trigger that overflows every 10 s. The area checks only work
+#     because an object.did_die trigger runs inside Object::onDie, while the dead object is still
+#     whole. The object events in the engine's terms (END-TRIGGERS-DESIGN.md 9.10): a KindOf condition
+#     leaving only the barracks of all the deaths, the death type (NORMAL: every death here), the kill
+#     scored and the killer (none: the script's kills and the debris have no killer), ObjectStatus
+#     DESTROYED (never at object.did_die or object.will_destroy, always at object.did_destroy), every
+#     object.will_destroy and object.did_destroy, and the barracks' order: did_die, will_destroy,
+#     did_destroy (StructureOrder 23123: first the AI's command center, which the skirmish AI takes
+#     away at frame 0, AISkirmishPlayer, without a death). A -headless game prints each object event
+#     (TEST_MAP object_event): 14 deaths (the ranger at 600, the barracks at 1050 and 12 of its
+#     GenericDebris objects about 1.5 s later), 42 objects destroyed (the AI's command center, the
+#     ranger at 840 after its slow death, the barracks at 1050 at once, and 39 GenericDebris: 27 in
+#     their first frame without a death, the 12 dead ones about 2 s after their death), each
+#     object.did_destroy right after its object.will_destroy.
 #     Run with -testMapFrames 2430 -testMapSeed 1 (81 s): Ticks = 16 (frames 150 .. 2400), Level = 3,
 #     Deaths = 13 (the ranger at frame 600, and the 12 GenericDebris the barracks throws when it dies
 #     at frame 1050, which die about 1.5 s later), DeathsInArea = 14 (all of them, the barracks
@@ -29,7 +41,8 @@
 #   - the same map with -testMapSaveFrame 900: saved and loaded at 30 s (between the two kills: the
 #     barracks and its debris die after the load and are counted the same); at the end the same
 #     variables, trigger states (the failed mark of frame 300 included), messages and deposit table as
-#     without it. (The logic CRC itself is not compared: a save and load changes it on every map, EA
+#     without it, and the same object events (no event while the save loads; after the load the debris
+#     die in other frames, as the game itself plays on differently after a load, see below). (The logic CRC itself is not compared: a save and load changes it on every map, EA
 #     maps without END triggers too; checked on the stock Tournament Desert, 02/12/2026.)
 #   - EndTriggerTypeError (end-triggers/type-error.etg): a type error ends the game at the load,
 #     with the message.
@@ -115,7 +128,9 @@ grep -a -E "^(TEST_MAP|TRIGGER_ERROR)" "${log}" | grep -v -E 'deposit_amount typ
 check "the map ran" "${log}" "^TEST_MAP ok frames=${FRAMES} "
 check "read as an END map file" "${log}" "^TEST_MAP end_map open=yes file=end_map "
 check "the triggers are active, every function implemented" "${log}" \
-    "^TEST_MAP end_triggers active=yes triggers=7 variables=8 .* missing_functions=-$"
+    "^TEST_MAP end_triggers active=yes triggers=14 variables=19 .* missing_functions=-$"
+check "the trigger library's KindOf, ObjectStatus and DeathType names are the game's" "${log}" \
+    "^TEST_MAP end_triggers_engine_names kind_of=117 object_status=45 death_type=21 different=-$"
 check "map.init ran, one message" "${log}" "^TEST_MAP trigger_message frame=0 text='END triggers run'$"
 check "the crisis message at the third tick" "${log}" "^TEST_MAP trigger_message frame=450 text='Crisis'$"
 check "Ticks = 16" "${log}" "^TEST_MAP trigger_variable name=Ticks value=16$"
@@ -138,6 +153,42 @@ check "deposit table: GLABlackMarket 30 (the initial value)" "${log}" "^TEST_MAP
 check "deposit table: Chem_GLABlackMarket 45 (written at map.init)" "${log}" "^TEST_MAP deposit_amount type=Chem_GLABlackMarket amount=45 ini=20$"
 check "player0 earned 2140" "${log}" "^TEST_MAP player index=[0-9]+ name='player0' money=[0-9]+ earned=2140$"
 
+# The object events in the engine's terms (END-TRIGGERS-DESIGN.md 9.10).
+check "StructureDeaths = 1 (the KindOf STRUCTURE condition leaves only the barracks)" "${log}" \
+    "^TEST_MAP trigger_variable name=StructureDeaths value=1$"
+check "NormalDeaths = 14 (every death here is DeathType NORMAL)" "${log}" "^TEST_MAP trigger_variable name=NormalDeaths value=14$"
+check "ScoredKills = 0 (no killer: no kill is scored)" "${log}" "^TEST_MAP trigger_variable name=ScoredKills value=0$"
+check "KillerKnown = 0 (event.killer() is no object)" "${log}" "^TEST_MAP trigger_variable name=KillerKnown value=0$"
+check "DestroyedAtDeath = 0 (object.did_die: not DESTROYED yet)" "${log}" "^TEST_MAP trigger_variable name=DestroyedAtDeath value=0$"
+check "WillDestroys = 42" "${log}" "^TEST_MAP trigger_variable name=WillDestroys value=42$"
+check "DidDestroys = 42" "${log}" "^TEST_MAP trigger_variable name=DidDestroys value=42$"
+check "DestroyedAtWill = 0 (object.will_destroy: not DESTROYED yet)" "${log}" "^TEST_MAP trigger_variable name=DestroyedAtWill value=0$"
+check "DestroyedAtDid = 42 (object.did_destroy: always DESTROYED)" "${log}" "^TEST_MAP trigger_variable name=DestroyedAtDid value=42$"
+check "StructureOrder = 23123 (the AI's command center destroyed; the barracks did die, will destroy, did destroy)" "${log}" \
+    "^TEST_MAP trigger_variable name=StructureOrder value=23123$"
+check "VehiclesDestroyed = 0" "${log}" "^TEST_MAP trigger_variable name=VehiclesDestroyed value=0$"
+check "the barracks did die at 1050" "${log}" "^TEST_MAP object_event event=object.did_die frame=1050 id=[0-9]+ type=AmericaBarracks death_type=0 killer=0 kill_scored=0$"
+check "the barracks did get destroyed at 1050" "${log}" "^TEST_MAP object_event event=object.did_destroy frame=1050 id=[0-9]+ type=AmericaBarracks "
+check "the structure messages at 0 and 1050" "${log}" "^TEST_MAP trigger_message frame=1050 text='structure did destroy'$"
+check_count "14 object.did_die events" "${log}" "^TEST_MAP object_event event=object.did_die " 14
+check_count "12 of them GenericDebris (debris are objects too)" "${log}" "^TEST_MAP object_event event=object.did_die .* type=GenericDebris " 12
+check_count "42 object.will_destroy events" "${log}" "^TEST_MAP object_event event=object.will_destroy " 42
+check_count "42 object.did_destroy events" "${log}" "^TEST_MAP object_event event=object.did_destroy " 42
+# Each object.did_destroy comes right after the object.will_destroy of the same object and frame, and an
+# object that died was destroyed later, never before its death.
+if awk '/^TEST_MAP object_event/ {
+          split($3, e, "="); split($4, f, "="); split($5, i, "=");
+          if (e[2] == "object.did_destroy" && (last != "object.will_destroy " i[2] " " f[2])) bad = 1;
+          if (e[2] == "object.did_die") died[i[2]] = f[2];
+          if (e[2] == "object.will_destroy" && (i[2] in died) && f[2] < died[i[2]]) bad = 1;
+          last = e[2] " " i[2] " " f[2] }
+        END { exit bad }' "${log}"; then
+    echo "PASS  every object.did_destroy right after its object.will_destroy; destroyed after its death"
+else
+    echo "FAIL  the order of the object events"
+    fail=$((fail + 1))
+fi
+
 saved="${LOG_DIR}/EndTriggerSaveLoad.log"
 grep -a -E "^TEST_MAP (save_load|trigger|ok|error)" "${saved}" | sed "s/^/  EndTriggerSaveLoad: /"
 check "save and load: the map ran" "${saved}" "^TEST_MAP ok frames=${FRAMES} "
@@ -148,6 +199,16 @@ if diff <(grep -a -E '^TEST_MAP (trigger|deposit_amount)' "${log}") <(grep -a -E
 else
     echo "FAIL  save and load: the trigger or deposit lines differ from the run without"
     diff <(grep -a -E '^TEST_MAP (trigger|deposit_amount)' "${log}") <(grep -a -E '^TEST_MAP (trigger|deposit_amount)' "${saved}") | sed 's/^/  /'
+    fail=$((fail + 1))
+fi
+# The same object events (which event, which object): none while the save loads. Their frames after the
+# load may differ (the debris fly differently after a load, as the logic CRC does, see above).
+object_events() { grep -a -E '^TEST_MAP object_event ' "$1" | awk '{print $3, $5, $6}' | sort; }
+if diff <(object_events "${log}") <(object_events "${saved}") > /dev/null; then
+    echo "PASS  save and load: the same object events, none while the save loads"
+else
+    echo "FAIL  save and load: other object events than without"
+    diff <(object_events "${log}") <(object_events "${saved}") | sed 's/^/  /'
     fail=$((fail + 1))
 fi
 

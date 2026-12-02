@@ -9,7 +9,9 @@
 namespace etg {
 
     // The value types of the trigger language. Text form: integer, boolean, player, unit,
-    // unit_type, area, text, trigger.
+    // unit_type, area, text, trigger, kind_of, object_status, death_type. The last three are the
+    // engine's own enumerations (KindOfType, ObjectStatusTypes, DeathType): a value is the engine's
+    // enumerator, linked from its engine name (kind_of("STRUCTURE")).
     enum class ValueType : std::uint8_t {
         integer,
         boolean,
@@ -19,10 +21,13 @@ namespace etg {
         area,
         text,
         trigger,
+        kindOf,
+        objectStatus,
+        deathType,
     };
 
     // The text form's names of the types, in the order of ValueType.
-    inline constexpr std::array<std::string_view, 8> valueTypeNames{
+    inline constexpr std::array<std::string_view, 11> valueTypeNames{
         "integer",
         "boolean",
         "player",
@@ -31,6 +36,9 @@ namespace etg {
         "area",
         "text",
         "trigger",
+        "kind_of",
+        "object_status",
+        "death_type",
     };
 
     // The text form's name of a type: "unit_type" for ValueType::unitType.

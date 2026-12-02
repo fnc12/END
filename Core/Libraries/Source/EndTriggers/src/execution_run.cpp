@@ -102,9 +102,22 @@ namespace etg {
     }
 
     std::optional<RuntimeError> ExecutionRun::execute(const LoadEventResponse& loadEventResponse) {
-        std::int32_t value = this->eventResponses.unit;
-        if (loadEventResponse.responses == Responses::killer) {
-            value = this->eventResponses.killer;
+        std::int32_t value = 0;
+        switch (loadEventResponse.responses) {
+            case Responses::unit:
+                value = this->eventResponses.unit;
+                break;
+            case Responses::killer:
+                value = this->eventResponses.killer;
+                break;
+            case Responses::deathType:
+                value = this->eventResponses.deathType;
+                break;
+            case Responses::killScored:
+                value = this->eventResponses.killScored;
+                break;
+            default:
+                throw std::logic_error("an event response the compiler does not load");
         }
         this->registerAt(loadEventResponse.targetRegister) = value;
         return std::nullopt;

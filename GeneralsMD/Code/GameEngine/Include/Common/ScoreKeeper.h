@@ -75,7 +75,8 @@ public:
 	void addMoneyEarned( Int money );								///< Adds money to the earned amount
 
 	void addObjectBuilt( const Object *o );
-	void addObjectDestroyed( const Object *o );
+	// GeneralsX @feature fnc12 02/12/2026 Whether the object was counted (the END triggers' event.kill_scored()).
+	Bool addObjectDestroyed( const Object *o );
 	void addObjectLost( const Object *o );
 	void addObjectCaptured( const Object *o );
 
@@ -119,8 +120,9 @@ private:
 
 	Int m_myPlayerIdx;								///< We need to not score kills on ourselves... so we need to know who we are
 
-	typedef std::map<const ThingTemplate *, Int> ObjectCountMap;
-	typedef ObjectCountMap::iterator ObjectCountMapIt;
+	// GeneralsX @refactor fnc12 02/12/2026 using instead of typedef.
+	using ObjectCountMap = std::map<const ThingTemplate *, Int>;
+	using ObjectCountMapIt = ObjectCountMap::iterator;
 	ObjectCountMap m_objectsBuilt;			///< How many and what kinds of objects did we build
 	ObjectCountMap m_objectsDestroyed[MAX_PLAYER_COUNT];		///< How many and what kinds and who's did we kill
 	ObjectCountMap m_objectsLost;				///< how many and what kinds of objects did we loose

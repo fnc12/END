@@ -21,16 +21,21 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#define DEFINE_DEATH_NAMES
+
 #include "GameLogic/EndTriggerFunctions.h"
 
 #include "Common/GlobalData.h"
+#include "Common/KindOf.h"
 #include "Common/NameKeyGenerator.h"
+#include "Common/ObjectStatusTypes.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "GameClient/GameText.h"
 #include "GameClient/InGameUI.h"
+#include "GameLogic/Damage.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LiveDepositTable.h"
 #include "GameLogic/Object.h"
@@ -38,10 +43,46 @@
 #include "GameNetwork/GameInfo.h"
 
 #include "end_map/utf8_text.h"
+#include "end_triggers/death_type_names.h"
 #include "end_triggers/function_table.h"
+#include "end_triggers/kind_of_names.h"
+#include "end_triggers/object_status_names.h"
 
+#include <algorithm>
 #include <array>
 #include <utility>
+
+// The trigger library's lists of the engine's names have the engine's sizes (their names are
+// compared at a map load: EndTriggerFunctions::checkEngineNames).
+static_assert(etg::kindOfNames.size() == KINDOF_COUNT, "the trigger library's KindOf names are not the engine's");
+static_assert(etg::objectStatusNames.size() == OBJECT_STATUS_COUNT, "the trigger library's ObjectStatus names are not the engine's");
+static_assert(etg::deathTypeNames.size() == DEATH_NUM_TYPES, "the trigger library's DeathType names are not the engine's");
+
+namespace
+{
+	// The index of a name in an engine name list (nullptr-terminated), -1 when it is not there.
+	std::int32_t indexInNames(const char *const *names, std::string_view name)
+	{
+		for (std::int32_t index = 0; names[index] != nullptr; ++index)
+		{
+			if (name == names[index])
+				return index;
+		}
+		return -1;
+	}
+
+	// Whether an engine name list (nullptr-terminated) holds the library's names in the same order.
+	bool sameNames(const char *const *names, std::span<const std::string_view> libraryNames)
+	{
+		std::size_t index = 0;
+		for (; names[index] != nullptr; ++index)
+		{
+			if (index >= libraryNames.size() || libraryNames[index] != names[index])
+				return false;
+		}
+		return index == libraryNames.size();
+	}
+}
 
 EndTriggerFunctions::EndTriggerFunctions()
 {
@@ -49,9 +90,11 @@ EndTriggerFunctions::EndTriggerFunctions()
 	const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
 	this->implementations.assign(functionEntries.size(), nullptr);
 	this->linkImplementations.assign(functionEntries.size(), nullptr);
-	const std::array<std::pair<std::string_view, Implementation>, 8> namedImplementations{{
+	const std::array<std::pair<std::string_view, Implementation>, 10> namedImplementations{{
 		{"area.contains", &EndTriggerFunctions::areaContains},
 		{"unit.is_structure", &EndTriggerFunctions::unitIsStructure},
+		{"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
+		{"object.test_status", &EndTriggerFunctions::objectTestStatus},
 		{"start_player", &EndTriggerFunctions::startPlayer},
 		{"player", &EndTriggerFunctions::player},
 		{"oil.set_income", &EndTriggerFunctions::setOilIncome},
@@ -59,12 +102,17 @@ EndTriggerFunctions::EndTriggerFunctions()
 		{"oil.hide_income", &EndTriggerFunctions::hideOilIncome},
 		{"message.all", &EndTriggerFunctions::messageToAll},
 	}};
-	const std::array<std::pair<std::string_view, LinkImplementation>, 4> namedLinkImplementations{{
+	const std::array<std::pair<std::string_view, LinkImplementation>, 7> namedLinkImplementations{{
 		{"area", &EndTriggerFunctions::linkArea},
 		{"unit_type", &EndTriggerFunctions::linkUnitType},
 		{"start_player", &EndTriggerFunctions::linkStartPlayer},
 		{"player", &EndTriggerFunctions::linkPlayer},
+		{"kind_of", &EndTriggerFunctions::linkKindOf},
+		{"object_status", &EndTriggerFunctions::linkObjectStatus},
+		{"death_type", &EndTriggerFunctions::linkDeathType},
 	}};
+	// The events the engine raises where it makes the change (EndTriggers): they are not called.
+	const std::array<std::string_view, 3> raisedEvents{"object.did_die", "object.will_destroy", "object.did_destroy"};
 	for (std::size_t index = 0; index < functionEntries.size(); ++index)
 	{
 		const etg::FunctionEntry &functionEntry = functionEntries[index];
@@ -87,8 +135,8 @@ EndTriggerFunctions::EndTriggerFunctions()
 				found = true;
 			}
 		}
-		// An event is raised by the engine (unit.dies: Object::onDie), not called.
-		if (functionEntry.functionKind == etg::FunctionKind::event && functionEntry.id == "unit.dies")
+		if (functionEntry.functionKind == etg::FunctionKind::event
+			&& std::find(raisedEvents.begin(), raisedEvents.end(), functionEntry.id) != raisedEvents.end())
 			found = true;
 		if (!found)
 		{
@@ -189,6 +237,23 @@ const ThingTemplate *EndTriggerFunctions::findUnitType(std::string_view name) co
 	return nullptr;
 }
 
+std::string EndTriggerFunctions::checkEngineNames() const
+{
+	std::string different;
+	const auto check = [&different](const char *const *names, std::span<const std::string_view> libraryNames, std::string_view what)
+	{
+		if (sameNames(names, libraryNames))
+			return;
+		if (!different.empty())
+			different += ',';
+		different += what;
+	};
+	check(KindOfMaskType::s_bitNameList, etg::kindOfNames, "KindOf");
+	check(ObjectStatusMaskType::s_bitNameList, etg::objectStatusNames, "ObjectStatus");
+	check(TheDeathNames, etg::deathTypeNames, "DeathType");
+	return different;
+}
+
 std::int32_t EndTriggerFunctions::linkArea(const etg::LinkRequest &linkRequest)
 {
 	const PolygonTrigger *polygonTrigger = this->findArea(std::get<std::string>(linkRequest.linkArguments.at(0).value));
@@ -222,12 +287,50 @@ std::int32_t EndTriggerFunctions::linkPlayer(const etg::LinkRequest &linkRequest
 	return this->playerOfSlot(std::get<std::int32_t>(linkRequest.linkArguments.at(0).value) - 1);
 }
 
+std::int32_t EndTriggerFunctions::linkKindOf(const etg::LinkRequest &linkRequest)
+{
+	return indexInNames(KindOfMaskType::s_bitNameList, std::get<std::string>(linkRequest.linkArguments.at(0).value));
+}
+
+std::int32_t EndTriggerFunctions::linkObjectStatus(const etg::LinkRequest &linkRequest)
+{
+	return indexInNames(ObjectStatusMaskType::s_bitNameList, std::get<std::string>(linkRequest.linkArguments.at(0).value));
+}
+
+std::int32_t EndTriggerFunctions::linkDeathType(const etg::LinkRequest &linkRequest)
+{
+	return indexInNames(TheDeathNames, std::get<std::string>(linkRequest.linkArguments.at(0).value));
+}
+
+const Object *EndTriggerFunctions::objectOf(std::int32_t unit) const
+{
+	return TheGameLogic->findObjectByID(static_cast<ObjectID>(unit));
+}
+
+std::int32_t EndTriggerFunctions::objectIsKindOf(const etg::Program &, std::span<const std::int32_t> arguments)
+{
+	const Object *object = this->objectOf(arguments[0]);
+	const std::int32_t kindOf = arguments[1];
+	if (object == nullptr || kindOf < 0 || kindOf >= KINDOF_COUNT)
+		return 0;
+	return object->isKindOf(static_cast<KindOfType>(kindOf)) ? 1 : 0;
+}
+
+std::int32_t EndTriggerFunctions::objectTestStatus(const etg::Program &, std::span<const std::int32_t> arguments)
+{
+	const Object *object = this->objectOf(arguments[0]);
+	const std::int32_t objectStatus = arguments[1];
+	if (object == nullptr || objectStatus < 0 || objectStatus >= OBJECT_STATUS_COUNT)
+		return 0;
+	return object->testStatus(static_cast<ObjectStatusTypes>(objectStatus)) ? 1 : 0;
+}
+
 std::int32_t EndTriggerFunctions::areaContains(const etg::Program &, std::span<const std::int32_t> arguments)
 {
 	const std::int32_t area = arguments[0];
 	if (area < 1 || static_cast<std::size_t>(area) > this->linkedAreas.size())
 		return 0;
-	const Object *object = TheGameLogic->findObjectByID(static_cast<ObjectID>(arguments[1]));
+	const Object *object = this->objectOf(arguments[1]);
 	if (object == nullptr)
 		return 0;
 	// Integer coordinates, truncated toward zero (END-TRIGGERS-DESIGN.md 9.2).
@@ -243,7 +346,7 @@ std::int32_t EndTriggerFunctions::areaContains(const etg::Program &, std::span<c
 
 std::int32_t EndTriggerFunctions::unitIsStructure(const etg::Program &, std::span<const std::int32_t> arguments)
 {
-	const Object *object = TheGameLogic->findObjectByID(static_cast<ObjectID>(arguments[0]));
+	const Object *object = this->objectOf(arguments[0]);
 	if (object != nullptr && object->isKindOf(KINDOF_STRUCTURE))
 		return 1;
 	return 0;

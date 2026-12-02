@@ -23,8 +23,11 @@
 
 #include "GameLogic/EndTriggers.h"
 
+#include "Common/GameState.h"
+#include "Common/GlobalData.h"
 #include "Common/INIException.h"
 #include "Common/TestMap.h"
+#include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
 #include "GameClient/Color.h"
 #include "GameClient/InGameUI.h"
@@ -36,8 +39,11 @@
 
 #include "end_triggers/checker.h"
 #include "end_triggers/compiler.h"
+#include "end_triggers/death_type_names.h"
 #include "end_triggers/function_table.h"
+#include "end_triggers/kind_of_names.h"
 #include "end_triggers/linker.h"
+#include "end_triggers/object_status_names.h"
 #include "end_triggers/program_writer.h"
 #include "end_triggers/start_result.h"
 #include "end_triggers/trigger_rows_reader.h"
@@ -67,6 +73,8 @@ void EndTriggers::reset()
 	this->endTriggerFunctions.clear();
 	this->mapPath.clear();
 	this->reportedErrors.clear();
+	this->scoredKillVictimID = INVALID_ID;
+	this->scoredKillFrame = 0;
 }
 
 void EndTriggers::refuse(std::string_view message) const
@@ -110,6 +118,11 @@ void EndTriggers::compile(const end_map::MapContent &mapContent, std::string_vie
 		refuse(where + " " + error.describe());
 	}
 
+	// The engine's KindOf, ObjectStatus and DeathType names the checker took are the game's own.
+	const std::string differentNames = this->endTriggerFunctions.checkEngineNames();
+	if (!differentNames.empty())
+		refuse("the trigger library's " + differentNames + " names are not this game's");
+
 	this->program = etg::Compiler().compile(triggerMap);
 	this->programHash = etg::ProgramWriter().hash(*this->program);
 	DEBUG_LOG(("EndTriggers::compile - '%s': %d triggers, %d variables, %d instructions, program %s", this->mapPath.c_str(),
@@ -137,16 +150,65 @@ void EndTriggers::update()
 	report(this->virtualMachine.runPass(*this->program, this->links, this->process, this->endTriggerFunctions, TheGameLogic->getFrame()));
 }
 
-void EndTriggers::raiseUnitDies(const Object &object, ObjectID killerID)
+bool EndTriggers::canRaiseObjectEvents() const
 {
-	if (!isActive() || !this->started)
+	return isActive() && this->started && !(TheGameState != nullptr && TheGameState->isInLoadGame());
+}
+
+void EndTriggers::raise(etg::FunctionId eventFunctionId, const Object &object, const etg::EventResponses &eventResponses)
+{
+	if (TheGlobalData != nullptr && TheGlobalData->m_headless)
+	{
+		const std::string_view eventId = etg::builtInFunctionTable().at(eventFunctionId).id;
+		fprintf(stderr, "TEST_MAP object_event event=%.*s frame=%u id=%u type=%s death_type=%d killer=%d kill_scored=%d\n",
+			int(eventId.size()), eventId.data(), TheGameLogic->getFrame(), unsigned(object.getID()), object.getTemplate()->getName().str(),
+			int(eventResponses.deathType), int(eventResponses.killer), int(eventResponses.killScored));
+	}
+	report(this->virtualMachine.raiseEvent(*this->program, this->links, this->process, this->endTriggerFunctions, eventFunctionId,
+		eventResponses, TheGameLogic->getFrame()));
+}
+
+void EndTriggers::noteScoredKill(const Object &victim)
+{
+	if (!isActive())
 		return;
-	static const std::optional<etg::FunctionId> unitDies = etg::builtInFunctionTable().findFunction("unit.dies");
+	this->scoredKillVictimID = victim.getID();
+	this->scoredKillFrame = TheGameLogic->getFrame();
+}
+
+void EndTriggers::raiseObjectDidDie(const Object &object, const DamageInfo &damageInfo)
+{
+	if (!isActive())
+		return;
+	// The note of Object::scoreTheKill belongs to this death or to none (END-TRIGGERS-DESIGN.md 9.1).
+	const bool killScored = this->scoredKillVictimID == object.getID() && this->scoredKillFrame == TheGameLogic->getFrame();
+	this->scoredKillVictimID = INVALID_ID;
+	if (!canRaiseObjectEvents())
+		return;
 	etg::EventResponses eventResponses;
 	eventResponses.unit = static_cast<std::int32_t>(object.getID());
-	eventResponses.killer = static_cast<std::int32_t>(killerID);
-	report(this->virtualMachine.raiseEvent(*this->program, this->links, this->process, this->endTriggerFunctions, unitDies.value(),
-		eventResponses, TheGameLogic->getFrame()));
+	eventResponses.killer = static_cast<std::int32_t>(damageInfo.in.m_sourceID);
+	eventResponses.deathType = static_cast<std::int32_t>(damageInfo.in.m_deathType);
+	eventResponses.killScored = killScored ? 1 : 0;
+	raise(this->objectDidDieID, object, eventResponses);
+}
+
+void EndTriggers::raiseObjectWillDestroy(const Object &object)
+{
+	if (!canRaiseObjectEvents())
+		return;
+	etg::EventResponses eventResponses;
+	eventResponses.unit = static_cast<std::int32_t>(object.getID());
+	raise(this->objectWillDestroyID, object, eventResponses);
+}
+
+void EndTriggers::raiseObjectDidDestroy(const Object &object)
+{
+	if (!canRaiseObjectEvents())
+		return;
+	etg::EventResponses eventResponses;
+	eventResponses.unit = static_cast<std::int32_t>(object.getID());
+	raise(this->objectDidDestroyID, object, eventResponses);
 }
 
 void EndTriggers::report(const etg::PassResult &passResult)
@@ -196,6 +258,12 @@ void EndTriggers::printTestLines() const
 		int(program.programTriggers.size()), int(program.programVariables.size()), int(program.instructions.size()),
 		int(program.linkRequests.size()), this->programHash.c_str(),
 		this->endTriggerFunctions.missingImplementations().empty() ? "-" : this->endTriggerFunctions.missingImplementations().c_str());
+	// The engine's KindOf, ObjectStatus and DeathType names against the trigger library's (a map that
+	// gets here had them the same: compile() refuses it otherwise).
+	const std::string differentNames = this->endTriggerFunctions.checkEngineNames();
+	fprintf(stderr, "TEST_MAP end_triggers_engine_names kind_of=%d object_status=%d death_type=%d different=%s\n",
+		int(etg::kindOfNames.size()), int(etg::objectStatusNames.size()), int(etg::deathTypeNames.size()),
+		differentNames.empty() ? "-" : differentNames.c_str());
 	for (std::size_t index = 0; index < program.programVariables.size(); ++index)
 	{
 		fprintf(stderr, "TEST_MAP trigger_variable name=%s value=%d\n", program.programVariables.at(index).name.c_str(),
@@ -277,7 +345,11 @@ void EndTriggers::crc(Xfer *xfer)
 	* 1: Initial version: whether the map has END triggers; then the program's hash (a guard: the
 	*    process belongs to that program) and the process
 	* 2: The process has no queued engine events (they run when raised, END-TRIGGERS-DESIGN.md 9.1).
-	*    A version 1 save is refused: its program was compiled by virtual machine version 1 */
+	*    A version 1 save is refused: its program was compiled by virtual machine version 1
+	* (Virtual machine version 3, the object events and the engine enumerations, keeps this layout: a
+	*  map without END triggers saves and loads as before. The program's hash covers the virtual
+	*  machine version, so a save of a map with END triggers made by a version 2 build is refused by
+	*  the hash guard, with an error line, never run by rules it was not made for.) */
 // ------------------------------------------------------------------------------------------------
 void EndTriggers::xfer(Xfer *xfer)
 {
@@ -308,6 +380,9 @@ void EndTriggers::xfer(Xfer *xfer)
 	xfer->xferAsciiString(&hash);
 	if (std::string_view(hash.str()) != this->programHash)
 	{
+		fprintf(stderr, "[EndTriggers] ERROR the save game's END trigger program %s is not the map's %s (another trigger "
+			"set, or a build of another virtual machine version); it cannot be loaded\n", hash.str(), this->programHash.c_str());
+		fflush(stderr);
 		DEBUG_CRASH(("EndTriggers::xfer - the save's trigger program %s is not the map's %s", hash.str(), this->programHash.c_str()));
 		throw XFER_INVALID_PARAMETERS;
 	}

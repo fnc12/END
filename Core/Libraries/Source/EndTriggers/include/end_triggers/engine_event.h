@@ -4,7 +4,7 @@
 
 namespace etg {
 
-    // An event the engine raises (unit.dies()): the triggers listening to it run at the moment it is
+    // An event the engine raises (object.did_die()): the triggers listening to it run at the moment it is
     // raised, with its event responses (VirtualMachine::raiseEvent).
     struct EngineEvent {
         FunctionId functionId = 0;

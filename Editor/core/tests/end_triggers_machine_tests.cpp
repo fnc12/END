@@ -11,7 +11,10 @@
 
 #include "end_triggers/checker.h"
 #include "end_triggers/compiler.h"
+#include "end_triggers/death_type_names.h"
+#include "end_triggers/kind_of_names.h"
 #include "end_triggers/linker.h"
+#include "end_triggers/object_status_names.h"
 #include "end_triggers/parser.h"
 #include "end_triggers/program_writer.h"
 #include "end_triggers/runtime_error_printer.h"
@@ -20,13 +23,17 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <limits>
 #include <map>
 #include <optional>
+#include <set>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace etg;
@@ -44,11 +51,29 @@ namespace {
         std::map<std::int32_t, std::int32_t> depositAmounts{{7, 200}, {9, 20}};
         std::int32_t areaContains = 1;
         std::vector<std::int32_t> containedUnits;
+        // The KindOf flags and the ObjectStatus flags each object has: (object ID, the engine's
+        // enumerator).
+        std::set<std::pair<std::int32_t, std::int32_t>> kindsOf;
+        std::set<std::pair<std::int32_t, std::int32_t>> statuses;
 
         std::int32_t link(const LinkRequest& linkRequest) override {
             const FunctionEntry& functionEntry = builtInFunctionTable().at(linkRequest.functionId);
             this->calls.push_back("link " + std::string(functionEntry.id));
             const LinkArgument& linkArgument = linkRequest.linkArguments.at(0);
+            // The engine's enumerations: the enumerator of the name, as the game links it.
+            const auto enumerator = [&](std::span<const std::string_view> names) {
+                const std::string& name = std::get<std::string>(linkArgument.value);
+                return static_cast<std::int32_t>(std::find(names.begin(), names.end(), name) - names.begin());
+            };
+            if (functionEntry.id == "kind_of") {
+                return enumerator(kindOfNames);
+            }
+            if (functionEntry.id == "object_status") {
+                return enumerator(objectStatusNames);
+            }
+            if (functionEntry.id == "death_type") {
+                return enumerator(deathTypeNames);
+            }
             if (const auto* name = std::get_if<std::string>(&linkArgument.value)) {
                 if (*name == "TechOilDerrick") {
                     return 7;
@@ -80,6 +105,12 @@ namespace {
                         amount = arguments[1];
                     }
                 }
+            }
+            if (functionEntry.id == "object.is_kind_of") {
+                return this->kindsOf.contains({arguments[0], arguments[1]}) ? 1 : 0;
+            }
+            if (functionEntry.id == "object.test_status") {
+                return this->statuses.contains({arguments[0], arguments[1]}) ? 1 : 0;
             }
             if (functionEntry.id == "area.contains") {
                 this->containedUnits.push_back(arguments[1]);
@@ -151,11 +182,21 @@ namespace {
             return this->virtualMachine.runPass(this->program, this->links, this->process, this->mockEngine, frame);
         }
 
-        // unit.dies raised now, at frame 5.
-        PassResult unitDies(EventResponses eventResponses) {
-            const FunctionId unitDiesId = *builtInFunctionTable().findFunction("unit.dies");
-            return this->virtualMachine
-                .raiseEvent(this->program, this->links, this->process, this->mockEngine, unitDiesId, eventResponses, 5);
+        // An engine event raised now, at frame 5.
+        PassResult raise(std::string_view eventId, EventResponses eventResponses) {
+            const FunctionId eventFunctionId = *builtInFunctionTable().findFunction(eventId);
+            return this->virtualMachine.raiseEvent(this->program,
+                                                   this->links,
+                                                   this->process,
+                                                   this->mockEngine,
+                                                   eventFunctionId,
+                                                   eventResponses,
+                                                   5);
+        }
+
+        // object.did_die raised now, at frame 5.
+        PassResult objectDidDie(EventResponses eventResponses) {
+            return this->raise("object.did_die", eventResponses);
         }
 
         std::int32_t variable(std::string_view name) const {
@@ -314,7 +355,7 @@ variable boolean R = true
 
 trigger "T" {
   events {
-    unit.dies()
+    object.did_die()
   }
   actions {
     set R = Zero == 1 and area.contains(area("Strait"), event.unit())
@@ -438,7 +479,7 @@ trigger "Init" {
 
 trigger "Dies" {
   events {
-    unit.dies()
+    object.did_die()
   }
   actions {
     if area.contains(area("Strait"), event.unit()) {
@@ -481,18 +522,144 @@ trigger "Disabled" disabled {
     CHECK(game.process.mapInitialized);
 
     // Each death runs its trigger at once, with that unit as event.unit().
-    CHECK(game.unitDies(EventResponses{11, 0}).triggerFailures.empty());
+    CHECK(game.objectDidDie(EventResponses{11, 0}).triggerFailures.empty());
     CHECK(game.variable("Log") == 12);
-    CHECK(game.unitDies(EventResponses{12, 0}).triggerFailures.empty());
+    CHECK(game.objectDidDie(EventResponses{12, 0}).triggerFailures.empty());
     CHECK(game.variable("Log") == 122);
     CHECK(game.mockEngine.containedUnits == std::vector<std::int32_t>{11, 12});
 
     CHECK(game.pass(30).triggerFailures.empty());
     CHECK(game.variable("Log") == 1223);  // no second map.init; the periodic trigger turns Dies off
     CHECK_FALSE(game.process.triggerStates.at(1).on);
-    CHECK(game.unitDies(EventResponses{13, 0}).triggerFailures.empty());
+    CHECK(game.objectDidDie(EventResponses{13, 0}).triggerFailures.empty());
     CHECK(game.variable("Log") == 1223);  // Dies is off
     CHECK(game.mockEngine.containedUnits == std::vector<std::int32_t>{11, 12});
+}
+
+TEST_CASE("EndTriggers VM: the object events and conditions in the engine's terms", "[end_triggers][vm]") {
+    const std::string text = R"(etg 1
+
+variable integer Structures = 0
+variable integer Exploded = 0
+variable integer Scored = 0
+variable integer WillDestroy = 0
+variable integer DidDestroy = 0
+variable integer DestroyedSeen = 0
+variable integer Any = 0
+
+trigger "Structures" {
+  events {
+    object.did_die()
+  }
+  conditions {
+    object.is_kind_of(event.unit(), kind_of("STRUCTURE"))
+  }
+  actions {
+    set Structures = Structures + 1
+  }
+}
+
+trigger "Exploded" {
+  events {
+    object.did_die()
+  }
+  conditions {
+    event.death_type() == death_type("EXPLODED")
+  }
+  actions {
+    set Exploded = Exploded + 1
+  }
+}
+
+trigger "Scored" {
+  events {
+    object.did_die()
+  }
+  conditions {
+    event.kill_scored()
+  }
+  actions {
+    set Scored = Scored + 1
+  }
+}
+
+trigger "Will destroy" {
+  events {
+    object.will_destroy()
+  }
+  actions {
+    set WillDestroy = WillDestroy * 10 + 1
+    if object.is_kind_of(event.unit(), kind_of("STRUCTURE")) {
+      set WillDestroy = WillDestroy + 1
+    }
+  }
+}
+
+trigger "Did destroy" {
+  events {
+    object.did_destroy()
+  }
+  actions {
+    set DidDestroy = DidDestroy * 10 + 1
+    if object.test_status(event.unit(), object_status("DESTROYED")) {
+      set DestroyedSeen = DestroyedSeen + 1
+    }
+  }
+}
+
+trigger "Any of the three" {
+  events {
+    object.did_die()
+    object.will_destroy()
+    object.did_destroy()
+  }
+  actions {
+    set Any = Any + 1
+  }
+}
+)";
+    RunningSet game(text);
+    constexpr std::int32_t structure = 7;  // KindOfType KINDOF_STRUCTURE
+    constexpr std::int32_t destroyed = 1;  // ObjectStatusTypes OBJECT_STATUS_DESTROYED
+    constexpr std::int32_t exploded = 4;  // DeathType DEATH_EXPLODED
+    // The names link to the engine's enumerators.
+    CHECK(std::find(kindOfNames.begin(), kindOfNames.end(), "STRUCTURE") - kindOfNames.begin() == structure);
+    CHECK(std::find(objectStatusNames.begin(), objectStatusNames.end(), "DESTROYED") - objectStatusNames.begin() ==
+          destroyed);
+    CHECK(std::find(deathTypeNames.begin(), deathTypeNames.end(), "EXPLODED") - deathTypeNames.begin() == exploded);
+    game.mockEngine.kindsOf = {{11, structure}};
+    CHECK(game.pass(0).triggerFailures.empty());
+
+    // object 11, a structure, explodes and the kill is scored; object 12 (debris) dies a normal
+    // death without a killer.
+    CHECK(game.objectDidDie(EventResponses{11, 30, exploded, 1}).triggerFailures.empty());
+    CHECK(game.objectDidDie(EventResponses{12, 0, 0, 0}).triggerFailures.empty());
+    CHECK(game.variable("Structures") == 1);
+    CHECK(game.variable("Exploded") == 1);
+    CHECK(game.variable("Scored") == 1);
+    CHECK(game.variable("WillDestroy") == 0);
+    CHECK(game.variable("DidDestroy") == 0);
+    CHECK(game.variable("Any") == 2);
+
+    // Each destroy event runs only its own triggers, with its object; DESTROYED is set by then.
+    CHECK(game.raise("object.will_destroy", EventResponses{12, 0, 0, 0}).triggerFailures.empty());
+    CHECK(game.variable("WillDestroy") == 1);  // 12 is no structure
+    CHECK(game.variable("DidDestroy") == 0);
+    game.mockEngine.statuses = {{12, destroyed}};
+    CHECK(game.raise("object.did_destroy", EventResponses{12, 0, 0, 0}).triggerFailures.empty());
+    CHECK(game.raise("object.will_destroy", EventResponses{11, 0, 0, 0}).triggerFailures.empty());
+    CHECK(game.raise("object.did_destroy", EventResponses{11, 0, 0, 0}).triggerFailures.empty());
+    CHECK(game.variable("WillDestroy") == 12);  // then 11, a structure
+    CHECK(game.variable("DidDestroy") == 11);
+    CHECK(game.variable("DestroyedSeen") == 1);  // only 12 was DESTROYED in the mock
+    CHECK(game.variable("Structures") == 1);
+    CHECK(game.variable("Any") == 6);
+
+    // The calls the engine got: the enumerators as typed values, not names.
+    CHECK(std::count(game.mockEngine.calls.begin(), game.mockEngine.calls.end(), "link kind_of") == 1);
+    CHECK(std::count(game.mockEngine.calls.begin(), game.mockEngine.calls.end(), "object.is_kind_of") == 4);
+    CHECK(std::count(game.mockEngine.calls.begin(), game.mockEngine.calls.end(), "object.test_status") == 2);
+    CHECK(std::count(game.mockEngine.calls.begin(), game.mockEngine.calls.end(), "event.death_type") == 0);
 }
 
 TEST_CASE("EndTriggers VM: an event raised inside an action runs its triggers inside that action",
@@ -515,7 +682,7 @@ trigger "Kills" {
 
 trigger "Dies" {
   events {
-    unit.dies()
+    object.did_die()
   }
   actions {
     set Log = Log * 10 + 2
@@ -528,7 +695,7 @@ trigger "Dies" {
     std::vector<TriggerFailure> nestedFailures;
     game.mockEngine.onMessage = [&game, &depths, &nestedFailures] {
         depths.push_back(game.virtualMachine.nestedRuns());
-        const PassResult passResult = game.unitDies(EventResponses{21, 4});
+        const PassResult passResult = game.objectDidDie(EventResponses{21, 4});
         nestedFailures.insert(nestedFailures.end(),
                               passResult.triggerFailures.begin(),
                               passResult.triggerFailures.end());
@@ -549,7 +716,7 @@ variable integer After = 0
 
 trigger "Chain" {
   events {
-    unit.dies()
+    object.did_die()
   }
   actions {
     set Depth = Depth + 1
@@ -559,17 +726,17 @@ trigger "Chain" {
 }
 )";
     RunningSet game(text);
-    const FunctionId unitDiesId = *builtInFunctionTable().findFunction("unit.dies");
+    const FunctionId objectDidDieId = *builtInFunctionTable().findFunction("object.did_die");
     std::vector<TriggerFailure> nestedFailures;
     game.mockEngine.onMessage = [&game, &nestedFailures] {
-        const PassResult passResult = game.unitDies(EventResponses{31, 0});
+        const PassResult passResult = game.objectDidDie(EventResponses{31, 0});
         nestedFailures.insert(nestedFailures.end(),
                               passResult.triggerFailures.begin(),
                               passResult.triggerFailures.end());
     };
     // Each run raises the event again. The event raised by the eighth run is refused and that run
     // fails at its message.all; the seven runs around it go on and do their last line.
-    CHECK(game.unitDies(EventResponses{31, 0}).triggerFailures.empty());
+    CHECK(game.objectDidDie(EventResponses{31, 0}).triggerFailures.empty());
     CHECK(game.variable("Depth") == static_cast<std::int32_t>(maximumNestedRuns));
     CHECK(game.variable("After") == static_cast<std::int32_t>(maximumNestedRuns) - 1);
     REQUIRE(nestedFailures.size() == 1);
@@ -578,17 +745,17 @@ trigger "Chain" {
     CHECK(triggerFailure.runtimeError.runtimeErrorKind == RuntimeErrorKind::eventDepth);
     CHECK(triggerFailure.runtimeError.frame == 5);
     CHECK(triggerFailure.runtimeError.firstOperand == static_cast<std::int32_t>(maximumNestedRuns));
-    CHECK(triggerFailure.runtimeError.secondOperand == unitDiesId);
+    CHECK(triggerFailure.runtimeError.secondOperand == objectDidDieId);
     CHECK(game.process.triggerStates.at(0).failure == triggerFailure.runtimeError);
     CHECK(game.process.triggerStates.at(0).on);
     CHECK(game.virtualMachine.nestedRuns() == 0);
     CHECK(RuntimeErrorPrinter().describe(game.program, triggerFailure.runtimeError) ==
           "Trigger \"Chain\" failed: engine events nested too deep in actions/1 (message.all(\"again\"): "
-          "unit.dies raised inside 8 nested runs)");
+          "object.did_die raised inside 8 nested runs)");
     CHECK(runtimeErrorKindName(RuntimeErrorKind::eventDepth) == "event_depth");
 
     // The same again: the same depth, the first error kept.
-    CHECK(game.unitDies(EventResponses{31, 0}).triggerFailures.empty());
+    CHECK(game.objectDidDie(EventResponses{31, 0}).triggerFailures.empty());
     CHECK(game.variable("Depth") == 2 * static_cast<std::int32_t>(maximumNestedRuns));
     CHECK(nestedFailures.size() == 2);
     CHECK(game.process.triggerStates.at(0).failure == triggerFailure.runtimeError);
@@ -602,7 +769,7 @@ variable integer Seen = 0
 
 trigger "Overflows" {
   events {
-    unit.dies()
+    object.did_die()
   }
   actions {
     set Seen = Seen + 1
@@ -612,7 +779,7 @@ trigger "Overflows" {
 
 trigger "Counts" {
   events {
-    unit.dies()
+    object.did_die()
   }
   actions {
     set Seen = Seen + 10
@@ -620,7 +787,7 @@ trigger "Counts" {
 }
 )";
     RunningSet game(text);
-    const PassResult first = game.unitDies(EventResponses{41, 0});
+    const PassResult first = game.objectDidDie(EventResponses{41, 0});
     REQUIRE(first.triggerFailures.size() == 1);
     CHECK(first.triggerFailures.at(0).triggerIndex == 0);
     CHECK(first.triggerFailures.at(0).runtimeError.runtimeErrorKind == RuntimeErrorKind::overflow);
@@ -628,12 +795,12 @@ trigger "Counts" {
     CHECK(game.variable("Seen") == 11);  // the failed run's first line stays done; the next trigger runs
     CHECK(game.process.triggerStates.at(0).on);
     CHECK(game.process.triggerStates.at(0).failure == first.triggerFailures.at(0).runtimeError);
-    CHECK(game.unitDies(EventResponses{42, 0}).triggerFailures.size() == 1);
+    CHECK(game.objectDidDie(EventResponses{42, 0}).triggerFailures.size() == 1);
     CHECK(game.variable("Seen") == 22);
 
     // The instruction budget counts per run of an event too.
     RunningSet tight(text, 3);
-    const PassResult budget = tight.unitDies(EventResponses{43, 0});
+    const PassResult budget = tight.objectDidDie(EventResponses{43, 0});
     REQUIRE(budget.triggerFailures.size() == 2);
     CHECK(budget.triggerFailures.at(0).runtimeError.runtimeErrorKind == RuntimeErrorKind::instructionBudget);
     CHECK(budget.triggerFailures.at(1).runtimeError.runtimeErrorKind == RuntimeErrorKind::instructionBudget);
@@ -792,7 +959,7 @@ TEST_CASE("EndTriggers VM: the bytecode is deterministic and its hash is the sam
 
     // Fixed values: a change of the compiler, the instruction set or the byte layout changes them
     // (and must bump virtualMachineVersion); a platform that computes another value would desync.
-    CHECK(programWriter.hash(designProgram) == "b7b7f058bcd1dd342cd50fbfbc4db4993cec5289a4030b41790cf36808c961e7");
+    CHECK(programWriter.hash(designProgram) == "23c2df6c18ff65823e48981663cfe49d14eb05963d415fdb7b5e88f633323b89");
     const std::string arithmetic =
         oneTrigger("variable integer A = -2147483648\nvariable integer B = 7\n"
                    "variable integer R = 0\nvariable boolean S = false\n",
@@ -800,5 +967,5 @@ TEST_CASE("EndTriggers VM: the bytecode is deterministic and its hash is the sam
                    "    if S {\n      set R = -R\n    } else {\n      set R = clamp(R, 0, 9)\n    }\n",
                    "    A != B\n");
     CHECK(programWriter.hash(compiled(arithmetic)) ==
-          "7ef3c6f261dcc3e1cf4473513f532db06a523a7664c4e44d922c3fc3cd6e4592");
+          "711376aac92eba0a96809748803f00b59227f09ea17b60511f86fea11c790681");
 }

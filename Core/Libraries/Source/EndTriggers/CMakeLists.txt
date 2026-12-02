@@ -13,6 +13,7 @@ add_library(end_triggers STATIC
     src/error.cpp
     src/map_names.cpp
     src/function_table.cpp
+    src/value_type_help.cpp
     src/characters.cpp
     src/keywords.cpp
     src/parse_failure.cpp

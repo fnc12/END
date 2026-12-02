@@ -18,6 +18,8 @@ namespace etg {
         periodic,
         eventUnit,
         eventKiller,
+        eventDeathType,
+        eventKillScored,
         trigger,
         label,
         enableTrigger,

@@ -3026,8 +3026,9 @@ void Object::scoreTheKill( const Object *victim )
 		victimController->getScoreKeeper()->addObjectLost(victim);
 	}
 
-	Relationship r = getRelationship(victim);
-	if (r != ENEMIES)
+	// GeneralsX @refactor fnc12 02/12/2026 The relationship without an abbreviation.
+	const Relationship relationship = getRelationship(victim);
+	if (relationship != ENEMIES)
 		return;
 
 	// Don't count kills that I do on my own buildings or units, cause thats just silly.
@@ -3038,7 +3039,11 @@ void Object::scoreTheKill( const Object *victim )
 
 	if (controller)
 	{
-		controller->getScoreKeeper()->addObjectDestroyed(victim);
+		// GeneralsX @feature fnc12 02/12/2026 Whether the score counted the kill is event.kill_scored() of the
+		// victim's object.did_die, which follows at once (END-TRIGGERS-DESIGN.md 9.1): taken from here, not
+		// worked out again.
+		if (controller->getScoreKeeper()->addObjectDestroyed(victim))
+			TheEndTriggers->noteScoredKill(*victim);
 		controller->addSkillPointsForKill(this, victim);
 		controller->doBountyForKill(this, victim);
 	}
@@ -4728,11 +4733,12 @@ void Object::onCapture( Player *oldOwner, Player *newOwner )
 /// Object level events that need to happen upon game death
 void Object::onDie( DamageInfo *damageInfo )
 {
-	// GeneralsX @feature fnc12 02/12/2026 unit.dies for the END triggers, first: their conditions and actions
-	// run now, while this object is whole (its position, owner, team, container and modules as they were
+	// GeneralsX @feature fnc12 02/12/2026 object.did_die (was unit.dies) for the END triggers, first: the
+	// engine already counts this object dead and has scored the kill, and the triggers' conditions and
+	// actions run now, while it is whole (its position, owner, team, container and modules as they were
 	// when it died; the die modules below may destroy it). onDie runs in game logic only (ActiveBody and
 	// InactiveBody damage), in the same order on every client (END-TRIGGERS-DESIGN.md 9.1).
-	TheEndTriggers->raiseUnitDies(*this, damageInfo->in.m_sourceID);
+	TheEndTriggers->raiseObjectDidDie(*this, *damageInfo);
 
 	checkAndDetonateBoobyTrap(nullptr);// Already dying, so no need to handle death case of explosion
 

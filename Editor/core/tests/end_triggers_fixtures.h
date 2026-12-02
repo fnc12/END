@@ -17,7 +17,7 @@ variable integer TensionLevel = 0
 trigger "Strait fighting" category "Oil" {
   // A ship or a unit dies in the strait: tension rises.
   events {
-    unit.dies()
+    object.did_die()
   }
   conditions {
     area.contains(area("Strait"), event.unit())
@@ -70,7 +70,7 @@ trigger "Show the income" category "Oil" {
 trigger "Fighting in the strait" category "Tension" {
   // A unit dies in the strait: tension rises.
   events {
-    unit.dies()
+    object.did_die()
   }
   conditions {
     area.contains(area("Strait"), event.unit())
@@ -84,7 +84,7 @@ trigger "Fighting in the strait" category "Tension" {
 trigger "Structures lost" category "Tension" {
   // A structure dies in the strait or on Kharg Island.
   events {
-    unit.dies()
+    object.did_die()
   }
   conditions {
     unit.is_structure(event.unit())

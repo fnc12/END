@@ -26,7 +26,7 @@ namespace etg {
 
         // A call of a value or an action with its arguments (a text argument is an index into the
         // program's text constants). An action returns 0. An action may raise engine events while it
-        // runs (later: one that kills a unit); the engine passes them to VirtualMachine::raiseEvent at
+        // runs (later: one that kills an object); the engine passes them to VirtualMachine::raiseEvent at
         // once, which runs their triggers inside this call.
         virtual std::int32_t
         call(const Program& program, FunctionId functionId, std::span<const std::int32_t> arguments) = 0;

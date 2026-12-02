@@ -10,6 +10,17 @@ variable boolean Crisis = false
 variable integer DeathsInArea = 0
 variable integer StructureDeathsInArea = 0
 variable integer DeathsElsewhere = 0
+variable integer StructureDeaths = 0
+variable integer NormalDeaths = 0
+variable integer ScoredKills = 0
+variable integer KillerKnown = 0
+variable integer DestroyedAtDeath = 0
+variable integer WillDestroys = 0
+variable integer DidDestroys = 0
+variable integer DestroyedAtWill = 0
+variable integer DestroyedAtDid = 0
+variable integer StructureOrder = 0
+variable integer VehiclesDestroyed = 0
 
 initial DepositAmount[unit_type("GLABlackMarket")] = 30
 
@@ -43,7 +54,7 @@ trigger "Every 5 seconds" category "Test" {
 
 trigger "Deaths" category "Test" {
   events {
-    unit.dies()
+    object.did_die()
   }
   conditions {
     not unit.is_structure(event.unit())
@@ -57,7 +68,7 @@ trigger "Deaths in the area" category "Test" {
   // The unit is checked at its death, while it still stands in the area (Player_1_Start is in
   // InnerPerimeter1 of Tournament Desert).
   events {
-    unit.dies()
+    object.did_die()
   }
   conditions {
     area.contains(area("InnerPerimeter1"), event.unit())
@@ -69,7 +80,7 @@ trigger "Deaths in the area" category "Test" {
 
 trigger "Structure deaths in the area" category "Test" {
   events {
-    unit.dies()
+    object.did_die()
   }
   conditions {
     area.contains(area("InnerPerimeter1"), event.unit())
@@ -81,9 +92,9 @@ trigger "Structure deaths in the area" category "Test" {
 }
 
 trigger "Deaths elsewhere" category "Test" {
-  // No unit dies in CombatZone: stays 0.
+  // Nothing dies in CombatZone: stays 0.
   events {
-    unit.dies()
+    object.did_die()
   }
   conditions {
     area.contains(area("CombatZone"), event.unit())
@@ -100,5 +111,107 @@ trigger "Overflows" category "Test" {
   }
   actions {
     set Big = Big + 1000
+  }
+}
+
+trigger "Structure deaths by KindOf" category "Test" {
+  // A KindOf condition leaves out the debris: only the barracks.
+  events {
+    object.did_die()
+  }
+  conditions {
+    object.is_kind_of(event.unit(), kind_of("STRUCTURE"))
+  }
+  actions {
+    set StructureDeaths = StructureDeaths + 1
+    set StructureOrder = StructureOrder * 10 + 1
+    message.all("structure did die")
+  }
+}
+
+trigger "Death types" category "Test" {
+  events {
+    object.did_die()
+  }
+  conditions {
+    event.death_type() == death_type("NORMAL")
+  }
+  actions {
+    set NormalDeaths = NormalDeaths + 1
+  }
+}
+
+trigger "Scored kills" category "Test" {
+  // The script's kills have no killer, the debris neither: no kill is scored, stays 0.
+  events {
+    object.did_die()
+  }
+  conditions {
+    event.kill_scored()
+  }
+  actions {
+    set ScoredKills = ScoredKills + 1
+  }
+}
+
+trigger "Deaths with a killer" category "Test" {
+  // event.killer() is no object for a kill without a killer: stays 0.
+  events {
+    object.did_die()
+  }
+  conditions {
+    not (event.killer() == event.unit())
+    object.is_kind_of(event.killer(), kind_of("VEHICLE"))
+  }
+  actions {
+    set KillerKnown = KillerKnown + 1
+  }
+}
+
+trigger "Destroyed at death" category "Test" {
+  // At object.did_die the object is dead but not DESTROYED: stays 0.
+  events {
+    object.did_die()
+  }
+  conditions {
+    object.test_status(event.unit(), object_status("DESTROYED"))
+  }
+  actions {
+    set DestroyedAtDeath = DestroyedAtDeath + 1
+  }
+}
+
+trigger "Will destroy" category "Test" {
+  events {
+    object.will_destroy()
+  }
+  actions {
+    set WillDestroys = WillDestroys + 1
+    if object.test_status(event.unit(), object_status("DESTROYED")) {
+      set DestroyedAtWill = DestroyedAtWill + 1
+    }
+    if object.is_kind_of(event.unit(), kind_of("STRUCTURE")) {
+      set StructureOrder = StructureOrder * 10 + 2
+      message.all("structure will destroy")
+    }
+  }
+}
+
+trigger "Did destroy" category "Test" {
+  events {
+    object.did_destroy()
+  }
+  actions {
+    set DidDestroys = DidDestroys + 1
+    if object.test_status(event.unit(), object_status("DESTROYED")) {
+      set DestroyedAtDid = DestroyedAtDid + 1
+    }
+    if object.is_kind_of(event.unit(), kind_of("STRUCTURE")) {
+      set StructureOrder = StructureOrder * 10 + 3
+      message.all("structure did destroy")
+    }
+    if object.is_kind_of(event.unit(), kind_of("VEHICLE")) {
+      set VehiclesDestroyed = VehiclesDestroyed + 1
+    }
   }
 }

@@ -29,6 +29,7 @@
 #include <string_view>
 #include <vector>
 
+class Object;
 class PolygonTrigger;
 class ThingTemplate;
 class UnicodeString;
@@ -42,7 +43,15 @@ class UnicodeString;
 //
 // Values are int32 cells: an area is its 1-based index in the areas linked this game (0: none), an
 // object type its 1-based index in the types linked (0: every type), a unit an object ID (one that no
-// longer resolves is no unit), a player its player index (-1: none). Engine values of floats are
+// longer resolves is no unit), a player its player index (-1: none), a KindOf, an ObjectStatus or a
+// DeathType the engine's enumerator (KindOfType, ObjectStatusTypes, DeathType; -1: a name the engine
+// does not have, which the checker never lets through).
+//
+// An object of object.did_destroy is DESTROYED and is deleted at the end of the frame; until then
+// GameLogic::findObjectByID still finds it, with its id, type, position and owner as they were. The
+// functions read such an object, as the engine's own code may; none acts on it. The rule for every
+// action on objects (none exists yet): one that would change an object does nothing to a DESTROYED
+// one, the way the engine does nothing more to it (GameLogic::destroyObject returns at once for one). Engine values of floats are
 // truncated toward zero (a position becomes the integer coordinates PolygonTrigger works in). Names
 // are looked up by walking the lists, never through NAMEKEY, so linking makes no name key.
 class EndTriggerFunctions : public etg::EngineFunctions
@@ -70,6 +79,10 @@ public:
 	// The object template of that name, null when there is none.
 	const ThingTemplate *findUnitType(std::string_view name) const;
 
+	// The names of the engine's KindOf, ObjectStatus and DeathType that differ from the trigger
+	// library's lists (kind_of_names.h, ...), as "KindOf,DeathType"; "" when all are the same.
+	std::string checkEngineNames() const;
+
 private:
 	using Implementation = std::int32_t (EndTriggerFunctions::*)(const etg::Program &program, std::span<const std::int32_t> arguments);
 
@@ -83,9 +96,19 @@ private:
 
 	std::int32_t linkPlayer(const etg::LinkRequest &linkRequest);
 
+	std::int32_t linkKindOf(const etg::LinkRequest &linkRequest);
+
+	std::int32_t linkObjectStatus(const etg::LinkRequest &linkRequest);
+
+	std::int32_t linkDeathType(const etg::LinkRequest &linkRequest);
+
 	std::int32_t areaContains(const etg::Program &program, std::span<const std::int32_t> arguments);
 
 	std::int32_t unitIsStructure(const etg::Program &program, std::span<const std::int32_t> arguments);
+
+	std::int32_t objectIsKindOf(const etg::Program &program, std::span<const std::int32_t> arguments);
+
+	std::int32_t objectTestStatus(const etg::Program &program, std::span<const std::int32_t> arguments);
 
 	std::int32_t startPlayer(const etg::Program &program, std::span<const std::int32_t> arguments);
 
@@ -98,6 +121,10 @@ private:
 	std::int32_t hideOilIncome(const etg::Program &program, std::span<const std::int32_t> arguments);
 
 	std::int32_t messageToAll(const etg::Program &program, std::span<const std::int32_t> arguments);
+
+	// The object of a unit value (an object ID), DESTROYED ones included; null when it no longer
+	// resolves.
+	const Object *objectOf(std::int32_t unit) const;
 
 	// The player index of the player of a slot (0-based), -1 when there is none.
 	std::int32_t playerOfSlot(std::int32_t slot) const;

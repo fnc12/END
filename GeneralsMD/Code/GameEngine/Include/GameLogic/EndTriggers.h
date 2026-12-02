@@ -23,6 +23,9 @@
 #include "GameLogic/EndTriggerFunctions.h"
 
 #include "end_map/map_content.h"
+#include "end_triggers/event_responses.h"
+#include "end_triggers/function_id.h"
+#include "end_triggers/function_table.h"
 #include "end_triggers/links.h"
 #include "end_triggers/pass_result.h"
 #include "end_triggers/process.h"
@@ -39,19 +42,27 @@
 #include <string_view>
 #include <utility>
 
+class DamageInfo;
 class Object;
 
 // GeneralsX @feature fnc12 02/12/2026 TheEndTriggers: the END triggers of the map being played
 // (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 4, 9, 10). The map load compiles the trigger rows of
 // TheEndMap after the INI layer and the terrain (object types and areas exist then), links them after
 // TheScriptEngine->newMap() (the players exist) and starts the process; ScriptEngine::update runs one
-// pass per logic frame right after the EA scripts (map.init, time.every); Object::onDie raises
-// unit.dies, whose triggers run at once, while the dying object is still whole. A map without trigger
-// rows (every EA map) has no END triggers: nothing runs, nothing is added to the logic CRC.
+// pass per logic frame right after the EA scripts (map.init, time.every). The object events are raised
+// where the engine itself makes the change, and their triggers run at once (END-TRIGGERS-DESIGN.md
+// 9.1): Object::onDie raises object.did_die (dead, the kill counted, still whole on the map),
+// GameLogic::destroyObject object.will_destroy first and object.did_destroy last (DESTROYED, deleted
+// at the end of the frame). A map without trigger rows (every EA map) has no END triggers: nothing
+// runs, nothing is added to the logic CRC.
 //
 // Determinism: the program is the same on every client, the pass has a fixed place in the frame,
-// Object::onDie runs in game logic only, in the same order on every client, the virtual machine
-// computes in integers only and the engine functions read logic state only. The process (variables,
+// Object::onDie and GameLogic::destroyObject run in game logic only, in the same order on every
+// client, the virtual machine computes in integers only and the engine functions read logic state
+// only. No object event is raised while there is no game to raise it in: before link(), after
+// reset() (GameLogic::reset resets the triggers before it destroys every object, and so does the
+// engine's shutdown, which resets GameLogic first) and while a save game loads (the map's bridges and
+// walls are destroyed and loaded again then: GameLogic::prepareLogicForObjectLoad). The process (variables,
 // on/off, failed marks) and the live deposit table are in the logic CRC under their own marker, and
 // the process is saved (CHUNK_EndTriggers) with the program's hash as a guard. Runtime errors are
 // reported as client output only (stderr once per trigger and kind, a red line on screen in a test
@@ -70,9 +81,23 @@ public:
 	// The pass of the current logic frame.
 	void update();
 
-	// An object dies (Object::onDie, before its die modules): the unit.dies triggers run now, with the
-	// object as event.unit() and the killer as event.killer() (END-TRIGGERS-DESIGN.md 9.1).
-	void raiseUnitDies(const Object &object, ObjectID killerID);
+	// An object did die (Object::onDie, before its die modules): the object.did_die triggers run now,
+	// with the object as event.unit(), the damage's source as event.killer(), its death type as
+	// event.death_type() and whether noteScoredKill() was told of this death as event.kill_scored().
+	void raiseObjectDidDie(const Object &object, const DamageInfo &damageInfo);
+
+	// GameLogic::destroyObject, before it does anything: the object.will_destroy triggers run now.
+	void raiseObjectWillDestroy(const Object &object);
+
+	// GameLogic::destroyObject, at its end (the object is DESTROYED): the object.did_destroy triggers
+	// run now.
+	void raiseObjectDidDestroy(const Object &object);
+
+	// Object::scoreTheKill: the killer's ScoreKeeper counted the victim as destroyed
+	// (ScoreKeeper::addObjectDestroyed). The victim's death that follows in this frame (every caller
+	// kills or destroys the victim right after) gives event.kill_scored() true; any death takes the
+	// note, so it never outlives the next one.
+	void noteScoredKill(const Object &victim);
 
 	void reset();
 
@@ -101,6 +126,13 @@ private:
 
 	void reportStartError(const etg::RuntimeError &runtimeError);
 
+	// Whether an object event may run triggers now: the process is started and no save game loads.
+	bool canRaiseObjectEvents() const;
+
+	// An engine event raised now: its triggers run, their failures are reported. A -headless game first
+	// prints it as a TEST_MAP object_event line (client output, for the tests).
+	void raise(etg::FunctionId eventFunctionId, const Object &object, const etg::EventResponses &eventResponses);
+
 	// The INIException of a refused trigger set, after the [EndTriggers] ERROR line on stderr.
 	[[noreturn]] void refuse(std::string_view message) const;
 
@@ -125,6 +157,19 @@ private:
 
 	// What was reported already: a trigger (or the start values) and the kind of error.
 	std::set<std::pair<std::int64_t, etg::RuntimeErrorKind>> reportedErrors;
+
+	// The last noteScoredKill(): the victim and the logic frame (INVALID_ID: none). Not saved, not in the
+	// CRC: it is taken by the death that follows at once, and a note left from an earlier frame is never
+	// taken (a game loaded from a save has none, which answers the same).
+	ObjectID scoredKillVictimID = INVALID_ID;
+
+	UnsignedInt scoredKillFrame = 0;
+
+	const etg::FunctionId objectDidDieID = etg::builtInFunctionTable().findFunction("object.did_die").value();
+
+	const etg::FunctionId objectWillDestroyID = etg::builtInFunctionTable().findFunction("object.will_destroy").value();
+
+	const etg::FunctionId objectDidDestroyID = etg::builtInFunctionTable().findFunction("object.did_destroy").value();
 };
 
 extern EndTriggers *TheEndTriggers;

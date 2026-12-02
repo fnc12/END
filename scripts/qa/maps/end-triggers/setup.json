@@ -19,7 +19,7 @@
   },
   {
     "name": "Kill",
-    "comment": "At 20 s the ranger dies: one unit.dies event for the END triggers.",
+    "comment": "At 20 s the ranger dies: one object.did_die event for the END triggers, without a killer.",
     "oneShot": true,
     "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "KillVictim"]]}]],
     "actions": [
@@ -28,7 +28,7 @@
   },
   {
     "name": "KillStructure",
-    "comment": "At 35 s the barracks dies: a unit.dies event of a structure.",
+    "comment": "At 35 s the barracks dies: an object.did_die event of a structure, then its object.will_destroy and object.did_destroy in the same frame; its debris die and are destroyed later.",
     "oneShot": true,
     "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "KillStructure"]]}]],
     "actions": [

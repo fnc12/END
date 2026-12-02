@@ -11,5 +11,8 @@ namespace etg {
         unitType,
         label,
         trigger,
+        kindOf,  // the engine's KindOf names (kind_of_names.h)
+        objectStatus,  // the engine's ObjectStatus names (object_status_names.h)
+        deathType,  // the engine's DeathType names (death_type_names.h)
     };
 }
