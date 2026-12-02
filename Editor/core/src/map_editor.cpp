@@ -57,7 +57,7 @@ namespace end_editor {
                 shown.push_back(id);
             }
         }
-        if (!shown.empty()) {
+        if (!shown.empty() && shown != this->current.selection) {
             // Objects and a polygon trigger are not selected together (Delete takes one or the other).
             this->current.polygonTriggerState.selected.reset();
             this->current.polygonTriggerState.point = -1;
@@ -107,10 +107,15 @@ namespace end_editor {
             return false;
         }
         if (state.tool == "polygon") {
-            return this->noted(this->polygonTriggerEditor.addDraftPoint(*this->document,
-                                                                        state.polygonTriggerState,
-                                                                        *at,
-                                                                        edit.pickRadius));
+            const auto before = state.polygonTriggerState.selected;
+            const bool done = this->noted(this->polygonTriggerEditor.addDraftPoint(*this->document,
+                                                                                   state.polygonTriggerState,
+                                                                                   *at,
+                                                                                   edit.pickRadius));
+            if (state.polygonTriggerState.selected && state.polygonTriggerState.selected != before) {
+                this->select({});  // the polygon trigger just made is the selection
+            }
+            return done;
         }
         if (state.tool == "object") {
             if (state.templateName.empty()) {

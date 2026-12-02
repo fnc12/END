@@ -114,10 +114,12 @@ extension StoreReader {
 struct PolygonTriggerHelpMark: View {
     @Environment(EditorModel.self) private var editor
     let term: String
+    /// Its accessibility id; "polygon.help.<term>" when none is given.
+    var id: String?
 
     var body: some View {
         if let help = editor.polygonTriggerTerms[term] {
-            HelpMark(text: help.help, id: "polygon.help.\(term)")
+            HelpMark(text: help.help, id: id ?? "polygon.help.\(term)")
         }
     }
 }
@@ -138,6 +140,9 @@ struct PolygonTriggerPanel: View {
 
     var body: some View {
         let selected = editor.polygonTriggerEditor.selected
+        // In a scroll view, the list of a fixed height: the column never asks for more height than the
+        // window has (a small screen's window would be pushed out of its layout).
+        ScrollView {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Polygon triggers").font(.headline)
@@ -154,16 +159,20 @@ struct PolygonTriggerPanel: View {
                 HStack {
                     Text(polygon.name.isEmpty ? "(no name)" : polygon.name)
                         .foregroundStyle(polygon.changed ? mapPurple : Color.primary)
+                        .accessibilityIdentifier("polygons.row.\(polygon.id)")
                     Spacer()
                     Text(polygon.kindTitle).font(.caption).foregroundStyle(.secondary)
                     Text("\(polygon.points.count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
                 .tag(polygon.id)
-                .contentShape(Rectangle())
-                .onTapGesture(count: 2) { frame(polygon) }
-                .accessibilityIdentifier("polygons.row.\(polygon.id)")
             }
-            .frame(minHeight: 160)
+            // A double click frames it (the list's primary action keeps a single click selecting).
+            .contextMenu(forSelectionType: Int64.self, menu: { _ in }, primaryAction: { ids in
+                if let id = ids.first, let polygon = editor.mapScene.polygonTriggers.first(where: { $0.id == id }) {
+                    frame(polygon)
+                }
+            })
+            .frame(height: 200)
             .accessibilityIdentifier("polygons.list")
             if let id = selected, let polygon = editor.mapScene.polygonTriggers.first(where: { $0.id == id }) {
                 PolygonTriggerDetail(polygon: polygon, frame: frame)
@@ -174,6 +183,7 @@ struct PolygonTriggerPanel: View {
             }
         }
         .padding(10)
+        }
     }
 }
 
@@ -223,8 +233,7 @@ struct PolygonTriggerDetail: View {
             Text(polygon.added ? "Added in this session" : polygon.changed ? "Changed in this session" : "As the map has it")
                 .font(.caption).foregroundStyle(polygon.changed ? mapPurple : Color.secondary)
             Text("Points (x, y, height)").font(.caption).foregroundStyle(purple)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 1) {
                     ForEach(Array(polygon.points.enumerated()), id: \.offset) { index, point in
                         let selectedPoint = editor.polygonTriggerEditor.point == index
                         Text(String(format: "%d:  %.0f, %.0f, %.0f", index, point.x, point.y, point.z))
@@ -232,10 +241,8 @@ struct PolygonTriggerDetail: View {
                             .foregroundStyle(selectedPoint ? Color.accentColor : Color.primary)
                             .onTapGesture { editor.send("polygon.select\t\(polygon.id)\t\(index)") }
                     }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxHeight: 140)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("polygons.points")
             Text("On the map: drag a point to move it, drag an edge to add a point there, drag inside to move it all; "
                  + "Delete removes the point clicked last, else the polygon trigger.")

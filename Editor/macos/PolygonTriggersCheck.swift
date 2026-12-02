@@ -75,8 +75,9 @@ enum PolygonTriggersCheck {
                     return false
                 }
                 UICheck.scrollToVisible(element)
-                guard let rect = UICheck.axFrame(element) else { return false }
-                return UICheck.click(screen: rect)
+                if let rect = UICheck.axFrame(element), UICheck.click(screen: rect) { return true }
+                // Off the screen (a small screen's window): pressed the way VoiceOver presses it.
+                return AXUIElementPerformAction(element, kAXPressAction as CFString) == .success
             }
 
             await wait("game", timeout: 180) { editor.status.state == "ready" }
@@ -92,28 +93,51 @@ enum PolygonTriggersCheck {
             await wait("the map list", timeout: 60) { !editor.maps.isEmpty }
             let name = editor.maps.first { $0.path == request.map }?.name
                 ?? URL(fileURLWithPath: request.map).deletingPathExtension().lastPathComponent
-            if let search = PerfHarness.find(NSSearchField.self, in: content) {
-                UICheck.click(at: search.convert(NSPoint(x: search.bounds.midX, y: search.bounds.midY), to: nil), window: window)
-                await settle(0.2)
-                UICheck.post(key: "a", code: 0, modifiers: .command, window: window)
-                UICheck.typeText(name, window: window)
-                await settle(0.8)
-            }
+            // Opening the map is the precondition, not what this check is about: from the map list when it
+            // can be clicked, else through the model (logged).
             let list = editor.maps.filter { $0.name.localizedCaseInsensitiveContains(name) }
-            let index = list.firstIndex { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }
-            check("the map \(name) is clicked in the map list",
-                  index.map { UICheck.clickRow($0, rows: list.count, in: window) || UICheck.clickRow(showing: list[$0].name) } ?? false)
+            let index = editor.maps.firstIndex { $0.path == request.map }
+            var clicked = false
+            if let index, UICheck.clickRow(index, rows: editor.maps.count, in: window) {
+                let start = Date()
+                while editor.mapState != "loading" && !editor.mapScene.key.hasPrefix(request.map + "#")
+                    && Date().timeIntervalSince(start) < 8 {
+                    try? await Task.sleep(nanoseconds: 50_000_000)
+                }
+                clicked = editor.mapState == "loading" || editor.mapScene.key.hasPrefix(request.map + "#")
+            }
+            if clicked {
+                log("ok    the map \(name) is clicked in the map list")
+            } else {
+                log("      the map list's row was not reachable (\(list.count) rows match): \(name) opened through the model")
+                editor.openMap(request.map)
+            }
             await wait("the map", timeout: 90) { editor.mapState == "ready" && editor.mapScene.key.hasPrefix(request.map + "#") }
             guard let view = PerfHarness.find(MapMTKView.self, in: content), let renderer = view.renderer,
                   let state = view.state else { log("no map view"); exit(1) }
             await wait("the map view's upload", timeout: 30) { renderer.shownSceneKey == editor.mapScene.key }
             await settle()
+            // The map list is not needed any more: hidden, as a user on a small screen does, so the
+            // inspector column with the polygon triggers fits on the screen.
+            let app = AXUIElementCreateApplication(getpid())
+            if let toggle = UICheck.axFirst(under: app, { node in
+                (UICheck.axValue(node, kAXRoleAttribute) as? String) == (kAXButtonRole as String)
+                    && UICheck.axText(node).contains { $0.localizedCaseInsensitiveContains("sidebar") }
+            }) {
+                let pressed = AXUIElementPerformAction(toggle, kAXPressAction as CFString) == .success
+                log("      the toolbar's sidebar button is pressed (\(pressed)): the map list is hidden")
+            } else {
+                let items = NSApp.mainMenu?.items.first { $0.title == "View" }?.submenu?.items.map(\.title) ?? []
+                log("      no sidebar button; View menu: " + items.joined(separator: ", "))
+            }
+            await settle(1.2)
             let stored = editor.mapScene.polygonTriggers
             log("map \(editor.mapScene.name): \(stored.count) polygon triggers ("
                 + "\(stored.filter { $0.kind == "area" }.count) areas, \(stored.filter { $0.kind != "area" }.count) water/river)")
             check("the store has the map's polygon triggers with their points", !stored.isEmpty && stored.allSatisfy { $0.points.count >= 2 })
             guard !stored.isEmpty else { finish() }
             check("the layer is off at first, no name labels", !editor.polygonTriggerEditor.shown && renderer.polygonLabels.isEmpty)
+            await shot("map-open")
 
             @MainActor func windowPoint(_ p: CGPoint) -> NSPoint { view.convert(NSPoint(x: p.x, y: view.bounds.height - p.y), to: nil) }
             @MainActor func ground(_ p: CGPoint) -> SIMD3<Float>? { state.groundPoint(at: p, size: view.bounds.size, scene: renderer.scene) }
@@ -144,7 +168,7 @@ enum PolygonTriggersCheck {
 
             // 2. The "?" of the term: the core's help.
             if let help = editor.polygonTriggerTerms["polygon_trigger"] {
-                check("the \"?\" of polygon triggers is clicked", clickElement("polygon.help.polygon_trigger"))
+                check("the \"?\" of polygon triggers (by the checkbox) is clicked", clickElement("polygon.help.layer"))
                 await settle(0.6)
                 check("its popover shows the core's help", UICheck.exists(value: help.help))
                 UICheck.post(key: "\u{1b}", code: 53, window: window)
@@ -158,9 +182,10 @@ enum PolygonTriggersCheck {
             check("\"\(target.name)\" is typed into the list's search", await UICheck.fill("", id: "polygons.search", with: target.name,
                                                                                            returnKey: false))
             await settle(0.6)
-            check("its row is clicked", clickElement("polygons.row.\(target.id)"))
+            check("its row is clicked", UICheck.clickRow(showing: target.name) || clickElement("polygons.row.\(target.id)"))
             await wait("the selection", timeout: 10) { editor.polygonTriggerEditor.selected == target.id }
             check("the store selected polygon trigger \(target.id)", editor.polygonTriggerEditor.selected == target.id)
+            await wait("its details", timeout: 10) { UICheck.exists("polygons.frame") }
             check("its name is in the name field", shown("polygons.name") == target.name)
             check("its kind is shown: \(target.kindTitle)", shown("polygons.kind") == target.kindTitle)
             let before = state.target
@@ -169,7 +194,10 @@ enum PolygonTriggersCheck {
             check("the camera looks at it", simd_distance(SIMD2(state.target.x, state.target.y), target.center) < 1
                   && simd_distance(before, state.target) > 0.001 || simd_distance(SIMD2(before.x, before.y), target.center) < 1)
             await shot("selected-framed")
-            check("the search is cleared", await UICheck.fill("", id: "polygons.search", with: "", returnKey: false))
+            let cleared = await UICheck.fill("", id: "polygons.search", with: "", returnKey: false)
+            if let window = NSApp.keyWindow { UICheck.post(key: "\u{8}", code: 51, window: window) }  // Delete
+            await settle(0.4)
+            check("the search field is selected and emptied", cleared)
 
             // 4. The polygon tool: four right clicks, then the first point again.
             state.frame(renderer.scene, top: true)

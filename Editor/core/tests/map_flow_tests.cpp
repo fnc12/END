@@ -1276,6 +1276,7 @@ TEST_CASE("Polygon triggers: saved into the map and the END map, opened again th
 
 TEST_CASE("Polygon triggers: drawn with the polygon tool, picked, dragged and deleted on the map") {
     Flow flow("polygons-mouse");
+    flow.send("selection.set\t1");  // an object selected while drawing: the new polygon trigger takes its place
     flow.send("placement.polygon");
     CHECK(flow.editor().tool == "polygon");
     CHECK(flow.editor().polygonsShown);
@@ -1296,8 +1297,14 @@ TEST_CASE("Polygon triggers: drawn with the polygon tool, picked, dragged and de
     CHECK(rows.at(2).polygon.name == "Area 3");
     CHECK(rows.at(2).points.size() == 3);
     CHECK(flow.editor().draftCount == 0);
+    CHECK(flow.editor().polygonSelected);
     CHECK(flow.editor().polygon == 3);
+    CHECK(flow.selection().empty());
     CHECK(flow.reader->get<MapRow>(1).undoCount == 1);
+    // An edit and its undo (the objects' selection pruned) keep the polygon trigger selected.
+    flow.send("polygon.move\t3\t1\t0");
+    flow.send("map.undo");
+    CHECK(flow.editor().polygon == 3);
 
     // A press on its point drags the point: one step on release.
     flow.send("map.press\t20.5\t15.5\t\t\t2");

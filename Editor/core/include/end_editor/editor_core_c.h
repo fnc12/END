@@ -60,9 +60,11 @@
  *                                     <name>.endmap (map_row.save_conflict until "replace")
  *   Input, as the client sees it (<x> <y>: the ground point under the cursor, both empty when it is
  *   off the map; <hits>: ids of the objects under the cursor, nearest first, comma separated):
- *   "map.press\t<x>\t<y>\t<modifiers>\t<hits>"   left button down; modifiers: shift,alt,cmd
+ *   "map.press\t<x>\t<y>\t<modifiers>\t<hits>[\t<pick radius>]"   left button down; modifiers:
+ *                                     shift,alt,cmd; pick radius: a few view pixels at the cursor in
+ *                                     world units, what counts as on a polygon trigger's point or edge
  *   "map.drag\t<x>\t<y>", "map.release\t<ids inside the rubber band>"
- *   "map.click_right\t<x>\t<y>\t<hits>"  (also ⌃-click)
+ *   "map.click_right\t<x>\t<y>\t<hits>[\t<pick radius>]"  (also ⌃-click)
  *   "edit.delete", "edit.rotate\t<degrees>", "edit.copy", "edit.paste[\t<x>\t<y>]", "edit.duplicate",
  *   "edit.cancel", "edit.select_all"
  *   Tool: "placement.object", "placement.template\t<name>", "placement.waypoint",
@@ -72,6 +74,15 @@
  *   "selection.height\t<z>", "selection.angle\t<degrees>",
  *   "selection.property\t<key>\t<bool|int|real|string|unicode>\t<value>", "selection.unset\t<key>",
  *   "waypoint.link"
+ *   The open map's polygon triggers (README "step 12"; the engine's PolygonTrigger; <id> its id in
+ *   the map, <points> "x,y;x,y;x,y" world units; one undo step each): "polygon.create\t<name>\t<points>"
+ *   ("" names it "Area <id>"), "polygon.points\t<id>\t<points>", "polygon.move_point\t<id>\t<index>\t<x>\t<y>",
+ *   "polygon.insert_point\t<id>\t<index>\t<x>\t<y>", "polygon.delete_point\t<id>\t<index>",
+ *   "polygon.move\t<id>\t<dx>\t<dy>", "polygon.rename\t<id>\t<name>", "polygon.delete\t<id>",
+ *   "polygon.select[\t<id>[\t<point>]]", "polygon.show\t<1|0>" (the layer), "polygon.close" (the
+ *   polygon tool's points made into one), "placement.polygon" (the tool: right clicks add points);
+ *   tables map_polygons, map_polygon_points, map_polygon_draft, polygon_trigger_terms;
+ *   map.polygon_revision grows when they change
  *   The open map's own objects (its map.ini + map.str, written next to the map on save; README
  *   "Map objects"): "mapobj.copy\t<original>\t<new name>" (a new object of this map),
  *   "mapobj.override\t<name>" (a game object, edited for this map), "mapobj.delete\t<name>",

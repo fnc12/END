@@ -1913,7 +1913,7 @@ struct MapScreen: View {
                                                              set: { editor.send("polygon.show\t" + ($0 ? "1" : "0")) }))
                         .toggleStyle(.checkbox)
                         .accessibilityIdentifier("map.showPolygons")
-                    PolygonTriggerHelpMark(term: "polygon_trigger")
+                    PolygonTriggerHelpMark(term: "polygon_trigger", id: "polygon.help.layer")
                     Spacer()
                     if editor.mapModelCount > 0 && editor.mapModelsLoaded < editor.mapModelCount {
                         ProgressView(value: Double(editor.mapModelsLoaded), total: Double(editor.mapModelCount))
@@ -1953,8 +1953,26 @@ struct PlacementBar: View {
     @Environment(EditorModel.self) private var editor
 
     var body: some View {
+        // Two rows: the tool, then what it places with undo, redo, save and the note; it fits next to
+        // the inspector column on a small screen too.
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                toolPicker
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 10) {
+                toolOptions
+                Spacer(minLength: 0)
+                actions
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 6)
+    }
+
+    private var toolPicker: some View {
         let state = editor.mapEditor
-        HStack(spacing: 10) {
+            return Group {
             Picker("Place", selection: Binding(get: { state.tool }, set: { editor.chooseTool($0) })) {
                 Text("Object").tag("object")
                 Text("Waypoint").tag("waypoint")
@@ -1966,69 +1984,74 @@ struct PlacementBar: View {
             .fixedSize()
             .accessibilityIdentifier("placement.tool")
             .help("What a right click on the map places")
-            switch state.tool {
-            case "object":
-                Button(state.templateName.isEmpty ? "Choose an object…" : state.templateName) { editor.send("placement.pick") }
-                    .accessibilityIdentifier("placement.template")
-                    .popover(isPresented: Binding(get: { state.picker },
-                                                  set: { if !$0 && editor.mapEditor.picker { editor.send("placement.cancel") } }),
-                             arrowEdge: .top) {
-                        TemplatePicker { name in editor.send("placement.template\t" + name) }
-                    }
-                Picker("Owner", selection: Binding(get: { state.team }, set: { editor.send("placement.owner\t" + $0) })) {
-                    ForEach(editor.mapPlayers) { player in Text(player.label).tag(player.team) }
-                }
-                .frame(maxWidth: 200)
-                .accessibilityIdentifier("placement.owner")
-                .help("Placed objects belong to this player's default team")
-                Stepper(value: Binding(get: { state.angle }, set: { editor.send("placement.angle\t\($0)") }),
-                        in: -180...180, step: 15) {
-                    Text(String(format: "%.0f°", state.angle)).monospacedDigit().frame(width: 40, alignment: .trailing)
-                }
-                .help("Angle of placed objects")
-                .accessibilityIdentifier("placement.angle")
-            case "road", "bridge":
-                let bridge = state.tool == "bridge"
-                Picker(bridge ? "Bridge" : "Road", selection: Binding(get: { state.roadType }, set: {
-                    editor.send((bridge ? "placement.bridge\t" : "placement.road\t") + $0)
-                })) {
-                    ForEach(editor.roadTypes.filter { $0.bridge == bridge }) { type in Text(type.name).tag(type.name) }
-                }
-                .frame(maxWidth: 260)
-                .accessibilityIdentifier("placement.road")
-                Text(state.roadStart == nil ? "Right-click the start, then the end" : "Right-click the end, Esc cancels")
-                    .font(.caption).foregroundStyle(.secondary)
-            case "polygon":
-                PolygonTriggerHelpMark(term: "polygon_trigger")
-                let draft = editor.polygonTriggerEditor.draft.count
-                Text(draft == 0 ? "Right-click the points of a new polygon trigger"
-                     : "\(draft) points: right-click the next, or the first one (Return) to close it; Esc cancels")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                Button("Close") { editor.send("polygon.close") }.disabled(draft < 3)
-                    .accessibilityIdentifier("placement.polygonClose")
-            default:
-                Text("Right-click places a waypoint linked from the selected one; right-click a waypoint to link it")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-            Spacer()
-            Button { editor.send("map.undo") } label: { Image(systemName: "arrow.uturn.backward") }
-                .disabled(editor.mapEdit.undoCount == 0).help("Undo (⌘Z)")
-                .accessibilityIdentifier("placement.undo")
-            Button { editor.send("map.redo") } label: { Image(systemName: "arrow.uturn.forward") }
-                .disabled(editor.mapEdit.redoCount == 0).help("Redo (⇧⌘Z)")
-                .accessibilityIdentifier("placement.redo")
-            Button("Save As…") { editor.saveMapAs() }.help("Save the map with its edits and preview (⇧⌘S)")
-                .accessibilityIdentifier("placement.saveAs")
-            if editor.mapEdit.edited { Text("Edited").font(.caption).foregroundStyle(.orange) }
-            if !state.note.isEmpty {
-                Text(state.note).font(.caption)
-                    .foregroundStyle(state.noteKind == "error" ? .red : .secondary)
-                    .lineLimit(1).truncationMode(.middle).help(state.note)
-                    .accessibilityIdentifier("placement.note")
+    }
+
+    @ViewBuilder private var toolOptions: some View {
+        let state = editor.mapEditor
+        switch state.tool {
+        case "object":
+            Button(state.templateName.isEmpty ? "Choose an object…" : state.templateName) { editor.send("placement.pick") }
+                .accessibilityIdentifier("placement.template")
+                .popover(isPresented: Binding(get: { state.picker },
+                                              set: { if !$0 && editor.mapEditor.picker { editor.send("placement.cancel") } }),
+                         arrowEdge: .top) {
+                    TemplatePicker { name in editor.send("placement.template\t" + name) }
+                }
+            Picker("Owner", selection: Binding(get: { state.team }, set: { editor.send("placement.owner\t" + $0) })) {
+                ForEach(editor.mapPlayers) { player in Text(player.label).tag(player.team) }
             }
-        }
-        .padding(.horizontal, 10)
-        .padding(.top, 6)
+            .frame(maxWidth: 200)
+            .accessibilityIdentifier("placement.owner")
+            .help("Placed objects belong to this player's default team")
+            Stepper(value: Binding(get: { state.angle }, set: { editor.send("placement.angle\t\($0)") }),
+                    in: -180...180, step: 15) {
+                Text(String(format: "%.0f°", state.angle)).monospacedDigit().frame(width: 40, alignment: .trailing)
+            }
+            .help("Angle of placed objects")
+            .accessibilityIdentifier("placement.angle")
+        case "road", "bridge":
+            let bridge = state.tool == "bridge"
+            Picker(bridge ? "Bridge" : "Road", selection: Binding(get: { state.roadType }, set: {
+                editor.send((bridge ? "placement.bridge\t" : "placement.road\t") + $0)
+            })) {
+                ForEach(editor.roadTypes.filter { $0.bridge == bridge }) { type in Text(type.name).tag(type.name) }
+            }
+            .frame(maxWidth: 260)
+            .accessibilityIdentifier("placement.road")
+            Text(state.roadStart == nil ? "Right-click the start, then the end" : "Right-click the end, Esc cancels")
+                .font(.caption).foregroundStyle(.secondary)
+        case "polygon":
+            PolygonTriggerHelpMark(term: "polygon_trigger", id: "polygon.help.tool")
+            let draft = editor.polygonTriggerEditor.draft.count
+            Text(draft == 0 ? "Right-click the points of a new polygon trigger"
+                 : "\(draft) points: right-click the next, or the first one (Return) to close it; Esc cancels")
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Button("Close") { editor.send("polygon.close") }.disabled(draft < 3)
+                .accessibilityIdentifier("placement.polygonClose")
+        default:
+            Text("Right-click places a waypoint linked from the selected one; right-click a waypoint to link it")
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+    }
+    }
+
+    @ViewBuilder private var actions: some View {
+        let state = editor.mapEditor
+        Button { editor.send("map.undo") } label: { Image(systemName: "arrow.uturn.backward") }
+            .disabled(editor.mapEdit.undoCount == 0).help("Undo (⌘Z)")
+            .accessibilityIdentifier("placement.undo")
+        Button { editor.send("map.redo") } label: { Image(systemName: "arrow.uturn.forward") }
+            .disabled(editor.mapEdit.redoCount == 0).help("Redo (⇧⌘Z)")
+            .accessibilityIdentifier("placement.redo")
+        Button("Save As…") { editor.saveMapAs() }.help("Save the map with its edits and preview (⇧⌘S)")
+            .accessibilityIdentifier("placement.saveAs")
+        if editor.mapEdit.edited { Text("Edited").font(.caption).foregroundStyle(.orange) }
+        if !state.note.isEmpty {
+            Text(state.note).font(.caption)
+                .foregroundStyle(state.noteKind == "error" ? .red : .secondary)
+                .lineLimit(1).truncationMode(.middle).help(state.note)
+                .accessibilityIdentifier("placement.note")
+    }
     }
 }
 
