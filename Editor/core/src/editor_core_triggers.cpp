@@ -9,6 +9,9 @@
 #include "triggers/trigger_publisher.h"
 
 #include "end_triggers/checker.h"
+#include "end_triggers/death_type_names.h"
+#include "end_triggers/kind_of_names.h"
+#include "end_triggers/object_status_names.h"
 
 #include <algorithm>
 #include <set>
@@ -163,6 +166,17 @@ namespace end_editor {
                 presets.push_back(
                     TriggerPreset{"trigger", trigger->node.name, "trigger(" + quotedText(trigger->node.name) + ")"});
             }
+        }
+        // The engine's enumerations, every name in the engine's order, as the engine writes them.
+        for (const std::string_view name: etg::kindOfNames) {
+            presets.push_back(TriggerPreset{"kind_of", std::string(name), "kind_of(" + quotedText(name) + ")"});
+        }
+        for (const std::string_view name: etg::objectStatusNames) {
+            presets.push_back(
+                TriggerPreset{"object_status", std::string(name), "object_status(" + quotedText(name) + ")"});
+        }
+        for (const std::string_view name: etg::deathTypeNames) {
+            presets.push_back(TriggerPreset{"death_type", std::string(name), "death_type(" + quotedText(name) + ")"});
         }
         return presets;
     }

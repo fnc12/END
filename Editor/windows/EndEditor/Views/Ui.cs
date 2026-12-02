@@ -53,6 +53,34 @@ internal static class Ui
         return box;
     }
 
+    /// The "?" of an engine term (AGENTS.md, "The editor follows the engine"): hover shows its help as a
+    /// tooltip, a click opens it in a pop-up (the same as HelpMark in macos/Triggers.swift). The text is
+    /// the core's (trigger_functions.help, map_trigger_lines.help, map_trigger_parts.help).
+    public static Button HelpMark(string text, string id)
+    {
+        var shown = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Width = 440, FontSize = 12, Margin = new Thickness(12) }
+            .Id(id + ".text");
+        var popup = new Popup
+        {
+            StaysOpen = false, Placement = PlacementMode.Bottom,
+            Child = new Border
+            {
+                Background = SystemColors.WindowBrush, BorderBrush = Secondary, BorderThickness = new Thickness(1),
+                Child = new ScrollViewer { Content = shown, MaxHeight = 420, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
+            },
+        };
+        var button = new Button
+        {
+            Content = "?", Padding = new Thickness(5, 0, 5, 0), Margin = new Thickness(4, 0, 2, 0), MinWidth = 20,
+            Foreground = Secondary, Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = new ToolTip { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 440 } },
+        }.Id(id);
+        AutomationProperties.SetHelpText(button, text);
+        popup.PlacementTarget = button;
+        button.Click += (_, _) => popup.IsOpen = !popup.IsOpen;
+        return button;
+    }
+
     public static StackPanel Row(params UIElement[] children)
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };

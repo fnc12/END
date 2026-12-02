@@ -10,7 +10,9 @@
 // trigger runtime errors read (play.read_log, what Play does with the game's output): the failed
 // trigger marked in the tree, the failing line red with the error, the error's entry clicked to
 // select it, the text view listing it at its line and column, then a log without errors clearing
-// them. What the window shows is compared
+// them; the "?" help of the engine terms: the object events and the KindOf condition picked from the
+// function list (their "?" in the list), the "?" of the line and of the KindOf argument opened, its
+// text the core's (a screenshot of each with the popover). What the window shows is compared
 // with the store after each step. Each "SHOT <name>" also writes <name>.png of the window next to the
 // out file. The exit code is the number of failed checks. The map is opened and saved through the
 // model (the map list and the save panels have their own checks in --ui-check).
@@ -67,6 +69,37 @@ enum TriggersCheck {
                 return true
             }
             @MainActor func settle(_ seconds: Double = 0.5) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9)) }
+            // The window with the open popover drawn over it where it is (a popover is a window of its
+            // own; no screen recording needed), as <name>.png.
+            @MainActor func shotWithPopover(_ name: String) async {
+                log("SHOT \(name)")
+                await settle(0.8)
+                let visible = NSApp.windows.filter { $0.isVisible && $0.contentView != nil }
+                @MainActor func isPopover(_ window: NSWindow) -> Bool { String(describing: type(of: window)).contains("Popover") }
+                guard let base = visible.first(where: { $0.sheetParent == nil && !isPopover($0) && $0.frame.width > 400 }),
+                      let baseView = base.contentView else { return }
+                let scale = base.backingScaleFactor
+                guard let canvas = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(baseView.bounds.width * scale),
+                                                    pixelsHigh: Int(baseView.bounds.height * scale), bitsPerSample: 8,
+                                                    samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+                      let context = NSGraphicsContext(bitmapImageRep: canvas) else { return }
+                let windows = [base] + visible.filter { $0 !== base && ($0.sheetParent === base || isPopover($0)) }
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = context
+                for window in windows {
+                    guard let view = window.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+                    else { continue }
+                    view.cacheDisplay(in: view.bounds, to: rep)
+                    // In the base view's pixels, its origin at the bottom left like the window's frame.
+                    let rect = NSRect(x: (window.frame.minX - base.frame.minX) * scale,
+                                      y: (window.frame.minY - base.frame.minY) * scale,
+                                      width: view.bounds.width * scale, height: view.bounds.height * scale)
+                    rep.draw(in: rect)
+                }
+                NSGraphicsContext.restoreGraphicsState()
+                try? canvas.representation(using: .png, properties: [:])?.write(to: shots.appendingPathComponent(name + ".png"))
+            }
             @MainActor func shot(_ name: String) async {
                 log("SHOT \(name)")
                 await settle(0.8)
@@ -347,6 +380,77 @@ enum TriggersCheck {
             check("a log without errors clears them", editor.mapTriggers.runErrors.isEmpty && trigger("Oil income")?.failed == false
                   && !UICheck.exists("triggers.failed.Oil income") && !UICheck.exists("triggers.categoryFailed.Oil")
                   && !UICheck.exists("triggers.runErrors"))
+
+            // 11. The "?" help of the engine terms: the object events and the KindOf condition.
+            await press("triggers.newTrigger", "New Trigger… is pressed")
+            if await sheetUp("triggers.newTriggerName") {
+                check("the trigger name is typed", await UICheck.fill("Trigger name", id: "triggers.newTriggerName", with: "Deaths"))
+            }
+            _ = await wait("the trigger Deaths", timeout: 5) { trigger("Deaths") != nil && UICheck.exists("trigger.add.events/0") }
+            await press("trigger.add.events/0", "the + of Events is pressed")
+            if await sheetUp("newLine.function.object.did_die") {
+                for event in ["object.did_die", "object.will_destroy", "object.did_destroy"] {
+                    check("the function list has the \"?\" of \(event)", UICheck.exists("newLine.help.\(event)"))
+                }
+                check("time.every, no engine term, has none", !UICheck.exists("newLine.help.time.every"))
+                await press("newLine.help.object.did_die", "the \"?\" of object.did_die in the list is clicked")
+                _ = await wait("its popover", timeout: 5) { UICheck.exists("newLine.help.object.did_die.text") }
+                check("the list's \"?\" opens the help", UICheck.exists("newLine.help.object.did_die.text"))
+                await shotWithPopover("triggers-9-help-picker")
+                UICheck.post(key: "\u{1b}", code: 53, modifiers: [], window: NSApp.keyWindow ?? window)
+                await settle()
+                await press("newLine.function.object.did_die", "An object did die is picked")
+                await press("newLine.add", "Add is pressed")
+            }
+            _ = await wait("the event", timeout: 5) { line("Deaths", "events/0") != nil }
+            let didDie = line("Deaths", "events/0")
+            check("the event is object.did_die, with its help in the store", didDie?.text == "object.did_die()"
+                  && didDie?.help.hasPrefix("object.did_die: An object has died") == true)
+            _ = await wait("its \"?\"", timeout: 5) { UICheck.exists("trigger.help.events/0") }
+            check("the line has a \"?\"", UICheck.exists("trigger.help.events/0"))
+            await press("trigger.help.events/0", "the line's \"?\" is clicked")
+            _ = await wait("the help", timeout: 5) { UICheck.exists("trigger.help.events/0.text") }
+            let didDieHelp = shown("trigger.help.events/0.text")
+            check("the popover shows the core's help: dead, the kill counted, still on the map, debris",
+                  didDieHelp == didDie?.help && didDieHelp.contains("already counts the object as dead")
+                  && didDieHelp.contains("kill is already counted") && didDieHelp.contains("still whole and on the map")
+                  && didDieHelp.contains("debris") && didDieHelp.contains("kind_of(\"STRUCTURE\")"))
+            await shotWithPopover("triggers-10-help-did-die")
+            UICheck.post(key: "\u{1b}", code: 53, modifiers: [], window: NSApp.keyWindow ?? window)
+            await settle()
+            await press("trigger.add.conditions/0", "the + of Conditions is pressed")
+            if await sheetUp("newLine.function.object.is_kind_of") {
+                check("the KindOf condition has its \"?\"", UICheck.exists("newLine.help.object.is_kind_of"))
+                await press("newLine.function.object.is_kind_of", "Object is of a KindOf is picked")
+                await press("newLine.add", "Add is pressed")
+            }
+            _ = await wait("the condition", timeout: 5) { line("Deaths", "conditions/0") != nil }
+            check("the condition is object.is_kind_of(event.unit(), kind_of(\"STRUCTURE\"))",
+                  line("Deaths", "conditions/0")?.text == "object.is_kind_of(event.unit(), kind_of(\"STRUCTURE\"))"
+                  && line("Deaths", "conditions/0")?.help.hasPrefix("object.is_kind_of: KindOf: ") == true)
+            _ = await wait("the KindOf argument", timeout: 5) { UICheck.exists("trigger.arg.conditions/0/condition/argument/1") }
+            await press("trigger.arg.conditions/0/condition/argument/1", "the KindOf argument is clicked")
+            if await sheetUp("argument.kind") {
+                check("the argument dialog has the \"?\" of KindOf", UICheck.exists("argument.help"))
+                check("Preset is chosen", UICheck.pressSegment("Preset", in: "argument.kind"))
+                await settle()
+                check("the presets are the engine's KindOf names", UICheck.exists("argument.preset.STRUCTURE")
+                      && UICheck.exists("argument.preset.INFANTRY"))
+                await press("argument.help", "the \"?\" of KindOf is clicked")
+                _ = await wait("the KindOf help", timeout: 5) { UICheck.exists("argument.help.text") }
+                check("it says what KindOf is in the engine", shown("argument.help.text").hasPrefix("KindOf: ")
+                      && shown("argument.help.text").contains("INI"))
+                await shotWithPopover("triggers-11-help-kind-of")
+                // Closed by its "?" again (Esc would also cancel the dialog).
+                await press("argument.help", "the \"?\" is clicked again: closed")
+                _ = await wait("the popover closed", timeout: 5) { !UICheck.exists("argument.help.text") }
+                await press("argument.preset.INFANTRY", "INFANTRY is picked")
+                await press("argument.ok", "OK is pressed")
+            }
+            _ = await wait("INFANTRY", timeout: 5) { line("Deaths", "conditions/0")?.text.contains("INFANTRY") == true }
+            check("the condition is now KindOf INFANTRY",
+                  line("Deaths", "conditions/0")?.text == "object.is_kind_of(event.unit(), kind_of(\"INFANTRY\"))")
+            check("no errors", editor.mapTriggers.errorTotal == 0)
 
             log("failed: \(failures)")
             exit(failures)

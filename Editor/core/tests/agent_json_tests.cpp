@@ -287,11 +287,12 @@ TEST_CASE("Agent JSON: the END triggers and the function table") {
                                 "Every",
                                 "Every 5 seconds of game time",
                                 "",
+                                "",
                                 {"integer"},
                                 "",
                                 "time.every(5)"}) ==
         R"({"id":"time.every","kind":"event","category":"Time","name":"Every","phrase":"Every 5 seconds of game time",)"
-        R"j("hint":"","parameters":["integer"],"returns":"","default":"time.every(5)"})j");
+        R"j("hint":"","help":"","parameters":["integer"],"returns":"","default":"time.every(5)"})j");
 }
 
 TEST_CASE("Agent JSON: endpoints, refusals and the answers of commands") {

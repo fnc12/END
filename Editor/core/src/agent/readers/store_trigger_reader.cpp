@@ -179,6 +179,7 @@ namespace end_editor::agent {
                                                        std::move(triggerFunctionRow.name),
                                                        std::move(triggerFunctionRow.phrase),
                                                        std::move(triggerFunctionRow.hint),
+                                                       std::move(triggerFunctionRow.help),
                                                        parameterTypes(triggerFunctionRow.parameterTypes),
                                                        std::move(triggerFunctionRow.returnType),
                                                        std::move(triggerFunctionRow.defaultText)});

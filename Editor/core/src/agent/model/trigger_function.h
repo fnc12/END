@@ -13,6 +13,7 @@ namespace end_editor::agent {
         std::string name;
         std::string phrase;
         std::string hint;
+        std::string help;  // the "?" of an engine term, "" none
         std::vector<std::string> parameters;
         std::string returns;
         std::string defaultText;

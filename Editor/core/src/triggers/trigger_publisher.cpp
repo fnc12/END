@@ -1,5 +1,6 @@
 #include "trigger_publisher.h"
 
+#include "engine_term_help.h"
 #include "line_parser.h"
 #include "line_printer.h"
 #include "phrase_builder.h"
@@ -7,6 +8,7 @@
 #include "overloaded.h"
 
 #include "end_triggers/printer.h"
+#include "end_triggers/value_type_help.h"
 
 #include <charconv>
 #include <map>
@@ -56,8 +58,8 @@ namespace end_editor {
                        const ErrorsByLine& errorsByLine,
                        const RunErrorsByPath& runErrorsByPath) :
                 storage(storage), phraseBuilder(triggerMap, functionTable), lineParser(functionTable),
-                linePrinter(functionTable), triggerId(triggerId), errorsByLine(errorsByLine),
-                runErrorsByPath(runErrorsByPath) {}
+                linePrinter(functionTable), engineTermHelp(functionTable), triggerId(triggerId),
+                errorsByLine(errorsByLine), runErrorsByPath(runErrorsByPath) {}
 
             void write(const etg::Trigger& trigger) {
                 this->header("events", "Events", "events/0", "events/" + std::to_string(trigger.events.size()), 0);
@@ -69,7 +71,8 @@ namespace end_editor {
                                                          this->linePrinter.print(event.node),
                                                          this->phraseBuilder.build(event.node, linePath.describe()),
                                                          event.sourceSpan.line,
-                                                         0);
+                                                         0,
+                                                         this->engineTermHelp.of(event.node));
                                           },
                                           [&](const etg::Spanned<etg::Comment>& comment) {
                                               this->comment(linePath, comment.node, comment.sourceSpan.line, 0);
@@ -89,7 +92,8 @@ namespace end_editor {
                                                          this->linePrinter.print(condition.node),
                                                          this->phraseBuilder.build(condition.node, linePath.describe()),
                                                          condition.sourceSpan.line,
-                                                         0);
+                                                         0,
+                                                         this->engineTermHelp.of(condition.node));
                                           },
                                           [&](const etg::Spanned<etg::Comment>& comment) {
                                               this->comment(linePath, comment.node, comment.sourceSpan.line, 0);
@@ -136,6 +140,7 @@ namespace end_editor {
                               std::vector<PhrasePart> phraseParts,
                               std::uint32_t sourceLine,
                               int depth,
+                              std::string help,
                               bool enabled = true) {
                 auto dropPath = linePath;
                 if (dropPath.blockSteps.empty()) {
@@ -154,6 +159,7 @@ namespace end_editor {
                 row.enabled = enabled;
                 row.text = std::move(text);
                 row.phrase = this->phraseBuilder.join(phraseParts);
+                row.help = std::move(help);
                 row.error = firstError(this->errorsByLine, sourceLine);
                 if (const auto runError = this->runErrorsByPath.find(row.path);
                     runError != this->runErrorsByPath.end()) {
@@ -173,6 +179,9 @@ namespace end_editor {
                     part.slot = std::move(phrasePart.slot);
                     part.textForm = std::move(phrasePart.textForm);
                     part.depth = phrasePart.depth;
+                    if (const auto valueType = etg::valueTypeFromName(part.valueType)) {
+                        part.help = std::string(etg::valueTypeHelp(*valueType));
+                    }
                     this->storage.insert(part);
                 }
                 return lineId;
@@ -219,12 +228,19 @@ namespace end_editor {
                                this->phraseBuilder.plain(std::move(phraseParts)),
                                sourceLine,
                                depth,
+                               std::visit(Overloaded{[&](const etg::Comment&) {
+                                                         return std::string();
+                                                     },
+                                                     [&](const auto& node) {
+                                                         return this->engineTermHelp.of(node);
+                                                     }},
+                                          triggerLine->node),
                                false);
                     return;
                 }
                 PhrasePart phrasePart;
                 phrasePart.text = text;
-                this->line(linePath, "comment", text, {phrasePart}, sourceLine, depth);
+                this->line(linePath, "comment", text, {phrasePart}, sourceLine, depth, "");
             }
 
             void actions(const std::vector<etg::Spanned<etg::Action>>& actions,
@@ -257,7 +273,8 @@ namespace end_editor {
                                this->linePrinter.print(action.node),
                                this->phraseBuilder.build(action.node, path),
                                sourceLine,
-                               depth);
+                               depth,
+                               this->engineTermHelp.of(action.node));
                     if (ifThenElse) {
                         this->header("actions",
                                      "Then",
@@ -281,6 +298,7 @@ namespace end_editor {
             PhraseBuilder phraseBuilder;
             LineParser lineParser;
             LinePrinter linePrinter;
+            EngineTermHelp engineTermHelp;
             std::int64_t triggerId = 0;
             const ErrorsByLine& errorsByLine;
             const RunErrorsByPath& runErrorsByPath;
@@ -327,6 +345,7 @@ namespace end_editor {
             row.name = std::string(functionEntry.name);
             row.phrase = std::string(functionEntry.phrase);
             row.hint = std::string(functionEntry.hint);
+            row.help = std::string(functionEntry.help);
             row.defaultText = std::string(functionEntry.id) + "(";
             for (std::size_t index = 0; index < functionEntry.parameters.size(); ++index) {
                 const auto& parameter = functionEntry.parameters[index];

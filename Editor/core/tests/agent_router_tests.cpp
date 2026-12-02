@@ -131,7 +131,7 @@ namespace {
         }
 
         std::vector<TriggerFunction> triggerFunctions(std::string_view search) const override {
-            return {TriggerFunction{std::string(search), "event", "", "", "", "", {}, "", ""}};
+            return {TriggerFunction{std::string(search), "event", "", "", "", "", "", {}, "", ""}};
         }
     };
 

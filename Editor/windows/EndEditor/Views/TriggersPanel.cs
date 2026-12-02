@@ -14,7 +14,9 @@ namespace EndEditor.Views;
 /// and on, deleted; a text view with Apply and the errors at their line and column; the variables
 /// dialog; the last test play's runtime errors (END-TRIGGERS-DESIGN.md 10.3): the failed triggers
 /// marked in the tree, the failing line red with the error, a list of them that selects the trigger
-/// and its line. Purple: what differs from its default. The core decides; this panel draws the store.
+/// and its line. Purple: what differs from its default. Every engine term (the object events, KindOf,
+/// ObjectStatus, DeathType, the kill scored) has a "?" with the core's help. The core decides; this
+/// panel draws the store.
 public sealed class TriggersPanel : Grid
 {
     public static readonly Brush Purple = new SolidColorBrush(Color.FromRgb(0x9E, 0x40, 0xD9));
@@ -277,7 +279,9 @@ public sealed class TriggersPanel : Grid
                     phrase.Children.Add(link);
                 }
                 var stack = new StackPanel();
-                stack.Children.Add(Ui.Row(handle, phrase));
+                var top = Ui.Row(handle, phrase);
+                if (line.Help.Length > 0) top.Children.Add(Ui.HelpMark(line.Help, "trigger.help." + line.Path));
+                stack.Children.Add(top);
                 if (line.Error.Length > 0) stack.Children.Add(Ui.Text("    " + line.Error, 11, Ui.ErrorBrush));
                 if (line.RunError.Length > 0)
                     stack.Children.Add(Ui.Text("    ⚠ Test play: " + line.RunError, 11, Ui.ErrorBrush).Id("trigger.runError." + line.Path));
@@ -481,7 +485,10 @@ public sealed class NewLineDialog : Window
             }.Id("newLine.function." + function.FunctionId);
             var chosen = function;
             button.Click += (_, _) => text.Text = chosen.DefaultText;
-            list.Children.Add(button);
+            if (function.Help.Length > 0)
+                list.Children.Add(Ui.Row(button, Ui.HelpMark(function.Help, "newLine.help." + function.FunctionId)));
+            else
+                list.Children.Add(button);
         }
         panel.Children.Add(Ui.Text(Title, 13, null, FontWeights.SemiBold));
         panel.Children.Add(new ScrollViewer { Content = list, Height = 200, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
@@ -521,7 +528,9 @@ public sealed class ArgumentDialog : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var type = part.ValueType;
         var panel = new StackPanel { Margin = new Thickness(14) };
-        panel.Children.Add(Ui.Text(Title, 13, null, FontWeights.SemiBold));
+        var heading = Ui.Row(Ui.Text(Title, 13, null, FontWeights.SemiBold));
+        if (part.Help.Length > 0) heading.Children.Add(Ui.HelpMark(part.Help, "argument.help"));
+        panel.Children.Add(heading);
         panel.Children.Add(Ui.Text(part.TextForm, 12, Ui.Secondary));
         text = new TextBox { Text = part.TextForm, FontFamily = new FontFamily("Consolas"), Margin = new Thickness(0, 6, 0, 6) }.Id("argument.text");
         AutomationProperties.SetName(text, "The argument as text");
@@ -558,7 +567,12 @@ public sealed class ArgumentDialog : Window
                     break;
                 case "Function":
                     foreach (var function in editor.MapTriggers.Functions.Where(f => f.Kind == "call" && (type.Length == 0 || f.ReturnType == type)))
-                        body.Children.Add(Choice($"{function.Category}: {function.Name}", function.DefaultText, "argument.function." + function.FunctionId));
+                    {
+                        var choice = Choice($"{function.Category}: {function.Name}", function.DefaultText, "argument.function." + function.FunctionId);
+                        body.Children.Add(function.Help.Length == 0
+                                              ? choice
+                                              : Ui.Row(choice, Ui.HelpMark(function.Help, "argument.functionHelp." + function.FunctionId)));
+                    }
                     break;
                 case "Value":
                     var value = new TextBox { Margin = new Thickness(0, 4, 0, 4) }.Id("argument.value");

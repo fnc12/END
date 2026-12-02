@@ -1511,7 +1511,9 @@ public static class UICheck
         /// broken text refused at its line, undo and redo, saved as an END map and opened again; a test
         /// play's play.log with END trigger runtime errors read (play.read_log): the failed trigger
         /// marked, its line red with the error, the error's entry clicked, the text view's list, then a
-        /// log without errors clearing them.
+        /// log without errors clearing them; the "?" help of the engine terms: the object events and the
+        /// KindOf condition picked from the function list (their "?" there), the "?" of the line and of
+        /// the KindOf argument opened, its text the core's (a screenshot of each with the pop-up open).
         private void TriggersScenario()
         {
             mainHandle = Ui(() => new WindowInteropHelper(window).Handle);
@@ -1682,6 +1684,58 @@ public static class UICheck
             Settle(500);
             Check("a log without errors clears them", Ui(() => Editor.MapTriggers.RunErrors.Count == 0) && Trigger("Oil income")?.Failed == false &&
                   Find("triggers.failed.Oil income", 1) == null && Find("triggers.runErrors", 1) == null);
+
+            // The "?" help of the engine terms: the object events and the KindOf condition.
+            Check("New Trigger… is clicked", Invoke("triggers.newTrigger"));
+            Check("the trigger name is typed", Fill("triggers.newTriggerName", "Deaths"));
+            Wait("the trigger Deaths", () => Trigger("Deaths") != null && Find("trigger.add.events/0", 0.2) != null, 10);
+            Check("the + of Events is clicked", Invoke("trigger.add.events/0"));
+            foreach (var objectEvent in new[] { "object.did_die", "object.will_destroy", "object.did_destroy" })
+                Check($"the function list has the \"?\" of {objectEvent}", Find("newLine.help." + objectEvent) != null);
+            Check("time.every, no engine term, has none", Find("newLine.help.time.every", 1) == null);
+            Check("the \"?\" of object.did_die in the list is clicked", Invoke("newLine.help.object.did_die"));
+            Check("the list's \"?\" opens the help", Find("newLine.help.object.did_die.text") != null);
+            Shot("triggers-9-help-picker");
+            Check("the \"?\" is clicked again: closed", Invoke("newLine.help.object.did_die"));
+            Check("An object did die is picked", Invoke("newLine.function.object.did_die"));
+            Check("Add is clicked", Invoke("newLine.add"));
+            Wait("the event", () => Line("Deaths", "events/0") != null, 10);
+            var didDie = Line("Deaths", "events/0");
+            Check("the event is object.did_die, with its help in the store", didDie?.Text == "object.did_die()" &&
+                  didDie?.Help.StartsWith("object.did_die: An object has died", StringComparison.Ordinal) == true);
+            Check("the line has a \"?\"", Find("trigger.help.events/0") != null);
+            Check("the line's \"?\" is clicked", Invoke("trigger.help.events/0"));
+            var didDieHelp = Text("trigger.help.events/0.text");
+            Check("the pop-up shows the core's help: dead, the kill counted, still on the map, debris",
+                  didDieHelp == didDie?.Help && didDieHelp.Contains("already counts the object as dead") &&
+                  didDieHelp.Contains("kill is already counted") && didDieHelp.Contains("still whole and on the map") &&
+                  didDieHelp.Contains("debris") && didDieHelp.Contains("kind_of(\"STRUCTURE\")"));
+            Shot("triggers-10-help-did-die");
+            Check("the line's \"?\" is clicked again: closed", Invoke("trigger.help.events/0"));
+            Check("the + of Conditions is clicked", Invoke("trigger.add.conditions/0"));
+            Check("the KindOf condition has its \"?\"", Find("newLine.help.object.is_kind_of") != null);
+            Check("Object is of a KindOf is picked", Invoke("newLine.function.object.is_kind_of"));
+            Check("Add is clicked", Invoke("newLine.add"));
+            Wait("the condition", () => Line("Deaths", "conditions/0") != null, 10);
+            Check("the condition is object.is_kind_of(event.unit(), kind_of(\"STRUCTURE\"))",
+                  Line("Deaths", "conditions/0")?.Text == "object.is_kind_of(event.unit(), kind_of(\"STRUCTURE\"))" &&
+                  Line("Deaths", "conditions/0")?.Help.StartsWith("object.is_kind_of: KindOf: ", StringComparison.Ordinal) == true);
+            Check("the KindOf argument is clicked", Invoke("trigger.arg.conditions/0/condition/argument/1"));
+            Check("the argument dialog has the \"?\" of KindOf", Find("argument.help") != null);
+            Check("Preset is chosen", Invoke("argument.kind.Preset"));
+            Check("the presets are the engine's KindOf names",
+                  Find("argument.preset.STRUCTURE") != null && Find("argument.preset.INFANTRY") != null);
+            Check("the \"?\" of KindOf is clicked", Invoke("argument.help"));
+            var kindOfHelp = Text("argument.help.text");
+            Check("it says what KindOf is in the engine", kindOfHelp.StartsWith("KindOf: ", StringComparison.Ordinal) && kindOfHelp.Contains("INI"));
+            Shot("triggers-11-help-kind-of");
+            Check("the \"?\" is clicked again: closed", Invoke("argument.help"));
+            Check("INFANTRY is picked", Invoke("argument.preset.INFANTRY"));
+            Check("OK is clicked", Invoke("argument.ok"));
+            Wait("INFANTRY", () => Line("Deaths", "conditions/0")?.Text.Contains("INFANTRY") == true, 10);
+            Check("the condition is now KindOf INFANTRY",
+                  Line("Deaths", "conditions/0")?.Text == "object.is_kind_of(event.unit(), kind_of(\"INFANTRY\"))");
+            Check("no errors", Ui(() => Editor.MapTriggers.ErrorTotal) == 0);
         }
 
         private void ScriptsScenario()

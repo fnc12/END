@@ -180,7 +180,7 @@ End
         "triggers.line.add\tOil income\tactions/2\tif TensionLevel >= 8",
         "triggers.line.add\tOil income\tactions/2/then/0\toil.set_income(unit_type(\"\"), 500)",
         "triggers.add\tOil\tStrait fighting",
-        "triggers.line.add\tStrait fighting\tevents/0\tunit.dies()",
+        "triggers.line.add\tStrait fighting\tevents/0\tobject.did_die()",
         "triggers.line.add\tStrait fighting\tconditions/0\tarea.contains(area(\"Water Area 1\"), event.unit())",
         "triggers.line.add\tStrait fighting\tactions/0\tset TensionPoints = min(1000, TensionPoints + 10)",
         "triggers.comment\tStrait fighting\tA unit dies in the strait:\ntension rises.",
@@ -195,8 +195,8 @@ TEST_CASE("Triggers: the commands are read once, malformed ones refused before t
         return std::get<commands::Error>(parsed);
     };
     CHECK(error("triggers.add\tOil").code == "error:missing_argument");
-    CHECK(error("triggers.line.add\tT\tactions/x\tunit.dies()").code == "error:bad_argument");
-    CHECK(error("triggers.line.add\tT\tevents/0/then/0\tunit.dies()").code == "error:bad_argument");
+    CHECK(error("triggers.line.add\tT\tactions/x\tobject.did_die()").code == "error:bad_argument");
+    CHECK(error("triggers.line.add\tT\tevents/0/then/0\tobject.did_die()").code == "error:bad_argument");
     CHECK(error("triggers.flags\tT\tyes\t1").code == "error:bad_argument");
     CHECK(error("triggers.variable.add\tX\tfloat\t0").code == "error:bad_argument");
     CHECK(error("triggers.frobnicate").code == "error:unknown_command");
@@ -401,6 +401,73 @@ TEST_CASE("Triggers: a whole set built with the commands, one undo step each, th
         flow.send("map.redo");
     }
     CHECK(flow.trigger("Income").text == finalText);
+}
+
+TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the engine's names as presets") {
+    TriggerFlow flow("end-editor-triggers-help");
+    flow.send("triggers.add\t\tDeaths");
+    flow.send("triggers.line.add\tDeaths\tevents/0\tobject.did_die()");
+    flow.send("triggers.line.add\tDeaths\tevents/1\tobject.did_destroy()");
+    flow.send("triggers.line.add\tDeaths\tconditions/0\tobject.is_kind_of(event.unit(), kind_of(\"STRUCTURE\"))");
+    flow.send("triggers.line.add\tDeaths\tconditions/1\tarea.contains(area(\"Water Area 1\"), event.unit())");
+    flow.send("triggers.line.add\tDeaths\tactions/0\tmessage.all(\"gone\")");
+    CHECK(flow.map().triggerErrors == 0);
+
+    // Each line: the help of the engine terms it uses, each once ("?" in both clients).
+    const auto didDie = flow.line("Deaths", "events/0");
+    CHECK(didDie.help.starts_with("object.did_die: An object has died: Object::onDie"));
+    CHECK(didDie.help.find("already counts the object as dead") != std::string::npos);
+    CHECK(didDie.help.find("still whole and on the map") != std::string::npos);
+    CHECK(didDie.help.find("debris") != std::string::npos);
+    CHECK(flow.line("Deaths", "events/1").help.starts_with("object.did_destroy: "));
+    const auto kindOf = flow.line("Deaths", "conditions/0");
+    CHECK(kindOf.help.starts_with("object.is_kind_of: KindOf: "));
+    CHECK(kindOf.help.find("\n\nkind_of: ") == std::string::npos);  // the same term, written once
+    CHECK(flow.line("Deaths", "conditions/1").help.empty());
+    CHECK(flow.line("Deaths", "actions/0").help.empty());
+    // The KindOf argument: its type's help on its part (the argument dialog's "?").
+    bool kindOfPart = false;
+    for (const auto& part: flow.parts(kindOf.id)) {
+        if (part.valueType == "kind_of") {
+            kindOfPart = true;
+            CHECK(part.help.starts_with("KindOf: "));
+        } else {
+            CHECK(part.help.empty());
+        }
+    }
+    CHECK(kindOfPart);
+    // A line turned off keeps its help.
+    flow.send("triggers.line.enable\tDeaths\tevents/1\t0");
+    CHECK_FALSE(flow.line("Deaths", "events/1").enabled);
+    CHECK(flow.line("Deaths", "events/1").help.starts_with("object.did_destroy: "));
+
+    // The function table for the pickers: the help of every engine term.
+    using namespace sqlite_orm;
+    const auto functions = flow.reader->get_all<TriggerFunctionRow>();
+    int helped = 0;
+    for (const auto& function: functions) {
+        if (!function.help.empty()) {
+            ++helped;
+        }
+        if (function.functionId == "event.kill_scored") {
+            CHECK(function.help.find("ScoreKeeper::addObjectDestroyed") != std::string::npos);
+        }
+        CHECK(function.functionId != "unit.dies");
+    }
+    CHECK(helped == 10);
+
+    // The argument dialog's presets: every engine name of the three enumerations, in its order.
+    const auto presets = [&](const std::string& valueType) {
+        return flow.reader->get_all<MapTriggerPresetRow>(where(c(&MapTriggerPresetRow::valueType) == valueType),
+                                                         order_by(&MapTriggerPresetRow::id));
+    };
+    const auto kindOfPresets = presets("kind_of");
+    REQUIRE(kindOfPresets.size() == 117);
+    CHECK(kindOfPresets.at(7).label == "STRUCTURE");
+    CHECK(kindOfPresets.at(7).textForm == "kind_of(\"STRUCTURE\")");
+    CHECK(presets("object_status").size() == 45);
+    CHECK(presets("death_type").size() == 21);
+    CHECK(presets("death_type").front().textForm == "death_type(\"NORMAL\")");
 }
 
 TEST_CASE("Triggers: saved as an END map, undone, saved again byte for byte; opened again the same") {

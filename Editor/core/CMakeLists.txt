@@ -121,6 +121,7 @@ add_library(end_editor_core STATIC
     src/triggers/map_triggers.cpp
     src/triggers/expression_typer.cpp
     src/triggers/phrase_builder.cpp
+    src/triggers/engine_term_help.cpp
     src/triggers/trigger_publisher.cpp
     src/triggers/map_predefined_defaults.cpp
     src/triggers/editor_map_names.cpp

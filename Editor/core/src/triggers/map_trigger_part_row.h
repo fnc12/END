@@ -9,7 +9,8 @@ namespace end_editor {
     // argument at `path` (an argument path; a nested call's own words belong to it, its arguments
     // have their own). `value_type` is what the argument must be (its parameter's type), `slot`
     // "argument" or "variable" (a set line's variable), `text_form` the argument's text, `depth`
-    // how deep it is nested (1 a line's own argument).
+    // how deep it is nested (1 a line's own argument), `help` the "?" of its type when the type is an
+    // engine term (kind_of, object_status, death_type: etg::valueTypeHelp), "" otherwise.
     struct MapTriggerPartRow {
         std::int64_t id = 0;
         std::int64_t lineId = 0;
@@ -20,5 +21,6 @@ namespace end_editor {
         std::string slot;
         std::string textForm;
         int depth = 0;
+        std::string help;
     };
 }

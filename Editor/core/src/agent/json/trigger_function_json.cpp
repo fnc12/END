@@ -12,6 +12,7 @@ namespace end_editor::agent {
         json["name"] = triggerFunction.name;
         json["phrase"] = triggerFunction.phrase;
         json["hint"] = triggerFunction.hint;
+        json["help"] = triggerFunction.help;
         json["parameters"] = triggerFunction.parameters;
         json["returns"] = triggerFunction.returns;
         json["default"] = triggerFunction.defaultText;
@@ -24,6 +25,7 @@ namespace end_editor::agent {
         json.at("name").get_to(triggerFunction.name);
         json.at("phrase").get_to(triggerFunction.phrase);
         json.at("hint").get_to(triggerFunction.hint);
+        json.at("help").get_to(triggerFunction.help);
         json.at("parameters").get_to(triggerFunction.parameters);
         json.at("returns").get_to(triggerFunction.returns);
         json.at("default").get_to(triggerFunction.defaultText);

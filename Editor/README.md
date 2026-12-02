@@ -247,7 +247,7 @@ Endpoints (JSON answers; `ok` false with an `error` when refused):
 | `GET /map/triggers` | the open map's END triggers: categories, triggers (flags, counts, errors, purple, `failed` in the last test play), variables, predefined variables (default, start value, purple), the checker's errors, and the last test play's runtime errors `run_errors` (trigger, subject, line path, line, column, length, frame, kind, message). |
 | `GET /map/triggers/<name>` | one trigger (name percent encoded): its canonical text, its lines (kind, path, phrase, text, error, `run_error`) with their parts (argument path, type, text form), its errors with line and column, `failed` and its `run_errors`. 404 when there is none. |
 | `GET /map/triggers.etg` | the whole set as `etg` text (`{"ok":true,"text":"etg 1\n..."}`). |
-| `GET /triggers/functions[?search=<text>]` | the function table (id, kind, category, name, phrase, hint, `parameters`: the list of parameter types, return type, the call with its default arguments). `search`: the functions whose id, name, category, phrase or hint has the text (no case; `game+time` finds "Every {0} seconds of game time"). Edits go through `POST /command` with the `triggers.*` commands. |
+| `GET /triggers/functions[?search=<text>]` | the function table (id, kind, category, name, phrase, hint, `help` (the "?" of an engine term, "" for the rest), `parameters`: the list of parameter types, return type, the call with its default arguments). `search`: the functions whose id, name, category, phrase or hint has the text (no case; `game+time` finds "Every {0} seconds of game time"). Edits go through `POST /command` with the `triggers.*` commands. |
 | `GET /maps[?search=<text>]`, `GET /templates[?search=<text>]` | the map list; object templates (name, side, kind_of, model...). |
 | `GET /` | this list. |
 
@@ -940,10 +940,12 @@ and map.ini, and undo restores the exact text. After every change the checker ru
 (its polygon triggers, the game's and the map's object types, the map's and the game's string labels) and
 the store gets `map_trigger_categories`, `map_triggers` (with its canonical text), `map_trigger_lines`
 (section headers, lines, Then/Else rows with their paths, where a dropped line goes, the first error),
-`map_trigger_parts` (each piece of a phrase with the argument path, the type it must be, its text form),
+`map_trigger_parts` (each piece of a phrase with the argument path, the type it must be, its text form,
+and the "?" `help` of that type when it is an engine term), the lines' `help` (the engine terms they use),
 `map_trigger_errors` (with line and column in the trigger's text), `map_trigger_variables`,
 `map_predefined_variables` (purple computed here), `map_trigger_presets`, `map_trigger_apply` (the
-last Apply's answer) and `trigger_functions` (the function table, for the pickers); the map row's
+last Apply's answer) and `trigger_functions` (the function table, for the pickers, with each engine
+term's `help`); the map row's
 `trigger_revision` and `trigger_errors`. The `.endmap`'s trigger tables are written on save and read on
 open (a row that does not read back refuses the map); an EA `.map` save is refused while the map has
 triggers ("save it as an END map"); Play refuses while the checker has errors. The INI reader now reads
@@ -1019,6 +1021,36 @@ Checked (02/12/2026):
   with two errors, a cut line and other output; the marks, the red line, the click, the text view, then
   a log without errors).
 - Windows (`--ui-check-triggers`, Parallels VM): 77 ok, 0 FAIL; core tests with MSVC x64 there 162 cases (161 passed, 1 skipped), 9017 assertions. Found on the way: the text view kept the last map's draft and Apply answer when a map was opened again (the check's step 9 left a broken text there); it starts from the trigger's text on another map now.
+
+### Object events and the "?" help (02/12/2026, design 9.10, 12.6)
+
+The trigger language's death events follow the engine: `object.did_die()` (was `unit.dies()`,
+`Object::onDie`: the object is already dead and the kill counted, but still on the map),
+`object.will_destroy()` and `object.did_destroy()` (`GameLogic::destroyObject`, before anything and at
+its end, when the object is DESTROYED); no `will_die`. Conditions in the engine's terms:
+`object.is_kind_of(unit, kind_of("STRUCTURE"))`, `object.test_status(unit, object_status("SOLD"))`,
+`event.death_type() == death_type("CRUSHED")` and `event.kill_scored()`; `kind_of`, `object_status` and
+`death_type` are typed values with the engine's own names (the checker refuses any other), and the argument
+dialog offers all of them as presets. Every engine term in the Triggers tab has a small "?": the lines that
+use one (`trigger.help.<path>`), the function lists (`newLine.help.<id>`, `argument.functionHelp.<id>`) and
+the argument dialog of a KindOf, ObjectStatus or DeathType (`argument.help`); hover shows the text as a
+tooltip, a click opens it (macOS a popover, Windows a pop-up; `<id>.text` is the shown text). The text is
+the core's, one source for both clients (the EndTriggers library: `FunctionEntry::help`,
+`valueTypeHelp`); the clients only draw it.
+
+Checked (02/12/2026):
+- Core: `ctest` 166 test cases, 10054 assertions on macOS (the object events and the engine's enumerations
+  in the checker and the VM with a mocked engine, the engine name lists, the help of every engine term, the
+  help in the store: a line's terms once each, a KindOf argument's part, a line turned off, the presets);
+  MSVC x64 in the Parallels VM 166 cases (165 passed, 1 skipped), 9331 assertions.
+- The game (macOS, this branch): `run-end-trigger-tests-macos.sh` 52 of 52 (21 new: the barracks did die
+  once, its 12 debris objects too, will/did destroy in that order, a KindOf condition leaving only the
+  building, DESTROYED only at did_destroy, no kill scored without a killer, the same object events after a
+  save and load).
+- macOS (`--ui-check-triggers`, gui-sandbox VM): 105 ok, 0 FAIL (step 11: the "?" in the function list,
+  on the line and in the KindOf argument dialog, its text the store's, the KindOf presets). Found on the way:
+  a "?" inside a list row's button is neither clickable nor in the accessibility tree; it sits beside it.
+- Windows (`--ui-check-triggers`, Parallels VM): 110 ok, 0 FAIL (the same step with the pop-up).
 
 ## Test coverage
 
@@ -1121,6 +1153,8 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | One undo step per edit | Edit > Undo / Redo | core, ui-triggers ("every edit was one undo step", "Undo brings the text back", "Redo applies it again"), Windows ui-triggers |
 | Saved in the `.endmap`, opened again | Save as END map, open it | core (byte for byte, the rows), ui-triggers ("opened again: the same triggers…"), Windows ui-triggers |
 | The last test play's runtime errors: failed trigger marked, the failing line red with the error, the list that selects the line, the text view at line and column | Play (or `play.read_log`), the "Last test play" list | core (Play errors: …; Triggers: the last test play's runtime errors from its play.log…), ui-triggers ("the tree marks the category Oil (closed)…", "its category opens: the tree marks Oil income failed in test play", "the failing line is red with the error", "the text view lists the test play's error at line 7, column 21", "a log without errors clears them"), Windows ui-triggers (same); the game's log end to end (`end-editor-cli --serve`, 02/12/2026, by hand) |
+| Object events (`object.did_die`, `object.will_destroy`, `object.did_destroy`) and the engine's KindOf, ObjectStatus, DeathType, the kill scored | the function list, the argument dialog's presets | core (end triggers: the object events and the engine's enumerations; EndTriggers VM: the object events and conditions in the engine's terms), the game (`run-end-trigger-tests-macos.sh`: the barracks did die once and its debris too, will/did destroy after, a KindOf condition leaving only the building, DESTROYED only at did_destroy, the same events after a save and load) |
+| The "?" help of the engine terms | hover or click the "?" of a line, of a function in the lists, of the argument dialog | core (Triggers: the "?" help of the engine terms, from the core…; end triggers: the engine's names and the "?" help…), ui-triggers ("the line's \"?\" is clicked", "the popover shows the core's help: dead, the kill counted, still on the map, debris", "it says what KindOf is in the engine"), Windows ui-triggers (same, with the pop-up) |
 | Agent server: `/map/triggers`, `/map/triggers/<name>`, `/map/triggers.etg`, `/triggers/functions`, the commands | curl | core (the requests are read; "Agent server: real requests over loopback…": the commands, then each endpoint's answer, a name with `%` and `+`, a 404, the search by phrase, `parameters` as a list); `end-editor-cli --serve` on Tournament Desert driven with curl (01/12/2026, by hand) |
 | **Scripts (read-only)** | | |
 | The map's scripts: players, groups, scripts in WorldBuilder's order, roles, counts, marks | Maps mode, Map \| Scripts | core (Scripts in the store: players, the tree…; Scripts: the PlayerScriptsList is read as the engine reads it), maps (`--all-maps`: every script line of the game's maps has its template), ui-scripts ("the Scripts segment is clicked", "the player … is clicked in the tree", "its group … is clicked") , Windows ui-scripts (same) |

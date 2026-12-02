@@ -5,8 +5,9 @@
 // and the errors at their line and column; a variables dialog with the predefined variables; the
 // last test play's runtime errors (END-TRIGGERS-DESIGN.md 10.3): the failed triggers marked in the
 // tree, the failing line red with the error, a list of them that selects the trigger and its line.
-// Purple: what differs from its default. The core decides everything (triggers.* commands); this
-// view draws the store's map_trigger_* tables.
+// Purple: what differs from its default. Every engine term (the object events, KindOf, ObjectStatus,
+// DeathType, the kill scored) has a "?" with the core's help. The core decides everything (triggers.*
+// commands); this view draws the store's map_trigger_* tables.
 import SwiftUI
 
 struct TriggerCategoryItem: Hashable { var name: String, triggerCount: Int, purple: Bool }
@@ -16,11 +17,14 @@ struct TriggerItem: Identifiable, Hashable {
     var comment: String, text: String, errorCount: Int, purple: Bool, failed: Bool
 }
 
-struct TriggerPartItem: Hashable { var text: String, path: String, valueType: String, slot: String, textForm: String, depth: Int }
+struct TriggerPartItem: Hashable {
+    var text: String, path: String, valueType: String, slot: String, textForm: String, depth: Int, help: String = ""
+}
 
 struct TriggerLineItem: Identifiable, Hashable {
     var id: Int64, triggerId: Int64, section: String, kind: String, path: String, dropPath: String, addPath: String
-    var depth: Int, enabled: Bool, text: String, phrase: String, error: String, runError: String, parts: [TriggerPartItem]
+    var depth: Int, enabled: Bool, text: String, phrase: String, error: String, runError: String, help: String = ""
+    var parts: [TriggerPartItem]
     var isHeader: Bool { kind == "section" || kind == "then" || kind == "else" }
 }
 
@@ -38,7 +42,7 @@ struct PredefinedVariableItem: Hashable {
 }
 struct TriggerFunctionItem: Hashable {
     var functionId: String, kind: String, category: String, name: String, phrase: String, hint: String
-    var parameterTypes: String, returnType: String, defaultText: String
+    var parameterTypes: String, returnType: String, defaultText: String, help: String = ""
 }
 struct TriggerPresetItem: Hashable { var valueType: String, label: String, textForm: String }
 struct TriggerApplyItem: Equatable { var serial: Int64 = 0, triggerName = "", ok = true, line = 0, column = 0, message = "" }
@@ -88,7 +92,7 @@ extension StoreReader {
         }
         var index: [Int64: Int] = [:]
         rows("""
-            SELECT id, trigger_id, section, kind, path, drop_path, add_path, depth, enabled, text, phrase, error, run_error
+            SELECT id, trigger_id, section, kind, path, drop_path, add_path, depth, enabled, text, phrase, error, run_error, help
             FROM map_trigger_lines ORDER BY trigger_id, position
             """) { s in
             index[sqlite3_column_int64(s, 0)] = result.lines.count
@@ -96,13 +100,13 @@ extension StoreReader {
                 id: sqlite3_column_int64(s, 0), triggerId: sqlite3_column_int64(s, 1), section: Self.text(s, 2),
                 kind: Self.text(s, 3), path: Self.text(s, 4), dropPath: Self.text(s, 5), addPath: Self.text(s, 6),
                 depth: Int(sqlite3_column_int(s, 7)), enabled: sqlite3_column_int(s, 8) != 0, text: Self.text(s, 9),
-                phrase: Self.text(s, 10), error: Self.text(s, 11), runError: Self.text(s, 12), parts: []))
+                phrase: Self.text(s, 10), error: Self.text(s, 11), runError: Self.text(s, 12), help: Self.text(s, 13), parts: []))
         }
-        rows("SELECT line_id, text, path, value_type, slot, text_form, depth FROM map_trigger_parts ORDER BY line_id, position") { s in
+        rows("SELECT line_id, text, path, value_type, slot, text_form, depth, help FROM map_trigger_parts ORDER BY line_id, position") { s in
             guard let at = index[sqlite3_column_int64(s, 0)] else { return }
             result.lines[at].parts.append(TriggerPartItem(text: Self.text(s, 1), path: Self.text(s, 2), valueType: Self.text(s, 3),
                                                           slot: Self.text(s, 4), textForm: Self.text(s, 5),
-                                                          depth: Int(sqlite3_column_int(s, 6))))
+                                                          depth: Int(sqlite3_column_int(s, 6)), help: Self.text(s, 7)))
         }
         rows("SELECT trigger_id, subject, line_path, line, column, message FROM map_trigger_errors ORDER BY id") { s in
             result.errors.append(TriggerErrorItem(triggerId: sqlite3_column_int64(s, 0), subject: Self.text(s, 1),
@@ -136,13 +140,13 @@ extension StoreReader {
             result.presets.append(TriggerPresetItem(valueType: Self.text(s, 0), label: Self.text(s, 1), textForm: Self.text(s, 2)))
         }
         rows("""
-            SELECT function_id, kind, category, name, phrase, hint, parameter_types, return_type, default_text
+            SELECT function_id, kind, category, name, phrase, hint, parameter_types, return_type, default_text, help
             FROM trigger_functions ORDER BY id
             """) { s in
             result.functions.append(TriggerFunctionItem(
                 functionId: Self.text(s, 0), kind: Self.text(s, 1), category: Self.text(s, 2), name: Self.text(s, 3),
                 phrase: Self.text(s, 4), hint: Self.text(s, 5), parameterTypes: Self.text(s, 6), returnType: Self.text(s, 7),
-                defaultText: Self.text(s, 8)))
+                defaultText: Self.text(s, 8), help: Self.text(s, 9)))
         }
         rows("SELECT serial, trigger_name, ok, line, column, message FROM map_trigger_apply WHERE id = 1") { s in
             result.apply = TriggerApplyItem(serial: sqlite3_column_int64(s, 0), triggerName: Self.text(s, 1),
@@ -562,6 +566,9 @@ struct TriggerLinesView: View {
                                 dragPoint = nil
                             })
                     PhraseView(line: line) { part in sheet = .argument(part) }
+                    if !line.help.isEmpty {
+                        HelpMark(text: line.help, id: "trigger.help.\(line.path)")
+                    }
                 }
                 if !line.error.isEmpty {
                     Text(line.error).font(.caption).foregroundStyle(.red).padding(.leading, 22)
@@ -587,6 +594,36 @@ struct TriggerLinesView: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("trigger.line.\(line.path)")
+        }
+    }
+}
+
+/// The "?" of an engine term (AGENTS.md, "The editor follows the engine"): hover shows its help as a
+/// tooltip, a click opens it in a popover. The text is the core's (trigger_functions.help,
+/// map_trigger_lines.help, map_trigger_parts.help): what the term is in the engine, in plain words.
+struct HelpMark: View {
+    let text: String
+    let id: String
+    @State private var shown = false
+
+    var body: some View {
+        Button { shown.toggle() } label: {
+            Image(systemName: "questionmark.circle").foregroundStyle(.secondary)
+        }
+        .buttonStyle(.borderless)
+        .help(text)
+        .accessibilityIdentifier(id)
+        .accessibilityValue(text)
+        .popover(isPresented: $shown, arrowEdge: .bottom) {
+            ScrollView {
+                Text(text)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 440, alignment: .leading)
+                    .padding(14)
+                    .accessibilityIdentifier("\(id).text")
+            }
+            .frame(maxHeight: 420)
         }
     }
 }
@@ -774,16 +811,24 @@ struct NewLineSheet: View {
             Text(line == nil ? "New line in \(section)" : "Line \(path)").font(.headline)
             TextField("Search functions", text: $search).accessibilityIdentifier("newLine.search")
             List(choices, id: \.functionId) { function in
-                Button {
-                    text = function.defaultText
-                } label: {
-                    VStack(alignment: .leading) {
-                        Text("\(function.category): \(function.name)")
-                        Text(function.hint).font(.caption).foregroundStyle(.secondary)
+                // The "?" beside the function's button, not inside it: a button in a button's label is
+                // neither clickable nor in the accessibility tree.
+                HStack(alignment: .firstTextBaseline) {
+                    Button {
+                        text = function.defaultText
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text("\(function.category): \(function.name)")
+                            Text(function.hint).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("newLine.function.\(function.functionId)")
+                    if !function.help.isEmpty {
+                        Spacer()
+                        HelpMark(text: function.help, id: "newLine.help.\(function.functionId)")
                     }
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("newLine.function.\(function.functionId)")
             }
             .frame(height: 220)
             if section == "actions" {
@@ -851,7 +896,12 @@ struct ArgumentSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Argument: \(type.isEmpty ? "any type" : type)").font(.headline)
+            HStack {
+                Text("Argument: \(type.isEmpty ? "any type" : type)").font(.headline)
+                if !part.help.isEmpty {
+                    HelpMark(text: part.help, id: "argument.help")
+                }
+            }
             Text(part.textForm).font(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
             Picker("", selection: $kind) { ForEach(kinds, id: \.self) { Text($0).tag($0) } }
                 .pickerStyle(.segmented).labelsHidden()
@@ -869,8 +919,14 @@ struct ArgumentSheet: View {
                     }
                 case "Function":
                     List(functions, id: \.functionId) { function in
-                        Button("\(function.category): \(function.name)") { text = function.defaultText }.buttonStyle(.plain)
-                            .accessibilityIdentifier("argument.function.\(function.functionId)")
+                        HStack {
+                            Button("\(function.category): \(function.name)") { text = function.defaultText }.buttonStyle(.plain)
+                                .accessibilityIdentifier("argument.function.\(function.functionId)")
+                            if !function.help.isEmpty {
+                                Spacer()
+                                HelpMark(text: function.help, id: "argument.functionHelp.\(function.functionId)")
+                            }
+                        }
                     }
                 case "Value":
                     TextField(type == "text" ? "Text" : "Value", text: $value)

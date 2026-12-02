@@ -9,11 +9,12 @@ public sealed record TriggerCategoryItem(string Name, int TriggerCount, bool Pur
 public sealed record TriggerItem(long Id, int Position, string Name, string Category, bool Enabled, bool InitiallyOn,
                                  string Comment, string Text, int ErrorCount, bool Purple, bool Failed);
 
-public sealed record TriggerPartItem(string Text, string Path, string ValueType, string Slot, string TextForm, int Depth);
+/// Help: the "?" of the part's type when it is an engine term (kind_of, object_status, death_type), "" otherwise.
+public sealed record TriggerPartItem(string Text, string Path, string ValueType, string Slot, string TextForm, int Depth, string Help);
 
 public sealed record TriggerLineItem(long Id, long TriggerId, string Section, string Kind, string Path, string DropPath,
                                      string AddPath, int Depth, bool Enabled, string Text, string Phrase, string Error,
-                                     string RunError, List<TriggerPartItem> Parts)
+                                     string RunError, string Help, List<TriggerPartItem> Parts)
 {
     public bool IsHeader => Kind is "section" or "then" or "else";
 }
@@ -30,8 +31,9 @@ public sealed record TriggerVariableItem(string Name, string Type, string Initia
 public sealed record PredefinedVariableItem(string Name, string DisplayName, string Reference, string Label, string ValueType,
                                             string DefaultValue, string InitialValue, string Error, bool Purple);
 
+/// Help: the "?" of an engine term (the object events, KindOf, ObjectStatus, DeathType, the kill scored), "" none.
 public sealed record TriggerFunctionItem(string FunctionId, string Kind, string Category, string Name, string Phrase, string Hint,
-                                         string ParameterTypes, string ReturnType, string DefaultText);
+                                         string ParameterTypes, string ReturnType, string DefaultText, string Help);
 
 public sealed record TriggerPresetItem(string ValueType, string Label, string TextForm);
 
@@ -79,19 +81,19 @@ public sealed partial class StoreReader
                                                       r.GetInt32(10) != 0)));
         var index = new Dictionary<long, TriggerLineItem>();
         Rows("""
-             SELECT id, trigger_id, section, kind, path, drop_path, add_path, depth, enabled, text, phrase, error, run_error
+             SELECT id, trigger_id, section, kind, path, drop_path, add_path, depth, enabled, text, phrase, error, run_error, help
              FROM map_trigger_lines ORDER BY trigger_id, position
              """, r =>
         {
             var line = new TriggerLineItem(r.GetInt64(0), r.GetInt64(1), Text(r, 2), Text(r, 3), Text(r, 4), Text(r, 5), Text(r, 6),
-                                           r.GetInt32(7), r.GetInt32(8) != 0, Text(r, 9), Text(r, 10), Text(r, 11), Text(r, 12), []);
+                                           r.GetInt32(7), r.GetInt32(8) != 0, Text(r, 9), Text(r, 10), Text(r, 11), Text(r, 12), Text(r, 13), []);
             index[line.Id] = line;
             result.Lines.Add(line);
         });
-        Rows("SELECT line_id, text, path, value_type, slot, text_form, depth FROM map_trigger_parts ORDER BY line_id, position", r =>
+        Rows("SELECT line_id, text, path, value_type, slot, text_form, depth, help FROM map_trigger_parts ORDER BY line_id, position", r =>
         {
             if (index.TryGetValue(r.GetInt64(0), out var line))
-                line.Parts.Add(new TriggerPartItem(Text(r, 1), Text(r, 2), Text(r, 3), Text(r, 4), Text(r, 5), r.GetInt32(6)));
+                line.Parts.Add(new TriggerPartItem(Text(r, 1), Text(r, 2), Text(r, 3), Text(r, 4), Text(r, 5), r.GetInt32(6), Text(r, 7)));
         });
         Rows("SELECT trigger_id, subject, line_path, line, column, message FROM map_trigger_errors ORDER BY id",
              r => result.Errors.Add(new TriggerErrorItem(r.GetInt64(0), Text(r, 1), Text(r, 2), r.GetInt32(3), r.GetInt32(4), Text(r, 5))));
@@ -112,11 +114,11 @@ public sealed partial class StoreReader
         Rows("SELECT value_type, label, text_form FROM map_trigger_presets ORDER BY id",
              r => result.Presets.Add(new TriggerPresetItem(Text(r, 0), Text(r, 1), Text(r, 2))));
         Rows("""
-             SELECT function_id, kind, category, name, phrase, hint, parameter_types, return_type, default_text
+             SELECT function_id, kind, category, name, phrase, hint, parameter_types, return_type, default_text, help
              FROM trigger_functions ORDER BY id
              """,
              r => result.Functions.Add(new TriggerFunctionItem(Text(r, 0), Text(r, 1), Text(r, 2), Text(r, 3), Text(r, 4), Text(r, 5),
-                                                               Text(r, 6), Text(r, 7), Text(r, 8))));
+                                                               Text(r, 6), Text(r, 7), Text(r, 8), Text(r, 9))));
         Rows("SELECT serial, trigger_name, ok, line, column, message FROM map_trigger_apply WHERE id = 1",
              r => result.Apply = new TriggerApplyItem(r.GetInt64(0), Text(r, 1), r.GetInt32(2) != 0, r.GetInt32(3), r.GetInt32(4), Text(r, 5)));
         return result;
