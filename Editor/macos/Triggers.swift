@@ -254,6 +254,11 @@ struct TriggersScreen: View {
                 }
                 .accessibilityIdentifier("triggers.tree")
                 .frame(minHeight: 0, maxHeight: .infinity)
+                // The selected trigger is seen in the tree: its category opens when it gets one (a new
+                // trigger, a category chosen in its detail).
+                .onChange(of: trigger?.category ?? "") { _, category in
+                    if !category.isEmpty { openCategories.insert(category) }
+                }
             }
             .frame(width: 270)
             Divider()

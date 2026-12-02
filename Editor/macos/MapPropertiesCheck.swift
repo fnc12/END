@@ -3,7 +3,8 @@
 // from the Map menu; the "?" of its engine terms (WorldInfo, mapName, the map list's name, map.str),
 // their text the core's; a label typed as the map's mapName (the list shows MISSING), the sheet's "Add
 // <label> to the map's strings…" and its text typed (the list shows the text); a second string added,
-// clicked, changed and deleted with its Delete button; Edit > Undo and Redo of the delete; the map
+// clicked, changed and deleted with its Delete button; the sheet closed and Edit > Undo and Redo of
+// the delete; the map
 // saved as an END map and opened again with its name and strings; the name removed (the list shows
 // the file name). What the sheet shows is compared with the store after each step; "SHOT <name>"
 // writes <name>.png of the window and the sheet next to the out file. The exit code is the number of
@@ -154,6 +155,12 @@ enum MapPropertiesCheck {
             await press("properties.string.delete.MAP:UICheckOther", "its Delete is pressed")
             await wait("deleted", timeout: 5) { strings().count == 1 }
             check("map.str has one entry again", strings() == ["MAP:UICheckName=UI check map"])
+            // A text field being edited keeps ⌘Z for its own text (MapCommands): the sheet is closed
+            // first, as a user leaves the field to undo a map edit.
+            await press("properties.done", "Done is pressed")
+            await wait("the sheet closed", timeout: 5) { !UICheck.exists("properties.mapName") }
+            window.makeKeyAndOrderFront(nil)
+            window.makeFirstResponder(nil)
             check("Edit > Undo is chosen", UICheck.menuBar("Edit", "Undo"))
             await wait("undone", timeout: 5) { strings().count == 2 }
             check("the delete is undone (one step)", strings().contains("MAP:UICheckOther=Other text")
@@ -161,8 +168,6 @@ enum MapPropertiesCheck {
             check("Edit > Redo is chosen", UICheck.menuBar("Edit", "Redo"))
             await wait("redone", timeout: 5) { strings().count == 1 }
             check("redone", strings() == ["MAP:UICheckName=UI check map"])
-            await press("properties.done", "Done is pressed")
-            await wait("the sheet closed", timeout: 5) { !UICheck.exists("properties.mapName") }
 
             // 4. Saved as an END map and opened again: the name and the strings are in it.
             try? FileManager.default.removeItem(atPath: request.saved)
