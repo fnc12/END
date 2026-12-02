@@ -679,6 +679,17 @@ enum UICheck {
             // Points of the map view: window coordinates of a view point (origin top left), and back.
             @MainActor func windowPoint(_ p: CGPoint) -> NSPoint { view.convert(NSPoint(x: p.x, y: view.bounds.height - p.y), to: nil) }
             @MainActor func ground(_ p: CGPoint) -> SIMD3<Float>? { state.groundPoint(at: p, size: view.bounds.size, scene: renderer.scene) }
+            /// The first point with the map's ground under it on the way from `wanted` to the middle of
+            /// the view (nil when there is none).
+            @MainActor func groundPoint(near wanted: CGPoint) -> CGPoint? {
+                let middle = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+                for step in 0...20 {
+                    let t = CGFloat(step) / 20
+                    let p = CGPoint(x: wanted.x + (middle.x - wanted.x) * t, y: wanted.y + (middle.y - wanted.y) * t)
+                    if ground(p) != nil { return p }
+                }
+                return nil
+            }
             @MainActor func shown(_ id: Int64) -> CGPoint? {
                 guard let object = editor.mapScene.objects.first(where: { $0.id == id }) else { return nil }
                 return state.viewPoint(of: object.position + SIMD3(0, 0, 3), size: view.bounds.size)
@@ -1066,11 +1077,18 @@ enum UICheck {
             }
             check("the Road button chose the road tool (\(editor.mapEditor.roadType))", await tool(2, "road")
                   && !editor.mapEditor.roadType.isEmpty)
-            let escAt = CGPoint(x: center.x - 40, y: center.y - 160)
-            PerfHarness.post(mouse: .rightMouseDown, at: windowPoint(escAt), window: window)
-            PerfHarness.post(mouse: .rightMouseUp, at: windowPoint(escAt), window: window)
-            await settle()
+            // A right click must land on the map's ground to start a road (off it the core says "Right-click
+            // on the map's ground"). A fixed offset from the middle is not always on it: how far the map
+            // reaches up the view depends on the view's height (the placement bar has two rows since
+            // c82e35416, so 160 points above the middle was past the map's far edge in a 1024x768 VM).
+            let escAt = groundPoint(near: CGPoint(x: center.x - 40, y: center.y - 160))
+            if let escAt {
+                PerfHarness.post(mouse: .rightMouseDown, at: windowPoint(escAt), window: window)
+                PerfHarness.post(mouse: .rightMouseUp, at: windowPoint(escAt), window: window)
+                await settle()
+            }
             let started = editor.mapEditor.roadStart != nil
+            check("a right click on the ground started a road (\(escAt.map { "\($0)" } ?? "no ground in view"))", started)
             post(key: "\u{1B}", code: 53, window: window)
             await settle()
             check("Esc cancelled a started road", started && editor.mapEditor.roadStart == nil)
