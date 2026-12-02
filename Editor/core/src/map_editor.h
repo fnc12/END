@@ -115,6 +115,8 @@ namespace end_editor {
         bool apply(const commands::SetProperty& edit);
         bool apply(const commands::UnsetProperty& edit);
         bool apply(const commands::LinkWaypoints& edit);
+        bool apply(const SetWorldInfo& edit);
+        bool apply(const UnsetWorldInfo& edit);
         bool apply(const PolygonTriggerEdit& edit);
         // A polygon trigger edit's note; its result.
         bool noted(const PolygonTriggerOutcome& polygonTriggerOutcome);

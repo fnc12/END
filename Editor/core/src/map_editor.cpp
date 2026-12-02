@@ -665,6 +665,44 @@ namespace end_editor {
         });
     }
 
+    bool MapEditor::apply(const SetWorldInfo& edit) {
+        const auto& value = edit.value;
+        if (!this->document->hasWorldInfoChunk()) {
+            this->setNote("This map file has no WorldInfo chunk", "error");
+            return false;
+        }
+        if (value.key == "mapName") {
+            // The engine reads it as an AsciiString and looks it up as a string label.
+            const auto* text = std::get_if<AsciiText>(&value.data);
+            if (!text) {
+                this->setNote("mapName is a string (an ASCII label such as MAP:MyMap)", "error");
+                return false;
+            }
+            const bool plain = std::all_of(text->text.begin(), text->text.end(), [](char character) {
+                return character >= 0x20 && character < 0x7F;
+            });
+            if (!plain) {
+                this->setNote("mapName is a label of plain ASCII letters on one line, such as MAP:MyMap", "error");
+                return false;
+            }
+        }
+        if (!this->document->setWorldInfo(value)) {
+            this->setNote("WorldInfo's " + value.key + " is " + value.toString() + " already");
+            return false;
+        }
+        this->setNote("WorldInfo: " + value.key + " = " + value.toString());
+        return true;
+    }
+
+    bool MapEditor::apply(const UnsetWorldInfo& edit) {
+        if (!this->document->removeWorldInfo(edit.key)) {
+            this->setNote("WorldInfo has no " + edit.key, "error");
+            return false;
+        }
+        this->setNote("WorldInfo: " + edit.key + " removed");
+        return true;
+    }
+
     bool MapEditor::apply(const commands::LinkWaypoints&) {
         const auto& selection = this->current.selection;
         if (selection.size() != 2 || this->document->waypointId(selection[0]) == 0 ||

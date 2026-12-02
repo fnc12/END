@@ -123,10 +123,18 @@ namespace {
                                   {{0, 0, 5}, {100, 0, 5}, {100, 50, 6}}};
         }
 
+        std::optional<MapProperties> mapProperties() const override {
+            if (!this->mapOpen) {
+                return std::nullopt;
+            }
+            return MapProperties{"MAP:Strait", "Strait (2)", "map.str", 2, true, {{"mapName", "string", "MAP:Strait"}}};
+        }
+
         std::vector<MapString> mapStrings() const override {
             return {MapString{"MAP:Strait", "Strait", false, "map name"}};
         }
 
+        bool mapOpen = true;
         mutable std::vector<std::string> templateNames;
         mutable std::vector<std::string> polygonSearches;
     };
@@ -233,7 +241,7 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
     auto body = bodyOf(reply);
     CHECK(body.at("ok") == true);
     CHECK(body.at("server") == "END Editor agent server");
-    CHECK(body.at("endpoints").size() == 19);
+    CHECK(body.at("endpoints").size() == 20);
     CHECK(body.at("endpoints").at(0).at("path") == "/command");
     CHECK(body.at("endpoints").at(2).dump() == R"({"method":"GET","path":"/state"})");
 
@@ -264,6 +272,10 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
     CHECK(polygonTriggers.at("polygon_triggers").at(0).at("name") == "Strait");
     CHECK(polygonTriggers.at("polygon_triggers").at(0).at("points").dump() == "[[0,0,5],[100,0,5],[100,50,6]]");
     CHECK(routerFixture.reply(GetPolygonTrigger{12}).body.rfind(R"({"ok":true,"polygon_trigger":{"id":12,)", 0) == 0);
+    CHECK(
+        routerFixture.reply(GetMapProperties{}).body ==
+        R"json({"ok":true,"properties":{"map_name":"MAP:Strait","list_name":"Strait (2)","list_name_source":"map.str",)json"
+        R"json("start_positions":2,"purple":true,"world_info":[{"key":"mapName","type":"string","value":"MAP:Strait"}]}})json");
     CHECK(routerFixture.reply(GetMapStrings{}).body ==
           R"({"ok":true,"strings":[{"label":"MAP:Strait","text":"Strait","game_label":false,"used_by":"map name"}]})");
 }
@@ -282,6 +294,10 @@ TEST_CASE("Agent router: what is not there is a 404, a request that cannot be re
     reply = routerFixture.reply(GetPolygonTrigger{13});
     CHECK(reply.status == 404);
     CHECK(bodyOf(reply).at("error") == "no_polygon_trigger");
+    routerFixture.fakeMapReader.mapOpen = false;
+    reply = routerFixture.reply(GetMapProperties{});
+    CHECK(reply.status == 404);
+    CHECK(bodyOf(reply).at("error") == "no_map");
 
     reply = routerFixture.agentRouter.refuse(Refusal{405, "method_not_allowed", "use GET"});
     CHECK(reply.status == 405);

@@ -102,6 +102,11 @@
  *   its weapon, the modules of its special power), "mapobj.build\t<building>\t<unit>[\t<slot>]";
  *   tables objects (layer, display_text, the edited fields), layer, layer_weapons, layer_notes,
  *   command_sets, command_buttons, armors; status.objects_revision grows when they change
+ *   The open map's WorldInfo (its world dictionary, the WorldInfo chunk; one undo step each):
+ *   "map.world_info.set\t<key>\t<bool|int|real|string|unicode>\t<value>", "map.world_info.unset\t<key>";
+ *   mapName is the label of the string the game's map list shows (a string of plain ASCII); tables
+ *   map_world_info, map_properties (mapName, the name the map list shows and where it comes from:
+ *   map.str, the game's strings, missing, or the file name)
  *   The open map's strings, its map.str (inside an END map; one undo step each): "map.str.set\t<label>\t<text>"
  *   (adds the entry or changes its text; labels are compared without case; the text is the rest of the
  *   line, a line break in it written \n), "map.str.delete\t<label>"; table map_strings (each entry, whether

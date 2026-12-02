@@ -1,11 +1,15 @@
-// The open map's map.str entries in the store (map_strings). The edits are the layer's (map.str.*,
-// MapLayer); the "?" help is in editor_terms.
+// The open map's properties in the store: its WorldInfo (map_world_info), its name in the game's map
+// list (map_properties) and its map.str entries (map_strings). The edits are the map editor's
+// (map.world_info.*, MapEditor) and the layer's (map.str.*, MapLayer); their "?" help is in
+// editor_terms.
 #include "editor_core.h"
 
 #include "map_properties/editor_term_help.h"
+#include "map_properties/map_list_namer.h"
 
 #include "end_triggers/trigger.h"
 
+#include <array>
 #include <filesystem>
 
 namespace end_editor {
@@ -28,18 +32,57 @@ namespace end_editor {
 
     void EditorCore::publishProperties() {
         using namespace sqlite_orm;
+        this->storage->remove_all<MapWorldInfoRow>();
         this->storage->remove_all<MapStringEntryRow>();
+        this->storage->remove_all<MapPropertiesRow>();
         if (!this->document) {
             return;
         }
-        const auto& strings = this->layer.state().strings;
+        std::string mapName;
         int position = 0;
+        for (const auto& value: this->document->worldInfo()) {
+            if (value.key == "mapName") {
+                mapName = std::string(value.text());
+            }
+            this->storage->insert(MapWorldInfoRow{0, position++, value.key, dictTypeName(value), value.toString()});
+        }
+
+        // The file the game would list: the saved .endmap, else the map as it was opened.
+        std::string fileName;
+        for (const auto& [path, savedPath]:
+             this->storage->select(columns(&MapRow::path, &MapRow::savedPath), where(c(&MapRow::id) == 1), limit(1))) {
+            fileName = std::filesystem::path(savedPath.empty() ? path : savedPath).filename().string();
+        }
+        const auto& strings = this->layer.state().strings;
+        MapPropertiesRow propertiesRow;
+        propertiesRow.mapName = mapName;
+        // Like mapStartPositions (the map cache's count), over the objects as they are now.
+        std::array<bool, 9> starts{};
+        for (const auto& entry: this->document->objects()) {
+            if (entry.id != 0 && !entry.removed) {
+                starts.at(std::size_t(startPositionOf(entry.object))) = true;
+            }
+        }
+        while (propertiesRow.startPositions < 8 && starts.at(std::size_t(propertiesRow.startPositions + 1))) {
+            ++propertiesRow.startPositions;
+        }
+        const auto listName =
+            MapListNamer().name(mapName, strings, this->catalog.strings, fileName, propertiesRow.startPositions);
+        propertiesRow.listName = listName.text;
+        propertiesRow.listNameSource = listName.source;
+        propertiesRow.purple = !mapName.empty();
+        this->storage->replace(propertiesRow);
+
+        position = 0;
         strings.forEach([&](const std::string& label, const std::string& text) {
             MapStringEntryRow row;
             row.position = position++;
             row.label = label;
             row.text = text;
             row.gameLabel = this->catalog.strings.find(label) != nullptr;
+            if (ini::equalsNoCase(label, mapName)) {
+                appendUse(row.usedBy, "map name");
+            }
             for (const auto& object: this->layer.objects()) {
                 if (ini::equalsNoCase(object.info.displayName, label)) {
                     appendUse(row.usedBy, "DisplayName of " + object.name);

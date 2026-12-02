@@ -213,9 +213,9 @@ namespace end_editor::agent {
         if (!get) {
             const bool known =
                 path == "/" || path == "/state" || path == "/map/objects" || path == "/map/selection" ||
-                path == "/map/players" || path == "/map/layer" || path == "/maps" || path == "/map/strings" ||
-                path == "/map/polygons" || path.substr(0, 14) == "/map/polygons/" || path == "/templates" ||
-                path.substr(0, 13) == "/map/objects/" || path == "/map/scripts" ||
+                path == "/map/players" || path == "/map/layer" || path == "/maps" || path == "/map/properties" ||
+                path == "/map/strings" || path == "/map/polygons" || path.substr(0, 14) == "/map/polygons/" ||
+                path == "/templates" || path.substr(0, 13) == "/map/objects/" || path == "/map/scripts" ||
                 path.substr(0, 13) == "/map/scripts/" || path == "/map/triggers" ||
                 path.substr(0, 14) == "/map/triggers/" || path == "/map/triggers.etg" || path == "/triggers/functions";
             if (known) {
@@ -243,9 +243,10 @@ namespace end_editor::agent {
         }
         if (!noQuery) {
             if (path == "/" || path == "/state" || path == "/map/selection" || path == "/map/players" ||
-                path == "/map/layer" || path == "/map/strings" || path.substr(0, 13) == "/map/objects/" ||
-                path.substr(0, 14) == "/map/polygons/" || path.substr(0, 13) == "/map/scripts/" ||
-                path == "/map/triggers" || path.substr(0, 14) == "/map/triggers/" || path == "/map/triggers.etg") {
+                path == "/map/layer" || path == "/map/properties" || path == "/map/strings" ||
+                path.substr(0, 13) == "/map/objects/" || path.substr(0, 14) == "/map/polygons/" ||
+                path.substr(0, 13) == "/map/scripts/" || path == "/map/triggers" ||
+                path.substr(0, 14) == "/map/triggers/" || path == "/map/triggers.etg") {
                 return refuse(400, "bad_query", "this path takes no query");
             }
         }
@@ -263,6 +264,9 @@ namespace end_editor::agent {
         }
         if (path == "/map/layer") {
             return Request{GetLayer{}};
+        }
+        if (path == "/map/properties") {
+            return Request{GetMapProperties{}};
         }
         if (path == "/map/strings") {
             return Request{GetMapStrings{}};

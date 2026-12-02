@@ -5,7 +5,9 @@
 #include <sqlite_orm/sqlite_orm.h>
 
 #include "map_properties/editor_term_row.h"
+#include "map_properties/map_properties_row.h"
 #include "map_properties/map_string_entry_row.h"
+#include "map_properties/map_world_info_row.h"
 #include "triggers/map_trigger_category_row.h"
 #include "triggers/map_trigger_row.h"
 #include "triggers/map_trigger_line_row.h"
@@ -257,7 +259,8 @@ namespace end_editor {
         std::int64_t polygonRevision = 0;
         int polygonCount = 0;
         std::int64_t lastPolygon = 0;
-        // The map's strings (map_strings) changed: grows with each change.
+        // The map's properties (map_properties, map_world_info) or its strings (map_strings) changed:
+        // grows with each change.
         std::int64_t propertiesRevision = 0;
     };
 
@@ -1142,6 +1145,19 @@ namespace end_editor {
                                        make_column("term", &PolygonTriggerTermRow::term),
                                        make_column("title", &PolygonTriggerTermRow::title),
                                        make_column("help", &PolygonTriggerTermRow::help)),
+                            make_table("map_properties",
+                                       make_column("id", &MapPropertiesRow::id, primary_key()),
+                                       make_column("map_name", &MapPropertiesRow::mapName),
+                                       make_column("list_name", &MapPropertiesRow::listName),
+                                       make_column("list_name_source", &MapPropertiesRow::listNameSource),
+                                       make_column("start_positions", &MapPropertiesRow::startPositions),
+                                       make_column("purple", &MapPropertiesRow::purple)),
+                            make_table("map_world_info",
+                                       make_column("id", &MapWorldInfoRow::id, primary_key().autoincrement()),
+                                       make_column("position", &MapWorldInfoRow::position),
+                                       make_column("key", &MapWorldInfoRow::key),
+                                       make_column("type", &MapWorldInfoRow::type),
+                                       make_column("value", &MapWorldInfoRow::value)),
                             make_table("map_strings",
                                        make_column("id", &MapStringEntryRow::id, primary_key().autoincrement()),
                                        make_column("position", &MapStringEntryRow::position),

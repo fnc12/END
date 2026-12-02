@@ -920,6 +920,11 @@ int main(int argc, char** argv) {
                                  "," + at(cy - 40) + ";" + at(cx + 40) + "," + at(cy + 40) + ";" + at(cx - 40) + "," +
                                  at(cy + 40),
                              "polygon.move_point\t-1\t0\t0\t0"});
+            // The map's name: WorldInfo's mapName set to a label of its own and that label's string.
+            const auto worldInfoBefore = db->count<MapWorldInfoRow>();
+            commands.insert(commands.end(),
+                            {"map.world_info.set\tmapName\tstring\tMAP:EditCheckName",
+                             "map.str.set\tMAP:EditCheckName\tEdit check"});
             commands.push_back("map.save\t" + arg(out));
             for (const auto& command: commands) {
                 if (command.rfind("polygon.move_point", 0) == 0) {
@@ -965,8 +970,14 @@ int main(int argc, char** argv) {
                 polygonsAfter == polygonsBefore + 1 && drawn &&
                 db->count<MapPolygonPointRow>(where(c(&MapPolygonPointRow::triggerId) == *drawn)) == 4 &&
                 firstX == int(std::floor(cx - 35 + 0.5));
-            const bool step5 = polygonOk && raised == 2 && checks[1] == 2 && checks[2] == 1 && checks[3] == 1 &&
-                               checks[4] == (road ? 1 : 0) && previewSize == 18 + 128 * 128 * 4 + 26;
+            // The name, read back: the label in WorldInfo (a key added when the map had none), its string.
+            const auto listName = front(db->select(&MapPropertiesRow::listName, limit(1))).value_or("");
+            const bool nameOk =
+                front(db->select(&MapPropertiesRow::mapName, limit(1))).value_or("") == "MAP:EditCheckName" &&
+                listName.rfind("Edit check", 0) == 0 && db->count<MapWorldInfoRow>() >= worldInfoBefore &&
+                db->count<MapStringEntryRow>(where(c(&MapStringEntryRow::label) == "MAP:EditCheckName")) == 1;
+            const bool step5 = nameOk && polygonOk && raised == 2 && checks[1] == 2 && checks[2] == 1 &&
+                               checks[3] == 1 && checks[4] == (road ? 1 : 0) && previewSize == 18 + 128 * 128 * 4 + 26;
             // Saved with originalOwner "teamStart1", and read back as that start position's object.
             const bool slotOwned =
                 !slotTeam || db->count<MapObjectRow>(where(c(&MapObjectRow::owner) == *slotTeam and
@@ -986,7 +997,7 @@ int main(int argc, char** argv) {
             if (!ok) {
                 std::printf("   %s: %d objects before, %d after, step 5: %d raised, %d health, %d pasted, %+d links, "
                             "%+d roads; %d after the first edits, expected %d; middle %d, cx+50 %d, cx+100 %d; "
-                            "polygon triggers %d -> %d (%s)\n",
+                            "polygon triggers %d -> %d, name \"%s\" (%s)\n",
                             path.c_str(),
                             before,
                             after,
@@ -1002,6 +1013,7 @@ int main(int argc, char** argv) {
                             near(cx + 100, cy),
                             polygonsBefore,
                             polygonsAfter,
+                            listName.c_str(),
                             saveMessage.c_str());
             }
         }

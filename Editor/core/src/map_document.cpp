@@ -279,6 +279,7 @@ namespace end_editor {
             this->nextWaypointId = std::max({this->nextWaypointId, link[0] + 1, link[1] + 1});
         }
         this->polygonsAsRead = this->file.polygons;
+        this->worldInfoAsRead = this->file.worldInfo;
         for (const auto& polygon: this->polygonsAsRead) {
             this->nextPolygonId = std::max(this->nextPolygonId, polygon.id + 1);
         }
@@ -392,7 +393,11 @@ namespace end_editor {
             edit.polygonsAfter = this->file.polygons;
             edit.polygons = edit.polygonsAfter != edit.polygonsBefore;
         }
-        if (edit.changes.empty() && !edit.links && !edit.layer && !edit.polygons) {
+        if (edit.worldInfo) {
+            edit.worldInfoAfter = this->file.worldInfo;
+            edit.worldInfo = edit.worldInfoAfter != edit.worldInfoBefore;
+        }
+        if (edit.changes.empty() && !edit.links && !edit.layer && !edit.polygons && !edit.worldInfo) {
             return;
         }
         this->changed.clear();
@@ -402,6 +407,7 @@ namespace end_editor {
         this->changedLinks = edit.links;
         this->changedPolygons = edit.polygons;
         this->changedPolygon = edit.polygons && this->findPolygon(edit.polygon) ? edit.polygon : 0;
+        this->changedWorldInfo = edit.worldInfo;
         ++this->editRevision;
         this->record(std::move(edit));
     }
@@ -439,6 +445,87 @@ namespace end_editor {
             }
         }
         this->open.polygon = id;
+    }
+
+    void MapDocument::touchWorldInfo() {
+        if (!this->open.worldInfo) {
+            this->open.worldInfo = true;
+            this->open.worldInfoBefore = this->file.worldInfo;
+        }
+    }
+
+    bool MapDocument::hasWorldInfoChunk() const {
+        return std::any_of(this->file.chunks.begin(), this->file.chunks.end(), [](const MapChunkSpan& chunk) {
+            return chunk.name == "WorldInfo";
+        });
+    }
+
+    bool MapDocument::setWorldInfo(const DictValue& value) {
+        auto& worldInfo = this->file.worldInfo;
+        const auto found = std::find_if(worldInfo.begin(), worldInfo.end(), [&](const DictValue& known) {
+            return known.key == value.key;
+        });
+        if ((found != worldInfo.end() && *found == value) || !this->hasWorldInfoChunk()) {
+            return false;
+        }
+        Step step(*this);
+        this->touchWorldInfo();
+        this->nameId(value.key);  // its id in the table of contents, for save()
+        if (found != worldInfo.end()) {
+            *found = value;
+        } else {
+            worldInfo.push_back(value);
+        }
+        return true;
+    }
+
+    bool MapDocument::removeWorldInfo(std::string_view key) {
+        auto& worldInfo = this->file.worldInfo;
+        const auto found = std::find_if(worldInfo.begin(), worldInfo.end(), [&](const DictValue& known) {
+            return known.key == key;
+        });
+        if (found == worldInfo.end()) {
+            return false;
+        }
+        Step step(*this);
+        this->touchWorldInfo();
+        worldInfo.erase(found);
+        return true;
+    }
+
+    std::uint32_t MapDocument::knownNameId(std::string_view name) const {
+        for (const auto& [id, known]: this->file.names) {
+            if (known == name) {
+                return id;
+            }
+        }
+        return 0;
+    }
+
+    std::string MapDocument::encodeWorldInfo() const {
+        // MapObject's WriteWorldDictDataChunk: the Dict (DataChunkOutput::writeDict).
+        std::string data;
+        putU16(data, std::uint16_t(this->file.worldInfo.size()));
+        for (const auto& value: this->file.worldInfo) {
+            putU32(data, (this->knownNameId(value.key) << 8) | value.typeCode());
+            std::visit(Overloaded{[&](bool flag) {
+                                      data.push_back(char(flag ? 1 : 0));
+                                  },
+                                  [&](std::int32_t number) {
+                                      putU32(data, std::uint32_t(number));
+                                  },
+                                  [&](float number) {
+                                      putFloat(data, number);
+                                  },
+                                  [&](const AsciiText& text) {
+                                      putAscii(data, text.text);
+                                  },
+                                  [&](const UnicodeText& text) {
+                                      putUnicode(data, text.text);
+                                  }},
+                       value.data);
+        }
+        return data;
     }
 
     std::size_t MapDocument::polygonIndex(std::int32_t id) const {
@@ -829,6 +916,10 @@ namespace end_editor {
         if (edit.polygons) {
             this->file.polygons = forward ? edit.polygonsAfter : edit.polygonsBefore;
         }
+        if (edit.worldInfo) {
+            this->file.worldInfo = forward ? edit.worldInfoAfter : edit.worldInfoBefore;
+        }
+        this->changedWorldInfo = edit.worldInfo;
         this->changedLinks = edit.links;
         this->changedPolygons = edit.polygons;
         this->changedPolygon = edit.polygons && this->findPolygon(edit.polygon) ? edit.polygon : 0;
@@ -870,6 +961,7 @@ namespace end_editor {
         out.reserve(data.size() + 4096);
         const bool linksChanged = this->waypointLinks != this->file.waypointLinks;
         const bool polygonsChanged = this->file.polygons != this->polygonsAsRead;
+        const bool worldInfoChanged = this->file.worldInfo != this->worldInfoAsRead;
         const auto has = [&](const char* name) {
             return std::any_of(this->file.chunks.begin(), this->file.chunks.end(), [&](const MapChunkSpan& chunk) {
                 return chunk.name == name;
@@ -884,7 +976,8 @@ namespace end_editor {
         for (const auto& name: this->addedNames) {
             bool needed = (name == "ObjectsList" && anyShown && !has("ObjectsList")) ||
                           (name == "WaypointsList" && linksChanged && !has("WaypointsList")) ||
-                          (name == "PolygonTriggers" && polygonsChanged && !has("PolygonTriggers"));
+                          (name == "PolygonTriggers" && polygonsChanged && !has("PolygonTriggers")) ||
+                          (worldInfoChanged && findDictValue(this->file.worldInfo, name) != nullptr);
             for (std::size_t i = this->file.objectChunks.size(); i < this->entries.size() && !needed; ++i) {
                 needed = !this->entries[i].removed && name == "Object";
             }
@@ -964,7 +1057,15 @@ namespace end_editor {
             putU32(out, std::uint32_t(polygons.size()));
             out += polygons;
         };
+        const auto writeWorldInfo = [&](std::uint32_t nameId, std::uint16_t version) {
+            const auto worldInfo = this->encodeWorldInfo();
+            putU32(out, nameId);
+            putU16(out, version);
+            putU32(out, std::uint32_t(worldInfo.size()));
+            out += worldInfo;
+        };
         std::size_t at = this->file.tableEnd;
+        bool wroteWorldInfo = false;
         bool wroteObjects = false;
         bool wroteLinks = false;
         bool wrotePolygons = false;
@@ -985,6 +1086,9 @@ namespace end_editor {
             } else if (chunk.name == "PolygonTriggers" && polygonsChanged && !wrotePolygons) {
                 writePolygons(nameId, this->file.polygonsVersion);
                 wrotePolygons = true;
+            } else if (chunk.name == "WorldInfo" && worldInfoChanged && !wroteWorldInfo) {
+                writeWorldInfo(nameId, chunk.version);
+                wroteWorldInfo = true;
             } else {
                 out.append(data, chunk.header, chunk.end - chunk.header);
             }

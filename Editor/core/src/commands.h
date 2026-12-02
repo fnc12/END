@@ -5,6 +5,8 @@
 #include "play/read_play_log.h"
 #include "map_properties/commands/delete_map_string.h"
 #include "map_properties/commands/set_map_string.h"
+#include "map_properties/commands/set_world_info.h"
+#include "map_properties/commands/unset_world_info.h"
 #include "polygons/commands/polygon_trigger_edit.h"
 #include "triggers/commands/trigger_edit.h"
 
@@ -227,6 +229,8 @@ namespace end_editor::commands {
                               SetProperty,
                               UnsetProperty,
                               LinkWaypoints,
+                              SetWorldInfo,
+                              UnsetWorldInfo,
                               PolygonTriggerEdit>;
     // False for the placement tool and note.clear, which work with no map open.
     bool needsMap(const Edit& edit);

@@ -84,6 +84,7 @@ add_library(end_editor_core STATIC
     src/polygons/polygon_trigger_editor.cpp
     src/polygons/polygon_trigger_help.cpp
     src/map_properties/editor_term_help.cpp
+    src/map_properties/map_list_namer.cpp
     src/map_preview.cpp
     src/game_launch.cpp
     src/editor_core.cpp

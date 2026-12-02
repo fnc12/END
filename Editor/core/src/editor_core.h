@@ -217,11 +217,12 @@ namespace end_editor {
         void publishPolygonDraft();
         // polygon_trigger_terms: the "?" help of the polygon trigger terms.
         void writePolygonTerms();
-        // editor_terms: the "?" help of the map's strings.
+        // editor_terms: the "?" help of the map's properties and its strings.
         void writeEditorTerms();
-        // The open map's strings (editor_core_properties.cpp): map_strings (its map.str entries, what of
-        // the map uses each), and the map row's properties_revision. Written when the map opens and after
-        // every change of map.str, the layer or the triggers (what a string is used by), undo and redo.
+        // The open map's properties (editor_core_properties.cpp): map_properties (its name in the
+        // game's map list), map_world_info, map_strings (its map.str entries), and the map row's
+        // properties_revision. Written when the map opens and after every change of WorldInfo,
+        // map.str, the layer or the triggers (what a string is used by), undo and redo, and a save.
         void publishProperties();
         std::vector<PolygonPoint> publishedDraft;
         // A refused command: the note right away (send() returns the error code too).

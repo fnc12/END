@@ -46,6 +46,8 @@ namespace end_editor {
         std::string_view text() const;
         // The value as the inspector shows it ("true", "42", "1.5", the text).
         std::string toString() const;
+
+        bool operator==(const DictValue&) const = default;
     };
     using Dict = std::vector<DictValue>;
 

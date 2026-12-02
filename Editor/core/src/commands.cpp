@@ -115,9 +115,11 @@ namespace end_editor::commands {
             return fail("error:bad_argument", std::string(name) + ": not a list of object ids");
         }
 
-        Parsed parseProperty(std::string_view name, const CommandArguments& arguments) {
+        // "<key>\t<bool|int|real|string|unicode>\t<value>": a Dict value (selection.property,
+        // map.world_info.set).
+        std::variant<DictValue, Error> parseDictValue(std::string_view name, const CommandArguments& arguments) {
             if (arguments.size() < 3 || arguments[0].empty()) {
-                return missing(name);
+                return std::get<Error>(missing(name));
             }
             const auto type = arguments[1], text = arguments[2];
             DictValue value{std::string(arguments[0]), {}};
@@ -138,14 +140,37 @@ namespace end_editor::commands {
             } else if (type == "unicode") {
                 value.data = UnicodeText{std::string(text)};
             } else {
-                return fail("error:bad_argument", std::string(name) + ": unknown type " + std::string(type));
+                return Error{"error:bad_argument", std::string(name) + ": unknown type " + std::string(type)};
             }
             if (!valid) {
-                return fail("error:bad_argument",
-                            value.key + ": \"" + std::string(text) + "\" is not a " +
-                                (type == "bool" ? "yes/no value" : "number"));
+                return Error{"error:bad_argument",
+                             value.key + ": \"" + std::string(text) + "\" is not a " +
+                                 (type == "bool" ? "yes/no value" : "number")};
             }
-            return edit(SetProperty{std::move(value)});
+            return value;
+        }
+
+        Parsed parseProperty(std::string_view name, const CommandArguments& arguments) {
+            auto parsed = parseDictValue(name, arguments);
+            if (auto* error = std::get_if<Error>(&parsed)) {
+                return std::move(*error);
+            }
+            return edit(SetProperty{std::get<DictValue>(std::move(parsed))});
+        }
+
+        // "map.world_info.set\t<key>\t<type>\t<value>", "map.world_info.unset\t<key>".
+        Parsed parseWorldInfo(std::string_view name, const CommandArguments& arguments) {
+            if (name == "map.world_info.unset") {
+                if (arguments[0].empty()) {
+                    return missing(name);
+                }
+                return edit(UnsetWorldInfo{std::string(arguments[0])});
+            }
+            auto parsed = parseDictValue(name, arguments);
+            if (auto* error = std::get_if<Error>(&parsed)) {
+                return std::move(*error);
+            }
+            return edit(SetWorldInfo{std::get<DictValue>(std::move(parsed))});
         }
 
         Parsed parsePlaySetting(std::string_view name, const CommandArguments& arguments) {
@@ -710,6 +735,9 @@ namespace end_editor::commands {
         }
         if (name == "map.str.set" || name == "map.str.delete") {
             return parseMapString(name, arguments);
+        }
+        if (name == "map.world_info.set" || name == "map.world_info.unset") {
+            return parseWorldInfo(name, arguments);
         }
         if (const PolygonTriggerCommandParser polygonTriggerCommandParser; polygonTriggerCommandParser.handles(name)) {
             auto parsed = polygonTriggerCommandParser.parse(name, arguments);

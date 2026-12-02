@@ -683,6 +683,8 @@ namespace end_editor {
         this->storage->remove_all<MapLinkRow>();
         this->storage->remove_all<MapPolygonRow>();
         this->storage->remove_all<MapPolygonPointRow>();
+        this->storage->remove_all<MapPropertiesRow>();
+        this->storage->remove_all<MapWorldInfoRow>();
         this->storage->remove_all<MapStringEntryRow>();
         this->storage->remove_all<MapScriptPlayerRow>();
         this->storage->remove_all<MapScriptRow>();
@@ -1283,6 +1285,9 @@ namespace end_editor {
             if (this->document->lastChangedPolygons()) {
                 this->publishPolygons(true);
             }
+            if (this->document->lastChangedWorldInfo()) {
+                this->publishProperties();
+            }
             this->updateMapEditState(this->editor.state().note);
         }
         this->publishEditor();
@@ -1416,6 +1421,7 @@ namespace end_editor {
             this->publishEditor();
             return true;
         });
+        this->publishProperties();  // a map without a name is listed by its new file name
         if (!this->userMapsFolder.empty() && isInside(target, this->userMapsFolder)) {
             this->relistMaps();
         }

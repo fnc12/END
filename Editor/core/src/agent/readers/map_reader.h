@@ -1,6 +1,7 @@
 #pragma once
 
 #include "agent/model/layer.h"
+#include "agent/model/map_properties.h"
 #include "agent/model/map_string.h"
 #include "agent/model/map_object.h"
 #include "agent/model/map_object_detail.h"
@@ -15,7 +16,7 @@
 namespace end_editor::agent {
 
     // Reads the open map: its placed objects, the selection, its players and its own objects (the
-    // layer), its polygon triggers, its strings.
+    // layer), its polygon triggers, its properties and strings.
     class MapReader {
       public:
         virtual ~MapReader() = default;
@@ -39,6 +40,9 @@ namespace end_editor::agent {
 
         // None when the map has no polygon trigger with that id.
         virtual std::optional<PolygonTrigger> polygonTrigger(std::int64_t id) const = 0;
+
+        // The open map's WorldInfo and its name in the map list; none without a map.
+        virtual std::optional<MapProperties> mapProperties() const = 0;
 
         // The open map's map.str entries, in file order.
         virtual std::vector<MapString> mapStrings() const = 0;

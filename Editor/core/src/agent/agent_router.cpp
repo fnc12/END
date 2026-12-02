@@ -70,6 +70,7 @@ namespace end_editor::agent {
                 Endpoint{"GET", "/map/selection", "", ""},
                 Endpoint{"GET", "/map/players", "", ""},
                 Endpoint{"GET", "/map/layer", "", ""},
+                Endpoint{"GET", "/map/properties", "", ""},
                 Endpoint{"GET", "/map/strings", "", ""},
                 Endpoint{"GET", "/map/polygons", "search=<text> (all)", ""},
                 Endpoint{"GET", "/map/polygons/<id>", "", ""},
@@ -246,6 +247,16 @@ namespace end_editor::agent {
     Reply AgentRouter::reply(const GetLayer&) const {
         auto json = success();
         json["layer"] = this->mapReader.layer();
+        return jsonReply(200, json);
+    }
+
+    Reply AgentRouter::reply(const GetMapProperties&) const {
+        const auto mapProperties = this->mapReader.mapProperties();
+        if (!mapProperties) {
+            return failed(404, "no_map", "no map is open");
+        }
+        auto json = success();
+        json["properties"] = *mapProperties;
         return jsonReply(200, json);
     }
 

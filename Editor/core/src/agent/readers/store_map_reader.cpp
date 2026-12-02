@@ -183,6 +183,27 @@ namespace end_editor::agent {
         return this->polygonTriggerOf(std::move(mapPolygonRows.front()));
     }
 
+    std::optional<MapProperties> StoreMapReader::mapProperties() const {
+        using namespace sqlite_orm;
+        auto propertiesRows = this->storage.get_all<MapPropertiesRow>(where(c(&MapPropertiesRow::id) == 1), limit(1));
+        if (propertiesRows.empty()) {
+            return std::nullopt;
+        }
+        auto& propertiesRow = propertiesRows.front();
+        MapProperties mapProperties{std::move(propertiesRow.mapName),
+                                    std::move(propertiesRow.listName),
+                                    std::move(propertiesRow.listNameSource),
+                                    propertiesRow.startPositions,
+                                    propertiesRow.purple,
+                                    {}};
+        for (auto& worldInfoRow: this->storage.iterate<MapWorldInfoRow>(order_by(&MapWorldInfoRow::position))) {
+            mapProperties.worldInfo.push_back(WorldInfoValue{std::move(worldInfoRow.key),
+                                                             std::move(worldInfoRow.type),
+                                                             std::move(worldInfoRow.value)});
+        }
+        return mapProperties;
+    }
+
     std::vector<MapString> StoreMapReader::mapStrings() const {
         using namespace sqlite_orm;
         std::vector<MapString> mapStrings;

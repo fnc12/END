@@ -158,6 +158,23 @@ namespace end_editor {
             return this->changedPolygon;
         }
 
+        // The map's WorldInfo (its world dictionary: mapName, compression, weather...), as it is now.
+        const Dict& worldInfo() const {
+            return this->file.worldInfo;
+        }
+        // Whether the map file has a WorldInfo chunk (every map WorldBuilder wrote has one; it must
+        // come before SidesList, so the editor does not add one).
+        bool hasWorldInfoChunk() const;
+        // Sets a WorldInfo value (replaces the key's value, or adds the key at the end); removes a key.
+        // Each returns false when nothing would change or the map has no WorldInfo chunk. The chunk is
+        // written again only when it differs from the map as it was read.
+        bool setWorldInfo(const DictValue& value);
+        bool removeWorldInfo(std::string_view key);
+        // Whether the last edit, undo or redo changed WorldInfo.
+        bool lastChangedWorldInfo() const {
+            return this->changedWorldInfo;
+        }
+
         // A change of the map's own files (map.ini, map.str: its objects, map_layer.h), recorded in the
         // same history as the object edits: one undo goes back through both in the order they were
         // made. Inside a group it joins the group's step; `what` is what the step did ("" keeps the
@@ -216,6 +233,8 @@ namespace end_editor {
             bool polygons = false;
             std::vector<MapPolygon> polygonsBefore, polygonsAfter;
             std::int32_t polygon = 0;  // the polygon trigger it changed last
+            bool worldInfo = false;
+            Dict worldInfoBefore, worldInfoAfter;
             std::optional<LayerChange> layer;
         };
         // Starts a group for one edit call unless one is open; commits it when it ends.
@@ -237,6 +256,11 @@ namespace end_editor {
         void touchPolygons(std::int32_t id);
         std::size_t polygonIndex(std::int32_t id) const;
         std::string encodePolygons() const;
+        // Before a WorldInfo edit: the dictionary as it was goes into the open step.
+        void touchWorldInfo();
+        // The WorldInfo chunk's data: the dictionary, its keys by their ids in the table of contents.
+        std::string encodeWorldInfo() const;
+        std::uint32_t knownNameId(std::string_view name) const;
         std::uint32_t nameId(const std::string& name);
         std::string encodeObject(const MapObject& object);
         std::string uniqueId(const std::string& name);
@@ -250,6 +274,7 @@ namespace end_editor {
         std::vector<Object> entries;
         std::vector<Link> waypointLinks;
         std::vector<MapPolygon> polygonsAsRead;
+        Dict worldInfoAsRead;
         std::int32_t nextPolygonId = 1;
         std::vector<std::string> addedNames;  // appended to the table of contents, in id order
         std::uint32_t nextNameId = 1;
@@ -265,6 +290,7 @@ namespace end_editor {
         bool changedLinks = false;
         bool changedPolygons = false;
         std::int32_t changedPolygon = 0;
+        bool changedWorldInfo = false;
         std::int64_t editRevision = 0;
         const LayerFiles* lastLayerFiles = nullptr;
         std::string lastLayerLabel;
