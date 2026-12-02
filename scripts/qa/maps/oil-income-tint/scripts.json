@@ -19,7 +19,7 @@
   },
   {
     "name": "RaiseOil",
-    "comment": "After 31 s every derrick (reskins too) pays 250 percent.",
+    "comment": "After 31 s every derrick (reskins too) pays 250 percent of its INI amount.",
     "oneShot": true,
     "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "RaiseOil"]]}]],
     "actions": [
@@ -28,15 +28,12 @@
   },
   {
     "name": "SetOil",
-    "comment": "After 63 s derricks pay 300 (times the 250 percent); player0's black market pays 50; player1 owns no derrick.",
+    "comment": "After 63 s derricks pay 300 (an amount replaces the percent: one value per type) and black markets 50.",
     "oneShot": true,
     "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "SetOil"]]}]],
     "actions": [
       {"type": "OIL_DERRICK_SET_INCOME", "params": [["OBJECT_TYPE", "TechOilDerrick"], ["INT", 300]]},
-      {"type": "PLAYER_OIL_DERRICK_SET_INCOME",
-       "params": [["SIDE", "player0"], ["OBJECT_TYPE", "GLABlackMarket"], ["INT", 50]]},
-      {"type": "PLAYER_OIL_DERRICK_SET_INCOME_PERCENT",
-       "params": [["SIDE", "player1"], ["OBJECT_TYPE", ""], ["INT", 0]]}
+      {"type": "OIL_DERRICK_SET_INCOME", "params": [["OBJECT_TYPE", "GLABlackMarket"], ["INT", 50]]}
     ]
   }
 ]

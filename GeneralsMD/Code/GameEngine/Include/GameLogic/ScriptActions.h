@@ -70,9 +70,10 @@ public:
 	virtual ~ScriptActions() override;
 
 public:
-	virtual void init() override;		///< Init
-	virtual void reset() override;		///< Reset
-	virtual void update() override;	///< Update
+	// GeneralsX @refactor fnc12 02/12/2026 override without virtual.
+	void init() override;		///< Init
+	void reset() override;		///< Reset
+	void update() override;	///< Update
 
 	virtual void executeAction( ScriptAction *pAction ) override;
 	virtual void closeWindows( Bool suppressNewWindows ) override;
@@ -212,7 +213,7 @@ protected:
 	void doHideCounter(const AsciiString& counterName);
 
 	// GeneralsX @feature fnc12 28/11/2026 Oil derrick income (see ScriptActions.cpp).
-	void doSetOilDerrickIncome(const AsciiString *playerName, const AsciiString& objectType, Int value, Bool isPercent);
+	void doSetOilDerrickIncome(const AsciiString& objectType, Int value, Bool isPercent);
 	void doDisplayOilDerrickIncome(const AsciiString& objectType, const AsciiString& label);
 	void doHideOilDerrickIncome(const AsciiString& objectType);
 

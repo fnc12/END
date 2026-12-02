@@ -833,7 +833,7 @@ Int InGameUI::getOilDerrickIncome( const AsciiString& objectType )
 {
 	Int income = 0;
 	Bool found = FALSE;
-	AutoDepositIncomeFilter filter(objectType, nullptr);
+	AutoDepositIncomeFilter filter(objectType);
 	for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
 	{
 		const AutoDepositUpdate *deposit = filter.match(obj);

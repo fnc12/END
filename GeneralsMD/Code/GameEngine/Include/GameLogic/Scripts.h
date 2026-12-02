@@ -189,7 +189,8 @@ public:
 //-------------------------------------------------------------------------------------------------
 /** This is an action that can be executed by a script.  The Action Types
 are defined by ActionTemplates created in the ScriptEngine::init method. */
-enum {MAX_PARMS=12};
+// GeneralsX @refactor fnc12 02/12/2026 A constant, not an unnamed enum.
+constexpr Int MAX_PARMS = 12;
 
 class ScriptAction : public MemoryPoolObject // This is the action class.
 {
@@ -544,10 +545,10 @@ public:
 		SHOW_WEATHER,															///< show map defined weather.
 		AI_PLAYER_BUILD_TYPE_NEAREST_TEAM,				///< Tell the ai player to build an object nearest team.
 		// GeneralsX @feature fnc12 28/11/2026 Oil derrick income (objects with an AutoDepositUpdate).
-		OIL_DERRICK_SET_INCOME,										///< Set the income per payout of all oil derricks (of a type).
-		OIL_DERRICK_SET_INCOME_PERCENT,						///< Set the income of all oil derricks (of a type) to a percent of their amount.
-		PLAYER_OIL_DERRICK_SET_INCOME,						///< Set the income per payout of a player's oil derricks (of a type).
-		PLAYER_OIL_DERRICK_SET_INCOME_PERCENT,		///< Set the income of a player's oil derricks (of a type) to a percent of their amount.
+		// GeneralsX @feature fnc12 02/12/2026 One income per type for every player (the live deposit table):
+		// the two per-player actions of 28/11/2026 are gone (END-TRIGGERS-DESIGN.md 8.4).
+		OIL_DERRICK_SET_INCOME,										///< Set the income per payout of oil derricks (of a type), for everyone.
+		OIL_DERRICK_SET_INCOME_PERCENT,						///< Set it to a percent of their INI amount.
 		OIL_DERRICK_INCOME_DISPLAY,								///< Show the income of the oil derricks (of a type) on screen, with a label.
 		OIL_DERRICK_INCOME_HIDE,									///< Hide that display.
 		// add new items here, please

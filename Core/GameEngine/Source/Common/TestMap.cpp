@@ -42,6 +42,9 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameNetwork/GameInfo.h"
+#if RTS_ZEROHOUR
+#include "GameLogic/LiveDepositTable.h"
+#endif
 
 #include "end_map/content_digester.h"
 #include "end_map/utf8_text.h"
@@ -102,7 +105,8 @@ void printMapName(const MapMetaData &mapMetaData)
 // The map's cache entry, read again from its file: a map saved over with the same size (an editor
 // that moved a start waypoint) would otherwise keep its old start positions and CRC, because the
 // cache compares only the file size.
-const MapMetaData *findTestMap(AsciiString name)
+// GeneralsX @refactor fnc12 02/12/2026 The name by reference, not copied.
+const MapMetaData *findTestMap(const AsciiString &name)
 {
 	if (TheMapCache == nullptr)
 		return nullptr;
@@ -336,6 +340,13 @@ static void printHeadlessDetails()
 
 #if RTS_ZEROHOUR
 	TheInGameUI->forEachIncomeDisplay(printIncomeDisplay, nullptr);
+
+	// GeneralsX @feature fnc12 02/12/2026 The live deposit table: what each type pays now and its INI amount.
+	for (const LiveDepositEntry &liveDepositEntry : TheLiveDepositTable->entries())
+	{
+		fprintf(stderr, "TEST_MAP deposit_amount type=%s amount=%d ini=%d\n", liveDepositEntry.thingTemplate->getName().str(),
+			liveDepositEntry.amount, liveDepositEntry.iniAmount);
+	}
 #endif
 }
 

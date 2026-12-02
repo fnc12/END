@@ -918,15 +918,11 @@ constexpr ScriptTemplate actionTemplateData[] = {
 // 343 AI_PLAYER_BUILD_TYPE_NEAREST_TEAM
 {"AI_PLAYER_BUILD_TYPE_NEAREST_TEAM", "Player_/AI/AI player build nearest specified team.", 3, {P::SIDE, P::OBJECT_TYPE, P::TEAM}, 4, {"Have AI ", " build a ", " nearest team ", "."}},
 // 344 OIL_DERRICK_SET_INCOME
-{"OIL_DERRICK_SET_INCOME", "Map/Oil Derricks/Set the income of all oil derricks.", 2, {P::OBJECT_TYPE, P::INT}, 3, {"Every ", " (an object with an AutoDepositUpdate, like TechOilDerrick; can be an object type list; empty: all of them) on the map, whoever owns it, pays $", " per payout instead of its DepositAmount (negative: its DepositAmount again)."}},
+{"OIL_DERRICK_SET_INCOME", "Map/Oil Derricks/Set the income of all oil derricks.", 2, {P::OBJECT_TYPE, P::INT}, 3, {"Every ", " (an object type with an AutoDepositUpdate, like TechOilDerrick, its reskins too; can be an object type list; empty: all of them), whoever owns it, pays $", " per payout from now on, objects built later too (negative: its INI DepositAmount again)."}},
 // 345 OIL_DERRICK_SET_INCOME_PERCENT
-{"OIL_DERRICK_SET_INCOME_PERCENT", "Map/Oil Derricks/Set the income of all oil derricks to a percentage.", 2, {P::OBJECT_TYPE, P::INT}, 3, {"Every ", " (an object with an AutoDepositUpdate, like TechOilDerrick; can be an object type list; empty: all of them) on the map, whoever owns it, pays ", " percent of its amount per payout (100: unchanged)."}},
-// 346 PLAYER_OIL_DERRICK_SET_INCOME
-{"PLAYER_OIL_DERRICK_SET_INCOME", "Player_/Oil Derricks/Set the income of a player's oil derricks.", 3, {P::SIDE, P::OBJECT_TYPE, P::INT}, 4, {"Every ", " owns now of type ", " (an object with an AutoDepositUpdate, like TechOilDerrick; can be an object type list; empty: all of them) pays $", " per payout instead of its DepositAmount (negative: its DepositAmount again)."}},
-// 347 PLAYER_OIL_DERRICK_SET_INCOME_PERCENT
-{"PLAYER_OIL_DERRICK_SET_INCOME_PERCENT", "Player_/Oil Derricks/Set the income of a player's oil derricks to a percentage.", 3, {P::SIDE, P::OBJECT_TYPE, P::INT}, 4, {"Every ", " owns now of type ", " (an object with an AutoDepositUpdate, like TechOilDerrick; can be an object type list; empty: all of them) pays ", " percent of its amount per payout (100: unchanged)."}},
-// 348 OIL_DERRICK_INCOME_DISPLAY
+{"OIL_DERRICK_SET_INCOME_PERCENT", "Map/Oil Derricks/Set the income of all oil derricks to a percentage.", 2, {P::OBJECT_TYPE, P::INT}, 3, {"Every ", " (an object type with an AutoDepositUpdate, like TechOilDerrick, its reskins too; can be an object type list; empty: all of them), whoever owns it, pays ", " percent of its INI DepositAmount per payout from now on, objects built later too (100: the INI amount)."}},
+// 346 OIL_DERRICK_INCOME_DISPLAY
 {"OIL_DERRICK_INCOME_DISPLAY", "Map/Oil Derricks/Show the income of the oil derricks on screen.", 2, {P::OBJECT_TYPE, P::LOCALIZED_TEXT}, 3, {"Show the income per payout of ", " (empty: any object with an AutoDepositUpdate; the highest if they differ) with the counters, after the text ", " (a string label, or the text itself)."}},
-// 349 OIL_DERRICK_INCOME_HIDE
+// 347 OIL_DERRICK_INCOME_HIDE
 {"OIL_DERRICK_INCOME_HIDE", "Map/Oil Derricks/Hide the income of the oil derricks.", 1, {P::OBJECT_TYPE}, 2, {"Hide the income of ", " shown on screen."}},
 };

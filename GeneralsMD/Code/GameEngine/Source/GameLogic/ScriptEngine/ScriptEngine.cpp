@@ -5247,8 +5247,8 @@ void ScriptEngine::init()
 	curTemplate->m_parameters[1] = Parameter::INT;
 	curTemplate->m_numUiStrings = 3;
 	curTemplate->m_uiStrings[0] = "Every ";
-	curTemplate->m_uiStrings[1] = " (an object with an AutoDepositUpdate, like TechOilDerrick; can be an object type list; empty: all of them) on the map, whoever owns it, pays $";
-	curTemplate->m_uiStrings[2] = " per payout instead of its DepositAmount (negative: its DepositAmount again).";
+	curTemplate->m_uiStrings[1] = " (an object type with an AutoDepositUpdate, like TechOilDerrick, its reskins too; can be an object type list; empty: all of them), whoever owns it, pays $";
+	curTemplate->m_uiStrings[2] = " per payout from now on, objects built later too (negative: its INI DepositAmount again).";
 
 	curTemplate = &m_actionTemplates[ScriptAction::OIL_DERRICK_SET_INCOME_PERCENT];
 	curTemplate->m_internalName = "OIL_DERRICK_SET_INCOME_PERCENT";
@@ -5258,34 +5258,8 @@ void ScriptEngine::init()
 	curTemplate->m_parameters[1] = Parameter::INT;
 	curTemplate->m_numUiStrings = 3;
 	curTemplate->m_uiStrings[0] = "Every ";
-	curTemplate->m_uiStrings[1] = " (an object with an AutoDepositUpdate, like TechOilDerrick; can be an object type list; empty: all of them) on the map, whoever owns it, pays ";
-	curTemplate->m_uiStrings[2] = " percent of its amount per payout (100: unchanged).";
-
-	curTemplate = &m_actionTemplates[ScriptAction::PLAYER_OIL_DERRICK_SET_INCOME];
-	curTemplate->m_internalName = "PLAYER_OIL_DERRICK_SET_INCOME";
-	curTemplate->m_uiName = "Player_/Oil Derricks/Set the income of a player's oil derricks.";
-	curTemplate->m_numParameters = 3;
-	curTemplate->m_parameters[0] = Parameter::SIDE;
-	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
-	curTemplate->m_parameters[2] = Parameter::INT;
-	curTemplate->m_numUiStrings = 4;
-	curTemplate->m_uiStrings[0] = "Every ";
-	curTemplate->m_uiStrings[1] = " owns now of type ";
-	curTemplate->m_uiStrings[2] = " (an object with an AutoDepositUpdate, like TechOilDerrick; can be an object type list; empty: all of them) pays $";
-	curTemplate->m_uiStrings[3] = " per payout instead of its DepositAmount (negative: its DepositAmount again).";
-
-	curTemplate = &m_actionTemplates[ScriptAction::PLAYER_OIL_DERRICK_SET_INCOME_PERCENT];
-	curTemplate->m_internalName = "PLAYER_OIL_DERRICK_SET_INCOME_PERCENT";
-	curTemplate->m_uiName = "Player_/Oil Derricks/Set the income of a player's oil derricks to a percentage.";
-	curTemplate->m_numParameters = 3;
-	curTemplate->m_parameters[0] = Parameter::SIDE;
-	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
-	curTemplate->m_parameters[2] = Parameter::INT;
-	curTemplate->m_numUiStrings = 4;
-	curTemplate->m_uiStrings[0] = "Every ";
-	curTemplate->m_uiStrings[1] = " owns now of type ";
-	curTemplate->m_uiStrings[2] = " (an object with an AutoDepositUpdate, like TechOilDerrick; can be an object type list; empty: all of them) pays ";
-	curTemplate->m_uiStrings[3] = " percent of its amount per payout (100: unchanged).";
+	curTemplate->m_uiStrings[1] = " (an object type with an AutoDepositUpdate, like TechOilDerrick, its reskins too; can be an object type list; empty: all of them), whoever owns it, pays ";
+	curTemplate->m_uiStrings[2] = " percent of its INI DepositAmount per payout from now on, objects built later too (100: the INI amount).";
 
 	curTemplate = &m_actionTemplates[ScriptAction::OIL_DERRICK_INCOME_DISPLAY];
 	curTemplate->m_internalName = "OIL_DERRICK_INCOME_DISPLAY";
@@ -5537,8 +5511,8 @@ void ScriptEngine::newMap()
 	/* Run through scripts & set condition team names. */
 	for (i=0; i<TheSidesList->getNumSides(); i++) {
 		ScriptList *pSL = TheSidesList->getSideInfo(i)->getScriptList();
+		// GeneralsX @refactor fnc12 02/12/2026 One null check (there were two of the same).
 		if (!pSL) continue;
-		if (pSL == nullptr) continue;
 		Script *pScr;
 		for (pScr = pSL->getScript(); pScr; pScr=pScr->getNext()) {
 			checkConditionsForTeamNames(pScr);

@@ -14,11 +14,13 @@
 #   - ColorTint: the stock TechOilDerrick overridden by map.ini and the reskin HormuzOilDerrick
 #     carry their tints (color_tint lines);
 #   - income: player0 owns two derricks (200 every 12 s; the reskin counts as a TechOilDerrick)
-#     and a black market (20 every 2 s). In the test map the derricks pay 250 percent from 31 s
-#     and 300 * 250 percent from 63 s, the black market 50 from 63 s. Over 2430 frames (81 s) that
-#     is 2 * (2 * 200 + 3 * 500 + 750) + 15 * 20 + 16 * 20 + 9 * 50 = 6370 earned, against
-#     2 * 6 * 200 + 40 * 20 = 3200 without the actions;
-#   - display: the income display of TechOilDerrick shows 750 (200 in the baseline).
+#     and a black market (20 every 2 s). The actions write the live deposit table, one value per
+#     type for everyone (END-TRIGGERS-DESIGN.md 8.2): in the test map the derricks pay 250 percent of
+#     their INI amount from 31 s and 300 from 63 s (an amount replaces the percent), the black
+#     market 50 from 63 s. Over 2430 frames (81 s) that is 2 * (2 * 200 + 3 * 500 + 300) + 31 * 20
+#     + 9 * 50 = 5470 earned, against 2 * 6 * 200 + 40 * 20 = 3200 without the actions;
+#   - display: the income display of TechOilDerrick shows 300 (200 in the baseline);
+#   - the live deposit table: TechOilDerrick and its reskin 300, GLABlackMarket 50 (INI 200 and 20).
 # Logs: logs/map-scripting/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and
@@ -86,10 +88,14 @@ for map in OilIncomeTest OilIncomeBaseline; do
         "^TEST_MAP color_tint object=HormuzOilDerrick drawables=1 R=0\.300 G=0\.300 B=1\.000$"
 done
 
-check "income actions: player0 earned 6370" "${LOG_DIR}/OilIncomeTest.log" "^TEST_MAP player index=[0-9]+ name='player0' money=[0-9]+ earned=6370$"
-check "income display: 750" "${LOG_DIR}/OilIncomeTest.log" "^TEST_MAP oil_income_display type='TechOilDerrick' text='Oil income:' income=750$"
+check "income actions: player0 earned 5470" "${LOG_DIR}/OilIncomeTest.log" "^TEST_MAP player index=[0-9]+ name='player0' money=[0-9]+ earned=5470$"
+check "income display: 300" "${LOG_DIR}/OilIncomeTest.log" "^TEST_MAP oil_income_display type='TechOilDerrick' text='Oil income:' income=300$"
+check "deposit table: TechOilDerrick 300" "${LOG_DIR}/OilIncomeTest.log" "^TEST_MAP deposit_amount type=TechOilDerrick amount=300 ini=200$"
+check "deposit table: the reskin HormuzOilDerrick 300" "${LOG_DIR}/OilIncomeTest.log" "^TEST_MAP deposit_amount type=HormuzOilDerrick amount=300 ini=200$"
+check "deposit table: GLABlackMarket 50" "${LOG_DIR}/OilIncomeTest.log" "^TEST_MAP deposit_amount type=GLABlackMarket amount=50 ini=20$"
 check "baseline: player0 earned 3200" "${LOG_DIR}/OilIncomeBaseline.log" "^TEST_MAP player index=[0-9]+ name='player0' money=[0-9]+ earned=3200$"
 check "baseline display: 200" "${LOG_DIR}/OilIncomeBaseline.log" "^TEST_MAP oil_income_display type='TechOilDerrick' text='Oil income:' income=200$"
+check "baseline deposit table: TechOilDerrick 200" "${LOG_DIR}/OilIncomeBaseline.log" "^TEST_MAP deposit_amount type=TechOilDerrick amount=200 ini=200$"
 
 echo "failed checks: ${fail}"
 exit "${fail}"

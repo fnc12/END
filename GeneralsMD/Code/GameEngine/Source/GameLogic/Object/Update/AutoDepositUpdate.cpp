@@ -61,6 +61,7 @@
 #include "Common/ThingFactory.h"
 #include "Common/Xfer.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LiveDepositTable.h"
 #include "GameLogic/Module/AutoDepositUpdate.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/ObjectTypes.h"
@@ -107,8 +108,6 @@ AutoDepositUpdate::AutoDepositUpdate( Thing *thing, const ModuleData* moduleData
 	m_depositOnFrame = TheGameLogic->getFrame() + getAutoDepositUpdateModuleData()->m_depositFrame;
 	m_awardInitialCaptureBonus = FALSE;
 	m_initialized = FALSE;
-	m_scriptIncomeAmount = -1;
-	m_scriptIncomePercent = 100;
 }
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
@@ -159,7 +158,7 @@ UpdateSleepTime AutoDepositUpdate::update()
 		}
 		m_depositOnFrame = TheGameLogic->getFrame() + modData->m_depositFrame;
 
-		// GeneralsX @feature fnc12 28/11/2026 The income scripts may have changed; without them it is DepositAmount.
+		// GeneralsX @feature fnc12 02/12/2026 The live deposit table's amount of the type (scripts and triggers may change it).
 		const Int income = getIncome();
 		if(getObject()->isNeutralControlled() || income <= 0 )
 			return UPDATE_SLEEP_NONE;
@@ -209,13 +208,15 @@ UpdateSleepTime AutoDepositUpdate::update()
 }
 
 //------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 28/11/2026 Integer math only, so every platform pays the same.
+// GeneralsX @feature fnc12 02/12/2026 The live deposit table's amount of the object's type, whoever owns
+// it (END-TRIGGERS-DESIGN.md 8.2). The table is built at every map load before any object exists, so
+// every type with an AutoDepositUpdate has its entry.
 Int AutoDepositUpdate::getIncome() const
 {
-	const Int amount = m_scriptIncomeAmount >= 0 ? m_scriptIncomeAmount : getAutoDepositUpdateModuleData()->m_depositAmount;
-	if (m_scriptIncomePercent == 100)
-		return amount;
-	return amount * m_scriptIncomePercent / 100;
+	const std::optional<Int> amount = TheLiveDepositTable->amountOf(*getObject()->getTemplate());
+	DEBUG_ASSERTCRASH(amount.has_value(), ("AutoDepositUpdate::getIncome - '%s' is not in the live deposit table",
+		getObject()->getTemplate()->getName().str()));
+	return amount.value_or(getAutoDepositUpdateModuleData()->m_depositAmount);
 }
 
 //------------------------------------------------------------------------------------------------
@@ -232,20 +233,15 @@ Int AutoDepositUpdate::getUpgradedSupplyBoost() const
 	if (!player) return 0;
 
 	// Loop through the upgrade pairs and see if an upgrade is present that adds supply boost
-	std::list<upgradePair>::const_iterator it = getAutoDepositUpdateModuleData()->m_upgradeBoost.begin();
-	while (it != getAutoDepositUpdateModuleData()->m_upgradeBoost.end())
+	// GeneralsX @refactor fnc12 02/12/2026 A range for over references instead of copying each pair.
+	for (const upgradePair &info : getAutoDepositUpdateModuleData()->m_upgradeBoost)
 	{
-		upgradePair info = *it;
-
 		// Check if the player has the desired upgrade. If so return the boost
 		static const UpgradeTemplate *upgradeTemplate = TheUpgradeCenter->findUpgrade( info.type.c_str() );
 		if (player && upgradeTemplate && player->hasUpgradeComplete(upgradeTemplate))
 		{
 			return info.amount;
 		}
-
-		// check next
-		++it;
 	}
 
 	return 0;
@@ -267,13 +263,15 @@ void AutoDepositUpdate::crc( Xfer *xfer )
 	* Version Info:
 	* 1: Initial version
 	* 2: m_initialized
-	* 3: GeneralsX @feature fnc12 28/11/2026 the income set by scripts */
+	* 3: GeneralsX @feature fnc12 28/11/2026 the income set by scripts
+	* 4: GeneralsX @feature fnc12 02/12/2026 without them: the income is the live deposit table's
+	*    (LiveDepositTable, saved on its own); a version 3 save's two ints are read and dropped */
 // ------------------------------------------------------------------------------------------------
 void AutoDepositUpdate::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 3;
+	XferVersion currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -289,10 +287,13 @@ void AutoDepositUpdate::xfer( Xfer *xfer )
 		xfer->xferBool(&m_initialized);
 	}
 
-	if (version >= 3)
+	if (version == 3)
 	{
-		xfer->xferInt(&m_scriptIncomeAmount);
-		xfer->xferInt(&m_scriptIncomePercent);
+		// The per-object income of the 28/11/2026 scripts; the live deposit table replaces it.
+		Int scriptIncomeAmount = -1;
+		Int scriptIncomePercent = 100;
+		xfer->xferInt(&scriptIncomeAmount);
+		xfer->xferInt(&scriptIncomePercent);
 	}
 
 }
@@ -311,9 +312,8 @@ void AutoDepositUpdate::loadPostProcess()
 // ------------------------------------------------------------------------------------------------
 // GeneralsX @feature fnc12 28/11/2026 AutoDepositIncomeFilter (see AutoDepositUpdate.h)
 // ------------------------------------------------------------------------------------------------
-AutoDepositIncomeFilter::AutoDepositIncomeFilter( const AsciiString& objectType, const Player *owner ) :
-	m_anyType(objectType.isEmpty()),
-	m_owner(owner)
+AutoDepositIncomeFilter::AutoDepositIncomeFilter( const AsciiString& objectType ) :
+	m_anyType(objectType.isEmpty())
 {
 	if (m_anyType)
 		return;
@@ -334,15 +334,20 @@ AutoDepositIncomeFilter::AutoDepositIncomeFilter( const AsciiString& objectType,
 // ------------------------------------------------------------------------------------------------
 AutoDepositUpdate *AutoDepositIncomeFilter::match( Object *obj ) const
 {
-	if (m_owner && obj->getControllingPlayer() != m_owner)
+	if (!matchesType(obj->getTemplate()))
 		return nullptr;
-	if (!m_anyType)
-	{
-		Bool found = FALSE;
-		for (std::vector<const ThingTemplate *>::const_iterator it = m_templates.begin(); it != m_templates.end() && !found; ++it)
-			found = obj->getTemplate()->isEquivalentTo(*it);
-		if (!found)
-			return nullptr;
-	}
 	return AutoDepositUpdate::findOn(obj);
+}
+
+// ------------------------------------------------------------------------------------------------
+Bool AutoDepositIncomeFilter::matchesType( const ThingTemplate *thingTemplate ) const
+{
+	if (m_anyType)
+		return TRUE;
+	for (const ThingTemplate *filterTemplate : m_templates)
+	{
+		if (thingTemplate->isEquivalentTo(filterTemplate))
+			return TRUE;
+	}
+	return FALSE;
 }

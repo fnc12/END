@@ -61,6 +61,7 @@
 #include "GameClient/TerrainVisual.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/GhostObject.h"
+#include "GameLogic/LiveDepositTable.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/SidesList.h"
@@ -77,8 +78,9 @@ static const Char *ZERO_NAME_ONLY      = "00000000";
 static const Int MAX_SAVE_FILE_NUMBER  =  99999999;
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
-#define GAME_STATE_BLOCK_STRING "CHUNK_GameState"  // block of save game data with game info data
-#define CAMPAIGN_BLOCK_STRING "CHUNK_Campaign"		 // block of game data that has campaign info
+// GeneralsX @refactor fnc12 02/12/2026 Constants, not macros.
+constexpr char GAME_STATE_BLOCK_STRING[] = "CHUNK_GameState";  // block of save game data with game info data
+constexpr char CAMPAIGN_BLOCK_STRING[] = "CHUNK_Campaign";		 // block of game data that has campaign info
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
@@ -339,6 +341,8 @@ void GameState::init()
 	addSnapshotBlock( "CHUNK_GameLogic",							TheGameLogic,							SNAPSHOT_SAVELOAD );
 	addSnapshotBlock( "CHUNK_Radar",									TheRadar,									SNAPSHOT_SAVELOAD );
 	addSnapshotBlock( "CHUNK_ScriptEngine",						TheScriptEngine,					SNAPSHOT_SAVELOAD );
+	// GeneralsX @feature fnc12 02/12/2026 The live deposit table (built at the map load, CHUNK_GameStateMap).
+	addSnapshotBlock( "CHUNK_LiveDepositTable",				TheLiveDepositTable,			SNAPSHOT_SAVELOAD );
 	addSnapshotBlock( "CHUNK_SidesList",							TheSidesList,							SNAPSHOT_SAVELOAD );
 	addSnapshotBlock( "CHUNK_TacticalView",						TheTacticalView,					SNAPSHOT_SAVELOAD );
 	addSnapshotBlock( "CHUNK_GameClient",							TheGameClient,						SNAPSHOT_SAVELOAD );

@@ -121,14 +121,13 @@ public:
 	// virtual destructor prototype provided by memory pool declaration
 
 	void awardInitialCaptureBonus( Player *player );	// Test and award the initial capture bonus
-	virtual UpdateSleepTime update() override;
+	// GeneralsX @refactor fnc12 02/12/2026 override without virtual.
+	UpdateSleepTime update() override;
 
-	// GeneralsX @feature fnc12 28/11/2026 The income set by scripts (OIL_DERRICK_SET_INCOME and the
-	// others in ScriptActions): an amount that replaces the INI DepositAmount (negative: the INI one
-	// again) and a percent of it (100: unchanged). Upgrade boosts are added to the income after that.
-	void setScriptIncomeAmount( Int amount ) { m_scriptIncomeAmount = amount; }
-	void setScriptIncomePercent( Int percent ) { m_scriptIncomePercent = percent; }
-	Int getIncome() const;	///< what one payout deposits, before upgrade boosts
+	// GeneralsX @feature fnc12 02/12/2026 What one payout deposits, before upgrade boosts: the live
+	// deposit table's amount of this object's type (LiveDepositTable.h), which the legacy
+	// OIL_DERRICK_SET_INCOME actions and the END triggers' DepositAmount write.
+	Int getIncome() const;
 
 	static AutoDepositUpdate *findOn( Object *obj );	///< the object's AutoDepositUpdate, or null
 
@@ -139,8 +138,6 @@ protected:
 	UnsignedInt m_depositOnFrame;
 	Bool m_awardInitialCaptureBonus;
 	Bool m_initialized;
-	Int m_scriptIncomeAmount;		///< GeneralsX @feature fnc12 28/11/2026 negative: DepositAmount
-	Int m_scriptIncomePercent;	///< GeneralsX @feature fnc12 28/11/2026 100: unchanged
 
 };
 
@@ -153,19 +150,23 @@ protected:
 // EXTERNALS //////////////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
 
-// GeneralsX @feature fnc12 28/11/2026 Which objects the oil derrick income script actions and the
-// income display act on: those with an AutoDepositUpdate, of an object type (a template, its reskins
-// and build variations, or an object type list; empty: any type), owned by a player (null: anyone).
+// GeneralsX @feature fnc12 28/11/2026 Which objects and object types the oil derrick income script
+// actions and the income display act on: those with an AutoDepositUpdate, of an object type (a
+// template, its reskins and build variations, or an object type list; empty: any type).
+// GeneralsX @feature fnc12 02/12/2026 No owner any more: the income is one value per type for every
+// player (the live deposit table, END-TRIGGERS-DESIGN.md 8.2).
 class AutoDepositIncomeFilter
 {
 public:
-	AutoDepositIncomeFilter( const AsciiString& objectType, const Player *owner );
+	explicit AutoDepositIncomeFilter( const AsciiString& objectType );
 
 	/// The object's AutoDepositUpdate when the object passes the filter, else null.
 	AutoDepositUpdate *match( Object *obj ) const;
 
+	/// Whether objects of the type pass the filter.
+	Bool matchesType( const ThingTemplate *thingTemplate ) const;
+
 private:
 	std::vector<const ThingTemplate *> m_templates;
 	Bool m_anyType;
-	const Player *m_owner;
 };

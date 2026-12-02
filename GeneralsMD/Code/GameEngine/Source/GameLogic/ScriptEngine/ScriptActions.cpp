@@ -68,6 +68,7 @@
 #include "GameLogic/AISkirmishPlayer.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/LiveDepositTable.h"
 #include "GameLogic/Module/AutoDepositUpdate.h"
 #include "GameLogic/Module/CaveContain.h"
 #include "GameLogic/Module/CommandButtonHuntUpdate.h"
@@ -88,6 +89,8 @@
 #include "GameLogic/VictoryConditions.h"
 #include "GameLogic/AIPathfind.h"
 
+#include <algorithm>
+#include <cstdint>
 
 // Kind of hacky, but we need to dance on the guts of the terrain.
 extern void oversizeTheTerrain(Int amount);
@@ -571,7 +574,9 @@ void ScriptActions::doCreateReinforcements(const AsciiString& team, const AsciiS
 	}
 
 	//Now create the units that make up the team.
-	Int i, j;
+	// GeneralsX @refactor fnc12 02/12/2026 One declaration per statement.
+	Int i;
+	Int j;
 	for (i=0; i<pInfo->m_numUnitsInfo; i++)
 	{
 		// get thing template based from map object name
@@ -4116,39 +4121,36 @@ void ScriptActions::doHideCounter(const AsciiString& counterName)
 
 //-------------------------------------------------------------------------------------------------
 /** GeneralsX @feature fnc12 28/11/2026 doSetOilDerrickIncome
-	* The objects with an AutoDepositUpdate (oil derricks, ...) of objectType (a template or an object
-	* type list; empty: any type) that playerName owns now (null: everyone's, the neutral ones too)
-	* pay `value` per payout from now on: an amount that replaces their INI DepositAmount (negative:
-	* their DepositAmount again), or with isPercent a percent of that amount (100: unchanged).
-	* Upgrade boosts are still added. Objects that do not exist yet keep their INI income. */
+	* GeneralsX @feature fnc12 02/12/2026 Writes the live deposit table (LiveDepositTable.h,
+	* END-TRIGGERS-DESIGN.md 8.4): every type with an AutoDepositUpdate of objectType (a template, its
+	* reskins and build variations, or an object type list; empty: every type) pays `value` per payout
+	* from now on, whoever owns its objects and including the ones built later: an amount (negative:
+	* its INI DepositAmount again), or with isPercent a percent of its INI DepositAmount (100: the INI
+	* amount). The amount is clamped to 0..100000 (DepositAmount's range) and the percent to 0..10000;
+	* upgrade boosts are still added on top. */
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doSetOilDerrickIncome(const AsciiString *playerName, const AsciiString& objectType, Int value, Bool isPercent)
+void ScriptActions::doSetOilDerrickIncome(const AsciiString& objectType, Int value, Bool isPercent)
 {
-	const Player *owner = nullptr;
-	if (playerName)
-	{
-		owner = TheScriptEngine->getPlayerFromAsciiString(*playerName);
-		if (!owner)
-			return;
-	}
-	// The limits keep amount * percent / 100 within an Int.
 	const Int MAX_INCOME_AMOUNT = 100000;
 	const Int MAX_INCOME_PERCENT = 10000;
-	if (isPercent)
-		value = value < 0 ? 0 : (value > MAX_INCOME_PERCENT ? MAX_INCOME_PERCENT : value);
-	else
-		value = value < 0 ? -1 : (value > MAX_INCOME_AMOUNT ? MAX_INCOME_AMOUNT : value);
-
-	AutoDepositIncomeFilter filter(objectType, owner);
-	for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+	const AutoDepositIncomeFilter filter(objectType);
+	for (LiveDepositEntry &liveDepositEntry : TheLiveDepositTable->entries())
 	{
-		AutoDepositUpdate *deposit = filter.match(obj);
-		if (!deposit)
+		if (!filter.matchesType(liveDepositEntry.thingTemplate))
 			continue;
+		Int amount = liveDepositEntry.iniAmount;
 		if (isPercent)
-			deposit->setScriptIncomePercent(value);
-		else
-			deposit->setScriptIncomeAmount(value);
+		{
+			const Int percent = std::clamp(value, 0, MAX_INCOME_PERCENT);
+			// In 64 bits: an INI amount may be large; the result is clamped like an amount.
+			const std::int64_t percentOfIni = static_cast<std::int64_t>(liveDepositEntry.iniAmount) * percent / 100;
+			amount = static_cast<Int>(std::clamp<std::int64_t>(percentOfIni, 0, MAX_INCOME_AMOUNT));
+		}
+		else if (value >= 0)
+		{
+			amount = std::min(value, MAX_INCOME_AMOUNT);
+		}
+		liveDepositEntry.amount = amount;
 	}
 }
 
@@ -7228,16 +7230,10 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			return;
 		// GeneralsX @feature fnc12 28/11/2026 Oil derrick income.
 		case ScriptAction::OIL_DERRICK_SET_INCOME:
-			doSetOilDerrickIncome(nullptr, pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt(), FALSE);
+			doSetOilDerrickIncome(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt(), FALSE);
 			return;
 		case ScriptAction::OIL_DERRICK_SET_INCOME_PERCENT:
-			doSetOilDerrickIncome(nullptr, pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt(), TRUE);
-			return;
-		case ScriptAction::PLAYER_OIL_DERRICK_SET_INCOME:
-			doSetOilDerrickIncome(&pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt(), FALSE);
-			return;
-		case ScriptAction::PLAYER_OIL_DERRICK_SET_INCOME_PERCENT:
-			doSetOilDerrickIncome(&pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt(), TRUE);
+			doSetOilDerrickIncome(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt(), TRUE);
 			return;
 		case ScriptAction::OIL_DERRICK_INCOME_DISPLAY:
 			doDisplayOilDerrickIncome(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString());

@@ -134,6 +134,7 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "GameLogic/VictoryConditions.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/GhostObject.h"
+#include "GameLogic/LiveDepositTable.h"
 
 #include "Common/DataChunk.h"
 #include "GameLogic/Scripts.h"
@@ -479,6 +480,8 @@ void GameLogic::reset()
 {
 	// GeneralsX @feature fnc12 01/12/2026 The game's map is done with.
 	TheEndMap->close();
+	// GeneralsX @feature fnc12 02/12/2026 And its live deposit table.
+	TheLiveDepositTable->clear();
 
 	m_thingTemplateBuildableOverrides.clear();
 	m_controlBarOverrides.clear();
@@ -1485,6 +1488,10 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 	// before loading the map, load the map.ini file in the same directory.
 	loadMapINI( TheGlobalData->m_mapName.str() );
+
+	// GeneralsX @feature fnc12 02/12/2026 The live deposit table from the object types the INI layer made
+	// (END-TRIGGERS-DESIGN.md 8.2), before any object exists.
+	TheLiveDepositTable->build();
 
 	// load a map
 	TheTerrainLogic->loadMap( TheGlobalData->m_mapName, false );
@@ -3902,7 +3909,9 @@ static void unitTimings()
 
 #endif
 
-			Int i, j;
+			// GeneralsX @refactor fnc12 02/12/2026 One declaration per statement.
+			Int i;
+			Int j;
 			for (i=0; i<10; i++) {
 				for (j=0; j<10; j++) {
 					Coord3D pos;
