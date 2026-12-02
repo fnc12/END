@@ -129,7 +129,7 @@ final class StoreReader {
         return result
     }
 
-    private static func blob(_ s: OpaquePointer, _ i: Int32) -> Data {
+    static func blob(_ s: OpaquePointer, _ i: Int32) -> Data {
         let count = Int(sqlite3_column_bytes(s, i))
         guard count > 0, let bytes = sqlite3_column_blob(s, i) else { return Data() }
         return Data(bytes: bytes, count: count)
@@ -221,7 +221,8 @@ final class StoreReader {
         var result: MapHeader?
         rows("""
             SELECT path, name, state, message, revision, model_revision, models_loaded, model_count,
-                   object_revision, undo_count, redo_count, edited, last_object, edit_message, saved_path, progress
+                   object_revision, undo_count, redo_count, edited, last_object, edit_message, saved_path, progress,
+                   polygon_revision
             FROM map WHERE id = 1
             """) { s in
             result = MapHeader(path: Self.text(s, 0), name: Self.text(s, 1), state: Self.text(s, 2), message: Self.text(s, 3),
@@ -233,7 +234,8 @@ final class StoreReader {
                                                   redoCount: Int(sqlite3_column_int(s, 10)),
                                                   edited: sqlite3_column_int(s, 11) != 0,
                                                   lastObject: sqlite3_column_int64(s, 12),
-                                                  message: Self.text(s, 13), savedPath: Self.text(s, 14)))
+                                                  message: Self.text(s, 13), savedPath: Self.text(s, 14),
+                                                  polygonRevision: sqlite3_column_int64(s, 16)))
         }
         return result
     }
@@ -289,6 +291,7 @@ final class StoreReader {
         }
         scene.objects = mapObjects()
         scene.links = mapLinks()
+        scene.polygonTriggers = mapPolygonTriggers()
         return scene
     }
 
@@ -466,13 +469,18 @@ final class EditorModel {
     var mapEditor = MapEditorState()
     /// The selected objects (map_selection), in the order they were selected.
     var mapSelection: [Int64] = []
+    /// The polygon trigger layer, the selected one and the points being drawn (map_editor,
+    /// map_polygon_draft); the "?" help of their terms.
+    var polygonTriggerEditor = PolygonTriggerEditorState()
+    var polygonTriggerTerms: [String: PolygonTriggerTerm] = [:]
     /// The gesture in progress; read by the renderer every frame and by the map view, not by
     /// SwiftUI views (a drag changes it with every mouse move).
     @ObservationIgnored var mapGesture = MapGesture()
     /// The ground point under the cursor while it is over the map: where ⌘V pastes.
     @ObservationIgnored var cursorGround: SIMD2<Float>?
     var mapOverlay: MapOverlay {
-        MapOverlay(selection: mapSelection, gesture: mapGesture, roadStart: mapEditor.roadStart, pending: mapEditor.pending)
+        MapOverlay(selection: mapSelection, gesture: mapGesture, roadStart: mapEditor.roadStart, pending: mapEditor.pending,
+                   polygons: polygonTriggerEditor)
     }
     /// The Play button's settings and last run (the play row), the playable factions.
     var play = PlayState()
@@ -532,6 +540,7 @@ final class EditorModel {
         MapObjectsCheck.run(self)
         ScriptsCheck.run(self)
         TriggersCheck.run(self)
+        PolygonTriggersCheck.run(self)
     }
 
     /// The base Generals folder: most models and textures live in its archives. Chosen by the
@@ -778,6 +787,7 @@ final class EditorModel {
             if editor.saveConflict != saveConflict { saveConflict = editor.saveConflict }
             if editor.gesture != mapGesture { mapGesture = editor.gesture }
             if let selection = editor.selection, selection != mapSelection { mapSelection = selection }
+            if editor.polygons != polygonTriggerEditor { polygonTriggerEditor = editor.polygons }
             var compared = editor.state
             compared.revision = mapEditor.revision
             if compared != mapEditor {
@@ -831,6 +841,12 @@ final class EditorModel {
             mapScene.links = fresh.links
             mapScene.objectsRevision = fresh.revision
         }
+        if let fresh = changes.polygonTriggers {
+            mapScene.polygonTriggers = fresh.polygonTriggers
+            mapScene.water = fresh.water
+            mapScene.polygonRevision = fresh.revision
+        }
+        if let terms = changes.polygonTriggerTerms, terms != polygonTriggerTerms { polygonTriggerTerms = terms }
         if let models = changes.mapModels {
             mapModelCount = models.count
             mapModelsLoaded = models.loaded
@@ -1175,6 +1191,7 @@ struct EndEditorApp: App {
         MapObjectsCheck.parseArguments()
         ScriptsCheck.parseArguments()
         TriggersCheck.parseArguments()
+        PolygonTriggersCheck.parseArguments()
         _model = State(initialValue: EditorModel())
     }
     var body: some Scene {

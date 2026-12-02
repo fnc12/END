@@ -18,9 +18,14 @@ struct StoreChanges {
         var scripts: MapScripts
     }
     struct MapObjects { var objects: [MapObjectItem], links: [MapLink], revision: Int64 }
+    /// The polygon triggers and the water areas, when an edit, undo or redo changed them.
+    struct PolygonTriggers { var polygonTriggers: [MapPolygonTrigger], water: [(vertices: Data, indices: Data)], revision: Int64 }
     /// Models loaded since the read before, with their new textures.
     struct MapModels { var count: Int, loaded: Int, textures: [String: PreviewTexture], models: [MapModelData] }
-    struct Editor { var state: MapEditorState, gesture: MapGesture, selection: [Int64]?, saveConflict: String }
+    struct Editor {
+        var state: MapEditorState, gesture: MapGesture, selection: [Int64]?, saveConflict: String
+        var polygons: PolygonTriggerEditorState
+    }
     /// The preview's model row; `preview` and `animations` when they changed.
     struct Model { var name: String, state: String, message: String, preview: PreviewModel?, animations: [String]? }
 
@@ -34,6 +39,8 @@ struct StoreChanges {
     var mapProgress: (progress: Double, message: String)?  // while it loads, without a new revision
     var mapEdit: MapEditState?
     var mapObjects: MapObjects?
+    var polygonTriggers: PolygonTriggers?
+    var polygonTriggerTerms: [String: PolygonTriggerTerm]?
     var mapModels: MapModels?
     var editor: Editor?
     var play: PlayState?
@@ -44,6 +51,7 @@ struct StoreChanges {
     var isEmpty: Bool {
         status == nil && game == nil && objectsData == nil && maps == nil && map == nil && mapProgress == nil && mapEdit == nil
             && mapObjects == nil && mapModels == nil && editor == nil && play == nil && model == nil && triggers == nil
+            && polygonTriggers == nil && polygonTriggerTerms == nil
     }
 }
 
@@ -174,7 +182,8 @@ final class CoreQueue: @unchecked Sendable {
                 selectionRevision = state.selectionRevision
                 selection = reader.mapSelection()
             }
-            changes.editor = .init(state: state, gesture: gesture, selection: selection, saveConflict: reader.saveConflict())
+            changes.editor = .init(state: state, gesture: gesture, selection: selection, saveConflict: reader.saveConflict(),
+                                   polygons: reader.polygonTriggerEditor())
         }
         if let fresh = reader.play(), fresh.revision != playRevision {
             playRevision = fresh.revision
@@ -217,6 +226,8 @@ final class CoreQueue: @unchecked Sendable {
             let ready = header.state == "ready"
             var scene = ready ? reader.mapScene() : MapScene()
             scene.objectsRevision = header.edit.objectRevision
+            scene.polygonRevision = header.edit.polygonRevision
+            if ready { changes.polygonTriggerTerms = reader.polygonTriggerTerms() }
             changes.map = .init(state: header.state, message: header.message, progress: header.progress,
                                 modelCount: header.modelCount, scene: scene, warnings: ready ? reader.mapWarnings() : [],
                                 edit: header.edit, players: ready ? reader.mapPlayers() : [],
@@ -228,6 +239,11 @@ final class CoreQueue: @unchecked Sendable {
         }
         if header.edit != mapEdit {
             let objectsChanged = header.edit.objectRevision != mapEdit.objectRevision
+            let polygonsChanged = header.edit.polygonRevision != mapEdit.polygonRevision
+            if polygonsChanged && header.state == "ready" {
+                changes.polygonTriggers = .init(polygonTriggers: reader.mapPolygonTriggers(), water: reader.mapWater(),
+                                                revision: header.edit.polygonRevision)
+            }
             mapEdit = header.edit
             changes.mapEdit = header.edit
             if objectsChanged && header.state == "ready" {

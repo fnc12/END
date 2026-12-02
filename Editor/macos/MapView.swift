@@ -62,6 +62,7 @@ struct MapEditState: Equatable {
     var lastObject: Int64 = 0
     var message = ""
     var savedPath = ""
+    var polygonRevision: Int64 = -1  // grows when the polygon triggers (and the water areas) change
 }
 
 /// The core's map_editor row: the placement tool, what waits for input, the note. The client
@@ -97,6 +98,7 @@ struct MapOverlay: Equatable {
     var gesture = MapGesture()
     var roadStart: SIMD2<Float>?
     var pending: SIMD2<Float>?
+    var polygons = PolygonTriggerEditorState()
 }
 
 struct RoadTypeItem: Hashable, Identifiable {
@@ -166,6 +168,8 @@ struct MapScene {
     var objects: [MapObjectItem] = []
     var links: [MapLink] = []
     var objectsRevision: Int64 = -1  // grows when edits change `objects` or `links`
+    var polygonTriggers: [MapPolygonTrigger] = []
+    var polygonRevision: Int64 = -1  // grows when edits change `polygonTriggers` or `water`
 
     var isEmpty: Bool { heights.isEmpty }
 
@@ -222,6 +226,16 @@ final class MapViewState: ObservableObject {
         pitch = top ? 1.5 : 0.85
         let size = max(rect.z - rect.x, rect.w - rect.y)
         distance = size * 0.5 / tan(fovY / 2) * (top ? 1.05 : 1.15)
+    }
+
+    /// Frames a polygon trigger from the south (the list's Frame, a double click on its row).
+    func frame(_ polygon: MapPolygonTrigger, scene: MapScene) {
+        let center = polygon.center
+        target = SIMD3(center.x, center.y, scene.groundHeight(x: center.x, y: center.y))
+        yaw = -.pi / 2
+        pitch = 1.1
+        let size = max(polygon.bounds.z - polygon.bounds.x, polygon.bounds.w - polygon.bounds.y, 60)
+        distance = min(max(size * 0.5 / tan(fovY / 2) * 1.6, 40), 30000)
     }
 
     /// Drag in view points: the ground under the cursor follows it.
@@ -511,6 +525,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
     private var terrainPipeline: MTLRenderPipelineState!
     private var waterPipeline: MTLRenderPipelineState!
     private var linePipeline: MTLRenderPipelineState!
+    private var fillPipeline: MTLRenderPipelineState!
     private var labelPipeline: MTLRenderPipelineState!
     private var labelSampler: MTLSamplerState!
     private var modelPipelines: [Int: MTLRenderPipelineState] = [:]  // by blend mode
@@ -572,6 +587,16 @@ final class MapRenderer: NSObject, MTKViewDelegate {
     private var labelTextures: [LabelKey: (texture: MTLTexture, size: CGSize)] = [:]
     /// The start labels of the last frame drawn in the view (not of snapshots), what the UI check reads.
     private(set) var startLabels: [StartLabel] = []
+    private struct NameKey: Hashable {
+        let text: String
+        let color: UInt32
+        let scale: CGFloat
+    }
+    /// A polygon trigger's name label, like labelTextures.
+    private var nameTextures: [NameKey: (texture: MTLTexture, size: CGSize)] = [:]
+    /// The polygon trigger name labels of the last frame drawn in the view: (id, frame), what the UI
+    /// check reads.
+    private(set) var polygonLabels: [(id: Int64, frame: CGRect)] = []
     /// Grows whenever what is drawn changes other than the camera (scene, models, batches).
     private var contentGeneration = 0
     /// What the last presented frame showed; a frame that would look the same is not drawn.
@@ -638,6 +663,14 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         waterPipeline = try device.makeRenderPipelineState(descriptor: alphaBlend(descriptor("waterVertex", "waterFragment",
                                                                                              layout: nil)))
         linePipeline = try device.makeRenderPipelineState(descriptor: descriptor("lineVertex", "lineFragment", layout: nil))
+        let fill = descriptor("lineVertex", "lineFragment", layout: nil)
+        let fillAttachment = fill.colorAttachments[0]!
+        fillAttachment.isBlendingEnabled = true
+        fillAttachment.sourceRGBBlendFactor = .sourceAlpha
+        fillAttachment.destinationRGBBlendFactor = .oneMinusSourceAlpha
+        fillAttachment.sourceAlphaBlendFactor = .zero
+        fillAttachment.destinationAlphaBlendFactor = .one
+        fillPipeline = try device.makeRenderPipelineState(descriptor: fill)
         let label = descriptor("labelVertex", "labelFragment", layout: nil)
         let labelAttachment = label.colorAttachments[0]!
         labelAttachment.isBlendingEnabled = true
@@ -734,6 +767,11 @@ final class MapRenderer: NSObject, MTKViewDelegate {
     func show(_ newScene: MapScene) {
         guard newScene.key != sceneKey else {
             if newScene.objectsRevision != scene.objectsRevision {
+                batchesDirty = true
+            }
+            if newScene.polygonRevision != scene.polygonRevision {
+                // A water area's points moved: its water follows (a few small meshes).
+                water = newScene.water.compactMap { mesh($0.vertices, $0.indices) }
                 batchesDirty = true
             }
             scene = newScene
@@ -1240,9 +1278,166 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         }
         lines(points, SIMD4(0.3, 1, 0.5, 1))
 
+        let names = drawPolygonTriggers(encoder, viewSize: viewSize, scale: scale, lines: lines)
+        if recordLabels { polygonLabels = names.map { ($0.id, $0.frame) } }
+
         let labels = state.showMarkers ? placeStartLabels(viewSize: viewSize, scale: scale) : []
         if recordLabels { startLabels = labels }
         drawStartLabels(labels, encoder: encoder, viewSize: viewSize, scale: scale)
+    }
+
+    // MARK: Polygon triggers
+
+    /// A polygon trigger as drawn: the selected one being dragged shows where it goes (a point, a
+    /// point inserted on an edge, the whole polygon), like an object being moved.
+    private func displayedPoints(_ polygon: MapPolygonTrigger) -> [SIMD3<Float>] {
+        let polygons = overlay.polygons
+        let gesture = overlay.gesture
+        guard polygons.selected == polygon.id, gesture.kind.hasPrefix("polygon_") else { return polygon.points }
+        var points = polygon.points
+        let drag = gesture.drag
+        func onGround(_ xy: SIMD2<Float>, _ old: Float) -> SIMD3<Float> {
+            SIMD3(xy.x, xy.y, polygon.water ? old : scene.groundHeight(x: xy.x, y: xy.y))
+        }
+        switch gesture.kind {
+        case "polygon_point" where points.indices.contains(polygons.point):
+            let p = points[polygons.point]
+            points[polygons.point] = onGround(SIMD2(p.x, p.y) + drag, p.z)
+        case "polygon_insert" where polygons.point >= 0 && polygons.point <= points.count:
+            points.insert(onGround(polygons.press + drag, points.first?.z ?? 0), at: polygons.point)
+        case "polygon_move":
+            points = points.map { SIMD3($0.x + drag.x, $0.y + drag.y, $0.z) }
+        default:
+            break
+        }
+        return points
+    }
+
+    /// The layer (polygon.show): every polygon trigger's outline and name, an area filled see-through;
+    /// water areas and rivers keep their water and get a blue outline. Purple: added or changed in this
+    /// session. The selected one (shown also with the layer off) brighter, with handles on its points;
+    /// the polygon tool's points being drawn. Returns the name labels drawn.
+    private func drawPolygonTriggers(_ encoder: MTLRenderCommandEncoder, viewSize: CGSize, scale: CGFloat,
+                                     lines: ([SIMD3<Float>], SIMD4<Float>) -> Void) -> [(id: Int64, frame: CGRect)] {
+        let polygons = overlay.polygons
+        let lift = SIMD3<Float>(0, 0, 1.5)
+        var names: [(id: Int64, text: String, color: UInt32, anchor: SIMD3<Float>)] = []
+        for polygon in scene.polygonTriggers {
+            let selected = polygons.selected == polygon.id
+            guard polygons.shown || selected, polygon.points.count >= 2 else { continue }
+            let points = displayedPoints(polygon)
+            let water = polygon.kind != "area"
+            let base: SIMD4<Float> = polygon.changed ? SIMD4(0.62, 0.32, 0.95, 1)
+                : water ? SIMD4(0.35, 0.7, 1, 1) : SIMD4(1, 0.78, 0.25, 1)
+            if !water && points.count >= 3 {
+                // The core's triangles while the points are as stored; a dragged one as a fan.
+                var triangles: [SIMD3<Float>] = []
+                if points.count == polygon.points.count && !overlay.gesture.kind.hasPrefix("polygon_") || !selected {
+                    triangles = polygon.indices.compactMap { points.indices.contains(Int($0)) ? points[Int($0)] + lift : nil }
+                } else {
+                    for i in 1..<(points.count - 1) { triangles += [points[0], points[i], points[i + 1]].map { $0 + lift } }
+                }
+                if !triangles.isEmpty {
+                    encoder.setRenderPipelineState(fillPipeline)
+                    var values = triangles.flatMap { [$0.x, $0.y, $0.z] }
+                    var flags = PartUniforms(flags: .zero, baseColor: SIMD4(base.x, base.y, base.z, selected ? 0.32 : 0.18))
+                    values.withUnsafeMutableBytes { bytes in
+                        if bytes.count <= 4096 {
+                            encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 0)
+                        } else if let buffer = device.makeBuffer(bytes: bytes.baseAddress!, length: bytes.count) {
+                            encoder.setVertexBuffer(buffer, offset: 0, index: 0)
+                        }
+                    }
+                    encoder.setFragmentBytes(&flags, length: MemoryLayout<PartUniforms>.stride, index: 3)
+                    encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: triangles.count)
+                    encoder.setRenderPipelineState(linePipeline)
+                }
+            }
+            var outline: [SIMD3<Float>] = []
+            for i in points.indices {
+                outline += [points[i] + lift, points[(i + 1) % points.count] + lift]
+            }
+            lines(outline, selected ? SIMD4(1, 1, 1, 1) : base)
+            if selected {
+                // Handles: a small cross on each point, the selected point's taller.
+                var handles: [SIMD3<Float>] = []
+                for (index, point) in points.enumerated() {
+                    let size: Float = index == polygons.point ? 7 : 4
+                    let p = point + lift
+                    handles += [p + SIMD3(-size, 0, 0), p + SIMD3(size, 0, 0), p + SIMD3(0, -size, 0), p + SIMD3(0, size, 0),
+                                p, p + SIMD3(0, 0, index == polygons.point ? 16 : 8)]
+                }
+                lines(handles, SIMD4(1, 0.9, 0.2, 1))
+            }
+            let center = polygon.center
+            let label = polygon.name + (polygon.kind == "water" ? " (water)" : polygon.kind == "river" ? " (river)" : "")
+            let color: UInt32 = polygon.changed ? 0x9E52F2 : water ? 0x59B3FF : 0xFFC740
+            names.append((polygon.id, label, color, SIMD3(center.x, center.y, scene.groundHeight(x: center.x, y: center.y) + 4)))
+        }
+        // The polygon tool's points so far, joined, the first one marked.
+        if !polygons.draft.isEmpty {
+            let draft = polygons.draft.map { SIMD3($0.x, $0.y, scene.groundHeight(x: $0.x, y: $0.y)) + lift }
+            var path: [SIMD3<Float>] = []
+            for i in 0..<(draft.count - 1) { path += [draft[i], draft[i + 1]] }
+            let first = draft[0]
+            path += [first, first + SIMD3(0, 0, 14), first + SIMD3(-5, 0, 0), first + SIMD3(5, 0, 0)]
+            lines(path, SIMD4(0.3, 1, 0.5, 1))
+        }
+        // Their names over everything, farther ones first.
+        encoder.setRenderPipelineState(labelPipeline)
+        encoder.setFragmentSamplerState(labelSampler, index: 0)
+        var drawn: [(id: Int64, frame: CGRect)] = []
+        let eye = state.eye
+        for name in names.sorted(by: { simd_distance(eye, $0.anchor) > simd_distance(eye, $1.anchor) }) {
+            guard viewSize.width > 0, viewSize.height > 0, let point = state.viewPoint(of: name.anchor, size: viewSize),
+                  let (texture, size) = nameTexture(text: name.text, color: name.color, scale: scale) else { continue }
+            let anchor = CGPoint(x: (point.x * scale).rounded() / scale, y: (point.y * scale).rounded() / scale)
+            let f = CGRect(x: anchor.x - size.width / 2, y: anchor.y - size.height / 2, width: size.width, height: size.height)
+            var rect = SIMD4(Float(f.minX / viewSize.width) * 2 - 1, 1 - Float(f.minY / viewSize.height) * 2,
+                             Float(f.maxX / viewSize.width) * 2 - 1, 1 - Float(f.maxY / viewSize.height) * 2)
+            encoder.setVertexBytes(&rect, length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
+            encoder.setFragmentTexture(texture, index: 0)
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+            drawn.append((name.id, f))
+        }
+        encoder.setRenderPipelineState(linePipeline)
+        return drawn
+    }
+
+    /// A polygon trigger's name: dark see-through pill, the text in its layer color.
+    private func nameTexture(text: String, color: UInt32, scale: CGFloat) -> (texture: MTLTexture, size: CGSize)? {
+        let key = NameKey(text: text, color: color, scale: scale)
+        if let cached = nameTextures[key] { return cached }
+        let ink = NSColor(srgbRed: CGFloat((color >> 16) & 0xFF) / 255, green: CGFloat((color >> 8) & 0xFF) / 255,
+                          blue: CGFloat(color & 0xFF) / 255, alpha: 1)
+        let string = NSAttributedString(string: text.isEmpty ? "(no name)" : text, attributes: [
+            .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: ink])
+        let textSize = string.size()
+        let size = CGSize(width: ceil(textSize.width) + 12, height: 20)
+        let width = Int(ceil(size.width * scale)), height = Int(ceil(size.height * scale))
+        guard width > 0, height > 0,
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)
+        else { return nil }
+        context.scaleBy(x: scale, y: scale)
+        let body = CGRect(origin: .zero, size: size)
+        context.addPath(CGPath(roundedRect: body, cornerWidth: 6, cornerHeight: 6, transform: nil))
+        context.setFillColor(NSColor(white: 0, alpha: 0.6).cgColor)
+        context.fillPath()
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        string.draw(at: CGPoint(x: 6, y: body.midY - textSize.height / 2))
+        NSGraphicsContext.restoreGraphicsState()
+        guard let pixels = context.data else { return nil }
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: width, height: height,
+                                                                  mipmapped: false)
+        descriptor.usage = .shaderRead
+        guard let texture = device.makeTexture(descriptor: descriptor) else { return nil }
+        texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: pixels, bytesPerRow: width * 4)
+        let result = (texture, CGSize(width: CGFloat(width) / scale, height: CGFloat(height) / scale))
+        nameTextures[key] = result
+        return result
     }
 
     // MARK: Start labels
@@ -1423,6 +1618,17 @@ final class MapMTKView: MTKView {
         return EditorModel.number(point.x) + "\t" + EditorModel.number(point.y)
     }
 
+    /// "\t<radius>": how far 8 points of the view reach on the ground under the cursor (world units),
+    /// what counts as on a polygon trigger's point or edge; "" off the map.
+    private func pickRadiusArgument(_ event: NSEvent) -> String {
+        guard let state, let renderer else { return "" }
+        let point = viewPoint(event)
+        guard let here = state.groundPoint(at: point, size: bounds.size, scene: renderer.scene),
+              let there = state.groundPoint(at: CGPoint(x: point.x + 8, y: point.y), size: bounds.size, scene: renderer.scene)
+        else { return "" }
+        return "\t" + EditorModel.number(max(simd_distance(here, there), 1))
+    }
+
     private func hitsArgument(_ event: NSEvent) -> String {
         (renderer?.hits(at: viewPoint(event), size: bounds.size) ?? []).map(String.init).joined(separator: ",")
     }
@@ -1471,7 +1677,8 @@ final class MapMTKView: MTKView {
         pressSerial += 1
         let serial = pressSerial
         heldMoves.removeAll()
-        editor?.send("map.press\t" + groundArgument(event) + "\t" + Self.modifiers(event) + "\t" + hitsArgument(event)) {
+        editor?.send("map.press\t" + groundArgument(event) + "\t" + Self.modifiers(event) + "\t" + hitsArgument(event)
+                     + pickRadiusArgument(event)) {
             [weak self] _ in
             guard let self, serial == self.pressSerial else { return }
             self.pressRun = true
@@ -1536,7 +1743,7 @@ final class MapMTKView: MTKView {
 
     override func rightMouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
-        editor?.send("map.click_right\t" + groundArgument(event) + "\t" + hitsArgument(event))
+        editor?.send("map.click_right\t" + groundArgument(event) + "\t" + hitsArgument(event) + pickRadiusArgument(event))
     }
 
     override func keyDown(with event: NSEvent) {
@@ -1544,6 +1751,7 @@ final class MapMTKView: MTKView {
         switch event.keyCode {
         case 51, 117: editor.send("edit.delete")  // Delete, Forward Delete
         case 53: editor.send("edit.cancel")       // Esc
+        case 36, 76 where editor.mapEditor.tool == "polygon": editor.send("polygon.close")  // Return, Enter
         default:
             switch event.charactersIgnoringModifiers {  // with ⇧ these are { and } on most layouts
             case "[": editor.send("edit.rotate\t-15")
@@ -1701,6 +1909,11 @@ struct MapScreen: View {
                         .help("Waypoints and their links, roads, sounds and objects whose model is missing")
                     Toggle("Water", isOn: $state.showWater).toggleStyle(.checkbox)
                         .accessibilityIdentifier("map.showWater")
+                    Toggle("Polygon triggers", isOn: Binding(get: { editor.polygonTriggerEditor.shown },
+                                                             set: { editor.send("polygon.show\t" + ($0 ? "1" : "0")) }))
+                        .toggleStyle(.checkbox)
+                        .accessibilityIdentifier("map.showPolygons")
+                    PolygonTriggerHelpMark(term: "polygon_trigger")
                     Spacer()
                     if editor.mapModelCount > 0 && editor.mapModelsLoaded < editor.mapModelCount {
                         ProgressView(value: Double(editor.mapModelsLoaded), total: Double(editor.mapModelCount))
@@ -1718,10 +1931,18 @@ struct MapScreen: View {
                     .font(.caption2).foregroundStyle(.tertiary).padding(.bottom, 4)
             }
         }
-        .inspector(isPresented: Binding(get: { pane == .map && !editor.mapSelection.isEmpty },
-                                        set: { if !$0 { editor.send("selection.set\t") } })) {
-            MapObjectInspector()
-                .inspectorColumnWidth(min: 280, ideal: 340)
+        .inspector(isPresented: Binding(get: {
+            pane == .map && (!editor.mapSelection.isEmpty || editor.polygonTriggerEditor.shown
+                             || editor.polygonTriggerEditor.selected != nil)
+        }, set: { if !$0 { editor.send("selection.set\t"); editor.send("polygon.show\t0") } })) {
+            Group {
+                if editor.mapSelection.isEmpty {
+                    PolygonTriggerPanel { polygon in state.frame(polygon, scene: editor.mapScene) }
+                } else {
+                    MapObjectInspector()
+                }
+            }
+            .inspectorColumnWidth(min: 280, ideal: 340)
         }
     }
 }
@@ -1739,6 +1960,7 @@ struct PlacementBar: View {
                 Text("Waypoint").tag("waypoint")
                 Text("Road").tag("road")
                 Text("Bridge").tag("bridge")
+                Text("Polygon Trigger").tag("polygon")
             }
             .pickerStyle(.segmented)
             .fixedSize()
@@ -1776,6 +1998,14 @@ struct PlacementBar: View {
                 .accessibilityIdentifier("placement.road")
                 Text(state.roadStart == nil ? "Right-click the start, then the end" : "Right-click the end, Esc cancels")
                     .font(.caption).foregroundStyle(.secondary)
+            case "polygon":
+                PolygonTriggerHelpMark(term: "polygon_trigger")
+                let draft = editor.polygonTriggerEditor.draft.count
+                Text(draft == 0 ? "Right-click the points of a new polygon trigger"
+                     : "\(draft) points: right-click the next, or the first one (Return) to close it; Esc cancels")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Button("Close") { editor.send("polygon.close") }.disabled(draft < 3)
+                    .accessibilityIdentifier("placement.polygonClose")
             default:
                 Text("Right-click places a waypoint linked from the selected one; right-click a waypoint to link it")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
