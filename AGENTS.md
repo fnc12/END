@@ -180,6 +180,19 @@ feature and what checks it. Update that table when you add a feature.
   `Patches/`.
 - Linux is case sensitive: include paths must match the file names exactly.
 
+### The editor follows the engine
+
+- **The editor mirrors the engine's logic and names.** What the engine distinguishes, the editor
+  distinguishes the same way (a dying object vs one removed from the world, `KindOf`,
+  `ObjectStatus`, death types, modules), and the UI uses the engine's own term (a property is
+  shown as "KindOf", not renamed). Code style may be rewritten as often as we like; the logic
+  and the vocabulary stay the engine's, so the editor fits the rest of the code and what a map
+  author learns there is true in the game. Don't take concepts from other games (WC3 is only a
+  reference for editor UX) and don't invent our own.
+- **Every engine term in the UI gets a small "?" help**: hover or click shows what it is in the
+  engine, in plain words (and where it comes from: an INI field, a flag set). The editor is made
+  for people who have never read the engine code.
+
 ### END Editor C++ core style
 
 These rules apply to all C++ in the project, the game engine included (see "Engine code
@@ -197,6 +210,12 @@ conventions" for how existing engine code moves towards them).
   of building a vector first.
 - No needless allocations or copies: pass by reference or view, move, reserve when the size is known.
 - **`enum class` only**, no plain `enum` in new code.
+- **`using`, never `typedef`**: `using KindOfMaskType = BitFlags<...>;`. A `typedef` met in code
+  you are changing may be turned into `using` (the same type, no behaviour change).
+- **`std::array`, never a C array** of fixed size: `std::array<Int, 4> values;`, not
+  `Int values[4];`. A C array has nothing `std::array` lacks, and it loses its size when passed.
+  A C array met in code you are changing gets converted (keep the layout where it is saved or
+  sent: a `std::array` of the same element type has the same size).
 - A closed set of alternatives is a **`std::variant` of typed structs** (commands, jobs, Dict
   values, W3D file kinds), not a tag plus loosely typed fields.
 - **Ownership: no `new`/`delete`.** Values and `std::variant` wherever possible; a recursive
