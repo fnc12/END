@@ -28,6 +28,7 @@ add_library(end_triggers STATIC
     src/compile_pass.cpp
     src/compiler.cpp
     src/linker.cpp
+    src/nested_run.cpp
     src/execution_run.cpp
     src/virtual_machine.cpp
     src/runtime_error_kind.cpp

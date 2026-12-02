@@ -7,6 +7,9 @@ variable integer Level = 0
 variable integer Deaths = 0
 variable integer Big = 2147483000
 variable boolean Crisis = false
+variable integer DeathsInArea = 0
+variable integer StructureDeathsInArea = 0
+variable integer DeathsElsewhere = 0
 
 initial DepositAmount[unit_type("GLABlackMarket")] = 30
 
@@ -47,6 +50,46 @@ trigger "Deaths" category "Test" {
   }
   actions {
     set Deaths = Deaths + 1
+  }
+}
+
+trigger "Deaths in the area" category "Test" {
+  // The unit is checked at its death, while it still stands in the area (Player_1_Start is in
+  // InnerPerimeter1 of Tournament Desert).
+  events {
+    unit.dies()
+  }
+  conditions {
+    area.contains(area("InnerPerimeter1"), event.unit())
+  }
+  actions {
+    set DeathsInArea = DeathsInArea + 1
+  }
+}
+
+trigger "Structure deaths in the area" category "Test" {
+  events {
+    unit.dies()
+  }
+  conditions {
+    area.contains(area("InnerPerimeter1"), event.unit())
+    unit.is_structure(event.unit())
+  }
+  actions {
+    set StructureDeathsInArea = StructureDeathsInArea + 1
+  }
+}
+
+trigger "Deaths elsewhere" category "Test" {
+  // No unit dies in CombatZone: stays 0.
+  events {
+    unit.dies()
+  }
+  conditions {
+    area.contains(area("CombatZone"), event.unit())
+  }
+  actions {
+    set DeathsElsewhere = DeathsElsewhere + 1
   }
 }
 

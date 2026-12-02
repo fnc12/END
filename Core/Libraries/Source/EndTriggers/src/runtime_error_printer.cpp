@@ -61,6 +61,8 @@ namespace etg {
                 return "no such entry";
             case RuntimeErrorKind::instructionBudget:
                 return "instruction budget used up";
+            case RuntimeErrorKind::eventDepth:
+                return "engine events nested too deep";
         }
         return "error";
     }
@@ -78,6 +80,11 @@ namespace etg {
         const std::string second = std::to_string(runtimeError.secondOperand);
         if (runtimeError.runtimeErrorKind == RuntimeErrorKind::instructionBudget) {
             return "after " + first + " instructions";
+        }
+        if (runtimeError.runtimeErrorKind == RuntimeErrorKind::eventDepth) {
+            const FunctionEntry& eventEntry =
+                this->functionTable.at(static_cast<FunctionId>(runtimeError.secondOperand));
+            return std::string(eventEntry.id) + " raised inside " + first + " nested runs";
         }
         if (const auto* applyBinaryOperator = std::get_if<ApplyBinaryOperator>(&operation)) {
             return first + " " + std::string(operatorText(applyBinaryOperator->binaryOperator)) + " " + second;

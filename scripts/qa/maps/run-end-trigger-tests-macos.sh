@@ -6,20 +6,28 @@
 #
 # Builds END map files at run time in a throwaway profile's user Maps folder from a stock map of the
 # game's MapsZH.big (Tournament Desert; nothing from the game is written into the repository): the EA
-# scripts of end-triggers/setup.json (add_map_scripts.py: player0 gets an oil derrick, a black market
-# and a ranger that an EA script kills at 20 s) and a trigger set, turned into an .endmap by
-# `end-editor-cli --end-map`. The trigger sets are test data (arbitrary values, not game design):
+# scripts of end-triggers/setup.json (add_map_scripts.py: player0 gets an oil derrick, a black market,
+# a ranger that an EA script kills at 20 s and a barracks it kills at 35 s, all at Player_1_Start) and
+# a trigger set, turned into an .endmap by `end-editor-cli --end-map`. The trigger sets are test data
+# (arbitrary values, not game design):
 #   - EndTriggerTest (end-triggers/triggers.etg): map.init, time.every(5) raising Level to 3 and
 #     writing DepositAmount[TechOilDerrick] = 100 + 20 * Level, an initial DepositAmount of the black
 #     market (30), a DepositAmount written once at map.init (Chem_GLABlackMarket 45), unit.dies
-#     counting non-structures, and a trigger that overflows every 10 s.
+#     counting non-structures, unit.dies counting the deaths inside the map's area InnerPerimeter1
+#     (which holds Player_1_Start), the structure deaths there (unit.is_structure) and the deaths
+#     inside CombatZone, and a trigger that overflows every 10 s. The area checks only work because a
+#     unit.dies trigger runs inside Object::onDie, while the dying unit is still whole.
 #     Run with -testMapFrames 2430 -testMapSeed 1 (81 s): Ticks = 16 (frames 150 .. 2400), Level = 3,
-#     Deaths = 1 (the ranger), Big unchanged, "Overflows" marked failed at frame 300 with one
+#     Deaths = 13 (the ranger at frame 600, and the 12 GenericDebris the barracks throws when it dies
+#     at frame 1050, which die about 1.5 s later), DeathsInArea = 14 (all of them, the barracks
+#     too), StructureDeathsInArea = 1 (the barracks), DeathsElsewhere = 0, Big unchanged, "Overflows"
+#     marked failed at frame 300 with one
 #     TRIGGER_ERROR line (the line the editor reads from play.log) and the game going on; the
 #     deposit table TechOilDerrick 160 (INI 200), GLABlackMarket 30 and Chem_GLABlackMarket 45 (INI 20);
 #     player0 earned
 #     140 + 5 * 160 (the derrick pays every 12 s, 140 at 12 s while Level is 2) + 40 * 30 = 2140.
-#   - the same map with -testMapSaveFrame 900: saved and loaded at 30 s; at the end the same
+#   - the same map with -testMapSaveFrame 900: saved and loaded at 30 s (between the two kills: the
+#     barracks and its debris die after the load and are counted the same); at the end the same
 #     variables, trigger states (the failed mark of frame 300 included), messages and deposit table as
 #     without it. (The logic CRC itself is not compared: a save and load changes it on every map, EA
 #     maps without END triggers too; checked on the stock Tournament Desert, 02/12/2026.)
@@ -107,12 +115,16 @@ grep -a -E "^(TEST_MAP|TRIGGER_ERROR)" "${log}" | grep -v -E 'deposit_amount typ
 check "the map ran" "${log}" "^TEST_MAP ok frames=${FRAMES} "
 check "read as an END map file" "${log}" "^TEST_MAP end_map open=yes file=end_map "
 check "the triggers are active, every function implemented" "${log}" \
-    "^TEST_MAP end_triggers active=yes triggers=4 variables=5 .* missing_functions=-$"
+    "^TEST_MAP end_triggers active=yes triggers=7 variables=8 .* missing_functions=-$"
 check "map.init ran, one message" "${log}" "^TEST_MAP trigger_message frame=0 text='END triggers run'$"
 check "the crisis message at the third tick" "${log}" "^TEST_MAP trigger_message frame=450 text='Crisis'$"
 check "Ticks = 16" "${log}" "^TEST_MAP trigger_variable name=Ticks value=16$"
 check "Level = 3" "${log}" "^TEST_MAP trigger_variable name=Level value=3$"
-check "Deaths = 1 (the ranger)" "${log}" "^TEST_MAP trigger_variable name=Deaths value=1$"
+check "Deaths = 13 (the ranger and the barracks' 12 debris)" "${log}" "^TEST_MAP trigger_variable name=Deaths value=13$"
+check "DeathsInArea = 14 (they and the barracks died inside InnerPerimeter1)" "${log}" \
+    "^TEST_MAP trigger_variable name=DeathsInArea value=14$"
+check "StructureDeathsInArea = 1 (the barracks)" "${log}" "^TEST_MAP trigger_variable name=StructureDeathsInArea value=1$"
+check "DeathsElsewhere = 0 (nothing died inside CombatZone)" "${log}" "^TEST_MAP trigger_variable name=DeathsElsewhere value=0$"
 check "Big unchanged (every run aborted)" "${log}" "^TEST_MAP trigger_variable name=Big value=2147483000$"
 check "Crisis = true" "${log}" "^TEST_MAP trigger_variable name=Crisis value=1$"
 check "Overflows: failed at frame 300, still on" "${log}" \

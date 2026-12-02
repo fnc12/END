@@ -12,9 +12,10 @@ namespace etg {
         outOfRange,  // a predefined variable written, or an argument given, outside its range
         noSuchEntry,  // a predefined variable read or written with keys that have no value
         instructionBudget,  // the run executed more instructions than its budget
+        eventDepth,  // an action raised an engine event inside maximumNestedRuns nested runs
     };
 
     // The name of the kind in machine-readable lines: overflow, division_by_zero, out_of_range,
-    // no_such_entry, instruction_budget.
+    // no_such_entry, instruction_budget, event_depth.
     std::string_view runtimeErrorKindName(RuntimeErrorKind runtimeErrorKind);
 }

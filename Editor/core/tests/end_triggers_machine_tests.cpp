@@ -1,7 +1,8 @@
 // The EndTriggers compiler and virtual machine (END-TRIGGERS-DESIGN.md 9, 10.3): the arithmetic table
 // at run time (every overflow and division case traps, the wrapping operators wrap), short-circuit
 // and/or and the condition list, the instruction budget, failed marks (the run is aborted, what ran
-// stays done, the trigger stays on and runs again), the order of a pass, predefined variables and
+// stays done, the trigger stays on and runs again), the order of a pass, engine events run when they
+// are raised (also inside an action, up to the nesting limit), predefined variables and
 // argument ranges through a mocked engine, the error report, the trigger rows of a map file, and the
 // bytecode hashes every platform must compute (fixed values: the unit tests run on Linux, macOS and
 // Windows).
@@ -19,6 +20,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <map>
 #include <optional>
@@ -31,11 +33,13 @@ using namespace end_triggers_tests;
 
 namespace {
     // The engine of the tests: object types and areas by name, a deposit amount per type, and a
-    // record of every call.
+    // record of every call. onMessage, when set, runs inside message.all (an action that raises an
+    // engine event, as a kill will).
     class MockEngine : public EngineFunctions {
       public:
         std::vector<std::string> calls;
         std::vector<std::string> messages;
+        std::function<void()> onMessage;
         std::map<std::int32_t, std::int32_t> depositAmounts{{7, 200}, {9, 20}};
         std::int32_t areaContains = 1;
         std::vector<std::int32_t> containedUnits;
@@ -65,6 +69,9 @@ namespace {
             this->calls.emplace_back(functionEntry.id);
             if (functionEntry.id == "message.all") {
                 this->messages.push_back(program.textConstants.at(static_cast<std::size_t>(arguments[0])).utf8);
+                if (this->onMessage) {
+                    this->onMessage();
+                }
             }
             if (functionEntry.id == "oil.set_income") {
                 for (auto& [type, amount]: this->depositAmounts) {
@@ -141,6 +148,13 @@ namespace {
 
         PassResult pass(std::uint32_t frame) {
             return this->virtualMachine.runPass(this->program, this->links, this->process, this->mockEngine, frame);
+        }
+
+        // unit.dies raised now, at frame 5.
+        PassResult unitDies(EventResponses eventResponses) {
+            const FunctionId unitDiesId = *builtInFunctionTable().findFunction("unit.dies");
+            return this->virtualMachine
+                .raiseEvent(this->program, this->links, this->process, this->mockEngine, unitDiesId, eventResponses, 5);
         }
 
         std::int32_t variable(std::string_view name) const {
@@ -406,7 +420,7 @@ trigger "Counts" {
     CHECK(game.variable("Other") == 2);
 }
 
-TEST_CASE("EndTriggers VM: a pass runs map.init once, queued events in order, then periodic events",
+TEST_CASE("EndTriggers VM: a pass runs map.init once, then periodic events; an engine event runs when raised",
           "[end_triggers][vm]") {
     const std::string text = R"(etg 1
 
@@ -461,22 +475,167 @@ trigger "Disabled" disabled {
 }
 )";
     RunningSet game(text);
-    const FunctionId unitDies = *builtInFunctionTable().findFunction("unit.dies");
-    game.process.queuedEvents.push_back(QueuedEvent{unitDies, EventResponses{11, 0}});
-    game.process.queuedEvents.push_back(QueuedEvent{unitDies, EventResponses{12, 0}});
     CHECK(game.pass(0).triggerFailures.empty());
-    CHECK(game.variable("Log") == 122);  // init, then both deaths in order; no periodic event at frame 0
-    CHECK(game.mockEngine.containedUnits == std::vector<std::int32_t>{11, 12});
+    CHECK(game.variable("Log") == 1);  // init; no periodic event at frame 0
     CHECK(game.process.mapInitialized);
-    CHECK(game.process.queuedEvents.empty());
+
+    // Each death runs its trigger at once, with that unit as event.unit().
+    CHECK(game.unitDies(EventResponses{11, 0}).triggerFailures.empty());
+    CHECK(game.variable("Log") == 12);
+    CHECK(game.unitDies(EventResponses{12, 0}).triggerFailures.empty());
+    CHECK(game.variable("Log") == 122);
+    CHECK(game.mockEngine.containedUnits == std::vector<std::int32_t>{11, 12});
 
     CHECK(game.pass(30).triggerFailures.empty());
     CHECK(game.variable("Log") == 1223);  // no second map.init; the periodic trigger turns Dies off
     CHECK_FALSE(game.process.triggerStates.at(1).on);
-    game.process.queuedEvents.push_back(QueuedEvent{unitDies, EventResponses{13, 0}});
-    game.pass(31);
+    CHECK(game.unitDies(EventResponses{13, 0}).triggerFailures.empty());
     CHECK(game.variable("Log") == 1223);  // Dies is off
-    CHECK(game.process.queuedEvents.empty());
+    CHECK(game.mockEngine.containedUnits == std::vector<std::int32_t>{11, 12});
+}
+
+TEST_CASE("EndTriggers VM: an event raised inside an action runs its triggers inside that action",
+          "[end_triggers][vm]") {
+    const std::string text = R"(etg 1
+
+variable integer Log = 0
+variable boolean Seen = false
+
+trigger "Kills" {
+  events {
+    map.init()
+  }
+  actions {
+    set Log = Log * 10 + 1
+    message.all("kill")
+    set Log = Log * 10 + 3
+  }
+}
+
+trigger "Dies" {
+  events {
+    unit.dies()
+  }
+  actions {
+    set Log = Log * 10 + 2
+    set Seen = area.contains(area("Strait"), event.unit())
+  }
+}
+)";
+    RunningSet game(text);
+    std::vector<std::uint32_t> depths;
+    std::vector<TriggerFailure> nestedFailures;
+    game.mockEngine.onMessage = [&game, &depths, &nestedFailures] {
+        depths.push_back(game.virtualMachine.nestedRuns());
+        const PassResult passResult = game.unitDies(EventResponses{21, 4});
+        nestedFailures.insert(nestedFailures.end(),
+                              passResult.triggerFailures.begin(),
+                              passResult.triggerFailures.end());
+    };
+    CHECK(game.pass(0).triggerFailures.empty());
+    CHECK(game.variable("Log") == 123);  // Dies ran inside message.all, before the rest of Kills
+    CHECK(game.mockEngine.containedUnits == std::vector<std::int32_t>{21});  // its own event.unit()
+    CHECK(depths == std::vector<std::uint32_t>{1});
+    CHECK(nestedFailures.empty());
+    CHECK(game.virtualMachine.nestedRuns() == 0);
+}
+
+TEST_CASE("EndTriggers VM: an event raised too deep runs nothing and fails the innermost run", "[end_triggers][vm]") {
+    const std::string text = R"(etg 1
+
+variable integer Depth = 0
+variable integer After = 0
+
+trigger "Chain" {
+  events {
+    unit.dies()
+  }
+  actions {
+    set Depth = Depth + 1
+    message.all("again")
+    set After = After + 1
+  }
+}
+)";
+    RunningSet game(text);
+    const FunctionId unitDiesId = *builtInFunctionTable().findFunction("unit.dies");
+    std::vector<TriggerFailure> nestedFailures;
+    game.mockEngine.onMessage = [&game, &nestedFailures] {
+        const PassResult passResult = game.unitDies(EventResponses{31, 0});
+        nestedFailures.insert(nestedFailures.end(),
+                              passResult.triggerFailures.begin(),
+                              passResult.triggerFailures.end());
+    };
+    // Each run raises the event again. The event raised by the eighth run is refused and that run
+    // fails at its message.all; the seven runs around it go on and do their last line.
+    CHECK(game.unitDies(EventResponses{31, 0}).triggerFailures.empty());
+    CHECK(game.variable("Depth") == static_cast<std::int32_t>(maximumNestedRuns));
+    CHECK(game.variable("After") == static_cast<std::int32_t>(maximumNestedRuns) - 1);
+    REQUIRE(nestedFailures.size() == 1);
+    const TriggerFailure triggerFailure = nestedFailures.at(0);
+    CHECK(triggerFailure.triggerIndex == 0);
+    CHECK(triggerFailure.runtimeError.runtimeErrorKind == RuntimeErrorKind::eventDepth);
+    CHECK(triggerFailure.runtimeError.frame == 5);
+    CHECK(triggerFailure.runtimeError.firstOperand == static_cast<std::int32_t>(maximumNestedRuns));
+    CHECK(triggerFailure.runtimeError.secondOperand == unitDiesId);
+    CHECK(game.process.triggerStates.at(0).failure == triggerFailure.runtimeError);
+    CHECK(game.process.triggerStates.at(0).on);
+    CHECK(game.virtualMachine.nestedRuns() == 0);
+    CHECK(RuntimeErrorPrinter().describe(game.program, triggerFailure.runtimeError) ==
+          "Trigger \"Chain\" failed: engine events nested too deep in actions/1 (message.all(\"again\"): "
+          "unit.dies raised inside 8 nested runs)");
+    CHECK(runtimeErrorKindName(RuntimeErrorKind::eventDepth) == "event_depth");
+
+    // The same again: the same depth, the first error kept.
+    CHECK(game.unitDies(EventResponses{31, 0}).triggerFailures.empty());
+    CHECK(game.variable("Depth") == 2 * static_cast<std::int32_t>(maximumNestedRuns));
+    CHECK(nestedFailures.size() == 2);
+    CHECK(game.process.triggerStates.at(0).failure == triggerFailure.runtimeError);
+}
+
+TEST_CASE("EndTriggers VM: a failed run of an engine event is marked and reported by its raise", "[end_triggers][vm]") {
+    const std::string text = R"(etg 1
+
+variable integer Big = 2147483647
+variable integer Seen = 0
+
+trigger "Overflows" {
+  events {
+    unit.dies()
+  }
+  actions {
+    set Seen = Seen + 1
+    set Big = Big + 1
+  }
+}
+
+trigger "Counts" {
+  events {
+    unit.dies()
+  }
+  actions {
+    set Seen = Seen + 10
+  }
+}
+)";
+    RunningSet game(text);
+    const PassResult first = game.unitDies(EventResponses{41, 0});
+    REQUIRE(first.triggerFailures.size() == 1);
+    CHECK(first.triggerFailures.at(0).triggerIndex == 0);
+    CHECK(first.triggerFailures.at(0).runtimeError.runtimeErrorKind == RuntimeErrorKind::overflow);
+    CHECK(first.triggerFailures.at(0).runtimeError.frame == 5);
+    CHECK(game.variable("Seen") == 11);  // the failed run's first line stays done; the next trigger runs
+    CHECK(game.process.triggerStates.at(0).on);
+    CHECK(game.process.triggerStates.at(0).failure == first.triggerFailures.at(0).runtimeError);
+    CHECK(game.unitDies(EventResponses{42, 0}).triggerFailures.size() == 1);
+    CHECK(game.variable("Seen") == 22);
+
+    // The instruction budget counts per run of an event too.
+    RunningSet tight(text, 3);
+    const PassResult budget = tight.unitDies(EventResponses{43, 0});
+    REQUIRE(budget.triggerFailures.size() == 2);
+    CHECK(budget.triggerFailures.at(0).runtimeError.runtimeErrorKind == RuntimeErrorKind::instructionBudget);
+    CHECK(budget.triggerFailures.at(1).runtimeError.runtimeErrorKind == RuntimeErrorKind::instructionBudget);
 }
 
 TEST_CASE("EndTriggers VM: predefined variables, links and argument ranges through the engine", "[end_triggers][vm]") {
@@ -619,7 +778,7 @@ TEST_CASE("EndTriggers VM: the bytecode is deterministic and its hash is the sam
 
     // Fixed values: a change of the compiler, the instruction set or the byte layout changes them
     // (and must bump virtualMachineVersion); a platform that computes another value would desync.
-    CHECK(programWriter.hash(designProgram) == "1ae9c31841e530060c2d253bd24400d10eb54d54095e0c6e7dee6101d494ca9f");
+    CHECK(programWriter.hash(designProgram) == "b7b7f058bcd1dd342cd50fbfbc4db4993cec5289a4030b41790cf36808c961e7");
     const std::string arithmetic =
         oneTrigger("variable integer A = -2147483648\nvariable integer B = 7\n"
                    "variable integer R = 0\nvariable boolean S = false\n",
@@ -627,5 +786,5 @@ TEST_CASE("EndTriggers VM: the bytecode is deterministic and its hash is the sam
                    "    if S {\n      set R = -R\n    } else {\n      set R = clamp(R, 0, 9)\n    }\n",
                    "    A != B\n");
     CHECK(programWriter.hash(compiled(arithmetic)) ==
-          "d2273efbbeb20cb28149ad00ec3a0201edd9a99d09abace2e77a2759ebd04958");
+          "7ef3c6f261dcc3e1cf4473513f532db06a523a7664c4e44d922c3fc3cd6e4592");
 }

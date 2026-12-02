@@ -63,6 +63,7 @@ void EndTriggers::reset()
 	this->programHash.clear();
 	this->links = etg::Links{};
 	this->process = etg::Process{};
+	this->started = false;
 	this->endTriggerFunctions.clear();
 	this->mapPath.clear();
 	this->reportedErrors.clear();
@@ -124,6 +125,7 @@ void EndTriggers::link()
 	this->links = etg::Linker().link(*this->program, this->endTriggerFunctions);
 	etg::StartResult startResult = this->virtualMachine.start(*this->program, this->links, this->endTriggerFunctions);
 	this->process = std::move(startResult.process);
+	this->started = true;
 	if (startResult.runtimeError)
 		reportStartError(*startResult.runtimeError);
 }
@@ -132,22 +134,25 @@ void EndTriggers::update()
 {
 	if (!isActive())
 		return;
-	const etg::PassResult passResult =
-		this->virtualMachine.runPass(*this->program, this->links, this->process, this->endTriggerFunctions, TheGameLogic->getFrame());
-	for (const etg::TriggerFailure &triggerFailure : passResult.triggerFailures)
-		report(triggerFailure);
+	report(this->virtualMachine.runPass(*this->program, this->links, this->process, this->endTriggerFunctions, TheGameLogic->getFrame()));
 }
 
-void EndTriggers::queueUnitDies(const Object &object, ObjectID killerID)
+void EndTriggers::raiseUnitDies(const Object &object, ObjectID killerID)
 {
-	if (!isActive())
+	if (!isActive() || !this->started)
 		return;
 	static const std::optional<etg::FunctionId> unitDies = etg::builtInFunctionTable().findFunction("unit.dies");
-	etg::QueuedEvent queuedEvent;
-	queuedEvent.functionId = unitDies.value();
-	queuedEvent.eventResponses.unit = static_cast<std::int32_t>(object.getID());
-	queuedEvent.eventResponses.killer = static_cast<std::int32_t>(killerID);
-	this->process.queuedEvents.push_back(queuedEvent);
+	etg::EventResponses eventResponses;
+	eventResponses.unit = static_cast<std::int32_t>(object.getID());
+	eventResponses.killer = static_cast<std::int32_t>(killerID);
+	report(this->virtualMachine.raiseEvent(*this->program, this->links, this->process, this->endTriggerFunctions, unitDies.value(),
+		eventResponses, TheGameLogic->getFrame()));
+}
+
+void EndTriggers::report(const etg::PassResult &passResult)
+{
+	for (const etg::TriggerFailure &triggerFailure : passResult.triggerFailures)
+		report(triggerFailure);
 }
 
 void EndTriggers::report(const etg::TriggerFailure &triggerFailure)
@@ -185,24 +190,25 @@ void EndTriggers::printTestLines() const
 			this->endTriggerFunctions.missingImplementations().empty() ? "-" : this->endTriggerFunctions.missingImplementations().c_str());
 		return;
 	}
-	const etg::Program &compiled = *this->program;
-	fprintf(stderr, "TEST_MAP end_triggers active=yes triggers=%d variables=%d instructions=%d links=%d queued=%d program=%s missing_functions=%s\n",
-		int(compiled.programTriggers.size()), int(compiled.programVariables.size()), int(compiled.instructions.size()),
-		int(compiled.linkRequests.size()), int(this->process.queuedEvents.size()), this->programHash.c_str(),
+	// GeneralsX @refactor fnc12 02/12/2026 The program is named after its type.
+	const etg::Program &program = *this->program;
+	fprintf(stderr, "TEST_MAP end_triggers active=yes triggers=%d variables=%d instructions=%d links=%d program=%s missing_functions=%s\n",
+		int(program.programTriggers.size()), int(program.programVariables.size()), int(program.instructions.size()),
+		int(program.linkRequests.size()), this->programHash.c_str(),
 		this->endTriggerFunctions.missingImplementations().empty() ? "-" : this->endTriggerFunctions.missingImplementations().c_str());
-	for (std::size_t index = 0; index < compiled.programVariables.size(); ++index)
+	for (std::size_t index = 0; index < program.programVariables.size(); ++index)
 	{
-		fprintf(stderr, "TEST_MAP trigger_variable name=%s value=%d\n", compiled.programVariables.at(index).name.c_str(),
+		fprintf(stderr, "TEST_MAP trigger_variable name=%s value=%d\n", program.programVariables.at(index).name.c_str(),
 			int(this->process.variableValues.at(index)));
 	}
-	for (std::size_t index = 0; index < compiled.programTriggers.size(); ++index)
+	for (std::size_t index = 0; index < program.programTriggers.size(); ++index)
 	{
 		const etg::TriggerState &triggerState = this->process.triggerStates.at(index);
 		std::string failure = "-";
 		if (triggerState.failure)
-			failure = this->runtimeErrorPrinter.describe(compiled, *triggerState.failure);
+			failure = this->runtimeErrorPrinter.describe(program, *triggerState.failure);
 		fprintf(stderr, "TEST_MAP trigger name=\"%s\" on=%d failed=%d failed_frame=%u failure=%s\n",
-			compiled.programTriggers.at(index).name.c_str(), triggerState.on ? 1 : 0, triggerState.failure ? 1 : 0,
+			program.programTriggers.at(index).name.c_str(), triggerState.on ? 1 : 0, triggerState.failure ? 1 : 0,
 			triggerState.failure ? triggerState.failure->frame : 0u, failure.c_str());
 	}
 }
@@ -247,26 +253,9 @@ void EndTriggers::xferProcess(Xfer &xfer)
 		xfer.xferUnsignedInt(&instructionIndex);
 		xfer.xferInt(&firstOperand);
 		xfer.xferInt(&secondOperand);
-		if (kind > static_cast<UnsignedByte>(etg::RuntimeErrorKind::instructionBudget) || instructionIndex >= this->program->instructions.size())
+		if (kind > static_cast<UnsignedByte>(etg::RuntimeErrorKind::eventDepth) || instructionIndex >= this->program->instructions.size())
 			throw XFER_INVALID_PARAMETERS;
 		triggerState.failure = etg::RuntimeError{static_cast<etg::RuntimeErrorKind>(kind), frame, instructionIndex, firstOperand, secondOperand};
-	}
-
-	UnsignedInt queuedCount = static_cast<UnsignedInt>(this->process.queuedEvents.size());
-	xfer.xferUnsignedInt(&queuedCount);
-	if (xfer.getXferMode() == XFER_LOAD)
-		this->process.queuedEvents.assign(queuedCount, etg::QueuedEvent{});
-	for (etg::QueuedEvent &queuedEvent : this->process.queuedEvents)
-	{
-		UnsignedShort functionId = queuedEvent.functionId;
-		Int unit = queuedEvent.eventResponses.unit;
-		Int killer = queuedEvent.eventResponses.killer;
-		xfer.xferUnsignedShort(&functionId);
-		xfer.xferInt(&unit);
-		xfer.xferInt(&killer);
-		queuedEvent.functionId = functionId;
-		queuedEvent.eventResponses.unit = unit;
-		queuedEvent.eventResponses.killer = killer;
 	}
 
 	Bool mapInitialized = this->process.mapInitialized;
@@ -286,13 +275,24 @@ void EndTriggers::crc(Xfer *xfer)
 /** Xfer method
 	* Version Info:
 	* 1: Initial version: whether the map has END triggers; then the program's hash (a guard: the
-	*    process belongs to that program) and the process */
+	*    process belongs to that program) and the process
+	* 2: The process has no queued engine events (they run when raised, END-TRIGGERS-DESIGN.md 9.1).
+	*    A version 1 save is refused: its program was compiled by virtual machine version 1 */
 // ------------------------------------------------------------------------------------------------
 void EndTriggers::xfer(Xfer *xfer)
 {
-	XferVersion currentVersion = 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
+	if (version < currentVersion)
+	{
+		// Only dev builds wrote version 1: such a save is refused, not converted (its queued events would
+		// have to run in a pass that no longer exists).
+		fprintf(stderr, "[EndTriggers] ERROR the save game is from a build that queued engine events (END triggers save "
+			"version %d, this build reads %d); it cannot be loaded\n", int(version), int(currentVersion));
+		fflush(stderr);
+		throw XFER_INVALID_PARAMETERS;
+	}
 
 	Bool active = isActive();
 	xfer->xferBool(&active);

@@ -1,18 +1,21 @@
 #include "execution_run.h"
 
+#include "end_triggers/virtual_machine_version.h"
+
 #include <stdexcept>
 
 namespace etg {
 
     ExecutionRun::ExecutionRun(const FunctionTable& functionTable,
                                std::uint32_t instructionBudget,
+                               RunNesting& runNesting,
                                const Program& program,
                                const Links& links,
                                Process& process,
                                EngineFunctions& engineFunctions,
                                std::uint32_t frame) :
-        functionTable(functionTable), instructionBudget(instructionBudget), program(program), links(links),
-        process(process), engineFunctions(engineFunctions), frame(frame) {}
+        functionTable(functionTable), instructionBudget(instructionBudget), runNesting(runNesting), program(program),
+        links(links), process(process), engineFunctions(engineFunctions), frame(frame) {}
 
     std::optional<RuntimeError> ExecutionRun::run(std::uint32_t entryInstruction,
                                                   const EventResponses& eventResponses) {
@@ -215,6 +218,13 @@ namespace etg {
         std::int32_t result = 0;
         if (functionEntry.builtin == Builtin::none) {
             result = this->engineFunctions.call(this->program, callFunction.functionId, arguments);
+            // An event this call raised was refused (too deep): this run is the innermost one.
+            if (const std::optional<FunctionId> refusedEvent = this->runNesting.refusedEvent) {
+                this->runNesting.refusedEvent.reset();
+                return this->runtimeError(RuntimeErrorKind::eventDepth,
+                                          static_cast<std::int32_t>(maximumNestedRuns),
+                                          static_cast<std::int32_t>(*refusedEvent));
+            }
         } else {
             result = this->callBuiltin(functionEntry.builtin, arguments);
         }

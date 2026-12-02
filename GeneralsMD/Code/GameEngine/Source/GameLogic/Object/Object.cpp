@@ -4728,6 +4728,11 @@ void Object::onCapture( Player *oldOwner, Player *newOwner )
 /// Object level events that need to happen upon game death
 void Object::onDie( DamageInfo *damageInfo )
 {
+	// GeneralsX @feature fnc12 02/12/2026 unit.dies for the END triggers, first: their conditions and actions
+	// run now, while this object is whole (its position, owner, team, container and modules as they were
+	// when it died; the die modules below may destroy it). onDie runs in game logic only (ActiveBody and
+	// InactiveBody damage), in the same order on every client (END-TRIGGERS-DESIGN.md 9.1).
+	TheEndTriggers->raiseUnitDies(*this, damageInfo->in.m_sourceID);
 
 	checkAndDetonateBoobyTrap(nullptr);// Already dying, so no need to handle death case of explosion
 
@@ -4739,15 +4744,13 @@ void Object::onDie( DamageInfo *damageInfo )
 	Bool selfInflicted = (damageInfo->in.m_sourceID == getID());
 
 	// FIRST, call our die modules.
-	for (BehaviorModule** d = m_behaviors; *d; ++d)
+	// GeneralsX @refactor fnc12 02/12/2026 The loop variable without an abbreviation.
+	for (BehaviorModule** behaviorModule = m_behaviors; *behaviorModule; ++behaviorModule)
 	{
-		DieModuleInterface* die = (*d)->getDie();
+		DieModuleInterface* die = (*behaviorModule)->getDie();
 		if (die)
 			die->onDie(damageInfo);
 	}
-
-	// GeneralsX @feature fnc12 02/12/2026 unit.dies for the END triggers: queued, handled in the next pass.
-	TheEndTriggers->queueUnitDies(*this, damageInfo->in.m_sourceID);
 
 	// When objects die we remove from the radar as they're really not interesting anymore
 	if( m_radarData )

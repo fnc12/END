@@ -1,7 +1,7 @@
 [
   {
     "name": "Setup",
-    "comment": "Test data: player0 gets an oil derrick and a black market, and a ranger that is killed at 20 s.",
+    "comment": "Test data: player0 gets an oil derrick, a black market, a ranger that is killed at 20 s and a barracks that is killed at 35 s (after the save of the save test).",
     "oneShot": true,
     "conditions": [[{"type": "CONDITION_TRUE"}]],
     "actions": [
@@ -11,7 +11,10 @@
        "params": [["OBJECT_TYPE", "GLABlackMarket"], ["TEAM", "teamplayer0"], ["WAYPOINT", "Player_1_Start"]]},
       {"type": "CREATE_NAMED_ON_TEAM_AT_WAYPOINT",
        "params": [["UNIT", "TestVictim"], ["OBJECT_TYPE", "AmericaInfantryRanger"], ["TEAM", "teamplayer0"], ["WAYPOINT", "Player_1_Start"]]},
-      {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "KillVictim"], ["REAL", 20.0]]}
+      {"type": "CREATE_NAMED_ON_TEAM_AT_WAYPOINT",
+       "params": [["UNIT", "TestStructure"], ["OBJECT_TYPE", "AmericaBarracks"], ["TEAM", "teamplayer0"], ["WAYPOINT", "Player_1_Start"]]},
+      {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "KillVictim"], ["REAL", 20.0]]},
+      {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "KillStructure"], ["REAL", 35.0]]}
     ]
   },
   {
@@ -21,6 +24,15 @@
     "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "KillVictim"]]}]],
     "actions": [
       {"type": "NAMED_KILL", "params": [["UNIT", "TestVictim"]]}
+    ]
+  },
+  {
+    "name": "KillStructure",
+    "comment": "At 35 s the barracks dies: a unit.dies event of a structure.",
+    "oneShot": true,
+    "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "KillStructure"]]}]],
+    "actions": [
+      {"type": "NAMED_KILL", "params": [["UNIT", "TestStructure"]]}
     ]
   }
 ]

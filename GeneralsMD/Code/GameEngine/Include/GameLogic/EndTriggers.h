@@ -24,6 +24,7 @@
 
 #include "end_map/map_content.h"
 #include "end_triggers/links.h"
+#include "end_triggers/pass_result.h"
 #include "end_triggers/process.h"
 #include "end_triggers/program.h"
 #include "end_triggers/runtime_error_kind.h"
@@ -44,15 +45,17 @@ class Object;
 // (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 4, 9, 10). The map load compiles the trigger rows of
 // TheEndMap after the INI layer and the terrain (object types and areas exist then), links them after
 // TheScriptEngine->newMap() (the players exist) and starts the process; ScriptEngine::update runs one
-// pass per logic frame right after the EA scripts; Object::onDie queues unit.dies. A map without
-// trigger rows (every EA map) has no END triggers: nothing runs, nothing is added to the logic CRC.
+// pass per logic frame right after the EA scripts (map.init, time.every); Object::onDie raises
+// unit.dies, whose triggers run at once, while the dying object is still whole. A map without trigger
+// rows (every EA map) has no END triggers: nothing runs, nothing is added to the logic CRC.
 //
-// Determinism: the program is the same on every client, the pass has a fixed place in the frame, the
-// virtual machine computes in integers only and the engine functions read logic state only. The
-// process (variables, on/off, failed marks, queued events) and the live deposit table are in the
-// logic CRC under their own marker, and the process is saved (CHUNK_EndTriggers) with the program's
-// hash as a guard. Runtime errors are reported as client output only (stderr once per trigger and
-// kind, a red line on screen in a test play); the failed mark is logic state.
+// Determinism: the program is the same on every client, the pass has a fixed place in the frame,
+// Object::onDie runs in game logic only, in the same order on every client, the virtual machine
+// computes in integers only and the engine functions read logic state only. The process (variables,
+// on/off, failed marks) and the live deposit table are in the logic CRC under their own marker, and
+// the process is saved (CHUNK_EndTriggers) with the program's hash as a guard. Runtime errors are
+// reported as client output only (stderr once per trigger and kind, a red line on screen in a test
+// play); the failed mark is logic state.
 class EndTriggers : public Snapshot
 {
 public:
@@ -67,8 +70,9 @@ public:
 	// The pass of the current logic frame.
 	void update();
 
-	// An object died (Object::onDie): queued for the next pass with the killer.
-	void queueUnitDies(const Object &object, ObjectID killerID);
+	// An object dies (Object::onDie, before its die modules): the unit.dies triggers run now, with the
+	// object as event.unit() and the killer as event.killer() (END-TRIGGERS-DESIGN.md 9.1).
+	void raiseUnitDies(const Object &object, ObjectID killerID);
 
 	void reset();
 
@@ -92,6 +96,9 @@ private:
 
 	void report(const etg::TriggerFailure &triggerFailure);
 
+	// Every failure of a pass or of a raised event.
+	void report(const etg::PassResult &passResult);
+
 	void reportStartError(const etg::RuntimeError &runtimeError);
 
 	// The INIException of a refused trigger set, after the [EndTriggers] ERROR line on stderr.
@@ -104,6 +111,9 @@ private:
 	etg::Links links;
 
 	etg::Process process;
+
+	// Whether the process is started (link()): an event raised before has no process to run on.
+	bool started = false;
 
 	EndTriggerFunctions endTriggerFunctions;
 

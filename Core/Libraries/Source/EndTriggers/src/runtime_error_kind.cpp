@@ -14,6 +14,8 @@ namespace etg {
                 return "no_such_entry";
             case RuntimeErrorKind::instructionBudget:
                 return "instruction_budget";
+            case RuntimeErrorKind::eventDepth:
+                return "event_depth";
         }
         return "unknown";
     }
