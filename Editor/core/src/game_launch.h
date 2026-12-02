@@ -37,7 +37,8 @@ namespace end_editor {
     // (macOS, Linux) or the original game's "Command and Conquer Generals Data" (Windows).
     bool isBaseGameUserMaps(const std::filesystem::path& userMaps);
 
-    // The game app Play starts when none is chosen, in the user's GeneralsX folder:
+    // The game app Play starts when none is chosen: on macOS /Applications/END.app (the game from
+    // master, scripts/tooling/update-end-apps-macos.sh), elsewhere in the user's GeneralsX folder:
     // GeneralsX/Apps/GeneralsXZH.app (GeneralsX.app for the base game), on Windows
     // GeneralsX\Apps\GeneralsXZH\GeneralsXZH.exe (GeneralsX\GeneralsX.exe), the layout of
     // scripts/mods/install-windows-launchers.ps1. "" without a home folder.

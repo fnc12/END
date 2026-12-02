@@ -154,7 +154,7 @@ struct PlaySettingsView: View {
 
     private func chooseApp() {
         let panel = NSOpenPanel()
-        panel.message = "Choose the game app (GeneralsXZH.app)"
+        panel.message = "Choose the game app (END.app)"
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.treatsFilePackagesAsDirectories = false

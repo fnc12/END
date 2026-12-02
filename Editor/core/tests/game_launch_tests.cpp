@@ -156,7 +156,11 @@ TEST_CASE("Launch: what starts a game app, the default app and the base game's u
     std::filesystem::permissions(executable, std::filesystem::perms::owner_all);
     CHECK(programForApp((folder / "Plain.app").string()) == executable.string());
     CHECK(programForApp(executable.string()) == executable.string());
+#ifdef __APPLE__
+    CHECK(defaultGameApp("/Users/me", false) == "/Applications/END.app");
+#else
     CHECK(defaultGameApp("/Users/me", false) == "/Users/me/GeneralsX/Apps/GeneralsXZH.app");
+#endif
     CHECK(defaultGameApp("/Users/me", true) == "/Users/me/GeneralsX/Apps/GeneralsX.app");
 #endif
     CHECK(defaultGameApp("", false).empty());

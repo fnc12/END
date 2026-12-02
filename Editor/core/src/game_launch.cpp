@@ -115,6 +115,12 @@ namespace end_editor {
 #ifdef _WIN32
         const char* name = baseGame ? "GeneralsX" : "GeneralsXZH";
         return (apps / name / (std::string(name) + ".exe")).string();
+#elif defined(__APPLE__)
+        if (!baseGame) {
+            // END.app from master, installed and kept up to date by scripts/tooling/update-end-apps-macos.sh.
+            return "/Applications/END.app";
+        }
+        return (apps / "GeneralsX.app").string();
 #else
         return (apps / (baseGame ? "GeneralsX.app" : "GeneralsXZH.app")).string();
 #endif

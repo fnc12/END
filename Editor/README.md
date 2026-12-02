@@ -471,7 +471,9 @@ game here.
   color (`Multiplayer.ini`'s `MultiplayerColor` entries, or Random; `-testMapColor` gets the
   game's index, their order in the file: Zero Hour has Gold, Red, Blue, Green, Orange, SkyBlue,
   Purple, Pink = 0..7), start position (1–8 or random), AI opponents (0–7) and difficulty, the game app (Choose…,
-  Default = `~/GeneralsX/Apps/GeneralsXZH.app`, `GeneralsX.app` for the base game). The defaults
+  Default = `/Applications/END.app` on macOS, the game from master that
+  `scripts/tooling/update-end-apps-macos.sh` keeps current; `~/GeneralsX/Apps/GeneralsX.app` for the
+  base game; on Windows `~\GeneralsX\Apps\GeneralsXZH\GeneralsXZH.exe`). The defaults
   (FactionAmerica at position 1 against one medium AI) need no setup; the settings are stored by the
   core and kept across sessions.
 - **The game** (`Core/GameEngine/Source/Common/TestMap.cpp`, release builds, Zero Hour and the base

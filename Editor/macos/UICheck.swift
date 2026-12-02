@@ -1414,8 +1414,8 @@ enum UICheck {
             _ = await settingsShown()
             check("Default is clicked", press("play.default"))
             await settle()
-            check("Default: the app is ~/GeneralsX/Apps/GeneralsXZH.app", editor.play.app.isEmpty
-                  && editor.play.appResolved.hasSuffix("/GeneralsX/Apps/GeneralsXZH.app"))
+            check("Default: the app is /Applications/END.app", editor.play.app.isEmpty
+                  && editor.play.appResolved == "/Applications/END.app")
             _ = await settingsShown()
             check("the game app typed again", await fill("Game app", id: "play.app", with: request.app))
             await settle()
