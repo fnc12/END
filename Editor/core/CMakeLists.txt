@@ -17,6 +17,9 @@ include(FetchContent)
 # sqlite_orm: header only, pinned once for the editor and the EndMap library (cmake/sqlite_orm.cmake).
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/sqlite_orm.cmake)
 
+# nlohmann/json: header only, pinned once (cmake/nlohmann_json.cmake); the agent server's JSON.
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/nlohmann_json.cmake)
+
 # SQLite: the project's one pinned amalgamation (cmake/sqlite.cmake), on every platform; never the
 # system library. The macOS client links the same static library and includes its sqlite3.h (both
 # copied below to a known path); on Windows the same build is also a DLL (end_sqlite3.dll) that the
@@ -125,7 +128,7 @@ target_include_directories(end_editor_core
     PRIVATE src)
 # Plain -I, not SYSTEM: Apple clang searches /usr/local/include before -isystem paths, so a
 # sqlite_orm installed there would silently replace the pinned one.
-target_include_directories(end_editor_core BEFORE PRIVATE ${END_SQLITE_ORM_INCLUDE_DIR})
+target_include_directories(end_editor_core BEFORE PRIVATE ${END_SQLITE_ORM_INCLUDE_DIR} ${END_NLOHMANN_JSON_INCLUDE_DIR})
 target_link_libraries(end_editor_core PUBLIC end_sqlite3 hv_static)
 # zlib unpacks the rare "ZL" compressed maps (one of the 150 maps of the archives). The system's
 # (always on macOS and Linux); where there is none (Windows) its sources are built.
@@ -208,7 +211,7 @@ if(END_EDITOR_BUILD_TESTS)
     target_compile_definitions(end_editor_tests PRIVATE
         END_EDITOR_CORE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/src"
         END_EDITOR_REPOSITORY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../..")
-    target_include_directories(end_editor_tests BEFORE PRIVATE ${END_SQLITE_ORM_INCLUDE_DIR})
+    target_include_directories(end_editor_tests BEFORE PRIVATE ${END_SQLITE_ORM_INCLUDE_DIR} ${END_NLOHMANN_JSON_INCLUDE_DIR})
     target_link_libraries(end_editor_tests PRIVATE end_editor_core Catch2::Catch2WithMain)
     if(MSVC)
         # The tests' text (map and folder names) is UTF-8 like the core's.
