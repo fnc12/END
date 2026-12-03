@@ -992,10 +992,9 @@ void Object::setOrRestoreTeam( Team* team, Bool restoring )
 }
 
 //=============================================================================
-enum
-{
-	BOOBY_TRAP_SCAN_RANGE = 25
-};
+// GeneralsX @refactor fnc12 03/12/2026 A constant instead of an unnamed enum.
+constexpr Int BOOBY_TRAP_SCAN_RANGE = 25;
+
 Bool Object::checkAndDetonateBoobyTrap(const Object *victim)
 {
 	if( !testStatus(OBJECT_STATUS_BOOBY_TRAPPED) )
@@ -4146,7 +4145,12 @@ void Object::xfer( Xfer *xfer )
 	{
 		Matrix3D mtx = *getTransformMatrix();
 		xfer->xferMatrix3D(&mtx);
-		setTransformMatrix(&mtx);
+		// GeneralsX @bugfix fnc12 03/12/2026 Apply the transform only when loading. Setting the object's own
+		// matrix again on a save is not a no-op: Thing::setTransformMatrix derives the cached angle from the
+		// matrix (it can differ in the last bits from the angle setOrientation stored) and drops the cached
+		// direction vector and altitudes, so saving a game changed the simulation and desynced its replay.
+		if( xfer->getXferMode() == XFER_LOAD )
+			setTransformMatrix(&mtx);
 	}
 	else
 	{
