@@ -91,6 +91,8 @@ build/editor-core/end-editor-cli ~/GeneralsX/GeneralsZH --base ~/GeneralsX/Gener
 # every map saved unchanged and compared with the original; every map edited, saved, read back
 build/editor-core/end-editor-cli ~/GeneralsX/GeneralsZH --base ~/GeneralsX/Generals --roundtrip-maps /tmp/rt
 build/editor-core/end-editor-cli ~/GeneralsX/GeneralsZH --base ~/GeneralsX/Generals --edit-maps /tmp/ed
+# every map's terrain (HeightMapData, BlendTileData) read into the core's model and encoded again
+build/editor-core/end-editor-cli ~/GeneralsX/GeneralsZH --base ~/GeneralsX/Generals --reencode-terrain
 # an END map file for the game's test maps (no game folder): an EA .map (and its map.ini) with a
 # trigger set in the text form, and optionally one more raw trigger row (scripts/qa/maps/run-end-trigger-tests-macos.sh)
 build/editor-core/end-editor-cli --end-map in.map triggers.etg out.endmap [raw-row.txt]
@@ -227,7 +229,7 @@ sees its edits on screen as they happen. It is off unless asked for.
   waits. The router answers a typed request with what to send (a status and JSON) or with what the
   answer waits for; it reaches the editor only through `agent::EditorControl` (run a command, is the
   work done, the pending jobs, the trigger text; `EditorCore` implements it) and the store only
-  through readers (`readers/`: state, map, catalog, scripts, triggers; `Store*Reader` read the store
+  through readers (`readers/`: state, map, catalog, scripts, triggers, terrain; `Store*Reader` read the store
   with sqlite_orm), each injected by reference, so its tests use fakes
   (`tests/agent_router_tests.cpp`). The readers return models (`model/`, one type per header), and
   the JSON is nlohmann/json (`cmake/nlohmann_json.cmake`, v3.12.0, pinned): `to_json`/`from_json`
@@ -257,6 +259,8 @@ Endpoints (JSON answers; `ok` false with an `error` when refused):
 | `GET /map/layer` | the open map's own objects (layer, fields, weapons, command set buttons), its map.ini and map.str text, the notes. |
 | `GET /map/properties` | the open map's name in the game's map list: `map_name` (WorldInfo's mapName, a string label), `list_name` (what the list shows), `list_name_source` (`map.str`, `game`, `missing`, `file`), `start_positions`, `purple`, and every `world_info` value (key, type, value). 404 without a map. |
 | `GET /map/strings` | the open map's map.str entries in file order: label, text, `game_label` (the game's string table has it too, and wins), `used_by`. |
+| `GET /map/terrain` | the open map's terrain model (step 14): `height_map_version`, `blend_tile_version` (as read), `width`, `height` (samples, the border included), `border`, `boundaries` (playable areas in cells, the game uses the first), `lowest_height` / `highest_height` (world units), the table counts (`bitmap_tile_count`, `blend_tile_count`, `cliff_info_count`, `edge_tile_count`), `repaired_indices` (per-cell indices out of range, read as 0 like the engine), `texture_classes` / `edge_texture_classes` (Terrain.ini name, `first_tile`, `num_tiles`, `width`, `cells` whose base texture it is), `passability` (`stored_cliff_cells`: impassable bits, what the game uses; `rule_cliff_cells`: cliffs by the engine's rule from heights; `painted_cells`: where the two differ). 404 without a map. |
+| `GET /map/terrain/at?x=<x>&y=<y>` | one point (world units from the playable area's corner): `cell_x`, `cell_y` (border included), `ground_height`, `texture_class` of the cell's base tile, `tile_index`, `blend_tile_index`, `extra_blend_tile_index`, `cliff_info_index`, `cliff` (the stored bit), `cliff_from_heights` (the rule), `playable`. 404 `outside_map` outside the map, 400 without both numbers. |
 | `GET /map/selection`, `GET /map/players` | the selected ids; the map's players and their teams (what `map.place` takes as owner). |
 | `GET /map/scripts[?search=<text>]` | the open map's scripts (step 10): the map's hints, then each player (name, faction, role, hint, counts) with its groups and scripts (flags, counts; no lines). `search`: only the scripts whose name, comments or sentences have the text (no case), with their groups. |
 | `GET /map/scripts/<id>` | one script (or group, `map_scripts` id) with its hints and its lines: `if` (OR blocks, each an array of AND-ed conditions), `then`, `else`; each line its type, internal name, template name, status, note, sentence and parts (`value` true for a parameter, with its type and what it stores). 404 when there is none. |
@@ -1283,14 +1287,69 @@ Not yet: the game's strings in the strings list (search over generals.csf) and a
 trigger argument dialog (END-TRIGGERS-DESIGN.md 12.4); editing WorldInfo keys other than mapName in the UI (the
 command takes any); a whole-set text view in the clients (`triggers.set_all_text` is the agent's).
 
+## What works (step 14: the terrain model and its writer, terrain phase T0; 03/12/2026)
+
+Phase T0 of `docs/WORKDIR/planning/END-TERRAIN-EDITOR-DESIGN.md`: the terrain is data the core can change and
+write, the ground under every later terrain tool. No tools yet; nothing changes for the user's maps.
+
+- **The model** (`core/src/terrain/`, one type per header): `MapTerrain` is HeightMapData and BlendTileData as the
+  engine holds them after reading (`WorldHeightMap::ParseHeightMapData` / `ParseBlendTileData`; the comments name
+  the engine's members): width, height, border, boundaries, heights; the four per-cell arrays (`tileIndexes`,
+  `blendTileIndexes`, `extraBlendTileIndexes`, `cliffInfoIndexes`); `cellCliffState`, the passability bits in the
+  engine's rows of (width + 7) / 8 bytes (until now read and thrown away); the texture and edge texture classes,
+  blend tiles, cliff infos and their counts. What the engine reads but does not model is kept so an unchanged
+  terrain is written back byte for byte: the "legacy" int of a texture class, out-of-range per-cell indices
+  (`TerrainIndexRepair`: read as 0 like the engine's "patch bad maps", the file's value kept for the writer), tables
+  of 0 records (some shipped maps say `numCliffInfo` 0, Tournament Desert among them), bits past the last cell.
+  `MapFile::terrain` replaces the loose fields the reader had.
+- **Reading** (`TerrainDecoder`): every version, like the engine: HeightMapData 1 halved, BlendTileData before 7
+  gets its bits from the heights (`initCliffFlagsFromHeights`), version 7's short rows ((width + 1) / 8 bytes) are
+  copied into the long ones and the last cells of each row, which version 7 has no bits for, come from the heights
+  (the engine without `RETAIL_COMPATIBLE_CRC`, which this game is).
+- **The rule** (`CliffRule`): `getCliffState` / `setCliffState`, and `setCellCliffFlagFromHeights`: a cell is a
+  cliff (impassable) when its corners differ by more than `PATHFIND_CLIFF_SLOPE_LIMIT_F` (9.8 world units: 16
+  height steps or more). The game tests the stored bit, not the rule.
+- **Writing** (`TerrainEncoder`): HeightMapData version 4 and BlendTileData version 8, field by field as
+  WorldBuilder's `WorldHeightMapEdit::saveToFile` writes them.
+- **Undo** (`MapDocument::changeTerrain` / `changeTerrainTables`): a terrain change names the rectangle it changes;
+  the 32 x 32 blocks it covers are copied into the open step on first touch (`TerrainBlockCopier`), the commit keeps
+  those that changed, the tables are copied whole. One undo goes back through object, layer, polygon, WorldInfo and
+  terrain edits in order. `save()` writes the terrain chunks again (in versions 4 and 8) only while a step that
+  changed the terrain is done; otherwise their bytes as read, as before.
+- **Store and agent server**: `map_terrain_data` (the per-cell arrays and the bits as blobs, the versions and
+  counts, stored / rule / painted cliff cells), `map_terrain_classes`, `map_terrain_boundaries`, written when a map
+  opens (and after an undo or redo of a terrain step); `GET /map/terrain` and `GET /map/terrain/at` (above,
+  "Agent server"; `TerrainReader`, `StoreTerrainReader`). There are no terrain commands yet: T0 has no tool, the
+  commands come with the tools (T1 `map.new`, T2 the height commands...).
+
+Checked (03/12/2026, this Mac):
+- Core: `ctest` 187 test cases, 17105 assertions (new `terrain_tests.cpp`: the test map's chunks encoded to their
+  bytes, out-of-range indices and empty tables written back as read, the rule's 15 / 16 step edge, versions 6 and
+  7 read like the engine and read back the same when written as 8, terrain undo and redo with save, blocks across
+  block edges, the store rows and both reads; the requests, the router against a fake reader).
+- Real game data, `--reencode-terrain` over the 150 maps of the archives: every map's HeightMapData is version 4;
+  BlendTileData is version 8 in 116 maps, 7 in 31 and 6 in 3 (base game maps and Zero Hour's older ones). The 116
+  encode byte for byte; the 34 older ones, written as version 8 and read again, give the same terrain.
+  `--roundtrip-maps` 150 of 150 byte for byte, `--edit-maps` 150 of 150.
+- The agent server (`end-editor-cli --serve`) on Tournament Desert: `/map/terrain` (270 x 340, border 35, 19 classes,
+  45934 impassable cells stored, 2603 by the rule, 43331 painted), `/map/terrain/at` inside, outside (404) and
+  with one number (400).
+- macOS client build (`Editor/macos/build.sh`). The clients do not read the new tables yet; the WPF client is
+  unchanged.
+
+Seams left for the next phases (not decided, not done): the view's terrain chunks are not rebuilt after a terrain
+undo (no command can make one yet; T2's dirty chunks); a tool that writes a cell's index must drop its
+`TerrainIndexRepair`; whether a height edit recomputes painted bits is the owner's open item 4; a new map's
+lighting, water and sides (T1) are open proposals.
+
 ## Test coverage
 
 Every user-facing feature and what checks it. Keep this table when adding a feature.
 
 - **core**: `ctest --test-dir build/editor-core` (`core/tests/*.cpp`; `map_flow_tests.cpp` drives user
   flows through the same commands the client sends and reads the store like the client).
-- **maps**: `end-editor-cli <zh> --base <base> --roundtrip-maps <dir>` / `--edit-maps <dir>` over all 150
-  maps of the game's archives (real game data).
+- **maps**: `end-editor-cli <zh> --base <base> --roundtrip-maps <dir>` / `--edit-maps <dir>` /
+  `--reencode-terrain` over all 150 maps of the game's archives (real game data).
 - **game**: `scripts/qa/editor/run-play-smoke-macos.sh`: the game (headless, `-testMap`) starts every map
   saved by the editor, untouched and edited.
 - **ui-scripts**: `END Editor --ui-check-scripts <zh> <base> <campaign map> <search text> <multiplayer map> <map without scripts> <out.txt>`
@@ -1367,6 +1426,11 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Saved in the `.endmap` (its chunks), opened again; an untouched map byte for byte | Save, Save Map As | core (saved into the END map's chunks, opened again the same; every edit undone: the untouched bytes), maps (`--roundtrip-maps` 150 of 150; `--edit-maps` draws, moves a point of and renames one on every map: 150 of 150) |
 | Agent server: `GET /map/polygons`, `/map/polygons/<id>`, the `polygon.*` commands | curl | core (requests read, the router against fakes, the JSON shapes), game script (`run-editor-area-test-macos.sh`: Strait and Kharg from coordinates, a refused duplicate name) |
 | The game links an area made in the editor | Play / `-testMap` | game (`run-editor-area-test-macos.sh`: DeathsInStrait = 1, DeathsInKharg = 0; the checker's error for an unknown area) |
+| **Terrain model (T0)** | | |
+| The terrain read into the model and written back (HeightMapData 4, BlendTileData 8), every chunk field kept | open a map, save after a terrain change | core (Terrain: the test map's chunks…, out-of-range indices…, tables of no records…), maps (`--reencode-terrain`: 116 of 116 byte for byte, 34 older ones read back the same; `--roundtrip-maps`) |
+| Passability bits kept; the engine's rule from heights; older versions read like the engine | — | core (Terrain: the passability bits and the engine's rule…, older BlendTileData versions…) |
+| Terrain edits in the undo history; save writes the chunks only after one | no tool yet (core API) | core (Terrain edits are undo steps…, … the 32 x 32 blocks…) |
+| Agent server: `GET /map/terrain`, `GET /map/terrain/at` | curl | core (requests read, the router against a fake, the store reader), curl against `end-editor-cli --serve` |
 | **Agent server** | | |
 | Drive the running editor over HTTP: commands, answers when their work is done (a map opened over several updates), state and store reads, refusals, browsers refused | `END_EDITOR_AGENT=1`, `curl` (see "Agent server") | core ("Agent requests are read once into typed values", "Agent JSON: ..." (each answer model's exact shape and its round trip), "Agent router: ..." (every request against fakes of the editor and the readers: statuses, a command's answer once its work is done, 409, 202, an exception is a 500), "Agent server: real requests over loopback, answered by updates only, async across them", "Agent server: END_EDITOR_AGENT starts it through the C ABI"); the macOS app in the gui-sandbox VM driven with curl (game.open, map.open, map.place, selection.set; the map shown with the selected objects): by hand, not automated |
 | **Map objects (map.ini, map.str)** | | |

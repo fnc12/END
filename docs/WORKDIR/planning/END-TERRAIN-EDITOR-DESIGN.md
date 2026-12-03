@@ -1,7 +1,7 @@
 # END Editor: new maps and terrain editing (design)
 
-Status: design, 02/12/2026. Nothing here is implemented yet. `Editor/README.md` ends step 6 with
-"Next: terrain editing" (`Editor/README.md:522`).
+Status: design, 02/12/2026. **T0 done (03/12/2026)**: the terrain model and its writer, `Editor/README.md`
+"What works (step 14)"; see "T0 as built" at the end of 3.2. T1 and later are not started.
 
 **Goal (owner).** The END Editor creates a new map and edits its terrain, so the owner and the
 users can make the "Strait of Hormuz" map: a sea strait, coasts, islands (Kharg among them), oil
@@ -314,7 +314,7 @@ together; "a feature without its agent command is not done" (`AGENTS.md`).
 
 | Phase | Content | Verified by |
 |---|---|---|
-| **T0. Terrain model and writer** | `MapTerrain`, the encoder, the passability bits kept instead of dropped, terrain in the undo history; no tools yet | core tests: encode(parse(chunk)) == chunk for fixtures (`test_map_writer.h`); a new `end-editor-cli --reencode-terrain` over every map of the archives: **all 150 re-encode byte for byte**; `--roundtrip-maps` 150/150 unchanged |
+| **T0. Terrain model and writer** (done 03/12/2026) | `MapTerrain`, the encoder, the passability bits kept instead of dropped, terrain in the undo history; no tools yet | core tests: encode(parse(chunk)) == chunk for fixtures (`test_map_writer.h`); a new `end-editor-cli --reencode-terrain` over every map of the archives: **the 116 version 8 maps re-encode byte for byte, the 34 older ones read back the same** (see "T0 as built"); `--roundtrip-maps` 150/150 unchanged |
 | **T1. New map** | `map.new` and the New Map sheet: name, playable width and height (cells), border, base height, texture class, number of start positions (2..8; placed on a ring, movable afterwards), saved as `.endmap` (1.9); start positions movable and countable (`map.start`); the map-level check: fewer than two start positions → a warning on save and Play ("not in the multiplayer list") | core tests: the new map parses with no warnings, has every chunk of 1.9, start waypoints 1..N; **the game**: `-testMap <new>.endmap -headless` prints `TEST_MAP ok mode=skirmish positions=N` with AI opponents that own objects; the same run on macOS, Linux and Windows prints **the same `TEST_MAP logic_crc` lines**; the map list shows it with " (N)"; `--ui-check` on both clients: the sheet, the map shown, Play |
 | **T2. Heights** | Raise, Lower, Plateau, Smooth, Ramp; round/square brush, width, feather, strength; the cliff bits follow the engine rule on every changed cell; objects keep their height above the ground (they follow); the shape commands for the AI (4.2) | core tests per tool (exact bytes for a fixture stroke, clamping at 0 and 255, cliff bits by the rule, one undo step per stroke, undo back to identical bytes); `--ui-check` on both clients: a stroke with real mouse events raises the ground under the cursor, undo; `--perf` with a brush drag (5); the T1 game check on a map with hills and a cliff wall: `TEST_MAP ok` and equal logic CRCs on the three platforms |
 | **T3. Textures** | the texture palette (Terrain.ini classes with their `Class`, `BlendEdges`, `RestrictConstruction` and "?" help), Paint, Fill, Eyedropper, automatic edge blending (autoBlendOut rules), 3-way blends, optimize on save; refusal with a note when the map would pass a limit (1.4) | core tests: WorldBuilder's blend rules on fixtures (each blend shape, long diagonal, 3-way, reuse of identical records), limits refused, optimize; the editor's own render compared with the engine's look by `--map-snapshot`; `--ui-check` both clients; a painted map started headless (the engine reads the tables: `TEST_MAP ok`) |
@@ -323,6 +323,25 @@ together; "a feature without its agent command is not done" (`AGENTS.md`).
 | **T6. Resize and boundaries** | Resize with anchor, border change, playable boundaries (BorderTool) | core tests: objects, polygons and waypoints shifted with the anchor; the game check |
 | **T7. Showing AI edits** (section 6, later) | the edit stream, agent session state, client animations | section 6 |
 | **Hormuz** (acceptance) | the owner's map, built once with the mouse and once by an AI through the agent server only | the map in the skirmish list, Play, the trigger set of `END-TRIGGERS-DESIGN.md` 13 running on its areas |
+
+**T0 as built (03/12/2026).** `Editor/core/src/terrain/`: `MapTerrain` (`MapFile::terrain`), `TerrainDecoder`,
+`TerrainEncoder`, `CliffRule`, `TerrainBlockCopier` and the undo step `TerrainChange` in `MapDocument`
+(`changeTerrain`, `changeTerrainTables`; one history with the other edits), the store tables
+`map_terrain_data`, `map_terrain_classes`, `map_terrain_boundaries`, and the read side `GET /map/terrain` and
+`GET /map/terrain/at` (the terrain fields of 4.4's row; the water area, areas and nearest objects of that row come
+with T4 and the areas work). Differences from the plan above, found on the data:
+- "All 150 re-encode byte for byte" cannot hold for an encoder of version 8 only: 34 of the 150 maps have an older
+  BlendTileData (31 version 7, 3 version 6; every HeightMapData is version 4). `--reencode-terrain` checks the
+  116 version 8 maps byte for byte (all pass) and that the 34 older ones, written as version 8 and read again, give
+  the same terrain (all pass). An edited older map is saved as version 8, as WorldBuilder would.
+- Version 7's missing bits (the last cells of each row) come from the heights when read, like the engine built
+  without `RETAIL_COMPATIBLE_CRC`; written as version 8 they are stored.
+- Some shipped maps say 0 cliff infos (or 0 blend tiles); the model keeps an empty table so the count is written
+  back as 0, and every per-cell index then reads as 0, as in the engine.
+- The decoder's out-of-range indices are kept as `TerrainIndexRepair` records (none in the 150 maps besides the
+  zero-record tables); a T3 tool that writes such a cell must drop its record.
+- Not in T0: `--edit-maps` gains its terrain stroke with T2 (no terrain command exists before); the view's terrain
+  chunks are not rebuilt after a terrain undo yet (T2, 5.1).
 
 Throughout: the **EA map round trip stays unchanged** (`--roundtrip-maps` 150/150 byte for byte;
 `--edit-maps` gains a terrain stroke and its undo, which must give back the original bytes), the

@@ -101,6 +101,7 @@ build/editor-core/end-editor-cli <zh> --base <generals>      # what the store ho
 build/editor-core/end-editor-cli <zh> --base <generals> --all-maps
 build/editor-core/end-editor-cli <zh> --base <generals> --roundtrip-maps <dir>   # byte for byte
 build/editor-core/end-editor-cli <zh> --base <generals> --edit-maps <dir>
+build/editor-core/end-editor-cli <zh> --base <generals> --reencode-terrain       # terrain model, byte for byte
 
 Editor/macos/build.sh                                        # build/editor-macos/END Editor.app
 ./scripts/qa/editor/run-play-smoke-macos.sh [GeneralsXZH.app]   # the game starts every saved map
