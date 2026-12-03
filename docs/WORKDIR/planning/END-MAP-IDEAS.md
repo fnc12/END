@@ -31,9 +31,6 @@ From the first Hormuz playtest on Tournament B (the price never moved: nobody fo
 
 Built for the second playtest (03/12/2026, END-TRIGGERS-DESIGN.md 13.2): the areas, the radar event
 (`radar.create_event`) and the flashing income line, on the map "Hormuz Playtest 2".
-- Owner, after playtest 2: AI replays only show the mechanic runs; people will play differently.
-  And any players may simply destroy the derricks, and then the mechanic degenerates into the
-  usual game. To keep in mind in the next playtests.
 
 Fixed after the second playtest (03/12/2026, END-TRIGGERS-DESIGN.md 13.3), on "Hormuz Playtest 3": the level no
 longer flickers at the cap (it falls only a whole level below its threshold), a ping only when the level really
