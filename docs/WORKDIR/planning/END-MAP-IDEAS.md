@@ -34,3 +34,8 @@ Built for the second playtest (03/12/2026, END-TRIGGERS-DESIGN.md 13.2): the are
 - Owner, after playtest 2: AI replays only show the mechanic runs; people will play differently.
   And any players may simply destroy the derricks, and then the mechanic degenerates into the
   usual game. To keep in mind in the next playtests.
+
+Fixed after the second playtest (03/12/2026, END-TRIGGERS-DESIGN.md 13.3), on "Hormuz Playtest 3": the level no
+longer flickers at the cap (it falls only a whole level below its threshold), a ping only when the level really
+rises, a smaller Center clear of the bases (1175..2325), no points for GLA holes, the bodies of poisoned or burnt
+soldiers and civilian buildings, the uncaptured derricks pay nobody (the neutral player), $100 from the start.

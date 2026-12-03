@@ -2067,6 +2067,89 @@ The test map `HormuzTest` checks it headless (`run-end-trigger-tests-macos.sh`):
 1050. The playtest map "Hormuz Playtest 2" is built through the agent server only
 (`scripts/qa/maps/hormuz/build_playtest_map.py`); its compiled program is the test map's, hash for hash.
 
+### 13.3 The third playtest: no flicker at the cap, a smaller middle, only real deaths (03/12/2026)
+
+**(owner, 03/12)** The owner's second playtest (a 30-minute game on "Hormuz Playtest 2" against three AIs; its
+replay re-run headless with a trace of every death, variable and radar event) showed five problems, and the owner
+approved fixing all five. The numbers stay (+10 unit, +50 structure, -5 per 10 s, `100 + 20 * TensionLevel`, the
+crisis at level 8).
+
+1. **Hysteresis.** The tension reached the 1000 cap at 9.6 min and stayed at 900–1000; every "Calm" took it to 995
+   (level 10 to 9, $300 to $280) and the next counted death back: 57 of the 81 radar events and about 100 of the
+   106 price changes were this flicker. Now the level rises as before, when the points reach the next level's
+   threshold, but falls only when the points are a whole level (100) below the current level's threshold
+   (level 10, reached at 1000, goes back to 9 below 900; 9 to 8 below 800 ...), and to 0 when the points reach 0
+   (the band of level 1 would otherwise never end: the points cannot go below 0). No new language feature: the
+   death triggers raise `TensionLevel` at once (`if TensionPoints / 100 > TensionLevel { ... set TensionLevel =
+   TensionPoints / 100 }`), "Calm" lowers it (`min(TensionLevel, TensionPoints / 100 + 1)`, 0 at 0 points), and
+   "Oil price" only reads it every 5 s.
+2. **The radar event only on a real rise**: it is made inside that `if`, so only when the level rises (with the
+   hysteresis a death that takes 895 back to 905 at level 10 makes none). The income line still flashes at every
+   price change (13.2).
+3. **A smaller Center**: 875..2625 covered the front of the four bases. Derived from Tournament B's own base areas:
+   the map's polygon triggers `InnerPerimeter1`..`4`, the base of each start position as the engine's skirmish AI
+   uses it (`[Skirmish]MyInnerPerimeter`, `Scripts.h`, `ScriptEngine.cpp`). Their edges nearest to the middle
+   (1750, 1750): `InnerPerimeter3` (west, start 3) reaches x 1148, `InnerPerimeter4` (south, start 4) y 1142,
+   `InnerPerimeter2` (east, start 2) x 2328, `InnerPerimeter1` (north, start 1) y 2395. The largest square around
+   the middle that touches none of them has the half side min(602, 608, 578, 645) = 578; rounded down to whole 25s:
+   **1175..2325** (the side 1150, about a third of the map's width; the four start positions are 922–975 from the
+   middle, the old edge was 875). Checked against the playtest: every base structure that died inside the old
+   Center (China's bunkers and gattling cannons at 668–872 from the middle in the larger axis, the USA airfield at
+   722, the Toxin GLA base at 685–870, the Demolition GLA tunnel at 825) is outside the new one; inside it stay only
+   the Toxin GLA's forward stinger site and tunnel at (1393, 1355) and (1491, 1338), built in the middle where the two
+   GLA armies fought.
+4. **Only real deaths count**, in the engine's terms (data from Zero Hour's INI, the trace of the playtest):
+   - a GLA building that dies leaves its hole (`RebuildHoleExposeDie`), a STRUCTURE of its own with KindOf
+     `REBUILD_HOLE` (and `SCORE_DESTROY`; the GLA buildings themselves have only `SCORE_CREATE`); when the hole is
+     killed it added +50 a second time. "Structures lost" now has `not object.is_kind_of(event.object(),
+     kind_of("REBUILD_HOLE"))`.
+   - infantry killed by poison or fire leaves a second object (`OCL_ToxicInfantry*`, `OCL_FlamingInfantry`:
+     `ToxicInfantry`, `ToxicInfantryBeta`, `ToxicInfantryGamma`, `FlamingInfantry`, ...) with KindOf `INFANTRY` and
+     no `SCORE`; it died again (its `LifetimeUpdate`) and added +10. A unit is now what the engine's score counts as
+     a unit destroyed (`ScoreKeeper::addObjectDestroyed`): `INFANTRY` or `VEHICLE` **with `SCORE` or
+     `SCORE_DESTROY`**. This completes the mapping of 13.1 (decision 18), which took INFANTRY / VEHICLE from the same
+     function. It also leaves out other objects the score does not count: civilians and civilian cars, the soldiers
+     a stinger site spawns (`SPAWNS_ARE_THE_WEAPONS`), drones (`DRONE`), the angry mob; in the playtest's areas 30 deaths
+     of the old rules, 22 of them stinger soldiers and drones.
+   - civilian buildings counted as structures. The engine's own line is the player: a civilian building belongs to
+     the map's civilian player (`PlyrCivilian`), which is no playable side, and `Object::scoreTheKill` counts no
+     kill of a player that is not (`Player::isPlayableSide`). Two new functions in the engine's words:
+     `object.controlling_player(object)` → player (`Object::getControllingPlayer`) and
+     `player.is_playable_side(player)` → boolean (`Player::isPlayableSide`), with their "?" help;
+     "Structures lost" has `player.is_playable_side(object.controlling_player(event.object()))`. A civilian
+     building with a garrison inside is the garrison's player's and counts; a tech building nobody holds (the
+     neutral player's) does not.
+   Checked against the trace: in the new areas the new rules leave out 12 stinger soldiers, 3 FlamingInfantry, 1
+   ToxicInfantryBeta, 2 civilian vans, 1 drone (units) and 3 holes (structures); the 3 civilian buildings that died
+   in the old Center (at the Toxin GLA base) are outside the new one.
+5. **The derricks to the neutral player.** Tournament B puts its four tech oil derricks on the civilian player's
+   team; `AutoDepositUpdate` pays an uncaptured derrick's income to its owner unless that is the neutral player
+   (`isNeutralControlled`), so the civilians earned all game. The neutral player is the engine's owner of a tech
+   building nobody holds: a defeated player's tech buildings go back to it (`Team::killTeam`), and a dying tech
+   building is put on its team (`TechBuildingBehavior::onDie`); a building is "captured" only while a playable side
+   owns it (`TechBuildingBehavior`). Capture is the same: `ActionManager::canCaptureBuilding` needs KindOf
+   `CAPTURABLE` and a relationship that is not ALLIES, which holds for the neutral player as for the civilians,
+   and the skirmish AI's tech building search (`evaluateSkirmishPlayerTechBuildingWithinDistancePerimeter`) leaves
+   out only allies and the player itself. The playtest map gets them with editor commands (`selection.set` of every
+   TechOilDerrick, `selection.owner` of the neutral team `team`).
+6. **$100 from the start**: the set has `initial DepositAmount[object_type("TechOilDerrick")] = 100` (8.5), applied at
+   the load, so the first 5 s no longer show the INI's $200 (and no flash to $100 at 0:05). The language's own start
+   value rather than a `set` at `map.init`: it holds from before the first frame.
+
+The test map `HormuzTest` adds the cases of item 4 (a GLA barracks of player0 and its hole, a civilian shop of
+`PlyrCivilian`, a ToxicInfantry and a FlamingInfantry in Center) and `run-end-trigger-tests-macos.sh` checks the new
+values (13.1's table in the script's header; a 60-frame run shows the initial $100), `HormuzProbe` counts what the
+set leaves out; the VM test runs 100 minutes against a model of the new rules and checks that the level only steps
+down one level at a time. `macos_1p_hormuz_end_triggers.rep` recorded again. The playtest map "Hormuz Playtest 3"
+is built with agent server commands only (`build_playtest_map.py`).
+
+**The owner's game through the new rules** (an approximation: the same deaths at the same places, while live
+players and the AI would play differently with other prices and pings): 119 counted deaths instead of 322, 8 radar
+events instead of 81, 10 price changes instead of 105; the level peaks at 8 ($260) at 13.6 min instead of 10 at
+9.6 min, falls to 7 at 21 min and 6 at 25 min. Most of the difference is the smaller Center. Four of the eight
+radar events are fights at the front of the owner's base (x 2259–2314, just inside the new east edge; its gattling
+cannons stood at x 2404 and beyond), four in the GLA-against-GLA fight in the south-west of the middle.
+
 ## 14. Decisions (30/11 and 01/12/2026) and open questions
 
 ### 14.1 Decisions
@@ -2092,6 +2175,7 @@ The test map `HormuzTest` checks it headless (`run-end-trigger-tests-macos.sh`):
 | 17 | Kharg (01/12) | the island exists with no special rules; the 150 % bonus is dropped; the asymmetry comes from playtests (ideas listed, not decided) | 13 |
 | 18 | Unit and structure (02/12) | in the Hormuz rules a "unit" is KindOf `INFANTRY` or `VEHICLE` (aircraft included), a "structure" KindOf `STRUCTURE`; debris and hulls are neither | 13, 13.1 |
 | 19 | Second playtest (03/12) | areas everybody crosses: the middle square (half the map's width), the derricks' islands, the corners with the extra supplies, all scoring like the strait; the death that raises the level pings its spot on every radar (not a danger alert); the income line flashes when it changes; the scoring numbers unchanged | 13.2 |
+| 20 | Third playtest (03/12) | the level falls only a whole level below its threshold (ping and price change only on real changes); Center = the largest middle square clear of the bases' InnerPerimeter areas (1175..2325); a unit is one the score counts (KindOf SCORE / SCORE_DESTROY), a structure not a REBUILD_HOLE and of a playable side; uncaptured derricks on the neutral team; $100 from the load | 13.3 |
 
 ### 14.2 Remaining questions
 

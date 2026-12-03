@@ -56,6 +56,10 @@ namespace {
         // enumerator).
         std::set<std::pair<std::int32_t, std::int32_t>> kindsOf;
         std::set<std::pair<std::int32_t, std::int32_t>> statuses;
+        // The controlling player of each object (object ID, player index; none: -1), and the players
+        // that are a playable side.
+        std::map<std::int32_t, std::int32_t> controllingPlayers;
+        std::set<std::int32_t> playableSides;
         // The areas by name (area("..."): its link value), and the area each object stands in. When
         // objectAreas is empty, area.contains answers areaContains for every object.
         std::map<std::string, std::int32_t> areas{{"Strait", 31},
@@ -151,6 +155,13 @@ namespace {
             }
             if (functionEntry.id == "radar.create_event") {
                 this->radarEvents.emplace_back(arguments[0], arguments[1]);
+            }
+            if (functionEntry.id == "object.controlling_player") {
+                const auto found = this->controllingPlayers.find(arguments[0]);
+                return found == this->controllingPlayers.end() ? -1 : found->second;
+            }
+            if (functionEntry.id == "player.is_playable_side") {
+                return this->playableSides.contains(arguments[0]) ? 1 : 0;
             }
             if (functionEntry.id == "start_player" || functionEntry.id == "player") {
                 return 100 + arguments[0];
@@ -932,21 +943,26 @@ namespace {
     }
 
     // What the Hormuz set (scripts/qa/maps/hormuz/hormuz.etg) does in a pass, worked out by hand from
-    // END-TRIGGERS-DESIGN.md 13: in file order, "Calm" (every 10 s) before "Oil price" and "Crisis"
-    // (every 5 s).
+    // END-TRIGGERS-DESIGN.md 13 and 13.3: in file order, "Calm" (every 10 s) before "Oil price" and
+    // "Crisis" (every 5 s). The level rises at the death that takes the points to the next hundred and
+    // falls only when the points are a whole level below its threshold (to 0 at 0 points).
     struct HormuzModel {
         std::int32_t tensionPoints = 0;
         std::int32_t tensionLevel = 0;
-        std::int32_t depositAmount = 200;  // the INI amount of the mock until the first price
+        std::int32_t depositAmount = 100;  // the set's initial DepositAmount
         bool crisisOn = true;
         int crisisMessages = 0;
 
         void pass(std::uint32_t frame) {
             if (frame % 300 == 0) {
                 this->tensionPoints = std::max(0, this->tensionPoints - 5);
+                if (this->tensionPoints == 0) {
+                    this->tensionLevel = 0;
+                } else {
+                    this->tensionLevel = std::min(this->tensionLevel, this->tensionPoints / 100 + 1);
+                }
             }
             if (frame % 150 == 0) {
-                this->tensionLevel = this->tensionPoints / 100;
                 this->depositAmount = 100 + 20 * this->tensionLevel;
                 if (this->tensionLevel < 8) {
                     this->crisisOn = true;
@@ -958,12 +974,15 @@ namespace {
             }
         }
 
-        // A unit (10) or a structure (50) died in one of the areas; true when that took the tension to
-        // the next level (the set makes a radar event there).
+        // A unit (10) or a structure (50) died in one of the areas; true when that raised the level (the
+        // set makes a radar event there).
         bool died(std::int32_t points) {
-            const std::int32_t before = this->tensionPoints;
             this->tensionPoints = std::min(1000, this->tensionPoints + points);
-            return this->tensionPoints / 100 > before / 100;
+            if (this->tensionPoints / 100 > this->tensionLevel) {
+                this->tensionLevel = this->tensionPoints / 100;
+                return true;
+            }
+            return false;
         }
     };
 }
@@ -982,50 +1001,71 @@ TEST_CASE("EndTriggers VM: the Hormuz set through the engine: tension, radar eve
     const std::int32_t infantry = kindOfIndex("INFANTRY");
     const std::int32_t vehicle = kindOfIndex("VEHICLE");
     const std::int32_t structure = kindOfIndex("STRUCTURE");
-    REQUIRE(static_cast<std::size_t>(structure) < kindOfNames.size());
+    const std::int32_t score = kindOfIndex("SCORE");
+    const std::int32_t scoreDestroy = kindOfIndex("SCORE_DESTROY");
+    const std::int32_t rebuildHole = kindOfIndex("REBUILD_HOLE");
+    REQUIRE(static_cast<std::size_t>(rebuildHole) < kindOfNames.size());
     // RADAR_EVENT_INFORMATION, as the game links radar_event_type("INFORMATION").
     const std::int32_t information =
         static_cast<std::int32_t>(std::find(radarEventTypeNames.begin(), radarEventTypeNames.end(), "INFORMATION") -
                                   radarEventTypeNames.begin()) +
         1;
     CHECK(information == 4);
+    // The players: 101 and 102 play a side, 1 is the civilians (PlyrCivilian), 0 the neutral player.
+    const std::int32_t firstPlayer = 101;
+    const std::int32_t secondPlayer = 102;
+    const std::int32_t civilians = 1;
+    const std::int32_t neutral = 0;
+    engine.playableSides = {firstPlayer, secondPlayer};
 
+    // The start value: $100 from the load (initial), not the INI's 200 until the first price at 5 s.
+    CHECK(engine.depositAmounts.at(7) == 100);
     // map.init: the income of TechOilDerrick (link 7) on screen with the map's label.
     CHECK(game.pass(0).triggerFailures.empty());
     CHECK(engine.incomeDisplays == std::map<std::int32_t, std::string>{{7, "MAP:HormuzOilIncome"}});
-    CHECK(engine.depositAmounts.at(7) == 200);  // the INI amount until the first price, at 5 s
+    CHECK(engine.depositAmounts.at(7) == 100);
 
-    // Who dies where, and what it adds: a unit 10, a structure 50 in any of the five areas; debris
-    // (no KindOf of these) or anything outside the areas nothing. The death that takes the tension
-    // to the next level makes a radar event at its object.
+    // Who dies where, and what it adds: a unit (INFANTRY or VEHICLE with SCORE or SCORE_DESTROY) 10, a
+    // structure of a playable side 50 in any of the five areas; debris (no KindOf of these), a body a dying
+    // soldier leaves (INFANTRY without SCORE), a GLA hole (REBUILD_HOLE), a civilian or neutral structure,
+    // or anything outside the areas nothing. The death that raises the level makes a radar event there.
     struct Death {
         std::int32_t objectID = 0;
-        std::optional<std::int32_t> kindOf;
+        std::vector<std::int32_t> kindsOf;
         std::int32_t area = 0;
+        std::int32_t player = -1;
         std::int32_t added = 0;
     };
 
     const std::vector<Death> deaths{
-        {11, infantry, center, 10},
-        {12, vehicle, center, 10},
-        {13, std::nullopt, center, 0},  // debris of a barracks
-        {14, structure, center, 50},
-        {15, structure, oilNorthWest, 50},  // 120: level 1
-        {16, infantry, oilSouthEast, 10},
-        {17, vehicle, suppliesSouthWest, 10},
-        {18, infantry, suppliesNorthEast, 10},
-        {19, vehicle, 0, 0},
-        {20, structure, 0, 0},
-        {21, structure, oilSouthEast, 50},  // 200: level 2
+        {11, {infantry, score}, center, firstPlayer, 10},
+        {12, {vehicle, score}, center, secondPlayer, 10},
+        {13, {}, center, neutral, 0},  // debris of a barracks
+        {14, {structure, score}, center, firstPlayer, 50},
+        {15, {structure}, oilNorthWest, secondPlayer, 50},  // 120: level 1 (a GLA building: SCORE_CREATE only)
+        {16, {infantry, score}, oilSouthEast, firstPlayer, 10},
+        {17, {vehicle, scoreDestroy}, suppliesSouthWest, firstPlayer, 10},
+        {18, {infantry, score}, suppliesNorthEast, secondPlayer, 10},
+        {19, {vehicle, score}, 0, firstPlayer, 0},
+        {20, {structure, score}, 0, firstPlayer, 0},
+        {21, {infantry}, center, firstPlayer, 0},  // a FlamingInfantry
+        {22, {structure, rebuildHole, scoreDestroy}, oilNorthWest, secondPlayer, 0},  // the hole of 15
+        {23, {structure}, center, civilians, 0},  // a civilian building
+        {24, {structure}, oilSouthEast, neutral, 0},  // a tech building of nobody
+        {25, {vehicle}, center, civilians, 0},  // a civilian car
+        {26, {structure, score}, oilSouthEast, secondPlayer, 50},  // 200: level 2
     };
     std::int32_t expectedPoints = 0;
     std::vector<std::pair<std::int32_t, std::int32_t>> expectedRadarEvents;
     for (const Death& death: deaths) {
-        if (death.kindOf) {
-            engine.kindsOf.insert({death.objectID, *death.kindOf});
+        for (const std::int32_t kindOf: death.kindsOf) {
+            engine.kindsOf.insert({death.objectID, kindOf});
         }
         if (death.area != 0) {
             engine.objectAreas[death.objectID] = death.area;
+        }
+        if (death.player >= 0) {
+            engine.controllingPlayers[death.objectID] = death.player;
         }
         CHECK(game.objectDidDie(EventResponses{death.objectID, 0}).triggerFailures.empty());
         if ((expectedPoints + death.added) / 100 > expectedPoints / 100) {
@@ -1034,33 +1074,46 @@ TEST_CASE("EndTriggers VM: the Hormuz set through the engine: tension, radar eve
         expectedPoints += death.added;
         INFO("object " << death.objectID);
         CHECK(game.variable("TensionPoints") == expectedPoints);
+        CHECK(game.variable("TensionLevel") == expectedPoints / 100);  // at once, not at the next price
         CHECK(engine.radarEvents == expectedRadarEvents);
     }
     CHECK(expectedPoints == 200);
     CHECK(expectedRadarEvents ==
-          std::vector<std::pair<std::int32_t, std::int32_t>>{{15, information}, {21, information}});
+          std::vector<std::pair<std::int32_t, std::int32_t>>{{15, information}, {26, information}});
 
-    // Then every 5 s for 100 minutes: the decay, the price formula and the crisis message, frame by
-    // frame as the model has them. At 40 s twenty structures die in Oil NW (the value stops at 1000,
-    // and the structures that take it no higher make no radar event); the tension falls below level 8
-    // by itself, and at 500 s four structures in the middle bring it back over: the message comes once
-    // each time the level reaches 8.
+    // Then every 5 s for 100 minutes: the decay, the level, the price formula and the crisis message,
+    // frame by frame as the model has them. At 40 s twenty structures die in Oil NW (the value stops at
+    // 1000, and the structures that take it no higher make no radar event); the tension falls by itself,
+    // at 800 s (620 points, level 7) four structures in the middle bring it up to level 8 again: the
+    // message comes once each time the level reaches 8. At 1845 s, at level 3 with 295 points, a unit
+    // death in the middle takes the points to 305: still level 3, no radar event (the level did not rise;
+    // without the hysteresis that death would have taken the level from 2 to 3).
     HormuzModel model;
     model.tensionPoints = expectedPoints;
+    model.tensionLevel = expectedPoints / 100;
     std::int32_t nextObjectID = 100;
+    std::vector<std::int32_t> levels;
     for (std::uint32_t frame = 150; frame <= 180000; frame += 150) {
-        if (frame == 1200 || frame == 15000) {
-            const int count = frame == 1200 ? 20 : 4;
+        if (frame == 1200 || frame == 24000 || frame == 55350) {
+            const int count = frame == 1200 ? 20 : frame == 24000 ? 4 : 1;
             for (int index = 0; index < count; ++index) {
                 const std::int32_t objectID = nextObjectID++;
-                engine.kindsOf.insert({objectID, structure});
+                if (frame == 55350) {
+                    engine.kindsOf.insert({objectID, infantry});
+                    engine.kindsOf.insert({objectID, score});
+                } else {
+                    engine.kindsOf.insert({objectID, structure});
+                    engine.kindsOf.insert({objectID, score});
+                }
+                engine.controllingPlayers[objectID] = firstPlayer;
                 engine.objectAreas[objectID] = frame == 1200 ? oilNorthWest : center;
                 CHECK(game.objectDidDie(EventResponses{objectID, 0}).triggerFailures.empty());
-                if (model.died(50)) {
+                if (model.died(frame == 55350 ? 10 : 50)) {
                     expectedRadarEvents.emplace_back(objectID, information);
                 }
             }
             CHECK(game.variable("TensionPoints") == model.tensionPoints);
+            CHECK(game.variable("TensionLevel") == model.tensionLevel);
             CHECK(engine.radarEvents == expectedRadarEvents);
         }
         INFO("frame " << frame);
@@ -1070,16 +1123,23 @@ TEST_CASE("EndTriggers VM: the Hormuz set through the engine: tension, radar eve
         REQUIRE(game.variable("TensionLevel") == model.tensionLevel);
         REQUIRE(engine.depositAmounts.at(7) == model.depositAmount);
         REQUIRE(static_cast<int>(engine.messages.size()) == model.crisisMessages);
+        if (levels.empty() || levels.back() != model.tensionLevel) {
+            levels.push_back(model.tensionLevel);
+        }
     }
     CHECK(model.crisisMessages == 2);
     CHECK(engine.messages == std::vector<std::string>{"MAP:HormuzCrisis", "MAP:HormuzCrisis"});
     CHECK(model.tensionPoints == 0);  // never below 0
+    CHECK(model.tensionLevel == 0);
     CHECK(engine.depositAmounts.at(7) == 100);
     CHECK(engine.depositAmounts.at(9) == 20);  // only TechOilDerrick has the price
     CHECK(engine.incomeDisplays.size() == 1);
-    // The 20 in Oil NW take the tension from 185 to 1000 (nine levels, the last eleven no higher), the
-    // 4 in the middle from 770 to 970 (two).
-    CHECK(engine.radarEvents.size() == 2 + 9 + 2);
+    // The 20 in Oil NW take the tension from 185 (level 2) to 1000 (eight levels, the last eleven no
+    // higher), the 4 in the middle from 620 (level 7) to 820 (one level); the unit at 1845 s none.
+    CHECK(engine.radarEvents.size() == 2 + 8 + 1);
+    // The level never flickers: after a rise it steps down one level at a time, each a whole level below
+    // its threshold (10 at 1000, 9 below 900, ...).
+    CHECK(levels == std::vector<std::int32_t>{2, 10, 9, 8, 7, 8, 7, 6, 5, 4, 3, 2, 1, 0});
 }
 
 TEST_CASE("EndTriggers VM: radar.create_event takes its object and the engine's RadarEventType", "[end_triggers][vm]") {
@@ -1100,6 +1160,41 @@ trigger "T" {
     const auto& calls = game.mockEngine.calls;
     CHECK(std::count(calls.begin(), calls.end(), "link radar_event_type") == 2);
     CHECK(std::count(calls.begin(), calls.end(), "radar.create_event") == 2);
+}
+
+TEST_CASE("EndTriggers VM: the object's controlling player and whether it is a playable side", "[end_triggers][vm]") {
+    RunningSet game(R"(etg 1
+
+variable integer PlayableDeaths = 0
+variable integer FirstSlotDeaths = 0
+
+trigger "T" {
+  events {
+    object.did_die()
+  }
+  conditions {
+    player.is_playable_side(object.controlling_player(event.object()))
+  }
+  actions {
+    set PlayableDeaths = PlayableDeaths + 1
+    if object.controlling_player(event.object()) == player(1) {
+      set FirstSlotDeaths = FirstSlotDeaths + 1
+    }
+  }
+}
+)");
+    MockEngine& engine = game.mockEngine;
+    // player(1) links to 101 in the mock; 102 is another slot's player; 1 the civilians (not a side).
+    engine.controllingPlayers = {{41, 101}, {42, 102}, {43, 1}};
+    engine.playableSides = {101, 102};
+    for (const std::int32_t objectID: {41, 42, 43, 44}) {  // 44: no object, no player (-1)
+        CHECK(game.objectDidDie(EventResponses{objectID, 0}).triggerFailures.empty());
+    }
+    CHECK(game.variable("PlayableDeaths") == 2);
+    CHECK(game.variable("FirstSlotDeaths") == 1);
+    const auto& calls = game.mockEngine.calls;
+    CHECK(std::count(calls.begin(), calls.end(), "object.controlling_player") == 4 + 2);
+    CHECK(std::count(calls.begin(), calls.end(), "player.is_playable_side") == 4);
 }
 
 TEST_CASE("EndTriggers VM: min, max, clamp; players linked or called; the income display shown and hidden",

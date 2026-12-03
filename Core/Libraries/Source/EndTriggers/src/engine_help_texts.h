@@ -138,6 +138,23 @@ namespace etg {
         "names it player<N-1> (player0 is the first slot). No player when the slot is empty or closed. "
         "Found once at the load when N is a constant.";
 
+    inline constexpr std::string_view controllingPlayerHelp =
+        "The player who controls the object now (Object::getControllingPlayer): the player of the team "
+        "the object is on. That is not always the one who built it: a captured building is its captor's, "
+        "a civilian building with a garrison inside is the garrison's player's, and an object of nobody - "
+        "a tech building nobody has captured, a bridge, a tree - is the neutral player's (the map's team "
+        "\"team\", or one of the map's civilian player, PlyrCivilian). Read at the moment of the call: at "
+        "object.did_die, the player the object died as. No player when the object no longer exists.";
+
+    inline constexpr std::string_view playableSideHelp =
+        "Whether the player plays a side of the game (Player::isPlayableSide: its PlayerTemplate has "
+        "PlayableSide = Yes in PlayerTemplate.ini): the players of the game slots and their factions. "
+        "Not the civilian player (PlyrCivilian, the owner of a map's civilian buildings and cars), the "
+        "neutral player (the owner of objects of nobody) or an observer. The engine itself tells them "
+        "apart this way: a kill counts in the score only when the dead object's player is a playable side "
+        "(Object::scoreTheKill), and a tech building shows as captured only while a playable side owns it "
+        "(TechBuildingBehavior). False for no player.";
+
     inline constexpr std::string_view radarCreateEventHelp =
         "A radar event: a pulsing mark on every player's radar (the minimap) at the object's position, "
         "with the radar's \"RadarEvent\" sound when it first shows, for 4 seconds (Radar::createEvent), as "

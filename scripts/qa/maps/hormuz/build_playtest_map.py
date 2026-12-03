@@ -5,12 +5,16 @@
 
 Starts `end-editor-cli --serve` on a free port with a throwaway store, then sends only commands
 (Editor/README.md, "Agent server"): map.open of the stock Tournament B, the map's name in the map list
-(WorldInfo's mapName, the label MAP:HormuzPlaytest2 by default, and its string), the strings of
+(WorldInfo's mapName, the label MAP:HormuzPlaytest3 by default, and its string), the strings of
 map.str next to this file, one polygon.create per area of setup.json (the same areas the test map
-HormuzTest has), the whole trigger set of hormuz.etg in one triggers.set_all_text (its comments outside
-the triggers left out: the map file keeps comments only inside a trigger), and map.save to <out.endmap>.
-Nothing of the game is written into the repository; the map is made from the player's own game data.
-The map's name defaults to "Hormuz Playtest 2" (END-TRIGGERS-DESIGN.md 13.2). Exit code 0 when saved.
+HormuzTest has), the tech oil derricks given to the neutral player (selection.set of every
+TechOilDerrick, selection.owner of the neutral team: the stock map puts them on the civilian player's
+team, and AutoDepositUpdate pays an uncaptured derrick's income to whoever owns it unless that is the
+neutral player; END-TRIGGERS-DESIGN.md 13.3), the whole trigger set of hormuz.etg in one
+triggers.set_all_text (its comments outside the triggers left out: the map file keeps comments only
+inside a trigger), and map.save to <out.endmap>. Nothing of the game is written into the repository; the
+map is made from the player's own game data. The map's name defaults to "Hormuz Playtest 3"
+(END-TRIGGERS-DESIGN.md 13.3). Exit code 0 when saved.
 """
 import json
 import os
@@ -78,12 +82,20 @@ def map_strings():
     return strings
 
 
+def neutral_team(agent):
+    # The neutral player's default team (the SidesList's player with an empty name: "team").
+    for player in agent.get("/map/players")["players"]:
+        if player["neutral"]:
+            return player["team"]
+    raise SystemExit("the map has no neutral player")
+
+
 def main(argv):
     if len(argv) < 5:
         sys.stderr.write(__doc__)
         return 2
     cli, zh_data, generals_data, out = argv[1], argv[2], argv[3], os.path.abspath(argv[4])
-    map_name = argv[5] if len(argv) > 5 else "Hormuz Playtest 2"
+    map_name = argv[5] if len(argv) > 5 else "Hormuz Playtest 3"
     label = "MAP:" + "".join(map_name.split())
     with open(os.path.join(HERE, "setup.json"), encoding="utf-8") as setup:
         areas = json.load(setup)["areas"]
@@ -106,6 +118,18 @@ def main(argv):
             agent.command("map.str.set", string_label, text)
         for area in areas:
             agent.command("polygon.create", area["name"], ";".join("%d,%d" % (x, y) for x, y in area["points"]))
+        # The derricks to the neutral player, the engine's owner of a tech building nobody holds (a dying
+        # player's tech buildings go back to it, Team::killTeam; TechBuildingBehavior::onDie). Capture
+        # works the same (ActionManager::canCaptureBuilding: CAPTURABLE and not allied).
+        derricks = [str(row["id"]) for row in agent.get("/map/objects?template=TechOilDerrick")["objects"]]
+        if not derricks:
+            raise SystemExit("no TechOilDerrick on the map")
+        agent.command("selection.set", ",".join(derricks))
+        agent.command("selection.owner", neutral_team(agent))
+        agent.command("selection.set", "")
+        owners = {row["owner"] for row in agent.get("/map/objects?template=TechOilDerrick")["objects"]}
+        if owners != {neutral_team(agent)}:
+            raise SystemExit("the derricks' owners: %s" % sorted(owners))
         agent.command("triggers.set_all_text", trigger_text())
         errors = agent.get("/map/triggers")["errors"]
         if errors:

@@ -283,10 +283,11 @@ TEST_CASE("end triggers: the Hormuz tension set round trips", "[end_triggers]") 
     const Spanned<TriggerMap> spannedTriggerMap = parsedValue(parser.parseTriggerMap(hormuzText));
     const TriggerMap& triggerMap = spannedTriggerMap.node;
     CHECK(triggerMap.triggers.size() == 6);
-    // The comment at the top (three lines) belongs to the categories after it.
-    REQUIRE(triggerMap.categories.size() == 5);
+    // The comment at the top (four lines) belongs to the categories after it.
+    REQUIRE(triggerMap.categories.size() == 6);
     CHECK(std::holds_alternative<Spanned<Comment>>(triggerMap.categories.at(0)));
-    CHECK(std::holds_alternative<Spanned<Comment>>(triggerMap.categories.at(2)));
+    CHECK(std::holds_alternative<Spanned<Comment>>(triggerMap.categories.at(3)));
+    CHECK(std::holds_alternative<Spanned<Category>>(triggerMap.categories.at(4)));
     CHECK(printer.print(triggerMap) == hormuzText);
     // One trigger alone, as a row of the map file stores it: the same nodes on other lines.
     const Spanned<Trigger>& oilPrice = std::get<Spanned<Trigger>>(triggerMap.triggers.at(4));

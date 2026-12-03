@@ -86,6 +86,11 @@ namespace etg {
             Parameter{.name = "number", .valueType = ValueType::integer, .defaultText = "1", .range = playerNumbers},
         };
 
+        // A player value (player(1), start_player(1), object.controlling_player(...)).
+        constexpr std::array<Parameter, 1> playerValueParameters{
+            Parameter{.name = "player", .valueType = ValueType::player, .defaultText = "player(1)"},
+        };
+
         constexpr std::array<Parameter, 1> objectTypeParameters{
             Parameter{.name = "name",
                       .valueType = ValueType::text,
@@ -247,10 +252,10 @@ namespace etg {
         }
 
         // The Hormuz set (13), then the object events and conditions in the engine's terms, then the
-        // radar event (13.2). Ids are
+        // radar event (13.2), then the object's player and the playable side (13.3). Ids are
         // stable forever: append new entries, never reorder or remove
         // after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 32> functionEntries{
+        constexpr std::array<FunctionEntry, 34> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -505,6 +510,23 @@ namespace etg {
                                      radarEventTypeNameParameters,
                                      ValueType::radarEventType)),
                    radarEventTypeHelp),
+            helped(call("object.controlling_player",
+                        "Object",
+                        "Controlling player of an object",
+                        "Controlling player of {0}",
+                        "The player who controls the object now (Object::getControllingPlayer).",
+                        objectParameters,
+                        ValueType::player),
+                   controllingPlayerHelp),
+            helped(call("player.is_playable_side",
+                        "Player",
+                        "Player is a playable side",
+                        "{0} is a playable side",
+                        "Whether the player plays a side, not the civilians or the neutral player "
+                        "(Player::isPlayableSide).",
+                        playerValueParameters,
+                        ValueType::boolean),
+                   playableSideHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};

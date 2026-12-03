@@ -505,7 +505,7 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
             CHECK(function.help.find("Radar::createEvent") != std::string::npos);
         }
     }
-    CHECK(helped == 23);
+    CHECK(helped == 25);
 
     // The argument dialog's presets: every engine name of the four enumerations, in its order.
     const auto presets = [&](const std::string& valueType) {

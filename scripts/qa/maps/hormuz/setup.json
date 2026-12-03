@@ -1,6 +1,6 @@
 {
   "areas": [
-    {"name": "Center", "points": [[875, 875], [2625, 875], [2625, 2625], [875, 2625]]},
+    {"name": "Center", "points": [[1175, 1175], [2325, 1175], [2325, 2325], [1175, 2325]]},
     {"name": "Oil NW", "points": [[100, 3040], [140, 2790], [340, 2620], [440, 2600], [510, 2630], [900, 3020], [940, 3130], [690, 3400], [300, 3390], [130, 3260]]},
     {"name": "Oil SE", "points": [[2560, 450], [2590, 330], [2840, 120], [3230, 120], [3370, 260], [3380, 680], [3170, 900], [3040, 930], [2960, 880]]},
     {"name": "Supplies SW", "points": [[0, 0], [1020, 0], [690, 350], [0, 1020]]},
@@ -9,7 +9,7 @@
   "scripts": [
     {
       "name": "Setup",
-      "comment": "Test data: player0 gets an oil derrick; units and structures in the areas (Center, Oil NW, Oil SE, Supplies SW, Supplies NE) and on the shore of the main island (outside every area).",
+      "comment": "Test data: player0 gets an oil derrick; units and structures in the areas (Center, Oil NW, Oil SE, Supplies SW, Supplies NE) and on the shore of the main island (outside every area); in Center also a GLA barracks of player0 and a civilian shop of the map's civilian player.",
       "oneShot": true,
       "conditions": [[{"type": "CONDITION_TRUE"}]],
       "actions": [
@@ -22,6 +22,8 @@
         {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "ShoreRanger"], ["OBJECT_TYPE", "AmericaInfantryRanger"], ["TEAM", "teamplayer0"], ["COORD3D", [2900, 1700, 0]], ["ANGLE", 0.0]]},
         {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "CenterBarracks"], ["OBJECT_TYPE", "AmericaBarracks"], ["TEAM", "teamplayer0"], ["COORD3D", [1400, 2000, 0]], ["ANGLE", 0.0]]},
         {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "CenterPlant"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [2050, 1950, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "CenterGLABarracks"], ["OBJECT_TYPE", "GLABarracks"], ["TEAM", "teamplayer0"], ["COORD3D", [1300, 1600, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "CenterShop"], ["OBJECT_TYPE", "MogadishuShop01"], ["TEAM", "teamPlyrCivilian"], ["COORD3D", [2000, 1500, 0]], ["ANGLE", 0.0]]},
         {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "ShorePlant"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [2800, 1550, 0]], ["ANGLE", 0.0]]},
         {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "OilSEPlant"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [3000, 700, 0]], ["ANGLE", 0.0]]},
         {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "OilPlant1"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [300, 2850, 0]], ["ANGLE", 0.0]]},
@@ -42,6 +44,7 @@
         {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "OilPlant16"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"], ["COORD3D", [660, 3210, 0]], ["ANGLE", 0.0]]},
         {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "KillUnits"], ["REAL", 12.0]]},
         {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "KillStructures"], ["REAL", 22.0]]},
+        {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "KillHole"], ["REAL", 27.0]]},
         {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "KillOil"], ["REAL", 32.0]]}
       ]
     },
@@ -61,18 +64,33 @@
     },
     {
       "name": "KillStructures",
-      "comment": "At 22 s: the barracks and a power plant in Center (+50 each; the plant takes the tension from 95 to 145, level 1: a radar event there; the debris die later and add nothing), a power plant on the shore (nothing).",
+      "comment": "At 22 s: the barracks and a power plant in Center (+50 each; the plant takes the tension from 95 to 145, level 1: a radar event there; the debris die later and add nothing), a power plant on the shore (nothing), the GLA barracks in Center (+50: 195; it leaves its hole, KindOf REBUILD_HOLE, with its name), the civilian shop in Center (nothing: the civilian player is no playable side), and a ToxicInfantry and a FlamingInfantry made in Center and killed at once (nothing: the bodies a dying soldier leaves are INFANTRY without SCORE).",
       "oneShot": true,
       "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "KillStructures"]]}]],
       "actions": [
         {"type": "NAMED_KILL", "params": [["UNIT", "CenterBarracks"]]},
         {"type": "NAMED_KILL", "params": [["UNIT", "CenterPlant"]]},
-        {"type": "NAMED_KILL", "params": [["UNIT", "ShorePlant"]]}
+        {"type": "NAMED_KILL", "params": [["UNIT", "ShorePlant"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "CenterGLABarracks"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "CenterShop"]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "CenterToxic"], ["OBJECT_TYPE", "ToxicInfantry"], ["TEAM", "teamplayer0"], ["COORD3D", [1600, 1400, 0]], ["ANGLE", 0.0]]},
+        {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "CenterFlaming"], ["OBJECT_TYPE", "FlamingInfantry"], ["TEAM", "teamplayer0"], ["COORD3D", [1640, 1400, 0]], ["ANGLE", 0.0]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "CenterToxic"]]},
+        {"type": "NAMED_KILL", "params": [["UNIT", "CenterFlaming"]]}
+      ]
+    },
+    {
+      "name": "KillHole",
+      "comment": "At 27 s: the hole the GLA barracks left (it took the barracks' name): nothing, the barracks counted.",
+      "oneShot": true,
+      "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "KillHole"]]}]],
+      "actions": [
+        {"type": "NAMED_KILL", "params": [["UNIT", "CenterGLABarracks"]]}
       ]
     },
     {
       "name": "KillOil",
-      "comment": "At 32 s: a power plant in Oil SE and sixteen in Oil NW (+50 each: 850, from 140 to 990; every second plant in Oil NW takes the tension to the next level: eight radar events).",
+      "comment": "At 32 s: a power plant in Oil SE and sixteen in Oil NW (+50 each: 850, from 190 to 1000, the cap; the plant in Oil SE and every second plant in Oil NW raise the level, 2 to 10: nine radar events).",
       "oneShot": true,
       "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "KillOil"]]}]],
       "actions": [

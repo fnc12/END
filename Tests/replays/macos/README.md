@@ -22,7 +22,7 @@ change of the simulation or of the CRC format: play the replay with
 ## Our own recordings
 
 `macos_1p_hormuz_end_triggers.rep` (02/12/2026, recorded again 03/12/2026 for the second playtest's
-areas and radar events, not from GeneralsXReplays): a skirmish of 3330 frames on `HormuzTest`, the END
+areas and radar events and again for the third playtest's rules, END-TRIGGERS-DESIGN.md 13.3; not from GeneralsXReplays): a skirmish of 3330 frames on `HormuzTest`, the END
 test map with the Hormuz tension triggers (`docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md` 13.1, 13.2). The map is not in the repository (it is
 built from the game's Tournament B): `scripts/qa/maps/make_test_maps.py <Zero Hour data>
 <end-editor-cli> build/replay-maps` builds it from `Tests/replays/generated-maps.json`, and the

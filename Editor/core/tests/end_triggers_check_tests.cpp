@@ -166,10 +166,10 @@ TEST_CASE("end triggers: the Hormuz tension set checks clean", "[end_triggers]")
         CHECK(error.message == "no area 'Center'");
     }
     CHECK(missing.at(0).triggerIndex == std::size_t(1));
-    CHECK(missing.at(0).sourceSpan.line == 30);
+    CHECK(missing.at(0).sourceSpan.line == 36);
     CHECK(missing.at(0).sourceSpan.column == 24);
     CHECK(missing.at(1).triggerIndex == std::size_t(2));
-    CHECK(missing.at(1).sourceSpan.line == 48);
+    CHECK(missing.at(1).sourceSpan.line == 59);
     CHECK(missing.at(1).sourceSpan.column == 24);
 
     // A tree built in code has no positions: the same error, at position 0.
@@ -551,7 +551,9 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "object_status",
                                             "death_type",
                                             "radar.create_event",
-                                            "radar_event_type"});
+                                            "radar_event_type",
+                                            "object.controlling_player",
+                                            "player.is_playable_side"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -694,6 +696,16 @@ TEST_CASE("end triggers: the object events and the engine's enumerations", "[end
               ErrorKind::wrongKind,
               8,
               5);
+    // The object's player and the playable side (13.3): a player of an object, a boolean of a player.
+    expectClean(set("",
+                    "    object.did_die()\n",
+                    "    player.is_playable_side(object.controlling_player(event.object()))\n",
+                    ""));
+    expectClean(set("", "    object.did_die()\n", "    object.controlling_player(event.object()) == player(1)\n", ""));
+    expectKind(set("", "    object.did_die()\n", "    player.is_playable_side(event.object())\n", ""),
+               ErrorKind::typeMismatch);
+    expectKind(set("", "    object.did_die()\n", "    object.controlling_player(event.object())\n", ""),
+               ErrorKind::typeMismatch);
     // The events are events, the conditions calls.
     expectOne(action("object.did_destroy()"), ErrorKind::wrongKind, actionLine, 5);
     expectOne(set("", "    object.is_kind_of(event.object(), kind_of(\"STRUCTURE\"))\n", "", ""),
@@ -753,7 +765,10 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  "message.all",
                                                  // The radar event (13.2).
                                                  "radar.create_event",
-                                                 "radar_event_type"};
+                                                 "radar_event_type",
+                                                 // The object's player and the playable side (13.3).
+                                                 "object.controlling_player",
+                                                 "player.is_playable_side"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -790,6 +805,9 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("label").find("map.str") != std::string_view::npos);
     CHECK(help("start_player").find("Player_N_Start") != std::string_view::npos);
     CHECK(help("player").find("player0") != std::string_view::npos);
+    CHECK(help("object.controlling_player").find("Object::getControllingPlayer") != std::string_view::npos);
+    CHECK(help("player.is_playable_side").find("Player::isPlayableSide") != std::string_view::npos);
+    CHECK(help("player.is_playable_side").find("PlyrCivilian") != std::string_view::npos);
     CHECK(valueTypeHelp(ValueType::area) == help("area"));
     CHECK(valueTypeHelp(ValueType::objectType) == help("object_type"));
 }

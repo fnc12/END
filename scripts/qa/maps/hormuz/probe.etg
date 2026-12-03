@@ -1,11 +1,16 @@
 etg 1
 
 // Test data for scripts/qa/maps/run-end-trigger-tests-macos.sh, added to the Hormuz set on the test map
-// HormuzProbe: counts what the Hormuz set must leave out, so the test can show that it did.
+// HormuzProbe: counts what the Hormuz set must leave out, so the test can show that it did: debris and
+// hulls, a unit outside the areas, and (13.3) units the score does not count, GLA holes and structures of
+// no playable side inside them.
 category "Probe"
 
 variable integer AreaOtherDeaths = 0
 variable integer OutsideUnitDeaths = 0
+variable integer UnscoredUnitDeaths = 0
+variable integer HoleDeaths = 0
+variable integer NoSideStructureDeaths = 0
 
 trigger "Probe: other deaths in the areas" category "Probe" {
   // Debris, hulls: objects that are neither a unit nor a structure, dying in one of the areas.
@@ -33,5 +38,47 @@ trigger "Probe: units dying outside the areas" category "Probe" {
   }
   actions {
     set OutsideUnitDeaths = OutsideUnitDeaths + 1
+  }
+}
+
+trigger "Probe: units the score does not count, in the areas" category "Probe" {
+  // INFANTRY or VEHICLE without SCORE or SCORE_DESTROY (the bodies a dying soldier leaves, civilians).
+  events {
+    object.did_die()
+  }
+  conditions {
+    area.contains(area("Center"), event.object()) or area.contains(area("Oil NW"), event.object()) or area.contains(area("Oil SE"), event.object()) or area.contains(area("Supplies SW"), event.object()) or area.contains(area("Supplies NE"), event.object())
+    object.is_kind_of(event.object(), kind_of("INFANTRY")) or object.is_kind_of(event.object(), kind_of("VEHICLE"))
+    not (object.is_kind_of(event.object(), kind_of("SCORE")) or object.is_kind_of(event.object(), kind_of("SCORE_DESTROY")))
+  }
+  actions {
+    set UnscoredUnitDeaths = UnscoredUnitDeaths + 1
+  }
+}
+
+trigger "Probe: holes in the areas" category "Probe" {
+  events {
+    object.did_die()
+  }
+  conditions {
+    area.contains(area("Center"), event.object()) or area.contains(area("Oil NW"), event.object()) or area.contains(area("Oil SE"), event.object()) or area.contains(area("Supplies SW"), event.object()) or area.contains(area("Supplies NE"), event.object())
+    object.is_kind_of(event.object(), kind_of("REBUILD_HOLE"))
+  }
+  actions {
+    set HoleDeaths = HoleDeaths + 1
+  }
+}
+
+trigger "Probe: structures of no playable side in the areas" category "Probe" {
+  events {
+    object.did_die()
+  }
+  conditions {
+    area.contains(area("Center"), event.object()) or area.contains(area("Oil NW"), event.object()) or area.contains(area("Oil SE"), event.object()) or area.contains(area("Supplies SW"), event.object()) or area.contains(area("Supplies NE"), event.object())
+    object.is_kind_of(event.object(), kind_of("STRUCTURE"))
+    not player.is_playable_side(object.controlling_player(event.object()))
+  }
+  actions {
+    set NoSideStructureDeaths = NoSideStructureDeaths + 1
   }
 }

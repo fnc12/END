@@ -95,7 +95,7 @@ EndTriggerFunctions::EndTriggerFunctions()
 	const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
 	this->implementations.assign(functionEntries.size(), nullptr);
 	this->linkImplementations.assign(functionEntries.size(), nullptr);
-	const std::array<std::pair<std::string_view, Implementation>, 11> namedImplementations{{
+	const std::array<std::pair<std::string_view, Implementation>, 13> namedImplementations{{
 		{"area.contains", &EndTriggerFunctions::areaContains},
 		{"object.is_structure", &EndTriggerFunctions::objectIsStructure},
 		{"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -107,6 +107,8 @@ EndTriggerFunctions::EndTriggerFunctions()
 		{"oil.hide_income", &EndTriggerFunctions::hideOilIncome},
 		{"message.all", &EndTriggerFunctions::messageToAll},
 		{"radar.create_event", &EndTriggerFunctions::createRadarEvent},
+		{"object.controlling_player", &EndTriggerFunctions::objectControllingPlayer},
+		{"player.is_playable_side", &EndTriggerFunctions::playerIsPlayableSide},
 	}};
 	const std::array<std::pair<std::string_view, LinkImplementation>, 8> namedLinkImplementations{{
 		{"area", &EndTriggerFunctions::linkArea},
@@ -387,6 +389,31 @@ std::int32_t EndTriggerFunctions::startPlayer(const etg::Program &, std::span<co
 std::int32_t EndTriggerFunctions::player(const etg::Program &, std::span<const std::int32_t> arguments)
 {
 	return this->playerOfSlot(arguments[0] - 1);
+}
+
+std::int32_t EndTriggerFunctions::objectControllingPlayer(const etg::Program &, std::span<const std::int32_t> arguments)
+{
+	// Object::getControllingPlayer: the player of the object's team now (a captured building's captor, a
+	// garrisoned civilian building's garrison), as the engine asks it everywhere.
+	const Object *object = this->objectOf(arguments[0]);
+	if (object == nullptr)
+		return -1;
+	const Player *controllingPlayer = object->getControllingPlayer();
+	if (controllingPlayer == nullptr)
+		return -1;
+	return controllingPlayer->getPlayerIndex();
+}
+
+std::int32_t EndTriggerFunctions::playerIsPlayableSide(const etg::Program &, std::span<const std::int32_t> arguments)
+{
+	// Player::isPlayableSide, what Object::scoreTheKill asks of the dead object's player.
+	const std::int32_t playerIndex = arguments[0];
+	if (ThePlayerList == nullptr || playerIndex < 0 || playerIndex >= ThePlayerList->getPlayerCount())
+		return 0;
+	const Player *candidate = ThePlayerList->getNthPlayer(playerIndex);
+	if (candidate == nullptr)
+		return 0;
+	return candidate->isPlayableSide() ? 1 : 0;
 }
 
 std::int32_t EndTriggerFunctions::playerOfSlot(std::int32_t slot) const
