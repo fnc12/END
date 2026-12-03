@@ -52,6 +52,7 @@
 #include "Common/PlayerList.h"
 #include "Common/Xfer.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/ReplayTrace.h"
 
 // ------------------------------------------------------------------------------------------------
 UnsignedInt Money::withdraw(UnsignedInt amountToWithdraw, Bool playSound)
@@ -74,6 +75,9 @@ UnsignedInt Money::withdraw(UnsignedInt amountToWithdraw, Bool playSound)
 	}
 
 	m_money -= amountToWithdraw;
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: the money lines.
+	if (TheReplayTrace->isOn())
+		TheReplayTrace->moneyWithdrawn(m_playerIndex, amountToWithdraw);
 
 	return amountToWithdraw;
 }
@@ -91,11 +95,14 @@ void Money::deposit(UnsignedInt amountToDeposit, Bool playSound, Bool trackIncom
 
 	if (trackIncome)
 	{
-		m_incomeBuckets[m_currentBucket] += amountToDeposit;
+		m_incomeBuckets.at(m_currentBucket) += amountToDeposit;
 		m_cashPerMinute += amountToDeposit;
 	}
 
 	m_money += amountToDeposit;
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: the money lines.
+	if (TheReplayTrace->isOn())
+		TheReplayTrace->moneyDeposited(m_playerIndex, amountToDeposit);
 
 	if( amountToDeposit > 0 )
 	{
@@ -111,7 +118,7 @@ void Money::deposit(UnsignedInt amountToDeposit, Bool playSound, Bool trackIncom
 void Money::setStartingCash(UnsignedInt amount)
 {
 	m_money = amount;
-	std::fill(m_incomeBuckets, m_incomeBuckets + ARRAY_SIZE(m_incomeBuckets), 0u);
+	m_incomeBuckets.fill(0u);
 	m_currentBucket = 0u;
 	m_cashPerMinute = 0u;
 }
@@ -120,12 +127,12 @@ void Money::setStartingCash(UnsignedInt amount)
 void Money::updateIncomeBucket()
 {
 	UnsignedInt frame = TheGameLogic->getFrame();
-	UnsignedInt nextBucket = (frame / LOGICFRAMES_PER_SECOND) % ARRAY_SIZE(m_incomeBuckets);
+	UnsignedInt nextBucket = (frame / LOGICFRAMES_PER_SECOND) % m_incomeBuckets.size();
 	if (nextBucket != m_currentBucket)
 	{
-		m_cashPerMinute -= m_incomeBuckets[nextBucket];
+		m_cashPerMinute -= m_incomeBuckets.at(nextBucket);
 		m_currentBucket = nextBucket;
-		m_incomeBuckets[m_currentBucket] = 0u;
+		m_incomeBuckets.at(m_currentBucket) = 0u;
 	}
 }
 
@@ -185,10 +192,10 @@ void Money::xfer( Xfer *xfer )
 	}
 	else
 	{
-		xfer->xferUser(m_incomeBuckets, sizeof(m_incomeBuckets));
+		xfer->xferUser(m_incomeBuckets.data(), sizeof(m_incomeBuckets));
 		xfer->xferUnsignedInt(&m_currentBucket);
 
-		m_cashPerMinute = std::accumulate(m_incomeBuckets, m_incomeBuckets + ARRAY_SIZE(m_incomeBuckets), 0u);
+		m_cashPerMinute = std::accumulate(m_incomeBuckets.begin(), m_incomeBuckets.end(), 0u);
 	}
 }
 

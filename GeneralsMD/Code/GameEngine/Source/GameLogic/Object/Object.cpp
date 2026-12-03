@@ -116,6 +116,7 @@
 #include "Common/MiscAudio.h"
 #include "Common/AudioEventInfo.h"
 #include "Common/DynamicAudioEventInfo.h"
+#include "GameLogic/ReplayTrace.h"
 
 
 #ifdef DEBUG_OBJECT_ID_EXISTS
@@ -989,6 +990,10 @@ void Object::setOrRestoreTeam( Team* team, Bool restoring )
 	Int newPlayerIndex = (m_team)?(m_team->getControllingPlayer()->getPlayerIndex()):-1;
 	if (oldPlayerIndex != newPlayerIndex)
 		TheInGameUI->objectChangedTeam(this, oldPlayerIndex, newPlayerIndex);
+
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: a capture or defection (an "own" line).
+	if (TheReplayTrace->isOn())
+		TheReplayTrace->objectTeamChanged(*this, oldTeam != nullptr ? oldTeam->getControllingPlayer() : nullptr);
 }
 
 //=============================================================================
@@ -4645,11 +4650,15 @@ Bool Object::affectedByUpgrade( const UpgradeTemplate *upgradeT ) const
 //-------------------------------------------------------------------------------------------------
 /** Give this upgrade to this object */
 //-------------------------------------------------------------------------------------------------
-void Object::giveUpgrade( const UpgradeTemplate *upgradeT )
+// GeneralsX @refactor fnc12 03/12/2026 The parameter named after its type.
+void Object::giveUpgrade( const UpgradeTemplate *upgradeTemplate )
 {
-	if (upgradeT)
+	if (upgradeTemplate)
 	{
-		m_objectUpgradesCompleted.set( upgradeT->getUpgradeMask() );
+		m_objectUpgradesCompleted.set( upgradeTemplate->getUpgradeMask() );
+		// GeneralsX @feature fnc12 03/12/2026 -replayTrace: an object upgrade.
+		if (TheReplayTrace->isOn())
+			TheReplayTrace->objectUpgradeGiven(*this, *upgradeTemplate);
 
 		//
 		// iterate through all the upgrade modules of this object and call the method to
@@ -4743,6 +4752,9 @@ void Object::onDie( DamageInfo *damageInfo )
 	// when it died; the die modules below may destroy it). onDie runs in game logic only (ActiveBody and
 	// InactiveBody damage), in the same order on every client (END-TRIGGERS-DESIGN.md 9.1).
 	TheEndTriggers->raiseObjectDidDie(*this, *damageInfo);
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: the death, as the triggers saw it.
+	if (TheReplayTrace->isOn())
+		TheReplayTrace->objectDied(*this, *damageInfo);
 
 	checkAndDetonateBoobyTrap(nullptr);// Already dying, so no need to handle death case of explosion
 

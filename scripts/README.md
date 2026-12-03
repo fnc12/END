@@ -89,6 +89,32 @@ Utilities for large-scale code refactoring and fixes:
 
 ### `qa/` - Quality Assurance & Testing
 
+#### `qa/replays/` - Replay Tests and Replay Traces
+- `run-replay-tests-macos.sh` / `run-replay-tests-linux.sh` / `run-replay-tests-windows.ps1` - Play the test
+  replays headless (also with a save in the middle, `Tests/replays/save-games.json`, and with `-replayTrace`,
+  `Tests/replays/trace-replays.json`) and require the replay's CRCs.
+- `trace-replay-macos.sh <replay.rep> [out.trace.sqlite] [game arguments]` - **To find out what happened in a
+  replay.** Plays it headless with the installed `/Applications/END.app` (or `END_APP=<GeneralsXZH.app>`) and a
+  throwaway profile (your maps are copied, nothing of yours is written) and writes a SQLite database of the game
+  (`-replayTrace`, `GeneralsMD/Code/GameEngine/Include/GameLogic/ReplayTrace.h`): players, every object (type,
+  owner, position, producer), deaths (killer object and player, DeathType, the END areas), captures, completed
+  constructions, upgrades, sciences, ranks, special powers, the human players' commands decoded, money, END
+  trigger variables, states, errors, radar events and messages, CRCs, defeat and victory. A 30 minute game takes
+  about 20 s and 1.5 MB. Options passed on: `-replayTracePositions <frames>` (positions of all moved objects),
+  `-replayTraceMoney <frames>` (default 900), `-replayTraceTerrain <cell>` (the script passes 100),
+  `-replayTraceAll` (projectiles too). Linux/Windows: the same game arguments,
+  `<game> -headless -replay <file.rep> -replayTrace <out.trace.sqlite>`.
+- `trace_summary.py <trace.sqlite> overview|timeline|deaths|map <png>|sql "<query>"` - SQL over a trace: the
+  game in numbers, a timeline per N minutes, deaths per area and player, a map image of deaths and radar
+  events. The tables: `Core/Libraries/Source/ReplayTraceStore/src/schema.h` (or `sqlite3 <trace> .schema`).
+- `trace_text.py <trace.sqlite> [out.txt] [--brief] [--without tables] [--skip-kind KindOf,...]` - The trace as
+  compact text (one event per line, frame first, `#ObjectID`, a legend at the top) for diffs between engine
+  versions and for reading; `--brief` leaves out debris, hulks, poison fields and CRCs (a 30 minute game:
+  ~230 KB, ~90k tokens; all of it ~740 KB, ~290k tokens). Prefer SQL for questions.
+- Later, not yet: a logic-only command-line binary (no client, audio or render) would play a replay faster
+  still; it waits for the app-context refactor (the `The*` globals, and the logic reads model bones from the
+  client).
+
 #### `qa/smoke/` - Smoke Tests
 - `docker-smoke-test-zh.sh` - Quick startup validation (expects crash, checks init output)
 - `run-bundled-game.sh` - Test bundled binary after deployment

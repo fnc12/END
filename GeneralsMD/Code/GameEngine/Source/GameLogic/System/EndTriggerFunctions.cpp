@@ -41,6 +41,7 @@
 #include "GameLogic/LiveDepositTable.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PolygonTrigger.h"
+#include "GameLogic/ReplayTrace.h"
 #include "GameNetwork/GameInfo.h"
 
 #include "end_map/utf8_text.h"
@@ -484,6 +485,13 @@ std::int32_t EndTriggerFunctions::messageToAll(const etg::Program &program, std:
 		line.translate(message);
 		fprintf(stderr, "TEST_MAP trigger_message frame=%u text='%s'\n", TheGameLogic->getFrame(), line.str());
 	}
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "message" line.
+	if (TheReplayTrace->isOn())
+	{
+		AsciiString line;
+		line.translate(message);
+		TheReplayTrace->triggerMessage(line.str());
+	}
 	if (TheInGameUI != nullptr)
 		TheInGameUI->messageNoFormat(message);
 	return 0;
@@ -506,6 +514,9 @@ std::int32_t EndTriggerFunctions::createRadarEvent(const etg::Program &, std::sp
 			std::string(etg::radarEventTypeNames.at(static_cast<std::size_t>(radarEventType - RADAR_EVENT_CONSTRUCTION))).c_str(),
 			int(position.x), int(position.y), unsigned(object->getID()));
 	}
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "radar" line.
+	if (TheReplayTrace->isOn())
+		TheReplayTrace->radarEvent(*object, etg::radarEventTypeNames.at(static_cast<std::size_t>(radarEventType - RADAR_EVENT_CONSTRUCTION)));
 	if (TheRadar != nullptr)
 		TheRadar->createEvent(&position, static_cast<RadarEventType>(radarEventType));
 	return 0;

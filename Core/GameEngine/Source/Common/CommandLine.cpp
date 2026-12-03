@@ -73,7 +73,8 @@ extern Bool g_useStringFile;
 // GeneralsX @refactor fnc12 02/12/2026 A named alias without abbreviations.
 using ParameterParser = Int (*)( char *args[], int num );
 
-static const UnsignedByte F_NOCASE = 1; // Case-insensitive
+// GeneralsX @refactor fnc12 03/12/2026 A constexpr constant.
+constexpr UnsignedByte F_NOCASE = 1; // Case-insensitive
 
 struct CommandLineParam
 {
@@ -1326,6 +1327,55 @@ Int parseReplaySaveFrame(char *args[], int num)
 	return 1;
 }
 
+#if RTS_ZEROHOUR
+// GeneralsX @feature fnc12 03/12/2026 -replayTrace <file> and its options (GameLogic/ReplayTrace.h).
+Int parseReplayTrace(char *args[], int num)
+{
+	if (num > 1)
+	{
+		TheWritableGlobalData->m_replayTraceOptions.file = args[1];
+		return 2;
+	}
+	return 1;
+}
+
+Int parseReplayTraceMoney(char *args[], int num)
+{
+	if (num > 1)
+	{
+		TheWritableGlobalData->m_replayTraceOptions.moneyFrames = static_cast<UnsignedInt>(atoi(args[1]));
+		return 2;
+	}
+	return 1;
+}
+
+Int parseReplayTracePositions(char *args[], int num)
+{
+	if (num > 1)
+	{
+		TheWritableGlobalData->m_replayTraceOptions.positionFrames = static_cast<UnsignedInt>(atoi(args[1]));
+		return 2;
+	}
+	return 1;
+}
+
+Int parseReplayTraceTerrain(char *args[], int num)
+{
+	if (num > 1)
+	{
+		TheWritableGlobalData->m_replayTraceOptions.terrainCellSize = atoi(args[1]);
+		return 2;
+	}
+	return 1;
+}
+
+Int parseReplayTraceAll(char *args[], int)
+{
+	TheWritableGlobalData->m_replayTraceOptions.allObjects = TRUE;
+	return 1;
+}
+#endif
+
 // GeneralsX @feature fnc12 02/12/2026 -testMapSaveFrame <frame> (Common/TestMap.h)
 Int parseTestMapSaveFrame(char *args[], int num)
 {
@@ -1367,6 +1417,14 @@ static CommandLineParam paramsForStartup[] =
 	// You can also include wildcards. The file must be in the replay folder or in a subfolder.
 	{ "-replay", parseReplay },
 	{ "-replaySaveFrame", parseReplaySaveFrame },
+#if RTS_ZEROHOUR
+	// GeneralsX @feature fnc12 03/12/2026 Write what happens in the replay to a text file (GameLogic/ReplayTrace.h).
+	{ "-replayTrace", parseReplayTrace },
+	{ "-replayTraceMoney", parseReplayTraceMoney },
+	{ "-replayTracePositions", parseReplayTracePositions },
+	{ "-replayTraceTerrain", parseReplayTraceTerrain },
+	{ "-replayTraceAll", parseReplayTraceAll },
+#endif
 
 	// TheSuperHackers @feature helmutbuhler 23/05/2025
 	// Simulate each replay in a separate process and use 1..N processes at the same time.

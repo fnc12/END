@@ -48,6 +48,7 @@
 #include "GameClient/GameClient.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/PartitionManager.h"
+#include "GameLogic/ReplayTrace.h"
 #include "GameLogic/ScriptActions.h"
 #include "GameLogic/VictoryConditions.h"
 #include "GameNetwork/GameInfo.h"
@@ -196,18 +197,22 @@ void VictoryConditions::update()
 	}
 
 	// check for player eliminations
+	// GeneralsX @refactor fnc12 03/12/2026 The player named after its type.
 	for (Int i=0; i<MAX_PLAYER_COUNT; ++i)
 	{
-		Player *p = m_players[i];
-		if (p && !m_isDefeated[i] && hasSinglePlayerBeenDefeated(p))
+		Player *player = m_players[i];
+		if (player && !m_isDefeated[i] && hasSinglePlayerBeenDefeated(player))
 		{
 			m_isDefeated[i] = true;
+			// GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "defeat" line.
+			if (TheReplayTrace->isOn())
+				TheReplayTrace->playerDefeated(*player);
 			if (TheGameLogic->getFrame() > 1)
 			{
-				ThePartitionManager->revealMapForPlayerPermanently( p->getPlayerIndex() );
+				ThePartitionManager->revealMapForPlayerPermanently( player->getPlayerIndex() );
 				TheGameClient->updateFakeDrawables();
 
-				TheInGameUI->message("GUI:PlayerHasBeenDefeated", p->getPlayerDisplayName().str() );
+				TheInGameUI->message("GUI:PlayerHasBeenDefeated", player->getPlayerDisplayName().str() );
 				// People are boneheads. Also play a sound
 				static AudioEventRTS leftGameSound("GUIMessageReceived");
 				TheAudio->addAudioEvent(&leftGameSound);
@@ -215,18 +220,18 @@ void VictoryConditions::update()
 
 			if (TheGameInfo)
 			{
-				const Int slotIndex = ThePlayerList->getSlotIndex(p->getPlayerIndex());
+				const Int slotIndex = ThePlayerList->getSlotIndex(player->getPlayerIndex());
 				GameSlot *slot = slotIndex >= 0 ? TheGameInfo->getSlot(slotIndex) : nullptr;
 
 				if (slot && slot->isAI())
 				{
-					DEBUG_LOG(("Marking AI player %s as defeated", TheNameKeyGenerator->keyToName(p->getPlayerNameKey()).str()));
+					DEBUG_LOG(("Marking AI player %s as defeated", TheNameKeyGenerator->keyToName(player->getPlayerNameKey()).str()));
 					slot->setLastFrameInGame(TheGameLogic->getFrame());
 				}
 			}
 
 			// destroy any remaining units (infantry if its a short game, for example)
-			p->killPlayer();
+			player->killPlayer();
 			PopulateInGameDiplomacyPopup();
 		}
 	}
@@ -271,7 +276,12 @@ void VictoryConditions::markAllianceVictorious(Player* victoriousPlayer)
 	{
 		Player* player = m_players[i];
 		if (player == victoriousPlayer || (player && areAllies(player, victoriousPlayer)))
+		{
 			m_isVictorious[i] = true;
+			// GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "victory" line.
+			if (TheReplayTrace->isOn())
+				TheReplayTrace->playerVictorious(*player);
+		}
 	}
 }
 

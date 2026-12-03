@@ -141,6 +141,12 @@ feature and what checks it. Update that table when you add a feature.
   platform computed the same CRC sequence and the same name key table. **Keep it green: the
   replays must stay in sync on all platforms.** These jobs run on private machines that hold
   game data, so never add a `pull_request` or `pull_request_target` trigger to it.
+- **To analyse a replay** (what happened, who killed what where, when, which commands), use the trace:
+  `scripts/qa/replays/trace-replay-macos.sh <replay.rep> [out.trace.sqlite]` (the installed END.app,
+  headless, a throwaway profile, ~20 s for a 30 minute game), then `scripts/qa/replays/trace_summary.py`
+  (overview, timeline, deaths, map image, any SQL) or `trace_text.py --brief` for text. Do not build a
+  logging copy of the game for it; when the trace lacks an event, add it to `ReplayTrace` (read only: it
+  must never change the logic, the trace replays in `Tests/replays/trace-replays.json` check the CRCs).
 - Re-base the test replays (`Tests/replays/macos/README.md`) only after a deliberate change of
   the simulation or the CRC format, never to make a failing change pass.
 - `ci.yml` and the `build-*.yml` / `release.yml` workflows are inherited from GeneralsX; some of

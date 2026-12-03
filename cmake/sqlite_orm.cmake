@@ -19,4 +19,7 @@ FetchContent_Declare(sqlite_orm
     SOURCE_SUBDIR do-not-build
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 FetchContent_MakeAvailable(sqlite_orm)
-set(END_SQLITE_ORM_INCLUDE_DIR ${sqlite_orm_SOURCE_DIR}/include)
+# A cache variable: include_guard(GLOBAL) skips this file in every later directory that includes it, and
+# a plain variable would exist only in the first one's scope (the next library would then build against
+# whatever sqlite_orm the compiler finds, e.g. one in /opt/homebrew/include).
+set(END_SQLITE_ORM_INCLUDE_DIR ${sqlite_orm_SOURCE_DIR}/include CACHE INTERNAL "The pinned sqlite_orm's include folder")

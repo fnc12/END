@@ -106,13 +106,15 @@ jobs:
             Tee-Object -FilePath "$env:RUNNER_TEMP\results.txt"
           exit $LASTEXITCODE
 
-      - name: Collect CRCs and name key summaries
+      - name: Collect CRCs, name key summaries and traces
         if: always()
         shell: powershell
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'replay-results'
           New-Item -ItemType Directory -Force $out | Out-Null
           Copy-Item logs\replay-tests\*.crc $out -ErrorAction SilentlyContinue
+          # The -replayTrace runs' trace databases (Tests/replays/trace-replays.json; read: scripts/qa/replays/trace_summary.py).
+          Copy-Item logs\replay-tests\*.trace.sqlite $out -ErrorAction SilentlyContinue
           foreach ($log in Get-ChildItem logs\replay-tests -Filter *.log -ErrorAction SilentlyContinue) {
             # Only the name key summary line, never the game log itself.
             Select-String -LiteralPath $log.FullName -Pattern 'NAMEKEY_TABLE' | ForEach-Object { $_.Line.Trim() } |
@@ -181,12 +183,14 @@ jobs:
             | tee "${RUNNER_TEMP}/results.txt"
           exit "${PIPESTATUS[0]}"
 
-      - name: Collect CRCs and name key summaries
+      - name: Collect CRCs, name key summaries and traces
         if: always()
         run: |
           out="${RUNNER_TEMP}/replay-results"
           rm -rf "${out}" && mkdir -p "${out}"
           cp logs/replay-tests/*.crc "${out}/" 2>/dev/null || true
+          # The -replayTrace runs' trace databases (Tests/replays/trace-replays.json; read: scripts/qa/replays/trace_summary.py).
+          cp logs/replay-tests/*.trace.sqlite "${out}/" 2>/dev/null || true
           for log in logs/replay-tests/*.log; do
             [[ -f "${log}" ]] || continue
             # Only the name key summary line, never the game log itself.
@@ -268,12 +272,14 @@ jobs:
             | tee "${RUNNER_TEMP}/results.txt"
           exit "${PIPESTATUS[0]}"
 
-      - name: Collect CRCs and name key summaries
+      - name: Collect CRCs, name key summaries and traces
         if: always()
         run: |
           out="${RUNNER_TEMP}/replay-results"
           rm -rf "${out}" && mkdir -p "${out}"
           cp logs/replay-tests/*.crc "${out}/" 2>/dev/null || true
+          # The -replayTrace runs' trace databases (Tests/replays/trace-replays.json; read: scripts/qa/replays/trace_summary.py).
+          cp logs/replay-tests/*.trace.sqlite "${out}/" 2>/dev/null || true
           for log in logs/replay-tests/*.log; do
             [[ -f "${log}" ]] || continue
             # Only the name key summary line, never the game log itself.

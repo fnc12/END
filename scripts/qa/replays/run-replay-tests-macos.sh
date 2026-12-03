@@ -84,6 +84,20 @@ for entry in json.load(open(sys.argv[1])):
     print(entry["replay"], int(entry["saveFrame"]))' "${SAVE_GAMES}")
 fi
 
+# Traces (Tests/replays/trace-replays.json): a listed replay is played once more with -replayTrace
+# (GameLogic/ReplayTrace.h). The trace only reads, so that run must give the CRCs of the plain run;
+# its log, CRCs and trace database are <name>.trace.log / .trace.crc / .trace.sqlite.
+TRACE_REPLAYS="${PROJECT_ROOT}/Tests/replays/trace-replays.json"
+if [[ -f "${TRACE_REPLAYS}" ]]; then
+    while read -r trace_replay; do
+        for rep in "${replays[@]}"; do
+            [[ "$(basename "${rep}")" == "${trace_replay}" ]] && runs+=("${rep}|trace")
+        done
+    done < <(python3 -I -c 'import json, sys
+for entry in json.load(open(sys.argv[1])):
+    print(entry["replay"])' "${TRACE_REPLAYS}")
+fi
+
 pass=0 fail=0
 for run in "${runs[@]}"; do
     rep="${run%|*}"
@@ -91,7 +105,10 @@ for run in "${runs[@]}"; do
     name="$(basename "${rep}")"
     label="${name}"
     save_args=()
-    if [[ -n "${save_frame}" ]]; then
+    if [[ "${save_frame}" == trace ]]; then
+        label="${name%.rep}.trace.rep"
+        save_args=(-replayTrace "${LOG_DIR}/${name%.rep}.trace.sqlite")
+    elif [[ -n "${save_frame}" ]]; then
         label="${name%.rep}.save${save_frame}.rep"
         save_args=(-replaySaveFrame "${save_frame}")
     fi
@@ -111,18 +128,30 @@ for run in "${runs[@]}"; do
         | sed -E 's/.*frame=([0-9]+) inGame=0x([0-9A-F]+)/\1 \2/' > "${log%.log}.crc"
     compares=$(grep -a -c "REPLAY_CRC_COMPARE" "${log}")
     mismatches=$(grep -a -c "REPLAY_CRC_COMPARE.* MISMATCH" "${log}")
+    trace_problem=""
+    trace_note=""
+    if [[ "${save_frame}" == trace ]]; then
+        trace="${LOG_DIR}/${name%.rep}.trace.sqlite"
+        # The game prints this line when the replay ended and the trace was closed.
+        if [[ ! -s "${trace}" ]] || ! grep -a -q "\[ReplayTrace\] wrote" "${log}"; then
+            trace_problem="no complete trace ${trace}"
+        elif ! diff -q "${LOG_DIR}/${name%.rep}.crc" "${log%.log}.crc" > /dev/null 2>&1; then
+            trace_problem="the CRCs differ from the run without -replayTrace"
+        fi
+        trace_note=", trace $(wc -c < "${trace}" 2>/dev/null | tr -d ' ') bytes"
+    fi
     if (( code == 0 && compares == 0 )); then
         # The game only compares the CRC of the replay's local player. If that never happened
         # (map did not load, CRC sent by another slot, replay shorter than 100 frames), exit 0
         # means nothing, so it does not count as a pass.
         fail=$((fail + 1))
         echo "FAIL  ${label}  (${secs}s)  CRC was never compared  log: ${log}"
-    elif (( code == 0 && mismatches == 0 )); then
+    elif (( code == 0 && mismatches == 0 )) && [[ -z "${trace_problem}" ]]; then
         pass=$((pass + 1))
-        echo "PASS  ${label}  (${secs}s)  ${compares} CRC compares, all equal"
+        echo "PASS  ${label}  (${secs}s)  ${compares} CRC compares, all equal${trace_note}"
     else
         fail=$((fail + 1))
-        detail="$(grep -a -E "CRC Mismatch|Cannot open replay|Game Time" "${log}" | sort -u | tail -2 | tr '\n' ' ')"
+        detail="${trace_problem:+${trace_problem}  }$(grep -a -E "CRC Mismatch|Cannot open replay|Game Time" "${log}" | sort -u | tail -2 | tr '\n' ' ')"
         if [[ -z "${detail}" ]] && ! grep -a -q "Game Time" "${log}"; then
             detail="did not start simulating (bad header?)"
         fi

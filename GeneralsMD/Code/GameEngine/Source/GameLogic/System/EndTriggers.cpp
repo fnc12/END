@@ -36,6 +36,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LiveDepositTable.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/ReplayTrace.h"
 
 #include "end_triggers/checker.h"
 #include "end_triggers/compiler.h"
@@ -141,6 +142,14 @@ void EndTriggers::link()
 	this->started = true;
 	if (startResult.runtimeError)
 		reportStartError(*startResult.runtimeError);
+	traceProcess();
+}
+
+void EndTriggers::traceProcess() const
+{
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: the variables and trigger states that changed.
+	if (TheReplayTrace->isOn())
+		TheReplayTrace->endTriggersRan(*this->program, this->process);
 }
 
 void EndTriggers::update()
@@ -148,6 +157,7 @@ void EndTriggers::update()
 	if (!isActive())
 		return;
 	report(this->virtualMachine.runPass(*this->program, this->links, this->process, this->endTriggerFunctions, TheGameLogic->getFrame()));
+	traceProcess();
 }
 
 bool EndTriggers::canRaiseObjectEvents() const
@@ -166,6 +176,7 @@ void EndTriggers::raise(etg::FunctionId eventFunctionId, const Object &object, c
 	}
 	report(this->virtualMachine.raiseEvent(*this->program, this->links, this->process, this->endTriggerFunctions, eventFunctionId,
 		eventResponses, TheGameLogic->getFrame()));
+	traceProcess();
 }
 
 void EndTriggers::noteScoredKill(const Object &victim)
@@ -223,8 +234,12 @@ void EndTriggers::report(const etg::TriggerFailure &triggerFailure)
 	const etg::RuntimeError &runtimeError = triggerFailure.runtimeError;
 	if (!this->reportedErrors.insert({std::int64_t(triggerFailure.triggerIndex), runtimeError.runtimeErrorKind}).second)
 		return;
-	fprintf(stderr, "%s\n", this->runtimeErrorPrinter.logLine(*this->program, runtimeError).c_str());
+	const std::string logLine = this->runtimeErrorPrinter.logLine(*this->program, runtimeError);
+	fprintf(stderr, "%s\n", logLine.c_str());
 	fflush(stderr);
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: an "error" line.
+	if (TheReplayTrace->isOn())
+		TheReplayTrace->endTriggerError(logLine);
 	if (TestMap::isTestPlay() && TheInGameUI != nullptr)
 	{
 		// A test play from the editor: a red line on screen.
@@ -240,8 +255,12 @@ void EndTriggers::reportStartError(const etg::RuntimeError &runtimeError)
 {
 	if (!this->reportedErrors.insert({-1, runtimeError.runtimeErrorKind}).second)
 		return;
-	fprintf(stderr, "%s\n", this->runtimeErrorPrinter.logLine(*this->program, runtimeError).c_str());
+	const std::string logLine = this->runtimeErrorPrinter.logLine(*this->program, runtimeError);
+	fprintf(stderr, "%s\n", logLine.c_str());
 	fflush(stderr);
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: an "error" line.
+	if (TheReplayTrace->isOn())
+		TheReplayTrace->endTriggerError(logLine);
 }
 
 void EndTriggers::printTestLines() const

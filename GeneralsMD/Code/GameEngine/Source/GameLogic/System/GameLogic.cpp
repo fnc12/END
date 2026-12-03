@@ -136,6 +136,7 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "GameLogic/GhostObject.h"
 #include "GameLogic/EndTriggers.h"
 #include "GameLogic/LiveDepositTable.h"
+#include "GameLogic/ReplayTrace.h"
 
 #include "Common/DataChunk.h"
 #include "GameLogic/Scripts.h"
@@ -1710,6 +1711,11 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	// areas, and their process started (END-TRIGGERS-DESIGN.md 7.4).
 	TheEndTriggers->link();
 
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: a replay plays back with a trace (the map and the
+	// players exist now, the map's objects are created below).
+	if (TheRecorder != nullptr && TheRecorder->isPlaybackMode() && TheGlobalData->m_replayTraceOptions.file.isNotEmpty())
+		TheReplayTrace->start();
+
 	// update the loadscreen
 	updateLoadProgress(LOAD_PROGRESS_POST_SCRIPT_ENGINE_NEW_MAP);
 
@@ -2840,14 +2846,16 @@ void GameLogic::processCommandList( CommandList *list )
 	m_cachedCRCs.clear();
 	m_shouldValidateCRCs = 0;
 
-	GameMessage* msg;
-
-	for( msg = list->getFirstMessage(); msg; msg = msg->next() )
+	// GeneralsX @refactor fnc12 03/12/2026 The message declared in the loop and named after its type.
+	for (GameMessage *gameMessage = list->getFirstMessage(); gameMessage; gameMessage = gameMessage->next())
 	{
 #ifdef RTS_DEBUG
-		DEBUG_ASSERTCRASH(msg != nullptr && msg != (GameMessage*)0xdeadbeef, ("bad msg"));
+		DEBUG_ASSERTCRASH(gameMessage != nullptr && gameMessage != (GameMessage*)0xdeadbeef, ("bad msg"));
 #endif
-		logicMessageDispatcher( msg, nullptr );
+		// GeneralsX @feature fnc12 03/12/2026 -replayTrace: the command as the logic runs it.
+		if (TheReplayTrace->isOn())
+			TheReplayTrace->command(*gameMessage);
+		logicMessageDispatcher( gameMessage, nullptr );
 	}
 
 	if (m_shouldValidateCRCs == 1 && !TheNetwork->sawCRCMismatch())
@@ -4253,6 +4261,10 @@ void GameLogic::update()
 
 
 
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: the end of the logic frame.
+	if (TheReplayTrace->isOn())
+		TheReplayTrace->frameEnded(m_frame);
+
 	// increment world time
 	if (!m_startNewGame)
 	{
@@ -4338,6 +4350,11 @@ void GameLogic::registerObject( Object *obj )
 	// add object to lookup table
 	addObjectToLookupTable( obj );
 
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: its "new" line follows at its first mention or at
+	// the end of the frame (its position and status are set after it registers).
+	if (TheReplayTrace->isOn())
+		TheReplayTrace->objectCreated(*obj);
+
 	UnsignedInt now = getFrame();
 	if (now == 0)
 		now = 1;
@@ -4415,6 +4432,10 @@ void GameLogic::destroyObject( Object *obj )
 	TheEndTriggers->raiseObjectWillDestroy(*obj);
 	if (obj->isDestroyed())
 		return;
+
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "del" line when it did not die.
+	if (TheReplayTrace->isOn())
+		TheReplayTrace->objectDestroyed(*obj);
 
 	// run the object onDestroy event if provided
 	// GeneralsX @refactor fnc12 02/12/2026 The loop variable without an abbreviation.

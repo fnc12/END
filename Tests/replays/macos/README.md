@@ -42,3 +42,11 @@ the runners play each listed replay once more with `-replaySaveFrame <saveFrame>
 once at that frame, as a player's save from the menu, and plays on) and log it as
 `<name>.save<frame>`. A save must not change the simulation, so these runs must stay in sync with
 the same CRCs as the plain ones.
+
+## Traces
+
+`Tests/replays/trace-replays.json` lists replays that are also played with `-replayTrace
+<name>.trace.sqlite` (`GeneralsMD/Code/GameEngine/Include/GameLogic/ReplayTrace.h`, the database of what
+happened; `scripts/qa/replays/trace_summary.py` reads it). The trace only reads the game, so these runs
+(`<name>.trace`) must give exactly the CRCs of the plain runs; the runners compare the two `.crc` files and
+require the game's `[ReplayTrace] wrote ...` line. CI keeps the `.trace.sqlite` files with the CRCs.

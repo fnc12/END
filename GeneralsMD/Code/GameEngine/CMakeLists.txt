@@ -93,6 +93,7 @@ set(GAMEENGINE_SRC
 #    Include/Common/RAMFile.h
 #    Include/Common/RandomValue.h
     Include/Common/Recorder.h
+    Include/Common/ReplayTraceOptions.h
 #    Include/Common/ReplaySimulation.h
     Include/Common/Registry.h
     Include/Common/ResourceGatheringManager.h
@@ -488,6 +489,8 @@ set(GAMEENGINE_SRC
     Include/GameLogic/EndTriggerFunctions.h
     Include/GameLogic/EndTriggerMapNames.h
     Include/GameLogic/EndTriggers.h
+    Include/GameLogic/ReplayTrace.h
+    Include/GameLogic/ReplayTraceObjectState.h
     Include/GameLogic/Scripts.h
 #    Include/GameLogic/SidesList.h
     Include/GameLogic/Squad.h
@@ -1085,6 +1088,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/System/EndTriggerFunctions.cpp
     Source/GameLogic/System/EndTriggerMapNames.cpp
     Source/GameLogic/System/EndTriggers.cpp
+    Source/GameLogic/System/ReplayTrace.cpp
 #    Source/GameLogic/System/GameLogicDispatch.cpp
 #    Source/GameLogic/System/RankInfo.cpp
 #    Source/GameNetwork/Connection.cpp
@@ -1200,6 +1204,8 @@ target_include_directories(z_gameengine PRIVATE
 target_link_libraries(z_gameengine PRIVATE
     corei_gameengine_private
     zi_always
+    # GeneralsX @feature fnc12 03/12/2026 The replay trace database of -replayTrace (Core/Libraries/Source/ReplayTraceStore).
+    replay_trace_store
 )
 
 # UpdateChecker is now in Core/GameEngine (shared between Generals and GeneralsMD).

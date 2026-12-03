@@ -126,6 +126,9 @@ private:
 
 	void reportStartError(const etg::RuntimeError &runtimeError);
 
+	// -replayTrace: the process after the triggers ran.
+	void traceProcess() const;
+
 	// Whether an object event may run triggers now: the process is started and no save game loads.
 	bool canRaiseObjectEvents() const;
 

@@ -44,6 +44,8 @@
 
 #pragma once
 
+#include <array>
+
 #include "Common/Debug.h"
 #include "Common/Snapshot.h"
 
@@ -106,7 +108,8 @@ private:
 
 	UnsignedInt m_money;	///< amount of money
 	Int m_playerIndex;	///< what is my player index?
-	UnsignedInt m_incomeBuckets[60];	///< circular buffer of 60 seconds for income tracking
+	// GeneralsX @refactor fnc12 03/12/2026 A std::array (the same layout in save games).
+	std::array<UnsignedInt, 60> m_incomeBuckets;	///< circular buffer of 60 seconds for income tracking
 	UnsignedInt m_currentBucket;
 	UnsignedInt m_cashPerMinute;
 };

@@ -48,6 +48,7 @@
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/SpecialPowerUpdateModule.h"
+#include "GameLogic/ReplayTrace.h"
 #include "GameLogic/ScriptEngine.h"
 
 #include "GameClient/Eva.h"
@@ -467,17 +468,18 @@ Bool SpecialPowerModule::initiateIntentToDoSpecialPower( const Object *targetObj
 {
 	Bool valid = false;
 	// tell our update modules that we intend to do this special power.
-	for( BehaviorModule** u = getObject()->getBehaviorModules(); *u; ++u )
+	// GeneralsX @refactor fnc12 03/12/2026 Names without abbreviations.
+	for( BehaviorModule** behaviorModule = getObject()->getBehaviorModules(); *behaviorModule; ++behaviorModule )
 	{
-		SpecialPowerUpdateInterface* spu = (*u)->getSpecialPowerUpdateInterface();
-		if( spu )
+		SpecialPowerUpdateInterface* specialPowerUpdate = (*behaviorModule)->getSpecialPowerUpdateInterface();
+		if( specialPowerUpdate )
 		{
 			//Validate that we are calling the correct module!
 			if( isModuleForPower( getSpecialPowerModuleData()->m_specialPowerTemplate ) )
 			{
-				if( spu->doesSpecialPowerUpdatePassScienceTest() )
+				if( specialPowerUpdate->doesSpecialPowerUpdatePassScienceTest() )
 				{
-					if( spu->initiateIntentToDoSpecialPower( getSpecialPowerModuleData()->m_specialPowerTemplate, targetObj, targetPos, way, commandOptions ) )
+					if( specialPowerUpdate->initiateIntentToDoSpecialPower( getSpecialPowerModuleData()->m_specialPowerTemplate, targetObj, targetPos, way, commandOptions ) )
 					{
 						//Kris: Aug 2003
 						//We have executed the special power, so don't try to execute any more. This logic
@@ -519,6 +521,10 @@ Bool SpecialPowerModule::initiateIntentToDoSpecialPower( const Object *targetObj
 //-------------------------------------------------------------------------------------------------
 void SpecialPowerModule::triggerSpecialPower( const Coord3D *location )
 {
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: the power fires (a "power" line).
+	if (TheReplayTrace->isOn())
+		TheReplayTrace->specialPowerTriggered(*getObject(), *getSpecialPowerModuleData()->m_specialPowerTemplate, location);
+
 	aboutToDoSpecialPower( location );	// do BEFORE recharge
 
 	createViewObject(location);

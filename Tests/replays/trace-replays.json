@@ -1,0 +1,10 @@
+[
+  {
+    "replay": "macos_1p_hormuz_end_triggers.rep",
+    "comment": "Played once more with -replayTrace (GameLogic/ReplayTrace.h): the trace only reads, so the CRCs must be the ones of the plain run. This one has END triggers (the trigger_variables, trigger_states, radar_events and trigger_messages tables)."
+  },
+  {
+    "replay": "macos_6p_custom_map.rep",
+    "comment": "The same check with six players and a long fight (objects, deaths, commands, money)."
+  }
+]

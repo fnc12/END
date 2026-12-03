@@ -390,7 +390,7 @@ public:
 
 	Bool hasUpgrade( const UpgradeTemplate *upgradeT ) const ;			///< does this object already have this upgrade
 	Bool affectedByUpgrade( const UpgradeTemplate *upgradeT ) const ; ///< can the object even "have" this upgrade, will it do something?
-	void giveUpgrade( const UpgradeTemplate *upgradeT );		///< give upgrade to this object
+	void giveUpgrade( const UpgradeTemplate *upgradeTemplate );		///< give upgrade to this object
 	void removeUpgrade( const UpgradeTemplate *upgradeT );	///< remove upgrade from this object
 
 	Bool hasCountermeasures() const;

@@ -51,6 +51,7 @@
 #include "Common/CRCDebug.h"
 #include "Common/OptionPreferences.h"
 #include "Common/version.h"
+#include "GameLogic/ReplayTrace.h"
 #include <Utility/bit_adapter.h>
 
 // GeneralsX @feature fbraz3 04/10/2026 Upload replay to NGMP storage on game end
@@ -86,12 +87,13 @@ using replay_time_t = int32_t;
 using replay_wide_char_t = uint16_t;
 
 static time_t startTime;
-static const UnsignedInt startTimeOffset = 6;
-static const UnsignedInt endTimeOffset = startTimeOffset + sizeof(replay_time_t);
-static const UnsignedInt frameCountOffset = endTimeOffset + sizeof(replay_time_t);
-static const UnsignedInt desyncOffset = frameCountOffset + sizeof(UnsignedInt);
-static const UnsignedInt quitEarlyOffset = desyncOffset + sizeof(Bool);
-static const UnsignedInt disconOffset = quitEarlyOffset + sizeof(Bool);
+// GeneralsX @refactor fnc12 03/12/2026 The replay header offsets as constexpr constants.
+constexpr UnsignedInt startTimeOffset = 6;
+constexpr UnsignedInt endTimeOffset = startTimeOffset + sizeof(replay_time_t);
+constexpr UnsignedInt frameCountOffset = endTimeOffset + sizeof(replay_time_t);
+constexpr UnsignedInt desyncOffset = frameCountOffset + sizeof(UnsignedInt);
+constexpr UnsignedInt quitEarlyOffset = desyncOffset + sizeof(Bool);
+constexpr UnsignedInt disconOffset = quitEarlyOffset + sizeof(Bool);
 
 static void writeAtOffset(File* file, Int offset, const void* data, Int dataSize)
 {
@@ -461,6 +463,10 @@ void RecorderClass::updatePlayback() {
  * reaching the end of the playback file.
  */
 void RecorderClass::stopPlayback() {
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: the replay is over.
+	if (TheReplayTrace->isOn())
+		TheReplayTrace->finish();
+
 	// GeneralsX @bugfix fbraz3 22/09/2026 Reset playback frame state and mode on termination (#315, #325)
 	m_nextFrame = -1;
 	m_mode = RECORDERMODETYPE_NONE;
@@ -1063,6 +1069,10 @@ void RecorderClass::handleCRCMessage(UnsignedInt newCRC, Int playerIndex, Bool f
 				mismatchFrame, playbackCRC, newCRC, newCRC == playbackCRC ? "match" : "MISMATCH");
 			fflush(stderr);
 		}
+
+		// GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "crc" line.
+		if (TheReplayTrace->isOn() && mismatchFrame > 0)
+			TheReplayTrace->crcCompared(mismatchFrame, playbackCRC, newCRC);
 
 		// GeneralsX @bugfix fbraz3 22/09/2026 Require mismatchFrame > 0 to report desync (#315).
 		// Frame 0 CRC compares uninitialized pre-simulation state where subtle mode differences

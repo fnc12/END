@@ -37,6 +37,7 @@
 #include "GameClient/Color.h"
 #include "Common/STLTypedefs.h"
 #include "Common/Money.h"
+#include "Common/ReplayTraceOptions.h"
 
 // FORWARD DECLARATIONS ///////////////////////////////////////////////////////////////////////////
 struct FieldParse;
@@ -410,6 +411,9 @@ public:
 
 	std::vector<AsciiString> m_simulateReplays; ///< If not empty, simulate this list of replays and exit.
 	Int m_simulateReplayJobs; ///< Maximum number of processes to use for simulation, or SIMULATE_REPLAYS_SEQUENTIAL for sequential simulation
+
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace and its options (GameLogic/ReplayTrace.h).
+	ReplayTraceOptions m_replayTraceOptions;
 
 	Int m_maxParticleCount;						///< maximum number of particles that can exist
 	Int m_maxFieldParticleCount;			///< maximum number of field-type particles that can exist (roughly)

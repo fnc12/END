@@ -23,3 +23,7 @@ add_subdirectory(Source/EndMap)
 # virtual machine (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 5, 9). The editor core adds the same
 # directory by path.
 add_subdirectory(Source/EndTriggers)
+
+# GeneralsX @feature fnc12 03/12/2026 The replay trace database (-replayTrace, GeneralsMD GameLogic/ReplayTrace.h):
+# its schema in sqlite_orm and the writer.
+add_subdirectory(Source/ReplayTraceStore)

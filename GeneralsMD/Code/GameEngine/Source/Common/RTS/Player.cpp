@@ -97,6 +97,7 @@
 #include "GameLogic/Module/SupplyTruckAIUpdate.h"
 #include "GameLogic/Module/BattlePlanUpdate.h"
 #include "GameLogic/Module/ProductionUpdate.h"
+#include "GameLogic/ReplayTrace.h"
 #include "GameLogic/VictoryConditions.h"
 
 #include "GameNetwork/GameInfo.h"
@@ -1641,6 +1642,10 @@ void Player::onStructureConstructionComplete( Object *builder, Object *structure
 	TheAI->pathfinder()->removeObjectFromPathfindMap(structure);
 	TheAI->pathfinder()->addObjectToPathfindMap(structure);
 
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "built" line.
+	if (TheReplayTrace->isOn())
+		TheReplayTrace->constructionCompleted(*structure);
+
 	// increment our scorekeeper
 	if (isRebuild == FALSE) {
 		m_scoreKeeper.addObjectBuilt(structure);
@@ -2572,6 +2577,9 @@ Bool Player::addScience(ScienceType science)
 	//DEBUG_LOG(("Adding Science %s",TheScienceStore->getInternalNameForScience(science).str()));
 
 	m_sciences.push_back(science);
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "science" line.
+	if (TheReplayTrace->isOn())
+		TheReplayTrace->scienceAdded(*this, science);
 
 	// 'wake up' any special powers controlled by, well, stuff
 	for (PlayerTeamList::iterator it = m_playerTeamPrototypes.begin();
@@ -2715,6 +2723,7 @@ void Player::resetRank()
 
 //=============================================================================
 /// returns TRUE if rank level really changed.
+// GeneralsX @refactor fnc12 03/12/2026 Names without abbreviations.
 Bool Player::setRankLevel(Int newLevel)
 {
 	if (newLevel < 1)
@@ -2730,7 +2739,7 @@ Bool Player::setRankLevel(Int newLevel)
 
 	//DEBUG_LOG(("Set Rank Level %d -> %d",m_rankLevel,newLevel));
 
-	Int oldSPP = m_sciencePurchasePoints;
+	Int oldSciencePurchasePoints = m_sciencePurchasePoints;
 
 	if (newLevel < m_rankLevel)
 	{
@@ -2765,6 +2774,9 @@ Bool Player::setRankLevel(Int newLevel)
 	const RankInfo* nextRank = TheRankInfoStore->getRankInfo(newLevel + 1);
 	m_levelUp = nextRank ? nextRank->m_skillPointsNeeded : INT_MAX;
 	m_rankLevel = newLevel;
+	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "rank" line.
+	if (TheReplayTrace->isOn())
+		TheReplayTrace->rankChanged(*this, newLevel);
 
 	DEBUG_ASSERTCRASH(m_skillPoints >= m_levelDown && m_skillPoints < m_levelUp, ("hmm, wrong"));
 	//DEBUG_LOG(("Rank %d, Skill %d, down %d, up %d",m_rankLevel,m_skillPoints, m_levelDown, m_levelUp));
@@ -2782,7 +2794,7 @@ Bool Player::setRankLevel(Int newLevel)
 		TheControlBar->onPlayerRankChanged(this);
 
 		// then of SPP change, if any
-		if (oldSPP != m_sciencePurchasePoints)
+		if (oldSciencePurchasePoints != m_sciencePurchasePoints)
 			TheControlBar->onPlayerSciencePurchasePointsChanged(this);
 	}
 
@@ -3099,6 +3111,9 @@ Upgrade *Player::addUpgrade( const UpgradeTemplate *upgradeTemplate, UpgradeStat
 	{
 		m_upgradesInProgress.clear( newMask );
 		m_upgradesCompleted.set( newMask );
+		// GeneralsX @feature fnc12 03/12/2026 -replayTrace: a player upgrade.
+		if (TheReplayTrace->isOn())
+			TheReplayTrace->playerUpgradeCompleted(*this, *upgradeTemplate);
 		onUpgradeCompleted( upgradeTemplate );
 	}
 

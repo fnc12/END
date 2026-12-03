@@ -97,6 +97,15 @@ if (Test-Path $saveGames) {
         if ($replays.Contains($entry.replay)) { $runs += ,@($entry.replay, [int]$entry.saveFrame) }
     }
 }
+# Traces (Tests\replays\trace-replays.json): a listed replay is played once more with -replayTrace
+# (GameLogic/ReplayTrace.h). The trace only reads, so that run must give the CRCs of the plain run;
+# its log, CRCs and trace database are <name>.trace.log / .trace.crc / .trace.sqlite. (Save frame -1 marks it.)
+$traceReplays = Join-Path $projectRoot 'Tests\replays\trace-replays.json'
+if (Test-Path $traceReplays) {
+    foreach ($entry in (Get-Content $traceReplays -Raw | ConvertFrom-Json)) {
+        if ($replays.Contains($entry.replay)) { $runs += ,@($entry.replay, -1) }
+    }
+}
 
 $pass = 0; $fail = 0
 try {
@@ -117,9 +126,16 @@ try {
         if (-not $converted) { Copy-Item $src $dst -Force }
 
         $base = [IO.Path]::GetFileNameWithoutExtension($name)
+        $plainBase = $base
         $label = $name
         $saveArgs = ""
-        if ($saveFrame -gt 0) {
+        $trace = $null
+        if ($saveFrame -lt 0) {
+            $trace = Join-Path $logDir "$base.trace.sqlite"
+            $base = "$base.trace"
+            $label = "$base.rep"
+            $saveArgs = "-replayTrace `"$trace`""
+        } elseif ($saveFrame -gt 0) {
             $base = "$base.save$saveFrame"
             $label = "$base.rep"
             $saveArgs = "-replaySaveFrame $saveFrame"
@@ -147,18 +163,32 @@ try {
             Set-Content (Join-Path $logDir "$base.crc")
         $compares = $lines.Count
         $mismatches = @($lines | Where-Object { $_.Line -match ' MISMATCH' }).Count
+        $traceProblem = ""
+        $traceNote = ""
+        if ($trace) {
+            $plainCrc = Join-Path $logDir "$plainBase.crc"
+            # The game prints "[ReplayTrace] wrote ..." when the replay ended and the trace was closed.
+            if (-not (Test-Path $trace) -or -not (Select-String -LiteralPath $log -Pattern '\[ReplayTrace\] wrote' -Quiet)) {
+                $traceProblem = "no complete trace $trace"
+            } elseif (-not (Test-Path $plainCrc) -or
+                      (Compare-Object (Get-Content $plainCrc) (Get-Content (Join-Path $logDir "$base.crc")))) {
+                $traceProblem = "the CRCs differ from the run without -replayTrace"
+            }
+            if (Test-Path $trace) { $traceNote = ", trace $((Get-Item $trace).Length) bytes" }
+        }
         if ($code -eq 0 -and $compares -eq 0) {
             # Exit 0 without a single compared CRC (map did not load, CRC sent by another slot,
             # replay too short) means nothing, so it does not count as a pass.
             $fail++
             "FAIL  $label  ($($secs)s)  CRC was never compared  log: $log"
-        } elseif ($code -eq 0 -and $mismatches -eq 0) {
+        } elseif ($code -eq 0 -and $mismatches -eq 0 -and -not $traceProblem) {
             $pass++
-            "PASS  $label  ($($secs)s)  $compares CRC compares, all equal"
+            "PASS  $label  ($($secs)s)  $compares CRC compares, all equal$traceNote"
         } else {
             $fail++
             $detail = (Select-String -LiteralPath $log -Pattern 'CRC Mismatch|Cannot open replay|Game Time' |
                 ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique | Select-Object -Last 2) -join ' '
+            if ($traceProblem) { $detail = "$traceProblem  $detail" }
             "FAIL  $label  exit $code ($($secs)s)  $compares compares, $mismatches mismatched  $detail  log: $log"
         }
     }
