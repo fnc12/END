@@ -1,0 +1,22 @@
+[
+  {
+    "replay": "macos_1p_hormuz_end_triggers.rep",
+    "saveFrame": 1000,
+    "comment": "A save mid-game must not change the simulation (Object::xfer reset each object's transform on save, docs/WORKLOG/2026-12-DIARY.md 03/12/2026): the replay played with a save at this frame stays in sync."
+  },
+  {
+    "replay": "macos_2p_custom_map.rep",
+    "saveFrame": 1000,
+    "comment": "The same check on a custom map, two players."
+  },
+  {
+    "replay": "macos_2p_vanilla_map.rep",
+    "saveFrame": 1000,
+    "comment": "The same check on a stock map, two players."
+  },
+  {
+    "replay": "macos_6p_custom_map.rep",
+    "saveFrame": 1000,
+    "comment": "The same check with six players."
+  }
+]

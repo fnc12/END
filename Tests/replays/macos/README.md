@@ -34,3 +34,11 @@ game itself (the player gives no orders; the map's EA scripts and the AI play):
 
 with HOME at a throwaway profile; the replay is the one file in `<profile>/Replays`. Record it again
 (rather than re-base it) when the test map's recipe or the triggers change on purpose.
+
+## Save games
+
+`Tests/replays/save-games.json` lists replays that are also played with a save in the middle:
+the runners play each listed replay once more with `-replaySaveFrame <saveFrame>` (the game saves
+once at that frame, as a player's save from the menu, and plays on) and log it as
+`<name>.save<frame>`. A save must not change the simulation, so these runs must stay in sync with
+the same CRCs as the plain ones.

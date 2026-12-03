@@ -34,6 +34,7 @@
 #include "Common/CommandLine.h"
 #include "Common/CRCDebug.h"
 #include "Common/LocalFileSystem.h"
+#include "Common/ReplaySimulation.h"
 #include "Common/TestMap.h"
 #include "Common/version.h"
 #include "Common/WorkingDirectory.h"
@@ -41,6 +42,8 @@
 #include "GameClient/TerrainVisual.h" // for TERRAIN_LOD_MIN definition
 #include "GameClient/GameText.h"
 #include "GameNetwork/NetworkDefs.h"
+
+#include <array>
 
 
 
@@ -1312,6 +1315,17 @@ Int parseTestMapObject(char *args[], int num)
 	return 1;
 }
 
+// GeneralsX @feature fnc12 03/12/2026 -replaySaveFrame <frame> (Common/ReplaySimulation.h)
+Int parseReplaySaveFrame(char *args[], int num)
+{
+	if (num > 1)
+	{
+		ReplaySimulation::setSaveFrame(static_cast<UnsignedInt>(atoi(args[1])));
+		return 2;
+	}
+	return 1;
+}
+
 // GeneralsX @feature fnc12 02/12/2026 -testMapSaveFrame <frame> (Common/TestMap.h)
 Int parseTestMapSaveFrame(char *args[], int num)
 {
@@ -1352,6 +1366,7 @@ static CommandLineParam paramsForStartup[] =
 	// You can pass this multiple times to play back multiple replays.
 	// You can also include wildcards. The file must be in the replay folder or in a subfolder.
 	{ "-replay", parseReplay },
+	{ "-replaySaveFrame", parseReplaySaveFrame },
 
 	// TheSuperHackers @feature helmutbuhler 23/05/2025
 	// Simulate each replay in a separate process and use 1..N processes at the same time.
@@ -1386,10 +1401,11 @@ static CommandLineParam paramsForStartup[] =
 
 // Parsed on its own, before GameData.ini is loaded, so the mod's archives are mounted
 // in time for its GameData.ini to override the retail one.
-static CommandLineParam paramsForModInit[] =
-{
+// GeneralsX @refactor fnc12 03/12/2026 std::array instead of a C array.
+static const std::array<CommandLineParam, 1> paramsForModInit =
+{{
 	{ "-mod", parseMod },
-};
+}};
 
 // These Params are parsed during Engine Init after GameData.ini is loaded
 static CommandLineParam paramsForEngineInit[] =
@@ -1671,7 +1687,7 @@ void CommandLine::parseCommandLineForModInit()
 	DEBUG_ASSERTCRASH(!TheGlobalData->m_commandLineData.m_hasParsedCommandLineForEngineInit,
 		("parseCommandLineForModInit is expected to be called before parseCommandLineForEngineInit\n"));
 
-	parseCommandLine(paramsForModInit, ARRAY_SIZE(paramsForModInit),
+	parseCommandLine(paramsForModInit.data(), static_cast<int>(paramsForModInit.size()),
 		TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 }
 

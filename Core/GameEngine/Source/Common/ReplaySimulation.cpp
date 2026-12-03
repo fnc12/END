@@ -22,6 +22,7 @@
 
 #include "Common/CRCDebug.h"
 #include "Common/GameEngine.h"
+#include "Common/GameState.h"
 #include "Common/LocalFileSystem.h"
 #include "Common/Recorder.h"
 #include "Common/WorkerProcess.h"
@@ -42,6 +43,7 @@
 Bool ReplaySimulation::s_isRunning = false;
 UnsignedInt ReplaySimulation::s_replayIndex = 0;
 UnsignedInt ReplaySimulation::s_replayCount = 0;
+UnsignedInt ReplaySimulation::s_saveFrame = 0;
 
 namespace
 {
@@ -57,6 +59,26 @@ int countProcessesRunning(const std::vector<WorkerProcess>& processes)
 	return numProcessesRunning;
 }
 } // namespace
+
+void ReplaySimulation::stop()
+{
+	s_isRunning = false;
+}
+
+void ReplaySimulation::setSaveFrame(UnsignedInt frame)
+{
+	s_saveFrame = frame;
+}
+
+// GeneralsX @feature fnc12 03/12/2026 The save of -replaySaveFrame, made where a player's save from the
+// menu is made: between two logic frames, outside GameLogic::update.
+void ReplaySimulation::saveAtFrame()
+{
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	const SaveResult saveResult = TheGameState->saveGame("ReplaySimulation.sav", UnicodeString(L"Replay"), SAVE_FILE_TYPE_NORMAL);
+	printf("REPLAY_SAVE frame=%u code=%d\n", frame, int(saveResult.saveCode));
+	fflush(stdout);
+}
 
 int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString> &filenames)
 {
@@ -100,9 +122,16 @@ int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString
 		if (TheRecorder->simulateReplay(filename))
 		{
 			UnsignedInt totalTimeSec = TheRecorder->getPlaybackFrameCount() / LOGICFRAMES_PER_SECOND;
+			Bool saved = FALSE;
 			while (TheRecorder->isPlaybackInProgress())
 			{
 				TheGameClient->updateHeadless();
+
+				if (!saved && s_saveFrame > 0 && TheGameLogic->getFrame() >= s_saveFrame)
+				{
+					saved = TRUE;
+					saveAtFrame();
+				}
 
 				const int progressFrameInterval = 10*60*LOGICFRAMES_PER_SECOND;
 				if (TheGameLogic->getFrame() != 0 && TheGameLogic->getFrame() % progressFrameInterval == 0)

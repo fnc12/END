@@ -86,9 +86,23 @@ $env:GENERALSX_USER_DATA_DIR = $userData
 $env:CNC_GENERALS_ZH_PATH = $ZeroHourData
 $env:CNC_GENERALS_PATH = $GeneralsData
 
+# Save games (Tests\replays\save-games.json): a listed replay is played once more and the game
+# saves at the given frame (-replaySaveFrame) and plays on. A save must not change the simulation,
+# so that run must stay in sync too. Its log and CRCs are <name>.save<frame>.log / .crc.
+$runs = @()
+foreach ($name in $replays.Keys) { $runs += ,@($name, 0) }
+$saveGames = Join-Path $projectRoot 'Tests\replays\save-games.json'
+if (Test-Path $saveGames) {
+    foreach ($entry in (Get-Content $saveGames -Raw | ConvertFrom-Json)) {
+        if ($replays.Contains($entry.replay)) { $runs += ,@($entry.replay, [int]$entry.saveFrame) }
+    }
+}
+
 $pass = 0; $fail = 0
 try {
-    foreach ($name in $replays.Keys) {
+    foreach ($run in $runs) {
+        $name = $run[0]
+        $saveFrame = $run[1]
         $src = $replays[$name]
         $dst = Join-Path $userData "Replays\$name"
         # The converter refuses a replay that is already in the new format; then copy it as it is.
@@ -103,11 +117,18 @@ try {
         if (-not $converted) { Copy-Item $src $dst -Force }
 
         $base = [IO.Path]::GetFileNameWithoutExtension($name)
+        $label = $name
+        $saveArgs = ""
+        if ($saveFrame -gt 0) {
+            $base = "$base.save$saveFrame"
+            $label = "$base.rep"
+            $saveArgs = "-replaySaveFrame $saveFrame"
+        }
         $log = Join-Path $logDir "$base.log"
         $out = Join-Path $logDir "$base.stdout.tmp"
         $err = Join-Path $logDir "$base.stderr.tmp"
         $sw = [Diagnostics.Stopwatch]::StartNew()
-        $p = Start-Process -FilePath $Game -ArgumentList "-headless $ExtraArgs -replay `"$dst`"" `
+        $p = Start-Process -FilePath $Game -ArgumentList "-headless $ExtraArgs $saveArgs -replay `"$dst`"" `
             -WorkingDirectory $gameDir -RedirectStandardOutput $out -RedirectStandardError $err `
             -PassThru -WindowStyle Hidden
         $null = $p.Handle  # without a cached handle, ExitCode stays empty after the process exits
@@ -130,15 +151,15 @@ try {
             # Exit 0 without a single compared CRC (map did not load, CRC sent by another slot,
             # replay too short) means nothing, so it does not count as a pass.
             $fail++
-            "FAIL  $name  ($($secs)s)  CRC was never compared  log: $log"
+            "FAIL  $label  ($($secs)s)  CRC was never compared  log: $log"
         } elseif ($code -eq 0 -and $mismatches -eq 0) {
             $pass++
-            "PASS  $name  ($($secs)s)  $compares CRC compares, all equal"
+            "PASS  $label  ($($secs)s)  $compares CRC compares, all equal"
         } else {
             $fail++
             $detail = (Select-String -LiteralPath $log -Pattern 'CRC Mismatch|Cannot open replay|Game Time' |
                 ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique | Select-Object -Last 2) -join ' '
-            "FAIL  $name  exit $code ($($secs)s)  $compares compares, $mismatches mismatched  $detail  log: $log"
+            "FAIL  $label  exit $code ($($secs)s)  $compares compares, $mismatches mismatched  $detail  log: $log"
         }
     }
 } finally {

@@ -68,19 +68,43 @@ if (( ${#replays[@]} == 0 )); then
     exit 100
 fi
 
+# Save games (Tests/replays/save-games.json): a listed replay is played once more and the game
+# saves at the given frame (-replaySaveFrame) and plays on. A save must not change the simulation,
+# so that run must stay in sync too. Its log and CRCs are <name>.save<frame>.log / .crc.
+runs=()
+for rep in "${replays[@]}"; do runs+=("${rep}|"); done
+SAVE_GAMES="${PROJECT_ROOT}/Tests/replays/save-games.json"
+if [[ -f "${SAVE_GAMES}" ]]; then
+    while read -r save_replay save_frame; do
+        for rep in "${replays[@]}"; do
+            [[ "$(basename "${rep}")" == "${save_replay}" ]] && runs+=("${rep}|${save_frame}")
+        done
+    done < <(python3 -I -c 'import json, sys
+for entry in json.load(open(sys.argv[1])):
+    print(entry["replay"], int(entry["saveFrame"]))' "${SAVE_GAMES}")
+fi
+
 pass=0 fail=0
-for rep in "${replays[@]}"; do
+for run in "${runs[@]}"; do
+    rep="${run%|*}"
+    save_frame="${run##*|}"
     name="$(basename "${rep}")"
+    label="${name}"
+    save_args=()
+    if [[ -n "${save_frame}" ]]; then
+        label="${name%.rep}.save${save_frame}.rep"
+        save_args=(-replaySaveFrame "${save_frame}")
+    fi
     # Old-format replays are converted; the converter refuses a replay that is already new.
     if [[ -n "${NO_CONVERT:-}" ]]; then cp "${rep}" "${USER_DATA}/Replays/${name}"; else
     python3 -I "${CONVERTER}" "${rep}" "${USER_DATA}/Replays/${name}" > /dev/null 2>&1 \
         || cp "${rep}" "${USER_DATA}/Replays/${name}"; fi
-    log="${LOG_DIR}/${name%.rep}.log"
+    log="${LOG_DIR}/${label%.rep}.log"
     start=$(date +%s)
     # macOS has no `timeout`; perl's alarm kills the run after TIMEOUT_SECONDS.
     ( cd "${APP}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless ${EXTRA_ARGS:-} -replay "${USER_DATA}/Replays/${name}" ) > "${log}" 2>&1
+      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless ${EXTRA_ARGS:-} ${save_args[@]+"${save_args[@]}"} -replay "${USER_DATA}/Replays/${name}" ) > "${log}" 2>&1
     code=$?
     secs=$(( $(date +%s) - start ))
     grep -a -o "REPLAY_CRC_COMPARE frame=[0-9]* inGame=0x[0-9A-F]*" "${log}" \
@@ -92,17 +116,17 @@ for rep in "${replays[@]}"; do
         # (map did not load, CRC sent by another slot, replay shorter than 100 frames), exit 0
         # means nothing, so it does not count as a pass.
         fail=$((fail + 1))
-        echo "FAIL  ${name}  (${secs}s)  CRC was never compared  log: ${log}"
+        echo "FAIL  ${label}  (${secs}s)  CRC was never compared  log: ${log}"
     elif (( code == 0 && mismatches == 0 )); then
         pass=$((pass + 1))
-        echo "PASS  ${name}  (${secs}s)  ${compares} CRC compares, all equal"
+        echo "PASS  ${label}  (${secs}s)  ${compares} CRC compares, all equal"
     else
         fail=$((fail + 1))
         detail="$(grep -a -E "CRC Mismatch|Cannot open replay|Game Time" "${log}" | sort -u | tail -2 | tr '\n' ' ')"
         if [[ -z "${detail}" ]] && ! grep -a -q "Game Time" "${log}"; then
             detail="did not start simulating (bad header?)"
         fi
-        echo "FAIL  ${name}  exit ${code} (${secs}s)  ${compares} compares, ${mismatches} mismatched  ${detail}  log: ${log}"
+        echo "FAIL  ${label}  exit ${code} (${secs}s)  ${compares} compares, ${mismatches} mismatched  ${detail}  log: ${log}"
     fi
 done
 echo "Results: ${pass} passed, ${fail} failed"
