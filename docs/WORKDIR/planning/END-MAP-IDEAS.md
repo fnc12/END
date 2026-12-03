@@ -28,3 +28,6 @@ From the first Hormuz playtest on Tournament B (the price never moved: nobody fo
 - Make the oil price change noticeable (the income line changes; maybe animate it).
 - A real Hormuz map can't be split by water between players: they could fight only by air, and a GLA
   player couldn't reach the enemy at all.
+
+Built for the second playtest (03/12/2026, END-TRIGGERS-DESIGN.md 13.2): the areas, the radar event
+(`radar.create_event`) and the flashing income line, on the map "Hormuz Playtest 2".

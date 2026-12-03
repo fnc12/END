@@ -1282,7 +1282,7 @@ events, 9.10) are not part of the pass: their triggers run at the moment the eng
 - No "local player", camera, selection, screen, options, language or real time function.
 - Text is only an argument of display actions (a message, a label); it is never compared or
   computed with in logic. A display action reads logic state and changes only the client (like
-  `OIL_DERRICK_INCOME_DISPLAY`, kept in `InGameUI`'s xfer).
+  `OIL_DERRICK_INCOME_DISPLAY`, kept in `InGameUI`'s xfer, or a radar event, 13.2, kept in `Radar`'s).
 - The compiler is deterministic too (no unordered containers, no pointer-keyed order): every
   client compiles the same file to the same bytecode. A unit test compiles the fixtures on all
   three CI platforms and compares the bytecode hashes.
@@ -1968,6 +1968,8 @@ map INI data plus one more `set` line.
 | Action | `oil.show_income(objectType, text)`, `oil.hide_income(objectType)` | as `OIL_DERRICK_INCOME_DISPLAY` / `_HIDE` | `showOilIncome` / `hideOilIncome` (`:421`, `:428`): `InGameUI::addIncomeDisplay` / `removeIncomeDisplay` (`InGameUI.cpp:803`, `:821`), what `ScriptActions::doDisplayOilDerrickIncome` / `doHideOilDerrickIncome` call; display only |
 | Action | `message.all(text)` | a message line for every player | `messageToAll` (`:435`): `InGameUI::messageNoFormat`, the message lines of EA's `DISPLAY_TEXT` (`ScriptActions::doDisplayText` → `InGameUI::message`, which also runs the text through printf formatting; ours shows it as it is); display only |
 | Action | `trigger.enable(trigger, on)` | turn a trigger on/off | process (the library) |
+| Action | `radar.create_event(object, radar_event_type("INFORMATION"))` (13.2) | a radar event at the object, on every player's radar, as `OBJECT_CREATE_RADAR_EVENT` | `createRadarEvent`: `Radar::createEvent` at the object's position (`ScriptActions::doObjectRadarCreateEvent` does the same); display only |
+| Call | `radar_event_type("Name")` → radar event type (13.2) | one of the engine's `RadarEventType` (`Radar.h`) by its enumerator's name without `RADAR_EVENT_`; no `INVALID` | `linkRadarEventType`: the library's name list (`radar_event_type_names.h`; the engine has none, the game `static_assert`s its size) |
 | Types | integer, boolean, player, object, object type, area, text, trigger | variables only need **integer** for this map | |
 
 The percent actions of the first draft (`oil.set_income_percent`,
@@ -2019,6 +2021,52 @@ and there is no per-player income.
 - **Left for the owner**: the playtest itself (a real Hormuz map with the strait and Kharg drawn on it, the
   numbers), and the candidate maps for it (the diary of 02/12/2026).
 
+### 13.2 The second playtest: areas everybody crosses, a radar event, a flashing income (03/12/2026)
+
+**(owner, 03/12)** In the first playtest the price never moved: the "Strait" area was land nobody passed
+through (`docs/WORKDIR/planning/END-MAP-IDEAS.md`). The owner's spec for the next playtest, built as given; the
+scoring numbers stay (+10 unit, +50 structure, -5 per 10 s, `100 + 20 * TensionLevel`):
+
+1. **Areas** (polygon triggers of `scripts/qa/maps/hormuz/setup.json`, the same on the test map and the
+   playtest map; Tournament B's playable area is 0..3500 on both axes, +y north as the radar shows it):
+   - `Center`: the square in the middle, side half the map's width (875..2625 on both axes, a quarter of the
+     map's area). The four start positions are just outside it; the front of each base is inside.
+   - `Oil NW`, `Oil SE`: the two small islands with the four tech oil derricks (two each), their land
+     (heights above the water's 5) as a convex outline 40 units out from the shore.
+   - `Supplies SW`, `Supplies NE`: the corner land with the extra supply dock (the bottom-left and top-right
+     corners), clipped to the playable area.
+   A unit (KindOf `INFANTRY` or `VEHICLE`) dying in any of them adds 10, a structure 50 ("Units lost",
+   "Structures lost"; replacing "Fighting in the strait" and "Structures lost" with Strait and Kharg).
+2. **The radar event** ("something is going on here", the Warcraft III Alt+click ping). The engine's own
+   equivalent is a radar event: a player who places a beacon makes one of type `INFORMATION`
+   (`GameLogicDispatch.cpp`, `MSG_PLACE_BEACON`), EA's scripts make one with `RADAR_CREATE_EVENT`,
+   `OBJECT_CREATE_RADAR_EVENT` and `TEAM_CREATE_RADAR_EVENT` (`ScriptActions::doObjectRadarCreateEvent`).
+   `radar.create_event(object, radar_event_type)` mirrors the object one: `Radar::createEvent` at the
+   object's position, 4 seconds, with the radar's "RadarEvent" sound when it shows (`W3DRadar::drawEvents`);
+   the space bar ("view last radar event") jumps to it, with or without a radar (`CommandXlat`), but the mark
+   itself shows only on a player's radar (no radar: a dark minimap). The death that takes the tension to the
+   next level makes it: `if min(1000, TensionPoints + 10) / 100 > TensionPoints / 100 { radar.create_event(
+   event.object(), radar_event_type("INFORMATION")) }` before the `set`. `radar_event_type` is a new value
+   type of the engine's enumeration (like `kind_of`): `CONSTRUCTION` .. `FAKE`, enumerator = index + 1.
+   **Determinism**: the radar's events are client display (`Radar::crc` is empty, no logic reads them; they
+   are kept in a save game by `Radar::xfer`, as EA's script events are); every client runs the same triggers
+   in the same frame, so every client makes the same event. The replays keep their CRCs (the replay CI's
+   Hormuz replay has nine of them).
+3. **The income line flashes** when its value changes, for 3 seconds (`INCOME_DISPLAY_FLASH_SECONDS`), the way
+   a countdown timer at zero does: `NamedTimerCountdownFlashColor` and another colour in turns, switching
+   every `NamedTimerCountdownFlashDuration` (InGameUI.ini: 500 ms; `InGameUI::namedTimerFlashingColor`, the
+   code the countdown timers ran inline). Zero Hour's InGameUI.ini makes that flash colour white, the lines'
+   own colour, so a countdown's flash is invisible there; the income line alternates it with the local
+   player's colour instead, as a ready superweapon's countdown line alternates its player's colour with
+   `SuperweaponCountdownFlashColor` (white too). Not the first value shown. Client only. Seen in the
+   gui-sandbox VM: "Oil $100" white, then green (the player's colour) and white in turns at each change.
+
+The test map `HormuzTest` checks it headless (`run-end-trigger-tests-macos.sh`): tension 50, 145, 980, 950 at
+390, 690, 1650, 3330 frames, the price 100, 100, 280, 280, the radar event at the power plant in Center at
+660 (95 to 145) and eight more at 960 (every second plant in Oil NW, 140 to 990), the crisis message once at
+1050. The playtest map "Hormuz Playtest 2" is built through the agent server only
+(`scripts/qa/maps/hormuz/build_playtest_map.py`); its compiled program is the test map's, hash for hash.
+
 ## 14. Decisions (30/11 and 01/12/2026) and open questions
 
 ### 14.1 Decisions
@@ -2043,6 +2091,7 @@ and there is no per-player income.
 | 16 | SQLite (01/12) | never the system SQLite; every build of the game and the editor bundles one pinned SQLite release (amalgamation); the identity stays the content digest | 4.1, 7.3 |
 | 17 | Kharg (01/12) | the island exists with no special rules; the 150 % bonus is dropped; the asymmetry comes from playtests (ideas listed, not decided) | 13 |
 | 18 | Unit and structure (02/12) | in the Hormuz rules a "unit" is KindOf `INFANTRY` or `VEHICLE` (aircraft included), a "structure" KindOf `STRUCTURE`; debris and hulls are neither | 13, 13.1 |
+| 19 | Second playtest (03/12) | areas everybody crosses: the middle square (half the map's width), the derricks' islands, the corners with the extra supplies, all scoring like the strait; the death that raises the level pings its spot on every radar (not a danger alert); the income line flashes when it changes; the scoring numbers unchanged | 13.2 |
 
 ### 14.2 Remaining questions
 
