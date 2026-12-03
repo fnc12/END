@@ -1,5 +1,7 @@
 #include "agent/request_parser.h"
 
+#include "commands.h"
+
 #include <charconv>
 #include <optional>
 
@@ -151,6 +153,29 @@ namespace end_editor::agent {
             return filter;
         }
 
+        // ?x=<x>&y=<y> of GET /map/terrain/at: both, numbers in world units.
+        std::variant<Request, Refusal> readTerrainPoint(std::string_view query) {
+            std::optional<double> x;
+            std::optional<double> y;
+            Query pairs(query);
+            std::string_view name;
+            std::string_view value;
+            while (pairs.next(name, value)) {
+                if (name != "x" && name != "y") {
+                    return refuse(400, "bad_query", "unknown query parameter " + std::string(name));
+                }
+                const auto number = commands::parseNumber(value);
+                if (!number) {
+                    return refuse(400, "bad_query", std::string(name) + " is a number of world units");
+                }
+                (name == "x" ? x : y) = number;
+            }
+            if (!x || !y) {
+                return refuse(400, "bad_query", "x and y are both needed: world units from the playable area's corner");
+            }
+            return Request{GetTerrainPoint{*x, *y}};
+        }
+
         template<class Get>
         std::variant<Request, Refusal> filtered(std::string_view query, std::string_view name) {
             auto filter = readFilter(query, name);
@@ -211,13 +236,14 @@ namespace end_editor::agent {
             return Request{wait};
         }
         if (!get) {
-            const bool known =
-                path == "/" || path == "/state" || path == "/map/objects" || path == "/map/selection" ||
-                path == "/map/players" || path == "/map/layer" || path == "/maps" || path == "/map/properties" ||
-                path == "/map/strings" || path == "/map/polygons" || path.substr(0, 14) == "/map/polygons/" ||
-                path == "/templates" || path.substr(0, 13) == "/map/objects/" || path == "/map/scripts" ||
-                path.substr(0, 13) == "/map/scripts/" || path == "/map/triggers" ||
-                path.substr(0, 14) == "/map/triggers/" || path == "/map/triggers.etg" || path == "/triggers/functions";
+            const bool known = path == "/" || path == "/state" || path == "/map/objects" || path == "/map/selection" ||
+                               path == "/map/players" || path == "/map/layer" || path == "/maps" ||
+                               path == "/map/properties" || path == "/map/strings" || path == "/map/polygons" ||
+                               path.substr(0, 14) == "/map/polygons/" || path == "/templates" ||
+                               path.substr(0, 13) == "/map/objects/" || path == "/map/scripts" ||
+                               path.substr(0, 13) == "/map/scripts/" || path == "/map/triggers" ||
+                               path.substr(0, 14) == "/map/triggers/" || path == "/map/triggers.etg" ||
+                               path == "/triggers/functions" || path == "/map/terrain" || path == "/map/terrain/at";
             if (known) {
                 return methodNotAllowed("GET");
             }
@@ -241,12 +267,15 @@ namespace end_editor::agent {
         if (path == "/triggers/functions") {
             return filtered<GetTriggerFunctions>(query, "search");
         }
+        if (path == "/map/terrain/at") {
+            return readTerrainPoint(query);
+        }
         if (!noQuery) {
             if (path == "/" || path == "/state" || path == "/map/selection" || path == "/map/players" ||
                 path == "/map/layer" || path == "/map/properties" || path == "/map/strings" ||
                 path.substr(0, 13) == "/map/objects/" || path.substr(0, 14) == "/map/polygons/" ||
                 path.substr(0, 13) == "/map/scripts/" || path == "/map/triggers" ||
-                path.substr(0, 14) == "/map/triggers/" || path == "/map/triggers.etg") {
+                path.substr(0, 14) == "/map/triggers/" || path == "/map/triggers.etg" || path == "/map/terrain") {
                 return refuse(400, "bad_query", "this path takes no query");
             }
         }
@@ -270,6 +299,9 @@ namespace end_editor::agent {
         }
         if (path == "/map/strings") {
             return Request{GetMapStrings{}};
+        }
+        if (path == "/map/terrain") {
+            return Request{GetTerrain{}};
         }
         if (path == "/map/triggers") {
             return Request{GetTriggers{}};

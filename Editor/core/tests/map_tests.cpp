@@ -111,28 +111,28 @@ TEST_CASE("Map chunks") {
     for (const bool compressed: {false, true}) {
         const auto map = parsed(compressed ? refPack(testMap()) : testMap());
         CHECK(map.warnings.empty());
-        CHECK(map.width == 5);
-        CHECK(map.height == 4);
-        CHECK(map.border == 1);
-        REQUIRE(map.boundaries.size() == 1);
-        CHECK(map.boundaries[0] == std::array<std::int32_t, 2>{3, 2});
-        REQUIRE(map.heights.size() == 20);
-        CHECK(map.heights[19] == 38);
+        CHECK(map.terrain.width == 5);
+        CHECK(map.terrain.height == 4);
+        CHECK(map.terrain.border == 1);
+        REQUIRE(map.terrain.boundaries.size() == 1);
+        CHECK(map.terrain.boundaries[0] == TerrainBoundary{3, 2});
+        REQUIRE(map.terrain.heights.size() == 20);
+        CHECK(map.terrain.heights[19] == 38);
 
-        REQUIRE(map.hasTiles);
-        CHECK(map.tiles[1] == ((2 << 2) | 1));
-        CHECK(map.blends[6] == 1);
-        CHECK(map.cliffs[7] == 1);
-        REQUIRE(map.textureClasses.size() == 2);
-        CHECK(map.textureClasses[1].name == "TestRock");
-        CHECK(map.textureClasses[1].width == 2);
-        REQUIRE(map.blendTiles.size() == 2);
-        CHECK(map.blendTiles[1].tile == (3 << 2));
-        CHECK(map.blendTiles[1].horizontal);
-        CHECK(map.blendTiles[1].inverted == 1);
-        REQUIRE(map.cliffInfos.size() == 2);
-        CHECK(map.cliffInfos[1].flip);
-        CHECK(map.cliffInfos[1].uv[1] == Approx(-0.03125f));
+        REQUIRE(map.terrain.blendTileVersion == 8);
+        CHECK(map.terrain.tileIndexes[1] == ((2 << 2) | 1));
+        CHECK(map.terrain.blendTileIndexes[6] == 1);
+        CHECK(map.terrain.cliffInfoIndexes[7] == 1);
+        REQUIRE(map.terrain.textureClasses.size() == 2);
+        CHECK(map.terrain.textureClasses[1].name == "TestRock");
+        CHECK(map.terrain.textureClasses[1].width == 2);
+        REQUIRE(map.terrain.blendTiles.size() == 2);
+        CHECK(map.terrain.blendTiles[1].tile == (3 << 2));
+        CHECK(map.terrain.blendTiles[1].horizontal);
+        CHECK(map.terrain.blendTiles[1].inverted == 1);
+        REQUIRE(map.terrain.cliffInfos.size() == 2);
+        CHECK(map.terrain.cliffInfos[1].flip);
+        CHECK(map.terrain.cliffInfos[1].uv[1] == Approx(-0.03125f));
 
         REQUIRE(map.objects.size() == 2);
         const auto& tree = map.objects[0];
@@ -180,7 +180,7 @@ TEST_CASE("Damaged maps give warnings or an error, not a crash") {
         MapFile cutMap;
         std::string cutError;
         if (parseMap(bytes.substr(0, cut), cutMap, cutError)) {
-            CHECK_FALSE(cutMap.heights.empty());
+            CHECK_FALSE(cutMap.terrain.heights.empty());
         } else {
             CHECK_FALSE(cutError.empty());
         }
@@ -193,7 +193,7 @@ TEST_CASE("Damaged maps give warnings or an error, not a crash") {
     damaged[blendMarker + 2] = 0;
     MapFile damagedMap;
     REQUIRE(parseMap(damaged, damagedMap, error));
-    CHECK_FALSE(damagedMap.hasTiles);
+    CHECK(damagedMap.terrain.blendTileVersion == 0);
     CHECK_FALSE(damagedMap.warnings.empty());
     CHECK(damagedMap.objects.size() == 2);
 }

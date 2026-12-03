@@ -125,7 +125,7 @@ TEST_CASE("MapDocument edits: move, turn, remove, place, undo, redo") {
     // Everything but ObjectsList and the names it added is as it was.
     const auto original = parsed(testMap());
     CHECK(saved.chunkNames == original.chunkNames);
-    CHECK(saved.heights == original.heights);
+    CHECK(saved.terrain.heights == original.terrain.heights);
     CHECK(saved.teams.size() == original.teams.size());
     CHECK(saved.polygons.size() == original.polygons.size());
     for (std::size_t i = 0; i < saved.chunks.size(); ++i) {

@@ -12,6 +12,11 @@
 // --roundtrip-maps <folder> opens every listed map, saves it unchanged into the folder (map.save, an
 //                  END map) and compares the EA .map bytes inside it (map_chunks) with the unpacked
 //                  original, byte for byte.
+// --reencode-terrain  reads every listed map's terrain (HeightMapData, BlendTileData) into the core's
+//                  model and encodes it again (terrain/terrain_encoder.h): a map in the versions the
+//                  encoder writes (4 and 8) must come out byte for byte, an older one (BlendTileData 6,
+//                  7) written in them must read back to the same terrain; prints the versions met and
+//                  every difference.
 // --edit-maps <folder> opens every listed map, moves, turns, deletes and places objects (with an
 //                  undo and a redo), raises one and edits its properties, copies and pastes it,
 //                  places a linked pair of waypoints and a road, draws a polygon trigger (moves a
@@ -44,11 +49,13 @@
 #include "game_catalog.h"
 #include "game_data.h"
 #include "game_files.h"
+#include "map_file.h"
 #include "map_layer.h"
 #include "map_strings.h"
 #include "end_map_maker.h"
 #include "script_template_source.h"
 #include "storage.h"
+#include "terrain/terrain_encoder.h"
 
 #include <algorithm>
 #include <cmath>
@@ -351,6 +358,7 @@ int main(int argc, char** argv) {
     std::string mapPath, roundTripDir, editDir, onlyMaps, playDir;
     std::optional<std::string> servePort;
     bool roundTripIni = false;
+    bool reencodeTerrain = false;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         const auto next = [&]() {
@@ -378,6 +386,8 @@ int main(int argc, char** argv) {
             editDir = next();
         } else if (arg == "--play-maps") {
             playDir = next();
+        } else if (arg == "--reencode-terrain") {
+            reencodeTerrain = true;
         } else if (arg == "--roundtrip-map-ini") {
             roundTripIni = true;
         } else if (arg == "--serve") {
@@ -801,6 +811,122 @@ int main(int argc, char** argv) {
                         editMessage().c_str());
         }
         std::printf("-- round trip: %d of %zu maps saved byte for byte as they were\n", identical, paths.size());
+    }
+
+    if (reencodeTerrain) {
+        // The original bytes, read like the core reads them. The terrain chunks of a map in the
+        // versions the encoder writes (HeightMapData 4, BlendTileData 8) must be encoded to their
+        // bytes; older ones are written in those versions, and the file made of the encoded chunks
+        // must read back to the same terrain.
+        end_editor::GameFiles files;
+        std::vector<std::string> warnings;
+        std::string error;
+        std::vector<std::filesystem::path> folders{gameDir};
+        if (!baseDir.empty()) {
+            folders.emplace_back(baseDir);
+        }
+        files.mount(folders, warnings, error);
+        const auto paths = mapPaths(onlyMaps);
+        const end_editor::TerrainEncoder terrainEncoder;
+        const auto chunkHeader = [](std::string& out, std::uint32_t nameId, std::uint16_t version, std::size_t size) {
+            const auto bytes = std::uint32_t(size);
+            out.append(reinterpret_cast<const char*>(&nameId), 4);
+            out.append(reinterpret_cast<const char*>(&version), 2);
+            out.append(reinterpret_cast<const char*>(&bytes), 4);
+        };
+        std::map<std::string, int> versions;  // "BlendTileData 8" -> maps
+        int current = 0;
+        int currentIdentical = 0;
+        int older = 0;
+        int olderSame = 0;
+        int repaired = 0;
+        std::string packed;
+        for (const auto& path: paths) {
+            end_editor::MapFile map;
+            if (!files.read(path, packed) || !end_editor::parseMap(packed, map, error)) {
+                std::printf("   %s: cannot read: %s\n", path.c_str(), error.c_str());
+                continue;
+            }
+            repaired += !map.terrain.repairedIndexes.empty();
+            const auto heightMapData = terrainEncoder.encodeHeightMapData(map.terrain);
+            const auto blendTileData = terrainEncoder.encodeBlendTileData(map.terrain);
+            bool inCurrentVersions = map.terrain.blendTileVersion == end_editor::TerrainEncoder::blendTileVersion &&
+                                     map.terrain.heightMapVersion == end_editor::TerrainEncoder::heightMapVersion;
+            ++versions["HeightMapData " + std::to_string(map.terrain.heightMapVersion)];
+            ++versions["BlendTileData " + std::to_string(map.terrain.blendTileVersion)];
+            if (inCurrentVersions) {
+                ++current;
+                bool same = true;
+                for (const auto& chunk: map.chunks) {
+                    if (chunk.name != "HeightMapData" && chunk.name != "BlendTileData") {
+                        continue;
+                    }
+                    const auto& encoded = chunk.name == "HeightMapData" ? heightMapData : blendTileData;
+                    const auto original = std::string_view(map.data).substr(
+                        chunk.header + end_editor::DataChunkReader::headerBytes,
+                        chunk.end - chunk.header - end_editor::DataChunkReader::headerBytes);
+                    if (encoded != original) {
+                        std::size_t at = 0;
+                        while (at < encoded.size() && at < original.size() && encoded[at] == original[at]) {
+                            ++at;
+                        }
+                        std::printf("   %s: %s differs at byte %zu (encoded %zu bytes, original %zu)\n",
+                                    path.c_str(),
+                                    chunk.name.c_str(),
+                                    at,
+                                    encoded.size(),
+                                    original.size());
+                        same = false;
+                    }
+                }
+                currentIdentical += same;
+                continue;
+            }
+            // An older version: a file of the two encoded chunks, read back.
+            ++older;
+            std::string file = "CkMp";
+            const std::uint32_t nameCount = 2;
+            file.append(reinterpret_cast<const char*>(&nameCount), 4);
+            for (const auto& [name, id]: {std::pair<std::string, std::uint32_t>{"HeightMapData", 1},
+                                          std::pair<std::string, std::uint32_t>{"BlendTileData", 2}}) {
+                file.push_back(char(name.size()));
+                file += name;
+                file.append(reinterpret_cast<const char*>(&id), 4);
+            }
+            chunkHeader(file, 1, end_editor::TerrainEncoder::heightMapVersion, heightMapData.size());
+            file += heightMapData;
+            chunkHeader(file, 2, end_editor::TerrainEncoder::blendTileVersion, blendTileData.size());
+            file += blendTileData;
+            end_editor::MapFile rewritten;
+            if (!end_editor::parseMap(file, rewritten, error)) {
+                std::printf("   %s: written as the current versions, cannot be read: %s\n",
+                            path.c_str(),
+                            error.c_str());
+                continue;
+            }
+            rewritten.terrain.heightMapVersion = map.terrain.heightMapVersion;
+            rewritten.terrain.blendTileVersion = map.terrain.blendTileVersion;
+            if (rewritten.terrain == map.terrain) {
+                ++olderSame;
+            } else {
+                std::printf("   %s: written as the current versions, reads back as another terrain\n", path.c_str());
+            }
+        }
+        std::printf("-- terrain chunk versions:");
+        for (const auto& [version, count]: versions) {
+            std::printf(" %s: %d,", version.c_str(), count);
+        }
+        std::printf("\n-- terrain re-encoded: %d of %d maps of HeightMapData %d and BlendTileData %d byte for byte; "
+                    "%d of %d older maps written in these versions read back the same; %zu maps, %d with "
+                    "out-of-range indices kept\n",
+                    currentIdentical,
+                    current,
+                    int(end_editor::TerrainEncoder::heightMapVersion),
+                    int(end_editor::TerrainEncoder::blendTileVersion),
+                    olderSame,
+                    older,
+                    paths.size(),
+                    repaired);
     }
 
     if (!editDir.empty()) {

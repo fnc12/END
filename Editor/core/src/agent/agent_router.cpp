@@ -10,6 +10,7 @@
 #include "agent/json/polygon_trigger_json.h"
 #include "agent/json/script_json.h"
 #include "agent/json/state_json.h"
+#include "agent/json/terrain_json.h"
 #include "agent/json/trigger_function_json.h"
 #include "agent/json/trigger_json.h"
 #include "overloaded.h"
@@ -72,6 +73,14 @@ namespace end_editor::agent {
                 Endpoint{"GET", "/map/layer", "", ""},
                 Endpoint{"GET", "/map/properties", "", ""},
                 Endpoint{"GET", "/map/strings", "", ""},
+                Endpoint{"GET",
+                         "/map/terrain",
+                         "",
+                         "the terrain model: sizes, boundaries, heights, texture classes, passability"},
+                Endpoint{"GET",
+                         "/map/terrain/at",
+                         "x=<x>&y=<y> (world units)",
+                         "one point: height, texture, indices, passability"},
                 Endpoint{"GET", "/map/polygons", "search=<text> (all)", ""},
                 Endpoint{"GET", "/map/polygons/<id>", "", ""},
                 Endpoint{"GET", "/map/scripts", "search=<text> (all)", ""},
@@ -91,9 +100,10 @@ namespace end_editor::agent {
                              MapReader& mapReader,
                              CatalogReader& catalogReader,
                              ScriptReader& scriptReader,
-                             TriggerReader& triggerReader) :
+                             TriggerReader& triggerReader,
+                             TerrainReader& terrainReader) :
         editorControl(editorControl), stateReader(stateReader), mapReader(mapReader), catalogReader(catalogReader),
-        scriptReader(scriptReader), triggerReader(triggerReader) {}
+        scriptReader(scriptReader), triggerReader(triggerReader), terrainReader(terrainReader) {}
 
     RouteOutcome AgentRouter::route(const Request& request, std::chrono::steady_clock::time_point now) {
         try {
@@ -263,6 +273,29 @@ namespace end_editor::agent {
     Reply AgentRouter::reply(const GetMapStrings&) const {
         auto json = success();
         json["strings"] = this->mapReader.mapStrings();
+        return jsonReply(200, json);
+    }
+
+    Reply AgentRouter::reply(const GetTerrain&) const {
+        const auto terrainSummary = this->terrainReader.terrainSummary();
+        if (!terrainSummary) {
+            return failed(404, "no_map", "no map is open");
+        }
+        auto json = success();
+        json["terrain"] = *terrainSummary;
+        return jsonReply(200, json);
+    }
+
+    Reply AgentRouter::reply(const GetTerrainPoint& getTerrainPoint) const {
+        if (!this->terrainReader.terrainSummary()) {
+            return failed(404, "no_map", "no map is open");
+        }
+        const auto terrainPoint = this->terrainReader.terrainPoint(getTerrainPoint.x, getTerrainPoint.y);
+        if (!terrainPoint) {
+            return failed(404, "outside_map", "the point is outside the map (its border included)");
+        }
+        auto json = success();
+        json["point"] = *terrainPoint;
         return jsonReply(200, json);
     }
 

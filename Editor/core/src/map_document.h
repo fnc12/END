@@ -2,9 +2,12 @@
 
 #include "layer_files.h"
 #include "map_file.h"
+#include "terrain/terrain_change.h"
+#include "terrain/terrain_rectangle.h"
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -175,6 +178,27 @@ namespace end_editor {
             return this->changedWorldInfo;
         }
 
+        // The terrain (terrain/map_terrain.h: HeightMapData and BlendTileData), as it is now.
+        const MapTerrain& terrain() const {
+            return this->file.terrain;
+        }
+        // Changes the terrain's samples and cells inside a rectangle: `change` gets the terrain and may
+        // change anything of it inside the rectangle (outside it, nothing). The rectangle's blocks of
+        // 32 x 32 are copied into the open step the first time a step touches them (copy on first
+        // touch); the commit keeps those that changed. One undo goes back through object, layer and
+        // terrain edits in the order they were made. save() writes the terrain chunks again only when a
+        // step that changed them is done (else their bytes as read).
+        void changeTerrain(const TerrainRectangle& terrainRectangle, const std::function<void(MapTerrain&)>& change);
+        // Changes the terrain's tables (texture classes, blend tiles, cliff infos, their counts): they
+        // are copied whole into the open step the first time.
+        void changeTerrainTables(const std::function<void(MapTerrain&)>& change);
+        // Whether the last edit, undo or redo changed the terrain.
+        bool lastChangedTerrain() const {
+            return this->changedTerrain;
+        }
+        // Whether a step that changed the terrain is done: save() encodes the terrain chunks.
+        bool terrainEdited() const;
+
         // A change of the map's own files (map.ini, map.str: its objects, map_layer.h), recorded in the
         // same history as the object edits: one undo goes back through both in the order they were
         // made. Inside a group it joins the group's step; `what` is what the step did ("" keeps the
@@ -236,6 +260,7 @@ namespace end_editor {
             bool worldInfo = false;
             Dict worldInfoBefore, worldInfoAfter;
             std::optional<LayerChange> layer;
+            std::optional<TerrainChange> terrain;
         };
         // Starts a group for one edit call unless one is open; commits it when it ends.
         struct Step {
@@ -291,6 +316,7 @@ namespace end_editor {
         bool changedPolygons = false;
         std::int32_t changedPolygon = 0;
         bool changedWorldInfo = false;
+        bool changedTerrain = false;
         std::int64_t editRevision = 0;
         const LayerFiles* lastLayerFiles = nullptr;
         std::string lastLayerLabel;

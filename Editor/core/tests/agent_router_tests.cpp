@@ -4,6 +4,7 @@
 // stopped update. No sockets, no store, no clock: the time is passed in.
 #include "agent/agent_router.h"
 #include "agent/json/json.h"
+#include "agent/json/terrain_json.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -178,6 +179,41 @@ namespace {
         }
     };
 
+    class FakeTerrainReader : public TerrainReader {
+      public:
+        std::optional<TerrainSummary> terrainSummary() const override {
+            if (!this->mapOpen) {
+                return std::nullopt;
+            }
+            TerrainSummary terrainSummary;
+            terrainSummary.heightMapVersion = 4;
+            terrainSummary.blendTileVersion = 8;
+            terrainSummary.width = 5;
+            terrainSummary.height = 4;
+            terrainSummary.border = 1;
+            terrainSummary.boundaries = {TerrainBoundary{3, 2}};
+            terrainSummary.textureClasses = {TerrainTextureClass{"TestGrass", 0, 1, 1, 19}};
+            terrainSummary.terrainPassability = TerrainPassability{2, 1, 1};
+            return terrainSummary;
+        }
+
+        std::optional<TerrainPoint> terrainPoint(double x, double y) const override {
+            if (x < -10 || y < -10) {
+                return std::nullopt;
+            }
+            TerrainPoint terrainPoint;
+            terrainPoint.x = x;
+            terrainPoint.y = y;
+            terrainPoint.cellX = 1;
+            terrainPoint.cellY = 1;
+            terrainPoint.textureClass = "TestGrass";
+            terrainPoint.cliff = true;
+            return terrainPoint;
+        }
+
+        bool mapOpen = true;
+    };
+
     // The router with its fakes; `now` is the test's clock.
     struct RouterFixture {
         FakeEditorControl fakeEditorControl;
@@ -192,12 +228,15 @@ namespace {
 
         FakeTriggerReader fakeTriggerReader;
 
+        FakeTerrainReader fakeTerrainReader;
+
         AgentRouter agentRouter{fakeEditorControl,
                                 fakeStateReader,
                                 fakeMapReader,
                                 fakeCatalogReader,
                                 fakeScriptReader,
-                                fakeTriggerReader};
+                                fakeTriggerReader,
+                                fakeTerrainReader};
 
         std::chrono::steady_clock::time_point now{std::chrono::seconds(100)};
 
@@ -241,7 +280,7 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
     auto body = bodyOf(reply);
     CHECK(body.at("ok") == true);
     CHECK(body.at("server") == "END Editor agent server");
-    CHECK(body.at("endpoints").size() == 20);
+    CHECK(body.at("endpoints").size() == 22);
     CHECK(body.at("endpoints").at(0).at("path") == "/command");
     CHECK(body.at("endpoints").at(2).dump() == R"({"method":"GET","path":"/state"})");
 
@@ -415,4 +454,35 @@ TEST_CASE("Agent router: an exception while answering is a 500 answer") {
                                                          routerFixture.now);
     REQUIRE(answer);
     CHECK(answer->status == 500);
+}
+
+TEST_CASE("Agent router: the terrain model and one point of it") {
+    RouterFixture routerFixture;
+
+    auto reply = routerFixture.reply(GetTerrain{});
+    REQUIRE(reply.status == 200);
+    auto json = bodyOf(reply);
+    CHECK(json.at("ok") == true);
+    CHECK(json.at("terrain").at("blend_tile_version") == 8);
+    CHECK(json.at("terrain").at("boundaries").at(0).at("x") == 3);
+    CHECK(json.at("terrain").at("texture_classes").at(0).at("name") == "TestGrass");
+    CHECK(json.at("terrain").at("passability").at("painted_cells") == 1);
+    CHECK(json.at("terrain").get<TerrainSummary>() == *routerFixture.fakeTerrainReader.terrainSummary());
+
+    reply = routerFixture.reply(GetTerrainPoint{12.5, 7});
+    REQUIRE(reply.status == 200);
+    json = bodyOf(reply);
+    CHECK(json.at("point").at("x") == 12.5);
+    CHECK(json.at("point").at("texture_class") == "TestGrass");
+    CHECK(json.at("point").at("cliff") == true);
+
+    reply = routerFixture.reply(GetTerrainPoint{-100, 0});
+    CHECK(reply.status == 404);
+    CHECK(bodyOf(reply).at("error") == "outside_map");
+
+    routerFixture.fakeTerrainReader.mapOpen = false;
+    reply = routerFixture.reply(GetTerrain{});
+    CHECK(reply.status == 404);
+    CHECK(bodyOf(reply).at("error") == "no_map");
+    CHECK(routerFixture.reply(GetTerrainPoint{0, 0}).status == 404);
 }

@@ -66,8 +66,8 @@ namespace end_editor {
                     this->scene.warnings.push_back("Data/INI/Terrain.ini not found");
                 }
                 std::vector<Image> images;
-                images.reserve(this->map.textureClasses.size() + 1);
-                for (const auto& textureClass: this->map.textureClasses) {
+                images.reserve(this->map.terrain.textureClasses.size() + 1);
+                for (const auto& textureClass: this->map.terrain.textureClasses) {
                     const int size = std::clamp(textureClass.width, 1, 16) * tilePixels;
                     Image image;
                     const auto found = types.find(lower(textureClass.name));
@@ -132,8 +132,8 @@ namespace end_editor {
 
                 // Tile number -> texture class, and each tile's average color (its 64 px square
                 // of the class image, rows from the image's bottom).
-                for (std::size_t c = 0; c < this->map.textureClasses.size(); ++c) {
-                    const auto& textureClass = this->map.textureClasses[c];
+                for (std::size_t c = 0; c < this->map.terrain.textureClasses.size(); ++c) {
+                    const auto& textureClass = this->map.terrain.textureClasses[c];
                     const auto& image = images[c];
                     const int width = std::clamp(textureClass.width, 1, 16);
                     for (int t = 0; t < textureClass.numTiles && textureClass.firstTile >= 0; ++t) {
@@ -166,7 +166,7 @@ namespace end_editor {
             }
 
             void buildChunks() {
-                const int cellsX = this->map.width - 1, cellsY = this->map.height - 1;
+                const int cellsX = this->map.terrain.width - 1, cellsY = this->map.terrain.height - 1;
                 for (int y0 = 0; y0 < cellsY; y0 += terrainChunkCells) {
                     for (int x0 = 0; x0 < cellsX; x0 += terrainChunkCells) {
                         TerrainChunk chunk;
@@ -205,9 +205,9 @@ namespace end_editor {
             }
 
             int height(int x, int y) const {
-                x = std::clamp(x, 0, this->map.width - 1);
-                y = std::clamp(y, 0, this->map.height - 1);
-                return this->map.heights[std::size_t(y * this->map.width + x)];
+                x = std::clamp(x, 0, this->map.terrain.width - 1);
+                y = std::clamp(y, 0, this->map.terrain.height - 1);
+                return this->map.terrain.heights[std::size_t(y * this->map.terrain.width + x)];
             }
 
             // Atlas corners (cell corner order: (x,y), (x+1,y), (x+1,y+1), (x,y+1)) of the piece of
@@ -228,7 +228,7 @@ namespace end_editor {
                     py[2] = py[3] = float(slot.y);
                     py[0] = py[1] = float(slot.y + 32);
                 } else {
-                    const auto& textureClass = this->map.textureClasses[std::size_t(c)];
+                    const auto& textureClass = this->map.terrain.textureClasses[std::size_t(c)];
                     const auto& slot = this->slots[std::size_t(c)];
                     const int width = std::clamp(textureClass.width, 1, 16);
                     const int local = number - textureClass.firstTile;
@@ -239,9 +239,11 @@ namespace end_editor {
                     px[1] = px[2] = minX + 32;
                     py[2] = py[3] = minY;
                     py[0] = py[1] = minY + 32;
-                    const int cliff = this->map.cliffs.empty() ? 0 : this->map.cliffs[std::size_t(cell)];
+                    const int cliff = this->map.terrain.cliffInfoIndexes.empty()
+                                          ? 0
+                                          : this->map.terrain.cliffInfoIndexes[std::size_t(cell)];
                     if (cliff > 0) {
-                        const auto& info = this->map.cliffInfos[std::size_t(cliff)];
+                        const auto& info = this->map.terrain.cliffInfos[std::size_t(cliff)];
                         const int infoNumber = info.tile >> 2;
                         const int infoClass = infoNumber >= 0 && std::size_t(infoNumber) < this->tileClass.size()
                                                   ? this->tileClass[std::size_t(infoNumber)]
@@ -320,24 +322,24 @@ namespace end_editor {
             }
 
             void addCell(TerrainChunk& chunk, int x, int y) {
-                const int cell = y * this->map.width + x;
+                const int cell = y * this->map.terrain.width + x;
                 const int cornerX[4] = {x, x + 1, x + 1, x};
                 const int cornerY[4] = {y, y, y + 1, y + 1};
                 float base[4][2], blend[4][2], extra[4][2];
                 float blendAlpha[4] = {}, extraAlpha[4] = {};
                 bool flip = false, extraFlip = false;
                 bool stretched = false;
-                if (this->map.hasTiles) {
-                    stretched = this->tileCorners(cell, this->map.tiles[std::size_t(cell)], base);
+                if (this->map.terrain.blendTileVersion != 0) {
+                    stretched = this->tileCorners(cell, this->map.terrain.tileIndexes[std::size_t(cell)], base);
                     std::copy_n(&base[0][0], 8, &blend[0][0]);
                     std::copy_n(&base[0][0], 8, &extra[0][0]);
-                    if (const int b = this->map.blends[std::size_t(cell)]; b > 0) {
-                        const auto& tile = this->map.blendTiles[std::size_t(b)];
+                    if (const int b = this->map.terrain.blendTileIndexes[std::size_t(cell)]; b > 0) {
+                        const auto& tile = this->map.terrain.blendTiles[std::size_t(b)];
                         stretched = this->tileCorners(cell, tile.tile, blend) || stretched;
                         blendCorners(tile, blendAlpha, flip);
                     }
-                    if (const int e = this->map.extraBlends[std::size_t(cell)]; e > 0) {
-                        const auto& tile = this->map.blendTiles[std::size_t(e)];
+                    if (const int e = this->map.terrain.extraBlendTileIndexes[std::size_t(cell)]; e > 0) {
+                        const auto& tile = this->map.terrain.blendTiles[std::size_t(e)];
                         this->tileCorners(cell, tile.tile, extra);
                         blendCorners(tile, extraAlpha, extraFlip);
                     }
@@ -368,8 +370,8 @@ namespace end_editor {
                 for (int k = 0; k < 4; ++k) {
                     const int gx = cornerX[k], gy = cornerY[k];
                     TerrainVertex vertex{};
-                    vertex.position[0] = float(gx - this->map.border) * mapXYFactor;
-                    vertex.position[1] = float(gy - this->map.border) * mapXYFactor;
+                    vertex.position[0] = float(gx - this->map.terrain.border) * mapXYFactor;
+                    vertex.position[1] = float(gy - this->map.terrain.border) * mapXYFactor;
                     vertex.position[2] = float(this->height(gx, gy)) * mapHeightScale;
                     const float dx = float(this->height(gx + 1, gy) - this->height(gx - 1, gy)) * mapHeightScale;
                     const float dy = float(this->height(gx, gy + 1) - this->height(gx, gy - 1)) * mapHeightScale;
@@ -573,11 +575,11 @@ namespace end_editor {
         terrain.buildAtlas();
         terrain.buildChunks();
 
-        if (!map.boundaries.empty()) {
+        if (!map.terrain.boundaries.empty()) {
             scene.playable = {0,
                               0,
-                              float(map.boundaries[0][0]) * mapXYFactor,
-                              float(map.boundaries[0][1]) * mapXYFactor};
+                              float(map.terrain.boundaries[0].x) * mapXYFactor,
+                              float(map.terrain.boundaries[0].y) * mapXYFactor};
         }
 
         // Water.

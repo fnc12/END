@@ -15,6 +15,8 @@
 #include "agent/requests/get_selection.h"
 #include "agent/requests/get_state.h"
 #include "agent/requests/get_templates.h"
+#include "agent/requests/get_terrain.h"
+#include "agent/requests/get_terrain_point.h"
 #include "agent/requests/get_trigger.h"
 #include "agent/requests/get_trigger_functions.h"
 #include "agent/requests/get_trigger_set.h"
@@ -41,6 +43,8 @@ namespace end_editor::agent {
                                  GetLayer,
                                  GetMapProperties,
                                  GetMapStrings,
+                                 GetTerrain,
+                                 GetTerrainPoint,
                                  GetPolygonTriggers,
                                  GetPolygonTrigger,
                                  GetScripts,

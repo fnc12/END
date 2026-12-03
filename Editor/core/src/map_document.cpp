@@ -1,6 +1,8 @@
 #include "map_document.h"
 
 #include "overloaded.h"
+#include "terrain/terrain_block_copier.h"
+#include "terrain/terrain_encoder.h"
 
 #include <algorithm>
 #include <cmath>
@@ -397,7 +399,35 @@ namespace end_editor {
             edit.worldInfoAfter = this->file.worldInfo;
             edit.worldInfo = edit.worldInfoAfter != edit.worldInfoBefore;
         }
-        if (edit.changes.empty() && !edit.links && !edit.layer && !edit.polygons && !edit.worldInfo) {
+        if (edit.terrain) {
+            const TerrainBlockCopier terrainBlockCopier;
+            auto& terrainChange = *edit.terrain;
+            std::vector<TerrainBlock> before;
+            std::vector<TerrainBlock> after;
+            for (auto& terrainBlock: terrainChange.before) {
+                TerrainBlock now;
+                now.blockX = terrainBlock.blockX;
+                now.blockY = terrainBlock.blockY;
+                terrainBlockCopier.copy(this->file.terrain, now);
+                if (now != terrainBlock) {
+                    before.push_back(std::move(terrainBlock));
+                    after.push_back(std::move(now));
+                }
+            }
+            terrainChange.before = std::move(before);
+            terrainChange.after = std::move(after);
+            if (terrainChange.tablesBefore) {
+                terrainChange.tablesAfter = terrainBlockCopier.copyTables(this->file.terrain);
+                if (terrainChange.tablesAfter == terrainChange.tablesBefore) {
+                    terrainChange.tablesBefore.reset();
+                    terrainChange.tablesAfter.reset();
+                }
+            }
+            if (terrainChange.before.empty() && !terrainChange.tablesBefore) {
+                edit.terrain.reset();
+            }
+        }
+        if (edit.changes.empty() && !edit.links && !edit.layer && !edit.polygons && !edit.worldInfo && !edit.terrain) {
             return;
         }
         this->changed.clear();
@@ -408,6 +438,7 @@ namespace end_editor {
         this->changedPolygons = edit.polygons;
         this->changedPolygon = edit.polygons && this->findPolygon(edit.polygon) ? edit.polygon : 0;
         this->changedWorldInfo = edit.worldInfo;
+        this->changedTerrain = edit.terrain.has_value();
         ++this->editRevision;
         this->record(std::move(edit));
     }
@@ -452,6 +483,43 @@ namespace end_editor {
             this->open.worldInfo = true;
             this->open.worldInfoBefore = this->file.worldInfo;
         }
+    }
+
+    void MapDocument::changeTerrain(const TerrainRectangle& terrainRectangle,
+                                    const std::function<void(MapTerrain&)>& change) {
+        Step step(*this);
+        if (!this->open.terrain) {
+            this->open.terrain.emplace();
+        }
+        const TerrainBlockCopier terrainBlockCopier;
+        auto& before = this->open.terrain->before;
+        for (auto& terrainBlock: terrainBlockCopier.blocksCovering(this->file.terrain, terrainRectangle)) {
+            const bool seen = std::any_of(before.begin(), before.end(), [&](const TerrainBlock& known) {
+                return known.blockX == terrainBlock.blockX && known.blockY == terrainBlock.blockY;
+            });
+            if (!seen) {
+                terrainBlockCopier.copy(this->file.terrain, terrainBlock);
+                before.push_back(std::move(terrainBlock));
+            }
+        }
+        change(this->file.terrain);
+    }
+
+    void MapDocument::changeTerrainTables(const std::function<void(MapTerrain&)>& change) {
+        Step step(*this);
+        if (!this->open.terrain) {
+            this->open.terrain.emplace();
+        }
+        if (!this->open.terrain->tablesBefore) {
+            this->open.terrain->tablesBefore = TerrainBlockCopier().copyTables(this->file.terrain);
+        }
+        change(this->file.terrain);
+    }
+
+    bool MapDocument::terrainEdited() const {
+        return std::any_of(this->done.begin(), this->done.end(), [](const Edit& edit) {
+            return edit.terrain.has_value();
+        });
     }
 
     bool MapDocument::hasWorldInfoChunk() const {
@@ -919,6 +987,17 @@ namespace end_editor {
         if (edit.worldInfo) {
             this->file.worldInfo = forward ? edit.worldInfoAfter : edit.worldInfoBefore;
         }
+        if (edit.terrain) {
+            const TerrainBlockCopier terrainBlockCopier;
+            for (const auto& terrainBlock: forward ? edit.terrain->after : edit.terrain->before) {
+                terrainBlockCopier.restore(this->file.terrain, terrainBlock);
+            }
+            if (edit.terrain->tablesBefore) {
+                terrainBlockCopier.restoreTables(this->file.terrain,
+                                                 forward ? *edit.terrain->tablesAfter : *edit.terrain->tablesBefore);
+            }
+        }
+        this->changedTerrain = edit.terrain.has_value();
         this->changedWorldInfo = edit.worldInfo;
         this->changedLinks = edit.links;
         this->changedPolygons = edit.polygons;
@@ -962,6 +1041,7 @@ namespace end_editor {
         const bool linksChanged = this->waypointLinks != this->file.waypointLinks;
         const bool polygonsChanged = this->file.polygons != this->polygonsAsRead;
         const bool worldInfoChanged = this->file.worldInfo != this->worldInfoAsRead;
+        const bool terrainChanged = this->terrainEdited();
         const auto has = [&](const char* name) {
             return std::any_of(this->file.chunks.begin(), this->file.chunks.end(), [&](const MapChunkSpan& chunk) {
                 return chunk.name == name;
@@ -1064,7 +1144,16 @@ namespace end_editor {
             putU32(out, std::uint32_t(worldInfo.size()));
             out += worldInfo;
         };
+        const TerrainEncoder terrainEncoder;
+        const auto writeChunk = [&](std::uint32_t nameId, std::uint16_t version, const std::string& chunkData) {
+            putU32(out, nameId);
+            putU16(out, version);
+            putU32(out, std::uint32_t(chunkData.size()));
+            out += chunkData;
+        };
         std::size_t at = this->file.tableEnd;
+        bool wroteHeightMapData = false;
+        bool wroteBlendTileData = false;
         bool wroteWorldInfo = false;
         bool wroteObjects = false;
         bool wroteLinks = false;
@@ -1089,6 +1178,18 @@ namespace end_editor {
             } else if (chunk.name == "WorldInfo" && worldInfoChanged && !wroteWorldInfo) {
                 writeWorldInfo(nameId, chunk.version);
                 wroteWorldInfo = true;
+            } else if (chunk.name == "HeightMapData" && terrainChanged && !wroteHeightMapData) {
+                // WorldBuilder's versions (TerrainEncoder), whatever version the map had.
+                writeChunk(nameId,
+                           TerrainEncoder::heightMapVersion,
+                           terrainEncoder.encodeHeightMapData(this->file.terrain));
+                wroteHeightMapData = true;
+            } else if (chunk.name == "BlendTileData" && terrainChanged && !wroteBlendTileData &&
+                       this->file.terrain.blendTileVersion != 0) {
+                writeChunk(nameId,
+                           TerrainEncoder::blendTileVersion,
+                           terrainEncoder.encodeBlendTileData(this->file.terrain));
+                wroteBlendTileData = true;
             } else {
                 out.append(data, chunk.header, chunk.end - chunk.header);
             }

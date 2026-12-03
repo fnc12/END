@@ -688,7 +688,7 @@ TEST_CASE("Map preview: tile colors lit by height, water areas blue") {
     }
     w.close();
     auto map = parsed(w.file());
-    map.tiles.assign(81, 0);  // every cell shows tile 0
+    map.terrain.tileIndexes.assign(81, 0);  // every cell shows tile 0
     const std::vector<std::array<float, 3>> colors(1, {0.5f, 0.4f, 0.3f});
     const auto rgba = renderMapPreview(map, colors);
     REQUIRE(rgba.size() == 128 * 128 * 4);

@@ -2,6 +2,7 @@
 
 #include "game_data.h"
 #include "game_launch.h"
+#include "terrain/terrain_publisher.h"
 #include "triggers/trigger_publisher.h"
 #include "map_preview.h"
 #include "map_scene.h"
@@ -691,6 +692,7 @@ namespace end_editor {
         this->storage->remove_all<MapScriptLineRow>();
         this->storage->remove_all<MapScriptPartRow>();
         this->storage->remove_all<MapScriptHintRow>();
+        TerrainPublisher().clear(*this->storage);
         TriggerPublisher(*this->storage, etg::builtInFunctionTable()).clear();
         this->triggers.clear();
         this->triggerErrorCount = 0;
@@ -992,20 +994,21 @@ namespace end_editor {
                               MapEditor::Point{(scene.playable[0] + scene.playable[2]) / 2,
                                                (scene.playable[1] + scene.playable[3]) / 2});
             this->publishEditor();
+            TerrainPublisher().publish(*this->storage, map.terrain);
 
             MapRow row;
             row.path = opened.path;
             row.name = opened.name;
             row.state = "ready";
-            row.message = std::to_string(map.width) + "×" + std::to_string(map.height) + ", " +
+            row.message = std::to_string(map.terrain.width) + "×" + std::to_string(map.terrain.height) + ", " +
                           std::to_string(opened.objectCount) + " objects, " + std::to_string(this->mapModelIds.size()) +
                           " models, " + std::to_string(scene.water.size()) + " water areas, " +
                           std::to_string(opened.warningCount) + " warnings";
             row.revision = ++this->revision;
             row.progress = 1;
-            row.width = map.width;
-            row.height = map.height;
-            row.border = map.border;
+            row.width = map.terrain.width;
+            row.height = map.terrain.height;
+            row.border = map.terrain.border;
             row.playableX0 = scene.playable[0];
             row.playableY0 = scene.playable[1];
             row.playableX1 = scene.playable[2];
@@ -1040,7 +1043,7 @@ namespace end_editor {
                             -0.45f};
             }
             row.lighting = toBlob(lighting);
-            row.heights = toBlob(map.heights);
+            row.heights = toBlob(map.terrain.heights);
             row.objectCount = int(opened.objectCount);
             row.modelCount = int(this->mapModelIds.size());
             row.modelRevision = row.revision;
@@ -1287,6 +1290,15 @@ namespace end_editor {
             }
             if (this->document->lastChangedWorldInfo()) {
                 this->publishProperties();
+            }
+            if (this->document->lastChangedTerrain()) {
+                // The model's rows and the heights; the view's terrain chunks (map_terrain) are rebuilt
+                // by the height tools' phase (END-TERRAIN-EDITOR-DESIGN.md 5, dirty chunks), none before.
+                TerrainPublisher().publish(*this->storage, this->document->terrain());
+                using namespace sqlite_orm;
+                const auto& heights = this->document->terrain().heights;
+                this->storage->update_all(set(c(&MapRow::heights) = std::vector<char>(heights.begin(), heights.end())),
+                                          where(c(&MapRow::id) == 1));
             }
             this->updateMapEditState(this->editor.state().note);
         }

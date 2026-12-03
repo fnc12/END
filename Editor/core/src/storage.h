@@ -8,6 +8,9 @@
 #include "map_properties/map_properties_row.h"
 #include "map_properties/map_string_entry_row.h"
 #include "map_properties/map_world_info_row.h"
+#include "terrain/map_terrain_boundary_row.h"
+#include "terrain/map_terrain_class_row.h"
+#include "terrain/map_terrain_data_row.h"
 #include "triggers/map_trigger_category_row.h"
 #include "triggers/map_trigger_row.h"
 #include "triggers/map_trigger_line_row.h"
@@ -1017,6 +1020,37 @@ namespace end_editor {
                                        make_column("y", &MapTerrainRow::y),
                                        make_column("vertices", &MapTerrainRow::vertices),
                                        make_column("indices", &MapTerrainRow::indices)),
+                            make_table("map_terrain_data",
+                                       make_column("id", &MapTerrainDataRow::id, primary_key()),
+                                       make_column("height_map_version", &MapTerrainDataRow::heightMapVersion),
+                                       make_column("blend_tile_version", &MapTerrainDataRow::blendTileVersion),
+                                       make_column("bitmap_tile_count", &MapTerrainDataRow::bitmapTileCount),
+                                       make_column("blend_tile_count", &MapTerrainDataRow::blendTileCount),
+                                       make_column("cliff_info_count", &MapTerrainDataRow::cliffInfoCount),
+                                       make_column("edge_tile_count", &MapTerrainDataRow::edgeTileCount),
+                                       make_column("repaired_indices", &MapTerrainDataRow::repairedIndices),
+                                       make_column("stored_cliff_cells", &MapTerrainDataRow::storedCliffCells),
+                                       make_column("rule_cliff_cells", &MapTerrainDataRow::ruleCliffCells),
+                                       make_column("painted_cells", &MapTerrainDataRow::paintedCells),
+                                       make_column("tile_indexes", &MapTerrainDataRow::tileIndexes),
+                                       make_column("blend_tile_indexes", &MapTerrainDataRow::blendTileIndexes),
+                                       make_column("extra_blend_indexes", &MapTerrainDataRow::extraBlendTileIndexes),
+                                       make_column("cliff_info_indexes", &MapTerrainDataRow::cliffInfoIndexes),
+                                       make_column("cell_cliff_state", &MapTerrainDataRow::cellCliffState)),
+                            make_table("map_terrain_classes",
+                                       make_column("id", &MapTerrainClassRow::id, primary_key().autoincrement()),
+                                       make_column("position", &MapTerrainClassRow::position),
+                                       make_column("edge", &MapTerrainClassRow::edge),
+                                       make_column("name", &MapTerrainClassRow::name),
+                                       make_column("first_tile", &MapTerrainClassRow::firstTile),
+                                       make_column("num_tiles", &MapTerrainClassRow::numTiles),
+                                       make_column("width", &MapTerrainClassRow::width),
+                                       make_column("cells", &MapTerrainClassRow::cells)),
+                            make_table("map_terrain_boundaries",
+                                       make_column("id", &MapTerrainBoundaryRow::id, primary_key().autoincrement()),
+                                       make_column("position", &MapTerrainBoundaryRow::position),
+                                       make_column("x", &MapTerrainBoundaryRow::x),
+                                       make_column("y", &MapTerrainBoundaryRow::y)),
                             make_table("map_water",
                                        make_column("id", &MapWaterRow::id, primary_key().autoincrement()),
                                        make_column("name", &MapWaterRow::name),

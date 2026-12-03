@@ -5,6 +5,7 @@
 #include "agent/readers/map_reader.h"
 #include "agent/readers/script_reader.h"
 #include "agent/readers/state_reader.h"
+#include "agent/readers/terrain_reader.h"
 #include "agent/readers/trigger_reader.h"
 #include "agent/refusal.h"
 #include "agent/reply.h"
@@ -28,7 +29,8 @@ namespace end_editor::agent {
                     MapReader& mapReader,
                     CatalogReader& catalogReader,
                     ScriptReader& scriptReader,
-                    TriggerReader& triggerReader);
+                    TriggerReader& triggerReader,
+                    TerrainReader& terrainReader);
 
         RouteOutcome route(const Request& request, std::chrono::steady_clock::time_point now);
 
@@ -67,6 +69,10 @@ namespace end_editor::agent {
 
         Reply reply(const GetMapStrings& getMapStrings) const;
 
+        Reply reply(const GetTerrain& getTerrain) const;
+
+        Reply reply(const GetTerrainPoint& getTerrainPoint) const;
+
         Reply reply(const GetPolygonTriggers& getPolygonTriggers) const;
 
         Reply reply(const GetPolygonTrigger& getPolygonTrigger) const;
@@ -101,5 +107,7 @@ namespace end_editor::agent {
         ScriptReader& scriptReader;
 
         TriggerReader& triggerReader;
+
+        TerrainReader& terrainReader;
     };
 }

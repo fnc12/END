@@ -9,12 +9,14 @@ namespace end_editor::agent {
 
     AgentService::AgentService(std::uint16_t port, EditorControl& editorControl, Storage& storage) :
         agentServer(port), storeStateReader(storage), storeMapReader(storage), storeCatalogReader(storage),
-        storeScriptReader(storage), storeTriggerReader(storage), agentRouter(editorControl,
-                                                                             this->storeStateReader,
-                                                                             this->storeMapReader,
-                                                                             this->storeCatalogReader,
-                                                                             this->storeScriptReader,
-                                                                             this->storeTriggerReader) {}
+        storeScriptReader(storage), storeTriggerReader(storage), storeTerrainReader(storage),
+        agentRouter(editorControl,
+                    this->storeStateReader,
+                    this->storeMapReader,
+                    this->storeCatalogReader,
+                    this->storeScriptReader,
+                    this->storeTriggerReader,
+                    this->storeTerrainReader) {}
 
     std::uint16_t AgentService::port() const {
         return this->agentServer.port();

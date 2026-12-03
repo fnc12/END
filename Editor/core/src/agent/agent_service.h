@@ -8,6 +8,7 @@
 #include "agent/readers/store_map_reader.h"
 #include "agent/readers/store_script_reader.h"
 #include "agent/readers/store_state_reader.h"
+#include "agent/readers/store_terrain_reader.h"
 #include "agent/readers/store_trigger_reader.h"
 #include "agent/reply.h"
 #include "agent/request_parser.h"
@@ -53,6 +54,8 @@ namespace end_editor::agent {
         StoreScriptReader storeScriptReader;
 
         StoreTriggerReader storeTriggerReader;
+
+        StoreTerrainReader storeTerrainReader;
 
         AgentRouter agentRouter;
 

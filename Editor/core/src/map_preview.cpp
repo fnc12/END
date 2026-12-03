@@ -57,26 +57,27 @@ namespace end_editor {
                                                const std::vector<std::array<float, 3>>& tileColors) {
         constexpr int size = mapPreviewSize;
         std::vector<std::uint8_t> rgba(std::size_t(size) * size * 4, 255);
-        if (map.heights.empty()) {
+        if (map.terrain.heights.empty()) {
             return rgba;
         }
-        const float border = float(map.border);
-        const float xSample = float(map.width - 2 * map.border) / size;
-        const float ySample = float(map.height - 2 * map.border) / size;
+        const float border = float(map.terrain.border);
+        const float xSample = float(map.terrain.width - 2 * map.terrain.border) / size;
+        const float ySample = float(map.terrain.height - 2 * map.terrain.border) / size;
         // A preview pixel's point in cells (MapPreview::mapPreviewToWorld) and what is there.
         const auto cell = [&](int x, int y) {
             return std::array<float, 2>{float(std::clamp(x, 0, size - 1)) * xSample + border,
                                         float(std::clamp(y, 0, size - 1)) * ySample + border};
         };
         const auto heightAt = [&](std::array<float, 2> at) {  // the height byte, like getHeight(Int, Int)
-            const int i = std::clamp(int(at[0]), 0, map.width - 1), j = std::clamp(int(at[1]), 0, map.height - 1);
-            return float(map.heights[std::size_t(j * map.width + i)]);
+            const int i = std::clamp(int(at[0]), 0, map.terrain.width - 1),
+                      j = std::clamp(int(at[1]), 0, map.terrain.height - 1);
+            return float(map.terrain.heights[std::size_t(j * map.terrain.width + i)]);
         };
         const auto colorAt = [&](std::array<float, 2> at) {  // getTerrainColorAt
-            const int i = std::clamp(int(std::floor(at[0])), 0, map.width - 1);
-            const int j = std::clamp(int(std::floor(at[1])), 0, map.height - 1);
-            const auto index = std::size_t(j * map.width + i);
-            const int tile = index < map.tiles.size() ? map.tiles[index] >> 2 : -1;
+            const int i = std::clamp(int(std::floor(at[0])), 0, map.terrain.width - 1);
+            const int j = std::clamp(int(std::floor(at[1])), 0, map.terrain.height - 1);
+            const auto index = std::size_t(j * map.terrain.width + i);
+            const int tile = index < map.terrain.tileIndexes.size() ? map.terrain.tileIndexes[index] >> 2 : -1;
             return tile >= 0 && std::size_t(tile) < tileColors.size() ? tileColors[std::size_t(tile)] : Color{0, 0, 0};
         };
         const auto underwater = [&](std::array<float, 2> at) {  // localIsUnderwater, in world units
@@ -100,7 +101,7 @@ namespace end_editor {
             }
         }
         const float average = sum / float(size * size);
-        const auto [mapLow, mapHigh] = std::minmax_element(map.heights.begin(), map.heights.end());
+        const auto [mapLow, mapHigh] = std::minmax_element(map.terrain.heights.begin(), map.terrain.heights.end());
         const Color water{0.55f, 0.55f, 1.0f};
 
         for (int y = 0; y < size; ++y) {

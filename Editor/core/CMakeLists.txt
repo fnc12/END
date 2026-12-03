@@ -73,6 +73,11 @@ add_library(end_editor_core STATIC
     src/compression.cpp
     src/data_chunk.cpp
     src/map_file.cpp
+    src/terrain/cliff_rule.cpp
+    src/terrain/terrain_decoder.cpp
+    src/terrain/terrain_block_copier.cpp
+    src/terrain/terrain_publisher.cpp
+    src/terrain/terrain_encoder.cpp
     src/terrain_ini.cpp
     src/map_scene.cpp
     src/map_document.cpp
@@ -110,6 +115,7 @@ add_library(end_editor_core STATIC
     src/agent/json/catalog_json.cpp
     src/agent/json/script_json.cpp
     src/agent/json/trigger_json.cpp
+    src/agent/json/terrain_json.cpp
     src/agent/json/trigger_function_json.cpp
     src/agent/json/answer_json.cpp
     src/agent/readers/store_state_reader.cpp
@@ -117,6 +123,7 @@ add_library(end_editor_core STATIC
     src/agent/readers/store_catalog_reader.cpp
     src/agent/readers/store_script_reader.cpp
     src/agent/readers/store_trigger_reader.cpp
+    src/agent/readers/store_terrain_reader.cpp
     src/script_templates.cpp
     src/map_scripts.cpp
     src/pinned_sqlite.cpp
@@ -234,7 +241,7 @@ if(END_EDITOR_BUILD_TESTS)
         tests/map_scripts_tests.cpp tests/end_triggers_text_tests.cpp tests/end_triggers_check_tests.cpp tests/pinned_sqlite_tests.cpp
         tests/end_map_file_tests.cpp tests/end_map_string_tests.cpp tests/temporary_folder.cpp tests/end_map_converter_tests.cpp tests/editor_triggers_tests.cpp
         tests/end_triggers_machine_tests.cpp tests/end_triggers_fixtures.cpp tests/play_trigger_errors_tests.cpp
-        tests/map_properties_tests.cpp
+        tests/map_properties_tests.cpp tests/terrain_tests.cpp
         tools/script_template_source.cpp
         ${END_EDITOR_MANIFEST})
     # The EndMap tests edit files the way hostile ones are made, with the library's own schema (src/schema.h).

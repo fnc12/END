@@ -272,6 +272,15 @@ TEST_CASE("Agent requests are read once into typed values") {
     request<agent::GetMapStrings>(Method::get, "/map/strings");
     CHECK(refusal(Method::get, "/map/strings?x=1").error == "bad_query");
     CHECK(refusal(Method::post, "/map/properties").status == 405);
+    request<agent::GetTerrain>(Method::get, "/map/terrain");
+    CHECK(refusal(Method::get, "/map/terrain?x=1").error == "bad_query");
+    const auto terrainPoint = request<agent::GetTerrainPoint>(Method::get, "/map/terrain/at?x=12.5&y=-3");
+    CHECK(terrainPoint.x == 12.5);
+    CHECK(terrainPoint.y == -3);
+    CHECK(refusal(Method::get, "/map/terrain/at?x=1").error == "bad_query");
+    CHECK(refusal(Method::get, "/map/terrain/at?x=1&y=north").error == "bad_query");
+    CHECK(refusal(Method::get, "/map/terrain/at?x=1&y=2&z=3").error == "bad_query");
+    CHECK(refusal(Method::post, "/map/terrain/at?x=1&y=2").status == 405);
     CHECK(refusal(Method::get, "/state?x=1").error == "bad_query");
     CHECK(refusal(Method::post, "/state").status == 405);
     CHECK(refusal(Method::get, "/nothing").status == 404);

@@ -1,6 +1,7 @@
 #include "map_file.h"
 
 #include "compression.h"
+#include "terrain/terrain_decoder.h"
 
 #include <algorithm>
 #include <cmath>
@@ -13,161 +14,6 @@
 namespace end_editor {
 
     namespace {
-        constexpr std::int32_t maxMapDimension = 8192;
-        constexpr std::int32_t maxMapArea = 4096 * 4096;
-        constexpr std::int32_t blendTileFlag = 0x7ADA0000;  // FLAG_VAL, ends every blend tile record
-
-        std::vector<std::int16_t> readShorts(DataChunkReader& file, std::size_t count) {
-            const auto bytes = file.readBytes(count * 2);
-            std::vector<std::int16_t> result(count);
-            std::memcpy(result.data(), bytes.data(), bytes.size());
-            return result;
-        }
-
-        void parseHeightMap(DataChunkReader& file, const DataChunkReader::Chunk& chunk, MapFile& map) {
-            map.width = file.readInt();
-            map.height = file.readInt();
-            map.border = chunk.version >= 3 ? file.readInt() : 0;
-            if (map.width <= 0 || map.height <= 0 || map.width > maxMapDimension || map.height > maxMapDimension ||
-                map.width * map.height > maxMapArea || map.border < 0 || map.border > (map.width - 1) / 2 ||
-                map.border > (map.height - 1) / 2) {
-                throw ChunkError("implausible map size");
-            }
-            map.boundaries.clear();
-            if (chunk.version >= 4) {
-                const auto count = file.readInt();
-                if (count < 0 || count > 1000) {
-                    throw ChunkError("implausible boundary count");
-                }
-                for (std::int32_t i = 0; i < count; ++i) {
-                    const auto x = file.readInt();
-                    const auto y = file.readInt();
-                    map.boundaries.push_back({x, y});
-                }
-            } else {
-                map.boundaries.push_back({map.width - 2 * map.border, map.height - 2 * map.border});
-            }
-            const auto size = file.readInt();
-            if (size != map.width * map.height) {
-                throw ChunkError("height data size does not match the map size");
-            }
-            const auto bytes = file.readBytes(std::size_t(size));
-            map.heights.assign(bytes.begin(), bytes.end());
-            if (chunk.version == 1) {  // cells of 5 units: keep every second sample
-                const auto newWidth = (map.width + 1) / 2;
-                const auto newHeight = (map.height + 1) / 2;
-                std::vector<std::uint8_t> halved(std::size_t(newWidth * newHeight));
-                for (std::int32_t y = 0; y < newHeight; ++y) {
-                    for (std::int32_t x = 0; x < newWidth; ++x) {
-                        halved[std::size_t(y * newWidth + x)] = map.heights[std::size_t(2 * y * map.width + 2 * x)];
-                    }
-                }
-                map.heights = std::move(halved);
-                map.width = newWidth;
-                map.height = newHeight;
-            }
-        }
-
-        void parseBlendTiles(DataChunkReader& file, const DataChunkReader::Chunk& chunk, MapFile& map) {
-            const auto version = chunk.version;
-            const auto size = file.readInt();
-            if (map.heights.empty() || size != map.width * map.height) {
-                throw ChunkError("tile data size does not match the height map");
-            }
-            const auto count = std::size_t(size);
-            map.blendVersion = version;
-            map.tiles = readShorts(file, count);
-            map.blends = readShorts(file, count);
-            map.extraBlends = version >= 6 ? readShorts(file, count) : std::vector<std::int16_t>(count, 0);
-            map.cliffs = version >= 5 ? readShorts(file, count) : std::vector<std::int16_t>(count, 0);
-            if (version >= 7) {
-                // Passability bits per cell; the editor does not show them yet.
-                const std::int32_t rowBytes = version == 7 ? (map.width + 1) / 8 : (map.width + 7) / 8;
-                file.readBytes(std::size_t(map.height * rowBytes));
-            }
-            map.bitmapTileCount = file.readInt();
-            const auto blendTileCount = file.readInt();
-            const auto cliffInfoCount = version >= 5 ? file.readInt() : 1;
-            const auto classCount = file.readInt();
-            if (blendTileCount < 0 || blendTileCount > 100000 || cliffInfoCount < 0 || cliffInfoCount > 100000 ||
-                classCount < 0 || classCount > 1000) {
-                throw ChunkError("implausible tile counts");
-            }
-            map.textureClasses.clear();
-            for (std::int32_t i = 0; i < classCount; ++i) {
-                MapTextureClass textureClass;
-                textureClass.firstTile = file.readInt();
-                textureClass.numTiles = file.readInt();
-                textureClass.width = file.readInt();
-                file.readInt();  // legacy "isGDF"
-                textureClass.name = file.readAsciiString();
-                map.textureClasses.push_back(std::move(textureClass));
-            }
-            map.edgeClasses.clear();
-            if (version >= 4) {
-                file.readInt();  // edge tile count
-                const auto edgeClassCount = file.readInt();
-                if (edgeClassCount < 0 || edgeClassCount > 1000) {
-                    throw ChunkError("implausible edge class count");
-                }
-                for (std::int32_t i = 0; i < edgeClassCount; ++i) {
-                    MapTextureClass textureClass;
-                    textureClass.firstTile = file.readInt();
-                    textureClass.numTiles = file.readInt();
-                    textureClass.width = file.readInt();
-                    textureClass.name = file.readAsciiString();
-                    map.edgeClasses.push_back(std::move(textureClass));
-                }
-            }
-            map.blendTiles.assign(1, MapBlendTile{});
-            for (std::int32_t i = 1; i < blendTileCount; ++i) {
-                MapBlendTile tile;
-                tile.tile = file.readInt();
-                tile.horizontal = file.readByte() != 0;
-                tile.vertical = file.readByte() != 0;
-                tile.rightDiagonal = file.readByte() != 0;
-                tile.leftDiagonal = file.readByte() != 0;
-                tile.inverted = file.readByte();
-                tile.longDiagonal = version >= 3 ? file.readByte() != 0 : false;
-                tile.customEdgeClass = version >= 4 ? file.readInt() : -1;
-                if (file.readInt() != blendTileFlag) {
-                    throw ChunkError("blend tile " + std::to_string(i) + " has no end marker");
-                }
-                map.blendTiles.push_back(tile);
-            }
-            map.cliffInfos.assign(1, MapCliffInfo{});
-            if (version >= 5) {
-                for (std::int32_t i = 1; i < cliffInfoCount; ++i) {
-                    MapCliffInfo info;
-                    info.tile = file.readInt();
-                    for (auto& value: info.uv) {
-                        value = file.readReal();
-                    }
-                    info.flip = file.readByte() != 0;
-                    info.mutant = file.readByte() != 0;
-                    map.cliffInfos.push_back(info);
-                }
-            }
-            // Like the engine, out-of-range indices become "none" (some shipped maps have them).
-            int repaired = 0;
-            const auto clamp = [&](std::vector<std::int16_t>& values, std::size_t limit) {
-                for (auto& value: values) {
-                    if (value < 0 || std::size_t(value) >= limit) {
-                        value = 0;
-                        ++repaired;
-                    }
-                }
-            };
-            clamp(map.blends, map.blendTiles.size());
-            clamp(map.extraBlends, map.blendTiles.size());
-            clamp(map.cliffs, map.cliffInfos.size());
-            if (repaired > 0) {
-                map.warnings.push_back("BlendTileData: " + std::to_string(repaired) +
-                                       " blend or cliff indices out of range");
-            }
-            map.hasTiles = true;
-        }
-
         void parseObjects(DataChunkReader& file, MapFile& map) {
             DataChunkReader::Chunk child;
             while (file.openChunk(child)) {
@@ -316,6 +162,7 @@ namespace end_editor {
         if (!decompressGameData(bytes, data, error)) {
             return false;
         }
+        const TerrainDecoder terrainDecoder;
         try {
             DataChunkReader file(data);
             map.tableEnd = file.tableEnd();
@@ -328,9 +175,9 @@ namespace end_editor {
                 const auto depth = file.depth();
                 try {
                     if (chunk.name == "HeightMapData") {
-                        parseHeightMap(file, chunk, map);
+                        terrainDecoder.decodeHeightMapData(file, chunk.version, map.terrain);
                     } else if (chunk.name == "BlendTileData") {
-                        parseBlendTiles(file, chunk, map);
+                        terrainDecoder.decodeBlendTileData(file, chunk.version, map.terrain, map.warnings);
                     } else if (chunk.name == "WorldInfo") {
                         map.worldInfo = file.readDict();
                     } else if (chunk.name == "SidesList") {
@@ -365,9 +212,9 @@ namespace end_editor {
                 } catch (const ChunkError& chunkError) {
                     map.warnings.push_back(chunk.name + ": " + chunkError.what());
                     if (chunk.name == "HeightMapData") {
-                        map.heights.clear();
+                        map.terrain.heights.clear();
                     } else if (chunk.name == "BlendTileData") {
-                        map.hasTiles = false;
+                        map.terrain.blendTileVersion = 0;
                     }
                 }
                 file.closeChunksTo(depth);
@@ -377,12 +224,12 @@ namespace end_editor {
             error = chunkError.what();
             return false;
         }
-        if (map.heights.empty()) {
+        if (map.terrain.heights.empty()) {
             error = "the map has no height map";
             return false;
         }
         map.data = std::move(data);
-        if (!map.hasTiles) {
+        if (map.terrain.blendTileVersion == 0) {
             map.warnings.push_back("no terrain tiles (BlendTileData)");
         }
         return true;
@@ -394,17 +241,21 @@ namespace end_editor {
     }
 
     float groundHeight(const MapFile& map, float x, float y) {
-        if (map.heights.empty()) {
+        return groundHeight(map.terrain, x, y);
+    }
+
+    float groundHeight(const MapTerrain& terrain, float x, float y) {
+        if (terrain.heights.empty()) {
             return 0;
         }
-        const float fx = std::clamp(x / mapXYFactor + float(map.border), 0.0f, float(map.width - 1));
-        const float fy = std::clamp(y / mapXYFactor + float(map.border), 0.0f, float(map.height - 1));
-        const auto x0 = std::min(std::int32_t(fx), map.width - 2 < 0 ? 0 : map.width - 2);
-        const auto y0 = std::min(std::int32_t(fy), map.height - 2 < 0 ? 0 : map.height - 2);
-        const auto x1 = std::min(x0 + 1, map.width - 1);
-        const auto y1 = std::min(y0 + 1, map.height - 1);
+        const float fx = std::clamp(x / mapXYFactor + float(terrain.border), 0.0f, float(terrain.width - 1));
+        const float fy = std::clamp(y / mapXYFactor + float(terrain.border), 0.0f, float(terrain.height - 1));
+        const auto x0 = std::min(std::int32_t(fx), terrain.width - 2 < 0 ? 0 : terrain.width - 2);
+        const auto y0 = std::min(std::int32_t(fy), terrain.height - 2 < 0 ? 0 : terrain.height - 2);
+        const auto x1 = std::min(x0 + 1, terrain.width - 1);
+        const auto y1 = std::min(y0 + 1, terrain.height - 1);
         const auto at = [&](std::int32_t i, std::int32_t j) {
-            return float(map.heights[std::size_t(j * map.width + i)]) * mapHeightScale;
+            return float(terrain.heights[std::size_t(j * terrain.width + i)]) * mapHeightScale;
         };
         const float tx = fx - float(x0), ty = fy - float(y0);
         const float south = at(x0, y0) * (1 - tx) + at(x1, y0) * tx;
