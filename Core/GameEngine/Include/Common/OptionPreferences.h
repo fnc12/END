@@ -35,8 +35,8 @@
 
 #include "Common/UserPreferences.h"
 
-typedef UnsignedInt CursorCaptureMode;
-typedef UnsignedInt ScreenEdgeScrollMode;
+using CursorCaptureMode = UnsignedInt;
+using ScreenEdgeScrollMode = UnsignedInt;
 
 //-----------------------------------------------------------------------------
 // OptionsPreferences options menu class
@@ -68,11 +68,12 @@ public:
 	void setLANIPAddress(UnsignedInt IP);
 	void setOnlineIPAddress(UnsignedInt IP);
 	Bool getArchiveReplaysEnabled() const;
+	void setArchiveReplaysEnabled(Bool enabled);
 	Bool getAlternateMouseModeEnabled();
 	Bool getRightMouseScrollWithAlternateMouseEnabled() const;
 	// GeneralsX @feature fbraz3 20/11/2026 Option to enable/disable Command+Left-Click-Drag map panning on macOS
 	Bool getCommandDragScrollEnabled() const;
-	void setCommandDragScrollEnabled(Bool val);
+	void setCommandDragScrollEnabled(Bool enabled);
 	// GeneralsX @feature ClaudeCode 22/11/2026 Hor+ camera projection options for displays wider than 16:9
 	Bool getUltrawideHorPlusEnabled() const;
 	void setUltrawideHorPlusEnabled(Bool val);

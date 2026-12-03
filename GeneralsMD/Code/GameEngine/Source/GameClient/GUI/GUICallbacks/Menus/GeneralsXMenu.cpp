@@ -25,6 +25,7 @@
 #include "Common/GlobalData.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/OptionPreferences.h"
+#include "Common/Recorder.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/GameWindow.h"
@@ -54,6 +55,8 @@ static NameKeyType checkCommandDragScrollID = NAMEKEY_INVALID;
 static NameKeyType checkUltrawideHorPlusID = NAMEKEY_INVALID;
 static NameKeyType sliderUltrawideMaxFOVID = NAMEKEY_INVALID;
 static NameKeyType checkUltrawideUIID = NAMEKEY_INVALID;
+// GeneralsX @feature fnc12 03/12/2026 The replay archive checkbox EA planned for the options menu ("@todo Add checkbox")
+static NameKeyType checkArchiveReplaysID = NAMEKEY_INVALID;
 
 static NameKeyType buttonDefaultsID = NAMEKEY_INVALID;
 static NameKeyType buttonAcceptID = NAMEKEY_INVALID;
@@ -68,6 +71,7 @@ static GameWindow *checkCommandDragScroll = nullptr;
 static GameWindow *checkUltrawideHorPlus = nullptr;
 static GameWindow *sliderUltrawideMaxFOV = nullptr;
 static GameWindow *checkUltrawideUI = nullptr;
+static GameWindow *checkArchiveReplays = nullptr;
 
 static GameWindow *buttonDefaults = nullptr;
 static GameWindow *buttonAccept = nullptr;
@@ -76,9 +80,9 @@ static GameWindow *buttonClose = nullptr;
 static OptionPreferences *pref = nullptr;
 
 //-------------------------------------------------------------------------------------------------
-static void setStaticTextSafe(const char *nameKeyStr, const char *labelKey)
+static void setStaticTextSafe(const char *windowName, const char *labelKey)
 {
-	GameWindow *w = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(nameKeyStr));
+	GameWindow *w = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(windowName));
 	if (w)
 	{
 		UnicodeString ustr = TheGameText->fetch(labelKey);
@@ -87,9 +91,9 @@ static void setStaticTextSafe(const char *nameKeyStr, const char *labelKey)
 }
 
 //-------------------------------------------------------------------------------------------------
-static void setButtonTextSafe(const char *nameKeyStr, const char *labelKey)
+static void setButtonTextSafe(const char *windowName, const char *labelKey)
 {
-	GameWindow *w = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(nameKeyStr));
+	GameWindow *w = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(windowName));
 	if (w)
 	{
 		UnicodeString ustr = TheGameText->fetch(labelKey);
@@ -98,9 +102,9 @@ static void setButtonTextSafe(const char *nameKeyStr, const char *labelKey)
 }
 
 //-------------------------------------------------------------------------------------------------
-static void setCheckBoxTextSafe(const char *nameKeyStr, const char *labelKey)
+static void setCheckBoxTextSafe(const char *windowName, const char *labelKey)
 {
-	GameWindow *w = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(nameKeyStr));
+	GameWindow *w = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(windowName));
 	if (w)
 	{
 		UnicodeString ustr = TheGameText->fetch(labelKey);
@@ -215,6 +219,13 @@ static void saveOptions()
 	if (checkUltrawideUI)
 		pref->setUltrawideUIEnabled(GadgetCheckBoxIsChecked(checkUltrawideUI));
 
+	if (checkArchiveReplays)
+	{
+		Bool enabled = GadgetCheckBoxIsChecked(checkArchiveReplays);
+		pref->setArchiveReplaysEnabled(enabled);
+		TheRecorder->setArchiveEnabled(enabled);
+	}
+
 	pref->write();
 }
 
@@ -250,6 +261,9 @@ static void setDefaults()
 
 	if (checkUltrawideUI)
 		GadgetCheckBoxSetChecked(checkUltrawideUI, FALSE);
+
+	if (checkArchiveReplays)
+		GadgetCheckBoxSetChecked(checkArchiveReplays, TRUE);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -267,6 +281,7 @@ void GeneralsXMenuInit(WindowLayout *layout, void *userData)
 	checkUltrawideHorPlusID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckUltrawideHorPlus");
 	sliderUltrawideMaxFOVID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:SliderUltrawideMaxFOV");
 	checkUltrawideUIID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckUltrawideUI");
+	checkArchiveReplaysID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckArchiveReplays");
 
 	buttonDefaultsID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ButtonDefaults");
 	buttonAcceptID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ButtonAccept");
@@ -281,6 +296,7 @@ void GeneralsXMenuInit(WindowLayout *layout, void *userData)
 	checkUltrawideHorPlus = TheWindowManager->winGetWindowFromId(nullptr, checkUltrawideHorPlusID);
 	sliderUltrawideMaxFOV = TheWindowManager->winGetWindowFromId(nullptr, sliderUltrawideMaxFOVID);
 	checkUltrawideUI = TheWindowManager->winGetWindowFromId(nullptr, checkUltrawideUIID);
+	checkArchiveReplays = TheWindowManager->winGetWindowFromId(nullptr, checkArchiveReplaysID);
 
 	buttonDefaults = TheWindowManager->winGetWindowFromId(nullptr, buttonDefaultsID);
 	buttonAccept = TheWindowManager->winGetWindowFromId(nullptr, buttonAcceptID);
@@ -356,6 +372,9 @@ void GeneralsXMenuInit(WindowLayout *layout, void *userData)
 	if (checkUltrawideUI)
 		GadgetCheckBoxSetChecked(checkUltrawideUI, pref->getUltrawideUIEnabled());
 
+	if (checkArchiveReplays)
+		GadgetCheckBoxSetChecked(checkArchiveReplays, pref->getArchiveReplaysEnabled());
+
 	// Localized texts
 	setStaticTextSafe("GeneralsXMenu.wnd:LabelTitle", "GUI:GeneralsXTitle");
 	setStaticTextSafe("GeneralsXMenu.wnd:LabelCameraTitle", "GUI:SagePatchOptions");
@@ -370,6 +389,7 @@ void GeneralsXMenuInit(WindowLayout *layout, void *userData)
 	setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckCommandDragScroll", "GUI:CommandDragScroll");
 	setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckUltrawideHorPlus", "GUI:UltrawideHorPlus");
 	setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckUltrawideUI", "GUI:UltrawideUI");
+	setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckArchiveReplays", "GUI:ArchiveReplays");
 
 	setButtonTextSafe("GeneralsXMenu.wnd:ButtonDefaults", "GUI:Defaults");
 	setButtonTextSafe("GeneralsXMenu.wnd:ButtonAccept", "GUI:Accept");
@@ -401,6 +421,7 @@ void GeneralsXMenuShutdown(WindowLayout *layout, void *userData)
 	checkUltrawideHorPlus = nullptr;
 	sliderUltrawideMaxFOV = nullptr;
 	checkUltrawideUI = nullptr;
+	checkArchiveReplays = nullptr;
 
 	buttonDefaults = nullptr;
 	buttonAccept = nullptr;

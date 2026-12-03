@@ -80,10 +80,10 @@ const char *lastReplayFileName = "00000000";	// a name the user is unlikely to e
 // time_t is 32 bit wide on VC6, but on newer compilers it is 64 bit wide.
 // In order to remain compatible we need to load and save time values with 32 bits.
 // Note that this will overflow on January 18, 2038. @todo Upgrade to 64 bits when we break compatibility.
-typedef int32_t replay_time_t;
+using replay_time_t = int32_t;
 
 // GeneralsX @bugfix GitHubCopilot 16/08/2026 Keep replay wide characters compatible with the retail UTF-16 layout on every platform.
-typedef uint16_t replay_wide_char_t;
+using replay_wide_char_t = uint16_t;
 
 static time_t startTime;
 static const UnsignedInt startTimeOffset = 6;
@@ -1880,6 +1880,10 @@ AsciiString RecorderClass::getLastReplayFileName()
  */
 RecorderModeType RecorderClass::getMode() {
 	return m_mode;
+}
+
+Bool RecorderClass::isRecording() const {
+	return m_mode == RECORDERMODETYPE_RECORD && m_file != nullptr;
 }
 
 ///< Show or Hide the Replay controls

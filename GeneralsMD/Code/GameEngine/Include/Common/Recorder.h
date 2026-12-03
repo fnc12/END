@@ -118,11 +118,11 @@ public:
 
 public:
 	RecorderClass();																	///< Constructor.
-	virtual ~RecorderClass() override;													///< Destructor.
+	~RecorderClass() override;													///< Destructor.
 
-	virtual void init() override;																			///< Initialize TheRecorder.
-	virtual void reset() override;																			///< Reset the state of TheRecorder.
-	virtual void update() override;																		///< General purpose update function.
+	void init() override;																			///< Initialize TheRecorder.
+	void reset() override;																			///< Reset the state of TheRecorder.
+	void update() override;																		///< General purpose update function.
 
 	// Methods dealing with recording.
 	void updateRecord();															///< The update function for recording.
@@ -193,6 +193,8 @@ public:
 
 	void setArchiveEnabled(Bool enable) { m_archiveReplays = enable; } ///< Enable or disable replay archiving.
 	void stopRecording();															///< Stop recording and close m_file.
+	// GeneralsX @feature fnc12 03/12/2026 Lets the engine finish a recording a game left without the usual end.
+	Bool isRecording() const;														///< Is a game being recorded into m_file right now?
 protected:
 	void startRecording(GameDifficulty diff, GameMode originalGameMode, Int rankPoints, Int maxFPS);					///< Start recording to m_file.
 	void writeToFile(GameMessage *msg);								///< Write this GameMessage to m_file.

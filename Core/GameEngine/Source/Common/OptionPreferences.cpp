@@ -180,16 +180,21 @@ void OptionPreferences::setOnlineIPAddress(UnsignedInt IP)
 	(*this)["GameSpyIPAddress"] = tmp;
 }
 
+// GeneralsX @tweak fnc12 03/12/2026 Archive every replay unless the player turned it off: a missing
+// ArchiveReplays key means on, only an explicit "no" keeps it off.
 Bool OptionPreferences::getArchiveReplaysEnabled() const
 {
 	OptionPreferences::const_iterator it = find("ArchiveReplays");
 	if (it == end())
-		return FALSE;
-
-	if (stricmp(it->second.str(), "yes") == 0) {
 		return TRUE;
-	}
-	return FALSE;
+
+	return stricmp(it->second.str(), "no") != 0;
+}
+
+// GeneralsX @feature fnc12 03/12/2026 Written by the "Archive Every Replay" checkbox of the GeneralsX menu.
+void OptionPreferences::setArchiveReplaysEnabled(Bool enabled)
+{
+	(*this)["ArchiveReplays"] = enabled ? "yes" : "no";
 }
 
 Bool OptionPreferences::getAlternateMouseModeEnabled()
@@ -229,9 +234,9 @@ Bool OptionPreferences::getCommandDragScrollEnabled() const
 	return FALSE;
 }
 
-void OptionPreferences::setCommandDragScrollEnabled(Bool val)
+void OptionPreferences::setCommandDragScrollEnabled(Bool enabled)
 {
-	(*this)["UseCommandDragScroll"] = val ? "yes" : "no";
+	(*this)["UseCommandDragScroll"] = enabled ? "yes" : "no";
 }
 
 // GeneralsX @feature ClaudeCode 22/11/2026 Hor+ camera projection switch for displays wider than 16:9.

@@ -162,15 +162,15 @@ SubsystemInterfaceList* TheSubsystemList = nullptr;
 //-------------------------------------------------------------------------------------------------
 template<class SUBSYSTEM>
 void initSubsystem(
-	SUBSYSTEM*& sysref,
+	SUBSYSTEM*& subsystemReference,
 	AsciiString name,
-	SUBSYSTEM* sys,
-	Xfer *pXfer,
+	SUBSYSTEM* subsystem,
+	Xfer *xfer,
 	const char* path1 = nullptr,
 	const char* path2 = nullptr)
 {
-	sysref = sys;
-	TheSubsystemList->initSubsystem(sys, path1, path2, pXfer, name);
+	subsystemReference = subsystem;
+	TheSubsystemList->initSubsystem(subsystem, path1, path2, xfer, name);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -919,6 +919,13 @@ void GameEngine::reset()
 	Bool deleteNetwork = false;
 	if (TheGameLogic->isInMultiplayerGame())
 		deleteNetwork = true;
+
+	// GeneralsX @bugfix fnc12 03/12/2026 A game can end without the recorder seeing MSG_CLEAR_GAME_DATA:
+	// a save loaded during the match, or the window closed (Cmd+Q, SDL quit) while it runs. Finish the
+	// recording here, while the logic frame is still the game's, so the replay gets its end time and
+	// frame count and is archived like any other; resetting the recorder alone would only close the file.
+	if (TheRecorder && TheRecorder->isRecording())
+		TheRecorder->stopRecording();
 
 	resetSubsystems();
 
