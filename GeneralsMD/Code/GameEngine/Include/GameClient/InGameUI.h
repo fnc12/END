@@ -246,12 +246,14 @@ public:
 	UnsignedInt			timestamp;									///< seconds shown in display string
 	Color						color;
 	Bool						isCountdown;
+	UnsignedInt			flashEndFrame;							///< GeneralsX @feature fnc12 03/12/2026 an income display flashes until this logic frame
 };
 EMPTY_DTOR(NamedTimerInfo)
 
 // ------------------------------------------------------------------------------------------------
-typedef std::map<AsciiString, NamedTimerInfo *> NamedTimerMap;
-typedef NamedTimerMap::iterator NamedTimerMapIt;
+// GeneralsX @refactor fnc12 03/12/2026 using instead of typedef.
+using NamedTimerMap = std::map<AsciiString, NamedTimerInfo *>;
+using NamedTimerMapIt = NamedTimerMap::iterator;
 
 // ------------------------------------------------------------------------------------------------
 enum {MAX_SUBTITLE_LINES = 4};							///< The maximum number of lines a subtitle can have
@@ -424,7 +426,10 @@ public:  // ********************************************************************
 
 	// GeneralsX @feature fnc12 28/11/2026 Oil derrick income displays (OIL_DERRICK_INCOME_DISPLAY),
 	// drawn below the named timers and counters: "<text> <income>", one per object type. They only
-	// read the game logic, so they change nothing in the game.
+	// read the game logic, so they change nothing in the game. GeneralsX @feature fnc12 03/12/2026 When
+	// the income changes, its line flashes for INCOME_DISPLAY_FLASH_SECONDS the way a countdown timer
+	// at zero does (NamedTimerCountdownFlashDuration and NamedTimerCountdownFlashColor of InGameUI.ini),
+	// in turns with the local player's colour (the flash colour is the lines' own white in Zero Hour).
 	void addIncomeDisplay( const AsciiString& objectType, const UnicodeString& text );
 	void removeIncomeDisplay( const AsciiString& objectType );
 	/// The income per payout (before upgrade boosts) of the objects with an AutoDepositUpdate of
@@ -903,6 +908,10 @@ protected:
 	Color												m_namedTimerFlashColor;
 	Bool												m_namedTimerUsedFlashColor;
 	Bool												m_showNamedTimers;
+
+	// GeneralsX @feature fnc12 03/12/2026 The colour a flashing named timer line is drawn in this frame:
+	// `color` and NamedTimerCountdownFlashColor in turns, switching every NamedTimerCountdownFlashDuration.
+	Color namedTimerFlashingColor( Color color );
 
 	AsciiString									m_namedTimerNormalFont;
 	Int													m_namedTimerNormalPointSize;

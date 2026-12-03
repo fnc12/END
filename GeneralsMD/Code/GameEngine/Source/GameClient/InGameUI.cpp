@@ -101,6 +101,9 @@
 // ------------------------------------------------------------------------------------------------
 static const RGBColor IllegalBuildColor = { 1.0, 0.0, 0.0 };
 
+// GeneralsX @feature fnc12 03/12/2026 How long an oil income display flashes after its income changed.
+static constexpr UnsignedInt INCOME_DISPLAY_FLASH_SECONDS = 3;
+
 // ------------------------------------------------------------------------------------------------
 static UnicodeString formatMoneyValue(UnsignedInt amount)
 {
@@ -769,8 +772,7 @@ void InGameUI::addNamedTimer( const AsciiString& timerName, const UnicodeString&
 	info->displayString->setText( UnicodeString::TheEmptyString );
 	info->timestamp = -1;
 	info->isCountdown = isCountdown;
-
-//	GameFont *font = info->displayString->getFont();
+	info->flashEndFrame = 0;
 
 	removeNamedTimer(timerName);
 	m_namedTimers[timerName] = info;
@@ -798,6 +800,22 @@ void InGameUI::showNamedTimerDisplay( Bool show )
 }
 
 // ------------------------------------------------------------------------------------------------
+// GeneralsX @feature fnc12 03/12/2026 What the countdown timers at zero did inline, for them and the
+// income displays (see InGameUI.h).
+// ------------------------------------------------------------------------------------------------
+Color InGameUI::namedTimerFlashingColor( Color color )
+{
+	if ( m_namedTimerFlashDuration == 0.0f )
+		return color;
+	if ( TheGameLogic->getFrame() >= m_namedTimerLastFlashFrame + (Int)(m_namedTimerFlashDuration) )
+	{
+		m_namedTimerUsedFlashColor = !m_namedTimerUsedFlashColor;
+		m_namedTimerLastFlashFrame = TheGameLogic->getFrame();
+	}
+	return m_namedTimerUsedFlashColor ? color : m_namedTimerFlashColor;
+}
+
+// ------------------------------------------------------------------------------------------------
 // GeneralsX @feature fnc12 28/11/2026 Oil derrick income displays (see InGameUI.h).
 // ------------------------------------------------------------------------------------------------
 void InGameUI::addIncomeDisplay( const AsciiString& objectType, const UnicodeString& text )
@@ -814,6 +832,7 @@ void InGameUI::addIncomeDisplay( const AsciiString& objectType, const UnicodeStr
 	info->displayString->setText( UnicodeString::TheEmptyString );
 	info->timestamp = static_cast<UnsignedInt>(-1);
 	info->isCountdown = FALSE;
+	info->flashEndFrame = 0;
 	m_incomeDisplays[objectType] = info;
 }
 
@@ -4195,19 +4214,7 @@ void InGameUI::postDraw()
 					drawX -= info->displayString->getWidth();
 				if (!readySecs && info->isCountdown)
 				{
-					if ( m_namedTimerFlashDuration != 0.0f )
-					{
-						if ( TheGameLogic->getFrame() >= m_namedTimerLastFlashFrame + (Int)(m_namedTimerFlashDuration) )
-						{
-							m_namedTimerUsedFlashColor = !m_namedTimerUsedFlashColor;
-							m_namedTimerLastFlashFrame = TheGameLogic->getFrame();
-						}
-						info->displayString->draw( drawX, startY, (m_namedTimerUsedFlashColor)?info->color:m_namedTimerFlashColor, bgColor );
-					}
-					else
-					{
-						info->displayString->draw( drawX, startY, info->color, bgColor );
-					}
+					info->displayString->draw( drawX, startY, namedTimerFlashingColor(info->color), bgColor );
 				}
 				else
 				{
@@ -4230,6 +4237,9 @@ void InGameUI::postDraw()
 			const Int income = (countIncome || isNew) ? getOilDerrickIncome(mapIt->first) : static_cast<Int>(info->timestamp);
 			if (isNew || static_cast<UnsignedInt>(income) != info->timestamp)
 			{
+				// GeneralsX @feature fnc12 03/12/2026 A changed income flashes (not the first one shown).
+				if (!isNew)
+					info->flashEndFrame = TheGameLogic->getFrame() + INCOME_DISPLAY_FLASH_SECONDS * LOGICFRAMES_PER_SECOND;
 				info->timestamp = static_cast<UnsignedInt>(income);
 				UnicodeString line;
 				line.format(L"%s $%d", info->timerText.str(), income);
@@ -4238,7 +4248,14 @@ void InGameUI::postDraw()
 			Int drawX = startX;
 			if (reverseXDir)
 				drawX -= info->displayString->getWidth();
-			info->displayString->draw( drawX, startY, info->color, bgColor );
+			// Zero Hour's InGameUI.ini makes NamedTimerCountdownFlashColor the lines' own white, so the flash
+			// alternates it with the local player's colour, as a ready superweapon's line alternates its
+			// player's colour with SuperweaponCountdownFlashColor (white too).
+			Color color = info->color;
+			const Player *localPlayer = ThePlayerList != nullptr ? ThePlayerList->getLocalPlayer() : nullptr;
+			if (TheGameLogic->getFrame() < info->flashEndFrame && localPlayer != nullptr)
+				color = namedTimerFlashingColor(localPlayer->getPlayerColor());
+			info->displayString->draw( drawX, startY, color, bgColor );
 			startY -= info->displayString->getFont()->height;
 		}
 	}
