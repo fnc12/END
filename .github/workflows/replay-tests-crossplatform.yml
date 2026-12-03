@@ -75,8 +75,8 @@ jobs:
           rem The ninja of depot_tools on this machine is broken: use the Visual Studio one.
           set "NINJA=C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja/ninja.exe"
           cmake --preset win32-vcpkg -B "%GENERALSX_BUILD_DIR%" -DCMAKE_MAKE_PROGRAM="%NINJA%" -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_ZEROHOUR=ON -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF -DRTS_BUILD_OPTION_SAGE_PATCH=OFF -DSAGE_USE_DX8=ON > "%RUNNER_TEMP%\configure.log" 2>&1 || (powershell -NoProfile -Command "Get-Content $env:RUNNER_TEMP\configure.log -Tail 50" & exit /b 2)
-          rem The owner plays on this PC: build with 2 jobs at most.
-          cmake --build "%GENERALSX_BUILD_DIR%" --config Release --target z_generals --parallel 2 || exit /b 3
+          rem The owner plays on this PC: build with 1 job.
+          cmake --build "%GENERALSX_BUILD_DIR%" --config Release --target z_generals --parallel 1 || exit /b 3
           echo GAME_EXE=%GENERALSX_BUILD_DIR%\GeneralsMD\Release\GeneralsXZH.exe>> "%GITHUB_ENV%"
 
       # The END test maps a replay plays on are built from the game's own maps at run time, never
@@ -89,7 +89,7 @@ jobs:
           call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat" x64 >nul || exit /b 1
           set "NINJA=C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja/ninja.exe"
           cmake -S Editor\core -B "%GENERALSX_BUILD_DIR%-editor-cli" -G Ninja -DCMAKE_MAKE_PROGRAM="%NINJA%" -DCMAKE_BUILD_TYPE=Release -DEND_EDITOR_BUILD_TESTS=OFF > "%RUNNER_TEMP%\editor-configure.log" 2>&1 || (powershell -NoProfile -Command "Get-Content $env:RUNNER_TEMP\editor-configure.log -Tail 50" & exit /b 2)
-          rem The owner plays on this PC: build with 2 jobs at most.
+          rem The owner plays on this PC: build with 1 job.
           cmake --build "%GENERALSX_BUILD_DIR%-editor-cli" --target end-editor-cli --parallel 2 || exit /b 3
           if exist build\replay-maps rmdir /s /q build\replay-maps
           python -I scripts\qa\maps\make_test_maps.py "%CNC_GENERALS_ZH_PATH%" "%GENERALSX_BUILD_DIR%-editor-cli\end-editor-cli.exe" build\replay-maps || exit /b 4
