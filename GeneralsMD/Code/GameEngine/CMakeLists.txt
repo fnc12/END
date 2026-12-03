@@ -491,6 +491,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/EndTriggers.h
     Include/GameLogic/ReplayTrace.h
     Include/GameLogic/ReplayTraceObjectState.h
+    Include/GameLogic/ReplayTracePendingUpgrade.h
     Include/GameLogic/Scripts.h
 #    Include/GameLogic/SidesList.h
     Include/GameLogic/Squad.h

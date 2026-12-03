@@ -22,6 +22,7 @@
 #include "Common/GameType.h"
 #include "Common/ReplayTraceOptions.h"
 #include "GameLogic/ReplayTraceObjectState.h"
+#include "GameLogic/ReplayTracePendingUpgrade.h"
 
 #include "replay_trace/trace_writer.h"
 
@@ -185,6 +186,11 @@ private:
 	std::vector<ReplayTraceObjectState> objectStates;
 
 	std::vector<ObjectID> pendingObjects;
+
+	std::vector<ReplayTracePendingUpgrade> pendingUpgrades;
+
+	// The frame each object was created in, indexed by ObjectID (its "objects" row gives this frame).
+	std::vector<UnsignedInt> createdFrames;
 
 	// Indexed by ThingTemplate::getTemplateID.
 	std::vector<bool> describedTemplates;

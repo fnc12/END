@@ -34,7 +34,8 @@ LEGEND = """\
 //          [team=<n> start=<n> color=<n>] [local] [observer]   team -1: no team
 //   type <Template> cost=<build cost> <KindOf>,...   an object type, before its first object
 // Events:
-//   F new #N <Template> Pn @x,y [from #P] [UNDER_CONSTRUCTION]   came into the world (#P: its producer)
+//   F new #N <Template> Pn @x,y [from #P] [in #C] [UNDER_CONSTRUCTION]   came into the world (#P: its
+//                                      producer; #C: the object it is inside, whose position it has)
 //   F die #N Pn by #K Pk @x,y [Area,...] [DeathType]   died, killed by #K of Pk ("by Pk": the killer object
 //                                      is gone, "by -": no source); the areas containing @x,y; DeathType
 //                                      unless NORMAL
@@ -59,7 +60,8 @@ LEGEND = """\
 //   F defeat Pn;  F victory Pn;  F end   (the replay is over)
 //   F pos #N @x,y ...                  objects that moved since their last position (-replayTracePositions)
 // Left out by the engine: projectiles (KindOf PROJECTILE; a kill by one names its launcher) unless
-// -replayTraceAll, and objects that came and went within one frame without being named."""
+// -replayTraceAll, and objects that came and went before they were placed or named. A unit a factory makes
+// gets its "new" line when it is placed at the door (its frame is still the one it was created in)."""
 
 
 def player(index):
@@ -155,7 +157,7 @@ def main(argv):
             events.append((row[0], row[1], make(row)))
 
     def new_object(row):
-        frame, sequence, object_id, type_id, player_index, x, y, producer, under_construction = row
+        frame, sequence, object_id, type_id, player_index, x, y, producer, container, under_construction = row
         name, type_line = types.get(type_id, (str(type_id), None))
         text = ""
         if type_id not in described and type_line:
@@ -164,6 +166,8 @@ def main(argv):
         text += "%d new #%d %s %s %s" % (frame, object_id, name, player(player_index), at(x, y))
         if producer is not None:
             text += " from #%d" % producer
+        if container is not None:
+            text += " in #%d" % container
         if under_construction:
             text += " UNDER_CONSTRUCTION"
         return text
@@ -183,7 +187,7 @@ def main(argv):
             text += " " + death_type
         return text
 
-    add("objects", "select frame, sequence, object_id, type_id, player_index, x, y, producer_id, under_construction from objects order by sequence", new_object, 2)
+    add("objects", "select frame, sequence, object_id, type_id, player_index, x, y, producer_id, container_id, under_construction from objects order by sequence", new_object, 2)
     add("deaths", "select frame, sequence, object_id, player_index, x, y, killer_object_id, killer_player_index, death_type from deaths", death, 2)
     add("removals", "select frame, sequence, object_id from removals", lambda r: "%d del #%d" % (r[0], r[2]), 2)
     add("owner_changes", "select frame, sequence, object_id, old_player_index, new_player_index from owner_changes",

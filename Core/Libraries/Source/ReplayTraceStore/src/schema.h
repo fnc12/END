@@ -116,6 +116,7 @@ namespace replay_trace {
                        make_column("x", &ObjectRow::x),
                        make_column("y", &ObjectRow::y),
                        make_column("producer_id", &ObjectRow::producerID),
+                       make_column("container_id", &ObjectRow::containerID),
                        make_column("under_construction", &ObjectRow::underConstruction),
                        primary_key(&ObjectRow::objectID)),
             make_table("deaths",

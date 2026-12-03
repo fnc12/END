@@ -115,6 +115,8 @@ void ReplayTrace::start()
 	this->rows = 0;
 	this->objectStates.clear();
 	this->pendingObjects.clear();
+	this->createdFrames.clear();
+	this->pendingUpgrades.clear();
 	this->describedTemplates.clear();
 	this->areas.clear();
 	this->incomes.fill(0);
@@ -276,6 +278,10 @@ void ReplayTrace::objectCreated(const Object &object)
 	}
 	state = ReplayTraceObjectState::pending;
 	this->pendingObjects.push_back(object.getID());
+	const std::size_t index = static_cast<std::size_t>(object.getID());
+	if (index >= this->createdFrames.size())
+		this->createdFrames.resize(index + 1024, 0);
+	this->createdFrames.at(index) = TheGameLogic->getFrame();
 }
 
 void ReplayTrace::describeTemplate(const ThingTemplate &thingTemplate)
@@ -310,18 +316,38 @@ void ReplayTrace::introduce(const Object &object)
 	objectRow.objectID = static_cast<std::int64_t>(object.getID());
 	objectRow.typeID = object.getTemplate()->getTemplateID();
 	objectRow.playerIndex = playerIndexOf(object.getControllingPlayer());
-	objectRow.x = static_cast<Int>(object.getPosition()->x);
-	objectRow.y = static_cast<Int>(object.getPosition()->y);
+	// An object inside another (a soldier made in a Troop Crawler) has no world position of its own yet.
+	const Object *container = object.getContainedBy();
+	const Coord3D &position = container != nullptr ? *container->getPosition() : *object.getPosition();
+	objectRow.x = static_cast<Int>(position.x);
+	objectRow.y = static_cast<Int>(position.y);
+	if (container != nullptr)
+		objectRow.containerID = nameObject(*container);
 	const ObjectID producerID = object.getProducerID();
 	if (producerID != INVALID_ID && producerID != object.getID())
 		objectRow.producerID = nameObjectID(producerID);
 	objectRow.underConstruction = object.testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) ? true : false;
-	objectRow.frame = currentFrame();
+	const std::size_t index = static_cast<std::size_t>(object.getID());
+	objectRow.frame = index < this->createdFrames.size() ? this->createdFrames.at(index) : currentFrame();
 	objectRow.sequence = nextSequence();
 	this->traceWriter.add(objectRow);
+	for (auto iterator = this->pendingUpgrades.begin(); iterator != this->pendingUpgrades.end();)
+	{
+		if (iterator->objectID != object.getID())
+		{
+			++iterator;
+			continue;
+		}
+		replay_trace::UpgradeRow upgradeRow;
+		upgradeRow.objectID = objectRow.objectID;
+		upgradeRow.upgrade = iterator->upgrade;
+		upgradeRow.frame = iterator->frame;
+		upgradeRow.sequence = nextSequence();
+		this->traceWriter.add(upgradeRow);
+		iterator = this->pendingUpgrades.erase(iterator);
+	}
 	if (this->replayTraceOptions.positionFrames > 0)
 	{
-		const std::size_t index = static_cast<std::size_t>(object.getID());
 		if (index >= this->lastPositions.size())
 			this->lastPositions.resize(index + 1024, {INT_MIN, INT_MIN});
 		this->lastPositions.at(index) = {static_cast<Int>(objectRow.x), static_cast<Int>(objectRow.y)};
@@ -412,8 +438,11 @@ void ReplayTrace::objectDestroyed(const Object &object)
 	ReplayTraceObjectState &state = stateOf(object.getID());
 	if (state == ReplayTraceObjectState::pending)
 	{
-		// Came and went within this frame without being named: left out.
+		// Came and went before it was placed or named: left out (with the upgrades it got).
 		state = ReplayTraceObjectState::skipped;
+		std::erase_if(this->pendingUpgrades, [&object](const ReplayTracePendingUpgrade &pendingUpgrade) {
+			return pendingUpgrade.objectID == object.getID();
+		});
 		return;
 	}
 	if (state != ReplayTraceObjectState::introduced)
@@ -466,8 +495,15 @@ void ReplayTrace::playerUpgradeCompleted(const Player &player, const UpgradeTemp
 
 void ReplayTrace::objectUpgradeGiven(const Object &object, const UpgradeTemplate &upgradeTemplate)
 {
-	if (stateOf(object.getID()) == ReplayTraceObjectState::skipped)
+	const ReplayTraceObjectState state = stateOf(object.getID());
+	if (state == ReplayTraceObjectState::skipped)
 		return;
+	if (state == ReplayTraceObjectState::pending)
+	{
+		// Not placed yet (a unit as its factory makes it): written after its row.
+		this->pendingUpgrades.push_back({object.getID(), TheGameLogic->getFrame(), upgradeTemplate.getUpgradeName().str()});
+		return;
+	}
 	replay_trace::UpgradeRow upgradeRow;
 	upgradeRow.objectID = nameObject(object);
 	upgradeRow.upgrade = upgradeTemplate.getUpgradeName().str();
@@ -573,15 +609,25 @@ void ReplayTrace::writePositions(UnsignedInt frame)
 
 void ReplayTrace::frameEnded(UnsignedInt frame)
 {
+	// A unit a factory makes is placed at its door a few frames after it is created: until it has a
+	// position (or a container) and nobody named it, its row waits (for a second at most).
+	std::vector<ObjectID> waiting;
 	for (const ObjectID objectID : this->pendingObjects)
 	{
 		if (stateOf(objectID) != ReplayTraceObjectState::pending)
 			continue;
 		const Object *object = TheGameLogic->findObjectByID(objectID);
-		if (object != nullptr)
+		if (object == nullptr)
+			continue;
+		const Coord3D &position = *object->getPosition();
+		const bool unplaced = position.x == 0.0f && position.y == 0.0f && object->getContainedBy() == nullptr;
+		const UnsignedInt createdFrame = this->createdFrames.at(static_cast<std::size_t>(objectID));
+		if (unplaced && frame < createdFrame + LOGICFRAMES_PER_SECOND)
+			waiting.push_back(objectID);
+		else
 			introduce(*object);
 	}
-	this->pendingObjects.clear();
+	this->pendingObjects.swap(waiting);
 	if (this->replayTraceOptions.moneyFrames > 0 && frame % this->replayTraceOptions.moneyFrames == 0)
 		writeMoney(frame);
 	if (this->replayTraceOptions.positionFrames > 0 && frame > 0 && frame % this->replayTraceOptions.positionFrames == 0)
