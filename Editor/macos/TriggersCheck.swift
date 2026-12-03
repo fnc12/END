@@ -474,6 +474,16 @@ enum TriggersCheck {
                 await shotWithPopover("triggers-12-help-income-display")
                 UICheck.post(key: "\u{1b}", code: 53, modifiers: [], window: NSApp.keyWindow ?? window)
                 await settle()
+                // The radar event (END-TRIGGERS-DESIGN.md 13.2): in the list, with its "?".
+                check("the action list has radar.create_event", UICheck.exists("newLine.function.radar.create_event"))
+                await press("newLine.help.radar.create_event", "the \"?\" of radar.create_event is clicked")
+                _ = await wait("its popover", timeout: 5) { UICheck.exists("newLine.help.radar.create_event.text") }
+                check("it names EA's script action and the engine's Radar::createEvent",
+                      shown("newLine.help.radar.create_event.text").contains("OBJECT_CREATE_RADAR_EVENT")
+                      && shown("newLine.help.radar.create_event.text").contains("Radar::createEvent"))
+                await shotWithPopover("triggers-12-help-radar-event")
+                UICheck.post(key: "\u{1b}", code: 53, modifiers: [], window: NSApp.keyWindow ?? window)
+                await settle()
                 await press("newLine.function.message.all", "Message to all players is picked")
                 check("the line is typed", await UICheck.fill("The line as text", id: "newLine.text",
                                                               with: "message.all(\"Crisis in the strait\")", returnKey: false))

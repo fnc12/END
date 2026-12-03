@@ -148,6 +148,21 @@ namespace etg {
             Parameter{.name = "text", .valueType = ValueType::text, .defaultText = "label(\"\")"},
         };
 
+        constexpr std::array<Parameter, 2> createRadarEventParameters{
+            Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
+            Parameter{.name = "type",
+                      .valueType = ValueType::radarEventType,
+                      .defaultText = "radar_event_type(\"INFORMATION\")"},
+        };
+
+        constexpr std::array<Parameter, 1> radarEventTypeNameParameters{
+            Parameter{.name = "name",
+                      .valueType = ValueType::text,
+                      .defaultText = "\"INFORMATION\"",
+                      .constantOnly = true,
+                      .nameKind = NameKind::radarEventType},
+        };
+
         constexpr std::array<Parameter, 2> enableTriggerParameters{
             Parameter{.name = "trigger", .valueType = ValueType::trigger, .defaultText = "trigger(\"\")"},
             Parameter{.name = "on", .valueType = ValueType::boolean, .defaultText = "true"},
@@ -231,10 +246,11 @@ namespace etg {
             return functionEntry;
         }
 
-        // The Hormuz set (13), then the object events and conditions in the engine's terms. Ids are
+        // The Hormuz set (13), then the object events and conditions in the engine's terms, then the
+        // radar event (13.2). Ids are
         // stable forever: append new entries, never reorder or remove
         // after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 30> functionEntries{
+        constexpr std::array<FunctionEntry, 32> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -474,6 +490,21 @@ namespace etg {
                                      deathTypeNameParameters,
                                      ValueType::deathType)),
                    deathTypeHelp),
+            helped(action("radar.create_event",
+                          "Radar",
+                          "Create a radar event",
+                          "Radar event {1} at {0}",
+                          "A mark on every player's radar at the object (Radar::createEvent).",
+                          createRadarEventParameters),
+                   radarCreateEventHelp),
+            helped(constantCall(call("radar_event_type",
+                                     "RadarEventType",
+                                     "RadarEventType by name",
+                                     "RadarEventType {0}",
+                                     "One of the engine's radar event types.",
+                                     radarEventTypeNameParameters,
+                                     ValueType::radarEventType)),
+                   radarEventTypeHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};

@@ -6,6 +6,7 @@
 #include "end_triggers/kind_of_names.h"
 #include "end_triggers/node_comparator.h"
 #include "end_triggers/object_status_names.h"
+#include "end_triggers/radar_event_type_names.h"
 
 #include <algorithm>
 #include <utility>
@@ -493,6 +494,12 @@ namespace etg {
             case NameKind::deathType:
                 if (std::find(deathTypeNames.begin(), deathTypeNames.end(), name) == deathTypeNames.end()) {
                     this->report(ErrorKind::unknownName, argumentSourceSpan, "no DeathType " + quote(name));
+                }
+                break;
+            case NameKind::radarEventType:
+                if (std::find(radarEventTypeNames.begin(), radarEventTypeNames.end(), name) ==
+                    radarEventTypeNames.end()) {
+                    this->report(ErrorKind::unknownName, argumentSourceSpan, "no RadarEventType " + quote(name));
                 }
                 break;
             case NameKind::none:

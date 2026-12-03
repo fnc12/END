@@ -1800,6 +1800,14 @@ public static class UICheck
             Check("it names EA's script action", Text("newLine.help.oil.show_income.text").Contains("OIL_DERRICK_INCOME_DISPLAY"));
             Shot("triggers-12-help-income-display");
             Check("the \"?\" is clicked again: closed", Invoke("newLine.help.oil.show_income"));
+            // The radar event (END-TRIGGERS-DESIGN.md 13.2): in the list, with its "?".
+            Check("the action list has radar.create_event", Find("newLine.function.radar.create_event") != null);
+            Check("the \"?\" of radar.create_event is clicked", Invoke("newLine.help.radar.create_event"));
+            Check("it names EA's script action and the engine's Radar::createEvent",
+                  Text("newLine.help.radar.create_event.text").Contains("OBJECT_CREATE_RADAR_EVENT") &&
+                  Text("newLine.help.radar.create_event.text").Contains("Radar::createEvent"));
+            Shot("triggers-12-help-radar-event");
+            Check("the \"?\" is clicked again: closed", Invoke("newLine.help.radar.create_event"));
             Check("Message to all players is picked", Invoke("newLine.function.message.all"));
             Check("the line is typed", Fill("newLine.text", "message.all(\"Crisis in the strait\")", false));
             Check("Add is clicked", Invoke("newLine.add"));

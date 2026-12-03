@@ -12,6 +12,7 @@
 #include "end_triggers/death_type_names.h"
 #include "end_triggers/kind_of_names.h"
 #include "end_triggers/object_status_names.h"
+#include "end_triggers/radar_event_type_names.h"
 
 #include <algorithm>
 #include <set>
@@ -180,6 +181,10 @@ namespace end_editor {
         }
         for (const std::string_view name: etg::deathTypeNames) {
             presets.push_back(TriggerPreset{"death_type", std::string(name), "death_type(" + quotedText(name) + ")"});
+        }
+        for (const std::string_view name: etg::radarEventTypeNames) {
+            presets.push_back(
+                TriggerPreset{"radar_event_type", std::string(name), "radar_event_type(" + quotedText(name) + ")"});
         }
         return presets;
     }

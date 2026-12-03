@@ -1,7 +1,7 @@
 [
   {
     "name": "HormuzTest",
-    "comment": "The Hormuz tension triggers (END-TRIGGERS-DESIGN.md 13) on a stock map with sea and islands, the areas Strait and Kharg added; macos_1p_hormuz_end_triggers.rep plays on it.",
+    "comment": "The Hormuz tension triggers (END-TRIGGERS-DESIGN.md 13, 13.2) on a stock map with sea and islands, the areas of the second playtest added (Center, Oil NW, Oil SE, Supplies SW, Supplies NE); macos_1p_hormuz_end_triggers.rep plays on it.",
     "stock": "Maps\\TournamentB\\TournamentB.map",
     "setup": "scripts/qa/maps/hormuz/setup.json",
     "strings": "scripts/qa/maps/hormuz/map.str",

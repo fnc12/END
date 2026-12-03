@@ -17,6 +17,7 @@
 #include "end_triggers/object_status_names.h"
 #include "end_triggers/parser.h"
 #include "end_triggers/program_writer.h"
+#include "end_triggers/radar_event_type_names.h"
 #include "end_triggers/runtime_error_printer.h"
 #include "end_triggers/trigger_rows_reader.h"
 #include "end_triggers/virtual_machine.h"
@@ -57,10 +58,18 @@ namespace {
         std::set<std::pair<std::int32_t, std::int32_t>> statuses;
         // The areas by name (area("..."): its link value), and the area each object stands in. When
         // objectAreas is empty, area.contains answers areaContains for every object.
-        std::map<std::string, std::int32_t> areas{{"Strait", 31}, {"Kharg", 32}};
+        std::map<std::string, std::int32_t> areas{{"Strait", 31},
+                                                  {"Kharg", 32},
+                                                  {"Center", 33},
+                                                  {"Oil NW", 34},
+                                                  {"Oil SE", 35},
+                                                  {"Supplies SW", 36},
+                                                  {"Supplies NE", 37}};
         std::map<std::int32_t, std::int32_t> objectAreas;
         // The income displays on screen: (object type, text) by type.
         std::map<std::int32_t, std::string> incomeDisplays;
+        // The radar events made: (object ID, the engine's RadarEventType enumerator), in order.
+        std::vector<std::pair<std::int32_t, std::int32_t>> radarEvents;
 
         std::int32_t link(const LinkRequest& linkRequest) override {
             const FunctionEntry& functionEntry = builtInFunctionTable().at(linkRequest.functionId);
@@ -79,6 +88,9 @@ namespace {
             }
             if (functionEntry.id == "death_type") {
                 return enumerator(deathTypeNames);
+            }
+            if (functionEntry.id == "radar_event_type") {
+                return enumerator(radarEventTypeNames) + 1;  // RADAR_EVENT_INVALID is 0
             }
             if (functionEntry.id == "area") {
                 const auto found = this->areas.find(std::get<std::string>(linkArgument.value));
@@ -136,6 +148,9 @@ namespace {
             }
             if (functionEntry.id == "oil.hide_income") {
                 this->incomeDisplays.erase(arguments[0]);
+            }
+            if (functionEntry.id == "radar.create_event") {
+                this->radarEvents.emplace_back(arguments[0], arguments[1]);
             }
             if (functionEntry.id == "start_player" || functionEntry.id == "player") {
                 return 100 + arguments[0];
@@ -943,31 +958,46 @@ namespace {
             }
         }
 
-        void structureDied() {
-            this->tensionPoints = std::min(1000, this->tensionPoints + 50);
+        // A unit (10) or a structure (50) died in one of the areas; true when that took the tension to
+        // the next level (the set makes a radar event there).
+        bool died(std::int32_t points) {
+            const std::int32_t before = this->tensionPoints;
+            this->tensionPoints = std::min(1000, this->tensionPoints + points);
+            return this->tensionPoints / 100 > before / 100;
         }
     };
 }
 
-TEST_CASE("EndTriggers VM: the Hormuz set through the engine: tension, oil price, income display, crisis",
+TEST_CASE("EndTriggers VM: the Hormuz set through the engine: tension, radar events, oil price, income display, "
+          "crisis",
           "[end_triggers][vm]") {
     const std::string text = hormuzTension();
     RunningSet game(text);
     MockEngine& engine = game.mockEngine;
-    const std::int32_t strait = engine.areas.at("Strait");
-    const std::int32_t kharg = engine.areas.at("Kharg");
+    const std::int32_t center = engine.areas.at("Center");
+    const std::int32_t oilNorthWest = engine.areas.at("Oil NW");
+    const std::int32_t oilSouthEast = engine.areas.at("Oil SE");
+    const std::int32_t suppliesSouthWest = engine.areas.at("Supplies SW");
+    const std::int32_t suppliesNorthEast = engine.areas.at("Supplies NE");
     const std::int32_t infantry = kindOfIndex("INFANTRY");
     const std::int32_t vehicle = kindOfIndex("VEHICLE");
     const std::int32_t structure = kindOfIndex("STRUCTURE");
     REQUIRE(static_cast<std::size_t>(structure) < kindOfNames.size());
+    // RADAR_EVENT_INFORMATION, as the game links radar_event_type("INFORMATION").
+    const std::int32_t information =
+        static_cast<std::int32_t>(std::find(radarEventTypeNames.begin(), radarEventTypeNames.end(), "INFORMATION") -
+                                  radarEventTypeNames.begin()) +
+        1;
+    CHECK(information == 4);
 
     // map.init: the income of TechOilDerrick (link 7) on screen with the map's label.
     CHECK(game.pass(0).triggerFailures.empty());
     CHECK(engine.incomeDisplays == std::map<std::int32_t, std::string>{{7, "MAP:HormuzOilIncome"}});
     CHECK(engine.depositAmounts.at(7) == 200);  // the INI amount until the first price, at 5 s
 
-    // Who dies where, and what it adds: a unit in the strait 10, a structure in the strait or on
-    // Kharg 50; debris (no KindOf of these), a unit on Kharg or anything elsewhere nothing.
+    // Who dies where, and what it adds: a unit 10, a structure 50 in any of the five areas; debris
+    // (no KindOf of these) or anything outside the areas nothing. The death that takes the tension
+    // to the next level makes a radar event at its object.
     struct Death {
         std::int32_t objectID = 0;
         std::optional<std::int32_t> kindOf;
@@ -976,16 +1006,20 @@ TEST_CASE("EndTriggers VM: the Hormuz set through the engine: tension, oil price
     };
 
     const std::vector<Death> deaths{
-        {11, infantry, strait, 10},
-        {12, vehicle, strait, 10},
-        {13, std::nullopt, strait, 0},  // debris of the barracks
-        {14, structure, strait, 50},
-        {15, structure, kharg, 50},
-        {16, infantry, kharg, 0},
-        {17, vehicle, 0, 0},
-        {18, structure, 0, 0},
+        {11, infantry, center, 10},
+        {12, vehicle, center, 10},
+        {13, std::nullopt, center, 0},  // debris of a barracks
+        {14, structure, center, 50},
+        {15, structure, oilNorthWest, 50},  // 120: level 1
+        {16, infantry, oilSouthEast, 10},
+        {17, vehicle, suppliesSouthWest, 10},
+        {18, infantry, suppliesNorthEast, 10},
+        {19, vehicle, 0, 0},
+        {20, structure, 0, 0},
+        {21, structure, oilSouthEast, 50},  // 200: level 2
     };
     std::int32_t expectedPoints = 0;
+    std::vector<std::pair<std::int32_t, std::int32_t>> expectedRadarEvents;
     for (const Death& death: deaths) {
         if (death.kindOf) {
             engine.kindsOf.insert({death.objectID, *death.kindOf});
@@ -994,16 +1028,23 @@ TEST_CASE("EndTriggers VM: the Hormuz set through the engine: tension, oil price
             engine.objectAreas[death.objectID] = death.area;
         }
         CHECK(game.objectDidDie(EventResponses{death.objectID, 0}).triggerFailures.empty());
+        if ((expectedPoints + death.added) / 100 > expectedPoints / 100) {
+            expectedRadarEvents.emplace_back(death.objectID, information);
+        }
         expectedPoints += death.added;
         INFO("object " << death.objectID);
         CHECK(game.variable("TensionPoints") == expectedPoints);
+        CHECK(engine.radarEvents == expectedRadarEvents);
     }
-    CHECK(expectedPoints == 120);
+    CHECK(expectedPoints == 200);
+    CHECK(expectedRadarEvents ==
+          std::vector<std::pair<std::int32_t, std::int32_t>>{{15, information}, {21, information}});
 
     // Then every 5 s for 100 minutes: the decay, the price formula and the crisis message, frame by
-    // frame as the model has them. At 40 s twenty structures die on Kharg (the value stops at 1000);
-    // the tension falls below level 8 by itself, and at 500 s four structures in the strait bring
-    // it back over: the message comes once each time the level reaches 8.
+    // frame as the model has them. At 40 s twenty structures die in Oil NW (the value stops at 1000,
+    // and the structures that take it no higher make no radar event); the tension falls below level 8
+    // by itself, and at 500 s four structures in the middle bring it back over: the message comes once
+    // each time the level reaches 8.
     HormuzModel model;
     model.tensionPoints = expectedPoints;
     std::int32_t nextObjectID = 100;
@@ -1013,11 +1054,14 @@ TEST_CASE("EndTriggers VM: the Hormuz set through the engine: tension, oil price
             for (int index = 0; index < count; ++index) {
                 const std::int32_t objectID = nextObjectID++;
                 engine.kindsOf.insert({objectID, structure});
-                engine.objectAreas[objectID] = frame == 1200 ? kharg : strait;
+                engine.objectAreas[objectID] = frame == 1200 ? oilNorthWest : center;
                 CHECK(game.objectDidDie(EventResponses{objectID, 0}).triggerFailures.empty());
-                model.structureDied();
+                if (model.died(50)) {
+                    expectedRadarEvents.emplace_back(objectID, information);
+                }
             }
             CHECK(game.variable("TensionPoints") == model.tensionPoints);
+            CHECK(engine.radarEvents == expectedRadarEvents);
         }
         INFO("frame " << frame);
         REQUIRE(game.pass(frame).triggerFailures.empty());
@@ -1033,6 +1077,29 @@ TEST_CASE("EndTriggers VM: the Hormuz set through the engine: tension, oil price
     CHECK(engine.depositAmounts.at(7) == 100);
     CHECK(engine.depositAmounts.at(9) == 20);  // only TechOilDerrick has the price
     CHECK(engine.incomeDisplays.size() == 1);
+    // The 20 in Oil NW take the tension from 185 to 1000 (nine levels, the last eleven no higher), the
+    // 4 in the middle from 770 to 970 (two).
+    CHECK(engine.radarEvents.size() == 2 + 9 + 2);
+}
+
+TEST_CASE("EndTriggers VM: radar.create_event takes its object and the engine's RadarEventType", "[end_triggers][vm]") {
+    RunningSet game(R"(etg 1
+
+trigger "T" {
+  events {
+    object.did_die()
+  }
+  actions {
+    radar.create_event(event.object(), radar_event_type("UNDER_ATTACK"))
+    radar.create_event(event.object(), radar_event_type("FAKE"))
+  }
+}
+)");
+    CHECK(game.objectDidDie(EventResponses{42, 0}).triggerFailures.empty());
+    CHECK(game.mockEngine.radarEvents == std::vector<std::pair<std::int32_t, std::int32_t>>{{42, 3}, {42, 10}});
+    const auto& calls = game.mockEngine.calls;
+    CHECK(std::count(calls.begin(), calls.end(), "link radar_event_type") == 2);
+    CHECK(std::count(calls.begin(), calls.end(), "radar.create_event") == 2);
 }
 
 TEST_CASE("EndTriggers VM: min, max, clamp; players linked or called; the income display shown and hidden",

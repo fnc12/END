@@ -11,6 +11,7 @@
 #include "end_triggers/expression_helpers.h"
 #include "end_triggers/kind_of_names.h"
 #include "end_triggers/object_status_names.h"
+#include "end_triggers/radar_event_type_names.h"
 #include "end_triggers/parser.h"
 #include "end_triggers/value_type_help.h"
 
@@ -52,7 +53,8 @@ namespace {
     class HormuzNames : public MapNames {
       public:
         bool hasArea(std::string_view name) const override {
-            return name == "Strait" || name == "Kharg";
+            return name == "Center" || name == "Oil NW" || name == "Oil SE" || name == "Supplies SW" ||
+                   name == "Supplies NE";
         }
 
         bool hasObjectType(std::string_view name) const override {
@@ -147,11 +149,11 @@ TEST_CASE("end triggers: the Hormuz tension set checks clean", "[end_triggers]")
     // The design's example too (with every name accepted).
     CHECK(checker.check(parsed(designExample).node).empty());
 
-    // A map without the strait: the areas are unknown names, pointed at in their triggers.
+    // A map without the middle area: an unknown name, pointed at in its triggers.
     class NoStrait : public HormuzNames {
       public:
         bool hasArea(std::string_view name) const override {
-            return name == "Kharg";
+            return name != "Center" && HormuzNames::hasArea(name);
         }
     };
 
@@ -161,13 +163,13 @@ TEST_CASE("end triggers: the Hormuz tension set checks clean", "[end_triggers]")
     REQUIRE(missing.size() == 2);
     for (const Error& error: missing) {
         CHECK(error.errorKind == ErrorKind::unknownName);
-        CHECK(error.message == "no area 'Strait'");
+        CHECK(error.message == "no area 'Center'");
     }
     CHECK(missing.at(0).triggerIndex == std::size_t(1));
-    CHECK(missing.at(0).sourceSpan.line == 28);
+    CHECK(missing.at(0).sourceSpan.line == 30);
     CHECK(missing.at(0).sourceSpan.column == 24);
     CHECK(missing.at(1).triggerIndex == std::size_t(2));
-    CHECK(missing.at(1).sourceSpan.line == 43);
+    CHECK(missing.at(1).sourceSpan.line == 48);
     CHECK(missing.at(1).sourceSpan.column == 24);
 
     // A tree built in code has no positions: the same error, at position 0.
@@ -547,7 +549,9 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "event.kill_scored",
                                             "kind_of",
                                             "object_status",
-                                            "death_type"});
+                                            "death_type",
+                                            "radar.create_event",
+                                            "radar_event_type"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -584,7 +588,8 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                        "trigger",
                                        "kind_of",
                                        "object_status",
-                                       "death_type"}) {
+                                       "death_type",
+                                       "radar_event_type"}) {
         const auto valueType = valueTypeFromName(name);
         REQUIRE(valueType);
         CHECK(valueTypeName(*valueType) == name);
@@ -653,6 +658,42 @@ TEST_CASE("end triggers: the object events and the engine's enumerations", "[end
               ErrorKind::missingEventResponse,
               9,
               5);
+    // The radar event: an action on an object, with one of the engine's RadarEventType names.
+    for (const std::string_view event: {"object.did_die()", "object.will_destroy()", "object.did_destroy()"}) {
+        expectClean(set("",
+                        "    " + std::string(event) + "\n",
+                        "",
+                        "    radar.create_event(event.object(), radar_event_type(\"INFORMATION\"))\n"));
+    }
+    expectOne(
+        set("", "    object.did_die()\n", "", "    radar.create_event(event.object(), radar_event_type(\"PING\"))\n"),
+        ErrorKind::unknownName,
+        8,
+        57);
+    expectKind(set("",
+                   "    object.did_die()\n",
+                   "",
+                   "    radar.create_event(event.object(), radar_event_type(\"RADAR_EVENT_INFORMATION\"))\n"),
+               ErrorKind::unknownName);
+    expectKind(set("",
+                   "    object.did_die()\n",
+                   "",
+                   "    radar.create_event(event.object(), radar_event_type(\"INVALID\"))\n"),
+               ErrorKind::unknownName);
+    expectKind(
+        set("", "    object.did_die()\n", "", "    radar.create_event(event.object(), kind_of(\"STRUCTURE\"))\n"),
+        ErrorKind::typeMismatch);
+    expectOne(action("radar.create_event(event.object(), radar_event_type(\"INFORMATION\"))"),
+              ErrorKind::missingEventResponse,
+              actionLine,
+              24);
+    expectOne(set("",
+                  "    object.did_die()\n",
+                  "    radar.create_event(event.object(), radar_event_type(\"INFORMATION\"))\n",
+                  ""),
+              ErrorKind::wrongKind,
+              8,
+              5);
     // The events are events, the conditions calls.
     expectOne(action("object.did_destroy()"), ErrorKind::wrongKind, actionLine, 5);
     expectOne(set("", "    object.is_kind_of(event.object(), kind_of(\"STRUCTURE\"))\n", "", ""),
@@ -674,9 +715,14 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(deathTypeNames.size() == 21);
     CHECK(deathTypeNames.front() == "NORMAL");
     CHECK(deathTypeNames.back() == "POISONED_GAMMA");
+    CHECK(radarEventTypeNames.size() == 10);  // RadarEventType without RADAR_EVENT_INVALID
+    CHECK(radarEventTypeNames.front() == "CONSTRUCTION");
+    CHECK(radarEventTypeNames.at(3) == "INFORMATION");
+    CHECK(radarEventTypeNames.back() == "FAKE");
     for (const auto& names: {std::span<const std::string_view>(kindOfNames),
                              std::span<const std::string_view>(objectStatusNames),
-                             std::span<const std::string_view>(deathTypeNames)}) {
+                             std::span<const std::string_view>(deathTypeNames),
+                             std::span<const std::string_view>(radarEventTypeNames)}) {
         const std::set<std::string_view> unique(names.begin(), names.end());
         CHECK(unique.size() == names.size());
     }
@@ -704,7 +750,10 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  "oil.set_income",
                                                  "oil.show_income",
                                                  "oil.hide_income",
-                                                 "message.all"};
+                                                 "message.all",
+                                                 // The radar event (13.2).
+                                                 "radar.create_event",
+                                                 "radar_event_type"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -734,6 +783,10 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("oil.show_income") == help("oil.hide_income"));
     CHECK(help("oil.show_income").find("OIL_DERRICK_INCOME_DISPLAY") != std::string_view::npos);
     CHECK(help("message.all").find("DISPLAY_TEXT") != std::string_view::npos);
+    CHECK(help("radar.create_event").find("OBJECT_CREATE_RADAR_EVENT") != std::string_view::npos);
+    CHECK(help("radar.create_event").find("Radar::createEvent") != std::string_view::npos);
+    CHECK(help("radar_event_type").find("radarColorLookupTable") != std::string_view::npos);
+    CHECK(valueTypeHelp(ValueType::radarEventType) == help("radar_event_type"));
     CHECK(help("label").find("map.str") != std::string_view::npos);
     CHECK(help("start_player").find("Player_N_Start") != std::string_view::npos);
     CHECK(help("player").find("player0") != std::string_view::npos);

@@ -425,6 +425,8 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
     flow.send("triggers.line.add\tDeaths\tconditions/0\tobject.is_kind_of(event.object(), kind_of(\"STRUCTURE\"))");
     flow.send("triggers.line.add\tDeaths\tconditions/1\tarea.contains(area(\"Water Area 1\"), event.object())");
     flow.send("triggers.line.add\tDeaths\tactions/0\tmessage.all(\"gone\")");
+    flow.send(
+        "triggers.line.add\tDeaths\tactions/1\tradar.create_event(event.object(), radar_event_type(\"INFORMATION\"))");
     CHECK(flow.map().triggerErrors == 0);
 
     // Each line: the help of the engine terms it uses, each once ("?" in both clients).
@@ -457,6 +459,19 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
         }
     }
     CHECK(kindOfPart);
+    // The radar event (END-TRIGGERS-DESIGN.md 13.2): the action and its RadarEventType, each with its help.
+    const auto radar = flow.line("Deaths", "actions/1");
+    CHECK(radar.help.starts_with("radar.create_event: A radar event: a pulsing mark on every player's radar"));
+    CHECK(radar.help.find("OBJECT_CREATE_RADAR_EVENT") != std::string::npos);
+    CHECK(radar.help.find("\n\nradar_event_type: RadarEventType: ") != std::string::npos);
+    bool radarEventTypePart = false;
+    for (const auto& part: flow.parts(radar.id)) {
+        if (part.valueType == "radar_event_type") {
+            radarEventTypePart = true;
+            CHECK(part.help.starts_with("RadarEventType: "));
+        }
+    }
+    CHECK(radarEventTypePart);
     // A line turned off keeps its help.
     flow.send("triggers.line.enable\tDeaths\tevents/1\t0");
     CHECK_FALSE(flow.line("Deaths", "events/1").enabled);
@@ -486,10 +501,13 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
             CHECK(function.help.empty());
         }
         CHECK(function.functionId != "unit.dies");
+        if (function.functionId == "radar.create_event") {
+            CHECK(function.help.find("Radar::createEvent") != std::string::npos);
+        }
     }
-    CHECK(helped == 21);
+    CHECK(helped == 23);
 
-    // The argument dialog's presets: every engine name of the three enumerations, in its order.
+    // The argument dialog's presets: every engine name of the four enumerations, in its order.
     const auto presets = [&](const std::string& valueType) {
         return flow.reader->get_all<MapTriggerPresetRow>(where(c(&MapTriggerPresetRow::valueType) == valueType),
                                                          order_by(&MapTriggerPresetRow::id));
@@ -501,6 +519,8 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
     CHECK(presets("object_status").size() == 45);
     CHECK(presets("death_type").size() == 21);
     CHECK(presets("death_type").front().textForm == "death_type(\"NORMAL\")");
+    CHECK(presets("radar_event_type").size() == 10);
+    CHECK(presets("radar_event_type").at(3).textForm == "radar_event_type(\"INFORMATION\")");
 }
 
 TEST_CASE("Triggers: saved as an END map, undone, saved again byte for byte; opened again the same") {

@@ -445,6 +445,13 @@ TEST_CASE("Agent server: real requests over loopback, answered by updates only, 
     client.request("GET", "/triggers/functions?search=map+init");
     response = client.await(core);
     CHECK(response.has(R"("parameters":[],)"));
+    // The radar event: its "?" help and its parameter types, for an agent as for the pickers.
+    client.request("GET", "/triggers/functions?search=radar");
+    response = client.await(core);
+    CHECK(response.has(R"({"id":"radar.create_event","kind":"action",)"));
+    CHECK(response.has(R"("parameters":["object","radar_event_type"],)"));
+    CHECK(response.has("OBJECT_CREATE_RADAR_EVENT"));
+    CHECK(response.has(R"({"id":"radar_event_type","kind":"call",)"));
 
     // map.place: done in the next update; the answer names the new object.
     client.request("POST", "/command", "map.place\tTestTree\t12.5\t7\t0\t");

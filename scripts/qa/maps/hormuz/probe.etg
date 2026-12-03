@@ -4,34 +4,34 @@ etg 1
 // HormuzProbe: counts what the Hormuz set must leave out, so the test can show that it did.
 category "Probe"
 
-variable integer StraitOtherDeaths = 0
-variable integer KhargUnitDeaths = 0
+variable integer AreaOtherDeaths = 0
+variable integer OutsideUnitDeaths = 0
 
-trigger "Probe: other deaths in the strait" category "Probe" {
-  // Debris, hulls: objects that are neither a unit nor a structure, dying in the strait.
+trigger "Probe: other deaths in the areas" category "Probe" {
+  // Debris, hulls: objects that are neither a unit nor a structure, dying in one of the areas.
   events {
     object.did_die()
   }
   conditions {
-    area.contains(area("Strait"), event.object())
+    area.contains(area("Center"), event.object()) or area.contains(area("Oil NW"), event.object()) or area.contains(area("Oil SE"), event.object()) or area.contains(area("Supplies SW"), event.object()) or area.contains(area("Supplies NE"), event.object())
     not object.is_kind_of(event.object(), kind_of("INFANTRY"))
     not object.is_kind_of(event.object(), kind_of("VEHICLE"))
     not object.is_kind_of(event.object(), kind_of("STRUCTURE"))
   }
   actions {
-    set StraitOtherDeaths = StraitOtherDeaths + 1
+    set AreaOtherDeaths = AreaOtherDeaths + 1
   }
 }
 
-trigger "Probe: units dying on Kharg" category "Probe" {
+trigger "Probe: units dying outside the areas" category "Probe" {
   events {
     object.did_die()
   }
   conditions {
-    area.contains(area("Kharg"), event.object())
     object.is_kind_of(event.object(), kind_of("INFANTRY")) or object.is_kind_of(event.object(), kind_of("VEHICLE"))
+    not (area.contains(area("Center"), event.object()) or area.contains(area("Oil NW"), event.object()) or area.contains(area("Oil SE"), event.object()) or area.contains(area("Supplies SW"), event.object()) or area.contains(area("Supplies NE"), event.object()))
   }
   actions {
-    set KhargUnitDeaths = KhargUnitDeaths + 1
+    set OutsideUnitDeaths = OutsideUnitDeaths + 1
   }
 }

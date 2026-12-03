@@ -36,16 +36,16 @@ class UnicodeString;
 
 // GeneralsX @feature fnc12 02/12/2026 The engine's implementations of the END trigger function table
 // (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 4, 11, 13): areas, objects, players, object types, the oil
-// actions, messages, and the live value behind DepositAmount (the live deposit table). Each entry of
+// actions, messages, radar events, and the live value behind DepositAmount (the live deposit table). Each entry of
 // the table that the trigger library does not compute itself is paired with its implementation by
 // its id when the object is made; missingImplementations() names an entry without one (the headless
 // test map prints it, and a debug build stops).
 //
 // Values are int32 cells: an area is its 1-based index in the areas linked this game (0: none), an
 // object type its 1-based index in the types linked (0: every type), an object its object ID (one that no
-// longer resolves is no object), a player its player index (-1: none), a KindOf, an ObjectStatus or a
-// DeathType the engine's enumerator (KindOfType, ObjectStatusTypes, DeathType; -1: a name the engine
-// does not have, which the checker never lets through).
+// longer resolves is no object), a player its player index (-1: none), a KindOf, an ObjectStatus, a
+// DeathType or a RadarEventType the engine's enumerator (KindOfType, ObjectStatusTypes, DeathType,
+// RadarEventType; -1: a name the engine does not have, which the checker never lets through).
 //
 // An object of object.did_destroy is DESTROYED and is deleted at the end of the frame; until then
 // GameLogic::findObjectByID still finds it, with its id, type, position and owner as they were. The
@@ -102,6 +102,8 @@ private:
 
 	std::int32_t linkDeathType(const etg::LinkRequest &linkRequest);
 
+	std::int32_t linkRadarEventType(const etg::LinkRequest &linkRequest);
+
 	std::int32_t areaContains(const etg::Program &program, std::span<const std::int32_t> arguments);
 
 	std::int32_t objectIsStructure(const etg::Program &program, std::span<const std::int32_t> arguments);
@@ -121,6 +123,9 @@ private:
 	std::int32_t hideOilIncome(const etg::Program &program, std::span<const std::int32_t> arguments);
 
 	std::int32_t messageToAll(const etg::Program &program, std::span<const std::int32_t> arguments);
+
+	// GeneralsX @feature fnc12 03/12/2026 radar.create_event: Radar::createEvent at the object's position.
+	std::int32_t createRadarEvent(const etg::Program &program, std::span<const std::int32_t> arguments);
 
 	// The object of an object value (an object ID), DESTROYED ones included; null when it no longer
 	// resolves.

@@ -31,6 +31,7 @@
 #include "Common/ObjectStatusTypes.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "Common/Radar.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "GameClient/GameText.h"
@@ -47,6 +48,7 @@
 #include "end_triggers/function_table.h"
 #include "end_triggers/kind_of_names.h"
 #include "end_triggers/object_status_names.h"
+#include "end_triggers/radar_event_type_names.h"
 
 #include <algorithm>
 #include <array>
@@ -57,6 +59,9 @@
 static_assert(etg::kindOfNames.size() == KINDOF_COUNT, "the trigger library's KindOf names are not the engine's");
 static_assert(etg::objectStatusNames.size() == OBJECT_STATUS_COUNT, "the trigger library's ObjectStatus names are not the engine's");
 static_assert(etg::deathTypeNames.size() == DEATH_NUM_TYPES, "the trigger library's DeathType names are not the engine's");
+// The engine has no list of RadarEventType names: the library's names every enumerator but
+// RADAR_EVENT_INVALID, in order (the name at index i is the enumerator i + 1).
+static_assert(etg::radarEventTypeNames.size() == RADAR_EVENT_NUM_EVENTS - 1, "the trigger library's RadarEventType names are not the engine's");
 
 namespace
 {
@@ -90,7 +95,7 @@ EndTriggerFunctions::EndTriggerFunctions()
 	const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
 	this->implementations.assign(functionEntries.size(), nullptr);
 	this->linkImplementations.assign(functionEntries.size(), nullptr);
-	const std::array<std::pair<std::string_view, Implementation>, 10> namedImplementations{{
+	const std::array<std::pair<std::string_view, Implementation>, 11> namedImplementations{{
 		{"area.contains", &EndTriggerFunctions::areaContains},
 		{"object.is_structure", &EndTriggerFunctions::objectIsStructure},
 		{"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -101,8 +106,9 @@ EndTriggerFunctions::EndTriggerFunctions()
 		{"oil.show_income", &EndTriggerFunctions::showOilIncome},
 		{"oil.hide_income", &EndTriggerFunctions::hideOilIncome},
 		{"message.all", &EndTriggerFunctions::messageToAll},
+		{"radar.create_event", &EndTriggerFunctions::createRadarEvent},
 	}};
-	const std::array<std::pair<std::string_view, LinkImplementation>, 7> namedLinkImplementations{{
+	const std::array<std::pair<std::string_view, LinkImplementation>, 8> namedLinkImplementations{{
 		{"area", &EndTriggerFunctions::linkArea},
 		{"object_type", &EndTriggerFunctions::linkObjectType},
 		{"start_player", &EndTriggerFunctions::linkStartPlayer},
@@ -110,6 +116,7 @@ EndTriggerFunctions::EndTriggerFunctions()
 		{"kind_of", &EndTriggerFunctions::linkKindOf},
 		{"object_status", &EndTriggerFunctions::linkObjectStatus},
 		{"death_type", &EndTriggerFunctions::linkDeathType},
+		{"radar_event_type", &EndTriggerFunctions::linkRadarEventType},
 	}};
 	// The events the engine raises where it makes the change (EndTriggers): they are not called.
 	const std::array<std::string_view, 3> raisedEvents{"object.did_die", "object.will_destroy", "object.did_destroy"};
@@ -302,6 +309,15 @@ std::int32_t EndTriggerFunctions::linkDeathType(const etg::LinkRequest &linkRequ
 	return indexInNames(TheDeathNames, std::get<std::string>(linkRequest.linkArguments.at(0).value));
 }
 
+std::int32_t EndTriggerFunctions::linkRadarEventType(const etg::LinkRequest &linkRequest)
+{
+	const std::string &name = std::get<std::string>(linkRequest.linkArguments.at(0).value);
+	const auto found = std::find(etg::radarEventTypeNames.begin(), etg::radarEventTypeNames.end(), name);
+	if (found == etg::radarEventTypeNames.end())
+		return -1;
+	return static_cast<std::int32_t>(found - etg::radarEventTypeNames.begin()) + RADAR_EVENT_CONSTRUCTION;
+}
+
 const Object *EndTriggerFunctions::objectOf(std::int32_t objectID) const
 {
 	return TheGameLogic->findObjectByID(static_cast<ObjectID>(objectID));
@@ -443,6 +459,28 @@ std::int32_t EndTriggerFunctions::messageToAll(const etg::Program &program, std:
 	}
 	if (TheInGameUI != nullptr)
 		TheInGameUI->messageNoFormat(message);
+	return 0;
+}
+
+std::int32_t EndTriggerFunctions::createRadarEvent(const etg::Program &, std::span<const std::int32_t> arguments)
+{
+	// What EA's OBJECT_CREATE_RADAR_EVENT does (ScriptActions::doObjectRadarCreateEvent): the event at the
+	// object's position, for every player. The radar's events are client display: Radar::crc adds
+	// nothing to the logic CRC and no logic reads them; every client raises the same event in the same
+	// frame, as it runs the same triggers. A DESTROYED object (object.did_destroy) still has its position.
+	const Object *object = this->objectOf(arguments[0]);
+	const std::int32_t radarEventType = arguments[1];
+	if (object == nullptr || radarEventType <= RADAR_EVENT_INVALID || radarEventType >= RADAR_EVENT_NUM_EVENTS)
+		return 0;
+	const Coord3D &position = *object->getPosition();
+	if (TheGlobalData != nullptr && TheGlobalData->m_headless)
+	{
+		fprintf(stderr, "TEST_MAP radar_event frame=%u type=%s x=%d y=%d object=%u\n", TheGameLogic->getFrame(),
+			std::string(etg::radarEventTypeNames.at(static_cast<std::size_t>(radarEventType - RADAR_EVENT_CONSTRUCTION))).c_str(),
+			int(position.x), int(position.y), unsigned(object->getID()));
+	}
+	if (TheRadar != nullptr)
+		TheRadar->createEvent(&position, static_cast<RadarEventType>(radarEventType));
 	return 0;
 }
 

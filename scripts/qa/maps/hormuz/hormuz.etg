@@ -1,7 +1,8 @@
 etg 1
 
-// Strait of Hormuz (END-TRIGGERS-DESIGN.md 13): fighting in the strait raises the tension, the
-// tension raises the oil price. The owner's starting numbers for the first playtest.
+// Strait of Hormuz (END-TRIGGERS-DESIGN.md 13): fighting raises the tension, the tension raises the
+// oil price. The owner's starting numbers; the areas of the second playtest (13.2): the middle of the
+// map, the oil derricks' islands and the corners with the extra supplies.
 category "Tension"
 category "Oil"
 
@@ -18,37 +19,45 @@ trigger "Show the income" category "Oil" {
   }
 }
 
-trigger "Fighting in the strait" category "Tension" {
-  // A unit (KindOf INFANTRY or VEHICLE: aircraft are VEHICLE too) dies in the strait. Debris and
-  // hulks are objects of their own without these KindOf flags, so they do not count.
+trigger "Units lost" category "Tension" {
+  // A unit (KindOf INFANTRY or VEHICLE: aircraft are VEHICLE too) dies in one of the areas. Debris
+  // and hulks are objects of their own without these KindOf flags, so they do not count.
   events {
     object.did_die()
   }
   conditions {
-    area.contains(area("Strait"), event.object())
     object.is_kind_of(event.object(), kind_of("INFANTRY")) or object.is_kind_of(event.object(), kind_of("VEHICLE"))
+    area.contains(area("Center"), event.object()) or area.contains(area("Oil NW"), event.object()) or area.contains(area("Oil SE"), event.object()) or area.contains(area("Supplies SW"), event.object()) or area.contains(area("Supplies NE"), event.object())
   }
   actions {
+    if min(1000, TensionPoints + 10) / 100 > TensionPoints / 100 {
+      // This death takes the tension to the next level: every player's radar shows where.
+      radar.create_event(event.object(), radar_event_type("INFORMATION"))
+    }
     set TensionPoints = min(1000, TensionPoints + 10)
   }
 }
 
 trigger "Structures lost" category "Tension" {
-  // A structure (KindOf STRUCTURE) dies in the strait or on Kharg Island.
+  // A structure (KindOf STRUCTURE) dies in one of the areas.
   events {
     object.did_die()
   }
   conditions {
     object.is_kind_of(event.object(), kind_of("STRUCTURE"))
-    area.contains(area("Strait"), event.object()) or area.contains(area("Kharg"), event.object())
+    area.contains(area("Center"), event.object()) or area.contains(area("Oil NW"), event.object()) or area.contains(area("Oil SE"), event.object()) or area.contains(area("Supplies SW"), event.object()) or area.contains(area("Supplies NE"), event.object())
   }
   actions {
+    if min(1000, TensionPoints + 50) / 100 > TensionPoints / 100 {
+      // This death takes the tension to the next level: every player's radar shows where.
+      radar.create_event(event.object(), radar_event_type("INFORMATION"))
+    }
     set TensionPoints = min(1000, TensionPoints + 50)
   }
 }
 
 trigger "Calm" category "Tension" {
-  // Quiet water: tension falls slowly.
+  // Quiet: tension falls slowly.
   events {
     time.every(10)
   }

@@ -137,4 +137,23 @@ namespace etg {
         "The player of game slot N, counted from 1 in the order of the game setup screen; the engine "
         "names it player<N-1> (player0 is the first slot). No player when the slot is empty or closed. "
         "Found once at the load when N is a constant.";
+
+    inline constexpr std::string_view radarCreateEventHelp =
+        "A radar event: a pulsing mark on every player's radar (the minimap) at the object's position, "
+        "with the radar's \"RadarEvent\" sound when it first shows, for 4 seconds (Radar::createEvent), as "
+        "EA's script action OBJECT_CREATE_RADAR_EVENT makes one. The game makes the same mark for a "
+        "beacon a player places (INFORMATION) and for a building under attack (UNDER_ATTACK). A player "
+        "sees the mark only while they have a radar (without one the minimap is dark), but the space "
+        "bar (\"view last radar event\") jumps the camera to the newest event with or without one "
+        "(BEACON_PULSE excepted). Display only: "
+        "it changes nothing in the game itself. The object may be one that did just die or get "
+        "destroyed: its position is the one it had.";
+
+    inline constexpr std::string_view radarEventTypeHelp =
+        "RadarEventType: the kind of a radar event, which sets its colors on the radar "
+        "(radarColorLookupTable in Radar.cpp): CONSTRUCTION light blue, UPGRADE purple, UNDER_ATTACK red, "
+        "INFORMATION and BEACON_PULSE yellow (BEACON_PULSE drawn as a beacon's pulse), INFILTRATION "
+        "cyan, BATTLE_PLAN white, STEALTH_DISCOVERED and STEALTH_NEUTRALIZED green, FAKE not drawn at "
+        "all (only the space bar's jump). EA's scripts offer CONSTRUCTION, UPGRADE, UNDER_ATTACK and "
+        "INFORMATION. The names are the engine's enumerators (Radar.h) without RADAR_EVENT_.";
 }
