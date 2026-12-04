@@ -1951,45 +1951,65 @@ struct MapScreen: View {
     }
 }
 
-/// The placement tool (object, waypoint, road, bridge) with what it places; undo, redo, save and
-/// the core's note.
+/// The placement tool (object, waypoint, road, bridge, polygon trigger, water) with what it places;
+/// undo, redo, save and the core's note. Two rows like the Windows bar: the tools with the note and the
+/// actions (PlacementToolRowLayout: the actions wrap under the tools when both do not fit, the tools split
+/// into rows when even they alone do not), then the tool's options on a row of their own. Nothing in it
+/// asks for more width than the map's column has next to the map list and the inspector.
 struct PlacementBar: View {
     @Environment(EditorModel.self) private var editor
 
+    private static let tools = [("Object", "object"), ("Waypoint", "waypoint"), ("Road", "road"), ("Bridge", "bridge"),
+                                ("Polygon Trigger", "polygon"), ("Water", "water")]
+
     var body: some View {
-        // Two rows: the tool, then what it places with undo, redo, save and the note; it fits next to
-        // the inspector column on a small screen too.
+        let state = editor.mapEditor
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
+            PlacementToolRowLayout {
                 toolPicker
-                Spacer(minLength: 0)
+                Text(state.note).font(.caption)
+                    .foregroundStyle(state.noteKind == "error" ? .red : .secondary)
+                    .lineLimit(1).truncationMode(.middle).help(state.note)
+                    .accessibilityIdentifier("placement.note")
+                actions
             }
             HStack(spacing: 10) {
                 toolOptions
                 Spacer(minLength: 0)
-                actions
             }
         }
         .padding(.horizontal, 10)
         .padding(.top, 6)
     }
 
+    /// The tools as segmented pickers: one row when it fits, else rows of three, then of two, so every
+    /// tool stays whole on a narrow window.
     private var toolPicker: some View {
-        let state = editor.mapEditor
-            return Group {
-            Picker("Place", selection: Binding(get: { state.tool }, set: { editor.chooseTool($0) })) {
-                Text("Object").tag("object")
-                Text("Waypoint").tag("waypoint")
-                Text("Road").tag("road")
-                Text("Bridge").tag("bridge")
-                Text("Polygon Trigger").tag("polygon")
-                Text("Water").tag("water")
+        ViewThatFits(in: .horizontal) {
+            toolRows(perRow: Self.tools.count)
+            toolRows(perRow: 3)
+            toolRows(perRow: 2)
+        }
+        .accessibilityIdentifier("placement.tool")
+        .help("What a right click on the map places")
+    }
+
+    private func toolRows(perRow: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(stride(from: 0, to: Self.tools.count, by: perRow)), id: \.self) { start in
+                let row = Array(Self.tools[start..<min(start + perRow, Self.tools.count)])
+                // A row whose tools are all off shows none chosen (the store's tool is in another row).
+                Picker("Place", selection: Binding<String?>(get: {
+                    let tool = editor.mapEditor.tool
+                    return row.contains { $0.1 == tool } ? tool : nil
+                }, set: { if let tool = $0 { editor.chooseTool(tool) } })) {
+                    ForEach(row, id: \.1) { label, value in Text(label).tag(Optional(value)) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
             }
-            .pickerStyle(.segmented)
-            .fixedSize()
-            .accessibilityIdentifier("placement.tool")
-            .help("What a right click on the map places")
-            }
+        }
     }
 
     @ViewBuilder private var toolOptions: some View {
@@ -2068,23 +2088,63 @@ struct PlacementBar: View {
     }
     }
 
-    @ViewBuilder private var actions: some View {
-        let state = editor.mapEditor
-        Button { editor.send("map.undo") } label: { Image(systemName: "arrow.uturn.backward") }
-            .disabled(editor.mapEdit.undoCount == 0).help("Undo (⌘Z)")
-            .accessibilityIdentifier("placement.undo")
-        Button { editor.send("map.redo") } label: { Image(systemName: "arrow.uturn.forward") }
-            .disabled(editor.mapEdit.redoCount == 0).help("Redo (⇧⌘Z)")
-            .accessibilityIdentifier("placement.redo")
-        Button("Save As…") { editor.saveMapAs() }.help("Save the map with its edits and preview (⇧⌘S)")
-            .accessibilityIdentifier("placement.saveAs")
-        if editor.mapEdit.edited { Text("Edited").font(.caption).foregroundStyle(.orange) }
-        if !state.note.isEmpty {
-            Text(state.note).font(.caption)
-                .foregroundStyle(state.noteKind == "error" ? .red : .secondary)
-                .lineLimit(1).truncationMode(.middle).help(state.note)
-                .accessibilityIdentifier("placement.note")
+    private var actions: some View {
+        HStack(spacing: 10) {
+            Button { editor.send("map.undo") } label: { Image(systemName: "arrow.uturn.backward") }
+                .disabled(editor.mapEdit.undoCount == 0).help("Undo (⌘Z)")
+                .accessibilityIdentifier("placement.undo")
+            Button { editor.send("map.redo") } label: { Image(systemName: "arrow.uturn.forward") }
+                .disabled(editor.mapEdit.redoCount == 0).help("Redo (⇧⌘Z)")
+                .accessibilityIdentifier("placement.redo")
+            Button("Save As…") { editor.saveMapAs() }.help("Save the map with its edits and preview (⇧⌘S)")
+                .accessibilityIdentifier("placement.saveAs")
+            if editor.mapEdit.edited { Text("Edited").font(.caption).foregroundStyle(.orange) }
+        }
+        .fixedSize()
     }
+}
+
+/// The placement bar's first row (PlacementToolRow in the Windows client), its subviews the tools, the
+/// core's note and the actions. One line when the tools and the actions fit side by side, the note
+/// between them getting what is left (cut in the middle); otherwise the actions go to a line of their
+/// own under the tools, the note before them. It asks for no more width than it is offered, so the bar
+/// never pushes the map's column wider than the window.
+struct PlacementToolRowLayout: Layout {
+    private let spacing: CGFloat = 10
+    private let lineSpacing: CGFloat = 4
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let tools = subviews[0].sizeThatFits(.unspecified)
+        let actions = subviews[2].sizeThatFits(.unspecified)
+        let oneLine = tools.width + spacing + actions.width
+        let width = proposal.width ?? oneLine
+        if oneLine <= width {
+            let note = subviews[1].sizeThatFits(ProposedViewSize(width: max(0, width - oneLine - spacing), height: nil))
+            return CGSize(width: width, height: max(tools.height, actions.height, note.height))
+        }
+        let wrapped = subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil))
+        let note = subviews[1].sizeThatFits(ProposedViewSize(width: max(0, width - actions.width - spacing), height: nil))
+        return CGSize(width: width, height: wrapped.height + lineSpacing + max(actions.height, note.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let tools = subviews[0].sizeThatFits(.unspecified)
+        let actions = subviews[2].sizeThatFits(.unspecified)
+        let oneLine = tools.width + spacing + actions.width
+        if oneLine <= bounds.width {
+            subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(tools))
+            subviews[2].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: ProposedViewSize(actions))
+            subviews[1].place(at: CGPoint(x: bounds.maxX - actions.width - spacing, y: bounds.midY), anchor: .trailing,
+                              proposal: ProposedViewSize(width: max(0, bounds.width - oneLine - spacing), height: nil))
+            return
+        }
+        let wrapped = subviews[0].sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: bounds.width, height: nil))
+        let line = (bounds.minY + wrapped.height + lineSpacing + bounds.maxY) / 2
+        subviews[2].place(at: CGPoint(x: bounds.maxX, y: line), anchor: .trailing, proposal: ProposedViewSize(actions))
+        subviews[1].place(at: CGPoint(x: bounds.maxX - actions.width - spacing, y: line), anchor: .trailing,
+                          proposal: ProposedViewSize(width: max(0, bounds.width - actions.width - spacing), height: nil))
     }
 }
 

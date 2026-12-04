@@ -2361,6 +2361,7 @@ public static class UICheck
             Check($"the inspector lists the {waterBefore.Count} water areas", Find("polygons.list", 10) != null &&
                   Text("polygons.count") == waterBefore.Count.ToString(CultureInfo.InvariantCulture));
             HeightFieldFits("the maximized window");
+            BarButtonsShown("the maximized window");
             // The smallest window (MainWindow's MinWidth, the inspector column shown): the tool's
             // options have a row of their own, so the field keeps its width.
             var (normalWidth, normalHeight) = Ui(() => (window.Width, window.Height));
@@ -2372,6 +2373,7 @@ public static class UICheck
             });
             Settle(800);
             HeightFieldFits($"a window {Ui(() => window.ActualWidth):0} wide");
+            BarButtonsShown($"a window {Ui(() => window.ActualWidth):0} wide");
             Shot("water-01-small-window");
             Ui(() =>
             {
@@ -2512,6 +2514,27 @@ public static class UICheck
             Check($"{where}: the tool's height field is shown {shown:0.#} wide, \"159.375\" needs {needed:0.#}", shown >= needed);
         }
 
+        /// Every tool of the placement bar and its Undo, Redo and Save As are shown whole: not cut by the
+        /// panels they are in nor by the window.
+        private void BarButtonsShown(string where)
+        {
+            Settle(300);
+            string[] ids = ["placement.tool.object", "placement.tool.waypoint", "placement.tool.road", "placement.tool.bridge",
+                            "placement.tool.polygon", "placement.tool.water", "placement.undo", "placement.redo", "placement.saveAs"];
+            foreach (var id in ids)
+            {
+                var (shown, whole) = Ui(() =>
+                {
+                    if (Descendant(window, id) is not { } element) return (Rect.Empty, Rect.Empty);
+                    return (ShownRect(element), element.TransformToAncestor(window).TransformBounds(new Rect(element.RenderSize)));
+                });
+                var ok = !whole.IsEmpty && !shown.IsEmpty && whole.Width > 0 && shown.Width >= whole.Width - 0.5 &&
+                         shown.Height >= whole.Height - 0.5;
+                Check($"{where}: {id} is shown whole ({(shown.IsEmpty ? "0 x 0" : $"{shown.Width:0.#} x {shown.Height:0.#}")} of " +
+                      $"{(whole.IsEmpty ? "none" : $"{whole.Width:0.#} x {whole.Height:0.#}")})", ok);
+            }
+        }
+
         /// The element of the window with that automation id (the WPF element, not its UI Automation peer).
         private static FrameworkElement? Descendant(System.Windows.Media.Visual parent, string id)
         {
@@ -2529,7 +2552,15 @@ public static class UICheck
         /// panel given less room than it asked for keeps its size and is clipped) and by the window.
         private double ShownWidth(FrameworkElement element)
         {
-            if (!element.IsVisible) return 0;
+            var shown = ShownRect(element);
+            return shown.IsEmpty ? 0 : shown.Width;
+        }
+
+        /// The part of an element shown on screen, in the window's coordinates: its box cut by the layout
+        /// clip of every panel it is in and by the window (empty when hidden).
+        private Rect ShownRect(FrameworkElement element)
+        {
+            if (!element.IsVisible) return Rect.Empty;
             var shown = element.TransformToAncestor(window).TransformBounds(new Rect(element.RenderSize));
             for (System.Windows.DependencyObject? current = element; current is UIElement visual && !ReferenceEquals(visual, window);
                  current = System.Windows.Media.VisualTreeHelper.GetParent(current))
@@ -2538,10 +2569,10 @@ public static class UICheck
                 if (!ReferenceEquals(visual, element)) shown.Intersect(toWindow.TransformBounds(new Rect(visual.RenderSize)));
                 if (visual is FrameworkElement framed && System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(framed) is { } clip)
                     shown.Intersect(toWindow.TransformBounds(clip.Bounds));
-                if (shown.IsEmpty) return 0;
+                if (shown.IsEmpty) return Rect.Empty;
             }
             shown.Intersect(new Rect(window.RenderSize));
-            return shown.IsEmpty ? 0 : shown.Width;
+            return shown;
         }
 
         private static bool Do(Action action)

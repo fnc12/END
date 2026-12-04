@@ -267,12 +267,13 @@ public sealed class MapScreen : Grid
 
 /// The placement tool (object, waypoint, road, bridge, polygon trigger, water) with what it places;
 /// undo, redo, save and the core's note. Two rows like the macOS bar: the tools with the actions and
-/// the note, then the tool's options on a row of their own, so a tool's fields keep their width next
-/// to the inspector column on a small window too.
+/// the note (PlacementToolRow: the actions wrap under the tools when both do not fit), then the tool's
+/// options on a row of their own, so a tool's fields keep their width next to the inspector column on
+/// a small window too.
 public sealed class PlacementBar : StackPanel
 {
     private readonly EditorModel editor;
-    private readonly StackPanel tools;
+    private readonly WrapPanel tools;
     /// The tool's options, laid out left to right in the order they are added: the controls first,
     /// then a hint (Hint) that takes what is left of the row and is cut with an ellipsis.
     private readonly DockPanel toolOptions;
@@ -288,26 +289,20 @@ public sealed class PlacementBar : StackPanel
     {
         this.editor = editor;
         Margin = new Thickness(10, 6, 10, 0);
-        var toolRow = new DockPanel();
-        tools = Ui.Segments([("Object", "object"), ("Waypoint", "waypoint"), ("Road", "road"), ("Bridge", "bridge"),
+        tools = Ui.WrappingSegments([("Object", "object"), ("Waypoint", "waypoint"), ("Road", "road"), ("Bridge", "bridge"),
                              ("Polygon Trigger", "polygon"), ("Water", "water")], "object",
                             tool => editor.Send(tool == "water" ? "terrain.tool\twater" : "placement." + tool), "placement.tool");
         tools.ToolTip = "What a right click on the map places";
-        DockPanel.SetDock(tools, Dock.Left);
-        toolRow.Children.Add(tools);
         undo = Ui.Button("↶ Undo", () => editor.Send("map.undo"), "placement.undo").Tip("Undo (Ctrl+Z)");
         redo = Ui.Button("↷ Redo", () => editor.Send("map.redo"), "placement.redo").Tip("Redo (Ctrl+Y)");
         var saveAs = Ui.Button("Save As…", window.SaveMapAs, "placement.saveAs").Tip("Save the map with its edits and preview (Ctrl+Shift+S)");
         edited = Ui.Text("Edited", 11, Ui.Warning);
         var actions = Ui.Row(undo, redo, saveAs, edited);
-        DockPanel.SetDock(actions, Dock.Right);
-        toolRow.Children.Add(actions);
-        // The note takes what the tools and the actions leave; its tooltip has all of it.
+        // The note takes what the tools and the actions leave on their line; its tooltip has all of it.
         note = Ui.Text("", 11, Ui.Secondary).Id("placement.note");
         note.Margin = new Thickness(10, 0, 6, 0);
         note.HorizontalAlignment = HorizontalAlignment.Right;
-        toolRow.Children.Add(note);
-        Children.Add(toolRow);
+        Children.Add(new PlacementToolRow(tools, note, actions));
         toolOptions = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 2, 0, 0) };
         Children.Add(toolOptions);
 
@@ -493,5 +488,62 @@ public sealed class PlacementBar : StackPanel
                 Picker.IsOpen = false;
             }
         }
+    }
+}
+
+/// The placement bar's first row: the tools, the core's note and the actions (undo, redo, save). One
+/// line when the tools and the actions fit side by side, the note between them getting what is left (it
+/// is cut with an ellipsis); otherwise the actions go to a line of their own under the tools, the note
+/// before them, and the tools wrap too when even they alone are wider than the row. Every button stays
+/// whole at any width.
+public sealed class PlacementToolRow : Panel
+{
+    private readonly UIElement tools, note, actions;
+
+    public PlacementToolRow(UIElement tools, UIElement note, UIElement actions)
+    {
+        this.tools = tools;
+        this.note = note;
+        this.actions = actions;
+        Children.Add(tools);
+        Children.Add(note);
+        Children.Add(actions);
+    }
+
+    private bool OneLine(double width) => tools.DesiredSize.Width + actions.DesiredSize.Width <= width;
+
+    protected override Size MeasureOverride(Size available)
+    {
+        actions.Measure(new Size(double.PositiveInfinity, available.Height));
+        tools.Measure(new Size(double.PositiveInfinity, available.Height));
+        if (OneLine(available.Width))
+        {
+            note.Measure(new Size(available.Width - tools.DesiredSize.Width - actions.DesiredSize.Width, available.Height));
+            return new Size(tools.DesiredSize.Width + note.DesiredSize.Width + actions.DesiredSize.Width,
+                            Math.Max(tools.DesiredSize.Height, Math.Max(note.DesiredSize.Height, actions.DesiredSize.Height)));
+        }
+        tools.Measure(new Size(available.Width, double.PositiveInfinity));
+        note.Measure(new Size(Math.Max(0, available.Width - actions.DesiredSize.Width), available.Height));
+        return new Size(Math.Max(tools.DesiredSize.Width, note.DesiredSize.Width + actions.DesiredSize.Width),
+                        tools.DesiredSize.Height + Math.Max(note.DesiredSize.Height, actions.DesiredSize.Height));
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        var actionsWidth = actions.DesiredSize.Width;
+        if (OneLine(final.Width))
+        {
+            var toolsWidth = tools.DesiredSize.Width;
+            tools.Arrange(new Rect(0, 0, toolsWidth, final.Height));
+            note.Arrange(new Rect(toolsWidth, 0, Math.Max(0, final.Width - toolsWidth - actionsWidth), final.Height));
+            actions.Arrange(new Rect(final.Width - actionsWidth, 0, actionsWidth, final.Height));
+            return final;
+        }
+        var toolsHeight = tools.DesiredSize.Height;
+        var lineHeight = Math.Max(0, final.Height - toolsHeight);
+        tools.Arrange(new Rect(0, 0, final.Width, toolsHeight));
+        note.Arrange(new Rect(0, toolsHeight, Math.Max(0, final.Width - actionsWidth), lineHeight));
+        actions.Arrange(new Rect(Math.Max(0, final.Width - actionsWidth), toolsHeight, actionsWidth, lineHeight));
+        return final;
     }
 }

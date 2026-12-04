@@ -1,7 +1,8 @@
 // `END Editor --ui-check-water <zh> <base> <map> <out.txt>` walks the water tool of the Maps mode with
 // real input, like --ui-check-polygons (PolygonTriggersCheck.swift, UICheck.swift's helpers): the map
 // opened from the map list; the Water tool chosen in the placement bar (the water areas drawn and listed,
-// the polygon trigger layer stays off); its "?" opened; the height typed into its field (10 above the
+// the polygon trigger layer stays off); every tool and Undo, Redo, Save As shown whole on the large and the
+// smallest window (with and without the map list); its "?" opened; the height typed into its field (10 above the
 // ground in the middle of the view); four right clicks on the ground and one on the first point (a new
 // water area, "Water Area <id>", every point at that height, drawn as water); its height changed in its
 // Height field and undone with ⌘Z; Fill chosen and a right click in the middle (a second water area
@@ -120,18 +121,16 @@ enum WaterCheck {
             await settle()
             // The map list is not needed any more: hidden, as a user on a small screen does, so the
             // inspector column with the polygon triggers fits on the screen.
-            let app = AXUIElementCreateApplication(getpid())
-            if let toggle = UICheck.axFirst(under: app, { node in
-                (UICheck.axValue(node, kAXRoleAttribute) as? String) == (kAXButtonRole as String)
-                    && UICheck.axText(node).contains { $0.localizedCaseInsensitiveContains("sidebar") }
-            }) {
-                let pressed = AXUIElementPerformAction(toggle, kAXPressAction as CFString) == .success
-                log("      the toolbar's sidebar button is pressed (\(pressed)): the map list is hidden")
-            } else {
-                let items = NSApp.mainMenu?.items.first { $0.title == "View" }?.submenu?.items.map(\.title) ?? []
-                log("      no sidebar button; View menu: " + items.joined(separator: ", "))
+            // The map list is the split view's sidebar item (its toolbar button may sit in the
+            // toolbar's overflow menu on a small screen).
+            @MainActor func showSidebar(_ shown: Bool) async {
+                let items = UICheck.views().compactMap { ($0.0 as? NSSplitView)?.delegate as? NSSplitViewController }
+                    .flatMap(\.splitViewItems).filter { $0.behavior == .sidebar }
+                for item in items { item.isCollapsed = !shown }
+                log("      the map list is \(shown ? "shown" : "hidden") (\(items.count) sidebar items)")
+                await settle(1.2)
             }
-            await settle(1.2)
+            await showSidebar(false)
             let stored = editor.mapScene.polygonTriggers
             log("map \(editor.mapScene.name): \(stored.count) polygon triggers ("
                 + "\(stored.filter { $0.kind == "area" }.count) areas, \(stored.filter { $0.kind != "area" }.count) water/river)")
@@ -174,6 +173,65 @@ enum WaterCheck {
                   renderer.polygonLabels.count >= waterInView.count
                   && renderer.polygonLabels.allSatisfy { label in waterBefore.contains { $0.id == label.id } })
             await shot("water-tool")
+
+            // 1b. The placement bar shows every tool and Undo, Redo and Save As whole, inside the map's
+            // column: maximized, and on the smallest window (the inspector shown) with the map list
+            // hidden and shown.
+            var fullWidths: [String: CGFloat] = [:]
+            @MainActor func barShown(_ place: String) async {
+                await layoutSettled()
+                await settle(0.6)
+                // The map's column, and the window's content around it: a bar too wide for the column
+                // pushes the column (and the inspector after it) out of the window.
+                let column = UICheck.windowFrame(of: view)
+                let shownArea = column.intersection(content.convert(content.bounds, to: nil))
+                check(String(format: "%@: the map column (x %.0f to %.0f) is inside the window (%.0f wide)", place, column.minX,
+                             column.maxX, content.bounds.width),
+                      column.minX >= -0.5 && column.maxX <= content.bounds.width + 0.5)
+                var frames: [(String, NSRect?)] = []
+                for label in ["Object", "Waypoint", "Road", "Bridge", "Polygon Trigger", "Water"] {
+                    // The segment's part of its picker (a picker's segments are equally wide).
+                    guard let control = UICheck.views().lazy.compactMap({ $0.0 as? NSSegmentedControl }).first(where: { control in
+                        !control.isHiddenOrHasHiddenAncestor && (0..<control.segmentCount).contains { control.label(forSegment: $0) == label }
+                    }), let index = (0..<control.segmentCount).first(where: { control.label(forSegment: $0) == label }) else {
+                        frames.append(("the tool " + label, nil))
+                        continue
+                    }
+                    let rect = UICheck.windowFrame(of: control)
+                    check(String(format: "%@: the picker of the tool %@ has the width it needs (%.0f of %.0f)", place, label, rect.width,
+                                 control.intrinsicContentSize.width), rect.width >= control.intrinsicContentSize.width - 0.5)
+                    let width = rect.width / CGFloat(control.segmentCount)
+                    frames.append(("the tool " + label, NSRect(x: rect.minX + width * CGFloat(index), y: rect.minY, width: width, height: rect.height)))
+                }
+                for id in ["placement.undo", "placement.redo", "placement.saveAs"] {
+                    frames.append((id, UICheck.axFind(id).flatMap { UICheck.axFrame($0) }.map { window.convertFromScreen($0) }))
+                }
+                for (id, frame) in frames {
+                    guard let frame else {
+                        check("\(place): \(id) is shown", false)
+                        continue
+                    }
+                    // A button as wide as on the large window (a tool's segment is checked against its picker above).
+                    let full = id.hasPrefix("the tool ") ? frame.width : (fullWidths[id] ?? frame.width)
+                    if fullWidths[id] == nil { fullWidths[id] = frame.width }
+                    check(String(format: "%@: %@ is shown whole (x %.0f to %.0f, shown %.0f to %.0f; %.0f wide of %.0f)",
+                                 place, id, frame.minX, frame.maxX, shownArea.minX, shownArea.maxX, frame.width, full),
+                          frame.minX >= shownArea.minX - 0.5 && frame.maxX <= shownArea.maxX + 0.5 && frame.width >= full - 0.5)
+                }
+            }
+            await barShown("the window filling the screen")
+            let fullFrame = window.frame
+            window.setFrame(NSRect(x: fullFrame.minX, y: fullFrame.maxY - 700, width: 1000, height: 700), display: true)
+            await barShown(String(format: "the smallest window (%.0f wide)", window.frame.width))
+            await shot("water-small-window")
+            await showSidebar(true)
+            await barShown(String(format: "the smallest window (%.0f wide) with the map list", window.frame.width))
+            await shot("water-small-window-list")
+            await showSidebar(false)
+            window.setFrame(fullFrame, display: true)
+            await layoutSettled()
+            state.frame(renderer.scene, top: true)
+            await settle(0.8)
 
             // 2. Its "?": the core's help.
             if let help = editor.polygonTriggerTerms["water_tool"] {

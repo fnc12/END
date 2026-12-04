@@ -1446,8 +1446,21 @@ Checked (04/12/2026):
   in its tooltip); `--ui-check-water` checks the field's shown width (cut by every panel's layout clip) against what
   "159.375" needs, maximized, on the smallest window (1000 wide, the inspector shown), while drawing (the note long)
   and in Fill: 42 ok, 0 FAIL (the old bar: 3 FAIL, shown 0 wide); `--ui-check` 181 ok, `--ui-check-polygons` 52 ok,
-  core tests 196 passed (1 skipped). On the smallest window the tool row itself is still wider than the map column
-  (the Water segment and the actions are cut there).
+  core tests 196 passed (1 skipped).
+- The placement bar's first row on the smallest window (04/12/2026). Windows: the tools, the core's note and
+  undo/redo/save were one row wider than the map column there (the Water segment cut, the actions not shown). Now
+  `PlacementToolRow` keeps them on one line only when the tools and the actions fit side by side; otherwise the
+  actions go to a line of their own under the tools with the note before them (cut with an ellipsis, all of it in
+  its tooltip), and the tools wrap too when even they alone are wider. macOS had it worse: the bar's second row asked
+  for about 1040 points, so the map column was pushed out of the window on both sides and the inspector off it. It
+  now has the same two rows as Windows (`PlacementToolRowLayout`, which never asks for more width than it is
+  offered; the tools as one segmented picker, or rows of three, then of two, whichever fits), the tool's options on
+  the second row. `--ui-check-water` on both checks every tool and Undo, Redo and Save As shown whole (Windows: cut by
+  no panel's layout clip nor the window; macOS: inside the map column and the window, and the map column inside the
+  window), maximized and on the smallest window (macOS also with the map list shown). Against the old bars: Windows
+  4 FAIL, macOS 5 FAIL. With the new ones: Windows `--ui-check-water` 60 ok, `--ui-check-polygons` 52 ok,
+  `--ui-check` 181 ok, core tests 196 passed (1 skipped); macOS (gui-sandbox, a 1024 point screen)
+  `--ui-check-water` 80 ok, `--ui-check-polygons` 47 ok.
 - The macOS replay tests with this build: 10 of 10 (no change of the simulation).
 
 Not done: rivers (owner: later), grid (wave) water, a fill's spacing in the clients, the water's look per area
@@ -1547,6 +1560,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Water area: right clicks (the first point closes it), every point at the tool's height; `water.area` from a polygon or rect, made or replaced by name | the Water tool (Area), curl | core (Water: water.area… write the water flag and the height on every point; the water tool draws, fills and picks water areas), ui-water ("a right click on the first point made \"Water Area N\", a water area with 4 points", "every point is at the height"), Windows ui-water (same) |
 | Water fill: traced where the water meets the ground (WorldBuilder's fill) | the Water tool (Fill), `water.fill` | core (Water fill: WorldBuilder's trace around a fixture basin; … reaches the map's edge; the flow test's fill), ui-water ("a right click traced \"Water Area N\"", "every point at"), Windows ui-water |
 | A water area's height on every point, undo | the Height field, `water.height` | core (water.height, every step undone to the untouched bytes), ui-water ("29 is typed into its Height field", "⌘Z put it back"), Windows ui-water |
+| Every tool and Undo, Redo, Save As shown whole at any window width (the actions wrap under the tools, the tools into rows) | the placement bar | ui-water ("the smallest window (1000 wide): the tool Water is shown whole", "placement.saveAs is shown whole", "the map column … is inside the window"), Windows ui-water ("a window 1000 wide: placement.tool.water is shown whole") |
 | The tool draws and picks water areas only, the layer untouched; leaving it drops them; its hint goes | the placement bar | core (the water tool…; Tools: picking another tool clears the hint), ui-water ("its water areas drawn, the layer off", "a click in the middle selected a water area", "the map draws no outline"), Windows ui-water ("the water tool's hint is gone") |
 | "?" of the Water tool, fill, height | the placement bar, the Height field | core (help of every term), ui-water ("its popover shows the core's help"), Windows ui-water |
 | The tool's options on a row of their own: the height field keeps its width (fits "159.375") on a maximized and on the smallest window, in Area and Fill | the placement bar | Windows ui-water ("the tool's height field is shown N wide, \"159.375\" needs M") |

@@ -132,9 +132,20 @@ internal static class Ui
 
     /// Buttons of which one is on (a segmented control). `chosen` gets the value the user turns on;
     /// Select shows the value the store says (its Tag).
-    public static StackPanel Segments(IEnumerable<(string Label, string Value)> items, string selected, Action<string> chosen, string id)
+    public static StackPanel Segments(IEnumerable<(string Label, string Value)> items, string selected, Action<string> chosen, string id) =>
+        AddSegments(new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center },
+                    items, selected, chosen, id);
+
+    /// Segments that wrap to another line when their row is narrower than they are, each button whole.
+    public static WrapPanel WrappingSegments(IEnumerable<(string Label, string Value)> items, string selected, Action<string> chosen,
+                                             string id) =>
+        AddSegments(new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center },
+                    items, selected, chosen, id);
+
+    private static T AddSegments<T>(T panel, IEnumerable<(string Label, string Value)> items, string selected, Action<string> chosen,
+                                    string id) where T : Panel
     {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Tag = selected };
+        panel.Tag = selected;
         panel.Id(id);
         foreach (var (label, value) in items)
         {
@@ -154,7 +165,7 @@ internal static class Ui
         return panel;
     }
 
-    public static void Select(StackPanel segments, string value)
+    public static void Select(Panel segments, string value)
     {
         segments.Tag = value;
         foreach (var child in segments.Children.OfType<ToggleButton>())
