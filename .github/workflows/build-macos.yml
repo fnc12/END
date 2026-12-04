@@ -64,10 +64,13 @@ jobs:
           restore-keys: |
             brew-macos-${{ runner.os }}-
 
+      # GeneralsX @build fnc12 04/12/2026 The macos-vulkan preset turns on the manifest's ffmpeg feature,
+      # and vcpkg.json overrides ffmpeg to 8.1.1#2 (and ffmpeg-bin2c to 8.1.1): the vcpkg checkout must
+      # know those versions. ffc071e0 (02/2026) does not; tag 2026.06.24 does.
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
         with:
-          vcpkgGitCommitId: 'ffc071e0c08432c60c9b64f00334c0227667931b'
+          vcpkgGitCommitId: 'cd61e1e26a038e82d6550a3ebbe0fbbfe7da78e3'
 
       - name: Restore vcpkg binary cache
         id: vcpkg_cache

@@ -73,13 +73,15 @@ jobs:
           mkdir -p "$cache_dir"
           echo "VCPKG_BINARY_SOURCES=clear;files,${cache_dir},readwrite" >> $GITHUB_ENV
 
+      # The _deps folders hold CMakeCache.txt files with absolute paths, which CMake refuses in any
+      # other folder; so the checkout folder (it changed with the repository's rename) is in the key.
       - name: Cache CMake FetchContent Dependencies
         uses: actions/cache@v5
         with:
           path: build/webgpu/_deps
-          key: wasm-deps-${{ runner.os }}-${{ hashFiles('cmake/*.cmake', 'CMakeLists.txt', 'CMakePresets.json') }}
+          key: wasm-deps-${{ runner.os }}-${{ github.workspace }}-${{ hashFiles('cmake/*.cmake', 'CMakeLists.txt', 'CMakePresets.json') }}
           restore-keys: |
-            wasm-deps-${{ runner.os }}-
+            wasm-deps-${{ runner.os }}-${{ github.workspace }}-
 
       - name: Setup ccache
         uses: hendrikmuhs/ccache-action@v1.2

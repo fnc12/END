@@ -98,7 +98,9 @@ modules:
           -DFETCHCONTENT_SOURCE_DIR_GAMESPY=/run/build/generalsxzh/gamespy-src \
           -DFETCHCONTENT_SOURCE_DIR_LZHL=/run/build/generalsxzh/lzhl-src/CompLibHeader \
           -DFETCHCONTENT_SOURCE_DIR_GAMEMATH=/run/build/generalsxzh/gamemath-src \
-          -DFETCHCONTENT_SOURCE_DIR_STB=/run/build/generalsxzh/stb-src
+          -DFETCHCONTENT_SOURCE_DIR_STB=/run/build/generalsxzh/stb-src \
+          -DFETCHCONTENT_SOURCE_DIR_END_SQLITE_AMALGAMATION=/run/build/generalsxzh/sqlite-amalgamation-src \
+          -DFETCHCONTENT_SOURCE_DIR_SQLITE_ORM=/run/build/generalsxzh/sqlite-orm-src
       - cmake --build build-flatpak --target z_generals -j "${FLATPAK_BUILDER_N_JOBS:-4}"
       - cmake --build build-flatpak --target sage_patch -j "${FLATPAK_BUILDER_N_JOBS:-4}" || true
       - install -Dm755 build-flatpak/GeneralsMD/GeneralsXZH /app/bin/GeneralsXZH
@@ -274,3 +276,15 @@ modules:
         url: https://github.com/TheSuperHackers/stb.git
         commit: 5c205738c191bcb0abc65c4febfa9bd25ff35234
         dest: stb-src
+      # The pinned SQLite and sqlite_orm of cmake/sqlite.cmake and cmake/sqlite_orm.cmake (the build has
+      # no network, so FetchContent takes them from here). Keep the URLs and hashes the same as there.
+      - type: archive
+        url: https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip
+        sha256: 0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9
+        dest: sqlite-amalgamation-src
+        strip-components: 1
+      - type: archive
+        url: https://github.com/fnc12/sqlite_orm/archive/a202bd11574abab0b8e720e5c4e5ae942bd7cd0c.tar.gz
+        sha256: 97a8518abb45446844d7a93654af86a0807d3faaee9ef595535e56afd3b27c1f
+        dest: sqlite-orm-src
+        strip-components: 1

@@ -3,7 +3,8 @@
 # Every build of the game and of the END editor (core and both clients) uses this pinned release of
 # the SQLite amalgamation, built with the options below; never the system SQLite, on any platform
 # (Apple included). Updating SQLite = changing the version, URL and hash here, on purpose, and testing
-# it like any dependency update (core tests, UI checks, replays once the game uses it).
+# it like any dependency update (core tests, UI checks, replays once the game uses it). The Flatpak
+# manifests (flatpak/*.yml) download the same file for their offline build: change them too.
 #
 # Use: include(<repository>/cmake/sqlite.cmake), then link the static library `end_sqlite3`:
 #     target_link_libraries(<target> PRIVATE end_sqlite3)

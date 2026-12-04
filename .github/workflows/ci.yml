@@ -156,7 +156,10 @@ jobs:
   replay-test-windows:
     name: Replay Tests (windows)
     needs: [build-windows]
-    if: needs.build-windows.result == 'success'
+    # GeneralsX @build fnc12 04/12/2026 Same as the Linux and macOS replay jobs: the game assets archive
+    # needs the ASSETS_KEY secret, which only fbraz3/GeneralsX has. Our Windows replays run on the
+    # gaming PC in "Cross-platform Replay Tests" (replay-tests-crossplatform.yml).
+    if: needs.build-windows.result == 'success' && github.repository == 'fbraz3/GeneralsX'
     uses: ./.github/workflows/replay-tests-windows.yml
     with:
       game-artifact: windows-x86-GeneralsXZH-replay-test-only.zip
@@ -166,7 +169,8 @@ jobs:
   replay-test-wasm:
     name: Replay Tests (wasm)
     needs: [build-wasm]
-    if: needs.build-wasm.result == 'success'
+    # GeneralsX @build fnc12 04/12/2026 Needs the ASSETS_KEY secret too (see replay-test-windows).
+    if: needs.build-wasm.result == 'success' && github.repository == 'fbraz3/GeneralsX'
     uses: ./.github/workflows/replay-tests.yml
     with:
       platform: wasm

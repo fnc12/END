@@ -1,5 +1,7 @@
 # sqlite_orm, the one C++ layer over SQLite in the project (the editor core's store, the EndMap
 # library: docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.2). Header only, pinned to one commit.
+# The Flatpak manifests (flatpak/*.yml) download the same archive for their offline build: a new
+# commit here changes them too.
 #
 # Use: include(<repository>/cmake/sqlite_orm.cmake), then
 #     target_include_directories(<target> BEFORE PRIVATE ${END_SQLITE_ORM_INCLUDE_DIR})
