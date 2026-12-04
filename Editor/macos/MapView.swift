@@ -1958,9 +1958,35 @@ struct MapScreen: View {
 /// asks for more width than the map's column has next to the map list and the inspector.
 struct PlacementBar: View {
     @Environment(EditorModel.self) private var editor
+    /// How many tools one picker holds (all six, three or two): chosen from the bar's width, which the map's
+    /// column gives it and the tools never change (see toolsPerRow).
+    @State private var toolsPerRow = PlacementBar.tools.count
 
     private static let tools = [("Object", "object"), ("Waypoint", "waypoint"), ("Road", "road"), ("Bridge", "bridge"),
                                 ("Polygon Trigger", "polygon"), ("Water", "water")]
+    private static let horizontalPadding: CGFloat = 10
+
+    /// The width the tools need with `perRow` of them in a picker: the widest picker, measured as AppKit
+    /// draws it (a SwiftUI segmented picker is an NSSegmentedControl with equally wide segments).
+    private static let toolRowWidths: [Int: CGFloat] = Dictionary(uniqueKeysWithValues: [tools.count, 3, 2].map { perRow in
+        let widths = stride(from: 0, to: tools.count, by: perRow).map { start in
+            let control = NSSegmentedControl(labels: tools[start..<min(start + perRow, tools.count)].map(\.0),
+                                             trackingMode: .selectOne, target: nil, action: nil)
+            control.segmentDistribution = .fillEqually
+            return control.intrinsicContentSize.width
+        }
+        return (perRow, widths.max() ?? 0)
+    })
+
+    /// The most tools per picker that fit in a bar `width` wide: all six in one, else rows of three, else of two.
+    /// Decided here from the bar's own width, never inside a layout pass: a ViewThatFits picked another
+    /// child for each size it was asked about (the window's minimum size asks with no width at all), so
+    /// every Update Constraints pass changed the view tree and asked for one more, until AppKit stopped
+    /// the app ("needing another Update Constraints in Window pass", seen when a modal panel opened).
+    private static func toolsPerRow(width: CGFloat) -> Int {
+        let available = width - 2 * horizontalPadding
+        return [tools.count, 3].first { (toolRowWidths[$0] ?? .infinity) <= available } ?? 2
+    }
 
     var body: some View {
         let state = editor.mapEditor
@@ -1978,20 +2004,19 @@ struct PlacementBar: View {
                 Spacer(minLength: 0)
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, Self.horizontalPadding)
         .padding(.top, 6)
+        // The bar is as wide as the map's column (its rows ask for no more than they are offered), so the
+        // tools' rows change only when the column does, and changing them changes only the bar's height.
+        .onGeometryChange(for: Int.self) { Self.toolsPerRow(width: $0.size.width) } action: { toolsPerRow = $0 }
     }
 
     /// The tools as segmented pickers: one row when it fits, else rows of three, then of two, so every
     /// tool stays whole on a narrow window.
     private var toolPicker: some View {
-        ViewThatFits(in: .horizontal) {
-            toolRows(perRow: Self.tools.count)
-            toolRows(perRow: 3)
-            toolRows(perRow: 2)
-        }
-        .accessibilityIdentifier("placement.tool")
-        .help("What a right click on the map places")
+        toolRows(perRow: toolsPerRow)
+            .accessibilityIdentifier("placement.tool")
+            .help("What a right click on the map places")
     }
 
     private func toolRows(perRow: Int) -> some View {

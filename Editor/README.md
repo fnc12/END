@@ -1458,8 +1458,12 @@ Checked (04/12/2026):
   its tooltip), and the tools wrap too when even they alone are wider. macOS had it worse: the bar's second row asked
   for about 1040 points, so the map column was pushed out of the window on both sides and the inspector off it. It
   now has the same two rows as Windows (`PlacementToolRowLayout`, which never asks for more width than it is
-  offered; the tools as one segmented picker, or rows of three, then of two, whichever fits), the tool's options on
-  the second row. `--ui-check-water` on both checks every tool and Undo, Redo and Save As shown whole (Windows: cut by
+  offered; the tools as one segmented picker, or rows of three, then of two, whichever fits the bar's width), the
+  tool's options on the second row. The choice is made from the bar's measured width (`onGeometryChange`) against
+  the pickers' widths as AppKit draws them, never inside a layout pass: a `ViewThatFits` there picked another child
+  for each size it was asked about (the window's minimum size asks with no width), so every Update Constraints pass
+  changed the view tree and asked for another one; when a modal panel opened (Play settings > Choose…) AppKit gave up
+  ("needing another Update Constraints in Window pass", NSGenericException) and the app ended (fixed 04/12/2026). `--ui-check-water` on both checks every tool and Undo, Redo and Save As shown whole (Windows: cut by
   no panel's layout clip nor the window; macOS: inside the map column and the window, and the map column inside the
   window), maximized and on the smallest window (macOS also with the map list shown). Against the old bars: Windows
   4 FAIL, macOS 5 FAIL. With the new ones: Windows `--ui-check-water` 60 ok, `--ui-check-polygons` 52 ok,
@@ -1537,11 +1541,14 @@ Checked (04/12/2026):
   where the app stops (below).
 - Windows (Parallels VM "Windows 11 (2)", MSVC x64): core tests 204 passed (1 skipped), `--ui-check-new-map` 34 ok,
   `--ui-check-water` 62 ok, `--ui-check` 181 ok, 0 FAIL each.
-- Found, not fixed: in the gui-sandbox VM the macOS `--ui-check` stops at Play settings > Choose… (the app panel run
-  from the settings popover): AppKit raises "The window has been marked as needing another Update Constraints in Window
-  pass..." and the app ends. Reproduced three times on this branch, also with the placement row's width kept finite;
-  the build before ff36547de could not be run that far in the VM (its map list is not reachable there), so whether the
-  bar rework causes it is not known.
+- Found and fixed the same day: in the gui-sandbox VM the macOS `--ui-check` stopped at Play settings > Choose… (the
+  app panel run from the settings popover): AppKit raised "The window has been marked as needing another Update
+  Constraints in Window pass..." and the app ended. Cause: the placement bar's `ViewThatFits` (ff36547de) chose the
+  tools' rows inside the layout, a different child for each proposed size, so the window's constraint passes never
+  settled. Without it (the rows of three always) the check ran through; with it and without the bar's custom layout it
+  still crashed. The bar now picks its rows from its measured width. After the fix (gui-sandbox, 1024 point screen,
+  the game app END.app of 02/12): `--ui-check` 202 ok, 0 FAIL (through Play, Choose… and Other Location…),
+  `--ui-check-water` 84 ok, `--ui-check-new-map` 38 ok, `--ui-check-polygons` 48 ok, 0 FAIL each.
 
 Not done: the same game run on Linux and Windows to compare the `logic_crc` lines (only macOS was run); the editor's
 speed on the largest sizes; resizing a map (T6).
