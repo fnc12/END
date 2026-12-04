@@ -85,11 +85,19 @@ constexpr const UnsignedInt replayBufferBytes = 8192;
 // GeneralsX @feature fnc12 04/12/2026 A replay of a game continued from a save (Common/ReplayStart.h) begins
 // with this tag instead of GENREP, so a build that does not know it refuses the file as not a replay. The
 // header after the tag is the one of GENREP up to the local player index; then comes the start save section
-// (replayStartSaveVersion, the start frame, the logic random state, the save file's size, CRC and bytes), then the
-// difficulty, game mode, rank points and FPS limit and the commands, as in GENREP.
+// (replayStartSaveVersion, the start frame, in version 1 the logic random state, the save file's size, CRC and
+// bytes), then the difficulty, game mode, rank points and FPS limit and the commands, as in GENREP.
+// GeneralsX @bugfix fnc12 04/12/2026 Version 2: the save holds the logic random state (GameLogic::xfer version 12),
+// so the section no longer does. A retail compatible save does not hold it, so such a build writes version 1.
 constexpr std::string_view saveGameReplayTag = "GENSAV";
 static_assert(saveGameReplayTag.size() == sizeof(s_genrep) - 1, "Both replay tags have the same length, so the header offsets are the same");
-constexpr UnsignedInt replayStartSaveVersion = 1;
+constexpr UnsignedInt replayStartSaveVersionWithRandomState = 1;
+constexpr UnsignedInt replayStartSaveVersionWithoutRandomState = 2;
+#if RETAIL_COMPATIBLE_XFER_SAVE
+constexpr UnsignedInt replayStartSaveVersion = replayStartSaveVersionWithRandomState;
+#else
+constexpr UnsignedInt replayStartSaveVersion = replayStartSaveVersionWithoutRandomState;
+#endif
 
 Int REPLAY_CRC_INTERVAL = 100;
 
@@ -780,7 +788,7 @@ void RecorderClass::startRecordingFromSave(std::string_view saveFilePath)
 }
 
 // GeneralsX @feature fnc12 04/12/2026 The start save section, written right after the save was loaded: the
-// logic frame and the logic random state are the ones the first recorded frame starts from.
+// logic frame (and in version 1 the logic random state) are the ones the first recorded frame starts from.
 void RecorderClass::writeStartSave(std::span<const char> startSave)
 {
 	const UnsignedInt version = replayStartSaveVersion;
@@ -789,8 +797,11 @@ void RecorderClass::writeStartSave(std::span<const char> startSave)
 	const UnsignedInt startFrame = TheGameLogic->getFrame();
 	m_file->write(&startFrame, sizeof(startFrame));
 
-	const RandomSeed logicRandomState = GetGameLogicRandomState();
-	m_file->write(logicRandomState.data(), sizeof(logicRandomState));
+	if (version == replayStartSaveVersionWithRandomState)
+	{
+		const RandomSeed logicRandomState = GetGameLogicRandomState();
+		m_file->write(logicRandomState.data(), sizeof(logicRandomState));
+	}
 
 	const UnsignedInt saveSize = static_cast<UnsignedInt>(startSave.size());
 	m_file->write(&saveSize, sizeof(saveSize));
@@ -1001,7 +1012,7 @@ Bool RecorderClass::readReplayHeader(ReplayHeader& header, const AsciiString& fi
 	m_file->read( tag.data(), static_cast<Int>(tag.size()) );
 	const std::string_view tagText(tag.data(), tag.size());
 	header.startFrame = 0;
-	header.startLogicRandomState = {};
+	header.startLogicRandomState.reset();
 	header.startSaveSize = 0;
 	header.startSaveCRC = 0;
 	header.startSaveOffset = 0;
@@ -1112,12 +1123,17 @@ Bool RecorderClass::readReplayHeader(ReplayHeader& header, const AsciiString& fi
 Bool RecorderClass::readStartSave(ReplayHeader& header)
 {
 	UnsignedInt version = 0;
-	if (m_file->read(&version, sizeof(version)) != sizeof(version) || version != replayStartSaveVersion)
+	if (m_file->read(&version, sizeof(version)) != sizeof(version) || version < replayStartSaveVersionWithRandomState || version > replayStartSaveVersionWithoutRandomState)
 		return FALSE;
 	if (m_file->read(&header.startFrame, sizeof(header.startFrame)) != sizeof(header.startFrame))
 		return FALSE;
-	if (m_file->read(header.startLogicRandomState.data(), sizeof(header.startLogicRandomState)) != sizeof(header.startLogicRandomState))
-		return FALSE;
+	if (version == replayStartSaveVersionWithRandomState)
+	{
+		RandomSeed logicRandomState;
+		if (m_file->read(logicRandomState.data(), sizeof(logicRandomState)) != sizeof(logicRandomState))
+			return FALSE;
+		header.startLogicRandomState = logicRandomState;
+	}
 	if (m_file->read(&header.startSaveSize, sizeof(header.startSaveSize)) != sizeof(header.startSaveSize))
 		return FALSE;
 	if (m_file->read(&header.startSaveCRC, sizeof(header.startSaveCRC)) != sizeof(header.startSaveCRC))
@@ -1598,8 +1614,9 @@ void RecorderClass::abandonStartSaveLoad()
 // replay: replay mode, the observer as the local player, the replay controls, the replay's logic speed.
 void RecorderClass::enterPlaybackOfLoadedGame(const ReplayHeader& header)
 {
-	// A save does not hold the logic random state: the recorded game's is restored.
-	SetGameLogicRandomState(header.startLogicRandomState);
+	// A save of version 1 of the start section did not hold the logic random state: the recorded game's is restored.
+	if (header.startLogicRandomState.has_value())
+		SetGameLogicRandomState(header.startLogicRandomState.value());
 
 	TheGameLogic->setGameMode(GAME_REPLAY);
 	Player *observerPlayer = ThePlayerList->findPlayerWithNameKey(TheNameKeyGenerator->nameToKey("ReplayObserver"));

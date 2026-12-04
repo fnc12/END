@@ -1179,6 +1179,14 @@ void CellAndObjectIntersection::addCoverage(PartitionCell *cell, PartitionData *
 }
 
 //-----------------------------------------------------------------------------
+void CellAndObjectIntersection::friend_setCoverageForLoad(PartitionCell *cell, PartitionData *module)
+{
+	DEBUG_ASSERTCRASH(m_cell == nullptr && m_module == nullptr, ("COI already in use"));
+	m_cell = cell;
+	m_module = module;
+}
+
+//-----------------------------------------------------------------------------
 void CellAndObjectIntersection::removeAllCoverage()
 {
 	if (m_module == nullptr)
@@ -1566,6 +1574,91 @@ Int PartitionData::getControllingPlayerIndex() const
 	DEBUG_CRASH(("this should never happen"));
 	throw ERROR_BUG;
 	return 0;
+}
+
+//-----------------------------------------------------------------------------
+// GeneralsX @bugfix fnc12 04/12/2026 What a loaded object needs to stand in the partition exactly as in the saved
+// game: the cell its center was in at its last cell update (a move to another cell looks and shrouds anew), whether
+// it waits for a cell update and a collision check, and the cells it touches in the order of its COI array (its
+// collisions are checked in that order). On load the COIs are filled but not yet in their cells' lists.
+void PartitionData::friend_xferTouchedCells(Xfer& xfer)
+{
+	Int lastCellIndex = -1;
+	if (m_lastCell != nullptr)
+		lastCellIndex = m_lastCell->getCellY() * ThePartitionManager->getCellCountX() + m_lastCell->getCellX();
+	xfer.xferInt(&lastCellIndex);
+
+	Int dirtyStatus = static_cast<Int>(m_dirtyStatus);
+	xfer.xferInt(&dirtyStatus);
+
+	Int touchedCellCount = m_coiInUseCount;
+	xfer.xferInt(&touchedCellCount);
+
+	if (xfer.getXferMode() != XFER_LOAD)
+	{
+		for (Int i = 0; i < m_coiInUseCount; ++i)
+		{
+			const PartitionCell *cell = m_coiArray[i].getCell();
+			Int cellIndex = cell->getCellY() * ThePartitionManager->getCellCountX() + cell->getCellX();
+			xfer.xferInt(&cellIndex);
+		}
+		return;
+	}
+
+	const Int cellCount = ThePartitionManager->getCellCountX() * ThePartitionManager->getCellCountY();
+	if (lastCellIndex < -1 || lastCellIndex >= cellCount || dirtyStatus < NOT_DIRTY || dirtyStatus > NEED_CELL_UPDATE_AND_COLLISION_CHECK || touchedCellCount < 0)
+		throw XFER_INVALID_PARAMETERS;
+
+	removeAllTouchedCells();
+	if (touchedCellCount > m_coiArrayCount)
+	{
+		// the loaded geometry can be larger than the template's one the COIs were allocated for
+		freeCoiArray();
+		allocCoiArray();
+		if (touchedCellCount > m_coiArrayCount)
+			throw XFER_INVALID_PARAMETERS;
+	}
+	for (Int i = 0; i < touchedCellCount; ++i)
+	{
+		Int cellIndex = -1;
+		xfer.xferInt(&cellIndex);
+		if (cellIndex < 0 || cellIndex >= cellCount)
+			throw XFER_INVALID_PARAMETERS;
+		PartitionCell *cell = ThePartitionManager->getCellAt(cellIndex % ThePartitionManager->getCellCountX(), cellIndex / ThePartitionManager->getCellCountX());
+		m_coiArray[m_coiInUseCount++].friend_setCoverageForLoad(cell, this);
+	}
+
+	m_lastCell = nullptr;
+	if (lastCellIndex >= 0)
+		m_lastCell = ThePartitionManager->getCellAt(lastCellIndex % ThePartitionManager->getCellCountX(), lastCellIndex / ThePartitionManager->getCellCountX());
+
+	friend_removeFromDirtyListForLoad();
+	m_dirtyStatus = static_cast<DirtyStatus>(dirtyStatus);
+}
+
+//-----------------------------------------------------------------------------
+CellAndObjectIntersection *PartitionData::friend_findCoiForCell(const PartitionCell& partitionCell)
+{
+	for (Int i = 0; i < m_coiInUseCount; ++i)
+	{
+		if (m_coiArray[i].getCell() == &partitionCell)
+			return &m_coiArray[i];
+	}
+	return nullptr;
+}
+
+//-----------------------------------------------------------------------------
+PartitionData *PartitionData::friend_getNextDirty() const
+{
+	return m_nextDirty;
+}
+
+//-----------------------------------------------------------------------------
+void PartitionData::friend_removeFromDirtyListForLoad()
+{
+	if (ThePartitionManager->isInListDirtyModules(this))
+		ThePartitionManager->removeFromDirtyModules(this);
+	m_dirtyStatus = NOT_DIRTY;
 }
 
 //-----------------------------------------------------------------------------
@@ -2603,6 +2696,7 @@ PartitionManager::PartitionManager()
 	m_worldExtents.hi.zero();
 	m_dirtyModules = nullptr;
 	m_updatedSinceLastReset = false;
+	restoredFromSave = false;
 #ifdef FASTER_GCO
 	m_maxGcoRadius = 0;
 #endif
@@ -2732,6 +2826,7 @@ void PartitionManager::reset()
 void PartitionManager::shutdown()
 {
 	m_updatedSinceLastReset = false;
+	restoredFromSave = false;
 	removeAllDirtyModules();
 
 #ifdef RTS_DEBUG
@@ -4655,13 +4750,18 @@ void PartitionManager::crc( Xfer *xfer )
 	* Version Info:
 	* 1: Initial version
 	* 2: m_pendingUndoShroudReveals stores Unlooks waiting to happen.
+	* 3: GeneralsX: the objects' touched cells, the order of the objects in each cell, the dirty list
 	*/
 // ------------------------------------------------------------------------------------------------
 void PartitionManager::xfer( Xfer *xfer )
 {
 
 	// version
+#if RETAIL_COMPATIBLE_XFER_SAVE
 	XferVersion currentVersion = 2;
+#else
+	XferVersion currentVersion = 3;
+#endif
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -4762,6 +4862,147 @@ void PartitionManager::xfer( Xfer *xfer )
 		// Version 1 save games will just not have any SightingInfos in the queue to be undone.
 	}
 
+	if( version >= 3 )
+		xferTouchedCells( *xfer );
+
+}
+
+// ------------------------------------------------------------------------------------------------
+// GeneralsX @bugfix fnc12 04/12/2026 The partition state of the objects (CHUNK_Partition comes after the objects
+// were loaded). Without it a load put every object back into the partition anew: all of them were dirty, the update
+// right after the load checked collisions the saved game never checked (bouncing debris moved), and the objects in a
+// cell and the cells of an object came in another order, so the loaded game went on differently. With it the update
+// after the load is not needed: the objects that waited for a cell update when the game was saved still wait for it
+// in the same order, and get it at the end of the next frame, as in the saved game.
+// ------------------------------------------------------------------------------------------------
+void PartitionManager::xferTouchedCells( Xfer& xfer )
+{
+	// each object's touched cells (contained objects have no partition data)
+	Int objectCount = 0;
+	for( Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
+	{
+		if( obj->friend_getPartitionData() != nullptr )
+			++objectCount;
+	}
+	xfer.xferInt( &objectCount );
+	if( xfer.getXferMode() != XFER_LOAD )
+	{
+		for( Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
+		{
+			PartitionData *partitionData = obj->friend_getPartitionData();
+			if( partitionData == nullptr )
+				continue;
+			ObjectID id = obj->getID();
+			xfer.xferObjectID( &id );
+			partitionData->friend_xferTouchedCells( xfer );
+		}
+	}
+	else
+	{
+		for( Int i = 0; i < objectCount; ++i )
+		{
+			ObjectID id = INVALID_ID;
+			xfer.xferObjectID( &id );
+			Object *obj = TheGameLogic->findObjectByID( id );
+			if( obj == nullptr || obj->friend_getPartitionData() == nullptr )
+				throw XFER_INVALID_PARAMETERS;
+			obj->friend_getPartitionData()->friend_xferTouchedCells( xfer );
+		}
+	}
+
+	// the objects in each cell, in the order of the cell's list (objects found in a cell are iterated in it)
+	std::vector<ObjectID> ids;
+	Int usedCellCount = 0;
+	if( xfer.getXferMode() != XFER_LOAD )
+	{
+		for( Int i = 0; i < m_totalCellCount; ++i )
+		{
+			if( m_cells[ i ].getFirstCoiInCell() != nullptr )
+				++usedCellCount;
+		}
+		xfer.xferInt( &usedCellCount );
+		for( Int cellIndex = 0; cellIndex < m_totalCellCount; ++cellIndex )
+		{
+			if( m_cells[ cellIndex ].getFirstCoiInCell() == nullptr )
+				continue;
+			ids.clear();
+			for( CellAndObjectIntersection *coi = m_cells[ cellIndex ].getFirstCoiInCell(); coi; coi = coi->getNextCoi() )
+			{
+				if( coi->getModule()->getObject() != nullptr )
+					ids.push_back( coi->getModule()->getObject()->getID() );
+			}
+			Int index = cellIndex;
+			xfer.xferInt( &index );
+			Int idCount = static_cast<Int>( ids.size() );
+			xfer.xferInt( &idCount );
+			for( ObjectID& id : ids )
+				xfer.xferObjectID( &id );
+		}
+	}
+	else
+	{
+		xfer.xferInt( &usedCellCount );
+		for( Int used = 0; used < usedCellCount; ++used )
+		{
+			Int cellIndex = -1;
+			xfer.xferInt( &cellIndex );
+			Int idCount = 0;
+			xfer.xferInt( &idCount );
+			if( cellIndex < 0 || cellIndex >= m_totalCellCount || idCount < 0 )
+				throw XFER_INVALID_PARAMETERS;
+			ids.resize( idCount );
+			for( ObjectID& id : ids )
+				xfer.xferObjectID( &id );
+
+			// a cell's list is built by prepending: the last object first
+			PartitionCell& cell = m_cells[ cellIndex ];
+			for( auto it = ids.rbegin(); it != ids.rend(); ++it )
+			{
+				Object *obj = TheGameLogic->findObjectByID( *it );
+				if( obj == nullptr || obj->friend_getPartitionData() == nullptr )
+					throw XFER_INVALID_PARAMETERS;
+				CellAndObjectIntersection *coi = obj->friend_getPartitionData()->friend_findCoiForCell( cell );
+				if( coi == nullptr )
+					throw XFER_INVALID_PARAMETERS;
+				cell.friend_addToCellList( coi );
+			}
+		}
+	}
+
+	// the dirty list, in its order
+	ids.clear();
+	if( xfer.getXferMode() != XFER_LOAD )
+	{
+		for( PartitionData *dirty = m_dirtyModules; dirty; dirty = dirty->friend_getNextDirty() )
+		{
+			if( dirty->getObject() != nullptr )
+				ids.push_back( dirty->getObject()->getID() );
+		}
+	}
+	Int dirtyCount = static_cast<Int>( ids.size() );
+	xfer.xferInt( &dirtyCount );
+	if( dirtyCount < 0 )
+		throw XFER_INVALID_PARAMETERS;
+	ids.resize( dirtyCount );
+	for( ObjectID& id : ids )
+		xfer.xferObjectID( &id );
+	if( xfer.getXferMode() == XFER_LOAD )
+	{
+		for( auto it = ids.rbegin(); it != ids.rend(); ++it )
+		{
+			Object *obj = TheGameLogic->findObjectByID( *it );
+			if( obj == nullptr || obj->friend_getPartitionData() == nullptr )
+				throw XFER_INVALID_PARAMETERS;
+			prependToDirtyModules( obj->friend_getPartitionData() );
+		}
+		restoredFromSave = TRUE;
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+Bool PartitionManager::isRestoredFromSave() const
+{
+	return restoredFromSave;
 }
 
 // ------------------------------------------------------------------------------------------------

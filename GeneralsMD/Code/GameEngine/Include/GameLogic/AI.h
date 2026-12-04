@@ -28,6 +28,7 @@
 
 #pragma once
 
+#include <optional>
 #include "Common/Snapshot.h"
 #include "Common/SubsystemInterface.h"
 #include "Common/GameMemory.h"
@@ -304,6 +305,7 @@ protected:
 	void addSideInfo(AISideInfo *info);
 
 	UnsignedInt m_nextGroupID;
+	std::optional<UnsignedInt> nextGroupIDFromSave;	///< GeneralsX: m_nextGroupID as the loaded save had it, set again after the load
 	FormationID m_nextFormationID;
 };
 

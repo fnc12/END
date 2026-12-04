@@ -321,6 +321,7 @@ GameLogic::GameLogic()
 	m_objList = nullptr;
 	m_curUpdateModule = nullptr;
 	m_nextObjID = INVALID_ID;
+	objectIDCounterFromSave = INVALID_ID;
 	m_startNewGame = FALSE;
 	m_gameMode = GAME_NONE;
 	m_rankLevelLimit = 1000;
@@ -5396,6 +5397,8 @@ void GameLogic::prepareLogicForObjectLoad()
 	* 9: Added m_rankPointsToAddAtGameStart, or else on a load game, your RestartGame button will forget your exp
   * 10: xfer m_superweaponRestriction
   * 11: TheSuperHackers @fix Save objects in reverse order so they load in correct order
+	* 12: GeneralsX: objects in reverse order as in 11, then the AI (the pathfinder's queue of path requests) and
+	*     the logic random state, so a loaded game goes on exactly as the saved one
 	*/
 // ------------------------------------------------------------------------------------------------
 void GameLogic::xfer( Xfer *xfer )
@@ -5405,7 +5408,7 @@ void GameLogic::xfer( Xfer *xfer )
 #if RETAIL_COMPATIBLE_XFER_SAVE
 	const XferVersion currentVersion = 10;
 #else
-	const XferVersion currentVersion = 11;
+	const XferVersion currentVersion = 12;
 #endif
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
@@ -5755,6 +5758,30 @@ void GameLogic::xfer( Xfer *xfer )
   {
     m_superweaponRestriction = 0;
   }
+
+	// GeneralsX @bugfix fnc12 04/12/2026 The AI's state (the pathfinder's queue of path requests: which units get
+	// their paths in the next frames, in which order) and the logic random state. Neither was saved, so a loaded
+	// game drew other random numbers and computed the paths in another order than the saved game.
+	if( version >= 12 )
+	{
+		xfer->xferSnapshot( TheAI );
+
+		RandomSeed logicRandomState = GetGameLogicRandomState();
+		for( UnsignedInt& value : logicRandomState )
+			xfer->xferUnsignedInt( &value );
+		if( xfer->getXferMode() == XFER_LOAD )
+			loadedLogicRandomState = logicRandomState;
+	}
+	else if( xfer->getXferMode() == XFER_LOAD )
+	{
+		loadedLogicRandomState.reset();
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+void GameLogic::friend_setObjectIDCounterFromSave( ObjectID objectIDCounter )
+{
+	objectIDCounterFromSave = objectIDCounter;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -5771,7 +5798,11 @@ void GameLogic::loadPostProcess()
 	// m_nextObjID from getting un-necessarily high we will set it to the next available
 	// id from the objects that are now in the world and actually in use
 	//
-	m_nextObjID = INVALID_ID;
+	// GeneralsX @bugfix fnc12 04/12/2026 ... but not below the counter the saved game had: when its newest objects were
+	// gone already, the highest ID in use plus one handed out IDs the saved game had handed out before, so objects
+	// made after the load got other IDs than in the saved game.
+	m_nextObjID = objectIDCounterFromSave;
+	objectIDCounterFromSave = INVALID_ID;
 	Object *obj;
 	for( obj = getFirstObject(); obj; obj = obj->getNextObject() )
 		if( obj->getID() >= m_nextObjID )
@@ -5834,6 +5865,13 @@ void GameLogic::loadPostProcess()
 
 	// re-sort the priority queue all at once now that all modules are on it
 	remakeSleepyUpdate();
+
+	// GeneralsX @bugfix fnc12 04/12/2026 Last, as loading the objects draws random numbers.
+	if( loadedLogicRandomState.has_value() )
+	{
+		SetGameLogicRandomState( loadedLogicRandomState.value() );
+		loadedLogicRandomState.reset();
+	}
 
 }
 

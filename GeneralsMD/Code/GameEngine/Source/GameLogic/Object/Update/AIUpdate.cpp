@@ -5387,7 +5387,10 @@ void AIUpdateInterface::loadPostProcess()
 	}
 
 	// TheSuperHackers @bugfix bobtista 11/10/2026 The pathfind queue is not saved, so queue the pending request again.
-	if (m_waitingForPath && m_queueForPathFrame == 0)
+	// GeneralsX @bugfix fnc12 04/12/2026 Only for a save without the queue: a save that holds it (Pathfinder::xfer
+	// version 2) restored the requests in their order, and a unit waiting for a path that was not queued when the
+	// game was saved must not get a path computed that the saved game never computed.
+	if (m_waitingForPath && m_queueForPathFrame == 0 && !TheAI->pathfinder()->isQueueFromSave())
 	{
 		TheAI->pathfinder()->queueForPath(getObject()->getID());
 	}

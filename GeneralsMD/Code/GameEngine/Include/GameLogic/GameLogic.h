@@ -31,6 +31,7 @@
 
 #include "Common/GameCommon.h"	// ensure we get DUMP_PERF_STATS, or not
 #include "Common/GameType.h"
+#include "Common/RandomValue.h"
 #include "Common/Snapshot.h"
 #include "Common/STLTypedefs.h"
 #include "Common/ObjectStatusTypes.h"
@@ -39,6 +40,7 @@
 #include "GameLogic/GameMode.h"
 #include "GameLogic/Module/UpdateModule.h"	// needed for DIRECT_UPDATEMODULE_ACCESS
 
+#include <optional>
 #include <string_view>
 
 /*
@@ -132,6 +134,7 @@ public:
 
 	void setObjectIDCounter( ObjectID nextObjID ) { m_nextObjID = nextObjID; }
 	ObjectID getObjectIDCounter() { return m_nextObjID; }
+	void friend_setObjectIDCounterFromSave( ObjectID objectIDCounter );	///< GeneralsX: only for GameStateMap::xfer on load
 
 	//-----------------------------------------------------------------------------------------------
 	void setBuildableStatusOverride(const ThingTemplate* tt, BuildableStatus bs);
@@ -448,6 +451,14 @@ public:
 	GameMode m_gameMode;
 	Int m_rankLevelLimit;
   UnsignedShort m_superweaponRestriction;
+
+	// GeneralsX @bugfix fnc12 04/12/2026 The logic random state a loaded save holds (GameLogic::xfer version 12),
+	// set when the load is done (loadPostProcess): the loaded game goes on drawing the saved game's numbers.
+	std::optional<RandomSeed> loadedLogicRandomState;
+
+	// GeneralsX @bugfix fnc12 04/12/2026 The object ID counter of the saved game (GameStateMap::xfer), kept by
+	// loadPostProcess: the next object made gets the ID it got in the saved game.
+	ObjectID objectIDCounterFromSave;
 
 	LoadScreen *getLoadScreen( Bool loadSaveGame );
 	LoadScreen *m_loadScreen;

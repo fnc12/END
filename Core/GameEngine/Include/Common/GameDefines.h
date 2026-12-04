@@ -125,8 +125,11 @@
 
 // RETAIL_COMPATIBLE_CRC and RETAIL_COMPATIBLE_DATA are default defined in BaseDefines.h
 
+// GeneralsX @bugfix fnc12 04/12/2026 Off: END's saves need not load in the retail game, and a retail compatible
+// save leaves out state a loaded game needs to go on exactly as the saved one (the dozer's action state, the logic
+// random state, the path requests, ...). The switch only changes what Xfer saves and loads, never the simulation.
 #ifndef RETAIL_COMPATIBLE_XFER_SAVE
-#define RETAIL_COMPATIBLE_XFER_SAVE (1) // Game is expected to be Xfer Save compatible with retail Generals 1.08, Zero Hour 1.04
+#define RETAIL_COMPATIBLE_XFER_SAVE (0) // Game is expected to be Xfer Save compatible with retail Generals 1.08, Zero Hour 1.04
 #endif
 
 // This is here to easily toggle between the retail compatible with fixed pathfinding fallback and pure fixed pathfinding mode

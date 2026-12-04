@@ -250,6 +250,13 @@ void Thing::setOrientation( Real angle )
 	DEBUG_ASSERTCRASH(!(std::isnan(getPosition()->x) || std::isnan(getPosition()->y) || std::isnan(getPosition()->z)), ("Drawable/Object position NAN! '%s'", m_template->getName().str() ));
 }
 
+//-------------------------------------------------------------------------------------------------
+void Thing::friend_setOrientationForLoad(Real angle)
+{
+	m_cachedAngle = angle;
+	m_cacheFlags &= ~VALID_DIRVECTOR;
+}
+
 //=============================================================================
 /** Set the world transformation matrix */
 //=============================================================================

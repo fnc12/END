@@ -233,6 +233,10 @@ public:
 	*/
 	CellAndObjectIntersection *getNextCoi() { return m_nextCoi; }
 
+	// GeneralsX @bugfix fnc12 04/12/2026 Only for PartitionData::friend_xferTouchedCells: refer to the cell and the
+	// module without joining the cell's list yet (PartitionManager::xfer links the cell lists in their saved order).
+	void friend_setCoverageForLoad(PartitionCell *cell, PartitionData *module);
+
 	// only for use by PartitionCell.
 	void friend_addToCellList(CellAndObjectIntersection **pListHead);
 	void friend_removeFromCellList(CellAndObjectIntersection **pListHead);
@@ -546,6 +550,13 @@ public:
 	void friend_setGhostObject(GhostObject *object) {m_ghostObject=object;}	///<used by ghost object manager to free link to partition data.
 	void friend_setShroudednessPrevious(Int playerIndex,ObjectShroudStatus status); ///<only used to restore state after map border resizing and/or xfer!
 	ObjectShroudStatus friend_getShroudednessPrevious(Int playerIndex) {return m_shroudednessPrevious[playerIndex];}
+
+	// GeneralsX @bugfix fnc12 04/12/2026 Only for PartitionManager::xfer (version 3): the last cell, the dirty status
+	// and the touched cells in the order of the COI array. On load the COIs are not in their cells' lists yet.
+	void friend_xferTouchedCells(Xfer& xfer);
+	CellAndObjectIntersection *friend_findCoiForCell(const PartitionCell& partitionCell);	///< the COI of a touched cell, or null
+	PartitionData *friend_getNextDirty() const;	///< the next module in the dirty list
+	void friend_removeFromDirtyListForLoad();	///< leave the dirty list, not dirty
 
 	void friend_removeAllTouchedCells() { removeAllTouchedCells(); }	///< this is only for use by PartitionManager
 	void friend_updateCellsTouched()	{ updateCellsTouched(); } ///< this is only for use by PartitionManager
@@ -1252,6 +1263,7 @@ private:
 	PartitionCell*	m_cells;					///< array of cells
 	PartitionData*	m_dirtyModules;
 	Bool						m_updatedSinceLastReset;	///< Used to force a return of OBJECTSHROUD_INVALID before update has been called.
+	Bool						restoredFromSave;	///< GeneralsX: the touched cells and the dirty list came from a loaded save (xfer version 3)
 
 	std::queue<SightingInfo *> m_pendingUndoShroudReveals;	///< Anything can queue up an Undo to happen later. This is a queue, because "later" is a constant
 
@@ -1327,8 +1339,10 @@ public:
 	virtual void crc( Xfer *xfer ) override;
 	virtual void xfer( Xfer *xfer ) override;
 	virtual void loadPostProcess() override;
+	void xferTouchedCells( Xfer& xfer );	///< GeneralsX: the objects' touched cells, the cells' lists and the dirty list (xfer version 3)
 
 	Bool getUpdatedSinceLastReset() const { return m_updatedSinceLastReset; }
+	Bool isRestoredFromSave() const;	///< GeneralsX: whether the loaded save held the touched cells and the dirty list
 
 	void registerObject( Object *object );				///< add thing to system
 	void unRegisterObject( Object *object );			///< remove thing from system

@@ -208,6 +208,7 @@ void Pathfinder::reset()
 	}
 	m_queuePRHead = 0;
 	m_queuePRTail = 0;
+	queueFromSave = false;
 
 	m_numWallPieces = 0;
 	for (i=0; i<MAX_WALL_PIECES; ++i)
@@ -7477,7 +7478,7 @@ void Pathfinder::crc( Xfer *xfer )
 	xfer->xferUser(&m_ignoreObstacleID, sizeof(ObjectID));
 	CRCDEBUG_LOG(("m_ignoreObstacleID: %8.8X", ((XferCRC *)xfer)->getCRC()));
 
-	xfer->xferUser(m_queuedPathfindRequests, sizeof(ObjectID)*PATHFIND_QUEUE_LEN);
+	xfer->xferUser(m_queuedPathfindRequests.data(), sizeof(ObjectID)*PATHFIND_QUEUE_LEN);
 	CRCDEBUG_LOG(("m_queuedPathfindRequests: %8.8X", ((XferCRC *)xfer)->getCRC()));
 	xfer->xferInt(&m_queuePRHead);
 	CRCDEBUG_LOG(("m_queuePRHead: %8.8X", ((XferCRC *)xfer)->getCRC()));
@@ -7510,14 +7511,54 @@ void Pathfinder::crc( Xfer *xfer )
 }
 
 //-----------------------------------------------------------------------------
+/** Xfer method
+	* Version Info:
+	* 1: Initial version (nothing saved)
+	* 2: GeneralsX: the queue of path requests
+	*/
+//-----------------------------------------------------------------------------
 void Pathfinder::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
+	// GeneralsX @bugfix fnc12 04/12/2026 The queue of path requests: the objects waiting for a path, in the order
+	// processPathfindQueue serves them, and where the queue stands in its ring (the ring is part of the CRC). The
+	// slots outside the queue are always INVALID_ID (queueForPath fills them, processPathfindQueue clears them).
+	if( version >= 2 )
+	{
+		xfer->xferInt( &m_queuePRHead );
+		Int queuedCount = m_queuePRTail - m_queuePRHead;
+		if( queuedCount < 0 )
+			queuedCount += PATHFIND_QUEUE_LEN;
+		xfer->xferInt( &queuedCount );
+		if( m_queuePRHead < 0 || m_queuePRHead >= PATHFIND_QUEUE_LEN || queuedCount < 0 || queuedCount >= PATHFIND_QUEUE_LEN )
+			throw XFER_INVALID_PARAMETERS;
+		if( xfer->getXferMode() == XFER_LOAD )
+		{
+			for( ObjectID& request : m_queuedPathfindRequests )
+				request = INVALID_ID;
+		}
+		Int slot = m_queuePRHead;
+		for( Int i = 0; i < queuedCount; ++i )
+		{
+			xfer->xferObjectID( &m_queuedPathfindRequests.at(slot) );
+			slot = ( slot + 1 ) % PATHFIND_QUEUE_LEN;
+		}
+		m_queuePRTail = slot;
+		if( xfer->getXferMode() == XFER_LOAD )
+			queueFromSave = true;
+	}
+
+}
+
+//-----------------------------------------------------------------------------
+Bool Pathfinder::isQueueFromSave() const
+{
+	return queueFromSave;
 }
 
 //-----------------------------------------------------------------------------

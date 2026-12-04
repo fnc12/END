@@ -4119,6 +4119,7 @@ void Object::crc( Xfer *xfer )
 	* 7: save full mtx, not pos+orient.
 	* 8: Kris: Conversion of object status bits from UnsignedInt to BitFlags<>
 	* 9: Extra sighting for reveal to all with different range units
+	* 10: GeneralsX: the orientation as the object had it, not as derived from the matrix
 	*/
 //-------------------------------------------------------------------------------------------------
 void Object::xfer( Xfer *xfer )
@@ -4134,7 +4135,13 @@ void Object::xfer( Xfer *xfer )
 #endif
 
 #else
+
+#if RETAIL_COMPATIBLE_XFER_SAVE
 	const XferVersion currentVersion = 9;
+#else
+	const XferVersion currentVersion = 10;
+#endif
+
 #endif
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
@@ -4156,6 +4163,15 @@ void Object::xfer( Xfer *xfer )
 		// direction vector and altitudes, so saving a game changed the simulation and desynced its replay.
 		if( xfer->getXferMode() == XFER_LOAD )
 			setTransformMatrix(&mtx);
+
+		// GeneralsX @bugfix fnc12 04/12/2026 The angle setOrientation stored (Thing::friend_setOrientationForLoad).
+		if( version >= 10 )
+		{
+			Real orientation = getOrientation();
+			xfer->xferReal( &orientation );
+			if( xfer->getXferMode() == XFER_LOAD )
+				friend_setOrientationForLoad( orientation );
+		}
 	}
 	else
 	{
@@ -4197,6 +4213,15 @@ void Object::xfer( Xfer *xfer )
 
 	// internal name
 	xfer->xferAsciiString( &m_name );
+
+	// GeneralsX @bugfix fnc12 04/12/2026 A loaded object is created in the neutral player's default team, so that
+	// player counted its power with the new object's state. The status and disabled bits read below decide whether
+	// the power counts (under construction, a disabled producer): take it out with the state it was counted with
+	// and put it back in with the loaded state before setOrRestoreTeam moves the object to its own team, or the
+	// neutral player kept the power of every object loaded under construction or disabled.
+	const Bool countedInCreationTeam = xfer->getXferMode() == XFER_LOAD && m_team != nullptr && m_team->isInList_TeamMemberList(this);
+	if( countedInCreationTeam && !getStatusBits().test( OBJECT_STATUS_UNDER_CONSTRUCTION ) )
+		friend_adjustPowerForPlayer( false );
 
 	// status
 	if( version >= 8 )
@@ -4331,6 +4356,8 @@ void Object::xfer( Xfer *xfer )
 	// TheSuperHackers @todo Refactor so that this code can be moved to loadPostProcess.
 	if( xfer->getXferMode() == XFER_LOAD )
 	{
+		if( countedInCreationTeam && !getStatusBits().test( OBJECT_STATUS_UNDER_CONSTRUCTION ) )
+			friend_adjustPowerForPlayer( true );
 		Team *team = TheTeamFactory->findTeamByID( teamID );
 		if( team == nullptr )
 		{

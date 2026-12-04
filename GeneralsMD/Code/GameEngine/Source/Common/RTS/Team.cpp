@@ -172,6 +172,7 @@ TeamFactory::TeamFactory()
 
 	m_uniqueTeamPrototypeID = TEAM_PROTOTYPE_ID_INVALID;
 	m_uniqueTeamID = TEAM_ID_INVALID;
+	uniqueTeamIDFromSave = TEAM_ID_INVALID;
 
 }
 
@@ -192,6 +193,7 @@ void TeamFactory::reset()
 {
 	m_uniqueTeamPrototypeID = TEAM_PROTOTYPE_ID_INVALID;
 	m_uniqueTeamID = TEAM_ID_INVALID;
+	uniqueTeamIDFromSave = TEAM_ID_INVALID;
 	clear();
 }
 
@@ -448,6 +450,8 @@ void TeamFactory::xfer( Xfer *xfer )
 
 	// unique team ID counter
 	xfer->xferUser( &m_uniqueTeamID, sizeof( TeamID ) );
+	if( xfer->getXferMode() == XFER_LOAD )
+		uniqueTeamIDFromSave = m_uniqueTeamID;
 
 	// how many team prototypes of data do we have to write
 	UnsignedShort prototypeCount = m_prototypes.size();
@@ -562,9 +566,11 @@ fclose( fp );
 void TeamFactory::loadPostProcess()
 {
 
-	// set the next unique team and prototype ID to just over the highest one in use
-	m_uniqueTeamID = 0;
-	m_uniqueTeamPrototypeID = 0;
+	// GeneralsX @bugfix fnc12 04/12/2026 Keep the team ID counter the save restored (teams made while loading count it
+	// up) and the prototype counter the map load set, and only make sure no ID in use is handed out again. The
+	// counters hold the last ID handed out (new IDs are ++counter), so setting them to the highest ID in use plus one
+	// skipped IDs: the first team made after a load got another ID than in the saved game.
+	m_uniqueTeamID = uniqueTeamIDFromSave;
 	TeamPrototypeMap::iterator prototypeIt;
 	TeamPrototype *prototype;
 	Team *team;
@@ -575,16 +581,16 @@ void TeamFactory::loadPostProcess()
 		prototype = prototypeIt->second;
 
 		// do protype ID check
-		if( prototype->getID() >= m_uniqueTeamPrototypeID )
-			m_uniqueTeamPrototypeID = prototype->getID() + 1;
+		if( prototype->getID() > m_uniqueTeamPrototypeID )
+			m_uniqueTeamPrototypeID = prototype->getID();
 
 		// iterate team instances on each prototype and do the team ID check
 		for( DLINK_ITERATOR<Team> iter = prototype->iterate_TeamInstanceList(); !iter.done(); iter.advance() )
 		{
 
 			team = iter.cur();
-			if( team->getID() >= m_uniqueTeamID )
-				m_uniqueTeamID = team->getID() + 1;
+			if( team->getID() > m_uniqueTeamID )
+				m_uniqueTeamID = team->getID();
 
 		}
 

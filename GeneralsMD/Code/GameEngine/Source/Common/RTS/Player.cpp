@@ -4057,13 +4057,18 @@ void Player::crc( Xfer *xfer )
 	* 6: Store m_unitsShouldHunt, set to true after the script "Tell player to hunt" is called.
 	* 7: added Preorder flag
 	* 8: Save m_disabledSciences & m_hiddenSciences. jba.
+	* 9: GeneralsX: m_logicalRetaliationModeEnabled
 	*/
 // ------------------------------------------------------------------------------------------------
 void Player::xfer( Xfer *xfer )
 {
 
 	// version
+#if RETAIL_COMPATIBLE_XFER_SAVE
 	const XferVersion currentVersion = 8;
+#else
+	const XferVersion currentVersion = 9;
+#endif
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -4596,6 +4601,13 @@ void Player::xfer( Xfer *xfer )
 	}
 	else
 		m_unitsShouldHunt = FALSE;
+
+	// GeneralsX @bugfix fnc12 04/12/2026 The retaliation mode the logic has. Without it a load turned it off, and the
+	// local player's client sent its retaliation option again (Player::update): a command the saved game never had.
+	if (version >= 9)
+	{
+		xfer->xferBool(&m_logicalRetaliationModeEnabled);
+	}
 
 }
 

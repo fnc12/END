@@ -1740,7 +1740,12 @@ void GameState::gameStatePostProcessLoad()
 	m_snapshotPostProcessList.clear();
 
 	// evil... must ensure this is updated prior to the script engine running the first time.
-	ThePartitionManager->update();
+	// GeneralsX @bugfix fnc12 04/12/2026 Not when the save held the partition state (PartitionManager::xfer
+	// version 3): the objects touch their saved cells already, and the ones that waited for an update when the game
+	// was saved get it at the end of the next frame, as in the saved game (an update here checked collisions the
+	// saved game never checked).
+	if( !ThePartitionManager->isRestoredFromSave() )
+		ThePartitionManager->update();
 
 }
 

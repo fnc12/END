@@ -29,6 +29,7 @@
 #include "Common/ReplayStart.h"
 #include "GameNetwork/GameInfo.h"
 
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -173,11 +174,12 @@ public:
 		AsciiString gameOptions;
 		Int localPlayerIndex;
 		// GeneralsX @feature fnc12 04/12/2026 A replay of a game continued from a save (Common/ReplayStart.h):
-		// the logic frame the save was loaded at, the logic random state the game had then (a save does not
-		// hold it), the save file's size and CRC and where its bytes are in the replay. A new game starts at frame 0.
+		// the logic frame the save was loaded at, the logic random state the game had then (only in a section of
+		// version 1, written when a save did not hold it), the save file's size and CRC and where its bytes are in
+		// the replay. A new game starts at frame 0.
 		ReplayStart replayStart;
 		UnsignedInt startFrame;
-		RandomSeed startLogicRandomState;
+		std::optional<RandomSeed> startLogicRandomState;
 		UnsignedInt startSaveSize;
 		UnsignedInt startSaveCRC;
 		Int startSaveOffset;

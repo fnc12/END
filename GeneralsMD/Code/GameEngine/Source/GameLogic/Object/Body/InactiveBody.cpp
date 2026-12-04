@@ -176,18 +176,29 @@ void InactiveBody::crc( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 /** Xfer method
 	* Version Info:
-	* 1: Initial version */
+	* 1: Initial version
+	* 2: GeneralsX: m_dieCalled */
 // ------------------------------------------------------------------------------------------------
 void InactiveBody::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 1;
+#if RETAIL_COMPATIBLE_XFER_SAVE
+	const XferVersion currentVersion = 1;
+#else
+	const XferVersion currentVersion = 2;
+#endif
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
 	// base class
 	BodyModule::xfer( xfer );
+
+	// GeneralsX @bugfix fnc12 04/12/2026 Whether the die modules ran. Without it every loaded piece of debris that
+	// had already died (resting on the ground, killed again by its physics each update) ran its die modules once
+	// more, and each of them drew a random number the saved game never drew.
+	if( version >= 2 )
+		xfer->xferBool( &m_dieCalled );
 
 }
 

@@ -738,6 +738,7 @@ private:
 	TeamPrototypeMap m_prototypes;
 	TeamPrototypeID m_uniqueTeamPrototypeID;		///< used to assign unique ids to each team prototype
 	TeamID m_uniqueTeamID;											///< used to assign unique team ids to each team instance
+	TeamID uniqueTeamIDFromSave;	///< GeneralsX: m_uniqueTeamID as the loaded save had it (teams made during the load count up)
 
 };
 

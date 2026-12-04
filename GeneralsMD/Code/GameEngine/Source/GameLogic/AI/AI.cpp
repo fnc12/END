@@ -1031,20 +1031,42 @@ void AI::crc( Xfer *xfer )
 }
 
 //-----------------------------------------------------------------------------
+/** Xfer method
+	* Version Info:
+	* 1: Initial version (nothing saved; the AI was not in a save)
+	* 2: GeneralsX: the group ID counter and the pathfinder (GameLogic::xfer version 12 saves the AI)
+	*/
+//-----------------------------------------------------------------------------
 void AI::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
+
+	// GeneralsX @bugfix fnc12 04/12/2026 The group ID counter (group IDs are in the CRC: a group made after a load
+	// got another ID than in the saved game) and the pathfinder's queue of path requests.
+	if( version >= 2 )
+	{
+		xfer->xferUnsignedInt( &m_nextGroupID );
+		if( xfer->getXferMode() == XFER_LOAD )
+			nextGroupIDFromSave = m_nextGroupID;
+		xfer->xferSnapshot( m_pathfinder );
+	}
 
 }
 
 //-----------------------------------------------------------------------------
 void AI::loadPostProcess()
 {
-
+	// GeneralsX @bugfix fnc12 04/12/2026 Groups made while loading counted the group ID counter up; the next group
+	// gets the ID it got in the saved game.
+	if( nextGroupIDFromSave.has_value() )
+	{
+		m_nextGroupID = nextGroupIDFromSave.value();
+		nextGroupIDFromSave.reset();
+	}
 }
 
 

@@ -450,6 +450,9 @@ void GameStateMap::xfer( Xfer *xfer )
 	ObjectID highObjectID = TheGameLogic->getObjectIDCounter();
 	xfer->xferObjectID( &highObjectID );
 	TheGameLogic->setObjectIDCounter( highObjectID );
+	// GeneralsX @bugfix fnc12 04/12/2026 GameLogic::loadPostProcess keeps it (objects made during the load count up).
+	if( xfer->getXferMode() == XFER_LOAD )
+		TheGameLogic->friend_setObjectIDCounterFromSave( highObjectID );
 
 	//
 	// it is also equally important to xfer the drawable id counter early in the load process

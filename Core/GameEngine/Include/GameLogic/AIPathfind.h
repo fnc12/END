@@ -43,6 +43,8 @@
 #include "Pathfinder/PathNode.h"
 #include "Pathfinder/ZoneBlock.h"
 
+#include <array>
+
 class Bridge;
 class Object;
 class Weapon;
@@ -180,6 +182,9 @@ public:
 	Bool findBrokenBridge(const LocomotorSet &locomotorSet, const Coord3D *from, const Coord3D *to, ObjectID *bridgeID);
 
 	void newMap();
+
+	// GeneralsX @bugfix fnc12 04/12/2026 Whether the queue of path requests came from the loaded save (version 2).
+	Bool isQueueFromSave() const;
 
 	PathfindCell *getCell( PathfindLayerEnum layer, Int x, Int y );							///< Return the cell at grid coords (x,y)
 	PathfindCell *getCell( PathfindLayerEnum layer, const Coord3D *pos );				///< Given a position, return associated grid cell
@@ -386,9 +391,10 @@ private:
 
 
 	// Pathfind queue
-	ObjectID			m_queuedPathfindRequests[PATHFIND_QUEUE_LEN];
+	std::array<ObjectID, PATHFIND_QUEUE_LEN> m_queuedPathfindRequests;
 	Int						m_queuePRHead;
 	Int						m_queuePRTail;
+	Bool queueFromSave;	///< the queue of path requests came from a loaded save (Pathfinder::xfer version 2)
 	Int						m_cumulativeCellsAllocated;
 
 #if RTS_ZEROHOUR && RETAIL_COMPATIBLE_CRC
