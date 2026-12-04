@@ -164,7 +164,10 @@ feature and what checks it. Update that table when you add a feature.
 - Push to the **`fork`** remote (fnc12/END, renamed from fnc12/Generals-Mac-iOS-iPad on 04/12/2026). **Never push to `origin`**
   (the upstream iOS repo), `generalsx` or `superhackers`; those are for fetching only.
 - Work on a short-lived branch (or worktree), then merge into master and push master to `fork`.
-  Others may land work in parallel: fetch and rebase or merge, never discard their commits.
+  Others may land work in parallel: fetch and **merge**, never discard their commits.
+- **Commits are a chain: never rewrite it.** No `rebase`, no `squash` (nor squash-merge, `reset --soft` over
+  several commits, `commit --amend`/fixup of a pushed commit), no `push --force` / `--force-with-lease`,
+  unless the owner explicitly asks for that exact operation. Commits are free: fix a mistake with a new commit.
 - Commit messages: Conventional Commits, `type(scope): subject` (`feat`, `fix`, `docs`,
   `refactor`, `perf`, `test`, `build`, `ci`, `style`, `chore`; scopes like `editor`, `win32`,
   `audio`, `replays`, `ios`). The body says why. End with the attribution lines your session
