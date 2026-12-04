@@ -265,12 +265,17 @@ public sealed class MapScreen : Grid
     }
 }
 
-/// The placement tool (object, waypoint, road, bridge) with what it places; undo, redo, save and
-/// the core's note.
-public sealed class PlacementBar : DockPanel
+/// The placement tool (object, waypoint, road, bridge, polygon trigger, water) with what it places;
+/// undo, redo, save and the core's note. Two rows like the macOS bar: the tools with the actions and
+/// the note, then the tool's options on a row of their own, so a tool's fields keep their width next
+/// to the inspector column on a small window too.
+public sealed class PlacementBar : StackPanel
 {
     private readonly EditorModel editor;
-    private readonly StackPanel tools, toolOptions;
+    private readonly StackPanel tools;
+    /// The tool's options, laid out left to right in the order they are added: the controls first,
+    /// then a hint (Hint) that takes what is left of the row and is cut with an ellipsis.
+    private readonly DockPanel toolOptions;
     private readonly Button undo, redo;
     private readonly TextBlock edited, note;
     public readonly Popup Picker;
@@ -283,22 +288,27 @@ public sealed class PlacementBar : DockPanel
     {
         this.editor = editor;
         Margin = new Thickness(10, 6, 10, 0);
+        var toolRow = new DockPanel();
         tools = Ui.Segments([("Object", "object"), ("Waypoint", "waypoint"), ("Road", "road"), ("Bridge", "bridge"),
                              ("Polygon Trigger", "polygon"), ("Water", "water")], "object",
                             tool => editor.Send(tool == "water" ? "terrain.tool\twater" : "placement." + tool), "placement.tool");
         tools.ToolTip = "What a right click on the map places";
-        SetDock(tools, Dock.Left);
-        Children.Add(tools);
+        DockPanel.SetDock(tools, Dock.Left);
+        toolRow.Children.Add(tools);
         undo = Ui.Button("↶ Undo", () => editor.Send("map.undo"), "placement.undo").Tip("Undo (Ctrl+Z)");
         redo = Ui.Button("↷ Redo", () => editor.Send("map.redo"), "placement.redo").Tip("Redo (Ctrl+Y)");
         var saveAs = Ui.Button("Save As…", window.SaveMapAs, "placement.saveAs").Tip("Save the map with its edits and preview (Ctrl+Shift+S)");
         edited = Ui.Text("Edited", 11, Ui.Warning);
+        var actions = Ui.Row(undo, redo, saveAs, edited);
+        DockPanel.SetDock(actions, Dock.Right);
+        toolRow.Children.Add(actions);
+        // The note takes what the tools and the actions leave; its tooltip has all of it.
         note = Ui.Text("", 11, Ui.Secondary).Id("placement.note");
-        note.MaxWidth = 380;
-        var right = Ui.Row(undo, redo, saveAs, edited, new Border { Width = 6 }, note);
-        SetDock(right, Dock.Right);
-        Children.Add(right);
-        toolOptions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 0) };
+        note.Margin = new Thickness(10, 0, 6, 0);
+        note.HorizontalAlignment = HorizontalAlignment.Right;
+        toolRow.Children.Add(note);
+        Children.Add(toolRow);
+        toolOptions = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 2, 0, 0) };
         Children.Add(toolOptions);
 
         // The object picker: a searchable list of the templates, opened when the store says so.
@@ -376,19 +386,18 @@ public sealed class PlacementBar : DockPanel
                 toolOptions.Children.Add(Ui.Choice(editor.RoadTypes.Where(t => t.Bridge == bridge).Select(t => (t.Name, t.Name)), state.RoadType,
                                                    type => editor.Send(CommandText.Of(bridge ? "placement.bridge" : "placement.road", type)),
                                                    "placement.road", 240));
-                toolOptions.Children.Add(Ui.Text(state.RoadStart == null ? "Right-click the start, then the end" : "Right-click the end, Esc cancels",
-                                                 11, Ui.Secondary));
+                toolOptions.Children.Add(Hint(state.RoadStart == null ? "Right-click the start, then the end" : "Right-click the end, Esc cancels"));
                 break;
             case "polygon":
                 var draft = editor.PolygonTriggerEditor.Draft.Count;
                 if (editor.PolygonTriggerTerms.TryGetValue("polygon_trigger", out var term))
                     toolOptions.Children.Add(Ui.HelpMark(term.Help, "polygon.help.tool"));
-                toolOptions.Children.Add(Ui.Text(draft == 0 ? "Right-click the points of a new polygon trigger"
-                                                     : $"{draft} points: right-click the next, or the first one (Enter) to close it; Esc cancels",
-                                                 11, Ui.Secondary).Id("placement.polygonDraft"));
                 var close = Ui.Button("Close", () => editor.Send("polygon.close"), "placement.polygonClose");
                 close.IsEnabled = draft >= 3;
                 toolOptions.Children.Add(close);
+                toolOptions.Children.Add(Hint(draft == 0 ? "Right-click the points of a new polygon trigger"
+                                                  : $"{draft} points: right-click the next, or the first one (Enter) to close it; Esc cancels")
+                                             .Id("placement.polygonDraft"));
                 break;
             case "water":
                 var water = editor.PolygonTriggerEditor;
@@ -398,34 +407,44 @@ public sealed class PlacementBar : DockPanel
                                                      mode => editor.Send("water.mode\t" + mode), "water.mode"));
                 if (water.WaterMode == "fill" && editor.PolygonTriggerTerms.TryGetValue("water_fill", out var fillTerm))
                     toolOptions.Children.Add(Ui.HelpMark(fillTerm.Help, "water.help.fill"));
-                toolOptions.Children.Add(Ui.Text("Height", 12, Ui.Secondary));
+                var heightLabel = Ui.Text("Height", 12, Ui.Secondary);
+                heightLabel.Margin = new Thickness(8, 0, 2, 0);
+                toolOptions.Children.Add(heightLabel);
                 toolOptions.Children.Add(Ui.CommitField(water.WaterHeight.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                                                        text => editor.Send(CommandText.Of("water.tool_height", text)), "water.height", 60));
+                                                        text => editor.Send(CommandText.Of("water.tool_height", text)), "water.height", 70));
                 if (editor.PolygonTriggerTerms.TryGetValue("water_height", out var heightTerm))
                     toolOptions.Children.Add(Ui.HelpMark(heightTerm.Help, "water.help.height"));
                 if (water.WaterMode == "fill")
                 {
-                    toolOptions.Children.Add(Ui.Text("Right-click ground under that height: the water area is traced where the water meets it",
-                                                     11, Ui.Secondary));
+                    toolOptions.Children.Add(Hint("Right-click ground under that height: the water area is traced where the water meets it"));
                 }
                 else
                 {
                     var waterDraft = water.Draft.Count;
-                    toolOptions.Children.Add(Ui.Text(waterDraft == 0 ? "Right-click the points of a new water area"
-                                                         : $"{waterDraft} points: right-click the next, or the first one (Enter) to close it; Esc cancels",
-                                                     11, Ui.Secondary).Id("water.draft"));
                     var closeWater = Ui.Button("Close", () => editor.Send("polygon.close"), "water.close");
                     closeWater.IsEnabled = waterDraft >= 3;
                     toolOptions.Children.Add(closeWater);
+                    toolOptions.Children.Add(Hint(waterDraft == 0 ? "Right-click the points of a new water area"
+                                                      : $"{waterDraft} points: right-click the next, or the first one (Enter) to close it; Esc cancels")
+                                                 .Id("water.draft"));
                 }
                 break;
             default:
-                toolOptions.Children.Add(Ui.Text("Right-click places a waypoint linked from the selected one; right-click a waypoint to link it",
-                                                 11, Ui.Secondary));
+                toolOptions.Children.Add(Hint("Right-click places a waypoint linked from the selected one; right-click a waypoint to link it"));
                 break;
         }
         builtDraft = editor.PolygonTriggerEditor.Draft.Count;
         builtWater = (editor.PolygonTriggerEditor.WaterMode, editor.PolygonTriggerEditor.WaterHeight);
+    }
+
+    /// The last of a tool's options: what the mouse does. It gets what the controls before it leave
+    /// (cut with an ellipsis, all of it in its tooltip), so it never takes a field's width.
+    private TextBlock Hint(string text)
+    {
+        var hint = Ui.Text(text, 11, Ui.Secondary);
+        hint.Margin = new Thickness(6, 0, 0, 0);
+        hint.ToolTip = text;
+        return hint;
     }
 
     private int builtDraft = -1;

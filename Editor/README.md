@@ -1440,8 +1440,14 @@ Checked (04/12/2026):
   raised to 29 and undone, a fill of 165 points at 24, picked by a click, the outlines gone with the Object tool).
 - Windows (Parallels VM "Windows 11 (2)", the x64 app, MSVC): the core tests 196 passed (1 skipped); `--ui-check-water` 38 ok,
   0 FAIL (the same steps, and the water tool's hint gone with the Object tool); `--ui-check-polygons` still 52 ok, 0 FAIL.
-  On that window's width the placement bar squeezes the Water tool's height field to a sliver (it works; the bar
-  needs a second row like macOS's).
+  On that window's width the placement bar squeezed the Water tool's height field to nothing (it worked; the core's
+  note took its place). Fixed (04/12/2026): the Windows bar has two rows like macOS's, the tools with undo, redo,
+  save and the note, then the tool's options on a row of their own, its hint last and cut with an ellipsis (all of it
+  in its tooltip); `--ui-check-water` checks the field's shown width (cut by every panel's layout clip) against what
+  "159.375" needs, maximized, on the smallest window (1000 wide, the inspector shown), while drawing (the note long)
+  and in Fill: 42 ok, 0 FAIL (the old bar: 3 FAIL, shown 0 wide); `--ui-check` 181 ok, `--ui-check-polygons` 52 ok,
+  core tests 196 passed (1 skipped). On the smallest window the tool row itself is still wider than the map column
+  (the Water segment and the actions are cut there).
 - The macOS replay tests with this build: 10 of 10 (no change of the simulation).
 
 Not done: rivers (owner: later), grid (wave) water, a fill's spacing in the clients, the water's look per area
@@ -1543,6 +1549,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | A water area's height on every point, undo | the Height field, `water.height` | core (water.height, every step undone to the untouched bytes), ui-water ("29 is typed into its Height field", "⌘Z put it back"), Windows ui-water |
 | The tool draws and picks water areas only, the layer untouched; leaving it drops them; its hint goes | the placement bar | core (the water tool…; Tools: picking another tool clears the hint), ui-water ("its water areas drawn, the layer off", "a click in the middle selected a water area", "the map draws no outline"), Windows ui-water ("the water tool's hint is gone") |
 | "?" of the Water tool, fill, height | the placement bar, the Height field | core (help of every term), ui-water ("its popover shows the core's help"), Windows ui-water |
+| The tool's options on a row of their own: the height field keeps its width (fits "159.375") on a maximized and on the smallest window, in Area and Fill | the placement bar | Windows ui-water ("the tool's height field is shown N wide, \"159.375\" needs M") |
 | Agent read side: the water at a point, `GET /map/snapshot?layers=water` | curl | core (the agent's read side…; requests read; the router against a fake), game script (the editor's answer at the two points) |
 | The game: a water area is `CELL_WATER`, a GROUND locomotor may not enter, a WATER one may | Play / `-testMap -testMapCells` | game (`run-editor-water-test-macos.sh`: type=water ground_locomotor=no water_locomotor=yes in the sea, the reverse outside) |
 | **Agent server** | | |

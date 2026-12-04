@@ -2360,6 +2360,26 @@ public static class UICheck
                   Ui(() => Editor.PolygonTriggerEditor.WaterMode == "area" && Editor.PolygonTriggerEditor.WaterHeight == 7));
             Check($"the inspector lists the {waterBefore.Count} water areas", Find("polygons.list", 10) != null &&
                   Text("polygons.count") == waterBefore.Count.ToString(CultureInfo.InvariantCulture));
+            HeightFieldFits("the maximized window");
+            // The smallest window (MainWindow's MinWidth, the inspector column shown): the tool's
+            // options have a row of their own, so the field keeps its width.
+            var (normalWidth, normalHeight) = Ui(() => (window.Width, window.Height));
+            Ui(() =>
+            {
+                window.WindowState = WindowState.Normal;
+                window.Width = window.MinWidth;
+                window.Height = 700;
+            });
+            Settle(800);
+            HeightFieldFits($"a window {Ui(() => window.ActualWidth):0} wide");
+            Shot("water-01-small-window");
+            Ui(() =>
+            {
+                window.Width = normalWidth;
+                window.Height = normalHeight;
+                window.WindowState = WindowState.Maximized;
+            });
+            Settle(800);
             Ui(() => Renderer.Camera.Frame(Editor.MapScene, top: true));
             Settle(800);
             var size = ViewSize;
@@ -2400,6 +2420,8 @@ public static class UICheck
                 Wait($"point {n + 1}", () => Editor.PolygonTriggerEditor.Draft.Count == n + 1, 10);
             }
             Check("four right clicks: four points drawn (the store's map_polygon_draft)", Ui(() => Editor.PolygonTriggerEditor.Draft.Count) == 4);
+            // The core's note is long now ("Point 4: right-click the next one…"): in a one-row bar it took the field's place.
+            HeightFieldFits("drawing, with the core's note");
             Shot("water-02-drawing");
             RightClick(corners[0] + new Vector2(2, 1));
             Wait("the new water area", () => Editor.MapScene.PolygonTriggers.Count == countBefore + 1, 10);
@@ -2438,6 +2460,7 @@ public static class UICheck
             Check("Fill is chosen", Invoke("water.mode.fill"));
             Wait("fill", () => Editor.PolygonTriggerEditor.WaterMode == "fill", 10);
             Check("the store's water mode is fill", Ui(() => Editor.PolygonTriggerEditor.WaterMode) == "fill");
+            HeightFieldFits("Fill");
             var countFill = Ui(() => Editor.MapScene.PolygonTriggers.Count);
             RightClick(middle);
             Wait("the filled water area", () => Editor.MapScene.PolygonTriggers.Count == countFill + 1, 20);
@@ -2468,6 +2491,57 @@ public static class UICheck
             Check("the water of both is still in the scene", Ui(() => Editor.MapScene.Water.Count) == meshesBefore + 2);
             Check($"the water tool's hint is gone (note \"{Ui(() => Editor.MapEditor.Note)}\")", Ui(() => Editor.MapEditor.Note).Length == 0);
             Shot("water-06-tool-left");
+        }
+
+        /// The Water tool's height field is shown whole and wide enough for the highest height,
+        /// "159.375" (the field cut by the panels it is in, in device-independent pixels).
+        private void HeightFieldFits(string where)
+        {
+            Settle(300);
+            var (shown, needed) = Ui(() =>
+            {
+                if (Descendant(window, "water.height") is not System.Windows.Controls.TextBox box) return (0.0, double.PositiveInfinity);
+                var text = new System.Windows.Media.FormattedText("159.375", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                                                                  new System.Windows.Media.Typeface(box.FontFamily, box.FontStyle, box.FontWeight, box.FontStretch),
+                                                                  box.FontSize, box.Foreground, System.Windows.Media.VisualTreeHelper.GetDpi(box).PixelsPerDip);
+                // The text, the field's padding and border, and the 2 + 2 of the text view inside it.
+                var needed = text.WidthIncludingTrailingWhitespace + box.Padding.Left + box.Padding.Right +
+                             box.BorderThickness.Left + box.BorderThickness.Right + 4;
+                return (ShownWidth(box), needed);
+            });
+            Check($"{where}: the tool's height field is shown {shown:0.#} wide, \"159.375\" needs {needed:0.#}", shown >= needed);
+        }
+
+        /// The element of the window with that automation id (the WPF element, not its UI Automation peer).
+        private static FrameworkElement? Descendant(System.Windows.Media.Visual parent, string id)
+        {
+            for (int n = 0; n < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); ++n)
+            {
+                if (System.Windows.Media.VisualTreeHelper.GetChild(parent, n) is not System.Windows.Media.Visual child) continue;
+                if (child is FrameworkElement element && System.Windows.Automation.AutomationProperties.GetAutomationId(element) == id)
+                    return element;
+                if (Descendant(child, id) is { } found) return found;
+            }
+            return null;
+        }
+
+        /// How wide an element is on screen: its box cut by the layout clip of every panel it is in (a
+        /// panel given less room than it asked for keeps its size and is clipped) and by the window.
+        private double ShownWidth(FrameworkElement element)
+        {
+            if (!element.IsVisible) return 0;
+            var shown = element.TransformToAncestor(window).TransformBounds(new Rect(element.RenderSize));
+            for (System.Windows.DependencyObject? current = element; current is UIElement visual && !ReferenceEquals(visual, window);
+                 current = System.Windows.Media.VisualTreeHelper.GetParent(current))
+            {
+                var toWindow = visual.TransformToAncestor(window);
+                if (!ReferenceEquals(visual, element)) shown.Intersect(toWindow.TransformBounds(new Rect(visual.RenderSize)));
+                if (visual is FrameworkElement framed && System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(framed) is { } clip)
+                    shown.Intersect(toWindow.TransformBounds(clip.Bounds));
+                if (shown.IsEmpty) return 0;
+            }
+            shown.Intersect(new Rect(window.RenderSize));
+            return shown.IsEmpty ? 0 : shown.Width;
         }
 
         private static bool Do(Action action)
