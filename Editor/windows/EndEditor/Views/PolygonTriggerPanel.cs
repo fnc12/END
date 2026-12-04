@@ -25,13 +25,14 @@ public sealed class PolygonTriggerPanel : StackPanel
     private readonly Action<MapPolygonTrigger> frame;
     public readonly TextBox Search;
     public readonly ListBox List;
-    private readonly TextBlock count;
+    private readonly TextBlock count, header;
     private readonly StackPanel help, detail;
     private bool filling;
     private long shownRevision = -2;
     private long? shownSelected = -2;
     private int shownPoint = -2;
     private int termCount = -1;
+    private bool shownWaterOnly;
 
     public PolygonTriggerPanel(EditorModel editor, Action<MapPolygonTrigger> frame)
     {
@@ -42,7 +43,8 @@ public sealed class PolygonTriggerPanel : StackPanel
         var title = new DockPanel();
         DockPanel.SetDock(count, Dock.Right);
         title.Children.Add(count);
-        title.Children.Add(Ui.Row(Ui.Header("Polygon triggers"), help));
+        header = Ui.Header("Polygon triggers");
+        title.Children.Add(Ui.Row(header, help));
         Children.Add(title);
         Search = new TextBox { Margin = new Thickness(0, 0, 0, 6) }.Id("polygons.search");
         AutomationProperties.SetName(Search, "Search polygon triggers");
@@ -76,10 +78,18 @@ public sealed class PolygonTriggerPanel : StackPanel
     private Button HelpMark(string term) =>
         editor.PolygonTriggerTerms.TryGetValue(term, out var found) ? Ui.HelpMark(found.Help, "polygon.help." + term) : new Button { Visibility = Visibility.Collapsed };
 
+    /// With only the water areas drawn (the water tool): those, else every polygon trigger.
+    private bool WaterOnly => !editor.PolygonTriggerEditor.Visible && editor.PolygonTriggerEditor.WaterVisible;
+
+    private List<MapPolygonTrigger> Listed => WaterOnly ? editor.MapScene.PolygonTriggers.Where(p => p.Water).ToList()
+                                                        : editor.MapScene.PolygonTriggers;
+
     private void FillList()
     {
         var search = Search.Text.Trim();
-        var shown = editor.MapScene.PolygonTriggers
+        var listed = Listed;
+        header.Text = WaterOnly ? "Water areas" : "Polygon triggers";
+        var shown = listed
             .Where(p => search.Length == 0 || p.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
             .Select(p => new PolygonTriggerEntry(p)).ToList();
         filling = true;
@@ -96,7 +106,7 @@ public sealed class PolygonTriggerPanel : StackPanel
                 item.Id("polygons.row." + entry.Item.Id);
             }
         }
-        count.Text = editor.MapScene.PolygonTriggers.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        count.Text = listed.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     public void Refresh(Changes changes)
@@ -109,10 +119,11 @@ public sealed class PolygonTriggerPanel : StackPanel
             help.Children.Add(HelpMark("polygon_trigger"));
         }
         var state = editor.PolygonTriggerEditor;
-        var listChanged = shownRevision != editor.MapScene.PolygonRevision || changes.HasFlag(Changes.Map);
+        var listChanged = shownRevision != editor.MapScene.PolygonRevision || changes.HasFlag(Changes.Map) || shownWaterOnly != WaterOnly;
         if (listChanged)
         {
             shownRevision = editor.MapScene.PolygonRevision;
+            shownWaterOnly = WaterOnly;
             FillList();
         }
         else if (shownSelected != state.Selected)
@@ -154,7 +165,18 @@ public sealed class PolygonTriggerPanel : StackPanel
             .Id("polygons.river");
         detail.Children.Add(Ui.Row(water, HelpMark("water"), river, HelpMark("river")));
         if (polygon.River)
+        {
             detail.Children.Add(Ui.Row(Ui.Text($"River start: point {polygon.RiverStart}", 12, Ui.Secondary), HelpMark("river_start")));
+        }
+        else if (polygon.Water)
+        {
+            // The water's height on every point (water.height); Enter sets it.
+            var heightLabel = Ui.Text("Height", 12, purple);
+            heightLabel.Width = 60;
+            var height = Ui.CommitField((polygon.Points.Count > 0 ? polygon.Points[0].Z : 0).ToString("0", System.Globalization.CultureInfo.InvariantCulture),
+                                        text => editor.Send(CommandText.Of("water.height", polygon.Name, text)), "polygons.waterHeight", 70);
+            detail.Children.Add(Ui.Row(heightLabel, height, HelpMark("water_height")));
+        }
         detail.Children.Add(Ui.Row(Ui.Text("Layer: " + (polygon.Layer.Length == 0 ? "none" : polygon.Layer), 12, Ui.Secondary), HelpMark("layer"),
                                    new Border { Width = 14 }, Ui.Text($"Id {polygon.Id}", 12, Ui.Secondary).Id("polygons.id"), HelpMark("id")));
         detail.Children.Add(Ui.Text(polygon.Added ? "Added in this session" : polygon.Changed ? "Changed in this session" : "As the map has it",

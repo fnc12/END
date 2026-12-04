@@ -17,7 +17,7 @@ namespace EndEditor;
 public sealed record UICheckRequest(string ZeroHour, string Base, string Map, string Template, string SaveName, string GameApp,
                                     string Output, bool MapObjects = false, bool Scripts = false, string Search = "",
                                     string Multiplayer = "", string Empty = "", bool Triggers = false, bool Polygons = false,
-                                    bool MapProperties = false);
+                                    bool MapProperties = false, bool Water = false);
 
 /// `--ui-check <zh> <base> <map path> <template> <save name> <game exe> <out.txt>`: walks the editor's
 /// features through the real window, as a user does: controls through UI Automation (what
@@ -98,6 +98,17 @@ public static class UICheck
                 Environment.Exit(2);
             }
             return new UICheckRequest(a[0], a[1], a[2], "", "", "-", a[4], Search: a[3], MapProperties: true);
+        }
+        var water = Array.IndexOf(args, "--ui-check-water");
+        if (water >= 0)
+        {
+            var a = args[(water + 1)..];
+            if (a.Length < 4)
+            {
+                Console.Error.WriteLine("usage: --ui-check-water <zh> <base> <map path> <out.txt>");
+                Environment.Exit(2);
+            }
+            return new UICheckRequest(a[0], a[1], a[2], "", "", "-", a[3], Water: true);
         }
         var polygons = Array.IndexOf(args, "--ui-check-polygons");
         if (polygons >= 0)
@@ -558,6 +569,7 @@ public static class UICheck
                 else if (request.Scripts) ScriptsScenario();
                 else if (request.Triggers) TriggersScenario();
                 else if (request.Polygons) PolygonsScenario();
+                else if (request.Water) WaterScenario();
                 else if (request.MapProperties) MapPropertiesScenario();
                 else Walk();
             }
@@ -2312,6 +2324,150 @@ public static class UICheck
             labels = Ui(() => Renderer.PolygonLabels.Count);
             Check($"with the layer on they are drawn with the Waypoint tool too ({labels} labels)",
                   Ui(() => Editor.PolygonTriggerEditor.Visible) && labels >= inView && labels > 0);
+        }
+
+        /// `--ui-check-water`: the water tool of the Maps mode with real input, like the macOS --ui-check-water
+        /// (WaterCheck.swift): the Water tool chosen (the water areas drawn and listed, the layer off), its "?",
+        /// the height typed (10 above the ground in the middle), four right clicks and the first point again
+        /// (a water area at that height on every point), its Height field and Ctrl+Z, Fill and a right click
+        /// (a traced water area), a click picking a water area, the Object tool (none drawn or selected).
+        private void WaterScenario()
+        {
+            mainHandle = Ui(() => new WindowInteropHelper(window).Handle);
+            Log($"END Editor --ui-check-water on {Environment.MachineName}, GPU {Gpu.Shared.AdapterName}{(Gpu.Shared.Software ? " (WARP)" : "")}");
+            Ui(() => window.WindowState = WindowState.Maximized);
+            Wait("the game data is read", () => Editor.Status.State is "ready" or "error", 300);
+            Check($"the game folder is open: {Ui(() => Editor.Status.Message)}", Ui(() => Editor.Status.State) == "ready");
+            Check("the toolbar's Maps segment is clicked", Invoke("toolbar.mode.Maps"));
+            var mapName = Ui(() => Editor.Maps.FirstOrDefault(m => m.Path == request.Map)?.Name ?? "");
+            Check($"the map list's search is typed into ({mapName})", mapName.Length > 0 && Fill("maps.search", mapName, false));
+            Check($"the map {mapName} is clicked in the map list", SelectItem("maps.list", mapName));
+            Wait("the map is ready", () => Editor.MapState == "ready" && Editor.MapScene.Key.StartsWith(request.Map + "#"), 180);
+            mapHandle = Ui(() => window.MapsScreen.View.Host.Window);
+            Wait("the map view's upload", () => Renderer.ShownSceneKey == Editor.MapScene.Key, 60);
+            Settle(600);
+            var stored = Ui(() => Editor.MapScene.PolygonTriggers.ToList());
+            var waterBefore = stored.Where(p => p.Water).ToList();
+            Log($"map {mapName}: {stored.Count} polygon triggers, {waterBefore.Count} water areas");
+
+            // 1. The Water tool: the water areas drawn and listed, the polygon trigger layer stays off.
+            Check("the Water tool is chosen in the placement bar", Invoke("placement.tool.water"));
+            Wait("the tool", () => Editor.MapEditor.Tool == "water" && Editor.PolygonTriggerEditor.WaterVisible, 10);
+            Check("the store's tool is water, its water areas drawn, the layer off",
+                  Ui(() => Editor.MapEditor.Tool == "water" && Editor.PolygonTriggerEditor.WaterVisible &&
+                           !Editor.PolygonTriggerEditor.Visible && !Editor.PolygonTriggerEditor.Shown));
+            Check("the tool's mode is Area, its height WorldBuilder's 7",
+                  Ui(() => Editor.PolygonTriggerEditor.WaterMode == "area" && Editor.PolygonTriggerEditor.WaterHeight == 7));
+            Check($"the inspector lists the {waterBefore.Count} water areas", Find("polygons.list", 10) != null &&
+                  Text("polygons.count") == waterBefore.Count.ToString(CultureInfo.InvariantCulture));
+            Ui(() => Renderer.Camera.Frame(Editor.MapScene, top: true));
+            Settle(800);
+            var size = ViewSize;
+            var waterInView = waterBefore.Count(p => Shown(new Vector3(p.Center.X, p.Center.Y, 0)) is { } v && v.X >= 0 && v.Y >= 0 &&
+                                                     v.X < size.X && v.Y < size.Y);
+            var labels = Ui(() => Renderer.PolygonLabels.ToList());
+            Check($"the map labels the {waterInView} water areas in view and no area ({labels.Count} labels)",
+                  labels.Count >= waterInView && labels.All(l => waterBefore.Any(w => w.Id == l.Id)));
+            Shot("water-01-tool");
+
+            // 2. Its "?": the core's help.
+            var help = Ui(() => Editor.PolygonTriggerTerms.GetValueOrDefault("water_tool")?.Help ?? "");
+            Check("the \"?\" of the Water tool has the core's help", help.Length > 0 && Find("water.help.tool") is { } mark &&
+                  mark.Current.HelpText == help);
+            Check("it is clicked: its pop-up shows the help", Invoke("water.help.tool") && Find("water.help.tool.text", 5)?.Current.Name == help);
+            Key(mainHandle, 0x1B);
+
+            // 3. The height: 10 above the ground in the middle of the view.
+            var middle = size / 2;
+            if (GroundAt(middle) is not { } center)
+            {
+                Check("the middle of the view is on the ground", false);
+                return;
+            }
+            var height = Math.Min(159, (int)MathF.Round(Ui(() => Editor.MapScene.GroundHeight(center.X, center.Y)) + 10));
+            Check($"{height} is typed into the tool's height field", Fill("water.height", height.ToString(CultureInfo.InvariantCulture)));
+            Wait("the height", () => Editor.PolygonTriggerEditor.WaterHeight == height, 10);
+            Check($"the store's water tool height is {height}", Ui(() => Editor.PolygonTriggerEditor.WaterHeight) == height);
+
+            // 4. Area: four right clicks, then the first point again.
+            Vector2[] corners = [middle + new Vector2(-90, -60), middle + new Vector2(90, -60), middle + new Vector2(110, 70), middle + new Vector2(-80, 60)];
+            if (!Check("the four points are on the ground", corners.All(c => GroundAt(c) != null))) return;
+            var countBefore = stored.Count;
+            var meshesBefore = Ui(() => Editor.MapScene.Water.Count);
+            for (int n = 0; n < corners.Length; ++n)
+            {
+                RightClick(corners[n]);
+                Wait($"point {n + 1}", () => Editor.PolygonTriggerEditor.Draft.Count == n + 1, 10);
+            }
+            Check("four right clicks: four points drawn (the store's map_polygon_draft)", Ui(() => Editor.PolygonTriggerEditor.Draft.Count) == 4);
+            Shot("water-02-drawing");
+            RightClick(corners[0] + new Vector2(2, 1));
+            Wait("the new water area", () => Editor.MapScene.PolygonTriggers.Count == countBefore + 1, 10);
+            var made = Ui(() => Editor.MapScene.PolygonTriggers.LastOrDefault());
+            if (!Check("a right click on the first point made it", made != null && Ui(() => Editor.MapScene.PolygonTriggers.Count) == countBefore + 1) ||
+                made == null)
+                return;
+            Check($"it is \"{made.Name}\", a water area with 4 points", made.Points.Count == 4 && made.Name == $"Water Area {made.Id}" &&
+                  made.Water && made.Kind == "water");
+            Check($"every point is at the height {height}", made.Points.All(p => (int)p.Z == height));
+            Check("it is new, so purple, and selected", made.Added && made.Changed && Ui(() => Editor.PolygonTriggerEditor.Selected) == made.Id);
+            Wait("its water", () => Editor.MapScene.Water.Count == meshesBefore + 1, 10);
+            Check($"its water is in the scene ({Ui(() => Editor.MapScene.Water.Count)} water meshes)",
+                  Ui(() => Editor.MapScene.Water.Count) == meshesBefore + 1);
+            Settle(600);
+            Check("the map labels it", Ui(() => Renderer.PolygonLabels.Any(l => l.Id == made.Id)));
+            var undoAfterCreate = Ui(() => Editor.MapEdit.UndoCount);
+            Shot("water-03-area-made");
+
+            // 5. Its Height field: every point; Ctrl+Z puts it back.
+            Check($"its Height field shows {height}", Find("polygons.waterHeight", 10) is { } heightField &&
+                  heightField.TryGetCurrentPattern(ValuePattern.Pattern, out var heightValue) &&
+                  ((ValuePattern)heightValue).Current.Value == height.ToString(CultureInfo.InvariantCulture));
+            var raised = Math.Min(159, height + 5);
+            Check($"{raised} is typed into its Height field", Fill("polygons.waterHeight", raised.ToString(CultureInfo.InvariantCulture)));
+            Wait("raised", () => Editor.MapScene.PolygonTriggers.LastOrDefault()?.Points.All(p => (int)p.Z == raised) == true, 10);
+            Check($"the store has every point at {raised}, one undo step",
+                  Ui(() => Editor.MapScene.PolygonTriggers.LastOrDefault()?.Points.All(p => (int)p.Z == raised)) == true &&
+                  Ui(() => Editor.MapEdit.UndoCount) == undoAfterCreate + 1);
+            Shot("water-04-height-raised");
+            Key(mapHandle, 'Z', 0x11);
+            Wait("undo", () => Editor.MapScene.PolygonTriggers.LastOrDefault()?.Points.All(p => (int)p.Z == height) == true, 10);
+            Check($"Ctrl+Z put it back at {height}", Ui(() => Editor.MapScene.PolygonTriggers.LastOrDefault()?.Points.All(p => (int)p.Z == height)) == true);
+
+            // 6. Fill: a right click in the middle traces a second water area at the height.
+            Check("Fill is chosen", Invoke("water.mode.fill"));
+            Wait("fill", () => Editor.PolygonTriggerEditor.WaterMode == "fill", 10);
+            Check("the store's water mode is fill", Ui(() => Editor.PolygonTriggerEditor.WaterMode) == "fill");
+            var countFill = Ui(() => Editor.MapScene.PolygonTriggers.Count);
+            RightClick(middle);
+            Wait("the filled water area", () => Editor.MapScene.PolygonTriggers.Count == countFill + 1, 20);
+            var filled = Ui(() => Editor.MapScene.PolygonTriggers.LastOrDefault());
+            if (!Check($"a right click made a water area (note: {Ui(() => Editor.MapEditor.Note)})",
+                       filled != null && Ui(() => Editor.MapScene.PolygonTriggers.Count) == countFill + 1) || filled == null)
+                return;
+            Check($"it traced \"{filled.Name}\", a water area of {filled.Points.Count} points",
+                  filled.Water && filled.Points.Count >= 3 && filled.Name == $"Water Area {filled.Id}");
+            Check($"every point at {height}", filled.Points.All(p => (int)p.Z == height));
+            Check("selected", Ui(() => Editor.PolygonTriggerEditor.Selected) == filled.Id);
+            Settle(600);
+            Shot("water-05-filled");
+
+            // 7. A click on the ground picks a water area there.
+            Click(middle);
+            Settle(600);
+            var picked = Ui(() => Editor.MapScene.PolygonTriggers.FirstOrDefault(p => p.Id == Editor.PolygonTriggerEditor.Selected));
+            Check($"a click in the middle selected a water area ({picked?.Name ?? "none"})", picked?.Water == true);
+
+            // 8. Another tool: the outlines and the selection go, the water stays; no hint of the water tool left.
+            Check("the Object tool is chosen", Invoke("placement.tool.object"));
+            Wait("not drawn", () => Editor.MapEditor.Tool == "object" && !Editor.PolygonTriggerEditor.WaterVisible, 10);
+            Settle(600);
+            Check("the store says not drawn, none selected",
+                  !Ui(() => Editor.PolygonTriggerEditor.WaterVisible) && Ui(() => Editor.PolygonTriggerEditor.Selected) == null);
+            Check($"the map draws no outline ({Ui(() => Renderer.PolygonLabels.Count)} labels)", Ui(() => Renderer.PolygonLabels.Count) == 0);
+            Check("the water of both is still in the scene", Ui(() => Editor.MapScene.Water.Count) == meshesBefore + 2);
+            Check($"the water tool's hint is gone (note \"{Ui(() => Editor.MapEditor.Note)}\")", Ui(() => Editor.MapEditor.Note).Length == 0);
+            Shot("water-06-tool-left");
         }
 
         private static bool Do(Action action)

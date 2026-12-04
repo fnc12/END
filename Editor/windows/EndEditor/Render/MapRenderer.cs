@@ -867,7 +867,7 @@ public sealed class MapRenderer : IViewRenderer
         foreach (var polygon in Scene.PolygonTriggers)
         {
             var selected = state.Selected == polygon.Id;
-            if (!(state.Visible || selected) || polygon.Points.Count < 2) continue;
+            if (!(state.Visible || selected || (state.WaterVisible && polygon.Water)) || polygon.Points.Count < 2) continue;
             var points = DisplayedPoints(polygon);
             var water = polygon.Kind != "area";
             var baseColor = polygon.Changed ? new Vector4(0.62f, 0.32f, 0.95f, 1)

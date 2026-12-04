@@ -201,7 +201,8 @@ public sealed class MapScreen : Grid
         hint.Visibility = mapOnly;
         paneNote.Text = scripts && ready ? $"scripts: {editor.MapScripts.Nodes.Count(n => !n.IsGroup)}, read-only" : "";
         var polygons = editor.MapSelection.Count == 0 &&
-                       (editor.PolygonTriggerEditor.Visible || editor.PolygonTriggerEditor.Selected != null) && ready;
+                       (editor.PolygonTriggerEditor.Visible || editor.PolygonTriggerEditor.WaterVisible ||
+                        editor.PolygonTriggerEditor.Selected != null) && ready;
         object content = polygons ? Polygons : Inspector;
         if (!ReferenceEquals(inspectorScroll.Content, content)) inspectorScroll.Content = content;
         inspectorColumn.Width = pane == "map" && (editor.MapSelection.Count > 0 || polygons) ? new GridLength(340) : new GridLength(0);
@@ -283,8 +284,8 @@ public sealed class PlacementBar : DockPanel
         this.editor = editor;
         Margin = new Thickness(10, 6, 10, 0);
         tools = Ui.Segments([("Object", "object"), ("Waypoint", "waypoint"), ("Road", "road"), ("Bridge", "bridge"),
-                             ("Polygon Trigger", "polygon")], "object",
-                            tool => editor.Send("placement." + tool), "placement.tool");
+                             ("Polygon Trigger", "polygon"), ("Water", "water")], "object",
+                            tool => editor.Send(tool == "water" ? "terrain.tool\twater" : "placement." + tool), "placement.tool");
         tools.ToolTip = "What a right click on the map places";
         SetDock(tools, Dock.Left);
         Children.Add(tools);
@@ -389,15 +390,47 @@ public sealed class PlacementBar : DockPanel
                 close.IsEnabled = draft >= 3;
                 toolOptions.Children.Add(close);
                 break;
+            case "water":
+                var water = editor.PolygonTriggerEditor;
+                if (editor.PolygonTriggerTerms.TryGetValue("water_tool", out var waterTerm))
+                    toolOptions.Children.Add(Ui.HelpMark(waterTerm.Help, "water.help.tool"));
+                toolOptions.Children.Add(Ui.Segments([("Area", "area"), ("Fill", "fill")], water.WaterMode,
+                                                     mode => editor.Send("water.mode\t" + mode), "water.mode"));
+                if (water.WaterMode == "fill" && editor.PolygonTriggerTerms.TryGetValue("water_fill", out var fillTerm))
+                    toolOptions.Children.Add(Ui.HelpMark(fillTerm.Help, "water.help.fill"));
+                toolOptions.Children.Add(Ui.Text("Height", 12, Ui.Secondary));
+                toolOptions.Children.Add(Ui.CommitField(water.WaterHeight.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                                                        text => editor.Send(CommandText.Of("water.tool_height", text)), "water.height", 60));
+                if (editor.PolygonTriggerTerms.TryGetValue("water_height", out var heightTerm))
+                    toolOptions.Children.Add(Ui.HelpMark(heightTerm.Help, "water.help.height"));
+                if (water.WaterMode == "fill")
+                {
+                    toolOptions.Children.Add(Ui.Text("Right-click ground under that height: the water area is traced where the water meets it",
+                                                     11, Ui.Secondary));
+                }
+                else
+                {
+                    var waterDraft = water.Draft.Count;
+                    toolOptions.Children.Add(Ui.Text(waterDraft == 0 ? "Right-click the points of a new water area"
+                                                         : $"{waterDraft} points: right-click the next, or the first one (Enter) to close it; Esc cancels",
+                                                     11, Ui.Secondary).Id("water.draft"));
+                    var closeWater = Ui.Button("Close", () => editor.Send("polygon.close"), "water.close");
+                    closeWater.IsEnabled = waterDraft >= 3;
+                    toolOptions.Children.Add(closeWater);
+                }
+                break;
             default:
                 toolOptions.Children.Add(Ui.Text("Right-click places a waypoint linked from the selected one; right-click a waypoint to link it",
                                                  11, Ui.Secondary));
                 break;
         }
         builtDraft = editor.PolygonTriggerEditor.Draft.Count;
+        builtWater = (editor.PolygonTriggerEditor.WaterMode, editor.PolygonTriggerEditor.WaterHeight);
     }
 
     private int builtDraft = -1;
+
+    private (string Mode, int Height) builtWater = ("", -1);
 
     private MapEditorState built = MapEditorState.Initial with { Tool = "" };
 
@@ -409,7 +442,9 @@ public sealed class PlacementBar : DockPanel
             (state.Tool != built.Tool || state.TemplateName != built.TemplateName || state.Team != built.Team ||
              state.Angle != built.Angle || state.RoadType != built.RoadType || (state.RoadStart == null) != (built.RoadStart == null) ||
              changes.HasFlag(Changes.Map)) ||
-            (changes.HasFlag(Changes.Polygons) && state.Tool == "polygon" && builtDraft != editor.PolygonTriggerEditor.Draft.Count))
+            (changes.HasFlag(Changes.Polygons) && state.Tool is "polygon" or "water" &&
+             (builtDraft != editor.PolygonTriggerEditor.Draft.Count ||
+              builtWater != (editor.PolygonTriggerEditor.WaterMode, editor.PolygonTriggerEditor.WaterHeight))))
         {
             built = state;
             BuildToolOptions(state);

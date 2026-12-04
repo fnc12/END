@@ -25,14 +25,18 @@ public sealed record PolygonTriggerTerm(string Term, string Title, string Help);
 
 /// The map_editor row's polygon trigger columns and the points being drawn (map_polygon_draft). Shown: the
 /// layer (polygon.show, the checkbox); Visible: drawn, the layer or the polygon tool (polygons_visible); the
-/// selected one is drawn either way.
-public sealed record PolygonTriggerEditorState(bool Shown, bool Visible, long? Selected, int Point, Vector2 Press, List<Vector2> Draft)
+/// selected one is drawn either way. WaterVisible: the water areas' outlines drawn, every polygon trigger is or
+/// the water tool is the tool (water_areas_visible); WaterMode, WaterHeight: the water tool's right click
+/// ("area" draws a water area, "fill" traces one) and the height (whole world units) a new one gets.
+public sealed record PolygonTriggerEditorState(bool Shown, bool Visible, long? Selected, int Point, Vector2 Press, List<Vector2> Draft,
+                                               bool WaterVisible = false, string WaterMode = "area", int WaterHeight = 7)
 {
     public static readonly PolygonTriggerEditorState Initial = new(false, false, null, -1, Vector2.Zero, []);
 
     public bool Same(PolygonTriggerEditorState other) =>
         Shown == other.Shown && Visible == other.Visible && Selected == other.Selected && Point == other.Point && Press == other.Press &&
-        Draft.SequenceEqual(other.Draft);
+        Draft.SequenceEqual(other.Draft) && WaterVisible == other.WaterVisible && WaterMode == other.WaterMode &&
+        WaterHeight == other.WaterHeight;
 }
 
 public sealed partial class StoreReader
@@ -75,11 +79,13 @@ public sealed partial class StoreReader
     {
         var result = new PolygonTriggerEditorState(false, false, null, -1, Vector2.Zero, []);
         Rows("""
-             SELECT polygons_shown, polygons_visible, polygon_selected, polygon, polygon_point, polygon_press_x, polygon_press_y
+             SELECT polygons_shown, polygons_visible, polygon_selected, polygon, polygon_point, polygon_press_x, polygon_press_y,
+                    water_areas_visible, water_mode, water_height
              FROM map_editor WHERE id = 1
              """, r => result = new PolygonTriggerEditorState(r.GetInt32(0) != 0, r.GetInt32(1) != 0,
                                                              r.GetInt32(2) != 0 ? r.GetInt64(3) : null, r.GetInt32(4),
-                                                             new Vector2(F(r, 5), F(r, 6)), []));
+                                                             new Vector2(F(r, 5), F(r, 6)), [], r.GetInt32(7) != 0, Text(r, 8),
+                                                             r.GetInt32(9)));
         Rows("SELECT x, y FROM map_polygon_draft ORDER BY id", r => result.Draft.Add(new Vector2(F(r, 0), F(r, 1))));
         return result;
     }

@@ -197,7 +197,7 @@ public sealed class MapView : Border
             case 0x1B:  // Esc
                 editor.Send("edit.cancel");
                 return true;
-            case 0x0D when editor.MapEditor.Tool == "polygon":  // Enter closes the polygon trigger being drawn
+            case 0x0D when editor.MapEditor.Tool is "polygon" or "water":  // Enter closes the polygon trigger being drawn
                 editor.Send("polygon.close");
                 return true;
             case 0x12:  // Alt alone: no menu bar focus while it turns the camera
