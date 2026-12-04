@@ -2533,6 +2533,17 @@ public static class UICheck
                 Check($"{where}: {id} is shown whole ({(shown.IsEmpty ? "0 x 0" : $"{shown.Width:0.#} x {shown.Height:0.#}")} of " +
                       $"{(whole.IsEmpty ? "none" : $"{whole.Width:0.#} x {whole.Height:0.#}")})", ok);
             }
+            // The map's status at the right of the Models / Markers row stays clear of the checkboxes and the layer's "?".
+            var (message, help) = Ui(() =>
+            {
+                Rect Bounds(string id) => Descendant(window, id) is { } element && element.IsVisible
+                    ? element.TransformToAncestor(window).TransformBounds(new Rect(element.RenderSize)) : Rect.Empty;
+                var text = Descendant(window, "map.message") is { } shownText ? ShownRect(shownText) : Rect.Empty;
+                return (text, Bounds("polygon.help.layer"));
+            });
+            Check($"{where}: the map's status ({(message.IsEmpty ? "none" : $"x {message.Left:0} to {message.Right:0}")}) does not run over " +
+                  $"the layer's \"?\" ({(help.IsEmpty ? "none" : $"x {help.Left:0} to {help.Right:0}")})",
+                  message.IsEmpty || help.IsEmpty || !message.IntersectsWith(help));
         }
 
         /// The element of the window with that automation id (the WPF element, not its UI Automation peer).

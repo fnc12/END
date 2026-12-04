@@ -123,8 +123,17 @@ public sealed class MapScreen : Grid
         modelProgress = new ProgressBar { Width = 100, Height = 10, Margin = new Thickness(8, 0, 4, 0), Visibility = Visibility.Collapsed };
         modelText = Ui.Text("", 11);
         mapMessage = Ui.Text("", 11, Ui.Secondary).Id("map.message");
-        var status = Ui.Row(modelProgress, modelText, new Border { Width = 8 }, mapMessage);
-        status.HorizontalAlignment = HorizontalAlignment.Right;
+        // The status takes what the checkboxes leave: on a small window the map's message is cut (its full text in
+        // the tooltip) instead of running over the checkboxes and their "?".
+        mapMessage.TextTrimming = TextTrimming.CharacterEllipsis;
+        mapMessage.TextAlignment = TextAlignment.Right;
+        mapMessage.Margin = new Thickness(8, 0, 0, 0);
+        var status = new DockPanel { LastChildFill = true, ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(modelProgress, Dock.Left);
+        DockPanel.SetDock(modelText, Dock.Left);
+        status.Children.Add(modelProgress);
+        status.Children.Add(modelText);
+        status.Children.Add(mapMessage);
         togglePanel.Children.Add(status);
         DockPanel.SetDock(togglePanel, Dock.Bottom);
         center.Children.Add(togglePanel);
@@ -237,7 +246,8 @@ public sealed class MapScreen : Grid
             modelProgress.Value = editor.MapModelsLoaded;
             modelText.Text = loading ? $"Models {editor.MapModelsLoaded}/{editor.MapModelCount}" : "";
             mapMessage.Text = editor.MapMessage;
-            mapMessage.ToolTip = editor.MapWarnings.Count > 0 ? string.Join("\n", editor.MapWarnings) : null;
+            mapMessage.ToolTip = editor.MapWarnings.Count > 0 ? string.Join("\n", editor.MapWarnings)
+                : editor.MapMessage.Length > 0 ? editor.MapMessage : null;
         }
         Bar.Refresh(changes);
         Scripts.Refresh(changes);
