@@ -2145,7 +2145,9 @@ public static class UICheck
         /// a name label for each), the list searched and a row selected and framed, the "?" of the term, the
         /// Polygon Trigger tool's right clicks and a right click on the first point (a new one, purple),
         /// renamed in its field, a point dragged on the map, Ctrl+Z and Edit > Redo, Delete and undo, the
-        /// checkbox off. Everything compared with the store; screenshots at each step.
+        /// checkbox off; the polygon tool picked with the layer off (all drawn, the checkbox stays off), another
+        /// tool picked (none drawn), the layer on (drawn with any tool). Everything compared with the store;
+        /// screenshots at each step.
         private void PolygonsScenario()
         {
             mainHandle = Ui(() => new WindowInteropHelper(window).Handle);
@@ -2280,6 +2282,36 @@ public static class UICheck
             Settle(600);
             Check($"the store says hidden; only the selected one's label is left ({Ui(() => Renderer.PolygonLabels.Count)})",
                   !Ui(() => Editor.PolygonTriggerEditor.Shown) && Ui(() => Renderer.PolygonLabels.All(l => l.Id == made.Id)));
+
+            // 10. The polygon tool draws them without turning the layer on; another tool draws none.
+            Ui(() => Renderer.Camera.Frame(Editor.MapScene, top: true));
+            Settle(600);
+            size = ViewSize;
+            inView = stored.Count(p => Shown(new Vector3(p.Center.X, p.Center.Y, 0)) is { } v && v.X >= 0 && v.Y >= 0 && v.X < size.X && v.Y < size.Y);
+            Check("the Polygon Trigger tool is chosen with the layer off", Invoke("placement.tool.polygon"));
+            Wait("drawn", () => Editor.MapEditor.Tool == "polygon" && Editor.PolygonTriggerEditor.Visible, 10);
+            Settle(600);
+            Check("the store says drawn, the layer still off",
+                  Ui(() => Editor.PolygonTriggerEditor.Visible) && !Ui(() => Editor.PolygonTriggerEditor.Shown));
+            Check($"the checkbox stays off ({Toggled("map.showPolygons")})", Toggled("map.showPolygons") == false);
+            labels = Ui(() => Renderer.PolygonLabels.Count);
+            Check($"the map draws a name label for each of the {inView} in view ({labels} drawn)", labels >= inView && labels > 0);
+            Shot("polygons-07-tool-draws");
+            Check("the Object tool is chosen", Invoke("placement.tool.object"));
+            Wait("not drawn", () => Editor.MapEditor.Tool == "object" && !Editor.PolygonTriggerEditor.Visible, 10);
+            Settle(600);
+            Check("the store says not drawn, none selected",
+                  !Ui(() => Editor.PolygonTriggerEditor.Visible) && Ui(() => Editor.PolygonTriggerEditor.Selected) == null);
+            Check($"the map draws no polygon trigger ({Ui(() => Renderer.PolygonLabels.Count)} labels)", Ui(() => Renderer.PolygonLabels.Count) == 0);
+            Shot("polygons-08-tool-left");
+            Check("the checkbox is clicked on", Invoke("map.showPolygons"));
+            Wait("the layer", () => Editor.PolygonTriggerEditor.Shown && Editor.PolygonTriggerEditor.Visible, 10);
+            Check("the Waypoint tool is chosen", Invoke("placement.tool.waypoint"));
+            Wait("the waypoint tool", () => Editor.MapEditor.Tool == "waypoint", 10);
+            Settle(600);
+            labels = Ui(() => Renderer.PolygonLabels.Count);
+            Check($"with the layer on they are drawn with the Waypoint tool too ({labels} labels)",
+                  Ui(() => Editor.PolygonTriggerEditor.Visible) && labels >= inView && labels > 0);
         }
 
         private static bool Do(Action action)

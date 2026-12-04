@@ -83,10 +83,11 @@ TEST_CASE("Agent JSON: the state an answer carries") {
           R"("width":64,"height":32,"object_count":3,"model_count":0,"models_loaded":0,"object_revision":7,)"
           R"("undo_count":0,"redo_count":0,"edited":true,"last_object":2,"edit_message":"","saved_path":"",)"
           R"("save_conflict":"","polygon_revision":0,"polygon_count":0,"last_polygon":0})");
-    CHECK(shapeOf(mapEditorState()) ==
-          R"({"tool":"object","template":"TestTree","road_type":"","team":"","angle":90.0,"picker":false,)"
-          R"("pending":false,"note":"No such object","note_kind":"error","note_serial":4,"selection_count":1,)"
-          R"("clipboard_count":0,"polygons_shown":false,"polygon":null,"polygon_point":-1,"draft_count":0})");
+    CHECK(
+        shapeOf(mapEditorState()) ==
+        R"({"tool":"object","template":"TestTree","road_type":"","team":"","angle":90.0,"picker":false,)"
+        R"("pending":false,"note":"No such object","note_kind":"error","note_serial":4,"selection_count":1,)"
+        R"("clipboard_count":0,"polygons_shown":false,"polygons_visible":false,"polygon":null,"polygon_point":-1,"draft_count":0})");
     CHECK(shapeOf(ModelState{"TTree", "ready", "", "TTree.Idle"}) ==
           R"({"name":"TTree","state":"ready","message":"","animation":"TTree.Idle"})");
     CHECK(shapeOf(PlayState{"exited", "", "/maps/__EditorTest.map", 1, 2}) ==
@@ -140,10 +141,13 @@ TEST_CASE("Agent JSON: polygon triggers and the editor's polygon trigger state")
           R"("added":true,"changed":true,"point_count":3,"points":[[0,0,5],[100,0,5],[100,50,6]]})");
     auto withPolygon = mapEditorState();
     withPolygon.polygonsShown = true;
+    withPolygon.polygonsVisible = true;
     withPolygon.polygon = 12;
     withPolygon.polygonPoint = 2;
-    CHECK(shapeOf(withPolygon).find(R"("polygons_shown":true,"polygon":12,"polygon_point":2,"draft_count":0})") !=
-          std::string::npos);
+    CHECK(
+        shapeOf(withPolygon)
+            .find(R"("polygons_shown":true,"polygons_visible":true,"polygon":12,"polygon_point":2,"draft_count":0})") !=
+        std::string::npos);
     WaitAnswer waitAnswer;
     waitAnswer.done = true;
     waitAnswer.polygonTrigger = 12;

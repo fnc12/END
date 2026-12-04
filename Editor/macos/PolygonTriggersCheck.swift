@@ -5,7 +5,9 @@
 // the "?" of the term opened (the core's help); the Polygon Trigger tool of the placement bar, four
 // right clicks on the ground and a right click on the first point (a new one, "Area <id>", purple);
 // renamed in its name field; one of its points dragged on the map; ⌘Z and Edit > Redo; deleted with its
-// Delete button and undone; the checkbox clicked off. Everything is compared with the store. At the
+// Delete button and undone; the checkbox clicked off; the polygon tool picked with the layer off (all
+// drawn, the checkbox stays off), another tool picked (none drawn), the layer on (drawn with any tool).
+// Everything is compared with the store. At the
 // named points it writes "SHOT <name>" and waits 3 s (a screenshot can be taken from outside). The
 // exit code is the number of failed checks.
 import AppKit
@@ -285,6 +287,41 @@ enum PolygonTriggersCheck {
             await settle(0.6)
             check("the store says hidden; only the selected one's label is left (\(renderer.polygonLabels.count))",
                   !editor.polygonTriggerEditor.shown && renderer.polygonLabels.allSatisfy { $0.id == made.id })
+
+            // 10. The polygon tool draws them without turning the layer on; another tool draws none.
+            @MainActor func checkboxOn() -> Bool? {
+                guard let element = UICheck.axFind("map.showPolygons") else { return nil }
+                return (UICheck.axValue(element, kAXValueAttribute) as? NSNumber)?.boolValue
+            }
+            state.frame(renderer.scene, top: true)
+            await settle(0.6)
+            let inViewNow = stored.filter { state.viewPoint(of: SIMD3($0.center.x, $0.center.y, 0), size: view.bounds.size).map {
+                view.bounds.contains($0) } ?? false }
+            check("the Polygon Trigger tool is chosen with the layer off", UICheck.clickSegment("Polygon Trigger"))
+            await wait("the tool", timeout: 10) { editor.mapEditor.tool == "polygon" }
+            await wait("drawn", timeout: 10) { editor.polygonTriggerEditor.visible }
+            await settle(0.6)
+            check("the store says drawn, the layer still off", editor.polygonTriggerEditor.visible && !editor.polygonTriggerEditor.shown)
+            check("the checkbox stays off (\(checkboxOn().map { "\($0)" } ?? "-"))", checkboxOn() == false)
+            check("the map draws a name label for each of the \(inViewNow.count) in view (\(renderer.polygonLabels.count) drawn)",
+                  renderer.polygonLabels.count >= inViewNow.count && !renderer.polygonLabels.isEmpty)
+            await shot("tool-draws")
+            check("the Object tool is chosen", UICheck.clickSegment("Object"))
+            await wait("not drawn", timeout: 10) { editor.mapEditor.tool == "object" && !editor.polygonTriggerEditor.visible }
+            await settle(0.6)
+            check("the store says not drawn, none selected", !editor.polygonTriggerEditor.visible
+                  && editor.polygonTriggerEditor.selected == nil)
+            check("the map draws no polygon trigger (\(renderer.polygonLabels.count) labels)", renderer.polygonLabels.isEmpty)
+            check("the polygon list is gone from the inspector", !UICheck.exists("polygons.list"))
+            await shot("tool-left")
+            check("the checkbox is clicked on", clickElement("map.showPolygons"))
+            await wait("the layer", timeout: 10) { editor.polygonTriggerEditor.shown && editor.polygonTriggerEditor.visible }
+            check("the Waypoint tool is chosen", UICheck.clickSegment("Waypoint"))
+            await wait("the waypoint tool", timeout: 10) { editor.mapEditor.tool == "waypoint" }
+            await settle(0.6)
+            check("with the layer on they are drawn with the Waypoint tool too (\(renderer.polygonLabels.count) labels)",
+                  editor.polygonTriggerEditor.visible && renderer.polygonLabels.count >= inViewNow.count
+                  && !renderer.polygonLabels.isEmpty)
             finish()
         }
     }

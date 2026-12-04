@@ -201,7 +201,7 @@ public sealed class MapScreen : Grid
         hint.Visibility = mapOnly;
         paneNote.Text = scripts && ready ? $"scripts: {editor.MapScripts.Nodes.Count(n => !n.IsGroup)}, read-only" : "";
         var polygons = editor.MapSelection.Count == 0 &&
-                       (editor.PolygonTriggerEditor.Shown || editor.PolygonTriggerEditor.Selected != null) && ready;
+                       (editor.PolygonTriggerEditor.Visible || editor.PolygonTriggerEditor.Selected != null) && ready;
         object content = polygons ? Polygons : Inspector;
         if (!ReferenceEquals(inspectorScroll.Content, content)) inspectorScroll.Content = content;
         inspectorColumn.Width = pane == "map" && (editor.MapSelection.Count > 0 || polygons) ? new GridLength(340) : new GridLength(0);

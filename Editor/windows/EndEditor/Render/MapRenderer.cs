@@ -852,7 +852,8 @@ public sealed class MapRenderer : IViewRenderer
         return points;
     }
 
-    /// The layer (polygon.show): every polygon trigger's outline and name, an area filled see-through;
+    /// The layer (polygon.show) or the polygon tool (the core's polygons_visible): every polygon trigger's
+    /// outline and name, an area filled see-through;
     /// water areas and rivers keep their water and get a blue outline. Purple: added or changed in this
     /// session. The selected one (shown also with the layer off) brighter, with handles on its points;
     /// the polygon tool's points being drawn. Returns the name labels drawn (pixels).
@@ -866,7 +867,7 @@ public sealed class MapRenderer : IViewRenderer
         foreach (var polygon in Scene.PolygonTriggers)
         {
             var selected = state.Selected == polygon.Id;
-            if (!(state.Shown || selected) || polygon.Points.Count < 2) continue;
+            if (!(state.Visible || selected) || polygon.Points.Count < 2) continue;
             var points = DisplayedPoints(polygon);
             var water = polygon.Kind != "area";
             var baseColor = polygon.Changed ? new Vector4(0.62f, 0.32f, 0.95f, 1)

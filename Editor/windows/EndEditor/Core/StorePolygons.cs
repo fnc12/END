@@ -23,13 +23,15 @@ public sealed record MapPolygonTrigger(long Id, int Position, string Name, strin
 /// The "?" help of a polygon trigger term (polygon_trigger_terms).
 public sealed record PolygonTriggerTerm(string Term, string Title, string Help);
 
-/// The map_editor row's polygon trigger columns and the points being drawn (map_polygon_draft).
-public sealed record PolygonTriggerEditorState(bool Shown, long? Selected, int Point, Vector2 Press, List<Vector2> Draft)
+/// The map_editor row's polygon trigger columns and the points being drawn (map_polygon_draft). Shown: the
+/// layer (polygon.show, the checkbox); Visible: drawn, the layer or the polygon tool (polygons_visible); the
+/// selected one is drawn either way.
+public sealed record PolygonTriggerEditorState(bool Shown, bool Visible, long? Selected, int Point, Vector2 Press, List<Vector2> Draft)
 {
-    public static readonly PolygonTriggerEditorState Initial = new(false, null, -1, Vector2.Zero, []);
+    public static readonly PolygonTriggerEditorState Initial = new(false, false, null, -1, Vector2.Zero, []);
 
     public bool Same(PolygonTriggerEditorState other) =>
-        Shown == other.Shown && Selected == other.Selected && Point == other.Point && Press == other.Press &&
+        Shown == other.Shown && Visible == other.Visible && Selected == other.Selected && Point == other.Point && Press == other.Press &&
         Draft.SequenceEqual(other.Draft);
 }
 
@@ -71,12 +73,13 @@ public sealed partial class StoreReader
 
     public PolygonTriggerEditorState PolygonTriggerEditor()
     {
-        var result = new PolygonTriggerEditorState(false, null, -1, Vector2.Zero, []);
+        var result = new PolygonTriggerEditorState(false, false, null, -1, Vector2.Zero, []);
         Rows("""
-             SELECT polygons_shown, polygon_selected, polygon, polygon_point, polygon_press_x, polygon_press_y
+             SELECT polygons_shown, polygons_visible, polygon_selected, polygon, polygon_point, polygon_press_x, polygon_press_y
              FROM map_editor WHERE id = 1
-             """, r => result = new PolygonTriggerEditorState(r.GetInt32(0) != 0, r.GetInt32(1) != 0 ? r.GetInt64(2) : null,
-                                                             r.GetInt32(3), new Vector2(F(r, 4), F(r, 5)), []));
+             """, r => result = new PolygonTriggerEditorState(r.GetInt32(0) != 0, r.GetInt32(1) != 0,
+                                                             r.GetInt32(2) != 0 ? r.GetInt64(3) : null, r.GetInt32(4),
+                                                             new Vector2(F(r, 5), F(r, 6)), []));
         Rows("SELECT x, y FROM map_polygon_draft ORDER BY id", r => result.Draft.Add(new Vector2(F(r, 0), F(r, 1))));
         return result;
     }

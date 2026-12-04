@@ -1138,7 +1138,10 @@ one a trigger area and END triggers `area("Name")`).
 - **The layer**: the "Polygon triggers" checkbox under the map (`polygon.show`, kept by the core): every polygon
   trigger outlined with its name; an area (no water flag) filled see-through; water areas and rivers keep their water
   and get a blue outline and "(water)" / "(river)" after the name. Purple: added or changed since the map was opened.
-  The selected one is drawn brighter with handles on its points, also with the layer off.
+  The selected one is drawn brighter with handles on its points, also with the layer off. While the Polygon
+  Trigger tool is the current tool they are all drawn (and listed) as with the layer on, but the checkbox stays as
+  the user left it; another tool draws them only with the layer on (WorldBuilder: `m_showPolygonTriggers ||
+  PolygonTool::isActive()`). The core says which in `map_editor.polygons_visible`; the clients draw what it says.
 - **The list** (the inspector column while no object is selected): name, kind, point count, purple; a search field;
   a row selects it on the map (`polygon.select`), Frame or a double click moves the camera to it. The selected one:
   its name (Return renames it, `polygon.rename`), kind, the water and river flags, the river start, the layer and
@@ -1147,7 +1150,8 @@ one a trigger area and END triggers `area("Name")`).
   points (drawn joined), a right click on the first one (or Return, or Close) makes it ("Area <id>", selected), Esc
   drops it, Delete takes back the last point. With one selected (any tool): a press on one of its points drags the
   point, on an edge inserts a point there and drags it, inside it moves the whole polygon; one undo step at the
-  release. A click on the ground with the layer shown selects the (smallest) polygon trigger there. Delete removes
+  release. A click on the ground while they are drawn (the layer or the tool) selects the (smallest) polygon trigger
+  there. Leaving the tool with the layer off drops the drawing and the selected one (`PolygonTool::deactivate`). Delete removes
   the point clicked last, else the polygon trigger. Selecting objects and a polygon trigger exclude each other.
 - **Water and river flags are shown, not edited**: what they do is clear in the engine (above), but a water area
   also needs its water height (its first point's z), and a river WorldBuilder's bank layout and river start; that
@@ -1171,7 +1175,8 @@ refused one makes none and leaves an error note (the agent server's 409).
 
 **Store**: `map_polygons` (trigger id, position, name, layer, kind, flags, river start, point count, added, changed,
 bounds, the triangles that fill it), `map_polygon_points`, `map_polygon_draft` (the points being drawn), the map row's
-`polygon_revision`, `polygon_count`, `last_polygon`, `map_editor`'s `polygons_shown`, `polygon_selected`, `polygon`,
+`polygon_revision`, `polygon_count`, `last_polygon`, `map_editor`'s `polygons_shown` (the layer), `polygons_visible`
+(drawn: the layer or the polygon tool), `polygon_selected`, `polygon`,
 `polygon_point`, `polygon_press_x/y`, `draft_count`, and `polygon_trigger_terms` (the "?" help).
 
 **An agent** (above, "Agent server"): `GET /map/polygons`, `GET /map/polygons/<id>` and the commands; e.g. "Strait"
@@ -1190,7 +1195,9 @@ the editor's area is the one the game linked.
 each one in view), the "?" (the core's help), the list's search and a row (selected in the store), Frame (the camera
 on it), the Polygon Trigger tool's four right clicks and the first point again ("Area <id>", purple, selected, its
 points on the ground), the name field (renamed, one undo step), a point dragged on the map (where the mouse let go,
-one step), ⌘Z / Ctrl+Z and Edit > Redo, Delete and its undo, the checkbox off; screenshots at each step.
+one step), ⌘Z / Ctrl+Z and Edit > Redo, Delete and its undo, the checkbox off; then the Polygon Trigger tool with the
+layer off (all drawn, the checkbox stays off), the Object tool (none drawn, none selected), the checkbox on and the
+Waypoint tool (drawn); screenshots at each step.
 
 Checked (02/12/2026):
 - Core: `ctest` 172 test cases on macOS (4 of polygon triggers: the store and help, every command with its
@@ -1430,6 +1437,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | A saved map in the game | the game's map lists | game (every map loads and runs in the game, see Play) |
 | **Polygon triggers** | | |
 | The layer: outlines and names, areas filled, water and rivers marked, purple, the selected one with handles | the "Polygon triggers" checkbox | core (Polygon triggers: in the store with their kind, points and help), ui-polygons ("the \"Polygon triggers\" checkbox is clicked", "the map draws a name label for each of the N in view", "the checkbox is clicked off: … only the selected one's label is left"), Windows ui-polygons (same); how it looks: screenshots |
+| Drawn while the Polygon Trigger tool is current, the checkbox untouched; another tool: drawn only with the layer on | the placement bar's tools | core (… drawn with the polygon tool, picked, dragged and deleted on the map: `polygons_visible`), ui-polygons ("the store says drawn, the layer still off", "the checkbox stays off", "the map draws no polygon trigger", "with the layer on they are drawn with the Waypoint tool too"), Windows ui-polygons (same) |
 | The list: search, select, Frame; the selected one's name, kind, flags, layer, id, points; the "?" of each term | the inspector column | core (help of every term), ui-polygons ("the list … is shown with the count", "its row is clicked", "the store selected polygon trigger", "its kind is shown", "Frame is clicked: the camera looks at it", "the \"?\" … its popover shows the core's help"), Windows ui-polygons |
 | Draw a new one: right clicks, the first point closes it, Esc, Delete takes the last point | the Polygon Trigger tool | core (Polygon triggers: drawn with the polygon tool…), ui-polygons ("four right clicks: four points drawn", "a right click on the first point made \"Area N\" with 4 points", "it is new, so purple, and selected", "its points are on the ground"), Windows ui-polygons |
 | Move a point, insert a point on an edge, move it all, delete a point or it | drag on the selected one; Delete | core (… picked, dragged and deleted on the map; create, edit, rename and delete, one undo step each, refusals make none), ui-polygons ("the press took its point 2", "its point 2 is where the mouse let go", "one undo step", "its Delete button is clicked"), Windows ui-polygons |

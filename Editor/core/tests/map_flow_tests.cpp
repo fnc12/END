@@ -1288,9 +1288,12 @@ TEST_CASE("Polygon triggers: saved into the END map's chunks, opened again the s
 TEST_CASE("Polygon triggers: drawn with the polygon tool, picked, dragged and deleted on the map") {
     Flow flow("polygons-mouse");
     flow.send("selection.set\t1");  // an object selected while drawing: the new polygon trigger takes its place
+    CHECK_FALSE(flow.editor().polygonsVisible);
     flow.send("placement.polygon");
     CHECK(flow.editor().tool == "polygon");
-    CHECK(flow.editor().polygonsShown);
+    // The tool draws the polygon triggers; the layer (the checkbox) stays as it was.
+    CHECK(flow.editor().polygonsVisible);
+    CHECK_FALSE(flow.editor().polygonsShown);
     flow.send("map.click_right\t0\t0\t\t2");
     flow.send("map.click_right\t20\t0\t\t2");
     CHECK(flow.editor().draftCount == 2);
@@ -1346,7 +1349,7 @@ TEST_CASE("Polygon triggers: drawn with the polygon tool, picked, dragged and de
     flow.send("map.release\t");
     CHECK(polygonRows(*flow.reader).at(2).points.at(0) == std::array<int, 3>{1, 2, groundAt(0, 0)});
     CHECK(flow.reader->get<MapRow>(1).undoCount == 5);
-    // A click on the ground elsewhere: the polygon trigger there (the layer is shown), or none.
+    // A click on the ground elsewhere: the polygon trigger there (drawn by the tool), or none.
     flow.send("map.press\t2\t8\t\t\t2");
     flow.send("map.release\t");
     CHECK(flow.editor().polygon == 1);  // the water area
@@ -1367,4 +1370,27 @@ TEST_CASE("Polygon triggers: drawn with the polygon tool, picked, dragged and de
     flow.send("polygon.select\t3\t1");
     CHECK(flow.selection().empty());
     CHECK(flow.editor().polygonPoint == 1);
+
+    // Another tool with the layer off: not drawn any more, nothing of them selected.
+    flow.send("placement.object");
+    CHECK(flow.editor().tool == "object");
+    CHECK_FALSE(flow.editor().polygonsVisible);
+    CHECK_FALSE(flow.editor().polygonsShown);
+    CHECK_FALSE(flow.editor().polygonSelected);
+    flow.send("map.press\t2\t8\t\t\t2");
+    flow.send("map.release\t");
+    CHECK_FALSE(flow.editor().polygonSelected);  // a click does not pick what is not drawn
+    // The layer on: drawn with any tool, a click picks one, leaving the polygon tool keeps it.
+    flow.send("polygon.show\t1");
+    CHECK(flow.editor().polygonsVisible);
+    flow.send("map.press\t2\t8\t\t\t2");
+    flow.send("map.release\t");
+    CHECK(flow.editor().polygon == 1);
+    flow.send("placement.polygon");
+    flow.send("placement.waypoint");
+    CHECK(flow.editor().polygonsVisible);
+    CHECK(flow.editor().polygonsShown);
+    CHECK(flow.editor().polygon == 1);
+    flow.send("polygon.show\t0");
+    CHECK_FALSE(flow.editor().polygonsVisible);
 }

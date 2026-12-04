@@ -1313,7 +1313,8 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         return points
     }
 
-    /// The layer (polygon.show): every polygon trigger's outline and name, an area filled see-through;
+    /// The layer (polygon.show) or the polygon tool (the core's polygons_visible): every polygon trigger's
+    /// outline and name, an area filled see-through;
     /// water areas and rivers keep their water and get a blue outline. Purple: added or changed in this
     /// session. The selected one (shown also with the layer off) brighter, with handles on its points;
     /// the polygon tool's points being drawn. Returns the name labels drawn.
@@ -1324,7 +1325,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         var names: [(id: Int64, text: String, color: UInt32, anchor: SIMD3<Float>)] = []
         for polygon in scene.polygonTriggers {
             let selected = polygons.selected == polygon.id
-            guard polygons.shown || selected, polygon.points.count >= 2 else { continue }
+            guard polygons.visible || selected, polygon.points.count >= 2 else { continue }
             let points = displayedPoints(polygon)
             let water = polygon.kind != "area"
             let base: SIMD4<Float> = polygon.changed ? SIMD4(0.62, 0.32, 0.95, 1)
@@ -1932,7 +1933,7 @@ struct MapScreen: View {
             }
         }
         .inspector(isPresented: Binding(get: {
-            pane == .map && (!editor.mapSelection.isEmpty || editor.polygonTriggerEditor.shown
+            pane == .map && (!editor.mapSelection.isEmpty || editor.polygonTriggerEditor.visible
                              || editor.polygonTriggerEditor.selected != nil)
         }, set: { if !$0 { editor.send("selection.set\t"); editor.send("polygon.show\t0") } })) {
             Group {

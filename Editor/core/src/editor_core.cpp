@@ -1368,6 +1368,7 @@ namespace end_editor {
         row.clipboardCount = int(state.clipboardCount);
         const auto& polygonTriggerState = state.polygonTriggerState;
         row.polygonsShown = polygonTriggerState.shown;
+        row.polygonsVisible = state.polygonTriggersVisible();
         row.polygonSelected = polygonTriggerState.selected.has_value();
         row.polygon = polygonTriggerState.selected.value_or(0);
         row.polygonPoint = polygonTriggerState.point;

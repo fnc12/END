@@ -20,7 +20,8 @@ namespace end_editor::agent {
         std::int64_t noteSerial = 0;
         int selectionCount = 0;
         int clipboardCount = 0;
-        bool polygonsShown = false;
+        bool polygonsShown = false;  // the layer (polygon.show)
+        bool polygonsVisible = false;  // drawn: the layer or the polygon tool
         std::optional<std::int64_t> polygon;  // the selected polygon trigger's id
         int polygonPoint = -1;
         int draftCount = 0;

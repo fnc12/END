@@ -85,6 +85,7 @@ namespace end_editor::agent {
         json["selection_count"] = mapEditorState.selectionCount;
         json["clipboard_count"] = mapEditorState.clipboardCount;
         json["polygons_shown"] = mapEditorState.polygonsShown;
+        json["polygons_visible"] = mapEditorState.polygonsVisible;
         if (mapEditorState.polygon) {
             json["polygon"] = *mapEditorState.polygon;
         } else {
@@ -108,6 +109,7 @@ namespace end_editor::agent {
         json.at("selection_count").get_to(mapEditorState.selectionCount);
         json.at("clipboard_count").get_to(mapEditorState.clipboardCount);
         json.at("polygons_shown").get_to(mapEditorState.polygonsShown);
+        json.at("polygons_visible").get_to(mapEditorState.polygonsVisible);
         mapEditorState.polygon.reset();
         if (!json.at("polygon").is_null()) {
             mapEditorState.polygon = json.at("polygon").get<std::int64_t>();

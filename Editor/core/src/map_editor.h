@@ -54,6 +54,12 @@ namespace end_editor {
             std::int64_t selectionRevision = 0;
             std::size_t clipboardCount = 0;
             PolygonTriggerState polygonTriggerState;
+
+            // Whether every polygon trigger is drawn: the layer is on, or the polygon tool is the
+            // current tool (WorldBuilder: m_showPolygonTriggers || PolygonTool::isActive()). The
+            // selected one is drawn either way.
+            bool polygonTriggersVisible() const;
+
             bool operator==(const State&) const = default;
         };
 

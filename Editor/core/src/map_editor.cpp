@@ -15,6 +15,10 @@ namespace end_editor {
         }
     }
 
+    bool MapEditor::State::polygonTriggersVisible() const {
+        return this->polygonTriggerState.shown || this->tool == "polygon";
+    }
+
     void MapEditor::setNote(const std::string& text, const std::string& kind) {
         this->current.note = text;
         this->current.noteKind = text.empty() ? "" : kind;
@@ -267,13 +271,13 @@ namespace end_editor {
         }
         if (gesture == "press_pan" || gesture == "press_move") {
             // A click: the object under the cursor (the nearest), nothing when there is none. On the
-            // ground with the polygon trigger layer shown: the polygon trigger there.
+            // ground with the polygon triggers drawn (the layer or the polygon tool): the polygon trigger there.
             this->select(nearest != 0 ? Ids{nearest} : Ids{});
             if (nearest == 0) {
                 auto& polygonTriggerState = state.polygonTriggerState;
                 polygonTriggerState.point = -1;
                 polygonTriggerState.selected.reset();
-                if (polygonTriggerState.shown && this->pressAt) {
+                if (state.polygonTriggersVisible() && this->pressAt) {
                     polygonTriggerState.selected =
                         this->polygonTriggerEditor.polygonAt(*this->document, *this->pressAt);
                 }
@@ -731,7 +735,6 @@ namespace end_editor {
             state.picker = false;
             state.pending.reset();
             state.roadStart.reset();
-            state.polygonTriggerState.shown = true;  // what is drawn is seen
             this->setNote("Right-click the polygon trigger's points on the ground; right-click the first one (or "
                           "Close) to make it");
             return true;
@@ -747,6 +750,7 @@ namespace end_editor {
     bool MapEditor::run(const commands::Edit& edit) {
         auto& state = this->current;
         this->noteSet = false;
+        const bool polygonToolBefore = state.tool == "polygon";
         const auto revision = this->document ? this->document->revision() : 0;
         bool done = false;
         if (!this->document && commands::needsMap(edit)) {
@@ -766,6 +770,12 @@ namespace end_editor {
         }
         if (state.tool != "polygon") {
             state.polygonTriggerState.draft.clear();
+            if (polygonToolBefore && !state.polygonTriggerState.shown) {
+                // The polygon tool left with the layer off: its polygon triggers are not drawn any more,
+                // so none stays selected (WorldBuilder's PolygonTool::deactivate).
+                state.polygonTriggerState.selected.reset();
+                state.polygonTriggerState.point = -1;
+            }
         }
         state.clipboardCount = this->clipboard.size();
         return done;

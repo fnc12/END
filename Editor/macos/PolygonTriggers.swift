@@ -42,7 +42,10 @@ struct PolygonTriggerTerm: Equatable {
 
 /// The map_editor row's polygon trigger columns and the points being drawn (map_polygon_draft).
 struct PolygonTriggerEditorState: Equatable {
+    /// The layer (polygon.show, the "Polygon triggers" checkbox).
     var shown = false
+    /// Drawn: the layer or the polygon tool (the core's polygons_visible); the selected one is drawn either way.
+    var visible = false
     var selected: Int64?
     var point = -1
     var press = SIMD2<Float>(0, 0)
@@ -88,13 +91,15 @@ extension StoreReader {
     func polygonTriggerEditor() -> PolygonTriggerEditorState {
         var result = PolygonTriggerEditorState()
         rows("""
-            SELECT polygons_shown, polygon_selected, polygon, polygon_point, polygon_press_x, polygon_press_y
+            SELECT polygons_shown, polygons_visible, polygon_selected, polygon, polygon_point, polygon_press_x,
+                   polygon_press_y
             FROM map_editor WHERE id = 1
             """) { s in
             result.shown = sqlite3_column_int(s, 0) != 0
-            result.selected = sqlite3_column_int(s, 1) != 0 ? sqlite3_column_int64(s, 2) : nil
-            result.point = Int(sqlite3_column_int(s, 3))
-            result.press = SIMD2(Float(sqlite3_column_double(s, 4)), Float(sqlite3_column_double(s, 5)))
+            result.visible = sqlite3_column_int(s, 1) != 0
+            result.selected = sqlite3_column_int(s, 2) != 0 ? sqlite3_column_int64(s, 3) : nil
+            result.point = Int(sqlite3_column_int(s, 4))
+            result.press = SIMD2(Float(sqlite3_column_double(s, 5)), Float(sqlite3_column_double(s, 6)))
         }
         rows("SELECT x, y FROM map_polygon_draft ORDER BY id") { s in
             result.draft.append(SIMD2(Float(sqlite3_column_double(s, 0)), Float(sqlite3_column_double(s, 1))))
@@ -124,7 +129,8 @@ struct PolygonTriggerHelpMark: View {
     }
 }
 
-/// The polygon triggers of the open map, in the inspector column while the layer is shown: a search
+/// The polygon triggers of the open map, in the inspector column while they are drawn (the layer or the
+/// polygon tool) or one is selected: a search
 /// field and the list (name, kind, points; purple when this edit session added or changed it), and the
 /// selected one's name (Return renames it), kind, flags, layer, id and points, Frame and Delete.
 struct PolygonTriggerPanel: View {

@@ -94,6 +94,7 @@ namespace end_editor::agent {
                                                         mapEditorRow->selectionCount,
                                                         mapEditorRow->clipboardCount,
                                                         mapEditorRow->polygonsShown,
+                                                        mapEditorRow->polygonsVisible,
                                                         std::nullopt,
                                                         mapEditorRow->polygonPoint,
                                                         mapEditorRow->draftCount};

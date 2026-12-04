@@ -502,10 +502,12 @@ namespace end_editor {
         std::int64_t selectionRevision = 0;
         int selectionCount = 0;
         int clipboardCount = 0;
-        // The polygon triggers: the layer shown, the selected one (polygon_selected, its trigger id
+        // The polygon triggers: the layer shown (the checkbox), whether they are drawn (polygons_visible:
+        // the layer or the polygon tool; the selected one is drawn either way), the selected one (polygon_selected, its trigger id
         // and selected point, -1 none), where a gesture on it started; the points being drawn are in
         // map_polygon_draft (draft_count of them).
         bool polygonsShown = false;
+        bool polygonsVisible = false;
         bool polygonSelected = false;
         std::int64_t polygon = 0;
         int polygonPoint = -1;
@@ -1135,6 +1137,7 @@ namespace end_editor {
                                        make_column("selection_count", &MapEditorRow::selectionCount),
                                        make_column("clipboard_count", &MapEditorRow::clipboardCount),
                                        make_column("polygons_shown", &MapEditorRow::polygonsShown),
+                                       make_column("polygons_visible", &MapEditorRow::polygonsVisible),
                                        make_column("polygon_selected", &MapEditorRow::polygonSelected),
                                        make_column("polygon", &MapEditorRow::polygon),
                                        make_column("polygon_point", &MapEditorRow::polygonPoint),
