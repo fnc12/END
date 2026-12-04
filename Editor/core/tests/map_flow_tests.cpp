@@ -1614,3 +1614,23 @@ TEST_CASE("Water: the agent's read side, the water at a point and the cells unde
     CHECK(lower->cellsUnderWater == 2);
     CHECK_FALSE(storeTerrainReader.mapSnapshot({})->water.has_value());
 }
+
+TEST_CASE("Tools: picking another tool clears the hint of the one left") {
+    Flow flow("tool-hints");
+    flow.send("placement.polygon");
+    CHECK(flow.editor().note.find("polygon trigger's points") != std::string::npos);
+    flow.send("placement.object");
+    CHECK(flow.editor().note.empty());
+    flow.send("terrain.tool\twater");
+    CHECK(flow.editor().note.find("water area's points") != std::string::npos);
+    // The next tool's own hint replaces it.
+    flow.send("placement.polygon");
+    CHECK(flow.editor().note.find("polygon trigger's points") != std::string::npos);
+    flow.send("terrain.tool\twater");
+    flow.send("placement.waypoint");
+    CHECK(flow.editor().note.empty());
+    // A note of the same tool stays: an error while drawing.
+    flow.send("placement.polygon");
+    flow.send("map.click_right\t0\t0\t\t2");
+    CHECK_FALSE(flow.editor().note.empty());
+}

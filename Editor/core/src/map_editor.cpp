@@ -809,6 +809,9 @@ namespace end_editor {
                 },
                 edit);
         }
+        if (state.tool != toolBefore && !this->noteSet && !state.note.empty()) {
+            this->setNote("");  // the hint of the tool left behind goes with it
+        }
         if (this->document && this->document->revision() != revision) {
             this->prune();
             if (!this->noteSet && !state.note.empty()) {
