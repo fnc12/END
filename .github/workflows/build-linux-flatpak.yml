@@ -69,7 +69,10 @@ jobs:
             python3 \
             flatpak \
             flatpak-builder \
-            elfutils
+            elfutils \
+            libarchive-tools
+          # GeneralsX @build fnc12 04/12/2026 libarchive-tools: flatpak-builder unpacks .zip sources
+          # (the pinned SQLite amalgamation) with bsdunzip.
 
       - name: Install Flatpak Runtime
         run: |
