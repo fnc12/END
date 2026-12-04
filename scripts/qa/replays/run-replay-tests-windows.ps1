@@ -20,6 +20,9 @@
 # compared CRCs as "frame crc" lines, for diffing against another platform). -KeepDebug <dir>
 # keeps the game's Debug folder (deep CRC dumps written on a mismatch).
 #
+# Tests\replays\save-start-replays.json adds replays that start from a save: recorded here first
+# (-testMap ... -testMapSaveFrame), then played like the others (see the end of this script).
+#
 # A replay passes only if the game exits 0 AND compared at least one CRC (REPLAY_CRC_COMPARE
 # lines) AND none of them mismatched. Exit code: number of failed replays (0 = all passed).
 param(
@@ -107,6 +110,25 @@ if (Test-Path $traceReplays) {
     }
 }
 
+# Runs the game with these arguments (from $gameDir, the throwaway profile), its stderr and stdout into $log;
+# returns its exit code, or 'timeout'.
+function Invoke-Game([string]$arguments, [string]$log) {
+    $out = "$log.stdout.tmp"
+    $err = "$log.stderr.tmp"
+    $p = Start-Process -FilePath $Game -ArgumentList $arguments -WorkingDirectory $gameDir `
+        -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -WindowStyle Hidden
+    $null = $p.Handle  # without a cached handle, ExitCode stays empty after the process exits
+    if (-not $p.WaitForExit($TimeoutSeconds * 1000)) {
+        Stop-Process -Id $p.Id -Force
+        $code = 'timeout'
+    } else {
+        $p.WaitForExit(); $code = $p.ExitCode
+    }
+    Get-Content $err, $out -ErrorAction SilentlyContinue | Set-Content $log
+    Remove-Item $out, $err -ErrorAction SilentlyContinue
+    return $code
+}
+
 $pass = 0; $fail = 0
 try {
     foreach ($run in $runs) {
@@ -190,6 +212,98 @@ try {
                 ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique | Select-Object -Last 2) -join ' '
             if ($traceProblem) { $detail = "$traceProblem  $detail" }
             "FAIL  $label  exit $code ($($secs)s)  $compares compares, $mismatches mismatched  $detail  log: $log"
+        }
+    }
+
+    # Replays that start from a save (Tests\replays\save-start-replays.json, GeneralsMD Common/ReplayStart.h):
+    # the game plays the entry's test map headless (-testMap), saves at saveFrame, loads that save in the
+    # game and plays on to the last frame. The continued game is recorded as a replay that holds the save
+    # (made from the game's own map: it stays in the throwaway profile). That replay is played back like
+    # the others and must also give the original replay's CRCs after the save (compare_save_start_crcs.py;
+    # with "matchesOriginal": false the difference is only reported);
+    # with "trace", once more with -replayTrace (the same CRCs). Logs: <name>.record.log, <name>.log / .crc,
+    # <name>.trace.log / .crc / .sqlite.
+    $saveStart = Join-Path $projectRoot 'Tests\replays\save-start-replays.json'
+    $compareSaveStart = Join-Path $projectRoot 'scripts\qa\replays\compare_save_start_crcs.py'
+    if (Test-Path $saveStart) {
+        foreach ($entry in (Get-Content $saveStart -Raw | ConvertFrom-Json)) {
+            $recordLog = Join-Path $logDir "$($entry.name).record.log"
+            $lastReplay = Join-Path $userData 'Replays\00000000.rep'
+            Remove-Item $lastReplay -ErrorAction SilentlyContinue
+            $endMap = Join-Path $userData "Maps\$($entry.map)\$($entry.map).endmap"
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $code = Invoke-Game "-headless $ExtraArgs -testMap `"$endMap`" -testMapFrames $($entry.frames) -testMapSeed $($entry.seed) -testMapSaveFrame $($entry.saveFrame)" $recordLog
+            $secs = [int]$sw.Elapsed.TotalSeconds
+            $tag = ""
+            if (Test-Path $lastReplay) {
+                $stream = [IO.File]::OpenRead($lastReplay)
+                $bytes = New-Object byte[] 6
+                $null = $stream.Read($bytes, 0, 6)
+                $stream.Close()
+                $tag = [Text.Encoding]::ASCII.GetString($bytes)
+            }
+            if ($code -ne 0 -or -not (Select-String -LiteralPath $recordLog -Pattern 'TEST_MAP ok' -Quiet) -or $tag -ne 'GENSAV') {
+                $fail++
+                "FAIL  $($entry.name).rep  exit $code ($($secs)s)  the game continued from the save was not recorded as a replay that starts from it  log: $recordLog"
+                continue
+            }
+            $replay = Join-Path $userData "Replays\$($entry.name).rep"
+            Copy-Item $lastReplay $replay -Force
+            $replaySize = (Get-Item $replay).Length
+            $variants = @('plain')
+            if ($entry.trace) { $variants += 'trace' }
+            foreach ($variant in $variants) {
+                $base = $entry.name
+                $traceArgs = ""
+                $trace = $null
+                if ($variant -eq 'trace') {
+                    $trace = Join-Path $logDir "$($entry.name).trace.sqlite"
+                    $base = "$($entry.name).trace"
+                    $traceArgs = "-replayTrace `"$trace`""
+                }
+                $label = "$base.rep"
+                $log = Join-Path $logDir "$base.log"
+                $crc = Join-Path $logDir "$base.crc"
+                $sw = [Diagnostics.Stopwatch]::StartNew()
+                $code = Invoke-Game "-headless $ExtraArgs $traceArgs -replay `"$replay`"" $log
+                $secs = [int]$sw.Elapsed.TotalSeconds
+                $lines = @(Select-String -LiteralPath $log -Pattern 'REPLAY_CRC_COMPARE frame=(\d+) inGame=0x([0-9A-F]+)')
+                $lines | ForEach-Object { "$($_.Matches[0].Groups[1].Value) $($_.Matches[0].Groups[2].Value)" } | Set-Content $crc
+                $compares = $lines.Count
+                $mismatches = @($lines | Where-Object { $_.Line -match ' MISMATCH' }).Count
+                $problem = ""
+                $againstOriginal = ""
+                if ($trace) {
+                    if (-not (Test-Path $trace) -or -not (Select-String -LiteralPath $log -Pattern '\[ReplayTrace\] wrote' -Quiet)) {
+                        $problem = "no complete trace $trace"
+                    } elseif (Compare-Object (Get-Content (Join-Path $logDir "$($entry.name).crc")) (Get-Content $crc)) {
+                        $problem = "the CRCs differ from the run without -replayTrace"
+                    }
+                } elseif (-not $python) {
+                    $problem = "python not found: the CRCs after the save cannot be compared with the original's"
+                } else {
+                    $originalCrc = Join-Path $logDir "$([IO.Path]::GetFileNameWithoutExtension($entry.original)).crc"
+                    $ErrorActionPreference = 'Continue'
+                    $againstOriginal = (& $python.Source -I $compareSaveStart $originalCrc $crc $entry.saveFrame 2>&1) -join ' '
+                    $compared = ($LASTEXITCODE -eq 0)
+                    $ErrorActionPreference = 'Stop'
+                    if (-not $compared) {
+                        # "matchesOriginal": false: a load does not yet restore the game exactly, so the
+                        # difference from the original is reported, not failed (Tests/replays/macos/README.md).
+                        if ($entry.matchesOriginal -eq $false) { $againstOriginal = "not the original's after the load (known): $againstOriginal" }
+                        else { $problem = $againstOriginal; $againstOriginal = "" }
+                    }
+                }
+                if ($code -eq 0 -and $compares -gt 0 -and $mismatches -eq 0 -and -not $problem) {
+                    $pass++
+                    $note = ""
+                    if ($againstOriginal) { $note = ", $againstOriginal" }
+                    "PASS  $label  ($($secs)s)  $compares CRC compares, all equal$note, replay $replaySize bytes"
+                } else {
+                    $fail++
+                    "FAIL  $label  exit $code ($($secs)s)  $compares compares, $mismatches mismatched  $problem  log: $log"
+                }
+            }
         }
     }
 } finally {

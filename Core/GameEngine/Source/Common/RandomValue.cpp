@@ -46,17 +46,18 @@
 static const Real theMultFactor = 1.0f / static_cast<float>(UINT_MAX);
 
 // Initial seed values.
-static UnsignedInt theGameAudioSeed[6] =
+// GeneralsX @refactor fnc12 04/12/2026 The seeds as std::array (the same six words).
+static RandomSeed theGameAudioSeed =
 {
 	0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L
 };
 
-static UnsignedInt theGameClientSeed[6] =
+static RandomSeed theGameClientSeed =
 {
 	0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L
 };
 
-static UnsignedInt theGameLogicSeed[6] =
+static RandomSeed theGameLogicSeed =
 {
 	0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L
 };
@@ -71,11 +72,23 @@ UnsignedInt GetGameLogicRandomSeed()
 UnsignedInt GetGameLogicRandomSeedCRC()
 {
 	CRC c;
-	c.computeCRC(theGameLogicSeed, sizeof(theGameLogicSeed));
+	c.computeCRC(theGameLogicSeed.data(), sizeof(theGameLogicSeed));
 	return c.get();
 }
 
-static void seedRandom(UnsignedInt SEED, UnsignedInt (&seed)[6])
+// GeneralsX @feature fnc12 04/12/2026 A replay that starts from a saved game restores the logic random state
+// the recorded game had after the load: a save file does not hold it (RecorderClass, ReplayStart::SaveGame).
+RandomSeed GetGameLogicRandomState()
+{
+	return theGameLogicSeed;
+}
+
+void SetGameLogicRandomState(const RandomSeed& randomSeed)
+{
+	theGameLogicSeed = randomSeed;
+}
+
+static void seedRandom(UnsignedInt SEED, RandomSeed& seed)
 {
 	UnsignedInt ax;
 
@@ -132,7 +145,7 @@ void InitRandom( UnsignedInt seed )
 // A carry occurred if the sum is less than one of the inputs. This is addition, so carry can never be more than one.
 #define ADC(SUM, A, B, C) SUM = (A) + (B) + (C); C = ((SUM < (A)) || (SUM < (B)))
 
-static UnsignedInt randomValue(UnsignedInt (&seed)[6])
+static UnsignedInt randomValue(RandomSeed& seed)
 {
 	UnsignedInt ax;
 	UnsignedInt c = 0;
@@ -330,8 +343,7 @@ Int GetGameLogicRandomValueUnchanged( int lo, int hi, const char *file, int line
 	if (lo >= hi)
 		return hi;
 
-	UnsignedInt seed[ARRAY_SIZE(theGameLogicSeed)];
-	memcpy(&seed[0], &theGameLogicSeed[0], sizeof(seed));
+	RandomSeed seed = theGameLogicSeed;
 
 	const UnsignedInt delta = hi - lo + 1;
 	const Int rval = ((Int)(randomValue(seed) % delta)) + lo;
@@ -360,8 +372,7 @@ Real GetGameLogicRandomValueRealUnchanged( Real lo, Real hi, const char *file, i
 	if (lo >= hi)
 		return hi;
 
-	UnsignedInt seed[ARRAY_SIZE(theGameLogicSeed)];
-	memcpy(&seed[0], &theGameLogicSeed[0], sizeof(seed));
+	RandomSeed seed = theGameLogicSeed;
 
 	const Real delta = hi - lo;
 	const Real rval = ((Real)(randomValue(seed)) * theMultFactor) * delta + lo;

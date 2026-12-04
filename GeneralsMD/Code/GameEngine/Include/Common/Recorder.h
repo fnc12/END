@@ -25,7 +25,12 @@
 #pragma once
 
 #include "Common/MessageStream.h"
+#include "Common/RandomValue.h"
+#include "Common/ReplayStart.h"
 #include "GameNetwork/GameInfo.h"
+
+#include <span>
+#include <string_view>
 
 // TheSuperHackers @build fighter19 11/02/2026 Use time_compat.h for SYSTEMTIME on Linux
 #ifdef _WIN32
@@ -167,6 +172,15 @@ public:
 		Bool playerDiscons[MAX_SLOTS];
 		AsciiString gameOptions;
 		Int localPlayerIndex;
+		// GeneralsX @feature fnc12 04/12/2026 A replay of a game continued from a save (Common/ReplayStart.h):
+		// the logic frame the save was loaded at, the logic random state the game had then (a save does not
+		// hold it), the save file's size and CRC and where its bytes are in the replay. A new game starts at frame 0.
+		ReplayStart replayStart;
+		UnsignedInt startFrame;
+		RandomSeed startLogicRandomState;
+		UnsignedInt startSaveSize;
+		UnsignedInt startSaveCRC;
+		Int startSaveOffset;
 	};
 	Bool readReplayHeader( ReplayHeader& header, const AsciiString& filename, Bool forPlayback );
 
@@ -195,8 +209,19 @@ public:
 	void stopRecording();															///< Stop recording and close m_file.
 	// GeneralsX @feature fnc12 03/12/2026 Lets the engine finish a recording a game left without the usual end.
 	Bool isRecording() const;														///< Is a game being recorded into m_file right now?
+	// GeneralsX @feature fnc12 04/12/2026 A game just loaded from this save file (GameState::loadGame) is recorded
+	// as a replay that starts from the save, when its game mode is one a new game is recorded in.
+	void startRecordingFromSave(std::string_view saveFilePath);
 protected:
-	void startRecording(GameDifficulty diff, GameMode originalGameMode, Int rankPoints, Int maxFPS);					///< Start recording to m_file.
+	// GeneralsX @feature fnc12 04/12/2026 replayStart and startSave (the save file's bytes, empty for a new game).
+	void startRecording(GameDifficulty diff, GameMode originalGameMode, Int rankPoints, Int maxFPS,
+		ReplayStart replayStart, std::span<const char> startSave);					///< Start recording to m_file.
+	void writeStartSave(std::span<const char> startSave);				///< The start save section of a replay that starts from a save.
+	Bool readStartSave(ReplayHeader& header);							///< Reads the start save section of the header; m_file is left after the save.
+	Bool loadStartSave(const ReplayHeader& header, const AsciiString& filename);	///< Playback: loads the save a replay starts from, m_file reopened after it.
+	Bool extractStartSave(const ReplayHeader& header, const AsciiString& saveFilePath);	///< Writes the save a replay starts from to a file.
+	void abandonStartSaveLoad();												///< Leaves the half started game of a failed start save load.
+	void enterPlaybackOfLoadedGame(const ReplayHeader& header);	///< The loaded game becomes a replay, as GameLogic::startNewGame makes one.
 	void writeToFile(GameMessage *msg);								///< Write this GameMessage to m_file.
 	void archiveReplay(AsciiString fileName);					///< Move the specified replay file to the archive directory.
 

@@ -1,0 +1,13 @@
+[
+  {
+    "name": "hormuz_from_save1000",
+    "map": "HormuzTest",
+    "frames": 3330,
+    "seed": 1,
+    "saveFrame": 1000,
+    "original": "macos_1p_hormuz_end_triggers.rep",
+    "trace": true,
+    "matchesOriginal": false,
+    "comment": "The game of macos_1p_hormuz_end_triggers.rep (recorded with -testMap HormuzTest -testMapFrames 3330 -testMapSeed 1) saved at frame 1000, the save loaded in the game and played on: the game it continues is recorded as a replay that starts from the save (Common/ReplayStart.h). Playing that replay back must match every CRC it recorded. matchesOriginal is false because a load does not yet restore the game exactly (the logic random state is not in a save; the shroud of a cell and one AI value differ right after the load; docs/WORKLOG/2026-12-DIARY.md 04/12/2026): the runners report the comparison with the original replay after frame 1000 but do not fail on it. Set it to true once a load restores the game exactly."
+  }
+]

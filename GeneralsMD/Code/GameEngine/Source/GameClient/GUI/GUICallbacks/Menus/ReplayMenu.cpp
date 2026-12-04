@@ -48,9 +48,10 @@
 #include "GameClient/GameText.h"
 #include "GameClient/GameWindowTransitions.h"
 
-typedef UnicodeString ReplayName;
-typedef UnicodeString TooltipString;
-typedef std::map<ReplayName, TooltipString> ReplayTooltipMap;
+// GeneralsX @refactor fnc12 04/12/2026 using, not typedef.
+using ReplayName = UnicodeString;
+using TooltipString = UnicodeString;
+using ReplayTooltipMap = std::map<ReplayName, TooltipString>;
 
 static ReplayTooltipMap replayTooltipCache;
 
@@ -204,8 +205,18 @@ static UnicodeString buildReplayTooltip(RecorderClass::ReplayHeader header, Repl
 	UnsignedInt hours = totalSeconds / 3600;
 	UnsignedInt mins = (totalSeconds % 3600) / 60;
 	UnsignedInt secs = totalSeconds % 60;
-	Real fps = totalSeconds > 0 ? header.frameCount / totalSeconds : 0;
+	// GeneralsX @feature fnc12 04/12/2026 A replay that starts from a save recorded the frames after it.
+	const UnsignedInt recordedFrames = header.frameCount > header.startFrame ? header.frameCount - header.startFrame : 0;
+	Real fps = totalSeconds > 0 ? recordedFrames / totalSeconds : 0;
 	tooltipStr.format(L"%02u:%02u:%02u (%g fps)", hours, mins, secs, fps);
+
+	if (header.replayStart == ReplayStart::SaveGame)
+	{
+		const UnsignedInt startSeconds = header.startFrame / LOGICFRAMES_PER_SECOND;
+		tooltipStr.concat(L"\n");
+		tooltipStr.concat(TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:ReplayStartsFromSave", L"Continues a saved game from %02u:%02u:%02u",
+			startSeconds / 3600, (startSeconds % 3600) / 60, startSeconds % 60));
+	}
 
 	if (header.localPlayerIndex >= 0)
 	{
@@ -306,7 +317,8 @@ void PopulateReplayFileListbox(GameWindow *listbox)
 			Color color;
 			Color mapColor;
 
-			const Bool hasMap = mapData != nullptr;
+			// GeneralsX @feature fnc12 04/12/2026 A replay that starts from a save has its map in the save.
+			const Bool hasMap = mapData != nullptr || header.replayStart == ReplayStart::SaveGame;
 
 			const Bool isCrcCompatible = RecorderClass::replayMatchesGameVersion(header);
 
@@ -593,7 +605,8 @@ void reallyLoadReplay()
 		return;
 	}
 
-	if(mapData == nullptr)
+	// GeneralsX @feature fnc12 04/12/2026 A replay that starts from a save has its map in the save.
+	if(mapData == nullptr && header.replayStart == ReplayStart::NewGame)
 	{
 		showReplayMapNotFound();
 		return;
@@ -627,7 +640,7 @@ static void loadReplay(UnicodeString filename)
 
 		handleReplayLoadFailure();
 	}
-	else if(mapData == nullptr)
+	else if(mapData == nullptr && header.replayStart == ReplayStart::NewGame)
 	{
 		// TheSuperHackers @bugfix Prompts a message box when the map used by the replay was not found.
 

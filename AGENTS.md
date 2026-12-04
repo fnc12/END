@@ -147,6 +147,10 @@ feature and what checks it. Update that table when you add a feature.
   (overview, timeline, deaths, map image, any SQL) or `trace_text.py --brief` for text. Do not build a
   logging copy of the game for it; when the trace lacks an event, add it to `ReplayTrace` (read only: it
   must never change the logic, the trace replays in `Tests/replays/trace-replays.json` check the CRCs).
+- **Replays from saves**: a skirmish continued from a save is recorded as a replay that holds the save
+  (`GENSAV`, `GeneralsMD/Code/GameEngine/Include/Common/ReplayStart.h`); replays of new games keep EA's
+  format. The runners record and play the ones in `Tests/replays/save-start-replays.json` at run time
+  (`Tests/replays/macos/README.md`, "Replays that start from a save").
 - Re-base the test replays (`Tests/replays/macos/README.md`) only after a deliberate change of
   the simulation or the CRC format, never to make a failing change pass.
 - `ci.yml` and the `build-*.yml` / `release.yml` workflows are inherited from GeneralsX; some of

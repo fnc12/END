@@ -73,6 +73,11 @@ public:
 	// the database and writes the meta rows, the map's areas (and terrain) and the players.
 	void start();
 
+	// GeneralsX @feature fnc12 04/12/2026 The replay starts from a saved game (Common/ReplayStart.h): right after
+	// start(), the "start_frame" meta row, and the objects the save loaded get their rows at the end of the first
+	// frame, as a new map's objects do; their frame is the start frame.
+	void gameLoaded();
+
 	// The replay ended (RecorderClass::stopPlayback): the end frame, the file is closed.
 	void finish();
 

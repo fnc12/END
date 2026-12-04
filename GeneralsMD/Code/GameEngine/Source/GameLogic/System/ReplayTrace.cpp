@@ -37,6 +37,7 @@
 #include "Common/ThingTemplate.h"
 #include "Common/Upgrade.h"
 #include "Common/version.h"
+#include "Common/GameState.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
@@ -132,7 +133,10 @@ void ReplayTrace::start()
 	// Names, not paths: a trace says nothing of the folders of the machine that made it.
 	const std::string replayPath = TheRecorder->getCurrentReplayFilename().str();
 	addMeta("replay", replayPath.substr(replayPath.find_last_of("/\\") + 1));
-	std::string mapPath = TheGlobalData->m_mapName.str();
+	// GeneralsX @feature fnc12 04/12/2026 A game loaded from a save plays the map extracted to the save folder:
+	// the trace names the map the save was made on.
+	const Bool loadedMap = TheGameState != nullptr && TheGameState->isInSaveDirectory(TheGlobalData->m_mapName);
+	std::string mapPath = loadedMap ? TheGameState->getPristineMapName().str() : TheGlobalData->m_mapName.str();
 	std::replace(mapPath.begin(), mapPath.end(), '\\', '/');
 	const std::size_t mapsFolder = mapPath.rfind("Maps/");
 	addMeta("map", mapsFolder == std::string::npos ? mapPath : mapPath.substr(mapsFolder + 5));
@@ -144,6 +148,16 @@ void ReplayTrace::start()
 	writeMap();
 	writeTerrain();
 	writePlayers();
+	this->traceWriter.commit();
+}
+
+void ReplayTrace::gameLoaded()
+{
+	if (!isOn())
+		return;
+	addMeta("start_frame", integerText(currentFrame()));
+	for (const Object *object = TheGameLogic->getFirstObject(); object != nullptr; object = object->getNextObject())
+		objectCreated(*object);
 	this->traceWriter.commit();
 }
 

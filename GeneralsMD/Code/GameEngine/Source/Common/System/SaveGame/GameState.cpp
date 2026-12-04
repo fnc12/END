@@ -29,6 +29,7 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"
+#include <array>
 #include <cstdio>
 #ifndef _WIN32
 #include <filesystem>     // std::filesystem for Linux directory operations
@@ -46,6 +47,7 @@
 #include "Common/PlayerList.h"
 #include "Common/RandomValue.h"
 #include "Common/Radar.h"
+#include "Common/Recorder.h"
 #include "Common/Team.h"
 #include "Common/WellKnownKeys.h"
 #include "Common/XferLoad.h"
@@ -249,10 +251,11 @@ UnicodeString getUnicodeDateBuffer(SYSTEMTIME timeVal)
 #else
 	// Linux: Use simple ISO 8601 date format (YYYY-MM-DD)
 	UnicodeString displayDateBuffer;
-	char dateBuffer[DATE_BUFFER_SIZE];
-	snprintf(dateBuffer, DATE_BUFFER_SIZE, "%04d-%02d-%02d", 
+	// GeneralsX @refactor fnc12 04/12/2026 std::array, not a C array.
+	std::array<char, DATE_BUFFER_SIZE> dateBuffer;
+	snprintf(dateBuffer.data(), dateBuffer.size(), "%04d-%02d-%02d",
 		timeVal.wYear, timeVal.wMonth, timeVal.wDay);
-	displayDateBuffer.translate(dateBuffer);
+	displayDateBuffer.translate(dateBuffer.data());
 	return displayDateBuffer;
 #endif
 }
@@ -292,10 +295,10 @@ UnicodeString getUnicodeTimeBuffer(SYSTEMTIME timeVal)
 	return displayTimeBuffer;
 #else
 	// Linux: Use simple 24-hour time format (HH:MM)
-	char timeBuffer[DATE_BUFFER_SIZE];
-	snprintf(timeBuffer, DATE_BUFFER_SIZE, "%02d:%02d", 
+	std::array<char, DATE_BUFFER_SIZE> timeBuffer;
+	snprintf(timeBuffer.data(), timeBuffer.size(), "%02d:%02d",
 		timeVal.wHour, timeVal.wMinute);
-	displayTimeBuffer.translate(timeBuffer);
+	displayTimeBuffer.translate(timeBuffer.data());
 	return displayTimeBuffer;
 #endif
 }
@@ -668,7 +671,7 @@ SaveResult GameState::missionSave()
 // ------------------------------------------------------------------------------------------------
 /** Load the save game pointed to by filename */
 // ------------------------------------------------------------------------------------------------
-SaveCode GameState::loadGame( AvailableGameInfo gameInfo )
+SaveCode GameState::loadGame( AvailableGameInfo gameInfo, LoadGamePurpose loadGamePurpose )
 {
 	// sanity check for file
 	if( doesSaveGameExist( gameInfo.filename ) == FALSE )
@@ -782,6 +785,13 @@ SaveCode GameState::loadGame( AvailableGameInfo gameInfo )
 		gameInfo->saveFileType = SAVE_FILE_TYPE_NORMAL;
 		gameInfo->missionMapName.clear();
 
+	}
+	// GeneralsX @feature fnc12 04/12/2026 A game continued from a save is recorded too: its replay holds
+	// this save and starts from it (Common/ReplayStart.h). The recorder records the game modes a new game
+	// is recorded in. The previous game's recording was finished by TheGameEngine->reset() above.
+	else if( loadGamePurpose == LoadGamePurpose::Play && TheRecorder != nullptr )
+	{
+		TheRecorder->startRecordingFromSave( filepath.str() );
 	}
 
 	return SC_OK;

@@ -30,6 +30,7 @@
 #pragma once
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
+#include "Common/LoadGamePurpose.h"
 #include "Common/STLTypedefs.h"
 #include "Common/Snapshot.h"
 #include "Common/SubsystemInterface.h"
@@ -178,7 +179,7 @@ public:
 										 SaveFileType saveType,
 										 SnapshotType which = SNAPSHOT_SAVELOAD );  ///< save a game
 	SaveResult missionSave();																 ///< do a in between mission save
-	SaveCode loadGame( AvailableGameInfo gameInfo );							 ///< load a save file
+	SaveCode loadGame( AvailableGameInfo gameInfo, LoadGamePurpose loadGamePurpose = LoadGamePurpose::Play ); ///< load a save file
 	void loadQueuedSaveGame();																 ///< load the save file requested on startup
 	SaveGameInfo *getSaveGameInfo() { return &m_gameInfo; }
 
@@ -230,8 +231,9 @@ private:
 		Snapshot *snapshot;								///< the snapshot object that handles this block
 		AsciiString blockName;						///< the block name
 	};
-	typedef std::list< SnapshotBlock > SnapshotBlockList;
-	typedef SnapshotBlockList::iterator SnapshotBlockListIterator;
+	// GeneralsX @refactor fnc12 04/12/2026 using, not typedef.
+	using SnapshotBlockList = std::list< SnapshotBlock >;
+	using SnapshotBlockListIterator = SnapshotBlockList::iterator;
 	void addSnapshotBlock( AsciiString blockName, Snapshot *snapshot, SnapshotType which );
 	SnapshotBlock *findBlockInfoByToken( AsciiString token, SnapshotType which );
 

@@ -16,6 +16,9 @@
 # The compared CRCs are also written to logs/replay-tests/<name>.crc (frame, CRC), so
 # runs on two platforms can be diffed.
 #
+# Tests/replays/save-start-replays.json adds replays that start from a save: recorded here first
+# (-testMap ... -testMapSaveFrame), then played like the others (see the end of this script).
+#
 # Options (environment): EXTRA_ARGS=... extra game arguments (e.g.
 # -ignoreReplaySyncErrors), NO_CONVERT=1 copy replays as they are, KEEP_DEBUG=<dir>
 # keep the game's Debug folder, REPLAY_TIMEOUT=<seconds> (default 600).
@@ -158,5 +161,86 @@ for run in "${runs[@]}"; do
         echo "FAIL  ${label}  exit ${code} (${secs}s)  ${compares} compares, ${mismatches} mismatched  ${detail}  log: ${log}"
     fi
 done
+# Replays that start from a save (Tests/replays/save-start-replays.json, GeneralsMD Common/ReplayStart.h):
+# the game plays the entry's test map headless (-testMap), saves at saveFrame, loads that save in the
+# game and plays on to the last frame. The continued game is recorded as a replay that holds the save
+# (made from the game's own map: it stays in the throwaway profile). That replay is played back like
+# the others and must also give the original replay's CRCs after the save (compare_save_start_crcs.py;
+# with "matchesOriginal": false the difference is only reported);
+# with "trace", once more with -replayTrace (the same CRCs). Logs: <name>.record.log, <name>.log / .crc,
+# <name>.trace.log / .crc / .sqlite.
+SAVE_START="${PROJECT_ROOT}/Tests/replays/save-start-replays.json"
+COMPARE_SAVE_START="${PROJECT_ROOT}/scripts/qa/replays/compare_save_start_crcs.py"
+if [[ -f "${SAVE_START}" ]]; then
+    while read -r ss_name ss_map ss_frames ss_seed ss_save ss_original ss_trace ss_match; do
+        record_log="${LOG_DIR}/${ss_name}.record.log"
+        last_replay="${USER_DATA}/Replays/00000000.rep"
+        rm -f "${last_replay}"
+        start=$(date +%s)
+        ( cd "${APP}/Contents/MacOS" && \
+          CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
+          perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless ${EXTRA_ARGS:-} \
+            -testMap "${USER_DATA}/Maps/${ss_map}/${ss_map}.endmap" -testMapFrames "${ss_frames}" \
+            -testMapSeed "${ss_seed}" -testMapSaveFrame "${ss_save}" ) > "${record_log}" 2>&1
+        code=$?
+        secs=$(( $(date +%s) - start ))
+        if (( code != 0 )) || ! grep -a -q "TEST_MAP ok" "${record_log}" || [[ "$(head -c 6 "${last_replay}" 2>/dev/null)" != GENSAV ]]; then
+            fail=$((fail + 1))
+            echo "FAIL  ${ss_name}.rep  exit ${code} (${secs}s)  the game continued from the save was not recorded as a replay that starts from it  log: ${record_log}"
+            continue
+        fi
+        cp "${last_replay}" "${USER_DATA}/Replays/${ss_name}.rep"
+        replay_size=$(wc -c < "${last_replay}" | tr -d ' ')
+        variants=(plain)
+        [[ "${ss_trace}" == True ]] && variants+=(trace)
+        for variant in "${variants[@]}"; do
+            label="${ss_name}.rep"
+            against_original=""
+            trace_args=()
+            if [[ "${variant}" == trace ]]; then
+                label="${ss_name}.trace.rep"
+                trace_args=(-replayTrace "${LOG_DIR}/${ss_name}.trace.sqlite")
+            fi
+            log="${LOG_DIR}/${label%.rep}.log"
+            start=$(date +%s)
+            ( cd "${APP}/Contents/MacOS" && \
+              CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
+              perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless ${EXTRA_ARGS:-} ${trace_args[@]+"${trace_args[@]}"} -replay "${USER_DATA}/Replays/${ss_name}.rep" ) > "${log}" 2>&1
+            code=$?
+            secs=$(( $(date +%s) - start ))
+            grep -a -o "REPLAY_CRC_COMPARE frame=[0-9]* inGame=0x[0-9A-F]*" "${log}" \
+                | sed -E 's/.*frame=([0-9]+) inGame=0x([0-9A-F]+)/\1 \2/' > "${log%.log}.crc"
+            compares=$(grep -a -c "REPLAY_CRC_COMPARE" "${log}")
+            mismatches=$(grep -a -c "REPLAY_CRC_COMPARE.* MISMATCH" "${log}")
+            problem=""
+            if [[ "${variant}" == trace ]]; then
+                trace="${LOG_DIR}/${ss_name}.trace.sqlite"
+                if [[ ! -s "${trace}" ]] || ! grep -a -q "\[ReplayTrace\] wrote" "${log}"; then
+                    problem="no complete trace ${trace}"
+                elif ! diff -q "${LOG_DIR}/${ss_name}.crc" "${log%.log}.crc" > /dev/null 2>&1; then
+                    problem="the CRCs differ from the run without -replayTrace"
+                fi
+            elif ! against_original="$(python3 -I "${COMPARE_SAVE_START}" "${LOG_DIR}/${ss_original%.rep}.crc" "${log%.log}.crc" "${ss_save}")"; then
+                # "matchesOriginal": false: a load does not yet restore the game exactly, so the difference
+                # from the original is reported, not failed (Tests/replays/macos/README.md).
+                if [[ "${ss_match}" == True ]]; then
+                    problem="${against_original}"
+                else
+                    against_original="not the original's after the load (known): ${against_original}"
+                fi
+            fi
+            if (( code == 0 && compares > 0 && mismatches == 0 )) && [[ -z "${problem}" ]]; then
+                pass=$((pass + 1))
+                echo "PASS  ${label}  (${secs}s)  ${compares} CRC compares, all equal${against_original:+, ${against_original}}, replay ${replay_size} bytes"
+            else
+                fail=$((fail + 1))
+                echo "FAIL  ${label}  exit ${code} (${secs}s)  ${compares} compares, ${mismatches} mismatched  ${problem}  log: ${log}"
+            fi
+        done
+    done < <(python3 -I -c 'import json, sys
+for entry in json.load(open(sys.argv[1])):
+    print(entry["name"], entry["map"], int(entry["frames"]), int(entry["seed"]), int(entry["saveFrame"]), entry["original"], bool(entry.get("trace")), bool(entry.get("matchesOriginal", True)))' "${SAVE_START}")
+fi
+
 echo "Results: ${pass} passed, ${fail} failed"
 exit "${fail}"
