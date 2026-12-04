@@ -1217,6 +1217,11 @@ Checked (02/12/2026):
   on Tournament Desert: 42 ok, 0 FAIL (the map opened from the list, the checkbox, the "?" pop-up, search and
   select, Frame, four right clicks and the first point, rename, a point dragged with posted mouse messages, Ctrl+Z
   and Edit > Redo, Delete and undo, the checkbox off; screenshots). The core's MSVC tests: in CI (Unit Tests).
+- 04/12/2026 (the Polygon Trigger tool no longer turns the layer on; step 10 of the check): macOS
+  `--ui-check-polygons` in the gui-sandbox VM 48 ok, 0 FAIL. Windows (Parallels VM "Windows 11 (2)", the x64 app,
+  MSVC x64): `--ui-check-polygons` 52 ok, 0 FAIL (the tool with the layer off: all 7 drawn, the checkbox stays off;
+  the Object tool: none drawn, none selected; the layer on: drawn with the Waypoint tool; screenshots); the main
+  `--ui-check` 181 ok, 0 FAIL; core tests 189 cases (188 passed, 1 skipped), 16575 assertions.
 
 Not yet: editing the water and river flags, a water area's height and a river's banks (a water tool); the
 layer's name labels for very small polygon triggers overlap. (A whole trigger text is one command since
