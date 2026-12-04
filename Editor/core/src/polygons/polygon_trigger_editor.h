@@ -59,8 +59,12 @@ namespace end_editor {
         PolygonTriggerOutcome deleteSelected(MapDocument& mapDocument, PolygonTriggerState& polygonTriggerState) const;
 
         // The polygon trigger under a ground point (the smallest of those that hold it), none when
-        // there is none.
-        std::optional<std::int32_t> polygonAt(const MapDocument& mapDocument, Point at) const;
+        // there is none; with `waterOnly` only water areas count (WorldBuilder's water tool picks only
+        // those, PolygonTool::pickPolygon).
+        std::optional<std::int32_t> polygonAt(const MapDocument& mapDocument, Point at, bool waterOnly) const;
+
+        // Whether another polygon trigger (not `id`) or a waypoint has the name.
+        bool nameTaken(const MapDocument& mapDocument, std::string_view name, std::int32_t id) const;
 
         // After an undo or redo: a selection the map no longer has is dropped.
         void prune(const MapDocument& mapDocument, PolygonTriggerState& polygonTriggerState) const;
@@ -106,11 +110,13 @@ namespace end_editor {
                                     MapDocument& mapDocument,
                                     PolygonTriggerState& polygonTriggerState) const;
 
-        // Makes a new polygon trigger of these points and selects it.
+        // Makes a new polygon trigger of these points and selects it: a water area at `waterHeight`
+        // when there is one (the water tool's points), else an area.
         PolygonTriggerOutcome create(MapDocument& mapDocument,
                                      PolygonTriggerState& polygonTriggerState,
                                      std::string name,
-                                     const std::vector<Point>& points) const;
+                                     const std::vector<Point>& points,
+                                     std::optional<std::int32_t> waterHeight) const;
 
         // A point of the polygon at a ground point: whole units, the ground's height (a water area:
         // `waterHeight`, the height of the point it replaces or of its first point).
@@ -119,11 +125,9 @@ namespace end_editor {
                                             Point at,
                                             std::optional<std::int32_t> waterHeight) const;
 
-        // Whether another polygon trigger (not `id`) or a waypoint has the name.
-        bool nameTaken(const MapDocument& mapDocument, std::string_view name, std::int32_t id) const;
-
-        // "Area <id>", the next number when that is taken (WorldBuilder's default name).
-        std::string defaultName(const MapDocument& mapDocument) const;
+        // "Area <id>" ("Water Area <id>" for a water area), the next number when that is taken
+        // (WorldBuilder's default names).
+        std::string defaultName(const MapDocument& mapDocument, bool water) const;
 
         std::string describe(const MapPolygon& polygon) const;
     };

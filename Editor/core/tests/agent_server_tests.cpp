@@ -281,6 +281,16 @@ TEST_CASE("Agent requests are read once into typed values") {
     CHECK(refusal(Method::get, "/map/terrain/at?x=1&y=north").error == "bad_query");
     CHECK(refusal(Method::get, "/map/terrain/at?x=1&y=2&z=3").error == "bad_query");
     CHECK(refusal(Method::post, "/map/terrain/at?x=1&y=2").status == 405);
+    // The snapshot: the layers built so far (water), every one when none is named.
+    CHECK(request<agent::GetMapSnapshot>(Method::get, "/map/snapshot?layers=water").snapshotLayers ==
+          std::vector<agent::SnapshotLayer>{agent::SnapshotLayer::water});
+    CHECK(request<agent::GetMapSnapshot>(Method::get, "/map/snapshot").snapshotLayers ==
+          std::vector<agent::SnapshotLayer>{agent::SnapshotLayer::water});
+    CHECK(request<agent::GetMapSnapshot>(Method::get, "/map/snapshot?layers=").snapshotLayers.empty());
+    CHECK(refusal(Method::get, "/map/snapshot?layers=heights").error == "layer_not_built");
+    CHECK(refusal(Method::get, "/map/snapshot?layers=water,lava").error == "bad_query");
+    CHECK(refusal(Method::get, "/map/snapshot?grid=40").error == "bad_query");
+    CHECK(refusal(Method::post, "/map/snapshot").status == 405);
     CHECK(refusal(Method::get, "/state?x=1").error == "bad_query");
     CHECK(refusal(Method::post, "/state").status == 405);
     CHECK(refusal(Method::get, "/nothing").status == 404);

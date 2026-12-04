@@ -5,6 +5,7 @@
 #include "overloaded.h"
 #include "polygons/polygon_trigger_command_parser.h"
 #include "triggers/trigger_command_parser.h"
+#include "water/water_command_parser.h"
 
 #include <array>
 #include <charconv>
@@ -613,6 +614,12 @@ namespace end_editor::commands {
                                          return !std::holds_alternative<ShowPolygonTriggers>(polygonTriggerEdit) &&
                                                 !std::holds_alternative<UsePolygonTriggerTool>(polygonTriggerEdit);
                                      },
+                                     [](const WaterEdit& waterEdit) {
+                                         // The water tool and its settings too.
+                                         return !std::holds_alternative<UseWaterTool>(waterEdit) &&
+                                                !std::holds_alternative<ChooseWaterToolMode>(waterEdit) &&
+                                                !std::holds_alternative<SetWaterToolHeight>(waterEdit);
+                                     },
                                      [](const ChooseTemplate&) {
                                          return false;
                                      },
@@ -745,6 +752,13 @@ namespace end_editor::commands {
                 return std::move(*error);
             }
             return edit(Edit{std::get<PolygonTriggerEdit>(std::move(parsed))});
+        }
+        if (const WaterCommandParser waterCommandParser; waterCommandParser.handles(name)) {
+            auto parsed = waterCommandParser.parse(name, arguments);
+            if (auto* error = std::get_if<Error>(&parsed)) {
+                return std::move(*error);
+            }
+            return edit(Edit{std::get<WaterEdit>(std::move(parsed))});
         }
         if (startsWith(name, "triggers.")) {
             const TriggerCommandParser triggerCommandParser;

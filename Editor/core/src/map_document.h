@@ -280,6 +280,8 @@ namespace end_editor {
         // Before a polygon trigger edit: the list as it was goes into the open step.
         void touchPolygons(std::int32_t id);
         std::size_t polygonIndex(std::int32_t id) const;
+        // The version the PolygonTriggers chunk is written in, and its data in that version's layout.
+        std::uint16_t polygonsWriteVersion() const;
         std::string encodePolygons() const;
         // Before a WorldInfo edit: the dictionary as it was goes into the open step.
         void touchWorldInfo();

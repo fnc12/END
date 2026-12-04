@@ -6,7 +6,7 @@
 
 namespace end_editor::agent {
 
-    // The user's tool, selection, clipboard, note and polygon triggers (the map_editor row): "editor" of a state.
+    // The user's tool, selection, clipboard, note and polygon triggers and water tool (the map_editor row): "editor" of a state.
     struct MapEditorState {
         std::string tool;
         std::string templateName;
@@ -25,6 +25,9 @@ namespace end_editor::agent {
         std::optional<std::int64_t> polygon;  // the selected polygon trigger's id
         int polygonPoint = -1;
         int draftCount = 0;
+        bool waterAreasVisible = false;  // their outlines drawn: every polygon trigger is, or the water tool
+        std::string waterMode;  // the water tool's right click: "area" | "fill"
+        int waterHeight = 0;  // the height the water tool gives a new water area
 
         bool operator==(const MapEditorState&) const = default;
     };

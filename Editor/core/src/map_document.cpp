@@ -655,10 +655,26 @@ namespace end_editor {
         });
     }
 
+    std::uint16_t MapDocument::polygonsWriteVersion() const {
+        // The map's version; Zero Hour's (K_TRIGGERS_VERSION_4, what WorldBuilder writes) for a new
+        // chunk, and for a version 1 chunk once it holds a water area (version 1 has no water flag).
+        if (this->file.polygonsVersion == 0) {
+            return 4;
+        }
+        const bool water =
+            std::any_of(this->file.polygons.begin(), this->file.polygons.end(), [](const MapPolygon& polygon) {
+                return polygon.water;
+            });
+        if (this->file.polygonsVersion < 2 && water) {
+            return 4;
+        }
+        return this->file.polygonsVersion;
+    }
+
     std::string MapDocument::encodePolygons() const {
         // PolygonTrigger::WritePolygonTriggersDataChunk, in the layout its reader gives the chunk's
         // version: the layer name from version 4, the water flag from 2, the river from 3.
-        const auto version = this->file.polygonsVersion == 0 ? 4 : this->file.polygonsVersion;
+        const auto version = this->polygonsWriteVersion();
         std::string data;
         putU32(data, std::uint32_t(this->file.polygons.size()));
         for (const auto& polygon: this->file.polygons) {
@@ -1173,7 +1189,7 @@ namespace end_editor {
                 writeLinks(nameId, chunk.version);
                 wroteLinks = true;
             } else if (chunk.name == "PolygonTriggers" && polygonsChanged && !wrotePolygons) {
-                writePolygons(nameId, this->file.polygonsVersion);
+                writePolygons(nameId, this->polygonsWriteVersion());
                 wrotePolygons = true;
             } else if (chunk.name == "WorldInfo" && worldInfoChanged && !wroteWorldInfo) {
                 writeWorldInfo(nameId, chunk.version);
@@ -1205,7 +1221,7 @@ namespace end_editor {
             writeLinks(idOf("WaypointsList"), 1);  // K_WAYPOINTS_VERSION_1, last like WorldBuilder writes it
         }
         if (polygonsChanged && !has("PolygonTriggers")) {
-            writePolygons(idOf("PolygonTriggers"), 4);  // K_TRIGGERS_VERSION_4, Zero Hour's
+            writePolygons(idOf("PolygonTriggers"), this->polygonsWriteVersion());  // K_TRIGGERS_VERSION_4
         }
         return out;
     }

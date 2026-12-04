@@ -19,6 +19,10 @@ namespace end_editor {
         return this->polygonTriggerState.shown || this->tool == "polygon";
     }
 
+    bool MapEditor::State::waterAreasVisible() const {
+        return this->polygonTriggersVisible() || this->tool == "water";
+    }
+
     void MapEditor::setNote(const std::string& text, const std::string& kind) {
         this->current.note = text;
         this->current.noteKind = text.empty() ? "" : kind;
@@ -110,7 +114,16 @@ namespace end_editor {
             this->setNote("Right-click on the map's ground to place", "error");
             return false;
         }
-        if (state.tool == "polygon") {
+        if (state.tool == "water" && state.waterToolState.waterToolMode == WaterToolMode::fill) {
+            const auto before = state.polygonTriggerState.selected;
+            const bool done = this->noted(
+                this->waterEditor.fillAt(*this->document, state.polygonTriggerState, state.waterToolState, *at));
+            if (state.polygonTriggerState.selected && state.polygonTriggerState.selected != before) {
+                this->select({});  // the water area just made is the selection
+            }
+            return done;
+        }
+        if (state.tool == "polygon" || state.tool == "water") {
             const auto before = state.polygonTriggerState.selected;
             const bool done = this->noted(this->polygonTriggerEditor.addDraftPoint(*this->document,
                                                                                    state.polygonTriggerState,
@@ -271,15 +284,18 @@ namespace end_editor {
         }
         if (gesture == "press_pan" || gesture == "press_move") {
             // A click: the object under the cursor (the nearest), nothing when there is none. On the
-            // ground with the polygon triggers drawn (the layer or the polygon tool): the polygon trigger there.
+            // ground with the polygon triggers drawn (the layer or the polygon tool): the polygon trigger
+            // there; with only the water areas drawn (the water tool): the water area there.
             this->select(nearest != 0 ? Ids{nearest} : Ids{});
             if (nearest == 0) {
                 auto& polygonTriggerState = state.polygonTriggerState;
                 polygonTriggerState.point = -1;
                 polygonTriggerState.selected.reset();
-                if (state.polygonTriggersVisible() && this->pressAt) {
+                if (state.waterAreasVisible() && this->pressAt) {
                     polygonTriggerState.selected =
-                        this->polygonTriggerEditor.polygonAt(*this->document, *this->pressAt);
+                        this->polygonTriggerEditor.polygonAt(*this->document,
+                                                             *this->pressAt,
+                                                             !state.polygonTriggersVisible());
                 }
             }
             return true;
@@ -747,10 +763,41 @@ namespace end_editor {
         return done;
     }
 
+    bool MapEditor::apply(const WaterEdit& edit) {
+        auto& state = this->current;
+        if (std::holds_alternative<UseWaterTool>(edit)) {
+            state.tool = "water";
+            state.picker = false;
+            state.pending.reset();
+            state.roadStart.reset();
+            this->setNote(state.waterToolState.waterToolMode == WaterToolMode::fill
+                              ? "Right-click the ground under the water: the water area is traced where its height "
+                                "meets the ground"
+                              : "Right-click the water area's points on the ground; right-click the first one (or "
+                                "Close) to make it");
+            return true;
+        }
+        if (const auto* chooseWaterToolMode = std::get_if<ChooseWaterToolMode>(&edit)) {
+            state.waterToolState.waterToolMode = chooseWaterToolMode->waterToolMode;
+            state.polygonTriggerState.draft.clear();
+            return true;
+        }
+        if (const auto* setWaterToolHeight = std::get_if<SetWaterToolHeight>(&edit)) {
+            state.waterToolState.height = this->waterEditor.wholeHeight(setWaterToolHeight->height);
+            return true;
+        }
+        const bool wasSelected = state.polygonTriggerState.selected.has_value();
+        const bool done = this->noted(this->waterEditor.run(edit, *this->document, state.polygonTriggerState));
+        if (state.polygonTriggerState.selected && (!wasSelected || done)) {
+            this->select({});  // a water area selected: no objects
+        }
+        return done;
+    }
+
     bool MapEditor::run(const commands::Edit& edit) {
         auto& state = this->current;
         this->noteSet = false;
-        const bool polygonToolBefore = state.tool == "polygon";
+        const auto toolBefore = state.tool;
         const auto revision = this->document ? this->document->revision() : 0;
         bool done = false;
         if (!this->document && commands::needsMap(edit)) {
@@ -768,14 +815,29 @@ namespace end_editor {
                 this->setNote("");  // a note lasts until the map changes
             }
         }
-        if (state.tool != "polygon") {
-            state.polygonTriggerState.draft.clear();
-            if (polygonToolBefore && !state.polygonTriggerState.shown) {
-                // The polygon tool left with the layer off: its polygon triggers are not drawn any more,
-                // so none stays selected (WorldBuilder's PolygonTool::deactivate).
-                state.polygonTriggerState.selected.reset();
-                state.polygonTriggerState.point = -1;
+        auto& polygonTriggerState = state.polygonTriggerState;
+        const bool drawing = state.tool == "polygon" ||
+                             (state.tool == "water" && state.waterToolState.waterToolMode == WaterToolMode::area);
+        if (!drawing || state.tool != toolBefore) {
+            polygonTriggerState.draft.clear();
+        }
+        if (state.tool != toolBefore && (toolBefore == "polygon" || toolBefore == "water") &&
+            polygonTriggerState.selected) {
+            // The polygon (or water) tool left: when what it selected is not drawn any more, none stays
+            // selected (WorldBuilder's PolygonTool::deactivate).
+            const auto* selected =
+                this->document ? this->document->findPolygon(*polygonTriggerState.selected) : nullptr;
+            const bool drawn =
+                state.polygonTriggersVisible() || (state.waterAreasVisible() && selected != nullptr && selected->water);
+            if (!drawn) {
+                polygonTriggerState.selected.reset();
+                polygonTriggerState.point = -1;
             }
+        }
+        // What the points being drawn make: a water area at the tool's height with the water tool.
+        polygonTriggerState.draftWater.reset();
+        if (state.tool == "water") {
+            polygonTriggerState.draftWater = state.waterToolState.height;
         }
         state.clipboardCount = this->clipboard.size();
         return done;

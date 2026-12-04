@@ -1,6 +1,7 @@
 // Whole user flows as the macOS client drives them: input events and inspector edits become
 // commands through the C ABI, and every check reads the SQLite store with a second connection,
 // the way the client does. No client logic is needed for any of these rules.
+#include "agent/readers/store_terrain_reader.h"
 #include "compression.h"
 #include "end_editor/editor_core_c.h"
 #include "map_document.h"
@@ -1123,7 +1124,16 @@ TEST_CASE("Polygon triggers: in the store with their kind, points and help") {
         CHECK_FALSE(term.help.empty());
         terms.push_back(term.term);
     }
-    CHECK(terms == std::vector<std::string>{"polygon_trigger", "area", "water", "river", "river_start", "layer", "id"});
+    CHECK(terms == std::vector<std::string>{"polygon_trigger",
+                                            "area",
+                                            "water",
+                                            "river",
+                                            "river_start",
+                                            "layer",
+                                            "water_tool",
+                                            "water_fill",
+                                            "water_height",
+                                            "id"});
     // The layer: off until shown, kept with no map.
     CHECK_FALSE(flow.editor().polygonsShown);
     flow.send("polygon.show\t1");
@@ -1393,4 +1403,214 @@ TEST_CASE("Polygon triggers: drawn with the polygon tool, picked, dragged and de
     CHECK(flow.editor().polygon == 1);
     flow.send("polygon.show\t0");
     CHECK_FALSE(flow.editor().polygonsVisible);
+}
+
+TEST_CASE("Water: water.area, water.height and water.fill write the water flag and the height on every point") {
+    Flow flow("water-commands");
+    const auto untouched = flow.saved / "untouched.endmap";
+    flow.send("map.save\t" + argument(untouched));
+    const auto untouchedBytes = endMapChunks(untouched);
+    const auto undoCount = [&] {
+        return flow.reader->get<MapRow>(1).undoCount;
+    };
+    const auto refusedNote = [&](const std::string& command) {
+        CHECK(flow.refused(command).empty());  // read fine, refused by the map's rules
+        CHECK(flow.editor().noteKind == "error");
+        return flow.editor().note;
+    };
+
+    // A new water area: whole units, the height rounded to a whole unit on every point.
+    flow.send("water.area\tSea\t6.4\tpolygon:0,0;20.4,0;20,15;0,15");
+    auto rows = polygonRows(*flow.reader);
+    REQUIRE(rows.size() == 3);
+    const auto& sea = rows.at(2);
+    CHECK(sea.polygon.triggerId == 3);
+    CHECK(sea.polygon.name == "Sea");
+    CHECK(sea.polygon.kind == "water");
+    CHECK(sea.polygon.water);
+    CHECK(sea.polygon.added);
+    CHECK(sea.points == std::vector<std::array<int, 3>>{{0, 0, 6}, {20, 0, 6}, {20, 15, 6}, {0, 15, 6}});
+    CHECK(flow.editor().polygon == 3);  // selected
+    CHECK(flow.editor().note == "Made water area 'Sea' (id 3, 4 points) at height 6");
+    CHECK(flow.reader->count<MapWaterRow>() == 2);  // drawn as water
+    CHECK(undoCount() == 1);
+    // Again with the same name: its outline and height replaced, the same id, one more step.
+    flow.send("water.area\tSea\t8\trect:0,0,30,20");
+    rows = polygonRows(*flow.reader);
+    REQUIRE(rows.size() == 3);
+    CHECK(rows.at(2).polygon.triggerId == 3);
+    CHECK(rows.at(2).points == std::vector<std::array<int, 3>>{{0, 0, 8}, {30, 0, 8}, {30, 20, 8}, {0, 20, 8}});
+    CHECK(undoCount() == 2);
+    // The name of an area or a waypoint is not a water area's; three points or more.
+    CHECK(refusedNote("water.area\tNot water\t5\trect:0,0,10,10").find("not a water area") != std::string::npos);
+    CHECK(refusedNote("water.area\tPlayer_1_Start\t5\trect:0,0,10,10").find("waypoint") != std::string::npos);
+    CHECK(refusedNote("water.area\tSea\t5\tpolygon:0,0;10,0").find("three points") != std::string::npos);
+    CHECK(undoCount() == 2);
+
+    // water.height: every point; the same height again does nothing.
+    flow.send("water.height\tSea\t11.6");
+    for (const auto& point: polygonRows(*flow.reader).at(2).points) {
+        CHECK(point.at(2) == 12);
+    }
+    CHECK(flow.editor().note == "Water area 'Sea' is at height 12 now");
+    CHECK(undoCount() == 3);
+    CHECK(flow.refused("water.height\tSea\t12").empty());
+    CHECK(flow.editor().note == "Water area 'Sea' is at height 12 already");
+    CHECK(undoCount() == 3);
+    CHECK(refusedNote("water.height\tNot water\t5") == "This map has no water area 'Not water'");
+    CHECK(refusedNote("water.height\tNowhere\t5") == "This map has no water area 'Nowhere'");
+    flow.send("water.height\tWater Area 1\t9");
+    CHECK(polygonRows(*flow.reader).at(0).points.at(3).at(2) == 9);
+    CHECK(undoCount() == 4);
+
+    // water.fill: the test map rises to the north-east (sample n is 2n steps); water at 10 covers the
+    // samples below 10 units, the trace follows where it meets the ground.
+    flow.send("water.fill\t\t0,0\t10");
+    rows = polygonRows(*flow.reader);
+    REQUIRE(rows.size() == 4);
+    const auto& lake = rows.at(3);
+    CHECK(lake.polygon.name == "Water Area 4");  // WorldBuilder's name
+    CHECK(lake.polygon.water);
+    CHECK(lake.points.size() >= 3);
+    for (const auto& point: lake.points) {
+        CHECK(point.at(2) == 10);
+    }
+    CHECK(undoCount() == 5);
+    CHECK(refusedNote("water.fill\tLake\t0,0\t3").find("above the water height 3") != std::string::npos);
+    CHECK(refusedNote("water.fill\tLake\t500,500\t10").find("outside the map") != std::string::npos);
+    CHECK(undoCount() == 5);
+
+    // Saved: the water flag and the height on every point in the PolygonTriggers chunk.
+    auto saved = flow.save("water");
+    REQUIRE(saved.polygons.size() == 4);
+    CHECK(saved.polygonsVersion == 4);
+    CHECK(saved.polygons.at(2).name == "Sea");
+    CHECK(saved.polygons.at(2).water);
+    CHECK_FALSE(saved.polygons.at(2).river);
+    CHECK(saved.polygons.at(2).points ==
+          std::vector<std::array<std::int32_t, 3>>{{0, 0, 12}, {30, 0, 12}, {30, 20, 12}, {0, 20, 12}});
+    CHECK(saved.polygons.at(3).water);
+    for (const auto& point: saved.polygons.at(3).points) {
+        CHECK(point.at(2) == 10);
+    }
+    CHECK(saved.polygons.at(0).points.at(0).at(2) == 9);
+    CHECK(saved.warnings.empty());
+
+    // Every step undone: the map's bytes as they were.
+    for (int step = 0; step < 5; ++step) {
+        flow.send("map.undo");
+    }
+    CHECK(undoCount() == 0);
+    const auto undone = flow.saved / "undone.endmap";
+    flow.send("map.save\t" + argument(undone));
+    CHECK(endMapChunks(undone) == untouchedBytes);
+}
+
+TEST_CASE("Water: the water tool draws, fills and picks water areas") {
+    Flow flow("water-tool");
+    flow.send("terrain.tool\twater");
+    CHECK(flow.editor().tool == "water");
+    // The tool draws the water areas only; the polygon trigger layer stays off.
+    CHECK(flow.editor().waterAreasVisible);
+    CHECK_FALSE(flow.editor().polygonsVisible);
+    CHECK(flow.editor().waterMode == "area");
+    CHECK(flow.editor().waterHeight == 7);  // WorldBuilder's default
+    flow.send("water.tool_height\t9.6");
+    CHECK(flow.editor().waterHeight == 10);
+
+    // Area: right clicks draw it, the first point again makes it, every point at the tool's height.
+    flow.send("map.click_right\t0\t0\t\t2");
+    flow.send("map.click_right\t20\t0\t\t2");
+    flow.send("map.click_right\t20\t15\t\t2");
+    CHECK(flow.editor().draftCount == 3);
+    flow.send("map.click_right\t0.5\t0.5\t\t2");
+    auto rows = polygonRows(*flow.reader);
+    REQUIRE(rows.size() == 3);
+    CHECK(rows.at(2).polygon.name == "Water Area 3");
+    CHECK(rows.at(2).polygon.water);
+    CHECK(rows.at(2).points == std::vector<std::array<int, 3>>{{0, 0, 10}, {20, 0, 10}, {20, 15, 10}});
+    CHECK(flow.editor().polygon == 3);
+    CHECK(flow.reader->get<MapRow>(1).undoCount == 1);
+    // A dragged point keeps the water's height.
+    flow.send("map.press\t20.5\t15.5\t\t\t2");
+    CHECK(flow.editor().gesture == "press_polygon_point");
+    flow.send("map.drag\t25\t17");
+    flow.send("map.release\t");
+    CHECK(polygonRows(*flow.reader).at(2).points.at(2) == std::array<int, 3>{25, 17, 10});
+
+    // Fill: a right click on wet ground traces a new one at the tool's height.
+    flow.send("water.mode\tfill");
+    CHECK(flow.editor().waterMode == "fill");
+    flow.send("map.click_right\t0\t0\t\t2");
+    rows = polygonRows(*flow.reader);
+    REQUIRE(rows.size() == 4);
+    CHECK(rows.at(3).polygon.name == "Water Area 4");
+    for (const auto& point: rows.at(3).points) {
+        CHECK(point.at(2) == 10);
+    }
+    CHECK(flow.editor().polygon == 4);
+    CHECK(flow.reader->get<MapRow>(1).undoCount == 3);
+    flow.send("water.tool_height\t2");
+    CHECK(flow.refused("map.click_right\t0\t0\t\t2").empty());
+    CHECK(flow.editor().noteKind == "error");  // dry at 2: nothing made
+    CHECK(polygonRows(*flow.reader).size() == 4);
+
+    // A click on the ground picks a water area, never an area (WorldBuilder's water tool picks water
+    // only): (2, 2) is inside "Not water" (0,0 5,0 0,5) and the water areas.
+    flow.send("map.press\t2\t2\t\t\t2");
+    flow.send("map.release\t");
+    REQUIRE(flow.editor().polygonSelected);
+    CHECK(flow.editor().polygon != 2);
+    // To the polygon tool: still drawn, still selected; to the object tool with the layer off: dropped.
+    flow.send("polygon.select\t1");
+    flow.send("placement.polygon");
+    CHECK(flow.editor().polygon == 1);
+    flow.send("terrain.tool\twater");
+    CHECK(flow.editor().polygon == 1);  // a water area: drawn by the water tool
+    flow.send("placement.object");
+    CHECK_FALSE(flow.editor().polygonSelected);
+    CHECK_FALSE(flow.editor().waterAreasVisible);
+}
+
+TEST_CASE("Water: the agent's read side, the water at a point and the cells under water") {
+    Flow flow("water-read");
+    // A sea over the whole map at 20: the test map's ground rises from 7.5 to 23.75 over the playable
+    // area (3 x 2 cells), so its south and middle rows of samples are under it, the north row not.
+    flow.send("water.area\tSea\t20\trect:-10,-10,40,30");
+    const agent::StoreTerrainReader storeTerrainReader(*flow.reader);
+    const auto wet = storeTerrainReader.terrainPoint(5, 5);
+    REQUIRE(wet);
+    REQUIRE(wet->terrainWater);
+    CHECK(wet->terrainWater->name == "Sea");
+    CHECK(wet->terrainWater->id == 3);
+    CHECK(wet->terrainWater->height == 20);
+    CHECK(wet->terrainWater->underwater);
+    const auto dry = storeTerrainReader.terrainPoint(25, 19);
+    REQUIRE(dry);
+    REQUIRE(dry->terrainWater);
+    CHECK_FALSE(dry->terrainWater->underwater);  // in the outline, the ground above the water: the coast
+    // Where the sea and the lower "Water Area 1" (at 7) both hold the point, the higher one.
+    CHECK(storeTerrainReader.terrainPoint(5, 5)->terrainWater->name == "Sea");
+
+    const auto mapSnapshot = storeTerrainReader.mapSnapshot({agent::SnapshotLayer::water});
+    REQUIRE(mapSnapshot);
+    CHECK(mapSnapshot->snapshotInfo.name == "Test Map");
+    CHECK(mapSnapshot->snapshotInfo.width == 5);
+    CHECK(mapSnapshot->snapshotInfo.playableX1 == 30);
+    REQUIRE(mapSnapshot->water);
+    REQUIRE(mapSnapshot->water->size() == 2);
+    CHECK(mapSnapshot->water->at(0).name == "Water Area 1");
+    CHECK(mapSnapshot->water->at(0).cellsUnderWater == 0);  // under the sea, which is higher
+    CHECK(mapSnapshot->water->at(1).name == "Sea");
+    CHECK(mapSnapshot->water->at(1).points.size() == 4);
+    // Every playable cell has a corner under the sea (Pathfinder::classifyMapCell: CELL_WATER).
+    CHECK(mapSnapshot->water->at(1).cellsUnderWater == 6);
+    CHECK(mapSnapshot->cellsUnderWater == 6);
+    // Lowered to 10: of the south row's samples (7.5, 8.75, 10, 11.25) the first two are under it, so the
+    // two cells on them.
+    flow.send("water.height\tSea\t10");
+    const auto lower = storeTerrainReader.mapSnapshot({agent::SnapshotLayer::water});
+    REQUIRE(lower);
+    CHECK(lower->cellsUnderWater == 2);
+    CHECK_FALSE(storeTerrainReader.mapSnapshot({})->water.has_value());
 }

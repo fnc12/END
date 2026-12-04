@@ -1375,6 +1375,9 @@ namespace end_editor {
         row.polygonPressX = polygonTriggerState.press.x;
         row.polygonPressY = polygonTriggerState.press.y;
         row.draftCount = int(polygonTriggerState.draft.size());
+        row.waterAreasVisible = state.waterAreasVisible();
+        row.waterMode = state.waterToolState.waterToolMode == WaterToolMode::fill ? "fill" : "area";
+        row.waterHeight = state.waterToolState.height;
         this->publishPolygonDraft();
         row.revision = ++this->revision;
         this->storage->replace(row);

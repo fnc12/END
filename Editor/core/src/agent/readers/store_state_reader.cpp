@@ -97,7 +97,10 @@ namespace end_editor::agent {
                                                         mapEditorRow->polygonsVisible,
                                                         std::nullopt,
                                                         mapEditorRow->polygonPoint,
-                                                        mapEditorRow->draftCount};
+                                                        mapEditorRow->draftCount,
+                                                        mapEditorRow->waterAreasVisible,
+                                                        mapEditorRow->waterMode,
+                                                        mapEditorRow->waterHeight};
             if (mapEditorRow->polygonSelected) {
                 editorState.mapEditorState->polygon = mapEditorRow->polygon;
             }

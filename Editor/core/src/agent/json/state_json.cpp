@@ -93,6 +93,9 @@ namespace end_editor::agent {
         }
         json["polygon_point"] = mapEditorState.polygonPoint;
         json["draft_count"] = mapEditorState.draftCount;
+        json["water_areas_visible"] = mapEditorState.waterAreasVisible;
+        json["water_mode"] = mapEditorState.waterMode;
+        json["water_height"] = mapEditorState.waterHeight;
     }
 
     void from_json(const Json& json, MapEditorState& mapEditorState) {
@@ -116,6 +119,9 @@ namespace end_editor::agent {
         }
         json.at("polygon_point").get_to(mapEditorState.polygonPoint);
         json.at("draft_count").get_to(mapEditorState.draftCount);
+        json.at("water_areas_visible").get_to(mapEditorState.waterAreasVisible);
+        json.at("water_mode").get_to(mapEditorState.waterMode);
+        json.at("water_height").get_to(mapEditorState.waterHeight);
     }
 
     void to_json(Json& json, const ModelState& modelState) {

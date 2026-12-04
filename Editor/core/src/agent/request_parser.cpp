@@ -176,6 +176,42 @@ namespace end_editor::agent {
             return Request{GetTerrainPoint{*x, *y}};
         }
 
+        // ?layers=<list> of GET /map/snapshot: comma separated, each a built layer; none: all of them.
+        std::variant<Request, Refusal> readMapSnapshot(std::string_view query) {
+            GetMapSnapshot getMapSnapshot;
+            bool layersGiven = false;
+            Query pairs(query);
+            std::string_view name;
+            std::string_view value;
+            while (pairs.next(name, value)) {
+                if (name != "layers") {
+                    return refuse(400, "bad_query", "unknown query parameter " + std::string(name));
+                }
+                layersGiven = true;
+                while (!value.empty()) {
+                    const auto comma = value.find(',');
+                    const auto layer = value.substr(0, comma);
+                    value.remove_prefix(comma == std::string_view::npos ? value.size() : comma + 1);
+                    if (layer == "water") {
+                        getMapSnapshot.snapshotLayers.push_back(SnapshotLayer::water);
+                    } else if (layer == "heights" || layer == "textures" || layer == "passability" ||
+                               layer == "areas" || layer == "objects" || layer == "starts" || layer == "players") {
+                        return refuse(400,
+                                      "layer_not_built",
+                                      "the " + std::string(layer) +
+                                          " layer comes with a later terrain phase; built so far: water (the areas "
+                                          "are at GET /map/polygons, the objects at GET /map/objects)");
+                    } else if (!layer.empty()) {
+                        return refuse(400, "bad_query", "no layer " + std::string(layer) + ": built so far: water");
+                    }
+                }
+            }
+            if (!layersGiven) {
+                getMapSnapshot.snapshotLayers.push_back(SnapshotLayer::water);
+            }
+            return Request{std::move(getMapSnapshot)};
+        }
+
         template<class Get>
         std::variant<Request, Refusal> filtered(std::string_view query, std::string_view name) {
             auto filter = readFilter(query, name);
@@ -243,7 +279,8 @@ namespace end_editor::agent {
                                path.substr(0, 13) == "/map/objects/" || path == "/map/scripts" ||
                                path.substr(0, 13) == "/map/scripts/" || path == "/map/triggers" ||
                                path.substr(0, 14) == "/map/triggers/" || path == "/map/triggers.etg" ||
-                               path == "/triggers/functions" || path == "/map/terrain" || path == "/map/terrain/at";
+                               path == "/triggers/functions" || path == "/map/terrain" || path == "/map/terrain/at" ||
+                               path == "/map/snapshot";
             if (known) {
                 return methodNotAllowed("GET");
             }
@@ -269,6 +306,9 @@ namespace end_editor::agent {
         }
         if (path == "/map/terrain/at") {
             return readTerrainPoint(query);
+        }
+        if (path == "/map/snapshot") {
+            return readMapSnapshot(query);
         }
         if (!noQuery) {
             if (path == "/" || path == "/state" || path == "/map/selection" || path == "/map/players" ||

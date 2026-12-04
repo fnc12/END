@@ -9,6 +9,7 @@
 #include "map_properties/commands/unset_world_info.h"
 #include "polygons/commands/polygon_trigger_edit.h"
 #include "triggers/commands/trigger_edit.h"
+#include "water/commands/water_edit.h"
 
 #include "end_triggers/source_span.h"
 
@@ -231,7 +232,8 @@ namespace end_editor::commands {
                               LinkWaypoints,
                               SetWorldInfo,
                               UnsetWorldInfo,
-                              PolygonTriggerEdit>;
+                              PolygonTriggerEdit,
+                              WaterEdit>;
     // False for the placement tool and note.clear, which work with no map open.
     bool needsMap(const Edit& edit);
 

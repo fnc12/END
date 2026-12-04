@@ -23,10 +23,13 @@ namespace end_editor {
                 "water",
                 "Water area",
                 "A polygon trigger with the water flag (m_isWaterArea): the game draws water over it, flat at the "
-                "height of its first point (W3DWater's renderWater), and what is there below that height is in the "
-                "water (TerrainLogic::getWaterHandle). Scripts can still ask what is inside it. The flag is shown, "
-                "not changed here: a water area's height and look belong to a water tool the editor does not have "
-                "yet. Its points can be moved; they keep the water's height."},
+                "height of its first point (W3DWater's renderWater). A point is in the water when the ground there is "
+                "below that height (TerrainLogic::isUnderwater; where water areas overlap, the highest counts), so the "
+                "coast is where the ground rises above the water, not the outline: one water area may cover a whole "
+                "sea and its islands stay dry. The pathfinder makes a cell water when a corner of it is under water "
+                "(CELL_WATER): a unit whose Locomotor has only GROUND surfaces cannot go there, one with WATER "
+                "(a boat, a hovercraft) can. Scripts can still ask what is inside it. The Water tool makes them; its "
+                "points can be moved and keep the water's height."},
             PolygonTriggerTerm{
                 "river",
                 "River",
@@ -41,6 +44,28 @@ namespace end_editor {
                                "Layer",
                                "m_layerName (saved since Zero Hour): WorldBuilder's layer, to show and hide groups "
                                "of things there. The game does not use it. Kept as it is; new ones have none."},
+            PolygonTriggerTerm{
+                "water_tool",
+                "Water tool",
+                "Makes water areas, like WorldBuilder's water tool. Area: right-click the outline's points, then the "
+                "first one again (or Close); every point gets the tool's height. Fill: right-click ground that is "
+                "under the tool's height, and the outline is traced where the water meets the ground around it. With "
+                "the tool the water areas are drawn and a click selects one; drag its points to change the outline."},
+            PolygonTriggerTerm{
+                "water_fill",
+                "Water fill",
+                "WorldBuilder's fill (WaterTool::fillTheArea): from the click it goes west to the first ground above "
+                "the water, then follows the line where the water's height meets the terrain all around, cell by "
+                "cell, along the map's edge where the water reaches it. The points are about 20 units apart "
+                "(WorldBuilder's spacing). It finds one connected body of water; a lake behind a ridge needs a fill "
+                "of its own."},
+            PolygonTriggerTerm{
+                "water_height",
+                "Water height",
+                "The height of a water area's surface in world units (0 to 159; the ground goes from 0 to 159.375 in "
+                "steps of 0.625). The map file keeps a height on every point, whole numbers; the game uses the first "
+                "point's (TerrainLogic::getWaterHeight), and WorldBuilder gives them all the same, as the editor "
+                "does. Raising it floods more of the ground around; lowering it brings the coast in."},
             PolygonTriggerTerm{"id",
                                "Id",
                                "m_triggerID: a whole number of its own on the map; a saved game refers to the "

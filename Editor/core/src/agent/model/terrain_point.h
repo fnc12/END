@@ -1,5 +1,8 @@
 #pragma once
 
+#include "agent/model/terrain_water.h"
+
+#include <optional>
 #include <string>
 
 namespace end_editor::agent {
@@ -9,7 +12,8 @@ namespace end_editor::agent {
     // ground_height: the ground there (world units, bilinear like the game's); texture_class: the
     // Terrain.ini class of the cell's base tile ("" none); the cell's indices as BlendTileData holds
     // them; cliff: the stored passability bit (impassable: what the game uses); cliff_from_heights:
-    // what the engine's rule from heights says; playable: inside the playable area (boundary 0).
+    // what the engine's rule from heights says; playable: inside the playable area (boundary 0);
+    // terrainWater: the water area the point is in (none: no water area holds it).
     struct TerrainPoint {
         double x = 0;
         double y = 0;
@@ -24,6 +28,7 @@ namespace end_editor::agent {
         bool cliff = false;
         bool cliffFromHeights = false;
         bool playable = false;
+        std::optional<TerrainWater> terrainWater;
 
         bool operator==(const TerrainPoint&) const = default;
     };

@@ -4,6 +4,8 @@
 #include "map_document.h"
 #include "polygons/polygon_trigger_editor.h"
 #include "polygons/polygon_trigger_state.h"
+#include "water/water_editor.h"
+#include "water/water_tool_state.h"
 
 #include <cstdint>
 #include <functional>
@@ -33,7 +35,7 @@ namespace end_editor {
         };
         // What the store's map_editor row shows (see storage.h).
         struct State {
-            std::string tool = "object";  // "object" | "waypoint" | "road" | "bridge" | "polygon"
+            std::string tool = "object";  // "object" | "waypoint" | "road" | "bridge" | "polygon" | "water"
             std::string templateName;  // the object a right click places ("" none chosen yet)
             std::string roadType;  // road tools: a Roads.ini Road (or Bridge) name
             std::string team;  // owner of placed objects
@@ -54,11 +56,16 @@ namespace end_editor {
             std::int64_t selectionRevision = 0;
             std::size_t clipboardCount = 0;
             PolygonTriggerState polygonTriggerState;
+            WaterToolState waterToolState;
 
             // Whether every polygon trigger is drawn: the layer is on, or the polygon tool is the
             // current tool (WorldBuilder: m_showPolygonTriggers || PolygonTool::isActive()). The
             // selected one is drawn either way.
             bool polygonTriggersVisible() const;
+
+            // Whether the water areas' outlines are drawn: every polygon trigger is, or the water tool is
+            // the current tool (it edits only water areas, like WorldBuilder's WaterTool).
+            bool waterAreasVisible() const;
 
             bool operator==(const State&) const = default;
         };
@@ -124,6 +131,7 @@ namespace end_editor {
         bool apply(const SetWorldInfo& edit);
         bool apply(const UnsetWorldInfo& edit);
         bool apply(const PolygonTriggerEdit& edit);
+        bool apply(const WaterEdit& edit);
         // A polygon trigger edit's note; its result.
         bool noted(const PolygonTriggerOutcome& polygonTriggerOutcome);
         bool undoOrRedo(bool undo);
@@ -138,6 +146,7 @@ namespace end_editor {
 
         Game game;
         PolygonTriggerEditor polygonTriggerEditor;
+        WaterEditor waterEditor;
         MapDocument* document = nullptr;
         std::vector<std::string> teams;
         Point center;

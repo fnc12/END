@@ -211,6 +211,20 @@ namespace {
             return terrainPoint;
         }
 
+        std::optional<MapSnapshot> mapSnapshot(const std::vector<SnapshotLayer>& snapshotLayers) const override {
+            if (!this->mapOpen) {
+                return std::nullopt;
+            }
+            MapSnapshot mapSnapshot;
+            mapSnapshot.snapshotInfo = SnapshotInfo{"Test", 5, 4, 1, 0, 0, 30, 20, 0, 10};
+            if (!snapshotLayers.empty()) {
+                mapSnapshot.water = std::vector<SnapshotWaterArea>{
+                    SnapshotWaterArea{1, "Sea", false, 6, {{0, 0, 6}, {30, 0, 6}, {30, 20, 6}}, 3}};
+                mapSnapshot.cellsUnderWater = 3;
+            }
+            return mapSnapshot;
+        }
+
         bool mapOpen = true;
     };
 
@@ -280,7 +294,7 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
     auto body = bodyOf(reply);
     CHECK(body.at("ok") == true);
     CHECK(body.at("server") == "END Editor agent server");
-    CHECK(body.at("endpoints").size() == 22);
+    CHECK(body.at("endpoints").size() == 23);
     CHECK(body.at("endpoints").at(0).at("path") == "/command");
     CHECK(body.at("endpoints").at(2).dump() == R"({"method":"GET","path":"/state"})");
 
@@ -480,7 +494,21 @@ TEST_CASE("Agent router: the terrain model and one point of it") {
     CHECK(reply.status == 404);
     CHECK(bodyOf(reply).at("error") == "outside_map");
 
+    CHECK(json.at("point").at("water").is_null());
+
+    reply = routerFixture.reply(GetMapSnapshot{{SnapshotLayer::water}});
+    REQUIRE(reply.status == 200);
+    json = bodyOf(reply);
+    CHECK(json.at("snapshot").at("info").at("playable") == Json::array({0.0, 0.0, 30.0, 20.0}));
+    CHECK(json.at("snapshot").at("water").at("areas").at(0).at("name") == "Sea");
+    CHECK(json.at("snapshot").at("water").at("areas").at(0).at("points").at(1) == Json::array({30, 0, 6}));
+    CHECK(json.at("snapshot").at("water").at("cells_under_water") == 3);
+    CHECK(json.at("snapshot").get<MapSnapshot>() ==
+          *routerFixture.fakeTerrainReader.mapSnapshot({SnapshotLayer::water}));
+    CHECK_FALSE(bodyOf(routerFixture.reply(GetMapSnapshot{})).at("snapshot").contains("water"));
+
     routerFixture.fakeTerrainReader.mapOpen = false;
+    CHECK(routerFixture.reply(GetMapSnapshot{}).status == 404);
     reply = routerFixture.reply(GetTerrain{});
     CHECK(reply.status == 404);
     CHECK(bodyOf(reply).at("error") == "no_map");

@@ -91,6 +91,14 @@
  *   polygon tool's points made into one), "placement.polygon" (the tool: right clicks add points);
  *   tables map_polygons, map_polygon_points, map_polygon_draft, polygon_trigger_terms;
  *   map.polygon_revision grows when they change
+ *   The open map's water (README "step 15"; a water area is a polygon trigger with the water flag and
+ *   its height on every point, whole world units; one undo step each): "water.area\t<name>\t<height>\t
+ *   <polygon:x,y;x,y;x,y | rect:x0,y0,x1,y1>" (made, or the outline and height of the water area of that
+ *   name replaced; "" names it "Water Area <id>"), "water.fill\t<name>\t<x>,<y>\t<height>[\t<spacing>]"
+ *   (WorldBuilder's fill: the outline traced where the water meets the ground), "water.height\t<name>\t
+ *   <height>"; heights 0..159.375; the water tool "terrain.tool\twater" (right clicks add points of a
+ *   water area, or fill), "water.mode\t<area|fill>", "water.tool_height\t<height>" (map_editor's
+ *   water_areas_visible, water_mode, water_height)
  *   The open map's own objects (its map.ini + map.str, written next to the map on save; README
  *   "Map objects"): "mapobj.copy\t<original>\t<new name>" (a new object of this map),
  *   "mapobj.override\t<name>" (a game object, edited for this map), "mapobj.delete\t<name>",

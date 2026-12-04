@@ -1,13 +1,17 @@
 #pragma once
 
 #include "agent/json/json.h"
+#include "agent/model/map_snapshot.h"
+#include "agent/model/snapshot_info.h"
+#include "agent/model/snapshot_water_area.h"
 #include "agent/model/terrain_boundary.h"
 #include "agent/model/terrain_passability.h"
 #include "agent/model/terrain_point.h"
 #include "agent/model/terrain_summary.h"
 #include "agent/model/terrain_texture_class.h"
+#include "agent/model/terrain_water.h"
 
-// GET /map/terrain, GET /map/terrain/at.
+// GET /map/terrain, GET /map/terrain/at, GET /map/snapshot.
 namespace end_editor::agent {
 
     void to_json(Json& json, const TerrainBoundary& terrainBoundary);
@@ -29,4 +33,20 @@ namespace end_editor::agent {
     void to_json(Json& json, const TerrainPoint& terrainPoint);
 
     void from_json(const Json& json, TerrainPoint& terrainPoint);
+
+    void to_json(Json& json, const TerrainWater& terrainWater);
+
+    void from_json(const Json& json, TerrainWater& terrainWater);
+
+    void to_json(Json& json, const SnapshotInfo& snapshotInfo);
+
+    void from_json(const Json& json, SnapshotInfo& snapshotInfo);
+
+    void to_json(Json& json, const SnapshotWaterArea& snapshotWaterArea);
+
+    void from_json(const Json& json, SnapshotWaterArea& snapshotWaterArea);
+
+    void to_json(Json& json, const MapSnapshot& mapSnapshot);
+
+    void from_json(const Json& json, MapSnapshot& mapSnapshot);
 }

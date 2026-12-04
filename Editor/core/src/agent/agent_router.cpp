@@ -80,7 +80,11 @@ namespace end_editor::agent {
                 Endpoint{"GET",
                          "/map/terrain/at",
                          "x=<x>&y=<y> (world units)",
-                         "one point: height, texture, indices, passability"},
+                         "one point: height, texture, indices, passability, the water area it is in"},
+                Endpoint{"GET",
+                         "/map/snapshot",
+                         "layers=water (all built)",
+                         "the map as structure: info and the water areas with their cells under water"},
                 Endpoint{"GET", "/map/polygons", "search=<text> (all)", ""},
                 Endpoint{"GET", "/map/polygons/<id>", "", ""},
                 Endpoint{"GET", "/map/scripts", "search=<text> (all)", ""},
@@ -296,6 +300,16 @@ namespace end_editor::agent {
         }
         auto json = success();
         json["point"] = *terrainPoint;
+        return jsonReply(200, json);
+    }
+
+    Reply AgentRouter::reply(const GetMapSnapshot& getMapSnapshot) const {
+        const auto mapSnapshot = this->terrainReader.mapSnapshot(getMapSnapshot.snapshotLayers);
+        if (!mapSnapshot) {
+            return failed(404, "no_map", "no map is open");
+        }
+        auto json = success();
+        json["snapshot"] = *mapSnapshot;
         return jsonReply(200, json);
     }
 

@@ -513,6 +513,12 @@ namespace end_editor {
         int polygonPoint = -1;
         double polygonPressX = 0, polygonPressY = 0;
         int draftCount = 0;
+        // The water tool (water/water_tool_state.h): whether the water areas' outlines are drawn
+        // (water_areas_visible: every polygon trigger is, or the water tool is the tool), what its right
+        // click does ("area" | "fill") and the height a new water area gets (whole world units).
+        bool waterAreasVisible = false;
+        std::string waterMode = "area";
+        int waterHeight = 7;
         std::int64_t revision = 0;
     };
 
@@ -1144,6 +1150,9 @@ namespace end_editor {
                                        make_column("polygon_press_x", &MapEditorRow::polygonPressX),
                                        make_column("polygon_press_y", &MapEditorRow::polygonPressY),
                                        make_column("draft_count", &MapEditorRow::draftCount),
+                                       make_column("water_areas_visible", &MapEditorRow::waterAreasVisible),
+                                       make_column("water_mode", &MapEditorRow::waterMode),
+                                       make_column("water_height", &MapEditorRow::waterHeight),
                                        make_column("revision", &MapEditorRow::revision)),
                             make_table("map_selection",
                                        make_column("id", &MapSelectionRow::id, primary_key().autoincrement()),

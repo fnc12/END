@@ -99,6 +99,11 @@ namespace end_editor::agent {
         json["cliff"] = terrainPoint.cliff;
         json["cliff_from_heights"] = terrainPoint.cliffFromHeights;
         json["playable"] = terrainPoint.playable;
+        if (terrainPoint.terrainWater) {
+            json["water"] = *terrainPoint.terrainWater;
+        } else {
+            json["water"] = nullptr;
+        }
     }
 
     void from_json(const Json& json, TerrainPoint& terrainPoint) {
@@ -115,5 +120,92 @@ namespace end_editor::agent {
         json.at("cliff").get_to(terrainPoint.cliff);
         json.at("cliff_from_heights").get_to(terrainPoint.cliffFromHeights);
         json.at("playable").get_to(terrainPoint.playable);
+        terrainPoint.terrainWater.reset();
+        if (!json.at("water").is_null()) {
+            terrainPoint.terrainWater = json.at("water").get<TerrainWater>();
+        }
+    }
+
+    void to_json(Json& json, const TerrainWater& terrainWater) {
+        json = Json::object();
+        json["id"] = terrainWater.id;
+        json["name"] = terrainWater.name;
+        json["river"] = terrainWater.river;
+        json["height"] = terrainWater.height;
+        json["underwater"] = terrainWater.underwater;
+    }
+
+    void from_json(const Json& json, TerrainWater& terrainWater) {
+        json.at("id").get_to(terrainWater.id);
+        json.at("name").get_to(terrainWater.name);
+        json.at("river").get_to(terrainWater.river);
+        json.at("height").get_to(terrainWater.height);
+        json.at("underwater").get_to(terrainWater.underwater);
+    }
+
+    void to_json(Json& json, const SnapshotInfo& snapshotInfo) {
+        json = Json::object();
+        json["name"] = snapshotInfo.name;
+        json["width"] = snapshotInfo.width;
+        json["height"] = snapshotInfo.height;
+        json["border"] = snapshotInfo.border;
+        json["playable"] = Json::array(
+            {snapshotInfo.playableX0, snapshotInfo.playableY0, snapshotInfo.playableX1, snapshotInfo.playableY1});
+        json["lowest_height"] = snapshotInfo.lowestHeight;
+        json["highest_height"] = snapshotInfo.highestHeight;
+    }
+
+    void from_json(const Json& json, SnapshotInfo& snapshotInfo) {
+        json.at("name").get_to(snapshotInfo.name);
+        json.at("width").get_to(snapshotInfo.width);
+        json.at("height").get_to(snapshotInfo.height);
+        json.at("border").get_to(snapshotInfo.border);
+        const auto& playable = json.at("playable");
+        playable.at(0).get_to(snapshotInfo.playableX0);
+        playable.at(1).get_to(snapshotInfo.playableY0);
+        playable.at(2).get_to(snapshotInfo.playableX1);
+        playable.at(3).get_to(snapshotInfo.playableY1);
+        json.at("lowest_height").get_to(snapshotInfo.lowestHeight);
+        json.at("highest_height").get_to(snapshotInfo.highestHeight);
+    }
+
+    void to_json(Json& json, const SnapshotWaterArea& snapshotWaterArea) {
+        json = Json::object();
+        json["id"] = snapshotWaterArea.id;
+        json["name"] = snapshotWaterArea.name;
+        json["river"] = snapshotWaterArea.river;
+        json["height"] = snapshotWaterArea.height;
+        json["points"] = snapshotWaterArea.points;
+        json["cells_under_water"] = snapshotWaterArea.cellsUnderWater;
+    }
+
+    void from_json(const Json& json, SnapshotWaterArea& snapshotWaterArea) {
+        json.at("id").get_to(snapshotWaterArea.id);
+        json.at("name").get_to(snapshotWaterArea.name);
+        json.at("river").get_to(snapshotWaterArea.river);
+        json.at("height").get_to(snapshotWaterArea.height);
+        json.at("points").get_to(snapshotWaterArea.points);
+        json.at("cells_under_water").get_to(snapshotWaterArea.cellsUnderWater);
+    }
+
+    void to_json(Json& json, const MapSnapshot& mapSnapshot) {
+        json = Json::object();
+        json["info"] = mapSnapshot.snapshotInfo;
+        if (mapSnapshot.water) {
+            auto water = Json::object();
+            water["areas"] = *mapSnapshot.water;
+            water["cells_under_water"] = mapSnapshot.cellsUnderWater;
+            json["water"] = std::move(water);
+        }
+    }
+
+    void from_json(const Json& json, MapSnapshot& mapSnapshot) {
+        json.at("info").get_to(mapSnapshot.snapshotInfo);
+        mapSnapshot.water.reset();
+        mapSnapshot.cellsUnderWater = 0;
+        if (json.contains("water")) {
+            mapSnapshot.water = json.at("water").at("areas").get<std::vector<SnapshotWaterArea>>();
+            json.at("water").at("cells_under_water").get_to(mapSnapshot.cellsUnderWater);
+        }
     }
 }

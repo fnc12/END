@@ -136,11 +136,12 @@ namespace end_editor {
         return false;
     }
 
-    std::string PolygonTriggerEditor::defaultName(const MapDocument& mapDocument) const {
+    std::string PolygonTriggerEditor::defaultName(const MapDocument& mapDocument, bool water) const {
+        const std::string prefix = water ? "Water Area " : "Area ";
         auto number = mapDocument.nextPolygon();
-        auto name = "Area " + std::to_string(number);
+        auto name = prefix + std::to_string(number);
         while (this->nameTaken(mapDocument, name, std::numeric_limits<std::int32_t>::min())) {
-            name = "Area " + std::to_string(++number);
+            name = prefix + std::to_string(++number);
         }
         return name;
     }
@@ -153,12 +154,13 @@ namespace end_editor {
     PolygonTriggerOutcome PolygonTriggerEditor::create(MapDocument& mapDocument,
                                                        PolygonTriggerState& polygonTriggerState,
                                                        std::string name,
-                                                       const std::vector<Point>& points) const {
+                                                       const std::vector<Point>& points,
+                                                       std::optional<std::int32_t> waterHeight) const {
         if (points.size() < 3) {
             return tooFewPoints();
         }
         if (name.empty()) {
-            name = this->defaultName(mapDocument);
+            name = this->defaultName(mapDocument, waterHeight.has_value());
         } else if (this->nameTaken(mapDocument, name, std::numeric_limits<std::int32_t>::min())) {
             return refused("The name " + quoted(name) +
                            " is in use: another polygon trigger or a waypoint has it (the game finds an area by its "
@@ -166,13 +168,18 @@ namespace end_editor {
         }
         MapPolygon polygon;
         polygon.name = std::move(name);
+        polygon.water = waterHeight.has_value();
         polygon.points.reserve(points.size());
         for (const auto& point: points) {
-            polygon.points.push_back(this->pointAt(mapDocument, polygon, point, std::nullopt));
+            polygon.points.push_back(this->pointAt(mapDocument, polygon, point, waterHeight));
         }
         const auto id = mapDocument.addPolygon(std::move(polygon));
         polygonTriggerState.selected = id;
         polygonTriggerState.point = -1;
+        if (waterHeight) {
+            return done("Created a water area, " + this->describe(*mapDocument.findPolygon(id)) + ", at height " +
+                        std::to_string(*waterHeight));
+        }
         return done("Created " + this->describe(*mapDocument.findPolygon(id)));
     }
 
@@ -182,7 +189,8 @@ namespace end_editor {
         return this->create(mapDocument,
                             polygonTriggerState,
                             createPolygonTrigger.name,
-                            createPolygonTrigger.polygonPoints);
+                            createPolygonTrigger.polygonPoints,
+                            std::nullopt);
     }
 
     PolygonTriggerOutcome PolygonTriggerEditor::apply(const SetPolygonTriggerPoints& setPolygonTriggerPoints,
@@ -367,7 +375,7 @@ namespace end_editor {
         }
         const auto draft = std::move(polygonTriggerState.draft);
         polygonTriggerState.draft.clear();
-        return this->create(mapDocument, polygonTriggerState, "", draft);
+        return this->create(mapDocument, polygonTriggerState, "", draft, polygonTriggerState.draftWater);
     }
 
     PolygonTriggerGrab PolygonTriggerEditor::grab(const MapDocument& mapDocument,
@@ -488,11 +496,12 @@ namespace end_editor {
         return this->apply(DeletePolygonTrigger{id}, mapDocument, polygonTriggerState);
     }
 
-    std::optional<std::int32_t> PolygonTriggerEditor::polygonAt(const MapDocument& mapDocument, Point at) const {
+    std::optional<std::int32_t>
+    PolygonTriggerEditor::polygonAt(const MapDocument& mapDocument, Point at, bool waterOnly) const {
         std::optional<std::int32_t> found;
         double smallest = std::numeric_limits<double>::max();
         for (const auto& polygon: mapDocument.map().polygons) {
-            if (polygon.points.size() < 3 || !inside(polygon, at)) {
+            if (polygon.points.size() < 3 || (waterOnly && !polygon.water) || !inside(polygon, at)) {
                 continue;
             }
             const auto size = area(polygon);

@@ -2,8 +2,10 @@
 
 #include "map_file.h"
 #include "terrain/cliff_rule.h"
+#include "water/water_locator.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 
@@ -146,6 +148,134 @@ namespace end_editor::agent {
             terrainPoint.playable = x >= 0 && y >= 0 && x <= double(boundaryRow.x) * mapXYFactor &&
                                     y <= double(boundaryRow.y) * mapXYFactor;
         }
+        const auto waterAreas = this->waterAreas();
+        const WaterLocator waterLocator;
+        if (const auto* water = waterLocator.waterAt(waterAreas, float(x), float(y))) {
+            const auto height = waterLocator.waterHeight(*water);
+            terrainPoint.terrainWater =
+                TerrainWater{water->id, water->name, water->river, height, terrainPoint.groundHeight < height};
+        }
         return terrainPoint;
+    }
+
+    std::vector<MapPolygon> StoreTerrainReader::waterAreas() const {
+        using namespace sqlite_orm;
+        std::vector<MapPolygon> waterAreas;
+        for (auto& polygonRow: this->storage.iterate<MapPolygonRow>(where(c(&MapPolygonRow::water) == true),
+                                                                    order_by(&MapPolygonRow::position))) {
+            MapPolygon mapPolygon;
+            mapPolygon.id = std::int32_t(polygonRow.triggerId);
+            mapPolygon.name = std::move(polygonRow.name);
+            mapPolygon.layer = std::move(polygonRow.layer);
+            mapPolygon.water = true;
+            mapPolygon.river = polygonRow.river;
+            mapPolygon.riverStart = polygonRow.riverStart;
+            mapPolygon.points.reserve(std::size_t(polygonRow.pointCount));
+            for (const auto& pointRow: this->storage.iterate<MapPolygonPointRow>(
+                     where(c(&MapPolygonPointRow::triggerId) == polygonRow.triggerId),
+                     order_by(&MapPolygonPointRow::position))) {
+                mapPolygon.points.push_back({pointRow.x, pointRow.y, pointRow.z});
+            }
+            waterAreas.push_back(std::move(mapPolygon));
+        }
+        return waterAreas;
+    }
+
+    std::optional<MapSnapshot> StoreTerrainReader::mapSnapshot(const std::vector<SnapshotLayer>& snapshotLayers) const {
+        using namespace sqlite_orm;
+        auto mapRows = this->storage.select(columns(&MapRow::name,
+                                                    &MapRow::width,
+                                                    &MapRow::height,
+                                                    &MapRow::border,
+                                                    &MapRow::playableX0,
+                                                    &MapRow::playableY0,
+                                                    &MapRow::playableX1,
+                                                    &MapRow::playableY1,
+                                                    &MapRow::heights,
+                                                    &MapRow::state),
+                                            where(c(&MapRow::id) == 1),
+                                            limit(1));
+        if (mapRows.empty()) {
+            return std::nullopt;
+        }
+        auto& [name, width, height, border, playableX0, playableY0, playableX1, playableY1, heights, state] =
+            mapRows.front();
+        if (state != "ready" || heights.empty()) {
+            return std::nullopt;
+        }
+        MapSnapshot mapSnapshot;
+        auto& snapshotInfo = mapSnapshot.snapshotInfo;
+        snapshotInfo.name = std::move(name);
+        snapshotInfo.width = width;
+        snapshotInfo.height = height;
+        snapshotInfo.border = border;
+        snapshotInfo.playableX0 = playableX0;
+        snapshotInfo.playableY0 = playableY0;
+        snapshotInfo.playableX1 = playableX1;
+        snapshotInfo.playableY1 = playableY1;
+        const auto [lowest, highest] = std::minmax_element(heights.begin(), heights.end(), [](char left, char right) {
+            return std::uint8_t(left) < std::uint8_t(right);
+        });
+        snapshotInfo.lowestHeight = double(std::uint8_t(*lowest)) * mapHeightScale;
+        snapshotInfo.highestHeight = double(std::uint8_t(*highest)) * mapHeightScale;
+        if (std::find(snapshotLayers.begin(), snapshotLayers.end(), SnapshotLayer::water) == snapshotLayers.end()) {
+            return mapSnapshot;
+        }
+        const auto waterAreas = this->waterAreas();
+        std::vector<SnapshotWaterArea> snapshotWaterAreas;
+        snapshotWaterAreas.reserve(waterAreas.size());
+        for (const auto& waterArea: waterAreas) {
+            SnapshotWaterArea snapshotWaterArea;
+            snapshotWaterArea.id = waterArea.id;
+            snapshotWaterArea.name = waterArea.name;
+            snapshotWaterArea.river = waterArea.river;
+            snapshotWaterArea.height = waterArea.points.empty() ? 0 : double(waterArea.points.front().at(2));
+            for (const auto& point: waterArea.points) {
+                snapshotWaterArea.points.push_back({point.at(0), point.at(1), point.at(2)});
+            }
+            snapshotWaterAreas.push_back(std::move(snapshotWaterArea));
+        }
+        // The pathfinder's classification of the playable cells (Pathfinder::classifyMapCell): a cell is
+        // water when any of its four corners is under water. Each sample of the playable area once: the
+        // water area there (an index into waterAreas, -1 none) when the ground is below it.
+        const auto cellsX = std::max(0, int(std::floor(playableX1 / mapXYFactor)));
+        const auto cellsY = std::max(0, int(std::floor(playableY1 / mapXYFactor)));
+        const WaterLocator waterLocator;
+        std::vector<int> wetSamples(std::size_t(cellsX + 1) * std::size_t(cellsY + 1), -1);
+        for (int j = 0; j <= cellsY && !waterAreas.empty(); ++j) {
+            for (int i = 0; i <= cellsX; ++i) {
+                const auto sampleX = std::min(i + border, width - 1);
+                const auto sampleY = std::min(j + border, height - 1);
+                const auto ground =
+                    float(std::uint8_t(heights.at(std::size_t(sampleY * width + sampleX)))) * mapHeightScale;
+                const auto* water = waterLocator.waterAt(waterAreas, float(i) * mapXYFactor, float(j) * mapXYFactor);
+                if (water && ground < waterLocator.waterHeight(*water)) {
+                    wetSamples.at(std::size_t(j * (cellsX + 1) + i)) = int(water - waterAreas.data());
+                }
+            }
+        }
+        std::vector<int> touched;
+        for (int j = 0; j < cellsY && !waterAreas.empty(); ++j) {
+            for (int i = 0; i < cellsX; ++i) {
+                touched.clear();
+                for (const auto [cornerX, cornerY]: {std::array<int, 2>{i, j},
+                                                     std::array<int, 2>{i, j + 1},
+                                                     std::array<int, 2>{i + 1, j + 1},
+                                                     std::array<int, 2>{i + 1, j}}) {
+                    const auto area = wetSamples.at(std::size_t(cornerY * (cellsX + 1) + cornerX));
+                    if (area >= 0 && std::find(touched.begin(), touched.end(), area) == touched.end()) {
+                        touched.push_back(area);
+                    }
+                }
+                if (!touched.empty()) {
+                    ++mapSnapshot.cellsUnderWater;
+                }
+                for (const auto area: touched) {
+                    ++snapshotWaterAreas.at(std::size_t(area)).cellsUnderWater;
+                }
+            }
+        }
+        mapSnapshot.water = std::move(snapshotWaterAreas);
+        return mapSnapshot;
     }
 }
