@@ -209,8 +209,10 @@ done
 # (made from the game's own map: it stays in the throwaway profile). That replay is played back like
 # the others and must also give the original replay's CRCs after the save (compare_save_start_crcs.py;
 # with "matchesOriginal": false the difference is only reported);
-# with "trace", once more with -replayTrace (the same CRCs). Logs: <name>.record.log, <name>.log / .crc,
-# <name>.trace.log / .crc / .sqlite.
+# with "trace", once more with -replayTrace (the same CRCs); with "damagedSave", a copy whose save is cut in
+# its GameLogic block (damage_start_save.py) must be refused with exit code 1 and "did not load", not crash
+# (no .crc: nothing is compared). Logs: <name>.record.log, <name>.log / .crc, <name>.trace.log / .crc / .sqlite,
+# <name>.damaged.log.
 run_game() {
     ( cd "${GAME_DIR}" && \
       GENERALSX_USER_DATA_DIR="${USER_DATA}" CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" \
@@ -219,8 +221,9 @@ run_game() {
 }
 SAVE_START="${PROJECT_ROOT}/Tests/replays/save-start-replays.json"
 COMPARE_SAVE_START="${PROJECT_ROOT}/scripts/qa/replays/compare_save_start_crcs.py"
+DAMAGE_START_SAVE="${PROJECT_ROOT}/scripts/qa/replays/damage_start_save.py"
 if [[ -f "${SAVE_START}" ]]; then
-    while read -r ss_name ss_map ss_frames ss_seed ss_save ss_original ss_trace ss_match; do
+    while read -r ss_name ss_map ss_frames ss_seed ss_save ss_original ss_trace ss_match ss_damaged; do
         record_log="${LOG_DIR}/${ss_name}.record.log"
         last_replay="${USER_DATA}/Replays/00000000.rep"
         rm -f "${last_replay}"
@@ -281,9 +284,31 @@ if [[ -f "${SAVE_START}" ]]; then
                 echo "FAIL  ${label}  exit ${code} (${secs}s)  ${compares} compares, ${mismatches} mismatched  ${problem}  log: ${log}"
             fi
         done
+        if [[ "${ss_damaged}" == True ]]; then
+            label="${ss_name}.damaged.rep"
+            log="${LOG_DIR}/${label%.rep}.log"
+            damaged_replay="${USER_DATA}/Replays/${label}"
+            start=$(date +%s)
+            if ! damage_note="$(python3 -I "${DAMAGE_START_SAVE}" "${USER_DATA}/Replays/${ss_name}.rep" "${damaged_replay}" 2>&1)"; then
+                fail=$((fail + 1))
+                echo "FAIL  ${label}  the damaged replay was not made: ${damage_note}"
+                continue
+            fi
+            run_game -replay "${damaged_replay}" > "${log}" 2>&1
+            code=$?
+            (( code == 124 )) && code=timeout
+            secs=$(( $(date +%s) - start ))
+            if [[ "${code}" == 1 ]] && grep -a -q "REPLAY_START_SAVE.*did not load" "${log}"; then
+                pass=$((pass + 1))
+                echo "PASS  ${label}  (${secs}s)  refused, did not crash (${damage_note})"
+            else
+                fail=$((fail + 1))
+                echo "FAIL  ${label}  exit ${code} (${secs}s)  a save that does not load must be refused with exit code 1, not crash  log: ${log}"
+            fi
+        fi
     done < <(python3 -I -c 'import json, sys
 for entry in json.load(open(sys.argv[1])):
-    print(entry["name"], entry["map"], int(entry["frames"]), int(entry["seed"]), int(entry["saveFrame"]), entry["original"], bool(entry.get("trace")), bool(entry.get("matchesOriginal", True)))' "${SAVE_START}")
+    print(entry["name"], entry["map"], int(entry["frames"]), int(entry["seed"]), int(entry["saveFrame"]), entry["original"], bool(entry.get("trace")), bool(entry.get("matchesOriginal", True)), bool(entry.get("damagedSave")))' "${SAVE_START}")
 fi
 
 echo "Results: ${pass} passed, ${fail} failed"

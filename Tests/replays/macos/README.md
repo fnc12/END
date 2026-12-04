@@ -64,6 +64,11 @@ only reported: a load does not yet restore the game exactly (the logic random st
 after the load one cell's shroud level and one AI value differ from the saved game), so the continued game is
 not the uninterrupted one. Its replay still plays back exactly like the continued game.
 
+With `"damagedSave": true` the runners also make `<name>.damaged.rep`, a copy whose save is cut in the middle of
+its GameLogic block (`scripts/qa/replays/damage_start_save.py`, the size and CRC rewritten for the shorter save):
+the game loads the save's first objects, then the load fails. It passes when the game refuses it with exit code 1
+and `REPLAY_START_SAVE ... did not load`; a crash or any other exit code fails. No CRCs are compared for it.
+
 ## Traces
 
 `Tests/replays/trace-replays.json` lists replays that are also played with `-replayTrace

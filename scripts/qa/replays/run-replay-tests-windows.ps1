@@ -221,10 +221,13 @@ try {
     # (made from the game's own map: it stays in the throwaway profile). That replay is played back like
     # the others and must also give the original replay's CRCs after the save (compare_save_start_crcs.py;
     # with "matchesOriginal": false the difference is only reported);
-    # with "trace", once more with -replayTrace (the same CRCs). Logs: <name>.record.log, <name>.log / .crc,
-    # <name>.trace.log / .crc / .sqlite.
+    # with "trace", once more with -replayTrace (the same CRCs); with "damagedSave", a copy whose save is cut in
+    # its GameLogic block (damage_start_save.py) must be refused with exit code 1 and "did not load", not crash
+    # (no .crc: nothing is compared). Logs: <name>.record.log, <name>.log / .crc, <name>.trace.log / .crc / .sqlite,
+    # <name>.damaged.log.
     $saveStart = Join-Path $projectRoot 'Tests\replays\save-start-replays.json'
     $compareSaveStart = Join-Path $projectRoot 'scripts\qa\replays\compare_save_start_crcs.py'
+    $damageStartSave = Join-Path $projectRoot 'scripts\qa\replays\damage_start_save.py'
     if (Test-Path $saveStart) {
         foreach ($entry in (Get-Content $saveStart -Raw | ConvertFrom-Json)) {
             $recordLog = Join-Path $logDir "$($entry.name).record.log"
@@ -302,6 +305,35 @@ try {
                 } else {
                     $fail++
                     "FAIL  $label  exit $code ($($secs)s)  $compares compares, $mismatches mismatched  $problem  log: $log"
+                }
+            }
+            if ($entry.damagedSave) {
+                $label = "$($entry.name).damaged.rep"
+                $log = Join-Path $logDir "$($entry.name).damaged.log"
+                $damagedReplay = Join-Path $userData "Replays\$label"
+                if (-not $python) {
+                    $fail++
+                    "FAIL  $label  python not found: the damaged replay cannot be made"
+                    continue
+                }
+                $ErrorActionPreference = 'Continue'
+                $damageNote = (& $python.Source -I $damageStartSave $replay $damagedReplay 2>&1) -join ' '
+                $damaged = ($LASTEXITCODE -eq 0)
+                $ErrorActionPreference = 'Stop'
+                if (-not $damaged) {
+                    $fail++
+                    "FAIL  $label  the damaged replay was not made: $damageNote"
+                    continue
+                }
+                $sw = [Diagnostics.Stopwatch]::StartNew()
+                $code = Invoke-Game "-headless $ExtraArgs -replay `"$damagedReplay`"" $log
+                $secs = [int]$sw.Elapsed.TotalSeconds
+                if ($code -eq 1 -and (Select-String -LiteralPath $log -Pattern 'REPLAY_START_SAVE.*did not load' -Quiet)) {
+                    $pass++
+                    "PASS  $label  ($($secs)s)  refused, did not crash ($damageNote)"
+                } else {
+                    $fail++
+                    "FAIL  $label  exit $code ($($secs)s)  a save that does not load must be refused with exit code 1, not crash  log: $log"
                 }
             }
         }
