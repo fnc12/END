@@ -736,9 +736,28 @@ enum UICheck {
             // 1. A right click with no object chosen: the picker opens, the object goes there once chosen.
             check("no object is chosen at start", editor.mapEditor.templateName.isEmpty)
             let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
-            guard let clickedGround = ground(center) else { check("the middle of the view is on the ground", false); finish() }
-            PerfHarness.post(mouse: .rightMouseDown, at: windowPoint(center), window: window)
-            PerfHarness.post(mouse: .rightMouseUp, at: windowPoint(center), window: window)
+            // The first object goes on open ground near the middle: placed under the map's trees and buildings it
+            // would be hidden behind them on a small map view (the bar's rows leave the view smaller since ff36547de),
+            // and a click could not reach it.
+            @MainActor func clear(_ p: CGPoint) -> Bool {
+                ground(p) != nil && stride(from: -20, through: 20, by: 4).allSatisfy { dx in
+                    stride(from: -20, through: 20, by: 4).allSatisfy { dy in
+                        renderer.hits(at: CGPoint(x: p.x + CGFloat(dx), y: p.y + CGFloat(dy)), size: view.bounds.size).isEmpty
+                    }
+                }
+            }
+            var firstAt = center
+            search: for radius in stride(from: 0, through: 120, by: 8) {
+                for dx in stride(from: -radius, through: radius, by: 8) {
+                    for dy in stride(from: -radius, through: radius, by: 8) where abs(dx) == radius || abs(dy) == radius {
+                        let p = CGPoint(x: center.x + CGFloat(dx), y: center.y + CGFloat(dy))
+                        if clear(p) { firstAt = p; break search }
+                    }
+                }
+            }
+            guard let clickedGround = ground(firstAt) else { check("the middle of the view is on the ground", false); finish() }
+            PerfHarness.post(mouse: .rightMouseDown, at: windowPoint(firstAt), window: window)
+            PerfHarness.post(mouse: .rightMouseUp, at: windowPoint(firstAt), window: window)
             await settle(0.8)
             check("the store asks for the picker and holds the right click",
                   editor.mapEditor.picker && editor.mapEditor.pending.map {
@@ -794,6 +813,7 @@ enum UICheck {
             check("only it is selected", editor.mapSelection == [second.id])
 
             // 3. ⇧-click adds the first one; dragging moves both.
+            await layoutSettled()
             guard let firstShown = pointOn(first.id) else { check("the first object is in view", false); finish() }
             log("  before ⇧-click: hits \(renderer.hits(at: firstShown, size: view.bounds.size)), key \(window.isKeyWindow), "
                 + "responder \(String(describing: window.firstResponder.map { type(of: $0) })), at \(firstShown) in \(view.bounds.size)")
