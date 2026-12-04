@@ -203,6 +203,15 @@ enum WaterCheck {
                     let width = rect.width / CGFloat(control.segmentCount)
                     frames.append(("the tool " + label, NSRect(x: rect.minX + width * CGFloat(index), y: rect.minY, width: width, height: rect.height)))
                 }
+                // The inspector column keeps its minimum width (inspectorColumnWidth(min: 280)): a map column that
+                // asks for more than the window has left squeezes it and cuts its text.
+                let inspectors = UICheck.views().compactMap { ($0.0 as? NSSplitView)?.delegate as? NSSplitViewController }
+                    .flatMap(\.splitViewItems).filter { $0.behavior == .inspector && !$0.isCollapsed }
+                if let inspector = inspectors.first {
+                    let width = inspector.viewController.view.frame.width
+                    check(String(format: "%@: the inspector column keeps its width (%.0f, at least %.0f; the map column %.0f)", place,
+                                 width, inspector.minimumThickness, column.width), width >= min(inspector.minimumThickness, 280) - 0.5)
+                }
                 for id in ["placement.undo", "placement.redo", "placement.saveAs"] {
                     frames.append((id, UICheck.axFind(id).flatMap { UICheck.axFrame($0) }.map { window.convertFromScreen($0) }))
                 }
