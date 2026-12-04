@@ -88,6 +88,19 @@ public sealed record RoadTypeItem(string Name, bool Bridge);
 
 public sealed record FactionItem(string Name, string Side);
 
+/// The new_map row: what the New Map dialog starts with and offers (macos/NewMap.swift, NewMapDefaults).
+public sealed record NewMapDefaults(int Width, int Height, int Border, double BaseHeight, string Texture, int StartPositions,
+                                    int WaterHeight, int Sides, int LargestSide, List<int> SizePresets)
+{
+    public static readonly NewMapDefaults None = new(100, 100, 30, 10, "", 2, 0, 0, 0, []);
+}
+
+/// A Terrain.ini type (terrain_textures).
+public sealed record TerrainTextureItem(string Name, string Texture, string TerrainClass, bool RestrictConstruction, bool Available)
+{
+    public string Label => Name + "  (" + TerrainClass + (RestrictConstruction ? ", no building" : "") + ")";
+}
+
 /// A Multiplayer.ini color; Index is the game's color index.
 public sealed record PlayerColorItem(int Index, string Name, uint Rgb)
 {
@@ -551,6 +564,27 @@ public sealed partial class StoreReader : IDisposable
     {
         var result = new List<FactionItem>();
         Rows("SELECT name, side FROM factions ORDER BY id", r => result.Add(new FactionItem(Text(r, 0), Text(r, 1))));
+        return result;
+    }
+
+    public NewMapDefaults NewMapDefaults()
+    {
+        var result = EndEditor.Core.NewMapDefaults.None;
+        Rows("""
+             SELECT width, height, border, base_height, texture, start_positions, water_height, sides, largest_side, size_presets
+             FROM new_map WHERE id = 1
+             """,
+             r => result = new NewMapDefaults(r.GetInt32(0), r.GetInt32(1), r.GetInt32(2), r.GetDouble(3), Text(r, 4), r.GetInt32(5),
+                                              r.GetInt32(6), r.GetInt32(7), r.GetInt32(8),
+                                              Text(r, 9).Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToList()));
+        return result;
+    }
+
+    public List<TerrainTextureItem> TerrainTextures()
+    {
+        var result = new List<TerrainTextureItem>();
+        Rows("SELECT name, texture, terrain_class, restrict_construction, available FROM terrain_textures ORDER BY id",
+             r => result.Add(new TerrainTextureItem(Text(r, 0), Text(r, 1), Text(r, 2), r.GetInt32(3) != 0, r.GetInt32(4) != 0)));
         return result;
     }
 

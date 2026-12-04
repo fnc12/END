@@ -87,6 +87,9 @@ public sealed class EditorModel
     public Vector2? CursorGround;
     public PlayState Play = PlayState.Initial;
     public List<FactionItem> Factions = [];
+    /// File > New Map… (Views/NewMapDialog.cs): what it starts with and the textures it offers.
+    public NewMapDefaults NewMapDefaults = NewMapDefaults.None;
+    public List<TerrainTextureItem> TerrainTextures = [];
     public List<PlayerColorItem> PlayerColors = [];
     public string SaveConflict = "";
 
@@ -228,6 +231,23 @@ public sealed class EditorModel
 
     public void PlayAnimation(string name) => Send(CommandText.Of("model.animation", name));
 
+    /// The New Map dialog's Create: map.new (the numbers as typed; the core checks them and says why not).
+    /// The map is shown when the core has made, saved and opened it.
+    public void CreateMap(string name, string width, string height, string border, string baseHeight, string texture,
+                          int startPositions, bool replace)
+    {
+        var path = Path.Combine(UserMapsFolder, name, name + ".endmap");
+        mapRequest = path;
+        MapLoadingName = name;
+        var arguments = new List<string> { name, width, height, border, baseHeight, texture, startPositions.ToString() };
+        if (replace) arguments.Add("replace");
+        Send(CommandText.Of("map.new", arguments.ToArray()), result =>
+        {
+            if (result.Length == 0 || mapRequest != path) return;
+            mapRequest = null;  // refused at once (the note says why)
+        });
+    }
+
     public void OpenMap(string path)
     {
         mapRequest = path;
@@ -303,6 +323,10 @@ public sealed class EditorModel
             RoadTypes = game.RoadTypes;
             Factions = game.Factions;
             PlayerColors = game.PlayerColors;
+            NewMapDefaults = game.NewMapDefaults;
+            TerrainTextures = game.TerrainTextures;
+            // The "?" help the New Map dialog shows before any map is open.
+            EditorTerms = game.EditorTerms;
             modelRequest = "";
             Preview = new PreviewModel();
             Animations = [];

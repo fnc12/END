@@ -483,7 +483,7 @@ public sealed class PlacementBar : StackPanel
         edited.Visibility = editor.MapEdit.Edited ? Visibility.Visible : Visibility.Collapsed;
         note.Text = state.Note;
         note.ToolTip = state.Note.Length > 0 ? state.Note : null;
-        note.Foreground = state.NoteKind == "error" ? Ui.ErrorBrush : Ui.Secondary;
+        note.Foreground = state.NoteKind == "error" ? Ui.ErrorBrush : state.NoteKind == "warning" ? Ui.Warning : Ui.Secondary;
         if (state.Picker != Picker.IsOpen)
         {
             if (state.Picker)

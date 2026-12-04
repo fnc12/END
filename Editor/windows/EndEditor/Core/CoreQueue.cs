@@ -7,7 +7,8 @@ namespace EndEditor.Core;
 public sealed class StoreChanges
 {
     public sealed record GameData(List<string> Warnings, List<MapListItem> Maps, List<RoadTypeItem> RoadTypes,
-                                  List<FactionItem> Factions, List<PlayerColorItem> PlayerColors);
+                                  List<FactionItem> Factions, List<PlayerColorItem> PlayerColors, NewMapDefaults NewMapDefaults,
+                                  List<TerrainTextureItem> TerrainTextures, Dictionary<string, EditorTerm> EditorTerms);
     /// Another map row revision: another map (or none), loading, ready or failed.
     public sealed record OpenedMap(string State, string Message, double Progress, int ModelCount, MapScene Scene,
                                    List<string> Warnings, MapEditState Edit, List<MapPlayer> Players, MapScripts Scripts);
@@ -220,7 +221,8 @@ public sealed class CoreQueue : IDisposable
             changes.Status = next;
             if (next.State is "ready" or "error")
             {
-                changes.Game = new(reader.Warnings(), reader.Maps(), reader.RoadTypes(), reader.Factions(), reader.PlayerColors());
+                changes.Game = new(reader.Warnings(), reader.Maps(), reader.RoadTypes(), reader.Factions(), reader.PlayerColors(),
+                                   reader.NewMapDefaults(), reader.TerrainTextures(), reader.EditorTerms());
                 changes.Objects = reader.ObjectsData();
                 preview = new PreviewModel();
             }

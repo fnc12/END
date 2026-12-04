@@ -17,7 +17,7 @@ namespace EndEditor;
 public sealed record UICheckRequest(string ZeroHour, string Base, string Map, string Template, string SaveName, string GameApp,
                                     string Output, bool MapObjects = false, bool Scripts = false, string Search = "",
                                     string Multiplayer = "", string Empty = "", bool Triggers = false, bool Polygons = false,
-                                    bool MapProperties = false, bool Water = false);
+                                    bool MapProperties = false, bool Water = false, bool NewMap = false);
 
 /// `--ui-check <zh> <base> <map path> <template> <save name> <game exe> <out.txt>`: walks the editor's
 /// features through the real window, as a user does: controls through UI Automation (what
@@ -109,6 +109,17 @@ public static class UICheck
                 Environment.Exit(2);
             }
             return new UICheckRequest(a[0], a[1], a[2], "", "", "-", a[3], Water: true);
+        }
+        var newMap = Array.IndexOf(args, "--ui-check-new-map");
+        if (newMap >= 0)
+        {
+            var a = args[(newMap + 1)..];
+            if (a.Length < 4)
+            {
+                Console.Error.WriteLine("usage: --ui-check-new-map <zh> <base> <name> <out.txt>");
+                Environment.Exit(2);
+            }
+            return new UICheckRequest(a[0], a[1], "", "", a[2], "-", a[3], NewMap: true);
         }
         var polygons = Array.IndexOf(args, "--ui-check-polygons");
         if (polygons >= 0)
@@ -256,7 +267,7 @@ public static class UICheck
             ["menu.zeroHourFolder"] = "File", ["menu.baseFolder"] = "File", ["menu.openMap"] = "File", ["menu.save"] = "File",
             ["menu.saveAs"] = "File", ["menu.undo"] = "Edit", ["menu.redo"] = "Edit", ["menu.copy"] = "Edit", ["menu.paste"] = "Edit",
             ["menu.duplicate"] = "Edit", ["menu.selectAll"] = "Edit", ["menu.delete"] = "Edit", ["menu.play"] = "Map", ["menu.stop"] = "Map",
-            ["menu.mapProperties"] = "Map",
+            ["menu.mapProperties"] = "Map", ["menu.newMap"] = "File",
         };
 
         /// Opens a menu of the menu bar, as a click on it does.
@@ -570,6 +581,7 @@ public static class UICheck
                 else if (request.Triggers) TriggersScenario();
                 else if (request.Polygons) PolygonsScenario();
                 else if (request.Water) WaterScenario();
+                else if (request.NewMap) NewMapScenario();
                 else if (request.MapProperties) MapPropertiesScenario();
                 else Walk();
             }
@@ -2324,6 +2336,117 @@ public static class UICheck
             labels = Ui(() => Renderer.PolygonLabels.Count);
             Check($"with the layer on they are drawn with the Waypoint tool too ({labels} labels)",
                   Ui(() => Editor.PolygonTriggerEditor.Visible) && labels >= inView && labels > 0);
+        }
+
+        /// `--ui-check-new-map <zh> <base> <name> <out.txt>`: File > New Map… with real input, like the macOS
+        /// --ui-check-new-map (NewMapCheck.swift): the dialog with the core's defaults and its "?" help; a name,
+        /// size, border and base height typed, a texture and four start positions chosen; Create; the map made,
+        /// saved into the Maps folder and shown in the Maps mode; start 1 dragged with the mouse (one undo step,
+        /// Ctrl+Z puts it back); the dialog again with the same name offers Replace.
+        private void NewMapScenario()
+        {
+            mainHandle = Ui(() => new WindowInteropHelper(window).Handle);
+            Log($"END Editor --ui-check-new-map on {Environment.MachineName}, GPU {Gpu.Shared.AdapterName}{(Gpu.Shared.Software ? " (WARP)" : "")}");
+            Ui(() =>
+            {
+                window.WindowState = WindowState.Maximized;
+                window.SetMode("Objects");  // the new map must switch the window to the Maps mode
+            });
+            Wait("the game data is read", () => Editor.Status.State is "ready" or "error", 300);
+            Check($"the game folder is open: {Ui(() => Editor.Status.Message)}", Ui(() => Editor.Status.State) == "ready");
+            var name = request.SaveName;
+            var target = Ui(() => Path.Combine(Editor.UserMapsFolder, name, name + ".endmap"));
+            try { Directory.Delete(Path.GetDirectoryName(target)!, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            string Value(string id) => Find(id, 2) is { } element && element.TryGetCurrentPattern(ValuePattern.Pattern, out var value)
+                ? ((ValuePattern)value).Current.Value : "";
+
+            // 1. The dialog from the File menu, with the core's defaults and its "?" help.
+            Check("File > New Map… is chosen", Invoke("menu.newMap") && Find("newMap.name", 10) != null);
+            var defaults = Ui(() => Editor.NewMapDefaults);
+            Check($"it shows WorldBuilder's defaults: {Value("newMap.width")} × {Value("newMap.height")}, border {Value("newMap.border")}, " +
+                  $"base height {Value("newMap.baseHeight")}",
+                  Value("newMap.width") == "100" && Value("newMap.height") == "100" && Value("newMap.border") == "30" &&
+                  Value("newMap.baseHeight") == "10" && defaults.Width == 100);
+            Check($"the texture pop-up starts at the core's default {defaults.Texture}",
+                  Find("newMap.texture") is { } textureBox && textureBox.TryGetCurrentPattern(SelectionPattern.Pattern, out var selection) &&
+                  ((SelectionPattern)selection).Current.GetSelection().FirstOrDefault()?.Current.Name.StartsWith(defaults.Texture + " ") == true);
+            foreach (var (id, term) in new[] { ("newMap.help.size", "size"), ("newMap.help.startPositions", "start_positions"),
+                                               ("newMap.help.defaultWater", "default_water"), ("newMap.help.sides", "sides") })
+            {
+                var help = Ui(() => Editor.EditorTerms.GetValueOrDefault(term)?.Help ?? "");
+                Check($"the \"?\" of {term} has the core's help", help.Length > 0 && Find(id) is { } mark && mark.Current.HelpText == help);
+            }
+            var sizeHelp = Ui(() => Editor.EditorTerms.GetValueOrDefault("size")?.Help ?? "");
+            Check("the \"?\" of the size is clicked: its pop-up shows the help",
+                  Invoke("newMap.help.size") && Find("newMap.help.size.text", 5)?.Current.Name == sizeHelp);
+            Invoke("newMap.help.size");  // a second click closes it
+
+            // 2. Typed and chosen; Create.
+            Check($"the name {name} is typed", Fill("newMap.name", name, false));
+            Check("120 is typed into the width", Fill("newMap.width", "120", false));
+            Check("100 is typed into the height", Fill("newMap.height", "100", false));
+            Check("20 is typed into the border", Fill("newMap.border", "20", false));
+            Check("12.5 is typed into the base height", Fill("newMap.baseHeight", "12.5", false));
+            var texture = Ui(() => Editor.TerrainTextures.Where(t => t.Available).Skip(1).FirstOrDefault());
+            Check($"a second texture {texture?.Name} is chosen in the pop-up", texture != null && Choose("newMap.texture", texture.Label));
+            Check("4 start positions are chosen in the pop-up", Choose("newMap.startPositions", "4"));
+            Shot("newmap-01-dialog");
+            Check("Create is clicked", Invoke("newMap.create"));
+            Wait("the new map", () => Editor.MapState == "ready" && Editor.MapEdit.SavedPath == target, 120);
+            Wait("the dialog to close", () => window.NewMapSheet == null, 10);
+            Check($"the new map is made and opened, the dialog closed: {Ui(() => Editor.MapEditor.Note)}",
+                  Ui(() => window.NewMapSheet == null && Editor.MapEdit.SavedPath == target && !Editor.MapEdit.Edited));
+            Check($"saved in the game's Maps folder as {name}\\{name}.endmap", File.Exists(target) &&
+                  File.ReadAllBytes(target).Take(15).SequenceEqual("SQLite format 3"u8.ToArray()));
+            Wait("the scene", () => Editor.MapScene.Width == 160, 20);
+            Check($"the map is 160 × 140 samples (120 × 100 cells, border 20) at 12.5: {Ui(() => Editor.MapScene.Width)} × " +
+                  $"{Ui(() => Editor.MapScene.Height)}, {Ui(() => Editor.MapScene.GroundHeight(600, 500))}",
+                  Ui(() => Editor.MapScene.Width == 160 && Editor.MapScene.Height == 140 && Math.Abs(Editor.MapScene.GroundHeight(600, 500) - 12.5f) < 0.01f));
+            Check("the window switched to the Maps mode", Ui(() => window.Mode) == "Maps");
+            mapHandle = Ui(() => window.MapsScreen.View.Host.Window);
+            Wait("the map view's upload", () => Renderer.ShownSceneKey == Editor.MapScene.Key, 60);
+            Settle(600);
+            var starts = Ui(() => Editor.MapScene.Objects.Where(o => o.Start != 0).OrderBy(o => o.Start).ToList());
+            Check($"four start waypoints Player_1..4_Start: {string.Join(",", starts.Select(s => s.Start))}",
+                  starts.Select(s => s.Start).SequenceEqual([1, 2, 3, 4]));
+            Check("the map's players: the skirmish sides and four start positions",
+                  Ui(() => Editor.MapPlayers.Count(p => p.Start != 0) == 4 && Editor.MapPlayers.Any(p => p.Team == "teamPlyrCivilian")));
+            Check($"its water: the Default Water at {defaults.WaterHeight}",
+                  Ui(() => Editor.MapScene.PolygonTriggers.Any(p => p.Name == "Default Water" && p.Water)));
+            Check($"the view draws its four start labels ({Ui(() => Renderer.StartLabels.Count)})", Ui(() => Renderer.StartLabels.Count) == 4);
+            Shot("newmap-02-shown");
+
+            // 3. Start 1 dragged with the mouse: clicked, then dragged; one undo step, Ctrl+Z puts it back.
+            var first = starts[0];
+            if (PointOn(first.Id) is { } on)
+            {
+                Click(on);
+                Check("a click selected start 1", Selection.SequenceEqual([first.Id]));
+                Settle(800);  // the inspector column opens: the view's size changes
+                var again = PointOn(first.Id) ?? on;
+                var undoBefore = Ui(() => Editor.MapEdit.UndoCount);
+                Drag(again, again + new Vector2(64, 0));
+                Wait("the move", () => Editor.MapEdit.UndoCount == undoBefore + 1, 5);
+                var moved = Object(first.Id);
+                Check($"the drag moved start 1 ({first.Position} -> {moved?.Position}), one undo step",
+                      moved != null && Vector2.Distance(new Vector2(moved.Position.X, moved.Position.Y), new Vector2(first.Position.X, first.Position.Y)) > 5 &&
+                      Ui(() => Editor.MapEdit.UndoCount) == undoBefore + 1);
+                Key(mapHandle, 'Z', VK_CONTROL);
+                Settle(600);
+                Check("Ctrl+Z put it back", Object(first.Id) is { } back && Vector3.Distance(back.Position, first.Position) < 0.01f);
+            }
+            else
+            {
+                Check("start 1's waypoint is in view", false);
+            }
+
+            // 4. The same name again: the dialog offers Replace; Cancel.
+            Check("Ctrl+N opened the dialog again", PostShortcut('N', VK_CONTROL) && Find("newMap.name", 10) != null);
+            Check($"the name {name} is typed again", Fill("newMap.name", name, false));
+            Check("it asks before it replaces the map (Replace)", Text("newMap.create") == "Replace" && Text("newMap.conflict").Length > 0);
+            Check("its Cancel is clicked", Invoke("newMap.cancel"));
+            Wait("the dialog to close", () => window.NewMapSheet == null, 10);
+            Check("Cancel made nothing: the map is still the one made", Ui(() => window.NewMapSheet == null && Editor.MapEdit.SavedPath == target));
         }
 
         /// `--ui-check-water`: the water tool of the Maps mode with real input, like the macOS --ui-check-water

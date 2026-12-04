@@ -37,6 +37,8 @@ public sealed class MainWindow : Window
         var menu = new Menu();
         DockPanel.SetDock(menu, Dock.Top);
         menu.Items.Add(MenuOf("_File",
+                              Item("_New Map…", ShowNewMap, "Ctrl+N", "menu.newMap"),
+                              new Separator(),
                               Item("_Zero Hour Folder…", ChooseGameFolder, id: "menu.zeroHourFolder"),
                               Item("_Base Generals Folder…", ChooseBaseGameFolder, id: "menu.baseFolder"),
                               Item("_Open Map File…", ChooseMapFile, id: "menu.openMap"),
@@ -178,6 +180,7 @@ public sealed class MainWindow : Window
             case 0x44: Editor.Duplicate(); return true;  // D
             case 0x53: if (shift) SaveMapAs(); else SaveMap(); return true;  // S
             case 0x52: Editor.PlayMap(); return true;  // R
+            case 0x4E: ShowNewMap(); return true;  // N
         }
         return false;
     }
@@ -242,6 +245,19 @@ public sealed class MainWindow : Window
         PropertiesDialog = new MapPropertiesDialog(Editor, this);
         PropertiesDialog.Closed += (_, _) => PropertiesDialog = null;
         PropertiesDialog.Show();
+    }
+
+    /// File > New Map… (Ctrl+N), once a game is open; the window shows the new map in the Maps mode.
+    public NewMapDialog? NewMapSheet { get; private set; }
+
+    public void ShowNewMap()
+    {
+        if (Editor.Status.State != "ready" || NewMapSheet != null) return;
+        NewMapSheet = new NewMapDialog(Editor, this);
+        NewMapSheet.ShowDialog();
+        var created = NewMapSheet.Created;
+        NewMapSheet = null;
+        if (created) SetMode("Maps");
     }
 
     /// The Save Map As sheet; its Other Location… opens the system dialog once it is gone.
