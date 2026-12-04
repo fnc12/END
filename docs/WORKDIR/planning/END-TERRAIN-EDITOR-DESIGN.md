@@ -1,7 +1,8 @@
 # END Editor: new maps and terrain editing (design)
 
 Status: design, 02/12/2026. **T0 done (03/12/2026)**: the terrain model and its writer, `Editor/README.md`
-"What works (step 14)"; see "T0 as built" at the end of 3.2. T1 and later are not started.
+"What works (step 14)"; see "T0 as built" at the end of 3.2. **T4 done (04/12/2026)**: water, `Editor/README.md`
+"What works (step 15)"; see "T4 as built" at the end of 3.2. T1–T3 and T5–T7 are not started.
 
 **Goal (owner).** The END Editor creates a new map and edits its terrain, so the owner and the
 users can make the "Strait of Hormuz" map: a sea strait, coasts, islands (Kharg among them), oil
@@ -318,7 +319,7 @@ together; "a feature without its agent command is not done" (`AGENTS.md`).
 | **T1. New map** | `map.new` and the New Map sheet: name, playable width and height (cells), border, base height, texture class, number of start positions (2..8; placed on a ring, movable afterwards), saved as `.endmap` (1.9); start positions movable and countable (`map.start`); the map-level check: fewer than two start positions → a warning on save and Play ("not in the multiplayer list") | core tests: the new map parses with no warnings, has every chunk of 1.9, start waypoints 1..N; **the game**: `-testMap <new>.endmap -headless` prints `TEST_MAP ok mode=skirmish positions=N` with AI opponents that own objects; the same run on macOS, Linux and Windows prints **the same `TEST_MAP logic_crc` lines**; the map list shows it with " (N)"; `--ui-check` on both clients: the sheet, the map shown, Play |
 | **T2. Heights** | Raise, Lower, Plateau, Smooth, Ramp; round/square brush, width, feather, strength; the cliff bits follow the engine rule on every changed cell; objects keep their height above the ground (they follow); the shape commands for the AI (4.2) | core tests per tool (exact bytes for a fixture stroke, clamping at 0 and 255, cliff bits by the rule, one undo step per stroke, undo back to identical bytes); `--ui-check` on both clients: a stroke with real mouse events raises the ground under the cursor, undo; `--perf` with a brush drag (5); the T1 game check on a map with hills and a cliff wall: `TEST_MAP ok` and equal logic CRCs on the three platforms |
 | **T3. Textures** | the texture palette (Terrain.ini classes with their `Class`, `BlendEdges`, `RestrictConstruction` and "?" help), Paint, Fill, Eyedropper, automatic edge blending (autoBlendOut rules), 3-way blends, optimize on save; refusal with a note when the map would pass a limit (1.4) | core tests: WorldBuilder's blend rules on fixtures (each blend shape, long diagonal, 3-way, reuse of identical records), limits refused, optimize; the editor's own render compared with the engine's look by `--map-snapshot`; `--ui-check` both clients; a painted map started headless (the engine reads the tables: `TEST_MAP ok`) |
-| **T4. Water** | Water area (a water polygon trigger with a height), Water fill (trace where the water height meets the terrain, like WorldBuilder's fill mode), set the height of a water area; rivers later. Builds on the areas work's polygon editing | core tests: polygon written with the water flag and z on every point, the fill trace on a fixture basin; the game: a unit ordered into the sea does not path there (`CELL_WATER`), a ship does: a `TEST_MAP` line for the pathfinder's cell type at given points (new, small); `--ui-check` both clients |
+| **T4. Water** (done 04/12/2026) | Water area (a water polygon trigger with a height), Water fill (trace where the water height meets the terrain, like WorldBuilder's fill mode), set the height of a water area; rivers later. Builds on the areas work's polygon editing | core tests: polygon written with the water flag and z on every point, the fill trace on a fixture basin; the game: a unit ordered into the sea does not path there (`CELL_WATER`), a ship does: a `TEST_MAP` line for the pathfinder's cell type at given points (new, small); `--ui-check` both clients. **As built**: see "T4 as built" below |
 | **T5. Passability and cliff textures** | the passability overlay (the stored bits: what the game uses), the Passability brush (if 8.4 says so), Cliff texture (doCliffAdjustment) | core tests: bits written in v8 rows, the cliff UV rules on fixtures; the game: `TEST_MAP` cell types at points on both sides of a painted wall; equal CRCs on the three platforms |
 | **T6. Resize and boundaries** | Resize with anchor, border change, playable boundaries (BorderTool) | core tests: objects, polygons and waypoints shifted with the anchor; the game check |
 | **T7. Showing AI edits** (section 6, later) | the edit stream, agent session state, client animations | section 6 |
@@ -342,6 +343,28 @@ with T4 and the areas work). Differences from the plan above, found on the data:
   zero-record tables); a T3 tool that writes such a cell must drop its record.
 - Not in T0: `--edit-maps` gains its terrain stroke with T2 (no terrain command exists before); the view's terrain
   chunks are not rebuilt after a terrain undo yet (T2, 5.1).
+
+**T4 as built (04/12/2026).** `Editor/core/src/water/`: the commands `water.area <name> <height> <polygon:...|rect:...>`
+(made, or the outline and height of the water area of that name replaced), `water.fill <name> <x>,<y> <height>
+[<spacing>]`, `water.height <name> <height>`, the water tool `terrain.tool water` with `water.mode area|fill` and
+`water.tool_height` (`WaterCommandParser`, `WaterEditor`); WorldBuilder's fill ported as `WaterTracer`
+(`fillTheArea` and `adjustSpacing` with the engine's numbers: `mapZtoHeight`'s +0.01, `getHeight`'s 0 outside the
+data, ICoord3D truncation, 3000 steps, spacing 20); `WaterLocator` mirrors `getWaterHandle` / `isUnderwater` for the
+read side: `GET /map/terrain/at` names the water area at a point and whether the ground is under it, `GET
+/map/snapshot?layers=water` (the first layer of 4.4; `info` and the water areas with the playable cells the pathfinder
+makes `CELL_WATER`). Both clients have the Water tool (Area / Fill, the height, "?" help) and a Height field for a
+selected water area. The engine got only `-testMapCells` (read only, after the CRC line). Decisions taken where the
+doc was silent, all from WorldBuilder or the engine (proposals for the owner):
+- Water heights are whole world units (WorldBuilder's `Int`, the file's integer z), commands take 0..159.375 and round
+  (`floor(h + 0.5)`); the tool's default is WorldBuilder's 7.
+- With the water tool the water areas (only) are drawn and picked, like `PolygonTool::pickPolygon` under the water
+  tool; the polygon trigger layer is not turned on (the rule of 7edfef761).
+- `water.area` / `water.fill` with the name of an area (no water flag) or a waypoint is refused; a river is never
+  edited (`water.height` refuses it: its banks have their own heights; rivers later).
+- A fill's points are 20 units apart (WorldBuilder's dialog default); the agent command takes another spacing, the
+  tool does not offer it.
+- A version 1 PolygonTriggers chunk (no water flag) holding a water area is written as version 4.
+- Grid (wave) water is not modeled by the read side (no `WaveGuide` maps in T4's scope).
 
 Throughout: the **EA map round trip stays unchanged** (`--roundtrip-maps` 150/150 byte for byte;
 `--edit-maps` gains a terrain stroke and its undo, which must give back the original bytes), the

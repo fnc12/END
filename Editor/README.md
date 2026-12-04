@@ -31,7 +31,7 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
     `map.press`/`drag`/`release`/`click_right`, `edit.*`, `placement.*`, `selection.*`,
     `waypoint.link`, `note.clear`, the map's own objects `mapobj.*` (step 9), its WorldInfo and strings `map.world_info.*`,
     `map.str.*` (step 13), its END triggers `triggers.*` (step 11), its
-    polygon triggers `polygon.*` and `placement.polygon` (step 12), and
+    polygon triggers `polygon.*` and `placement.polygon` (step 12), its water `water.*` and `terrain.tool` (step 15), and
     `agent.start`/`agent.stop` (the agent server below). Each command is parsed once, at that boundary, into a typed
     value (`core/src/commands.h`: a `std::variant` of one struct per command with its typed
     fields); a malformed one is refused with its error before anything runs, and the core's jobs
@@ -260,7 +260,8 @@ Endpoints (JSON answers; `ok` false with an `error` when refused):
 | `GET /map/properties` | the open map's name in the game's map list: `map_name` (WorldInfo's mapName, a string label), `list_name` (what the list shows), `list_name_source` (`map.str`, `game`, `missing`, `file`), `start_positions`, `purple`, and every `world_info` value (key, type, value). 404 without a map. |
 | `GET /map/strings` | the open map's map.str entries in file order: label, text, `game_label` (the game's string table has it too, and wins), `used_by`. |
 | `GET /map/terrain` | the open map's terrain model (step 14): `height_map_version`, `blend_tile_version` (as read), `width`, `height` (samples, the border included), `border`, `boundaries` (playable areas in cells, the game uses the first), `lowest_height` / `highest_height` (world units), the table counts (`bitmap_tile_count`, `blend_tile_count`, `cliff_info_count`, `edge_tile_count`), `repaired_indices` (per-cell indices out of range, read as 0 like the engine), `texture_classes` / `edge_texture_classes` (Terrain.ini name, `first_tile`, `num_tiles`, `width`, `cells` whose base texture it is), `passability` (`stored_cliff_cells`: impassable bits, what the game uses; `rule_cliff_cells`: cliffs by the engine's rule from heights; `painted_cells`: where the two differ). 404 without a map. |
-| `GET /map/terrain/at?x=<x>&y=<y>` | one point (world units from the playable area's corner): `cell_x`, `cell_y` (border included), `ground_height`, `texture_class` of the cell's base tile, `tile_index`, `blend_tile_index`, `extra_blend_tile_index`, `cliff_info_index`, `cliff` (the stored bit), `cliff_from_heights` (the rule), `playable`. 404 `outside_map` outside the map, 400 without both numbers. |
+| `GET /map/terrain/at?x=<x>&y=<y>` | one point (world units from the playable area's corner): `cell_x`, `cell_y` (border included), `ground_height`, `texture_class` of the cell's base tile, `tile_index`, `blend_tile_index`, `extra_blend_tile_index`, `cliff_info_index`, `cliff` (the stored bit), `cliff_from_heights` (the rule), `playable`, `water` (step 15: the water area the point is in as the game finds it, `id`, `name`, `river`, `height`, `underwater`: the ground below it; `null` when no water area holds it). 404 `outside_map` outside the map, 400 without both numbers. |
+| `GET /map/snapshot[?layers=water]` | the map as structure (step 15; END-TERRAIN-EDITOR-DESIGN.md 4.4): `info` (name, `width`, `height`, `border` in samples, `playable` [x0, y0, x1, y1] world units, `lowest_height`, `highest_height`) and the layers asked for (all built ones without `layers`). Built so far: `water`: `areas` (id, name, river, height, points, `cells_under_water`: playable cells the pathfinder makes water because of it, a corner under it) and the map's `cells_under_water`. The design's other layers answer 400 `layer_not_built`. 404 without a map. |
 | `GET /map/selection`, `GET /map/players` | the selected ids; the map's players and their teams (what `map.place` takes as owner). |
 | `GET /map/scripts[?search=<text>]` | the open map's scripts (step 10): the map's hints, then each player (name, faction, role, hint, counts) with its groups and scripts (flags, counts; no lines). `search`: only the scripts whose name, comments or sentences have the text (no case), with their groups. |
 | `GET /map/scripts/<id>` | one script (or group, `map_scripts` id) with its hints and its lines: `if` (OR blocks, each an array of AND-ed conditions), `then`, `else`; each line its type, internal name, template name, status, note, sentence and parts (`value` true for a parameter, with its type and what it stores). 404 when there is none. |
@@ -1366,6 +1367,86 @@ undo (no command can make one yet; T2's dirty chunks); a tool that writes a cell
 `TerrainIndexRepair`; whether a height edit recomputes painted bits is the owner's open item 4; a new map's
 lighting, water and sides (T1) are open proposals.
 
+## What works (step 15: water, terrain phase T4; 04/12/2026)
+
+Phase T4 of `docs/WORKDIR/planning/END-TERRAIN-EDITOR-DESIGN.md`: the map's water, made with the mouse or by text,
+as the engine reads it and WorldBuilder's water tool makes it. Works on any map (no new-map phase needed).
+
+**What water is in the engine.** A water area is a polygon trigger with the water flag (`m_isWaterArea`, step 12) and a
+height on its points; the engine uses point 0's z (`TerrainLogic::getWaterHeight`), WorldBuilder gives every point the
+same, whole world units. `getWaterHandle` takes the highest water area whose outline holds the point (rounded to whole
+units, `pointInTrigger`); the point is under water when the ground there is below it (`isUnderwater`). So the coast
+is where the ground rises above the water, not the outline. The pathfinder makes a cell `CELL_WATER` when one of its
+corners is under water (`Pathfinder::classifyMapCell`); only a locomotor with WATER surfaces may enter it
+(`validLocomotorSurfacesForCellType`).
+
+- **Commands** (`core/src/water/commands/`, read by `WaterCommandParser`, run by `WaterEditor`; one undo step each;
+  heights 0..159.375 world units, kept whole like WorldBuilder's):
+  `water.area\t<name>\t<height>\t<polygon:x,y;x,y;x,y | rect:x0,y0,x1,y1>` (made, or the outline and height of the
+  water area of that name replaced, its id kept; "" names it "Water Area <id>"; the name of an area or a waypoint is
+  refused), `water.fill\t<name>\t<x>,<y>\t<height>[\t<spacing>]` (WorldBuilder's fill, below; refused on ground
+  above the height or off the map), `water.height\t<name>\t<height>` (every point; a river is refused: its banks have
+  heights of their own, rivers come later). The tool: `terrain.tool\twater` (the other terrain tools come with their
+  phases), `water.mode\t<area|fill>`, `water.tool_height\t<height>` (WorldBuilder's default 7).
+- **The fill** (`WaterTracer`, `WaterTool::fillTheArea` and `adjustSpacing` ported): from the sample under the point it
+  goes west to the first sample above the water, then follows the line where the water meets the terrain cell by cell
+  (each step looks at a cell's four corners and turns where they are dry), the crossing put between two samples by
+  their heights, along the map's edge where the water reaches it; then the points are thinned to about 20 units apart.
+  The engine's numbers are kept: a sample is dry when the water is below its height + 0.01, the height map gives 0
+  outside its data, coordinates are truncated like `ICoord3D`, at most 3000 steps. One fill finds one connected body
+  of water.
+- **The Water tool** (both clients' placement bar, "Water"): Area (right-click the points, the first again, Return or
+  Close makes it; every point at the tool's height) or Fill (a right click traces one at the tool's height); the height
+  field; the "?" of the tool, the fill and the height. With the tool the water areas' outlines are drawn, listed
+  ("Water areas") and picked by a click, never the areas (WorldBuilder's water tool picks only water); the polygon
+  trigger layer stays off (step 12's rule: `map_editor.water_areas_visible` = the layer, the polygon tool or the water
+  tool). Dragging a water area's point keeps the water's height. A selected water area has a **Height** field
+  (`water.height`). Picking another tool clears the previous tool's hint in the bar.
+- **Store**: water areas are the polygon trigger tables of step 12 (`map_polygons` kind `water`, `map_polygon_points`
+  with z, `map_water` drawn by the clients); `map_editor` gained `water_areas_visible`, `water_mode`, `water_height`
+  (also in the agent's `GET /state` editor). Saved in the PolygonTriggers chunk with the water flag; a version 1 chunk
+  that gets a water area is written as version 4.
+- **Read side** (`WaterLocator`, `StoreTerrainReader`): `GET /map/terrain/at` names the water at a point, `GET
+  /map/snapshot?layers=water` lists the water areas with the cells the pathfinder makes water (above, "Agent server").
+- **The game**: `-testMapCells "x,y;x,y"` (with `-headless -testMap`, `Common/TestMap.h`) prints, after the logic CRC,
+  one `TEST_MAP cell ...` line per point: the pathfinder's cell and type, the ground and the water there, whether a
+  GROUND and a WATER locomotor may enter it. `scripts/qa/maps/run-editor-water-test-macos.sh` makes a sea on Tournament
+  Desert through the agent server and checks it in the game.
+- **UI checks**: `END Editor --ui-check-water <zh> <base> <map path> <out.txt>` (macOS, `macos/WaterCheck.swift`) and
+  `END Editor.exe --ui-check-water <zh> <base> <map path> <out.txt>` (Windows, `UICheck.cs` `WaterScenario`).
+
+```bash
+A=http://127.0.0.1:47800
+curl -s -X POST $A/command --data-binary $'water.area\tSea\t12\trect:0,0,800,600'
+curl -s -X POST $A/command --data-binary $'water.fill\tLake\t1500,1800\t45'
+curl -s -X POST $A/command --data-binary $'water.height\tSea\t14'
+curl -s "$A/map/terrain/at?x=400&y=300"          # "water": {"name": "Sea", "height": 14, "underwater": true, ...}
+curl -s "$A/map/snapshot?layers=water"           # the areas and their cells under water
+```
+
+Checked (04/12/2026):
+- Core: `ctest` 197 test cases, 17616 assertions on this Mac (new `water_tests.cpp`: the parser and its refusals, the
+  fill's trace on a fixture basin (21 points, between the samples where the water meets the walls) and thinned to 10,
+  a basin open to the map's west edge (the outline runs on the edge), the locator's edges and overlaps; flow tests:
+  `water.area` / `water.height` / `water.fill` write the flag and the height on every point, saved and read back, every
+  step undone to the untouched bytes; the tool (area, fill, picking water only, leaving it); the read side's water at a
+  point and cells under water; tool hints cleared).
+- `--roundtrip-maps` 150 of 150 byte for byte.
+- The game (macOS, this branch's build, headless): `run-editor-water-test-macos.sh` 15 passed, 0 failed: on Tournament
+  Desert a sea at 71 over a clear 200 x 200 square (ground 40 to 66.25): in it `type=water`, under Sea at 71,
+  `ground_locomotor=no water_locomotor=yes`; outside `type=clear`, `ground_locomotor=yes water_locomotor=no`; the
+  editor's and the game's ground equal (40.063, 40.000); the snapshot counts 441 cells under water.
+- macOS `--ui-check-water` in the gui-sandbox VM (Tournament Desert): 32 ok, 0 FAIL (a water area of 4 points at 24,
+  raised to 29 and undone, a fill of 165 points at 24, picked by a click, the outlines gone with the Object tool).
+- Windows (Parallels VM "Windows 11 (2)", the x64 app, MSVC): the core tests 196 passed (1 skipped); `--ui-check-water` 38 ok,
+  0 FAIL (the same steps, and the water tool's hint gone with the Object tool); `--ui-check-polygons` still 52 ok, 0 FAIL.
+  On that window's width the placement bar squeezes the Water tool's height field to a sliver (it works; the bar
+  needs a second row like macOS's).
+- The macOS replay tests with this build: 10 of 10 (no change of the simulation).
+
+Not done: rivers (owner: later), grid (wave) water, a fill's spacing in the clients, the water's look per area
+(Water.ini, `map.ini`), the snapshot's other layers (their phases).
+
 ## Test coverage
 
 Every user-facing feature and what checks it. Keep this table when adding a feature.
@@ -1456,6 +1537,14 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Passability bits kept; the engine's rule from heights; older versions read like the engine | — | core (Terrain: the passability bits and the engine's rule…, older BlendTileData versions…) |
 | Terrain edits in the undo history; save writes the chunks only after one | no tool yet (core API) | core (Terrain edits are undo steps…, … the 32 x 32 blocks…) |
 | Agent server: `GET /map/terrain`, `GET /map/terrain/at` | curl | core (requests read, the router against a fake, the store reader), curl against `end-editor-cli --serve` |
+| **Water (T4)** | | |
+| Water area: right clicks (the first point closes it), every point at the tool's height; `water.area` from a polygon or rect, made or replaced by name | the Water tool (Area), curl | core (Water: water.area… write the water flag and the height on every point; the water tool draws, fills and picks water areas), ui-water ("a right click on the first point made \"Water Area N\", a water area with 4 points", "every point is at the height"), Windows ui-water (same) |
+| Water fill: traced where the water meets the ground (WorldBuilder's fill) | the Water tool (Fill), `water.fill` | core (Water fill: WorldBuilder's trace around a fixture basin; … reaches the map's edge; the flow test's fill), ui-water ("a right click traced \"Water Area N\"", "every point at"), Windows ui-water |
+| A water area's height on every point, undo | the Height field, `water.height` | core (water.height, every step undone to the untouched bytes), ui-water ("29 is typed into its Height field", "⌘Z put it back"), Windows ui-water |
+| The tool draws and picks water areas only, the layer untouched; leaving it drops them; its hint goes | the placement bar | core (the water tool…; Tools: picking another tool clears the hint), ui-water ("its water areas drawn, the layer off", "a click in the middle selected a water area", "the map draws no outline"), Windows ui-water ("the water tool's hint is gone") |
+| "?" of the Water tool, fill, height | the placement bar, the Height field | core (help of every term), ui-water ("its popover shows the core's help"), Windows ui-water |
+| Agent read side: the water at a point, `GET /map/snapshot?layers=water` | curl | core (the agent's read side…; requests read; the router against a fake), game script (the editor's answer at the two points) |
+| The game: a water area is `CELL_WATER`, a GROUND locomotor may not enter, a WATER one may | Play / `-testMap -testMapCells` | game (`run-editor-water-test-macos.sh`: type=water ground_locomotor=no water_locomotor=yes in the sea, the reverse outside) |
 | **Agent server** | | |
 | Drive the running editor over HTTP: commands, answers when their work is done (a map opened over several updates), state and store reads, refusals, browsers refused | `END_EDITOR_AGENT=1`, `curl` (see "Agent server") | core ("Agent requests are read once into typed values", "Agent JSON: ..." (each answer model's exact shape and its round trip), "Agent router: ..." (every request against fakes of the editor and the readers: statuses, a command's answer once its work is done, 409, 202, an exception is a 500), "Agent server: real requests over loopback, answered by updates only, async across them", "Agent server: END_EDITOR_AGENT starts it through the C ABI"); the macOS app in the gui-sandbox VM driven with curl (game.open, map.open, map.place, selection.set; the map shown with the selected objects): by hand, not automated |
 | **Map objects (map.ini, map.str)** | | |
