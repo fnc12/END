@@ -50,6 +50,12 @@ struct PolygonTriggerEditorState: Equatable {
     var point = -1
     var press = SIMD2<Float>(0, 0)
     var draft: [SIMD2<Float>] = []
+    /// The water areas' outlines drawn: every polygon trigger is, or the water tool is the tool (water_areas_visible).
+    var waterVisible = false
+    /// The water tool: "area" (right clicks draw a water area) or "fill" (a right click traces one), and the
+    /// height (whole world units) a new water area gets.
+    var waterMode = "area"
+    var waterHeight = 7
 }
 
 extension StoreReader {
@@ -92,7 +98,7 @@ extension StoreReader {
         var result = PolygonTriggerEditorState()
         rows("""
             SELECT polygons_shown, polygons_visible, polygon_selected, polygon, polygon_point, polygon_press_x,
-                   polygon_press_y
+                   polygon_press_y, water_areas_visible, water_mode, water_height
             FROM map_editor WHERE id = 1
             """) { s in
             result.shown = sqlite3_column_int(s, 0) != 0
@@ -100,6 +106,9 @@ extension StoreReader {
             result.selected = sqlite3_column_int(s, 2) != 0 ? sqlite3_column_int64(s, 3) : nil
             result.point = Int(sqlite3_column_int(s, 4))
             result.press = SIMD2(Float(sqlite3_column_double(s, 5)), Float(sqlite3_column_double(s, 6)))
+            result.waterVisible = sqlite3_column_int(s, 7) != 0
+            result.waterMode = Self.text(s, 8)
+            result.waterHeight = Int(sqlite3_column_int(s, 9))
         }
         rows("SELECT x, y FROM map_polygon_draft ORDER BY id") { s in
             result.draft.append(SIMD2(Float(sqlite3_column_double(s, 0)), Float(sqlite3_column_double(s, 1))))
@@ -138,10 +147,17 @@ struct PolygonTriggerPanel: View {
     let frame: (MapPolygonTrigger) -> Void
     @State private var search = ""
 
+    /// Every polygon trigger while they are drawn; with only the water areas drawn (the water tool), those.
+    private var listed: [MapPolygonTrigger] {
+        let polygons = editor.polygonTriggerEditor
+        guard !polygons.visible && polygons.waterVisible else { return editor.mapScene.polygonTriggers }
+        return editor.mapScene.polygonTriggers.filter { $0.water }
+    }
+
     private var shown: [MapPolygonTrigger] {
         let query = search.trimmingCharacters(in: .whitespaces)
-        guard !query.isEmpty else { return editor.mapScene.polygonTriggers }
-        return editor.mapScene.polygonTriggers.filter { $0.name.localizedCaseInsensitiveContains(query) }
+        guard !query.isEmpty else { return listed }
+        return listed.filter { $0.name.localizedCaseInsensitiveContains(query) }
     }
 
     var body: some View {
@@ -151,10 +167,11 @@ struct PolygonTriggerPanel: View {
         ScrollView {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Polygon triggers").font(.headline)
-                PolygonTriggerHelpMark(term: "polygon_trigger")
+                let waterOnly = !editor.polygonTriggerEditor.visible && editor.polygonTriggerEditor.waterVisible
+                Text(waterOnly ? "Water areas" : "Polygon triggers").font(.headline)
+                PolygonTriggerHelpMark(term: waterOnly ? "water" : "polygon_trigger")
                 Spacer()
-                Text("\(editor.mapScene.polygonTriggers.count)").foregroundStyle(.secondary)
+                Text("\(listed.count)").foregroundStyle(.secondary)
                     .accessibilityIdentifier("polygons.count")
             }
             TextField("Search", text: $search).textFieldStyle(.roundedBorder)
@@ -227,6 +244,17 @@ struct PolygonTriggerDetail: View {
                 HStack(spacing: 4) {
                     Text("River start: point \(polygon.riverStart)").foregroundStyle(.secondary)
                     PolygonTriggerHelpMark(term: "river_start")
+                }
+            } else if polygon.water {
+                // The water's height on every point (water.height); Return sets it.
+                HStack(spacing: 4) {
+                    Text("Height").foregroundStyle(purple)
+                    PolygonTriggerHelpMark(term: "water_height")
+                    CommitField(title: "Height", value: String(format: "%.0f", polygon.points.first?.z ?? 0),
+                                identifier: "polygons.waterHeight") { height in
+                        editor.send(editorCommand("water.height", polygon.name, height))
+                    }
+                    .frame(width: 70)
                 }
             }
             HStack(spacing: 4) {

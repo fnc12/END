@@ -19,7 +19,7 @@ mkdir -p "$APP/Contents/MacOS"
 swiftc -O -parse-as-library \
     -import-objc-header "$HERE/bridge.h" \
     -I "$HERE/../core/include" -I "$CORE_BUILD/include" \
-    "$HERE/Main.swift" "$HERE/CoreQueue.swift" "$HERE/ModelPreview.swift" "$HERE/GifExport.swift" "$HERE/MapView.swift" "$HERE/PerfHarness.swift" "$HERE/UICheck.swift" "$HERE/Play.swift" "$HERE/MapObjects.swift" "$HERE/MapObjectsCheck.swift" "$HERE/Scripts.swift" "$HERE/ScriptsCheck.swift" "$HERE/Triggers.swift" "$HERE/TriggersCheck.swift" "$HERE/PolygonTriggers.swift" "$HERE/PolygonTriggersCheck.swift" "$HERE/MapProperties.swift" "$HERE/MapPropertiesCheck.swift" \
+    "$HERE/Main.swift" "$HERE/CoreQueue.swift" "$HERE/ModelPreview.swift" "$HERE/GifExport.swift" "$HERE/MapView.swift" "$HERE/PerfHarness.swift" "$HERE/UICheck.swift" "$HERE/Play.swift" "$HERE/MapObjects.swift" "$HERE/MapObjectsCheck.swift" "$HERE/Scripts.swift" "$HERE/ScriptsCheck.swift" "$HERE/Triggers.swift" "$HERE/TriggersCheck.swift" "$HERE/PolygonTriggers.swift" "$HERE/PolygonTriggersCheck.swift" "$HERE/WaterCheck.swift" "$HERE/MapProperties.swift" "$HERE/MapPropertiesCheck.swift" \
     -L "$CORE_BUILD/lib" -lend_editor_core -lend_map -lend_triggers -lhv_static -lend_sqlite3 -lz -lc++ -framework Security -framework CoreFoundation \
     -o "$APP/Contents/MacOS/END Editor"
 

@@ -546,6 +546,7 @@ final class EditorModel {
         ScriptsCheck.run(self)
         TriggersCheck.run(self)
         PolygonTriggersCheck.run(self)
+        WaterCheck.run(self)
         MapPropertiesCheck.run(self)
     }
 
@@ -683,10 +684,10 @@ final class EditorModel {
 
     static func number(_ value: Float) -> String { String(format: "%.4f", value) }
 
-    /// The placement tool: "object", "waypoint", "road" or "bridge" (the core picks the road type
-    /// chosen before or the first one).
+    /// The placement tool: "object", "waypoint", "road", "bridge" or "polygon" (the core picks the road
+    /// type chosen before or the first one), or the water tool, "water" (terrain.tool).
     func chooseTool(_ tool: String) {
-        send("placement." + tool)
+        send(tool == "water" ? "terrain.tool\twater" : "placement." + tool)
     }
 
     /// ⌘C, ⌘V (at the cursor, or the map's middle when the cursor is off the map), ⌘D, ⌘A.
@@ -1225,6 +1226,7 @@ struct EndEditorApp: App {
         ScriptsCheck.parseArguments()
         TriggersCheck.parseArguments()
         PolygonTriggersCheck.parseArguments()
+        WaterCheck.parseArguments()
         MapPropertiesCheck.parseArguments()
         _model = State(initialValue: EditorModel())
     }

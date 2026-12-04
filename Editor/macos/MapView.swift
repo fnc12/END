@@ -1325,7 +1325,9 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         var names: [(id: Int64, text: String, color: UInt32, anchor: SIMD3<Float>)] = []
         for polygon in scene.polygonTriggers {
             let selected = polygons.selected == polygon.id
-            guard polygons.visible || selected, polygon.points.count >= 2 else { continue }
+            guard polygons.visible || selected || (polygons.waterVisible && polygon.water), polygon.points.count >= 2 else {
+                continue
+            }
             let points = displayedPoints(polygon)
             let water = polygon.kind != "area"
             let base: SIMD4<Float> = polygon.changed ? SIMD4(0.62, 0.32, 0.95, 1)
@@ -1752,7 +1754,8 @@ final class MapMTKView: MTKView {
         switch event.keyCode {
         case 51, 117: editor.send("edit.delete")  // Delete, Forward Delete
         case 53: editor.send("edit.cancel")       // Esc
-        case 36, 76 where editor.mapEditor.tool == "polygon": editor.send("polygon.close")  // Return, Enter
+        case 36, 76 where editor.mapEditor.tool == "polygon" || editor.mapEditor.tool == "water":
+            editor.send("polygon.close")  // Return, Enter
         default:
             switch event.charactersIgnoringModifiers {  // with ⇧ these are { and } on most layouts
             case "[": editor.send("edit.rotate\t-15")
@@ -1934,7 +1937,7 @@ struct MapScreen: View {
         }
         .inspector(isPresented: Binding(get: {
             pane == .map && (!editor.mapSelection.isEmpty || editor.polygonTriggerEditor.visible
-                             || editor.polygonTriggerEditor.selected != nil)
+                             || editor.polygonTriggerEditor.waterVisible || editor.polygonTriggerEditor.selected != nil)
         }, set: { if !$0 { editor.send("selection.set\t"); editor.send("polygon.show\t0") } })) {
             Group {
                 if editor.mapSelection.isEmpty {
@@ -1980,6 +1983,7 @@ struct PlacementBar: View {
                 Text("Road").tag("road")
                 Text("Bridge").tag("bridge")
                 Text("Polygon Trigger").tag("polygon")
+                Text("Water").tag("water")
             }
             .pickerStyle(.segmented)
             .fixedSize()
@@ -2030,6 +2034,34 @@ struct PlacementBar: View {
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             Button("Close") { editor.send("polygon.close") }.disabled(draft < 3)
                 .accessibilityIdentifier("placement.polygonClose")
+        case "water":
+            let water = editor.polygonTriggerEditor
+            PolygonTriggerHelpMark(term: "water_tool", id: "water.help.tool")
+            Picker("Water", selection: Binding(get: { water.waterMode }, set: { editor.send("water.mode\t" + $0) })) {
+                Text("Area").tag("area")
+                Text("Fill").tag("fill")
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            .accessibilityIdentifier("water.mode")
+            if water.waterMode == "fill" { PolygonTriggerHelpMark(term: "water_fill", id: "water.help.fill") }
+            Text("Height")
+            CommitField(title: "Water height", value: "\(water.waterHeight)", identifier: "water.height") { height in
+                editor.send(editorCommand("water.tool_height", height))
+            }
+            .frame(width: 60)
+            PolygonTriggerHelpMark(term: "water_height", id: "water.help.height")
+            if water.waterMode == "fill" {
+                Text("Right-click ground under that height: the water area is traced where the water meets it")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            } else {
+                let draft = water.draft.count
+                Text(draft == 0 ? "Right-click the points of a new water area"
+                     : "\(draft) points: right-click the next, or the first one (Return) to close it; Esc cancels")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Button("Close") { editor.send("polygon.close") }.disabled(draft < 3)
+                    .accessibilityIdentifier("water.close")
+            }
         default:
             Text("Right-click places a waypoint linked from the selected one; right-click a waypoint to link it")
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
