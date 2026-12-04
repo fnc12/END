@@ -9,7 +9,7 @@ namespace EndEditor.Views;
 /// File > New Map… (Ctrl+N; END-TERRAIN-EDITOR-DESIGN.md, phase T1), the same as NewMapSheet in macos/NewMap.swift:
 /// name, size, border, base height, texture and start positions; Create sends map.new and nothing else. The core
 /// builds the map from the game's data, saves it as <Maps>\<name>\<name>.endmap and opens it; the defaults, the
-/// sizes that fit and the textures are the core's (new_map, terrain_textures), the "?" help its editor_terms.
+/// size presets and the textures are the core's (new_map, terrain_textures), the "?" help its editor_terms.
 public sealed class NewMapDialog : Window
 {
     private readonly EditorModel editor;

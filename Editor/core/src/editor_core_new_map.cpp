@@ -116,8 +116,7 @@ namespace end_editor {
         }
         newMapRow.waterHeight = std::int32_t(this->gameDataDefaults.waterPositionZ);
         newMapRow.sides = std::int32_t(2 + this->playableFactions.size());
-        const NewMapSize newMapSize;
-        newMapRow.largestSide = newMapSize.largestSquare(newMapRow.border);
+        newMapRow.largestSide = NewMapSize::maximumPlayableSide;
         for (const auto side: {100, 150, 200, 250, 300, 400, 500, 600, 800, 1000}) {
             if (side < newMapRow.largestSide) {
                 newMapRow.sizePresets += std::to_string(side) + ",";

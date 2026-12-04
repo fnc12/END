@@ -62,17 +62,16 @@ namespace end_editor {
             return bad(name, "the width and height are whole numbers of cells (1 or more), the border 0 or more");
         }
         const NewMapSize newMapSize;
+        if (*width > NewMapSize::maximumPlayableSide || *height > NewMapSize::maximumPlayableSide) {
+            return bad(name,
+                       "a new map is at most " + std::to_string(NewMapSize::maximumPlayableSide) + " x " +
+                           std::to_string(NewMapSize::maximumPlayableSide) +
+                           " cells (the playable width and height; the border comes on top of them)");
+        }
         if (!newMapSize.engineAllows(*width, *height, *border)) {
             return bad(name,
                        "the game takes at most 8192 samples per side and 4096 x 4096 in all, the width and height "
                        "with the border on both sides");
-        }
-        if (!newMapSize.fits(*width, *height, *border)) {
-            return bad(name,
-                       "too big for the game to send to the other players (an .endmap is sent up to 16 MB): with a "
-                       "border of " +
-                           std::to_string(*border) + " a square map is at most " +
-                           std::to_string(newMapSize.largestSquare(*border)) + " cells per side");
         }
         newMap.width = *width;
         newMap.height = *height;

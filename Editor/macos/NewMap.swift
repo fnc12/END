@@ -1,6 +1,6 @@
 // File > New Map… (END-TERRAIN-EDITOR-DESIGN.md, phase T1): the sheet sends map.new and nothing else. The
 // core builds the map from the game's data (its sizes, lighting, sides and water), saves it as
-// <Maps>/<name>/<name>.endmap and opens it; the defaults, the sizes that fit and the textures are the
+// <Maps>/<name>/<name>.endmap and opens it; the defaults, the size presets and the textures are the
 // core's (the new_map and terrain_textures tables), the "?" help its editor_terms.
 import SwiftUI
 

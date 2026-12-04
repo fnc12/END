@@ -9,9 +9,9 @@ namespace end_editor {
     // WorldBuilder's New dialog defaults (100 x 100 cells, border 30, height 16 steps = 10 world units), the
     // texture WorldBuilder would paint with (the first Terrain.ini type it could load), 2 start positions;
     // the Default Water's height (GameData's WaterPositionZ, whole units); how many sides a new map gets
-    // (neutral, PlyrCivilian, one Skirmish<Faction> per playable faction); the largest square map that fits
-    // the .endmap transfer limit with the default border and the size presets up to it (comma separated
-    // playable sides).
+    // (neutral, PlyrCivilian, one Skirmish<Faction> per playable faction); the largest playable side of a new map
+    // (NewMapSize::maximumPlayableSide, 1024) and the size presets up to it (comma separated playable sides);
+    // the .endmap transfer limit, for information.
     struct NewMapRow {
         std::int64_t id = 1;
         std::int32_t width = 100;

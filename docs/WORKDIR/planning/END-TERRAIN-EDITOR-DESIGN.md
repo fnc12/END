@@ -346,8 +346,8 @@ with T4 and the areas work). Differences from the plan above, found on the data:
   chunks are not rebuilt after a terrain undo yet (T2, 5.1).
 
 **T1 as built (04/12/2026).** `Editor/core/src/new_map/`: `map.new\t<name>\t<width>\t<height>\t<border>\t<base height>\t
-<texture>\t<start positions>[\treplace]` (`NewMapCommandParser`; sizes by the engine's `isValidPlayableMapSize` and the
-transfer limit below, heights 0..159.375, 2..8 start positions) builds the map with `NewMapWriter` (the chunks of 1.9 in
+<texture>\t<start positions>[\treplace]` (`NewMapCommandParser`; sizes up to 1024 x 1024 cells (below) and by the engine's
+`isValidPlayableMapSize`, heights 0..159.375, 2..8 start positions) builds the map with `NewMapWriter` (the chunks of 1.9 in
 WorldBuilder's order and versions, written with a new `DataChunkWriter`; the terrain through T0's `TerrainEncoder`) and
 `NewMapBuilder` (the start waypoints placed with `MapDocument::placeNamedWaypoint`, like the waypoint tool), opens it like
 an END map and saves it as `<user Maps>/<name>/<name>.endmap` (its name: `mapName` = `MAP:<letters of the name>`, the name
@@ -358,17 +358,20 @@ texture class's tiles are counted from the TGA as WorldBuilder's `loadBitmap` co
 missing one), inside the playable area; `map.starts\t<count>` (0..8) places the missing ones on the ring and removes those
 past the count; one undo step each; the map's players, teams and list name follow. The map-level check: Save and Play of
 a map of fewer than two start positions add a warning to the note (kind `warning`, orange in both clients). Read side:
-`GET /new_map` (the defaults, the sizes that fit), `GET /terrain/textures` (Terrain.ini's types with `Class`,
+`GET /new_map` (the defaults, the size presets), `GET /terrain/textures` (Terrain.ini's types with `Class`,
 `RestrictConstruction`, whether the game has the image). Both clients: File > New Map… (⌘N / Ctrl+N) with the "?" of each
 setting (`editor_terms`, subject `new_map`). Measured and decided where the doc was silent (proposals, from WorldBuilder or
 the engine):
-- **Largest size (decision 7)**: `end-editor-cli --new-map-sizes` writes new maps of 100 to 1285 cells per side (border
-  30, 8 start positions): the .endmap is the terrain chunks (9 bytes per sample and a bit) plus 114 to 129 KB (the other
-  chunks, the 15 sides, the preview, SQLite's pages). `NewMapSize` refuses a map whose terrain plus 256 KB would pass
-  16 MB: with border 30 the largest square is **1285 x 1285 cells** (1345 samples per side, 16.6 MB of the 16.8 MB),
-  about twice the biggest shipped map (710 samples). The sheet offers 100, 150, 200, 250, 300, 400, 500, 600, 800, 1000
-  and that largest size; any size up to it can be typed. Not measured: the editor's speed on the biggest sizes (the
-  view's vertices grow with the samples, section 5).
+- **Largest size (decision 7)**: first built as the sizes that fit the 16 MB `.endmap` transfer limit (with border 30
+  up to 1285 x 1285 cells, measured with `end-editor-cli --new-map-sizes`); the owner replaced that the same day with a
+  fixed **1024 x 1024 cells** (`NewMapSize::maximumPlayableSide`): the playable width and height are at most 1024 each,
+  the border comes on top (the height map is up to 1024 + 2 x border samples per side). `map.new` refuses 1025 with "a
+  new map is at most 1024 x 1024 cells"; `GET /new_map`'s `largest_side` is 1024, the sheet offers 100, 150, 200, 250,
+  300, 400, 500, 600, 800, 1000 and 1024, any size up to it can be typed. The .endmap is the terrain chunks (9 bytes per
+  sample and a bit) plus 114 to 131 KB (the other chunks, the 15 sides, the preview, SQLite's pages): 1024 x 1024 with
+  border 30 is 10.8 MB, with border 160 16.6 MB, under the 16 MiB (16.78 MB) the game sends; with a border over about 160 the largest
+  map's .endmap passes it (border 200: about 18.5 MB) and `map.new` does not refuse that (open point). Not measured: the
+  editor's speed on the biggest sizes (the view's vertices grow with the samples, section 5).
 - The defaults are WorldBuilder's New dialog's: 100 x 100 cells, border 30, height 16 steps (10 world units, above the
   Default Water at GameData's 7); the texture WorldBuilder would paint with, the first Terrain.ini type whose image the
   game has (AsphaltType1 in Zero Hour; the three TRANSITION types before it have no TGA), 2 start positions.
@@ -675,7 +678,7 @@ owner's answers. Where he asked "what is right" (2, 3, the recompute in 4) or di
 (5, 7, 8, 11), the entry was a **proposal** that mirrors the engine and EA's own tool
 (WorldBuilder). **On 04/12/2026 the owner confirmed items 1, 2, 3, 4 (the recompute), 5 and 7 as
 written here** ("New Map is the base of everything: you open a new map with a virgin palette and
-start sketching"); 8 and 11 stay proposals.
+start sketching"); 8 and 11 stay proposals. The same day he replaced 7 with a fixed 1024 x 1024.
 
 1. **Format**: new maps are saved only as `.endmap`. (Confirmed 04/12/2026.)
 2. **Defaults of a new map**: lighting and WorldInfo are written explicitly from the game's own
@@ -693,8 +696,10 @@ start sketching"); 8 and 11 stay proposals.
    04/12/2026.)
 6. **Height import from an image**: not needed. The goal is an interesting map on a recognizable
    theme, not a copy of the real strait; coasts are drawn with shapes (by hand or by an AI).
-7. **Largest new map**: the sizes that fit the 16 MB `.endmap` transfer limit (confirmed by the owner
-   04/12/2026). Measured in T1: with border 30 up to 1285 x 1285 cells (see "T1 as built").
+7. **Largest new map**: a fixed **1024 x 1024 cells** of playable width and height, the border on top (the owner,
+   04/12/2026). It replaces the first answer, the sizes that fit the 16 MB `.endmap` transfer limit (with border 30
+   up to 1285 x 1285 cells): maps may get alternative layers later (like the underground in Heroes 3), so the size
+   must not be computed from the transfer budget. See "T1 as built".
 8. **Custom blend edges**: later.
 9. **Rivers**: later, if the playtests of the map's gameplay ask for them.
 10. **Undo for the AI**: both. `cancel last command` undoes one command, `cancel last batch` undoes

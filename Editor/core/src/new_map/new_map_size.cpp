@@ -24,22 +24,4 @@ namespace end_editor {
         return samples * (1 + 4 * 2) + totalHeight * ((totalWidth + 7) / 8);
     }
 
-    bool NewMapSize::fits(std::int32_t width, std::int32_t height, std::int32_t border) const {
-        return this->engineAllows(width, height, border) &&
-               this->terrainBytes(width, height, border) + otherBytes <= transferLimit;
-    }
-
-    std::int32_t NewMapSize::largestSquare(std::int32_t border) const {
-        std::int32_t low = 0;
-        std::int32_t high = maximumMapDimension;
-        while (low < high) {
-            const auto middle = low + (high - low + 1) / 2;
-            if (this->fits(middle, middle, border)) {
-                low = middle;
-            } else {
-                high = middle - 1;
-            }
-        }
-        return low;
-    }
 }
