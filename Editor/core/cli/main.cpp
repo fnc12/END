@@ -820,31 +820,23 @@ int main(int argc, char** argv) {
 
     if (!newMapSizesDir.empty()) {
         // New maps of growing sizes (map.new, 8 start positions): the .endmap's size against the terrain
-        // chunks' (NewMapSize), what the rest of the file takes, and how the largest new map (1024 x 1024 cells,
-        // END-TERRAIN-EDITOR-DESIGN.md, decision 7) stands against the 16 MB transfer limit with the border of
-        // WorldBuilder's dialog (30), the largest border that keeps it under the limit, and one more.
+        // chunks' (NewMapSize) and the 16 MB transfer limit, up to the largest new map (1024 x 1024 with its
+        // border, END-TERRAIN-EDITOR-DESIGN.md, decision 7).
         std::filesystem::create_directories(newMapSizesDir);
         if (!send("maps.user\t" + arg(newMapSizesDir))) {
             return 1;
         }
         const end_editor::NewMapSize newMapSize;
-        constexpr auto largest = end_editor::NewMapSize::maximumPlayableSide;
-        std::int32_t largestBorder = 0;
-        while (newMapSize.terrainBytes(largest, largest, largestBorder + 1) + end_editor::NewMapSize::otherBytes <=
-               end_editor::NewMapSize::transferLimit) {
-            ++largestBorder;
-        }
         std::int64_t mostOther = 0;
         std::printf("-- new map sizes (8 start positions): side | border | samples | terrain bytes | .endmap bytes | "
                     "other bytes | under the transfer limit\n");
-        const std::array<std::array<std::int32_t, 2>, 8> sizes{{{100, 30},
+        const std::array<std::array<std::int32_t, 2>, 7> sizes{{{100, 30},
                                                                 {200, 30},
                                                                 {400, 30},
                                                                 {640, 30},
-                                                                {1000, 30},
-                                                                {largest, 30},
-                                                                {largest, largestBorder},
-                                                                {largest, largestBorder + 1}}};
+                                                                {newMapSize.largestPlayableSide(30), 30},
+                                                                {624, 200},
+                                                                {1024, 0}}};
         for (const auto& size: sizes) {
             const auto side = size.at(0);
             const auto border = size.at(1);
@@ -871,11 +863,7 @@ int main(int argc, char** argv) {
                         (long long)(fileBytes - terrainBytes),
                         fileBytes <= end_editor::NewMapSize::transferLimit ? "yes" : "no");
         }
-        std::printf("-- largest new map %d x %d cells: under the transfer limit with a border up to %d; other bytes at "
-                    "most %lld (allowed %lld); transfer limit %lld\n",
-                    largest,
-                    largest,
-                    largestBorder,
+        std::printf("-- other bytes at most %lld (allowed %lld); transfer limit %lld\n",
                     (long long)mostOther,
                     (long long)end_editor::NewMapSize::otherBytes,
                     (long long)end_editor::NewMapSize::transferLimit);

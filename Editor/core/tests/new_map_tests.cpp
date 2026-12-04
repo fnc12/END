@@ -256,19 +256,22 @@ TEST_CASE("New map: the commands are read once, refused when malformed") {
     CHECK(error("map.new\tX\t10\t10\t0\t0\tSand\t1").note.find("2 to 8") != std::string::npos);
     CHECK(error("map.new\tX\t10\t10\t0\t0\tSand\t9").code == "error:bad_argument");
     CHECK(error("map.new\tX\t10\t10\t0\t0\tSand\t2\tplease").code == "error:bad_argument");
-    // The engine's limits: 1000 + 2 x 1600 samples per side is over MAX_MAP_AREA.
-    CHECK(error("map.new\tX\t1000\t1000\t1600\t0\tSand\t2").note.find("4096 x 4096") != std::string::npos);
-    // The largest new map is 1024 x 1024 cells (decision 7), the border on top; one cell more is refused.
-    CHECK(std::get<NewMap>(std::get<commands::Command>(commands::parse("map.new\tX\t1024\t1024\t30\t0\tSand\t2")))
-              .width == 1024);
-    CHECK(std::get<NewMap>(std::get<commands::Command>(commands::parse("map.new\tX\t1024\t1024\t200\t0\tSand\t2")))
-              .border == 200);
-    for (const auto command: {"map.new\tX\t1025\t1024\t30\t0\tSand\t2", "map.new\tX\t1024\t1025\t0\t0\tSand\t2"}) {
+    // The largest new map is 1024 x 1024 with its border (decision 7); one sample more is refused.
+    const auto newMap = [](std::string_view command) {
+        return std::get<NewMap>(std::get<commands::Command>(commands::parse(command)));
+    };
+    CHECK(newMap("map.new\tX\t964\t964\t30\t0\tSand\t2").width == 964);
+    CHECK(newMap("map.new\tX\t624\t624\t200\t0\tSand\t2").border == 200);
+    CHECK(newMap("map.new\tX\t1024\t1\t0\t0\tSand\t2").width == 1024);
+    for (const auto command: {"map.new\tX\t625\t624\t200\t0\tSand\t2",
+                              "map.new\tX\t965\t10\t30\t0\tSand\t2",
+                              "map.new\tX\t10\t1025\t0\t0\tSand\t2",
+                              "map.new\tX\t10\t10\t508\t0\tSand\t2"}) {
         const auto tooBig = error(command);
         CHECK(tooBig.code == "error:bad_argument");
-        CHECK(tooBig.note.find("at most 1024 x 1024 cells") != std::string::npos);
-        CHECK(tooBig.note.find("border") != std::string::npos);
+        CHECK(tooBig.note.find("at most 1024 x 1024 with its border") != std::string::npos);
     }
+    CHECK(error("map.new\tX\t625\t624\t200\t0\tSand\t2").note.find("at most 624 x 624 cells") != std::string::npos);
 
     const auto startPositionEdit = [](std::string_view command) {
         return std::get<StartPositionEdit>(
@@ -286,21 +289,14 @@ TEST_CASE("New map: the commands are read once, refused when malformed") {
 TEST_CASE("New map: the largest size and the .endmap transfer limit") {
     const NewMapSize newMapSize;
     CHECK(newMapSize.terrainBytes(100, 100, 30) == 160 * 160 * 9 + 160 * 20);
-    constexpr auto largest = NewMapSize::maximumPlayableSide;
-    CHECK(largest == 1024);
-    // Far bigger than any shipped map (710 x 710 samples with the border).
-    CHECK(largest + 60 > 710);
-    // The largest new map with WorldBuilder's border of 30 stays under the 16 MB the game sends; with a border
-    // up to 160 too, with 161 or more (shipped maps have up to 200) its .endmap would pass it.
-    const auto underTransferLimit = [&newMapSize](std::int32_t border) {
-        return newMapSize.terrainBytes(largest, largest, border) + NewMapSize::otherBytes <= NewMapSize::transferLimit;
-    };
-    CHECK(underTransferLimit(30));
-    CHECK(underTransferLimit(160));
-    CHECK_FALSE(underTransferLimit(161));
-    CHECK_FALSE(newMapSize.engineAllows(4096, 4097, 0));  // MAX_MAP_AREA
-    CHECK(newMapSize.engineAllows(4096, 4096, 0));
-    CHECK_FALSE(newMapSize.engineAllows(0, 10, 0));
+    CHECK(newMapSize.largestPlayableSide(0) == 1024);
+    CHECK(newMapSize.largestPlayableSide(200) == 624);
+    CHECK(newMapSize.largestPlayableSide(600) == 0);
+    CHECK(newMapSize.fits(624, 624, 200));
+    CHECK_FALSE(newMapSize.fits(625, 624, 200));
+    CHECK_FALSE(newMapSize.fits(0, 10, 0));
+    // The largest new map stays under the 16 MB the game sends.
+    CHECK(newMapSize.terrainBytes(1024, 1024, 0) + NewMapSize::otherBytes <= NewMapSize::transferLimit);
 }
 
 TEST_CASE("New map: the start positions' ring") {
@@ -451,7 +447,7 @@ TEST_CASE("Flow: map.new writes the new map into the user Maps folder and opens 
     CHECK(newMapRow.waterHeight == 7);
     CHECK(newMapRow.sides == 4);
     CHECK(newMapRow.largestSide == 1024);
-    CHECK(newMapRow.sizePresets == "100,150,200,250,300,400,500,600,800,1000,1024");
+    CHECK(newMapRow.sizePresets == "100,150,200,250,300,400,500,600,800,1000");
     const auto textures = flow.reader->get_all<TerrainTextureRow>(sqlite_orm::order_by(&TerrainTextureRow::id));
     REQUIRE(textures.size() == 4);
     CHECK(textures.at(0).name == "TestMissing");

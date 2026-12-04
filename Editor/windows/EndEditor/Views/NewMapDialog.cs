@@ -39,15 +39,28 @@ public sealed class NewMapDialog : Window
 
         WidthBox = Box(defaults.Width.ToString(), "newMap.width", "Width", 64);
         HeightBox = Box(defaults.Height.ToString(), "newMap.height", "Height", 64);
-        var sizes = Ui.Choice(defaults.SizePresets.Select(side => (side == defaults.LargestSide ? $"{side} × {side} (the largest)" : $"{side} × {side}", side)),
-                              0, side =>
-                              {
-                                  WidthBox.Text = side.ToString();
-                                  HeightBox.Text = side.ToString();
-                              }, "newMap.sizes", 170);
+        // The presets that fit the border typed (Sizes), refilled when it changes.
+        var sizes = Ui.Choice(Array.Empty<(string, int)>(), 0, _ => { }, "newMap.sizes", 170);
+        sizes.SelectionChanged += (_, _) =>
+        {
+            if (sizes.SelectedItem is ComboBoxItem { Tag: int side })
+            {
+                WidthBox.Text = side.ToString();
+                HeightBox.Text = side.ToString();
+            }
+        };
         panel.Children.Add(Ui.Field("Size (cells)", Ui.Row(WidthBox, Ui.Text(" × "), HeightBox, sizes, Help("size", "newMap.help.size"))));
         BorderBox = Box(defaults.Border.ToString(), "newMap.border", "Border", 64);
         panel.Children.Add(Ui.Field("Border (cells)", Ui.Row(BorderBox, Help("border", "newMap.help.border"))));
+        void FillSizes()
+        {
+            var offered = defaults.Sizes(int.TryParse(BorderBox.Text.Trim(), out var border) ? border : defaults.Border);
+            sizes.Items.Clear();
+            foreach (var side in offered)
+                sizes.Items.Add(new ComboBoxItem { Content = side == offered[^1] ? $"{side} × {side} (the largest)" : $"{side} × {side}", Tag = side });
+        }
+        FillSizes();
+        BorderBox.TextChanged += (_, _) => FillSizes();
         BaseHeightBox = Box(Ui.Invariant(defaults.BaseHeight, "0.###"), "newMap.baseHeight", "Base height", 64);
         panel.Children.Add(Ui.Field("Base height", Ui.Row(BaseHeightBox, Ui.Text(" world units (0 to 159.375)", 11, Ui.Secondary),
                                                          Help("base_height", "newMap.help.baseHeight"))));
