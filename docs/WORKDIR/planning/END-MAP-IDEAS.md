@@ -36,3 +36,56 @@ Fixed after the second playtest (03/12/2026, END-TRIGGERS-DESIGN.md 13.3), on "H
 longer flickers at the cap (it falls only a whole level below its threshold), a ping only when the level really
 rises, a smaller Center clear of the bases (1175..2325), no points for GLA holes, the bodies of poisoned or burnt
 soldiers and civilian buildings, the uncaptured derricks pay nobody (the neutral player), $100 from the start.
+
+## Custom campaigns (owner, 04/12/2026)
+
+The editor needs custom campaigns, like the Heroes of Might and Magic III campaign editor
+(`.endcampaign`, already approved as the extension).
+
+**Campaign context carried between missions.** Like Heroes II: an optional extra quest done in one
+mission pays off some missions later. Open, for the owner (any variant is fine, the logic must be
+whole):
+- Heroes III: campaign progress comes back only by loading a save; you can't start again from the
+  middle.
+- Warcraft III: you can start from any mission you reached; then the carried context is an
+  "average" one (an optional item taken in mission 4, like an orb of fire, is in mission 5 only if
+  you played mission 4; starting at 5 gives you only the ordinary things).
+
+**A campaign about Colonel Burton (EA's character).** Working title along the lines of "Burton:
+First Light" (a nod to the game about the young James Bond), about Burton before he was a
+colonel; or simply separate Burton missions. Legal side: to be checked before anything is
+published.
+- Mission idea: Burton with a group of Rangers must get in somewhere. Rangers can't climb rocks.
+  Burton climbs alone; his handler on the radio drops him an ability, a bottle of a stimulant (never
+  name the real drug: it is banned from mention in some countries), and Burton treats the Rangers
+  to it. They get the ability to climb rocks ("it gives them courage").
+
+## A capturable superweapon: a lightning storm (owner, 04/12/2026)
+
+A map element, outside the campaign. Generals has no weather superweapon (Red Alert 2's Allied
+weather control device's lightning storm, about as strong as a nuke). A new tech building in the
+middle of a 2-player (maybe 4) map: whoever captures it gets the storm, with a countdown like the
+other superweapons.
+- Owner's idea, not settled: the building can't be destroyed. When you "kill" it, it becomes yours,
+  heals back about 30% and becomes invincible; its countdown pauses while it is invincible and it
+  repairs. Once repaired it is vulnerable again: others can take it, you wait for the countdown.
+- Needs beautiful effects: clouds, lightning, sounds.
+
+## Rewinding time (owner, 04/12/2026)
+
+Like Prince of Persia: The Sands of Time. Hold a key (R) and everything really rolls back, with a
+grand effect; the screen rolls back too, nobody can give orders during it, and every player sees
+the effect.
+- A stock of rewind: for example up to 30 seconds; holding R for 5 seconds spends 5.
+- Solo play first; in multiplayer it would be fun too, if wanted.
+- The owner rejected the earlier idea of sending units into a past copy of the game (two parallel
+  realities): too hard, and predicting the future from a changed past makes no sense.
+- Technically the engine has to go backwards: today a replay only goes forward. The owner's sketch:
+  keep the states from the start of the game, with a set of reverse changes for every state after
+  the first.
+
+**The same for playtests (the owner's main reason).** Pause, roll back a bit, ask the editor to
+change something hot, continue, instead of replaying the whole game after every change.
+- Hot changes that should be safe: models, sounds.
+- Triggers: a running trigger finishes in its old version, then the old version is dropped and
+  every new run uses the new one; a trigger with no new version runs this last time and never again.
