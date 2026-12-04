@@ -5,6 +5,8 @@
 #include "terrain/cliff_rule.h"
 #include "terrain/terrain_encoder.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace end_editor {

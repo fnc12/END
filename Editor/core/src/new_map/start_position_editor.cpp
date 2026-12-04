@@ -3,6 +3,7 @@
 #include "map_file.h"
 
 #include <cmath>
+#include <string>
 #include <sstream>
 
 namespace end_editor {
