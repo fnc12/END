@@ -22,7 +22,8 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
     `map_trigger_variables`, `map_predefined_variables`, `map_trigger_presets`, `map_trigger_apply`,
     `trigger_functions`, and the last test play's runtime errors `map_trigger_run_errors`, and its polygon triggers
     (step 12): `map_polygons`, `map_polygon_points`, `map_polygon_draft`, `polygon_trigger_terms`, and its properties
-    and strings (step 13): `map_properties`, `map_world_info`, `map_strings`, `editor_terms` (`core/src/storage.h`).
+    and strings (step 13): `map_properties`, `map_world_info`, `map_strings`, `editor_terms`, and what a new map starts
+    from (step 16): `terrain_textures`, `new_map` (`core/src/storage.h`).
   - Client → core: tab separated commands through the C ABI
     (`core/include/end_editor/editor_core_c.h`): `game.open`, `model.open`, `model.animation`,
     `map.open`, `maps.user`, `map.place`, `map.move`, `map.rotate`, `map.delete`, `map.undo`,
@@ -31,7 +32,8 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
     `map.press`/`drag`/`release`/`click_right`, `edit.*`, `placement.*`, `selection.*`,
     `waypoint.link`, `note.clear`, the map's own objects `mapobj.*` (step 9), its WorldInfo and strings `map.world_info.*`,
     `map.str.*` (step 13), its END triggers `triggers.*` (step 11), its
-    polygon triggers `polygon.*` and `placement.polygon` (step 12), its water `water.*` and `terrain.tool` (step 15), and
+    polygon triggers `polygon.*` and `placement.polygon` (step 12), its water `water.*` and `terrain.tool` (step 15), a new
+    map `map.new` and the start positions `map.start`, `map.starts` (step 16), and
     `agent.start`/`agent.stop` (the agent server below). Each command is parsed once, at that boundary, into a typed
     value (`core/src/commands.h`: a `std::variant` of one struct per command with its typed
     fields); a malformed one is refused with its error before anything runs, and the core's jobs
@@ -262,6 +264,8 @@ Endpoints (JSON answers; `ok` false with an `error` when refused):
 | `GET /map/terrain` | the open map's terrain model (step 14): `height_map_version`, `blend_tile_version` (as read), `width`, `height` (samples, the border included), `border`, `boundaries` (playable areas in cells, the game uses the first), `lowest_height` / `highest_height` (world units), the table counts (`bitmap_tile_count`, `blend_tile_count`, `cliff_info_count`, `edge_tile_count`), `repaired_indices` (per-cell indices out of range, read as 0 like the engine), `texture_classes` / `edge_texture_classes` (Terrain.ini name, `first_tile`, `num_tiles`, `width`, `cells` whose base texture it is), `passability` (`stored_cliff_cells`: impassable bits, what the game uses; `rule_cliff_cells`: cliffs by the engine's rule from heights; `painted_cells`: where the two differ). 404 without a map. |
 | `GET /map/terrain/at?x=<x>&y=<y>` | one point (world units from the playable area's corner): `cell_x`, `cell_y` (border included), `ground_height`, `texture_class` of the cell's base tile, `tile_index`, `blend_tile_index`, `extra_blend_tile_index`, `cliff_info_index`, `cliff` (the stored bit), `cliff_from_heights` (the rule), `playable`, `water` (step 15: the water area the point is in as the game finds it, `id`, `name`, `river`, `height`, `underwater`: the ground below it; `null` when no water area holds it). 404 `outside_map` outside the map, 400 without both numbers. |
 | `GET /map/snapshot[?layers=water]` | the map as structure (step 15; END-TERRAIN-EDITOR-DESIGN.md 4.4): `info` (name, `width`, `height`, `border` in samples, `playable` [x0, y0, x1, y1] world units, `lowest_height`, `highest_height`) and the layers asked for (all built ones without `layers`). Built so far: `water`: `areas` (id, name, river, height, points, `cells_under_water`: playable cells the pathfinder makes water because of it, a corner under it) and the map's `cells_under_water`. The design's other layers answer 400 `layer_not_built`. 404 without a map. |
+| `GET /new_map` | what `map.new` starts with (step 16): WorldBuilder's New dialog's `width`, `height`, `border` (cells), `base_height` (world units), the default `texture`, `start_positions`, the Default Water's `water_height`, the number of `sides` a new map gets, `largest_side` (the largest square that fits the 16 MB `.endmap` transfer limit with that border), `size_presets`, `transfer_limit`. 404 `no_game` before a game is open. |
+| `GET /terrain/textures[?search=<text>]` | Terrain.ini's types (step 16), in its order: `name` (what `map.new` takes), `texture` (the TGA), `class` (WorldBuilder's palette group), `blend_edges`, `restrict_construction` (nothing can be built on it), `available` (the game has the image). `search`: name or class (no case). |
 | `GET /map/selection`, `GET /map/players` | the selected ids; the map's players and their teams (what `map.place` takes as owner). |
 | `GET /map/scripts[?search=<text>]` | the open map's scripts (step 10): the map's hints, then each player (name, faction, role, hint, counts) with its groups and scripts (flags, counts; no lines). `search`: only the scripts whose name, comments or sentences have the text (no case), with their groups. |
 | `GET /map/scripts/<id>` | one script (or group, `map_scripts` id) with its hints and its lines: `if` (OR blocks, each an array of AND-ed conditions), `then`, `else`; each line its type, internal name, template name, status, note, sentence and parts (`value` true for a parameter, with its type and what it stores). 404 when there is none. |
@@ -1466,6 +1470,82 @@ Checked (04/12/2026):
 Not done: rivers (owner: later), grid (wave) water, a fill's spacing in the clients, the water's look per area
 (Water.ini, `map.ini`), the snapshot's other layers (their phases).
 
+## What works (step 16: a new map, terrain phase T1; 04/12/2026)
+
+Phase T1 of `docs/WORKDIR/planning/END-TERRAIN-EDITOR-DESIGN.md` ("T1 as built" there has every decision and number): a
+map made from nothing, with the mouse or by text, that the game lists and plays as a skirmish map. The owner: "New Map is
+the base of everything: you open a new map with a virgin palette and start sketching".
+
+- **`map.new\t<name>\t<width>\t<height>\t<border>\t<base height>\t<texture>\t<start positions>[\treplace]`**
+  (`core/src/new_map/`): width and height of the playable area and the border in cells (WorldBuilder's New dialog: the
+  height map has width + 2 x border samples per row), the base height in world units (0..159.375, rounded to a step),
+  a Terrain.ini type, 2..8 start positions. The core writes the chunks WorldBuilder writes, in its order and versions
+  (`NewMapWriter` with `DataChunkWriter`): HeightMapData 4, BlendTileData 8 (one texture class, every cell its tile like
+  `getTileNdxForClass`, the passability bits by the engine's rule), WorldInfo (`mapName` = `MAP:<letters of the name>`,
+  GameData's weather), SidesList (neutral, PlyrCivilian, one `Skirmish<Faction>` per playable faction with its default
+  team, empty scripts), ObjectsList with `Player_1_Start`..`Player_N_Start` on a ring (`NewMapBuilder`), PolygonTriggers
+  with WorldBuilder's "Default Water" over the whole map at GameData's `WaterPositionZ`, GlobalLighting from GameData.ini
+  (`GameDataReader`: never another map's), WaypointsList. It opens the map and saves it as
+  `<user Maps>/<name>/<name>.endmap` with the name in map.str: the game's list shows "Name (N)". Refused: a name in use
+  without `replace` (`error:map_exists`), a type Terrain.ini does not have (`error:unknown_texture`), no user Maps folder,
+  sizes over the engine's limits or over the 16 MB `.endmap` transfer limit (`NewMapSize`; with border 30 at most 1285 x
+  1285 cells, measured by `end-editor-cli <zh> --base <base> --new-map-sizes <folder>`).
+- **Start positions** (`StartPositionEditor`, one undo step each): `map.start\t<n>\t<x>,<y>` moves `Player_<n>_Start` or
+  places the next number (the game counts from 1 up to the first one missing, so a gap is refused), inside the playable
+  area; `map.starts\t<count>` (0..8) places the missing ones on the ring and removes those past the count. The map's
+  players (the `teamStart<n>` owners), the editor's teams and the list name follow. Dragging a start waypoint moves it
+  like any object.
+- **The map-level check**: Save and Play of a map with fewer than two start positions add "Warning: ... not in the
+  game's skirmish and multiplayer lists" to the note (kind `warning`, orange in both clients; Play also says it starts
+  the map as a mission).
+- **Both clients**: File > New Map… (⌘N on macOS, Ctrl+N on Windows): the name, the size (typed, or a preset of `GET
+  /new_map`'s sizes), the border, the base height, the texture (Terrain.ini's types with their `Class`, "no building"
+  for `RestrictConstruction`), the start positions; the Default Water, the sides and the lighting it gets are said, each
+  setting with its "?" (`editor_terms`, subject `new_map`, read with the game). Create sends `map.new`; the window shows
+  the new map in the Maps mode. The same name again offers Replace.
+
+```bash
+A=http://127.0.0.1:47800
+curl -s $A/new_map                                   # the defaults and the sizes that fit
+curl -s "$A/terrain/textures?search=sand"            # Terrain.ini's types
+curl -s -X POST $A/command --data-binary $'map.new\tStrait\t300\t240\t30\t10\tAsphaltType1\t4'
+curl -s -X POST $A/command --data-binary $'map.start\t2\t2400,600'
+curl -s -X POST $A/command --data-binary $'map.starts\t2'
+curl -s $A/map/properties                            # "list_name": "Strait (2)"
+```
+
+Checked (04/12/2026):
+- Core: `ctest` 205 test cases, 18026 assertions on this Mac (new `new_map_tests.cpp`: `DataChunkWriter` against the
+  reader, GameData.ini read like the engine, the commands and their refusals, the sizes, the ring, every chunk of a new
+  map read back with no warnings (versions, terrain, tiles, sides, teams, waypoints, the Default Water, lighting, the
+  same bytes twice); flows through the C ABI: `map.new` saved, opened, listed, refused, replaced; `map.start` /
+  `map.starts` with undo; Save warning with one start position; `water.height` on the Default Water; the agent's
+  requests, router and JSON).
+- Real game data: `--roundtrip-maps` 150 of 150 byte for byte; `--new-map-sizes`: 100 to 1285 cells per side, the
+  .endmap 0.35 to 16.6 MB (terrain plus 114 to 129 KB), a new map opened with 0 warnings.
+- The game (macOS, headless): `scripts/qa/maps/run-editor-new-map-test-macos.sh` 15 passed, 0 failed: through the agent
+  server only, `map.new` EditorNewMap (120 x 100, border 30, AsphaltType1, 4 start positions), the read side (list name
+  "EditorNewMap (4)", the 15 sides and 4 start owners, the Default Water at 7 over dry ground, 180 x 160 samples, no
+  cliff), a refused second `map.new`, `map.start`; then `-testMap -testMapAI 3`, 300 frames: `TEST_MAP map_name ...
+  name='EditorNewMap (4)'`, `TEST_MAP start ... mode=skirmish positions=4 ... ai=3`, `TEST_MAP ok frames=300
+  mode=skirmish players=7 ... objects=11 local_objects=2` (the AI players own the rest), `logic_crc frame=300
+  crc=F970026E`.
+- macOS (gui-sandbox VM): `--ui-check-new-map` 38 ok, 0 FAIL (the sheet from File > New Map… with ⌘N, the defaults,
+  four "?" popovers with the core's help, 120 x 100, border 20, 12.5 typed, AsphaltType2 and 4 start positions chosen,
+  Create: the map saved, shown in the Maps mode at 160 x 140 samples and 12.5 with four start labels, start 1 dragged
+  and undone, Replace offered); `--ui-check-water` 84 ok; `--ui-check` 174 ok, 0 FAIL up to Play settings > Choose…,
+  where the app stops (below).
+- Windows (Parallels VM "Windows 11 (2)", MSVC x64): core tests 204 passed (1 skipped), `--ui-check-new-map` 34 ok,
+  `--ui-check-water` 62 ok, `--ui-check` 181 ok, 0 FAIL each.
+- Found, not fixed: in the gui-sandbox VM the macOS `--ui-check` stops at Play settings > Choose… (the app panel run
+  from the settings popover): AppKit raises "The window has been marked as needing another Update Constraints in Window
+  pass..." and the app ends. Reproduced three times on this branch, also with the placement row's width kept finite;
+  the build before ff36547de could not be run that far in the VM (its map list is not reachable there), so whether the
+  bar rework causes it is not known.
+
+Not done: the same game run on Linux and Windows to compare the `logic_crc` lines (only macOS was run); the editor's
+speed on the largest sizes; resizing a map (T6).
+
 ## Test coverage
 
 Every user-facing feature and what checks it. Keep this table when adding a feature.
@@ -1490,6 +1570,9 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 - **ui-mapobj**: `END Editor --ui-check-mapobjects` in the gui-sandbox VM (step 9), real input like **ui**.
   **Windows ui-mapobj**: `END Editor.exe --ui-check-mapobjects` (the same scenario, UI Automation and
   posted messages) in the Windows VM.
+- **ui-newmap**: `END Editor --ui-check-new-map <zh> <base> <name> <out.txt>` (`macos/NewMapCheck.swift`) in the
+  gui-sandbox VM, real input like **ui**; **Windows ui-newmap**: `END Editor.exe --ui-check-new-map` with the same
+  arguments (`UICheck.cs`, `NewMapScenario`).
 - **ui**: `END Editor --ui-check` in the gui-sandbox VM: only real input (posted mouse and key events on
   the views, clicks and Accessibility presses on the real controls, menu items chosen the way AppKit
   does after a click); the step it checks is quoted.
@@ -1566,6 +1649,13 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | The tool's options on a row of their own: the height field keeps its width (fits "159.375") on a maximized and on the smallest window, in Area and Fill | the placement bar | Windows ui-water ("the tool's height field is shown N wide, \"159.375\" needs M") |
 | Agent read side: the water at a point, `GET /map/snapshot?layers=water` | curl | core (the agent's read side…; requests read; the router against a fake), game script (the editor's answer at the two points) |
 | The game: a water area is `CELL_WATER`, a GROUND locomotor may not enter, a WATER one may | Play / `-testMap -testMapCells` | game (`run-editor-water-test-macos.sh`: type=water ground_locomotor=no water_locomotor=yes in the sea, the reverse outside) |
+| **New map (T1)** | | |
+| New Map: name, size (presets that fit the 16 MB transfer limit), border, base height, texture, start positions; each "?" | File > New Map… (⌘N / Ctrl+N), `map.new`, `GET /new_map`, `GET /terrain/textures` | core (New map: the commands…, the sizes…, Flow: map.new writes the new map…), ui-newmap ("the sheet shows WorldBuilder's defaults", "the \"?\" of size is clicked", "its popover shows the core's help", "120 is typed into the width", "a second texture … is chosen", "4 start positions are chosen"), Windows ui-newmap (same) |
+| The new map: every chunk of 1.9 (WorldBuilder's order and versions), GameData's lighting and weather, the skirmish sides, the Default Water, start waypoints 1..N, saved as `<name>/<name>.endmap`, opened, listed as "Name (N)" | Create | core (New map: every chunk of a new multiplayer map, read back with no warnings; Flow: map.new…), maps (`--new-map-sizes`), ui-newmap ("the new map is made and opened", "saved in the game's Maps folder", "160 × 140 samples at 12.5", "the window switched to the Maps mode", "four start waypoints", "the skirmish sides", "the Default Water", "four start labels"), Windows ui-newmap, game script (`run-editor-new-map-test-macos.sh`) |
+| A name in use: Replace | the sheet, `map.new … replace` | core (error:map_exists, replace), ui-newmap ("the sheet asks before it replaces … (Replace)", "Cancel made nothing"), Windows ui-newmap |
+| Start positions moved, placed, counted, one undo step each | drag a start waypoint, `map.start`, `map.starts` | core (Flow: start positions are moved, added and removed…), ui-newmap ("the drag moved start 1 …, one undo step", "⌘Z put it back"), Windows ui-newmap, game script (`map.start`) |
+| The map-level check: Save and Play with fewer than two start positions warn | Save, Play | core (the warning on Save, kind warning; map_edit_tests, map_flow_tests) |
+| The game plays a new map as a skirmish with AI opponents | Play / `-testMap` | game (`run-editor-new-map-test-macos.sh`: TEST_MAP ok mode=skirmish positions=4, the AI owning objects, the logic CRC) |
 | **Agent server** | | |
 | Drive the running editor over HTTP: commands, answers when their work is done (a map opened over several updates), state and store reads, refusals, browsers refused | `END_EDITOR_AGENT=1`, `curl` (see "Agent server") | core ("Agent requests are read once into typed values", "Agent JSON: ..." (each answer model's exact shape and its round trip), "Agent router: ..." (every request against fakes of the editor and the readers: statuses, a command's answer once its work is done, 409, 202, an exception is a 500), "Agent server: real requests over loopback, answered by updates only, async across them", "Agent server: END_EDITOR_AGENT starts it through the C ABI"); the macOS app in the gui-sandbox VM driven with curl (game.open, map.open, map.place, selection.set; the map shown with the selected objects): by hand, not automated |
 | **Map objects (map.ini, map.str)** | | |

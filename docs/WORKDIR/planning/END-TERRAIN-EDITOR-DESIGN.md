@@ -2,7 +2,8 @@
 
 Status: design, 02/12/2026. **T0 done (03/12/2026)**: the terrain model and its writer, `Editor/README.md`
 "What works (step 14)"; see "T0 as built" at the end of 3.2. **T4 done (04/12/2026)**: water, `Editor/README.md`
-"What works (step 15)"; see "T4 as built" at the end of 3.2. T1–T3 and T5–T7 are not started.
+"What works (step 15)"; see "T4 as built" at the end of 3.2. **T1 done (04/12/2026)**: a new map, `Editor/README.md`
+"What works (step 16)"; see "T1 as built" at the end of 3.2. T2, T3 and T5–T7 are not started.
 
 **Goal (owner).** The END Editor creates a new map and edits its terrain, so the owner and the
 users can make the "Strait of Hormuz" map: a sea strait, coasts, islands (Kharg among them), oil
@@ -316,7 +317,7 @@ together; "a feature without its agent command is not done" (`AGENTS.md`).
 | Phase | Content | Verified by |
 |---|---|---|
 | **T0. Terrain model and writer** (done 03/12/2026) | `MapTerrain`, the encoder, the passability bits kept instead of dropped, terrain in the undo history; no tools yet | core tests: encode(parse(chunk)) == chunk for fixtures (`test_map_writer.h`); a new `end-editor-cli --reencode-terrain` over every map of the archives: **the 116 version 8 maps re-encode byte for byte, the 34 older ones read back the same** (see "T0 as built"); `--roundtrip-maps` 150/150 unchanged |
-| **T1. New map** | `map.new` and the New Map sheet: name, playable width and height (cells), border, base height, texture class, number of start positions (2..8; placed on a ring, movable afterwards), saved as `.endmap` (1.9); start positions movable and countable (`map.start`); the map-level check: fewer than two start positions → a warning on save and Play ("not in the multiplayer list") | core tests: the new map parses with no warnings, has every chunk of 1.9, start waypoints 1..N; **the game**: `-testMap <new>.endmap -headless` prints `TEST_MAP ok mode=skirmish positions=N` with AI opponents that own objects; the same run on macOS, Linux and Windows prints **the same `TEST_MAP logic_crc` lines**; the map list shows it with " (N)"; `--ui-check` on both clients: the sheet, the map shown, Play |
+| **T1. New map** (done 04/12/2026) | `map.new` and the New Map sheet: name, playable width and height (cells), border, base height, texture class, number of start positions (2..8; placed on a ring, movable afterwards), saved as `.endmap` (1.9); start positions movable and countable (`map.start`); the map-level check: fewer than two start positions → a warning on save and Play ("not in the multiplayer list") | core tests: the new map parses with no warnings, has every chunk of 1.9, start waypoints 1..N; **the game**: `-testMap <new>.endmap -headless` prints `TEST_MAP ok mode=skirmish positions=N` with AI opponents that own objects; the same run on macOS, Linux and Windows prints **the same `TEST_MAP logic_crc` lines**; the map list shows it with " (N)"; `--ui-check` on both clients: the sheet, the map shown, Play. **As built**: see "T1 as built" below |
 | **T2. Heights** | Raise, Lower, Plateau, Smooth, Ramp; round/square brush, width, feather, strength; the cliff bits follow the engine rule on every changed cell; objects keep their height above the ground (they follow); the shape commands for the AI (4.2) | core tests per tool (exact bytes for a fixture stroke, clamping at 0 and 255, cliff bits by the rule, one undo step per stroke, undo back to identical bytes); `--ui-check` on both clients: a stroke with real mouse events raises the ground under the cursor, undo; `--perf` with a brush drag (5); the T1 game check on a map with hills and a cliff wall: `TEST_MAP ok` and equal logic CRCs on the three platforms |
 | **T3. Textures** | the texture palette (Terrain.ini classes with their `Class`, `BlendEdges`, `RestrictConstruction` and "?" help), Paint, Fill, Eyedropper, automatic edge blending (autoBlendOut rules), 3-way blends, optimize on save; refusal with a note when the map would pass a limit (1.4) | core tests: WorldBuilder's blend rules on fixtures (each blend shape, long diagonal, 3-way, reuse of identical records), limits refused, optimize; the editor's own render compared with the engine's look by `--map-snapshot`; `--ui-check` both clients; a painted map started headless (the engine reads the tables: `TEST_MAP ok`) |
 | **T4. Water** (done 04/12/2026) | Water area (a water polygon trigger with a height), Water fill (trace where the water height meets the terrain, like WorldBuilder's fill mode), set the height of a water area; rivers later. Builds on the areas work's polygon editing | core tests: polygon written with the water flag and z on every point, the fill trace on a fixture basin; the game: a unit ordered into the sea does not path there (`CELL_WATER`), a ship does: a `TEST_MAP` line for the pathfinder's cell type at given points (new, small); `--ui-check` both clients. **As built**: see "T4 as built" below |
@@ -343,6 +344,49 @@ with T4 and the areas work). Differences from the plan above, found on the data:
   zero-record tables); a T3 tool that writes such a cell must drop its record.
 - Not in T0: `--edit-maps` gains its terrain stroke with T2 (no terrain command exists before); the view's terrain
   chunks are not rebuilt after a terrain undo yet (T2, 5.1).
+
+**T1 as built (04/12/2026).** `Editor/core/src/new_map/`: `map.new\t<name>\t<width>\t<height>\t<border>\t<base height>\t
+<texture>\t<start positions>[\treplace]` (`NewMapCommandParser`; sizes by the engine's `isValidPlayableMapSize` and the
+transfer limit below, heights 0..159.375, 2..8 start positions) builds the map with `NewMapWriter` (the chunks of 1.9 in
+WorldBuilder's order and versions, written with a new `DataChunkWriter`; the terrain through T0's `TerrainEncoder`) and
+`NewMapBuilder` (the start waypoints placed with `MapDocument::placeNamedWaypoint`, like the waypoint tool), opens it like
+an END map and saves it as `<user Maps>/<name>/<name>.endmap` (its name: `mapName` = `MAP:<letters of the name>`, the name
+itself in map.str, so the list shows "Name (N)"). `GameDataReader` reads GameData.ini as the engine does (Default, then
+the file; `TimeOfDay`, `Weather`, `WaterPositionZ`, the three terrain and three object lights per time of day). The
+texture class's tiles are counted from the TGA as WorldBuilder's `loadBitmap` counts them (64-pixel tiles, at most 10 x
+10). `map.start\t<n>\t<x>,<y>` moves start n or places the next number (a gap is refused: the game counts up to the first
+missing one), inside the playable area; `map.starts\t<count>` (0..8) places the missing ones on the ring and removes those
+past the count; one undo step each; the map's players, teams and list name follow. The map-level check: Save and Play of
+a map of fewer than two start positions add a warning to the note (kind `warning`, orange in both clients). Read side:
+`GET /new_map` (the defaults, the sizes that fit), `GET /terrain/textures` (Terrain.ini's types with `Class`,
+`RestrictConstruction`, whether the game has the image). Both clients: File > New Map… (⌘N / Ctrl+N) with the "?" of each
+setting (`editor_terms`, subject `new_map`). Measured and decided where the doc was silent (proposals, from WorldBuilder or
+the engine):
+- **Largest size (decision 7)**: `end-editor-cli --new-map-sizes` writes new maps of 100 to 1285 cells per side (border
+  30, 8 start positions): the .endmap is the terrain chunks (9 bytes per sample and a bit) plus 114 to 129 KB (the other
+  chunks, the 15 sides, the preview, SQLite's pages). `NewMapSize` refuses a map whose terrain plus 256 KB would pass
+  16 MB: with border 30 the largest square is **1285 x 1285 cells** (1345 samples per side, 16.6 MB of the 16.8 MB),
+  about twice the biggest shipped map (710 samples). The sheet offers 100, 150, 200, 250, 300, 400, 500, 600, 800, 1000
+  and that largest size; any size up to it can be typed. Not measured: the editor's speed on the biggest sizes (the
+  view's vertices grow with the samples, section 5).
+- The defaults are WorldBuilder's New dialog's: 100 x 100 cells, border 30, height 16 steps (10 world units, above the
+  Default Water at GameData's 7); the texture WorldBuilder would paint with, the first Terrain.ini type whose image the
+  game has (AsphaltType1 in Zero Hour; the three TRANSITION types before it have no TGA), 2 start positions.
+- The skirmish sides are one per playable faction of PlayerTemplate.ini, as decided; Zero Hour's list has
+  `FactionBossGeneral` (PlayableSide = Yes), which WorldBuilder's hard-coded button does not add, so a new map has
+  `SkirmishBossGeneral` too (15 sides in all).
+- The ring: an ellipse around the middle of the playable area at 0.35 of its width and height, start 1 in the south
+  west, the others clockwise at equal angles (two face each other). The engine has no rule; positions are whole units.
+- The Default Water's z is `WaterPositionZ` truncated to a whole unit (WorldBuilder's `ICoord3D`); its outline covers the
+  border too, as WorldBuilder's.
+- The shadow color written is W3DShadowManager's own default, `0x7FA0A0A0`, what WorldBuilder writes for a new map.
+- `map.new` of a name in use is refused (`error:map_exists`) unless `replace`; the sheets ask before they replace.
+- The map-level warning is shown for every map (an EA mission map too: it is true there, and Play says it starts it as
+  a mission).
+Verified: core tests, the game headless on macOS (`scripts/qa/maps/run-editor-new-map-test-macos.sh`: `TEST_MAP ok
+mode=skirmish positions=4` with three AI opponents owning objects), `--roundtrip-maps` 150 of 150, the UI checks
+(`--ui-check-new-map`) on both clients (Editor/README.md, step 16). Not verified: the same game run on Linux and Windows
+(the equal `logic_crc` lines of the row above; only macOS was run).
 
 **T4 as built (04/12/2026).** `Editor/core/src/water/`: the commands `water.area <name> <height> <polygon:...|rect:...>`
 (made, or the outline and height of the water area of that name replaced), `water.fill <name> <x>,<y> <height>
@@ -624,30 +668,33 @@ Only decisions the code cannot make:
     view of the live editor be requested too?
 12. The UX questions of section 6 and the playtesting questions of section 7.
 
-## Decisions (owner, 02/12/2026)
+## Decisions (owner, 02/12/2026; confirmed 04/12/2026)
 
 Answers to the open questions above. Items 1, 6, 9 and 10 and the Passability brush in 4 are the
 owner's answers. Where he asked "what is right" (2, 3, the recompute in 4) or did not answer
-(5, 7, 8, 11), the entry is a **proposal** that mirrors the engine and EA's own tool
-(WorldBuilder), waiting for his confirmation.
+(5, 7, 8, 11), the entry was a **proposal** that mirrors the engine and EA's own tool
+(WorldBuilder). **On 04/12/2026 the owner confirmed items 1, 2, 3, 4 (the recompute), 5 and 7 as
+written here** ("New Map is the base of everything: you open a new map with a virgin palette and
+start sketching"); 8 and 11 stay proposals.
 
-1. **Format**: new maps are saved only as `.endmap`.
+1. **Format**: new maps are saved only as `.endmap`. (Confirmed 04/12/2026.)
 2. **Defaults of a new map**: lighting and WorldInfo are written explicitly from the game's own
    defaults (GameData.ini), never inherited from the previously open map (WorldBuilder's bug). A
    new map gets WorldBuilder's "Default Water" area over the whole map at GameData's
    `WaterPositionZ`, as EA's tool does: terrain below that height is sea. Copying lighting from a
-   shipped map can come later as a separate command.
+   shipped map can come later as a separate command. (Confirmed by the owner 04/12/2026.)
 3. **Skirmish sides**: added automatically to a new multiplayer map (`PlyrCivilian` + one
    `Skirmish<Faction>` per playable faction), the set every shipped multiplayer map has and the
-   skirmish AI needs.
+   skirmish AI needs. (Confirmed by the owner 04/12/2026.)
 4. **Painted passability**: the Passability brush is offered. A height edit recomputes the cells
-   it touches, as WorldBuilder does; the overlay shows the stored bits so the author sees it.
-5. **Cliff textures**: only with the explicit tool, as WorldBuilder (not decided by the owner;
-   mirrors EA, can be revisited).
+   it touches, as WorldBuilder does; the overlay shows the stored bits so the author sees it. (The
+   recompute confirmed by the owner 04/12/2026; it applies from T2, the height tools.)
+5. **Cliff textures**: only with the explicit tool, as WorldBuilder (T5). (Confirmed by the owner
+   04/12/2026.)
 6. **Height import from an image**: not needed. The goal is an interesting map on a recognizable
    theme, not a copy of the real strait; coasts are drawn with shapes (by hand or by an AI).
-7. **Largest new map**: the sizes that fit the 16 MB `.endmap` transfer limit (not decided by the
-   owner; to be measured in T1).
+7. **Largest new map**: the sizes that fit the 16 MB `.endmap` transfer limit (confirmed by the owner
+   04/12/2026). Measured in T1: with border 30 up to 1285 x 1285 cells (see "T1 as built").
 8. **Custom blend edges**: later.
 9. **Rivers**: later, if the playtests of the map's gameplay ask for them.
 10. **Undo for the AI**: both. `cancel last command` undoes one command, `cancel last batch` undoes
