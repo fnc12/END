@@ -282,6 +282,8 @@ if [[ -f "${SAVE_START}" ]]; then
             else
                 fail=$((fail + 1))
                 echo "FAIL  ${label}  exit ${code} (${secs}s)  ${compares} compares, ${mismatches} mismatched  ${problem}  log: ${log}"
+                # The profile's map cache as this run found it (a run once failed to read it, 04/12/2026).
+                cp "${USER_DATA}/Maps/MapCache.ini" "${log%.log}.MapCache.ini" 2>/dev/null || true
             fi
         done
         if [[ "${ss_damaged}" == True ]]; then

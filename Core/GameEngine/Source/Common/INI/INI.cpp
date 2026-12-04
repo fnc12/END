@@ -528,7 +528,8 @@ UnsignedInt INI::parsePrepared( AsciiString filename )
 	}
 	catch (...)
 	{
-		fprintf(stderr, "[INI] ERROR in load('%s') - exception caught\n", filename.str());
+		// GeneralsX @tweak fnc12 04/12/2026 The line the error is on, so a log tells what was wrong with the file.
+		fprintf(stderr, "[INI] ERROR in load('%s') - exception caught at line %u: '%s'\n", filename.str(), getLineNum(), m_buffer);
 		fflush(stderr);
 		unPrepFile();
 
