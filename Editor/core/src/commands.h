@@ -7,6 +7,8 @@
 #include "map_properties/commands/set_map_string.h"
 #include "map_properties/commands/set_world_info.h"
 #include "map_properties/commands/unset_world_info.h"
+#include "new_map/commands/new_map.h"
+#include "new_map/commands/start_position_edit.h"
 #include "polygons/commands/polygon_trigger_edit.h"
 #include "triggers/commands/trigger_edit.h"
 #include "water/commands/water_edit.h"
@@ -233,7 +235,8 @@ namespace end_editor::commands {
                               SetWorldInfo,
                               UnsetWorldInfo,
                               PolygonTriggerEdit,
-                              WaterEdit>;
+                              WaterEdit,
+                              StartPositionEdit>;
     // False for the placement tool and note.clear, which work with no map open.
     bool needsMap(const Edit& edit);
 
@@ -332,6 +335,7 @@ namespace end_editor::commands {
                                  OpenModel,
                                  PlayAnimation,
                                  OpenMap,
+                                 NewMap,
                                  SetUserMaps,
                                  SaveMap,
                                  SaveMapAs,

@@ -34,4 +34,46 @@ namespace end_editor::agent {
         }
         return templateEntries;
     }
+
+    std::vector<TerrainTexture> StoreCatalogReader::terrainTextures(std::string_view search) const {
+        using namespace sqlite_orm;
+        const auto pattern = "%" + std::string(search) + "%";
+        std::vector<TerrainTexture> terrainTextures;
+        for (auto& terrainTextureRow: this->storage.iterate<TerrainTextureRow>(
+                 where(like(&TerrainTextureRow::name, pattern) || like(&TerrainTextureRow::terrainClass, pattern)),
+                 order_by(&TerrainTextureRow::id))) {
+            terrainTextures.push_back(TerrainTexture{std::move(terrainTextureRow.name),
+                                                     std::move(terrainTextureRow.texture),
+                                                     std::move(terrainTextureRow.terrainClass),
+                                                     terrainTextureRow.blendEdges,
+                                                     terrainTextureRow.restrictConstruction,
+                                                     terrainTextureRow.available});
+        }
+        return terrainTextures;
+    }
+
+    std::optional<NewMapDefaults> StoreCatalogReader::newMapDefaults() const {
+        const auto newMapRow = this->storage.get_pointer<NewMapRow>(1);
+        if (!newMapRow) {
+            return std::nullopt;
+        }
+        NewMapDefaults newMapDefaults;
+        newMapDefaults.width = newMapRow->width;
+        newMapDefaults.height = newMapRow->height;
+        newMapDefaults.border = newMapRow->border;
+        newMapDefaults.baseHeight = newMapRow->baseHeight;
+        newMapDefaults.texture = newMapRow->texture;
+        newMapDefaults.startPositions = newMapRow->startPositions;
+        newMapDefaults.waterHeight = newMapRow->waterHeight;
+        newMapDefaults.sides = newMapRow->sides;
+        newMapDefaults.largestSide = newMapRow->largestSide;
+        std::string_view presets = newMapRow->sizePresets;
+        while (!presets.empty()) {
+            const auto comma = presets.find(',');
+            newMapDefaults.sizePresets.push_back(std::stoi(std::string(presets.substr(0, comma))));
+            presets.remove_prefix(comma == std::string_view::npos ? presets.size() : comma + 1);
+        }
+        newMapDefaults.transferLimit = newMapRow->transferLimit;
+        return newMapDefaults;
+    }
 }

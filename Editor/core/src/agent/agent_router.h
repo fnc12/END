@@ -95,6 +95,10 @@ namespace end_editor::agent {
 
         Reply reply(const GetTemplates& getTemplates) const;
 
+        Reply reply(const GetTerrainTextures& getTerrainTextures) const;
+
+        Reply reply(const GetNewMapDefaults& getNewMapDefaults) const;
+
         // The store's state with the editor's pending jobs.
         EditorState editorState() const;
 

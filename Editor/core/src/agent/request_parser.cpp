@@ -280,7 +280,7 @@ namespace end_editor::agent {
                                path.substr(0, 13) == "/map/scripts/" || path == "/map/triggers" ||
                                path.substr(0, 14) == "/map/triggers/" || path == "/map/triggers.etg" ||
                                path == "/triggers/functions" || path == "/map/terrain" || path == "/map/terrain/at" ||
-                               path == "/map/snapshot";
+                               path == "/map/snapshot" || path == "/terrain/textures" || path == "/new_map";
             if (known) {
                 return methodNotAllowed("GET");
             }
@@ -301,6 +301,9 @@ namespace end_editor::agent {
         if (path == "/templates") {
             return filtered<GetTemplates>(query, "search");
         }
+        if (path == "/terrain/textures") {
+            return filtered<GetTerrainTextures>(query, "search");
+        }
         if (path == "/triggers/functions") {
             return filtered<GetTriggerFunctions>(query, "search");
         }
@@ -315,7 +318,8 @@ namespace end_editor::agent {
                 path == "/map/layer" || path == "/map/properties" || path == "/map/strings" ||
                 path.substr(0, 13) == "/map/objects/" || path.substr(0, 14) == "/map/polygons/" ||
                 path.substr(0, 13) == "/map/scripts/" || path == "/map/triggers" ||
-                path.substr(0, 14) == "/map/triggers/" || path == "/map/triggers.etg" || path == "/map/terrain") {
+                path.substr(0, 14) == "/map/triggers/" || path == "/map/triggers.etg" || path == "/map/terrain" ||
+                path == "/new_map") {
                 return refuse(400, "bad_query", "this path takes no query");
             }
         }
@@ -342,6 +346,9 @@ namespace end_editor::agent {
         }
         if (path == "/map/terrain") {
             return Request{GetTerrain{}};
+        }
+        if (path == "/new_map") {
+            return Request{GetNewMapDefaults{}};
         }
         if (path == "/map/triggers") {
             return Request{GetTriggers{}};

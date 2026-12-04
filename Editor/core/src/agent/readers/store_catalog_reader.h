@@ -14,6 +14,10 @@ namespace end_editor::agent {
 
         std::vector<TemplateEntry> templates(std::string_view search) const override;
 
+        std::vector<TerrainTexture> terrainTextures(std::string_view search) const override;
+
+        std::optional<NewMapDefaults> newMapDefaults() const override;
+
       private:
         Storage& storage;
     };

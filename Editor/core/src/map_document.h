@@ -32,8 +32,11 @@ namespace end_editor {
     // The SidesList players that have their default team, then the start positions
     // (mapStartPositions) on a map of two or more.
     std::vector<MapPlayer> mapPlayers(const MapFile& map);
+    // The same with the start positions counted already (an open document's: MapDocument::startPositions).
+    std::vector<MapPlayer> mapPlayers(const MapFile& map, int startPositions);
     // Every team of the SidesList (teamName), in file order, then the start positions' teams.
     std::vector<std::string> mapTeams(const MapFile& map);
+    std::vector<std::string> mapTeams(const MapFile& map, int startPositions);
     // The map's start positions, like the game's map cache counts them: the waypoints
     // "Player_1_Start", "Player_2_Start".. up to the first number missing, at most 8. A map of two
     // or more is a multiplayer map (Play starts it as a skirmish).
@@ -116,6 +119,12 @@ namespace end_editor {
                            const Dict* properties = nullptr);
         // A new waypoint ("Waypoint <n>" with the next waypointID), like WorldBuilder's.
         std::int64_t placeWaypoint(float x, float y);
+        // A new waypoint of this name (a start position, "Player_<n>_Start"), otherwise like placeWaypoint.
+        std::int64_t placeNamedWaypoint(float x, float y, std::string_view name);
+        // The shown waypoint of start position n ("Player_<n>_Start", the first one), 0 when there is none.
+        std::int64_t startWaypoint(int start) const;
+        // The start positions as the game counts them (mapStartPositions) over the objects as they are now.
+        int startPositions() const;
         // A road or bridge segment: two objects of the road type, the first with the POINT1 flag,
         // the second with POINT2, owned by the neutral team. Returns the first id (the second is +1).
         std::int64_t placeRoad(const std::string& roadType,

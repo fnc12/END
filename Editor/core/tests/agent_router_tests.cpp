@@ -149,6 +149,19 @@ namespace {
         std::vector<TemplateEntry> templates(std::string_view) const override {
             return {};
         }
+
+        std::vector<TerrainTexture> terrainTextures(std::string_view search) const override {
+            return {TerrainTexture{"Grass" + std::string(search), "TGrass.tga", "GRASS_ACCENT", false, false, true}};
+        }
+
+        std::optional<NewMapDefaults> newMapDefaults() const override {
+            if (!this->gameOpen) {
+                return std::nullopt;
+            }
+            return NewMapDefaults{100, 100, 30, 10, "GrassType1", 2, 7, 15, 1300, {100, 1300}, 16777216};
+        }
+
+        bool gameOpen = true;
     };
 
     class FakeScriptReader : public ScriptReader {
@@ -294,7 +307,7 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
     auto body = bodyOf(reply);
     CHECK(body.at("ok") == true);
     CHECK(body.at("server") == "END Editor agent server");
-    CHECK(body.at("endpoints").size() == 23);
+    CHECK(body.at("endpoints").size() == 25);
     CHECK(body.at("endpoints").at(0).at("path") == "/command");
     CHECK(body.at("endpoints").at(2).dump() == R"({"method":"GET","path":"/state"})");
 
@@ -312,6 +325,14 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
     CHECK(bodyOf(routerFixture.reply(GetPlayers{})).at("players").at(0).at("display_name") == "Player 1");
     CHECK(bodyOf(routerFixture.reply(GetMaps{"desert"})).at("maps").at(0).at("path") == "maps/desert.map");
     CHECK(routerFixture.reply(GetTemplates{"x"}).body == R"({"ok":true,"templates":[]})");
+    // The New Map sheet's list and defaults (step 16).
+    CHECK(routerFixture.reply(GetTerrainTextures{"Type1"}).body ==
+          R"({"ok":true,"textures":[{"name":"GrassType1","texture":"TGrass.tga","class":"GRASS_ACCENT",)"
+          R"("blend_edges":false,"restrict_construction":false,"available":true}]})");
+    CHECK(routerFixture.reply(GetNewMapDefaults{}).body ==
+          R"({"ok":true,"new_map":{"width":100,"height":100,"border":30,"base_height":10.0,"texture":"GrassType1",)"
+          R"("start_positions":2,"water_height":7,"sides":15,"largest_side":1300,"size_presets":[100,1300],)"
+          R"("transfer_limit":16777216}})");
     CHECK(routerFixture.reply(GetScripts{""}).body ==
           R"({"ok":true,"scripts":{"hints":[{"topic":"empty","text":"No scripts.","source":""}],"players":[]}})");
     // The trigger overview's lists are the answer's own fields.
@@ -338,6 +359,10 @@ TEST_CASE("Agent router: what is not there is a 404, a request that cannot be re
     auto reply = routerFixture.reply(GetMapObject{6});
     CHECK(reply.status == 404);
     CHECK(reply.body == R"({"ok":false,"error":"no_object","message":"no map object with that id"})");
+    routerFixture.fakeCatalogReader.gameOpen = false;
+    reply = routerFixture.reply(GetNewMapDefaults{});
+    CHECK(reply.status == 404);
+    CHECK(bodyOf(reply).at("error") == "no_game");
     reply = routerFixture.reply(GetScript{1});
     CHECK(reply.status == 404);
     CHECK(bodyOf(reply).at("error") == "no_script");

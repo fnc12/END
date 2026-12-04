@@ -8,6 +8,7 @@
 #include "agent/requests/get_map_snapshot.h"
 #include "agent/requests/get_map_strings.h"
 #include "agent/requests/get_maps.h"
+#include "agent/requests/get_new_map_defaults.h"
 #include "agent/requests/get_players.h"
 #include "agent/requests/get_polygon_trigger.h"
 #include "agent/requests/get_polygon_triggers.h"
@@ -18,6 +19,7 @@
 #include "agent/requests/get_templates.h"
 #include "agent/requests/get_terrain.h"
 #include "agent/requests/get_terrain_point.h"
+#include "agent/requests/get_terrain_textures.h"
 #include "agent/requests/get_trigger.h"
 #include "agent/requests/get_trigger_functions.h"
 #include "agent/requests/get_trigger_set.h"
@@ -56,5 +58,7 @@ namespace end_editor::agent {
                                  GetTriggerSet,
                                  GetTriggerFunctions,
                                  GetMaps,
-                                 GetTemplates>;
+                                 GetTemplates,
+                                 GetTerrainTextures,
+                                 GetNewMapDefaults>;
 }

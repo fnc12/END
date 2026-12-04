@@ -2,6 +2,7 @@
 
 #include "command_argument_codec.h"
 #include "map_file_format.h"
+#include "new_map/new_map_command_parser.h"
 #include "overloaded.h"
 #include "polygons/polygon_trigger_command_parser.h"
 #include "triggers/trigger_command_parser.h"
@@ -759,6 +760,20 @@ namespace end_editor::commands {
                 return std::move(*error);
             }
             return edit(Edit{std::get<WaterEdit>(std::move(parsed))});
+        }
+        if (const NewMapCommandParser newMapCommandParser; newMapCommandParser.handles(name)) {
+            if (name == "map.new") {
+                auto parsed = newMapCommandParser.parseNewMap(arguments);
+                if (auto* error = std::get_if<Error>(&parsed)) {
+                    return std::move(*error);
+                }
+                return Command{std::get<NewMap>(std::move(parsed))};
+            }
+            auto parsed = newMapCommandParser.parseStartPositionEdit(name, arguments);
+            if (auto* error = std::get_if<Error>(&parsed)) {
+                return std::move(*error);
+            }
+            return edit(Edit{std::get<StartPositionEdit>(std::move(parsed))});
         }
         if (startsWith(name, "triggers.")) {
             const TriggerCommandParser triggerCommandParser;

@@ -115,6 +115,39 @@ namespace end_editor {
         return result;
     }
 
+    std::vector<TerrainType> parseTerrainTypeList(std::string_view text, const TerrainType& defaults) {
+        std::vector<TerrainType> result;
+        forEachBlock(text, [&](const Block& block) {
+            if (!equalsNoCase(block.keyword, "terrain") || block.name.empty()) {
+                return;
+            }
+            auto found = std::find_if(result.begin(), result.end(), [&](const TerrainType& terrainType) {
+                return terrainType.name == block.name;
+            });
+            if (found == result.end()) {
+                TerrainType terrainType = defaults;
+                terrainType.name = std::string(block.name);
+                result.push_back(std::move(terrainType));
+                found = result.end() - 1;
+            }
+            const auto yes = [](std::string_view value) {
+                return equalsNoCase(value, "yes") || value == "1" || equalsNoCase(value, "true");
+            };
+            for (const auto& [key, value]: block.fields) {
+                if (equalsNoCase(key, "texture")) {
+                    found->texture = std::string(value);
+                } else if (equalsNoCase(key, "class")) {
+                    found->terrainClass = std::string(value);
+                } else if (equalsNoCase(key, "blendedges")) {
+                    found->blendEdges = yes(value);
+                } else if (equalsNoCase(key, "restrictconstruction")) {
+                    found->restrictConstruction = yes(value);
+                }
+            }
+        });
+        return result;
+    }
+
     std::vector<RoadType> parseRoadTypes(std::string_view text) {
         std::vector<RoadType> result;
         forEachBlock(text, [&](const Block& block) {

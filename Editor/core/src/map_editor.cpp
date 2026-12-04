@@ -57,6 +57,13 @@ namespace end_editor {
         }
     }
 
+    void MapEditor::setTeams(std::vector<std::string> mapTeams, const std::string& defaultTeam) {
+        this->teams = std::move(mapTeams);
+        if (std::find(this->teams.begin(), this->teams.end(), this->current.team) == this->teams.end()) {
+            this->current.team = defaultTeam;
+        }
+    }
+
     void MapEditor::select(Ids chosen) {
         Ids shown;
         for (const auto id: chosen) {
@@ -792,6 +799,17 @@ namespace end_editor {
             this->select({});  // a water area selected: no objects
         }
         return done;
+    }
+
+    bool MapEditor::apply(const StartPositionEdit& edit) {
+        const auto startPositionOutcome = this->startPositionEditor.run(edit, *this->document);
+        if (!startPositionOutcome.note.empty() || startPositionOutcome.error) {
+            this->setNote(startPositionOutcome.note, startPositionOutcome.error ? "error" : "info");
+        }
+        if (startPositionOutcome.done && startPositionOutcome.waypoint != 0) {
+            this->select({startPositionOutcome.waypoint});  // the start position placed or moved (if shown)
+        }
+        return startPositionOutcome.done;
     }
 
     bool MapEditor::run(const commands::Edit& edit) {

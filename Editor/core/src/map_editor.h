@@ -2,6 +2,7 @@
 
 #include "commands.h"
 #include "map_document.h"
+#include "new_map/start_position_editor.h"
 #include "polygons/polygon_trigger_editor.h"
 #include "polygons/polygon_trigger_state.h"
 #include "water/water_editor.h"
@@ -50,7 +51,7 @@ namespace end_editor {
             std::string gesture;
             Point drag;  // "move", "polygon_*": how far it is dragged (world units)
             std::string note;
-            std::string noteKind;  // "info" | "error"
+            std::string noteKind;  // "info" | "warning" | "error"
             std::int64_t noteSerial = 0;  // grows with every note
             std::vector<std::int64_t> selection;
             std::int64_t selectionRevision = 0;
@@ -92,6 +93,10 @@ namespace end_editor {
 
         void setNote(const std::string& text, const std::string& kind = "info");
 
+        // The map's teams changed (start positions added or removed: their teamStart<n>); the placement
+        // owner becomes `defaultTeam` when it is not one of them any more.
+        void setTeams(std::vector<std::string> teams, const std::string& defaultTeam);
+
       private:
         using Ids = commands::Ids;
         // One edit each; true when it did something.
@@ -132,6 +137,7 @@ namespace end_editor {
         bool apply(const UnsetWorldInfo& edit);
         bool apply(const PolygonTriggerEdit& edit);
         bool apply(const WaterEdit& edit);
+        bool apply(const StartPositionEdit& edit);
         // A polygon trigger edit's note; its result.
         bool noted(const PolygonTriggerOutcome& polygonTriggerOutcome);
         bool undoOrRedo(bool undo);
@@ -147,6 +153,7 @@ namespace end_editor {
         Game game;
         PolygonTriggerEditor polygonTriggerEditor;
         WaterEditor waterEditor;
+        StartPositionEditor startPositionEditor;
         MapDocument* document = nullptr;
         std::vector<std::string> teams;
         Point center;

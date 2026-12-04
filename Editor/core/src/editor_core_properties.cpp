@@ -6,6 +6,7 @@
 
 #include "map_properties/editor_term_help.h"
 #include "map_properties/map_list_namer.h"
+#include "new_map/new_map_help.h"
 
 #include "end_triggers/trigger.h"
 
@@ -26,6 +27,9 @@ namespace end_editor {
     void EditorCore::writeEditorTerms() {
         this->storage->remove_all<EditorTermRow>();
         for (auto& term: EditorTermHelp().terms()) {
+            this->storage->insert(std::move(term));
+        }
+        for (auto& term: NewMapHelp().terms()) {
             this->storage->insert(std::move(term));
         }
     }

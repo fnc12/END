@@ -8,6 +8,8 @@
 #include "map_properties/map_properties_row.h"
 #include "map_properties/map_string_entry_row.h"
 #include "map_properties/map_world_info_row.h"
+#include "new_map/new_map_row.h"
+#include "new_map/terrain_texture_row.h"
 #include "terrain/map_terrain_boundary_row.h"
 #include "terrain/map_terrain_class_row.h"
 #include "terrain/map_terrain_data_row.h"
@@ -1230,6 +1232,27 @@ namespace end_editor {
                                        make_column("id", &FactionRow::id, primary_key().autoincrement()),
                                        make_column("name", &FactionRow::name),
                                        make_column("side", &FactionRow::side)),
+                            make_table("terrain_textures",
+                                       make_column("id", &TerrainTextureRow::id, primary_key().autoincrement()),
+                                       make_column("name", &TerrainTextureRow::name),
+                                       make_column("texture", &TerrainTextureRow::texture),
+                                       make_column("terrain_class", &TerrainTextureRow::terrainClass),
+                                       make_column("blend_edges", &TerrainTextureRow::blendEdges),
+                                       make_column("restrict_construction", &TerrainTextureRow::restrictConstruction),
+                                       make_column("available", &TerrainTextureRow::available)),
+                            make_table("new_map",
+                                       make_column("id", &NewMapRow::id, primary_key()),
+                                       make_column("width", &NewMapRow::width),
+                                       make_column("height", &NewMapRow::height),
+                                       make_column("border", &NewMapRow::border),
+                                       make_column("base_height", &NewMapRow::baseHeight),
+                                       make_column("texture", &NewMapRow::texture),
+                                       make_column("start_positions", &NewMapRow::startPositions),
+                                       make_column("water_height", &NewMapRow::waterHeight),
+                                       make_column("sides", &NewMapRow::sides),
+                                       make_column("largest_side", &NewMapRow::largestSide),
+                                       make_column("size_presets", &NewMapRow::sizePresets),
+                                       make_column("transfer_limit", &NewMapRow::transferLimit)),
                             make_table("player_colors",
                                        make_column("id", &PlayerColorRow::id, primary_key().autoincrement()),
                                        make_column("idx", &PlayerColorRow::index),

@@ -359,7 +359,10 @@ TEST_CASE("EditorCore edits and saves the open map") {
     REQUIRE(core.send("map.save\t" + argument(saved)).empty());
     run();
     row = reader.get<MapRow>(1);
-    CHECK(row.editMessage == "Saved " + saved.string());
+    // The test map has no start position: the map-level check warns (not in the multiplayer lists).
+    CHECK(row.editMessage == "Saved " + saved.string() +
+                                 ". Warning: 0 start positions (the waypoints Player_1_Start, Player_2_Start...): "
+                                 "with fewer than two the map is not in the game's skirmish and multiplayer lists");
     CHECK(row.savedPath == saved.string());
     CHECK_FALSE(row.edited);
     REQUIRE(std::filesystem::exists(saved));

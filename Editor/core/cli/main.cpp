@@ -52,6 +52,7 @@
 #include "map_file.h"
 #include "map_layer.h"
 #include "map_strings.h"
+#include "new_map/new_map_size.h"
 #include "end_map_maker.h"
 #include "script_template_source.h"
 #include "storage.h"
@@ -359,6 +360,7 @@ int main(int argc, char** argv) {
     std::optional<std::string> servePort;
     bool roundTripIni = false;
     bool reencodeTerrain = false;
+    std::string newMapSizesDir;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         const auto next = [&]() {
@@ -386,6 +388,8 @@ int main(int argc, char** argv) {
             editDir = next();
         } else if (arg == "--play-maps") {
             playDir = next();
+        } else if (arg == "--new-map-sizes") {
+            newMapSizesDir = next();  // a user Maps folder to write the measured new maps into
         } else if (arg == "--reencode-terrain") {
             reencodeTerrain = true;
         } else if (arg == "--roundtrip-map-ini") {
@@ -811,6 +815,48 @@ int main(int argc, char** argv) {
                         editMessage().c_str());
         }
         std::printf("-- round trip: %d of %zu maps saved byte for byte as they were\n", identical, paths.size());
+    }
+
+    if (!newMapSizesDir.empty()) {
+        // New maps of growing sizes (map.new, the border 30 of WorldBuilder's dialog): the .endmap's size
+        // against the terrain chunks' (NewMapSize): what the rest of the file takes, and the largest square
+        // that fits the 16 MB transfer limit (END-TERRAIN-EDITOR-DESIGN.md, decision 7).
+        std::filesystem::create_directories(newMapSizesDir);
+        if (!send("maps.user\t" + arg(newMapSizesDir))) {
+            return 1;
+        }
+        const end_editor::NewMapSize newMapSize;
+        const auto largest = newMapSize.largestSquare(30);
+        std::int64_t mostOther = 0;
+        std::printf("-- new map sizes (border 30, 8 start positions): side | samples | terrain bytes | .endmap bytes | "
+                    "other bytes\n");
+        for (const int side: {100, 200, 400, 640, 1000, largest}) {
+            const auto name = "NewMapSize" + std::to_string(side);
+            if (!send("map.new\t" + name + "\t" + std::to_string(side) + "\t" + std::to_string(side) + "\t30\t10\t" +
+                      db->get<end_editor::NewMapRow>(1).texture + "\t8\treplace")) {
+                return 1;
+            }
+            while (end_editor_pending_work() > 0) {
+                end_editor_update();
+            }
+            const auto file = std::filesystem::path(newMapSizesDir) / name / (name + ".endmap");
+            std::error_code errorCode;
+            const auto fileBytes = std::int64_t(std::filesystem::file_size(file, errorCode));
+            const auto terrainBytes = newMapSize.terrainBytes(side, side, 30);
+            mostOther = std::max(mostOther, fileBytes - terrainBytes);
+            std::printf("%5d | %8lld | %9lld | %9lld | %lld\n",
+                        side,
+                        (long long)(side + 60) * (side + 60),
+                        (long long)terrainBytes,
+                        (long long)fileBytes,
+                        (long long)(fileBytes - terrainBytes));
+        }
+        std::printf("-- largest square with border 30: %d cells per side; other bytes at most %lld (allowed %lld); "
+                    "transfer limit %lld\n",
+                    largest,
+                    (long long)mostOther,
+                    (long long)end_editor::NewMapSize::otherBytes,
+                    (long long)end_editor::NewMapSize::transferLimit);
     }
 
     if (reencodeTerrain) {

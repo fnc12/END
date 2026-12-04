@@ -136,8 +136,7 @@ namespace end_editor {
         // The start positions' owners, team "teamStart<n>" (n 1..), on a map of two or more start
         // positions. One whose team the SidesList has already is left out.
         template<class F>
-        void forEachStart(const MapFile& map, F&& visit) {
-            const auto positions = mapStartPositions(map);
+        void forEachStart(const MapFile& map, int positions, F&& visit) {
             if (positions < 2) {
                 return;
             }
@@ -199,6 +198,10 @@ namespace end_editor {
     }
 
     std::vector<MapPlayer> mapPlayers(const MapFile& map) {
+        return mapPlayers(map, mapStartPositions(map));
+    }
+
+    std::vector<MapPlayer> mapPlayers(const MapFile& map, int startPositions) {
         std::vector<MapPlayer> players;
         for (const auto& side: map.sides) {
             MapPlayer player;
@@ -218,7 +221,7 @@ namespace end_editor {
                 players.push_back(std::move(player));
             }
         }
-        forEachStart(map, [&](int start, std::string&& team) {
+        forEachStart(map, startPositions, [&](int start, std::string&& team) {
             MapPlayer player;
             player.name = team.substr(4);  // "Start<n>"
             player.displayName = "Start " + std::to_string(start);
@@ -231,13 +234,17 @@ namespace end_editor {
     }
 
     std::vector<std::string> mapTeams(const MapFile& map) {
+        return mapTeams(map, mapStartPositions(map));
+    }
+
+    std::vector<std::string> mapTeams(const MapFile& map, int startPositions) {
         std::vector<std::string> teams;
         for (const auto& team: map.teams) {
             if (const auto* name = findDictValue(team, "teamName")) {
                 teams.emplace_back(name->text());
             }
         }
-        forEachStart(map, [&](int, std::string&& team) {
+        forEachStart(map, startPositions, [&](int, std::string&& team) {
             teams.push_back(std::move(team));
         });
         return teams;
@@ -786,9 +793,8 @@ namespace end_editor {
     }
 
     std::int64_t MapDocument::placeWaypoint(float x, float y) {
-        // WaypointTool: the next waypointID, "Waypoint <n>" made unique, the neutral team.
-        const auto waypoint = this->nextWaypointId++;
-        auto number = waypoint;
+        // WaypointTool: the next waypointID, "Waypoint <n>" made unique.
+        auto number = this->nextWaypointId;
         const auto taken = [&](const std::string& name) {
             return std::any_of(this->entries.begin(), this->entries.end(), [&](const Object& entry) {
                 const auto* value = findDictValue(entry.object.properties, "waypointName");
@@ -798,17 +804,49 @@ namespace end_editor {
         while (taken("Waypoint " + std::to_string(number))) {
             ++number;
         }
-        const auto name = "Waypoint " + std::to_string(number);
+        return this->placeNamedWaypoint(x, y, "Waypoint " + std::to_string(number));
+    }
+
+    std::int64_t MapDocument::placeNamedWaypoint(float x, float y, std::string_view name) {
+        // WaypointTool: the next waypointID, the neutral team.
+        const auto waypoint = this->nextWaypointId++;
         MapObject object;
         object.x = x;
         object.y = y;
         object.templateName = waypointTemplate;
         object.properties = defaultProperties();
         object.properties.push_back(integer("waypointID", waypoint));
-        object.properties.push_back(ascii("waypointName", name));
+        object.properties.push_back(ascii("waypointName", std::string(name)));
         object.properties.push_back(ascii("originalOwner", "team"));
-        object.properties.push_back(ascii("uniqueID", this->uniqueId(name)));  // verifyValidUniqueID names waypoints so
+        object.properties.push_back(
+            ascii("uniqueID", this->uniqueId(std::string(name))));  // verifyValidUniqueID names waypoints so
         return this->add(std::move(object));
+    }
+
+    std::int64_t MapDocument::startWaypoint(int start) const {
+        for (const auto& entry: this->entries) {
+            if (entry.id != 0 && !entry.removed && startPositionOf(entry.object) == start) {
+                return entry.id;
+            }
+        }
+        return 0;
+    }
+
+    int MapDocument::startPositions() const {
+        unsigned found = 0;  // bit n - 1: a "Player_<n>_Start" waypoint
+        for (const auto& entry: this->entries) {
+            if (entry.id == 0 || entry.removed) {
+                continue;
+            }
+            if (const int start = startPositionOf(entry.object)) {
+                found |= 1u << (start - 1);
+            }
+        }
+        int positions = 0;
+        while (positions < maxSlots && (found & (1u << positions))) {
+            ++positions;
+        }
+        return positions;
     }
 
     std::int64_t MapDocument::placeRoad(const std::string& roadType,

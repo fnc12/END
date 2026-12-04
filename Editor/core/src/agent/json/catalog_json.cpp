@@ -35,4 +35,52 @@ namespace end_editor::agent {
         json.at("buildable").get_to(templateEntry.buildable);
         json.at("model").get_to(templateEntry.model);
     }
+
+    void to_json(Json& json, const TerrainTexture& terrainTexture) {
+        json = Json::object();
+        json["name"] = terrainTexture.name;
+        json["texture"] = terrainTexture.texture;
+        json["class"] = terrainTexture.terrainClass;
+        json["blend_edges"] = terrainTexture.blendEdges;
+        json["restrict_construction"] = terrainTexture.restrictConstruction;
+        json["available"] = terrainTexture.available;
+    }
+
+    void from_json(const Json& json, TerrainTexture& terrainTexture) {
+        json.at("name").get_to(terrainTexture.name);
+        json.at("texture").get_to(terrainTexture.texture);
+        json.at("class").get_to(terrainTexture.terrainClass);
+        json.at("blend_edges").get_to(terrainTexture.blendEdges);
+        json.at("restrict_construction").get_to(terrainTexture.restrictConstruction);
+        json.at("available").get_to(terrainTexture.available);
+    }
+
+    void to_json(Json& json, const NewMapDefaults& newMapDefaults) {
+        json = Json::object();
+        json["width"] = newMapDefaults.width;
+        json["height"] = newMapDefaults.height;
+        json["border"] = newMapDefaults.border;
+        json["base_height"] = newMapDefaults.baseHeight;
+        json["texture"] = newMapDefaults.texture;
+        json["start_positions"] = newMapDefaults.startPositions;
+        json["water_height"] = newMapDefaults.waterHeight;
+        json["sides"] = newMapDefaults.sides;
+        json["largest_side"] = newMapDefaults.largestSide;
+        json["size_presets"] = newMapDefaults.sizePresets;
+        json["transfer_limit"] = newMapDefaults.transferLimit;
+    }
+
+    void from_json(const Json& json, NewMapDefaults& newMapDefaults) {
+        json.at("width").get_to(newMapDefaults.width);
+        json.at("height").get_to(newMapDefaults.height);
+        json.at("border").get_to(newMapDefaults.border);
+        json.at("base_height").get_to(newMapDefaults.baseHeight);
+        json.at("texture").get_to(newMapDefaults.texture);
+        json.at("start_positions").get_to(newMapDefaults.startPositions);
+        json.at("water_height").get_to(newMapDefaults.waterHeight);
+        json.at("sides").get_to(newMapDefaults.sides);
+        json.at("largest_side").get_to(newMapDefaults.largestSide);
+        json.at("size_presets").get_to(newMapDefaults.sizePresets);
+        json.at("transfer_limit").get_to(newMapDefaults.transferLimit);
+    }
 }

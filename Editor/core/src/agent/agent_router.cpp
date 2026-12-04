@@ -95,6 +95,15 @@ namespace end_editor::agent {
                 Endpoint{"GET", "/triggers/functions", "search=<text> (all)", ""},
                 Endpoint{"GET", "/maps", "search=<text>", ""},
                 Endpoint{"GET", "/templates", "search=<text>", ""},
+                Endpoint{"GET",
+                         "/terrain/textures",
+                         "search=<text> (all)",
+                         "Terrain.ini's types: name, class, RestrictConstruction, whether the game has the image"},
+                Endpoint{"GET",
+                         "/new_map",
+                         "",
+                         "what map.new starts with: the New dialog's defaults, the Default Water height, the sizes "
+                         "that fit the 16 MB .endmap transfer limit"},
             };
         }
     }
@@ -382,6 +391,22 @@ namespace end_editor::agent {
     Reply AgentRouter::reply(const GetTemplates& getTemplates) const {
         auto json = success();
         json["templates"] = this->catalogReader.templates(getTemplates.search);
+        return jsonReply(200, json);
+    }
+
+    Reply AgentRouter::reply(const GetTerrainTextures& getTerrainTextures) const {
+        auto json = success();
+        json["textures"] = this->catalogReader.terrainTextures(getTerrainTextures.search);
+        return jsonReply(200, json);
+    }
+
+    Reply AgentRouter::reply(const GetNewMapDefaults&) const {
+        const auto newMapDefaults = this->catalogReader.newMapDefaults();
+        if (!newMapDefaults) {
+            return failed(404, "no_game", "no game is open");
+        }
+        auto json = success();
+        json["new_map"] = *newMapDefaults;
         return jsonReply(200, json);
     }
 }

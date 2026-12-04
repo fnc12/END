@@ -14,6 +14,7 @@
 #include "map_side_files.h"
 #include "map_scene.h"
 #include "model_loader.h"
+#include "new_map/game_data_defaults.h"
 #include "play/play_log_reader.h"
 #include "play/play_trigger_error.h"
 #include "play/trigger_error_line_parser.h"
@@ -100,6 +101,7 @@ namespace end_editor {
             std::string path;
             bool saveAs = false;  // does not replace another file unless `replace`
             bool replace = false;
+            std::string what;  // what made it (map.new), the note says it before "saved as"; "" a save
         };
         struct ListMaps {};  // the maps table again (maps.user)
         struct EditLayer {  // mapobj.*
@@ -112,6 +114,7 @@ namespace end_editor {
                                  commands::OpenModel,
                                  commands::PlayAnimation,
                                  commands::OpenMap,
+                                 NewMap,
                                  ContinueOpenMap,
                                  LoadMapModels,
                                  EditMap,
@@ -134,6 +137,7 @@ namespace end_editor {
         std::string accept(commands::OpenModel&& command);
         std::string accept(commands::PlayAnimation&& command);
         std::string accept(commands::OpenMap&& command);
+        std::string accept(NewMap&& command);
         std::string accept(commands::SetUserMaps&& command);
         std::string accept(commands::SaveMap&& command);
         std::string accept(commands::SaveMapAs&& command);
@@ -163,7 +167,33 @@ namespace end_editor {
         // map.open: reads the file and builds its scene, then writes the store a slice per update
         // (continueOpenMap); the map row is "loading" with its progress until the last slice.
         void runOpenMap(const std::string& path);
+        // What a map is opened from: its .map bytes and, for an END map, the files inside it.
+        struct MapSources {
+            std::string path;
+            std::string name;
+            std::string mapBytes;
+            bool endMap = false;
+            std::optional<std::string> iniText;
+            std::optional<std::string> stringsText;
+            MapSideFiles mapSideFiles;
+            std::string triggersText;
+        };
+        // runOpenMap's work once the bytes are read: parses them and builds the scene, then continueOpenMap.
+        void openMapSources(MapSources mapSources);
         void continueOpenMap();
+        // map.new (new_map/): the map built from the game's data, opened, then saved where the command says.
+        void runNewMap(const NewMap& newMap);
+        // The user Maps folder's <name>/<name>.endmap.
+        std::filesystem::path userMapPath(std::string_view name) const;
+        // The Terrain.ini type of that name (compared without case), nullptr when the game has none.
+        const TerrainType* findTerrainType(std::string_view name) const;
+        // The map-level check of Save and Play: a note when the open map has fewer than two start
+        // positions (not in the game's skirmish and multiplayer lists), else "".
+        std::string startPositionWarning() const;
+        // After the number of start positions changed: map_players, the editor's teams, map_properties.
+        void publishStartPositions();
+        // terrain_textures and the new_map row, at game.open.
+        void writeNewMapDefaults();
         // A queued model.open or model.animation goes before the map being opened (true when one
         // was moved to the front).
         bool previewFirst();
@@ -361,6 +391,9 @@ namespace end_editor {
         std::int64_t mapListRevision = 0;
         std::vector<std::filesystem::path> gameFolders;  // map.save never writes inside them
         std::vector<std::string> factionNames;  // PlayerTemplate.ini's playable factions
+        std::vector<Faction> playableFactions;  // the same with their sides, in file order
+        std::vector<TerrainType> terrainTypes;  // Terrain.ini's types, in file order
+        GameDataDefaults gameDataDefaults;  // what a new map takes from GameData.ini
         // Multiplayer.ini's player colors; the position is the game's color index.
         std::vector<std::string> colorNames;
         PlayRow play;  // the Play button's settings and its last run (the store's play row)

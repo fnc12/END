@@ -666,7 +666,10 @@ TEST_CASE("Flow: Save Map As writes the map's preview into the END map") {
     CHECK(std::uint8_t(tga[14]) == 128);
     CHECK(tga[16] == 32);
     CHECK(tga.substr(tga.size() - 18, 17) == "TRUEVISION-XFILE.");
-    CHECK(flow.editor().note == "Saved " + (flow.saved / "previewed.endmap").string());
+    CHECK(
+        flow.editor().note.rfind("Saved " + (flow.saved / "previewed.endmap").string() + ". Warning: 1 start position ",
+                                 0) == 0);
+    CHECK(flow.editor().noteKind == "warning");
     CHECK_FALSE(std::filesystem::exists(flow.saved / "previewed.tga"));
 }
 
@@ -1015,7 +1018,7 @@ TEST_CASE("Flow: Save Map As writes one END map file; it opens into the same map
     auto map = flow.reader->get<MapRow>(1);
     CHECK(map.savedPath == mine.string());
     CHECK_FALSE(map.edited);
-    CHECK(flow.editor().note == "Saved " + mine.string());
+    CHECK(flow.editor().note.rfind("Saved " + mine.string() + ". Warning: ", 0) == 0);
     // One file: no .map, preview, map.ini or map.str next to it.
     std::vector<std::string> files;
     for (const auto& entry: std::filesystem::directory_iterator(userMaps / "Mine")) {

@@ -180,7 +180,7 @@ namespace end_editor {
     }
 
     bool EditorCore::hasMap() const {
-        return this->document || this->queued<commands::OpenMap>();
+        return this->document || this->queued<commands::OpenMap, NewMap>();
     }
 
     std::string EditorCore::accept(commands::SaveMap&& command) {
@@ -338,14 +338,21 @@ namespace end_editor {
                                                        return true;
                                                    },
                                                    [this](const OpenMap& open) {
-                                                       if (this->queued<OpenMap, OpenGame>()) {
+                                                       if (this->queued<OpenMap, NewMap, OpenGame>()) {
                                                            return false;
                                                        }
                                                        this->runOpenMap(open.path);
                                                        return true;
                                                    },
+                                                   [this](const NewMap& newMap) {
+                                                       if (this->queued<OpenMap, NewMap, OpenGame>()) {
+                                                           return false;
+                                                       }
+                                                       this->runNewMap(newMap);
+                                                       return true;
+                                                   },
                                                    [this](const ContinueOpenMap&) {
-                                                       if (this->queued<OpenMap, OpenGame>()) {
+                                                       if (this->queued<OpenMap, NewMap, OpenGame>()) {
                                                            this->opening.reset();  // the newer one clears the store
                                                            return false;
                                                        }
@@ -357,7 +364,7 @@ namespace end_editor {
                                                        return true;
                                                    },
                                                    [this](const LoadMapModels&) {
-                                                       if (this->queued<OpenMap, OpenGame>()) {
+                                                       if (this->queued<OpenMap, NewMap, OpenGame>()) {
                                                            return false;
                                                        }
                                                        this->runLoadMapModels();
@@ -528,6 +535,8 @@ namespace end_editor {
                 }
             });
             this->loadScriptNames(factions);
+            this->playableFactions = factions;
+            this->writeNewMapDefaults();
             this->storage->remove_all<PlayerColorRow>();
             this->colorNames.clear();
             // The game reads one copy of each, the default first (GameEngine.cpp: TheMultiplayerSettings).
@@ -811,20 +820,17 @@ namespace end_editor {
         }
 
         // An END map: its chunks are the .map, its layer and side files are inside it.
-        const bool endMap = mapFileFormatOf(path) == MapFileFormat::end;
-        std::optional<std::string> endMapIni;
-        std::optional<std::string> endMapStrings;
-        MapSideFiles endMapSideFiles;
-        std::string endMapTriggers;
-        std::string error;
-        if (endMap) {
-            auto fileBytes = std::move(bytes);
-            error = this->readEndMap(std::move(fileBytes),
-                                     bytes,
-                                     endMapIni,
-                                     endMapStrings,
-                                     endMapSideFiles,
-                                     endMapTriggers);
+        MapSources mapSources;
+        mapSources.path = path;
+        mapSources.name = std::move(name);
+        mapSources.endMap = mapFileFormatOf(path) == MapFileFormat::end;
+        if (mapSources.endMap) {
+            const auto error = this->readEndMap(std::move(bytes),
+                                                mapSources.mapBytes,
+                                                mapSources.iniText,
+                                                mapSources.stringsText,
+                                                mapSources.mapSideFiles,
+                                                mapSources.triggersText);
             if (!error.empty()) {
                 this->storage->transaction([&] {
                     this->clearMap();
@@ -833,10 +839,17 @@ namespace end_editor {
                 });
                 return;
             }
+        } else {
+            mapSources.mapBytes = std::move(bytes);
         }
+        this->openMapSources(std::move(mapSources));
+    }
 
+    void EditorCore::openMapSources(MapSources mapSources) {
+        const auto& path = mapSources.path;
         MapFile map;
-        if (!parseMap(bytes, map, error)) {
+        std::string error;
+        if (!parseMap(mapSources.mapBytes, map, error)) {
             this->storage->transaction([&] {
                 this->clearMap();
                 this->setMapState(path, "error", error);
@@ -844,6 +857,7 @@ namespace end_editor {
             });
             return;
         }
+        mapSources.mapBytes.clear();
         auto scene = buildMapScene(map, this->files);
         this->storage->transaction([&] {
             this->clearMap();
@@ -855,7 +869,7 @@ namespace end_editor {
             }
             OpeningMap opened;
             opened.path = path;
-            opened.name = std::move(name);
+            opened.name = std::move(mapSources.name);
             opened.players = mapPlayers(map);
             for (const auto& player: opened.players) {
                 this->storage->insert(MapPlayerRow{0,
@@ -874,10 +888,10 @@ namespace end_editor {
             opened.scene = std::move(scene);
             this->document = std::make_unique<MapDocument>(std::move(map));
             // Its own objects first: the placed ones may be of them.
-            if (endMap) {
-                this->layer.load(std::move(endMapIni), std::move(endMapStrings));
-                this->sideFiles = std::move(endMapSideFiles);
-                this->triggers.load(endMapTriggers);
+            if (mapSources.endMap) {
+                this->layer.load(std::move(mapSources.iniText), std::move(mapSources.stringsText));
+                this->sideFiles = std::move(mapSources.mapSideFiles);
+                this->triggers.load(mapSources.triggersText);
             } else {
                 this->loadMapLayer(path);
                 this->triggers.clear();
@@ -1276,8 +1290,12 @@ namespace end_editor {
 
     void EditorCore::runEditMap(const commands::Edit& edit) {
         const auto revision = this->document ? this->document->revision() : -1;
+        const auto startPositions = this->document ? this->document->startPositions() : 0;
         this->editor.run(edit);
         if (this->document && this->document->revision() != revision) {
+            if (this->document->startPositions() != startPositions) {
+                this->publishStartPositions();
+            }
             for (const auto id: this->document->lastChanged()) {
                 this->writeMapObject(id);
             }
@@ -1421,6 +1439,7 @@ namespace end_editor {
             return;
         }
         auto message = this->writeMapFiles(target);
+        std::string warning;
         this->storage->transaction([&] {
             if (message.empty()) {
                 this->document->markSaved();
@@ -1428,12 +1447,19 @@ namespace end_editor {
                 this->publishLayer("");
                 this->storage->update_all(set(c(&MapRow::saveConflict) = "", c(&MapRow::savedPath) = path),
                                           where(c(&MapRow::id) == 1));
-                message = "Saved " + path;
+                message = save.what.empty() ? "Saved " + path : save.what + ", saved as " + path;
+                warning = this->startPositionWarning();
             } else {
                 this->storage->update_all(set(c(&MapRow::saveConflict) = ""), where(c(&MapRow::id) == 1));
             }
+            if (!warning.empty()) {
+                message += ". " + warning;
+            }
             this->updateMapEditState(message);
-            this->editor.setNote(message, message.rfind("error", 0) == 0 ? "error" : "info");
+            this->editor.setNote(message,
+                                 message.rfind("error", 0) == 0 ? "error"
+                                 : warning.empty()              ? "info"
+                                                                : "warning");
             this->publishEditor();
             return true;
         });
@@ -1551,6 +1577,7 @@ namespace end_editor {
             return;
         }
         std::string message;
+        std::string warning;
         // The test copy is an END map file (END-TRIGGERS-DESIGN.md 7.10), what Save as END map
         // writes: the game reads every map as END map content, so this is the file it plays.
         const auto testFolder = std::filesystem::path(this->userMapsFolder) / testMapName;
@@ -1647,6 +1674,10 @@ namespace end_editor {
                     name = std::move(mapName);
                 }
                 message = "Playing " + name + " in " + std::filesystem::path(app).filename().string();
+                warning = this->startPositionWarning();
+                if (!warning.empty()) {
+                    message += ". " + warning + "; Play starts it as a mission";
+                }
                 this->play.message = message;
             } else {
                 message = "error: " + launched.error;
@@ -1660,7 +1691,10 @@ namespace end_editor {
         this->storage->transaction([&] {
             this->writePlay();
             this->publishTriggers();
-            this->editor.setNote(message, message.rfind("error", 0) == 0 ? "error" : "info");
+            this->editor.setNote(message,
+                                 message.rfind("error", 0) == 0 ? "error"
+                                 : warning.empty()              ? "info"
+                                                                : "warning");
             this->publishEditor();
             return true;
         });

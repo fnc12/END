@@ -1,5 +1,7 @@
 #pragma once
 
+#include "terrain/terrain_type.h"
+
 #include <array>
 #include <cstdint>
 #include <map>
@@ -11,6 +13,11 @@ namespace end_editor {
 
     // Data/INI/Terrain.ini: texture class name (lower case) -> TGA file under Art/Terrain/.
     std::map<std::string, std::string> parseTerrainTypes(std::string_view text);
+
+    // Data/INI/Terrain.ini: every Terrain block with its fields, in file order; a later block of a name
+    // already listed changes that one (the engine's INI keeps one type per name). `defaults` is what a
+    // block starts from (DefaultTerrain's fields, Data/INI/Default/Terrain.ini).
+    std::vector<TerrainType> parseTerrainTypeList(std::string_view text, const TerrainType& defaults);
 
     // Data/INI/Roads.ini: the road and bridge types a road or bridge segment is made of (the
     // template name of its two map objects), in file order.

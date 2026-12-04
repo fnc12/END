@@ -57,6 +57,7 @@ namespace end_editor {
 
     struct MapLight {
         std::array<float, 3> ambient{}, diffuse{}, direction{0, 0, -1};
+        bool operator==(const MapLight&) const = default;
     };
 
     // Lighting of one time of day (1 morning .. 4 night): terrain and object light 0.

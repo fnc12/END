@@ -99,6 +99,14 @@
  *   <height>"; heights 0..159.375; the water tool "terrain.tool\twater" (right clicks add points of a
  *   water area, or fill), "water.mode\t<area|fill>", "water.tool_height\t<height>" (map_editor's
  *   water_areas_visible, water_mode, water_height)
+ *   A new map (README "step 16"; END-TERRAIN-EDITOR-DESIGN.md T1): "map.new\t<name>\t<width>\t<height>\t
+ *   <border>\t<base height>\t<texture>\t<start positions 2..8>[\treplace]" (playable cells, border cells on each
+ *   side, world units 0..159.375, a Terrain.ini type; written as <user Maps>/<name>/<name>.endmap with the game's
+ *   defaults, the skirmish sides and WorldBuilder's Default Water, then opened; error:map_exists without
+ *   replace, error:unknown_texture, error:no_user_maps; sizes over the 16 MB .endmap transfer limit refused);
+ *   start positions (the waypoints Player_<n>_Start, one undo step each): "map.start\t<n>\t<x>,<y>" (moves it, or
+ *   places the next number), "map.starts\t<count 0..8>"; tables terrain_textures, new_map; Save and Play of a map
+ *   of fewer than two start positions leave a note of kind "warning"
  *   The open map's own objects (its map.ini + map.str, written next to the map on save; README
  *   "Map objects"): "mapobj.copy\t<original>\t<new name>" (a new object of this map),
  *   "mapobj.override\t<name>" (a game object, edited for this map), "mapobj.delete\t<name>",
