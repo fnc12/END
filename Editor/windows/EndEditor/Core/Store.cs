@@ -93,6 +93,16 @@ public sealed record NewMapDefaults(int Width, int Height, int Border, double Ba
                                     int WaterHeight, int Sides, int LargestSide, List<int> SizePresets)
 {
     public static readonly NewMapDefaults None = new(100, 100, 30, 10, "", 2, 0, 0, 0, []);
+
+    /// The sizes offered with this border: the presets that fit inside the largest side (the whole map with its
+    /// border, 1024) and the largest playable side itself.
+    public List<int> Sizes(int border)
+    {
+        var largest = Math.Max(0, LargestSide - 2 * Math.Max(0, border));
+        var sizes = SizePresets.Where(side => side < largest).ToList();
+        if (largest > 0) sizes.Add(largest);
+        return sizes;
+    }
 }
 
 /// A Terrain.ini type (terrain_textures).

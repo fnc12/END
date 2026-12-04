@@ -1,6 +1,6 @@
 // File > New Map… (END-TERRAIN-EDITOR-DESIGN.md, phase T1): the sheet sends map.new and nothing else. The
 // core builds the map from the game's data (its sizes, lighting, sides and water), saves it as
-// <Maps>/<name>/<name>.endmap and opens it; the defaults, the sizes that fit and the textures are the
+// <Maps>/<name>/<name>.endmap and opens it; the defaults, the size presets and the textures are the
 // core's (the new_map and terrain_textures tables), the "?" help its editor_terms.
 import SwiftUI
 
@@ -11,6 +11,13 @@ struct NewMapDefaults: Equatable {
     var texture = ""
     var startPositions = 2, waterHeight = 0, sides = 0, largestSide = 0
     var sizePresets: [Int] = []
+
+    /// The sizes offered with this border: the presets that fit inside the largest side (the whole map with its
+    /// border, 1024) and the largest playable side itself.
+    func sizes(border: Int) -> [Int] {
+        let largest = max(0, largestSide - 2 * max(0, border))
+        return sizePresets.filter { $0 < largest } + (largest > 0 ? [largest] : [])
+    }
 }
 
 /// A Terrain.ini type (terrain_textures).
@@ -91,8 +98,9 @@ struct NewMapSheet: View {
                         TextField("Height", text: $height)
                             .frame(width: 64).accessibilityIdentifier("newMap.height")
                         Menu("Sizes") {
-                            ForEach(defaults.sizePresets, id: \.self) { side in
-                                Button(side == defaults.largestSide ? "\(side) × \(side) (the largest)" : "\(side) × \(side)") {
+                            let sizes = defaults.sizes(border: Int(border.trimmingCharacters(in: .whitespaces)) ?? defaults.border)
+                            ForEach(sizes, id: \.self) { side in
+                                Button(side == sizes.last ? "\(side) × \(side) (the largest)" : "\(side) × \(side)") {
                                     width = String(side)
                                     height = String(side)
                                 }

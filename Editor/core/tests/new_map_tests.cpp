@@ -256,11 +256,22 @@ TEST_CASE("New map: the commands are read once, refused when malformed") {
     CHECK(error("map.new\tX\t10\t10\t0\t0\tSand\t1").note.find("2 to 8") != std::string::npos);
     CHECK(error("map.new\tX\t10\t10\t0\t0\tSand\t9").code == "error:bad_argument");
     CHECK(error("map.new\tX\t10\t10\t0\t0\tSand\t2\tplease").code == "error:bad_argument");
-    CHECK(error("map.new\tX\t8000\t100\t200\t0\tSand\t2").note.find("8192") != std::string::npos);
-    // Over the .endmap transfer limit: refused with the largest square that fits.
-    const auto tooBig = error("map.new\tX\t1500\t1500\t30\t0\tSand\t2").note;
-    CHECK(tooBig.find("16 MB") != std::string::npos);
-    CHECK(tooBig.find(std::to_string(NewMapSize().largestSquare(30))) != std::string::npos);
+    // The largest new map is 1024 x 1024 with its border (decision 7); one sample more is refused.
+    const auto newMap = [](std::string_view command) {
+        return std::get<NewMap>(std::get<commands::Command>(commands::parse(command)));
+    };
+    CHECK(newMap("map.new\tX\t964\t964\t30\t0\tSand\t2").width == 964);
+    CHECK(newMap("map.new\tX\t624\t624\t200\t0\tSand\t2").border == 200);
+    CHECK(newMap("map.new\tX\t1024\t1\t0\t0\tSand\t2").width == 1024);
+    for (const auto command: {"map.new\tX\t625\t624\t200\t0\tSand\t2",
+                              "map.new\tX\t965\t10\t30\t0\tSand\t2",
+                              "map.new\tX\t10\t1025\t0\t0\tSand\t2",
+                              "map.new\tX\t10\t10\t508\t0\tSand\t2"}) {
+        const auto tooBig = error(command);
+        CHECK(tooBig.code == "error:bad_argument");
+        CHECK(tooBig.note.find("at most 1024 x 1024 with its border") != std::string::npos);
+    }
+    CHECK(error("map.new\tX\t625\t624\t200\t0\tSand\t2").note.find("at most 624 x 624 cells") != std::string::npos);
 
     const auto startPositionEdit = [](std::string_view command) {
         return std::get<StartPositionEdit>(
@@ -275,18 +286,17 @@ TEST_CASE("New map: the commands are read once, refused when malformed") {
     CHECK(error("map.starts\t9").code == "error:bad_argument");
 }
 
-TEST_CASE("New map: the sizes that fit the .endmap transfer limit") {
+TEST_CASE("New map: the largest size and the .endmap transfer limit") {
     const NewMapSize newMapSize;
     CHECK(newMapSize.terrainBytes(100, 100, 30) == 160 * 160 * 9 + 160 * 20);
-    const auto largest = newMapSize.largestSquare(30);
-    CHECK(newMapSize.fits(largest, largest, 30));
-    CHECK_FALSE(newMapSize.fits(largest + 1, largest + 1, 30));
-    CHECK(newMapSize.terrainBytes(largest, largest, 30) + NewMapSize::otherBytes <= NewMapSize::transferLimit);
-    // Far bigger than any shipped map (710 x 710 samples with the border): every one of them fits.
-    CHECK(largest + 60 > 710);
-    CHECK_FALSE(newMapSize.engineAllows(4096, 4097, 0));  // MAX_MAP_AREA
-    CHECK(newMapSize.engineAllows(4096, 4096, 0));
-    CHECK_FALSE(newMapSize.engineAllows(0, 10, 0));
+    CHECK(newMapSize.largestPlayableSide(0) == 1024);
+    CHECK(newMapSize.largestPlayableSide(200) == 624);
+    CHECK(newMapSize.largestPlayableSide(600) == 0);
+    CHECK(newMapSize.fits(624, 624, 200));
+    CHECK_FALSE(newMapSize.fits(625, 624, 200));
+    CHECK_FALSE(newMapSize.fits(0, 10, 0));
+    // The largest new map stays under the 16 MB the game sends.
+    CHECK(newMapSize.terrainBytes(1024, 1024, 0) + NewMapSize::otherBytes <= NewMapSize::transferLimit);
 }
 
 TEST_CASE("New map: the start positions' ring") {
@@ -436,8 +446,8 @@ TEST_CASE("Flow: map.new writes the new map into the user Maps folder and opens 
     CHECK(newMapRow.texture == "TestSand");  // the first type whose image the game has
     CHECK(newMapRow.waterHeight == 7);
     CHECK(newMapRow.sides == 4);
-    CHECK(newMapRow.largestSide == NewMapSize().largestSquare(30));
-    CHECK(newMapRow.sizePresets.rfind("100,150,200,", 0) == 0);
+    CHECK(newMapRow.largestSide == 1024);
+    CHECK(newMapRow.sizePresets == "100,150,200,250,300,400,500,600,800,1000");
     const auto textures = flow.reader->get_all<TerrainTextureRow>(sqlite_orm::order_by(&TerrainTextureRow::id));
     REQUIRE(textures.size() == 4);
     CHECK(textures.at(0).name == "TestMissing");

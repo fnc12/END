@@ -264,7 +264,7 @@ Endpoints (JSON answers; `ok` false with an `error` when refused):
 | `GET /map/terrain` | the open map's terrain model (step 14): `height_map_version`, `blend_tile_version` (as read), `width`, `height` (samples, the border included), `border`, `boundaries` (playable areas in cells, the game uses the first), `lowest_height` / `highest_height` (world units), the table counts (`bitmap_tile_count`, `blend_tile_count`, `cliff_info_count`, `edge_tile_count`), `repaired_indices` (per-cell indices out of range, read as 0 like the engine), `texture_classes` / `edge_texture_classes` (Terrain.ini name, `first_tile`, `num_tiles`, `width`, `cells` whose base texture it is), `passability` (`stored_cliff_cells`: impassable bits, what the game uses; `rule_cliff_cells`: cliffs by the engine's rule from heights; `painted_cells`: where the two differ). 404 without a map. |
 | `GET /map/terrain/at?x=<x>&y=<y>` | one point (world units from the playable area's corner): `cell_x`, `cell_y` (border included), `ground_height`, `texture_class` of the cell's base tile, `tile_index`, `blend_tile_index`, `extra_blend_tile_index`, `cliff_info_index`, `cliff` (the stored bit), `cliff_from_heights` (the rule), `playable`, `water` (step 15: the water area the point is in as the game finds it, `id`, `name`, `river`, `height`, `underwater`: the ground below it; `null` when no water area holds it). 404 `outside_map` outside the map, 400 without both numbers. |
 | `GET /map/snapshot[?layers=water]` | the map as structure (step 15; END-TERRAIN-EDITOR-DESIGN.md 4.4): `info` (name, `width`, `height`, `border` in samples, `playable` [x0, y0, x1, y1] world units, `lowest_height`, `highest_height`) and the layers asked for (all built ones without `layers`). Built so far: `water`: `areas` (id, name, river, height, points, `cells_under_water`: playable cells the pathfinder makes water because of it, a corner under it) and the map's `cells_under_water`. The design's other layers answer 400 `layer_not_built`. 404 without a map. |
-| `GET /new_map` | what `map.new` starts with (step 16): WorldBuilder's New dialog's `width`, `height`, `border` (cells), `base_height` (world units), the default `texture`, `start_positions`, the Default Water's `water_height`, the number of `sides` a new map gets, `largest_side` (the largest square that fits the 16 MB `.endmap` transfer limit with that border), `size_presets`, `transfer_limit`. 404 `no_game` before a game is open. |
+| `GET /new_map` | what `map.new` starts with (step 16): WorldBuilder's New dialog's `width`, `height`, `border` (cells), `base_height` (world units), the default `texture`, `start_positions`, the Default Water's `water_height`, the number of `sides` a new map gets, `largest_side` (1024: the whole map with its border), `size_presets` (playable sides; the sheets offer those that fit the border), `transfer_limit`. 404 `no_game` before a game is open. |
 | `GET /terrain/textures[?search=<text>]` | Terrain.ini's types (step 16), in its order: `name` (what `map.new` takes), `texture` (the TGA), `class` (WorldBuilder's palette group), `blend_edges`, `restrict_construction` (nothing can be built on it), `available` (the game has the image). `search`: name or class (no case). |
 | `GET /map/selection`, `GET /map/players` | the selected ids; the map's players and their teams (what `map.place` takes as owner). |
 | `GET /map/scripts[?search=<text>]` | the open map's scripts (step 10): the map's hints, then each player (name, faction, role, hint, counts) with its groups and scripts (flags, counts; no lines). `search`: only the scripts whose name, comments or sentences have the text (no case), with their groups. |
@@ -1492,8 +1492,7 @@ the base of everything: you open a new map with a virgin palette and start sketc
   (`GameDataReader`: never another map's), WaypointsList. It opens the map and saves it as
   `<user Maps>/<name>/<name>.endmap` with the name in map.str: the game's list shows "Name (N)". Refused: a name in use
   without `replace` (`error:map_exists`), a type Terrain.ini does not have (`error:unknown_texture`), no user Maps folder,
-  sizes over the engine's limits or over the 16 MB `.endmap` transfer limit (`NewMapSize`; with border 30 at most 1285 x
-  1285 cells, measured by `end-editor-cli <zh> --base <base> --new-map-sizes <folder>`).
+  a map over 1024 x 1024 with its border (width + 2 x border; `NewMapSize`, decision 7).
 - **Start positions** (`StartPositionEditor`, one undo step each): `map.start\t<n>\t<x>,<y>` moves `Player_<n>_Start` or
   places the next number (the game counts from 1 up to the first one missing, so a gap is refused), inside the playable
   area; `map.starts\t<count>` (0..8) places the missing ones on the ring and removes those past the count. The map's
@@ -1510,7 +1509,7 @@ the base of everything: you open a new map with a virgin palette and start sketc
 
 ```bash
 A=http://127.0.0.1:47800
-curl -s $A/new_map                                   # the defaults and the sizes that fit
+curl -s $A/new_map                                   # the defaults and the size presets
 curl -s "$A/terrain/textures?search=sand"            # Terrain.ini's types
 curl -s -X POST $A/command --data-binary $'map.new\tStrait\t300\t240\t30\t10\tAsphaltType1\t4'
 curl -s -X POST $A/command --data-binary $'map.start\t2\t2400,600'
@@ -1527,6 +1526,7 @@ Checked (04/12/2026):
   requests, router and JSON).
 - Real game data: `--roundtrip-maps` 150 of 150 byte for byte; `--new-map-sizes`: 100 to 1285 cells per side, the
   .endmap 0.35 to 16.6 MB (terrain plus 114 to 129 KB), a new map opened with 0 warnings.
+- Largest size (04/12/2026, decision 7): core tests (964 with border 30, 624 with border 200 accepted; one more refused).
 - The game (macOS, headless): `scripts/qa/maps/run-editor-new-map-test-macos.sh` 15 passed, 0 failed: through the agent
   server only, `map.new` EditorNewMap (120 x 100, border 30, AsphaltType1, 4 start positions), the read side (list name
   "EditorNewMap (4)", the 15 sides and 4 start owners, the Default Water at 7 over dry ground, 180 x 160 samples, no

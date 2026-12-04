@@ -158,7 +158,7 @@ namespace {
             if (!this->gameOpen) {
                 return std::nullopt;
             }
-            return NewMapDefaults{100, 100, 30, 10, "GrassType1", 2, 7, 15, 1300, {100, 1300}, 16777216};
+            return NewMapDefaults{100, 100, 30, 10, "GrassType1", 2, 7, 15, 1024, {100, 1000}, 16777216};
         }
 
         bool gameOpen = true;
@@ -331,7 +331,7 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
           R"("blend_edges":false,"restrict_construction":false,"available":true}]})");
     CHECK(routerFixture.reply(GetNewMapDefaults{}).body ==
           R"({"ok":true,"new_map":{"width":100,"height":100,"border":30,"base_height":10.0,"texture":"GrassType1",)"
-          R"("start_positions":2,"water_height":7,"sides":15,"largest_side":1300,"size_presets":[100,1300],)"
+          R"("start_positions":2,"water_height":7,"sides":15,"largest_side":1024,"size_presets":[100,1000],)"
           R"("transfer_limit":16777216}})");
     CHECK(routerFixture.reply(GetScripts{""}).body ==
           R"({"ok":true,"scripts":{"hints":[{"topic":"empty","text":"No scripts.","source":""}],"players":[]}})");

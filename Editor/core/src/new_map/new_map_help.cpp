@@ -12,10 +12,9 @@ namespace end_editor {
                 "The playable area in cells; a cell is 10 world units (MAP_XY_FACTOR). The height map has one sample "
                 "more per side than cells and the border on every side: WorldBuilder's New dialog makes width + 2 x "
                 "border samples per row (HeightMapData). The game plays inside the first boundary, this area. Shipped "
-                "multiplayer maps are 270 to 630 samples per side with their border, most 390 to 490. The largest size "
-                "is what "
-                "the game can still send to the other players of a network game: an .endmap of at most 16 MB "
-                "(owner's decision 7, END-TERRAIN-EDITOR-DESIGN.md)."},
+                "multiplayer maps are 270 to 630 samples per side with their border, most 390 to 490. A new map is at "
+                "most 1024 x 1024 with its border (owner's decision 7): with the border of 30 at most 964 x 964 "
+                "cells."},
             EditorTermRow{
                 0,
                 "new_map",
@@ -23,7 +22,8 @@ namespace end_editor {
                 "Border",
                 "Cells of ground outside the playable area on each side (HeightMapData's borderSize). The game draws "
                 "them darker and keeps units and the camera out; they show the land going on past the edge. "
-                "WorldBuilder's default is 30, shipped maps have 10 to 200 (70 most often)."},
+                "WorldBuilder's default is 30, shipped maps have 10 to 200 (70 most often). It counts inside the "
+                "1024 x 1024 of a new map: a border of 200 leaves at most 624 x 624 cells."},
             EditorTermRow{
                 0,
                 "new_map",
