@@ -48,9 +48,9 @@ the same CRCs as the plain ones.
 A game continued from a save is recorded too (`GeneralsMD/Code/GameEngine/Include/Common/ReplayStart.h`):
 when a skirmish save is loaded (from the main menu or in a game), the recorder starts a replay that holds
 the save file. Such a replay begins with `GENSAV` instead of `GENREP` (a build that does not know it refuses
-the file as not a replay); after the GENREP header fields come the start frame, the logic random state the
-game had after the load (a save does not hold it), the save's size, CRC and bytes; then the commands as usual.
-Playback loads the save as a player does from the main menu, restores that random state and plays the
+the file as not a replay); after the GENREP header fields come a section version, the start frame, the save's
+size, CRC and bytes; then the commands as usual (version 1, from before the save held the logic random state, also
+has that state after the start frame). Playback loads the save as a player does from the main menu and plays the
 commands from the start frame on, as a replay (observer, replay controls). Replays of new games are unchanged.
 
 `Tests/replays/save-start-replays.json` lists such replays for the runners. They are not committed (the
@@ -59,10 +59,9 @@ save holds the map, built from the game's own data): each runner records one at 
 that frame, loads the save in the game and plays on; the continued game is the Last Replay), then plays it
 as `<name>.rep` (and `<name>.trace.rep` with `-replayTrace`). It passes when every CRC matches and its CRCs
 after the save are the original replay's (`scripts/qa/replays/compare_save_start_crcs.py`); the CI compares
-its CRCs across platforms like the others. With `"matchesOriginal": false` the comparison with the original is
-only reported: a load does not yet restore the game exactly (the logic random state is not in a save, and right
-after the load one cell's shroud level and one AI value differ from the saved game), so the continued game is
-not the uninterrupted one. Its replay still plays back exactly like the continued game.
+its CRCs across platforms like the others. A load restores the game exactly (since 04/12/2026, see
+`docs/WORKLOG/2026-12-DIARY.md`), so with `"matchesOriginal": true` a continued game whose CRCs after the save differ
+from the uninterrupted game's fails; with `false` the difference would only be reported.
 
 With `"damagedSave": true` the runners also make `<name>.damaged.rep`, a copy whose save is cut in the middle of
 its GameLogic block (`scripts/qa/replays/damage_start_save.py`, the size and CRC rewritten for the shorter save):
