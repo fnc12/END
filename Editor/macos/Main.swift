@@ -491,6 +491,12 @@ final class EditorModel {
     var saveConflict = ""
     /// The Save Map As sheet is up (⇧⌘S, the placement bar's Save As… button).
     var saveSheetShown = false
+    /// File > New Map… (⌘N): the sheet, what it starts with and the textures it offers (new_map, terrain_textures).
+    var newMapSheetShown = false
+    var newMapDefaults = NewMapDefaults()
+    var terrainTextures: [TerrainTextureItem] = []
+    /// Grows with every new map made here: the window switches to the Maps mode to show it.
+    var newMapsMade = 0
     /// The open map's properties and strings (MapProperties.swift), the Map Properties sheet, and the
     /// "?" help of the terms it and the triggers' run order show (editor_terms).
     var mapProperties = MapPropertiesData()
@@ -547,6 +553,7 @@ final class EditorModel {
         TriggersCheck.run(self)
         PolygonTriggersCheck.run(self)
         WaterCheck.run(self)
+        NewMapCheck.run(self)
         MapPropertiesCheck.run(self)
     }
 
@@ -705,6 +712,28 @@ final class EditorModel {
     /// The game's user Maps folder of the open game.
     var userMapsFolder: URL { Self.userMapsFolder(forGame: status.gameDir) }
 
+    /// File > New Map…: the sheet (once a game is open).
+    func newMap() {
+        guard status.state == "ready" else { return }
+        newMapSheetShown = true
+    }
+
+    /// The sheet's Create: map.new; the map is shown when the core has made and opened it.
+    func createMap(name: String, width: String, height: String, border: String, baseHeight: String, texture: String,
+                   startPositions: Int, replace: Bool) {
+        let path = userMapsFolder.appendingPathComponent(name, isDirectory: true)
+            .appendingPathComponent(name + ".endmap").path
+        mapRequest = path
+        mapLoadingName = name
+        newMapsMade += 1
+        var arguments = [name, width, height, border, baseHeight, texture, String(startPositions)]
+        if replace { arguments.append("replace") }
+        send(editorCommand("map.new", arguments)) { [weak self] result in
+            guard let self, !result.isEmpty, self.mapRequest == path else { return }
+            self.mapRequest = nil  // refused at once (the note says why)
+        }
+    }
+
     /// "Save Map As…": the sheet with a name for the map in the game's user Maps folder.
     func saveMapAs() {
         guard canEditMap else { return }
@@ -806,6 +835,9 @@ final class EditorModel {
             roadTypes = game.roadTypes
             factions = game.factions
             playerColors = game.playerColors
+            newMapDefaults = game.newMapDefaults
+            terrainTextures = game.terrainTextures
+            if game.editorTerms != editorTerms { editorTerms = game.editorTerms }
             modelName = ""
             preview = PreviewModel()
             animations = []
@@ -926,8 +958,12 @@ struct ContentView: View {
             ToolbarItemGroup(placement: .primaryAction) { PlayToolbar() }
         }
         .onChange(of: model.externalMapOpens) { mode = .maps }
+        .onChange(of: model.newMapsMade) { mode = .maps }
         .sheet(isPresented: Binding(get: { model.saveSheetShown }, set: { model.saveSheetShown = $0 })) {
             SaveMapSheet()
+        }
+        .sheet(isPresented: Binding(get: { model.newMapSheetShown }, set: { model.newMapSheetShown = $0 })) {
+            NewMapSheet()
         }
         .sheet(isPresented: Binding(get: { model.mapPropertiesShown }, set: { model.mapPropertiesShown = $0 })) {
             MapPropertiesSheet()
@@ -1227,6 +1263,7 @@ struct EndEditorApp: App {
         TriggersCheck.parseArguments()
         PolygonTriggersCheck.parseArguments()
         WaterCheck.parseArguments()
+        NewMapCheck.parseArguments()
         MapPropertiesCheck.parseArguments()
         _model = State(initialValue: EditorModel())
     }
@@ -1264,6 +1301,10 @@ struct MapCommands: Commands {
             // so the item stayed disabled; without a map the core refuses with a note.
             Button("Duplicate") { model.duplicate() }.keyboardShortcut("d")
             Button("Select All") { if editingText { send("selectAll:") } else { model.selectAll() } }.keyboardShortcut("a")
+        }
+        CommandGroup(replacing: .newItem) {
+            Button("New Map…") { model.newMap() }
+                .keyboardShortcut("n")
         }
         CommandGroup(replacing: .saveItem) {
             // Like Windows' Ctrl+S: over the opened or saved .endmap, else Save As (an EA map).

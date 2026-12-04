@@ -9,6 +9,10 @@ import Foundation
 /// argument escaped the way the core reads it once (a line break \n, a tab \t, a backslash \\;
 /// "\r\n" is one line break). Every command with text from the user or a path goes through it.
 func editorCommand(_ name: String, _ arguments: String...) -> String {
+    editorCommand(name, arguments)
+}
+
+func editorCommand(_ name: String, _ arguments: [String]) -> String {
     ([name] + arguments.map(escapedArgument)).joined(separator: "\t")
 }
 
@@ -33,6 +37,9 @@ struct StoreChanges {
     struct GameData {
         var objects: [ObjectItem], warnings: [String], maps: [MapListItem], roadTypes: [RoadTypeItem]
         var factions: [FactionItem], playerColors: [PlayerColorItem]
+        var newMapDefaults: NewMapDefaults, terrainTextures: [TerrainTextureItem]
+        /// The "?" help of the terms (editor_terms): the New Map sheet needs them before any map is open.
+        var editorTerms: [String: EditorTerm]
     }
     /// Another map row revision: another map (or none), loading, ready or failed.
     struct OpenedMap {
@@ -196,7 +203,10 @@ final class CoreQueue: @unchecked Sendable {
                 if fresh.state == "ready" || fresh.state == "error" {
                     changes.game = .init(objects: reader.objects(), warnings: reader.warnings(), maps: reader.maps(),
                                          roadTypes: reader.roadTypes(), factions: reader.factions(),
-                                         playerColors: reader.playerColors())
+                                         playerColors: reader.playerColors(),
+                                         newMapDefaults: reader.newMapDefaults() ?? NewMapDefaults(),
+                                         terrainTextures: reader.terrainTextures(),
+                                         editorTerms: reader.editorTerms())
                     preview = PreviewModel()
                 }
             }

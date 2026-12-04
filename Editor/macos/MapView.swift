@@ -1968,7 +1968,7 @@ struct PlacementBar: View {
             PlacementToolRowLayout {
                 toolPicker
                 Text(state.note).font(.caption)
-                    .foregroundStyle(state.noteKind == "error" ? .red : .secondary)
+                    .foregroundStyle(state.noteKind == "error" ? .red : state.noteKind == "warning" ? .orange : .secondary)
                     .lineLimit(1).truncationMode(.middle).help(state.note)
                     .accessibilityIdentifier("placement.note")
                 actions
