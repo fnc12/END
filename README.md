@@ -80,7 +80,7 @@ export VULKAN_SDK=$HOME/VulkanSDK/<version>/macOS   # add to your shell profile
 Clone, build, get assets, play:
 
 ```sh
-git clone https://github.com/ammaarreshi/Generals-Mac-iOS-iPad.git GeneralsX
+git clone https://github.com/fnc12/END.git GeneralsX
 cd GeneralsX
 ./scripts/build/macos/build-macos-zh.sh     # checks deps, configures, builds
 ./scripts/build/macos/deploy-macos-zh.sh    # creates ~/GeneralsX/GeneralsZH + run.sh
@@ -156,24 +156,22 @@ chain. Same rules: GPL v3, bring your own copy, full engineering log.
 
 ## Lineage & credits
 
-This port is the newest link in a long chain, and the earlier links did foundational
-work that this repo inherits everywhere:
+Who built what (checked against commit authorship):
 
-- **Westwood / EA Pacific** — the game; **EA** — the GPL v3 source release
-- **[TheSuperHackers/GeneralsGameCode](https://github.com/TheSuperHackers/GeneralsGameCode)** —
-  the community mainline: build modernization, VC6→modern toolchain, and much of the
-  cross-platform groundwork, including the FFmpeg video backend authored by
-  **[feliwir](https://github.com/feliwir)** (of [OpenSAGE](https://github.com/OpenSAGE/OpenSAGE)),
-  who also authored the OpenAL audio device work this port's audio stack builds on
-- **[Fighter19/CnC_Generals_Zero_Hour](https://github.com/Fighter19/CnC_Generals_Zero_Hour)** —
-  the original Unix/64-bit port: SDL3 platform management, C++17
-  filesystem/threading, Freetype/Fontconfig text rendering, and the DXVK approach
-  this renderer path descends from
-- **[fbraz3/GeneralsX](https://github.com/fbraz3/GeneralsX)** — the macOS/Linux port
-  this fork builds on directly, integrating and extending the above
-- **This fork** — the iOS/iPadOS port (arm64-ios cross-build, DXVK-on-iOS, touch
-  controls, app lifecycle, packaging) and engine fixes, offered upstream
-- **DXVK, MoltenVK, SDL, OpenAL Soft, FFmpeg, Liberation Fonts** — the load-bearing walls
+| Who | For |
+|---|---|
+| Westwood / EA Pacific | this amazing game |
+| [EA](https://github.com/electronicarts/CnC_Generals_Zero_Hour) | open source (GPL v3) |
+| [TheSuperHackers](https://github.com/TheSuperHackers/GeneralsGameCode) ([xezon](https://github.com/xezon) & team) | engine fixes, modern compiler |
+| [OmniBlade](https://github.com/OmniBlade) | CMake build |
+| [feliwir](https://github.com/feliwir) | SDL3, OpenAL audio, FFmpeg video, fonts |
+| [Fighter19](https://github.com/Fighter19/CnC_Generals_Zero_Hour) | first Linux port, 64-bit, ARM, DXVK |
+| [d10sfan](https://github.com/d10sfan) | SDL3 window & input, Linux packages |
+| [fbraz3 (GeneralsX)](https://github.com/fbraz3/GeneralsX) | macOS & Linux port, DXVK for Mac |
+| [GeneralsX contributors](https://github.com/fbraz3/GeneralsX/graphs/contributors) | graphics, audio, shadow fixes |
+| [Ammaar Reshi](https://github.com/ammaarreshi/Generals-Mac-iOS-iPad) | iPhone & iPad port, touch controls |
+| [END (us)](https://github.com/fnc12/END) | map editor, triggers, replays, mods |
+| [DXVK](https://github.com/doitsujin/dxvk), [MoltenVK](https://github.com/KhronosGroup/MoltenVK), [SDL](https://github.com/libsdl-org/SDL), [OpenAL Soft](https://github.com/kcat/openal-soft), [FFmpeg](https://github.com/FFmpeg/FFmpeg), [miniaudio](https://github.com/mackron/miniaudio), [SQLite](https://github.com/sqlite/sqlite) | the libraries it all stands on |
 
 Engine code **GPL v3** (EA's source release → the chain above → this fork). Game
 assets: not included, not licensed here.
