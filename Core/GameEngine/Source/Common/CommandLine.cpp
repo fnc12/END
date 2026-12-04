@@ -79,7 +79,8 @@ constexpr UnsignedByte F_NOCASE = 1; // Case-insensitive
 struct CommandLineParam
 {
 	const char *name;
-	ParameterParser func;
+	// GeneralsX @refactor fnc12 04/12/2026 No abbreviation: parser, not func.
+	ParameterParser parser;
 };
 
 static void ConvertShortMapPathToLongMapPath(AsciiString &mapName)
@@ -1376,6 +1377,17 @@ Int parseReplayTraceAll(char *args[], int)
 }
 #endif
 
+// GeneralsX @feature fnc12 04/12/2026 -testMapCells <x,y;x,y;...> (Common/TestMap.h)
+Int parseTestMapCells(char *args[], int num)
+{
+	if (num > 1)
+	{
+		TestMap::s_settings.cells = args[1];
+		return 2;
+	}
+	return 1;
+}
+
 // GeneralsX @feature fnc12 02/12/2026 -testMapSaveFrame <frame> (Common/TestMap.h)
 Int parseTestMapSaveFrame(char *args[], int num)
 {
@@ -1455,6 +1467,7 @@ static CommandLineParam paramsForStartup[] =
 	{ "-testMapSeed", parseTestMapSeed },
 	{ "-testMapObject", parseTestMapObject },
 	{ "-testMapSaveFrame", parseTestMapSaveFrame },
+	{ "-testMapCells", parseTestMapCells },
 };
 
 // Parsed on its own, before GameData.ini is loaded, so the mod's archives are mounted
@@ -1692,7 +1705,7 @@ static void parseCommandLine(const CommandLineParam* params, int numParams, Bool
 			if (stricmp(normalizedArg, params[param].name) != 0)
 				continue;
 
-			parsedArgCount = params[param].func(argv + arg, argc - arg);
+			parsedArgCount = params[param].parser(argv + arg, argc - arg);
 			for (int i = 0; i < parsedArgCount && arg + i < argc; ++i)
 				parsedArguments[arg + i] = TRUE;
 			break;

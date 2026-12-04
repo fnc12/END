@@ -42,8 +42,12 @@
 #include "GameClient/GameClient.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/MapUtil.h"
+#include "GameLogic/AI.h"
+#include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/PolygonTrigger.h"
+#include "GameLogic/TerrainLogic.h"
 #include "GameNetwork/GameInfo.h"
 #if RTS_ZEROHOUR
 #include "GameLogic/EndTriggers.h"
@@ -54,6 +58,7 @@
 #include "end_map/utf8_text.h"
 
 #include <array>
+#include <cstdlib>
 #include <string>
 #include <string_view>
 
@@ -86,6 +91,11 @@ TestMap::Settings::Settings()
 	, seed(0)
 	, saveFrame(0)
 {
+}
+
+Bool TestMap::isRequested()
+{
+	return s_settings.map.isNotEmpty();
 }
 
 Bool TestMap::isTestPlay()
@@ -178,8 +188,9 @@ Int factionIndex(const AsciiString &name)
 		return PLAYERTEMPLATE_RANDOM;
 	for (Int i = 0; i < ThePlayerTemplateStore->getPlayerTemplateCount(); ++i)
 	{
-		const PlayerTemplate *pt = ThePlayerTemplateStore->getNthPlayerTemplate(i);
-		if (pt && pt->isPlayableSide() && pt->getName().compareNoCase(name) == 0)
+		// GeneralsX @refactor fnc12 04/12/2026 No abbreviation: playerTemplate, not pt.
+		const PlayerTemplate *playerTemplate = ThePlayerTemplateStore->getNthPlayerTemplate(i);
+		if (playerTemplate && playerTemplate->isPlayableSide() && playerTemplate->getName().compareNoCase(name) == 0)
 			return i;
 	}
 	fprintf(stderr, "TEST_MAP unknown faction '%s', using a random one. Playable factions:", name.str());
@@ -409,6 +420,90 @@ static void printObjectReport(const AsciiString &name)
 		builders.isEmpty() ? "-" : builders.str());
 }
 
+// GeneralsX @feature fnc12 04/12/2026 -testMapCells: the pathfinder's cell at each point, as the map
+// loaded made it (Pathfinder::classifyMapCell: a cliff from the stored bit, water when a corner is under
+// water, an obstacle from objects), the ground and water there, and whether a ground or a water
+// locomotor may enter it. Read only.
+static std::string_view cellTypeName(PathfindCell::CellType cellType)
+{
+	switch (cellType)
+	{
+	case PathfindCell::CELL_CLEAR: return "clear";
+	case PathfindCell::CELL_WATER: return "water";
+	case PathfindCell::CELL_CLIFF: return "cliff";
+	case PathfindCell::CELL_RUBBLE: return "rubble";
+	case PathfindCell::CELL_OBSTACLE: return "obstacle";
+	case PathfindCell::CELL_BRIDGE_IMPASSABLE: return "bridge_impassable";
+	case PathfindCell::CELL_IMPASSABLE: return "impassable";
+	}
+	return "unknown";
+}
+
+static void printCell(Real x, Real y)
+{
+	Pathfinder *pathfinder = TheAI ? TheAI->pathfinder() : nullptr;
+	if (pathfinder == nullptr || TheTerrainLogic == nullptr)
+	{
+		fprintf(stderr, "TEST_MAP cell x=%.1f y=%.1f type=none\n", x, y);
+		return;
+	}
+	Coord3D position;
+	position.set(x, y, 0.0f);
+	ICoord2D cellIndex;
+	cellIndex.x = 0;
+	cellIndex.y = 0;
+	pathfinder->worldToCell(&position, &cellIndex);
+	PathfindCell *cell = pathfinder->getCell(LAYER_GROUND, &position);
+	Real waterZ = 0.0f;
+	Real groundZ = 0.0f;
+	const Bool underwater = TheTerrainLogic->isUnderwater(x, y, &waterZ, &groundZ);
+	const WaterHandle *waterHandle = TheTerrainLogic->getWaterHandle(x, y);
+	const char *waterName = "-";
+	if (waterHandle != nullptr && waterHandle->m_polygon != nullptr)
+		waterName = waterHandle->m_polygon->getTriggerName().str();
+	if (cell == nullptr)
+	{
+		fprintf(stderr, "TEST_MAP cell x=%.1f y=%.1f type=outside ground_z=%.3f water='%s' water_z=%.3f underwater=%s\n",
+			x, y, groundZ, waterName, waterZ, underwater ? "yes" : "no");
+		return;
+	}
+	const Bool ground = pathfinder->validMovementPosition(FALSE, LOCOMOTORSURFACE_GROUND, cell);
+	const Bool water = pathfinder->validMovementPosition(FALSE, LOCOMOTORSURFACE_WATER, cell);
+	fprintf(stderr, "TEST_MAP cell x=%.1f y=%.1f cell=%d,%d type=%s ground_z=%.3f water='%s' water_z=%.3f underwater=%s"
+		" ground_locomotor=%s water_locomotor=%s\n",
+		x, y, cellIndex.x, cellIndex.y, cellTypeName(cell->getType()).data(), groundZ, waterName, waterZ,
+		underwater ? "yes" : "no", ground ? "yes" : "no", water ? "yes" : "no");
+}
+
+// The points of -testMapCells, "x,y;x,y": each one printed; a malformed one is named.
+static void printCells(std::string_view points)
+{
+	while (!points.empty())
+	{
+		const size_t semicolon = points.find(';');
+		const std::string point(points.substr(0, semicolon));
+		points.remove_prefix(semicolon == std::string_view::npos ? points.size() : semicolon + 1);
+		if (point.empty())
+			continue;
+		char *end = nullptr;
+		const Real x = std::strtof(point.c_str(), &end);
+		if (end == point.c_str() || *end != ',')
+		{
+			fprintf(stderr, "TEST_MAP error: -testMapCells point '%s' is not x,y\n", point.c_str());
+			continue;
+		}
+		const char *rest = end + 1;
+		const Real y = std::strtof(rest, &end);
+		if (end == rest || *end != '\0')
+		{
+			fprintf(stderr, "TEST_MAP error: -testMapCells point '%s' is not x,y\n", point.c_str());
+			continue;
+		}
+		printCell(x, y);
+	}
+	fflush(stderr);
+}
+
 // GeneralsX @feature fnc12 01/12/2026 How the map was read (END-TRIGGERS-DESIGN.md 7.4): as an END
 // map file or converted from an EA map, its ini rows, strings and files, and its END and legacy
 // identities.
@@ -558,6 +653,9 @@ Int TestMap::runHeadless()
 	// GeneralsX @feature fnc12 01/12/2026 The logic CRC after the last frame: two builds that load a
 	// map the same way give the same value for the same seed and frames.
 	fprintf(stderr, "TEST_MAP logic_crc frame=%u crc=%08X\n", TheGameLogic->getFrame(), TheGameLogic->getCRC(CRC_RECALC));
+	// GeneralsX @feature fnc12 04/12/2026 After the CRC: the cells are only read.
+	if (s_settings.cells.isNotEmpty())
+		printCells(s_settings.cells.str());
 	// GeneralsX @feature fnc12 02/12/2026 The replay of the game ends here, with its frame count, as a
 	// game that is quit ends it (a test replay can be recorded headless: Tests/replays/macos/README.md).
 	if (TheRecorder != nullptr && TheRecorder->getMode() == RECORDERMODETYPE_RECORD)

@@ -38,6 +38,13 @@ class Team;
 //                                  template (e.g. one a map's map.ini defines): "TEST_MAP object ..."
 //                                  with its cost, scale, color tint, how many are on the map and the
 //                                  objects whose command set builds it (GeneralsX @feature fnc12 28/11/2026)
+//   -testMapCells <x,y;x,y;...>    with -headless: for each world point (units from the playable area's
+//                                  corner) what the pathfinder made of its cell after the map loaded,
+//                                  "TEST_MAP cell ...": the cell type (clear, water, cliff, ...), the
+//                                  ground and the water there (TerrainLogic::isUnderwater) and whether a
+//                                  locomotor of GROUND or of WATER surfaces may move into it
+//                                  (Pathfinder::validMovementPosition). Read only: the game is not
+//                                  changed (GeneralsX @feature fnc12 04/12/2026, for the END Editor's water)
 // A map with two or more start positions is started as a skirmish (the local player and the AI
 // opponents at start positions, the default starting cash); any other map as a single player
 // mission, like -file does. No intro, shell map or main menu is shown before it. In -headless mode
@@ -65,6 +72,7 @@ public:
 		Int seed; // 0: the clock
 		AsciiString reportObject; // -testMapObject
 		Int saveFrame; // -testMapSaveFrame: save at this frame, load the save at once and go on (0: no)
+		AsciiString cells; // -testMapCells: "x,y;x,y" world points whose pathfinder cells are printed
 	};
 
 	static Settings s_settings;
@@ -74,7 +82,8 @@ public:
 	static Int s_startObjectsSkipped;
 	static Int s_loadedObjects; // the objects right after the map load (-headless)
 
-	static Bool isRequested() { return s_settings.map.isNotEmpty(); }
+	// GeneralsX @refactor fnc12 04/12/2026 The body in the .cpp, not the header.
+	static Bool isRequested();
 
 	// GeneralsX @feature fnc12 02/12/2026 Whether this game was started by -testMap (the editor's test
 	// play): END trigger runtime errors are also shown on screen then (END-TRIGGERS-DESIGN.md 10.3).
