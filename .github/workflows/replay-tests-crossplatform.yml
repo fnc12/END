@@ -41,7 +41,7 @@ env:
 jobs:
   windows-x86:
     name: Replays (Windows x86)
-    if: github.repository == 'fnc12/Generals-Mac-iOS-iPad'
+    if: github.repository == 'fnc12/END'
     runs-on: [self-hosted, windows, gaming-pc]
     timeout-minutes: 180
     steps:
@@ -136,7 +136,7 @@ jobs:
 
   macos-arm64:
     name: Replays (macOS arm64)
-    if: github.repository == 'fnc12/Generals-Mac-iOS-iPad'
+    if: github.repository == 'fnc12/END'
     runs-on: [self-hosted, macOS, ARM64, mac-laptop]
     timeout-minutes: 240
     steps:
@@ -209,7 +209,7 @@ jobs:
 
   linux-x64:
     name: Replays (Linux x86_64)
-    if: github.repository == 'fnc12/Generals-Mac-iOS-iPad'
+    if: github.repository == 'fnc12/END'
     runs-on: [self-hosted, linux, X64, casablanca]
     timeout-minutes: 180
     steps:
@@ -299,7 +299,7 @@ jobs:
   compare:
     name: Compare CRCs across platforms
     needs: [windows-x86, macos-arm64, linux-x64]
-    if: always() && github.repository == 'fnc12/Generals-Mac-iOS-iPad'
+    if: always() && github.repository == 'fnc12/END'
     runs-on: [self-hosted, macOS, ARM64, mac-laptop]
     timeout-minutes: 15
     steps:

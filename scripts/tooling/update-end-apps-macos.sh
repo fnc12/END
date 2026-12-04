@@ -50,7 +50,7 @@ fi
 
 export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:${PATH:-}"
 
-REMOTE_URL="${END_APPS_REMOTE_URL:-https://github.com/fnc12/Generals-Mac-iOS-iPad.git}"
+REMOTE_URL="${END_APPS_REMOTE_URL:-https://github.com/fnc12/END.git}"
 BRANCH="master"
 WORK="${END_APPS_WORK:-${VAR_DIR}/end-apps-build.noindex}"
 SRC="${WORK}/src"

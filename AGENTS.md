@@ -157,7 +157,7 @@ feature and what checks it. Update that table when you add a feature.
 ### Git
 
 - The only branch is **`master`**. Never create `main`.
-- Push to the **`fork`** remote (fnc12/Generals-Mac-iOS-iPad). **Never push to `origin`**
+- Push to the **`fork`** remote (fnc12/END, renamed from fnc12/Generals-Mac-iOS-iPad on 04/12/2026). **Never push to `origin`**
   (the upstream iOS repo), `generalsx` or `superhackers`; those are for fetching only.
 - Work on a short-lived branch (or worktree), then merge into master and push master to `fork`.
   Others may land work in parallel: fetch and rebase or merge, never discard their commits.
