@@ -31,6 +31,8 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include <array>
+
 #define DEFINE_WEAPONSLOTTYPE_NAMES
 #define DEFINE_COMMANDSOURCEMASK_NAMES
 
@@ -282,6 +284,14 @@ void WeaponSet::xfer( Xfer *xfer )
 			}
 			xfer->xferSnapshot(m_weapons[i]);
 		}
+		// GeneralsX @bugfix fnc12 04/12/2026 A slot the save has empty is empty after the load too. The object's
+		// constructor filled the slots from its default weapon set, so a slot the game had emptied (a Dozer's mine
+		// disarming weapon) came back with a weapon after a load, and the loaded game played on differently.
+		else if (xfer->getXferMode() == XFER_LOAD && m_weapons[i] != nullptr)
+		{
+			deleteInstance(m_weapons[i]);
+			m_weapons[i] = nullptr;
+		}
 	}
 	xfer->xferUser(&m_curWeapon, sizeof(m_curWeapon));
 	xfer->xferUser(&m_curWeaponLockedStatus, sizeof(m_curWeaponLockedStatus));
@@ -410,14 +420,14 @@ void WeaponSet::updateWeaponSet(const Object* obj)
 	if (f != MODELCONDITION_INVALID)
 		flags.set(f);
 
-	static const ModelConditionFlagType Using[] = {
+	// GeneralsX @refactor fnc12 04/12/2026 std::array, not a C array (its size is the slot count).
+	static constexpr std::array<ModelConditionFlagType, WEAPONSLOT_COUNT> Using = {
 		MODELCONDITION_USING_WEAPON_A,
 		MODELCONDITION_USING_WEAPON_B,
 		MODELCONDITION_USING_WEAPON_C
 	};
-	static_assert(ARRAY_SIZE(Using) == WEAPONSLOT_COUNT, "Incorrect array size");
 	if (a != WSF_NONE)
-		flags.set(Using[wslot]);
+		flags.set(Using.at(wslot));
 
 	return flags;
 }

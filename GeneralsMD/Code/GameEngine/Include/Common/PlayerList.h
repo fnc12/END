@@ -50,6 +50,8 @@
 #include "Common/Snapshot.h"
 #include "GameNetwork/NetworkDefs.h"
 
+#include <array>
+
 class DataChunkInput;
 struct DataChunkInfo;
 class DataChunkOutput;
@@ -177,8 +179,9 @@ private:
 	Player				*m_local;
 	Int						m_playerCount;
 	Player				*m_players[MAX_PLAYER_COUNT];
-	Int						m_slotIndices[MAX_PLAYER_COUNT];
-	Int						m_slotToPlayerIndices[MAX_SLOTS];
+	// GeneralsX @refactor fnc12 04/12/2026 std::array, not C arrays.
+	std::array<Int, MAX_PLAYER_COUNT> m_slotIndices;
+	std::array<Int, MAX_SLOTS> m_slotToPlayerIndices;
 
 };
 

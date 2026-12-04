@@ -259,8 +259,8 @@ void PlayerList::init()
 	for (int i = 1; i < MAX_PLAYER_COUNT; i++)
 		m_players[i]->init(nullptr);
 
-	std::fill(m_slotIndices, m_slotIndices + ARRAY_SIZE(m_slotIndices), -1);
-	std::fill(m_slotToPlayerIndices, m_slotToPlayerIndices + ARRAY_SIZE(m_slotToPlayerIndices), -1);
+	m_slotIndices.fill(-1);
+	m_slotToPlayerIndices.fill(-1);
 
 	// call setLocalPlayer so that becomingLocalPlayer() gets called appropriately
 	setLocalPlayer(m_players[0]);
@@ -499,25 +499,33 @@ void PlayerList::xfer( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void PlayerList::loadPostProcess()
 {
-    std::fill(m_slotIndices, m_slotIndices + ARRAY_SIZE(m_slotIndices), 255);
+	// GeneralsX @bugfix fnc12 04/12/2026 A loaded game maps its players to the slots of the game info the save
+	// restored, as newGame() does. Before, every player's slot was left at 255 after a load, so nothing found a
+	// player's slot (the CRC check of a replay that starts from a save compared no CRC at all).
+	m_slotIndices.fill(-1);
+	m_slotToPlayerIndices.fill(-1);
+	if (TheGameInfo)
+	{
+		assignSlotIndices(*TheGameInfo);
+	}
 }
 
 //-----------------------------------------------------------------------------
 void PlayerList::setSlotIndex(Int playerIndex, Int slotIndex)
 {
-	if (playerIndex >= 0 && playerIndex < ARRAY_SIZE(m_slotIndices))
+	if (playerIndex >= 0 && playerIndex < static_cast<Int>(m_slotIndices.size()))
 	{
-		const Int oldSlotIndex = m_slotIndices[playerIndex];
-		if (oldSlotIndex >= 0 && oldSlotIndex < ARRAY_SIZE(m_slotToPlayerIndices))
+		const Int oldSlotIndex = m_slotIndices.at(playerIndex);
+		if (oldSlotIndex >= 0 && oldSlotIndex < static_cast<Int>(m_slotToPlayerIndices.size()))
 		{
-			m_slotToPlayerIndices[oldSlotIndex] = -1;
+			m_slotToPlayerIndices.at(oldSlotIndex) = -1;
 		}
 
-		m_slotIndices[playerIndex] = slotIndex;
+		m_slotIndices.at(playerIndex) = slotIndex;
 
-		if (slotIndex >= 0 && slotIndex < ARRAY_SIZE(m_slotToPlayerIndices))
+		if (slotIndex >= 0 && slotIndex < static_cast<Int>(m_slotToPlayerIndices.size()))
 		{
-			m_slotToPlayerIndices[slotIndex] = playerIndex;
+			m_slotToPlayerIndices.at(slotIndex) = playerIndex;
 		}
 	}
 }
@@ -525,9 +533,9 @@ void PlayerList::setSlotIndex(Int playerIndex, Int slotIndex)
 //-----------------------------------------------------------------------------
 Int PlayerList::getSlotIndex(Int playerIndex) const
 {
-	if (playerIndex >= 0 && playerIndex < ARRAY_SIZE(m_slotIndices))
+	if (playerIndex >= 0 && playerIndex < static_cast<Int>(m_slotIndices.size()))
 	{
-		return m_slotIndices[playerIndex];
+		return m_slotIndices.at(playerIndex);
 	}
 
 	return -1;
@@ -536,9 +544,9 @@ Int PlayerList::getSlotIndex(Int playerIndex) const
 //-----------------------------------------------------------------------------
 Int PlayerList::getPlayerIndexFromSlotIndex(Int slotIndex) const
 {
-	if (slotIndex >= 0 && slotIndex < ARRAY_SIZE(m_slotToPlayerIndices))
+	if (slotIndex >= 0 && slotIndex < static_cast<Int>(m_slotToPlayerIndices.size()))
 	{
-		return m_slotToPlayerIndices[slotIndex];
+		return m_slotToPlayerIndices.at(slotIndex);
 	}
 
 	return -1;
