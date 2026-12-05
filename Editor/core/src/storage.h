@@ -657,6 +657,8 @@ namespace end_editor {
                             make_index("objects_name", &ObjectRow::name),
                             make_index("map_object_properties_object", &MapPropertyRow::objectId),
                             make_index("map_model_parts_model", &MapModelPartRow::modelId),
+                            // The chunks an edit built again, without reading every chunk's blobs.
+                            make_index("map_terrain_revision", &MapTerrainRow::revision),
                             make_index("command_sets_set", &CommandSetSlotRow::setName),
                             make_index("command_buttons_name", &CommandButtonRow::name),
                             make_index("map_script_lines_script", &MapScriptLineRow::scriptId),
