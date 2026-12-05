@@ -2908,6 +2908,39 @@ public static class UICheck
             return new TextureCells(width, border, tiles, blends, classes);
         }
 
+        /// The open map's use of the engine's terrain texture as the store has it (map_texture_usage,
+        /// map_texture_refusals): what the palette's line and its marks must show.
+        private sealed record TextureUsageRows(int Percent, int Slots, string ClosestNote, Dictionary<string, string> Refusals);
+
+        private static TextureUsageRows ReadTextureUsage()
+        {
+            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = Native.DbPath, Mode = SqliteOpenMode.ReadOnly, Pooling = false
+            }.ToString());
+            connection.Open();
+            using var command = connection.CreateCommand();
+            int percent = -1, slots = -1;
+            var note = "";
+            command.CommandText = "SELECT atlas_percent, atlas_slots, closest_note FROM map_texture_usage WHERE id = 1";
+            using (var reader = command.ExecuteReader())
+            {
+                if (reader.Read())
+                {
+                    percent = reader.GetInt32(0);
+                    slots = reader.GetInt32(1);
+                    note = reader.GetString(2);
+                }
+            }
+            var refusals = new Dictionary<string, string>();
+            command.CommandText = "SELECT name, note FROM map_texture_refusals ORDER BY id";
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read()) refusals[reader.GetString(0)] = reader.GetString(1);
+            }
+            return new TextureUsageRows(percent, slots, note, refusals);
+        }
+
         /// `--ui-check-textures`: the texture tools of the Maps mode with real input (terrain phase T3), like the macOS
         /// --ui-check-textures: the Textures tool chosen (Paint, the core's default texture), the "?" of the tool, of the
         /// palette's terms and of a texture; a texture the map does not use chosen in the palette, a paint stroke paints
@@ -3000,6 +3033,30 @@ public static class UICheck
             foreach (var (id, term) in new[] { ("textures.help.class", "texture_class"), ("textures.help.restrictConstruction", "restrict_construction"),
                                                ("textures.help.blendEdges", "blend_edges"), ("textures.help.limits", "texture_limits") })
                 Check($"the palette's \"?\" of {term} shows the core's help", HelpShown(id, Term(term)));
+            // The terrain texture's line: the store's share of its area, its "?" the core's words (and the nearer limit's
+            // when another is nearer); a texture the map could not take now is greyed with the reason in its "?".
+            // UI Automation from this thread, never inside Wait (which runs on the UI thread).
+            bool LineShows(string line)
+            {
+                var since = Stopwatch.StartNew();
+                while (Text("textures.usage") != line)
+                {
+                    if (since.Elapsed.TotalSeconds > 5) return false;
+                    Thread.Sleep(100);
+                }
+                return true;
+            }
+            var usage = ReadTextureUsage();
+            var usageLine = $"Terrain texture: {usage.Percent}% used";
+            Check($"the palette's line reads \"{usageLine}\" (map_texture_usage, {usage.Slots} slots)",
+                  usage.Percent >= 0 && LineShows(usageLine));
+            var usageHelp = Term("texture_usage");
+            Check("the \"?\" of the line shows the core's help",
+                  HelpShown("textures.help.usage", usage.ClosestNote.Length == 0 ? usageHelp : usageHelp + "\n\n" + usage.ClosestNote));
+            Log($"      {usage.Refusals.Count} textures would not fit the map now");
+            if (textures.FirstOrDefault(t => t.Paintable && t.Help.Length > 0 && usage.Refusals.ContainsKey(t.Name)) is { } refused)
+                Check($"{refused.Name} is marked: its \"?\" says why it doesn't fit",
+                      HelpShown("textures.palette." + refused.Name + ".help", refused.Help + "\n\n" + usage.Refusals[refused.Name]));
             var unusable = textures.Where(t => !t.Paintable).Take(3).ToList();
             foreach (var item in unusable)
                 Check($"{item.Name} ({(item.Available ? "BlendEdges" : "no TGA")}) is disabled",
@@ -3058,6 +3115,11 @@ public static class UICheck
             var brush = Ui(() => Renderer.OverlaySource?.Invoke().Brush);
             Check($"the brush is drawn on the ground: 5 cells across ({(brush is { } b ? $"{b.Radius * 2:0.#} wide, {(b.Square ? "square" : "round")}" : "none")})",
                   brush is { Radius: 25, Square: false });
+            Wait("the line", () => ReadTextureUsage().Slots == usage.Slots + fresh.Tiles, 5);
+            Check($"the terrain texture's share grew with {fresh.Name}: {usage.Slots} to {ReadTextureUsage().Slots} slots, " +
+                  $"{Ui(() => Editor.TextureUsage.AtlasPercent)}% used",
+                  ReadTextureUsage().Slots == usage.Slots + fresh.Tiles &&
+                  Wait("the model", () => Editor.TextureUsage.AtlasPercent == ReadTextureUsage().Percent, 5));
             Shot("textures-02-painted");
 
             // 5. Ctrl+Z: the texture, the undo count and the terrain texture back.
@@ -3071,6 +3133,8 @@ public static class UICheck
             Check($"the map's texture classes are as they were ({string.Join(", ", undone.Classes.Select(c => c.Name))})",
                   undone.Classes.Select(c => c.Name).SequenceEqual(cells.Classes.Select(c => c.Name)));
             Check($"the blends are as they were ({undone.Blended})", undone.Blended == cells.Blended);
+            Check($"the terrain texture's share is back: {ReadTextureUsage().Slots} slots",
+                  Wait("the line", () => ReadTextureUsage().Slots == usage.Slots && Editor.TextureUsage.AtlasPercent == usage.Percent, 5));
             Check($"the terrain texture was made again ({atlasPainted} to {Ui(() => Editor.MapEdit.AtlasRevision)}) and uploaded",
                   Ui(() => Editor.MapEdit.AtlasRevision) > atlasPainted && Ui(() => Renderer.AtlasUploads) > atlasUploads);
             Shot("textures-03-undone");
