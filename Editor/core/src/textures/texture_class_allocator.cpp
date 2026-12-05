@@ -1,7 +1,6 @@
 #include "textures/texture_class_allocator.h"
 
-#include "textures/texture_atlas_fit.h"
-#include "textures/texture_limits.h"
+#include "textures/texture_usage_meter.h"
 
 namespace end_editor {
 
@@ -19,22 +18,8 @@ namespace end_editor {
         if (this->find(terrain, globalTextureClass.name) >= 0) {
             return std::nullopt;
         }
-        if (terrain.bitmapTileCount + globalTextureClass.numTiles > numSourceTiles) {
-            return TextureLimit::sourceTiles;
-        }
-        if (std::int32_t(terrain.textureClasses.size()) >= numTextureClasses) {
-            return TextureLimit::textureClasses;
-        }
-        auto textureClasses = terrain.textureClasses;
-        textureClasses.push_back(MapTextureClass{terrain.bitmapTileCount,
-                                                 globalTextureClass.numTiles,
-                                                 globalTextureClass.width,
-                                                 0,
-                                                 globalTextureClass.name});
-        if (!TextureAtlasFit().fits(textureClasses)) {
-            return TextureLimit::atlasSpace;
-        }
-        return std::nullopt;
+        const TextureUsageMeter textureUsageMeter;
+        return textureUsageMeter.passedLimit(textureUsageMeter.measureWith(terrain, globalTextureClass));
     }
 
     std::optional<std::int32_t> TextureClassAllocator::allocate(MapTerrain& terrain,

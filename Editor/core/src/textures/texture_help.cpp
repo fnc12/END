@@ -113,6 +113,22 @@ namespace end_editor {
                               "put it in place of a texture of the map."},
             EditorTermRow{0,
                           "terrain",
+                          "texture_usage",
+                          "Terrain texture",
+                          "All the ground textures of a map share one texture in video memory, " +
+                              std::to_string(atlasTextureWidth) + " x " + std::to_string(atlasTextureWidth) +
+                              " pixels. The line shows how much of it the map's textures take, as the game packs "
+                              "them (bigger textures first, each in the first free square). A texture the map "
+                              "does not have yet is added there when you paint with it; when it no longer fits, "
+                              "it is refused and the map stays as it was. Textures that would not fit now are "
+                              "greyed in the palette, with the reason in their \"?\". Fill with replace "
+                              "swaps one of the map's textures for another, which frees the old one's place. "
+                              "The engine also allows at most " +
+                              std::to_string(numTextureClasses) + " textures, " + std::to_string(numSourceTiles) +
+                              " texture tiles and " + std::to_string(numBlendTiles) +
+                              " blend tiles per map; when one of those is nearer, the line's \"?\" names it."},
+            EditorTermRow{0,
+                          "terrain",
                           "optimize",
                           "Optimize on save",
                           "When the textures were edited, the map is saved with its tables made again like "

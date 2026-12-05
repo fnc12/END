@@ -60,9 +60,33 @@ namespace end_editor::agent {
             if (!mapCells.empty() && mapCells.front()) {
                 terrainTexture.mapCells = int(*mapCells.front());
             }
+            const auto refusals = this->storage.select(&MapTextureRefusalRow::textureLimit,
+                                                       where(c(&MapTextureRefusalRow::name) == terrainTexture.name),
+                                                       limit(1));
+            if (!refusals.empty()) {
+                terrainTexture.fits = false;
+                terrainTexture.refusedBy = refusals.front();
+            }
             terrainTextures.push_back(std::move(terrainTexture));
         }
         return terrainTextures;
+    }
+
+    std::optional<TerrainTextureUsage> StoreCatalogReader::terrainTextureUsage() const {
+        const auto mapTextureUsageRow = this->storage.get_pointer<MapTextureUsageRow>(1);
+        if (!mapTextureUsageRow) {
+            return std::nullopt;
+        }
+        return TerrainTextureUsage{mapTextureUsageRow->atlasPercent,
+                                   mapTextureUsageRow->atlasSlots,
+                                   mapTextureUsageRow->atlasArea,
+                                   mapTextureUsageRow->atlasAreaTotal,
+                                   mapTextureUsageRow->atlasFits,
+                                   mapTextureUsageRow->sourceTiles,
+                                   mapTextureUsageRow->textureClasses,
+                                   mapTextureUsageRow->blendTiles,
+                                   mapTextureUsageRow->closestLimit,
+                                   mapTextureUsageRow->closestPercent};
     }
 
     std::optional<NewMapDefaults> StoreCatalogReader::newMapDefaults() const {

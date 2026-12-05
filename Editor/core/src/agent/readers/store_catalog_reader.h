@@ -16,6 +16,8 @@ namespace end_editor::agent {
 
         std::vector<TerrainTexture> terrainTextures(std::string_view search) const override;
 
+        std::optional<TerrainTextureUsage> terrainTextureUsage() const override;
+
         std::optional<NewMapDefaults> newMapDefaults() const override;
 
       private:

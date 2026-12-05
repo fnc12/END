@@ -90,6 +90,8 @@ add_library(end_editor_core STATIC
     src/textures/texture_filler.cpp
     src/textures/texture_help.cpp
     src/textures/texture_painter.cpp
+    src/textures/texture_usage_meter.cpp
+    src/textures/texture_usage_publisher.cpp
     src/textures/tile_optimizer.cpp
     src/passability/passability_command_parser.cpp
     src/passability/passability_editor.cpp

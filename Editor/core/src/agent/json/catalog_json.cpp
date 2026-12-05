@@ -59,6 +59,12 @@ namespace end_editor::agent {
         }
         json["help"] = terrainTexture.help;
         json["map_cells"] = terrainTexture.mapCells;
+        json["fits"] = terrainTexture.fits;
+        if (terrainTexture.refusedBy.empty()) {
+            json["refused_by"] = nullptr;
+        } else {
+            json["refused_by"] = terrainTexture.refusedBy;
+        }
     }
 
     void from_json(const Json& json, TerrainTexture& terrainTexture) {
@@ -76,6 +82,38 @@ namespace end_editor::agent {
         }
         json.at("help").get_to(terrainTexture.help);
         json.at("map_cells").get_to(terrainTexture.mapCells);
+        json.at("fits").get_to(terrainTexture.fits);
+        terrainTexture.refusedBy.clear();
+        if (!json.at("refused_by").is_null()) {
+            json.at("refused_by").get_to(terrainTexture.refusedBy);
+        }
+    }
+
+    void to_json(Json& json, const TerrainTextureUsage& terrainTextureUsage) {
+        json = Json::object();
+        json["atlas_percent"] = terrainTextureUsage.atlasPercent;
+        json["atlas_slots"] = terrainTextureUsage.atlasSlots;
+        json["atlas_area"] = terrainTextureUsage.atlasArea;
+        json["atlas_area_total"] = terrainTextureUsage.atlasAreaTotal;
+        json["atlas_fits"] = terrainTextureUsage.atlasFits;
+        json["source_tiles"] = terrainTextureUsage.sourceTiles;
+        json["texture_classes"] = terrainTextureUsage.textureClasses;
+        json["blend_tiles"] = terrainTextureUsage.blendTiles;
+        json["closest_limit"] = terrainTextureUsage.closestLimit;
+        json["closest_percent"] = terrainTextureUsage.closestPercent;
+    }
+
+    void from_json(const Json& json, TerrainTextureUsage& terrainTextureUsage) {
+        json.at("atlas_percent").get_to(terrainTextureUsage.atlasPercent);
+        json.at("atlas_slots").get_to(terrainTextureUsage.atlasSlots);
+        json.at("atlas_area").get_to(terrainTextureUsage.atlasArea);
+        json.at("atlas_area_total").get_to(terrainTextureUsage.atlasAreaTotal);
+        json.at("atlas_fits").get_to(terrainTextureUsage.atlasFits);
+        json.at("source_tiles").get_to(terrainTextureUsage.sourceTiles);
+        json.at("texture_classes").get_to(terrainTextureUsage.textureClasses);
+        json.at("blend_tiles").get_to(terrainTextureUsage.blendTiles);
+        json.at("closest_limit").get_to(terrainTextureUsage.closestLimit);
+        json.at("closest_percent").get_to(terrainTextureUsage.closestPercent);
     }
 
     void to_json(Json& json, const NewMapDefaults& newMapDefaults) {
