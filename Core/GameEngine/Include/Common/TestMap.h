@@ -45,6 +45,14 @@ class Team;
 //                                  locomotor of GROUND or of WATER surfaces may move into it
 //                                  (Pathfinder::validMovementPosition). Read only: the game is not
 //                                  changed (GeneralsX @feature fnc12 04/12/2026, for the END Editor's water)
+//   -testMapListObjects <template;...>  with -headless: every object of these templates after the last frame,
+//                                  "TEST_MAP list_object ...": id, name, owner (player index and name), position,
+//                                  whether it is over water (TerrainLogic::isUnderwater), whether it is disabled and
+//                                  underpowered (DISABLED_UNDERPOWERED); and for each UNIT_BUILD button of its command
+//                                  set a "TEST_MAP list_button ..." line: whether the owner has the unit's prerequisites
+//                                  (Player::canBuild) and what BuildAssistant::canMakeUnit says (ok, no_prereq,
+//                                  factory_is_disabled, ...), what the control bar greys the button out by. Read only
+//                                  (GeneralsX @feature fnc12 05/12/2026, for END's tech shipyard)
 // A map with two or more start positions is started as a skirmish (the local player and the AI
 // opponents at start positions, the default starting cash); any other map as a single player
 // mission, like -file does. No intro, shell map or main menu is shown before it. In -headless mode
@@ -73,6 +81,7 @@ public:
 		AsciiString reportObject; // -testMapObject
 		Int saveFrame; // -testMapSaveFrame: save at this frame, load the save at once and go on (0: no)
 		AsciiString cells; // -testMapCells: "x,y;x,y" world points whose pathfinder cells are printed
+		AsciiString listObjects; // -testMapListObjects: "template;template" whose objects are printed
 	};
 
 	static Settings s_settings;
