@@ -16,6 +16,9 @@ public sealed class StoreChanges
     /// The polygon triggers and the water areas, when an edit, undo or redo changed them.
     public sealed record PolygonTriggerRows(List<MapPolygonTrigger> PolygonTriggers, List<(byte[] Vertices, byte[] Indices)> Water,
                                             long Revision);
+    /// The ground, when an edit, undo or redo changed it: the heights and the chunks built again.
+    public sealed record TerrainRows(byte[] Heights, List<(long Id, byte[] Vertices, byte[] Indices, long Revision)> Chunks,
+                                     long Revision);
     /// Models loaded since the read before, with their new textures.
     public sealed record MapModels(int Count, int Loaded, Dictionary<string, TextureData> Textures, List<MapModelData> Models);
     public sealed record EditorState(MapEditorState State, MapGesture Gesture, List<long>? Selection, string SaveConflict,
@@ -34,6 +37,7 @@ public sealed class StoreChanges
     public MapEditState? MapEdit;
     public MapObjects? MapObjectRows;
     public PolygonTriggerRows? PolygonTriggers;
+    public TerrainRows? Terrain;
     public Dictionary<string, PolygonTriggerTerm>? PolygonTriggerTerms;
     public MapModels? Models;
     public EditorState? Editor;
@@ -48,7 +52,7 @@ public sealed class StoreChanges
     public bool IsEmpty => Status == null && Game == null && Maps == null && Objects == null && Map == null &&
                            MapProgress == null && MapEdit == null && MapObjectRows == null && Models == null && Editor == null &&
                            Play == null && Preview == null && Triggers == null && PolygonTriggers == null &&
-                           PolygonTriggerTerms == null && MapProperties == null && EditorTerms == null;
+                           PolygonTriggerTerms == null && MapProperties == null && EditorTerms == null && Terrain == null;
 }
 
 /// The core's own thread. Every call of the core's C ABI runs on it: the core is not thread safe, and
@@ -315,6 +319,11 @@ public sealed class CoreQueue : IDisposable
             var objectsChanged = header.Edit.ObjectRevision != mapEdit.ObjectRevision;
             if (header.Edit.PolygonRevision != mapEdit.PolygonRevision && header.State == "ready")
                 changes.PolygonTriggers = new(reader.MapPolygonTriggers(), reader.MapWater(), header.Edit.PolygonRevision);
+            if (header.Edit.TerrainRevision != mapEdit.TerrainRevision && header.State == "ready")
+            {
+                var (heights, chunks) = reader.TerrainChanges(mapEdit.TerrainRevision);
+                changes.Terrain = new(heights, chunks, header.Edit.TerrainRevision);
+            }
             mapEdit = header.Edit;
             changes.MapEdit = header.Edit;
             if (objectsChanged && header.State == "ready")

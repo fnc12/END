@@ -29,6 +29,7 @@ public enum Changes
     Triggers = 1 << 14,  // the open map's END triggers (map_trigger_*)
     Polygons = 1 << 15,  // the polygon triggers, the layer, the selected one, the points being drawn
     Properties = 1 << 16,  // the open map's properties and strings (map_properties, map_world_info, map_strings)
+    Terrain = 1 << 17,  // the ground: the heights and the terrain chunks built again
 }
 
 /// The client's view of the store, read each tick (100 ms) and after each command. The core
@@ -73,6 +74,8 @@ public sealed class EditorModel
     public MapTriggers MapTriggers = new();
     public List<RoadTypeItem> RoadTypes = [];
     public MapEditorState MapEditor = MapEditorState.Initial;
+    /// The height tool chosen last: what the Heights tool picks again.
+    public string LastHeightTool = "raise";
     public List<long> MapSelection = [];
     public MapGesture MapGesture = MapGesture.None;
     /// The polygon trigger layer, the selected one and the points being drawn (map_editor,
@@ -363,6 +366,7 @@ public sealed class EditorModel
             var compared = editor.State with { Revision = MapEditor.Revision };
             if (compared != MapEditor) changes |= Changes.Editor;
             MapEditor = editor.State;
+            if (MapEditor.HeightTool) LastHeightTool = MapEditor.Tool;
         }
         if (c.Play is { } play)
         {
@@ -435,6 +439,20 @@ public sealed class EditorModel
             MapScene.Water = polygons.Water;
             MapScene.PolygonRevision = polygons.Revision;
             changes |= Changes.Polygons;
+        }
+        if (c.Terrain is { } terrain)
+        {
+            // The ground changed: the chunks built again replace theirs, the heights are the new ones.
+            MapScene.Heights = terrain.Heights;
+            foreach (var chunk in terrain.Chunks)
+            {
+                var index = MapScene.TerrainIds.IndexOf(chunk.Id);
+                if (index < 0) continue;
+                MapScene.Terrain[index] = (chunk.Vertices, chunk.Indices);
+                MapScene.TerrainRevisions[index] = chunk.Revision;
+            }
+            MapScene.TerrainRevision = terrain.Revision;
+            changes |= Changes.Terrain;
         }
         if (c.PolygonTriggerTerms is { } terms)
         {

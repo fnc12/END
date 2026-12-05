@@ -17,7 +17,8 @@ namespace EndEditor.Render;
 
 /// What the renderer draws over the map besides the store's objects.
 public sealed record MapOverlay(IReadOnlyList<long> Selection, MapGesture Gesture, Vector2? RoadStart, Vector2? Pending,
-                                (Vector2 A, Vector2 B)? Band, PolygonTriggerEditorState? Polygons = null)
+                                (Vector2 A, Vector2 B)? Band, PolygonTriggerEditorState? Polygons = null,
+                                BrushFeedback? Brush = null, (Vector2 From, Vector2 To, float Width)? Ramp = null)
 {
     public static readonly MapOverlay Empty = new([], MapGesture.None, null, null, null);
 
@@ -26,8 +27,12 @@ public sealed record MapOverlay(IReadOnlyList<long> Selection, MapGesture Gestur
 
     public bool Same(MapOverlay other) =>
         Selection.SequenceEqual(other.Selection) && Gesture == other.Gesture && RoadStart == other.RoadStart &&
-        Pending == other.Pending && Band == other.Band && PolygonState.Same(other.PolygonState);
+        Pending == other.Pending && Band == other.Band && PolygonState.Same(other.PolygonState) && Brush == other.Brush &&
+        Ramp == other.Ramp;
 }
+
+/// A height tool's brush under the cursor (world units): full inside Radius, fading out to Radius + Feather.
+public readonly record struct BrushFeedback(Vector2 Center, float Radius, float Feather, bool Square);
 
 /// A start waypoint's label as the view last drew it, in pixels (origin top left): `Anchor` is the
 /// waypoint's top, the label's pointer touches it.
@@ -83,7 +88,9 @@ public sealed class MapRenderer : IViewRenderer
     private string sceneKey = "";
     public MapScene Scene { get; private set; } = new();
     private ID3D11ShaderResourceView? atlas, waterTexture;
-    private readonly List<GpuMesh> terrain = [], water = [];
+    private readonly List<GpuMesh> water = [];
+    private readonly List<GpuMesh?> terrain = [];  // one per chunk of the scene (null: a chunk without cells)
+    private List<long> shownTerrainRevisions = [];
     private readonly Dictionary<long, GpuModel> models = [];
     private readonly HashSet<long> failedModels = [];
     private readonly Dictionary<string, ID3D11ShaderResourceView> modelTextures = [];
@@ -199,6 +206,21 @@ public sealed class MapRenderer : IViewRenderer
             // what the batches were built from, not with Scene, which may be the same object.
             if (newScene.ObjectsRevision != shownObjectsRevision || !ReferenceEquals(newScene.Objects, shownObjects))
                 MarkDirty();
+            if (newScene.TerrainRevisions.Count == terrain.Count &&
+                !newScene.TerrainRevisions.SequenceEqual(shownTerrainRevisions))
+            {
+                // The ground changed: only the chunks built again are uploaded again.
+                for (var index = 0; index < terrain.Count; ++index)
+                {
+                    if (index < shownTerrainRevisions.Count && newScene.TerrainRevisions[index] == shownTerrainRevisions[index]) continue;
+                    if (terrain[index] is { } old) Release(old);
+                    var (v, i) = newScene.Terrain[index];
+                    terrain[index] = Mesh(v, i);
+                }
+                shownTerrainRevisions = [.. newScene.TerrainRevisions];
+                ++TerrainUploads;
+                MarkDirty();
+            }
             if (newScene.PolygonRevision != shownPolygonRevision)
             {
                 // A water area's points moved: its water follows (a few small meshes).
@@ -223,11 +245,11 @@ public sealed class MapRenderer : IViewRenderer
         waterTexture?.Dispose();
         atlas = newScene.Atlas is { } a ? gpu.Texture(a) : null;
         waterTexture = newScene.WaterTexture is { } w ? gpu.Texture(w) : null;
-        foreach (var mesh in terrain.Concat(water)) Release(mesh);
+        foreach (var mesh in terrain.OfType<GpuMesh>().Concat(water)) Release(mesh);
         terrain.Clear();
         water.Clear();
-        foreach (var (v, i) in newScene.Terrain)
-            if (Mesh(v, i) is { } mesh) terrain.Add(mesh);
+        foreach (var (v, i) in newScene.Terrain) terrain.Add(Mesh(v, i));
+        shownTerrainRevisions = [.. newScene.TerrainRevisions];
         foreach (var (v, i) in newScene.Water)
             if (Mesh(v, i) is { } mesh) water.Add(mesh);
         foreach (var model in models.Values)
@@ -324,7 +346,7 @@ public sealed class MapRenderer : IViewRenderer
             uploadedTextures.Clear();
             var newAtlas = newScene.Atlas is { } a ? gpu.TextureOffThread(a) : null;
             var newWater = newScene.WaterTexture is { } w ? gpu.TextureOffThread(w) : null;
-            var newTerrain = newScene.Terrain.Select(m => Mesh(m.Vertices, m.Indices)).OfType<GpuMesh>().ToList();
+            var newTerrain = newScene.Terrain.Select(m => Mesh(m.Vertices, m.Indices)).ToList();
             var newWaterMeshes = newScene.Water.Select(m => Mesh(m.Vertices, m.Indices)).OfType<GpuMesh>().ToList();
             return () =>
             {
@@ -332,7 +354,7 @@ public sealed class MapRenderer : IViewRenderer
                 {
                     newAtlas?.Dispose();
                     newWater?.Dispose();
-                    foreach (var mesh in newTerrain.Concat(newWaterMeshes)) Release(mesh);
+                    foreach (var mesh in newTerrain.OfType<GpuMesh>().Concat(newWaterMeshes)) Release(mesh);
                     return;
                 }
                 pendingScene = null;
@@ -342,9 +364,10 @@ public sealed class MapRenderer : IViewRenderer
                 waterTexture?.Dispose();
                 atlas = newAtlas;
                 waterTexture = newWater;
-                foreach (var mesh in terrain.Concat(water)) Release(mesh);
+                foreach (var mesh in terrain.OfType<GpuMesh>().Concat(water)) Release(mesh);
                 terrain.Clear();
                 terrain.AddRange(newTerrain);
+                shownTerrainRevisions = [.. scene.TerrainRevisions];
                 water.Clear();
                 water.AddRange(newWaterMeshes);
                 foreach (var model in models.Values)
@@ -623,7 +646,7 @@ public sealed class MapRenderer : IViewRenderer
         context.OMSetDepthStencilState(depthWrite);
         context.PSSetShaderResource(0, atlas!);
         context.PSSetSampler(0, terrainSampler);
-        foreach (var chunk in terrain)
+        foreach (var chunk in terrain.OfType<GpuMesh>())
         {
             context.IASetVertexBuffer(0, chunk.Vertices, 56);
             context.IASetIndexBuffer(chunk.Indices, Format.R32_UInt, 0);
@@ -741,6 +764,7 @@ public sealed class MapRenderer : IViewRenderer
                             ground + new Vector3(0, -6, 1), ground + new Vector3(0, 6, 1)]);
         }
         Lines(posts, new Vector4(0.3f, 1, 0.5f, 1));
+        DrawHeightToolFeedback();
 
         var names = DrawPolygonTriggers(size, scale);
         if (record) PolygonLabels = names;
@@ -750,6 +774,50 @@ public sealed class MapRenderer : IViewRenderer
         if (record) StartLabels = labels;
         DrawStartLabels(labels, size);
         DrawBand(size);
+    }
+
+    /// How many times the view took a changed ground (some chunks uploaded again), for the checks.
+    public int TerrainUploads { get; private set; }
+
+    /// The brush under the cursor (its full part and the feather's edge, on the ground) and the ramp being
+    /// dragged (its band), like WorldBuilder's brush and ramp feedback.
+    private void DrawHeightToolFeedback()
+    {
+        Vector3 OnGround(Vector2 xy) => new(xy.X, xy.Y, Scene.GroundHeight(xy.X, xy.Y) + 1);
+        List<Vector3> Outline(IReadOnlyList<Vector2> corners)
+        {
+            var points = new List<Vector3>();
+            for (var index = 0; index < corners.Count; ++index)
+            {
+                points.Add(OnGround(corners[index]));
+                points.Add(OnGround(corners[(index + 1) % corners.Count]));
+            }
+            return points;
+        }
+        if (overlay.Brush is { } brush)
+        {
+            foreach (var (radius, color) in new[] { (brush.Radius, new Vector4(1, 0.85f, 0.2f, 1)),
+                                                    (brush.Radius + brush.Feather, new Vector4(1, 0.85f, 0.2f, 0.45f)) })
+            {
+                if (radius <= 0) continue;
+                var corners = brush.Square
+                    ? new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(1, 1), new Vector2(-1, 1) }
+                          .Select(c => brush.Center + c * radius).ToList()
+                    : Enumerable.Range(0, 48).Select(index =>
+                      {
+                          var angle = index / 48f * 2 * MathF.PI;
+                          return brush.Center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius;
+                      }).ToList();
+                Lines(Outline(corners), color);
+            }
+        }
+        if (overlay.Ramp is var (from, to, width) && Vector2.Distance(from, to) > 0.5f)
+        {
+            var along = Vector2.Normalize(to - from);
+            var across = new Vector2(-along.Y, along.X) * width / 2;
+            Lines(Outline([from - across, to - across, to + across, from + across]), new Vector4(0.3f, 0.9f, 1, 1));
+            Lines([OnGround(from), OnGround(to)], new Vector4(0.3f, 0.9f, 1, 1));
+        }
     }
 
     private void Lines(List<Vector3>? points, Vector4 color, bool screen = false)
