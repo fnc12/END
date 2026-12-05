@@ -774,10 +774,16 @@ shows both files as they will be written, the problems below each object and the
   `tint_r/g/b`. `status.objects_revision` grows when they change, so a client re-reads only those.
 - **Drawing**: the map view draws a placed object's model scaled by its template's Scale about its
   origin and multiplies its lit color by the tint (both clients' model shaders); picking and the
-  selection box use the scaled bounds. The preview does the same, over a 10-unit ground grid when the
+  selection box use the scaled bounds. An object whose Draw modules carry END's `Offset = X: Y: Z:`
+  (`W3DModelDraw`, END-SHIPYARD-DESIGN.md 10) is drawn as one model made of all of them, each moved by its
+  offset (`ObjectInfo::pieces`; later Draw modules without an offset, such as tread or upgrade draws, are
+  not read); the Objects mode's single-object preview still shows the first model only. The preview does the same, over a 10-unit ground grid when the
   scale is not 1. A map object is placed like any other (it is in the picker and the table).
 - **The game**: `-testMapObject <template>` (with `-headless -testMap`) prints what the game made of
   one template: `TEST_MAP object <name> template=yes cost=… scale=… tint=… placed=… built_by=<object>:<slot>,…`.
+  `-testMapListObjects <template;...>` prints every object of those templates after the last frame (`TEST_MAP
+  list_object`: owner, position, over water, disabled, underpowered) and its build buttons (`TEST_MAP list_button`: the
+  owner's prerequisites and `BuildAssistant::canMakeUnit`).
 
 Windows client: the Objects mode shows the open map's own objects with a Layer column ("Map copy",
 "Map edit", "Map"), a "Name in game" and a Cost column, and a sidebar entry "This map: <map> (n)". The
@@ -1840,6 +1846,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Map list (archives, loose Maps folders, user Maps folder), search, open | sidebar | core ("EditorCore lists and opens maps", user maps listed), maps (all 150 open), ui ("the map … is clicked in the map list", the saved map opened from the list) |
 | Open Map File… | Game Folders menu | ui ("Game Folders > Open Map File… opened a .map file panel", "switched to the Maps mode"); the file chosen: not driven (out of process); opening any .map path: core |
 | Map view: terrain, blends, water, objects with models, markers, links | open a map | core ("Map scene: terrain, water, objects", map_tests), maps (all 150 without warnings); how it looks: `--map-snapshot` (not compared automatically) |
+| Map view: an object made of several models (Draw modules with END's `Offset`, e.g. the tech shipyard of `scripts/qa/maps/shipyard/map.ini`) drawn as the game draws it | open a map whose map.ini has one | core ("Draw modules with an Offset are pieces of the object's look"); how it looks: `--map-snapshot` of the shipyard test map (gui-sandbox, END-SHIPYARD-DESIGN.md 10.7); the game: `scripts/qa/maps/run-shipyard-tests-macos.sh` (the map made with agent commands, the shipyard and its ships played headless, `-testMapListObjects`) |
 | Models / Markers / Water | checkboxes | ui ("the map.showModels checkbox turns it off and on", markers, water) |
 | Pan, orbit, zoom | drag on empty ground, ⌥-drag; trackpad two-finger swipe pans, ⌘ + swipe, a mouse wheel or pinch zooms | ui ("a drag on empty ground pans the camera", "⌥-drag turns it", "a two-finger swipe pans … and does not zoom" (a CGEvent in pixel units, continuous: precise deltas), "a mouse wheel zooms … and does not pan" (line units), "⌘ with a two-finger swipe zooms"); pinch and the rotate gesture: not driven (there is no public API to make magnify/rotate events; they call the same camera functions, zoom and orbit) |
 | Select, add to selection, rubber band, clear | click, ⇧-click, ⇧-drag, click on empty ground | core (Flow: clicks, shift clicks and a rubber band), ui ("⇧-click selected both", "the ⇧-drag band selected the duplicates", "a click on empty ground cleared the selection") |

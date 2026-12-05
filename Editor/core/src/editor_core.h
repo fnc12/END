@@ -356,12 +356,16 @@ namespace end_editor {
             std::int64_t id = 0;
             std::string model;
             ModelLoader::Hiding hiding;
+            // The model's Offset and the further models of the template (END-SHIPYARD-DESIGN.md), merged into
+            // the one model the map draws.
+            std::array<float, 3> modelOffset{};
+            std::vector<ModelPiece> pieces;
         };
         std::vector<PendingMapModel> mapModels;
         std::size_t nextMapModel = 0;
         std::set<std::string> mapTextures;  // names already in map_model_textures
-        // Model, muzzle flashes, hidden sub-objects: one map_models row each.
-        using ModelKey = std::tuple<std::string, std::string, std::string>;
+        // Model, muzzle flashes, hidden sub-objects, the offsets and pieces (as text): one map_models row each.
+        using ModelKey = std::tuple<std::string, std::string, std::string, std::string>;
         std::map<ModelKey, std::int64_t> mapModelIds;  // -> map_models id
         bool mapModelJobQueued = false;
         // The map being opened: what is still to write into the store after the first update.

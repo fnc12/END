@@ -1148,62 +1148,75 @@ namespace end_editor {
                     this->storage->replace(row);
                     continue;
                 }
-                std::string poseError;
-                const auto pose = this->loader->pose(model, "", poseError);
-                const auto boneCount = model.hierarchy.pivots.size();
                 std::array<float, 3> low{1e30f, 1e30f, 1e30f}, high{-1e30f, -1e30f, -1e30f};
                 int parts = 0;
-                for (auto& part: model.parts) {
-                    const bool boneHidden =
-                        !part.skinned && part.bone < pose.visible.size() && pose.visible[part.bone] == 0;
-                    if (part.hidden || boneHidden || part.vertices.empty()) {
-                        continue;
-                    }
-                    // Into the bind pose: the map draws every model standing still.
-                    for (auto& vertex: part.vertices) {
-                        const auto bone =
-                            vertex.bone < boneCount && vertex.bone < pose.matrices.size() ? vertex.bone : 0;
-                        if (bone < pose.matrices.size()) {
-                            const auto& m = pose.matrices[bone];
-                            const float p[3] = {vertex.position[0], vertex.position[1], vertex.position[2]};
-                            const float n[3] = {vertex.normal[0], vertex.normal[1], vertex.normal[2]};
+                // One model's visible parts into the bind pose, moved by its offset, as rows of this map model.
+                auto writeParts = [&](LoadedModel& loadedModel, const std::array<float, 3>& offset) {
+                    std::string poseError;
+                    const auto pose = this->loader->pose(loadedModel, "", poseError);
+                    const auto boneCount = loadedModel.hierarchy.pivots.size();
+                    for (auto& part: loadedModel.parts) {
+                        const bool boneHidden =
+                            !part.skinned && part.bone < pose.visible.size() && pose.visible[part.bone] == 0;
+                        if (part.hidden || boneHidden || part.vertices.empty()) {
+                            continue;
+                        }
+                        // Into the bind pose: the map draws every model standing still.
+                        for (auto& vertex: part.vertices) {
+                            const auto bone =
+                                vertex.bone < boneCount && vertex.bone < pose.matrices.size() ? vertex.bone : 0;
+                            if (bone < pose.matrices.size()) {
+                                const auto& m = pose.matrices[bone];
+                                const float p[3] = {vertex.position[0], vertex.position[1], vertex.position[2]};
+                                const float n[3] = {vertex.normal[0], vertex.normal[1], vertex.normal[2]};
+                                for (int i = 0; i < 3; ++i) {
+                                    vertex.position[i] = m[std::size_t(i)] * p[0] + m[std::size_t(4 + i)] * p[1] +
+                                                         m[std::size_t(8 + i)] * p[2] + m[std::size_t(12 + i)];
+                                    vertex.normal[i] = m[std::size_t(i)] * n[0] + m[std::size_t(4 + i)] * n[1] +
+                                                       m[std::size_t(8 + i)] * n[2];
+                                }
+                            }
+                            vertex.bone = 0;
                             for (int i = 0; i < 3; ++i) {
-                                vertex.position[i] = m[std::size_t(i)] * p[0] + m[std::size_t(4 + i)] * p[1] +
-                                                     m[std::size_t(8 + i)] * p[2] + m[std::size_t(12 + i)];
-                                vertex.normal[i] = m[std::size_t(i)] * n[0] + m[std::size_t(4 + i)] * n[1] +
-                                                   m[std::size_t(8 + i)] * n[2];
+                                vertex.position[i] += offset.at(std::size_t(i));
+                                low[std::size_t(i)] = std::min(low[std::size_t(i)], vertex.position[i]);
+                                high[std::size_t(i)] = std::max(high[std::size_t(i)], vertex.position[i]);
                             }
                         }
-                        vertex.bone = 0;
-                        for (int i = 0; i < 3; ++i) {
-                            low[std::size_t(i)] = std::min(low[std::size_t(i)], vertex.position[i]);
-                            high[std::size_t(i)] = std::max(high[std::size_t(i)], vertex.position[i]);
+                        MapModelPartRow partRow;
+                        partRow.modelId = pending.id;
+                        partRow.texture = part.texture;
+                        partRow.blend = int(part.blend);
+                        partRow.houseColor = part.houseColor;
+                        partRow.twoSided = part.twoSided;
+                        partRow.vertices = toBlob(part.vertices);
+                        partRow.indices = toBlob(part.indices);
+                        bytes += partRow.vertices.size() + partRow.indices.size();
+                        this->storage->insert(partRow);
+                        ++parts;
+                        if (!part.texture.empty() && !this->mapTextures.count(part.texture)) {
+                            const auto found = loadedModel.textures.find(part.texture);
+                            if (found != loadedModel.textures.end()) {
+                                this->mapTextures.insert(part.texture);
+                                // The texture goes once (mapTextures): the model's copy is not needed again.
+                                auto image = shrinkImage(std::move(found->second), 512);
+                                bytes += image.rgba.size();
+                                this->storage->insert(MapModelTextureRow{0,
+                                                                         part.texture,
+                                                                         int(image.width),
+                                                                         int(image.height),
+                                                                         toBlob(image.rgba)});
+                            }
                         }
                     }
-                    MapModelPartRow partRow;
-                    partRow.modelId = pending.id;
-                    partRow.texture = part.texture;
-                    partRow.blend = int(part.blend);
-                    partRow.houseColor = part.houseColor;
-                    partRow.twoSided = part.twoSided;
-                    partRow.vertices = toBlob(part.vertices);
-                    partRow.indices = toBlob(part.indices);
-                    bytes += partRow.vertices.size() + partRow.indices.size();
-                    this->storage->insert(partRow);
-                    ++parts;
-                    if (!part.texture.empty() && !this->mapTextures.count(part.texture)) {
-                        const auto found = model.textures.find(part.texture);
-                        if (found != model.textures.end()) {
-                            this->mapTextures.insert(part.texture);
-                            // The texture goes once (mapTextures): the model's copy is not needed again.
-                            auto image = shrinkImage(std::move(found->second), 512);
-                            bytes += image.rgba.size();
-                            this->storage->insert(MapModelTextureRow{0,
-                                                                     part.texture,
-                                                                     int(image.width),
-                                                                     int(image.height),
-                                                                     toBlob(image.rgba)});
-                        }
+                };
+                writeParts(model, pending.modelOffset);
+                // The template's further Draw modules with an Offset (a model that does not load is left out).
+                for (const auto& piece: pending.pieces) {
+                    auto pieceModel =
+                        this->loader->load(piece.model, ModelLoader::Hiding{"", piece.hiddenSubObjects}, false);
+                    if (pieceModel.error.empty()) {
+                        writeParts(pieceModel, piece.offset);
                     }
                 }
                 row.state = parts > 0 ? "ready" : "error";
@@ -1265,10 +1278,17 @@ namespace end_editor {
             row.tintB = tint[2];
         }
         if (!placed.model.empty()) {
-            // One map_models row per distinct model and hidden parts, in first-use order.
-            auto [it, added] =
-                this->mapModelIds.emplace(ModelKey{placed.model, placed.muzzleFlashes, placed.hiddenSubObjects},
-                                          std::int64_t(this->mapModelIds.size() + 1));
+            // One map_models row per distinct model, hidden parts and pieces, in first-use order.
+            const auto offsetText = [](const std::array<float, 3>& offset) {
+                return formatNumber(offset.at(0)) + "," + formatNumber(offset.at(1)) + "," + formatNumber(offset.at(2));
+            };
+            std::string piecesKey = offsetText(placed.modelOffset);
+            for (const auto& piece: placed.pieces) {
+                piecesKey += ";" + piece.model + "|" + piece.hiddenSubObjects + "|" + offsetText(piece.offset);
+            }
+            auto [it, added] = this->mapModelIds.emplace(
+                ModelKey{placed.model, placed.muzzleFlashes, placed.hiddenSubObjects, piecesKey},
+                std::int64_t(this->mapModelIds.size() + 1));
             if (added) {
                 MapModelRow model;
                 model.id = it->second;
@@ -1278,7 +1298,9 @@ namespace end_editor {
                 this->mapModels.push_back(
                     PendingMapModel{it->second,
                                     placed.model,
-                                    ModelLoader::Hiding{placed.muzzleFlashes, placed.hiddenSubObjects}});
+                                    ModelLoader::Hiding{placed.muzzleFlashes, placed.hiddenSubObjects},
+                                    placed.modelOffset,
+                                    placed.pieces});
                 if (!this->mapModelJobQueued && this->loader) {
                     this->jobs.push_back(LoadMapModels{});
                     this->mapModelJobQueued = true;

@@ -111,6 +111,39 @@ namespace end_editor {
         return tint;
     }
 
+    std::optional<std::array<float, 3>> parseCoordinates(std::string_view value) {
+        std::array<float, 3> coordinates{};
+        constexpr std::array<char, 3> names = {'X', 'Y', 'Z'};
+        // The game's tokens: separated by spaces, tabs and colons (INI::getSepsColon).
+        auto nextToken = [&value]() {
+            const auto isSeparator = [](char character) {
+                return character == ' ' || character == '\t' || character == ':';
+            };
+            while (!value.empty() && isSeparator(value.front())) {
+                value.remove_prefix(1);
+            }
+            std::size_t length = 0;
+            while (length < value.size() && !isSeparator(value[length])) {
+                ++length;
+            }
+            const auto token = value.substr(0, length);
+            value.remove_prefix(length);
+            return token;
+        };
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            const auto name = nextToken();
+            if (name.size() != 1 || (name.front() != names.at(i) && name.front() != char(names.at(i) - 'A' + 'a'))) {
+                return std::nullopt;
+            }
+            const auto number = commands::parseNumber(nextToken());
+            if (!number) {
+                return std::nullopt;
+            }
+            coordinates.at(i) = float(*number);
+        }
+        return coordinates;
+    }
+
     std::string formatNumber(double value) {
         char buffer[32];
         for (int precision = 1; precision <= 9; ++precision) {
@@ -152,9 +185,16 @@ namespace end_editor {
                 info.model.clear();
                 info.muzzleFlashes.clear();
                 info.hiddenSubObjects.clear();
+                info.modelOffset = {};
+                info.pieces.clear();
                 this->drawSeen = true;
                 this->drawDone = false;
                 this->modelFromDefaultState = false;
+            }
+            if (atModule && equalsNoCase(key, "Draw") && this->drawDone) {
+                this->piece.emplace();
+                this->pieceHasOffset = false;
+                this->pieceModelFromDefaultState = false;
             }
             if (atModule && equalsNoCase(firstWord(rest), "AutoDepositUpdate")) {
                 this->inAutoDeposit = true;
@@ -194,8 +234,14 @@ namespace end_editor {
             if (moduleClosed) {
                 this->inAutoDeposit = false;
             }
-            if (moduleClosed && equalsNoCase(closed, "Draw") && !info.model.empty()) {
-                this->drawDone = true;  // later Draw modules (e.g. the tread or upgrade draws) are not read
+            if (moduleClosed && equalsNoCase(closed, "Draw") && this->piece) {
+                // A later Draw module counts when it is moved by an Offset (the shipyard's pieces).
+                if (this->pieceHasOffset && !this->piece->model.empty()) {
+                    info.pieces.push_back(std::move(*this->piece));
+                }
+                this->piece.reset();
+            } else if (moduleClosed && equalsNoCase(closed, "Draw") && !info.model.empty()) {
+                this->drawDone = true;  // later Draw modules count only with an Offset (above)
             }
             return;
         }
@@ -274,10 +320,23 @@ namespace end_editor {
             }
             return;
         }
-        if (!equalsNoCase(module, "Draw") || this->drawDone) {
+        if (!equalsNoCase(module, "Draw")) {
             return;
         }
         const std::size_t drawLevel = isModuleWrapper(this->blocks.front()) ? 2 : 1;
+        if (this->piece) {
+            this->readPieceLine(key, rest, drawLevel);
+            return;
+        }
+        if (this->drawDone) {
+            return;
+        }
+        if (equalsNoCase(key, "Offset") && this->blocks.size() == drawLevel) {
+            if (auto offset = parseCoordinates(rest)) {
+                info.modelOffset = *offset;
+            }
+            return;
+        }
         if (equalsNoCase(key, "WeaponMuzzleFlash")) {
             // "WeaponMuzzleFlash = PRIMARY TurretFX": slot, then the bone name prefix
             appendWord(info.muzzleFlashes, firstWord(ini::afterFirstWord(rest)));
@@ -296,6 +355,27 @@ namespace end_editor {
             if (info.model.empty() || (inDefaultState && !this->modelFromDefaultState)) {
                 info.model = std::string(firstWord(rest));
                 this->modelFromDefaultState = inDefaultState;
+            }
+        }
+    }
+
+    void ObjectFieldReader::readPieceLine(std::string_view key, std::string_view rest, std::size_t drawLevel) {
+        auto& piece = *this->piece;
+        if (equalsNoCase(key, "Offset") && this->blocks.size() == drawLevel) {
+            if (auto offset = parseCoordinates(rest)) {
+                piece.offset = *offset;
+                this->pieceHasOffset = true;
+            }
+        } else if (equalsNoCase(key, "HideSubObject") && equalsNoCase(this->blocks.back(), "DefaultConditionState")) {
+            for (auto names = rest; !names.empty();) {
+                appendWord(piece.hiddenSubObjects, firstWord(names));
+                names = ini::afterFirstWord(names);
+            }
+        } else if (equalsNoCase(key, "Model")) {
+            const bool inDefaultState = equalsNoCase(this->blocks.back(), "DefaultConditionState");
+            if (piece.model.empty() || (inDefaultState && !this->pieceModelFromDefaultState)) {
+                piece.model = std::string(firstWord(rest));
+                this->pieceModelFromDefaultState = inDefaultState;
             }
         }
     }
@@ -374,6 +454,10 @@ namespace end_editor {
         inherit(object.model, parent.model);
         inherit(object.muzzleFlashes, parent.muzzleFlashes);
         inherit(object.hiddenSubObjects, parent.hiddenSubObjects);
+        if (object.pieces.empty() && object.model == parent.model) {
+            object.modelOffset = parent.modelOffset;
+            object.pieces = parent.pieces;
+        }
         inherit(object.commandSet, parent.commandSet);
         inherit(object.buttonImage, parent.buttonImage);
         inheritValue(object.buildCost, parent.buildCost);

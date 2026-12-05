@@ -221,6 +221,8 @@ namespace end_editor {
             placed.model = info->model;
             placed.muzzleFlashes = info->muzzleFlashes;
             placed.hiddenSubObjects = info->hiddenSubObjects;
+            placed.modelOffset = info->modelOffset;
+            placed.pieces = info->pieces;
         } else {
             placed.kind = "marker";
         }

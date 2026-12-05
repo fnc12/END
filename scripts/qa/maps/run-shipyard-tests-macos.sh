@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# Headless test (macOS) of END's tech shipyard and its four ships (docs/WORKDIR/planning/END-SHIPYARD-DESIGN.md).
+#
+# Usage:
+#   ./scripts/qa/maps/run-shipyard-tests-macos.sh [GeneralsXZH.app] [end-editor-cli]
+#
+# 1. shipyard/build_test_map.py makes the test map with the END Editor's agent commands (a strait between two shores,
+#    four EndTechShipyard of shipyard/map.ini, two on each shore, the waypoint RallyEast in the strait).
+# 2. For each run of shipyard/runs.json, add_map_scripts.py adds its EA scripts and the map goes into a throwaway
+#    profile's user Maps folder with map.ini and map.str; the game plays it headless (seed 1, one AI opponent,
+#    -testMapListObjects of the shipyard and the ships) and the TEST_MAP lines are checked:
+#    - ShipyardUSA: a gunboat, a transport and a battleship built at W1 and W2 sailed across the strait to RallyEast
+#      (over water, x > 1100), a tank boat built later waits at W2's natural rally point on the water; W1 captured by
+#      player1 at 60 s, the four ships still player0's; W2's four build buttons ok (a Barracks, a War Factory and a
+#      Strategy Center).
+#    - ShipyardUSANoPower: the Power Plant killed after the gunboat was queued: W1 disabled and underpowered, W2 given
+#      during the brownout too; no ship built.
+#    - ShipyardGLA: no power at all, an Arms Dealer, no Barracks: W1 works (a gunboat on the water), the transport's
+#      button lacks its prerequisite (no_prereq) and no transport is built.
+#    - in every run the neutral shipyards E1 and E2 stay the neutral player's.
+#    The logic CRC of each run is written to logs/shipyard/crc.txt (the other platforms' runs are compared with it).
+# Logs: logs/shipyard/. Exit code: number of failed checks.
+#
+# Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
+# PLAY_TIMEOUT seconds per run (default 300), KEEP_MAPS=<folder> to keep the made maps there (for the other platforms).
+set -uo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+APP="${1:-${HOME}/GeneralsX/Apps/GeneralsXZH.app}"
+CLI="${2:-${PROJECT_ROOT}/build/editor-core/end-editor-cli}"
+TIMEOUT_SECONDS="${PLAY_TIMEOUT:-300}"
+HERE="${PROJECT_ROOT}/scripts/qa/maps/shipyard"
+TOOL="${PROJECT_ROOT}/scripts/qa/maps/add_map_scripts.py"
+LOG_DIR="${PROJECT_ROOT}/logs/shipyard"
+LISTED='EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship'
+
+ZH_DATA="$(cd "${CNC_GENERALS_ZH_PATH:-${HOME}/GeneralsX/GeneralsZH}" && pwd -P)" || { echo "Zero Hour data not found" >&2; exit 100; }
+GEN_DATA="$(cd "${CNC_GENERALS_PATH:-${HOME}/GeneralsX/Generals}" && pwd -P)" || { echo "Generals data not found" >&2; exit 100; }
+[[ -x "${APP}/Contents/MacOS/run.sh" ]] || { echo "not a GeneralsXZH app: ${APP}" >&2; exit 100; }
+[[ -x "${CLI}" ]] || { echo "no end-editor-cli at ${CLI} (build Editor/core)" >&2; exit 100; }
+
+PROFILE="$(mktemp -d)"
+trap 'rm -rf "${PROFILE}"' EXIT
+USER_MAPS="${PROFILE}/Library/Application Support/GeneralsX/GeneralsZH/Maps"
+mkdir -p "${USER_MAPS}" "${LOG_DIR}"
+rm -f "${LOG_DIR}"/*.log "${LOG_DIR}/crc.txt"
+
+fail=0
+pass() { echo "PASS  $1"; }
+failed() { echo "FAIL  $1"; fail=$((fail + 1)); }
+check() {  # description, condition (0 = true)
+    if [[ "$2" == 0 ]]; then pass "$1"; else failed "$1"; fi
+}
+
+python3 -I "${HERE}/build_test_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${PROFILE}/made" > "${LOG_DIR}/build.log" 2>&1
+check "the test map made with the editor's agent commands" "$([[ -f "${PROFILE}/made/ShipyardTest.map" ]]; echo $?)"
+[[ -f "${PROFILE}/made/ShipyardTest.map" ]] || { cat "${LOG_DIR}/build.log"; exit "${fail}"; }
+
+# The lines of one run: name, faction, frames.
+play() {
+    local name="$1" faction="$2" frames="$3"
+    mkdir -p "${USER_MAPS}/${name}"
+    python3 -I -c 'import json, sys; run = [r for r in json.load(open(sys.argv[1]))["runs"] if r["name"] == sys.argv[2]][0]; json.dump(run["scripts"], open(sys.argv[3], "w"))' \
+        "${HERE}/runs.json" "${name}" "${PROFILE}/${name}.json" || exit 100
+    python3 -I "${TOOL}" "${PROFILE}/made/ShipyardTest.map" "${USER_MAPS}/${name}/${name}.map" "${PROFILE}/${name}.json" || exit 100
+    cp "${PROFILE}/made/map.ini" "${PROFILE}/made/map.str" "${USER_MAPS}/${name}/"
+    ( cd "${APP}/Contents/MacOS" && \
+      CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
+      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -testMap "${USER_MAPS}/${name}/${name}.map" \
+          -testMapFrames "${frames}" -testMapSeed 1 -testMapFaction "${faction}" -testMapAI 1 \
+          -testMapListObjects "${LISTED}" ) > "${LOG_DIR}/${name}.log" 2>&1
+    echo "exit $?" >> "${LOG_DIR}/${name}.log"
+    grep -a -E "^TEST_MAP (ok|error|logic_crc|list_object)" "${LOG_DIR}/${name}.log" | sed "s/^/  ${name}: /"
+    echo "${name} $(grep -a -o -E '^TEST_MAP logic_crc frame=[0-9]+ crc=[0-9A-F]+' "${LOG_DIR}/${name}.log" | sed 's/^TEST_MAP logic_crc //')" >> "${LOG_DIR}/crc.txt"
+    check "${name}: the map ran ${frames} frames" "$(grep -a -q -E "^TEST_MAP ok frames=${frames} " "${LOG_DIR}/${name}.log"; echo $?)"
+}
+
+# Checks on the TEST_MAP lines of a run with a Python expression over `objects` (list_object lines as dicts, numbers as
+# floats) and `buttons` ({(object name, button): (prerequisites, can_make)}).
+expect() {  # run, description, expression
+    local result
+    result="$(python3 -I -c '
+import re, sys
+objects, buttons, names = [], {}, {}
+for line in open(sys.argv[1], encoding="latin-1"):
+    if line.startswith("TEST_MAP list_object "):
+        fields = dict(re.findall(r"(\w+)=(\x27[^\x27]*\x27|\S+)", line[len("TEST_MAP list_object "):]))
+        fields = {k: v.strip("\x27") for k, v in fields.items()}
+        for key in ("x", "y", "z"):
+            fields[key] = float(fields[key])
+        objects.append(fields)
+        names[fields["id"]] = fields["name"]
+    elif line.startswith("TEST_MAP list_button "):
+        fields = dict(re.findall(r"(\w+)=(\S+)", line))
+        buttons[(names.get(fields["object"], fields["object"]), fields["builds"])] = (fields["prerequisites"], fields["can_make"])
+def of(template, player=None):
+    return [o for o in objects if o["template"] == template and (player is None or o["player_name"] == player)]
+def named(name):
+    return [o for o in objects if o["name"] == name][0]
+print("yes" if eval(sys.argv[2]) else "no")
+' "${LOG_DIR}/$1.log" "$3" 2>&1)"
+    check "$1: $2" "$([[ "${result}" == yes ]]; echo $?)"
+}
+
+play ShipyardUSA FactionAmerica 2400
+expect ShipyardUSA "a gunboat, a transport and a battleship of player0 crossed the strait to RallyEast, on the water" \
+    'all(len(of(t, "player0")) == 1 and of(t)[0]["x"] > 1100 and of(t)[0]["over_water"] == "yes" for t in ("EndShipGunboat", "EndShipTransport", "EndShipBattleship"))'
+expect ShipyardUSA "the tank boat built later waits at W2's natural rally point on the water (818, 850)" \
+    'len(of("EndShipTank", "player0")) == 1 and abs(of("EndShipTank")[0]["x"] - 818) < 60 and abs(of("EndShipTank")[0]["y"] - 850) < 60 and of("EndShipTank")[0]["over_water"] == "yes"'
+expect ShipyardUSA "W1 captured by player1, W2 still player0's, E1 and E2 neutral" \
+    'named("ShipyardW1")["player_name"] == "player1" and named("ShipyardW2")["player_name"] == "player0" and named("ShipyardE1")["player"] == "0" and named("ShipyardE2")["player"] == "0"'
+expect ShipyardUSA "the ships stay player0's after the capture" \
+    'len([o for o in objects if o["template"].startswith("EndShip") and o["player_name"] != "player0"]) == 0'
+expect ShipyardUSA "W2's buttons with a Barracks, a War Factory and a Strategy Center: all four can be built" \
+    'all(buttons[("ShipyardW2", t)] == ("yes", "ok") for t in ("EndShipTransport", "EndShipGunboat", "EndShipTank", "EndShipBattleship"))'
+expect ShipyardUSA "the shipyards work with power (not disabled)" \
+    'all(o["disabled"] == "no" for o in of("EndTechShipyard"))'
+
+play ShipyardUSANoPower FactionAmerica 1200
+expect ShipyardUSANoPower "W1 (the plant killed under it) and W2 (given during the brownout) are disabled and underpowered" \
+    'all(named(n)["underpowered"] == "yes" and named(n)["player_name"] == "player0" for n in ("ShipyardW1", "ShipyardW2"))'
+expect ShipyardUSANoPower "no ship built without power" \
+    'not [o for o in objects if o["template"].startswith("EndShip")]'
+expect ShipyardUSANoPower "the neutral shipyards are not disabled" \
+    'named("ShipyardE1")["disabled"] == "no" and named("ShipyardE2")["disabled"] == "no"'
+
+play ShipyardGLA FactionGLA 1200
+expect ShipyardGLA "W1 works for GLA without power: not disabled, a gunboat of player0 on the water" \
+    'named("ShipyardW1")["disabled"] == "no" and len(of("EndShipGunboat", "player0")) == 1 and of("EndShipGunboat")[0]["over_water"] == "yes"'
+expect ShipyardGLA "no Barracks: the transport's button lacks its prerequisite and no transport is built" \
+    'buttons[("ShipyardW1", "EndShipTransport")] == ("no", "no_prereq") and not of("EndShipTransport")'
+expect ShipyardGLA "with an Arms Dealer: gunboat and tank boat ok; no Palace: battleship no_prereq" \
+    'buttons[("ShipyardW1", "EndShipGunboat")] == ("yes", "ok") and buttons[("ShipyardW1", "EndShipTank")] == ("yes", "ok") and buttons[("ShipyardW1", "EndShipBattleship")] == ("no", "no_prereq")'
+
+if [[ -n "${KEEP_MAPS:-}" ]]; then
+    mkdir -p "${KEEP_MAPS}"
+    cp -R "${USER_MAPS}"/. "${KEEP_MAPS}/"
+    echo "  maps kept in ${KEEP_MAPS}"
+fi
+echo "  logic CRCs:"; sed 's/^/    /' "${LOG_DIR}/crc.txt"
+echo "-- ${fail} failed"
+exit "${fail}"

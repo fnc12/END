@@ -1388,6 +1388,17 @@ Int parseTestMapCells(char *args[], int num)
 	return 1;
 }
 
+// GeneralsX @feature fnc12 05/12/2026 -testMapListObjects <template;template;...> (Common/TestMap.h)
+Int parseTestMapListObjects(char *args[], int num)
+{
+	if (num > 1)
+	{
+		TestMap::s_settings.listObjects = args[1];
+		return 2;
+	}
+	return 1;
+}
+
 // GeneralsX @feature fnc12 02/12/2026 -testMapSaveFrame <frame> (Common/TestMap.h)
 Int parseTestMapSaveFrame(char *args[], int num)
 {
@@ -1468,6 +1479,7 @@ static CommandLineParam paramsForStartup[] =
 	{ "-testMapObject", parseTestMapObject },
 	{ "-testMapSaveFrame", parseTestMapSaveFrame },
 	{ "-testMapCells", parseTestMapCells },
+	{ "-testMapListObjects", parseTestMapListObjects },
 };
 
 // Parsed on its own, before GameData.ini is loaded, so the mod's archives are mounted
@@ -1479,7 +1491,8 @@ static const std::array<CommandLineParam, 1> paramsForModInit =
 }};
 
 // These Params are parsed during Engine Init after GameData.ini is loaded
-static CommandLineParam paramsForEngineInit[] =
+// GeneralsX @refactor fnc12 05/12/2026 std::array instead of a C array (std::to_array counts the entries).
+static const auto paramsForEngineInit = std::to_array<CommandLineParam>(
 {
 	{ "-nologo", parseNoLogo }, // TheSuperHackers @tweak Is now available in Release builds.
 	{ "-noshellmap", parseNoShellMap },
@@ -1651,7 +1664,7 @@ static CommandLineParam paramsForEngineInit[] =
 #endif
 
 
-};
+});
 
 static void parseCommandLine(const CommandLineParam* params, int numParams, BoolVector &parsedArguments)
 {
@@ -1772,6 +1785,6 @@ void CommandLine::parseCommandLineForEngineInit()
 		("parseCommandLineForEngineInit is expected to be called once only\n"));
 	TheWritableGlobalData->m_commandLineData.m_hasParsedCommandLineForEngineInit = true;
 
-	parseCommandLine(paramsForEngineInit, ARRAY_SIZE(paramsForEngineInit),
+	parseCommandLine(paramsForEngineInit.data(), static_cast<int>(paramsForEngineInit.size()),
 		TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 }

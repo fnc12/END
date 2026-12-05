@@ -1039,6 +1039,8 @@ W3DModelDrawModuleData::W3DModelDrawModuleData() :
 	const Real SETTLE_RATE = 0.065f;
 
 	m_projectileBoneFeedbackEnabledSlots = 0;
+	offset.zero();
+	neutralHouseColor = 0;
 	m_initialRecoil = INITIAL_RECOIL_RATE;
 	m_maxRecoil = MAX_SHIFT;
 	m_recoilDamping = RECOIL_DAMPING;
@@ -1222,6 +1224,10 @@ void W3DModelDrawModuleData::buildFieldParse(MultiIniFieldParse& p)
 		{ "AttachToBoneInAnotherModule", parseAsciiStringLC, nullptr, offsetof(W3DModelDrawModuleData, m_attachToDrawableBone) },
 		{ "IgnoreConditionStates", ModelConditionFlags::parseFromINI, nullptr, offsetof(W3DModelDrawModuleData, m_ignoreConditionStates) },
 		{ "ReceivesDynamicLights", INI::parseBool, nullptr, offsetof(W3DModelDrawModuleData, m_receivesDynamicLights) },
+		// GeneralsX @feature fnc12 05/12/2026 Where this module's model is drawn, in the object's space.
+		{ "Offset", INI::parseCoord3D, nullptr, offsetof(W3DModelDrawModuleData, offset) },
+		// GeneralsX @feature fnc12 05/12/2026 The house colour while the neutral player owns the object.
+		{ "NeutralHouseColor", INI::parseColorInt, nullptr, offsetof(W3DModelDrawModuleData, neutralHouseColor) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
   p.add(dataFieldParse);
@@ -1760,9 +1766,9 @@ W3DModelDraw::W3DModelDraw(Thing *thing, const ModuleData* moduleData) : DrawMod
 	  if (obj)
 	  {
 		  if (TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT)
-			  m_hexColor = obj->getNightIndicatorColor();
+			  m_hexColor = houseColorFor(obj->getNightIndicatorColor());
 		  else
-			  m_hexColor = obj->getIndicatorColor();
+			  m_hexColor = houseColorFor(obj->getIndicatorColor());
 	  }
 
     // THE VAST MAJORITY OF THESE SHOULD BE TRUE
@@ -2158,6 +2164,12 @@ void W3DModelDraw::adjustAnimSpeedToMovementSpeed()
 void W3DModelDraw::adjustTransformMtx(Matrix3D& mtx) const
 {
 	const W3DModelDrawModuleData* d = getW3DModelDrawModuleData();
+
+	// GeneralsX @feature fnc12 05/12/2026 The module's Offset, in the object's space (scaled with it).
+	if (d->offset.x != 0.0f || d->offset.y != 0.0f || d->offset.z != 0.0f)
+	{
+		mtx.Translate(Vector3(d->offset.x, d->offset.y, d->offset.z));
+	}
 
 #ifdef CACHE_ATTACH_BONE
 	const Vector3* offset = d->getAttachToDrawableBoneOffset(getDrawable());
@@ -3660,10 +3672,25 @@ void W3DModelDraw::setSelectable(Bool selectable)
 }
 
 //-------------------------------------------------------------------------------------------------
+Color W3DModelDraw::houseColorFor(Color color) const
+{
+	const Int neutralHouseColor = getW3DModelDrawModuleData()->neutralHouseColor;
+	if (neutralHouseColor == 0 || ThePlayerList == nullptr)
+		return color;
+	const Object *object = getDrawable()->getObject();
+	if (object != nullptr && object->getControllingPlayer() == ThePlayerList->getNeutralPlayer())
+		return neutralHouseColor;
+	return color;
+}
+
+//-------------------------------------------------------------------------------------------------
 void W3DModelDraw::replaceIndicatorColor(Color color)
 {
 	if (!getW3DModelDrawModuleData()->m_okToChangeModelColor)
 		return;
+
+	// GeneralsX @feature fnc12 05/12/2026 NeutralHouseColor while the neutral player owns the object.
+	color = houseColorFor(color);
 
 	if (getRenderObject())
 	{

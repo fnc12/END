@@ -942,6 +942,9 @@ void Object::setOrRestoreTeam( Team* team, Bool restoring )
 		{
 			m_team->prependTo_TeamMemberList(this);
 			m_team->getControllingPlayer()->becomingTeamMember(this, true);
+			// GeneralsX @bugfix fnc12 05/12/2026 Not when a save is loaded: the loaded disabled bits are the state.
+			if (!restoring)
+				takePowerStateOfControllingPlayer();
 		}
 
 		// now, adjust the attitude of the unit to its new team.
@@ -986,8 +989,13 @@ void Object::setOrRestoreTeam( Team* team, Bool restoring )
 	}
 
 	// Tell TheInGameUI that the object has changed hands
-	Int oldPlayerIndex = (oldTeam)?(oldTeam->getControllingPlayer()->getPlayerIndex()):-1;
-	Int newPlayerIndex = (m_team)?(m_team->getControllingPlayer()->getPlayerIndex()):-1;
+	// GeneralsX @refactor fnc12 05/12/2026 if/else instead of the ternary operators.
+	Int oldPlayerIndex = -1;
+	if (oldTeam)
+		oldPlayerIndex = oldTeam->getControllingPlayer()->getPlayerIndex();
+	Int newPlayerIndex = -1;
+	if (m_team)
+		newPlayerIndex = m_team->getControllingPlayer()->getPlayerIndex();
 	if (oldPlayerIndex != newPlayerIndex)
 		TheInGameUI->objectChangedTeam(this, oldPlayerIndex, newPlayerIndex);
 
@@ -3909,6 +3917,27 @@ void Object::friend_adjustPowerForPlayer( Bool incoming )
 	} else {
 		getControllingPlayer()->getEnergy()->objectLeavingInfluence(this);
 	}
+}
+
+//-------------------------------------------------------------------------------------------------
+// GeneralsX @bugfix fnc12 05/12/2026 A POWERED object with no energy of its own (EnergyProduction 0) takes its new
+// owner's power state when it joins a team. The engine disables or enables POWERED objects only when the owner's
+// energy changes (Energy::addProduction / addConsumption -> Player::onPowerBrownOutChange), and such an object
+// changes nobody's energy: captured by a player in brownout it kept working, and taken from one it stayed disabled
+// under a player whose energy never changes (GLA). Every POWERED object of the retail game consumes energy, so its
+// own entering already ran that check and nothing of the retail game changes. END's tech shipyard is one
+// (END-SHIPYARD-DESIGN.md: it stops without power for USA and China and always works for GLA).
+void Object::takePowerStateOfControllingPlayer()
+{
+	if (!isKindOf(KINDOF_POWERED) || getTemplate()->getEnergyProduction() != 0)
+		return;
+	Player *player = getControllingPlayer();
+	if (player == nullptr)
+		return;
+	if (player->getEnergy()->hasSufficientPower())
+		clearDisabled(DISABLED_UNDERPOWERED);
+	else
+		setDisabled(DISABLED_UNDERPOWERED);
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////

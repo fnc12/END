@@ -1,0 +1,726 @@
+{
+  "comment": "The runs of run-shipyard-tests-macos.sh (END-SHIPYARD-DESIGN.md): each is the test map with these EA scripts (add_map_scripts.py; they run as the civilian player's), played headless as the faction given, seed 1, one AI opponent. player0 is the local player (start 1, west), teamplayer0 its default team. NAMED_USE_COMMANDBUTTON_ABILITY presses a shipyard's build button the way the computer does (Object::doCommandButton -> ProductionUpdate::queueCreateUnit): it is refused while the shipyard is disabled or the owner lacks the prerequisites or the money (BuildAssistant::canMakeUnit), and the unit's price is paid.",
+  "runs": [
+    {
+      "name": "ShipyardUSA",
+      "faction": "FactionAmerica",
+      "frames": 2400,
+      "comment": "USA with power: both west shipyards given to player0 with a Barracks, a War Factory, a Strategy Center and a Power Plant (5 energy for 3). W1 builds a gunboat and a transport, W2 a battleship; at 35 s the team sails to RallyEast across the strait; W2 builds a tank boat at 40 s, which stays at its natural rally point; at 60 s W1 goes to player1 (a capture) and the ships stay player0's.",
+      "scripts": [
+        {
+          "name": "Setup",
+          "oneShot": true,
+          "actions": [
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipyardW1"
+                ],
+                [
+                  "SIDE",
+                  "player0"
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipyardW2"
+                ],
+                [
+                  "SIDE",
+                  "player0"
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "Barracks"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaBarracks"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    250,
+                    250,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "Factory"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaWarFactory"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    250,
+                    1000,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "PowerPlant"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaPowerPlant"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    100,
+                    400,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "StrategyCenter"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaStrategyCenter"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    100,
+                    800,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "SET_MILLISECOND_TIMER",
+              "params": [
+                [
+                  "COUNTER",
+                  "Queue"
+                ],
+                [
+                  "REAL",
+                  2.0
+                ]
+              ]
+            },
+            {
+              "type": "SET_MILLISECOND_TIMER",
+              "params": [
+                [
+                  "COUNTER",
+                  "Sail"
+                ],
+                [
+                  "REAL",
+                  35.0
+                ]
+              ]
+            },
+            {
+              "type": "SET_MILLISECOND_TIMER",
+              "params": [
+                [
+                  "COUNTER",
+                  "QueueTank"
+                ],
+                [
+                  "REAL",
+                  40.0
+                ]
+              ]
+            },
+            {
+              "type": "SET_MILLISECOND_TIMER",
+              "params": [
+                [
+                  "COUNTER",
+                  "Capture"
+                ],
+                [
+                  "REAL",
+                  60.0
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Queue",
+          "oneShot": true,
+          "conditions": [
+            [
+              {
+                "type": "TIMER_EXPIRED",
+                "params": [
+                  [
+                    "COUNTER",
+                    "Queue"
+                  ]
+                ]
+              }
+            ]
+          ],
+          "actions": [
+            {
+              "type": "NAMED_USE_COMMANDBUTTON_ABILITY",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipyardW1"
+                ],
+                [
+                  "COMMANDBUTTON_ABILITY",
+                  "Command_ConstructEndShipGunboat"
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_USE_COMMANDBUTTON_ABILITY",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipyardW1"
+                ],
+                [
+                  "COMMANDBUTTON_ABILITY",
+                  "Command_ConstructEndShipTransport"
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_USE_COMMANDBUTTON_ABILITY",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipyardW2"
+                ],
+                [
+                  "COMMANDBUTTON_ABILITY",
+                  "Command_ConstructEndShipBattleship"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Sail",
+          "oneShot": true,
+          "conditions": [
+            [
+              {
+                "type": "TIMER_EXPIRED",
+                "params": [
+                  [
+                    "COUNTER",
+                    "Sail"
+                  ]
+                ]
+              }
+            ]
+          ],
+          "actions": [
+            {
+              "type": "MOVE_TEAM_TO",
+              "params": [
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "WAYPOINT",
+                  "RallyEast"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "name": "QueueTank",
+          "oneShot": true,
+          "conditions": [
+            [
+              {
+                "type": "TIMER_EXPIRED",
+                "params": [
+                  [
+                    "COUNTER",
+                    "QueueTank"
+                  ]
+                ]
+              }
+            ]
+          ],
+          "actions": [
+            {
+              "type": "NAMED_USE_COMMANDBUTTON_ABILITY",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipyardW2"
+                ],
+                [
+                  "COMMANDBUTTON_ABILITY",
+                  "Command_ConstructEndShipTank"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Capture",
+          "oneShot": true,
+          "conditions": [
+            [
+              {
+                "type": "TIMER_EXPIRED",
+                "params": [
+                  [
+                    "COUNTER",
+                    "Capture"
+                  ]
+                ]
+              }
+            ]
+          ],
+          "actions": [
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipyardW1"
+                ],
+                [
+                  "SIDE",
+                  "player1"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ShipyardUSANoPower",
+      "faction": "FactionAmerica",
+      "frames": 1200,
+      "comment": "USA losing power: W1 given with a Barracks, a War Factory (energy -1) and a Power Plant; the gunboat queued at 2 s, the Power Plant killed at 4 s (brownout: the engine disables W1, Player::onPowerBrownOutChange); W2 given at 6 s, while the brownout lasts (it must take the owner's state, Object::takePowerStateOfControllingPlayer). Nothing is built in 40 s.",
+      "scripts": [
+        {
+          "name": "Setup",
+          "oneShot": true,
+          "actions": [
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipyardW1"
+                ],
+                [
+                  "SIDE",
+                  "player0"
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "Barracks"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaBarracks"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    250,
+                    250,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "Factory"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaWarFactory"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    250,
+                    1000,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "PowerPlant"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaPowerPlant"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    100,
+                    400,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "SET_MILLISECOND_TIMER",
+              "params": [
+                [
+                  "COUNTER",
+                  "Queue"
+                ],
+                [
+                  "REAL",
+                  2.0
+                ]
+              ]
+            },
+            {
+              "type": "SET_MILLISECOND_TIMER",
+              "params": [
+                [
+                  "COUNTER",
+                  "Blackout"
+                ],
+                [
+                  "REAL",
+                  4.0
+                ]
+              ]
+            },
+            {
+              "type": "SET_MILLISECOND_TIMER",
+              "params": [
+                [
+                  "COUNTER",
+                  "GiveW2"
+                ],
+                [
+                  "REAL",
+                  6.0
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Queue",
+          "oneShot": true,
+          "conditions": [
+            [
+              {
+                "type": "TIMER_EXPIRED",
+                "params": [
+                  [
+                    "COUNTER",
+                    "Queue"
+                  ]
+                ]
+              }
+            ]
+          ],
+          "actions": [
+            {
+              "type": "NAMED_USE_COMMANDBUTTON_ABILITY",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipyardW1"
+                ],
+                [
+                  "COMMANDBUTTON_ABILITY",
+                  "Command_ConstructEndShipGunboat"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Blackout",
+          "oneShot": true,
+          "conditions": [
+            [
+              {
+                "type": "TIMER_EXPIRED",
+                "params": [
+                  [
+                    "COUNTER",
+                    "Blackout"
+                  ]
+                ]
+              }
+            ]
+          ],
+          "actions": [
+            {
+              "type": "NAMED_KILL",
+              "params": [
+                [
+                  "UNIT",
+                  "PowerPlant"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "name": "GiveW2",
+          "oneShot": true,
+          "conditions": [
+            [
+              {
+                "type": "TIMER_EXPIRED",
+                "params": [
+                  [
+                    "COUNTER",
+                    "GiveW2"
+                  ]
+                ]
+              }
+            ]
+          ],
+          "actions": [
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipyardW2"
+                ],
+                [
+                  "SIDE",
+                  "player0"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ShipyardGLA",
+      "faction": "FactionGLA",
+      "frames": 1200,
+      "comment": "GLA, no power at all: W1 given at the start with an Arms Dealer and no Barracks. The gunboat is built (the shipyard works without power) and waits at the natural rally point; the transport's button lacks its prerequisite (no Barracks) and pressing it builds nothing.",
+      "scripts": [
+        {
+          "name": "Setup",
+          "oneShot": true,
+          "actions": [
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipyardW1"
+                ],
+                [
+                  "SIDE",
+                  "player0"
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "ArmsDealer"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "GLAArmsDealer"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    250,
+                    1000,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "SET_MILLISECOND_TIMER",
+              "params": [
+                [
+                  "COUNTER",
+                  "Queue"
+                ],
+                [
+                  "REAL",
+                  2.0
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Queue",
+          "oneShot": true,
+          "conditions": [
+            [
+              {
+                "type": "TIMER_EXPIRED",
+                "params": [
+                  [
+                    "COUNTER",
+                    "Queue"
+                  ]
+                ]
+              }
+            ]
+          ],
+          "actions": [
+            {
+              "type": "NAMED_USE_COMMANDBUTTON_ABILITY",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipyardW1"
+                ],
+                [
+                  "COMMANDBUTTON_ABILITY",
+                  "Command_ConstructEndShipGunboat"
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_USE_COMMANDBUTTON_ABILITY",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipyardW1"
+                ],
+                [
+                  "COMMANDBUTTON_ABILITY",
+                  "Command_ConstructEndShipTransport"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

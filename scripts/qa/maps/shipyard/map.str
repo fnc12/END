@@ -1,0 +1,52 @@
+MAP:EndTechShipyard
+"Tech Shipyard"
+END
+
+MAP:EndShipTransport
+"Transport"
+END
+
+MAP:EndShipGunboat
+"Gunboat"
+END
+
+MAP:EndShipTank
+"Tank Boat"
+END
+
+MAP:EndShipBattleship
+"Battleship"
+END
+
+MAP:ConstructEndShipTransport
+"&Transport"
+END
+
+MAP:ConstructEndShipGunboat
+"&Gunboat"
+END
+
+MAP:ConstructEndShipTank
+"Tank &Boat"
+END
+
+MAP:ConstructEndShipBattleship
+"Battle&ship"
+END
+
+MAP:ToolTipBuildEndShipTransport
+"Carries 8 infantry or vehicles over water and onto land.\nNeeds a Barracks."
+END
+
+MAP:ToolTipBuildEndShipGunboat
+"Fires at air and ground.\nNeeds a War Factory (GLA: Arms Dealer)."
+END
+
+MAP:ToolTipBuildEndShipTank
+"A gun that fires forward.\nNeeds a War Factory (GLA: Arms Dealer)."
+END
+
+MAP:ToolTipBuildEndShipBattleship
+"Long range guns.\nNeeds a War Factory (GLA: Arms Dealer) and a Strategy Center, Propaganda Center or Palace."
+END
+

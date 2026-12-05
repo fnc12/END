@@ -22,6 +22,7 @@
 
 #include "Common/TestMap.h"
 
+#include "Common/BuildAssistant.h"
 #include "Common/EndMap.h"
 #include "Common/GameEngine.h"
 #include "Common/GameState.h"
@@ -57,10 +58,12 @@
 #include "end_map/content_digester.h"
 #include "end_map/utf8_text.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <vector>
 
 TestMap::Settings TestMap::s_settings;
 Bool TestMap::s_testPlay = FALSE;
@@ -458,20 +461,21 @@ static void printCell(Real x, Real y)
 	Real groundZ = 0.0f;
 	const Bool underwater = TheTerrainLogic->isUnderwater(x, y, &waterZ, &groundZ);
 	const WaterHandle *waterHandle = TheTerrainLogic->getWaterHandle(x, y);
-	const char *waterName = "-";
+	// GeneralsX @refactor fnc12 05/12/2026 A string_view, not a const char pointer (both name null terminated text).
+	std::string_view waterName = "-";
 	if (waterHandle != nullptr && waterHandle->m_polygon != nullptr)
 		waterName = waterHandle->m_polygon->getTriggerName().str();
 	if (cell == nullptr)
 	{
 		fprintf(stderr, "TEST_MAP cell x=%.1f y=%.1f type=outside ground_z=%.3f water='%s' water_z=%.3f underwater=%s\n",
-			x, y, groundZ, waterName, waterZ, underwater ? "yes" : "no");
+			x, y, groundZ, waterName.data(), waterZ, underwater ? "yes" : "no");
 		return;
 	}
 	const Bool ground = pathfinder->validMovementPosition(FALSE, LOCOMOTORSURFACE_GROUND, cell);
 	const Bool water = pathfinder->validMovementPosition(FALSE, LOCOMOTORSURFACE_WATER, cell);
 	fprintf(stderr, "TEST_MAP cell x=%.1f y=%.1f cell=%d,%d type=%s ground_z=%.3f water='%s' water_z=%.3f underwater=%s"
 		" ground_locomotor=%s water_locomotor=%s\n",
-		x, y, cellIndex.x, cellIndex.y, cellTypeName(cell->getType()).data(), groundZ, waterName, waterZ,
+		x, y, cellIndex.x, cellIndex.y, cellTypeName(cell->getType()).data(), groundZ, waterName.data(), waterZ,
 		underwater ? "yes" : "no", ground ? "yes" : "no", water ? "yes" : "no");
 }
 
@@ -500,6 +504,83 @@ static void printCells(std::string_view points)
 			continue;
 		}
 		printCell(x, y);
+	}
+	fflush(stderr);
+}
+
+// GeneralsX @feature fnc12 05/12/2026 -testMapListObjects: whether the object can make a unit now, in the words of
+// BuildAssistant::canMakeUnit (what the control bar greys a build button out by, with Player::canBuild's prerequisites).
+static std::string_view canMakeName(CanMakeType canMakeType)
+{
+	switch (canMakeType)
+	{
+	case CANMAKE_OK: return "ok";
+	case CANMAKE_NO_PREREQ: return "no_prereq";
+	case CANMAKE_NO_MONEY: return "no_money";
+	case CANMAKE_FACTORY_IS_DISABLED: return "factory_is_disabled";
+	case CANMAKE_QUEUE_FULL: return "queue_full";
+	case CANMAKE_PARKING_PLACES_FULL: return "parking_places_full";
+	case CANMAKE_MAXED_OUT_FOR_PLAYER: return "maxed_out_for_player";
+	}
+	return "unknown";
+}
+
+// One object of -testMapListObjects and its build buttons. Read only.
+static void printListedObject(Object &object)
+{
+	const Coord3D *position = object.getPosition();
+	Real waterZ = 0.0f;
+	Real groundZ = 0.0f;
+	const Bool overWater = TheTerrainLogic != nullptr && TheTerrainLogic->isUnderwater(position->x, position->y, &waterZ, &groundZ);
+	Player *player = object.getControllingPlayer();
+	AsciiString playerName = "-";
+	Int playerIndex = -1;
+	if (player != nullptr)
+	{
+		playerIndex = player->getPlayerIndex();
+		playerName = TheNameKeyGenerator->keyToName(player->getPlayerNameKey());
+	}
+	fprintf(stderr, "TEST_MAP list_object id=%u template=%s name='%s' player=%d player_name='%s' x=%.1f y=%.1f z=%.1f"
+		" over_water=%s disabled=%s underpowered=%s\n",
+		UnsignedInt(object.getID()), object.getTemplate()->getName().str(), object.getName().str(), playerIndex,
+		playerName.str(), position->x, position->y, position->z, overWater ? "yes" : "no",
+		object.isDisabled() ? "yes" : "no", object.isDisabledByType(DISABLED_UNDERPOWERED) ? "yes" : "no");
+	if (TheControlBar == nullptr)
+		return;
+	const CommandSet *commandSet = TheControlBar->findCommandSet(object.getCommandSetString());
+	for (Int slot = 0; commandSet != nullptr && slot < MAX_COMMANDS_PER_SET; ++slot)
+	{
+		const CommandButton *button = commandSet->getCommandButton(slot);
+		if (button == nullptr || button->getCommandType() != GUI_COMMAND_UNIT_BUILD)
+			continue;
+		const ThingTemplate *unit = button->getThingTemplate();
+		if (unit == nullptr)
+			continue;
+		const Bool prerequisites = player != nullptr && player->canBuild(unit);
+		const CanMakeType canMake = TheBuildAssistant->canMakeUnit(&object, unit);
+		fprintf(stderr, "TEST_MAP list_button object=%u slot=%d button=%s builds=%s prerequisites=%s can_make=%s\n",
+			UnsignedInt(object.getID()), slot + 1, button->getName().str(), unit->getName().str(),
+			prerequisites ? "yes" : "no", canMakeName(canMake).data());
+	}
+}
+
+// The templates of -testMapListObjects, "a;b": every object of them, in the game's object order.
+static void printListedObjects(std::string_view templateNames)
+{
+	std::vector<std::string> names;
+	while (!templateNames.empty())
+	{
+		const size_t semicolon = templateNames.find(';');
+		const std::string_view name = templateNames.substr(0, semicolon);
+		templateNames.remove_prefix(semicolon == std::string_view::npos ? templateNames.size() : semicolon + 1);
+		if (!name.empty())
+			names.emplace_back(name);
+	}
+	for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+	{
+		const std::string_view templateName = object->getTemplate()->getName().str();
+		if (std::find(names.begin(), names.end(), templateName) != names.end())
+			printListedObject(*object);
 	}
 	fflush(stderr);
 }
@@ -656,6 +737,9 @@ Int TestMap::runHeadless()
 	// GeneralsX @feature fnc12 04/12/2026 After the CRC: the cells are only read.
 	if (s_settings.cells.isNotEmpty())
 		printCells(s_settings.cells.str());
+	// GeneralsX @feature fnc12 05/12/2026 After the CRC: the objects are only read.
+	if (s_settings.listObjects.isNotEmpty())
+		printListedObjects(s_settings.listObjects.str());
 	// GeneralsX @feature fnc12 02/12/2026 The replay of the game ends here, with its frame count, as a
 	// game that is quit ends it (a test replay can be recorded headless: Tests/replays/macos/README.md).
 	if (TheRecorder != nullptr && TheRecorder->getMode() == RECORDERMODETYPE_RECORD)
