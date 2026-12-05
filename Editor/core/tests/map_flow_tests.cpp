@@ -1452,7 +1452,9 @@ TEST_CASE("Water: water.area, water.height and water.fill write the water flag a
 
     // water.height: every point; the same height again does nothing.
     flow.send("water.height\tSea\t11.6");
-    for (const auto& point: polygonRows(*flow.reader).at(2).points) {
+    // The rows kept: a range-for over a temporary's member reads it after it is gone (seen with GCC 15).
+    const auto raisedRows = polygonRows(*flow.reader);
+    for (const auto& point: raisedRows.at(2).points) {
         CHECK(point.at(2) == 12);
     }
     CHECK(flow.editor().note == "Water area 'Sea' is at height 12 now");
