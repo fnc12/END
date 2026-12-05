@@ -504,6 +504,15 @@ owner, all from WorldBuilder or the engine):
   adds a class and after every fill); still too many: refused, nothing changed (a stroke is taken back at its release).
   Fill of a texture that does not fit is refused, not turned into a replace (WorldBuilder asks a yes/no for that); replace
   with a texture the map lacks of more tiles than the old one does nothing, as in WorldBuilder.
+- **How full the map is** (owner, 05/12/2026): the palette shows "Terrain texture: N% used" with a bar: the share of the
+  engine's terrain texture (8192 x 8192 pixels) the map's classes take as `updateTileTexturePositions` packs them, each
+  placed class w x w slots of 264 x 264 pixels (the tile with its padding); not a count of slots or tiles, since the texture
+  is an area that holds a few big textures or many small ones. Its "?" says in plain words what it is and what happens at the
+  limit (a new texture is refused; Fill with replace swaps one for another); when the tiles (1024), the classes (256) or the
+  blend tiles (16192) are nearer to full, the "?" names that one. A texture the map lacks that would be refused now is greyed
+  with the reason in its tooltip and "?". One measure for both (`TextureUsageMeter`): `TextureClassAllocator::check` refuses
+  through it, so the line and the refusal cannot disagree. Store `map_texture_usage`, `map_texture_refusals`; agent
+  `GET /terrain/textures` `usage`, `fits`, `refused_by` (with the detailed numbers).
 - **Optimize on save**: when a step that changed the textures is done, the map is written with its tables optimized
   (`optimizeTiles`: the classes in order of first use, column by column as its loops go; identical blend tiles one, unused
   ones gone, a forced flip without a 3-way blend dropped, a blend of the cell's own tile removed); the open document keeps
@@ -747,6 +756,15 @@ as in step 4 and step 8): a 3-second brush drag on MD_GLA05 and on Tournament Is
 intervals, missed vsyncs, the longest core update, store bytes written per update, main-thread
 time; the UI check fails above a threshold set from the first measurements (as the loading checks
 do).
+
+**Later** (owner's decision, 05/12/2026; not urgent):
+1. **A new texture goes into free atlas space.** Today a texture new to the map makes the core build the
+   whole terrain texture and every chunk again (about 1 s of the map view standing still on the first press
+   of a stroke, `--perf` paint). Instead the new class is placed into free space of the existing atlas (the
+   same packing as `updateTileTexturePositions` gives it, so the layout stays the engine's) and only that
+   region is uploaded; chunks whose cells do not use it keep their texture coordinates.
+2. **`--perf` on Windows and in CI.** The Windows client gets the `--perf` scenarios the macOS one has, and
+   CI runs `--perf` with a threshold on the longest map frame, so a freeze like the one above fails a check.
 
 ---
 
