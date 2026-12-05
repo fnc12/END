@@ -488,6 +488,12 @@ TEST_CASE("Texture usage: the fit check's own numbers, the closest limit, the te
     CHECK(mapTextureUsageRow.closestLimit == "atlas_space");
     CHECK(mapTextureUsageRow.closestPercent == 93);
     CHECK(mapTextureUsageRow.revision == 7);
+    CHECK(mapTextureUsageRow.closestNote.empty());  // the terrain texture is the nearest
+    const auto mapTextureRefusalRows = storage.get_all<MapTextureRefusalRow>();
+    REQUIRE(mapTextureRefusalRows.size() == 1);
+    CHECK(mapTextureRefusalRows.at(0).name == "Large9");
+    CHECK(mapTextureRefusalRows.at(0).note.find("no free place for its 10 x 10 tiles") != std::string::npos);
+    CHECK(TextureUsagePublisher().closestNote(textureUsageMeter.measure(many)).find("250 of 256") != std::string::npos);
     const agent::StoreCatalogReader storeCatalogReader(storage);
     const auto terrainTextures = storeCatalogReader.terrainTextures("");
     REQUIRE(terrainTextures.size() == 3);

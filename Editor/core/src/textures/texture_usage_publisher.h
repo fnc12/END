@@ -2,9 +2,12 @@
 
 #include "storage.h"
 #include "terrain/map_terrain.h"
+#include "textures/texture_limit.h"
 #include "textures/texture_palette.h"
+#include "textures/texture_usage.h"
 
 #include <cstdint>
+#include <string>
 
 namespace end_editor {
 
@@ -20,5 +23,13 @@ namespace end_editor {
 
         // No map: the tables empty.
         void clear(Storage& storage) const;
+
+        // Why the map cannot take that texture now, in plain words.
+        std::string refusalNote(TextureLimit textureLimit,
+                                const MapTerrain& terrain,
+                                const GlobalTextureClass& globalTextureClass) const;
+
+        // The limit nearest to full when it is not the terrain texture, in plain words; "" else.
+        std::string closestNote(const TextureUsage& textureUsage) const;
     };
 }

@@ -11,7 +11,9 @@ namespace end_editor {
     // atlas_slots of the 31 x 31 grid, atlas_area of atlas_area_total pixels (the placed classes with their
     // padding over the whole texture), atlas_percent = atlas_area * 100 / atlas_area_total, atlas_fits whether
     // every class found a place. closest_limit: the limit with the largest share used ("source_tiles",
-    // "texture_classes", "atlas_space", "blend_tiles"), closest_percent its share. revision grows with each
+    // "texture_classes", "atlas_space", "blend_tiles"), closest_percent its share; closest_note, in plain words,
+    // when that limit is another than the terrain texture ("" else: the palette's line shows only the
+    // texture's share, the note goes into its "?"). revision grows with each
     // write (with map_texture_refusals).
     struct MapTextureUsageRow {
         int id = 1;
@@ -25,6 +27,7 @@ namespace end_editor {
         int blendTiles = 0;
         std::string closestLimit;
         int closestPercent = 0;
+        std::string closestNote;
         std::int64_t revision = 0;
     };
 }
