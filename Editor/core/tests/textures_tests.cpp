@@ -2,7 +2,8 @@
 // (TextureCommandParser), WorldBuilder's rules on fixture terrains (TexturePainter: each blend shape, the
 // long diagonal, 3-way blends, the reuse of identical records, autoBlendOut's growth over a nearly surrounded
 // cell; TextureFiller; TileOptimizer), the engine's limits refused, a paint command and a paint stroke one
-// undo step each with the bytes back after the undo, and the map saved optimized.
+// undo step each with the bytes back after the undo, and the map saved optimized; the map's use of the limits
+// (TextureUsageMeter) as the palette and the agent read it.
 #include "commands.h"
 #include "map_document.h"
 #include "map_editor.h"
@@ -14,7 +15,11 @@
 #include "textures/texture_filler.h"
 #include "textures/texture_limits.h"
 #include "textures/texture_painter.h"
+#include "textures/texture_usage_meter.h"
+#include "textures/texture_usage_publisher.h"
 #include "textures/tile_optimizer.h"
+#include "agent/readers/store_catalog_reader.h"
+#include "storage.h"
 #include "test_map_writer.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -417,6 +422,92 @@ TEST_CASE("Texture limits: tiles, classes, the terrain texture's space and the b
                    textureToolState,
                    palette())
               .error);
+}
+
+TEST_CASE("Texture usage: the fit check's own numbers, the closest limit, the textures that would not fit") {
+    const TextureUsageMeter textureUsageMeter;
+    // Nine classes of 10 x 10 and one of 1 x 1: 901 of the 31 x 31 slots, each 264 x 264 pixels.
+    auto large = texturedTerrain(4, 4);
+    large.textureClasses.clear();
+    large.bitmapTileCount = 0;
+    for (int index = 0; index < 9; ++index) {
+        large.textureClasses.push_back(
+            MapTextureClass{large.bitmapTileCount, 100, 10, 0, "Large" + std::to_string(index)});
+        large.bitmapTileCount += 100;
+    }
+    large.textureClasses.push_back(MapTextureClass{large.bitmapTileCount, 1, 1, 0, "Small"});
+    large.bitmapTileCount += 1;
+    const auto textureUsage = textureUsageMeter.measure(large);
+    const auto textureAtlasPlacement = TextureAtlasFit().place(large.textureClasses);
+    CHECK(textureAtlasPlacement.fits);
+    CHECK(textureAtlasPlacement.placedSlots == 901);
+    CHECK(textureUsage.atlasSlots == textureAtlasPlacement.placedSlots);
+    CHECK(textureUsage.atlasFits == TextureAtlasFit().fits(large.textureClasses));
+    CHECK(textureUsage.atlasArea == std::int64_t(901) * 264 * 264);
+    CHECK(textureUsage.sourceTiles == 901);
+    CHECK(textureUsage.textureClasses == 10);
+    CHECK(textureUsage.blendTiles == std::int32_t(large.blendTiles.size()));
+    // 901 * 264^2 / 8192^2: 93 % of the texture's area (rounded down); the tiles 87 % of 1024.
+    CHECK(textureUsageMeter.percent(textureUsage, TextureLimit::atlasSpace) == 93);
+    CHECK(textureUsageMeter.percent(textureUsage, TextureLimit::sourceTiles) == 87);
+    CHECK(textureUsageMeter.closestLimit(textureUsage) == TextureLimit::atlasSpace);
+    CHECK(textureUsageMeter.name(TextureLimit::atlasSpace) == "atlas_space");
+    // The refusal is the same comparison: a tenth 10 x 10 class has no place, a 1 x 1 one still does.
+    const GlobalTextureClass tenth{"Large9", 100, 10, false};
+    const GlobalTextureClass one{"One", 1, 1, false};
+    CHECK(TextureClassAllocator().check(large, tenth) ==
+          textureUsageMeter.passedLimit(textureUsageMeter.measureWith(large, tenth)));
+    CHECK(TextureClassAllocator().check(large, tenth) == TextureLimit::atlasSpace);
+    CHECK_FALSE(TextureClassAllocator().check(large, one));
+    CHECK(textureUsageMeter.measureWith(large, one).atlasSlots == 902);
+    // Many classes of one tile: the classes are the closest limit.
+    auto many = texturedTerrain(4, 4);
+    many.textureClasses.clear();
+    for (int index = 0; index < 250; ++index) {
+        many.textureClasses.push_back(MapTextureClass{index, 1, 1, 0, "Class" + std::to_string(index)});
+    }
+    many.bitmapTileCount = 250;
+    CHECK(textureUsageMeter.closestLimit(textureUsageMeter.measure(many)) == TextureLimit::textureClasses);
+
+    // The store: map_texture_usage and map_texture_refusals, read back by the agent's GET /terrain/textures.
+    auto storage = makeStorage(":memory:");
+    storage.sync_schema();
+    TexturePalette texturePalette;
+    texturePalette.globalTextureClasses = {GlobalTextureClass{"Large0", 100, 10, false}, one, tenth};
+    for (const auto& globalTextureClass: texturePalette.globalTextureClasses) {
+        TerrainTextureRow terrainTextureRow;
+        terrainTextureRow.name = globalTextureClass.name;
+        terrainTextureRow.available = true;
+        storage.insert(terrainTextureRow);
+    }
+    TextureUsagePublisher().publish(storage, large, texturePalette, 7);
+    const auto mapTextureUsageRow = storage.get<MapTextureUsageRow>(1);
+    CHECK(mapTextureUsageRow.atlasPercent == 93);
+    CHECK(mapTextureUsageRow.atlasSlots == 901);
+    CHECK(mapTextureUsageRow.atlasAreaTotal == std::int64_t(8192) * 8192);
+    CHECK(mapTextureUsageRow.closestLimit == "atlas_space");
+    CHECK(mapTextureUsageRow.closestPercent == 93);
+    CHECK(mapTextureUsageRow.revision == 7);
+    CHECK(mapTextureUsageRow.closestNote.empty());  // the terrain texture is the nearest
+    const auto mapTextureRefusalRows = storage.get_all<MapTextureRefusalRow>();
+    REQUIRE(mapTextureRefusalRows.size() == 1);
+    CHECK(mapTextureRefusalRows.at(0).name == "Large9");
+    CHECK(mapTextureRefusalRows.at(0).note.find("no free place for its 10 x 10 tiles") != std::string::npos);
+    CHECK(TextureUsagePublisher().closestNote(textureUsageMeter.measure(many)).find("250 of 256") != std::string::npos);
+    const agent::StoreCatalogReader storeCatalogReader(storage);
+    const auto terrainTextures = storeCatalogReader.terrainTextures("");
+    REQUIRE(terrainTextures.size() == 3);
+    CHECK(terrainTextures.at(0).fits);  // the map has it
+    CHECK(terrainTextures.at(1).fits);
+    CHECK_FALSE(terrainTextures.at(2).fits);
+    CHECK(terrainTextures.at(2).refusedBy == "atlas_space");
+    const auto terrainTextureUsage = storeCatalogReader.terrainTextureUsage();
+    REQUIRE(terrainTextureUsage);
+    CHECK(terrainTextureUsage->atlasPercent == 93);
+    CHECK(terrainTextureUsage->sourceTiles == 901);
+    TextureUsagePublisher().clear(storage);
+    CHECK_FALSE(storeCatalogReader.terrainTextureUsage());
+    CHECK(storeCatalogReader.terrainTextures("").at(2).fits);
 }
 
 TEST_CASE("optimizeTiles: classes in order of first use, unused and identical blend tiles gone, the look kept") {

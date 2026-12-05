@@ -188,6 +188,12 @@ enum TexturesCheck {
             for item in items { item.isCollapsed = true }
             await settle(1.2)
             let opened = TextureCells(store)
+            @MainActor func atlasSlots() -> Int {
+                var slots = -1
+                store.rows("SELECT atlas_slots FROM map_texture_usage WHERE id = 1") { s in slots = Int(sqlite3_column_int(s, 0)) }
+                return slots
+            }
+            let openedSlots = atlasSlots()
             log("map \(editor.mapScene.name): \(editor.mapScene.width) x \(editor.mapScene.height) samples, texture classes "
                 + opened.classes.map { "\($0.name) (\($0.cells) cells)" }.joined(separator: ", "))
             await wait("the swatches", timeout: 60) { !editor.textureSwatches.isEmpty }
@@ -291,6 +297,24 @@ enum TexturesCheck {
             let undoPalette = editor.mapEdit.undoCount
             check("the palette opens from the bar's texture button", await paletteOpen())
             await shot("palette")
+            // The terrain texture's line: the store's share of its area (map_texture_usage), its "?" the core's words
+            // (and the nearer limit's when another is nearer); a texture the map could not take now is marked.
+            let openedUsage = store.textureUsage()
+            let usageLine = "Terrain texture: \(openedUsage.atlasPercent)% used"
+            await wait("the line", timeout: 5) { UICheck.axFind("textures.usage").map { UICheck.axText($0).contains(usageLine) } == true }
+            check("the palette's line reads \"\(usageLine)\" (map_texture_usage, \(atlasSlots()) slots)",
+                  openedUsage.revision >= 0 && editor.textureUsage == openedUsage
+                  && UICheck.axFind("textures.usage").map { UICheck.axText($0).contains(usageLine) } == true)
+            let usageHelp = editor.editorTerms["terrain/texture_usage"]?.help ?? ""
+            await helpShown("textures.help.usage", "the terrain texture's line",
+                            openedUsage.closestNote.isEmpty ? usageHelp : usageHelp + "\n\n" + openedUsage.closestNote)
+            log("      \(openedUsage.refusals.count) textures would not fit the map now")
+            if let refused = editor.terrainTextures.first(where: { $0.paintable && openedUsage.refusals[$0.name] != nil }),
+               let note = openedUsage.refusals[refused.name] {
+                _ = await folderOpen(refused)
+                check("\(refused.name) is marked: its \"?\" says why it doesn't fit (\(note.prefix(50))…)",
+                      UICheck.axFind("textures.help.\(refused.name)").map { UICheck.axText($0).contains(refused.help + "\n\n" + note) } == true)
+            }
             // Its "?": the Class's, RestrictConstruction's, BlendEdges', the texture's own.
             await helpShown("textures.help.class", "Class", editor.editorTerms["terrain/texture_class"]?.help ?? "")
             await helpShown("textures.help.restrictConstruction", "RestrictConstruction",
@@ -359,6 +383,11 @@ enum TexturesCheck {
                   editor.mapScene.atlasRevision > atlasBefore && renderer.atlasUploads > uploadsBefore
                   && renderer.scene.atlasRevision == editor.mapScene.atlasRevision)
             check("the gesture is over", editor.mapGesture.kind.isEmpty)
+            await wait("the line", timeout: 5) { editor.textureUsage == store.textureUsage() }
+            let paintedSlots = atlasSlots()
+            check("the terrain texture's share grew with \(target.name): \(openedSlots) → \(paintedSlots) slots, "
+                  + "\(editor.textureUsage.atlasPercent)% used",
+                  paintedSlots == openedSlots + target.tiles && editor.textureUsage == store.textureUsage())
             await shot("painted")
 
             // 6. ⌘Z: the texture, the classes and the terrain texture back.
@@ -369,6 +398,9 @@ enum TexturesCheck {
             check("the undo count is back (\(editor.mapEdit.undoCount))", editor.mapEdit.undoCount == undoBefore)
             check("the map's texture classes are back (\(cells.classes.map(\.name).joined(separator: ", ")))",
                   cells.classes.map(\.name) == opened.classes.map(\.name))
+            await wait("the line", timeout: 5) { editor.textureUsage.atlasPercent == openedUsage.atlasPercent }
+            check("the terrain texture's share is back: \(atlasSlots()) slots, \(editor.textureUsage.atlasPercent)% used",
+                  atlasSlots() == openedSlots && editor.textureUsage.atlasPercent == openedUsage.atlasPercent)
             check("the terrain texture was made again and uploaded (\(renderer.atlasUploads - uploadsPainted))",
                   renderer.atlasUploads > uploadsPainted && renderer.scene.atlasRevision == editor.mapScene.atlasRevision)
             await shot("undone")

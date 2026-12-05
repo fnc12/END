@@ -3,6 +3,7 @@
 #include "game_data.h"
 #include "game_launch.h"
 #include "terrain/terrain_publisher.h"
+#include "textures/texture_usage_publisher.h"
 #include "triggers/trigger_publisher.h"
 #include "map_preview.h"
 #include "map_scene.h"
@@ -721,6 +722,7 @@ namespace end_editor {
         this->storage->remove_all<MapScriptPartRow>();
         this->storage->remove_all<MapScriptHintRow>();
         TerrainPublisher().clear(*this->storage);
+        TextureUsagePublisher().clear(*this->storage);
         TriggerPublisher(*this->storage, etg::builtInFunctionTable()).clear();
         this->triggers.clear();
         this->triggerErrorCount = 0;
@@ -1038,6 +1040,10 @@ namespace end_editor {
                                                (scene.playable[1] + scene.playable[3]) / 2});
             this->publishEditor();
             TerrainPublisher().publish(*this->storage, map.terrain);
+            TextureUsagePublisher().publish(*this->storage,
+                                            map.terrain,
+                                            this->editor.texturePalette(),
+                                            ++this->revision);
 
             MapRow row;
             row.path = opened.path;
@@ -1351,6 +1357,10 @@ namespace end_editor {
             if (this->document->lastChangedTerrain()) {
                 // The model's rows (the view's chunks and the heights are refreshTerrainView's).
                 TerrainPublisher().publish(*this->storage, this->document->terrain());
+                TextureUsagePublisher().publish(*this->storage,
+                                                this->document->terrain(),
+                                                this->editor.texturePalette(),
+                                                ++this->revision);
             }
             this->updateMapEditState(this->editor.state().note);
         }

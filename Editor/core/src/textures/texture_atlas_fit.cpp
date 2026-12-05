@@ -7,6 +7,11 @@
 namespace end_editor {
 
     bool TextureAtlasFit::fits(const std::vector<MapTextureClass>& textureClasses) const {
+        return this->place(textureClasses).fits;
+    }
+
+    TextureAtlasPlacement TextureAtlasFit::place(const std::vector<MapTextureClass>& textureClasses) const {
+        TextureAtlasPlacement textureAtlasPlacement;
         constexpr auto tilesPerRow = atlasTilesPerRow;
         std::array<std::array<bool, tilesPerRow>, tilesPerRow> availableGrid{};
         for (auto& row: availableGrid) {
@@ -43,8 +48,11 @@ namespace end_editor {
                     }
                 }
                 if (!found) {
-                    return false;
+                    // The engine gives this class no place and goes on with the next ones.
+                    textureAtlasPlacement.fits = false;
+                    continue;
                 }
+                textureAtlasPlacement.placedSlots += width * width;
                 for (std::int32_t i = 0; i < width; ++i) {
                     for (std::int32_t j = 0; j < width; ++j) {
                         availableGrid.at(std::size_t(row + j)).at(std::size_t(column + i)) = false;
@@ -55,9 +63,9 @@ namespace end_editor {
         // A width outside 1..tilesPerRow is never placed: the engine leaves such a class without a place.
         for (const auto& textureClass: textureClasses) {
             if (textureClass.width < 1 || textureClass.width > tilesPerRow) {
-                return false;
+                textureAtlasPlacement.fits = false;
             }
         }
-        return true;
+        return textureAtlasPlacement;
     }
 }

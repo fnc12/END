@@ -3,6 +3,7 @@
 #include "agent/model/map_entry.h"
 #include "agent/model/new_map_defaults.h"
 #include "agent/model/terrain_texture.h"
+#include "agent/model/terrain_texture_usage.h"
 #include "agent/model/template_entry.h"
 
 #include <optional>
@@ -24,6 +25,9 @@ namespace end_editor::agent {
 
         // The Terrain.ini types whose name or class has `search`, in Terrain.ini's order.
         virtual std::vector<TerrainTexture> terrainTextures(std::string_view search) const = 0;
+
+        // How much of the engine's texture limits the open map takes; none without a map.
+        virtual std::optional<TerrainTextureUsage> terrainTextureUsage() const = 0;
 
         // What map.new starts with and allows; none before a game is open.
         virtual std::optional<NewMapDefaults> newMapDefaults() const = 0;

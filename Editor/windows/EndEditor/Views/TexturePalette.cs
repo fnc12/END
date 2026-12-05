@@ -25,6 +25,7 @@ public sealed class TexturePalette
     private readonly StackPanel content;
     private List<TerrainTextureItem>? builtTextures;
     private Dictionary<string, EditorTerm>? builtTerms;
+    private TextureUsage? builtUsage;
     private string builtTexture = "";
     private long closedAt;
 
@@ -80,8 +81,9 @@ public sealed class TexturePalette
     {
         var texture = editor.MapEditor.Texture;
         if (ReferenceEquals(builtTextures, editor.TerrainTextures) && builtTexture == texture &&
-            ReferenceEquals(builtTerms, editor.EditorTerms))
+            ReferenceEquals(builtTerms, editor.EditorTerms) && ReferenceEquals(builtUsage, editor.TextureUsage))
             return;
+        builtUsage = editor.TextureUsage;
         builtTextures = editor.TerrainTextures;
         builtTexture = texture;
         builtTerms = editor.EditorTerms;
@@ -103,6 +105,7 @@ public sealed class TexturePalette
         Term("Limits", "texture_limits", "textures.help.limits");
         Term("Optimize", "optimize", "textures.help.optimize");
         content.Children.Add(legend);
+        content.Children.Add(UsageLine(editor.TextureUsage));
 
         if (editor.TerrainTextures.Count == 0)
         {
@@ -116,15 +119,38 @@ public sealed class TexturePalette
             header.Margin = new Thickness(2, 6, 0, 2);
             content.Children.Add(header);
             var tiles = new WrapPanel { Orientation = Orientation.Horizontal };
-            foreach (var item in group) tiles.Children.Add(Tile(item, item.Name == texture));
+            foreach (var item in group)
+                tiles.Children.Add(Tile(item, item.Name == texture, editor.TextureUsage.Refusals.GetValueOrDefault(item.Name)));
             content.Children.Add(tiles);
         }
     }
 
     private const string RestrictMark = "⊘";
 
-    /// One type: its swatch and name (a button that chooses it), its RestrictConstruction mark and its "?".
-    private FrameworkElement Tile(TerrainTextureItem item, bool chosen)
+    /// The line under the terms: how much of the engine's terrain texture the open map's textures take, a bar and the
+    /// "?" (the core's words, and the nearer limit when another one is).
+    private FrameworkElement UsageLine(TextureUsage usage)
+    {
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+        var text = Ui.Text(usage.Revision < 0 ? "Terrain texture: no map open" : $"Terrain texture: {usage.AtlasPercent}% used", 12);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        line.Children.Add(text.Id("textures.usage"));
+        var bar = new ProgressBar
+        {
+            Minimum = 0, Maximum = 100, Value = Math.Clamp(usage.AtlasPercent, 0, 100), Width = 120, Height = 8,
+            Margin = new Thickness(8, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center,
+        }.Id("textures.usage.bar");
+        if (usage.AtlasPercent >= 85) bar.Foreground = Brushes.DarkOrange;
+        line.Children.Add(bar);
+        var help = editor.EditorTerms.TryGetValue("terrain/texture_usage", out var term) ? term.Help : "";
+        line.Children.Add(Ui.HelpMark(usage.ClosestNote.Length == 0 ? help : help + "\n\n" + usage.ClosestNote, "textures.help.usage"));
+        return line;
+    }
+
+    /// One type: its swatch and name (a button that chooses it), its RestrictConstruction mark and its "?". A type the
+    /// open map could not take now (`refusal`, the core's reason) is greyed, says so in its tooltip and "?", and can
+    /// still be chosen (Fill with replace can put it in place of one of the map's textures).
+    private FrameworkElement Tile(TerrainTextureItem item, bool chosen, string? refusal)
     {
         var name = new TextBlock
         {
@@ -138,7 +164,8 @@ public sealed class TexturePalette
         {
             Content = stack, Padding = new Thickness(2), Margin = new Thickness(2), IsEnabled = item.Paintable,
             BorderThickness = new Thickness(chosen ? 3 : 1),
-            ToolTip = item.Texture + (item.Available ? "" : " (not in the game's files)") + (item.BlendEdges ? " (BlendEdges)" : ""),
+            ToolTip = item.Texture + (item.Available ? "" : " (not in the game's files)") + (item.BlendEdges ? " (BlendEdges)" : "") +
+                      (refusal != null && item.Paintable ? "\n" + refusal : ""),
         }.Id("textures.palette." + item.Name);
         ToolTipService.SetShowOnDisabled(button, true);
         AutomationProperties.SetName(button, item.Name);
@@ -149,7 +176,8 @@ public sealed class TexturePalette
                                                                   SystemColors.HighlightColor.B));
             AutomationProperties.SetItemStatus(button, "chosen");
         }
-        if (!item.Paintable) button.Opacity = 0.45;
+        if (!item.Paintable || refusal != null) button.Opacity = 0.45;
+        if (refusal != null && item.Paintable) AutomationProperties.SetHelpText(button, refusal);
         button.Click += (_, _) =>
         {
             editor.Send(CommandText.Of("terrain.texture", item.Name));
@@ -168,7 +196,7 @@ public sealed class TexturePalette
         }
         if (item.Help.Length > 0)
         {
-            var help = Ui.HelpMark(item.Help, "textures.palette." + item.Name + ".help");
+            var help = Ui.HelpMark(refusal != null ? item.Help + "\n\n" + refusal : item.Help, "textures.palette." + item.Name + ".help");
             help.HorizontalAlignment = HorizontalAlignment.Right;
             help.VerticalAlignment = VerticalAlignment.Top;
             help.Margin = new Thickness(0, 4, 4, 0);

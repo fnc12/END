@@ -569,6 +569,8 @@ final class EditorModel {
     var newMapSheetShown = false
     var newMapDefaults = NewMapDefaults()
     var terrainTextures: [TerrainTextureItem] = []
+    /// The open map's use of the engine's terrain texture and the textures it could not take now.
+    var textureUsage = TextureUsage()
     /// The palette's swatches (terrain_textures thumbnail) by Terrain.ini name, once the core read them.
     var textureSwatches: [String: CGImage] = [:]
     /// Grows with every new map made here: the window switches to the Maps mode to show it.
@@ -992,6 +994,7 @@ final class EditorModel {
         if let edit = changes.mapEdit { mapEdit = edit }
         if let fresh = changes.triggers, fresh != mapTriggers { mapTriggers = fresh }
         if let fresh = changes.mapProperties, fresh != mapProperties { mapProperties = fresh }
+        if let fresh = changes.textureUsage, fresh != textureUsage { textureUsage = fresh }
         if let terms = changes.editorTerms, terms != editorTerms { editorTerms = terms }
         if let fresh = changes.mapObjects {
             mapScene.objects = fresh.objects

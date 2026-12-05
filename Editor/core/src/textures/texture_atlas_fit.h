@@ -1,6 +1,7 @@
 #pragma once
 
 #include "terrain/map_texture_class.h"
+#include "textures/texture_atlas_placement.h"
 
 #include <vector>
 
@@ -13,5 +14,8 @@ namespace end_editor {
     class TextureAtlasFit {
       public:
         bool fits(const std::vector<MapTextureClass>& textureClasses) const;
+
+        // The packing itself: whether all fit and the slots the placed classes take.
+        TextureAtlasPlacement place(const std::vector<MapTextureClass>& textureClasses) const;
     };
 }

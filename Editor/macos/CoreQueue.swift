@@ -81,6 +81,8 @@ struct StoreChanges {
     var terrainAtlas: TerrainAtlas?
     /// The Terrain.ini types again, once the core read their swatches (status.texture_swatch_revision).
     var terrainTextures: TerrainTexturePalette?
+    /// The open map's use of the terrain texture, when map_texture_usage's revision changed.
+    var textureUsage: TextureUsage?
     var polygonTriggerTerms: [String: PolygonTriggerTerm]?
     var mapModels: MapModels?
     var editor: Editor?
@@ -96,7 +98,7 @@ struct StoreChanges {
         status == nil && game == nil && objectsData == nil && maps == nil && map == nil && mapProgress == nil && mapEdit == nil
             && mapObjects == nil && mapModels == nil && editor == nil && play == nil && model == nil && triggers == nil
             && polygonTriggers == nil && polygonTriggerTerms == nil && mapProperties == nil && editorTerms == nil
-            && terrain == nil && terrainAtlas == nil && terrainTextures == nil
+            && terrain == nil && terrainAtlas == nil && terrainTextures == nil && textureUsage == nil
     }
 }
 
@@ -116,6 +118,7 @@ final class CoreQueue: @unchecked Sendable {
     private var mapProgress = -1.0, mapProgressMessage = ""
     private var triggerMarks: (Int64, Int64) = (-2, -2)
     private var propertiesRevision: Int64 = -2
+    private var textureUsageRevision: Int64 = -2
     private var editorRevision: Int64 = -1, selectionRevision: Int64 = -1
     private var playRevision: Int64 = -1
     private var modelRevision: Int64 = -1
@@ -321,6 +324,11 @@ final class CoreQueue: @unchecked Sendable {
         if properties != propertiesRevision {
             propertiesRevision = properties
             changes.mapProperties = header.state == "ready" ? reader.mapProperties() : MapPropertiesData()
+        }
+        let usage = reader.textureUsageRevision()
+        if usage != textureUsageRevision {
+            textureUsageRevision = usage
+            changes.textureUsage = reader.textureUsage()
         }
         let marks = reader.triggerMarks()
         if marks != triggerMarks {

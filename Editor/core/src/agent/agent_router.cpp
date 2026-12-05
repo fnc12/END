@@ -98,7 +98,9 @@ namespace end_editor::agent {
                 Endpoint{"GET",
                          "/terrain/textures",
                          "search=<text> (all)",
-                         "Terrain.ini's types: name, class, RestrictConstruction, whether the game has the image"},
+                         "Terrain.ini's types: name, class, RestrictConstruction, whether the game has the image, "
+                         "whether the open map could take it now (fits, refused_by); usage: how much of the engine's "
+                         "terrain texture and texture limits the open map takes"},
                 Endpoint{"GET",
                          "/new_map",
                          "",
@@ -397,6 +399,12 @@ namespace end_editor::agent {
     Reply AgentRouter::reply(const GetTerrainTextures& getTerrainTextures) const {
         auto json = success();
         json["textures"] = this->catalogReader.terrainTextures(getTerrainTextures.search);
+        // The open map's use of the engine's texture limits (null without a map).
+        if (const auto terrainTextureUsage = this->catalogReader.terrainTextureUsage()) {
+            json["usage"] = *terrainTextureUsage;
+        } else {
+            json["usage"] = nullptr;
+        }
         return jsonReply(200, json);
     }
 

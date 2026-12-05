@@ -97,6 +97,8 @@ public sealed class EditorModel
     /// tools' palette (Views/TexturePalette.cs).
     public NewMapDefaults NewMapDefaults = NewMapDefaults.None;
     public List<TerrainTextureItem> TerrainTextures = [];
+    /// The open map's use of the engine's terrain texture and the textures it could not take now.
+    public TextureUsage TextureUsage = EndEditor.Core.TextureUsage.None;
     public List<PlayerColorItem> PlayerColors = [];
     public string SaveConflict = "";
 
@@ -476,6 +478,11 @@ public sealed class EditorModel
         {
             PolygonTriggerTerms = terms;
             changes |= Changes.Polygons;
+        }
+        if (c.TextureUsage is { } usage)
+        {
+            TextureUsage = usage;
+            changes |= Changes.Textures;
         }
         if (c.MapProperties is { } properties)
         {

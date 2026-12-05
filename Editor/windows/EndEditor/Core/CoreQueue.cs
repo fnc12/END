@@ -52,12 +52,14 @@ public sealed class StoreChanges
     public Dictionary<string, EditorTerm>? EditorTerms;
     /// The texture palette, when the core wrote its swatches (without a new game).
     public List<TerrainTextureItem>? TerrainTextures;
+    /// The open map's use of the terrain texture, when map_texture_usage's revision changed.
+    public TextureUsage? TextureUsage;
 
     public bool IsEmpty => Status == null && Game == null && Maps == null && Objects == null && Map == null &&
                            MapProgress == null && MapEdit == null && MapObjectRows == null && Models == null && Editor == null &&
                            Play == null && Preview == null && Triggers == null && PolygonTriggers == null &&
                            PolygonTriggerTerms == null && MapProperties == null && EditorTerms == null && Terrain == null &&
-                           TerrainTextures == null;
+                           TerrainTextures == null && TextureUsage == null;
 }
 
 /// The core's own thread. Every call of the core's C ABI runs on it: the core is not thread safe, and
@@ -82,6 +84,7 @@ public sealed class CoreQueue : IDisposable
     private double mapProgress = -1;
     private (long, long) triggerMarks = (-2, -2);
     private long propertiesRevision = -2;
+    private long textureUsageRevision = -2;
     private string mapProgressMessage = "";
     private long editorRevision = -1, selectionRevision = -1, playRevision = -1, modelRevision = -1;
     private bool geometryRequested;
@@ -348,6 +351,12 @@ public sealed class CoreQueue : IDisposable
         {
             propertiesRevision = properties;
             changes.MapProperties = header.State == "ready" ? reader.MapProperties() : new MapPropertiesData();
+        }
+        var usage = reader.TextureUsageRevision();
+        if (usage != textureUsageRevision)
+        {
+            textureUsageRevision = usage;
+            changes.TextureUsage = reader.TextureUsage();
         }
         var marks = reader.TriggerMarks();
         if (marks != triggerMarks)

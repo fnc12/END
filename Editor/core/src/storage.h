@@ -13,6 +13,8 @@
 #include "terrain/map_terrain_boundary_row.h"
 #include "terrain/map_terrain_class_row.h"
 #include "terrain/map_terrain_data_row.h"
+#include "textures/map_texture_refusal_row.h"
+#include "textures/map_texture_usage_row.h"
 #include "triggers/map_trigger_category_row.h"
 #include "triggers/map_trigger_row.h"
 #include "triggers/map_trigger_line_row.h"
@@ -1106,6 +1108,25 @@ namespace end_editor {
                                        make_column("position", &MapTerrainBoundaryRow::position),
                                        make_column("x", &MapTerrainBoundaryRow::x),
                                        make_column("y", &MapTerrainBoundaryRow::y)),
+                            make_table("map_texture_usage",
+                                       make_column("id", &MapTextureUsageRow::id, primary_key()),
+                                       make_column("source_tiles", &MapTextureUsageRow::sourceTiles),
+                                       make_column("texture_classes", &MapTextureUsageRow::textureClasses),
+                                       make_column("atlas_slots", &MapTextureUsageRow::atlasSlots),
+                                       make_column("atlas_area", &MapTextureUsageRow::atlasArea),
+                                       make_column("atlas_area_total", &MapTextureUsageRow::atlasAreaTotal),
+                                       make_column("atlas_percent", &MapTextureUsageRow::atlasPercent),
+                                       make_column("atlas_fits", &MapTextureUsageRow::atlasFits),
+                                       make_column("blend_tiles", &MapTextureUsageRow::blendTiles),
+                                       make_column("closest_limit", &MapTextureUsageRow::closestLimit),
+                                       make_column("closest_percent", &MapTextureUsageRow::closestPercent),
+                                       make_column("closest_note", &MapTextureUsageRow::closestNote),
+                                       make_column("revision", &MapTextureUsageRow::revision)),
+                            make_table("map_texture_refusals",
+                                       make_column("id", &MapTextureRefusalRow::id, primary_key().autoincrement()),
+                                       make_column("name", &MapTextureRefusalRow::name),
+                                       make_column("texture_limit", &MapTextureRefusalRow::textureLimit),
+                                       make_column("note", &MapTextureRefusalRow::note)),
                             make_table("map_water",
                                        make_column("id", &MapWaterRow::id, primary_key().autoincrement()),
                                        make_column("name", &MapWaterRow::name),

@@ -161,7 +161,13 @@ namespace {
                                    8,
                                    0x5a7a3c,
                                    "GrassType1 help",
-                                   120}};
+                                   120,
+                                   false,
+                                   "atlas_space"}};
+        }
+
+        std::optional<TerrainTextureUsage> terrainTextureUsage() const override {
+            return TerrainTextureUsage{64, 616, 42932736, 67108864, true, 616, 30, 900, "atlas_space", 64};
         }
 
         std::optional<NewMapDefaults> newMapDefaults() const override {
@@ -352,7 +358,10 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
     CHECK(routerFixture.reply(GetTerrainTextures{"Type1"}).body ==
           R"({"ok":true,"textures":[{"name":"GrassType1","texture":"TGrass.tga","class":"GRASS_ACCENT",)"
           R"("blend_edges":false,"restrict_construction":false,"available":true,"tiles":64,"tile_width":8,)"
-          R"("color":"#5a7a3c","help":"GrassType1 help","map_cells":120}]})");
+          R"("color":"#5a7a3c","help":"GrassType1 help","map_cells":120,"fits":false,"refused_by":"atlas_space"}],)"
+          R"("usage":{"atlas_percent":64,"atlas_slots":616,"atlas_area":42932736,"atlas_area_total":67108864,)"
+          R"("atlas_fits":true,"source_tiles":616,"texture_classes":30,"blend_tiles":900,)"
+          R"("closest_limit":"atlas_space","closest_percent":64}})");
     CHECK(routerFixture.reply(GetNewMapDefaults{}).body ==
           R"({"ok":true,"new_map":{"width":100,"height":100,"border":30,"base_height":10.0,"texture":"GrassType1",)"
           R"("start_positions":2,"water_height":7,"sides":15,"largest_side":1024,"size_presets":[100,1000],)"
