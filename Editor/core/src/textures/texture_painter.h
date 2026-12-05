@@ -40,6 +40,11 @@ namespace end_editor {
         // setTileNdx: the cell shows the class's tile, without blends or cliff stretching.
         void setTileIndex(std::int32_t x, std::int32_t y, std::int32_t textureClass);
 
+        // setTileNdx with singleTile (WorldBuilder's Tile tool, a brush one cell wide): setTileIndex, then the
+        // cell takes texture coordinates joining stretched cliff cells of the class next to it
+        // (updateFlatCellForAdjacentCliffs).
+        void setSingleTileIndex(std::int32_t x, std::int32_t y, std::int32_t textureClass);
+
         // getTexClassNeighbors: of the 8 cells around (clamped to the map's edge), how many show the class
         // unblended (`total`) and how many of those share a side (`sides`).
         void neighbors(std::int32_t x, std::int32_t y, std::int32_t textureClass, int& sides, int& total) const;

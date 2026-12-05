@@ -81,6 +81,7 @@ add_library(end_editor_core STATIC
     src/terrain/terrain_shape_parser.cpp
     src/terrain_atlas_builder.cpp
     src/terrain_chunk_builder.cpp
+    src/textures/cliff_texture_mapper.cpp
     src/textures/paint_brush.cpp
     src/textures/texture_atlas_fit.cpp
     src/textures/texture_class_allocator.cpp
@@ -90,6 +91,9 @@ add_library(end_editor_core STATIC
     src/textures/texture_help.cpp
     src/textures/texture_painter.cpp
     src/textures/tile_optimizer.cpp
+    src/passability/passability_command_parser.cpp
+    src/passability/passability_editor.cpp
+    src/passability/passability_help.cpp
     src/heights/brush_falloff.cpp
     src/heights/height_brush.cpp
     src/heights/height_command_parser.cpp
@@ -234,6 +238,10 @@ if(MSVC)
     target_compile_options(end_editor_core PRIVATE /W4 /utf-8 /bigobj)  # the store's sqlite_orm types: many sections
 else()
     target_compile_options(end_editor_core PRIVATE -Wall -Wextra)
+    # The cliff texture coordinates are floats worked out like WorldBuilder's: no fused multiply-add, so the
+    # same command gives the same map bytes on every platform (arm64 compilers contract a * b + c otherwise;
+    # MSVC does not by default).
+    set_source_files_properties(src/textures/cliff_texture_mapper.cpp PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 endif()
 # The Swift client links the static library directly; keep it at a known path.
 set_target_properties(end_editor_core PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
@@ -279,7 +287,7 @@ if(END_EDITOR_BUILD_TESTS)
         tests/map_scripts_tests.cpp tests/end_triggers_text_tests.cpp tests/end_triggers_check_tests.cpp tests/pinned_sqlite_tests.cpp
         tests/end_map_file_tests.cpp tests/end_map_string_tests.cpp tests/temporary_folder.cpp tests/end_map_converter_tests.cpp tests/editor_triggers_tests.cpp
         tests/end_triggers_machine_tests.cpp tests/end_triggers_fixtures.cpp tests/play_trigger_errors_tests.cpp
-        tests/map_properties_tests.cpp tests/terrain_tests.cpp tests/heights_tests.cpp tests/textures_tests.cpp tests/water_tests.cpp tests/new_map_tests.cpp
+        tests/map_properties_tests.cpp tests/terrain_tests.cpp tests/heights_tests.cpp tests/textures_tests.cpp tests/passability_tests.cpp tests/water_tests.cpp tests/new_map_tests.cpp
         tools/script_template_source.cpp
         ${END_EDITOR_MANIFEST})
     # The EndMap tests edit files the way hostile ones are made, with the library's own schema (src/schema.h).

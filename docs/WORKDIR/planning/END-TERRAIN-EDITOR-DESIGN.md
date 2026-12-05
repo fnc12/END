@@ -5,7 +5,8 @@ Status: design, 02/12/2026. **T0 done (03/12/2026)**: the terrain model and its 
 "What works (step 15)"; see "T4 as built" at the end of 3.2. **T1 done (04/12/2026)**: a new map, `Editor/README.md`
 "What works (step 16)"; see "T1 as built" at the end of 3.2. **T2 done (05/12/2026)**: the heights, `Editor/README.md`
 "What works (step 17)"; see "T2 as built" at the end of 3.2. **T3 done (05/12/2026)**: the textures, `Editor/README.md`
-"What works (step 18)"; see "T3 as built" at the end of 3.2. T5–T7 are not started.
+"What works (step 18)"; see "T3 as built" at the end of 3.2. **T5 done (05/12/2026)**: passability and cliff textures,
+`Editor/README.md` "What works (step 19)"; see "T5 as built" at the end of 3.2. T6–T7 are not started.
 
 **Goal (owner).** The END Editor creates a new map and edits its terrain, so the owner and the
 users can make the "Strait of Hormuz" map: a sea strait, coasts, islands (Kharg among them), oil
@@ -323,7 +324,7 @@ together; "a feature without its agent command is not done" (`AGENTS.md`).
 | **T2. Heights** (done 05/12/2026) | Raise, Lower, Plateau, Smooth, Ramp; round/square brush, width, feather, strength; the cliff bits follow the engine rule on every changed cell; objects keep their height above the ground (they follow); the shape commands for the AI (4.2) | core tests per tool (exact bytes for a fixture stroke, clamping at 0 and 255, cliff bits by the rule, one undo step per stroke, undo back to identical bytes); `--ui-check` on both clients: a stroke with real mouse events raises the ground under the cursor, undo; `--perf` with a brush drag (5); the T1 game check on a map with hills and a cliff wall: `TEST_MAP ok` and equal logic CRCs on the three platforms. **As built**: see "T2 as built" below |
 | **T3. Textures** (done 05/12/2026) | the texture palette (Terrain.ini classes with their `Class`, `BlendEdges`, `RestrictConstruction` and "?" help), Paint, Fill, Eyedropper, automatic edge blending (autoBlendOut rules), 3-way blends, optimize on save; refusal with a note when the map would pass a limit (1.4) | core tests: WorldBuilder's blend rules on fixtures (each blend shape, long diagonal, 3-way, reuse of identical records), limits refused, optimize; the editor's own render compared with the engine's look by `--map-snapshot`; `--ui-check` both clients; a painted map started headless (the engine reads the tables: `TEST_MAP ok`). **As built**: see "T3 as built" below |
 | **T4. Water** (done 04/12/2026) | Water area (a water polygon trigger with a height), Water fill (trace where the water height meets the terrain, like WorldBuilder's fill mode), set the height of a water area; rivers later. Builds on the areas work's polygon editing | core tests: polygon written with the water flag and z on every point, the fill trace on a fixture basin; the game: a unit ordered into the sea does not path there (`CELL_WATER`), a ship does: a `TEST_MAP` line for the pathfinder's cell type at given points (new, small); `--ui-check` both clients. **As built**: see "T4 as built" below |
-| **T5. Passability and cliff textures** | the passability overlay (the stored bits: what the game uses), the Passability brush (if 8.4 says so), Cliff texture (doCliffAdjustment) | core tests: bits written in v8 rows, the cliff UV rules on fixtures; the game: `TEST_MAP` cell types at points on both sides of a painted wall; equal CRCs on the three platforms |
+| **T5. Passability and cliff textures** (done 05/12/2026) | the passability overlay (the stored bits: what the game uses), the Passability brush (if 8.4 says so), Cliff texture (doCliffAdjustment) | core tests: bits written in v8 rows, the cliff UV rules on fixtures; the game: `TEST_MAP` cell types at points on both sides of a painted wall; equal CRCs on the three platforms. **As built**: see "T5 as built" below |
 | **T6. Resize and boundaries** | Resize with anchor, border change, playable boundaries (BorderTool) | core tests: objects, polygons and waypoints shifted with the anchor; the game check |
 | **T7. Showing AI edits** (section 6, later) | the edit stream, agent session state, client animations | section 6 |
 | **Hormuz** (acceptance) | the owner's map, built once with the mouse and once by an AI through the agent server only | the map in the skirmish list, Play, the trigger set of `END-TRIGGERS-DESIGN.md` 13 running on its areas |
@@ -524,6 +525,59 @@ Verified: core tests on the three platforms' compilers, `--roundtrip-maps` 150/1
 `--map-snapshot` of a painted map beside a WorldBuilder one (by eye), the game check (`run-editor-textures-test-macos.sh`):
 `TEST_MAP ok`, `logic_crc` 96E79100 on macOS, Linux and Windows. Not done: a texture new to the map rebuilds the atlas and
 every chunk (about 1 s on a 99-chunk map, 5.4 asks for less); `updateFlatCellForAdjacentCliffs` (T5).
+
+**T5 as built (05/12/2026).** `Editor/core/src/passability/` and `textures/`: the Passability brush `terrain.tool passability`
+with `terrain.passability_mode <passable|impassable>` (a press on the ground starts a stroke, every cell under the brush gets
+the bit, the release ends it: one undo step), the overlay switch `terrain.passability_overlay <1|0>`, and the command an AI
+uses, `terrain.passability <shape> <auto|passable|impassable>` (`PassabilityCommandParser`, `PassabilityEditor`; `auto` is
+`setCellCliffFlagFromHeights`); the Cliff texture tool `terrain.tool cliff_texture` and `terrain.cliff_texture <x>,<y>`
+(WorldBuilder's doCliffAdjustment, one undo step). WorldBuilder's cliff texture code ported as `CliffTextureMapper`
+(doCliffAdjustment, updateForAdjacentCliffs, updateFlatCellForAdjacentCliffs, adjustForTiling, addCliffInfo) with its order of
+work and its float arithmetic in the file's units (EA's 2048-pixel atlas of 64-pixel tiles: TEX_PER_CELL 1/64, a class
+width x 64 / 2048 wide), compiled without fused multiply-add so a command gives the same bytes on every platform. T3's
+leftover is done: a cell painted with a brush one cell wide (WorldBuilder's Tile tool, setTileNdx's `singleTile`) and every
+blend (blendSpecificTiles) take coordinates joining the stretched cliff cells of their class next to them, as in WorldBuilder.
+The overlay is built by the core: every terrain chunk row has the triangles of its impassable cells
+(`map_terrain.impassable_indices`, into the chunk's own vertices), written again with the chunk after each edit, undo and redo;
+the clients draw them red while `map_editor.passability_visible`. Read side: `GET /state`'s `passability_mode`,
+`passability_shown`, `passability_visible`; the snapshot's passability layer counts `painted_cells` (the stored bit is not the
+rule's); `GET /map/terrain/at`'s `cliff_texture_class` (`map_terrain_data.cliff_info_tiles`). The "?" of the new terms
+(`editor_terms`, subject `terrain`: `passability_brush`, `passability_mode`, `passability_overlay`, `cliff_texture`,
+`cliff_info`). Decided where the doc was silent (proposals for the owner, all from WorldBuilder or the engine):
+- **The brush** is the one brush of T2 and T3 (shape and width in whole cells; no feather, like WorldBuilder's tile tools,
+  whose "Painting pathing info" mode is the Passability brush), applied every half cell between mouse positions as Paint's.
+  Its cells are Paint's (WorldBuilder's TileTool loops to the map's last sample column and row, so a brush there sets those
+  bits too, as it does). Its modes are WorldBuilder's two buttons, Impassable at first (`m_paintingPassable` false); `auto`
+  only in the command (there is no button for it in WorldBuilder; it restores what a height edit would make).
+- **`terrain.passability`** takes the cells whose middle is in the shape, as `terrain.paint`. A command or stroke that changes
+  no bit leaves no undo step and says so.
+- **The overlay shows the stored bits only** (decision 4), red over each cell whose bit is set. WorldBuilder's view also colors
+  cells by a slope angle, the border and cliff-mapped cells (HeightMap.cpp); those are not drawn. It is shown while the
+  Passability brush is the tool (WorldBuilder turns its impassable view on with "Painting pathing info") and, for the other
+  tools, with the switch (its View > Show Impassable Areas).
+- **A height edit recomputes the cells it touches** (decision 4, T2's `TerrainHeightWriter`): a painted wall under a height
+  stroke goes back to the rule, and the overlay shows it at once (the note of the height edit says how many cells became
+  passable).
+- **Cliff texture** acts at the press, like T3's Fill (WorldBuilder's flood fill acts at the release; a click is both). The
+  steep test is WorldBuilder's (two neighbouring corners more than STRETCH_LIMIT / 2 = 0.75 cells of height apart: more than 12
+  steps), not the passability rule. It is a texture edit: the map is saved with its tables optimized, as WorldBuilder
+  optimizes after it.
+- **Not copied from WorldBuilder**: the uninitialized edge length of a stretched cell's north neighbour (the order of its
+  neighbours is longest edge first; the north edge is u2 - u3, v2 - v3 as its comment says); a division by zero in
+  updateForAdjacentCliffs' "vertical edge" fix (an edge of no u span is left as it is instead of getting NaN coordinates);
+  the uninitialized `flip` of a flat cell's info (written 0); the x87 inverse square root estimate (the exact one is used, so a
+  map stretched by WorldBuilder can differ in the last bits); `removeCliffMapping`'s count of 0 (not used).
+- **Cliff infos are never reused or dropped**, as in WorldBuilder (each click adds a record per stretched cell; optimizeTiles
+  keeps them): a click that would pass `NUM_CLIFF_INFO` 32384 is refused with a note, nothing changed. A map whose table says 0
+  records gets the unused slot 0 first (as T3 does for blend tiles; WorldBuilder would give the first record index 0, "not
+  stretched").
+- **Flat cells joining cliffs while painting** only for a brush one cell wide and for blends (WorldBuilder's two places);
+  `terrain.paint` (a shape, no WorldBuilder counterpart) is the Big Tile tool's case: its cells lose their stretching.
+Verified: core tests on the three platforms' compilers, `--roundtrip-maps` 150/150, `--edit-maps` Passability stroke and
+undo 150/150 to the original bytes, `--ui-check-passability` on both clients (macOS 57 ok, Windows 65 ok; a real stroke and
+⌘Z / Ctrl+Z back to the same bits), the game check (`run-editor-passability-test-macos.sh`): the painted wall on flat ground
+`type=cliff`, both its sides `type=clear`, a gap painted passable on a steep wall `type=clear`, `logic_crc` 0665B663 on macOS,
+Linux and Windows. Not done: the stretched textures compared by eye with WorldBuilder's in a 3D view.
 
 Throughout: the **EA map round trip stays unchanged** (`--roundtrip-maps` 150/150 byte for byte;
 `--edit-maps` gains a terrain stroke and its undo, which must give back the original bytes), the

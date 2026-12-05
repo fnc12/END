@@ -105,6 +105,9 @@ namespace end_editor::agent {
         json["smooth_radius"] = mapEditorState.smoothRadius;
         json["ramp_width"] = mapEditorState.rampWidth;
         json["texture"] = mapEditorState.texture;
+        json["passability_mode"] = mapEditorState.passabilityMode;
+        json["passability_shown"] = mapEditorState.passabilityShown;
+        json["passability_visible"] = mapEditorState.passabilityVisible;
     }
 
     void from_json(const Json& json, MapEditorState& mapEditorState) {
@@ -140,6 +143,9 @@ namespace end_editor::agent {
         json.at("smooth_radius").get_to(mapEditorState.smoothRadius);
         json.at("ramp_width").get_to(mapEditorState.rampWidth);
         json.at("texture").get_to(mapEditorState.texture);
+        json.at("passability_mode").get_to(mapEditorState.passabilityMode);
+        json.at("passability_shown").get_to(mapEditorState.passabilityShown);
+        json.at("passability_visible").get_to(mapEditorState.passabilityVisible);
     }
 
     void to_json(Json& json, const ModelState& modelState) {

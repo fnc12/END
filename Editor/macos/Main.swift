@@ -248,12 +248,17 @@ final class StoreReader {
     }
 
     /// The ground after an edit: the heights and the terrain chunks built again after `revision`.
-    func terrainChanges(after revision: Int64) -> (heights: Data, chunks: [(id: Int64, vertices: Data, indices: Data, revision: Int64)]) {
+    func terrainChanges(after revision: Int64) -> (heights: Data, chunks: [(id: Int64, chunk: TerrainChunk, revision: Int64)]) {
         var heights = Data()
         rows("SELECT heights FROM map WHERE id = 1") { s in heights = Self.blob(s, 0) }
-        var chunks: [(id: Int64, vertices: Data, indices: Data, revision: Int64)] = []
-        rows("SELECT id, vertices, indices, revision FROM map_terrain WHERE revision > \(revision) ORDER BY id") { s in
-            chunks.append((sqlite3_column_int64(s, 0), Self.blob(s, 1), Self.blob(s, 2), sqlite3_column_int64(s, 3)))
+        var chunks: [(id: Int64, chunk: TerrainChunk, revision: Int64)] = []
+        rows("""
+            SELECT id, vertices, indices, revision, impassable_indices FROM map_terrain WHERE revision > \(revision)
+            ORDER BY id
+            """) { s in
+            chunks.append((sqlite3_column_int64(s, 0),
+                           TerrainChunk(vertices: Self.blob(s, 1), indices: Self.blob(s, 2), impassable: Self.blob(s, 4)),
+                           sqlite3_column_int64(s, 3)))
         }
         return (heights, chunks)
     }
@@ -314,8 +319,8 @@ final class StoreReader {
             default: break
             }
         }
-        rows("SELECT vertices, indices, id, revision FROM map_terrain ORDER BY id") { s in
-            scene.terrain.append((Self.blob(s, 0), Self.blob(s, 1)))
+        rows("SELECT vertices, indices, id, revision, impassable_indices FROM map_terrain ORDER BY id") { s in
+            scene.terrain.append(TerrainChunk(vertices: Self.blob(s, 0), indices: Self.blob(s, 1), impassable: Self.blob(s, 4)))
             scene.terrainIds.append(sqlite3_column_int64(s, 2))
             scene.terrainRevisions.append(sqlite3_column_int64(s, 3))
         }
@@ -364,7 +369,8 @@ final class StoreReader {
             SELECT tool, template_name, road_type, team, angle, picker, pending, pending_x, pending_y, road_start, road_x,
                    road_y, gesture, drag_dx, drag_dy, note, note_kind, note_serial, selection_revision, selection_count,
                    clipboard_count, revision, brush_shape, brush_width, brush_feather, height_strength, height_target,
-                   smooth_rate, smooth_radius, ramp_width, ramp_active, ramp_x0, ramp_y0, ramp_x1, ramp_y1, texture
+                   smooth_rate, smooth_radius, ramp_width, ramp_active, ramp_x0, ramp_y0, ramp_x1, ramp_y1, texture,
+                   passability_mode, passability_shown, passability_visible
             FROM map_editor WHERE id = 1
             """) { s in
             func point(_ flag: Int32, _ x: Int32) -> SIMD2<Float>? {
@@ -385,7 +391,9 @@ final class StoreReader {
                 roadStart: point(9, 10), note: Self.text(s, 15), noteKind: Self.text(s, 16),
                 noteSerial: sqlite3_column_int64(s, 17), selectionRevision: sqlite3_column_int64(s, 18),
                 selectionCount: Int(sqlite3_column_int(s, 19)), clipboardCount: Int(sqlite3_column_int(s, 20)),
-                revision: sqlite3_column_int64(s, 21), heights: heights, texture: Self.text(s, 35))
+                revision: sqlite3_column_int64(s, 21), heights: heights, texture: Self.text(s, 35),
+                passabilityMode: Self.text(s, 36), passabilityShown: sqlite3_column_int(s, 37) != 0,
+                passabilityVisible: sqlite3_column_int(s, 38) != 0)
             let gesture = MapGesture(kind: Self.text(s, 12),
                                      drag: SIMD2(Float(sqlite3_column_double(s, 13)), Float(sqlite3_column_double(s, 14))))
             result = (state, gesture)
@@ -537,9 +545,11 @@ final class EditorModel {
             overlay.ramp = heights.ramp
             overlay.rampWidth = Float(heights.rampWidth)
         }
+        overlay.passability = mapEditor.passabilityVisible
         if mapEditor.textureTool, let cursor = cursorGround {
-            // Paint: the cells under the brush (as the core picks them); the other texture tools: the cell clicked.
-            let paint = mapEditor.tool == "paint"
+            // Paint and the Passability brush: the cells under the brush (as the core picks them); the other texture
+            // tools: the cell clicked.
+            let paint = mapEditor.tool == "paint" || mapEditor.tool == "passability"
             overlay.cells = CellOutline(at: cursor,
                                         cells: paint ? Int((heights.brushWidth / 10).rounded()) : 1,
                                         round: paint && heights.brushShape == "round")
@@ -621,6 +631,7 @@ final class EditorModel {
         WaterCheck.run(self)
         HeightsCheck.run(self)
         TexturesCheck.run(self)
+        PassabilityCheck.run(self)
         NewMapCheck.run(self)
         MapPropertiesCheck.run(self)
     }
@@ -992,7 +1003,7 @@ final class EditorModel {
             mapScene.heights = fresh.heights
             for chunk in fresh.chunks {
                 guard let index = mapScene.terrainIds.firstIndex(of: chunk.id) else { continue }
-                mapScene.terrain[index] = (chunk.vertices, chunk.indices)
+                mapScene.terrain[index] = chunk.chunk
                 mapScene.terrainRevisions[index] = chunk.revision
             }
             mapScene.terrainRevision = fresh.revision
@@ -1363,6 +1374,7 @@ struct EndEditorApp: App {
         WaterCheck.parseArguments()
         HeightsCheck.parseArguments()
         TexturesCheck.parseArguments()
+        PassabilityCheck.parseArguments()
         NewMapCheck.parseArguments()
         MapPropertiesCheck.parseArguments()
         _model = State(initialValue: EditorModel())

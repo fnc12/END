@@ -460,6 +460,7 @@ public sealed class EditorModel
                 var index = MapScene.TerrainIds.IndexOf(chunk.Id);
                 if (index < 0) continue;
                 MapScene.Terrain[index] = (chunk.Vertices, chunk.Indices);
+                if (index < MapScene.TerrainImpassable.Count) MapScene.TerrainImpassable[index] = chunk.Impassable;
                 MapScene.TerrainRevisions[index] = chunk.Revision;
             }
             MapScene.TerrainRevision = terrain.Revision;

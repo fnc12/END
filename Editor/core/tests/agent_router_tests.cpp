@@ -231,6 +231,8 @@ namespace {
             terrainPoint.cellY = 1;
             terrainPoint.textureClass = "TestGrass";
             terrainPoint.cliff = true;
+            terrainPoint.cliffInfoIndex = 2;
+            terrainPoint.cliffTextureClass = "TestRock";
             return terrainPoint;
         }
 
@@ -254,7 +256,7 @@ namespace {
                     SnapshotHeights{getMapSnapshot.grid.value_or(2), 0, 0, 2, 1, {0, 1.25}, {0.5, 2.5}, {1.25, 5}};
             }
             if (asked(SnapshotLayer::passability)) {
-                mapSnapshot.passability = SnapshotPassability{getMapSnapshot.grid.value_or(2), {".#"}, 1, 0, 5};
+                mapSnapshot.passability = SnapshotPassability{getMapSnapshot.grid.value_or(2), {".#"}, 1, 0, 5, 1};
             }
             return mapSnapshot;
         }
@@ -536,6 +538,8 @@ TEST_CASE("Agent router: the terrain model and one point of it") {
     CHECK(json.at("point").at("x") == 12.5);
     CHECK(json.at("point").at("texture_class") == "TestGrass");
     CHECK(json.at("point").at("cliff") == true);
+    CHECK(json.at("point").at("cliff_info_index") == 2);
+    CHECK(json.at("point").at("cliff_texture_class") == "TestRock");
 
     reply = routerFixture.reply(GetTerrainPoint{-100, 0});
     CHECK(reply.status == 404);
@@ -559,6 +563,7 @@ TEST_CASE("Agent router: the terrain model and one point of it") {
     CHECK(json.at("snapshot").at("heights").at("highest") == Json::array({1.25, 5.0}));
     CHECK(json.at("snapshot").at("passability").at("rows") == Json::array({".#"}));
     CHECK(json.at("snapshot").at("passability").at("cliff_cells") == 1);
+    CHECK(json.at("snapshot").at("passability").at("painted_cells") == 1);
     CHECK_FALSE(json.at("snapshot").contains("water"));
     CHECK(json.at("snapshot").get<MapSnapshot>() ==
           *routerFixture.fakeTerrainReader.mapSnapshot(

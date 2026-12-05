@@ -51,7 +51,7 @@ struct StoreChanges {
     /// The polygon triggers and the water areas, when an edit, undo or redo changed them.
     struct PolygonTriggers { var polygonTriggers: [MapPolygonTrigger], water: [(vertices: Data, indices: Data)], revision: Int64 }
     /// The ground, when an edit, undo or redo changed it: the heights and the chunks built again.
-    struct Terrain { var heights: Data, chunks: [(id: Int64, vertices: Data, indices: Data, revision: Int64)], revision: Int64 }
+    struct Terrain { var heights: Data, chunks: [(id: Int64, chunk: TerrainChunk, revision: Int64)], revision: Int64 }
     /// The terrain texture made again (the map row's atlas_revision grew): the map's texture classes changed.
     struct TerrainAtlas {
         var atlas: PreviewTexture?

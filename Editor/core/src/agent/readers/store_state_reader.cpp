@@ -109,7 +109,10 @@ namespace end_editor::agent {
                                                         mapEditorRow->smoothRate,
                                                         mapEditorRow->smoothRadius,
                                                         mapEditorRow->rampWidth,
-                                                        mapEditorRow->texture};
+                                                        mapEditorRow->texture,
+                                                        mapEditorRow->passabilityMode,
+                                                        mapEditorRow->passabilityShown,
+                                                        mapEditorRow->passabilityVisible};
             if (mapEditorRow->polygonSelected) {
                 editorState.mapEditorState->polygon = mapEditorRow->polygon;
             }

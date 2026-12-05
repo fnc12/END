@@ -26,7 +26,12 @@ namespace end_editor {
     }
 
     bool MapEditor::State::textureTool() const {
-        return this->tool == "paint" || this->tool == "fill" || this->tool == "eyedropper" || this->tool == "blend";
+        return this->tool == "paint" || this->tool == "fill" || this->tool == "eyedropper" || this->tool == "blend" ||
+               this->tool == "cliff_texture";
+    }
+
+    bool MapEditor::State::passabilityVisible() const {
+        return this->passabilityToolState.shown || this->tool == "passability";
     }
 
     bool MapEditor::State::waterAreasVisible() const {
@@ -67,6 +72,7 @@ namespace end_editor {
         state.rampStart.reset();
         this->heightStroke.reset();
         this->textureStroke.reset();
+        this->passabilityStroke.reset();
         // The layer stays as the user left it; the selection and the drawing were of the map before.
         state.polygonTriggerState.selected.reset();
         state.polygonTriggerState.point = -1;
@@ -267,6 +273,20 @@ namespace end_editor {
         if (state.textureTool() && !keys.alt && !keys.cmd) {
             return this->pressTextureTool(edit.at);
         }
+        if (state.tool == "passability" && !keys.alt && !keys.cmd) {
+            // The Passability brush: the press starts its stroke (one undo step until the release).
+            state.gesture = "passability";
+            this->document->begin();
+            this->passabilityStroke.emplace();
+            this->passabilityEditor.beginStroke(state.passabilityToolState, *this->passabilityStroke);
+            if (edit.at) {
+                this->passabilityEditor.applyBrush(*this->document,
+                                                   state.heightToolState,
+                                                   *this->passabilityStroke,
+                                                   *edit.at);
+            }
+            return true;
+        }
         auto grab = PolygonTriggerGrab::none;
         if (edit.at && !keys.alt && !keys.cmd && !keys.shift && this->pressHits.empty()) {
             grab =
@@ -326,6 +346,15 @@ namespace end_editor {
         if (state.gesture == "texture") {
             return false;
         }
+        if (state.gesture == "passability") {
+            if (at && this->passabilityStroke) {
+                return this->passabilityEditor.applyBrush(*this->document,
+                                                          state.heightToolState,
+                                                          *this->passabilityStroke,
+                                                          *at);
+            }
+            return false;
+        }
         if (state.gesture == "ramp") {
             if (at) {
                 if (!state.rampStart) {
@@ -367,6 +396,9 @@ namespace end_editor {
         }
         if (gesture == "texture") {
             return false;
+        }
+        if (gesture == "passability") {
+            return this->releasePassabilityTool();
         }
         const auto nearest = this->pressHits.empty() ? 0 : this->pressHits.front();
         if (gesture.starts_with("press_polygon_") || gesture.starts_with("polygon_")) {
@@ -468,7 +500,7 @@ namespace end_editor {
         if (this->heightEditor.configure(edit, state.heightToolState)) {
             return true;
         }
-        if (this->heightStroke) {
+        if (this->heightStroke || this->textureStroke || this->passabilityStroke) {
             this->setNote("Finish the stroke first", "error");
             return false;
         }
@@ -529,6 +561,9 @@ namespace end_editor {
                                                         false,
                                                         this->palette));
         }
+        if (state.tool == "cliff_texture") {
+            return this->noted(this->textureEditor.cliffTexture(*this->document, PolygonPoint{at->x, at->y}));
+        }
         return this->noted(this->textureEditor.blend(*this->document, PolygonPoint{at->x, at->y}, this->palette));
     }
 
@@ -545,12 +580,13 @@ namespace end_editor {
     bool MapEditor::apply(const TextureEdit& edit) {
         auto& state = this->current;
         if (const auto* useTextureTool = std::get_if<UseTextureTool>(&edit)) {
-            static constexpr std::array<const char*, 4> names{"paint", "fill", "eyedropper", "blend"};
-            static constexpr std::array<const char*, 4> notes{
+            static constexpr std::array<const char*, 5> names{"paint", "fill", "eyedropper", "blend", "cliff_texture"};
+            static constexpr std::array<const char*, 5> notes{
                 "Press and drag on the ground to paint; the edges are blended when you release (one undo step)",
                 "Click a region of one texture: it takes the texture to paint with",
                 "Click the ground: its texture becomes the one to paint with",
-                "Click a region of one texture: its edges are blended outward"};
+                "Click a region of one texture: its edges are blended outward",
+                "Click a cliff: its texture is stretched along the slope over the steep cells of that texture"};
             const auto index = std::size_t(useTextureTool->textureTool);
             state.tool = names.at(index);
             state.picker = false;
@@ -562,11 +598,50 @@ namespace end_editor {
         if (this->textureEditor.configure(edit, state.textureToolState)) {
             return true;
         }
-        if (this->textureStroke || this->heightStroke) {
+        if (this->textureStroke || this->heightStroke || this->passabilityStroke) {
             this->setNote("Finish the stroke first", "error");
             return false;
         }
         return this->noted(this->textureEditor.run(edit, *this->document, state.textureToolState, this->palette));
+    }
+
+    bool MapEditor::releasePassabilityTool() {
+        if (!this->passabilityStroke) {
+            return false;
+        }
+        const auto passabilityOutcome = this->passabilityEditor.endStroke(*this->passabilityStroke);
+        this->passabilityStroke.reset();
+        this->document->commit();
+        this->setNote(passabilityOutcome.note, passabilityOutcome.error ? "error" : "info");
+        return passabilityOutcome.done;
+    }
+
+    bool MapEditor::apply(const PassabilityEdit& edit) {
+        auto& state = this->current;
+        if (std::holds_alternative<UsePassabilityTool>(edit)) {
+            state.tool = "passability";
+            state.picker = false;
+            state.pending.reset();
+            state.roadStart.reset();
+            this->setNote("Press and drag on the ground: the cells under the brush become " +
+                          std::string(state.passabilityToolState.passabilityMode == PassabilityMode::passable
+                                          ? "passable"
+                                          : "impassable") +
+                          " (one undo step); red cells are impassable");
+            return true;
+        }
+        if (this->passabilityEditor.configure(edit, state.passabilityToolState)) {
+            return true;
+        }
+        if (this->textureStroke || this->heightStroke || this->passabilityStroke) {
+            this->setNote("Finish the stroke first", "error");
+            return false;
+        }
+        const auto passabilityOutcome = this->passabilityEditor.run(edit, *this->document, state.passabilityToolState);
+        if (!passabilityOutcome.note.empty()) {
+            this->setNote(passabilityOutcome.note, passabilityOutcome.error ? "error" : "info");
+        }
+        return passabilityOutcome.done;
     }
 
     bool MapEditor::apply(const commands::DeleteSelection&) {

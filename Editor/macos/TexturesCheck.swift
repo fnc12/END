@@ -423,6 +423,8 @@ enum TexturesCheck {
             log("      the square laid without blends: \(hardEdges) cells blended around it")
             check("Blend is chosen", UICheck.clickSegment("Blend"))
             await wait("blend", timeout: 10) { editor.mapEditor.tool == "blend" }
+            // The row's second line (the tool's settings) is laid out again for Blend.
+            await wait("the \"?\" of blend tiles", timeout: 5) { UICheck.exists("textures.help.blendTile") }
             check("the \"?\" of blend tiles is in the row", UICheck.exists("textures.help.blendTile"))
             await clickMap(middle)
             await wait("the blend's step", timeout: 10) { editor.mapEdit.undoCount == undoBlend + 2 }
@@ -442,9 +444,11 @@ enum TexturesCheck {
             // 10. The Object tool again; the Textures tool comes back with the tool used last.
             check("the Object tool is chosen", UICheck.clickSegment("Object"))
             await wait("object", timeout: 10) { editor.mapEditor.tool == "object" }
+            await settle(0.6)  // the bar loses the texture row's second line: the tools move down
             check("the Textures tool again picks Blend, used last", UICheck.clickSegment("Textures"))
             await wait("blend", timeout: 10) { editor.mapEditor.tool == "blend" }
             check("the store's tool is blend", editor.mapEditor.tool == "blend")
+            await settle(0.6)  // the bar takes the texture row's second line again: the tools move up
             check("the Object tool is chosen", UICheck.clickSegment("Object"))
             await wait("object", timeout: 10) { editor.mapEditor.tool == "object" }
             finish()

@@ -36,6 +36,9 @@ namespace end_editor {
         int x = 0, y = 0;  // first cell
         std::vector<TerrainVertex> vertices;
         std::vector<std::uint32_t> indices;
+        // The passability overlay: the triangles (the same as in `indices`) of the cells whose stored
+        // passability bit is set (impassable).
+        std::vector<std::uint32_t> impassableIndices;
     };
 
     // A water area or river: a flat (rivers: per-point height) triangulated polygon.

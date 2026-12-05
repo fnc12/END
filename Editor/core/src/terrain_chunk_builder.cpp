@@ -1,6 +1,7 @@
 #include "terrain_chunk_builder.h"
 
 #include "map_file.h"
+#include "terrain/cliff_rule.h"
 
 #include <algorithm>
 #include <cmath>
@@ -237,6 +238,11 @@ namespace end_editor {
         const std::uint32_t order[2][6] = {{0, 2, 3, 0, 1, 2}, {1, 3, 0, 1, 2, 3}};
         for (const auto index: order[flip ? 1 : 0]) {
             chunk.indices.push_back(first + index);
+        }
+        if (CliffRule().cliffState(terrain, x, y)) {
+            for (const auto index: order[flip ? 1 : 0]) {
+                chunk.impassableIndices.push_back(first + index);
+            }
         }
     }
 }

@@ -27,7 +27,9 @@
 //                  map's bytes as they were (map_chunks of a save before and after). The same for a paint stroke
 //                  (terrain phase T3: GrassType1, or SandType2 where the middle is GrassType1): its cells and
 //                  blends change in one undo step, the undo gives the bytes back (a map that would pass a limit
-//                  of the engine refuses it, and is counted so).
+//                  of the engine refuses it, and is counted so). And for a Passability brush stroke (terrain
+//                  phase T5: impassable, or passable where the middle is impassable already): its bits change in
+//                  one undo step, the undo gives the bytes back.
 // --play-maps <user Maps folder> saves every listed map twice into the folder, the way the game
 //                  finds user maps (<folder>/<name>/<name>.endmap): untouched (EdU<n>) and edited (EdE<n>:
 //                  an object moved and one turned, three vehicles placed in the middle, a path of three
@@ -1030,6 +1032,7 @@ int main(int argc, char** argv) {
         int terrainGood = 0;
         int paintGood = 0;
         int paintRefused = 0;
+        int passabilityGood = 0;
         const auto saveTo = [&](const std::string& file) {
             end_editor_send(("map.save\t" + arg(file)).c_str());
             while (end_editor_pending_work() > 0 && savedPath() != file && editMessage().rfind("error", 0) != 0) {
@@ -1153,6 +1156,52 @@ int main(int argc, char** argv) {
                                     paintUndone == untouched ? "the same" : "DIFFER",
                                     note.c_str());
                     }
+                }
+                send("placement.object");
+
+                // The Passability brush's stroke and its undo (terrain phase T5).
+                const auto bitsNow = [] {
+                    return front(db->select(&MapTerrainDataRow::cellCliffState,
+                                            where(c(&MapTerrainDataRow::id) == 1),
+                                            limit(1)))
+                        .value_or(std::vector<char>());
+                };
+                const auto bitsBefore = bitsNow();
+                const auto passabilityStepsBefore = undoCount();
+                bool passabilityChanged = false;
+                std::string passabilityNote;
+                for (const auto* mode: {"impassable", "passable"}) {
+                    for (const auto& command: {std::string("terrain.tool\tpassability"),
+                                               std::string("terrain.passability_mode\t") + mode,
+                                               std::string("terrain.brush\tsquare\t50\t0"),
+                                               "map.press\t" + at(cx) + "\t" + at(cy) + "\t\t",
+                                               "map.drag\t" + at(cx + 30) + "\t" + at(cy + 10),
+                                               "map.drag\t" + at(cx + 60) + "\t" + at(cy + 20),
+                                               std::string("map.release\t")}) {
+                        end_editor_send(command.c_str());
+                    }
+                    while (end_editor_pending_work() > 0) {
+                        end_editor_update();
+                    }
+                    passabilityNote = front(db->select(&MapEditorRow::note, limit(1))).value_or("");
+                    if (undoCount() != passabilityStepsBefore) {
+                        passabilityChanged = bitsNow() != bitsBefore && undoCount() == passabilityStepsBefore + 1;
+                        break;
+                    }
+                }
+                send("map.undo");
+                const bool passabilityRestored = bitsNow() == bitsBefore && undoCount() == passabilityStepsBefore;
+                const auto passabilityUndone =
+                    saveTo((std::filesystem::path(editDir) / "passability-undone.endmap").string());
+                const bool passabilityOk = passabilityChanged && passabilityRestored && passabilityUndone == untouched;
+                passabilityGood += passabilityOk;
+                if (!passabilityOk) {
+                    std::printf("   %s: passability stroke: %s, undo: %s, bytes after the undo %s (%s)\n",
+                                path.c_str(),
+                                passabilityChanged ? "changed in one step" : "NOT changed in one step",
+                                passabilityRestored ? "bits back" : "bits NOT back",
+                                passabilityUndone == untouched ? "the same" : "DIFFER",
+                                passabilityNote.c_str());
                 }
                 send("placement.object");
             }
@@ -1352,6 +1401,10 @@ int main(int argc, char** argv) {
                     paintGood,
                     paths.size(),
                     paintRefused);
+        std::printf("-- passability: %d of %zu maps: a Passability brush stroke changed the bits in one undo step, "
+                    "its undo gave the map's bytes back\n",
+                    passabilityGood,
+                    paths.size());
     }
     if (!playDir.empty()) {
         const auto at = [](double v) {

@@ -166,6 +166,11 @@ namespace end_editor::agent {
                     this->textureClassOf(classRows,
                                          recordValue(dataRow.blendTileTiles, std::size_t(terrainPoint.blendTileIndex)));
             }
+            if (terrainPoint.cliffInfoIndex > 0) {
+                terrainPoint.cliffTextureClass =
+                    this->textureClassOf(classRows,
+                                         recordValue(dataRow.cliffInfoTiles, std::size_t(terrainPoint.cliffInfoIndex)));
+            }
             if (terrainPoint.extraBlendTileIndex > 0) {
                 terrainPoint.extraBlendTextureClass = this->textureClassOf(
                     classRows,
@@ -480,6 +485,7 @@ namespace end_editor::agent {
         MapTerrain terrain;
         terrain.width = width;
         terrain.height = height;
+        terrain.heights.assign(heights.begin(), heights.end());
         const auto dataRows =
             this->storage.select(&MapTerrainDataRow::cellCliffState, where(c(&MapTerrainDataRow::id) == 1), limit(1));
         if (!dataRows.empty()) {
@@ -510,7 +516,10 @@ namespace end_editor::agent {
         for (int y = 0; y < cellsY; ++y) {
             for (int x = 0; x < cellsX; ++x) {
                 auto& mark = snapshotPassability.rows.at(std::size_t(y / grid)).at(std::size_t(x / grid));
-                if (cliffRule.cliffState(terrain, cellX0 + x, cellY0 + y)) {
+                const bool stored = cliffRule.cliffState(terrain, cellX0 + x, cellY0 + y);
+                snapshotPassability.paintedCells +=
+                    stored != cliffRule.isCliffFromHeights(terrain, cellX0 + x, cellY0 + y);
+                if (stored) {
                     ++snapshotPassability.cliffCells;
                     mark = '#';
                 } else if (wetAt(x, y) || wetAt(x + 1, y) || wetAt(x, y + 1) || wetAt(x + 1, y + 1)) {

@@ -1,5 +1,6 @@
 #include "textures/texture_painter.h"
 
+#include "textures/cliff_texture_mapper.h"
 #include "textures/texture_limits.h"
 
 #include <algorithm>
@@ -126,6 +127,11 @@ namespace end_editor {
         this->setCliffInfoIndex(cell, 0);
     }
 
+    void TexturePainter::setSingleTileIndex(std::int32_t x, std::int32_t y, std::int32_t textureClass) {
+        this->setTileIndex(x, y, textureClass);
+        CliffTextureMapper(this->terrain, *this).updateFlatCell(x, y, textureClass, {});
+    }
+
     void
     TexturePainter::neighbors(std::int32_t x, std::int32_t y, std::int32_t textureClass, int& sides, int& total) const {
         sides = 0;
@@ -242,6 +248,10 @@ namespace end_editor {
                 return;
             }
         }
+
+        // A flat cell next to stretched cliff cells of the blend's class joins them
+        // (updateFlatCellForAdjacentCliffs, before the checks below as in WorldBuilder).
+        CliffTextureMapper(this->terrain, *this).updateFlatCell(x, y, this->textureClassOfTile(blendTileIndex), {});
 
         // The base blend does the same already.
         if (baseBlendInfo && baseBlendInfo->tile == blendTileIndex) {

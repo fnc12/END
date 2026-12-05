@@ -101,6 +101,7 @@ namespace end_editor::agent {
         json["cliff_info_index"] = terrainPoint.cliffInfoIndex;
         json["cliff"] = terrainPoint.cliff;
         json["cliff_from_heights"] = terrainPoint.cliffFromHeights;
+        json["cliff_texture_class"] = terrainPoint.cliffTextureClass;
         json["playable"] = terrainPoint.playable;
         if (terrainPoint.terrainWater) {
             json["water"] = *terrainPoint.terrainWater;
@@ -125,6 +126,7 @@ namespace end_editor::agent {
         json.at("cliff_info_index").get_to(terrainPoint.cliffInfoIndex);
         json.at("cliff").get_to(terrainPoint.cliff);
         json.at("cliff_from_heights").get_to(terrainPoint.cliffFromHeights);
+        json.at("cliff_texture_class").get_to(terrainPoint.cliffTextureClass);
         json.at("playable").get_to(terrainPoint.playable);
         terrainPoint.terrainWater.reset();
         if (!json.at("water").is_null()) {
@@ -223,6 +225,7 @@ namespace end_editor::agent {
         json["cliff_cells"] = snapshotPassability.cliffCells;
         json["water_cells"] = snapshotPassability.waterCells;
         json["clear_cells"] = snapshotPassability.clearCells;
+        json["painted_cells"] = snapshotPassability.paintedCells;
     }
 
     void from_json(const Json& json, SnapshotPassability& snapshotPassability) {
@@ -231,6 +234,7 @@ namespace end_editor::agent {
         json.at("cliff_cells").get_to(snapshotPassability.cliffCells);
         json.at("water_cells").get_to(snapshotPassability.waterCells);
         json.at("clear_cells").get_to(snapshotPassability.clearCells);
+        json.at("painted_cells").get_to(snapshotPassability.paintedCells);
     }
 
     void to_json(Json& json, const SnapshotTextureKey& snapshotTextureKey) {

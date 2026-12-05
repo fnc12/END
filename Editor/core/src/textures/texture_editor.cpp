@@ -5,6 +5,7 @@
 #include "overloaded.h"
 #include "terrain/shape_distance.h"
 #include "terrain/terrain_block_copier.h"
+#include "textures/cliff_texture_mapper.h"
 #include "textures/paint_brush.h"
 #include "textures/texture_class_allocator.h"
 #include "textures/texture_filler.h"
@@ -106,6 +107,10 @@ namespace end_editor {
                            return this->blend(document,
                                               PolygonPoint{blendTextureEdges.x, blendTextureEdges.y},
                                               texturePalette);
+                       },
+                       [&](const AdjustCliffTexture& adjustCliffTexture) {
+                           return this->cliffTexture(document,
+                                                     PolygonPoint{adjustCliffTexture.x, adjustCliffTexture.y});
                        },
                        [&](const auto&) {
                            return TextureOutcome{this->configure(textureEdit, textureToolState), "", false};
@@ -339,6 +344,12 @@ namespace end_editor {
         const auto width = heightToolState.width;
         const BrushFalloff brushFalloff;
         const PaintBrush paintBrush;
+        // A brush one cell wide is WorldBuilder's Tile tool (setTileNdx's singleTile): the cell joins the
+        // stretched cliff cells next to it, which may add cliff infos (the tables go into the step first).
+        const bool singleTile = width == 1;
+        if (singleTile) {
+            document.changeTerrainTables([](MapTerrain&) {});
+        }
         bool painted = false;
         for (int step = 1; step <= steps; ++step) {
             const PolygonPoint at{float(double(from.x) + dx * step / steps), float(double(from.y) + dy * step / steps)};
@@ -362,7 +373,11 @@ namespace end_editor {
                                            centerX,
                                            centerY,
                                            [&](std::int32_t x, std::int32_t y) {
-                                               texturePainter.setTileIndex(x, y, textureClass);
+                                               if (singleTile) {
+                                                   texturePainter.setSingleTileIndex(x, y, textureClass);
+                                               } else {
+                                                   texturePainter.setTileIndex(x, y, textureClass);
+                                               }
                                                const auto cell =
                                                    std::size_t(y) * std::size_t(changedTerrain.width) + std::size_t(x);
                                                if (!textureStroke.paintedMask.at(cell)) {
@@ -506,6 +521,56 @@ namespace end_editor {
             }
         }
         return refused(this->limitNote(TextureLimit::blendTiles, terrain, ""));
+    }
+
+    TextureOutcome TextureEditor::cliffTexture(MapDocument& document, const PolygonPoint& polygonPoint) const {
+        const auto& terrain = document.terrain();
+        if (terrain.blendTileVersion == 0 || terrain.tileIndexes.empty()) {
+            return refused("The map has no BlendTileData: no cliff texture to adjust");
+        }
+        const auto cell = this->cellAt(terrain, polygonPoint);
+        if (!cell) {
+            return refused("Cliff texture: the point is outside the map's cells");
+        }
+        auto work = terrain;
+        TexturePainter texturePainter(work, true);
+        CliffTextureMapper cliffTextureMapper(work, texturePainter);
+        if (!cliffTextureMapper.adjust(cell->at(0), cell->at(1))) {
+            return refused("Cliff texture: the cell there shows no texture class of the map");
+        }
+        if (cliffTextureMapper.cliffInfosFull()) {
+            return refused("Refused: the cliff texture would pass the engine's limit of " +
+                           std::to_string(numCliffInfo) + " cliff infos (NUM_CLIFF_INFO)");
+        }
+        // Cells stretched now (steep ones and flat ones joining them), cells no longer stretched.
+        std::int64_t stretched = 0;
+        std::int64_t flat = 0;
+        for (std::size_t index = 0; index < work.cliffInfoIndexes.size(); ++index) {
+            if (work.cliffInfoIndexes.at(index) == terrain.cliffInfoIndexes.at(index)) {
+                continue;
+            }
+            if (work.cliffInfoIndexes.at(index) == 0) {
+                ++flat;
+            } else {
+                ++stretched;
+            }
+        }
+        if (stretched == 0 && flat == 0) {
+            return TextureOutcome{false,
+                                  "Cliff texture: no steep cell of that texture there (a cell is stretched when two "
+                                  "of its corners are more than 7.5 world units apart)",
+                                  false};
+        }
+        const auto before = terrain;
+        this->applyWork(document, work);
+        return TextureOutcome{true,
+                              "Cliff texture: " + std::to_string(stretched) + (stretched == 1 ? " cell" : " cells") +
+                                  " with stretched texture coordinates, " + std::to_string(flat) +
+                                  " no longer stretched; cliff infos " +
+                                  std::to_string(std::max<std::size_t>(before.cliffInfos.size(), 1) - 1) + " -> " +
+                                  std::to_string(std::max<std::size_t>(document.terrain().cliffInfos.size(), 1) - 1) +
+                                  " of " + std::to_string(numCliffInfo),
+                              false};
     }
 
     std::optional<std::string> TextureEditor::textureAt(const MapDocument& document,

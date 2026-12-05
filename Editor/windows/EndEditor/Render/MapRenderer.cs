@@ -18,7 +18,8 @@ namespace EndEditor.Render;
 /// What the renderer draws over the map besides the store's objects.
 public sealed record MapOverlay(IReadOnlyList<long> Selection, MapGesture Gesture, Vector2? RoadStart, Vector2? Pending,
                                 (Vector2 A, Vector2 B)? Band, PolygonTriggerEditorState? Polygons = null,
-                                BrushFeedback? Brush = null, (Vector2 From, Vector2 To, float Width)? Ramp = null)
+                                BrushFeedback? Brush = null, (Vector2 From, Vector2 To, float Width)? Ramp = null,
+                                bool Passability = false)
 {
     public static readonly MapOverlay Empty = new([], MapGesture.None, null, null, null);
 
@@ -28,7 +29,7 @@ public sealed record MapOverlay(IReadOnlyList<long> Selection, MapGesture Gestur
     public bool Same(MapOverlay other) =>
         Selection.SequenceEqual(other.Selection) && Gesture == other.Gesture && RoadStart == other.RoadStart &&
         Pending == other.Pending && Band == other.Band && PolygonState.Same(other.PolygonState) && Brush == other.Brush &&
-        Ramp == other.Ramp;
+        Ramp == other.Ramp && Passability == other.Passability;
 }
 
 /// A height tool's brush under the cursor (world units): full inside Radius, fading out to Radius + Feather; a texture
@@ -71,18 +72,20 @@ public sealed class MapRenderer : IViewRenderer
     }
 
     private sealed record GpuMesh(ID3D11Buffer Vertices, ID3D11Buffer Indices, uint IndexCount);
+    /// A chunk's passability overlay: triangles into the chunk's vertex buffer.
+    private sealed record GpuIndices(ID3D11Buffer Indices, uint IndexCount);
     private sealed record GpuPart(GpuMesh Mesh, ID3D11ShaderResourceView? Texture, int Blend, int HouseColor);
     private sealed record GpuModel(List<GpuPart> Parts, Vector3 BoundsMin, Vector3 BoundsMax);
 
     private readonly Gpu gpu = Gpu.Shared;
     private readonly ID3D11VertexShader terrainVs, modelVs, waterVs, lineVs, screenLineVs, labelVs;
-    private readonly ID3D11PixelShader terrainPs, modelPs, waterPs, linePs, labelPs, fillPs;
+    private readonly ID3D11PixelShader terrainPs, modelPs, waterPs, linePs, labelPs, fillPs, impassablePs;
     private readonly ID3D11InputLayout terrainLayout, modelLayout, pointLayout, screenPointLayout;
     private readonly ID3D11Buffer frameBuffer, partBuffer;
     private ID3D11Buffer lineBuffer;
     private int lineCapacity = 4096;
     private readonly ID3D11BlendState opaque, alpha, additive, multiply, premultiplied;
-    private readonly ID3D11DepthStencilState depthWrite, depthRead, depthAlways;
+    private readonly ID3D11DepthStencilState depthWrite, depthRead, depthAlways, depthOverlay;
     private readonly ID3D11RasterizerState rasterizer;
     private readonly ID3D11SamplerState sampler, terrainSampler, labelSampler;
 
@@ -91,6 +94,7 @@ public sealed class MapRenderer : IViewRenderer
     private ID3D11ShaderResourceView? atlas, waterTexture;
     private readonly List<GpuMesh> water = [];
     private readonly List<GpuMesh?> terrain = [];  // one per chunk of the scene (null: a chunk without cells)
+    private readonly List<GpuIndices?> impassable = [];  // each chunk's passability overlay (null: no impassable cell)
     private List<long> shownTerrainRevisions = [];
     private long shownAtlasRevision = -1;
     private readonly Dictionary<long, GpuModel> models = [];
@@ -145,6 +149,7 @@ public sealed class MapRenderer : IViewRenderer
         linePs = device.CreatePixelShader(Gpu.Compile(source, "linePixel", "ps_5_0").Span);
         labelPs = device.CreatePixelShader(Gpu.Compile(source, "labelPixel", "ps_5_0").Span);
         fillPs = device.CreatePixelShader(Gpu.Compile(source, "fillPixel", "ps_5_0").Span);
+        impassablePs = device.CreatePixelShader(Gpu.Compile(source, "impassablePixel", "ps_5_0").Span);
         terrainLayout = device.CreateInputLayout(
         [
             new InputElementDescription("POSITION", 0, Format.R32G32B32_Float, 0, 0),
@@ -181,6 +186,8 @@ public sealed class MapRenderer : IViewRenderer
         depthWrite = device.CreateDepthStencilState(new DepthStencilDescription(true, DepthWriteMask.All, ComparisonFunction.Less));
         depthRead = device.CreateDepthStencilState(new DepthStencilDescription(true, DepthWriteMask.Zero, ComparisonFunction.Less));
         depthAlways = device.CreateDepthStencilState(new DepthStencilDescription(false, DepthWriteMask.Zero, ComparisonFunction.Always));
+        // The passability overlay: the terrain's own triangles again, so less-equal passes where the ground is in front.
+        depthOverlay = device.CreateDepthStencilState(new DepthStencilDescription(true, DepthWriteMask.Zero, ComparisonFunction.LessEqual));
         rasterizer = device.CreateRasterizerState(new RasterizerDescription(CullMode.None, FillMode.Solid) { DepthClipEnable = true });
         sampler = gpu.Sampler(TextureAddressMode.Wrap);
         // The atlas has 4 px borders between texture classes: small mips only, so they do not bleed.
@@ -197,6 +204,19 @@ public sealed class MapRenderer : IViewRenderer
         if (vertices.Length == 0 || indices.Length < 4) return null;
         return new GpuMesh(gpu.Buffer(vertices, BindFlags.VertexBuffer)!, gpu.Buffer(indices, BindFlags.IndexBuffer)!,
                            (uint)(indices.Length / 4));
+    }
+
+    private GpuIndices? Indices(byte[] indices) =>
+        indices.Length < 12 ? null : new GpuIndices(gpu.Buffer(indices, BindFlags.IndexBuffer)!, (uint)(indices.Length / 4));
+
+    /// The passability overlay of a scene's chunk (none when the store has no overlay for it).
+    private GpuIndices? Impassable(MapScene scene, int index) =>
+        index < scene.TerrainImpassable.Count ? Indices(scene.TerrainImpassable[index]) : null;
+
+    private void ReleaseImpassable()
+    {
+        foreach (var cells in impassable.OfType<GpuIndices>()) cells.Indices.Dispose();
+        impassable.Clear();
     }
 
     /// Takes a newly opened map (models are dropped until Add brings them again).
@@ -228,6 +248,10 @@ public sealed class MapRenderer : IViewRenderer
                     if (terrain[index] is { } old) Release(old);
                     var (v, i) = newScene.Terrain[index];
                     terrain[index] = Mesh(v, i);
+                    // A passability edit builds the chunks it touched again: their overlay changed with them.
+                    while (impassable.Count <= index) impassable.Add(null);
+                    impassable[index]?.Indices.Dispose();
+                    impassable[index] = Impassable(newScene, index);
                 }
                 shownTerrainRevisions = [.. newScene.TerrainRevisions];
                 ++TerrainUploads;
@@ -261,7 +285,9 @@ public sealed class MapRenderer : IViewRenderer
         foreach (var mesh in terrain.OfType<GpuMesh>().Concat(water)) Release(mesh);
         terrain.Clear();
         water.Clear();
+        ReleaseImpassable();
         foreach (var (v, i) in newScene.Terrain) terrain.Add(Mesh(v, i));
+        for (var index = 0; index < terrain.Count; ++index) impassable.Add(Impassable(newScene, index));
         shownTerrainRevisions = [.. newScene.TerrainRevisions];
         foreach (var (v, i) in newScene.Water)
             if (Mesh(v, i) is { } mesh) water.Add(mesh);
@@ -360,6 +386,7 @@ public sealed class MapRenderer : IViewRenderer
             var newAtlas = newScene.Atlas is { } a ? gpu.TextureOffThread(a) : null;
             var newWater = newScene.WaterTexture is { } w ? gpu.TextureOffThread(w) : null;
             var newTerrain = newScene.Terrain.Select(m => Mesh(m.Vertices, m.Indices)).ToList();
+            var newImpassable = Enumerable.Range(0, newTerrain.Count).Select(index => Impassable(newScene, index)).ToList();
             var newWaterMeshes = newScene.Water.Select(m => Mesh(m.Vertices, m.Indices)).OfType<GpuMesh>().ToList();
             return () =>
             {
@@ -368,6 +395,7 @@ public sealed class MapRenderer : IViewRenderer
                     newAtlas?.Dispose();
                     newWater?.Dispose();
                     foreach (var mesh in newTerrain.OfType<GpuMesh>().Concat(newWaterMeshes)) Release(mesh);
+                    foreach (var cells in newImpassable.OfType<GpuIndices>()) cells.Indices.Dispose();
                     return;
                 }
                 pendingScene = null;
@@ -381,6 +409,8 @@ public sealed class MapRenderer : IViewRenderer
                 foreach (var mesh in terrain.OfType<GpuMesh>().Concat(water)) Release(mesh);
                 terrain.Clear();
                 terrain.AddRange(newTerrain);
+                ReleaseImpassable();
+                impassable.AddRange(newImpassable);
                 shownTerrainRevisions = [.. scene.TerrainRevisions];
                 water.Clear();
                 water.AddRange(newWaterMeshes);
@@ -666,6 +696,26 @@ public sealed class MapRenderer : IViewRenderer
             context.IASetIndexBuffer(chunk.Indices, Format.R32_UInt, 0);
             context.DrawIndexed(chunk.IndexCount, 0, 0);
         }
+        // The passability overlay (the stored bits, what the game's pathfinder reads): the impassable cells in
+        // translucent red over the ground, while the Passability brush is the tool or the overlay is switched on.
+        var overlayIndices = 0L;
+        if (overlay.Passability)
+        {
+            context.PSSetShader(impassablePs);
+            context.OMSetBlendState(alpha);
+            context.OMSetDepthStencilState(depthOverlay);
+            for (var index = 0; index < Math.Min(terrain.Count, impassable.Count); ++index)
+            {
+                if (terrain[index] is not { } chunk || impassable[index] is not { } cells) continue;
+                context.IASetVertexBuffer(0, chunk.Vertices, 56);
+                context.IASetIndexBuffer(cells.Indices, Format.R32_UInt, 0);
+                context.DrawIndexed(cells.IndexCount, 0, 0);
+                overlayIndices += cells.IndexCount;
+            }
+            context.OMSetBlendState(opaque);
+            context.OMSetDepthStencilState(depthWrite);
+        }
+        if (record) ImpassableIndicesDrawn = overlayIndices;
 
         // Models: solid parts, then markers; see-through parts after the water.
         context.PSSetSampler(0, sampler);
@@ -795,6 +845,12 @@ public sealed class MapRenderer : IViewRenderer
 
     /// How many times the view took a terrain texture the core made again, for the checks.
     public int AtlasUploads { get; private set; }
+
+    /// The passability overlay's indices the view's last frame drew (0: not drawn), for the checks.
+    public long ImpassableIndicesDrawn { get; private set; }
+
+    /// The passability overlay's indices uploaded for the shown map (drawn while it is visible), for the checks.
+    public long ImpassableIndices => impassable.OfType<GpuIndices>().Sum(cells => (long)cells.IndexCount);
 
     /// The brush under the cursor (its full part and the feather's edge, on the ground) and the ramp being
     /// dragged (its band), like WorldBuilder's brush and ramp feedback.
