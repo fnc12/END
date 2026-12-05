@@ -1696,7 +1696,7 @@ Checked (05/12/2026):
 - Real game data: `--roundtrip-maps` 150 of 150 byte for byte; `--edit-maps`: `-- paint: 150 of 150` (a paint stroke in one
   undo step, undone to the map's bytes; 0 refused), `-- terrain: 150 of 150`, `-- edits: 149 of 150` (MD_GLA05, the known
   map.str label of step 17).
-- The game (headless): `run-editor-textures-test-macos.sh` 25 passed, 0 failed (paint, road, blend, fill, undo/redo, read
+- The game (headless): `run-editor-textures-test-macos.sh` 20 passed, 0 failed (paint, road, blend, fill, undo/redo, read
   side, saved optimized and read back the same, `TEST_MAP ok`); the same map: `logic_crc` **96E79100 on macOS, Linux
   x86_64 (casablanca, the Linux build of 997b124) and Windows** (the Parallels VM, `scripts/qa/windows-vm/run-test-map.sh`).
 - How it looks: `--map-snapshot` (gui-sandbox) of the painted map, top-down and close, next to Tournament Desert: soft alpha
