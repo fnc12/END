@@ -51,7 +51,7 @@ namespace end_editor::agent {
         json["tiles"] = terrainTexture.tiles;
         json["tile_width"] = terrainTexture.tileWidth;
         if (terrainTexture.color >= 0) {
-            std::array<char, 8> color{};
+            std::array<char, 16> color{};
             std::snprintf(color.data(), color.size(), "#%06x", unsigned(terrainTexture.color));
             json["color"] = std::string(color.data());
         } else {

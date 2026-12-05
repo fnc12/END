@@ -106,13 +106,13 @@ namespace end_editor {
             int height = 0;
             const bool available = this->files.readPrefix("art/terrain/" + lower(type.texture), 18, header) &&
                                    readTargaSize(header, width, height) && width >= 64 && height >= 64;
-            TerrainTextureRow terrainTextureRow{0,
-                                                type.name,
-                                                type.texture,
-                                                type.terrainClass,
-                                                type.blendEdges,
-                                                type.restrictConstruction,
-                                                available};
+            TerrainTextureRow terrainTextureRow;
+            terrainTextureRow.name = type.name;
+            terrainTextureRow.texture = type.texture;
+            terrainTextureRow.terrainClass = type.terrainClass;
+            terrainTextureRow.blendEdges = type.blendEdges;
+            terrainTextureRow.restrictConstruction = type.restrictConstruction;
+            terrainTextureRow.available = available;
             if (available) {
                 // WorldHeightMapEdit::loadImagesFromTerrainType: 64-pixel tiles, the largest square of at
                 // most 10 x 10.
