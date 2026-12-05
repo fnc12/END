@@ -4,8 +4,10 @@
 // clip view; no Accessibility permission, nothing outside the app is touched) and records, per
 // scenario, the display frame intervals seen by a display link on the window, the map view's
 // frame intervals, EditorModel changes and how long the main thread was busy.
-// Scenarios: idle (nothing happens), pan (a left-button drag over the map), map list and object
-// table (scrolling them down and up). For a machine nobody is watching (the gui-sandbox VM).
+// Scenarios: idle (nothing happens), pan (a left-button drag over the map), brush (the Raise tool
+// dragged over the map for 3 s: the core changes the ground and builds its chunks again, the view
+// uploads them; then undone), map list and object table (scrolling them down and up). For a machine
+// nobody is watching (the gui-sandbox VM).
 import AppKit
 import Observation
 import QuartzCore
@@ -198,6 +200,33 @@ enum PerfHarness {
             }
             post(mouse: .leftMouseUp, at: last, window: window)
             log(String(format: "  camera moved %.0f units", simd_distance(targetBefore, mapView.state?.target ?? targetBefore)))
+            try? await Task.sleep(nanoseconds: 500_000_000)
+
+            // Brush: the Raise tool, a stroke in a slow circle for 3 s (END-TERRAIN-EDITOR-DESIGN.md 5), then
+            // undone. The ground's revisions the view took and the chunks it uploaded are counted.
+            editor.send("terrain.tool\traise")
+            editor.send("terrain.brush\tround\t100\t50")
+            await wait("the raise tool", timeout: 10) { editor.mapEditor.tool == "raise" }
+            let undoBefore = editor.mapEdit.undoCount
+            let terrainBefore = editor.mapScene.terrainRevision
+            var terrainRevisions = Set<Int64>()
+            post(mouse: .leftMouseDown, at: center, window: window)
+            last = center
+            await measure("brush", seconds: 3) { tick in
+                let angle = Double(tick) * 0.04
+                last = NSPoint(x: center.x + 120 * cos(angle), y: center.y + 80 * sin(angle))
+                post(mouse: .leftMouseDragged, at: last, window: window)
+                terrainRevisions.insert(editor.mapScene.terrainRevision)
+            }
+            post(mouse: .leftMouseUp, at: last, window: window)
+            await wait("the stroke's step", timeout: 10) { editor.mapEdit.undoCount == undoBefore + 1 }
+            let chunks = editor.mapScene.terrainRevisions.filter { $0 > terrainBefore }.count
+            log("  stroke: the ground changed \(terrainRevisions.subtracting([terrainBefore]).count) times while dragging, "
+                + "\(chunks) of \(editor.mapScene.terrain.count) chunks built again, one undo step "
+                + "(\(editor.mapEdit.undoCount - undoBefore)); note: \(editor.mapEditor.note)")
+            editor.send("map.undo")
+            await wait("undone", timeout: 10) { editor.mapEdit.undoCount == undoBefore }
+            editor.send("placement.object")
             try? await Task.sleep(nanoseconds: 500_000_000)
 
             // Lists: scrolled down for 2 s and back up for 2 s, 12 pt per input step (1440 pt/s).

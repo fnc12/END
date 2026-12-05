@@ -222,7 +222,7 @@ final class StoreReader {
         rows("""
             SELECT path, name, state, message, revision, model_revision, models_loaded, model_count,
                    object_revision, undo_count, redo_count, edited, last_object, edit_message, saved_path, progress,
-                   polygon_revision
+                   polygon_revision, terrain_revision
             FROM map WHERE id = 1
             """) { s in
             result = MapHeader(path: Self.text(s, 0), name: Self.text(s, 1), state: Self.text(s, 2), message: Self.text(s, 3),
@@ -235,9 +235,21 @@ final class StoreReader {
                                                   edited: sqlite3_column_int(s, 11) != 0,
                                                   lastObject: sqlite3_column_int64(s, 12),
                                                   message: Self.text(s, 13), savedPath: Self.text(s, 14),
-                                                  polygonRevision: sqlite3_column_int64(s, 16)))
+                                                  polygonRevision: sqlite3_column_int64(s, 16),
+                                                  terrainRevision: sqlite3_column_int64(s, 17)))
         }
         return result
+    }
+
+    /// The ground after an edit: the heights and the terrain chunks built again after `revision`.
+    func terrainChanges(after revision: Int64) -> (heights: Data, chunks: [(id: Int64, vertices: Data, indices: Data, revision: Int64)]) {
+        var heights = Data()
+        rows("SELECT heights FROM map WHERE id = 1") { s in heights = Self.blob(s, 0) }
+        var chunks: [(id: Int64, vertices: Data, indices: Data, revision: Int64)] = []
+        rows("SELECT id, vertices, indices, revision FROM map_terrain WHERE revision > \(revision) ORDER BY id") { s in
+            chunks.append((sqlite3_column_int64(s, 0), Self.blob(s, 1), Self.blob(s, 2), sqlite3_column_int64(s, 3)))
+        }
+        return (heights, chunks)
     }
 
     func mapPlayers() -> [MapPlayer] {
@@ -259,7 +271,7 @@ final class StoreReader {
         var scene = MapScene()
         rows("""
             SELECT path, revision, name, width, height, border, playable_x0, playable_y0, playable_x1, playable_y1,
-                   lighting, heights, water_r, water_g, water_b, water_a, water_repeat FROM map WHERE id = 1
+                   lighting, heights, water_r, water_g, water_b, water_a, water_repeat, terrain_revision FROM map WHERE id = 1
             """) { s in
             scene.key = "\(Self.text(s, 0))#\(sqlite3_column_int64(s, 1))"
             scene.name = Self.text(s, 2)
@@ -273,6 +285,7 @@ final class StoreReader {
             scene.waterColor = SIMD4(Float(sqlite3_column_double(s, 12)), Float(sqlite3_column_double(s, 13)),
                                      Float(sqlite3_column_double(s, 14)), Float(sqlite3_column_double(s, 15)))
             scene.waterRepeat = Float(sqlite3_column_double(s, 16))
+            scene.terrainRevision = sqlite3_column_int64(s, 17)
         }
         rows("SELECT name, width, height, rgba FROM map_textures") { s in
             let texture = PreviewTexture(width: Int(sqlite3_column_int(s, 1)), height: Int(sqlite3_column_int(s, 2)),
@@ -283,8 +296,10 @@ final class StoreReader {
             default: break
             }
         }
-        rows("SELECT vertices, indices FROM map_terrain ORDER BY id") { s in
+        rows("SELECT vertices, indices, id, revision FROM map_terrain ORDER BY id") { s in
             scene.terrain.append((Self.blob(s, 0), Self.blob(s, 1)))
+            scene.terrainIds.append(sqlite3_column_int64(s, 2))
+            scene.terrainRevisions.append(sqlite3_column_int64(s, 3))
         }
         rows("SELECT vertices, indices FROM map_water ORDER BY id") { s in
             scene.water.append((Self.blob(s, 0), Self.blob(s, 1)))
@@ -330,19 +345,29 @@ final class StoreReader {
         rows("""
             SELECT tool, template_name, road_type, team, angle, picker, pending, pending_x, pending_y, road_start, road_x,
                    road_y, gesture, drag_dx, drag_dy, note, note_kind, note_serial, selection_revision, selection_count,
-                   clipboard_count, revision FROM map_editor WHERE id = 1
+                   clipboard_count, revision, brush_shape, brush_width, brush_feather, height_strength, height_target,
+                   smooth_rate, smooth_radius, ramp_width, ramp_active, ramp_x0, ramp_y0, ramp_x1, ramp_y1
+            FROM map_editor WHERE id = 1
             """) { s in
             func point(_ flag: Int32, _ x: Int32) -> SIMD2<Float>? {
                 sqlite3_column_int(s, flag) != 0
                     ? SIMD2(Float(sqlite3_column_double(s, x)), Float(sqlite3_column_double(s, x + 1))) : nil
             }
+            let ramp: [SIMD2<Float>]? = sqlite3_column_int(s, 30) != 0
+                ? [SIMD2(Float(sqlite3_column_double(s, 31)), Float(sqlite3_column_double(s, 32))),
+                   SIMD2(Float(sqlite3_column_double(s, 33)), Float(sqlite3_column_double(s, 34)))] : nil
+            let heights = HeightToolSettings(
+                brushShape: Self.text(s, 22), brushWidth: sqlite3_column_double(s, 23),
+                brushFeather: sqlite3_column_double(s, 24), strength: sqlite3_column_double(s, 25),
+                target: sqlite3_column_double(s, 26), smoothRate: Int(sqlite3_column_int(s, 27)),
+                smoothRadius: Int(sqlite3_column_int(s, 28)), rampWidth: sqlite3_column_double(s, 29), ramp: ramp)
             let state = MapEditorState(
                 tool: Self.text(s, 0), templateName: Self.text(s, 1), roadType: Self.text(s, 2), team: Self.text(s, 3),
                 angle: sqlite3_column_double(s, 4), picker: sqlite3_column_int(s, 5) != 0, pending: point(6, 7),
                 roadStart: point(9, 10), note: Self.text(s, 15), noteKind: Self.text(s, 16),
                 noteSerial: sqlite3_column_int64(s, 17), selectionRevision: sqlite3_column_int64(s, 18),
                 selectionCount: Int(sqlite3_column_int(s, 19)), clipboardCount: Int(sqlite3_column_int(s, 20)),
-                revision: sqlite3_column_int64(s, 21))
+                revision: sqlite3_column_int64(s, 21), heights: heights)
             let gesture = MapGesture(kind: Self.text(s, 12),
                                      drag: SIMD2(Float(sqlite3_column_double(s, 13)), Float(sqlite3_column_double(s, 14))))
             result = (state, gesture)
@@ -467,6 +492,8 @@ final class EditorModel {
     var roadTypes: [RoadTypeItem] = []
     /// The core's editing state (map_editor): tool, template, owner, angle, picker request, note.
     var mapEditor = MapEditorState()
+    /// The height tool chosen last: what the Heights tool picks again.
+    var lastHeightTool = "raise"
     /// The selected objects (map_selection), in the order they were selected.
     var mapSelection: [Int64] = []
     /// The polygon trigger layer, the selected one and the points being drawn (map_editor,
@@ -479,8 +506,18 @@ final class EditorModel {
     /// The ground point under the cursor while it is over the map: where ⌘V pastes.
     @ObservationIgnored var cursorGround: SIMD2<Float>?
     var mapOverlay: MapOverlay {
-        MapOverlay(selection: mapSelection, gesture: mapGesture, roadStart: mapEditor.roadStart, pending: mapEditor.pending,
-                   polygons: polygonTriggerEditor)
+        var overlay = MapOverlay(selection: mapSelection, gesture: mapGesture, roadStart: mapEditor.roadStart,
+                                 pending: mapEditor.pending, polygons: polygonTriggerEditor)
+        let heights = mapEditor.heights
+        if mapEditor.heightTool && mapEditor.tool != "ramp", let cursor = cursorGround {
+            overlay.brush = BrushFeedback(center: cursor, radius: Float(heights.brushWidth) / 2,
+                                          feather: Float(heights.brushFeather), square: heights.brushShape == "square")
+        }
+        if mapEditor.tool == "ramp" {
+            overlay.ramp = heights.ramp
+            overlay.rampWidth = Float(heights.rampWidth)
+        }
+        return overlay
     }
     /// The Play button's settings and last run (the play row), the playable factions.
     var play = PlayState()
@@ -553,6 +590,7 @@ final class EditorModel {
         TriggersCheck.run(self)
         PolygonTriggersCheck.run(self)
         WaterCheck.run(self)
+        HeightsCheck.run(self)
         NewMapCheck.run(self)
         MapPropertiesCheck.run(self)
     }
@@ -694,7 +732,13 @@ final class EditorModel {
     /// The placement tool: "object", "waypoint", "road", "bridge" or "polygon" (the core picks the road
     /// type chosen before or the first one), or the water tool, "water" (terrain.tool).
     func chooseTool(_ tool: String) {
-        send(tool == "water" ? "terrain.tool\twater" : "placement." + tool)
+        if tool == "water" || HeightToolSettings.tools.contains(tool) {
+            send("terrain.tool\t" + tool)
+        } else if tool == "heights" {
+            send("terrain.tool\t" + (HeightToolSettings.tools.contains(lastHeightTool) ? lastHeightTool : "raise"))
+        } else {
+            send("placement." + tool)
+        }
     }
 
     /// ⌘C, ⌘V (at the cursor, or the map's middle when the cursor is off the map), ⌘D, ⌘A.
@@ -853,6 +897,7 @@ final class EditorModel {
             compared.revision = mapEditor.revision
             if compared != mapEditor {
                 mapEditor = editor.state
+                if editor.state.heightTool { lastHeightTool = editor.state.tool }
             } else {
                 mapEditor.revision = editor.state.revision
             }
@@ -903,6 +948,16 @@ final class EditorModel {
             mapScene.objects = fresh.objects
             mapScene.links = fresh.links
             mapScene.objectsRevision = fresh.revision
+        }
+        if let fresh = changes.terrain {
+            // The ground changed: the chunks built again replace theirs, the heights are the new ones.
+            mapScene.heights = fresh.heights
+            for chunk in fresh.chunks {
+                guard let index = mapScene.terrainIds.firstIndex(of: chunk.id) else { continue }
+                mapScene.terrain[index] = (chunk.vertices, chunk.indices)
+                mapScene.terrainRevisions[index] = chunk.revision
+            }
+            mapScene.terrainRevision = fresh.revision
         }
         if let fresh = changes.polygonTriggers {
             mapScene.polygonTriggers = fresh.polygonTriggers
@@ -1263,6 +1318,7 @@ struct EndEditorApp: App {
         TriggersCheck.parseArguments()
         PolygonTriggersCheck.parseArguments()
         WaterCheck.parseArguments()
+        HeightsCheck.parseArguments()
         NewMapCheck.parseArguments()
         MapPropertiesCheck.parseArguments()
         _model = State(initialValue: EditorModel())

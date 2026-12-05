@@ -50,6 +50,8 @@ struct StoreChanges {
     struct MapObjects { var objects: [MapObjectItem], links: [MapLink], revision: Int64 }
     /// The polygon triggers and the water areas, when an edit, undo or redo changed them.
     struct PolygonTriggers { var polygonTriggers: [MapPolygonTrigger], water: [(vertices: Data, indices: Data)], revision: Int64 }
+    /// The ground, when an edit, undo or redo changed it: the heights and the chunks built again.
+    struct Terrain { var heights: Data, chunks: [(id: Int64, vertices: Data, indices: Data, revision: Int64)], revision: Int64 }
     /// Models loaded since the read before, with their new textures.
     struct MapModels { var count: Int, loaded: Int, textures: [String: PreviewTexture], models: [MapModelData] }
     struct Editor {
@@ -70,6 +72,7 @@ struct StoreChanges {
     var mapEdit: MapEditState?
     var mapObjects: MapObjects?
     var polygonTriggers: PolygonTriggers?
+    var terrain: Terrain?
     var polygonTriggerTerms: [String: PolygonTriggerTerm]?
     var mapModels: MapModels?
     var editor: Editor?
@@ -85,6 +88,7 @@ struct StoreChanges {
         status == nil && game == nil && objectsData == nil && maps == nil && map == nil && mapProgress == nil && mapEdit == nil
             && mapObjects == nil && mapModels == nil && editor == nil && play == nil && model == nil && triggers == nil
             && polygonTriggers == nil && polygonTriggerTerms == nil && mapProperties == nil && editorTerms == nil
+            && terrain == nil
     }
 }
 
@@ -280,6 +284,10 @@ final class CoreQueue: @unchecked Sendable {
         if header.edit != mapEdit {
             let objectsChanged = header.edit.objectRevision != mapEdit.objectRevision
             let polygonsChanged = header.edit.polygonRevision != mapEdit.polygonRevision
+            if header.edit.terrainRevision != mapEdit.terrainRevision && header.state == "ready" {
+                let fresh = reader.terrainChanges(after: mapEdit.terrainRevision)
+                changes.terrain = .init(heights: fresh.heights, chunks: fresh.chunks, revision: header.edit.terrainRevision)
+            }
             if polygonsChanged && header.state == "ready" {
                 changes.polygonTriggers = .init(polygonTriggers: reader.mapPolygonTriggers(), water: reader.mapWater(),
                                                 revision: header.edit.polygonRevision)
