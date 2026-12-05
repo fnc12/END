@@ -79,7 +79,17 @@ add_library(end_editor_core STATIC
     src/terrain/shape_distance.cpp
     src/terrain/terrain_height_writer.cpp
     src/terrain/terrain_shape_parser.cpp
+    src/terrain_atlas_builder.cpp
     src/terrain_chunk_builder.cpp
+    src/textures/paint_brush.cpp
+    src/textures/texture_atlas_fit.cpp
+    src/textures/texture_class_allocator.cpp
+    src/textures/texture_command_parser.cpp
+    src/textures/texture_editor.cpp
+    src/textures/texture_filler.cpp
+    src/textures/texture_help.cpp
+    src/textures/texture_painter.cpp
+    src/textures/tile_optimizer.cpp
     src/heights/brush_falloff.cpp
     src/heights/height_brush.cpp
     src/heights/height_command_parser.cpp
@@ -126,6 +136,7 @@ add_library(end_editor_core STATIC
     src/editor_core_end_map.cpp
     src/editor_core_new_map.cpp
     src/editor_core_terrain.cpp
+    src/editor_core_textures.cpp
     src/editor_core_c.cpp
     src/agent/request_parser.cpp
     src/agent/agent_server.cpp
@@ -268,7 +279,7 @@ if(END_EDITOR_BUILD_TESTS)
         tests/map_scripts_tests.cpp tests/end_triggers_text_tests.cpp tests/end_triggers_check_tests.cpp tests/pinned_sqlite_tests.cpp
         tests/end_map_file_tests.cpp tests/end_map_string_tests.cpp tests/temporary_folder.cpp tests/end_map_converter_tests.cpp tests/editor_triggers_tests.cpp
         tests/end_triggers_machine_tests.cpp tests/end_triggers_fixtures.cpp tests/play_trigger_errors_tests.cpp
-        tests/map_properties_tests.cpp tests/terrain_tests.cpp tests/heights_tests.cpp tests/water_tests.cpp tests/new_map_tests.cpp
+        tests/map_properties_tests.cpp tests/terrain_tests.cpp tests/heights_tests.cpp tests/textures_tests.cpp tests/water_tests.cpp tests/new_map_tests.cpp
         tools/script_template_source.cpp
         ${END_EDITOR_MANIFEST})
     # The EndMap tests edit files the way hostile ones are made, with the library's own schema (src/schema.h).

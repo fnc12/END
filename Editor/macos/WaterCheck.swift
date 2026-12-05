@@ -189,7 +189,7 @@ enum WaterCheck {
                              column.maxX, content.bounds.width),
                       column.minX >= -0.5 && column.maxX <= content.bounds.width + 0.5)
                 var frames: [(String, NSRect?)] = []
-                for label in ["Object", "Waypoint", "Road", "Bridge", "Polygon Trigger", "Water", "Heights"] {
+                for label in ["Object", "Waypoint", "Road", "Bridge", "Polygon Trigger", "Water", "Heights", "Textures"] {
                     // The segment's part of its picker (a picker's segments are equally wide).
                     guard let control = UICheck.views().lazy.compactMap({ $0.0 as? NSSegmentedControl }).first(where: { control in
                         !control.isHiddenOrHasHiddenAncestor && (0..<control.segmentCount).contains { control.label(forSegment: $0) == label }
@@ -315,8 +315,12 @@ enum WaterCheck {
             await wait("fill", timeout: 10) { editor.polygonTriggerEditor.waterMode == "fill" }
             check("the store's water mode is fill", editor.polygonTriggerEditor.waterMode == "fill")
             let countFill = editor.mapScene.polygonTriggers.count
-            PerfHarness.post(mouse: .rightMouseDown, at: windowPoint(middle), window: window)
-            PerfHarness.post(mouse: .rightMouseUp, at: windowPoint(middle), window: window)
+            // The ground point first taken as the middle, where the view shows it now (the inspector, shown since the
+            // area was selected, narrows the map's column; the placement bar may take another line and the view
+            // gets shorter).
+            let fillPoint = state.viewPoint(of: center, size: view.bounds.size) ?? middle
+            PerfHarness.post(mouse: .rightMouseDown, at: windowPoint(fillPoint), window: window)
+            PerfHarness.post(mouse: .rightMouseUp, at: windowPoint(fillPoint), window: window)
             await wait("the filled water area", timeout: 20) { editor.mapScene.polygonTriggers.count == countFill + 1 }
             guard let filled = editor.mapScene.polygonTriggers.last, editor.mapScene.polygonTriggers.count == countFill + 1 else {
                 check("a right click made a water area (note: \(editor.mapEditor.note))", false)
@@ -330,8 +334,8 @@ enum WaterCheck {
             await shot("filled")
 
             // 7. A click on the ground picks a water area there.
-            PerfHarness.post(mouse: .leftMouseDown, at: windowPoint(middle), window: window)
-            PerfHarness.post(mouse: .leftMouseUp, at: windowPoint(middle), window: window)
+            PerfHarness.post(mouse: .leftMouseDown, at: windowPoint(fillPoint), window: window)
+            PerfHarness.post(mouse: .leftMouseUp, at: windowPoint(fillPoint), window: window)
             await settle(0.6)
             let picked = editor.polygonTriggerEditor.selected.flatMap { id in editor.mapScene.polygonTriggers.first { $0.id == id } }
             check("a click in the middle selected a water area (\(picked?.name ?? "none"))", picked?.water == true)

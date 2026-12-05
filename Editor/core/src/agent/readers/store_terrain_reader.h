@@ -32,6 +32,10 @@ namespace end_editor::agent {
                         const std::vector<char>& heights,
                         MapSnapshot& mapSnapshot) const;
 
+        // The texture class (the map's class row's name) of a tile index, "" none; `classRows` the map's
+        // texture classes in file order.
+        std::string textureClassOf(const std::vector<MapTerrainClassRow>& classRows, int tileIndex) const;
+
         // Without grid=: blocks of as many cells as make at most this many on the longer side.
         static constexpr int snapshotDefaultBlocks = 64;
 

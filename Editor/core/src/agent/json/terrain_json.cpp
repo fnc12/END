@@ -92,6 +92,9 @@ namespace end_editor::agent {
         json["cell_y"] = terrainPoint.cellY;
         json["ground_height"] = terrainPoint.groundHeight;
         json["texture_class"] = terrainPoint.textureClass;
+        json["blend_texture_class"] = terrainPoint.blendTextureClass;
+        json["extra_blend_texture_class"] = terrainPoint.extraBlendTextureClass;
+        json["restrict_construction"] = terrainPoint.restrictConstruction;
         json["tile_index"] = terrainPoint.tileIndex;
         json["blend_tile_index"] = terrainPoint.blendTileIndex;
         json["extra_blend_tile_index"] = terrainPoint.extraBlendTileIndex;
@@ -113,6 +116,9 @@ namespace end_editor::agent {
         json.at("cell_y").get_to(terrainPoint.cellY);
         json.at("ground_height").get_to(terrainPoint.groundHeight);
         json.at("texture_class").get_to(terrainPoint.textureClass);
+        json.at("blend_texture_class").get_to(terrainPoint.blendTextureClass);
+        json.at("extra_blend_texture_class").get_to(terrainPoint.extraBlendTextureClass);
+        json.at("restrict_construction").get_to(terrainPoint.restrictConstruction);
         json.at("tile_index").get_to(terrainPoint.tileIndex);
         json.at("blend_tile_index").get_to(terrainPoint.blendTileIndex);
         json.at("extra_blend_tile_index").get_to(terrainPoint.extraBlendTileIndex);
@@ -227,6 +233,34 @@ namespace end_editor::agent {
         json.at("clear_cells").get_to(snapshotPassability.clearCells);
     }
 
+    void to_json(Json& json, const SnapshotTextureKey& snapshotTextureKey) {
+        json = Json::object();
+        json["key"] = snapshotTextureKey.key;
+        json["name"] = snapshotTextureKey.name;
+        json["cells"] = snapshotTextureKey.cells;
+        json["restrict_construction"] = snapshotTextureKey.restrictConstruction;
+    }
+
+    void from_json(const Json& json, SnapshotTextureKey& snapshotTextureKey) {
+        json.at("key").get_to(snapshotTextureKey.key);
+        json.at("name").get_to(snapshotTextureKey.name);
+        json.at("cells").get_to(snapshotTextureKey.cells);
+        json.at("restrict_construction").get_to(snapshotTextureKey.restrictConstruction);
+    }
+
+    void to_json(Json& json, const SnapshotTextures& snapshotTextures) {
+        json = Json::object();
+        json["grid"] = snapshotTextures.grid;
+        json["rows"] = snapshotTextures.rows;
+        json["legend"] = snapshotTextures.legend;
+    }
+
+    void from_json(const Json& json, SnapshotTextures& snapshotTextures) {
+        json.at("grid").get_to(snapshotTextures.grid);
+        json.at("rows").get_to(snapshotTextures.rows);
+        json.at("legend").get_to(snapshotTextures.legend);
+    }
+
     void to_json(Json& json, const MapSnapshot& mapSnapshot) {
         json = Json::object();
         json["info"] = mapSnapshot.snapshotInfo;
@@ -235,6 +269,9 @@ namespace end_editor::agent {
         }
         if (mapSnapshot.passability) {
             json["passability"] = *mapSnapshot.passability;
+        }
+        if (mapSnapshot.textures) {
+            json["textures"] = *mapSnapshot.textures;
         }
         if (mapSnapshot.water) {
             auto water = Json::object();
@@ -250,6 +287,10 @@ namespace end_editor::agent {
         mapSnapshot.cellsUnderWater = 0;
         mapSnapshot.heights.reset();
         mapSnapshot.passability.reset();
+        mapSnapshot.textures.reset();
+        if (json.contains("textures")) {
+            mapSnapshot.textures = json.at("textures").get<SnapshotTextures>();
+        }
         if (json.contains("heights")) {
             mapSnapshot.heights = json.at("heights").get<SnapshotHeights>();
         }

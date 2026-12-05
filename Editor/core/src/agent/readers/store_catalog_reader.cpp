@@ -42,12 +42,25 @@ namespace end_editor::agent {
         for (auto& terrainTextureRow: this->storage.iterate<TerrainTextureRow>(
                  where(like(&TerrainTextureRow::name, pattern) || like(&TerrainTextureRow::terrainClass, pattern)),
                  order_by(&TerrainTextureRow::id))) {
-            terrainTextures.push_back(TerrainTexture{std::move(terrainTextureRow.name),
-                                                     std::move(terrainTextureRow.texture),
-                                                     std::move(terrainTextureRow.terrainClass),
-                                                     terrainTextureRow.blendEdges,
-                                                     terrainTextureRow.restrictConstruction,
-                                                     terrainTextureRow.available});
+            // The open map's cells of it (map_terrain_classes; a name the map lists twice, both).
+            const auto mapCells = this->storage.select(sum(&MapTerrainClassRow::cells),
+                                                       where(c(&MapTerrainClassRow::edge) == false and
+                                                             c(&MapTerrainClassRow::name) == terrainTextureRow.name));
+            TerrainTexture terrainTexture{std::move(terrainTextureRow.name),
+                                          std::move(terrainTextureRow.texture),
+                                          std::move(terrainTextureRow.terrainClass),
+                                          terrainTextureRow.blendEdges,
+                                          terrainTextureRow.restrictConstruction,
+                                          terrainTextureRow.available,
+                                          terrainTextureRow.tiles,
+                                          terrainTextureRow.tileWidth,
+                                          terrainTextureRow.color,
+                                          std::move(terrainTextureRow.help),
+                                          0};
+            if (!mapCells.empty() && mapCells.front()) {
+                terrainTexture.mapCells = int(*mapCells.front());
+            }
+            terrainTextures.push_back(std::move(terrainTexture));
         }
         return terrainTextures;
     }

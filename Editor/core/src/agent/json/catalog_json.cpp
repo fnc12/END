@@ -2,6 +2,10 @@
 
 #include <nlohmann/json.hpp>
 
+#include <array>
+#include <cstdio>
+#include <string>
+
 namespace end_editor::agent {
 
     void to_json(Json& json, const MapEntry& mapEntry) {
@@ -44,6 +48,17 @@ namespace end_editor::agent {
         json["blend_edges"] = terrainTexture.blendEdges;
         json["restrict_construction"] = terrainTexture.restrictConstruction;
         json["available"] = terrainTexture.available;
+        json["tiles"] = terrainTexture.tiles;
+        json["tile_width"] = terrainTexture.tileWidth;
+        if (terrainTexture.color >= 0) {
+            std::array<char, 16> color{};
+            std::snprintf(color.data(), color.size(), "#%06x", unsigned(terrainTexture.color));
+            json["color"] = std::string(color.data());
+        } else {
+            json["color"] = nullptr;
+        }
+        json["help"] = terrainTexture.help;
+        json["map_cells"] = terrainTexture.mapCells;
     }
 
     void from_json(const Json& json, TerrainTexture& terrainTexture) {
@@ -53,6 +68,14 @@ namespace end_editor::agent {
         json.at("blend_edges").get_to(terrainTexture.blendEdges);
         json.at("restrict_construction").get_to(terrainTexture.restrictConstruction);
         json.at("available").get_to(terrainTexture.available);
+        json.at("tiles").get_to(terrainTexture.tiles);
+        json.at("tile_width").get_to(terrainTexture.tileWidth);
+        terrainTexture.color = -1;
+        if (!json.at("color").is_null()) {
+            terrainTexture.color = int(std::stoul(json.at("color").get<std::string>().substr(1), nullptr, 16));
+        }
+        json.at("help").get_to(terrainTexture.help);
+        json.at("map_cells").get_to(terrainTexture.mapCells);
     }
 
     void to_json(Json& json, const NewMapDefaults& newMapDefaults) {

@@ -29,7 +29,8 @@ public enum Changes
     Triggers = 1 << 14,  // the open map's END triggers (map_trigger_*)
     Polygons = 1 << 15,  // the polygon triggers, the layer, the selected one, the points being drawn
     Properties = 1 << 16,  // the open map's properties and strings (map_properties, map_world_info, map_strings)
-    Terrain = 1 << 17,  // the ground: the heights and the terrain chunks built again
+    Terrain = 1 << 17,  // the ground: the heights and the terrain chunks built again (and the terrain texture)
+    Textures = 1 << 18,  // the texture palette (terrain_textures: its swatches were written)
 }
 
 /// The client's view of the store, read each tick (100 ms) and after each command. The core
@@ -76,6 +77,8 @@ public sealed class EditorModel
     public MapEditorState MapEditor = MapEditorState.Initial;
     /// The height tool chosen last: what the Heights tool picks again.
     public string LastHeightTool = "raise";
+    /// The texture tool chosen last: what the Textures tool picks again.
+    public string LastTextureTool = "paint";
     public List<long> MapSelection = [];
     public MapGesture MapGesture = MapGesture.None;
     /// The polygon trigger layer, the selected one and the points being drawn (map_editor,
@@ -90,7 +93,8 @@ public sealed class EditorModel
     public Vector2? CursorGround;
     public PlayState Play = PlayState.Initial;
     public List<FactionItem> Factions = [];
-    /// File > New Map… (Views/NewMapDialog.cs): what it starts with and the textures it offers.
+    /// File > New Map… (Views/NewMapDialog.cs): what it starts with and the textures it offers; the texture
+    /// tools' palette (Views/TexturePalette.cs).
     public NewMapDefaults NewMapDefaults = NewMapDefaults.None;
     public List<TerrainTextureItem> TerrainTextures = [];
     public List<PlayerColorItem> PlayerColors = [];
@@ -328,12 +332,18 @@ public sealed class EditorModel
             PlayerColors = game.PlayerColors;
             NewMapDefaults = game.NewMapDefaults;
             TerrainTextures = game.TerrainTextures;
+            changes |= Changes.Textures;
             // The "?" help the New Map dialog shows before any map is open.
             EditorTerms = game.EditorTerms;
             modelRequest = "";
             Preview = new PreviewModel();
             Animations = [];
             changes |= Changes.Objects | Changes.Maps | Changes.Preview | Changes.Play;
+        }
+        if (c.TerrainTextures is { } textures)
+        {
+            TerrainTextures = textures;
+            changes |= Changes.Textures;
         }
         if (c.Maps is { } maps)
         {
@@ -367,6 +377,7 @@ public sealed class EditorModel
             if (compared != MapEditor) changes |= Changes.Editor;
             MapEditor = editor.State;
             if (MapEditor.HeightTool) LastHeightTool = MapEditor.Tool;
+            if (MapEditor.TextureTool) LastTextureTool = MapEditor.Tool;
         }
         if (c.Play is { } play)
         {
@@ -452,6 +463,12 @@ public sealed class EditorModel
                 MapScene.TerrainRevisions[index] = chunk.Revision;
             }
             MapScene.TerrainRevision = terrain.Revision;
+            if (terrain.Atlas != null)
+            {
+                // The core made the terrain texture again (the map's texture classes changed).
+                MapScene.Atlas = terrain.Atlas;
+                MapScene.AtlasRevision = terrain.AtlasRevision;
+            }
             changes |= Changes.Terrain;
         }
         if (c.PolygonTriggerTerms is { } terms)

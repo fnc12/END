@@ -33,8 +33,10 @@ public sealed record ObjectItem(long Id, string Name, string Definition, string 
     public bool SlotChanged(int slot) => ChangedSlots.Split(' ').Contains(slot.ToString(System.Globalization.CultureInfo.InvariantCulture));
 }
 
+/// TextureSwatchRevision grows once the swatches of terrain_textures were written (after the game opened): the
+/// texture palette is read again.
 public record struct CoreStatus(string State, string Message, string GameDir, long ObjectCount, long Revision,
-                                long MapListRevision, long ObjectsRevision)
+                                long MapListRevision, long ObjectsRevision, long TextureSwatchRevision = -1)
 {
     public static CoreStatus Initial => new("idle", "", "", 0, -1, 0, -1);
 }
@@ -105,10 +107,19 @@ public sealed record NewMapDefaults(int Width, int Height, int Border, double Ba
     }
 }
 
-/// A Terrain.ini type (terrain_textures).
-public sealed record TerrainTextureItem(string Name, string Texture, string TerrainClass, bool RestrictConstruction, bool Available)
+/// A Terrain.ini type (terrain_textures), in the file's order: what a new map and the texture tools paint with.
+/// Tiles: its tiles as WorldBuilder counts them (0 when its TGA is missing); Color: its average color 0xRRGGBB (-1
+/// none); Thumbnail: the palette's swatch, 64 x 64 RGBA rows from the top (empty until the core read it); Help:
+/// the core's "?" of the type.
+public sealed record TerrainTextureItem(string Name, string Texture, string TerrainClass, bool RestrictConstruction, bool Available,
+                                        bool BlendEdges = false, int Tiles = 0, int Color = -1, byte[]? Thumbnail = null,
+                                        string Help = "")
 {
     public string Label => Name + "  (" + TerrainClass + (RestrictConstruction ? ", no building" : "") + ")";
+
+    /// What the texture tools can paint with: its TGA is there and it is not a BlendEdges type (the edges of
+    /// those are drawn by the engine from a texture of their own, not painted).
+    public bool Paintable => Available && !BlendEdges;
 }
 
 /// A Multiplayer.ini color; Index is the game's color index.
@@ -126,17 +137,23 @@ public sealed record MapModelData(long Id, string Name, bool Ready, string Messa
 
 /// The map row's editing columns.
 public record struct MapEditState(long ObjectRevision, int UndoCount, int RedoCount, bool Edited, long LastObject,
-                                  string Message, string SavedPath, long PolygonRevision = -1, long TerrainRevision = -1)
+                                  string Message, string SavedPath, long PolygonRevision = -1, long TerrainRevision = -1,
+                                  long AtlasRevision = -1)
 {
     public static MapEditState Initial => new(-1, 0, 0, false, 0, "", "");
 }
 
-/// The map_editor row: tool, template, owner, angle, picker, waiting points, note (map_editor.h).
+/// The map_editor row: tool, template, owner, angle, picker, waiting points, note (map_editor.h); Texture: the
+/// Terrain.ini texture Paint and Fill use.
 public record struct MapEditorState(string Tool, string TemplateName, string RoadType, string Team, double Angle,
                                     bool Picker, Vector2? Pending, Vector2? RoadStart, string Note, string NoteKind,
                                     long NoteSerial, long SelectionRevision, int SelectionCount, int ClipboardCount,
-                                    long Revision, HeightToolSettings? Heights = null)
+                                    long Revision, HeightToolSettings? Heights = null, string Texture = "")
 {
+    /// The texture tools (paint, fill, eyedropper, blend: WorldBuilder's Tile and Big Tile, Flood Fill, Eyedropper and
+    /// Auto Edge Out tools).
+    public static readonly string[] TextureTools = ["paint", "fill", "eyedropper", "blend"];
+
     public static MapEditorState Initial => new("object", "", "", "", 0, false, null, null, "", "", 0, -1, 0, 0, -1);
 
     /// The height tools' settings (WorldBuilder's defaults until the store says otherwise).
@@ -144,6 +161,9 @@ public record struct MapEditorState(string Tool, string TemplateName, string Roa
 
     /// Whether the tool is a height tool (raise, lower, plateau, smooth, ramp).
     public bool HeightTool => HeightToolSettings.Tools.Contains(Tool);
+
+    /// Whether the tool is a texture tool.
+    public bool TextureTool => TextureTools.Contains(Tool);
 }
 
 /// The height tools' settings of the map_editor row (world units), and the ramp being dragged (from, to).
@@ -183,6 +203,7 @@ public sealed class MapScene
     public float[] Lighting = new float[18];
     public byte[] Heights = [];
     public TextureData? Atlas, WaterTexture;
+    public long AtlasRevision = -1;  // grows when the core made the terrain texture (Atlas) again
     public Vector4 WaterColor = new(0.5f, 0.6f, 1, 0.5f);
     public float WaterRepeat = 32;
     public List<(byte[] Vertices, byte[] Indices)> Terrain = [];
@@ -283,9 +304,12 @@ public sealed partial class StoreReader : IDisposable
     public CoreStatus? Status()
     {
         CoreStatus? result = null;
-        Rows("SELECT state, message, game_dir, object_count, revision, map_list_revision, objects_revision FROM status WHERE id = 1",
+        Rows("""
+             SELECT state, message, game_dir, object_count, revision, map_list_revision, objects_revision, texture_swatch_revision
+             FROM status WHERE id = 1
+             """,
              r => result = new CoreStatus(Text(r, 0), Text(r, 1), Text(r, 2), r.GetInt64(3), r.GetInt64(4), r.GetInt64(5),
-                                          r.GetInt64(6)));
+                                          r.GetInt64(6), r.GetInt64(7)));
         return result;
     }
 
@@ -406,14 +430,14 @@ public sealed partial class StoreReader : IDisposable
         Rows("""
              SELECT path, name, state, message, revision, model_revision, models_loaded, model_count,
                     object_revision, undo_count, redo_count, edited, last_object, edit_message, saved_path, progress,
-                    polygon_revision, terrain_revision
+                    polygon_revision, terrain_revision, atlas_revision
              FROM map WHERE id = 1
              """,
              r => result = new MapHeader(Text(r, 0), Text(r, 1), Text(r, 2), Text(r, 3), r.GetDouble(15), r.GetInt64(4), r.GetInt64(5),
                                          r.GetInt32(6), r.GetInt32(7),
                                          new MapEditState(r.GetInt64(8), r.GetInt32(9), r.GetInt32(10), r.GetInt32(11) != 0,
                                                           r.GetInt64(12), Text(r, 13), Text(r, 14), r.GetInt64(16),
-                                                          r.GetInt64(17))));
+                                                          r.GetInt64(17), r.GetInt64(18))));
         return result;
     }
 
@@ -438,7 +462,8 @@ public sealed partial class StoreReader : IDisposable
         var scene = new MapScene();
         Rows("""
              SELECT path, revision, name, width, height, border, playable_x0, playable_y0, playable_x1, playable_y1,
-                    lighting, heights, water_r, water_g, water_b, water_a, water_repeat, terrain_revision FROM map WHERE id = 1
+                    lighting, heights, water_r, water_g, water_b, water_a, water_repeat, terrain_revision, atlas_revision
+             FROM map WHERE id = 1
              """, r =>
         {
             scene.Key = $"{Text(r, 0)}#{r.GetInt64(1)}";
@@ -454,6 +479,7 @@ public sealed partial class StoreReader : IDisposable
             scene.WaterColor = new Vector4(F(r, 12), F(r, 13), F(r, 14), F(r, 15));
             scene.WaterRepeat = F(r, 16);
             scene.TerrainRevision = r.GetInt64(17);
+            scene.AtlasRevision = r.GetInt64(18);
         });
         Rows("SELECT name, width, height, rgba FROM map_textures", r =>
         {
@@ -488,6 +514,15 @@ public sealed partial class StoreReader : IDisposable
         return (heights, chunks);
     }
 
+    /// The terrain texture (map_textures "terrain"), after the core made it again.
+    public TextureData? TerrainAtlas()
+    {
+        TextureData? result = null;
+        Rows("SELECT width, height, rgba FROM map_textures WHERE name = 'terrain'",
+             r => result = new TextureData(r.GetInt32(0), r.GetInt32(1), Blob(r, 2)));
+        return result;
+    }
+
     public List<MapObjectItem> MapObjects()
     {
         var result = new List<MapObjectItem>();
@@ -516,7 +551,7 @@ public sealed partial class StoreReader : IDisposable
              SELECT tool, template_name, road_type, team, angle, picker, pending, pending_x, pending_y, road_start, road_x,
                     road_y, gesture, drag_dx, drag_dy, note, note_kind, note_serial, selection_revision, selection_count,
                     clipboard_count, revision, brush_shape, brush_width, brush_feather, height_strength, height_target,
-                    smooth_rate, smooth_radius, ramp_width, ramp_active, ramp_x0, ramp_y0, ramp_x1, ramp_y1
+                    smooth_rate, smooth_radius, ramp_width, ramp_active, ramp_x0, ramp_y0, ramp_x1, ramp_y1, texture
              FROM map_editor WHERE id = 1
              """, r =>
         {
@@ -528,7 +563,7 @@ public sealed partial class StoreReader : IDisposable
                                                  ramp ? new Vector2(F(r, 33), F(r, 34)) : null);
             var state = new MapEditorState(Text(r, 0), Text(r, 1), Text(r, 2), Text(r, 3), r.GetDouble(4), r.GetInt32(5) != 0,
                                            Point(6, 7), Point(9, 10), Text(r, 15), Text(r, 16), r.GetInt64(17),
-                                           r.GetInt64(18), r.GetInt32(19), r.GetInt32(20), r.GetInt64(21), heights);
+                                           r.GetInt64(18), r.GetInt32(19), r.GetInt32(20), r.GetInt64(21), heights, Text(r, 35));
             result = (state, new MapGesture(Text(r, 12), new Vector2(F(r, 13), F(r, 14))));
         });
         return result;
@@ -635,8 +670,12 @@ public sealed partial class StoreReader : IDisposable
     public List<TerrainTextureItem> TerrainTextures()
     {
         var result = new List<TerrainTextureItem>();
-        Rows("SELECT name, texture, terrain_class, restrict_construction, available FROM terrain_textures ORDER BY id",
-             r => result.Add(new TerrainTextureItem(Text(r, 0), Text(r, 1), Text(r, 2), r.GetInt32(3) != 0, r.GetInt32(4) != 0)));
+        Rows("""
+             SELECT name, texture, terrain_class, restrict_construction, available, blend_edges, tiles, color, thumbnail, help
+             FROM terrain_textures ORDER BY id
+             """,
+             r => result.Add(new TerrainTextureItem(Text(r, 0), Text(r, 1), Text(r, 2), r.GetInt32(3) != 0, r.GetInt32(4) != 0,
+                                                    r.GetInt32(5) != 0, r.GetInt32(6), r.GetInt32(7), Blob(r, 8), Text(r, 9))));
         return result;
     }
 

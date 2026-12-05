@@ -38,6 +38,7 @@ namespace end_editor::agent {
         int smoothRate = 0;
         int smoothRadius = 0;
         double rampWidth = 0;
+        std::string texture;  // the texture tools': the Terrain.ini texture Paint and Fill use
 
         bool operator==(const MapEditorState&) const = default;
     };

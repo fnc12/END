@@ -8,10 +8,24 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <string_view>
 
 namespace end_editor::agent {
 
     namespace {
+        // The store's int32 blob at one index, 0 outside it.
+        int recordValue(const std::vector<char>& blob, std::size_t index) {
+            if ((index + 1) * 4 > blob.size()) {
+                return 0;
+            }
+            std::int32_t value = 0;
+            std::memcpy(&value, blob.data() + index * 4, 4);
+            return value;
+        }
+
+        // The keys of the "textures" layer, in the order of the map's texture classes.
+        constexpr std::string_view textureKeys = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
         // The store's int16 blob at one cell, 0 outside it.
         int cellValue(const std::vector<char>& blob, std::size_t cell) {
             if ((cell + 1) * 2 > blob.size()) {
@@ -92,6 +106,18 @@ namespace end_editor::agent {
         return terrainSummary;
     }
 
+    std::string StoreTerrainReader::textureClassOf(const std::vector<MapTerrainClassRow>& classRows,
+                                                   int tileIndex) const {
+        const auto tile = tileIndex >> 2;
+        for (const auto& classRow: classRows) {
+            if (classRow.firstTile >= 0 && tile >= classRow.firstTile &&
+                tile < classRow.firstTile + classRow.numTiles) {
+                return classRow.name;
+            }
+        }
+        return "";
+    }
+
     std::optional<TerrainPoint> StoreTerrainReader::terrainPoint(double x, double y) const {
         using namespace sqlite_orm;
         auto mapRows = this->storage.select(columns(&MapRow::width, &MapRow::height, &MapRow::border, &MapRow::heights),
@@ -130,16 +156,26 @@ namespace end_editor::agent {
         terrainPoint.cliffInfoIndex = cellValue(dataRow.cliffInfoIndexes, cell);
         terrainPoint.cliff = cliffRule.cliffState(terrain, terrainPoint.cellX, terrainPoint.cellY);
         terrainPoint.cliffFromHeights = cliffRule.isCliffFromHeights(terrain, terrainPoint.cellX, terrainPoint.cellY);
-        const auto tile = terrainPoint.tileIndex >> 2;
-        const auto classRows = this->storage.select(
-            &MapTerrainClassRow::name,
-            where(c(&MapTerrainClassRow::edge) == false and c(&MapTerrainClassRow::firstTile) >= 0 and
-                  c(&MapTerrainClassRow::firstTile) <= tile and
-                  c(&MapTerrainClassRow::firstTile) + c(&MapTerrainClassRow::numTiles) > tile),
-            order_by(&MapTerrainClassRow::position),
-            limit(1));
-        if (!classRows.empty() && dataRow.blendTileVersion != 0) {
-            terrainPoint.textureClass = classRows.front();
+        if (dataRow.blendTileVersion != 0) {
+            const auto classRows =
+                this->storage.get_all<MapTerrainClassRow>(where(c(&MapTerrainClassRow::edge) == false),
+                                                          order_by(&MapTerrainClassRow::position));
+            terrainPoint.textureClass = this->textureClassOf(classRows, terrainPoint.tileIndex);
+            if (terrainPoint.blendTileIndex > 0) {
+                terrainPoint.blendTextureClass =
+                    this->textureClassOf(classRows,
+                                         recordValue(dataRow.blendTileTiles, std::size_t(terrainPoint.blendTileIndex)));
+            }
+            if (terrainPoint.extraBlendTileIndex > 0) {
+                terrainPoint.extraBlendTextureClass = this->textureClassOf(
+                    classRows,
+                    recordValue(dataRow.blendTileTiles, std::size_t(terrainPoint.extraBlendTileIndex)));
+            }
+            const auto restrictions =
+                this->storage.select(&TerrainTextureRow::restrictConstruction,
+                                     where(c(&TerrainTextureRow::name) == terrainPoint.textureClass),
+                                     limit(1));
+            terrainPoint.restrictConstruction = !restrictions.empty() && restrictions.front();
         }
         const auto boundaryRows =
             this->storage.get_all<MapTerrainBoundaryRow>(where(c(&MapTerrainBoundaryRow::position) == 0), limit(1));
@@ -222,7 +258,7 @@ namespace end_editor::agent {
         const auto asked = [&](SnapshotLayer snapshotLayer) {
             return std::find(snapshotLayers.begin(), snapshotLayers.end(), snapshotLayer) != snapshotLayers.end();
         };
-        if (asked(SnapshotLayer::heights) || asked(SnapshotLayer::passability)) {
+        if (asked(SnapshotLayer::heights) || asked(SnapshotLayer::passability) || asked(SnapshotLayer::textures)) {
             this->gridLayers(getMapSnapshot, width, height, border, heights, mapSnapshot);
         }
         if (!asked(SnapshotLayer::water)) {
@@ -362,6 +398,80 @@ namespace end_editor::agent {
                 }
             }
             mapSnapshot.heights = std::move(snapshotHeights);
+        }
+        if (std::find(snapshotLayers.begin(), snapshotLayers.end(), SnapshotLayer::textures) != snapshotLayers.end()) {
+            // Each block: the texture class most of its cells show as their base texture (the first class of
+            // the map's order on a tie).
+            const auto classRows =
+                this->storage.get_all<MapTerrainClassRow>(where(c(&MapTerrainClassRow::edge) == false),
+                                                          order_by(&MapTerrainClassRow::position));
+            const auto tileRows = this->storage.select(
+                &MapTerrainDataRow::tileIndexes,
+                where(c(&MapTerrainDataRow::id) == 1 and c(&MapTerrainDataRow::blendTileVersion) != 0),
+                limit(1));
+            std::vector<int> tileClasses;  // tile number -> position in classRows, -1 none
+            for (std::size_t position = 0; position < classRows.size(); ++position) {
+                const auto& classRow = classRows.at(position);
+                for (int tile = std::max(classRow.firstTile, 0); tile < classRow.firstTile + classRow.numTiles;
+                     ++tile) {
+                    if (std::size_t(tile) >= tileClasses.size()) {
+                        tileClasses.resize(std::size_t(tile) + 1, -1);
+                    }
+                    if (tileClasses.at(std::size_t(tile)) < 0) {
+                        tileClasses.at(std::size_t(tile)) = int(position);
+                    }
+                }
+            }
+            SnapshotTextures snapshotTextures;
+            snapshotTextures.grid = grid;
+            std::vector<int> classCells(classRows.size(), 0);
+            std::vector<int> blockCells(classRows.size() + 1, 0);
+            for (int row = 0; row < rows; ++row) {
+                std::string marks;
+                for (int column = 0; column < columns; ++column) {
+                    std::fill(blockCells.begin(), blockCells.end(), 0);
+                    const auto x0 = cellX0 + column * grid;
+                    const auto y0 = cellY0 + row * grid;
+                    for (auto y = y0; y < std::min(y0 + grid, cellY1); ++y) {
+                        for (auto x = x0; x < std::min(x0 + grid, cellX1); ++x) {
+                            const auto tile =
+                                tileRows.empty() ? -1 : cellValue(tileRows.front(), std::size_t(y * width + x)) >> 2;
+                            const auto position = tile >= 0 && std::size_t(tile) < tileClasses.size()
+                                                      ? tileClasses.at(std::size_t(tile))
+                                                      : -1;
+                            if (position >= 0) {
+                                ++classCells.at(std::size_t(position));
+                                ++blockCells.at(std::size_t(position));
+                            } else {
+                                ++blockCells.back();
+                            }
+                        }
+                    }
+                    const auto most = std::max_element(blockCells.begin(), blockCells.end());
+                    const auto position = std::size_t(most - blockCells.begin());
+                    if (position == classRows.size()) {
+                        marks.push_back('?');
+                    } else {
+                        marks.push_back(position < textureKeys.size() ? textureKeys.at(position) : '*');
+                    }
+                }
+                snapshotTextures.rows.push_back(std::move(marks));
+            }
+            for (std::size_t position = 0; position < classRows.size(); ++position) {
+                if (classCells.at(position) == 0) {
+                    continue;
+                }
+                const auto& name = classRows.at(position).name;
+                const auto restrictions = this->storage.select(&TerrainTextureRow::restrictConstruction,
+                                                               where(c(&TerrainTextureRow::name) == name),
+                                                               limit(1));
+                snapshotTextures.legend.push_back(
+                    SnapshotTextureKey{position < textureKeys.size() ? std::string(1, textureKeys.at(position)) : "*",
+                                       name,
+                                       classCells.at(position),
+                                       !restrictions.empty() && restrictions.front()});
+            }
+            mapSnapshot.textures = std::move(snapshotTextures);
         }
         if (std::find(snapshotLayers.begin(), snapshotLayers.end(), SnapshotLayer::passability) ==
             snapshotLayers.end()) {

@@ -104,6 +104,7 @@ namespace end_editor {
             std::string what;  // what made it (map.new), the note says it before "saved as"; "" a save
         };
         struct ListMaps {};  // the maps table again (maps.user)
+        struct ReadTextureSwatches {};  // the next slice of terrain_textures' swatches (pendingSwatches)
         struct EditLayer {  // mapobj.*
             commands::LayerEdit edit;
         };
@@ -118,6 +119,7 @@ namespace end_editor {
                                  ContinueOpenMap,
                                  LoadMapModels,
                                  EditMap,
+                                 ReadTextureSwatches,
                                  SaveMapTo,
                                  ListMaps,
                                  EditLayer,
@@ -192,8 +194,15 @@ namespace end_editor {
         std::string startPositionWarning() const;
         // After the number of start positions changed: map_players, the editor's teams, map_properties.
         void publishStartPositions();
-        // terrain_textures and the new_map row, at game.open.
+        // terrain_textures and the new_map row, at game.open; the texture tools' palette.
         void writeNewMapDefaults();
+        // A Terrain.ini type's average color and its 64 x 64 swatch (terrain_textures), from its image.
+        void readTextureSwatch(const std::string& texture, TerrainTextureRow& terrainTextureRow) const;
+        // terrain_textures' swatches still to read (row id, texture), after the game opened: a slice per update,
+        // then the status row's texture_swatch_revision.
+        std::vector<std::pair<std::int64_t, std::string>> pendingSwatches;
+        std::int64_t textureSwatchRevision = 0;
+        void runReadTextureSwatches();
         // A queued model.open or model.animation goes before the map being opened (true when one
         // was moved to the front).
         bool previewFirst();
@@ -389,6 +398,15 @@ namespace end_editor {
         // replaced with the next terrain_revision, the map row's heights, and the objects there (they stay
         // at their height above the ground).
         void refreshTerrainView(const TerrainRectangle& terrainRectangle);
+        // The texture classes the view's terrain texture was made for (editor_core_textures.cpp).
+        std::vector<MapTextureClass> atlasTextureClasses;
+        // After the map's texture classes changed (a texture painted for the first time, its undo): the
+        // terrain texture (map_textures "terrain") made again, the map row's atlas_revision, every chunk.
+        void rebuildTerrainAtlas();
+        // A texture command's name as Terrain.ini writes it; refused (the error code) when it has none.
+        std::string checkTextures(commands::Edit& edit);
+        // The open map's bytes to save: after a texture edit with its terrain tables optimized.
+        std::string savedMapBytes() const;
         std::vector<RoadType> roadTypes;  // of the opened game
         MapEditor editor;  // the user's tool, selection, clipboard and note; outlives the maps
         MapEditor::State published;

@@ -108,7 +108,8 @@ namespace end_editor::agent {
                                                         mapEditorRow->heightTarget,
                                                         mapEditorRow->smoothRate,
                                                         mapEditorRow->smoothRadius,
-                                                        mapEditorRow->rampWidth};
+                                                        mapEditorRow->rampWidth,
+                                                        mapEditorRow->texture};
             if (mapEditorRow->polygonSelected) {
                 editorState.mapEditorState->polygon = mapEditorRow->polygon;
             }

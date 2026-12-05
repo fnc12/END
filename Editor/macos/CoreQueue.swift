@@ -37,7 +37,7 @@ struct StoreChanges {
     struct GameData {
         var objects: [ObjectItem], warnings: [String], maps: [MapListItem], roadTypes: [RoadTypeItem]
         var factions: [FactionItem], playerColors: [PlayerColorItem]
-        var newMapDefaults: NewMapDefaults, terrainTextures: [TerrainTextureItem]
+        var newMapDefaults: NewMapDefaults, terrainTextures: TerrainTexturePalette
         /// The "?" help of the terms (editor_terms): the New Map sheet needs them before any map is open.
         var editorTerms: [String: EditorTerm]
     }
@@ -52,6 +52,11 @@ struct StoreChanges {
     struct PolygonTriggers { var polygonTriggers: [MapPolygonTrigger], water: [(vertices: Data, indices: Data)], revision: Int64 }
     /// The ground, when an edit, undo or redo changed it: the heights and the chunks built again.
     struct Terrain { var heights: Data, chunks: [(id: Int64, vertices: Data, indices: Data, revision: Int64)], revision: Int64 }
+    /// The terrain texture made again (the map row's atlas_revision grew): the map's texture classes changed.
+    struct TerrainAtlas {
+        var atlas: PreviewTexture?
+        var revision: Int64
+    }
     /// Models loaded since the read before, with their new textures.
     struct MapModels { var count: Int, loaded: Int, textures: [String: PreviewTexture], models: [MapModelData] }
     struct Editor {
@@ -73,6 +78,9 @@ struct StoreChanges {
     var mapObjects: MapObjects?
     var polygonTriggers: PolygonTriggers?
     var terrain: Terrain?
+    var terrainAtlas: TerrainAtlas?
+    /// The Terrain.ini types again, once the core read their swatches (status.texture_swatch_revision).
+    var terrainTextures: TerrainTexturePalette?
     var polygonTriggerTerms: [String: PolygonTriggerTerm]?
     var mapModels: MapModels?
     var editor: Editor?
@@ -88,7 +96,7 @@ struct StoreChanges {
         status == nil && game == nil && objectsData == nil && maps == nil && map == nil && mapProgress == nil && mapEdit == nil
             && mapObjects == nil && mapModels == nil && editor == nil && play == nil && model == nil && triggers == nil
             && polygonTriggers == nil && polygonTriggerTerms == nil && mapProperties == nil && editorTerms == nil
-            && terrain == nil
+            && terrain == nil && terrainAtlas == nil && terrainTextures == nil
     }
 }
 
@@ -101,6 +109,7 @@ final class CoreQueue: @unchecked Sendable {
     private var continuing = false  // an update of queued work is queued
     private var lastRead: UInt64 = 0
     private var status = CoreStatus()
+    private var textureSwatchRevision: Int64 = -1
     private var mapRevision: Int64 = -1, mapModelRevision: Int64 = -1
     private var lastMapTexture: Int64 = 0, lastMapModel: Int64 = 0
     private var mapEdit = MapEditState()
@@ -215,6 +224,12 @@ final class CoreQueue: @unchecked Sendable {
                 }
             }
         }
+        if let fresh = reader.status(), fresh.textureSwatchRevision != textureSwatchRevision {
+            textureSwatchRevision = fresh.textureSwatchRevision
+            if changes.game == nil && (fresh.state == "ready" || fresh.state == "error") {
+                changes.terrainTextures = reader.terrainTextures()
+            }
+        }
         readMap(&changes)
         if let (state, gesture) = reader.mapEditor(), state.revision != editorRevision {
             editorRevision = state.revision
@@ -287,6 +302,9 @@ final class CoreQueue: @unchecked Sendable {
             if header.edit.terrainRevision != mapEdit.terrainRevision && header.state == "ready" {
                 let fresh = reader.terrainChanges(after: mapEdit.terrainRevision)
                 changes.terrain = .init(heights: fresh.heights, chunks: fresh.chunks, revision: header.edit.terrainRevision)
+            }
+            if header.edit.atlasRevision != mapEdit.atlasRevision && header.state == "ready" {
+                changes.terrainAtlas = .init(atlas: reader.terrainAtlas(), revision: header.edit.atlasRevision)
             }
             if polygonsChanged && header.state == "ready" {
                 changes.polygonTriggers = .init(polygonTriggers: reader.mapPolygonTriggers(), water: reader.mapWater(),

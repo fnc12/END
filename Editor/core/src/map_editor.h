@@ -8,6 +8,10 @@
 #include "new_map/start_position_editor.h"
 #include "polygons/polygon_trigger_editor.h"
 #include "polygons/polygon_trigger_state.h"
+#include "textures/texture_editor.h"
+#include "textures/texture_palette.h"
+#include "textures/texture_stroke.h"
+#include "textures/texture_tool_state.h"
 #include "water/water_editor.h"
 #include "water/water_tool_state.h"
 
@@ -41,7 +45,7 @@ namespace end_editor {
         // What the store's map_editor row shows (see storage.h).
         struct State {
             // "object" | "waypoint" | "road" | "bridge" | "polygon" | "water" | the height tools: "raise" | "lower"
-            // | "plateau" | "smooth" | "ramp"
+            // | "plateau" | "smooth" | "ramp" | the texture tools: "paint" | "fill" | "eyedropper" | "blend"
             std::string tool = "object";
             std::string templateName;  // the object a right click places ("" none chosen yet)
             std::string roadType;  // road tools: a Roads.ini Road (or Bridge) name
@@ -54,7 +58,8 @@ namespace end_editor {
             // press_polygon_point, press_polygon_insert, press_polygon_move) | "pan" | "orbit" | "move"
             // | "band" | "polygon_point" | "polygon_insert" | "polygon_move" (the selected polygon
             // trigger's point, a point inserted on its edge, the whole polygon) | "brush" (a height tool's
-            // stroke, from the press) | "ramp" (the ramp tool's drag from rampStart to rampEnd)
+            // stroke, from the press) | "ramp" (the ramp tool's drag from rampStart to rampEnd) | "paint" (the
+            // paint tool's stroke) | "texture" (fill, eyedropper or blend: done at the press, until the release)
             std::string gesture;
             Point drag;  // "move", "polygon_*": how far it is dragged (world units)
             std::string note;
@@ -66,12 +71,16 @@ namespace end_editor {
             PolygonTriggerState polygonTriggerState;
             WaterToolState waterToolState;
             HeightToolState heightToolState;
+            TextureToolState textureToolState;
             // The ramp tool's drag: from the press to where the mouse is (drawn while it is held).
             std::optional<Point> rampStart;
             Point rampEnd;
 
             // Whether the tool is a height tool (raise, lower, plateau, smooth, ramp).
             bool heightTool() const;
+
+            // Whether the tool is a texture tool (paint, fill, eyedropper, blend).
+            bool textureTool() const;
 
             // Whether every polygon trigger is drawn: the layer is on, or the polygon tool is the
             // current tool (WorldBuilder: m_showPolygonTriggers || PolygonTool::isActive()). The
@@ -109,6 +118,14 @@ namespace end_editor {
         bool run(const commands::Edit& edit);
 
         void setNote(const std::string& text, const std::string& kind = "info");
+
+        // What the texture tools paint with (the opened game's Terrain.ini and GameData), and the texture
+        // chosen when none is (the first the game has an image of, what a new map is painted with).
+        void setTexturePalette(TexturePalette palette, const std::string& defaultTexture);
+
+        const TexturePalette& texturePalette() const {
+            return this->palette;
+        }
 
         // The map's teams changed (start positions added or removed: their teamStart<n>); the placement
         // owner becomes `defaultTeam` when it is not one of them any more.
@@ -156,6 +173,13 @@ namespace end_editor {
         bool apply(const WaterEdit& edit);
         bool apply(const StartPositionEdit& edit);
         bool apply(const HeightEdit& edit);
+        bool apply(const TextureEdit& edit);
+        // A texture tool's press on the ground: Paint's stroke begins, the others act there.
+        bool pressTextureTool(const std::optional<Point>& at);
+        // The release of Paint's stroke: the edges blended, the step closed, the note.
+        bool releaseTextureTool();
+        // The note of a texture edit; its result.
+        bool noted(const TextureOutcome& textureOutcome);
         // The release of a height tool's gesture ("brush" or "ramp"): the step closed, the note of what it
         // changed.
         bool releaseHeightTool(std::string_view gesture);
@@ -178,6 +202,10 @@ namespace end_editor {
         HeightEditor heightEditor;
         // The height tool's stroke between its press and its release (the document's step is open).
         std::optional<HeightStroke> heightStroke;
+        TextureEditor textureEditor;
+        TexturePalette palette;
+        // Paint's stroke between its press and its release (the document's step is open).
+        std::optional<TextureStroke> textureStroke;
         MapDocument* document = nullptr;
         std::vector<std::string> teams;
         Point center;

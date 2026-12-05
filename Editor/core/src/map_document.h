@@ -199,16 +199,24 @@ namespace end_editor {
         // step that changed them is done (else their bytes as read).
         void changeTerrain(const TerrainRectangle& terrainRectangle, const std::function<void(MapTerrain&)>& change);
         // Changes the terrain's tables (texture classes, blend tiles, cliff infos, their counts): they
-        // are copied whole into the open step the first time.
+        // are copied whole into the open step the first time. No cell looks different for it (a cell's
+        // look changes only with its indices, changeTerrain's), so the view is not marked; a change of the
+        // texture classes is the atlas's (EditorCore compares them).
         void changeTerrainTables(const std::function<void(MapTerrain&)>& change);
+        // Takes back what the open step changed of the terrain (its blocks and tables as they were before),
+        // so its commit records no terrain change: a texture stroke refused at its release.
+        void revertOpenTerrain();
         // Whether the last edit, undo or redo changed the terrain.
         bool lastChangedTerrain() const {
             return this->changedTerrain;
         }
         // Whether a step that changed the terrain is done: save() encodes the terrain chunks.
         bool terrainEdited() const;
+        // Whether a done step changed the textures (TerrainChange::textures): the editor saves the terrain
+        // with its tables optimized (WorldBuilder's optimizeTiles, save(savedTerrain)).
+        bool texturesEdited() const;
         // The samples and cells that changeTerrain, undo and redo may have changed since the last call
-        // (whole 32 x 32 blocks for an undo or redo, the whole map when the tables changed), and forgets
+        // (whole 32 x 32 blocks for an undo or redo, the whole map when the texture classes changed), and forgets
         // them; none when nothing. What the view rebuilds, also while a stroke's step is still open.
         std::optional<TerrainRectangle> takeChangedTerrain();
 
@@ -252,6 +260,9 @@ namespace end_editor {
 
         // The file with the edits: uncompressed (the game reads both), same chunk versions.
         std::string save() const;
+        // The same with `savedTerrain` written as the terrain when it was edited (the terrain with its
+        // texture tables optimized; the document keeps its own).
+        std::string save(const MapTerrain& savedTerrain) const;
         void markSaved();
 
       private:

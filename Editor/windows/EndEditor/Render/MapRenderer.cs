@@ -31,7 +31,8 @@ public sealed record MapOverlay(IReadOnlyList<long> Selection, MapGesture Gestur
         Ramp == other.Ramp;
 }
 
-/// A height tool's brush under the cursor (world units): full inside Radius, fading out to Radius + Feather.
+/// A height tool's brush under the cursor (world units): full inside Radius, fading out to Radius + Feather; a texture
+/// tool's cells (no feather).
 public readonly record struct BrushFeedback(Vector2 Center, float Radius, float Feather, bool Square);
 
 /// A start waypoint's label as the view last drew it, in pixels (origin top left): `Anchor` is the
@@ -91,6 +92,7 @@ public sealed class MapRenderer : IViewRenderer
     private readonly List<GpuMesh> water = [];
     private readonly List<GpuMesh?> terrain = [];  // one per chunk of the scene (null: a chunk without cells)
     private List<long> shownTerrainRevisions = [];
+    private long shownAtlasRevision = -1;
     private readonly Dictionary<long, GpuModel> models = [];
     private readonly HashSet<long> failedModels = [];
     private readonly Dictionary<string, ID3D11ShaderResourceView> modelTextures = [];
@@ -206,6 +208,16 @@ public sealed class MapRenderer : IViewRenderer
             // what the batches were built from, not with Scene, which may be the same object.
             if (newScene.ObjectsRevision != shownObjectsRevision || !ReferenceEquals(newScene.Objects, shownObjects))
                 MarkDirty();
+            if (newScene.AtlasRevision != shownAtlasRevision)
+            {
+                // The core made the terrain texture again (the map's texture classes changed); every chunk was
+                // built again with it and is uploaded below.
+                atlas?.Dispose();
+                atlas = newScene.Atlas is { } changedAtlas ? gpu.Texture(changedAtlas) : null;
+                shownAtlasRevision = newScene.AtlasRevision;
+                ++AtlasUploads;
+                MarkDirty();
+            }
             if (newScene.TerrainRevisions.Count == terrain.Count &&
                 !newScene.TerrainRevisions.SequenceEqual(shownTerrainRevisions))
             {
@@ -244,6 +256,7 @@ public sealed class MapRenderer : IViewRenderer
         atlas?.Dispose();
         waterTexture?.Dispose();
         atlas = newScene.Atlas is { } a ? gpu.Texture(a) : null;
+        shownAtlasRevision = newScene.AtlasRevision;
         waterTexture = newScene.WaterTexture is { } w ? gpu.Texture(w) : null;
         foreach (var mesh in terrain.OfType<GpuMesh>().Concat(water)) Release(mesh);
         terrain.Clear();
@@ -363,6 +376,7 @@ public sealed class MapRenderer : IViewRenderer
                 atlas?.Dispose();
                 waterTexture?.Dispose();
                 atlas = newAtlas;
+                shownAtlasRevision = newScene.AtlasRevision;
                 waterTexture = newWater;
                 foreach (var mesh in terrain.OfType<GpuMesh>().Concat(water)) Release(mesh);
                 terrain.Clear();
@@ -779,6 +793,9 @@ public sealed class MapRenderer : IViewRenderer
     /// How many times the view took a changed ground (some chunks uploaded again), for the checks.
     public int TerrainUploads { get; private set; }
 
+    /// How many times the view took a terrain texture the core made again, for the checks.
+    public int AtlasUploads { get; private set; }
+
     /// The brush under the cursor (its full part and the feather's edge, on the ground) and the ramp being
     /// dragged (its band), like WorldBuilder's brush and ramp feedback.
     private void DrawHeightToolFeedback()
@@ -799,7 +816,7 @@ public sealed class MapRenderer : IViewRenderer
             foreach (var (radius, color) in new[] { (brush.Radius, new Vector4(1, 0.85f, 0.2f, 1)),
                                                     (brush.Radius + brush.Feather, new Vector4(1, 0.85f, 0.2f, 0.45f)) })
             {
-                if (radius <= 0) continue;
+                if (radius <= 0 || (color.W < 1 && brush.Feather <= 0)) continue;  // no feather: no edge of it
                 var corners = brush.Square
                     ? new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(1, 1), new Vector2(-1, 1) }
                           .Select(c => brush.Center + c * radius).ToList()

@@ -142,6 +142,7 @@ public sealed class MapScreen : Grid
         center.Children.Add(Bar);
         var stack = new Grid();
         View = new MapView(editor);
+        View.Host.MouseDownAt += (_, _, _) => Bar.Pressed(null);
         viewFrame = new Border { Child = View, Background = new SolidColorBrush(Color.FromRgb(31, 33, 38)) };
         stack.Children.Add(viewFrame);
         // What takes the view's place: "Choose a map", an error, or the map being opened with its
@@ -275,7 +276,7 @@ public sealed class MapScreen : Grid
     }
 }
 
-/// The placement tool (object, waypoint, road, bridge, polygon trigger, water, heights) with what it places;
+/// The placement tool (object, waypoint, road, bridge, polygon trigger, water, heights, textures) with what it places;
 /// undo, redo, save and the core's note. Two rows like the macOS bar: the tools with the actions and
 /// the note (PlacementToolRow: the actions wrap under the tools when both do not fit), then the tool's
 /// options on a row of their own, so a tool's fields keep their width next to the inspector column on
@@ -294,17 +295,22 @@ public sealed class PlacementBar : StackPanel
     private readonly ListBox pickerList;
     private string shownTool = "";
     private Button? templateButton;
+    /// The texture tools' palette and the button that opens it (Views/TexturePalette.cs).
+    public readonly TexturePalette Palette;
+    private Button? textureButton;
 
     public PlacementBar(EditorModel editor, MainWindow window)
     {
         this.editor = editor;
         Margin = new Thickness(10, 6, 10, 0);
         tools = Ui.WrappingSegments([("Object", "object"), ("Waypoint", "waypoint"), ("Road", "road"), ("Bridge", "bridge"),
-                             ("Polygon Trigger", "polygon"), ("Water", "water"), ("Heights", "heights")], "object",
+                             ("Polygon Trigger", "polygon"), ("Water", "water"), ("Heights", "heights"), ("Textures", "textures")],
+                            "object",
                             tool => editor.Send(tool switch
                             {
                                 "water" => "terrain.tool\twater",
                                 "heights" => "terrain.tool\t" + editor.LastHeightTool,
+                                "textures" => "terrain.tool\t" + editor.LastTextureTool,
                                 _ => "placement." + tool,
                             }), "placement.tool");
         tools.ToolTip = "What a right click on the map places";
@@ -358,6 +364,7 @@ public sealed class PlacementBar : StackPanel
         {
             if (e.Key == Key.Escape) editor.Send("placement.cancel");
         };
+        Palette = new TexturePalette(editor);
         Refresh(Changes.Editor | Changes.MapEdit);
     }
 
@@ -378,6 +385,7 @@ public sealed class PlacementBar : StackPanel
         ++OptionBuilds;
         toolOptions.Children.Clear();
         templateButton = null;
+        textureButton = null;
         switch (state.Tool)
         {
             case "object":
@@ -446,12 +454,17 @@ public sealed class PlacementBar : StackPanel
             case "raise" or "lower" or "plateau" or "smooth" or "ramp":
                 BuildHeightToolOptions(state);
                 break;
+            case "paint" or "fill" or "eyedropper" or "blend":
+                BuildTextureToolOptions(state);
+                break;
             default:
                 toolOptions.Children.Add(Hint("Right-click places a waypoint linked from the selected one; right-click a waypoint to link it"));
                 break;
         }
         builtDraft = editor.PolygonTriggerEditor.Draft.Count;
         builtWater = (editor.PolygonTriggerEditor.WaterMode, editor.PolygonTriggerEditor.WaterHeight);
+        if (textureButton != null) Palette.Popup.PlacementTarget = textureButton;
+        else Palette.Close();
     }
 
     /// The height tools' options: which tool (Raise, Lower, Plateau, Smooth, Ramp: WorldBuilder's mound, dig, brush,
@@ -525,6 +538,73 @@ public sealed class PlacementBar : StackPanel
                                           : "Press and drag on the ground; the whole stroke is one undo step"));
     }
 
+    /// The texture tools' options: which tool (Paint, Fill, Eyedropper, Blend: WorldBuilder's Tile and Big Tile, Flood
+    /// Fill, Eyedropper and Auto Edge Out tools); for Paint the brush (round or square, its width in world units: the
+    /// height tools' brush, whole cells); the texture Paint and Fill use, a button that opens the palette. Each with the
+    /// core's "?" (editor_terms, subject "terrain"). Every change is a terrain.* command.
+    private void BuildTextureToolOptions(MapEditorState state)
+    {
+        var brush = state.HeightSettings;
+        static string Number(double value) => value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        void Help(string term, string id)
+        {
+            if (editor.EditorTerms.TryGetValue(term, out var editorTerm)) toolOptions.Children.Add(Ui.HelpMark(editorTerm.Help, id));
+        }
+        toolOptions.Children.Add(Ui.Segments([("Paint", "paint"), ("Fill", "fill"), ("Eyedropper", "eyedropper"), ("Blend", "blend")],
+                                             state.Tool, tool => editor.Send("terrain.tool\t" + tool), "textures.tool"));
+        Help("terrain/" + state.Tool, "textures.help.tool");
+        if (state.Tool == "paint")
+        {
+            toolOptions.Children.Add(Ui.Segments([("Round", "round"), ("Square", "square")], brush.BrushShape,
+                                                 shape => editor.Send($"terrain.brush\t{shape}\t{Number(brush.BrushWidth)}\t{Number(brush.BrushFeather)}"),
+                                                 "textures.brushShape"));
+            var widthLabel = Ui.Text("Width", 12, Ui.Secondary);
+            widthLabel.Margin = new Thickness(8, 0, 2, 0);
+            toolOptions.Children.Add(widthLabel);
+            toolOptions.Children.Add(Ui.CommitField(Number(brush.BrushWidth),
+                                                    text => editor.Send($"terrain.brush\t{brush.BrushShape}\t{text.Trim()}\t{Number(brush.BrushFeather)}"),
+                                                    "textures.width", 50));
+            var cells = Math.Max(1, (int)Math.Round(brush.BrushWidth / 10));
+            toolOptions.Children.Add(Ui.Text(cells == 1 ? "1 cell" : $"{cells} cells", 11, Ui.Secondary).Id("textures.cells"));
+            Help("brush", "textures.help.brush");
+        }
+        var label = Ui.Text("Texture", 12, Ui.Secondary);
+        label.Margin = new Thickness(8, 0, 2, 0);
+        toolOptions.Children.Add(label);
+        var chosen = editor.TerrainTextures.FirstOrDefault(t => t.Name == state.Texture);
+        var face = new StackPanel { Orientation = Orientation.Horizontal };
+        if (chosen != null) face.Children.Add(TexturePalette.Swatch(chosen, 18));
+        face.Children.Add(new TextBlock
+        {
+            Text = (state.Texture.Length > 0 ? state.Texture : "Choose a texture") + "  ▾", Margin = new Thickness(6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        textureButton = new Button { Content = face, Padding = new Thickness(6, 2, 8, 2), Margin = new Thickness(2) }.Id("textures.texture")
+            .Tip(chosen is { } shown ? $"{shown.Name}: {shown.Texture}, Class {shown.TerrainClass}" : "The Terrain.ini texture Paint and Fill use");
+        AutomationProperties.SetName(textureButton, state.Texture);
+        var button = textureButton;
+        textureButton.Click += (_, _) => Palette.Toggle(button);
+        toolOptions.Children.Add(textureButton);
+        Help("terrain/texture", "textures.help.texture");
+        toolOptions.Children.Add(Hint(state.Tool switch
+        {
+            "paint" => "Press and drag on the ground; the edges blend when you release (one undo step)",
+            "fill" => "Click a region of one texture: it takes this texture",
+            "eyedropper" => "Click the ground: its texture becomes the one to paint with",
+            _ => "Click a region of one texture: its edges are blended outward",
+        }));
+    }
+
+    /// A mouse press on the window (but on the texture button, which opens and closes it) or on the map: the palette
+    /// closes. (A press in the palette or its "?" pop-ups does not come here: they are windows of their own.)
+    public void Pressed(DependencyObject? source)
+    {
+        if (!Palette.Popup.IsOpen) return;
+        if (source is Visual visual && textureButton != null && (ReferenceEquals(visual, textureButton) || textureButton.IsAncestorOf(visual)))
+            return;
+        Palette.Close();
+    }
+
     /// The last of a tool's options: what the mouse does. It gets what the controls before it leave
     /// (cut with an ellipsis, all of it in its tooltip), so it never takes a field's width.
     private TextBlock Hint(string text)
@@ -549,7 +629,8 @@ public sealed class PlacementBar : StackPanel
             (state.Tool != built.Tool || state.TemplateName != built.TemplateName || state.Team != built.Team ||
              state.Angle != built.Angle || state.RoadType != built.RoadType || (state.RoadStart == null) != (built.RoadStart == null) ||
              state.HeightSettings with { RampFrom = null, RampTo = null } != built.HeightSettings with { RampFrom = null, RampTo = null } ||
-             changes.HasFlag(Changes.Map)) ||
+             state.Texture != built.Texture || changes.HasFlag(Changes.Map)) ||
+            (changes.HasFlag(Changes.Textures) && state.TextureTool) ||
             (changes.HasFlag(Changes.Polygons) && state.Tool is "polygon" or "water" &&
              (builtDraft != editor.PolygonTriggerEditor.Draft.Count ||
               builtWater != (editor.PolygonTriggerEditor.WaterMode, editor.PolygonTriggerEditor.WaterHeight))))
@@ -557,7 +638,8 @@ public sealed class PlacementBar : StackPanel
             built = state;
             BuildToolOptions(state);
         }
-        var barTool = state.HeightTool ? "heights" : state.Tool;
+        var barTool = state.HeightTool ? "heights" : state.TextureTool ? "textures" : state.Tool;
+        if (Palette.Popup.IsOpen) Palette.Refresh();
         if (shownTool != barTool)
         {
             shownTool = barTool;

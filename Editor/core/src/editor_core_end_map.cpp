@@ -59,7 +59,7 @@ namespace end_editor {
     }
 
     std::string EditorCore::writeEndMapFile(const std::filesystem::path& target) {
-        const auto map = this->document->save();
+        const auto map = this->savedMapBytes();
         const auto preview =
             encodeTga(mapPreviewSize, mapPreviewSize, renderMapPreview(this->document->map(), this->tileColors));
         const auto iniText = this->layer.iniText();

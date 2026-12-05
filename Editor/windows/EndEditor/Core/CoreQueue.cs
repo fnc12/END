@@ -16,9 +16,10 @@ public sealed class StoreChanges
     /// The polygon triggers and the water areas, when an edit, undo or redo changed them.
     public sealed record PolygonTriggerRows(List<MapPolygonTrigger> PolygonTriggers, List<(byte[] Vertices, byte[] Indices)> Water,
                                             long Revision);
-    /// The ground, when an edit, undo or redo changed it: the heights and the chunks built again.
+    /// The ground, when an edit, undo or redo changed it: the heights and the chunks built again; the terrain
+    /// texture when the core made it again (the map's texture classes changed: every chunk is built again then).
     public sealed record TerrainRows(byte[] Heights, List<(long Id, byte[] Vertices, byte[] Indices, long Revision)> Chunks,
-                                     long Revision);
+                                     long Revision, TextureData? Atlas = null, long AtlasRevision = -1);
     /// Models loaded since the read before, with their new textures.
     public sealed record MapModels(int Count, int Loaded, Dictionary<string, TextureData> Textures, List<MapModelData> Models);
     public sealed record EditorState(MapEditorState State, MapGesture Gesture, List<long>? Selection, string SaveConflict,
@@ -48,11 +49,14 @@ public sealed class StoreChanges
     /// The open map's properties and strings, when they changed; the editor's "?" terms with a map.
     public MapPropertiesData? MapProperties;
     public Dictionary<string, EditorTerm>? EditorTerms;
+    /// The texture palette, when the core wrote its swatches (without a new game).
+    public List<TerrainTextureItem>? TerrainTextures;
 
     public bool IsEmpty => Status == null && Game == null && Maps == null && Objects == null && Map == null &&
                            MapProgress == null && MapEdit == null && MapObjectRows == null && Models == null && Editor == null &&
                            Play == null && Preview == null && Triggers == null && PolygonTriggers == null &&
-                           PolygonTriggerTerms == null && MapProperties == null && EditorTerms == null && Terrain == null;
+                           PolygonTriggerTerms == null && MapProperties == null && EditorTerms == null && Terrain == null &&
+                           TerrainTextures == null;
 }
 
 /// The core's own thread. Every call of the core's C ABI runs on it: the core is not thread safe, and
@@ -213,6 +217,7 @@ public sealed class CoreQueue : IDisposable
         var changes = new StoreChanges();
         var fresh = reader.Status();
         var objectsChanged = fresh is { } o && o.ObjectsRevision != status.ObjectsRevision;
+        var swatchesChanged = fresh is { } t && t.TextureSwatchRevision != status.TextureSwatchRevision;
         if (fresh is { } s && s.Revision == status.Revision && s.MapListRevision != status.MapListRevision)
         {
             status = s;
@@ -237,6 +242,12 @@ public sealed class CoreQueue : IDisposable
             // the preview stays.
             status = latest;
             changes.Objects ??= reader.ObjectsData();
+        }
+        if (fresh is { } painted && swatchesChanged)
+        {
+            // The swatches were written (a slice per update after the game opened): the palette again.
+            status = painted;
+            if (changes.Game == null) changes.TerrainTextures = reader.TerrainTextures();
         }
         ReadMap(changes);
         if (reader.MapEditor() is var (state, gesture) && state.Revision != editorRevision)
@@ -319,10 +330,12 @@ public sealed class CoreQueue : IDisposable
             var objectsChanged = header.Edit.ObjectRevision != mapEdit.ObjectRevision;
             if (header.Edit.PolygonRevision != mapEdit.PolygonRevision && header.State == "ready")
                 changes.PolygonTriggers = new(reader.MapPolygonTriggers(), reader.MapWater(), header.Edit.PolygonRevision);
-            if (header.Edit.TerrainRevision != mapEdit.TerrainRevision && header.State == "ready")
+            if ((header.Edit.TerrainRevision != mapEdit.TerrainRevision || header.Edit.AtlasRevision != mapEdit.AtlasRevision) &&
+                header.State == "ready")
             {
                 var (heights, chunks) = reader.TerrainChanges(mapEdit.TerrainRevision);
-                changes.Terrain = new(heights, chunks, header.Edit.TerrainRevision);
+                var atlas = header.Edit.AtlasRevision != mapEdit.AtlasRevision ? reader.TerrainAtlas() : null;
+                changes.Terrain = new(heights, chunks, header.Edit.TerrainRevision, atlas, header.Edit.AtlasRevision);
             }
             mapEdit = header.Edit;
             changes.MapEdit = header.Edit;

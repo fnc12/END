@@ -3,6 +3,7 @@
 #include "agent/agent_defaults.h"
 #include "data_chunk.h"
 #include "heights/commands/height_edit.h"
+#include "textures/commands/texture_edit.h"
 #include "play/read_play_log.h"
 #include "map_properties/commands/delete_map_string.h"
 #include "map_properties/commands/set_map_string.h"
@@ -238,7 +239,8 @@ namespace end_editor::commands {
                               PolygonTriggerEdit,
                               WaterEdit,
                               StartPositionEdit,
-                              HeightEdit>;
+                              HeightEdit,
+                              TextureEdit>;
     // False for the placement tool and note.clear, which work with no map open.
     bool needsMap(const Edit& edit);
 

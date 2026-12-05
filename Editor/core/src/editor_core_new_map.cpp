@@ -8,6 +8,7 @@
 #include "new_map/game_data_reader.h"
 #include "new_map/new_map_builder.h"
 #include "new_map/new_map_size.h"
+#include "textures/texture_help.h"
 
 #include <algorithm>
 
@@ -94,25 +95,47 @@ namespace end_editor {
         this->gameDataDefaults = GameDataReader().read(this->files);
 
         this->storage->remove_all<TerrainTextureRow>();
+        this->pendingSwatches.clear();
         NewMapRow newMapRow;
+        TexturePalette texturePalette;
+        texturePalette.use3WayTerrainBlends = this->gameDataDefaults.use3WayTerrainBlends;
+        const TextureHelp textureHelp;
         for (const auto& type: this->terrainTypes) {
             std::string header;
             int width = 0;
             int height = 0;
             const bool available = this->files.readPrefix("art/terrain/" + lower(type.texture), 18, header) &&
                                    readTargaSize(header, width, height) && width >= 64 && height >= 64;
-            this->storage->insert(TerrainTextureRow{0,
-                                                    type.name,
-                                                    type.texture,
-                                                    type.terrainClass,
-                                                    type.blendEdges,
-                                                    type.restrictConstruction,
-                                                    available});
+            TerrainTextureRow terrainTextureRow;
+            terrainTextureRow.name = type.name;
+            terrainTextureRow.texture = type.texture;
+            terrainTextureRow.terrainClass = type.terrainClass;
+            terrainTextureRow.blendEdges = type.blendEdges;
+            terrainTextureRow.restrictConstruction = type.restrictConstruction;
+            terrainTextureRow.available = available;
+            if (available) {
+                // WorldHeightMapEdit::loadImagesFromTerrainType: 64-pixel tiles, the largest square of at
+                // most 10 x 10.
+                const int tilesPerSide = std::min({width / 64, height / 64, 10});
+                terrainTextureRow.tiles = tilesPerSide * tilesPerSide;
+                terrainTextureRow.tileWidth = tilesPerSide;
+                texturePalette.globalTextureClasses.push_back(
+                    GlobalTextureClass{type.name, tilesPerSide * tilesPerSide, tilesPerSide, type.blendEdges});
+            }
+            terrainTextureRow.help = textureHelp.typeHelp(type, terrainTextureRow.tiles, terrainTextureRow.tileWidth);
+            const auto id = this->storage->insert(terrainTextureRow);
+            if (available) {
+                this->pendingSwatches.emplace_back(id, type.texture);
+            }
             // WorldBuilder paints a new map with the last texture class it loaded, the first type of
             // Terrain.ini it could load (it walks the types from the last one read).
             if (available && newMapRow.texture.empty()) {
                 newMapRow.texture = type.name;
             }
+        }
+        this->editor.setTexturePalette(std::move(texturePalette), newMapRow.texture);
+        if (!this->pendingSwatches.empty() && !this->queued<ReadTextureSwatches>()) {
+            this->jobs.push_back(ReadTextureSwatches{});
         }
         newMapRow.waterHeight = std::int32_t(this->gameDataDefaults.waterPositionZ);
         newMapRow.sides = std::int32_t(2 + this->playableFactions.size());
