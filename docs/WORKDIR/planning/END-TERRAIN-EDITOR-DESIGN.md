@@ -4,7 +4,8 @@ Status: design, 02/12/2026. **T0 done (03/12/2026)**: the terrain model and its 
 "What works (step 14)"; see "T0 as built" at the end of 3.2. **T4 done (04/12/2026)**: water, `Editor/README.md`
 "What works (step 15)"; see "T4 as built" at the end of 3.2. **T1 done (04/12/2026)**: a new map, `Editor/README.md`
 "What works (step 16)"; see "T1 as built" at the end of 3.2. **T2 done (05/12/2026)**: the heights, `Editor/README.md`
-"What works (step 17)"; see "T2 as built" at the end of 3.2. T3 and T5–T7 are not started.
+"What works (step 17)"; see "T2 as built" at the end of 3.2. **T3 done (05/12/2026)**: the textures, `Editor/README.md`
+"What works (step 18)"; see "T3 as built" at the end of 3.2. T5–T7 are not started.
 
 **Goal (owner).** The END Editor creates a new map and edits its terrain, so the owner and the
 users can make the "Strait of Hormuz" map: a sea strait, coasts, islands (Kharg among them), oil
@@ -320,7 +321,7 @@ together; "a feature without its agent command is not done" (`AGENTS.md`).
 | **T0. Terrain model and writer** (done 03/12/2026) | `MapTerrain`, the encoder, the passability bits kept instead of dropped, terrain in the undo history; no tools yet | core tests: encode(parse(chunk)) == chunk for fixtures (`test_map_writer.h`); a new `end-editor-cli --reencode-terrain` over every map of the archives: **the 116 version 8 maps re-encode byte for byte, the 34 older ones read back the same** (see "T0 as built"); `--roundtrip-maps` 150/150 unchanged |
 | **T1. New map** (done 04/12/2026) | `map.new` and the New Map sheet: name, playable width and height (cells), border, base height, texture class, number of start positions (2..8; placed on a ring, movable afterwards), saved as `.endmap` (1.9); start positions movable and countable (`map.start`); the map-level check: fewer than two start positions → a warning on save and Play ("not in the multiplayer list") | core tests: the new map parses with no warnings, has every chunk of 1.9, start waypoints 1..N; **the game**: `-testMap <new>.endmap -headless` prints `TEST_MAP ok mode=skirmish positions=N` with AI opponents that own objects; the same run on macOS, Linux and Windows prints **the same `TEST_MAP logic_crc` lines**; the map list shows it with " (N)"; `--ui-check` on both clients: the sheet, the map shown, Play. **As built**: see "T1 as built" below |
 | **T2. Heights** (done 05/12/2026) | Raise, Lower, Plateau, Smooth, Ramp; round/square brush, width, feather, strength; the cliff bits follow the engine rule on every changed cell; objects keep their height above the ground (they follow); the shape commands for the AI (4.2) | core tests per tool (exact bytes for a fixture stroke, clamping at 0 and 255, cliff bits by the rule, one undo step per stroke, undo back to identical bytes); `--ui-check` on both clients: a stroke with real mouse events raises the ground under the cursor, undo; `--perf` with a brush drag (5); the T1 game check on a map with hills and a cliff wall: `TEST_MAP ok` and equal logic CRCs on the three platforms. **As built**: see "T2 as built" below |
-| **T3. Textures** | the texture palette (Terrain.ini classes with their `Class`, `BlendEdges`, `RestrictConstruction` and "?" help), Paint, Fill, Eyedropper, automatic edge blending (autoBlendOut rules), 3-way blends, optimize on save; refusal with a note when the map would pass a limit (1.4) | core tests: WorldBuilder's blend rules on fixtures (each blend shape, long diagonal, 3-way, reuse of identical records), limits refused, optimize; the editor's own render compared with the engine's look by `--map-snapshot`; `--ui-check` both clients; a painted map started headless (the engine reads the tables: `TEST_MAP ok`) |
+| **T3. Textures** (done 05/12/2026) | the texture palette (Terrain.ini classes with their `Class`, `BlendEdges`, `RestrictConstruction` and "?" help), Paint, Fill, Eyedropper, automatic edge blending (autoBlendOut rules), 3-way blends, optimize on save; refusal with a note when the map would pass a limit (1.4) | core tests: WorldBuilder's blend rules on fixtures (each blend shape, long diagonal, 3-way, reuse of identical records), limits refused, optimize; the editor's own render compared with the engine's look by `--map-snapshot`; `--ui-check` both clients; a painted map started headless (the engine reads the tables: `TEST_MAP ok`). **As built**: see "T3 as built" below |
 | **T4. Water** (done 04/12/2026) | Water area (a water polygon trigger with a height), Water fill (trace where the water height meets the terrain, like WorldBuilder's fill mode), set the height of a water area; rivers later. Builds on the areas work's polygon editing | core tests: polygon written with the water flag and z on every point, the fill trace on a fixture basin; the game: a unit ordered into the sea does not path there (`CELL_WATER`), a ship does: a `TEST_MAP` line for the pathfinder's cell type at given points (new, small); `--ui-check` both clients. **As built**: see "T4 as built" below |
 | **T5. Passability and cliff textures** | the passability overlay (the stored bits: what the game uses), the Passability brush (if 8.4 says so), Cliff texture (doCliffAdjustment) | core tests: bits written in v8 rows, the cliff UV rules on fixtures; the game: `TEST_MAP` cell types at points on both sides of a painted wall; equal CRCs on the three platforms |
 | **T6. Resize and boundaries** | Resize with anchor, border change, playable boundaries (BorderTool) | core tests: objects, polygons and waypoints shifted with the anchor; the game check |
@@ -463,6 +464,66 @@ Verified: core tests on the three platforms' compilers, `--roundtrip-maps` 150/1
 150/150 to the original bytes, `--ui-check-heights` on both clients (macOS 28 ok, Windows 44 ok), `--perf` brush (macOS),
 the game check (`run-editor-heights-test-macos.sh`): `TEST_MAP ok`, the wall a cliff, `logic_crc` AC9C97B2 on macOS and
 Linux. Not verified: the Windows game run (no Windows game build at hand).
+
+**T3 as built (05/12/2026).** `Editor/core/src/textures/`: the tools `terrain.tool paint|fill|eyedropper|blend` with
+`terrain.texture <class>` (the Terrain.ini name; any case, kept as Terrain.ini writes it), Paint's brush the height tools'
+(`terrain.brush`: its shape and width); the commands of 4.2 `terrain.paint <shape> <class> [auto|none]` (the cells whose
+middle is in the shape, then the edges blended unless `none`), `terrain.fill <x>,<y> <class> [replace]`, and
+`terrain.blend <x>,<y>` (the Blend tool: WorldBuilder's AutoEdgeOutTool); one undo step each, a Paint stroke one too
+(`TextureCommandParser`, `TextureEditor`). WorldBuilder's `WorldHeightMapEdit` rules ported with the same order of work:
+`TexturePainter` (getTileNdxForClass, getTextureClass, setTileNdx, getTexClassNeighbors, blendTile, blendSpecificTiles with
+the 3-way rules of GameData's `Use3WayTerrainBlends`, findOrCreateBlendTile, autoBlendOut, blendToThisClass),
+`TextureFiller` (floodFill, its replace and the class swap), `TileOptimizer` (optimizeTiles), `TextureClassAllocator`
+(allocateTiles, canFitTexture) and `TextureAtlasFit` (updateTileTexturePositions on this fork's grid). An edit is worked
+out on a copy of the terrain and what differs goes into the document (`changeTerrain`, `changeTerrainTables`); a written
+cell drops its `TerrainIndexRepair` (T0's note). When a texture is new to the map the core makes the view's terrain
+texture again (`TerrainAtlasBuilder`, moved out of `buildMapScene`; the map row's `atlas_revision`) and every chunk. Read
+side: `GET /map/snapshot`'s `textures` layer (the dominant base texture per block, a legend with each class's cells and
+`RestrictConstruction`), `GET /map/terrain/at`'s `blend_texture_class`, `extra_blend_texture_class`,
+`restrict_construction`, `GET /terrain/textures` with `tiles`, `tile_width`, `color`, the "?" `help` and the open map's
+`map_cells`; the tool's texture in `GET /state`. Both clients: the placement bar's Textures tool, its palette (Terrain.ini's
+types under their `Class`, swatches, "?" of every type and term). Decided where the doc was silent (proposals for the
+owner, all from WorldBuilder or the engine):
+- **Paint's brush** is the height tools' brush (one brush, as T2 decided): its width in whole cells (WorldBuilder's Big Tile
+  tool's width; its default 3), centered like `getCenterIndex`; the feather does not apply (WorldBuilder's tile tools have
+  none). **Round** (WorldBuilder's tile tools are square only): the cells whose middle is within half the width of the
+  brush's middle, plus `calcRoundBlendFactor`'s 0.05; widths 1 to 3 are the square.
+- **Blending after Paint**: WorldBuilder's tile tools do not blend; its Auto Edge Out does, on a click. Here the release of
+  a stroke (and `terrain.paint` unless `none`) runs `autoBlendOut` from every painted cell in the order painted, skipping
+  cells already in a region it blended. **Fill does not blend afterwards**: WorldBuilder's floodFill keeps each filled
+  cell's blend and turns the blends of the old texture around the region into blends of the new one, so the edges stay
+  soft; an `autoBlendOut` after it would blend those edges twice. Fill, Eyedropper and Blend act at the press
+  (WorldBuilder's Eyedropper and Auto Edge Out at mouseDown, its fill at mouseUp: a click is both). A stroke applies the
+  brush every half cell between two mouse positions (WorldBuilder: every 2 pixels of the view).
+- **Limits** (1.4): a texture the map lacks is refused before anything changes when its tiles would pass
+  `NUM_SOURCE_TILES` 1024, the classes `NUM_TEXTURE_CLASSES` 256, or the classes would not fit the engine's terrain
+  texture (`updateTileTexturePositions` on this fork's 31 x 31 grid of 256 + 8 pixel tiles, not WorldBuilder's 2048 atlas);
+  the note names the limit and that Fill with replace can put it in place of a texture of the map. When the blend tiles
+  would pass `NUM_BLEND_TILES` 16192, the edit is tried again on the tables optimized (WorldBuilder optimizes when a stroke
+  adds a class and after every fill); still too many: refused, nothing changed (a stroke is taken back at its release).
+  Fill of a texture that does not fit is refused, not turned into a replace (WorldBuilder asks a yes/no for that); replace
+  with a texture the map lacks of more tiles than the old one does nothing, as in WorldBuilder.
+- **Optimize on save**: when a step that changed the textures is done, the map is written with its tables optimized
+  (`optimizeTiles`: the classes in order of first use, column by column as its loops go; identical blend tiles one, unused
+  ones gone, a forced flip without a 3-way blend dropped, a blend of the cell's own tile removed); the open document keeps
+  its own numbering, so the undo history stays valid. Not copied: the stale `x`/`y` of its cliff remap (a cliff info keeps
+  its tile's place in its class) and a tile of no class becoming Terrain.ini's first type (it becomes the map's first class).
+- A table that says it has 0 blend tiles gets its unused slot 0 before the first record (`m_numBlendedTiles` starts at 1).
+- Not in T3: `updateFlatCellForAdjacentCliffs` (a painted flat cell next to stretched cliff cells takes their texture
+  coordinates): with the cliff textures of T5. Custom blend edges (decision 8: later): the BlendEdges types are listed and
+  explained but not painted, every blend is an alpha blend, the edge classes of a map are kept as they are.
+- **The palette**: every Terrain.ini type, grouped by its `Class` (WorldBuilder's tree folders); WorldBuilder hides the
+  BlendEdges types, here they and the types whose image the game lacks are shown greyed with their "?". Each type's swatch
+  is its image halved down to 64 x 64 and its average color, read a slice per update after the game opened (the status
+  row's `texture_swatch_revision`). The texture chosen at first is the one a new map is painted with (the first type the
+  game has an image of).
+- **Snapshot keys**: `a`..`z`, `A`..`Z`, `0`..`9` in the order of the map's texture classes, `?` a block of tiles of no
+  class, `*` past 62 classes; a block shows the class most of its cells have as their base texture.
+Verified: core tests on the three platforms' compilers, `--roundtrip-maps` 150/150, `--edit-maps` paint stroke and undo
+150/150 to the original bytes, `--ui-check-textures` on both clients (macOS 50 ok, Windows 63 ok), `--perf` paint (macOS),
+`--map-snapshot` of a painted map beside a WorldBuilder one (by eye), the game check (`run-editor-textures-test-macos.sh`):
+`TEST_MAP ok`, `logic_crc` 96E79100 on macOS, Linux and Windows. Not done: a texture new to the map rebuilds the atlas and
+every chunk (about 1 s on a 99-chunk map, 5.4 asks for less); `updateFlatCellForAdjacentCliffs` (T5).
 
 Throughout: the **EA map round trip stays unchanged** (`--roundtrip-maps` 150/150 byte for byte;
 `--edit-maps` gains a terrain stroke and its undo, which must give back the original bytes), the

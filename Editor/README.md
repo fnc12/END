@@ -262,10 +262,10 @@ Endpoints (JSON answers; `ok` false with an `error` when refused):
 | `GET /map/properties` | the open map's name in the game's map list: `map_name` (WorldInfo's mapName, a string label), `list_name` (what the list shows), `list_name_source` (`map.str`, `game`, `missing`, `file`), `start_positions`, `purple`, and every `world_info` value (key, type, value). 404 without a map. |
 | `GET /map/strings` | the open map's map.str entries in file order: label, text, `game_label` (the game's string table has it too, and wins), `used_by`. |
 | `GET /map/terrain` | the open map's terrain model (step 14): `height_map_version`, `blend_tile_version` (as read), `width`, `height` (samples, the border included), `border`, `boundaries` (playable areas in cells, the game uses the first), `lowest_height` / `highest_height` (world units), the table counts (`bitmap_tile_count`, `blend_tile_count`, `cliff_info_count`, `edge_tile_count`), `repaired_indices` (per-cell indices out of range, read as 0 like the engine), `texture_classes` / `edge_texture_classes` (Terrain.ini name, `first_tile`, `num_tiles`, `width`, `cells` whose base texture it is), `passability` (`stored_cliff_cells`: impassable bits, what the game uses; `rule_cliff_cells`: cliffs by the engine's rule from heights; `painted_cells`: where the two differ). 404 without a map. |
-| `GET /map/terrain/at?x=<x>&y=<y>` | one point (world units from the playable area's corner): `cell_x`, `cell_y` (border included), `ground_height`, `texture_class` of the cell's base tile, `tile_index`, `blend_tile_index`, `extra_blend_tile_index`, `cliff_info_index`, `cliff` (the stored bit), `cliff_from_heights` (the rule), `playable`, `water` (step 15: the water area the point is in as the game finds it, `id`, `name`, `river`, `height`, `underwater`: the ground below it; `null` when no water area holds it). 404 `outside_map` outside the map, 400 without both numbers. |
-| `GET /map/snapshot[?layers=water]` | the map as structure (step 15; END-TERRAIN-EDITOR-DESIGN.md 4.4): `info` (name, `width`, `height`, `border` in samples, `playable` [x0, y0, x1, y1] world units, `lowest_height`, `highest_height`) and the layers asked for (all built ones without `layers`). Built so far: `water`: `areas` (id, name, river, height, points, `cells_under_water`: playable cells the pathfinder makes water because of it, a corner under it) and the map's `cells_under_water`. The design's other layers answer 400 `layer_not_built`. 404 without a map. |
+| `GET /map/terrain/at?x=<x>&y=<y>` | one point (world units from the playable area's corner): `cell_x`, `cell_y` (border included), `ground_height`, `texture_class` of the cell's base tile (step 18: `blend_texture_class`, `extra_blend_texture_class` laid over it, `restrict_construction` of the base class), `tile_index`, `blend_tile_index`, `extra_blend_tile_index`, `cliff_info_index`, `cliff` (the stored bit), `cliff_from_heights` (the rule), `playable`, `water` (step 15: the water area the point is in as the game finds it, `id`, `name`, `river`, `height`, `underwater`: the ground below it; `null` when no water area holds it). 404 `outside_map` outside the map, 400 without both numbers. |
+| `GET /map/snapshot[?layers=water]` | the map as structure (step 15; step 18 adds the `textures` layer: per block the class most of its cells show, rows from the south, and a `legend` of key, name, cells, `restrict_construction`; END-TERRAIN-EDITOR-DESIGN.md 4.4): `info` (name, `width`, `height`, `border` in samples, `playable` [x0, y0, x1, y1] world units, `lowest_height`, `highest_height`) and the layers asked for (all built ones without `layers`). Built so far: `water`: `areas` (id, name, river, height, points, `cells_under_water`: playable cells the pathfinder makes water because of it, a corner under it) and the map's `cells_under_water`. The design's other layers answer 400 `layer_not_built`. 404 without a map. |
 | `GET /new_map` | what `map.new` starts with (step 16): WorldBuilder's New dialog's `width`, `height`, `border` (cells), `base_height` (world units), the default `texture`, `start_positions`, the Default Water's `water_height`, the number of `sides` a new map gets, `largest_side` (1024: the whole map with its border), `size_presets` (playable sides; the sheets offer those that fit the border), `transfer_limit`. 404 `no_game` before a game is open. |
-| `GET /terrain/textures[?search=<text>]` | Terrain.ini's types (step 16), in its order: `name` (what `map.new` takes), `texture` (the TGA), `class` (WorldBuilder's palette group), `blend_edges`, `restrict_construction` (nothing can be built on it), `available` (the game has the image). `search`: name or class (no case). |
+| `GET /terrain/textures[?search=<text>]` | Terrain.ini's types (step 16), in its order: `name` (what `map.new` takes), `texture` (the TGA), `class` (WorldBuilder's palette group), `blend_edges`, `restrict_construction` (nothing can be built on it), `available` (the game has the image). `search`: name or class (no case). | Step 18 adds `tiles`, `tile_width` (WorldBuilder's count of 64-pixel tiles), `color` ("#rrggbb", the image's average, `null` until read), `help` (its "?") and `map_cells` (the open map's cells whose base texture it is).
 | `GET /map/selection`, `GET /map/players` | the selected ids; the map's players and their teams (what `map.place` takes as owner). |
 | `GET /map/scripts[?search=<text>]` | the open map's scripts (step 10): the map's hints, then each player (name, faction, role, hint, counts) with its groups and scripts (flags, counts; no lines). `search`: only the scripts whose name, comments or sentences have the text (no case), with their groups. |
 | `GET /map/scripts/<id>` | one script (or group, `map_scripts` id) with its hints and its lines: `if` (OR blocks, each an array of AND-ed conditions), `then`, `else`; each line its type, internal name, template name, status, note, sentence and parts (`value` true for a parameter, with its type and what it stores). 404 when there is none. |
@@ -1645,6 +1645,76 @@ Not done: batches (`POST /commands`, the owner's decision 10: undo per batch) an
 (the map row's heights blob is written whole after each change) and a byte cap on the undo history (design 5.2, 5.3); a
 `--perf` threshold.
 
+## What works (step 18: the textures, terrain phase T3; 05/12/2026)
+
+Phase T3 of `docs/WORKDIR/planning/END-TERRAIN-EDITOR-DESIGN.md` ("T3 as built" there has every decision): the ground's
+textures, with the mouse or by text, as WorldBuilder's texture tools paint them. Works on any map with BlendTileData.
+
+- **What a texture is in the engine.** A TerrainType of Terrain.ini (its TGA cut into 64-pixel tiles, at most 10 x 10); the
+  map's BlendTileData lists the classes it uses and gives every cell a quarter of a tile (a tile covers 2 x 2 cells), and
+  can lay a second and a third texture over a cell with an alpha ramp (blend tiles; the third is a 3-way blend, GameData's
+  `Use3WayTerrainBlends`). `RestrictConstruction` is gameplay: nothing can be built over such a cell.
+- **The tools** (`core/src/textures/`, the placement bar's **Textures** tool on both clients; `terrain.tool\t<paint|fill|
+  eyedropper|blend>`, `terrain.texture\t<class>`): **Paint** (WorldBuilder's Tile / Big Tile: every cell under the brush, the
+  height tools' brush shape and width; the release blends the edges outward like its Auto Edge Out; a stroke is one undo
+  step), **Fill** (its flood fill: the region keeps its blends, the blends of the old texture around it turn to the new one),
+  **Eyedropper** (the texture under the cursor becomes the one to paint with), **Blend** (Auto Edge Out: the clicked region's
+  edges blended outward). The palette lists Terrain.ini's types under their `Class` with swatches; those without an image and
+  the BlendEdges ones are greyed. Every tool and term has its "?" (`editor_terms`, subject `terrain`; each type's `help`).
+- **Commands** (what an AI uses; one undo step each): `terrain.paint\t<shape>\t<class>[\t<auto|none>]` (the cells whose middle
+  is in the shape; `none`: no blending), `terrain.fill\t<x>,<y>\t<class>[\treplace]` (`replace`: every cell of that texture on
+  the map), `terrain.blend\t<x>,<y>`. A texture Terrain.ini lacks is refused at once (`error:unknown_texture`).
+- **Limits**: a texture new to the map is refused with a note when the map would pass 1024 tiles, 256 classes or the engine's
+  terrain texture (31 x 31 tiles); when the 16192 blend tiles would run out the tables are optimized and the edit tried again,
+  else refused. Nothing changes on a refusal.
+- **Saving**: after a texture edit the map is written with its tables optimized (WorldBuilder's optimizeTiles: classes in
+  order of use, unused and identical blend tiles dropped); the open document keeps its own numbering (undo stays valid).
+- **The view**: a texture new to the map makes the core build the terrain texture again (`map_textures` "terrain", the map
+  row's `atlas_revision`) and every chunk; the clients upload the atlas again. Other edits rebuild only the chunks touched.
+- **Read side**: `GET /map/snapshot?layers=textures`, `GET /map/terrain/at` (base, blend and extra blend classes,
+  RestrictConstruction), `GET /terrain/textures` (tiles, color, help, the open map's cells), the texture in `GET /state`.
+- **Checks**: core `textures_tests.cpp`; `--edit-maps` paints a stroke on every map and undoes it; `--ui-check-textures` on
+  both clients; `--perf` has a **paint** scenario (macOS); the game: `scripts/qa/maps/run-editor-textures-test-macos.sh`.
+
+```bash
+A=http://127.0.0.1:47800
+curl -s -X POST $A/command --data-binary $'terrain.paint\tdisc:300,500,150\tGrassType1'
+curl -s -X POST $A/command --data-binary $'terrain.paint\tpath:40;100,900;1100,900\tAsphaltType2\tnone'
+curl -s -X POST $A/command --data-binary $'terrain.blend\t600,900'
+curl -s -X POST $A/command --data-binary $'terrain.fill\t850,250\tSandType2'
+curl -s "$A/map/snapshot?layers=textures&grid=10"
+```
+
+Checked (05/12/2026):
+- Core: `ctest` 226 test cases on this Mac, MSVC x64 (Windows VM) and GCC 15 (the Linux builder image); new
+  `textures_tests.cpp`: the commands and refusals, getTileNdxForClass, every blend shape (horizontal, vertical, both
+  diagonals, the long diagonal, inverted), identical records reused, autoBlendOut's ring of 16 blended cells around a block,
+  the "corner funny blend", a nearly surrounded cell joining the region, 3-way blends (and without them), each limit refused
+  with nothing changed, optimizeTiles (order of first use, unused and duplicate records gone, the look kept, idempotent),
+  Fill (blends kept and turned, replace, the class swap and its refusal), repairs dropped, the brush's cells, a paint
+  command and a stroke as one undo step each, undone to the same BlendTileData bytes, a stroke off the map leaving no step.
+- Real game data: `--roundtrip-maps` 150 of 150 byte for byte; `--edit-maps`: `-- paint: 150 of 150` (a paint stroke in one
+  undo step, undone to the map's bytes; 0 refused), `-- terrain: 150 of 150`, `-- edits: 149 of 150` (MD_GLA05, the known
+  map.str label of step 17).
+- The game (headless): `run-editor-textures-test-macos.sh` 25 passed, 0 failed (paint, road, blend, fill, undo/redo, read
+  side, saved optimized and read back the same, `TEST_MAP ok`); the same map: `logic_crc` **96E79100 on macOS, Linux
+  x86_64 (casablanca, the Linux build of 997b124) and Windows** (the Parallels VM, `scripts/qa/windows-vm/run-test-map.sh`).
+- How it looks: `--map-snapshot` (gui-sandbox) of the painted map, top-down and close, next to Tournament Desert: soft alpha
+  edges one cell wide with the cell-sized scallop of WorldBuilder's blends, no seams, no wrong or placeholder tiles (compared
+  by eye in the same renderer, which draws the engine's per-corner weights; no in-game screenshot).
+- macOS (gui-sandbox VM, Tournament Desert): `--ui-check-textures` 50 ok, 0 FAIL (a stroke of AsphaltType2 under the press,
+  one step, 125 cells blended, the atlas made again and uploaded once; ⌘Z back with the classes and the atlas; Eyedropper;
+  Fill 3343 cells and ⌘Z; Blend; every "?"); `--ui-check-heights` 27 ok; `--ui-check-water` 96 ok.
+- Windows (Parallels VM, MSVC x64): `--ui-check-textures` 63 ok, `--ui-check-heights` 45 ok, `--ui-check-new-map` 34 ok.
+- `--perf` paint (gui-sandbox, a 3 s drag of a texture new to the map): 30 ground changes, one undo step, the release's
+  blends shown 64 ms later; but the first press makes the atlas and all 99 chunks again, about 1 s of the core queue (the
+  map view's longest frame 1013 ms, 12.3 fps over the run). Painting with a texture the map has rebuilds only the chunks
+  touched (as the brush: 8 of 99).
+
+Not done: the atlas is built again whole (and every chunk) when a texture is new to the map or such a step is undone (an
+atlas that keeps its layout and grows in place would avoid it, design 5.4); cliff texture coordinates of flat cells next
+to stretched cliffs while painting (`updateFlatCellForAdjacentCliffs`, T5); custom blend edges (decision 8).
+
 ## Test coverage
 
 Every user-facing feature and what checks it. Keep this table when adding a feature.
@@ -1764,6 +1834,17 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Settings and "?" of the height tools | the placement bar | core (the settings in the store), ui-heights ("the store's tool is raise; the brush…", "its popover shows the core's help", "60 is typed into the brush's width"), Windows ui-heights |
 | `GET /map/snapshot` heights and passability layers | curl | core (requests read; the router against a fake; Heights: … the agent reads the heights and the passability), game script |
 | A terrain stroke and its undo on every map give the original bytes | `--edit-maps` | maps (`-- terrain: N of 150`) |
+| **Textures (T3)** | | |
+| Paint with a round or square brush; the edges blended at the release; a stroke is one undo step | the Textures tool, Paint, press and drag | core (Blend shapes…; autoBlendOut…; 3-way blends…; Paint: a command and a stroke…), ui-textures, Windows ui-textures |
+| Fill (and replace), Eyedropper, Blend (Auto Edge Out) | the Textures tool's modes, `terrain.fill`, `terrain.blend` | core (Fill: WorldBuilder's flood fill…; Paint: … the eyedropper, fill), ui-textures, Windows ui-textures, game script |
+| `terrain.paint` shapes (disc, rect, polygon, path), `auto`/`none` | curl | core (Texture commands: read once…; Paint: a command…), game script |
+| The engine's limits refused (tiles, classes, terrain texture space, blend tiles after optimizing) | any texture edit | core (Texture limits…) |
+| Optimize on save; the look kept; the map read back the same | map.save after a texture edit | core (optimizeTiles…), game script ("saved (optimized) and opened again") |
+| A painted map plays in the game, the same logic CRC on macOS and Linux | — | game script (`TEST_MAP ok`, `logic_crc`) |
+| The palette: classes under their Class, swatches, "?" of each type and term | the Textures tool | ui-textures, Windows ui-textures |
+| The atlas made again when the map's classes change, and after undo | first use of a texture | core (stroke flow), ui-textures ("atlas_revision grew…"), Windows ui-textures |
+| `GET /map/snapshot` textures layer, `GET /map/terrain/at` blends, `GET /terrain/textures` swatches | curl | core (router, JSON shapes), game script |
+| A paint stroke and its undo on every map give the original bytes | `--edit-maps` | maps (`-- paint: N of 150`) |
 | **Agent server** | | |
 | Drive the running editor over HTTP: commands, answers when their work is done (a map opened over several updates), state and store reads, refusals, browsers refused | `END_EDITOR_AGENT=1`, `curl` (see "Agent server") | core ("Agent requests are read once into typed values", "Agent JSON: ..." (each answer model's exact shape and its round trip), "Agent router: ..." (every request against fakes of the editor and the readers: statuses, a command's answer once its work is done, 409, 202, an exception is a 500), "Agent server: real requests over loopback, answered by updates only, async across them", "Agent server: END_EDITOR_AGENT starts it through the C ABI"); the macOS app in the gui-sandbox VM driven with curl (game.open, map.open, map.place, selection.set; the map shown with the selected objects): by hand, not automated |
 | **Map objects (map.ini, map.str)** | | |
