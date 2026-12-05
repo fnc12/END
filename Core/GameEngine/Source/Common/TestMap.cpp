@@ -38,6 +38,7 @@
 #include "Common/Team.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
+#include "Common/XferCRC.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
@@ -47,6 +48,7 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameNetwork/GameInfo.h"
@@ -540,11 +542,22 @@ static void printListedObject(Object &object)
 		playerIndex = player->getPlayerIndex();
 		playerName = TheNameKeyGenerator->keyToName(player->getPlayerNameKey());
 	}
+	// The object's own logic CRC (what the game's CRC adds for it) and its exact state, to find the object and the
+	// value that differ when two platforms' logic CRCs do.
+	XferCRC xferCRC;
+	xferCRC.open("TestMapListObject");
+	xferCRC.xferSnapshot(&object);
+	xferCRC.close();
+	Coord3D velocity;
+	velocity.zero();
+	if (const PhysicsBehavior *physics = object.getPhysics())
+		velocity = *physics->getVelocity();
 	fprintf(stderr, "TEST_MAP list_object id=%u template=%s name='%s' player=%d player_name='%s' x=%.1f y=%.1f z=%.1f"
-		" over_water=%s disabled=%s underpowered=%s\n",
+		" over_water=%s disabled=%s underpowered=%s crc=%08X exact=%.9g,%.9g,%.9g,%.9g velocity=%.9g,%.9g,%.9g\n",
 		UnsignedInt(object.getID()), object.getTemplate()->getName().str(), object.getName().str(), playerIndex,
 		playerName.str(), position->x, position->y, position->z, overWater ? "yes" : "no",
-		object.isDisabled() ? "yes" : "no", object.isDisabledByType(DISABLED_UNDERPOWERED) ? "yes" : "no");
+		object.isDisabled() ? "yes" : "no", object.isDisabledByType(DISABLED_UNDERPOWERED) ? "yes" : "no",
+		xferCRC.getCRC(), position->x, position->y, position->z, object.getOrientation(), velocity.x, velocity.y, velocity.z);
 	if (TheControlBar == nullptr)
 		return;
 	const CommandSet *commandSet = TheControlBar->findCommandSet(object.getCommandSetString());

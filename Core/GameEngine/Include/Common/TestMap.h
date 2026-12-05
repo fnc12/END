@@ -48,7 +48,8 @@ class Team;
 //   -testMapListObjects <template;...>  with -headless: every object of these templates after the last frame,
 //                                  "TEST_MAP list_object ...": id, name, owner (player index and name), position,
 //                                  whether it is over water (TerrainLogic::isUnderwater), whether it is disabled and
-//                                  underpowered (DISABLED_UNDERPOWERED); and for each UNIT_BUILD button of its command
+//                                  underpowered (DISABLED_UNDERPOWERED), its own logic CRC and its exact position, angle
+//                                  and velocity (what differs when two platforms' CRCs do); and for each UNIT_BUILD button of its command
 //                                  set a "TEST_MAP list_button ..." line: whether the owner has the unit's prerequisites
 //                                  (Player::canBuild) and what BuildAssistant::canMakeUnit says (ok, no_prereq,
 //                                  factory_is_disabled, ...), what the control bar greys the button out by. Read only
