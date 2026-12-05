@@ -6,6 +6,7 @@
 
 #include "map_properties/editor_term_help.h"
 #include "map_properties/map_list_namer.h"
+#include "heights/height_help.h"
 #include "new_map/new_map_help.h"
 
 #include "end_triggers/trigger.h"
@@ -30,6 +31,9 @@ namespace end_editor {
             this->storage->insert(std::move(term));
         }
         for (auto& term: NewMapHelp().terms()) {
+            this->storage->insert(std::move(term));
+        }
+        for (auto& term: HeightHelp().terms()) {
             this->storage->insert(std::move(term));
         }
     }

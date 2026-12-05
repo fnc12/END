@@ -57,6 +57,14 @@ namespace {
         mapEditorState.selectionCount = 1;
         mapEditorState.waterMode = "area";
         mapEditorState.waterHeight = 7;
+        mapEditorState.brushShape = "round";
+        mapEditorState.brushWidth = 30;
+        mapEditorState.brushFeather = 30;
+        mapEditorState.heightStrength = 1.875;
+        mapEditorState.heightTarget = 10;
+        mapEditorState.smoothRate = 2;
+        mapEditorState.smoothRadius = 1;
+        mapEditorState.rampWidth = 40;
         return mapEditorState;
     }
 }
@@ -90,7 +98,9 @@ TEST_CASE("Agent JSON: the state an answer carries") {
         R"({"tool":"object","template":"TestTree","road_type":"","team":"","angle":90.0,"picker":false,)"
         R"("pending":false,"note":"No such object","note_kind":"error","note_serial":4,"selection_count":1,)"
         R"("clipboard_count":0,"polygons_shown":false,"polygons_visible":false,"polygon":null,"polygon_point":-1,"draft_count":0,)"
-        R"("water_areas_visible":false,"water_mode":"area","water_height":7})");
+        R"("water_areas_visible":false,"water_mode":"area","water_height":7,"brush_shape":"round","brush_width":30.0,)"
+        R"("brush_feather":30.0,"height_strength":1.875,"height_target":10.0,"smooth_rate":2,)"
+        R"("smooth_radius":1,"ramp_width":40.0})");
     CHECK(shapeOf(ModelState{"TTree", "ready", "", "TTree.Idle"}) ==
           R"({"name":"TTree","state":"ready","message":"","animation":"TTree.Idle"})");
     CHECK(shapeOf(PlayState{"exited", "", "/maps/__EditorTest.map", 1, 2}) ==

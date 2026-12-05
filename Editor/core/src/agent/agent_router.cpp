@@ -313,7 +313,7 @@ namespace end_editor::agent {
     }
 
     Reply AgentRouter::reply(const GetMapSnapshot& getMapSnapshot) const {
-        const auto mapSnapshot = this->terrainReader.mapSnapshot(getMapSnapshot.snapshotLayers);
+        const auto mapSnapshot = this->terrainReader.mapSnapshot(getMapSnapshot);
         if (!mapSnapshot) {
             return failed(404, "no_map", "no map is open");
         }

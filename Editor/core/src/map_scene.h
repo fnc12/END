@@ -3,6 +3,7 @@
 #include "game_files.h"
 #include "ini_objects.h"
 #include "map_file.h"
+#include "terrain_atlas_layout.h"
 #include "terrain_ini.h"
 #include "texture.h"
 
@@ -68,6 +69,7 @@ namespace end_editor {
 
     struct MapScene {
         Image atlas;  // every texture class of the map, 64 px per tile
+        TerrainAtlasLayout atlasLayout;  // where each class is in it (kept to build chunks again)
         std::vector<TerrainChunk> chunks;
         std::vector<WaterArea> water;
         WaterLook waterLook;

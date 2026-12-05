@@ -46,6 +46,14 @@ namespace end_editor::agent {
 
     void from_json(const Json& json, SnapshotWaterArea& snapshotWaterArea);
 
+    void to_json(Json& json, const SnapshotHeights& snapshotHeights);
+
+    void from_json(const Json& json, SnapshotHeights& snapshotHeights);
+
+    void to_json(Json& json, const SnapshotPassability& snapshotPassability);
+
+    void from_json(const Json& json, SnapshotPassability& snapshotPassability);
+
     void to_json(Json& json, const MapSnapshot& mapSnapshot);
 
     void from_json(const Json& json, MapSnapshot& mapSnapshot);

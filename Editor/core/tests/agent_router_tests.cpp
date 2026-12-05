@@ -224,16 +224,27 @@ namespace {
             return terrainPoint;
         }
 
-        std::optional<MapSnapshot> mapSnapshot(const std::vector<SnapshotLayer>& snapshotLayers) const override {
+        std::optional<MapSnapshot> mapSnapshot(const GetMapSnapshot& getMapSnapshot) const override {
             if (!this->mapOpen) {
                 return std::nullopt;
             }
+            const auto& snapshotLayers = getMapSnapshot.snapshotLayers;
+            const auto asked = [&](SnapshotLayer snapshotLayer) {
+                return std::find(snapshotLayers.begin(), snapshotLayers.end(), snapshotLayer) != snapshotLayers.end();
+            };
             MapSnapshot mapSnapshot;
             mapSnapshot.snapshotInfo = SnapshotInfo{"Test", 5, 4, 1, 0, 0, 30, 20, 0, 10};
-            if (!snapshotLayers.empty()) {
+            if (asked(SnapshotLayer::water)) {
                 mapSnapshot.water = std::vector<SnapshotWaterArea>{
                     SnapshotWaterArea{1, "Sea", false, 6, {{0, 0, 6}, {30, 0, 6}, {30, 20, 6}}, 3}};
                 mapSnapshot.cellsUnderWater = 3;
+            }
+            if (asked(SnapshotLayer::heights)) {
+                mapSnapshot.heights =
+                    SnapshotHeights{getMapSnapshot.grid.value_or(2), 0, 0, 2, 1, {0, 1.25}, {0.5, 2.5}, {1.25, 5}};
+            }
+            if (asked(SnapshotLayer::passability)) {
+                mapSnapshot.passability = SnapshotPassability{getMapSnapshot.grid.value_or(2), {".#"}, 1, 0, 5};
             }
             return mapSnapshot;
         }
@@ -529,7 +540,18 @@ TEST_CASE("Agent router: the terrain model and one point of it") {
     CHECK(json.at("snapshot").at("water").at("areas").at(0).at("points").at(1) == Json::array({30, 0, 6}));
     CHECK(json.at("snapshot").at("water").at("cells_under_water") == 3);
     CHECK(json.at("snapshot").get<MapSnapshot>() ==
-          *routerFixture.fakeTerrainReader.mapSnapshot({SnapshotLayer::water}));
+          *routerFixture.fakeTerrainReader.mapSnapshot(GetMapSnapshot{{SnapshotLayer::water}, {}, {}}));
+    // The heights and the passability in blocks of the grid asked for.
+    json = bodyOf(routerFixture.reply(GetMapSnapshot{{SnapshotLayer::heights, SnapshotLayer::passability}, 3, {}}));
+    CHECK(json.at("snapshot").at("heights").at("grid") == 3);
+    CHECK(json.at("snapshot").at("heights").at("origin") == Json::array({0.0, 0.0}));
+    CHECK(json.at("snapshot").at("heights").at("highest") == Json::array({1.25, 5.0}));
+    CHECK(json.at("snapshot").at("passability").at("rows") == Json::array({".#"}));
+    CHECK(json.at("snapshot").at("passability").at("cliff_cells") == 1);
+    CHECK_FALSE(json.at("snapshot").contains("water"));
+    CHECK(json.at("snapshot").get<MapSnapshot>() ==
+          *routerFixture.fakeTerrainReader.mapSnapshot(
+              GetMapSnapshot{{SnapshotLayer::heights, SnapshotLayer::passability}, 3, {}}));
     CHECK_FALSE(bodyOf(routerFixture.reply(GetMapSnapshot{})).at("snapshot").contains("water"));
 
     routerFixture.fakeTerrainReader.mapOpen = false;

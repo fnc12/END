@@ -28,6 +28,16 @@ namespace end_editor::agent {
         bool waterAreasVisible = false;  // their outlines drawn: every polygon trigger is, or the water tool
         std::string waterMode;  // the water tool's right click: "area" | "fill"
         int waterHeight = 0;  // the height the water tool gives a new water area
+        // The height tools' settings (world units): the brush ("round" | "square"), width, feather, raise and
+        // lower's strength, plateau's height, smooth's rate and radius (samples), the ramp's width.
+        std::string brushShape;
+        double brushWidth = 0;
+        double brushFeather = 0;
+        double heightStrength = 0;
+        double heightTarget = 0;
+        int smoothRate = 0;
+        int smoothRadius = 0;
+        double rampWidth = 0;
 
         bool operator==(const MapEditorState&) const = default;
     };

@@ -181,7 +181,8 @@ namespace end_editor::agent {
         return waterAreas;
     }
 
-    std::optional<MapSnapshot> StoreTerrainReader::mapSnapshot(const std::vector<SnapshotLayer>& snapshotLayers) const {
+    std::optional<MapSnapshot> StoreTerrainReader::mapSnapshot(const GetMapSnapshot& getMapSnapshot) const {
+        const auto& snapshotLayers = getMapSnapshot.snapshotLayers;
         using namespace sqlite_orm;
         auto mapRows = this->storage.select(columns(&MapRow::name,
                                                     &MapRow::width,
@@ -218,7 +219,13 @@ namespace end_editor::agent {
         });
         snapshotInfo.lowestHeight = double(std::uint8_t(*lowest)) * mapHeightScale;
         snapshotInfo.highestHeight = double(std::uint8_t(*highest)) * mapHeightScale;
-        if (std::find(snapshotLayers.begin(), snapshotLayers.end(), SnapshotLayer::water) == snapshotLayers.end()) {
+        const auto asked = [&](SnapshotLayer snapshotLayer) {
+            return std::find(snapshotLayers.begin(), snapshotLayers.end(), snapshotLayer) != snapshotLayers.end();
+        };
+        if (asked(SnapshotLayer::heights) || asked(SnapshotLayer::passability)) {
+            this->gridLayers(getMapSnapshot, width, height, border, heights, mapSnapshot);
+        }
+        if (!asked(SnapshotLayer::water)) {
             return mapSnapshot;
         }
         const auto waterAreas = this->waterAreas();
@@ -277,5 +284,135 @@ namespace end_editor::agent {
         }
         mapSnapshot.water = std::move(snapshotWaterAreas);
         return mapSnapshot;
+    }
+
+    void StoreTerrainReader::gridLayers(const GetMapSnapshot& getMapSnapshot,
+                                        int width,
+                                        int height,
+                                        int border,
+                                        const std::vector<char>& heights,
+                                        MapSnapshot& mapSnapshot) const {
+        using namespace sqlite_orm;
+        // The region's cells (border included in the numbering), clipped to the map's cells.
+        int cellX0 = border;
+        int cellY0 = border;
+        int cellX1 = border;
+        int cellY1 = border;
+        const auto boundaryRows =
+            this->storage.get_all<MapTerrainBoundaryRow>(where(c(&MapTerrainBoundaryRow::position) == 0), limit(1));
+        if (!boundaryRows.empty()) {
+            cellX1 = border + boundaryRows.front().x;
+            cellY1 = border + boundaryRows.front().y;
+        } else {
+            cellX1 = width - 1 - border;
+            cellY1 = height - 1 - border;
+        }
+        if (getMapSnapshot.snapshotRegion) {
+            const auto& snapshotRegion = *getMapSnapshot.snapshotRegion;
+            cellX0 = int(std::floor(snapshotRegion.x0 / mapXYFactor)) + border;
+            cellY0 = int(std::floor(snapshotRegion.y0 / mapXYFactor)) + border;
+            cellX1 = int(std::ceil(snapshotRegion.x1 / mapXYFactor)) + border;
+            cellY1 = int(std::ceil(snapshotRegion.y1 / mapXYFactor)) + border;
+        }
+        cellX0 = std::clamp(cellX0, 0, std::max(width - 1, 0));
+        cellY0 = std::clamp(cellY0, 0, std::max(height - 1, 0));
+        cellX1 = std::clamp(cellX1, cellX0, std::max(width - 1, 0));
+        cellY1 = std::clamp(cellY1, cellY0, std::max(height - 1, 0));
+        const auto cellsX = cellX1 - cellX0;
+        const auto cellsY = cellY1 - cellY0;
+        const auto grid = getMapSnapshot.grid.value_or(
+            std::max(1, (std::max(cellsX, cellsY) + snapshotDefaultBlocks - 1) / snapshotDefaultBlocks));
+        const auto columns = std::max(1, (cellsX + grid - 1) / grid);
+        const auto rows = std::max(1, (cellsY + grid - 1) / grid);
+        const auto heightAt = [&](int x, int y) {
+            return double(std::uint8_t(heights.at(std::size_t(y) * std::size_t(width) + std::size_t(x)))) *
+                   mapHeightScale;
+        };
+        const auto& snapshotLayers = getMapSnapshot.snapshotLayers;
+        if (std::find(snapshotLayers.begin(), snapshotLayers.end(), SnapshotLayer::heights) != snapshotLayers.end()) {
+            SnapshotHeights snapshotHeights;
+            snapshotHeights.grid = grid;
+            snapshotHeights.originX = double(cellX0 - border) * mapXYFactor;
+            snapshotHeights.originY = double(cellY0 - border) * mapXYFactor;
+            snapshotHeights.columns = columns;
+            snapshotHeights.rows = rows;
+            for (int row = 0; row < rows; ++row) {
+                for (int column = 0; column < columns; ++column) {
+                    // The samples at the corners of the block's cells.
+                    const auto x0 = cellX0 + column * grid;
+                    const auto y0 = cellY0 + row * grid;
+                    const auto x1 = std::min(x0 + grid, cellX1);
+                    const auto y1 = std::min(y0 + grid, cellY1);
+                    double lowest = heightAt(x0, y0);
+                    double highest = lowest;
+                    double total = 0;
+                    int samples = 0;
+                    for (auto y = y0; y <= y1; ++y) {
+                        for (auto x = x0; x <= x1; ++x) {
+                            const auto ground = heightAt(x, y);
+                            lowest = std::min(lowest, ground);
+                            highest = std::max(highest, ground);
+                            total += ground;
+                            ++samples;
+                        }
+                    }
+                    snapshotHeights.lowest.push_back(lowest);
+                    snapshotHeights.mean.push_back(std::round(total / samples * 1000) / 1000);
+                    snapshotHeights.highest.push_back(highest);
+                }
+            }
+            mapSnapshot.heights = std::move(snapshotHeights);
+        }
+        if (std::find(snapshotLayers.begin(), snapshotLayers.end(), SnapshotLayer::passability) ==
+            snapshotLayers.end()) {
+            return;
+        }
+        MapTerrain terrain;
+        terrain.width = width;
+        terrain.height = height;
+        const auto dataRows =
+            this->storage.select(&MapTerrainDataRow::cellCliffState, where(c(&MapTerrainDataRow::id) == 1), limit(1));
+        if (!dataRows.empty()) {
+            terrain.cellCliffState.assign(dataRows.front().begin(), dataRows.front().end());
+        }
+        // Each sample of the region once: under a water area (the pathfinder's classifyMapCell makes a cell
+        // water when one of its corners is).
+        const auto waterAreas = this->waterAreas();
+        const WaterLocator waterLocator;
+        std::vector<char> wet(std::size_t(cellsX + 1) * std::size_t(cellsY + 1), 0);
+        for (int y = 0; y <= cellsY && !waterAreas.empty(); ++y) {
+            for (int x = 0; x <= cellsX; ++x) {
+                const auto worldX = float(cellX0 + x - border) * mapXYFactor;
+                const auto worldY = float(cellY0 + y - border) * mapXYFactor;
+                const auto* water = waterLocator.waterAt(waterAreas, worldX, worldY);
+                if (water && heightAt(cellX0 + x, cellY0 + y) < waterLocator.waterHeight(*water)) {
+                    wet.at(std::size_t(y) * std::size_t(cellsX + 1) + std::size_t(x)) = 1;
+                }
+            }
+        }
+        const auto wetAt = [&](int x, int y) {
+            return wet.at(std::size_t(y) * std::size_t(cellsX + 1) + std::size_t(x)) != 0;
+        };
+        const CliffRule cliffRule;
+        SnapshotPassability snapshotPassability;
+        snapshotPassability.grid = grid;
+        snapshotPassability.rows.assign(std::size_t(rows), std::string(std::size_t(columns), '.'));
+        for (int y = 0; y < cellsY; ++y) {
+            for (int x = 0; x < cellsX; ++x) {
+                auto& mark = snapshotPassability.rows.at(std::size_t(y / grid)).at(std::size_t(x / grid));
+                if (cliffRule.cliffState(terrain, cellX0 + x, cellY0 + y)) {
+                    ++snapshotPassability.cliffCells;
+                    mark = '#';
+                } else if (wetAt(x, y) || wetAt(x + 1, y) || wetAt(x, y + 1) || wetAt(x + 1, y + 1)) {
+                    ++snapshotPassability.waterCells;
+                    if (mark != '#') {
+                        mark = '~';
+                    }
+                } else {
+                    ++snapshotPassability.clearCells;
+                }
+            }
+        }
+        mapSnapshot.passability = std::move(snapshotPassability);
     }
 }

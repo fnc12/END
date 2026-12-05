@@ -1,6 +1,7 @@
 #include "map_scene.h"
 
 #include "map_document.h"
+#include "terrain_chunk_builder.h"
 
 #include <algorithm>
 #include <cmath>
@@ -44,11 +45,6 @@ namespace end_editor {
             }
             return result;
         }
-
-        // Where each texture class sits in the atlas, in pixels (top-left of its tiles).
-        struct AtlasSlot {
-            int x = 0, y = 0, size = 0;
-        };
 
         class TerrainBuilder {
           public:
@@ -96,7 +92,7 @@ namespace end_editor {
                 for (const auto& image: images) {
                     width = std::max(width, int(image.width) + 2 * atlasPadding);
                 }
-                this->slots.assign(images.size(), AtlasSlot{});
+                this->scene.atlasLayout.slots.assign(images.size(), TerrainAtlasSlot{});
                 int x = 0, y = 0, shelf = 0;
                 for (const auto index: order) {
                     const int slot = int(images[index].width) + 2 * atlasPadding;
@@ -105,7 +101,8 @@ namespace end_editor {
                         y += shelf;
                         shelf = 0;
                     }
-                    this->slots[index] = AtlasSlot{x + atlasPadding, y + atlasPadding, int(images[index].width)};
+                    this->scene.atlasLayout.slots[index] =
+                        TerrainAtlasSlot{x + atlasPadding, y + atlasPadding, int(images[index].width)};
                     x += slot;
                     shelf = std::max(shelf, slot);
                 }
@@ -115,8 +112,10 @@ namespace end_editor {
                 atlas.width = std::uint32_t(width);
                 atlas.height = std::uint32_t(std::max(height, 4));
                 atlas.rgba.assign(std::size_t(atlas.width) * atlas.height * 4, 0);
+                this->scene.atlasLayout.atlasWidth = int(atlas.width);
+                this->scene.atlasLayout.atlasHeight = int(atlas.height);
                 for (std::size_t i = 0; i < images.size(); ++i) {
-                    const auto& slot = this->slots[i];
+                    const auto& slot = this->scene.atlasLayout.slots[i];
                     const auto& image = images[i];
                     for (int dy = -atlasPadding; dy < slot.size + atlasPadding; ++dy) {
                         const int sy = (dy + slot.size) % slot.size;
@@ -138,11 +137,12 @@ namespace end_editor {
                     const int width = std::clamp(textureClass.width, 1, 16);
                     for (int t = 0; t < textureClass.numTiles && textureClass.firstTile >= 0; ++t) {
                         const auto tile = std::size_t(textureClass.firstTile + t);
-                        if (tile >= this->tileClass.size()) {
-                            this->tileClass.resize(tile + 1, -1);
+                        auto& tileClass = this->scene.atlasLayout.tileClass;
+                        if (tile >= tileClass.size()) {
+                            tileClass.resize(tile + 1, -1);
                             this->scene.tileColors.resize(tile + 1, {0, 0, 0});
                         }
-                        this->tileClass[tile] = int(c);
+                        tileClass[tile] = int(c);
                         const int column = t % width, row = (t / width) % width;
                         const int x0 = column * tilePixels, y0 = int(image.height) - (row + 1) * tilePixels;
                         double sum[3] = {0, 0, 0};
@@ -166,26 +166,20 @@ namespace end_editor {
             }
 
             void buildChunks() {
+                const TerrainChunkBuilder terrainChunkBuilder;
                 const int cellsX = this->map.terrain.width - 1, cellsY = this->map.terrain.height - 1;
+                int missingTiles = 0;
                 for (int y0 = 0; y0 < cellsY; y0 += terrainChunkCells) {
                     for (int x0 = 0; x0 < cellsX; x0 += terrainChunkCells) {
-                        TerrainChunk chunk;
-                        chunk.x = x0;
-                        chunk.y = y0;
-                        const auto cells = std::size_t(std::min(terrainChunkCells, cellsX - x0)) *
-                                           std::size_t(std::min(terrainChunkCells, cellsY - y0));
-                        chunk.vertices.reserve(cells * 4);
-                        chunk.indices.reserve(cells * 6);
-                        for (int y = y0; y < std::min(y0 + terrainChunkCells, cellsY); ++y) {
-                            for (int x = x0; x < std::min(x0 + terrainChunkCells, cellsX); ++x) {
-                                this->addCell(chunk, x, y);
-                            }
-                        }
-                        this->scene.chunks.push_back(std::move(chunk));
+                        this->scene.chunks.push_back(terrainChunkBuilder.build(this->map.terrain,
+                                                                               this->scene.atlasLayout,
+                                                                               x0,
+                                                                               y0,
+                                                                               missingTiles));
                     }
                 }
-                if (this->missingTiles > 0) {
-                    this->scene.warnings.push_back(std::to_string(this->missingTiles) +
+                if (missingTiles > 0) {
+                    this->scene.warnings.push_back(std::to_string(missingTiles) +
                                                    " cells use tiles of no texture class");
                 }
             }
@@ -204,202 +198,9 @@ namespace end_editor {
                 return image;
             }
 
-            int height(int x, int y) const {
-                x = std::clamp(x, 0, this->map.terrain.width - 1);
-                y = std::clamp(y, 0, this->map.terrain.height - 1);
-                return this->map.terrain.heights[std::size_t(y * this->map.terrain.width + x)];
-            }
-
-            // Atlas corners (cell corner order: (x,y), (x+1,y), (x+1,y+1), (x,y+1)) of the piece of
-            // `tile` the cell shows: WorldHeightMap::getUVForTileIndex. Returns true when the
-            // corners were stretched for a cliff.
-            bool tileCorners(int cell, int tile, float out[4][2]) {
-                const int number = tile >> 2;
-                const int c = number >= 0 && std::size_t(number) < this->tileClass.size()
-                                  ? this->tileClass[std::size_t(number)]
-                                  : -1;
-                float px[4], py[4];
-                bool stretched = false;
-                if (c < 0) {
-                    ++this->missingTiles;
-                    const auto& slot = this->slots.back();
-                    px[0] = px[3] = float(slot.x);
-                    px[1] = px[2] = float(slot.x + 32);
-                    py[2] = py[3] = float(slot.y);
-                    py[0] = py[1] = float(slot.y + 32);
-                } else {
-                    const auto& textureClass = this->map.terrain.textureClasses[std::size_t(c)];
-                    const auto& slot = this->slots[std::size_t(c)];
-                    const int width = std::clamp(textureClass.width, 1, 16);
-                    const int local = number - textureClass.firstTile;
-                    const int column = local % width, row = (local / width) % width;  // row 0 at the image's bottom
-                    const float minX = float(slot.x + column * tilePixels + ((tile & 1) ? 32 : 0));
-                    const float minY = float(slot.y + (width - 1 - row) * tilePixels + ((tile & 2) ? 0 : 32));
-                    px[0] = px[3] = minX;
-                    px[1] = px[2] = minX + 32;
-                    py[2] = py[3] = minY;
-                    py[0] = py[1] = minY + 32;
-                    const int cliff = this->map.terrain.cliffInfoIndexes.empty()
-                                          ? 0
-                                          : this->map.terrain.cliffInfoIndexes[std::size_t(cell)];
-                    if (cliff > 0) {
-                        const auto& info = this->map.terrain.cliffInfos[std::size_t(cliff)];
-                        const int infoNumber = info.tile >> 2;
-                        const int infoClass = infoNumber >= 0 && std::size_t(infoNumber) < this->tileClass.size()
-                                                  ? this->tileClass[std::size_t(infoNumber)]
-                                                  : -1;
-                        if (infoClass == c) {
-                            const float bottom = float(slot.y + width * tilePixels);
-                            for (int k = 0; k < 4; ++k) {
-                                px[k] = float(slot.x) + info.uv[std::size_t(2 * k)] * cliffAtlasPixels;
-                                py[k] = bottom + info.uv[std::size_t(2 * k + 1)] * cliffAtlasPixels;
-                            }
-                            stretched = info.flip;
-                        }
-                    }
-                }
-                for (int k = 0; k < 4; ++k) {
-                    out[k][0] = px[k] / float(this->scene.atlas.width);
-                    out[k][1] = py[k] / float(this->scene.atlas.height);
-                }
-                return stretched;
-            }
-
-            // Per-corner weight of a blend tile and whether the cell's diagonal must turn so the
-            // weights interpolate along the blend (WorldHeightMap::getAlphaUVData).
-            static void blendCorners(const MapBlendTile& blend, float alpha[4], bool& flip) {
-                std::fill_n(alpha, 4, 0.0f);
-                flip = false;
-                const bool inverted = blend.inverted & 1;
-                if (blend.horizontal) {
-                    flip = blend.inverted & 2;
-                    if (inverted) {
-                        alpha[0] = alpha[3] = 1;
-                    } else {
-                        alpha[1] = alpha[2] = 1;
-                    }
-                }
-                if (blend.vertical) {
-                    flip = blend.inverted & 2;
-                    if (inverted) {
-                        alpha[0] = alpha[1] = 1;
-                    } else {
-                        alpha[2] = alpha[3] = 1;
-                    }
-                }
-                if (blend.rightDiagonal) {
-                    if (inverted) {
-                        alpha[1] = 1;
-                        if (blend.longDiagonal) {
-                            alpha[0] = alpha[2] = 1;
-                        }
-                    } else {
-                        flip = true;
-                        alpha[2] = 1;
-                        if (blend.longDiagonal) {
-                            alpha[1] = alpha[3] = 1;
-                        }
-                    }
-                }
-                if (blend.leftDiagonal) {
-                    if (inverted) {
-                        flip = true;
-                        alpha[0] = 1;
-                        if (blend.longDiagonal) {
-                            alpha[1] = alpha[3] = 1;
-                        }
-                    } else {
-                        alpha[3] = 1;
-                        if (blend.longDiagonal) {
-                            alpha[0] = alpha[2] = 1;
-                        }
-                    }
-                }
-                if (blend.customEdgeClass >= 0) {  // edge textures are not drawn yet
-                    std::fill_n(alpha, 4, 0.0f);
-                    flip = false;
-                }
-            }
-
-            void addCell(TerrainChunk& chunk, int x, int y) {
-                const int cell = y * this->map.terrain.width + x;
-                const int cornerX[4] = {x, x + 1, x + 1, x};
-                const int cornerY[4] = {y, y, y + 1, y + 1};
-                float base[4][2], blend[4][2], extra[4][2];
-                float blendAlpha[4] = {}, extraAlpha[4] = {};
-                bool flip = false, extraFlip = false;
-                bool stretched = false;
-                if (this->map.terrain.blendTileVersion != 0) {
-                    stretched = this->tileCorners(cell, this->map.terrain.tileIndexes[std::size_t(cell)], base);
-                    std::copy_n(&base[0][0], 8, &blend[0][0]);
-                    std::copy_n(&base[0][0], 8, &extra[0][0]);
-                    if (const int b = this->map.terrain.blendTileIndexes[std::size_t(cell)]; b > 0) {
-                        const auto& tile = this->map.terrain.blendTiles[std::size_t(b)];
-                        stretched = this->tileCorners(cell, tile.tile, blend) || stretched;
-                        blendCorners(tile, blendAlpha, flip);
-                    }
-                    if (const int e = this->map.terrain.extraBlendTileIndexes[std::size_t(cell)]; e > 0) {
-                        const auto& tile = this->map.terrain.blendTiles[std::size_t(e)];
-                        this->tileCorners(cell, tile.tile, extra);
-                        blendCorners(tile, extraAlpha, extraFlip);
-                    }
-                } else {
-                    for (int k = 0; k < 4; ++k) {
-                        base[k][0] = blend[k][0] = extra[k][0] = 0;
-                        base[k][1] = blend[k][1] = extra[k][1] = 0;
-                    }
-                }
-                const int h0 = this->height(x, y), h1 = this->height(x + 1, y);
-                const int h2 = this->height(x + 1, y + 1), h3 = this->height(x, y + 1);
-                const bool blended = std::any_of(blendAlpha,
-                                                 blendAlpha + 4,
-                                                 [](float a) {
-                                                     return a > 0;
-                                                 }) ||
-                                     std::any_of(extraAlpha, extraAlpha + 4, [](float a) {
-                                         return a > 0;
-                                     });
-                if (stretched || !blended) {
-                    // Cliffs (as the engine does) and plain cells: the diagonal over the smaller height step.
-                    flip = std::abs(h0 - h2) > std::abs(h1 - h3);
-                } else if (!flip) {
-                    flip = extraFlip;
-                }
-
-                const auto first = std::uint32_t(chunk.vertices.size());
-                for (int k = 0; k < 4; ++k) {
-                    const int gx = cornerX[k], gy = cornerY[k];
-                    TerrainVertex vertex{};
-                    vertex.position[0] = float(gx - this->map.terrain.border) * mapXYFactor;
-                    vertex.position[1] = float(gy - this->map.terrain.border) * mapXYFactor;
-                    vertex.position[2] = float(this->height(gx, gy)) * mapHeightScale;
-                    const float dx = float(this->height(gx + 1, gy) - this->height(gx - 1, gy)) * mapHeightScale;
-                    const float dy = float(this->height(gx, gy + 1) - this->height(gx, gy - 1)) * mapHeightScale;
-                    const float nx = -dx, ny = -dy, nz = 2 * mapXYFactor;
-                    const float length = std::sqrt(nx * nx + ny * ny + nz * nz);
-                    vertex.normal[0] = nx / length;
-                    vertex.normal[1] = ny / length;
-                    vertex.normal[2] = nz / length;
-                    std::copy_n(base[k], 2, vertex.uv);
-                    std::copy_n(blend[k], 2, vertex.blendUv);
-                    std::copy_n(extra[k], 2, vertex.extraUv);
-                    vertex.alpha[0] = blendAlpha[k];
-                    vertex.alpha[1] = extraAlpha[k];
-                    chunk.vertices.push_back(vertex);
-                }
-                // HeightMap.cpp: triangles (0,2,3) (0,1,2); a flipped cell turns the corners by one.
-                const std::uint32_t order[2][6] = {{0, 2, 3, 0, 1, 2}, {1, 3, 0, 1, 2, 3}};
-                for (const auto index: order[flip ? 1 : 0]) {
-                    chunk.indices.push_back(first + index);
-                }
-            }
-
             const MapFile& map;
             const GameFiles& files;
             MapScene& scene;
-            std::vector<AtlasSlot> slots;  // per texture class, then the placeholder
-            std::vector<int> tileClass;
-            int missingTiles = 0;
         };
 
         float cross(const std::array<float, 2>& o, const std::array<float, 2>& a, const std::array<float, 2>& b) {
