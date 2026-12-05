@@ -34,7 +34,7 @@ public sealed class MapView : Border
             var heights = state.HeightSettings;
             BrushFeedback? brush = state.HeightTool && state.Tool != "ramp" && editor.CursorGround is { } cursor
                 ? new BrushFeedback(cursor, (float)heights.BrushWidth / 2, (float)heights.BrushFeather, heights.BrushShape == "square")
-                : null;
+                : state.TextureTool && editor.CursorGround is { } ground ? TextureBrush(state, ground) : null;
             (Vector2, Vector2, float)? ramp = state.Tool == "ramp" && heights.RampFrom is { } from && heights.RampTo is { } to
                 ? (from, to, (float)heights.RampWidth)
                 : null;
@@ -52,6 +52,18 @@ public sealed class MapView : Border
     }
 
     public Vector2 Size => Host.PixelSize;
+
+    /// The cells a texture tool works on, on the ground under the cursor: Paint's brush (its width in whole cells,
+    /// centered like the core's PaintBrush: on a cell's middle for an odd width, on the corner between cells for an
+    /// even one), the one cell a click of Fill, Eyedropper or Blend picks.
+    private static BrushFeedback TextureBrush(MapEditorState state, Vector2 ground)
+    {
+        var cells = state.Tool == "paint" ? Math.Max(1, (int)Math.Round(state.HeightSettings.BrushWidth / 10)) : 1;
+        var middle = cells % 2 == 1
+            ? new Vector2((MathF.Floor(ground.X / 10) + 0.5f) * 10, (MathF.Floor(ground.Y / 10) + 0.5f) * 10)
+            : new Vector2(MathF.Floor(ground.X / 10 + 0.5f) * 10, MathF.Floor(ground.Y / 10 + 0.5f) * 10);
+        return new BrushFeedback(middle, cells * 5f, 0, state.Tool != "paint" || state.HeightSettings.BrushShape == "square");
+    }
 
     /// Takes what the store says about the map: a new scene, edits, models.
     public void Refresh(Changes changes)

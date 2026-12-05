@@ -115,8 +115,10 @@ public sealed class NewMapDialog : Window
         return box;
     }
 
+    /// The "?" of a New Map term (subject new_map: the texture tools have a "texture" of their own).
     private Button Help(string term, string id) =>
-        Ui.HelpMark(editor.EditorTerms.TryGetValue(term, out var help) ? help.Help : "", id);
+        Ui.HelpMark(editor.EditorTerms.TryGetValue("new_map/" + term, out var help) || editor.EditorTerms.TryGetValue(term, out help)
+                        ? help.Help : "", id);
 
     private string MapName => NameBox.Text.Trim();
     public string Target => Path.Combine(editor.UserMapsFolder, MapName, MapName + ".endmap");

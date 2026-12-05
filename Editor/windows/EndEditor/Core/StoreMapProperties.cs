@@ -46,11 +46,17 @@ public sealed partial class StoreReader
         return result;
     }
 
+    /// The terms by name, and by "subject/name" too: two subjects can name a term alike (new_map's and terrain's
+    /// "texture"); by the name alone it is the first one's.
     public Dictionary<string, EditorTerm> EditorTerms()
     {
         var result = new Dictionary<string, EditorTerm>();
-        Rows("SELECT subject, term, title, help FROM editor_terms ORDER BY id",
-             r => result[Text(r, 1)] = new EditorTerm(Text(r, 0), Text(r, 1), Text(r, 2), Text(r, 3)));
+        Rows("SELECT subject, term, title, help FROM editor_terms ORDER BY id", r =>
+        {
+            var term = new EditorTerm(Text(r, 0), Text(r, 1), Text(r, 2), Text(r, 3));
+            result.TryAdd(term.Term, term);
+            result[term.Subject + "/" + term.Term] = term;
+        });
         return result;
     }
 }

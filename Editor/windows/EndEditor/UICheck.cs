@@ -18,7 +18,7 @@ public sealed record UICheckRequest(string ZeroHour, string Base, string Map, st
                                     string Output, bool MapObjects = false, bool Scripts = false, string Search = "",
                                     string Multiplayer = "", string Empty = "", bool Triggers = false, bool Polygons = false,
                                     bool MapProperties = false, bool Water = false, bool NewMap = false,
-                                    bool Heights = false);
+                                    bool Heights = false, bool Textures = false);
 
 /// `--ui-check <zh> <base> <map path> <template> <save name> <game exe> <out.txt>`: walks the editor's
 /// features through the real window, as a user does: controls through UI Automation (what
@@ -121,6 +121,17 @@ public static class UICheck
                 Environment.Exit(2);
             }
             return new UICheckRequest(a[0], a[1], a[2], "", "", "-", a[3], Heights: true);
+        }
+        var textures = Array.IndexOf(args, "--ui-check-textures");
+        if (textures >= 0)
+        {
+            var a = args[(textures + 1)..];
+            if (a.Length < 4)
+            {
+                Console.Error.WriteLine("usage: --ui-check-textures <zh> <base> <map path> <out.txt>");
+                Environment.Exit(2);
+            }
+            return new UICheckRequest(a[0], a[1], a[2], "", "", "-", a[3], Textures: true);
         }
         var newMap = Array.IndexOf(args, "--ui-check-new-map");
         if (newMap >= 0)
@@ -594,6 +605,7 @@ public static class UICheck
                 else if (request.Polygons) PolygonsScenario();
                 else if (request.Water) WaterScenario();
                 else if (request.Heights) HeightsScenario();
+                else if (request.Textures) TexturesScenario();
                 else if (request.NewMap) NewMapScenario();
                 else if (request.MapProperties) MapPropertiesScenario();
                 else Walk();
@@ -1229,6 +1241,19 @@ public static class UICheck
                     {
                         for (var i = 3; i < map.Pixels.Length; i += 4) map.Pixels[i] = 255;
                         composed.WritePixels(new Int32Rect(0, 0, mw, mh), map.Pixels, map.Width * 4, x, y);
+                        // The app's pop-ups (the texture palette, a "?") are over the map: as the screen has them.
+                        var converted = new FormatConvertedBitmap(source, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+                        foreach (var handle in windows)
+                        {
+                            if (handle == mainHandle || !GetWindowRect(handle, out var top)) continue;
+                            int left = Math.Max(top.Left - rect.Left, 0), upper = Math.Max(top.Top - rect.Top, 0);
+                            int right = Math.Min(top.Right - rect.Left, w), lower = Math.Min(top.Bottom - rect.Top, h);
+                            if (right <= left || lower <= upper) continue;
+                            var area = new Int32Rect(left, upper, right - left, lower - upper);
+                            var pixels = new byte[area.Width * area.Height * 4];
+                            converted.CopyPixels(area, pixels, area.Width * 4, 0);
+                            composed.WritePixels(new Int32Rect(0, 0, area.Width, area.Height), pixels, area.Width * 4, area.X, area.Y);
+                        }
                     }
                     source = composed;
                 }
@@ -2804,6 +2829,298 @@ public static class UICheck
             Check("the store's tool is object", Ui(() => Editor.MapEditor.Tool) == "object");
         }
 
+        /// The open map's texture cells as the store has them (map_terrain_data, map_terrain_classes): what the
+        /// texture check reads back after each edit.
+        private sealed record TextureCells(int Width, int Border, short[] Tiles, short[] Blends, List<(string Name, int First, int Count)> Classes)
+        {
+            /// The cell under a ground point (the cells are between the samples, 10 world units each).
+            public int Cell(Vector2 point) =>
+                ((int)MathF.Floor(point.Y / 10) + Border) * Width + (int)MathF.Floor(point.X / 10) + Border;
+
+            /// The texture class of a cell's base tile ("" none): its tile index over 4 (a cell is a quarter of a tile)
+            /// within a class's tiles.
+            public string ClassAt(int cell)
+            {
+                if (cell < 0 || cell >= Tiles.Length) return "";
+                var tile = Tiles[cell] >> 2;
+                foreach (var (name, first, count) in Classes)
+                    if (first >= 0 && tile >= first && tile < first + count) return name;
+                return "";
+            }
+
+            /// Cells with a blend laid over them.
+            public int Blended => Blends.Count(b => b != 0);
+        }
+
+        private static TextureCells ReadTextureCells()
+        {
+            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = Native.DbPath, Mode = SqliteOpenMode.ReadOnly, Pooling = false
+            }.ToString());
+            connection.Open();
+            using var command = connection.CreateCommand();
+            static short[] Shorts(object value)
+            {
+                var bytes = value as byte[] ?? [];
+                var result = new short[bytes.Length / 2];
+                Buffer.BlockCopy(bytes, 0, result, 0, result.Length * 2);
+                return result;
+            }
+            int width = 0, border = 0;
+            command.CommandText = "SELECT width, border FROM map WHERE id = 1";
+            using (var reader = command.ExecuteReader())
+            {
+                if (reader.Read())
+                {
+                    width = reader.GetInt32(0);
+                    border = reader.GetInt32(1);
+                }
+            }
+            short[] tiles = [], blends = [];
+            command.CommandText = "SELECT tile_indexes, blend_tile_indexes FROM map_terrain_data WHERE id = 1";
+            using (var reader = command.ExecuteReader())
+            {
+                if (reader.Read())
+                {
+                    tiles = Shorts(reader.GetValue(0));
+                    blends = Shorts(reader.GetValue(1));
+                }
+            }
+            var classes = new List<(string, int, int)>();
+            command.CommandText = "SELECT name, first_tile, num_tiles FROM map_terrain_classes WHERE edge = 0 ORDER BY position";
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read()) classes.Add((reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2)));
+            }
+            return new TextureCells(width, border, tiles, blends, classes);
+        }
+
+        /// `--ui-check-textures`: the texture tools of the Maps mode with real input (terrain phase T3), like the macOS
+        /// --ui-check-textures: the Textures tool chosen (Paint, the core's default texture), the "?" of the tool, of the
+        /// palette's terms and of a texture; a texture the map does not use chosen in the palette, a paint stroke paints
+        /// it under the press in one undo step, the core makes the terrain texture again and the view uploads it, the
+        /// edges are blended; Ctrl+Z puts all back; the Eyedropper picks the texture under a click; Fill (one step) and
+        /// Ctrl+Z; Blend; the Object tool again.
+        private void TexturesScenario()
+        {
+            mainHandle = Ui(() => new WindowInteropHelper(window).Handle);
+            Log($"END Editor --ui-check-textures on {Environment.MachineName}, GPU {Gpu.Shared.AdapterName}{(Gpu.Shared.Software ? " (WARP)" : "")}");
+            Ui(() => window.WindowState = WindowState.Maximized);
+            Wait("the game data is read", () => Editor.Status.State is "ready" or "error", 300);
+            Check($"the game folder is open: {Ui(() => Editor.Status.Message)}", Ui(() => Editor.Status.State) == "ready");
+            Check("the toolbar's Maps segment is clicked", Invoke("toolbar.mode.Maps"));
+            var mapName = Ui(() => Editor.Maps.FirstOrDefault(m => m.Path == request.Map)?.Name ?? "");
+            Check($"the map list's search is typed into ({mapName})", mapName.Length > 0 && Fill("maps.search", mapName, false));
+            Check($"the map {mapName} is clicked in the map list", SelectItem("maps.list", mapName));
+            Wait("the map is ready", () => Editor.MapState == "ready" && Editor.MapScene.Key.StartsWith(request.Map + "#"), 180);
+            mapHandle = Ui(() => window.MapsScreen.View.Host.Window);
+            Wait("the map view's upload", () => Renderer.ShownSceneKey == Editor.MapScene.Key, 60);
+            Settle(600);
+            var cells = ReadTextureCells();
+            Log($"map {mapName}: {Ui(() => Editor.MapScene.Width)} x {Ui(() => Editor.MapScene.Height)} samples, texture classes " +
+                string.Join(", ", cells.Classes.Select(c => c.Name)));
+
+            // The palette's swatches: read by the core a slice per update after the game opened.
+            // (The palette is read again once all of them are written: one with a swatch means all are there.)
+            Wait("the swatches", () => Editor.TerrainTextures.Any(t => t.Thumbnail is { Length: > 0 }), 120);
+            var textures = Ui(() => Editor.TerrainTextures);
+            Check($"the palette has {textures.Count} Terrain.ini types, {textures.Count(t => t.Available)} with their TGA, " +
+                  $"{textures.Count(t => t.Thumbnail is { Length: > 0 })} with a swatch",
+                  textures.Count > 0 && textures.Where(t => t.Available).All(t => t.Thumbnail is { Length: 64 * 64 * 4 }));
+
+            string FieldValue(string id) =>
+                Find(id, 5) is { } field && field.TryGetCurrentPattern(ValuePattern.Pattern, out var value) ? ((ValuePattern)value).Current.Value : "";
+            void Stroke(IReadOnlyList<Vector2> points)
+            {
+                Post(mapHandle, 0x0200, 0, Pixel(points[0]));
+                Post(mapHandle, 0x0201, 1, Pixel(points[0]));  // WM_LBUTTONDOWN
+                Thread.Sleep(60);
+                foreach (var point in points.Skip(1))
+                {
+                    Post(mapHandle, 0x0200, 1, Pixel(point));  // WM_MOUSEMOVE with the left button
+                    Thread.Sleep(40);
+                }
+                Post(mapHandle, 0x0202, 0, Pixel(points[^1]));  // WM_LBUTTONUP
+                Settle();
+            }
+            bool HelpShown(string id, string help)
+            {
+                if (help.Length == 0 || Find(id) is not { } mark || mark.Current.HelpText != help) return false;
+                var shown = Invoke(id) && Find(id + ".text", 5)?.Current.Name == help;
+                Invoke(id);  // a second click closes it
+                return shown;
+            }
+            string Term(string term) => Ui(() => Editor.EditorTerms.GetValueOrDefault("terrain/" + term)?.Help ?? "");
+            bool PaletteOpen() => Ui(() => window.MapsScreen.Bar.Palette.Popup.IsOpen);
+            bool Choose(string texture)
+            {
+                if (!PaletteOpen()) Invoke("textures.texture");
+                Wait("the palette", PaletteOpen, 5);
+                var chosen = Invoke("textures.palette." + texture);
+                return Wait("the texture", () => Editor.MapEditor.Texture == texture, 10) && chosen;
+            }
+
+            // 1. The Textures tool: Paint with the core's default texture.
+            Check("the Textures tool is chosen in the placement bar", Invoke("placement.tool.textures"));
+            Wait("the tool", () => Editor.MapEditor.Tool == "paint", 10);
+            var original = Ui(() => Editor.MapEditor.Texture);
+            Check($"the store's tool is paint, its texture the core's default ({original})",
+                  Ui(() => Editor.MapEditor.Tool) == "paint" && original.Length > 0);
+            Check("the bar shows Paint, Fill, Eyedropper, Blend, the brush and the texture button",
+                  new[] { "paint", "fill", "eyedropper", "blend" }.All(t => Find("textures.tool." + t, 5) != null) &&
+                  Find("textures.brushShape.round", 5) != null && FieldValue("textures.width").Length > 0 &&
+                  Find("textures.texture", 5)?.Current.Name == original);
+            BarButtonsShown("the maximized window, Textures");
+            Check("the \"?\" of Paint shows the core's help", HelpShown("textures.help.tool", Term("paint")));
+            Check("the \"?\" of the texture shows the core's help", HelpShown("textures.help.texture", Term("texture")));
+
+            // 2. The brush: 50 wide, 5 cells.
+            Check("50 is typed into the brush's width", Fill("textures.width", "50"));
+            Wait("the width", () => Editor.MapEditor.HeightSettings.BrushWidth == 50, 10);
+            Settle(300);
+            Check($"the store's brush is 50 wide, the bar says {Text("textures.cells")}",
+                  Ui(() => Editor.MapEditor.HeightSettings.BrushWidth) == 50 && Text("textures.cells") == "5 cells");
+
+            // 3. The palette: grouped by Class, the chosen one marked, the terms' and a texture's "?".
+            Check("the texture button opens the palette", Invoke("textures.texture") && Wait("the palette", PaletteOpen, 5));
+            Check($"{original} is marked chosen in it", Find("textures.palette." + original, 5)?.Current.ItemStatus == "chosen");
+            foreach (var (id, term) in new[] { ("textures.help.class", "texture_class"), ("textures.help.restrictConstruction", "restrict_construction"),
+                                               ("textures.help.blendEdges", "blend_edges"), ("textures.help.limits", "texture_limits") })
+                Check($"the palette's \"?\" of {term} shows the core's help", HelpShown(id, Term(term)));
+            var unusable = textures.Where(t => !t.Paintable).Take(3).ToList();
+            foreach (var item in unusable)
+                Check($"{item.Name} ({(item.Available ? "BlendEdges" : "no TGA")}) is disabled",
+                      Find("textures.palette." + item.Name, 5) is { } tile && !tile.Current.IsEnabled);
+            if (textures.FirstOrDefault(t => t.RestrictConstruction && t.Paintable) is { } restricted)
+                Check($"{restricted.Name} has the RestrictConstruction mark", Find("textures.palette." + restricted.Name + ".restrict", 5) != null);
+            var used = cells.Classes.Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var fresh = textures.FirstOrDefault(t => t.Paintable && t.Help.Length > 0 && !used.Contains(t.Name));
+            if (fresh == null)
+            {
+                Check("a texture the map does not use is in the palette", false);
+                return;
+            }
+            Check($"the \"?\" of {fresh.Name} in the palette shows its help", HelpShown("textures.palette." + fresh.Name + ".help", fresh.Help));
+            Shot("textures-01-palette");
+            Check($"{fresh.Name} (Class {fresh.TerrainClass}, not on the map) is chosen in the palette", Choose(fresh.Name));
+            Check("the palette closed", !PaletteOpen());
+            Check($"the texture button shows {fresh.Name}", Find("textures.texture", 5)?.Current.Name == fresh.Name);
+
+            // 4. A paint stroke: the texture under the press, one undo step, the terrain texture made again and uploaded,
+            //    the edges blended.
+            Ui(() => Renderer.Camera.Frame(Editor.MapScene, top: true));
+            Settle(800);
+            var middle = ViewSize / 2;
+            var path = Enumerable.Range(0, 9).Select(n => middle + new Vector2(n * 12, 0)).ToList();
+            if (GroundAt(middle) is not { } start || !path.All(p => GroundAt(p) != null))
+            {
+                Check("the stroke is on the ground", false);
+                return;
+            }
+            var startXY = new Vector2(start.X, start.Y);
+            var cell = cells.Cell(startXY);
+            var before = cells.ClassAt(cell);
+            var undoBefore = Ui(() => Editor.MapEdit.UndoCount);
+            var atlasBefore = Ui(() => Editor.MapEdit.AtlasRevision);
+            var atlasUploads = Ui(() => Renderer.AtlasUploads);
+            var terrainUploads = Ui(() => Renderer.TerrainUploads);
+            Stroke(path);
+            Wait("the stroke's step", () => Editor.MapEdit.UndoCount == undoBefore + 1, 10);
+            Wait("the view's terrain texture", () => Renderer.AtlasUploads > atlasUploads, 10);
+            var painted = ReadTextureCells();
+            Check($"the cell under the press was {before}, now {painted.ClassAt(cell)}", painted.ClassAt(cell) == fresh.Name);
+            Check($"one undo step for the whole stroke ({Ui(() => Editor.MapEdit.UndoCount) - undoBefore})",
+                  Ui(() => Editor.MapEdit.UndoCount) == undoBefore + 1);
+            Check($"the map has the texture class now ({painted.Classes.Count} classes, were {cells.Classes.Count})",
+                  painted.Classes.Any(c => c.Name == fresh.Name));
+            Check($"the core made the terrain texture again (atlas_revision {atlasBefore} to {Ui(() => Editor.MapEdit.AtlasRevision)}), " +
+                  $"the view uploaded it ({Ui(() => Renderer.AtlasUploads) - atlasUploads}) and the chunks " +
+                  $"({Ui(() => Renderer.TerrainUploads) - terrainUploads})",
+                  Ui(() => Editor.MapEdit.AtlasRevision) > atlasBefore && Ui(() => Editor.MapScene.AtlasRevision) == Ui(() => Editor.MapEdit.AtlasRevision) &&
+                  Ui(() => Renderer.AtlasUploads) > atlasUploads && Ui(() => Renderer.TerrainUploads) > terrainUploads);
+            Check($"the edges are blended: {painted.Blended} blended cells, were {cells.Blended}", painted.Blended > cells.Blended);
+            Check($"the note says what changed: {Ui(() => Editor.MapEditor.Note)}",
+                  Ui(() => Editor.MapEditor.Note).Length > 0 && Ui(() => Editor.MapEditor.NoteKind) != "error");
+            Check("the gesture is over", Ui(() => Editor.MapGesture.Kind).Length == 0);
+            var brush = Ui(() => Renderer.OverlaySource?.Invoke().Brush);
+            Check($"the brush is drawn on the ground: 5 cells across ({(brush is { } b ? $"{b.Radius * 2:0.#} wide, {(b.Square ? "square" : "round")}" : "none")})",
+                  brush is { Radius: 25, Square: false });
+            Shot("textures-02-painted");
+
+            // 5. Ctrl+Z: the texture, the undo count and the terrain texture back.
+            var atlasPainted = Ui(() => Editor.MapEdit.AtlasRevision);
+            atlasUploads = Ui(() => Renderer.AtlasUploads);
+            Key(mapHandle, 'Z', 0x11);
+            Wait("undo", () => Editor.MapEdit.UndoCount == undoBefore, 10);
+            Wait("the view's terrain texture", () => Renderer.AtlasUploads > atlasUploads, 10);
+            var undone = ReadTextureCells();
+            Check($"Ctrl+Z put {undone.ClassAt(cell)} back under the press", undone.ClassAt(cell) == before);
+            Check($"the map's texture classes are as they were ({string.Join(", ", undone.Classes.Select(c => c.Name))})",
+                  undone.Classes.Select(c => c.Name).SequenceEqual(cells.Classes.Select(c => c.Name)));
+            Check($"the blends are as they were ({undone.Blended})", undone.Blended == cells.Blended);
+            Check($"the terrain texture was made again ({atlasPainted} to {Ui(() => Editor.MapEdit.AtlasRevision)}) and uploaded",
+                  Ui(() => Editor.MapEdit.AtlasRevision) > atlasPainted && Ui(() => Renderer.AtlasUploads) > atlasUploads);
+            Shot("textures-03-undone");
+
+            // 6. The Eyedropper: the texture under a click becomes the one to paint with.
+            Check("Eyedropper is chosen", Invoke("textures.tool.eyedropper"));
+            Wait("eyedropper", () => Editor.MapEditor.Tool == "eyedropper", 10);
+            var brushCell = Ui(() => Renderer.OverlaySource?.Invoke().Brush);
+            Click(middle);
+            Wait("the picked texture", () => Editor.MapEditor.Texture == before, 10);
+            Check($"a click picked {Ui(() => Editor.MapEditor.Texture)}: {Ui(() => Editor.MapEditor.Note)}",
+                  Ui(() => Editor.MapEditor.Texture) == before && Ui(() => Editor.MapEdit.UndoCount) == undoBefore);
+            Check("the Eyedropper's cell is drawn (one cell, square)",
+                  Ui(() => Renderer.OverlaySource?.Invoke().Brush) is { Radius: 5, Square: true } || brushCell is { Radius: 5, Square: true });
+
+            // 7. Fill: the region under the click takes the texture, one step; Ctrl+Z.
+            Check("Fill is chosen", Invoke("textures.tool.fill"));
+            Wait("fill", () => Editor.MapEditor.Tool == "fill", 10);
+            Check($"{fresh.Name} is chosen again in the palette", Choose(fresh.Name));
+            Click(middle);
+            Wait("the fill's step", () => Editor.MapEdit.UndoCount == undoBefore + 1, 10);
+            var filled = ReadTextureCells();
+            var region = filled.Tiles.Select((_, n) => n).Count(n => filled.ClassAt(n) == fresh.Name);
+            Check($"Fill: the cell under the click is {filled.ClassAt(cell)}, {region} cells of it, one step: {Ui(() => Editor.MapEditor.Note)}",
+                  filled.ClassAt(cell) == fresh.Name && region > 0 && Ui(() => Editor.MapEdit.UndoCount) == undoBefore + 1);
+            Shot("textures-04-filled");
+            Key(mapHandle, 'Z', 0x11);
+            Wait("undo", () => Editor.MapEdit.UndoCount == undoBefore, 10);
+            Settle(300);
+            Check($"Ctrl+Z: {ReadTextureCells().ClassAt(cell)} under the click again", ReadTextureCells().ClassAt(cell) == before);
+
+            // 8. Blend: the edges of the region under the click blended outward (a step when there is an edge to blend).
+            Check("Blend is chosen", Invoke("textures.tool.blend"));
+            Wait("blend", () => Editor.MapEditor.Tool == "blend", 10);
+            var serial = Ui(() => Editor.MapEditor.NoteSerial);
+            var blendsBefore = ReadTextureCells().Blended;
+            Click(middle);
+            Wait("the blend's note", () => Editor.MapEditor.NoteSerial != serial, 10);
+            Settle(300);
+            var steps = Ui(() => Editor.MapEdit.UndoCount) - undoBefore;
+            var blendsAfter = ReadTextureCells().Blended;
+            Check($"Blend answered: {Ui(() => Editor.MapEditor.Note)} ({steps} step, {blendsAfter - blendsBefore} more blended cells)",
+                  Ui(() => Editor.MapEditor.Note).Length > 0 && steps is 0 or 1 && (steps == 0 || blendsAfter != blendsBefore));
+            Shot("textures-05-blend");
+            if (steps == 1)
+            {
+                Key(mapHandle, 'Z', 0x11);
+                Wait("undo", () => Editor.MapEdit.UndoCount == undoBefore, 10);
+                Settle(300);
+                Check($"Ctrl+Z: the blends as they were ({ReadTextureCells().Blended})", ReadTextureCells().Blended == blendsBefore);
+            }
+
+            // 9. The tool kept: the Textures tool gives Blend again; the Object tool.
+            Check("the Object tool is chosen", Invoke("placement.tool.object"));
+            Wait("object", () => Editor.MapEditor.Tool == "object", 10);
+            Check("the Textures tool again gives the texture tool used last (blend)",
+                  Invoke("placement.tool.textures") && Wait("blend", () => Editor.MapEditor.Tool == "blend", 10));
+            Check("the Object tool is chosen", Invoke("placement.tool.object"));
+            Wait("object", () => Editor.MapEditor.Tool == "object", 10);
+            Check("the store's tool is object", Ui(() => Editor.MapEditor.Tool) == "object");
+        }
+
         /// The Water tool's height field is shown whole and wide enough for the highest height,
         /// "159.375" (the field cut by the panels it is in, in device-independent pixels).
         private void HeightFieldFits(string where)
@@ -2829,7 +3146,8 @@ public static class UICheck
         {
             Settle(300);
             string[] ids = ["placement.tool.object", "placement.tool.waypoint", "placement.tool.road", "placement.tool.bridge",
-                            "placement.tool.polygon", "placement.tool.water", "placement.tool.heights", "placement.undo",
+                            "placement.tool.polygon", "placement.tool.water", "placement.tool.heights", "placement.tool.textures",
+                            "placement.undo",
                             "placement.redo", "placement.saveAs"];
             foreach (var id in ids)
             {

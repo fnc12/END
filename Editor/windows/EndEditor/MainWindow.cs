@@ -103,6 +103,7 @@ public sealed class MainWindow : Window
         {
             var inPicker = e.OriginalSource is DependencyObject source && MapsScreen.Bar.Picker.Child.IsAncestorOf(source);
             if (editor.MapEditor.Picker && !inPicker) editor.Send("placement.cancel");
+            MapsScreen.Bar.Pressed(e.OriginalSource as DependencyObject);
         };
         Deactivated += (_, _) => editor.CursorGround = null;
         Closing += (_, _) =>
