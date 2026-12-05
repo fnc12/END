@@ -138,3 +138,63 @@ TEST_CASE("Broken INI gives warnings, not a crash") {
         CHECK(objects[0].side.empty());
     }
 }
+
+TEST_CASE("Draw modules with an Offset are pieces of the object's look") {
+    // A map.ini object made of several models (END's W3DModelDraw Offset, END-SHIPYARD-DESIGN.md): made-up names.
+    constexpr const char* yardIni = R"(
+Object TestYard
+  AddModule
+    Draw = W3DModelDraw ModuleTag_Hall
+      ConditionState = NONE
+        Model = THall
+      End
+    End
+  End
+  AddModule
+    Draw = W3DModelDraw ModuleTag_Pier
+      Offset = X:-120.0 Y:50 Z:-6
+      DefaultConditionState
+        Model = TPier
+        HideSubObject = Rope
+      End
+      ConditionState = RUBBLE
+        Model = TPier_D
+      End
+    End
+  End
+  AddModule
+    Draw = W3DModelDraw ModuleTag_Beacon
+      Offset = X: -260  Y:0.5  Z:-8
+      DefaultConditionState
+        Model = TBeacon
+      End
+    End
+  End
+  AddModule
+    Draw = W3DModelDraw ModuleTag_Extra   ; no Offset: not read, like a tread or upgrade draw
+      DefaultConditionState
+        Model = TExtra
+      End
+    End
+  End
+End
+
+ObjectReskin TestYardRed TestYard
+End
+)";
+    auto objects = parseObjects(yardIni, "map.ini").objects;
+    REQUIRE(objects.size() == 2);
+    const auto& yard = objects[0];
+    CHECK(yard.model == "THall");
+    CHECK(yard.modelOffset == std::array<float, 3>{0, 0, 0});
+    REQUIRE(yard.pieces.size() == 2);
+    CHECK(yard.pieces[0] == ModelPiece{"TPier", "Rope", {-120, 50, -6}});
+    CHECK(yard.pieces[1] == ModelPiece{"TBeacon", "", {-260, 0.5f, -8}});
+    resolveInheritance(objects);
+    CHECK(objects[1].pieces == yard.pieces);  // a reskin keeps them
+
+    CHECK(parseCoordinates("X:1 Y:2 Z:3") == std::array<float, 3>{1, 2, 3});
+    CHECK_FALSE(parseCoordinates("X:1 Y:2"));
+    CHECK_FALSE(parseCoordinates("Y:1 X:2 Z:3"));
+    CHECK_FALSE(parseCoordinates("X:a Y:2 Z:3"));
+}

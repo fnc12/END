@@ -64,6 +64,9 @@ namespace end_editor {
         // What its Draw module hides while idle (with the model, what the model is loaded with).
         std::string muzzleFlashes;
         std::string hiddenSubObjects;
+        // The model's own Offset and the template's further models moved by theirs (ObjectInfo::pieces).
+        std::array<float, 3> modelOffset{};
+        std::vector<ModelPiece> pieces;
         std::string owner;  // team name (originalOwner)
         std::uint32_t color = 0xFFFFFF;  // owner's player color, 0xRRGGBB
         // A start waypoint ("Player_<n>_Start"): n, colored like start position n; else 0.
