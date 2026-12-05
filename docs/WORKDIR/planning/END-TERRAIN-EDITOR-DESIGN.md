@@ -327,7 +327,7 @@ together; "a feature without its agent command is not done" (`AGENTS.md`).
 | **T5. Passability and cliff textures** (done 05/12/2026) | the passability overlay (the stored bits: what the game uses), the Passability brush (if 8.4 says so), Cliff texture (doCliffAdjustment) | core tests: bits written in v8 rows, the cliff UV rules on fixtures; the game: `TEST_MAP` cell types at points on both sides of a painted wall; equal CRCs on the three platforms. **As built**: see "T5 as built" below |
 | **T6. Resize and boundaries** | Resize with anchor, border change, playable boundaries (BorderTool) | core tests: objects, polygons and waypoints shifted with the anchor; the game check |
 | **T7. Showing AI edits** (section 6, later) | the edit stream, agent session state, client animations | section 6 |
-| **Hormuz** (acceptance) | the owner's map, built once with the mouse and once by an AI through the agent server only | the map in the skirmish list, Play, the trigger set of `END-TRIGGERS-DESIGN.md` 13 running on its areas |
+| **Hormuz** (acceptance) | the owner's map, built once with the mouse and once by an AI through the agent server only | the map in the skirmish list, Play, the trigger set of `END-TRIGGERS-DESIGN.md` 13 running on its areas; crossing the strait: the tech shipyard of `END-SHIPYARD-DESIGN.md` (design) |
 
 **T0 as built (03/12/2026).** `Editor/core/src/terrain/`: `MapTerrain` (`MapFile::terrain`), `TerrainDecoder`,
 `TerrainEncoder`, `CliffRule`, `TerrainBlockCopier` and the undo step `TerrainChange` in `MapDocument`

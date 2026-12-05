@@ -28,6 +28,7 @@ From the first Hormuz playtest on Tournament B (the price never moved: nobody fo
 - Make the oil price change noticeable (the income line changes; maybe animate it).
 - A real Hormuz map can't be split by water between players: they could fight only by air, and a GLA
   player couldn't reach the enemy at all.
+  The owner's answer (05/12/2026): a capturable tech shipyard that builds ships, `END-SHIPYARD-DESIGN.md`.
 
 Built for the second playtest (03/12/2026, END-TRIGGERS-DESIGN.md 13.2): the areas, the radar event
 (`radar.create_event`) and the flashing income line, on the map "Hormuz Playtest 2".
@@ -103,5 +104,7 @@ Owner's idea, like Cossacks:
 - Click: +1. Shift+click: +5. Right click: -1. Shift+right click: -5 (the same keys as the editor).
 - A modifier+click makes the stack endless (keeps producing). Ctrl+click on a Mac is the system's
   right click, so the Mac needs another key (Cmd+click, or Cmd+Shift+click: open).
-- Open: how to remove a whole stack at once (a stack of 10 000 can't be clicked away).
-- Open (needs an answer before building): how an endless stack pays (per unit as each one starts, presumably).
+- **(owner, 05/12/2026)** Removing a whole stack: the endless key with the right button (Cmd+right
+  click on a Mac, Ctrl+right click on Windows).
+- **(owner, 05/12/2026)** An endless stack pays for each unit at the moment that unit is ordered;
+  with no money it pauses, like Cossacks.
