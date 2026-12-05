@@ -39,32 +39,39 @@ namespace end_editor {
         return floorDivide(south * (sampleSixteenths - ty) + north * ty, sampleSixteenths * sampleSixteenths);
     }
 
-    std::optional<TerrainRectangle>
-    TerrainRamp::reach(const MapTerrain& terrain, const RampEnd& start, const RampEnd& end, float width) const {
-        if (start.x == end.x && start.y == end.y) {
+    std::optional<TerrainRectangle> TerrainRamp::reach(const MapTerrain& terrain,
+                                                       const RampEnd& startRampEnd,
+                                                       const RampEnd& endRampEnd,
+                                                       float width) const {
+        if (startRampEnd.x == endRampEnd.x && startRampEnd.y == endRampEnd.y) {
             return std::nullopt;
         }
         // The band's bounds: the line's, and half the width around it.
-        const ShapePath shapePath{width, {PolygonPoint{start.x, start.y}, PolygonPoint{end.x, end.y}}};
+        const ShapePath shapePath{
+            width,
+            {PolygonPoint{startRampEnd.x, startRampEnd.y}, PolygonPoint{endRampEnd.x, endRampEnd.y}}};
         return HeightShaper().reach(terrain, shapePath, 0);
     }
 
-    std::int64_t TerrainRamp::apply(MapTerrain& terrain, const RampEnd& start, const RampEnd& end, float width) const {
-        const auto terrainRectangle = this->reach(terrain, start, end, width);
+    std::int64_t
+    TerrainRamp::apply(MapTerrain& terrain, const RampEnd& startRampEnd, const RampEnd& endRampEnd, float width) const {
+        const auto terrainRectangle = this->reach(terrain, startRampEnd, endRampEnd, width);
         if (!terrainRectangle) {
             return 0;
         }
         const HeightShaper heightShaper;
         const TerrainHeightWriter terrainHeightWriter;
-        const auto startX = sixteenths(start.x);
-        const auto startY = sixteenths(start.y);
-        const auto dx = sixteenths(end.x) - startX;
-        const auto dy = sixteenths(end.y) - startY;
+        const auto startX = sixteenths(startRampEnd.x);
+        const auto startY = sixteenths(startRampEnd.y);
+        const auto dx = sixteenths(endRampEnd.x) - startX;
+        const auto dy = sixteenths(endRampEnd.y) - startY;
         const auto lengthSquared = dx * dx + dy * dy;
         const auto length = integerSquareRoot(lengthSquared);
         const auto halfWidth = sixteenths(width) / 2;
-        const auto startZ = start.z ? sixteenths(*start.z) : this->groundSixteenths(terrain, start.x, start.y);
-        const auto endZ = end.z ? sixteenths(*end.z) : this->groundSixteenths(terrain, end.x, end.y);
+        const auto startZ = startRampEnd.z ? sixteenths(*startRampEnd.z)
+                                           : this->groundSixteenths(terrain, startRampEnd.x, startRampEnd.y);
+        const auto endZ =
+            endRampEnd.z ? sixteenths(*endRampEnd.z) : this->groundSixteenths(terrain, endRampEnd.x, endRampEnd.y);
         std::int64_t set = 0;
         for (auto y = terrainRectangle->y0 + 1; y < terrainRectangle->y1; ++y) {
             for (auto x = terrainRectangle->x0 + 1; x < terrainRectangle->x1; ++x) {

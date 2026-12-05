@@ -277,12 +277,12 @@ namespace end_editor {
         document.changeTerrain(terrainRectangle, [&](MapTerrain& changedTerrain) {
             heightBrush.apply(changedTerrain, heightToolState, heightStroke, centerX, centerY);
         });
-        heightStroke.changed = unite(heightStroke.changed, terrainRectangle);
+        heightStroke.changedTerrainRectangle = unite(heightStroke.changedTerrainRectangle, terrainRectangle);
         return true;
     }
 
     HeightOutcome HeightEditor::endStroke(const MapDocument& document, const HeightStroke& heightStroke) const {
-        if (!heightStroke.changed) {
+        if (!heightStroke.changedTerrainRectangle) {
             return HeightOutcome{false, "", false};
         }
         // The heights at the press: the smooth stroke may have started again from later ones.
@@ -292,36 +292,37 @@ namespace end_editor {
                            document.terrain(),
                            heightStroke.heightTool == HeightTool::smooth ? heightStroke.pressed : heightStroke.original,
                            heightStroke.passability,
-                           *heightStroke.changed),
+                           *heightStroke.changedTerrainRectangle),
             false};
     }
 
     HeightOutcome HeightEditor::ramp(MapDocument& document,
                                      const HeightToolState& heightToolState,
-                                     const PolygonPoint& start,
-                                     const PolygonPoint& end) const {
-        if (start.x == end.x && start.y == end.y) {
+                                     const PolygonPoint& startPolygonPoint,
+                                     const PolygonPoint& endPolygonPoint) const {
+        if (startPolygonPoint.x == endPolygonPoint.x && startPolygonPoint.y == endPolygonPoint.y) {
             return HeightOutcome{false,
                                  "Drag from one end of the ramp to the other: the ends are at the same point",
                                  true};
         }
         return this->rampBetween(document,
-                                 RampTerrain{RampEnd{start.x, start.y, std::nullopt},
-                                             RampEnd{end.x, end.y, std::nullopt},
+                                 RampTerrain{RampEnd{startPolygonPoint.x, startPolygonPoint.y, std::nullopt},
+                                             RampEnd{endPolygonPoint.x, endPolygonPoint.y, std::nullopt},
                                              heightToolState.rampWidth});
     }
 
     HeightOutcome HeightEditor::rampBetween(MapDocument& document, const RampTerrain& rampTerrain) const {
         const TerrainRamp terrainRamp;
         const auto& terrain = document.terrain();
-        const auto terrainRectangle = terrainRamp.reach(terrain, rampTerrain.start, rampTerrain.end, rampTerrain.width);
+        const auto terrainRectangle =
+            terrainRamp.reach(terrain, rampTerrain.startRampEnd, rampTerrain.endRampEnd, rampTerrain.width);
         if (!terrainRectangle || terrain.heights.empty()) {
             return HeightOutcome{false, "The ramp is outside the map", true};
         }
         const auto heightsBefore = terrain.heights;
         const auto passabilityBefore = terrain.cellCliffState;
         document.changeTerrain(*terrainRectangle, [&](MapTerrain& changedTerrain) {
-            terrainRamp.apply(changedTerrain, rampTerrain.start, rampTerrain.end, rampTerrain.width);
+            terrainRamp.apply(changedTerrain, rampTerrain.startRampEnd, rampTerrain.endRampEnd, rampTerrain.width);
         });
         return HeightOutcome{
             true,

@@ -219,19 +219,19 @@ namespace end_editor {
             if (arguments.size() < 3) {
                 return missing(name, "start (x,y or x,y,z), end (x,y or x,y,z) and width");
             }
-            const auto start = this->parseRampEnd(arguments[0]);
-            const auto end = this->parseRampEnd(arguments[1]);
-            if (!start || !end) {
+            const auto startRampEnd = this->parseRampEnd(arguments[0]);
+            const auto endRampEnd = this->parseRampEnd(arguments[1]);
+            if (!startRampEnd || !endRampEnd) {
                 return bad(name, "an end is x,y or x,y,z (world units, the height 0 to 159.375)");
             }
-            if (start->x == end->x && start->y == end->y) {
+            if (startRampEnd->x == endRampEnd->x && startRampEnd->y == endRampEnd->y) {
                 return bad(name, "the ends are at the same point");
             }
             const auto width = numberWithin(arguments.rest(2), 1, 1000);
             if (!width) {
                 return bad(name, "the ramp's width is 1 to 1000 world units");
             }
-            return HeightEdit{RampTerrain{*start, *end, float(*width)}};
+            return HeightEdit{RampTerrain{*startRampEnd, *endRampEnd, float(*width)}};
         }
         if (name == "terrain.heights") {
             if (arguments.size() < 5) {

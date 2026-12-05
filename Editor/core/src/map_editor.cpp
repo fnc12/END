@@ -394,7 +394,7 @@ namespace end_editor {
         return false;
     }
 
-    bool MapEditor::releaseHeightTool(const std::string& gesture) {
+    bool MapEditor::releaseHeightTool(std::string_view gesture) {
         auto& state = this->current;
         if (gesture == "ramp") {
             const auto rampStart = state.rampStart;

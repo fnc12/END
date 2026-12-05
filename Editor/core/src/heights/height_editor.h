@@ -47,8 +47,8 @@ namespace end_editor {
         // the ground.
         HeightOutcome ramp(MapDocument& document,
                            const HeightToolState& heightToolState,
-                           const PolygonPoint& start,
-                           const PolygonPoint& end) const;
+                           const PolygonPoint& startPolygonPoint,
+                           const PolygonPoint& endPolygonPoint) const;
 
         // World units to the brush's whole samples (rounded): the width 1..51, the feather 0..20.
         std::int32_t brushSamples(float worldUnits, std::int32_t lowest, std::int32_t highest) const;

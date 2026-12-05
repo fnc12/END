@@ -27,6 +27,6 @@ namespace end_editor {
         // When raise and lower last applied (milliseconds of the editor's clock; at most one per 60 ms).
         std::optional<std::int64_t> lastTime;
         // The samples and cells changed so far, none yet.
-        std::optional<TerrainRectangle> changed;
+        std::optional<TerrainRectangle> changedTerrainRectangle;
     };
 }

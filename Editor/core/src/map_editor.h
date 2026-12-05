@@ -15,6 +15,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace end_editor {
@@ -157,7 +158,7 @@ namespace end_editor {
         bool apply(const HeightEdit& edit);
         // The release of a height tool's gesture ("brush" or "ramp"): the step closed, the note of what it
         // changed.
-        bool releaseHeightTool(const std::string& gesture);
+        bool releaseHeightTool(std::string_view gesture);
         // A polygon trigger edit's note; its result.
         bool noted(const PolygonTriggerOutcome& polygonTriggerOutcome);
         bool undoOrRedo(bool undo);

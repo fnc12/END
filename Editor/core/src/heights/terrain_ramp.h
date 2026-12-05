@@ -21,9 +21,10 @@ namespace end_editor {
 
         // The samples and cells the ramp may change; none when it misses the map or has no length.
         std::optional<TerrainRectangle>
-        reach(const MapTerrain& terrain, const RampEnd& start, const RampEnd& end, float width) const;
+        reach(const MapTerrain& terrain, const RampEnd& startRampEnd, const RampEnd& endRampEnd, float width) const;
 
         // Returns the samples it set.
-        std::int64_t apply(MapTerrain& terrain, const RampEnd& start, const RampEnd& end, float width) const;
+        std::int64_t
+        apply(MapTerrain& terrain, const RampEnd& startRampEnd, const RampEnd& endRampEnd, float width) const;
     };
 }

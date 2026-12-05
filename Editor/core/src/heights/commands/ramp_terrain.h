@@ -8,8 +8,8 @@ namespace end_editor {
     // (world units), `width` across; an end without a height starts or ends at the ground there. One undo
     // step.
     struct RampTerrain {
-        RampEnd start;
-        RampEnd end;
+        RampEnd startRampEnd;
+        RampEnd endRampEnd;
         float width = 40;
 
         bool operator==(const RampTerrain&) const = default;
