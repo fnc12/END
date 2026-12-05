@@ -13,7 +13,7 @@ only (Editor/README.md, "Agent server"):
      whole map.ini through the server yet), so the editor knows the map's own objects, and gets four EndTechShipyard,
      two on each shore, each turned so that its sea side faces the strait, named ShipyardW1, ShipyardW2 (west, south
      to north) and ShipyardE1, ShipyardE2 (east) with the objectName property, all the neutral player's; and the
-     waypoint "RallyEast" in the strait near the east shore.
+     waypoints "RallyEast" in the strait near the east shore and "ShipyardView" near W1 (a camera's point).
   3. map.save to <work>/ShipyardTest.endmap (the map.ini and map.str inside), and the EA map of it written as
      <work>/ShipyardTest.map with map.ini and map.str next to it (run-shipyard-tests-macos.sh adds the EA scripts of
      each run to it).
@@ -46,6 +46,8 @@ SHIPYARDS = [
     ("ShipyardE2", 1512, 850, 0.0),
 ]
 RALLY_EAST = (1250, 600)
+# A point for a camera (a script's MOVE_CAMERA_TO, for screenshots): the west shipyard W1 from the strait.
+SHIPYARD_VIEW = (700, 420)
 
 
 def free_port():
@@ -149,15 +151,17 @@ def main(argv):
             agent.command("selection.set", str(placed["object"]))
             agent.command("selection.property", "objectName", "string", name)
         agent.command("placement.waypoint")
-        agent.command("map.click_right", str(RALLY_EAST[0]), str(RALLY_EAST[1]), "")
-        rally = agent.get("/map/selection")
-        agent.command("selection.property", "waypointName", "string", "RallyEast")
+        for name, (x, y) in (("RallyEast", RALLY_EAST), ("ShipyardView", SHIPYARD_VIEW)):
+            agent.command("map.click_right", str(x), str(y), "")
+            agent.command("selection.property", "waypointName", "string", name)
+            agent.command("selection.set", "")
         agent.command("placement.cancel")
+        rally = [row["id"] for row in agent.get("/map/objects")["objects"] if row["kind"] == "waypoint"]
         agent.command("selection.set", "")
         placed = agent.get("/map/objects?template=EndTechShipyard")["objects"]
         if len(placed) != len(SHIPYARDS):
             raise SystemExit("shipyards on the map: %d" % len(placed))
-        print("shipyards %s, rally %s" % ([(row["id"], row["x"], row["y"]) for row in placed], rally))
+        print("shipyards %s, waypoints %s" % ([(row["id"], row["x"], row["y"]) for row in placed], rally))
         # 3. Saved.
         end_map = os.path.join(work, NAME + ".endmap")
         agent.command("map.save", end_map)
