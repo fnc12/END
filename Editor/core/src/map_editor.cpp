@@ -25,6 +25,10 @@ namespace end_editor {
                this->tool == "ramp";
     }
 
+    bool MapEditor::State::textureTool() const {
+        return this->tool == "paint" || this->tool == "fill" || this->tool == "eyedropper" || this->tool == "blend";
+    }
+
     bool MapEditor::State::waterAreasVisible() const {
         return this->polygonTriggersVisible() || this->tool == "water";
     }
@@ -34,6 +38,13 @@ namespace end_editor {
         this->current.noteKind = text.empty() ? "" : kind;
         ++this->current.noteSerial;
         this->noteSet = true;
+    }
+
+    void MapEditor::setTexturePalette(TexturePalette texturePalette, const std::string& defaultTexture) {
+        this->palette = std::move(texturePalette);
+        if (this->current.textureToolState.texture.empty()) {
+            this->current.textureToolState.texture = defaultTexture;
+        }
     }
 
     void MapEditor::open(MapDocument* opened,
@@ -55,6 +66,7 @@ namespace end_editor {
         state.drag = {};
         state.rampStart.reset();
         this->heightStroke.reset();
+        this->textureStroke.reset();
         // The layer stays as the user left it; the selection and the drawing were of the map before.
         state.polygonTriggerState.selected.reset();
         state.polygonTriggerState.point = -1;
@@ -252,6 +264,9 @@ namespace end_editor {
             }
             return true;
         }
+        if (state.textureTool() && !keys.alt && !keys.cmd) {
+            return this->pressTextureTool(edit.at);
+        }
         auto grab = PolygonTriggerGrab::none;
         if (edit.at && !keys.alt && !keys.cmd && !keys.shift && this->pressHits.empty()) {
             grab =
@@ -299,6 +314,18 @@ namespace end_editor {
             }
             return false;
         }
+        if (state.gesture == "paint") {
+            if (at && this->textureStroke) {
+                return this->textureEditor.applyBrush(*this->document,
+                                                      state.heightToolState,
+                                                      *this->textureStroke,
+                                                      *at);
+            }
+            return false;
+        }
+        if (state.gesture == "texture") {
+            return false;
+        }
         if (state.gesture == "ramp") {
             if (at) {
                 if (!state.rampStart) {
@@ -334,6 +361,12 @@ namespace end_editor {
         state.drag = {};
         if (gesture == "brush" || gesture == "ramp") {
             return this->releaseHeightTool(gesture);
+        }
+        if (gesture == "paint") {
+            return this->releaseTextureTool();
+        }
+        if (gesture == "texture") {
+            return false;
         }
         const auto nearest = this->pressHits.empty() ? 0 : this->pressHits.front();
         if (gesture.starts_with("press_polygon_") || gesture.starts_with("polygon_")) {
@@ -444,6 +477,96 @@ namespace end_editor {
             this->setNote(heightOutcome.note, heightOutcome.error ? "error" : "info");
         }
         return heightOutcome.done;
+    }
+
+    bool MapEditor::noted(const TextureOutcome& textureOutcome) {
+        if (!textureOutcome.note.empty()) {
+            this->setNote(textureOutcome.note, textureOutcome.error ? "error" : "info");
+        }
+        return textureOutcome.done;
+    }
+
+    bool MapEditor::pressTextureTool(const std::optional<Point>& at) {
+        auto& state = this->current;
+        if (state.tool == "paint") {
+            this->document->begin();
+            this->textureStroke.emplace();
+            const auto textureOutcome = this->textureEditor.beginStroke(*this->document,
+                                                                        state.textureToolState,
+                                                                        this->palette,
+                                                                        *this->textureStroke);
+            if (textureOutcome.error) {
+                this->textureStroke.reset();
+                this->document->commit();
+                return this->noted(textureOutcome);
+            }
+            state.gesture = "paint";
+            if (at) {
+                this->textureEditor.applyBrush(*this->document, state.heightToolState, *this->textureStroke, *at);
+            }
+            return true;
+        }
+        state.gesture = "texture";
+        if (!at) {
+            this->setNote("Click on the map's ground", "error");
+            return false;
+        }
+        if (state.tool == "eyedropper") {
+            // WorldBuilder's EyedropperTool: the texture under the cursor becomes the one to paint with.
+            const auto texture = this->textureEditor.textureAt(*this->document, *at);
+            if (!texture) {
+                this->setNote("No texture class there", "error");
+                return false;
+            }
+            state.textureToolState.texture = *texture;
+            this->setNote("Paint and Fill use " + *texture + " now");
+            return true;
+        }
+        if (state.tool == "fill") {
+            return this->noted(this->textureEditor.fill(*this->document,
+                                                        PolygonPoint{at->x, at->y},
+                                                        state.textureToolState.texture,
+                                                        false,
+                                                        this->palette));
+        }
+        return this->noted(this->textureEditor.blend(*this->document, PolygonPoint{at->x, at->y}, this->palette));
+    }
+
+    bool MapEditor::releaseTextureTool() {
+        if (!this->textureStroke) {
+            return false;
+        }
+        const auto textureOutcome = this->textureEditor.endStroke(*this->document, *this->textureStroke, this->palette);
+        this->textureStroke.reset();
+        this->document->commit();
+        return this->noted(textureOutcome);
+    }
+
+    bool MapEditor::apply(const TextureEdit& edit) {
+        auto& state = this->current;
+        if (const auto* useTextureTool = std::get_if<UseTextureTool>(&edit)) {
+            static constexpr std::array<const char*, 4> names{"paint", "fill", "eyedropper", "blend"};
+            static constexpr std::array<const char*, 4> notes{
+                "Press and drag on the ground to paint; the edges are blended when you release (one undo step)",
+                "Click a region of one texture: it takes the texture to paint with",
+                "Click the ground: its texture becomes the one to paint with",
+                "Click a region of one texture: its edges are blended outward"};
+            const auto index = std::size_t(useTextureTool->textureTool);
+            state.tool = names.at(index);
+            state.picker = false;
+            state.pending.reset();
+            state.roadStart.reset();
+            this->setNote(notes.at(index));
+            return true;
+        }
+        if (this->textureEditor.configure(edit, state.textureToolState)) {
+            return true;
+        }
+        if (this->textureStroke || this->heightStroke) {
+            this->setNote("Finish the stroke first", "error");
+            return false;
+        }
+        return this->noted(this->textureEditor.run(edit, *this->document, state.textureToolState, this->palette));
     }
 
     bool MapEditor::apply(const commands::DeleteSelection&) {

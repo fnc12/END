@@ -245,6 +245,9 @@ namespace end_editor {
         if (auto error = this->checkNames(command); !error.empty()) {
             return error;
         }
+        if (auto error = this->checkTextures(command); !error.empty()) {
+            return error;
+        }
         this->queueBeforeModelLoading(EditMap{std::move(command)});
         return "";
     }
@@ -390,6 +393,15 @@ namespace end_editor {
                                                        });
                                                        return true;
                                                    },
+                                                   [this](const ReadTextureSwatches&) {
+                                                       // Any other work goes first: the swatches wait.
+                                                       if (!this->jobs.empty()) {
+                                                           this->jobs.push_back(ReadTextureSwatches{});
+                                                           return false;
+                                                       }
+                                                       this->runReadTextureSwatches();
+                                                       return true;
+                                                   },
                                                    [this](const SaveMapTo& save) {
                                                        this->runSaveMap(save);
                                                        return true;
@@ -438,6 +450,7 @@ namespace end_editor {
         row.objectCount = objectCount;
         row.revision = ++this->revision;
         row.mapListRevision = this->mapListRevision;
+        row.textureSwatchRevision = this->textureSwatchRevision;
         this->storage->replace(row);
     }
 
@@ -724,6 +737,7 @@ namespace end_editor {
         this->document.reset();
         this->tileColors.clear();
         this->terrainAtlasLayout = TerrainAtlasLayout{};
+        this->atlasTextureClasses.clear();
         this->publishEditor();
         if (!this->layer.objects().empty() || !this->publishedLayerObjects.empty() ||
             !this->publishedLayerSets.empty()) {
@@ -1008,6 +1022,7 @@ namespace end_editor {
             const auto& map = this->document->map();
             this->tileColors = std::move(scene.tileColors);
             this->terrainAtlasLayout = std::move(scene.atlasLayout);
+            this->atlasTextureClasses = map.terrain.textureClasses;
             this->document->takeChangedTerrain();
             this->writeMapLinks();
             this->publishLayer("");
@@ -1303,8 +1318,11 @@ namespace end_editor {
         const auto startPositions = this->document ? this->document->startPositions() : 0;
         this->editor.run(edit);
         if (this->document) {
-            // The view's terrain while a stroke goes on too (its step is still open).
-            if (const auto changedTerrain = this->document->takeChangedTerrain()) {
+            // The view's terrain while a stroke goes on too (its step is still open); all of it with a new
+            // terrain texture when the map's texture classes changed.
+            if (this->document->terrain().textureClasses != this->atlasTextureClasses) {
+                this->rebuildTerrainAtlas();
+            } else if (const auto changedTerrain = this->document->takeChangedTerrain()) {
                 this->refreshTerrainView(*changedTerrain);
             }
         }
@@ -1423,6 +1441,7 @@ namespace end_editor {
             row.rampX1 = state.rampEnd.x;
             row.rampY1 = state.rampEnd.y;
         }
+        row.texture = state.textureToolState.texture;
         this->publishPolygonDraft();
         row.revision = ++this->revision;
         this->storage->replace(row);

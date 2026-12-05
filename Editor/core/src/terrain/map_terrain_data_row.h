@@ -13,6 +13,8 @@ namespace end_editor {
     // game uses); rule_cliff_cells: cells the engine's rule from heights makes cliffs; painted_cells:
     // cells where the two differ (painted by hand in WorldBuilder, or older map versions).
     // repaired_indices: per-cell indices the file holds out of range (the engine reads them as 0).
+    // blend_tile_tiles: the tile index (blendNdx) of each blend tile record, int32, [0] unused: which
+    // texture a blend lays over a cell.
     struct MapTerrainDataRow {
         std::int64_t id = 1;
         int heightMapVersion = 0;
@@ -30,5 +32,6 @@ namespace end_editor {
         std::vector<char> extraBlendTileIndexes;
         std::vector<char> cliffInfoIndexes;
         std::vector<char> cellCliffState;
+        std::vector<char> blendTileTiles;
     };
 }

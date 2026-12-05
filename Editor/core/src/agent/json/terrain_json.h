@@ -54,6 +54,14 @@ namespace end_editor::agent {
 
     void from_json(const Json& json, SnapshotPassability& snapshotPassability);
 
+    void to_json(Json& json, const SnapshotTextureKey& snapshotTextureKey);
+
+    void from_json(const Json& json, SnapshotTextureKey& snapshotTextureKey);
+
+    void to_json(Json& json, const SnapshotTextures& snapshotTextures);
+
+    void from_json(const Json& json, SnapshotTextures& snapshotTextures);
+
     void to_json(Json& json, const MapSnapshot& mapSnapshot);
 
     void from_json(const Json& json, MapSnapshot& mapSnapshot);

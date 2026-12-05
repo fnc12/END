@@ -24,7 +24,10 @@
 //                  (an END map; and that its preview .tga is inside it). First, on the map as opened:
 //                  a raise stroke (lower where the ground is high) of the mouse commands (map.press,
 //                  map.drag, map.release) in the middle must change the ground in one undo step, and its undo must give back the
-//                  map's bytes as they were (map_chunks of a save before and after).
+//                  map's bytes as they were (map_chunks of a save before and after). The same for a paint stroke
+//                  (terrain phase T3: GrassType1, or SandType2 where the middle is GrassType1): its cells and
+//                  blends change in one undo step, the undo gives the bytes back (a map that would pass a limit
+//                  of the engine refuses it, and is counted so).
 // --play-maps <user Maps folder> saves every listed map twice into the folder, the way the game
 //                  finds user maps (<folder>/<name>/<name>.endmap): untouched (EdU<n>) and edited (EdE<n>:
 //                  an object moved and one turned, three vehicles placed in the middle, a path of three
@@ -65,6 +68,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <chrono>
 #include <thread>
 #include <filesystem>
@@ -1024,6 +1028,8 @@ int main(int argc, char** argv) {
                                                  abs(c(&MapObjectRow::y) - y) < 0.01));
         };
         int terrainGood = 0;
+        int paintGood = 0;
+        int paintRefused = 0;
         const auto saveTo = [&](const std::string& file) {
             end_editor_send(("map.save\t" + arg(file)).c_str());
             while (end_editor_pending_work() > 0 && savedPath() != file && editMessage().rfind("error", 0) != 0) {
@@ -1084,6 +1090,71 @@ int main(int argc, char** argv) {
                                 restored ? "heights back" : "heights NOT back",
                                 undone == untouched ? "the same" : "DIFFER");
                 }
+
+                // The paint stroke and its undo (terrain phase T3).
+                const auto cellsNow = [] {
+                    return front(db->select(columns(&MapTerrainDataRow::tileIndexes,
+                                                    &MapTerrainDataRow::blendTileIndexes,
+                                                    &MapTerrainDataRow::extraBlendTileIndexes),
+                                            where(c(&MapTerrainDataRow::id) == 1),
+                                            limit(1)));
+                };
+                const auto cellsBefore = cellsNow();
+                const auto paintStepsBefore = undoCount();
+                std::string middleTexture;
+                if (size && cellsBefore) {
+                    const auto [width, border] = *size;
+                    const auto cell =
+                        std::size_t(int(cy / 10) + border) * std::size_t(width) + std::size_t(int(cx / 10) + border);
+                    const auto& tiles = std::get<0>(*cellsBefore);
+                    if ((cell + 1) * 2 <= tiles.size()) {
+                        std::int16_t tileIndex = 0;
+                        std::memcpy(&tileIndex, tiles.data() + cell * 2, 2);
+                        middleTexture = front(db->select(&MapTerrainClassRow::name,
+                                                         where(c(&MapTerrainClassRow::edge) == false and
+                                                               c(&MapTerrainClassRow::firstTile) <= (tileIndex >> 2) and
+                                                               c(&MapTerrainClassRow::firstTile) +
+                                                                       c(&MapTerrainClassRow::numTiles) >
+                                                                   (tileIndex >> 2)),
+                                                         order_by(&MapTerrainClassRow::position),
+                                                         limit(1)))
+                                            .value_or("");
+                    }
+                }
+                const std::string texture = middleTexture == "GrassType1" ? "SandType2" : "GrassType1";
+                for (const auto& command: {std::string("terrain.tool\tpaint"),
+                                           "terrain.texture\t" + texture,
+                                           std::string("terrain.brush\tsquare\t50\t0"),
+                                           "map.press\t" + at(cx) + "\t" + at(cy) + "\t\t",
+                                           "map.drag\t" + at(cx + 30) + "\t" + at(cy + 10),
+                                           "map.drag\t" + at(cx + 60) + "\t" + at(cy + 20),
+                                           std::string("map.release\t")}) {
+                    end_editor_send(command.c_str());
+                }
+                while (end_editor_pending_work() > 0) {
+                    end_editor_update();
+                }
+                const auto note = front(db->select(&MapEditorRow::note, limit(1))).value_or("");
+                if (note.rfind("Refused", 0) == 0) {
+                    ++paintRefused;
+                    std::printf("   %s: paint stroke refused: %s\n", path.c_str(), note.c_str());
+                } else {
+                    const bool painted = cellsNow() != cellsBefore && undoCount() == paintStepsBefore + 1;
+                    send("map.undo");
+                    const bool paintRestored = cellsNow() == cellsBefore && undoCount() == paintStepsBefore;
+                    const auto paintUndone = saveTo((std::filesystem::path(editDir) / "paint-undone.endmap").string());
+                    const bool paintOk = painted && paintRestored && paintUndone == untouched;
+                    paintGood += paintOk;
+                    if (!paintOk) {
+                        std::printf("   %s: paint stroke: %s, undo: %s, bytes after the undo %s (%s)\n",
+                                    path.c_str(),
+                                    painted ? "changed in one step" : "NOT changed in one step",
+                                    paintRestored ? "cells back" : "cells NOT back",
+                                    paintUndone == untouched ? "the same" : "DIFFER",
+                                    note.c_str());
+                    }
+                }
+                send("placement.object");
             }
             const int before = db->count<MapObjectRow>();
             if (before < 3 || !placed) {
@@ -1276,6 +1347,11 @@ int main(int argc, char** argv) {
             "the map's bytes back\n",
             terrainGood,
             paths.size());
+        std::printf("-- paint: %d of %zu maps: a paint stroke changed the cells in one undo step, its undo gave the "
+                    "map's bytes back; %d refused it for a limit of the engine\n",
+                    paintGood,
+                    paths.size(),
+                    paintRefused);
     }
     if (!playDir.empty()) {
         const auto at = [](double v) {

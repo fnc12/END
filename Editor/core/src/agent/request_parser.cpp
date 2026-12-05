@@ -228,25 +228,29 @@ namespace end_editor::agent {
                         getMapSnapshot.snapshotLayers.push_back(SnapshotLayer::heights);
                     } else if (layer == "passability") {
                         getMapSnapshot.snapshotLayers.push_back(SnapshotLayer::passability);
-                    } else if (layer == "textures" || layer == "areas" || layer == "objects" || layer == "starts" ||
-                               layer == "players") {
-                        return refuse(400,
-                                      "layer_not_built",
-                                      "the " + std::string(layer) +
-                                          " layer comes with a later terrain phase; built so far: water, heights, "
-                                          "passability (the areas are at GET /map/polygons, the objects at GET "
-                                          "/map/objects)");
+                    } else if (layer == "textures") {
+                        getMapSnapshot.snapshotLayers.push_back(SnapshotLayer::textures);
+                    } else if (layer == "areas" || layer == "objects" || layer == "starts" || layer == "players") {
+                        return refuse(
+                            400,
+                            "layer_not_built",
+                            "the " + std::string(layer) +
+                                " layer comes with a later terrain phase; built so far: water, heights, "
+                                "passability, textures (the areas are at GET /map/polygons, the objects at GET "
+                                "/map/objects)");
                     } else if (!layer.empty()) {
                         return refuse(400,
                                       "bad_query",
-                                      "no layer " + std::string(layer) + ": built so far: water, heights, passability");
+                                      "no layer " + std::string(layer) +
+                                          ": built so far: water, heights, passability, textures");
                     }
                 }
             }
             if (!layersGiven) {
                 getMapSnapshot.snapshotLayers = {SnapshotLayer::water,
                                                  SnapshotLayer::heights,
-                                                 SnapshotLayer::passability};
+                                                 SnapshotLayer::passability,
+                                                 SnapshotLayer::textures};
             }
             return Request{std::move(getMapSnapshot)};
         }

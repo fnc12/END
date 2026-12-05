@@ -16,5 +16,8 @@ namespace end_editor {
         std::vector<TerrainBlock> after;
         std::optional<TerrainTables> tablesBefore;
         std::optional<TerrainTables> tablesAfter;
+        // Whether it changed the textures: the tables, or a cell's base tile, blend, extra blend or cliff
+        // info (MapDocument::texturesEdited).
+        bool textures = false;
     };
 }

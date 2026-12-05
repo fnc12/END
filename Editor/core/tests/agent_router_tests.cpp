@@ -151,7 +151,17 @@ namespace {
         }
 
         std::vector<TerrainTexture> terrainTextures(std::string_view search) const override {
-            return {TerrainTexture{"Grass" + std::string(search), "TGrass.tga", "GRASS_ACCENT", false, false, true}};
+            return {TerrainTexture{"Grass" + std::string(search),
+                                   "TGrass.tga",
+                                   "GRASS_ACCENT",
+                                   false,
+                                   false,
+                                   true,
+                                   64,
+                                   8,
+                                   0x5a7a3c,
+                                   "GrassType1 help",
+                                   120}};
         }
 
         std::optional<NewMapDefaults> newMapDefaults() const override {
@@ -339,7 +349,8 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
     // The New Map sheet's list and defaults (step 16).
     CHECK(routerFixture.reply(GetTerrainTextures{"Type1"}).body ==
           R"({"ok":true,"textures":[{"name":"GrassType1","texture":"TGrass.tga","class":"GRASS_ACCENT",)"
-          R"("blend_edges":false,"restrict_construction":false,"available":true}]})");
+          R"("blend_edges":false,"restrict_construction":false,"available":true,"tiles":64,"tile_width":8,)"
+          R"("color":"#5a7a3c","help":"GrassType1 help","map_cells":120}]})");
     CHECK(routerFixture.reply(GetNewMapDefaults{}).body ==
           R"({"ok":true,"new_map":{"width":100,"height":100,"border":30,"base_height":10.0,"texture":"GrassType1",)"
           R"("start_positions":2,"water_height":7,"sides":15,"largest_side":1024,"size_presets":[100,1000],)"

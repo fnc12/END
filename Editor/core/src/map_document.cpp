@@ -421,6 +421,15 @@ namespace end_editor {
                     after.push_back(std::move(now));
                 }
             }
+            terrainChange.textures = false;
+            for (std::size_t block = 0; block < before.size() && !terrainChange.textures; ++block) {
+                const auto& was = before.at(block);
+                const auto& now = after.at(block);
+                terrainChange.textures = was.tileIndexes != now.tileIndexes ||
+                                         was.blendTileIndexes != now.blendTileIndexes ||
+                                         was.extraBlendTileIndexes != now.extraBlendTileIndexes ||
+                                         was.cliffInfoIndexes != now.cliffInfoIndexes;
+            }
             terrainChange.before = std::move(before);
             terrainChange.after = std::move(after);
             if (terrainChange.tablesBefore) {
@@ -428,6 +437,8 @@ namespace end_editor {
                 if (terrainChange.tablesAfter == terrainChange.tablesBefore) {
                     terrainChange.tablesBefore.reset();
                     terrainChange.tablesAfter.reset();
+                } else {
+                    terrainChange.textures = true;
                 }
             }
             if (terrainChange.before.empty() && !terrainChange.tablesBefore) {
@@ -547,8 +558,32 @@ namespace end_editor {
         if (!this->open.terrain->tablesBefore) {
             this->open.terrain->tablesBefore = TerrainBlockCopier().copyTables(this->file.terrain);
         }
-        this->markTerrain(TerrainRectangle{0, 0, this->file.terrain.width, this->file.terrain.height});
         change(this->file.terrain);
+    }
+
+    void MapDocument::revertOpenTerrain() {
+        if (!this->open.terrain) {
+            return;
+        }
+        const TerrainBlockCopier terrainBlockCopier;
+        for (const auto& terrainBlock: this->open.terrain->before) {
+            terrainBlockCopier.restore(this->file.terrain, terrainBlock);
+            const auto size = TerrainBlockCopier::blockSize;
+            this->markTerrain(TerrainRectangle{terrainBlock.blockX * size,
+                                               terrainBlock.blockY * size,
+                                               (terrainBlock.blockX + 1) * size,
+                                               (terrainBlock.blockY + 1) * size});
+        }
+        if (this->open.terrain->tablesBefore) {
+            terrainBlockCopier.restoreTables(this->file.terrain, *this->open.terrain->tablesBefore);
+        }
+        this->open.terrain.reset();
+    }
+
+    bool MapDocument::texturesEdited() const {
+        return std::any_of(this->done.begin(), this->done.end(), [](const Edit& edit) {
+            return edit.terrain.has_value() && edit.terrain->textures;
+        });
     }
 
     bool MapDocument::terrainEdited() const {
@@ -1080,7 +1115,11 @@ namespace end_editor {
                                                    (terrainBlock.blockY + 1) * size});
             }
             if (edit.terrain->tablesBefore) {
-                this->markTerrain(TerrainRectangle{0, 0, this->file.terrain.width, this->file.terrain.height});
+                // Only the texture classes change how cells look (the atlas); other table changes come with
+                // the cells that use them, which are in the blocks.
+                if (edit.terrain->tablesBefore->textureClasses != edit.terrain->tablesAfter->textureClasses) {
+                    this->markTerrain(TerrainRectangle{0, 0, this->file.terrain.width, this->file.terrain.height});
+                }
                 terrainBlockCopier.restoreTables(this->file.terrain,
                                                  forward ? *edit.terrain->tablesAfter : *edit.terrain->tablesBefore);
             }
@@ -1123,6 +1162,10 @@ namespace end_editor {
     }
 
     std::string MapDocument::save() const {
+        return this->save(this->file.terrain);
+    }
+
+    std::string MapDocument::save(const MapTerrain& savedTerrain) const {
         const auto& data = this->file.data;
         std::string out;
         out.reserve(data.size() + 4096);
@@ -1268,15 +1311,11 @@ namespace end_editor {
                 wroteWorldInfo = true;
             } else if (chunk.name == "HeightMapData" && terrainChanged && !wroteHeightMapData) {
                 // WorldBuilder's versions (TerrainEncoder), whatever version the map had.
-                writeChunk(nameId,
-                           TerrainEncoder::heightMapVersion,
-                           terrainEncoder.encodeHeightMapData(this->file.terrain));
+                writeChunk(nameId, TerrainEncoder::heightMapVersion, terrainEncoder.encodeHeightMapData(savedTerrain));
                 wroteHeightMapData = true;
             } else if (chunk.name == "BlendTileData" && terrainChanged && !wroteBlendTileData &&
-                       this->file.terrain.blendTileVersion != 0) {
-                writeChunk(nameId,
-                           TerrainEncoder::blendTileVersion,
-                           terrainEncoder.encodeBlendTileData(this->file.terrain));
+                       savedTerrain.blendTileVersion != 0) {
+                writeChunk(nameId, TerrainEncoder::blendTileVersion, terrainEncoder.encodeBlendTileData(savedTerrain));
                 wroteBlendTileData = true;
             } else {
                 out.append(data, chunk.header, chunk.end - chunk.header);

@@ -118,7 +118,7 @@ TEST_CASE("Height commands: read once, checked before anything runs") {
     CHECK(parsedHeight("terrain.heights\t0,0\t40\t2\t2\t0,10,5,15") ==
           HeightEdit{GridHeights{0, 0, 40, 2, 2, {0, 10, 5, 15}}});
 
-    CHECK(refusal("terrain.tool\tpaint") == "error:bad_argument");  // a later phase's tool
+    CHECK(refusal("terrain.tool\tcliff_texture") == "error:bad_argument");  // a later phase's tool
     CHECK(refusal("terrain.brush\toval\t30\t30") == "error:bad_argument");
     CHECK(refusal("terrain.brush\tround\t600\t30") == "error:bad_argument");  // past 51 samples
     CHECK(refusal("terrain.brush\tround\t30\t300") == "error:bad_argument");  // past 20 samples

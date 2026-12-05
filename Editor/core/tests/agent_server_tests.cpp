@@ -292,7 +292,8 @@ TEST_CASE("Agent requests are read once into typed values") {
     CHECK(request<agent::GetMapSnapshot>(Method::get, "/map/snapshot").snapshotLayers ==
           std::vector<agent::SnapshotLayer>{agent::SnapshotLayer::water,
                                             agent::SnapshotLayer::heights,
-                                            agent::SnapshotLayer::passability});
+                                            agent::SnapshotLayer::passability,
+                                            agent::SnapshotLayer::textures});
     CHECK(request<agent::GetMapSnapshot>(Method::get, "/map/snapshot?layers=").snapshotLayers.empty());
     const auto gridded =
         request<agent::GetMapSnapshot>(Method::get,
@@ -301,7 +302,9 @@ TEST_CASE("Agent requests are read once into typed values") {
           std::vector<agent::SnapshotLayer>{agent::SnapshotLayer::heights, agent::SnapshotLayer::passability});
     CHECK(gridded.grid == 40);
     CHECK(gridded.snapshotRegion == agent::SnapshotRegion{0, 0, 800, 600.5});
-    CHECK(refusal(Method::get, "/map/snapshot?layers=textures").error == "layer_not_built");
+    CHECK(request<agent::GetMapSnapshot>(Method::get, "/map/snapshot?layers=textures").snapshotLayers ==
+          std::vector<agent::SnapshotLayer>{agent::SnapshotLayer::textures});
+    CHECK(refusal(Method::get, "/map/snapshot?layers=areas").error == "layer_not_built");
     CHECK(refusal(Method::get, "/map/snapshot?layers=water,lava").error == "bad_query");
     CHECK(refusal(Method::get, "/map/snapshot?grid=0").error == "bad_query");
     CHECK(refusal(Method::get, "/map/snapshot?grid=2.5").error == "bad_query");

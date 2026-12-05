@@ -42,6 +42,9 @@ namespace end_editor {
         // Grows when objects, command_sets, command_buttons and the map's layer tables change
         // without a new game (the open map's own objects): a client re-reads only those.
         std::int64_t objectsRevision = 0;
+        // Grows when the swatches of terrain_textures (color, thumbnail) were written: they are read a slice at
+        // a time after the game opened, a client reads the texture palette again.
+        std::int64_t textureSwatchRevision = 0;
     };
 
     struct ObjectRow {
@@ -270,6 +273,9 @@ namespace end_editor {
         // The ground changed (a height tool, an undo or redo of one): grows with each change; the rows of
         // map_terrain built again have this revision, `heights` is the ground as it is now.
         std::int64_t terrainRevision = 0;
+        // The terrain texture (map_textures "terrain") was made again: the map's texture classes changed (a
+        // texture painted for the first time, its undo). Every map_terrain row is built again with it.
+        std::int64_t atlasRevision = 0;
     };
 
     // Players of the open map's SidesList: what a placed object can be owned by (its team).
@@ -540,6 +546,8 @@ namespace end_editor {
         double rampWidth = 40;
         bool rampActive = false;
         double rampX0 = 0, rampY0 = 0, rampX1 = 0, rampY1 = 0;
+        // The texture tools (textures/texture_tool_state.h): the Terrain.ini texture Paint and Fill use.
+        std::string texture;
         std::int64_t revision = 0;
     };
 
@@ -673,7 +681,8 @@ namespace end_editor {
                                        make_column("object_count", &StatusRow::objectCount),
                                        make_column("revision", &StatusRow::revision),
                                        make_column("map_list_revision", &StatusRow::mapListRevision),
-                                       make_column("objects_revision", &StatusRow::objectsRevision)),
+                                       make_column("objects_revision", &StatusRow::objectsRevision),
+                                       make_column("texture_swatch_revision", &StatusRow::textureSwatchRevision)),
                             make_table("objects",
                                        make_column("id", &ObjectRow::id, primary_key().autoincrement()),
                                        make_column("name", &ObjectRow::name),
@@ -847,7 +856,8 @@ namespace end_editor {
                                        make_column("polygon_count", &MapRow::polygonCount),
                                        make_column("last_polygon", &MapRow::lastPolygon),
                                        make_column("properties_revision", &MapRow::propertiesRevision),
-                                       make_column("terrain_revision", &MapRow::terrainRevision)),
+                                       make_column("terrain_revision", &MapRow::terrainRevision),
+                                       make_column("atlas_revision", &MapRow::atlasRevision)),
                             make_table("map_players",
                                        make_column("id", &MapPlayerRow::id, primary_key().autoincrement()),
                                        make_column("name", &MapPlayerRow::name),
@@ -1069,7 +1079,8 @@ namespace end_editor {
                                        make_column("blend_tile_indexes", &MapTerrainDataRow::blendTileIndexes),
                                        make_column("extra_blend_indexes", &MapTerrainDataRow::extraBlendTileIndexes),
                                        make_column("cliff_info_indexes", &MapTerrainDataRow::cliffInfoIndexes),
-                                       make_column("cell_cliff_state", &MapTerrainDataRow::cellCliffState)),
+                                       make_column("cell_cliff_state", &MapTerrainDataRow::cellCliffState),
+                                       make_column("blend_tile_tiles", &MapTerrainDataRow::blendTileTiles)),
                             make_table("map_terrain_classes",
                                        make_column("id", &MapTerrainClassRow::id, primary_key().autoincrement()),
                                        make_column("position", &MapTerrainClassRow::position),
@@ -1191,6 +1202,7 @@ namespace end_editor {
                                        make_column("ramp_y0", &MapEditorRow::rampY0),
                                        make_column("ramp_x1", &MapEditorRow::rampX1),
                                        make_column("ramp_y1", &MapEditorRow::rampY1),
+                                       make_column("texture", &MapEditorRow::texture),
                                        make_column("revision", &MapEditorRow::revision)),
                             make_table("map_selection",
                                        make_column("id", &MapSelectionRow::id, primary_key().autoincrement()),
@@ -1275,7 +1287,12 @@ namespace end_editor {
                                        make_column("terrain_class", &TerrainTextureRow::terrainClass),
                                        make_column("blend_edges", &TerrainTextureRow::blendEdges),
                                        make_column("restrict_construction", &TerrainTextureRow::restrictConstruction),
-                                       make_column("available", &TerrainTextureRow::available)),
+                                       make_column("available", &TerrainTextureRow::available),
+                                       make_column("tiles", &TerrainTextureRow::tiles),
+                                       make_column("tile_width", &TerrainTextureRow::tileWidth),
+                                       make_column("color", &TerrainTextureRow::color),
+                                       make_column("thumbnail", &TerrainTextureRow::thumbnail),
+                                       make_column("help", &TerrainTextureRow::help)),
                             make_table("new_map",
                                        make_column("id", &NewMapRow::id, primary_key()),
                                        make_column("width", &NewMapRow::width),

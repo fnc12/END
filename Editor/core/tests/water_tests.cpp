@@ -73,7 +73,7 @@ TEST_CASE("Water commands: read once, checked before anything runs") {
           WaterEdit{FillWaterArea{"Lake", PolygonPoint{25, 30}, 9, 40}});
     CHECK(parsedWater("water.height\tSea\t159.375") == WaterEdit{SetWaterHeight{"Sea", 159.375f}});
 
-    CHECK(refusal("terrain.tool\tpaint") == "error:bad_argument");  // the later phases' tools
+    CHECK(refusal("terrain.tool\tcliff_texture") == "error:bad_argument");  // the later phases' tools
     CHECK(refusal("terrain.tool") == "error:missing_argument");
     CHECK(refusal("water.mode\tflood") == "error:bad_argument");
     CHECK(refusal("water.tool_height\t-1") == "error:bad_argument");

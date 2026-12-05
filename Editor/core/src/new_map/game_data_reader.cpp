@@ -75,6 +75,11 @@ namespace end_editor {
                 }
                 return;
             }
+            if (ini::equalsNoCase(key, "Use3WayTerrainBlends")) {
+                const std::string number(ini::firstWord(value));
+                gameDataDefaults.use3WayTerrainBlends = std::strtol(number.c_str(), nullptr, 10) != 0;
+                return;
+            }
             if (ini::equalsNoCase(key, "WaterPositionZ")) {
                 const std::string number(ini::firstWord(value));
                 gameDataDefaults.waterPositionZ = std::strtof(number.c_str(), nullptr);
