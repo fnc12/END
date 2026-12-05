@@ -89,3 +89,19 @@ change something hot, continue, instead of replaying the whole game after every 
 - Hot changes that should be safe: models, sounds.
 - Triggers: a running trigger finishes in its old version, then the old version is dropped and
   every new run uses the new one; a trigger with no new version runs this last time and never again.
+
+## Production queue: stacks instead of 9 single units (owner, 05/12/2026; planned, not scheduled)
+
+Today a factory's queue holds at most 9 entries (`ProductionUpdate` `MaxQueueEntries`, default 9,
+`ProductionUpdate.cpp:108`, an INI field per factory), one unit per entry. Not changed by
+TheSuperHackers or GeneralsX (checked in our history, 05/12/2026).
+
+Owner's idea, like Cossacks:
+- Keep 9 queue buttons, but identical units ordered one after another make one stack: one icon with
+  a number (10, 20, 30 soldiers of one kind in one entry).
+- Ordering 5 at once takes the money for 5 at once.
+- Click: +1. Shift+click: +5. Right click: -1. Shift+right click: -5 (the same keys as the editor).
+- A modifier+click makes the stack endless (keeps producing). Ctrl+click on a Mac is the system's
+  right click, so the Mac needs another key (Cmd+click, or Cmd+Shift+click: open).
+- Open: how to remove a whole stack at once (a stack of 10 000 can't be clicked away).
+- Open (needs an answer before building): how an endless stack pays (per unit as each one starts, presumably).
