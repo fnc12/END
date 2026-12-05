@@ -7,6 +7,7 @@
 #include "map_properties/editor_term_help.h"
 #include "map_properties/map_list_namer.h"
 #include "heights/height_help.h"
+#include "passability/passability_help.h"
 #include "textures/texture_help.h"
 #include "new_map/new_map_help.h"
 
@@ -38,6 +39,9 @@ namespace end_editor {
             this->storage->insert(std::move(term));
         }
         for (auto& term: TextureHelp().terms()) {
+            this->storage->insert(std::move(term));
+        }
+        for (auto& term: PassabilityHelp().terms()) {
             this->storage->insert(std::move(term));
         }
     }

@@ -49,6 +49,12 @@ namespace end_editor {
             blendTileTiles.push_back(mapBlendTile.tile);
         }
         mapTerrainDataRow.blendTileTiles = blobOf(blendTileTiles);
+        std::vector<std::int32_t> cliffInfoTiles;
+        cliffInfoTiles.reserve(terrain.cliffInfos.size());
+        for (const auto& mapCliffInfo: terrain.cliffInfos) {
+            cliffInfoTiles.push_back(mapCliffInfo.tile);
+        }
+        mapTerrainDataRow.cliffInfoTiles = blobOf(cliffInfoTiles);
         storage.replace(mapTerrainDataRow);
 
         // Cells per texture class: the class whose tiles hold the cell's base tile

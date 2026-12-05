@@ -69,6 +69,9 @@ namespace end_editor {
         TextureOutcome
         blend(MapDocument& document, const PolygonPoint& polygonPoint, const TexturePalette& texturePalette) const;
 
+        // Cliff texture at a ground point (FloodFillTool's cliff mode: doCliffAdjustment).
+        TextureOutcome cliffTexture(MapDocument& document, const PolygonPoint& polygonPoint) const;
+
         // Eyedropper: the texture class of the cell's base tile under the point, none when it has none.
         std::optional<std::string> textureAt(const MapDocument& document, const PolygonPoint& polygonPoint) const;
 

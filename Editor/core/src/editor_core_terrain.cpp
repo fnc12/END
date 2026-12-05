@@ -39,8 +39,15 @@ namespace end_editor {
                 if (!indices.empty()) {
                     std::memcpy(indices.data(), terrainChunk.indices.data(), indices.size());
                 }
+                std::vector<char> impassableIndices(terrainChunk.impassableIndices.size() * sizeof(std::uint32_t));
+                if (!impassableIndices.empty()) {
+                    std::memcpy(impassableIndices.data(),
+                                terrainChunk.impassableIndices.data(),
+                                impassableIndices.size());
+                }
                 this->storage->update_all(set(c(&MapTerrainRow::vertices) = std::move(vertices),
                                               c(&MapTerrainRow::indices) = std::move(indices),
+                                              c(&MapTerrainRow::impassableIndices) = std::move(impassableIndices),
                                               c(&MapTerrainRow::revision) = terrainRevision),
                                           where(c(&MapTerrainRow::x) == chunkX and c(&MapTerrainRow::y) == chunkY));
             }

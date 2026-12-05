@@ -51,6 +51,25 @@ namespace end_editor {
             EditorTermRow{
                 0,
                 "terrain",
+                "cliff_texture",
+                "Cliff texture",
+                "WorldBuilder's cliff mode of the Flood Fill tool (doCliffAdjustment): from the clicked cell, "
+                "every steep cell of its texture (two corners more than 7.5 world units apart) reached through "
+                "steep cells gets texture coordinates stretched along its slope, matched to its neighbours', so "
+                "the texture runs down a cliff instead of smearing; flat cells between them are matched too. "
+                "Only with this tool, as in WorldBuilder (the owner's decision 5). Painting a texture over a cell "
+                "removes its stretching."},
+            EditorTermRow{0,
+                          "terrain",
+                          "cliff_info",
+                          "Cliff info",
+                          "A record of BlendTileData: the four corners' texture coordinates of a stretched cell, its "
+                          "texture class, and whether the cell's diagonal turns. The game draws a cell with it when "
+                          "its texture is that class (GameData's AdjustCliffTextures). A map has at most " +
+                              std::to_string(numCliffInfo) + " (NUM_CLIFF_INFO)."},
+            EditorTermRow{
+                0,
+                "terrain",
                 "blend_tile",
                 "Blend tile",
                 "A record of BlendTileData: which tile is laid over a cell and how its alpha falls (horizontal, "

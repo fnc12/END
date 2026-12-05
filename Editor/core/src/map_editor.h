@@ -6,6 +6,9 @@
 #include "heights/height_tool_state.h"
 #include "map_document.h"
 #include "new_map/start_position_editor.h"
+#include "passability/passability_editor.h"
+#include "passability/passability_stroke.h"
+#include "passability/passability_tool_state.h"
 #include "polygons/polygon_trigger_editor.h"
 #include "polygons/polygon_trigger_state.h"
 #include "textures/texture_editor.h"
@@ -45,7 +48,8 @@ namespace end_editor {
         // What the store's map_editor row shows (see storage.h).
         struct State {
             // "object" | "waypoint" | "road" | "bridge" | "polygon" | "water" | the height tools: "raise" | "lower"
-            // | "plateau" | "smooth" | "ramp" | the texture tools: "paint" | "fill" | "eyedropper" | "blend"
+            // | "plateau" | "smooth" | "ramp" | the texture tools: "paint" | "fill" | "eyedropper" | "blend" |
+            // "cliff_texture" | "passability"
             std::string tool = "object";
             std::string templateName;  // the object a right click places ("" none chosen yet)
             std::string roadType;  // road tools: a Roads.ini Road (or Bridge) name
@@ -59,7 +63,8 @@ namespace end_editor {
             // | "band" | "polygon_point" | "polygon_insert" | "polygon_move" (the selected polygon
             // trigger's point, a point inserted on its edge, the whole polygon) | "brush" (a height tool's
             // stroke, from the press) | "ramp" (the ramp tool's drag from rampStart to rampEnd) | "paint" (the
-            // paint tool's stroke) | "texture" (fill, eyedropper or blend: done at the press, until the release)
+            // paint tool's stroke) | "texture" (fill, eyedropper, blend or cliff_texture: done at the press, until
+            // the release) | "passability" (the Passability brush's stroke)
             std::string gesture;
             Point drag;  // "move", "polygon_*": how far it is dragged (world units)
             std::string note;
@@ -72,6 +77,7 @@ namespace end_editor {
             WaterToolState waterToolState;
             HeightToolState heightToolState;
             TextureToolState textureToolState;
+            PassabilityToolState passabilityToolState;
             // The ramp tool's drag: from the press to where the mouse is (drawn while it is held).
             std::optional<Point> rampStart;
             Point rampEnd;
@@ -79,8 +85,12 @@ namespace end_editor {
             // Whether the tool is a height tool (raise, lower, plateau, smooth, ramp).
             bool heightTool() const;
 
-            // Whether the tool is a texture tool (paint, fill, eyedropper, blend).
+            // Whether the tool is a texture tool (paint, fill, eyedropper, blend, cliff_texture).
             bool textureTool() const;
+
+            // Whether the overlay of the stored passability bits is drawn: it is on, or the Passability brush
+            // is the tool (WorldBuilder turns its impassable view on with "Painting pathing info").
+            bool passabilityVisible() const;
 
             // Whether every polygon trigger is drawn: the layer is on, or the polygon tool is the
             // current tool (WorldBuilder: m_showPolygonTriggers || PolygonTool::isActive()). The
@@ -174,6 +184,9 @@ namespace end_editor {
         bool apply(const StartPositionEdit& edit);
         bool apply(const HeightEdit& edit);
         bool apply(const TextureEdit& edit);
+        bool apply(const PassabilityEdit& edit);
+        // The release of the Passability brush's stroke: the step closed, the note.
+        bool releasePassabilityTool();
         // A texture tool's press on the ground: Paint's stroke begins, the others act there.
         bool pressTextureTool(const std::optional<Point>& at);
         // The release of Paint's stroke: the edges blended, the step closed, the note.
@@ -206,6 +219,9 @@ namespace end_editor {
         TexturePalette palette;
         // Paint's stroke between its press and its release (the document's step is open).
         std::optional<TextureStroke> textureStroke;
+        PassabilityEditor passabilityEditor;
+        // The Passability brush's stroke between its press and its release (the document's step is open).
+        std::optional<PassabilityStroke> passabilityStroke;
         MapDocument* document = nullptr;
         std::vector<std::string> teams;
         Point center;

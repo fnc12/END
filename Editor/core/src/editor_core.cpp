@@ -976,8 +976,13 @@ namespace end_editor {
                     auto& chunk = scene.chunks[opened.nextChunk++];
                     bytes +=
                         chunk.vertices.size() * sizeof(TerrainVertex) + chunk.indices.size() * sizeof(std::uint32_t);
-                    this->storage->insert(
-                        MapTerrainRow{0, chunk.x, chunk.y, toBlob(chunk.vertices), toBlob(chunk.indices)});
+                    this->storage->insert(MapTerrainRow{0,
+                                                        chunk.x,
+                                                        chunk.y,
+                                                        toBlob(chunk.vertices),
+                                                        toBlob(chunk.indices),
+                                                        0,
+                                                        toBlob(chunk.impassableIndices)});
                     chunk = TerrainChunk{};
                     if (opened.nextChunk == scene.chunks.size()) {
                         for (const auto& water: scene.water) {
@@ -1442,6 +1447,11 @@ namespace end_editor {
             row.rampY1 = state.rampEnd.y;
         }
         row.texture = state.textureToolState.texture;
+        const auto& passabilityToolState = state.passabilityToolState;
+        row.passabilityMode =
+            passabilityToolState.passabilityMode == PassabilityMode::passable ? "passable" : "impassable";
+        row.passabilityShown = passabilityToolState.shown;
+        row.passabilityVisible = state.passabilityVisible();
         this->publishPolygonDraft();
         row.revision = ++this->revision;
         this->storage->replace(row);

@@ -7,6 +7,7 @@
 #include "polygons/polygon_trigger_command_parser.h"
 #include "triggers/trigger_command_parser.h"
 #include "heights/height_command_parser.h"
+#include "passability/passability_command_parser.h"
 #include "textures/texture_command_parser.h"
 #include "water/water_command_parser.h"
 
@@ -635,6 +636,10 @@ namespace end_editor::commands {
                                          return !std::holds_alternative<UseTextureTool>(textureEdit) &&
                                                 !std::holds_alternative<SetTexture>(textureEdit);
                                      },
+                                     [](const PassabilityEdit& passabilityEdit) {
+                                         // The tool, its mode and the overlay too; the shape command needs one.
+                                         return std::holds_alternative<PaintPassability>(passabilityEdit);
+                                     },
                                      [](const ChooseTemplate&) {
                                          return false;
                                      },
@@ -781,6 +786,14 @@ namespace end_editor::commands {
                 return std::move(*error);
             }
             return edit(Edit{std::get<TextureEdit>(std::move(parsed))});
+        }
+        if (const PassabilityCommandParser passabilityCommandParser;
+            passabilityCommandParser.handles(name, arguments)) {
+            auto parsed = passabilityCommandParser.parse(name, arguments);
+            if (auto* error = std::get_if<Error>(&parsed)) {
+                return std::move(*error);
+            }
+            return edit(Edit{std::get<PassabilityEdit>(std::move(parsed))});
         }
         if (const WaterCommandParser waterCommandParser; waterCommandParser.handles(name)) {
             auto parsed = waterCommandParser.parse(name, arguments);

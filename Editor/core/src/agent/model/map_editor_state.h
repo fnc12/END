@@ -39,6 +39,11 @@ namespace end_editor::agent {
         int smoothRadius = 0;
         double rampWidth = 0;
         std::string texture;  // the texture tools': the Terrain.ini texture Paint and Fill use
+        // The Passability brush: what it paints ("passable" | "impassable"); the overlay switched on
+        // (terrain.passability_overlay) and drawn (on, or the brush is the tool).
+        std::string passabilityMode;
+        bool passabilityShown = false;
+        bool passabilityVisible = false;
 
         bool operator==(const MapEditorState&) const = default;
     };

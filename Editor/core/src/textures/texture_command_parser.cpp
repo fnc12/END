@@ -37,6 +37,9 @@ namespace end_editor {
         if (name == "blend") {
             return TextureTool::blend;
         }
+        if (name == "cliff_texture") {
+            return TextureTool::cliffTexture;
+        }
         return std::nullopt;
     }
 
@@ -53,7 +56,7 @@ namespace end_editor {
             return this->textureToolNamed(arguments.rest(0)).has_value();
         }
         return name == "terrain.texture" || name == "terrain.paint" || name == "terrain.fill" ||
-               name == "terrain.blend";
+               name == "terrain.blend" || name == "terrain.cliff_texture";
     }
 
     std::variant<TextureEdit, commands::Error>
@@ -61,7 +64,7 @@ namespace end_editor {
         if (name == "terrain.tool") {
             const auto textureTool = this->textureToolNamed(arguments.rest(0));
             if (!textureTool) {
-                return bad(name, "the texture tools are paint, fill, eyedropper and blend");
+                return bad(name, "the texture tools are paint, fill, eyedropper, blend and cliff_texture");
             }
             return TextureEdit{UseTextureTool{*textureTool}};
         }
@@ -114,6 +117,13 @@ namespace end_editor {
                 return bad(name, "the point is x,y (world units)");
             }
             return TextureEdit{BlendTextureEdges{point->at(0), point->at(1)}};
+        }
+        if (name == "terrain.cliff_texture") {
+            const auto point = this->parsePoint(arguments.rest(0));
+            if (!point) {
+                return bad(name, "the point is x,y (world units)");
+            }
+            return TextureEdit{AdjustCliffTexture{point->at(0), point->at(1)}};
         }
         return error("error:unknown_command", std::string(name) + ": no such command");
     }

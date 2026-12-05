@@ -13,7 +13,8 @@ namespace end_editor::agent {
     // Terrain.ini class of the cell's base tile ("" none); blend_texture_class, extra_blend_texture_class:
     // the classes laid over it ("" none); restrict_construction: the base class's RestrictConstruction
     // (nothing can be built there in the game); the cell's indices as BlendTileData holds them; cliff: the stored passability bit (impassable: what the game uses); cliff_from_heights:
-    // what the engine's rule from heights says; playable: inside the playable area (boundary 0);
+    // what the engine's rule from heights says; cliff_texture_class: the class whose texture is stretched over
+    // the cell (its cliff info's, "" none: not stretched); playable: inside the playable area (boundary 0);
     // terrainWater: the water area the point is in (none: no water area holds it).
     struct TerrainPoint {
         double x = 0;
@@ -31,6 +32,7 @@ namespace end_editor::agent {
         int cliffInfoIndex = 0;
         bool cliff = false;
         bool cliffFromHeights = false;
+        std::string cliffTextureClass;
         bool playable = false;
         std::optional<TerrainWater> terrainWater;
 

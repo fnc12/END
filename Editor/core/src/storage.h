@@ -406,6 +406,9 @@ namespace end_editor {
         std::vector<char> indices;
         // The map row's terrain_revision when an edit built it again (0: as the map was opened).
         std::int64_t revision = 0;
+        // The passability overlay: uint32 triangles into `vertices` (the same two as `indices`) of the cells
+        // whose stored passability bit is set (impassable, what the game uses).
+        std::vector<char> impassableIndices;
     };
 
     // A water area or river: `vertices` float x y z (world units), `indices` uint32 triangles.
@@ -548,6 +551,12 @@ namespace end_editor {
         double rampX0 = 0, rampY0 = 0, rampX1 = 0, rampY1 = 0;
         // The texture tools (textures/texture_tool_state.h): the Terrain.ini texture Paint and Fill use.
         std::string texture;
+        // The Passability brush (passability/passability_tool_state.h): what it paints ("passable" |
+        // "impassable"), whether the overlay is switched on (terrain.passability_overlay) and whether it is
+        // drawn (switched on, or the Passability brush is the tool): the map_terrain rows' impassable_indices.
+        std::string passabilityMode = "impassable";
+        bool passabilityShown = false;
+        bool passabilityVisible = false;
         std::int64_t revision = 0;
     };
 
@@ -1062,7 +1071,8 @@ namespace end_editor {
                                        make_column("y", &MapTerrainRow::y),
                                        make_column("vertices", &MapTerrainRow::vertices),
                                        make_column("indices", &MapTerrainRow::indices),
-                                       make_column("revision", &MapTerrainRow::revision)),
+                                       make_column("revision", &MapTerrainRow::revision),
+                                       make_column("impassable_indices", &MapTerrainRow::impassableIndices)),
                             make_table("map_terrain_data",
                                        make_column("id", &MapTerrainDataRow::id, primary_key()),
                                        make_column("height_map_version", &MapTerrainDataRow::heightMapVersion),
@@ -1080,7 +1090,8 @@ namespace end_editor {
                                        make_column("extra_blend_indexes", &MapTerrainDataRow::extraBlendTileIndexes),
                                        make_column("cliff_info_indexes", &MapTerrainDataRow::cliffInfoIndexes),
                                        make_column("cell_cliff_state", &MapTerrainDataRow::cellCliffState),
-                                       make_column("blend_tile_tiles", &MapTerrainDataRow::blendTileTiles)),
+                                       make_column("blend_tile_tiles", &MapTerrainDataRow::blendTileTiles),
+                                       make_column("cliff_info_tiles", &MapTerrainDataRow::cliffInfoTiles)),
                             make_table("map_terrain_classes",
                                        make_column("id", &MapTerrainClassRow::id, primary_key().autoincrement()),
                                        make_column("position", &MapTerrainClassRow::position),
@@ -1203,6 +1214,9 @@ namespace end_editor {
                                        make_column("ramp_x1", &MapEditorRow::rampX1),
                                        make_column("ramp_y1", &MapEditorRow::rampY1),
                                        make_column("texture", &MapEditorRow::texture),
+                                       make_column("passability_mode", &MapEditorRow::passabilityMode),
+                                       make_column("passability_shown", &MapEditorRow::passabilityShown),
+                                       make_column("passability_visible", &MapEditorRow::passabilityVisible),
                                        make_column("revision", &MapEditorRow::revision)),
                             make_table("map_selection",
                                        make_column("id", &MapSelectionRow::id, primary_key().autoincrement()),
