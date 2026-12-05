@@ -64,6 +64,7 @@ struct MapEditState: Equatable {
     var savedPath = ""
     var polygonRevision: Int64 = -1  // grows when the polygon triggers (and the water areas) change
     var terrainRevision: Int64 = -1  // grows when the ground changes (a height tool, its undo)
+    var atlasRevision: Int64 = -1  // grows when the terrain texture is made again (the map's texture classes changed)
 }
 
 /// The height tools' settings of the core's map_editor row (world units), and the ramp being dragged.
@@ -101,6 +102,11 @@ struct MapEditorState: Equatable {
     var revision: Int64 = -1
     var heights = HeightToolSettings()
     var heightTool: Bool { HeightToolSettings.tools.contains(tool) }
+    /// The Terrain.ini texture Paint and Fill use (map_editor.texture).
+    var texture = ""
+    var textureTool: Bool { Self.textureTools.contains(tool) }
+
+    static let textureTools = ["paint", "fill", "eyedropper", "blend"]
 }
 
 /// The mouse gesture in progress (map_editor's gesture, drag_dx, drag_dy): kept apart from
@@ -118,6 +124,25 @@ struct BrushFeedback: Equatable {
     var square: Bool
 }
 
+/// The cells a texture tool acts on under the cursor (world units): Paint's brush, `cells` across around the cell
+/// the core takes as its middle (BrushFalloff::centerIndex: an even width on the corner between cells), square
+/// or round; the one cell clicked for Fill, Eyedropper and Blend.
+struct CellOutline: Equatable {
+    var minimum: SIMD2<Float>
+    var maximum: SIMD2<Float>
+    var round: Bool
+
+    init(at point: SIMD2<Float>, cells: Int, round: Bool) {
+        let width = max(1, cells)
+        let shift: Float = width % 2 == 0 ? 5 : 0
+        let centerX = Int(((point.x + shift) / 10).rounded(.down))
+        let centerY = Int(((point.y + shift) / 10).rounded(.down))
+        minimum = SIMD2(Float(centerX - width / 2), Float(centerY - width / 2)) * 10
+        maximum = minimum + Float(width) * 10
+        self.round = round && width > 3  // up to 3 cells across a round brush covers the whole square
+    }
+}
+
 /// What the renderer draws over the map besides the store's objects.
 struct MapOverlay: Equatable {
     var selection: [Int64] = []
@@ -128,6 +153,7 @@ struct MapOverlay: Equatable {
     var brush: BrushFeedback?
     var ramp: [SIMD2<Float>]?  // the ramp being dragged: from, to
     var rampWidth: Float = 0
+    var cells: CellOutline?  // a texture tool's cells under the cursor
 }
 
 struct RoadTypeItem: Hashable, Identifiable {
@@ -196,6 +222,7 @@ struct MapScene {
     var terrainIds: [Int64] = []  // the map_terrain row of each chunk
     var terrainRevisions: [Int64] = []  // each chunk's revision (0: as opened)
     var terrainRevision: Int64 = -1  // grows when the ground changes: `heights` and some chunks are new
+    var atlasRevision: Int64 = -1  // grows when `atlas` was made again (the map's texture classes changed)
     var water: [(vertices: Data, indices: Data)] = []
     var objects: [MapObjectItem] = []
     var links: [MapLink] = []
@@ -814,6 +841,10 @@ final class MapRenderer: NSObject, MTKViewDelegate {
                 }
                 batchesDirty = true  // drawn again (the objects on that ground moved too)
             }
+            if newScene.atlasRevision != scene.atlasRevision {
+                // A texture class came or went: the terrain texture is new (its chunks came with it above).
+                uploadAtlas(newScene.atlas)
+            }
             scene = newScene
             return
         }
@@ -824,6 +855,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         generateMipmaps([atlas, waterTexture].compactMap { $0 })
         terrain = newScene.terrain.map { mesh($0.vertices, $0.indices) }
         water = newScene.water.compactMap { mesh($0.vertices, $0.indices) }
+        atlasUploads = 0
         models = [:]
         failedModels = []
         modelTextures = [:]
@@ -855,6 +887,17 @@ final class MapRenderer: NSObject, MTKViewDelegate {
             batchesDirty = true
         }
     }
+
+    /// The terrain texture made again by the core, uploaded in place of the old one.
+    private func uploadAtlas(_ image: PreviewTexture?) {
+        atlas = image.flatMap(texture)
+        generateMipmaps([atlas].compactMap { $0 })
+        atlasUploads += 1
+        batchesDirty = true
+    }
+
+    /// How many times the terrain texture was uploaded again since the map was opened (the UI checks read it).
+    private(set) var atlasUploads = 0
 
     var loadedModelCount: Int { models.count + failedModels.count }
     /// The map whose terrain the view draws (present(_:) uploads it first).
@@ -909,6 +952,8 @@ final class MapRenderer: NSObject, MTKViewDelegate {
                 self.waterTexture = uploaded.waterTexture
                 terrain = uploaded.terrain
                 water = uploaded.water
+                atlasUploads = 0
+                if scene.atlasRevision != newScene.atlasRevision { uploadAtlas(scene.atlas) }  // made again meanwhile
                 models = [:]
                 failedModels = []
                 modelTextures = [:]
@@ -1349,6 +1394,26 @@ final class MapRenderer: NSObject, MTKViewDelegate {
                     }
                 }
                 lines(outline(corners), color)
+            }
+        }
+        if let cells = overlay.cells {
+            // A texture tool's cells: their square along the cell lines (each side in cell steps, so it follows
+            // the ground), and for a round brush the circle the core keeps the cells' middles inside.
+            let color = SIMD4<Float>(0.4, 1, 0.6, 1)
+            let size = cells.maximum - cells.minimum
+            let steps = max(1, Int((size.x / 10).rounded()))
+            let corners = [cells.minimum, SIMD2(cells.maximum.x, cells.minimum.y), cells.maximum,
+                           SIMD2(cells.minimum.x, cells.maximum.y)]
+            let square = corners.indices.flatMap { side in
+                (0..<steps).map { corners[side] + (corners[(side + 1) % 4] - corners[side]) * Float($0) / Float(steps) }
+            }
+            lines(outline(square), cells.round ? SIMD4(0.4, 1, 0.6, 0.4) : color)
+            if cells.round {
+                let middle = (cells.minimum + cells.maximum) / 2
+                lines(outline((0..<48).map { index in
+                    let angle = Float(index) / 48 * 2 * .pi
+                    return middle + SIMD2(cos(angle), sin(angle)) * size.x / 2
+                }), color)
             }
         }
         if let ramp = overlay.ramp, ramp.count == 2, simd_distance(ramp[0], ramp[1]) > 0.5 {
@@ -2025,19 +2090,20 @@ struct MapScreen: View {
     }
 }
 
-/// The placement tool (object, waypoint, road, bridge, polygon trigger, water, heights) with what it places;
+/// The placement tool (object, waypoint, road, bridge, polygon trigger, water, heights, textures) with what it places;
 /// undo, redo, save and the core's note. Two rows like the Windows bar: the tools with the note and the
 /// actions (PlacementToolRowLayout: the actions wrap under the tools when both do not fit, the tools split
 /// into rows when even they alone do not), then the tool's options on a row of their own. Nothing in it
 /// asks for more width than the map's column has next to the map list and the inspector.
 struct PlacementBar: View {
     @Environment(EditorModel.self) private var editor
-    /// How many tools one picker holds (all seven, four, three or two): chosen from the bar's width, which the map's
+    /// How many tools one picker holds (all eight, four, three or two): chosen from the bar's width, which the map's
     /// column gives it and the tools never change (see toolsPerRow).
     @State private var toolsPerRow = PlacementBar.tools.count
 
     private static let tools = [("Object", "object"), ("Waypoint", "waypoint"), ("Road", "road"), ("Bridge", "bridge"),
-                                ("Polygon Trigger", "polygon"), ("Water", "water"), ("Heights", "heights")]
+                                ("Polygon Trigger", "polygon"), ("Water", "water"), ("Heights", "heights"),
+                                ("Textures", "textures")]
     private static let horizontalPadding: CGFloat = 10
 
     /// The width the tools need with `perRow` of them in a picker: the widest picker, measured as AppKit
@@ -2052,7 +2118,7 @@ struct PlacementBar: View {
         return (perRow, widths.max() ?? 0)
     })
 
-    /// The most tools per picker that fit in a bar `width` wide: all seven in one, else rows of four, of three,
+    /// The most tools per picker that fit in a bar `width` wide: all eight in one, else rows of four, of three,
     /// else of two.
     /// Decided here from the bar's own width, never inside a layout pass: a ViewThatFits picked another
     /// child for each size it was asked about (the window's minimum size asks with no width at all), so
@@ -2100,7 +2166,8 @@ struct PlacementBar: View {
                 let row = Array(Self.tools[start..<min(start + perRow, Self.tools.count)])
                 // A row whose tools are all off shows none chosen (the store's tool is in another row).
                 Picker("Place", selection: Binding<String?>(get: {
-                    let tool = editor.mapEditor.heightTool ? "heights" : editor.mapEditor.tool
+                    let state = editor.mapEditor
+                    let tool = state.heightTool ? "heights" : state.textureTool ? "textures" : state.tool
                     return row.contains { $0.1 == tool } ? tool : nil
                 }, set: { if let tool = $0 { editor.chooseTool(tool) } })) {
                     ForEach(row, id: \.1) { label, value in Text(label).tag(Optional(value)) }
@@ -2184,6 +2251,8 @@ struct PlacementBar: View {
             }
         case "raise", "lower", "plateau", "smooth", "ramp":
             HeightToolOptions()
+        case "paint", "fill", "eyedropper", "blend":
+            TextureToolOptions()
         default:
             Text("Right-click places a waypoint linked from the selected one; right-click a waypoint to link it")
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)

@@ -67,7 +67,10 @@ extension StoreReader {
         var result: [String: EditorTerm] = [:]
         rows("SELECT subject, term, title, help FROM editor_terms ORDER BY id") { s in
             let term = EditorTerm(subject: Self.text(s, 0), term: Self.text(s, 1), title: Self.text(s, 2), help: Self.text(s, 3))
-            result[term.term] = term
+            // By "subject/term" (two subjects may name a term alike: new_map's and terrain's "texture"), and by the
+            // bare term: the first row of that name.
+            result[term.subject + "/" + term.term] = term
+            if result[term.term] == nil { result[term.term] = term }
         }
         return result
     }

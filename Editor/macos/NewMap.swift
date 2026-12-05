@@ -20,14 +20,28 @@ struct NewMapDefaults: Equatable {
     }
 }
 
-/// A Terrain.ini type (terrain_textures).
+/// A Terrain.ini type (terrain_textures): its fields, whether the game has its image (`available`), how many
+/// tiles of 64 x 64 it is cut into, its mean color (0xRRGGBB, -1 until read) and its "?" help.
 struct TerrainTextureItem: Hashable, Identifiable {
     let name: String
     let texture: String
     let terrainClass: String
     let restrictConstruction: Bool
     let available: Bool
+    var blendEdges = false
+    var tiles = 0
+    var tileWidth = 0
+    var color = -1
+    var help = ""
     var id: String { name }
+    /// What Paint and Fill can use: the game has its image and it is not a custom blend edge.
+    var paintable: Bool { available && !blendEdges }
+}
+
+/// The Terrain.ini types in their order and their swatches (64 x 64 thumbnails) by name, once read.
+struct TerrainTexturePalette {
+    var textures: [TerrainTextureItem] = []
+    var swatches: [String: CGImage] = [:]
 }
 
 extension StoreReader {
@@ -47,14 +61,31 @@ extension StoreReader {
         return result
     }
 
-    func terrainTextures() -> [TerrainTextureItem] {
-        var result: [TerrainTextureItem] = []
-        rows("SELECT name, texture, terrain_class, restrict_construction, available FROM terrain_textures ORDER BY id") { s in
-            result.append(TerrainTextureItem(name: Self.text(s, 0), texture: Self.text(s, 1), terrainClass: Self.text(s, 2),
-                                             restrictConstruction: sqlite3_column_int(s, 3) != 0,
-                                             available: sqlite3_column_int(s, 4) != 0))
+    func terrainTextures() -> TerrainTexturePalette {
+        var result = TerrainTexturePalette()
+        rows("""
+            SELECT name, texture, terrain_class, restrict_construction, available, blend_edges, tiles, tile_width, color,
+                   help, thumbnail FROM terrain_textures ORDER BY id
+            """) { s in
+            let item = TerrainTextureItem(name: Self.text(s, 0), texture: Self.text(s, 1), terrainClass: Self.text(s, 2),
+                                          restrictConstruction: sqlite3_column_int(s, 3) != 0,
+                                          available: sqlite3_column_int(s, 4) != 0,
+                                          blendEdges: sqlite3_column_int(s, 5) != 0, tiles: Int(sqlite3_column_int(s, 6)),
+                                          tileWidth: Int(sqlite3_column_int(s, 7)), color: Int(sqlite3_column_int(s, 8)),
+                                          help: Self.text(s, 9))
+            result.textures.append(item)
+            if let swatch = Self.swatch(Self.blob(s, 10)) { result.swatches[item.name] = swatch }
         }
         return result
+    }
+
+    /// A swatch: 64 x 64 RGBA rows from the top (empty until the core read it).
+    private static func swatch(_ rgba: Data) -> CGImage? {
+        let side = 64
+        guard rgba.count == side * side * 4, let provider = CGDataProvider(data: rgba as CFData) else { return nil }
+        return CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4,
+                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 }
 
@@ -140,7 +171,7 @@ struct NewMapSheet: View {
                         .labelsHidden()
                         .frame(width: 300)
                         .accessibilityIdentifier("newMap.texture")
-                        HelpMark(text: help("texture"), id: "newMap.help.texture")
+                        HelpMark(text: help("new_map/texture"), id: "newMap.help.texture")
                     }
                 }
                 GridRow {

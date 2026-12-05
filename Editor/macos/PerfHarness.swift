@@ -6,8 +6,10 @@
 // frame intervals, EditorModel changes and how long the main thread was busy.
 // Scenarios: idle (nothing happens), pan (a left-button drag over the map), brush (the Raise tool
 // dragged over the map for 3 s: the core changes the ground and builds its chunks again, the view
-// uploads them; then undone), map list and object table (scrolling them down and up). For a machine
-// nobody is watching (the gui-sandbox VM).
+// uploads them; then undone), paint (the Paint tool dragged the same way with a texture the map does not use:
+// the cells and their blends change, the terrain texture is made again once and the chunks built again;
+// then undone), map list and object table (scrolling them down and up). For a machine nobody is watching
+// (the gui-sandbox VM).
 import AppKit
 import Observation
 import QuartzCore
@@ -226,6 +228,50 @@ enum PerfHarness {
                 + "(\(editor.mapEdit.undoCount - undoBefore)); note: \(editor.mapEditor.note)")
             editor.send("map.undo")
             await wait("undone", timeout: 10) { editor.mapEdit.undoCount == undoBefore }
+
+            // Paint: the Paint tool with a texture the map does not use (the fewest tiles, 2 x 2 or more), a
+            // 5-cell round brush, a stroke in the same slow circle for 3 s, then undone. The ground's revisions
+            // while dragging, the terrain texture's uploads, the release (its blends) and the chunks built again
+            // are counted.
+            if let store = StoreReader(path: String(cString: end_editor_db_path())) {
+                let used = Set(TexturesCheck.TextureCells(store).classes.map(\.name))
+                let candidates = editor.terrainTextures.filter { $0.paintable && $0.tiles > 0 && !used.contains($0.name) }
+                if let texture = candidates.filter({ $0.tiles >= 4 }).min(by: { $0.tiles < $1.tiles })
+                    ?? candidates.min(by: { $0.tiles < $1.tiles }) {
+                    editor.send("terrain.tool\tpaint")
+                    editor.send(editorCommand("terrain.texture", texture.name))
+                    editor.send("terrain.brush\tround\t50\t50")
+                    await wait("the paint tool", timeout: 10) { editor.mapEditor.tool == "paint" && editor.mapEditor.texture == texture.name }
+                    let renderer = mapView.renderer
+                    let paintUndo = editor.mapEdit.undoCount
+                    let paintTerrain = editor.mapScene.terrainRevision
+                    let uploads = renderer?.atlasUploads ?? 0
+                    var paintRevisions = Set<Int64>()
+                    post(mouse: .leftMouseDown, at: center, window: window)
+                    last = center
+                    await measure("paint", seconds: 3) { tick in
+                        let angle = Double(tick) * 0.04
+                        last = NSPoint(x: center.x + 120 * cos(angle), y: center.y + 80 * sin(angle))
+                        post(mouse: .leftMouseDragged, at: last, window: window)
+                        paintRevisions.insert(editor.mapScene.terrainRevision)
+                    }
+                    let released = CACurrentMediaTime()
+                    post(mouse: .leftMouseUp, at: last, window: window)
+                    await wait("the paint step", timeout: 10) { editor.mapEdit.undoCount == paintUndo + 1 }
+                    await wait("the view", timeout: 10) { renderer?.scene.terrainRevision == editor.mapScene.terrainRevision }
+                    let release = CACurrentMediaTime() - released
+                    let rebuilt = editor.mapScene.terrainRevisions.filter { $0 > paintTerrain }.count
+                    log("  stroke with \(texture.name): the ground changed \(paintRevisions.subtracting([paintTerrain]).count) "
+                        + "times while dragging, the terrain texture uploaded \((renderer?.atlasUploads ?? 0) - uploads) times, "
+                        + String(format: "the release (blends, one step) shown after %.0f ms, ", release * 1000)
+                        + "\(rebuilt) of \(editor.mapScene.terrain.count) chunks built again, one undo step "
+                        + "(\(editor.mapEdit.undoCount - paintUndo)); note: \(editor.mapEditor.note)")
+                    editor.send("map.undo")
+                    await wait("undone", timeout: 10) { editor.mapEdit.undoCount == paintUndo }
+                } else {
+                    log("  paint: the game has no texture the map does not use")
+                }
+            }
             editor.send("placement.object")
             try? await Task.sleep(nanoseconds: 500_000_000)
 
