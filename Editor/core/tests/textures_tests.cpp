@@ -625,6 +625,18 @@ TEST_CASE("Paint: a command and a stroke are one undo step each; undone, the byt
     CHECK(document.terrain().blendTileIndexes.at(cellOf(document.terrain(), 20, 32)) != 0);
     CHECK(mapEditor.run(commands::Edit{commands::Undo{}}));
     CHECK(document.terrain() == beforeStroke);
+    // A stroke off the map with a texture the map lacks (TestD, before the disc): no step, the class not added.
+    CHECK(mapEditor.run(commands::Edit{TextureEdit{SetTexture{"TestD"}}}));
+    REQUIRE(document.undo());
+    REQUIRE(document.undo());
+    CHECK(document.terrain() == asRead);
+    CHECK(mapEditor.run(commands::Edit{commands::Press{std::nullopt, {}, {}}}));
+    CHECK_FALSE(mapEditor.run(commands::Edit{commands::Release{}}));
+    CHECK(document.undoCount() == 0);
+    CHECK(document.terrain() == asRead);
+    REQUIRE(document.redoCount() == 3);  // nothing recorded: the redo steps stay (the stroke, the rectangle, the disc)
+    REQUIRE(document.redo());
+    REQUIRE(document.redo());
 
     // The eyedropper takes the texture under the cursor; fill and blend work at the press.
     CHECK(mapEditor.run(commands::Edit{TextureEdit{UseTextureTool{TextureTool::eyedropper}}}));

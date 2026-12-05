@@ -53,7 +53,7 @@ namespace end_editor {
                         const PolygonPoint& polygonPoint) const;
 
         // Paint's release: the edges of what was painted blended outward (autoBlendOut), the note. On a
-        // limit the stroke's change is taken back (the step stays empty).
+        // limit, or when nothing was painted, the stroke's change is taken back (the step stays empty).
         TextureOutcome endStroke(MapDocument& document,
                                  const TextureStroke& textureStroke,
                                  const TexturePalette& texturePalette) const;

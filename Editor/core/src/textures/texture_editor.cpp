@@ -381,6 +381,8 @@ namespace end_editor {
                                             const TextureStroke& textureStroke,
                                             const TexturePalette& texturePalette) const {
         if (textureStroke.paintedCells.empty()) {
+            // Nothing painted (the press was off the map): the class the press added goes too.
+            document.revertOpenTerrain();
             return TextureOutcome{false, "", false};
         }
         std::optional<MapTerrain> result;
