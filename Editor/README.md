@@ -255,15 +255,15 @@ Endpoints (JSON answers; `ok` false with an `error` when refused):
 |---|---|
 | `POST /command` | the body is **one command line**, tab separated, exactly as `include/end_editor/editor_core_c.h` lists them (`map.open`, `map.place`, `map.move`, `selection.set`, `map.save`, `map.undo`, ...); inside an argument `\n` is a line break, `\t` a tab, `\\` a backslash (above, "Command format"), so a whole trigger text is one request; a body with a line break as it is (two lines) is refused (400 `one_command`). Query: `wait=none\|work\|models` (default `work`), `timeout=<ms>` (default 30000, at most 600000). |
 | `GET /wait` | answers once the work is done: `until=work\|models`, `timeout=<ms>`. |
-| `GET /state` | status, map (without blobs), editor (tool, note, selection count...), model, play, `pending_jobs`. |
+| `GET /state` | status, map (without blobs), editor (tool, note, selection count..., step 19: `passability_mode`, `passability_shown`, `passability_visible`), model, play, `pending_jobs`. |
 | `GET /map/objects[?template=<name>]` | the open map's objects (id, template, kind, x, y, z, height, angle in radians, owner, flags, start). |
 | `GET /map/objects/<id>` | one object with its properties (404 when there is none). |
 | `GET /map/layer` | the open map's own objects (layer, fields, weapons, command set buttons), its map.ini and map.str text, the notes. |
 | `GET /map/properties` | the open map's name in the game's map list: `map_name` (WorldInfo's mapName, a string label), `list_name` (what the list shows), `list_name_source` (`map.str`, `game`, `missing`, `file`), `start_positions`, `purple`, and every `world_info` value (key, type, value). 404 without a map. |
 | `GET /map/strings` | the open map's map.str entries in file order: label, text, `game_label` (the game's string table has it too, and wins), `used_by`. |
 | `GET /map/terrain` | the open map's terrain model (step 14): `height_map_version`, `blend_tile_version` (as read), `width`, `height` (samples, the border included), `border`, `boundaries` (playable areas in cells, the game uses the first), `lowest_height` / `highest_height` (world units), the table counts (`bitmap_tile_count`, `blend_tile_count`, `cliff_info_count`, `edge_tile_count`), `repaired_indices` (per-cell indices out of range, read as 0 like the engine), `texture_classes` / `edge_texture_classes` (Terrain.ini name, `first_tile`, `num_tiles`, `width`, `cells` whose base texture it is), `passability` (`stored_cliff_cells`: impassable bits, what the game uses; `rule_cliff_cells`: cliffs by the engine's rule from heights; `painted_cells`: where the two differ). 404 without a map. |
-| `GET /map/terrain/at?x=<x>&y=<y>` | one point (world units from the playable area's corner): `cell_x`, `cell_y` (border included), `ground_height`, `texture_class` of the cell's base tile (step 18: `blend_texture_class`, `extra_blend_texture_class` laid over it, `restrict_construction` of the base class), `tile_index`, `blend_tile_index`, `extra_blend_tile_index`, `cliff_info_index`, `cliff` (the stored bit), `cliff_from_heights` (the rule), `playable`, `water` (step 15: the water area the point is in as the game finds it, `id`, `name`, `river`, `height`, `underwater`: the ground below it; `null` when no water area holds it). 404 `outside_map` outside the map, 400 without both numbers. |
-| `GET /map/snapshot[?layers=water]` | the map as structure (step 15; step 18 adds the `textures` layer: per block the class most of its cells show, rows from the south, and a `legend` of key, name, cells, `restrict_construction`; END-TERRAIN-EDITOR-DESIGN.md 4.4): `info` (name, `width`, `height`, `border` in samples, `playable` [x0, y0, x1, y1] world units, `lowest_height`, `highest_height`) and the layers asked for (all built ones without `layers`). Built so far: `water`: `areas` (id, name, river, height, points, `cells_under_water`: playable cells the pathfinder makes water because of it, a corner under it) and the map's `cells_under_water`. The design's other layers answer 400 `layer_not_built`. 404 without a map. |
+| `GET /map/terrain/at?x=<x>&y=<y>` | one point (world units from the playable area's corner): `cell_x`, `cell_y` (border included), `ground_height`, `texture_class` of the cell's base tile (step 18: `blend_texture_class`, `extra_blend_texture_class` laid over it, `restrict_construction` of the base class), `tile_index`, `blend_tile_index`, `extra_blend_tile_index`, `cliff_info_index`, `cliff` (the stored bit), `cliff_from_heights` (the rule), `cliff_texture_class` (step 19: the class whose texture is stretched over the cell, "" none), `playable`, `water` (step 15: the water area the point is in as the game finds it, `id`, `name`, `river`, `height`, `underwater`: the ground below it; `null` when no water area holds it). 404 `outside_map` outside the map, 400 without both numbers. |
+| `GET /map/snapshot[?layers=water]` | the map as structure (step 15; step 18 adds the `textures` layer: per block the class most of its cells show, rows from the south, and a `legend` of key, name, cells, `restrict_construction`; step 19 adds the passability layer's `painted_cells`: cells whose stored bit is not the engine's rule; END-TERRAIN-EDITOR-DESIGN.md 4.4): `info` (name, `width`, `height`, `border` in samples, `playable` [x0, y0, x1, y1] world units, `lowest_height`, `highest_height`) and the layers asked for (all built ones without `layers`). Built so far: `water`: `areas` (id, name, river, height, points, `cells_under_water`: playable cells the pathfinder makes water because of it, a corner under it) and the map's `cells_under_water`. The design's other layers answer 400 `layer_not_built`. 404 without a map. |
 | `GET /new_map` | what `map.new` starts with (step 16): WorldBuilder's New dialog's `width`, `height`, `border` (cells), `base_height` (world units), the default `texture`, `start_positions`, the Default Water's `water_height`, the number of `sides` a new map gets, `largest_side` (1024: the whole map with its border), `size_presets` (playable sides; the sheets offer those that fit the border), `transfer_limit`. 404 `no_game` before a game is open. |
 | `GET /terrain/textures[?search=<text>]` | Terrain.ini's types (step 16), in its order: `name` (what `map.new` takes), `texture` (the TGA), `class` (WorldBuilder's palette group), `blend_edges`, `restrict_construction` (nothing can be built on it), `available` (the game has the image). `search`: name or class (no case). | Step 18 adds `tiles`, `tile_width` (WorldBuilder's count of 64-pixel tiles), `color` ("#rrggbb", the image's average, `null` until read), `help` (its "?") and `map_cells` (the open map's cells whose base texture it is).
 | `GET /map/selection`, `GET /map/players` | the selected ids; the map's players and their teams (what `map.place` takes as owner). |
@@ -1715,6 +1715,71 @@ Not done: the atlas is built again whole (and every chunk) when a texture is new
 atlas that keeps its layout and grows in place would avoid it, design 5.4); cliff texture coordinates of flat cells next
 to stretched cliffs while painting (`updateFlatCellForAdjacentCliffs`, T5); custom blend edges (decision 8).
 
+## What works (step 19: passability and cliff textures, terrain phase T5; 05/12/2026)
+
+Phase T5 of `docs/WORKDIR/planning/END-TERRAIN-EDITOR-DESIGN.md` ("T5 as built" there has every decision): which cells the
+game's pathfinder treats as cliffs, painted by hand or by text, and cliff textures stretched along steep slopes, as
+WorldBuilder makes them.
+
+- **What passability is in the engine.** One bit per cell in BlendTileData: set, the cell is a cliff for the pathfinder
+  (`CELL_CLIFF`, it also grows one cell around it): no ground unit enters it, nothing is built on it. The game reads the
+  stored bit; a height edit sets the bits of the cells it touches by the engine's rule (a corner more than 9.8 world units
+  above another), so a painted wall under a height stroke goes back to the rule.
+- **The Passability brush** (`core/src/passability/`, the Textures tool's **Passability** on both clients;
+  `terrain.tool\tpassability`, `terrain.passability_mode\t<passable|impassable>`): WorldBuilder's tile tools with "Painting
+  pathing info": every cell under the brush (the shared brush's shape and width) becomes impassable or passable, whatever its
+  slope. A stroke is one undo step.
+- **The overlay**: every impassable cell drawn red (the stored bits, what the game uses), while the Passability brush is the
+  tool and, for the other tools, with the view's **Passability** switch (`terrain.passability_overlay\t<1|0>`). The core
+  writes each chunk's impassable triangles (`map_terrain.impassable_indices`); the clients draw them over the ground.
+- **Cliff texture** (the Textures tool's **Cliff texture**, `terrain.tool\tcliff_texture`; `terrain.cliff_texture\t<x>,<y>`):
+  WorldBuilder's cliff mode of the flood fill (doCliffAdjustment): from the clicked cell every steep cell of its texture gets
+  texture coordinates stretched along its slope, joined to its neighbours, and the flat cells beside them are matched. A
+  cell painted with a brush one cell wide, and every blend, joins the stretched cells next to it (WorldBuilder's
+  updateFlatCellForAdjacentCliffs).
+- **Commands** (what an AI uses; one undo step each): `terrain.passability\t<shape>\t<auto|passable|impassable>` (the cells
+  whose middle is in the shape; `auto`: the engine's rule from heights), `terrain.cliff_texture\t<x>,<y>`. A command that
+  changes nothing leaves no step.
+- **Read side**: `GET /map/terrain/at` (`cliff`, `cliff_from_heights`, `cliff_texture_class`), the snapshot's passability
+  layer with `painted_cells`, the brush's mode and the overlay in `GET /state`; every term's "?" (`editor_terms`, subject
+  `terrain`).
+- **Checks**: core `passability_tests.cpp`; `--edit-maps` paints a Passability stroke on every map and undoes it;
+  `--ui-check-passability` on both clients; the game: `scripts/qa/maps/run-editor-passability-test-macos.sh`.
+
+```bash
+A=http://127.0.0.1:47800
+curl -s -X POST $A/command --data-binary $'terrain.passability\trect:580,100,610,900\timpassable'   # a wall on flat ground
+curl -s -X POST $A/command --data-binary $'terrain.passability\trect:880,470,960,530\tpassable'     # a gap in a cliff
+curl -s -X POST $A/command --data-binary $'terrain.cliff_texture\t895,300'
+curl -s "$A/map/snapshot?layers=passability&grid=10"
+```
+
+Checked (05/12/2026):
+- Core: `ctest` 232 test cases on this Mac (21806 assertions) and MSVC x64 (Windows VM); GCC 15 (the Linux builder image):
+  every passability and cliff test passes (the failures there are of the copied tree: no `scripts/` for the Hormuz trigger
+  set, process tests in a container). New `passability_tests.cpp`: the commands and refusals, a painted wall's bits in
+  BlendTileData version 8's rows (across a byte), `auto` back to the rule, passable on a steep slope, the brush's stroke
+  one undo step (and none when nothing changed), the overlay's triangles, doCliffAdjustment's coordinates on a fixture
+  wall worked out by hand (the same on the three compilers), the neighbours joined across the texture's wrap, the flat
+  cells matched, a single painted tile joining them, every edit undone to the same bytes.
+- Real game data: `--roundtrip-maps` 150 of 150 byte for byte; `--edit-maps`: `-- passability: 150 of 150`, `-- paint:
+  150 of 150`, `-- terrain: 150 of 150`, `-- edits: 149 of 150` (MD_GLA05, the known map.str label of step 17).
+- The game (headless): `run-editor-passability-test-macos.sh` 28 passed, 0 failed: the painted wall `type=cliff
+  ground_locomotor=no` on flat ground, 50 west and 60 east of it `type=clear`, the gap painted passable on the steep wall
+  `type=clear`, the steep wall beside it `type=cliff`, `TEST_MAP ok`; the same map: `logic_crc` **0665B663 on macOS, Linux
+  x86_64 (casablanca, the Linux build of bcfe8a7) and Windows** (the Parallels VM, the CI build of 2a043dd), the same
+  five cells on each.
+- macOS (gui-sandbox VM, Tournament Desert): `--ui-check-passability` 57 ok, 0 FAIL (a stroke made 27 cells impassable
+  in one step, 54 overlay triangles in the chunk, the view red under it; ⌘Z gave `cell_cliff_state` back byte for byte;
+  Passable on a steep cell and ⌘Z; the switch; Cliff texture stretched 11 cells in one step, ⌘Z back); `--ui-check-textures`
+  50 ok.
+- Windows (Parallels VM, MSVC x64): `--ui-check-passability` 65 ok, 0 FAIL (the stroke 104 cells, the middle 100 % red;
+  Ctrl+Z byte for byte; Passable on a steep cell; the switch; Cliff texture over 332 cells and its undo);
+  `--ui-check-textures` 63 ok.
+
+Not done: a 3D look at the stretched cliff textures next to WorldBuilder's (the coordinates are checked by numbers only);
+WorldBuilder's slope-angle view of impassable areas (the overlay shows the stored bits, decision 4).
+
 ## Test coverage
 
 Every user-facing feature and what checks it. Keep this table when adding a feature.
@@ -1845,6 +1910,15 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | The atlas made again when the map's classes change, and after undo | first use of a texture | core (stroke flow), ui-textures ("atlas_revision grew…"), Windows ui-textures |
 | `GET /map/snapshot` textures layer, `GET /map/terrain/at` blends, `GET /terrain/textures` swatches | curl | core (router, JSON shapes), game script |
 | A paint stroke and its undo on every map give the original bytes | `--edit-maps` | maps (`-- paint: N of 150`) |
+| **Passability and cliff textures (T5)** | | |
+| The Passability brush (passable, impassable), a stroke is one undo step | the Textures tool, Passability, press and drag | core (The Passability brush: a stroke is one undo step…), ui-passability, Windows ui-passability, game script |
+| `terrain.passability` shapes with `auto`, `passable`, `impassable`; the bits in BlendTileData version 8's rows | curl | core (Passability commands: read once…; terrain.passability: the bits written in version 8's rows…), game script |
+| The overlay of the stored bits: shown with the brush, the view's switch | the view's Passability switch, `terrain.passability_overlay` | core (… the overlay shown while it is the tool; the overlay's triangles), ui-passability, Windows ui-passability |
+| A painted wall is a cliff for the game's pathfinder, both its sides clear; a passable gap on steep ground clear; the same logic CRC on macOS, Linux and Windows | — | game script (`TEST_MAP cell … type=cliff` / `type=clear`, `logic_crc`) |
+| Cliff texture (doCliffAdjustment): stretched coordinates, neighbours joined, flat cells matched; one undo step | the Textures tool, Cliff texture, `terrain.cliff_texture` | core (Cliff texture: WorldBuilder's doCliffAdjustment on a fixture wall; … one undo step), ui-passability, Windows ui-passability, game script |
+| A single painted tile and every blend join stretched cliff cells (updateFlatCellForAdjacentCliffs) | Paint with a brush 1 wide | core (Cliff texture: a single painted tile joins…) |
+| `GET /map/terrain/at` cliff_texture_class, the snapshot's painted_cells, the passability settings in `GET /state` | curl | core (router, JSON shapes), game script |
+| A Passability stroke and its undo on every map give the original bytes | `--edit-maps` | maps (`-- passability: N of 150`) |
 | **Agent server** | | |
 | Drive the running editor over HTTP: commands, answers when their work is done (a map opened over several updates), state and store reads, refusals, browsers refused | `END_EDITOR_AGENT=1`, `curl` (see "Agent server") | core ("Agent requests are read once into typed values", "Agent JSON: ..." (each answer model's exact shape and its round trip), "Agent router: ..." (every request against fakes of the editor and the readers: statuses, a command's answer once its work is done, 409, 202, an exception is a 500), "Agent server: real requests over loopback, answered by updates only, async across them", "Agent server: END_EDITOR_AGENT starts it through the C ABI"); the macOS app in the gui-sandbox VM driven with curl (game.open, map.open, map.place, selection.set; the map shown with the selected objects): by hand, not automated |
 | **Map objects (map.ini, map.str)** | | |
