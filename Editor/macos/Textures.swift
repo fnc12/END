@@ -167,6 +167,7 @@ struct TexturePalette: View {
                 Text("BlendEdges").font(.caption).foregroundStyle(.secondary)
                 HelpMark(text: help("blend_edges"), id: "textures.help.blendEdges")
             }
+            TextureUsageLine()
             Divider()
             ScrollViewReader { scroller in
                 ScrollView {
@@ -189,7 +190,8 @@ struct TexturePalette: View {
                             .accessibilityIdentifier("textures.class.\(group.name)")
                             if open {
                                 ForEach(group.textures) { texture in
-                                    TexturePaletteRow(texture: texture, chosen: texture.name == current, choose: choose)
+                                    TexturePaletteRow(texture: texture, chosen: texture.name == current,
+                                                      refusal: editor.textureUsage.refusals[texture.name], choose: choose)
                                         .padding(.leading, 18)
                                         .id(texture.name)
                                 }
@@ -212,9 +214,12 @@ struct TexturePalette: View {
 }
 
 /// One texture of the palette: a button with its swatch and name (disabled when it cannot be painted) and its "?".
+/// A texture the open map could not take now is greyed and says so, the core's reason in its tooltip and "?"; it can
+/// still be chosen (Fill with replace can put it in place of one of the map's textures).
 struct TexturePaletteRow: View {
     let texture: TerrainTextureItem
     let chosen: Bool
+    let refusal: String?
     let choose: (String) -> Void
 
     var body: some View {
@@ -225,8 +230,13 @@ struct TexturePaletteRow: View {
                         .overlay(RoundedRectangle(cornerRadius: 3).stroke(chosen ? Color.accentColor : .clear, lineWidth: 2))
                     VStack(alignment: .leading, spacing: 0) {
                         Text(texture.name).fontWeight(chosen ? .semibold : .regular).lineLimit(1)
-                        Text(texture.blendEdges ? "BlendEdges" : texture.available ? texture.texture : "no image in the game")
-                            .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        if refusal != nil && texture.paintable {
+                            Text("doesn't fit the map's terrain texture now").font(.caption2).foregroundStyle(.orange)
+                                .lineLimit(1)
+                        } else {
+                            Text(texture.blendEdges ? "BlendEdges" : texture.available ? texture.texture : "no image in the game")
+                                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        }
                     }
                     if texture.restrictConstruction {
                         Image(systemName: "nosign").foregroundStyle(.orange).help("RestrictConstruction")
@@ -239,9 +249,63 @@ struct TexturePaletteRow: View {
             }
             .buttonStyle(.plain)
             .disabled(!texture.paintable)
-            .opacity(texture.paintable ? 1 : 0.45)
+            .opacity(texture.paintable && refusal == nil ? 1 : 0.45)
+            .help(refusal ?? "")
             .accessibilityIdentifier("textures.item.\(texture.name)")
-            HelpMark(text: texture.help, id: "textures.help.\(texture.name)")
+            HelpMark(text: refusal.map { texture.help + "\n\n" + $0 } ?? texture.help, id: "textures.help.\(texture.name)")
+        }
+    }
+}
+
+/// The open map's use of the engine's terrain texture (map_texture_usage): the share of its area the map's textures
+/// take, the nearer limit's note for the "?" ("" none), and the palette's textures the map could not take now
+/// (map_texture_refusals: name → why). revision -1: no map.
+struct TextureUsage: Equatable {
+    var revision: Int64 = -1
+    var atlasPercent = 0
+    var closestNote = ""
+    var refusals: [String: String] = [:]
+}
+
+extension StoreReader {
+    func textureUsageRevision() -> Int64 {
+        var revision: Int64 = -1
+        rows("SELECT revision FROM map_texture_usage WHERE id = 1") { s in revision = sqlite3_column_int64(s, 0) }
+        return revision
+    }
+
+    func textureUsage() -> TextureUsage {
+        var result = TextureUsage()
+        rows("SELECT revision, atlas_percent, closest_note FROM map_texture_usage WHERE id = 1") { s in
+            result.revision = sqlite3_column_int64(s, 0)
+            result.atlasPercent = Int(sqlite3_column_int(s, 1))
+            result.closestNote = Self.text(s, 2)
+        }
+        rows("SELECT name, note FROM map_texture_refusals ORDER BY id") { s in
+            result.refusals[Self.text(s, 0)] = Self.text(s, 1)
+        }
+        return result
+    }
+}
+
+/// The palette's line: how much of the engine's terrain texture the open map's textures take, a bar and its "?"
+/// (the core's words, and the nearer limit when another one is).
+struct TextureUsageLine: View {
+    @Environment(EditorModel.self) private var editor
+
+    var body: some View {
+        let usage = editor.textureUsage
+        let help = editor.editorTerms["terrain/texture_usage"]?.help ?? ""
+        HStack(spacing: 6) {
+            Text(usage.revision < 0 ? "Terrain texture: no map open" : "Terrain texture: \(usage.atlasPercent)% used")
+                .font(.caption)
+                .accessibilityIdentifier("textures.usage")
+            ProgressView(value: Double(min(max(usage.atlasPercent, 0), 100)), total: 100)
+                .frame(width: 110)
+                .tint(usage.atlasPercent >= 85 ? .orange : .accentColor)
+                .accessibilityHidden(true)
+            HelpMark(text: usage.closestNote.isEmpty ? help : help + "\n\n" + usage.closestNote, id: "textures.help.usage")
+            Spacer()
         }
     }
 }
