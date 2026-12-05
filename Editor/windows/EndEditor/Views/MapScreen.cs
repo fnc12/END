@@ -37,10 +37,11 @@ public sealed class MapScreen : Grid
     /// selected and the layer is shown (or one is selected).
     public readonly PolygonTriggerPanel Polygons;
     private readonly ScrollViewer inspectorScroll;
-    private readonly CheckBox showPolygons;
-    private readonly StackPanel polygonsHelp;
-    private bool showingPolygons;
+    private readonly CheckBox showPolygons, showPassability;
+    private readonly StackPanel polygonsHelp, passabilityHelp;
+    private bool showingPolygons, showingPassability;
     private int polygonTermCount = -1;
+    private Dictionary<string, EditorTerm>? passabilityTerms;
     private readonly ColumnDefinition inspectorColumn;
     private readonly ProgressBar modelProgress;
     private readonly TextBlock modelText, mapMessage;
@@ -117,7 +118,16 @@ public sealed class MapScreen : Grid
             if (!showingPolygons && on != editor.PolygonTriggerEditor.Shown) editor.Send("polygon.show\t" + (on ? "1" : "0"));
         }, "map.showPolygons");
         polygonsHelp = new StackPanel { Orientation = Orientation.Horizontal };
-        var checks = Ui.Row(showModels, showMarkers, showWater, showPolygons, polygonsHelp);
+        // The passability overlay is the core's too (terrain.passability_overlay, WorldBuilder's View > Show Impassable
+        // Areas): the box shows the store's passability_shown; the overlay is drawn while the Passability brush is
+        // the tool whatever the box says.
+        showPassability = Ui.Check("Passability", false, on =>
+        {
+            if (!showingPassability && on != editor.MapEditor.PassabilityShown)
+                editor.Send("terrain.passability_overlay\t" + (on ? "1" : "0"));
+        }, "map.showPassability").Tip("The impassable cells in red: what the game's pathfinder reads");
+        passabilityHelp = new StackPanel { Orientation = Orientation.Horizontal };
+        var checks = Ui.Row(showModels, showMarkers, showWater, showPassability, passabilityHelp, showPolygons, polygonsHelp);
         DockPanel.SetDock(checks, Dock.Left);
         togglePanel.Children.Add(checks);
         modelProgress = new ProgressBar { Width = 100, Height = 10, Margin = new Thickness(8, 0, 4, 0), Visibility = Visibility.Collapsed };
@@ -257,6 +267,19 @@ public sealed class MapScreen : Grid
         {
             ShowPane();
             Inspector.Refresh(changes);
+        }
+        if ((changes & (Changes.Editor | Changes.Map | Changes.Properties)) != 0)
+        {
+            showingPassability = true;
+            showPassability.IsChecked = editor.MapEditor.PassabilityShown;
+            showingPassability = false;
+            if (!ReferenceEquals(passabilityTerms, editor.EditorTerms))
+            {
+                passabilityTerms = editor.EditorTerms;
+                passabilityHelp.Children.Clear();
+                if (editor.EditorTerms.TryGetValue("terrain/passability_overlay", out var term))
+                    passabilityHelp.Children.Add(Ui.HelpMark(term.Help, "map.help.passabilityOverlay"));
+            }
         }
         if ((changes & (Changes.Polygons | Changes.Map)) != 0)
         {
@@ -454,7 +477,7 @@ public sealed class PlacementBar : StackPanel
             case "raise" or "lower" or "plateau" or "smooth" or "ramp":
                 BuildHeightToolOptions(state);
                 break;
-            case "paint" or "fill" or "eyedropper" or "blend":
+            case "paint" or "fill" or "eyedropper" or "blend" or "cliff_texture" or "passability":
                 BuildTextureToolOptions(state);
                 break;
             default:
@@ -538,10 +561,12 @@ public sealed class PlacementBar : StackPanel
                                           : "Press and drag on the ground; the whole stroke is one undo step"));
     }
 
-    /// The texture tools' options: which tool (Paint, Fill, Eyedropper, Blend: WorldBuilder's Tile and Big Tile, Flood
-    /// Fill, Eyedropper and Auto Edge Out tools); for Paint the brush (round or square, its width in world units: the
-    /// height tools' brush, whole cells); the texture Paint and Fill use, a button that opens the palette. Each with the
-    /// core's "?" (editor_terms, subject "terrain"). Every change is a terrain.* command.
+    /// The texture tools' options: which tool (Paint, Fill, Eyedropper, Blend, Cliff texture, Passability: WorldBuilder's
+    /// Tile and Big Tile, Flood Fill, Eyedropper and Auto Edge Out tools, Flood Fill's cliff mode, and Tile and Big Tile
+    /// with "Painting pathing info"); for Paint and Passability the brush (round or square, its width in world units:
+    /// the height tools' brush, whole cells); for Passability what it paints (Passable or Impassable); the texture Paint
+    /// and Fill use, a button that opens the palette. Each with the core's "?" (editor_terms, subject "terrain"). Every
+    /// change is a terrain.* command.
     private void BuildTextureToolOptions(MapEditorState state)
     {
         var brush = state.HeightSettings;
@@ -550,10 +575,18 @@ public sealed class PlacementBar : StackPanel
         {
             if (editor.EditorTerms.TryGetValue(term, out var editorTerm)) toolOptions.Children.Add(Ui.HelpMark(editorTerm.Help, id));
         }
-        toolOptions.Children.Add(Ui.Segments([("Paint", "paint"), ("Fill", "fill"), ("Eyedropper", "eyedropper"), ("Blend", "blend")],
+        toolOptions.Children.Add(Ui.Segments([("Paint", "paint"), ("Fill", "fill"), ("Eyedropper", "eyedropper"), ("Blend", "blend"),
+                                              ("Cliff texture", "cliff_texture"), ("Passability", "passability")],
                                              state.Tool, tool => editor.Send("terrain.tool\t" + tool), "textures.tool"));
-        Help("terrain/" + state.Tool, "textures.help.tool");
-        if (state.Tool == "paint")
+        // The Passability brush's "?" is its own term; "passability" explains the bit it paints.
+        Help("terrain/" + (state.Tool == "passability" ? "passability_brush" : state.Tool), "textures.help.tool");
+        if (state.Tool == "passability")
+        {
+            toolOptions.Children.Add(Ui.Segments([("Impassable", "impassable"), ("Passable", "passable")], state.PassabilityMode,
+                                                 mode => editor.Send("terrain.passability_mode\t" + mode), "passability.mode"));
+            Help("terrain/passability_mode", "passability.help.mode");
+        }
+        if (state.Tool is "paint" or "passability")
         {
             toolOptions.Children.Add(Ui.Segments([("Round", "round"), ("Square", "square")], brush.BrushShape,
                                                  shape => editor.Send($"terrain.brush\t{shape}\t{Number(brush.BrushWidth)}\t{Number(brush.BrushFeather)}"),
@@ -567,6 +600,17 @@ public sealed class PlacementBar : StackPanel
             var cells = Math.Max(1, (int)Math.Round(brush.BrushWidth / 10));
             toolOptions.Children.Add(Ui.Text(cells == 1 ? "1 cell" : $"{cells} cells", 11, Ui.Secondary).Id("textures.cells"));
             Help("brush", "textures.help.brush");
+        }
+        if (state.Tool is "cliff_texture" or "passability")
+        {
+            // Neither uses the texture to paint with: Cliff texture stretches the texture the clicked cliff shows; the
+            // Passability brush paints the bit.
+            if (state.Tool == "cliff_texture") Help("terrain/cliff_info", "textures.help.cliffInfo");
+            else Help("terrain/passability", "textures.help.passability");
+            toolOptions.Children.Add(Hint(state.Tool == "cliff_texture"
+                ? "Click a cliff: its texture is stretched along the slope over the steep cells of that texture (one undo step)"
+                : $"Press and drag on the ground: the cells under the brush become {state.PassabilityMode} (one undo step); red cells are impassable"));
+            return;
         }
         var label = Ui.Text("Texture", 12, Ui.Secondary);
         label.Margin = new Thickness(8, 0, 2, 0);
@@ -629,7 +673,7 @@ public sealed class PlacementBar : StackPanel
             (state.Tool != built.Tool || state.TemplateName != built.TemplateName || state.Team != built.Team ||
              state.Angle != built.Angle || state.RoadType != built.RoadType || (state.RoadStart == null) != (built.RoadStart == null) ||
              state.HeightSettings with { RampFrom = null, RampTo = null } != built.HeightSettings with { RampFrom = null, RampTo = null } ||
-             state.Texture != built.Texture || changes.HasFlag(Changes.Map)) ||
+             state.Texture != built.Texture || state.PassabilityMode != built.PassabilityMode || changes.HasFlag(Changes.Map)) ||
             (changes.HasFlag(Changes.Textures) && state.TextureTool) ||
             (changes.HasFlag(Changes.Polygons) && state.Tool is "polygon" or "water" &&
              (builtDraft != editor.PolygonTriggerEditor.Draft.Count ||

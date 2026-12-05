@@ -16,9 +16,10 @@ public sealed class StoreChanges
     /// The polygon triggers and the water areas, when an edit, undo or redo changed them.
     public sealed record PolygonTriggerRows(List<MapPolygonTrigger> PolygonTriggers, List<(byte[] Vertices, byte[] Indices)> Water,
                                             long Revision);
-    /// The ground, when an edit, undo or redo changed it: the heights and the chunks built again; the terrain
-    /// texture when the core made it again (the map's texture classes changed: every chunk is built again then).
-    public sealed record TerrainRows(byte[] Heights, List<(long Id, byte[] Vertices, byte[] Indices, long Revision)> Chunks,
+    /// The ground, when an edit, undo or redo changed it: the heights and the chunks built again (with their
+    /// passability overlay); the terrain texture when the core made it again (the map's texture classes changed: every
+    /// chunk is built again then).
+    public sealed record TerrainRows(byte[] Heights, List<(long Id, byte[] Vertices, byte[] Indices, long Revision, byte[] Impassable)> Chunks,
                                      long Revision, TextureData? Atlas = null, long AtlasRevision = -1);
     /// Models loaded since the read before, with their new textures.
     public sealed record MapModels(int Count, int Loaded, Dictionary<string, TextureData> Textures, List<MapModelData> Models);

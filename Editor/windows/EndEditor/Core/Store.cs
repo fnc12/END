@@ -144,15 +144,20 @@ public record struct MapEditState(long ObjectRevision, int UndoCount, int RedoCo
 }
 
 /// The map_editor row: tool, template, owner, angle, picker, waiting points, note (map_editor.h); Texture: the
-/// Terrain.ini texture Paint and Fill use.
+/// Terrain.ini texture Paint and Fill use; PassabilityMode: what the Passability brush paints ("passable" |
+/// "impassable"); PassabilityShown: the overlay switched on (terrain.passability_overlay); PassabilityVisible: the
+/// overlay is drawn (switched on, or the Passability brush is the tool).
 public record struct MapEditorState(string Tool, string TemplateName, string RoadType, string Team, double Angle,
                                     bool Picker, Vector2? Pending, Vector2? RoadStart, string Note, string NoteKind,
                                     long NoteSerial, long SelectionRevision, int SelectionCount, int ClipboardCount,
-                                    long Revision, HeightToolSettings? Heights = null, string Texture = "")
+                                    long Revision, HeightToolSettings? Heights = null, string Texture = "",
+                                    string PassabilityMode = "impassable", bool PassabilityShown = false,
+                                    bool PassabilityVisible = false)
 {
-    /// The texture tools (paint, fill, eyedropper, blend: WorldBuilder's Tile and Big Tile, Flood Fill, Eyedropper and
-    /// Auto Edge Out tools).
-    public static readonly string[] TextureTools = ["paint", "fill", "eyedropper", "blend"];
+    /// The tools of the Textures segment, WorldBuilder's texture panel: paint, fill, eyedropper, blend (its Tile and Big
+    /// Tile, Flood Fill, Eyedropper and Auto Edge Out tools), cliff_texture (Flood Fill's cliff mode) and passability
+    /// (Tile and Big Tile with "Painting pathing info"; the core keeps it apart from its texture tools).
+    public static readonly string[] TextureTools = ["paint", "fill", "eyedropper", "blend", "cliff_texture", "passability"];
 
     public static MapEditorState Initial => new("object", "", "", "", 0, false, null, null, "", "", 0, -1, 0, 0, -1);
 
@@ -207,6 +212,9 @@ public sealed class MapScene
     public Vector4 WaterColor = new(0.5f, 0.6f, 1, 0.5f);
     public float WaterRepeat = 32;
     public List<(byte[] Vertices, byte[] Indices)> Terrain = [];
+    /// Each chunk's passability overlay: uint32 triangles into its Vertices of the cells whose stored bit is set
+    /// (map_terrain.impassable_indices).
+    public List<byte[]> TerrainImpassable = [];
     public List<long> TerrainIds = [];  // the map_terrain row of each chunk
     public List<long> TerrainRevisions = [];  // each chunk's revision (0: as opened)
     public long TerrainRevision = -1;  // grows when the ground changes: Heights and some chunks are new
@@ -490,9 +498,10 @@ public sealed partial class StoreReader : IDisposable
                 case "water": scene.WaterTexture = texture; break;
             }
         });
-        Rows("SELECT vertices, indices, id, revision FROM map_terrain ORDER BY id", r =>
+        Rows("SELECT vertices, indices, id, revision, impassable_indices FROM map_terrain ORDER BY id", r =>
         {
             scene.Terrain.Add((Blob(r, 0), Blob(r, 1)));
+            scene.TerrainImpassable.Add(Blob(r, 4));
             scene.TerrainIds.Add(r.GetInt64(2));
             scene.TerrainRevisions.Add(r.GetInt64(3));
         });
@@ -503,14 +512,15 @@ public sealed partial class StoreReader : IDisposable
         return scene;
     }
 
-    /// The ground after an edit: the heights and the terrain chunks built again after `revision`.
-    public (byte[] Heights, List<(long Id, byte[] Vertices, byte[] Indices, long Revision)> Chunks) TerrainChanges(long revision)
+    /// The ground after an edit: the heights and the terrain chunks built again after `revision` (with their
+    /// passability overlay: a passability edit builds the chunks it touched again too).
+    public (byte[] Heights, List<(long Id, byte[] Vertices, byte[] Indices, long Revision, byte[] Impassable)> Chunks) TerrainChanges(long revision)
     {
         var heights = Array.Empty<byte>();
         Rows("SELECT heights FROM map WHERE id = 1", r => heights = Blob(r, 0));
-        var chunks = new List<(long, byte[], byte[], long)>();
-        Rows($"SELECT id, vertices, indices, revision FROM map_terrain WHERE revision > {revision} ORDER BY id",
-             r => chunks.Add((r.GetInt64(0), Blob(r, 1), Blob(r, 2), r.GetInt64(3))));
+        var chunks = new List<(long, byte[], byte[], long, byte[])>();
+        Rows($"SELECT id, vertices, indices, revision, impassable_indices FROM map_terrain WHERE revision > {revision} ORDER BY id",
+             r => chunks.Add((r.GetInt64(0), Blob(r, 1), Blob(r, 2), r.GetInt64(3), Blob(r, 4))));
         return (heights, chunks);
     }
 
@@ -551,7 +561,8 @@ public sealed partial class StoreReader : IDisposable
              SELECT tool, template_name, road_type, team, angle, picker, pending, pending_x, pending_y, road_start, road_x,
                     road_y, gesture, drag_dx, drag_dy, note, note_kind, note_serial, selection_revision, selection_count,
                     clipboard_count, revision, brush_shape, brush_width, brush_feather, height_strength, height_target,
-                    smooth_rate, smooth_radius, ramp_width, ramp_active, ramp_x0, ramp_y0, ramp_x1, ramp_y1, texture
+                    smooth_rate, smooth_radius, ramp_width, ramp_active, ramp_x0, ramp_y0, ramp_x1, ramp_y1, texture,
+                    passability_mode, passability_shown, passability_visible
              FROM map_editor WHERE id = 1
              """, r =>
         {
@@ -563,7 +574,8 @@ public sealed partial class StoreReader : IDisposable
                                                  ramp ? new Vector2(F(r, 33), F(r, 34)) : null);
             var state = new MapEditorState(Text(r, 0), Text(r, 1), Text(r, 2), Text(r, 3), r.GetDouble(4), r.GetInt32(5) != 0,
                                            Point(6, 7), Point(9, 10), Text(r, 15), Text(r, 16), r.GetInt64(17),
-                                           r.GetInt64(18), r.GetInt32(19), r.GetInt32(20), r.GetInt64(21), heights, Text(r, 35));
+                                           r.GetInt64(18), r.GetInt32(19), r.GetInt32(20), r.GetInt64(21), heights, Text(r, 35),
+                                           Text(r, 36), r.GetInt32(37) != 0, r.GetInt32(38) != 0);
             result = (state, new MapGesture(Text(r, 12), new Vector2(F(r, 13), F(r, 14))));
         });
         return result;

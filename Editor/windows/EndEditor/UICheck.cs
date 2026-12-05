@@ -18,7 +18,7 @@ public sealed record UICheckRequest(string ZeroHour, string Base, string Map, st
                                     string Output, bool MapObjects = false, bool Scripts = false, string Search = "",
                                     string Multiplayer = "", string Empty = "", bool Triggers = false, bool Polygons = false,
                                     bool MapProperties = false, bool Water = false, bool NewMap = false,
-                                    bool Heights = false, bool Textures = false);
+                                    bool Heights = false, bool Textures = false, bool Passability = false);
 
 /// `--ui-check <zh> <base> <map path> <template> <save name> <game exe> <out.txt>`: walks the editor's
 /// features through the real window, as a user does: controls through UI Automation (what
@@ -132,6 +132,17 @@ public static class UICheck
                 Environment.Exit(2);
             }
             return new UICheckRequest(a[0], a[1], a[2], "", "", "-", a[3], Textures: true);
+        }
+        var passability = Array.IndexOf(args, "--ui-check-passability");
+        if (passability >= 0)
+        {
+            var a = args[(passability + 1)..];
+            if (a.Length < 4)
+            {
+                Console.Error.WriteLine("usage: --ui-check-passability <zh> <base> <map path> <out.txt>");
+                Environment.Exit(2);
+            }
+            return new UICheckRequest(a[0], a[1], a[2], "", "", "-", a[3], Passability: true);
         }
         var newMap = Array.IndexOf(args, "--ui-check-new-map");
         if (newMap >= 0)
@@ -606,6 +617,7 @@ public static class UICheck
                 else if (request.Water) WaterScenario();
                 else if (request.Heights) HeightsScenario();
                 else if (request.Textures) TexturesScenario();
+                else if (request.Passability) PassabilityScenario();
                 else if (request.NewMap) NewMapScenario();
                 else if (request.MapProperties) MapPropertiesScenario();
                 else Walk();
@@ -3116,6 +3128,428 @@ public static class UICheck
             Wait("object", () => Editor.MapEditor.Tool == "object", 10);
             Check("the Textures tool again gives the texture tool used last (blend)",
                   Invoke("placement.tool.textures") && Wait("blend", () => Editor.MapEditor.Tool == "blend", 10));
+            Check("the Object tool is chosen", Invoke("placement.tool.object"));
+            Wait("object", () => Editor.MapEditor.Tool == "object", 10);
+            Check("the store's tool is object", Ui(() => Editor.MapEditor.Tool) == "object");
+        }
+
+        /// The open map's passability as the store has it (map, map_terrain_data): the stored bits (rows of (width + 7) / 8
+        /// bytes, what the game's pathfinder reads), their count, each cell's cliff info and the heights, what the
+        /// passability check reads back after each edit.
+        private sealed record PassabilityCells(int Width, int Height, int Border, byte[] Bits, long Stored, short[] CliffInfo,
+                                               byte[] Heights, Vector4 PlayableArea)
+        {
+            /// The cell under a ground point (border included).
+            public (int X, int Y) Cell(Vector2 point) => ((int)MathF.Floor(point.X / 10) + Border, (int)MathF.Floor(point.Y / 10) + Border);
+
+            /// The middle of a cell on the ground (world units).
+            public Vector2 Middle(int x, int y) => new((x - Border + 0.5f) * 10, (y - Border + 0.5f) * 10);
+
+            /// The cell's stored bit (set: impassable).
+            public bool Impassable(int x, int y) =>
+                x >= 0 && y >= 0 && x < Width && y < Height && (Bits.ElementAtOrDefault(y * ((Width + 7) / 8) + (x >> 3)) & (1 << (x & 7))) != 0;
+
+            public short CliffInfoAt(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height ? CliffInfo.ElementAtOrDefault(y * Width + x) : (short)0;
+
+            /// The largest height step between the cell's corners (world units): the engine's rule makes a cell over
+            /// 9.8 a cliff (PATHFIND_CLIFF_SLOPE_LIMIT_F).
+            public float Step(int x, int y)
+            {
+                if (x < 0 || y < 0 || x + 1 >= Width || y + 1 >= Height || Heights.Length < Width * Height) return 0;
+                float At(int i, int j) => Heights[j * Width + i] * 0.625f;
+                var corners = new[] { At(x, y), At(x + 1, y), At(x, y + 1), At(x + 1, y + 1) };
+                return corners.Max() - corners.Min();
+            }
+
+            /// Whether the cell is inside the playable area.
+            public bool Playable(int x, int y)
+            {
+                var middle = Middle(x, y);
+                return middle.X > PlayableArea.X && middle.Y > PlayableArea.Y && middle.X < PlayableArea.Z && middle.Y < PlayableArea.W;
+            }
+        }
+
+        private static PassabilityCells ReadPassability()
+        {
+            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = Native.DbPath, Mode = SqliteOpenMode.ReadOnly, Pooling = false
+            }.ToString());
+            connection.Open();
+            using var command = connection.CreateCommand();
+            static byte[] Bytes(object value) => value as byte[] ?? [];
+            int width = 0, height = 0, border = 0;
+            byte[] heights = [];
+            var playable = Vector4.Zero;
+            command.CommandText = "SELECT width, height, border, heights, playable_x0, playable_y0, playable_x1, playable_y1 FROM map WHERE id = 1";
+            using (var reader = command.ExecuteReader())
+            {
+                if (reader.Read())
+                {
+                    width = reader.GetInt32(0);
+                    height = reader.GetInt32(1);
+                    border = reader.GetInt32(2);
+                    heights = Bytes(reader.GetValue(3));
+                    playable = new Vector4((float)reader.GetDouble(4), (float)reader.GetDouble(5), (float)reader.GetDouble(6), (float)reader.GetDouble(7));
+                }
+            }
+            byte[] bits = [];
+            short[] cliffInfo = [];
+            long stored = 0;
+            command.CommandText = "SELECT cell_cliff_state, stored_cliff_cells, cliff_info_indexes FROM map_terrain_data WHERE id = 1";
+            using (var reader = command.ExecuteReader())
+            {
+                if (reader.Read())
+                {
+                    bits = Bytes(reader.GetValue(0));
+                    stored = reader.GetInt64(1);
+                    var infos = Bytes(reader.GetValue(2));
+                    cliffInfo = new short[infos.Length / 2];
+                    Buffer.BlockCopy(infos, 0, cliffInfo, 0, cliffInfo.Length * 2);
+                }
+            }
+            return new PassabilityCells(width, height, border, bits, stored, cliffInfo, heights, playable);
+        }
+
+        /// The passability overlay's indices the store has for the terrain chunk (32 x 32 cells) holding a cell.
+        private static long ChunkImpassableBytes(int x, int y)
+        {
+            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = Native.DbPath, Mode = SqliteOpenMode.ReadOnly, Pooling = false
+            }.ToString());
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = $"""
+                                   SELECT length(impassable_indices) FROM map_terrain
+                                   WHERE x <= {x} AND {x} < x + 32 AND y <= {y} AND {y} < y + 32
+                                   """;
+            return command.ExecuteScalar() is long length ? length : -1;
+        }
+
+        /// The share of an area's pixels that turned red between two frames of the map view (their red over green grew
+        /// by more than 40: the passability overlay's translucent red over any ground).
+        private static double Reddened(byte[] before, byte[] after, int width, int height, Vector2 at, int radius)
+        {
+            int red = 0, count = 0;
+            for (var y = Math.Max((int)at.Y - radius, 0); y < Math.Min((int)at.Y + radius + 1, height); ++y)
+            for (var x = Math.Max((int)at.X - radius, 0); x < Math.Min((int)at.X + radius + 1, width); ++x)
+            {
+                var i = (y * width + x) * 4;
+                if (i + 2 >= Math.Min(before.Length, after.Length)) continue;
+                ++count;
+                if ((after[i + 2] - after[i + 1]) - (before[i + 2] - before[i + 1]) > 40) ++red;
+            }
+            return count == 0 ? 0 : red / (double)count;
+        }
+
+        /// `--ui-check-passability`: the Passability brush and the Cliff texture tool of the Maps mode with real input
+        /// (terrain phase T5): both chosen by their controls in the Textures tool's row, every new "?" with the core's
+        /// help; a stroke on flat ground makes the cells under it impassable in one undo step (the stored bits, their
+        /// count, the chunk's overlay, the red drawn over the ground), Ctrl+Z puts the bits back byte for byte; Passable
+        /// on a steep cell clears its bit, Ctrl+Z; the overlay switch with another tool; Cliff texture on a steep cell
+        /// stretches it (its cliff info) in one step, Ctrl+Z; the Object tool again.
+        private void PassabilityScenario()
+        {
+            mainHandle = Ui(() => new WindowInteropHelper(window).Handle);
+            Log($"END Editor --ui-check-passability on {Environment.MachineName}, GPU {Gpu.Shared.AdapterName}{(Gpu.Shared.Software ? " (WARP)" : "")}");
+            Ui(() => window.WindowState = WindowState.Maximized);
+            Wait("the game data is read", () => Editor.Status.State is "ready" or "error", 300);
+            Check($"the game folder is open: {Ui(() => Editor.Status.Message)}", Ui(() => Editor.Status.State) == "ready");
+            Check("the toolbar's Maps segment is clicked", Invoke("toolbar.mode.Maps"));
+            var mapName = Ui(() => Editor.Maps.FirstOrDefault(m => m.Path == request.Map)?.Name ?? "");
+            Check($"the map list's search is typed into ({mapName})", mapName.Length > 0 && Fill("maps.search", mapName, false));
+            Check($"the map {mapName} is clicked in the map list", SelectItem("maps.list", mapName));
+            Wait("the map is ready", () => Editor.MapState == "ready" && Editor.MapScene.Key.StartsWith(request.Map + "#"), 180);
+            mapHandle = Ui(() => window.MapsScreen.View.Host.Window);
+            Wait("the map view's upload", () => Renderer.ShownSceneKey == Editor.MapScene.Key, 60);
+            Settle(600);
+            var cells = ReadPassability();
+            Log($"map {mapName}: {cells.Width} x {cells.Height} samples, {cells.Stored} impassable cells stored, " +
+                $"{cells.CliffInfo.Count(c => c != 0)} cells with a cliff info");
+
+            string FieldValue(string id) =>
+                Find(id, 5) is { } field && field.TryGetCurrentPattern(ValuePattern.Pattern, out var value) ? ((ValuePattern)value).Current.Value : "";
+            void Stroke(IReadOnlyList<Vector2> points)
+            {
+                Post(mapHandle, 0x0200, 0, Pixel(points[0]));
+                Post(mapHandle, 0x0201, 1, Pixel(points[0]));  // WM_LBUTTONDOWN
+                Thread.Sleep(60);
+                foreach (var point in points.Skip(1))
+                {
+                    Post(mapHandle, 0x0200, 1, Pixel(point));  // WM_MOUSEMOVE with the left button
+                    Thread.Sleep(40);
+                }
+                Post(mapHandle, 0x0202, 0, Pixel(points[^1]));  // WM_LBUTTONUP
+                Settle();
+            }
+            bool HelpShown(string id, string help)
+            {
+                if (help.Length == 0 || Find(id) is not { } mark || mark.Current.HelpText != help) return false;
+                var shown = Invoke(id) && Find(id + ".text", 5)?.Current.Name == help;
+                Invoke(id);  // a second click closes it
+                return shown;
+            }
+            string Term(string term) => Ui(() => Editor.EditorTerms.GetValueOrDefault("terrain/" + term)?.Help ?? "");
+            bool OverlayDrawn() => Ui(() => Renderer.OverlaySource?.Invoke().Passability ?? false);
+            bool InView(Vector2 p)
+            {
+                var size = ViewSize;
+                return p.X > 20 && p.Y > 20 && p.X < size.X - 20 && p.Y < size.Y - 20;
+            }
+            // The camera straight above a cell, close enough for a click to hit it (about 20 pixels a cell).
+            Vector2? Above(PassabilityCells map, int x, int y)
+            {
+                var middle = map.Middle(x, y);
+                Ui(() =>
+                {
+                    var camera = Renderer.Camera;
+                    camera.Target = new Vector3(middle.X, middle.Y, Editor.MapScene.GroundHeight(middle.X, middle.Y));
+                    camera.Yaw = -MathF.PI / 2;
+                    camera.Pitch = 1.5f;
+                    camera.Distance = 260;
+                });
+                Settle(600);
+                if (Shown(new Vector3(middle.X, middle.Y, Ui(() => Editor.MapScene.GroundHeight(middle.X, middle.Y)))) is not { } point ||
+                    !InView(point) || GroundAt(point) is not { } ground || map.Cell(new Vector2(ground.X, ground.Y)) != (x, y))
+                    return null;
+                return point;
+            }
+            // A steep cell inside the playable area whose neighbours are steep too (a click a pixel off stays on the
+            // cliff): its stored bit set (the engine's rule made it impassable), and when asked without a cliff info.
+            (int X, int Y)? SteepCell(PassabilityCells map, bool withoutCliffInfo)
+            {
+                (int, int)? best = null;
+                var bestStep = 0f;
+                for (var y = 1; y < map.Height - 2; ++y)
+                for (var x = 1; x < map.Width - 2; ++x)
+                {
+                    var step = map.Step(x, y);
+                    if (step <= 9.8f || step <= bestStep || !map.Impassable(x, y) || !map.Playable(x, y)) continue;
+                    if (withoutCliffInfo && map.CliffInfoAt(x, y) != 0) continue;
+                    var around = true;
+                    for (var dy = -1; dy <= 1 && around; ++dy)
+                    for (var dx = -1; dx <= 1 && around; ++dx)
+                        around = map.Step(x + dx, y + dy) > 7.5f;
+                    if (!around) continue;
+                    best = (x, y);
+                    bestStep = step;
+                }
+                return best;
+            }
+
+            // 1. The Textures tool, then its Passability: the brush with Impassable, the overlay drawn.
+            Check("the Textures tool is chosen in the placement bar", Invoke("placement.tool.textures"));
+            Wait("the tool", () => Editor.MapEditor.TextureTool, 10);
+            Check("the bar shows Paint to Blend, Cliff texture and Passability",
+                  new[] { "paint", "fill", "eyedropper", "blend", "cliff_texture", "passability" }.All(t => Find("textures.tool." + t, 5) != null));
+            Check("Passability is chosen", Invoke("textures.tool.passability"));
+            Wait("passability", () => Editor.MapEditor.Tool == "passability", 10);
+            Settle(300);
+            var state = Ui(() => Editor.MapEditor);
+            Check($"the store's tool is passability, its mode {state.PassabilityMode}, the overlay drawn (passability_visible " +
+                  $"{(state.PassabilityVisible ? 1 : 0)}) though not switched on (passability_shown {(state.PassabilityShown ? 1 : 0)})",
+                  state.Tool == "passability" && state.PassabilityMode == "impassable" && state.PassabilityVisible && !state.PassabilityShown);
+            Check("the bar shows Impassable (on) and Passable, the brush and its width, no texture button",
+                  Toggled("passability.mode.impassable") == true && Toggled("passability.mode.passable") == false &&
+                  Find("textures.brushShape.round", 5) != null && FieldValue("textures.width").Length > 0 && Find("textures.texture", 1) == null);
+            Check("the overlay switch is off", Toggled("map.showPassability") == false);
+            BarButtonsShown("the maximized window, Passability");
+            Ui(() => Renderer.Camera.Frame(Editor.MapScene, top: true));
+            Settle(800);
+            Check($"the view draws the overlay: {Ui(() => Renderer.ImpassableIndicesDrawn) / 3} impassable triangles of " +
+                  $"{Ui(() => Renderer.ImpassableIndices) / 3} uploaded", OverlayDrawn() &&
+                  (cells.Stored == 0 || Ui(() => Renderer.ImpassableIndicesDrawn) > 0));
+
+            // 2. Every new "?": the core's help.
+            Check("the \"?\" of the Passability brush shows the core's help", HelpShown("textures.help.tool", Term("passability_brush")));
+            Check("the \"?\" of Passable / Impassable shows the core's help", HelpShown("passability.help.mode", Term("passability_mode")));
+            Check("the \"?\" of the passability bit shows the core's help", HelpShown("textures.help.passability", Term("passability")));
+            Check("the \"?\" of the overlay switch shows the core's help", HelpShown("map.help.passabilityOverlay", Term("passability_overlay")));
+
+            // 3. The brush: 50 wide, 5 cells.
+            Check("50 is typed into the brush's width", Fill("textures.width", "50"));
+            Wait("the width", () => Editor.MapEditor.HeightSettings.BrushWidth == 50, 10);
+            Settle(300);
+            Check($"the store's brush is 50 wide, the bar says {Text("textures.cells")}",
+                  Ui(() => Editor.MapEditor.HeightSettings.BrushWidth) == 50 && Text("textures.cells") == "5 cells");
+
+            // 4. A stroke on flat ground: the cells under it impassable, one undo step, the overlay red there.
+            var size = ViewSize;
+            List<Vector2>? path = null;
+            for (var dy = 0; dy <= 300 && path == null; dy += 30)
+            foreach (var sign in new[] { 1, -1 })
+            for (var dx = -300; dx <= 300 && path == null; dx += 60)
+            {
+                var from = size / 2 + new Vector2(dx, sign * dy);
+                var points = Enumerable.Range(0, 9).Select(n => from + new Vector2(n * 12, 0)).ToList();
+                if (!points.All(InView)) continue;
+                var grounds = points.Select(GroundAt).ToList();
+                if (grounds.Any(g => g == null)) continue;
+                // No stored bit and no steep cell within 4 cells of the stroke: flat, passable ground.
+                var flat = grounds.All(g =>
+                {
+                    var (cx, cy) = cells.Cell(new Vector2(g!.Value.X, g.Value.Y));
+                    for (var y = cy - 4; y <= cy + 4; ++y)
+                    for (var x = cx - 4; x <= cx + 4; ++x)
+                        if (!cells.Playable(x, y) || cells.Impassable(x, y) || cells.Step(x, y) > 5) return false;
+                    return true;
+                });
+                if (flat) path = points;
+            }
+            if (path == null)
+            {
+                Check("flat ground for the stroke is found in the view", false);
+                return;
+            }
+            var press = GroundAt(path[0])!.Value;
+            var pressCell = cells.Cell(new Vector2(press.X, press.Y));
+            var pathCells = path.Select(p => GroundAt(p)!.Value).Select(g => cells.Cell(new Vector2(g.X, g.Y))).Distinct().ToList();
+            Log($"     the stroke: {path.Count} points from {path[0].X:0},{path[0].Y:0} in the view, cell {pressCell} first, {pathCells.Count} cells under it");
+            var undoBefore = Ui(() => Editor.MapEdit.UndoCount);
+            var uploads = Ui(() => Renderer.TerrainUploads);
+            var indicesBefore = Ui(() => Renderer.ImpassableIndices);
+            var frameBefore = Frame();
+            Stroke(path);
+            Wait("the stroke's step", () => Editor.MapEdit.UndoCount == undoBefore + 1, 10);
+            Wait("the view", () => Renderer.TerrainUploads > uploads, 10);
+            Settle(300);
+            var painted = ReadPassability();
+            Check($"the cells under the stroke are impassable ({pathCells.Count(c => painted.Impassable(c.X, c.Y))} of {pathCells.Count}, " +
+                  "none was)", pathCells.All(c => painted.Impassable(c.X, c.Y)) && pathCells.All(c => !cells.Impassable(c.X, c.Y)));
+            Check($"stored_cliff_cells grew from {cells.Stored} to {painted.Stored}", painted.Stored >= cells.Stored + pathCells.Count);
+            Check($"one undo step for the whole stroke ({Ui(() => Editor.MapEdit.UndoCount) - undoBefore})",
+                  Ui(() => Editor.MapEdit.UndoCount) == undoBefore + 1);
+            Check($"the note says what changed: {Ui(() => Editor.MapEditor.Note)}",
+                  Ui(() => Editor.MapEditor.Note).StartsWith("Passability brush: impassable") && Ui(() => Editor.MapEditor.NoteKind) != "error");
+            Check("passability_visible is 1", Ui(() => Editor.MapEditor.PassabilityVisible));
+            var chunkBytes = ChunkImpassableBytes(pressCell.X, pressCell.Y);
+            Check($"the chunk under the press has its overlay ({chunkBytes / 12} impassable triangles)", chunkBytes > 0);
+            Check($"the view uploaded the overlay ({indicesBefore / 3} to {Ui(() => Renderer.ImpassableIndices) / 3} triangles)",
+                  Ui(() => Renderer.ImpassableIndices) > indicesBefore);
+            Check("the gesture is over", Ui(() => Editor.MapGesture.Kind).Length == 0);
+            var brush = Ui(() => Renderer.OverlaySource?.Invoke().Brush);
+            Check($"the brush is drawn on the ground: 5 cells across ({(brush is { } b ? $"{b.Radius * 2:0.#} wide, {(b.Square ? "square" : "round")}" : "none")})",
+                  brush is { Radius: 25, Square: false });
+            var frameAfter = Frame();
+            var middle = path[path.Count / 2];
+            var reddened = Reddened(frameBefore.Pixels, frameAfter.Pixels, frameAfter.Width, frameAfter.Height, middle, 2);
+            Check($"the stroke shows red in the view ({reddened:P0} of the pixels at its middle turned red)", reddened >= 0.5);
+            Shot("passability-01-stroke");
+
+            // 5. Ctrl+Z: the bits back byte for byte.
+            uploads = Ui(() => Renderer.TerrainUploads);
+            Key(mapHandle, 'Z', 0x11);
+            Wait("undo", () => Editor.MapEdit.UndoCount == undoBefore, 10);
+            Wait("the view", () => Renderer.TerrainUploads > uploads, 10);
+            Settle(300);
+            var undone = ReadPassability();
+            Check($"Ctrl+Z put cell_cliff_state back byte for byte ({undone.Bits.Length} bytes) and stored_cliff_cells ({undone.Stored})",
+                  undone.Bits.SequenceEqual(cells.Bits) && undone.Stored == cells.Stored);
+            Check($"the undo count is back ({Ui(() => Editor.MapEdit.UndoCount)})", Ui(() => Editor.MapEdit.UndoCount) == undoBefore);
+            var cleared = Reddened(frameBefore.Pixels, Frame().Pixels, frameAfter.Width, frameAfter.Height, middle, 2);
+            Check($"the red is gone there ({cleared:P0})", cleared < 0.2);
+            Shot("passability-02-undone");
+
+            // 6. Passable on a steep cell: its bit cleared; Ctrl+Z.
+            if (SteepCell(cells, false) is not { } steep)
+            {
+                Check("the map has a steep impassable cell in its playable area", false);
+                return;
+            }
+            Log($"     a steep cell: {steep} (corners {cells.Step(steep.X, steep.Y):0.###} apart, cliff info {cells.CliffInfoAt(steep.X, steep.Y)})");
+            Check("Passable is chosen", Invoke("passability.mode.passable"));
+            Wait("passable", () => Editor.MapEditor.PassabilityMode == "passable", 10);
+            Check("the store's mode is passable, the bar shows it on", Ui(() => Editor.MapEditor.PassabilityMode) == "passable" &&
+                  Toggled("passability.mode.passable") == true);
+            if (Above(cells, steep.X, steep.Y) is not { } steepPoint)
+            {
+                Check("the steep cell is under a point of the view", false);
+                return;
+            }
+            Click(steepPoint);
+            Wait("the click's step", () => Editor.MapEdit.UndoCount == undoBefore + 1, 10);
+            var opened = ReadPassability();
+            Check($"a click made the steep cell passable (its bit cleared; {cells.Stored - opened.Stored} cells): {Ui(() => Editor.MapEditor.Note)}",
+                  !opened.Impassable(steep.X, steep.Y) && opened.Stored < cells.Stored && Ui(() => Editor.MapEdit.UndoCount) == undoBefore + 1);
+            Shot("passability-03-passable");
+            Key(mapHandle, 'Z', 0x11);
+            Wait("undo", () => Editor.MapEdit.UndoCount == undoBefore, 10);
+            Settle(300);
+            var back = ReadPassability();
+            Check("Ctrl+Z: the steep cell impassable again, cell_cliff_state byte for byte",
+                  back.Impassable(steep.X, steep.Y) && back.Bits.SequenceEqual(cells.Bits) && Ui(() => Editor.MapEdit.UndoCount) == undoBefore);
+            Check("Impassable is chosen again", Invoke("passability.mode.impassable") &&
+                  Wait("impassable", () => Editor.MapEditor.PassabilityMode == "impassable", 10));
+
+            // 7. The overlay switch with another tool.
+            Check("the Object tool is chosen", Invoke("placement.tool.object"));
+            Wait("object", () => Editor.MapEditor.Tool == "object", 10);
+            Settle(300);
+            Check($"with the Object tool the overlay is not drawn (passability_visible {(Ui(() => Editor.MapEditor.PassabilityVisible) ? 1 : 0)})",
+                  !Ui(() => Editor.MapEditor.PassabilityVisible) && !OverlayDrawn());
+            var hidden = Frame();
+            Check("the overlay switch is clicked", Invoke("map.showPassability"));
+            Wait("the overlay", () => Editor.MapEditor.PassabilityShown, 10);
+            Settle(300);
+            Check($"the store: passability_shown {(Ui(() => Editor.MapEditor.PassabilityShown) ? 1 : 0)}, passability_visible " +
+                  $"{(Ui(() => Editor.MapEditor.PassabilityVisible) ? 1 : 0)}, the switch on",
+                  Ui(() => Editor.MapEditor.PassabilityShown && Editor.MapEditor.PassabilityVisible) && Toggled("map.showPassability") == true);
+            var shownFrame = Frame();
+            var steepRed = Reddened(hidden.Pixels, shownFrame.Pixels, shownFrame.Width, shownFrame.Height, steepPoint, 4);
+            Check($"the view draws it with the Object tool ({Ui(() => Renderer.ImpassableIndicesDrawn) / 3} triangles; the steep cell " +
+                  $"{steepRed:P0} red)", OverlayDrawn() && Ui(() => Renderer.ImpassableIndicesDrawn) > 0 && steepRed >= 0.5);
+            Shot("passability-04-overlay");
+            Check("the overlay switch is clicked again", Invoke("map.showPassability"));
+            Wait("no overlay", () => !Editor.MapEditor.PassabilityShown, 10);
+            Settle(300);
+            Check("the overlay is off: passability_shown 0, passability_visible 0, the switch off",
+                  !Ui(() => Editor.MapEditor.PassabilityShown || Editor.MapEditor.PassabilityVisible) && Toggled("map.showPassability") == false &&
+                  !OverlayDrawn());
+
+            // 8. Cliff texture: a click on a steep cell stretches its texture (its cliff info), one step; Ctrl+Z.
+            Check("the Textures tool again gives the Passability brush used last",
+                  Invoke("placement.tool.textures") && Wait("passability", () => Editor.MapEditor.Tool == "passability", 10));
+            Check("Cliff texture is chosen", Invoke("textures.tool.cliff_texture"));
+            Wait("cliff texture", () => Editor.MapEditor.Tool == "cliff_texture", 10);
+            Settle(300);
+            Check("the store's tool is cliff_texture, no texture button, no overlay",
+                  Ui(() => Editor.MapEditor.Tool) == "cliff_texture" && Find("textures.texture", 1) == null &&
+                  !Ui(() => Editor.MapEditor.PassabilityVisible));
+            Check("the \"?\" of Cliff texture shows the core's help", HelpShown("textures.help.tool", Term("cliff_texture")));
+            Check("the \"?\" of the cliff info shows the core's help", HelpShown("textures.help.cliffInfo", Term("cliff_info")));
+            if (SteepCell(cells, true) is not { } cliff)
+            {
+                Check("the map has a steep cell without a cliff info in its playable area", false);
+                return;
+            }
+            Log($"     a cliff cell: {cliff} (corners {cells.Step(cliff.X, cliff.Y):0.###} apart, cliff info 0)");
+            if (Above(cells, cliff.X, cliff.Y) is not { } cliffPoint)
+            {
+                Check("the cliff cell is under a point of the view", false);
+                return;
+            }
+            var serial = Ui(() => Editor.MapEditor.NoteSerial);
+            Click(cliffPoint);
+            Wait("the cliff texture's note", () => Editor.MapEditor.NoteSerial != serial, 10);
+            Wait("the cliff texture's step", () => Editor.MapEdit.UndoCount == undoBefore + 1, 10);
+            var stretched = ReadPassability();
+            var changedInfos = stretched.CliffInfo.Where((info, n) => n < cells.CliffInfo.Length && info != cells.CliffInfo[n]).Count();
+            Check($"the click stretched the cliff: its cliff info {stretched.CliffInfoAt(cliff.X, cliff.Y)} ({changedInfos} cells changed), " +
+                  $"one step: {Ui(() => Editor.MapEditor.Note)}",
+                  stretched.CliffInfoAt(cliff.X, cliff.Y) != 0 && Ui(() => Editor.MapEdit.UndoCount) == undoBefore + 1 &&
+                  Ui(() => Editor.MapEditor.NoteKind) != "error");
+            var cliffBrush = Ui(() => Renderer.OverlaySource?.Invoke().Brush);
+            Check("the Cliff texture's cell is drawn (one cell, square)", cliffBrush is { Radius: 5, Square: true });
+            Shot("passability-05-cliff-texture");
+            Key(mapHandle, 'Z', 0x11);
+            Wait("undo", () => Editor.MapEdit.UndoCount == undoBefore, 10);
+            Settle(300);
+            var unstretched = ReadPassability();
+            Check($"Ctrl+Z: the cliff infos as they were (the cell's {unstretched.CliffInfoAt(cliff.X, cliff.Y)}), the undo count back",
+                  unstretched.CliffInfo.SequenceEqual(cells.CliffInfo) && Ui(() => Editor.MapEdit.UndoCount) == undoBefore);
+
+            // 9. The Object tool again.
             Check("the Object tool is chosen", Invoke("placement.tool.object"));
             Wait("object", () => Editor.MapEditor.Tool == "object", 10);
             Check("the store's tool is object", Ui(() => Editor.MapEditor.Tool) == "object");

@@ -194,6 +194,12 @@ internal static class Shaders
         {
             return baseColor;
         }
+
+        // The passability overlay: the impassable cells (the terrain's own triangles) in flat translucent red.
+        float4 impassablePixel(TerrainOut i) : SV_Target
+        {
+            return float4(1.0, 0.1, 0.05, 0.45);
+        }
         """;
 
     public const string Preview = """
