@@ -18,7 +18,8 @@
 #      on its top, on the ramp and on a hill): it runs and ends "ok", the pathfinder's cells are what the
 #      editor said (cliff where the bit is set, clear on the top, the ramp and the hill), the ground's
 #      height the editor's; the logic CRC line is printed (compare it across platforms).
-# Logs: logs/editor-heights/. Exit code: number of failed checks.
+# Logs: logs/editor-heights/, with a copy of the map made (EditorHeights.endmap: the same commands make the same bytes,
+# so another platform can play it and compare the logic CRC line). Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and
 # ~/GeneralsX/Generals), PLAY_TIMEOUT seconds (default 300), AGENT_PORT (default 47814).
@@ -47,7 +48,7 @@ cleanup() {
 trap cleanup EXIT
 USER_MAPS="${PROFILE}/Library/Application Support/GeneralsX/GeneralsZH/Maps"
 mkdir -p "${USER_MAPS}" "${LOG_DIR}"
-rm -f "${LOG_DIR}"/*.log
+rm -f "${LOG_DIR}"/*.log "${LOG_DIR}"/*.endmap
 
 fail=0
 pass() { echo "PASS  $1"; }
@@ -117,6 +118,7 @@ highest="$(json 'max(j["snapshot"]["heights"]["highest"])' <<<"${snapshot}")"
 check "GET /map/snapshot: ${cliffs} cliff cells along the wall, the highest ground ${highest}" \
     "$([[ "${cliffs}" -gt 100 && "${highest}" == 40.0 ]]; echo $?)"
 send "map.save_as	EditorHeights	replace" > /dev/null
+cp "${target}" "${LOG_DIR}/EditorHeights.endmap"
 kill "${SERVER}" 2>/dev/null
 wait "${SERVER}" 2>/dev/null
 SERVER=""
