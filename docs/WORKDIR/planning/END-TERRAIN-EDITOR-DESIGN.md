@@ -3,7 +3,8 @@
 Status: design, 02/12/2026. **T0 done (03/12/2026)**: the terrain model and its writer, `Editor/README.md`
 "What works (step 14)"; see "T0 as built" at the end of 3.2. **T4 done (04/12/2026)**: water, `Editor/README.md`
 "What works (step 15)"; see "T4 as built" at the end of 3.2. **T1 done (04/12/2026)**: a new map, `Editor/README.md`
-"What works (step 16)"; see "T1 as built" at the end of 3.2. T2, T3 and T5–T7 are not started.
+"What works (step 16)"; see "T1 as built" at the end of 3.2. **T2 done (05/12/2026)**: the heights, `Editor/README.md`
+"What works (step 17)"; see "T2 as built" at the end of 3.2. T3 and T5–T7 are not started.
 
 **Goal (owner).** The END Editor creates a new map and edits its terrain, so the owner and the
 users can make the "Strait of Hormuz" map: a sea strait, coasts, islands (Kharg among them), oil
@@ -318,7 +319,7 @@ together; "a feature without its agent command is not done" (`AGENTS.md`).
 |---|---|---|
 | **T0. Terrain model and writer** (done 03/12/2026) | `MapTerrain`, the encoder, the passability bits kept instead of dropped, terrain in the undo history; no tools yet | core tests: encode(parse(chunk)) == chunk for fixtures (`test_map_writer.h`); a new `end-editor-cli --reencode-terrain` over every map of the archives: **the 116 version 8 maps re-encode byte for byte, the 34 older ones read back the same** (see "T0 as built"); `--roundtrip-maps` 150/150 unchanged |
 | **T1. New map** (done 04/12/2026) | `map.new` and the New Map sheet: name, playable width and height (cells), border, base height, texture class, number of start positions (2..8; placed on a ring, movable afterwards), saved as `.endmap` (1.9); start positions movable and countable (`map.start`); the map-level check: fewer than two start positions → a warning on save and Play ("not in the multiplayer list") | core tests: the new map parses with no warnings, has every chunk of 1.9, start waypoints 1..N; **the game**: `-testMap <new>.endmap -headless` prints `TEST_MAP ok mode=skirmish positions=N` with AI opponents that own objects; the same run on macOS, Linux and Windows prints **the same `TEST_MAP logic_crc` lines**; the map list shows it with " (N)"; `--ui-check` on both clients: the sheet, the map shown, Play. **As built**: see "T1 as built" below |
-| **T2. Heights** | Raise, Lower, Plateau, Smooth, Ramp; round/square brush, width, feather, strength; the cliff bits follow the engine rule on every changed cell; objects keep their height above the ground (they follow); the shape commands for the AI (4.2) | core tests per tool (exact bytes for a fixture stroke, clamping at 0 and 255, cliff bits by the rule, one undo step per stroke, undo back to identical bytes); `--ui-check` on both clients: a stroke with real mouse events raises the ground under the cursor, undo; `--perf` with a brush drag (5); the T1 game check on a map with hills and a cliff wall: `TEST_MAP ok` and equal logic CRCs on the three platforms |
+| **T2. Heights** (done 05/12/2026) | Raise, Lower, Plateau, Smooth, Ramp; round/square brush, width, feather, strength; the cliff bits follow the engine rule on every changed cell; objects keep their height above the ground (they follow); the shape commands for the AI (4.2) | core tests per tool (exact bytes for a fixture stroke, clamping at 0 and 255, cliff bits by the rule, one undo step per stroke, undo back to identical bytes); `--ui-check` on both clients: a stroke with real mouse events raises the ground under the cursor, undo; `--perf` with a brush drag (5); the T1 game check on a map with hills and a cliff wall: `TEST_MAP ok` and equal logic CRCs on the three platforms. **As built**: see "T2 as built" below |
 | **T3. Textures** | the texture palette (Terrain.ini classes with their `Class`, `BlendEdges`, `RestrictConstruction` and "?" help), Paint, Fill, Eyedropper, automatic edge blending (autoBlendOut rules), 3-way blends, optimize on save; refusal with a note when the map would pass a limit (1.4) | core tests: WorldBuilder's blend rules on fixtures (each blend shape, long diagonal, 3-way, reuse of identical records), limits refused, optimize; the editor's own render compared with the engine's look by `--map-snapshot`; `--ui-check` both clients; a painted map started headless (the engine reads the tables: `TEST_MAP ok`) |
 | **T4. Water** (done 04/12/2026) | Water area (a water polygon trigger with a height), Water fill (trace where the water height meets the terrain, like WorldBuilder's fill mode), set the height of a water area; rivers later. Builds on the areas work's polygon editing | core tests: polygon written with the water flag and z on every point, the fill trace on a fixture basin; the game: a unit ordered into the sea does not path there (`CELL_WATER`), a ship does: a `TEST_MAP` line for the pathfinder's cell type at given points (new, small); `--ui-check` both clients. **As built**: see "T4 as built" below |
 | **T5. Passability and cliff textures** | the passability overlay (the stored bits: what the game uses), the Passability brush (if 8.4 says so), Cliff texture (doCliffAdjustment) | core tests: bits written in v8 rows, the cliff UV rules on fixtures; the game: `TEST_MAP` cell types at points on both sides of a painted wall; equal CRCs on the three platforms |
@@ -405,6 +406,63 @@ doc was silent, all from WorldBuilder or the engine (proposals for the owner):
   tool does not offer it.
 - A version 1 PolygonTriggers chunk (no water flag) holding a water area is written as version 4.
 - Grid (wave) water is not modeled by the read side (no `WaveGuide` maps in T4's scope).
+
+**T2 as built (05/12/2026).** `Editor/core/src/heights/` and `terrain/`: the tools `terrain.tool raise|lower|plateau|
+smooth|ramp` with `terrain.brush <round|square> <width> <feather>`, `terrain.strength`, `terrain.target`, `terrain.smoothing
+<rate> [<radius>]`, `terrain.ramp_width` (`HeightCommandParser`, `HeightEditor`); a press on the ground starts a stroke (the
+document's step stays open until the release: one undo step), the ramp's press and release are its ends. WorldBuilder's tools
+ported as `BrushFalloff` (`calcRoundBlendFactor`, `calcSquareBlendFactor`, `getCenterIndex`), `HeightBrush` (MoundTool,
+DigTool, BrushTool, FeatherTool's `mouseMoved`) and `TerrainRamp` (`applyRamp`); every sample a tool sets goes through
+`TerrainHeightWriter` (`WorldHeightMapEdit::setHeight`: the four cells' bits by the rule, decision 4). The shape commands of
+4.2: `terrain.height <shape> <set|raise|lower|at_least|at_most> <value> [<feather>]`, `terrain.smooth <shape> <strength>
+[<radius>]`, `terrain.ramp <x0>,<y0>[,<z0>] <x1>,<y1>[,<z1>] <width>`, `terrain.heights <x0>,<y0> <spacing> <columns> <rows>
+<values>` (`TerrainShapeParser`: `disc:`, `rect:`, `polygon:`, `path:`; `ShapeDistance`, `HeightShaper`); one undo step each;
+the note says how many samples changed, by how much, and how many cells became impassable or passable. The view's chunks are
+built again after every height edit, undo and redo (`MapDocument::takeChangedTerrain`, `TerrainChunkBuilder` moved out of
+`buildMapScene`, `EditorCore::refreshTerrainView`): only the chunks over the changed samples (two samples around them for
+the normals), the rows get the map row's new `terrain_revision`, the clients upload only those (5.1); the objects there are
+written again (they keep their height above the ground). Read side: `GET /map/snapshot`'s `heights` and `passability`
+layers with `grid` and `region` (4.4), the settings in `GET /state`. Both clients: the Heights tool in the placement bar,
+its options row and the "?" of every term (`editor_terms`, subject `terrain`), the brush and the ramp drawn on the ground.
+Decided where the doc was silent (proposals for the owner, all from WorldBuilder or the engine):
+- **Integers** (3.1): the brushes' distances in 1/256 of a sample (a square root rounded down), weights in 1/65536,
+  positions of the shape commands in 1/16 world unit, heights rounded `floor(x + 0.5)` like WorldBuilder's `floor(f + 0.5)`
+  (the ramp cuts down like its `(UnsignedByte)` cast). A result can differ from WorldBuilder's floats only where a distance
+  is within 1/256 of a sample of a brush edge.
+- **One brush** (round or square, width, feather) for Raise, Lower, Plateau and Smooth; WorldBuilder keeps one per tool. Its
+  defaults are WorldBuilder's (3 samples wide, feather 3; raise and lower 3 steps; plateau 16 steps; smooth rate 2, radius 1;
+  ramp 20 a side). The brush is set in world units and rounded to whole samples (1..51, feather 0..20), the strength to whole
+  steps (1..21): the answer and the store say the values used.
+- **Square for every brush tool**: WorldBuilder's mound, dig and feather tools are round only (no square option); here the
+  brush's shape applies to them too. Smooth uses the brush's width with no feather (WorldBuilder's feather tool has a size
+  of its own).
+- **Timing of a stroke**: raise and lower apply on the press and then at most every 60 ms of the editor's clock while the
+  mouse moves (MoundTool's `MIN_DELAY_TIME`); plateau not twice on the same sample in a row (BrushTool); smooth at every
+  move (FeatherTool). The shape commands apply once, so an AI's result does not depend on time.
+- **Ramp**: made on the release (WorldBuilder applies it with a button of its options); the ends at the ground's height,
+  bilinear over the samples (WorldBuilder takes the drawn triangles' height). `width` is the whole band: WorldBuilder's
+  dialog value is half of it (`BuildRectFromSegmentAndWidth` goes that far on each side), so the default is 40. Every sample
+  strictly inside the band is set; WorldBuilder's flood fill from the middle can miss samples of a band narrower than a
+  cell's diagonal.
+- **Shape commands**: a sample is weighted by its distance from the shape: full inside, then a straight fall over `feather`
+  world units (the brushes' rule in world units). `terrain.smooth`'s strength is FeatherTool's rate / 255 (0..1), applied
+  once, the radius 1 unless given. `terrain.heights` is bilinear between the four values around a sample, rounded to the
+  nearest step; samples outside the grid are left. A shape that misses the map is refused with a note (no step). A shape
+  command while a mouse stroke is open is refused ("Finish the stroke first").
+- **The bits of unchanged samples**: like `setHeight`, every sample a tool visits gets its cells' bits from the rule, also
+  when its height stays: on a map with painted bits (Tournament Desert has many) a brush clears those under it. Shown in the
+  note ("N cells became passable").
+- **Snapshot layers**: without `grid` the blocks are as many cells as make at most 64 on the longer side; the heights are
+  the lowest, mean and highest sample at the corners of a block's cells; a passability character is `#` when a cell of
+  the block has the stored bit, else `~` when one is under water, else `.`; rows from the south.
+- **Bar**: one "Heights" tool in the placement bar (the tools would not fit with five more), its own row chooses Raise,
+  Lower, Plateau, Smooth or Ramp; picking it again gives the height tool used last.
+Not in T2: batches (`POST /commands`, decision 10's undo per batch) and `GET /map/changes`; the heights blob still lives in
+the map row and is written whole after each change (5.2), the undo history is not capped by bytes (5.3).
+Verified: core tests on the three platforms' compilers, `--roundtrip-maps` 150/150, `--edit-maps` terrain stroke and undo
+150/150 to the original bytes, `--ui-check-heights` on both clients (macOS 28 ok, Windows 44 ok), `--perf` brush (macOS),
+the game check (`run-editor-heights-test-macos.sh`): `TEST_MAP ok`, the wall a cliff, `logic_crc` AC9C97B2 on macOS and
+Linux. Not verified: the Windows game run (no Windows game build at hand).
 
 Throughout: the **EA map round trip stays unchanged** (`--roundtrip-maps` 150/150 byte for byte;
 `--edit-maps` gains a terrain stroke and its undo, which must give back the original bytes), the

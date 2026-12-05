@@ -1553,6 +1553,98 @@ Checked (04/12/2026):
 Not done: the same game run on Linux and Windows to compare the `logic_crc` lines (only macOS was run); the editor's
 speed on the largest sizes; resizing a map (T6).
 
+## What works (step 17: the heights, terrain phase T2; 05/12/2026)
+
+Phase T2 of `docs/WORKDIR/planning/END-TERRAIN-EDITOR-DESIGN.md` ("T2 as built" there has every decision and number): the
+ground's heights, with the mouse or by text, as WorldBuilder's height tools change them. Works on any map.
+
+- **What a height is in the engine.** HeightMapData: a byte per sample (0..255), a sample every 10 world units, a step of
+  0.625 world units, so the ground is 0 to 159.375 high. The passability bit of a cell (BlendTileData) is what the game's
+  pathfinder uses (`CELL_CLIFF`); WorldBuilder's `setHeight` sets it from the heights for the four cells around every sample
+  it changes: a cell is a cliff when its corners differ by more than 9.8 world units. The editor does the same on every
+  sample a tool sets (the owner's decision 4), and an object's height is above the ground, so objects follow it.
+- **The tools** (`core/src/heights/`, the placement bar's **Heights** tool on both clients; `terrain.tool\t<raise|lower|
+  plateau|smooth|ramp>`): **Raise** / **Lower** (WorldBuilder's mound and dig: the strength more or less under the brush,
+  every 60 ms while the mouse is held), **Plateau** (its brush tool: the ground pulled to a height, never back past what the
+  stroke made), **Smooth** (its feather tool: towards the average around each sample, by a rate), **Ramp** (press at one end,
+  release at the other: a straight slope between the ground's heights there). The brush is round or square, its width and
+  feather in world units (whole samples, 1..51 and 0..20; the defaults are WorldBuilder's: 30 wide, feather 30, strength
+  1.875, plateau 10, rate 2, radius 1, ramp 40 wide): `terrain.brush\t<round|square>\t<width>\t<feather>`,
+  `terrain.strength\t<0.625..13.125>`, `terrain.target\t<height>`, `terrain.smoothing\t<rate 1..10>[\t<radius 1..5>]`,
+  `terrain.ramp_width\t<width>`. A stroke (press, drags, release) is **one undo step**. The brush is drawn on the ground
+  under the cursor (its full part and its feather), the ramp's band while it is dragged. Each setting has its "?"
+  (`editor_terms`, subject `terrain`).
+- **Shape commands** (what an AI uses; one undo step each; a shape is `disc:x,y,radius`, `rect:x0,y0,x1,y1`,
+  `polygon:x,y;x,y;x,y...` or `path:width;x,y;x,y...`, world units):
+  `terrain.height\t<shape>\t<set|raise|lower|at_least|at_most>\t<value>[\t<feather>]` (`at_least` raises an island without
+  cutting its hills, `at_most` digs a sea bed without filling its valleys), `terrain.smooth\t<shape>\t<strength 0..1>[\t
+  <radius>]`, `terrain.ramp\t<x0>,<y0>[,<z0>]\t<x1>,<y1>[,<z1>]\t<width>` (an end without a height is at the ground),
+  `terrain.heights\t<x0>,<y0>\t<spacing>\t<columns>\t<rows>\t<values>` (a grid of heights, row by row from the south,
+  interpolated onto the samples: a coarse relief in one call). The note (and the command's answer) says how many samples
+  changed, by how much, and how many cells became impassable or passable. Everything is computed in integers, so the same
+  commands give the same bytes on every platform.
+- **The view** follows every change, undo and redo: the core builds again only the terrain chunks over the changed samples
+  (`EditorCore::refreshTerrainView`, `TerrainChunkBuilder`) and gives them the map row's new `terrain_revision`; the clients
+  read and upload only those rows (`map_terrain.revision > ` the last they had) and the heights. The objects there are
+  written again at their height above the new ground. (Before T2 a terrain undo left the view's chunks as they were.)
+- **Read side**: `GET /map/snapshot?layers=heights,passability[&grid=<cells>][&region=x0,y0,x1,y1]` (the heights per block:
+  lowest, mean, highest; the passability as rows of `.` clear, `#` cliff, `~` water, south first, and the cells of each),
+  `GET /map/terrain/at` (the ground, the stored bit and the rule's), `GET /map/terrain` (the counts of cliff cells), the
+  tool's settings in `GET /state`'s editor.
+- **UI checks**: `END Editor --ui-check-heights <zh> <base> <map path> <out.txt>` (macOS, `macos/HeightsCheck.swift`) and
+  `END Editor.exe --ui-check-heights ...` (Windows, `UICheck.cs`); `--perf` has a **brush** scenario (a 3 s Raise stroke).
+- **The game**: `scripts/qa/maps/run-editor-heights-test-macos.sh [GeneralsXZH.app]`: a map made with `map.new` and the shape
+  commands only (hills, a wall with sharp sides, a ramp onto it, a grid relief), then `-testMap -testMapCells`: the
+  pathfinder's cells are what the editor said.
+
+```bash
+A=http://127.0.0.1:47800
+curl -s -X POST $A/command --data-binary $'terrain.height\tdisc:1500,1500,300\tat_least\t25\t200'   # an island
+curl -s -X POST $A/command --data-binary $'terrain.height\tpath:400;0,2200;1600,1900;3200,2100\tat_most\t0\t300'
+curl -s -X POST $A/command --data-binary $'terrain.ramp\t900,500\t1100,500,40\t60'
+curl -s -X POST $A/command --data-binary $'terrain.heights\t0,0\t500\t3\t2\t10,20,30,15,25,35'
+curl -s "$A/map/snapshot?layers=heights,passability&grid=20"
+```
+
+Checked (05/12/2026):
+- Core: `ctest` 215 test cases, 20524 assertions on this Mac (new `heights_tests.cpp`: the commands and their refusals,
+  WorldBuilder's falloff in integers, a fixture stroke's exact heights (raise: +4 steps on the center and its four
+  neighbours, +2 on the diagonals), the cells between raised samples and flat ground becoming cliffs and every cell's bit
+  by the rule, a painted bit inside the brush recomputed and one outside kept, clamping at 0 and 255, plateau, smooth,
+  ramp (exact steps along it), the shape commands' modes, feather, polygon, path and grid, a 30-sample stroke as one undo
+  step and its undo back to the same HeightMapData and BlendTileData bytes; the flow through the C ABI: the press raises
+  at once, one step at the release, the view's chunk and the tree's z follow, undone to the untouched bytes, the ramp
+  tool's drag, the agent's heights and passability layers).
+- Real game data: `--roundtrip-maps` 150 of 150 byte for byte; `--edit-maps`: `-- terrain: 150 of 150` (a raise stroke,
+  a lower one where the ground is high, in one undo step, undone to the map's bytes) and `-- edits: 149 of 150`: MD_GLA05
+  fails its map-name step when it was saved before (below).
+- The game (headless): `run-editor-heights-test-macos.sh` 18 passed, 0 failed: the wall's side `type=cliff
+  ground_locomotor=no`, its top `type=clear ground_z=40`, the ramp and the hill clear, `TEST_MAP ok`, `logic_crc frame=300
+  crc=AC9C97B2`, twice the same. The same map (copied from the run) on Linux x86_64 (casablanca, the Linux build of
+  fork/master 2a043dd in the builder image): the same four cells and `crc=AC9C97B2`.
+- macOS (gui-sandbox VM, Tournament Desert): `--ui-check-heights` 28 ok, 0 FAIL (a stroke raised the ground under the
+  press from 14.375 to 19.375, 712 samples, one step, 4 of 99 chunks built again, 46 objects followed; ⌘Z back; plateau;
+  smooth; a ramp; three ⌘Z back to 14.375); `--ui-check` 202 ok (with the game app `~/end-apps/END.app`; with the old
+  `~/generalszh-test/GeneralsXZH.app` of 18/11 its three Play checks fail: that app has no `TEST_MAP` line),
+  `--ui-check-water` 90 ok (the Heights tool shown whole too), `--ui-check-new-map` 38 ok, `--ui-check-polygons` 48 ok.
+- `--perf` (gui-sandbox, Tournament Desert, a brush 100 wide): the 3 s Raise stroke changed the ground 31 times (the
+  60 ms of MoundTool allow 50), 28 of 99 chunks built again; display frames p50 16.7 ms, no missed vsync; the map view
+  40.6 fps, p99 208 ms, max 404 ms. The first build drew a terrain change only with the next object batch and read every
+  chunk's blobs to find the new ones (6.7 fps, 5 changes): fixed (the renderer redraws, `map_terrain.revision` is indexed).
+- Windows (Parallels VM "Windows 11 (2)", MSVC x64, the checks run in the logged-in session with `prlctl exec
+  --current-user`): core tests 215 passed; `--ui-check-heights` 44 ok, 0 FAIL (the stroke raised 14.375 to 19.375 in one
+  step, 5 of 99 chunks built again, 53 objects followed; Ctrl+Z back; plateau, smooth, ramp; three undos back);
+  `--ui-check-water` 64 ok, `--ui-check-new-map` 34 ok, `--ui-check` 181 ok. The Windows client has no `--perf`. Not run:
+  the game on Windows (the VM has no Windows game build; the gaming PC was off), so the CRC is compared on macOS and Linux
+  only.
+
+Found, not fixed (not of T2): a map.str label that starts with `;` (MD_GLA05 has `;Military Briefing:String_1`) is written
+back as it is, so after a save the next `map.str.set` gives its text to that entry instead of making a new one.
+
+Not done: batches (`POST /commands`, the owner's decision 10: undo per batch) and `GET /map/changes`; the heights per chunk
+(the map row's heights blob is written whole after each change) and a byte cap on the undo history (design 5.2, 5.3); a
+`--perf` threshold.
+
 ## Test coverage
 
 Every user-facing feature and what checks it. Keep this table when adding a feature.
@@ -1663,6 +1755,15 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Start positions moved, placed, counted, one undo step each | drag a start waypoint, `map.start`, `map.starts` | core (Flow: start positions are moved, added and removed…), ui-newmap ("the drag moved start 1 …, one undo step", "⌘Z put it back"), Windows ui-newmap, game script (`map.start`) |
 | The map-level check: Save and Play with fewer than two start positions warn | Save, Play | core (the warning on Save, kind warning; map_edit_tests, map_flow_tests) |
 | The game plays a new map as a skirmish with AI opponents | Play / `-testMap` | game (`run-editor-new-map-test-macos.sh`: TEST_MAP ok mode=skirmish positions=4, the AI owning objects, the logic CRC) |
+| **Heights (T2)** | | |
+| Raise, Lower, Plateau, Smooth with a round or square brush, width, feather, strength; a stroke is one undo step | the Heights tool, press and drag | core (Height brush: WorldBuilder's falloff…; Raise and lower: a fixture stroke's exact heights…; stop at 0 and 255; Plateau…; Smooth…; A stroke is one undo step…; Heights: a stroke with the mouse…), ui-heights ("the ground under the press rose", "one undo step for the whole stroke", "⌘Z put the ground back", "the plateau pulled the ground under the press to"), Windows ui-heights |
+| Ramp between two points | the Ramp tool's drag, `terrain.ramp` | core (Ramp: a straight slope…), ui-heights ("the release made the ramp, one step"), Windows ui-heights, game script |
+| The passability bits by the engine's rule on every sample set | every height edit | core (… the passability by the rule; checkBitsByRule after every tool), game script (the wall's side is `type=cliff`, its top and the ramp clear) |
+| Shape commands: `terrain.height` (set, raise, lower, at_least, at_most; disc, rect, polygon, path; feather), `terrain.smooth`, `terrain.heights` | curl | core (Height commands: read once…; Shape commands…; Heights: … a shape command), game script |
+| The view's chunks and the objects follow every height edit, undo and redo | — | core (Heights: … the view's chunk, the tree), ui-heights ("the view took the chunks built again", "the objects are back on the ground"), `--perf` (brush) |
+| Settings and "?" of the height tools | the placement bar | core (the settings in the store), ui-heights ("the store's tool is raise; the brush…", "its popover shows the core's help", "60 is typed into the brush's width"), Windows ui-heights |
+| `GET /map/snapshot` heights and passability layers | curl | core (requests read; the router against a fake; Heights: … the agent reads the heights and the passability), game script |
+| A terrain stroke and its undo on every map give the original bytes | `--edit-maps` | maps (`-- terrain: N of 150`) |
 | **Agent server** | | |
 | Drive the running editor over HTTP: commands, answers when their work is done (a map opened over several updates), state and store reads, refusals, browsers refused | `END_EDITOR_AGENT=1`, `curl` (see "Agent server") | core ("Agent requests are read once into typed values", "Agent JSON: ..." (each answer model's exact shape and its round trip), "Agent router: ..." (every request against fakes of the editor and the readers: statuses, a command's answer once its work is done, 409, 202, an exception is a 500), "Agent server: real requests over loopback, answered by updates only, async across them", "Agent server: END_EDITOR_AGENT starts it through the C ABI"); the macOS app in the gui-sandbox VM driven with curl (game.open, map.open, map.place, selection.set; the map shown with the selected objects): by hand, not automated |
 | **Map objects (map.ini, map.str)** | | |
