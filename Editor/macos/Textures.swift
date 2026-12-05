@@ -1,13 +1,13 @@
-// The texture tools of the placement bar (END-TERRAIN-EDITOR-DESIGN.md, phase T3): Paint, Fill, Eyedropper and
-// Blend (WorldBuilder's Tile and Big Tile, Flood Fill, Eyedropper and Auto Edge Out tools), Paint's brush and the
-// texture palette. The client only sends terrain.* commands and shows the store: the tool and the texture are the
+// The texture tools of the placement bar (END-TERRAIN-EDITOR-DESIGN.md, phases T3 and T5): Paint, Fill, Eyedropper,
+// Blend, Cliff texture and Passability (WorldBuilder's Tile and Big Tile, Flood Fill, Eyedropper and Auto Edge Out
+// tools, Flood Fill's cliff mode and "Painting pathing info"), Paint's brush and the texture palette. The client only sends terrain.* commands and shows the store: the tool and the texture are the
 // map_editor row's, the palette the terrain_textures rows (Terrain.ini's types, their swatches and "?" help), the
 // texts of every "?" the core's (editor_terms, subject "terrain").
 import SwiftUI
 
 /// The texture tools' row of the placement bar: which tool, Paint's brush (round or square and its width, shared
-/// with the height tools; the feather is kept as it is), the texture Paint and Fill use (a button that opens the
-/// palette) and the "?" of each.
+/// with the height tools and the Passability brush; the feather is kept as it is), the texture Paint and Fill use
+/// (a button that opens the palette), what the Passability brush paints (passable or impassable) and the "?" of each.
 struct TextureToolOptions: View {
     @Environment(EditorModel.self) private var editor
     @State private var paletteShown = false
@@ -21,56 +21,93 @@ struct TextureToolOptions: View {
     var body: some View {
         let state = editor.mapEditor
         let heights = state.heights
-        Picker("Texture tool", selection: Binding(get: { state.tool }, set: { editor.chooseTool($0) })) {
-            Text("Paint").tag("paint")
-            Text("Fill").tag("fill")
-            Text("Eyedropper").tag("eyedropper")
-            Text("Blend").tag("blend")
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .fixedSize()
-        .accessibilityIdentifier("textures.tool")
-        HelpMark(text: help(state.tool), id: "textures.help.tool")
-        if state.tool == "paint" {
-            Picker("Brush", selection: Binding(get: { heights.brushShape }, set: {
-                editor.send("terrain.brush\t\($0)\t\(Self.number(heights.brushWidth))\t\(Self.number(heights.brushFeather))")
-            })) {
-                Text("Round").tag("round")
-                Text("Square").tag("square")
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            .accessibilityIdentifier("textures.brushShape")
-            Text("Width")
-            CommitField(title: "Brush width", value: Self.number(heights.brushWidth), identifier: "textures.width") {
-                editor.send("terrain.brush\t\(heights.brushShape)\t\($0)\t\(Self.number(heights.brushFeather))")
-            }
-            .frame(width: 45)
-            HelpMark(text: help("brush"), id: "textures.help.brush")
-        }
-        if state.tool == "blend" {
-            HelpMark(text: help("blend_tile"), id: "textures.help.blendTile")
-        } else {
-            let chosen = editor.terrainTextures.first { $0.name == state.texture }
-            Button { paletteShown.toggle() } label: {
-                HStack(spacing: 5) {
-                    TextureSwatch(name: state.texture, side: 16)
-                    Text(state.texture.isEmpty ? "Choose a texture…" : state.texture).lineLimit(1)
+        let passability = state.tool == "passability"
+        // Two lines: the tools with the tool's "?", then the tool's settings (six tools and the Passability brush's
+        // settings do not fit on one line of the map's column).
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                Picker("Texture tool", selection: Binding(get: { state.tool }, set: { editor.chooseTool($0) })) {
+                    Text("Paint").tag("paint")
+                    Text("Fill").tag("fill")
+                    Text("Eyedropper").tag("eyedropper")
+                    Text("Blend").tag("blend")
+                    Text("Cliff texture").tag("cliff_texture")
+                    Text("Passability").tag("passability")
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityIdentifier("textures.tool")
+                switch state.tool {
+                case "passability":
+                    HelpMark(text: help("passability_brush"), id: "textures.help.passability_brush")
+                case "cliff_texture":
+                    HelpMark(text: help("cliff_texture"), id: "textures.help.cliff_texture")
+                default:
+                    HelpMark(text: help(state.tool), id: "textures.help.tool")
                 }
             }
-            .accessibilityIdentifier("textures.palette")
-            .help("The texture Paint and Fill use: the palette of Terrain.ini's textures")
-            .popover(isPresented: $paletteShown, arrowEdge: .top) {
-                TexturePalette { name in
-                    editor.send(editorCommand("terrain.texture", name))
-                    paletteShown = false
+            HStack(spacing: 10) {
+                if passability {
+                    Picker("Passability mode", selection: Binding(get: { state.passabilityMode }, set: {
+                        editor.send(editorCommand("terrain.passability_mode", $0))
+                    })) {
+                        Text("Impassable").tag("impassable")
+                        Text("Passable").tag("passable")
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityIdentifier("passability.mode")
+                    HelpMark(text: help("passability_mode"), id: "textures.help.passability_mode")
+                }
+                if state.tool == "paint" || passability {
+                    Picker("Brush", selection: Binding(get: { heights.brushShape }, set: {
+                        editor.send("terrain.brush\t\($0)\t\(Self.number(heights.brushWidth))\t\(Self.number(heights.brushFeather))")
+                    })) {
+                        Text("Round").tag("round")
+                        Text("Square").tag("square")
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityIdentifier("textures.brushShape")
+                    Text("Width")
+                    CommitField(title: "Brush width", value: Self.number(heights.brushWidth), identifier: "textures.width") {
+                        editor.send("terrain.brush\t\(heights.brushShape)\t\($0)\t\(Self.number(heights.brushFeather))")
+                    }
+                    .frame(width: 45)
+                    HelpMark(text: help("brush"), id: "textures.help.brush")
+                }
+                if passability {
+                    HelpMark(text: help("passability"), id: "textures.help.passability")
+                } else {
+                    if state.tool == "blend" {
+                        HelpMark(text: help("blend_tile"), id: "textures.help.blendTile")
+                    } else if state.tool == "cliff_texture" {
+                        HelpMark(text: help("cliff_info"), id: "textures.help.cliff_info")
+                    } else {
+                        let chosen = editor.terrainTextures.first { $0.name == state.texture }
+                        Button { paletteShown.toggle() } label: {
+                            HStack(spacing: 5) {
+                                TextureSwatch(name: state.texture, side: 16)
+                                Text(state.texture.isEmpty ? "Choose a texture…" : state.texture).lineLimit(1)
+                            }
+                        }
+                        .accessibilityIdentifier("textures.palette")
+                        .help("The texture Paint and Fill use: the palette of Terrain.ini's textures")
+                        .popover(isPresented: $paletteShown, arrowEdge: .top) {
+                            TexturePalette { name in
+                                editor.send(editorCommand("terrain.texture", name))
+                                paletteShown = false
+                            }
+                        }
+                        HelpMark(text: chosen?.help ?? help("texture"), id: "textures.help.texture")
+                    }
+                    HelpMark(text: help("texture_limits"), id: "textures.help.limits")
                 }
             }
-            HelpMark(text: chosen?.help ?? help("texture"), id: "textures.help.texture")
         }
-        HelpMark(text: help("texture_limits"), id: "textures.help.limits")
     }
 }
 

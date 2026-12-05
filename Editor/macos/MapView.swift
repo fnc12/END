@@ -105,8 +105,15 @@ struct MapEditorState: Equatable {
     /// The Terrain.ini texture Paint and Fill use (map_editor.texture).
     var texture = ""
     var textureTool: Bool { Self.textureTools.contains(tool) }
+    /// What the Passability brush paints, "passable" or "impassable" (map_editor.passability_mode).
+    var passabilityMode = "impassable"
+    /// The passability overlay's switch (map_editor.passability_shown) and whether the overlay is drawn: switched
+    /// on, or the Passability brush is the tool (map_editor.passability_visible).
+    var passabilityShown = false
+    var passabilityVisible = false
 
-    static let textureTools = ["paint", "fill", "eyedropper", "blend"]
+    /// The tools of the Textures row: the texture tools, the Cliff texture tool and the Passability brush.
+    static let textureTools = ["paint", "fill", "eyedropper", "blend", "cliff_texture", "passability"]
 }
 
 /// The mouse gesture in progress (map_editor's gesture, drag_dx, drag_dy): kept apart from
@@ -154,6 +161,7 @@ struct MapOverlay: Equatable {
     var ramp: [SIMD2<Float>]?  // the ramp being dragged: from, to
     var rampWidth: Float = 0
     var cells: CellOutline?  // a texture tool's cells under the cursor
+    var passability = false  // the passability overlay: the chunks' impassable cells in red
 }
 
 struct RoadTypeItem: Hashable, Identifiable {
@@ -204,6 +212,14 @@ struct MapModelData {
     let parts: [MapModelPart]
 }
 
+/// A terrain chunk of the store (map_terrain): its 56-byte vertices (position first), its uint32 triangles and the
+/// triangles of its cells whose stored passability bit is set (impassable_indices, into the same vertices).
+struct TerrainChunk {
+    var vertices: Data
+    var indices: Data
+    var impassable: Data
+}
+
 /// Everything of the open map but its models (those come later, see MapModelData).
 struct MapScene {
     var key = ""  // changes when another map (or the same one again) is opened
@@ -218,7 +234,8 @@ struct MapScene {
     var waterTexture: PreviewTexture?
     var waterColor = SIMD4<Float>(0.5, 0.6, 1, 0.5)
     var waterRepeat: Float = 32
-    var terrain: [(vertices: Data, indices: Data)] = []
+    /// Each chunk: its vertices, its triangles and the triangles of its impassable cells (the passability overlay).
+    var terrain: [TerrainChunk] = []
     var terrainIds: [Int64] = []  // the map_terrain row of each chunk
     var terrainRevisions: [Int64] = []  // each chunk's revision (0: as opened)
     var terrainRevision: Int64 = -1  // grows when the ground changes: `heights` and some chunks are new
@@ -533,6 +550,16 @@ fragment float4 lineFragment(constant PartUniforms &part [[buffer(3)]]) {
     return part.baseColor;
 }
 
+// The passability overlay: a chunk's impassable triangles index its 56-byte terrain vertices (position first),
+// drawn on the terrain with its depth (less or equal), pulled a hair towards the camera.
+vertex float4 passabilityVertex(uint id [[vertex_id]], device const float *vertices [[buffer(0)]],
+                                constant Uniforms &u [[buffer(1)]]) {
+    device const float *point = vertices + id * 14;
+    float4 position = u.viewProjection * float4(point[0], point[1], point[2], 1.0);
+    position.z -= 0.00002 * position.w;
+    return position;
+}
+
 // A label drawn in view space: corners x0 y0 x1 y1 in clip space, premultiplied texture.
 struct LabelOut {
     float4 position [[position]];
@@ -585,12 +612,14 @@ final class MapRenderer: NSObject, MTKViewDelegate {
     private var waterPipeline: MTLRenderPipelineState!
     private var linePipeline: MTLRenderPipelineState!
     private var fillPipeline: MTLRenderPipelineState!
+    private var passabilityPipeline: MTLRenderPipelineState!
     private var labelPipeline: MTLRenderPipelineState!
     private var labelSampler: MTLSamplerState!
     private var modelPipelines: [Int: MTLRenderPipelineState] = [:]  // by blend mode
     private var depthState: MTLDepthStencilState!
     private var readOnlyDepthState: MTLDepthStencilState!
     private var overlayDepthState: MTLDepthStencilState!
+    private var passabilityDepthState: MTLDepthStencilState!
     private var sampler: MTLSamplerState!
     private var terrainSampler: MTLSamplerState!
 
@@ -598,6 +627,12 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         let vertices: MTLBuffer
         let indices: MTLBuffer
         let indexCount: Int
+    }
+    /// A terrain chunk: its mesh and the triangles of its impassable cells (nil: none), drawn with its vertices.
+    private struct GPUChunk {
+        let mesh: GPUMesh
+        let impassable: MTLBuffer?
+        let impassableCount: Int
     }
     private struct GPUPart {
         let mesh: GPUMesh
@@ -614,7 +649,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
     private(set) var scene = MapScene()
     private var atlas: MTLTexture?
     private var waterTexture: MTLTexture?
-    private var terrain: [GPUMesh?] = []  // one per chunk of the scene (nil: a chunk without cells)
+    private var terrain: [GPUChunk?] = []  // one per chunk of the scene (nil: a chunk without cells)
     private var water: [GPUMesh] = []
     private var models: [Int64: GPUModel] = [:]
     private var failedModels: Set<Int64> = []
@@ -730,6 +765,8 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         fillAttachment.sourceAlphaBlendFactor = .zero
         fillAttachment.destinationAlphaBlendFactor = .one
         fillPipeline = try device.makeRenderPipelineState(descriptor: fill)
+        passabilityPipeline = try device.makeRenderPipelineState(descriptor: alphaBlend(descriptor(
+            "passabilityVertex", "lineFragment", layout: nil)))
         let label = descriptor("labelVertex", "labelFragment", layout: nil)
         let labelAttachment = label.colorAttachments[0]!
         labelAttachment.isBlendingEnabled = true
@@ -766,6 +803,8 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         depthState = device.makeDepthStencilState(descriptor: depth)
         depth.isDepthWriteEnabled = false
         readOnlyDepthState = device.makeDepthStencilState(descriptor: depth)
+        depth.depthCompareFunction = .lessEqual
+        passabilityDepthState = device.makeDepthStencilState(descriptor: depth)
         depth.depthCompareFunction = .always
         overlayDepthState = device.makeDepthStencilState(descriptor: depth)
 
@@ -798,6 +837,11 @@ final class MapRenderer: NSObject, MTKViewDelegate {
     private func mesh(_ vertices: Data, _ indices: Data) -> GPUMesh? {
         guard let vertexBuffer = buffer(vertices), let indexBuffer = buffer(indices) else { return nil }
         return GPUMesh(vertices: vertexBuffer, indices: indexBuffer, indexCount: indices.count / 4)
+    }
+
+    private func chunk(_ chunk: TerrainChunk) -> GPUChunk? {
+        guard let gpu = mesh(chunk.vertices, chunk.indices) else { return nil }
+        return GPUChunk(mesh: gpu, impassable: buffer(chunk.impassable), impassableCount: chunk.impassable.count / 4)
     }
 
     private func texture(_ image: PreviewTexture) -> MTLTexture? {
@@ -837,7 +881,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
                 // The ground changed: only the chunks built again are uploaded again.
                 for index in newScene.terrain.indices
                 where index >= scene.terrainRevisions.count || newScene.terrainRevisions[index] != scene.terrainRevisions[index] {
-                    terrain[index] = mesh(newScene.terrain[index].vertices, newScene.terrain[index].indices)
+                    terrain[index] = chunk(newScene.terrain[index])
                 }
                 batchesDirty = true  // drawn again (the objects on that ground moved too)
             }
@@ -853,7 +897,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         atlas = newScene.atlas.flatMap(texture)
         waterTexture = newScene.waterTexture.flatMap(texture)
         generateMipmaps([atlas, waterTexture].compactMap { $0 })
-        terrain = newScene.terrain.map { mesh($0.vertices, $0.indices) }
+        terrain = newScene.terrain.map(chunk)
         water = newScene.water.compactMap { mesh($0.vertices, $0.indices) }
         atlasUploads = 0
         models = [:]
@@ -917,7 +961,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
     private var uploadedTextures: [String: MTLTexture] = [:]  // the upload queue's own
 
     private struct UploadedScene {
-        let atlas: MTLTexture?, waterTexture: MTLTexture?, terrain: [GPUMesh?], water: [GPUMesh]
+        let atlas: MTLTexture?, waterTexture: MTLTexture?, terrain: [GPUChunk?], water: [GPUMesh]
     }
 
     /// show(_:) without stopping the main thread: a new map is drawn once its terrain is uploaded.
@@ -941,7 +985,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
             let waterTexture = newScene.waterTexture.flatMap(texture)
             generateMipmaps([atlas, waterTexture].compactMap { $0 })
             let uploaded = UploadedScene(atlas: atlas, waterTexture: waterTexture,
-                                         terrain: newScene.terrain.map { mesh($0.vertices, $0.indices) },
+                                         terrain: newScene.terrain.map(chunk),
                                          water: newScene.water.compactMap { mesh($0.vertices, $0.indices) })
             DispatchQueue.main.async { [self] in
                 guard uploadKey == key, let scene = pendingScene else { return }
@@ -1257,9 +1301,22 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         encoder.setFragmentTexture(atlas, index: 0)
         encoder.setFragmentSamplerState(terrainSampler, index: 0)
         for case let chunk? in terrain {
-            encoder.setVertexBuffer(chunk.vertices, offset: 0, index: 0)
-            encoder.drawIndexedPrimitives(type: .triangle, indexCount: chunk.indexCount, indexType: .uint32,
-                                          indexBuffer: chunk.indices, indexBufferOffset: 0)
+            encoder.setVertexBuffer(chunk.mesh.vertices, offset: 0, index: 0)
+            encoder.drawIndexedPrimitives(type: .triangle, indexCount: chunk.mesh.indexCount, indexType: .uint32,
+                                          indexBuffer: chunk.mesh.indices, indexBufferOffset: 0)
+        }
+        // The passability overlay: the cells whose stored bit is set (what the game's pathfinder reads), red.
+        if overlay.passability {
+            encoder.setRenderPipelineState(passabilityPipeline)
+            encoder.setDepthStencilState(passabilityDepthState)
+            var color = PartUniforms(flags: SIMD4(0, 0, 0, 0), baseColor: SIMD4(1, 0.1, 0.05, 0.45))
+            encoder.setFragmentBytes(&color, length: MemoryLayout<PartUniforms>.stride, index: 3)
+            for case let chunk? in terrain {
+                guard let impassable = chunk.impassable, chunk.impassableCount > 0 else { continue }
+                encoder.setVertexBuffer(chunk.mesh.vertices, offset: 0, index: 0)
+                encoder.drawIndexedPrimitives(type: .triangle, indexCount: chunk.impassableCount, indexType: .uint32,
+                                              indexBuffer: impassable, indexBufferOffset: 0)
+            }
         }
 
         // Models: solid parts, then markers; see-through parts after the water.
@@ -2052,6 +2109,14 @@ struct MapScreen: View {
                         .help("Waypoints and their links, roads, sounds and objects whose model is missing")
                     Toggle("Water", isOn: $state.showWater).toggleStyle(.checkbox)
                         .accessibilityIdentifier("map.showWater")
+                    // The passability overlay for every tool (the Passability brush shows it anyway): the core's switch.
+                    Toggle("Passability", isOn: Binding(get: { editor.mapEditor.passabilityShown }, set: {
+                        editor.send("terrain.passability_overlay\t" + ($0 ? "1" : "0"))
+                    }))
+                    .toggleStyle(.checkbox)
+                    .accessibilityIdentifier("map.showPassability")
+                    HelpMark(text: editor.editorTerms["terrain/passability_overlay"]?.help ?? "",
+                             id: "map.help.passability_overlay")
                     Toggle("Polygon triggers", isOn: Binding(get: { editor.polygonTriggerEditor.shown },
                                                              set: { editor.send("polygon.show\t" + ($0 ? "1" : "0")) }))
                         .toggleStyle(.checkbox)
@@ -2251,7 +2316,7 @@ struct PlacementBar: View {
             }
         case "raise", "lower", "plateau", "smooth", "ramp":
             HeightToolOptions()
-        case "paint", "fill", "eyedropper", "blend":
+        case "paint", "fill", "eyedropper", "blend", "cliff_texture", "passability":
             TextureToolOptions()
         default:
             Text("Right-click places a waypoint linked from the selected one; right-click a waypoint to link it")
