@@ -335,8 +335,22 @@ Results and the cross-platform logic CRCs: 10.7.
 
 - macOS (this branch, release): `run-shipyard-tests-macos.sh` 17 passed, 0 failed. The map made twice gives the same CRCs.
 - **The logic CRC after the last frame, equal on the platforms run**: ShipyardUSA (2400 frames) `EBC2FAC2`,
-  ShipyardUSANoPower (1200) `767A48FC`, ShipyardGLA (1200) `D0F2FBC1` on macOS arm64 and on Linux x86_64 (casablanca, the
-  CI's Docker image, the same maps; every `list_object` and `list_button` line equal too). Windows: below (10.8).
+  ShipyardUSANoPower (1200) `767A48FC`, ShipyardGLA (1200) `D0F2FBC1` on macOS arm64, on Linux x86_64 (casablanca, the
+  CI's Docker image, the same maps; every `list_object` and `list_button` line equal too) and on Windows x86 (the CI's
+  build of `affd558f2` in the Parallels VM, the maps as `.endmap`; the same game data on every run).
+- **Windows first differed, and why** (fixed in `affd558f2`): with ships the Windows CRCs were not the others' (ShipyardUSA
+  `4E2189B9`, ShipyardGLA `F3FA968B`; ShipyardUSANoPower, which builds no ship, was equal). Frame by frame the GLA run split
+  between 719 and 720, when the gunboat turned: its transform was the same everywhere and its cached angle one bit off on
+  Windows (`-2.09440088` against `-2.09440112`). The angle is `Matrix3D::Get_Z_Rotation`, `gm_atan2f`. A sweep of a million
+  unit vectors around the circle through gamemath, built in the VM with MSVC x86 `/O2 /fp:precise` and on macOS: 11969
+  `gm_atan2f` results differed by one bit, all with x and y negative; with `e_atan2f.c` and `s_atanf.c` compiled `/Od` none
+  did. `cmake/gamemath.cmake` now compiles those two files without optimization on MSVC x86 only (towards the other
+  platforms' results). A pre-existing engine issue that only showed because a boat turned through that quadrant; the
+  retail units of the test replays never hit it. With the fix the Windows replays in the VM still agree (8 replays, every
+  CRC compare equal; the trace and save-start runs failed there only for the VM's lack of Python and for writing their
+  SQLite traces onto the shared folder, with 0 mismatches each).
+- `-testMapListObjects` prints each object's own logic CRC and its exact position, angle and velocity for this kind of
+  search (which object, which value).
 - The macOS replay tests (`run-replay-tests-macos.sh`): 13 passed, 0 failed (no CRC of a test replay changed).
 - Editor core tests: 234 test cases, 21855 assertions (new: "Draw modules with an Offset are pieces of the object's look").
 - Seen: the map snapshot of the editor (`--map-snapshot` in the gui-sandbox VM: the four shipyards from above, one from
@@ -346,6 +360,8 @@ Results and the cross-platform logic CRCs: 10.7.
 
 
 ### 10.6 Open
+
+- Other gamemath functions were not swept on MSVC x86; the same kind of one-bit difference could exist in them.
 
 - **Computer players** (section 5): not in this step. What they need: the skirmish AI to capture a shipyard (the tech
   building scripts already capture tech buildings: `SKIRMISH_TECH_BUILDING_WITHIN_DISTANCE`, `TEAM_CAPTURE_...`), team
