@@ -1039,6 +1039,7 @@ W3DModelDrawModuleData::W3DModelDrawModuleData() :
 	const Real SETTLE_RATE = 0.065f;
 
 	m_projectileBoneFeedbackEnabledSlots = 0;
+	offset.zero();
 	m_initialRecoil = INITIAL_RECOIL_RATE;
 	m_maxRecoil = MAX_SHIFT;
 	m_recoilDamping = RECOIL_DAMPING;
@@ -1222,6 +1223,8 @@ void W3DModelDrawModuleData::buildFieldParse(MultiIniFieldParse& p)
 		{ "AttachToBoneInAnotherModule", parseAsciiStringLC, nullptr, offsetof(W3DModelDrawModuleData, m_attachToDrawableBone) },
 		{ "IgnoreConditionStates", ModelConditionFlags::parseFromINI, nullptr, offsetof(W3DModelDrawModuleData, m_ignoreConditionStates) },
 		{ "ReceivesDynamicLights", INI::parseBool, nullptr, offsetof(W3DModelDrawModuleData, m_receivesDynamicLights) },
+		// GeneralsX @feature fnc12 05/12/2026 Where this module's model is drawn, in the object's space.
+		{ "Offset", INI::parseCoord3D, nullptr, offsetof(W3DModelDrawModuleData, offset) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
   p.add(dataFieldParse);
@@ -2158,6 +2161,12 @@ void W3DModelDraw::adjustAnimSpeedToMovementSpeed()
 void W3DModelDraw::adjustTransformMtx(Matrix3D& mtx) const
 {
 	const W3DModelDrawModuleData* d = getW3DModelDrawModuleData();
+
+	// GeneralsX @feature fnc12 05/12/2026 The module's Offset, in the object's space (scaled with it).
+	if (d->offset.x != 0.0f || d->offset.y != 0.0f || d->offset.z != 0.0f)
+	{
+		mtx.Translate(Vector3(d->offset.x, d->offset.y, d->offset.z));
+	}
 
 #ifdef CACHE_ATTACH_BONE
 	const Vector3* offset = d->getAttachToDrawableBoneOffset(getDrawable());

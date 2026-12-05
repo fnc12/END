@@ -266,7 +266,8 @@ private:
 	void validateTurretInfo() const;
 	void validateCachedBones(RenderObjClass* robj, Real scale) const;
 };
-typedef std::vector<ModelConditionInfo> ModelConditionVector;
+// GeneralsX @refactor fnc12 05/12/2026 using instead of typedef.
+using ModelConditionVector = std::vector<ModelConditionInfo>;
 
 //-------------------------------------------------------------------------------------------------
 //typedef std::hash_map< TransitionSig, ModelConditionInfo, std::hash<TransitionSig>, std::equal_to<TransitionSig> > TransitionMap;
@@ -311,6 +312,13 @@ public:
   Bool                              m_particlesAttachedToAnimatedBones;
 
   Bool                              m_receivesDynamicLights; ///< just like it sounds... it sets a property of Drawable, actually
+
+	// GeneralsX @feature fnc12 05/12/2026 Offset = X:<x> Y:<y> Z:<z>: where this module draws its model, in the
+	// object's own space (x forward, y left, z up; rotated and moved with the object). Several Draw modules with
+	// offsets make one building out of existing models, e.g. END's tech shipyard (END-SHIPYARD-DESIGN.md). Client
+	// only: the object's footprint, its geometry and the bone positions the logic reads (getPristineBonePositions)
+	// do not move.
+	Coord3D														offset;
 
 
 	W3DModelDrawModuleData();
