@@ -320,6 +320,11 @@ public:
 	// do not move.
 	Coord3D														offset;
 
+	// GeneralsX @feature fnc12 05/12/2026 NeutralHouseColor = R:<r> G:<g> B:<b>: the house colour of this module's
+	// model while the object is the neutral player's (whose own colour is white, NEUTRAL_PLAYER_COLOR), so a marker
+	// in the owner's colour can be grey when nobody holds the object (END's tech shipyard). 0: not set. Client only.
+	Int																neutralHouseColor;
+
 
 	W3DModelDrawModuleData();
 	virtual ~W3DModelDrawModuleData() override;
@@ -404,6 +409,10 @@ public:
 	virtual void setHidden(Bool h) override;
 	virtual void replaceModelConditionState(const ModelConditionFlags& c) override;
 	virtual void replaceIndicatorColor(Color color) override;
+
+	// GeneralsX @feature fnc12 05/12/2026 The house colour to draw with for `color`, the owner's: the module's
+	// NeutralHouseColor instead while the object belongs to the neutral player.
+	Color houseColorFor(Color color) const;
 	virtual Bool handleWeaponFireFX(WeaponSlotType wslot, Int specificBarrelToUse, const FXList* fxl, Real weaponSpeed, const Coord3D* victimPos, Real damageRadius) override;
 	virtual Int getBarrelCount(WeaponSlotType wslot) const override;
 	virtual void setSelectable(Bool selectable) override; // Change the selectability of the model.
