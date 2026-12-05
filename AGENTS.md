@@ -135,6 +135,12 @@ feature and what checks it. Update that table when you add a feature.
   failed replays): `scripts/qa/replays/run-replay-tests-macos.sh [GeneralsXZH.app] [dir]`,
   `run-replay-tests-linux.sh`, `run-replay-tests-windows.ps1 -Game <exe>`. A replay passes only
   if CRCs were actually compared and none mismatched.
+- **The game on Windows without the gaming PC**: the Parallels VM "Windows 11 (2)" runs the CI's
+  Windows build (x86, emulated on ARM64). `scripts/qa/windows-vm/install-game.sh` puts the newest
+  build into the VM (`C:\endgame`, `BUILD.txt` names its commit); `run-test-map.sh <map.endmap>
+  [game arguments]` plays a map there headless with the Mac's game data and prints its `TEST_MAP`
+  lines. A check that asks for "the same logic CRC on the three platforms" runs Windows this way
+  when the gaming PC is off; "no game build in the VM" is not a reason to skip it.
 - **Cross-platform Replay Tests** (`.github/workflows/replay-tests-crossplatform.yml`): on every
   push to master (and manual dispatch) it builds Zero Hour on self-hosted Windows x86, macOS
   arm64 and Linux x86_64 runners, plays `Tests/replays/macos` on each, and fails unless every
