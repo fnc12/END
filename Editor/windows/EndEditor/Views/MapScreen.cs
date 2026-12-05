@@ -275,7 +275,7 @@ public sealed class MapScreen : Grid
     }
 }
 
-/// The placement tool (object, waypoint, road, bridge, polygon trigger, water) with what it places;
+/// The placement tool (object, waypoint, road, bridge, polygon trigger, water, heights) with what it places;
 /// undo, redo, save and the core's note. Two rows like the macOS bar: the tools with the actions and
 /// the note (PlacementToolRow: the actions wrap under the tools when both do not fit), then the tool's
 /// options on a row of their own, so a tool's fields keep their width next to the inspector column on
@@ -300,8 +300,13 @@ public sealed class PlacementBar : StackPanel
         this.editor = editor;
         Margin = new Thickness(10, 6, 10, 0);
         tools = Ui.WrappingSegments([("Object", "object"), ("Waypoint", "waypoint"), ("Road", "road"), ("Bridge", "bridge"),
-                             ("Polygon Trigger", "polygon"), ("Water", "water")], "object",
-                            tool => editor.Send(tool == "water" ? "terrain.tool\twater" : "placement." + tool), "placement.tool");
+                             ("Polygon Trigger", "polygon"), ("Water", "water"), ("Heights", "heights")], "object",
+                            tool => editor.Send(tool switch
+                            {
+                                "water" => "terrain.tool\twater",
+                                "heights" => "terrain.tool\t" + editor.LastHeightTool,
+                                _ => "placement." + tool,
+                            }), "placement.tool");
         tools.ToolTip = "What a right click on the map places";
         undo = Ui.Button("↶ Undo", () => editor.Send("map.undo"), "placement.undo").Tip("Undo (Ctrl+Z)");
         redo = Ui.Button("↷ Redo", () => editor.Send("map.redo"), "placement.redo").Tip("Redo (Ctrl+Y)");
@@ -365,8 +370,12 @@ public sealed class PlacementBar : StackPanel
             .Select(o => new TemplateEntry(o)).ToList();
     }
 
+    /// How many times the tool's options were built (a rebuild closes their open "?").
+    public int OptionBuilds { get; private set; }
+
     private void BuildToolOptions(MapEditorState state)
     {
+        ++OptionBuilds;
         toolOptions.Children.Clear();
         templateButton = null;
         switch (state.Tool)
@@ -434,12 +443,86 @@ public sealed class PlacementBar : StackPanel
                                                  .Id("water.draft"));
                 }
                 break;
+            case "raise" or "lower" or "plateau" or "smooth" or "ramp":
+                BuildHeightToolOptions(state);
+                break;
             default:
                 toolOptions.Children.Add(Hint("Right-click places a waypoint linked from the selected one; right-click a waypoint to link it"));
                 break;
         }
         builtDraft = editor.PolygonTriggerEditor.Draft.Count;
         builtWater = (editor.PolygonTriggerEditor.WaterMode, editor.PolygonTriggerEditor.WaterHeight);
+    }
+
+    /// The height tools' options: which tool (Raise, Lower, Plateau, Smooth, Ramp: WorldBuilder's mound, dig, brush,
+    /// feather and ramp tools), the brush (round or square, width and feather in world units) and the tool's own
+    /// setting, each with the core's "?" (editor_terms, subject "terrain"). Every change is a terrain.* command;
+    /// the core keeps the settings (map_editor) and rounds them like WorldBuilder.
+    private void BuildHeightToolOptions(MapEditorState state)
+    {
+        var heights = state.HeightSettings;
+        static string Number(double value) => value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        void Help(string term, string id)
+        {
+            if (editor.EditorTerms.TryGetValue(term, out var editorTerm)) toolOptions.Children.Add(Ui.HelpMark(editorTerm.Help, id));
+        }
+        void Label(string text)
+        {
+            var label = Ui.Text(text, 12, Ui.Secondary);
+            label.Margin = new Thickness(8, 0, 2, 0);
+            toolOptions.Children.Add(label);
+        }
+        void Field(string value, Action<string> commit, string id, double width) =>
+            toolOptions.Children.Add(Ui.CommitField(value, commit, id, width));
+        toolOptions.Children.Add(Ui.Segments([("Raise", "raise"), ("Lower", "lower"), ("Plateau", "plateau"), ("Smooth", "smooth"),
+                                              ("Ramp", "ramp")], state.Tool, tool => editor.Send("terrain.tool\t" + tool),
+                                             "heights.tool"));
+        Help(state.Tool, "heights.help.tool");
+        if (state.Tool == "ramp")
+        {
+            Label("Width");
+            Field(Number(heights.RampWidth), text => editor.Send(CommandText.Of("terrain.ramp_width", text)), "heights.rampWidth", 55);
+            Help("ramp_width", "heights.help.rampWidth");
+        }
+        else
+        {
+            toolOptions.Children.Add(Ui.Segments([("Round", "round"), ("Square", "square")], heights.BrushShape,
+                                                 shape => editor.Send($"terrain.brush\t{shape}\t{Number(heights.BrushWidth)}\t{Number(heights.BrushFeather)}"),
+                                                 "heights.brushShape"));
+            Label("Width");
+            Field(Number(heights.BrushWidth),
+                  text => editor.Send($"terrain.brush\t{heights.BrushShape}\t{text.Trim()}\t{Number(heights.BrushFeather)}"), "heights.width", 50);
+            Help("brush", "heights.help.brush");
+            Label("Feather");
+            Field(Number(heights.BrushFeather),
+                  text => editor.Send($"terrain.brush\t{heights.BrushShape}\t{Number(heights.BrushWidth)}\t{text.Trim()}"), "heights.feather", 50);
+            Help("feather", "heights.help.feather");
+            switch (state.Tool)
+            {
+                case "raise" or "lower":
+                    Label("Strength");
+                    Field(Number(heights.Strength), text => editor.Send(CommandText.Of("terrain.strength", text)), "heights.strength", 60);
+                    Help("strength", "heights.help.strength");
+                    break;
+                case "plateau":
+                    Label("Height");
+                    Field(Number(heights.Target), text => editor.Send(CommandText.Of("terrain.target", text)), "heights.target", 65);
+                    Help("target", "heights.help.target");
+                    break;
+                default:
+                    Label("Rate");
+                    Field(heights.SmoothRate.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                          text => editor.Send($"terrain.smoothing\t{text.Trim()}\t{heights.SmoothRadius}"), "heights.rate", 40);
+                    Label("Radius");
+                    Field(heights.SmoothRadius.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                          text => editor.Send($"terrain.smoothing\t{heights.SmoothRate}\t{text.Trim()}"), "heights.radius", 40);
+                    Help("smoothing", "heights.help.smoothing");
+                    break;
+            }
+        }
+        Help("passability", "heights.help.passability");
+        toolOptions.Children.Add(Hint(state.Tool == "ramp" ? "Press at one end of the ramp, release at the other"
+                                          : "Press and drag on the ground; the whole stroke is one undo step"));
     }
 
     /// The last of a tool's options: what the mouse does. It gets what the controls before it leave
@@ -465,6 +548,7 @@ public sealed class PlacementBar : StackPanel
         if ((changes & (Changes.Editor | Changes.Map | Changes.Objects)) != 0 &&
             (state.Tool != built.Tool || state.TemplateName != built.TemplateName || state.Team != built.Team ||
              state.Angle != built.Angle || state.RoadType != built.RoadType || (state.RoadStart == null) != (built.RoadStart == null) ||
+             state.HeightSettings with { RampFrom = null, RampTo = null } != built.HeightSettings with { RampFrom = null, RampTo = null } ||
              changes.HasFlag(Changes.Map)) ||
             (changes.HasFlag(Changes.Polygons) && state.Tool is "polygon" or "water" &&
              (builtDraft != editor.PolygonTriggerEditor.Draft.Count ||
@@ -473,10 +557,11 @@ public sealed class PlacementBar : StackPanel
             built = state;
             BuildToolOptions(state);
         }
-        if (shownTool != state.Tool)
+        var barTool = state.HeightTool ? "heights" : state.Tool;
+        if (shownTool != barTool)
         {
-            shownTool = state.Tool;
-            Ui.Select(tools, state.Tool);
+            shownTool = barTool;
+            Ui.Select(tools, barTool);
         }
         undo.IsEnabled = editor.MapEdit.UndoCount > 0;
         redo.IsEnabled = editor.MapEdit.RedoCount > 0;

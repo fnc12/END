@@ -100,7 +100,15 @@ namespace end_editor::agent {
                                                         mapEditorRow->draftCount,
                                                         mapEditorRow->waterAreasVisible,
                                                         mapEditorRow->waterMode,
-                                                        mapEditorRow->waterHeight};
+                                                        mapEditorRow->waterHeight,
+                                                        mapEditorRow->brushShape,
+                                                        mapEditorRow->brushWidth,
+                                                        mapEditorRow->brushFeather,
+                                                        mapEditorRow->heightStrength,
+                                                        mapEditorRow->heightTarget,
+                                                        mapEditorRow->smoothRate,
+                                                        mapEditorRow->smoothRadius,
+                                                        mapEditorRow->rampWidth};
             if (mapEditorRow->polygonSelected) {
                 editorState.mapEditorState->polygon = mapEditorRow->polygon;
             }

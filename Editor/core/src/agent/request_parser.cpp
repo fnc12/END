@@ -3,7 +3,9 @@
 #include "commands.h"
 
 #include <charconv>
+#include <cmath>
 #include <optional>
+#include <vector>
 
 namespace end_editor::agent {
 
@@ -176,7 +178,8 @@ namespace end_editor::agent {
             return Request{GetTerrainPoint{*x, *y}};
         }
 
-        // ?layers=<list> of GET /map/snapshot: comma separated, each a built layer; none: all of them.
+        // ?layers=<list>&grid=<cells>&region=x0,y0,x1,y1 of GET /map/snapshot: the layers comma separated,
+        // each a built one (none: all of them); grid 1..1024 cells; the region four numbers, world units.
         std::variant<Request, Refusal> readMapSnapshot(std::string_view query) {
             GetMapSnapshot getMapSnapshot;
             bool layersGiven = false;
@@ -184,6 +187,33 @@ namespace end_editor::agent {
             std::string_view name;
             std::string_view value;
             while (pairs.next(name, value)) {
+                if (name == "grid") {
+                    const auto grid = commands::parseNumber(value);
+                    if (!grid || *grid < 1 || *grid > 1024 || std::floor(*grid) != *grid) {
+                        return refuse(400, "bad_query", "grid is a whole number of cells from 1 to 1024");
+                    }
+                    getMapSnapshot.grid = int(*grid);
+                    continue;
+                }
+                if (name == "region") {
+                    std::vector<double> numbers;
+                    auto rest = value;
+                    while (!rest.empty() || numbers.empty()) {
+                        const auto comma = rest.find(',');
+                        const auto number = commands::parseNumber(rest.substr(0, comma));
+                        if (!number) {
+                            return refuse(400, "bad_query", "region is x0,y0,x1,y1 in world units");
+                        }
+                        numbers.push_back(*number);
+                        rest.remove_prefix(comma == std::string_view::npos ? rest.size() : comma + 1);
+                    }
+                    if (numbers.size() != 4 || numbers.at(0) >= numbers.at(2) || numbers.at(1) >= numbers.at(3)) {
+                        return refuse(400, "bad_query", "region is x0,y0,x1,y1 in world units, x0 < x1 and y0 < y1");
+                    }
+                    getMapSnapshot.snapshotRegion =
+                        SnapshotRegion{numbers.at(0), numbers.at(1), numbers.at(2), numbers.at(3)};
+                    continue;
+                }
                 if (name != "layers") {
                     return refuse(400, "bad_query", "unknown query parameter " + std::string(name));
                 }
@@ -194,20 +224,29 @@ namespace end_editor::agent {
                     value.remove_prefix(comma == std::string_view::npos ? value.size() : comma + 1);
                     if (layer == "water") {
                         getMapSnapshot.snapshotLayers.push_back(SnapshotLayer::water);
-                    } else if (layer == "heights" || layer == "textures" || layer == "passability" ||
-                               layer == "areas" || layer == "objects" || layer == "starts" || layer == "players") {
+                    } else if (layer == "heights") {
+                        getMapSnapshot.snapshotLayers.push_back(SnapshotLayer::heights);
+                    } else if (layer == "passability") {
+                        getMapSnapshot.snapshotLayers.push_back(SnapshotLayer::passability);
+                    } else if (layer == "textures" || layer == "areas" || layer == "objects" || layer == "starts" ||
+                               layer == "players") {
                         return refuse(400,
                                       "layer_not_built",
                                       "the " + std::string(layer) +
-                                          " layer comes with a later terrain phase; built so far: water (the areas "
-                                          "are at GET /map/polygons, the objects at GET /map/objects)");
+                                          " layer comes with a later terrain phase; built so far: water, heights, "
+                                          "passability (the areas are at GET /map/polygons, the objects at GET "
+                                          "/map/objects)");
                     } else if (!layer.empty()) {
-                        return refuse(400, "bad_query", "no layer " + std::string(layer) + ": built so far: water");
+                        return refuse(400,
+                                      "bad_query",
+                                      "no layer " + std::string(layer) + ": built so far: water, heights, passability");
                     }
                 }
             }
             if (!layersGiven) {
-                getMapSnapshot.snapshotLayers.push_back(SnapshotLayer::water);
+                getMapSnapshot.snapshotLayers = {SnapshotLayer::water,
+                                                 SnapshotLayer::heights,
+                                                 SnapshotLayer::passability};
             }
             return Request{std::move(getMapSnapshot)};
         }

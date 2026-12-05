@@ -26,6 +26,8 @@
  *           (grows when map_objects changes), undo_count, redo_count, edited, last_object (what
  *           the last edit, undo or redo changed), edit_message, saved_path
  *   map_players: players of the map's SidesList with their default team (what map.place takes)
+ *           terrain_revision (grows when the ground changed: the map_terrain rows built again carry it
+ *           as their revision, heights is the ground as it is now)
  *   map_textures ("terrain" atlas, "water"), map_terrain (mesh chunks), map_water, map_objects
  *           (with height above the ground; start: a start waypoint's number, its color that start
  *           position's, also the color of the objects it owns), map_object_properties, map_models, map_model_parts
@@ -107,6 +109,21 @@
  *   start positions (the waypoints Player_<n>_Start, one undo step each): "map.start\t<n>\t<x>,<y>" (moves it, or
  *   places the next number), "map.starts\t<count 0..8>"; tables terrain_textures, new_map; Save and Play of a map
  *   of fewer than two start positions leave a note of kind "warning"
+ *   The heights (README "step 17"; END-TERRAIN-EDITOR-DESIGN.md T2; WorldBuilder's tools in integers, every
+ *   changed sample's four cells get their passability bit by the engine's rule): the height tools
+ *   "terrain.tool	<raise|lower|plateau|smooth|ramp>" (a map.press on the ground starts a stroke, gesture
+ *   "brush", the brush applied there and at every map.drag, one undo step at map.release; the ramp's
+ *   press and release are its ends, gesture "ramp"), "terrain.brush	<round|square>	<width>	<feather>"
+ *   (world units, rounded to samples of 10: 1..51 and 0..20), "terrain.strength	<0.625..13.125>" (raise
+ *   and lower per application, every 60 ms), "terrain.target	<height>" (plateau), "terrain.smoothing	
+ *   <rate 1..10>[	<radius 1..5>]", "terrain.ramp_width	<width>" (map_editor's brush_shape,
+ *   brush_width, brush_feather, height_strength, height_target, smooth_rate, smooth_radius, ramp_width,
+ *   ramp_active, ramp_x0..ramp_y1); the shape commands, one undo step each (a shape is
+ *   disc:x,y,radius, rect:x0,y0,x1,y1, polygon:x,y;x,y;x,y... or path:width;x,y;x,y...):
+ *   "terrain.height	<shape>	<set|raise|lower|at_least|at_most>	<value>[	<feather>]",
+ *   "terrain.smooth	<shape>	<strength 0..1>[	<radius>]", "terrain.ramp	<x0>,<y0>[,<z0>]	<x1>,<y1>
+ *   [,<z1>]	<width>", "terrain.heights	<x0>,<y0>	<spacing>	<columns>	<rows>	<values>" (a grid of
+ *   heights, row by row from the south, interpolated onto the samples)
  *   The open map's own objects (its map.ini + map.str, written next to the map on save; README
  *   "Map objects"): "mapobj.copy\t<original>\t<new name>" (a new object of this map),
  *   "mapobj.override\t<name>" (a game object, edited for this map), "mapobj.delete\t<name>",

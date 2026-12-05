@@ -188,9 +188,54 @@ namespace end_editor::agent {
         json.at("cells_under_water").get_to(snapshotWaterArea.cellsUnderWater);
     }
 
+    void to_json(Json& json, const SnapshotHeights& snapshotHeights) {
+        json = Json::object();
+        json["grid"] = snapshotHeights.grid;
+        json["origin"] = Json::array({snapshotHeights.originX, snapshotHeights.originY});
+        json["columns"] = snapshotHeights.columns;
+        json["rows"] = snapshotHeights.rows;
+        json["lowest"] = snapshotHeights.lowest;
+        json["mean"] = snapshotHeights.mean;
+        json["highest"] = snapshotHeights.highest;
+    }
+
+    void from_json(const Json& json, SnapshotHeights& snapshotHeights) {
+        json.at("grid").get_to(snapshotHeights.grid);
+        json.at("origin").at(0).get_to(snapshotHeights.originX);
+        json.at("origin").at(1).get_to(snapshotHeights.originY);
+        json.at("columns").get_to(snapshotHeights.columns);
+        json.at("rows").get_to(snapshotHeights.rows);
+        json.at("lowest").get_to(snapshotHeights.lowest);
+        json.at("mean").get_to(snapshotHeights.mean);
+        json.at("highest").get_to(snapshotHeights.highest);
+    }
+
+    void to_json(Json& json, const SnapshotPassability& snapshotPassability) {
+        json = Json::object();
+        json["grid"] = snapshotPassability.grid;
+        json["rows"] = snapshotPassability.rows;
+        json["cliff_cells"] = snapshotPassability.cliffCells;
+        json["water_cells"] = snapshotPassability.waterCells;
+        json["clear_cells"] = snapshotPassability.clearCells;
+    }
+
+    void from_json(const Json& json, SnapshotPassability& snapshotPassability) {
+        json.at("grid").get_to(snapshotPassability.grid);
+        json.at("rows").get_to(snapshotPassability.rows);
+        json.at("cliff_cells").get_to(snapshotPassability.cliffCells);
+        json.at("water_cells").get_to(snapshotPassability.waterCells);
+        json.at("clear_cells").get_to(snapshotPassability.clearCells);
+    }
+
     void to_json(Json& json, const MapSnapshot& mapSnapshot) {
         json = Json::object();
         json["info"] = mapSnapshot.snapshotInfo;
+        if (mapSnapshot.heights) {
+            json["heights"] = *mapSnapshot.heights;
+        }
+        if (mapSnapshot.passability) {
+            json["passability"] = *mapSnapshot.passability;
+        }
         if (mapSnapshot.water) {
             auto water = Json::object();
             water["areas"] = *mapSnapshot.water;
@@ -203,6 +248,14 @@ namespace end_editor::agent {
         json.at("info").get_to(mapSnapshot.snapshotInfo);
         mapSnapshot.water.reset();
         mapSnapshot.cellsUnderWater = 0;
+        mapSnapshot.heights.reset();
+        mapSnapshot.passability.reset();
+        if (json.contains("heights")) {
+            mapSnapshot.heights = json.at("heights").get<SnapshotHeights>();
+        }
+        if (json.contains("passability")) {
+            mapSnapshot.passability = json.at("passability").get<SnapshotPassability>();
+        }
         if (json.contains("water")) {
             mapSnapshot.water = json.at("water").at("areas").get<std::vector<SnapshotWaterArea>>();
             json.at("water").at("cells_under_water").get_to(mapSnapshot.cellsUnderWater);

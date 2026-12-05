@@ -1,6 +1,7 @@
 #include "map_editor.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace end_editor {
@@ -17,6 +18,11 @@ namespace end_editor {
 
     bool MapEditor::State::polygonTriggersVisible() const {
         return this->polygonTriggerState.shown || this->tool == "polygon";
+    }
+
+    bool MapEditor::State::heightTool() const {
+        return this->tool == "raise" || this->tool == "lower" || this->tool == "plateau" || this->tool == "smooth" ||
+               this->tool == "ramp";
     }
 
     bool MapEditor::State::waterAreasVisible() const {
@@ -47,6 +53,8 @@ namespace end_editor {
         state.picker = false;
         state.gesture.clear();
         state.drag = {};
+        state.rampStart.reset();
+        this->heightStroke.reset();
         // The layer stays as the user left it; the selection and the drawing were of the map before.
         state.polygonTriggerState.selected.reset();
         state.polygonTriggerState.point = -1;
@@ -218,6 +226,32 @@ namespace end_editor {
         }
         auto& state = this->current;
         state.drag = {};
+        if (state.heightTool() && !keys.alt && !keys.cmd) {
+            // A height tool: the press starts its stroke (one undo step until the release) or its ramp.
+            if (state.tool == "ramp") {
+                state.gesture = "ramp";
+                state.rampStart = edit.at;
+                state.rampEnd = edit.at.value_or(Point{});
+                return true;
+            }
+            state.gesture = "brush";
+            const auto heightTool = state.tool == "raise"     ? HeightTool::raise
+                                    : state.tool == "lower"   ? HeightTool::lower
+                                    : state.tool == "plateau" ? HeightTool::plateau
+                                                              : HeightTool::smooth;
+            this->document->begin();
+            this->heightStroke.emplace();
+            this->heightEditor.beginStroke(*this->document, heightTool, *this->heightStroke);
+            if (edit.at) {
+                this->heightEditor.applyBrush(*this->document,
+                                              state.heightToolState,
+                                              *this->heightStroke,
+                                              *edit.at,
+                                              this->game.milliseconds ? std::optional(this->game.milliseconds())
+                                                                      : std::nullopt);
+            }
+            return true;
+        }
         auto grab = PolygonTriggerGrab::none;
         if (edit.at && !keys.alt && !keys.cmd && !keys.shift && this->pressHits.empty()) {
             grab =
@@ -254,6 +288,26 @@ namespace end_editor {
     bool MapEditor::apply(const commands::Drag& edit) {
         const auto& at = edit.at;
         auto& state = this->current;
+        if (state.gesture == "brush") {
+            if (at && this->heightStroke) {
+                return this->heightEditor.applyBrush(*this->document,
+                                                     state.heightToolState,
+                                                     *this->heightStroke,
+                                                     *at,
+                                                     this->game.milliseconds ? std::optional(this->game.milliseconds())
+                                                                             : std::nullopt);
+            }
+            return false;
+        }
+        if (state.gesture == "ramp") {
+            if (at) {
+                if (!state.rampStart) {
+                    state.rampStart = at;
+                }
+                state.rampEnd = *at;
+            }
+            return true;
+        }
         if (state.gesture == "press_orbit") {
             state.gesture = "orbit";
         } else if (state.gesture == "press_band") {
@@ -278,6 +332,9 @@ namespace end_editor {
         const auto drag = state.drag;
         state.gesture.clear();
         state.drag = {};
+        if (gesture == "brush" || gesture == "ramp") {
+            return this->releaseHeightTool(gesture);
+        }
         const auto nearest = this->pressHits.empty() ? 0 : this->pressHits.front();
         if (gesture.starts_with("press_polygon_") || gesture.starts_with("polygon_")) {
             const auto kind = gesture.substr(gesture.rfind('_') + 1);
@@ -335,6 +392,58 @@ namespace end_editor {
             return true;
         }
         return false;
+    }
+
+    bool MapEditor::releaseHeightTool(std::string_view gesture) {
+        auto& state = this->current;
+        if (gesture == "ramp") {
+            const auto rampStart = state.rampStart;
+            state.rampStart.reset();
+            if (!rampStart) {
+                return false;
+            }
+            const auto heightOutcome =
+                this->heightEditor.ramp(*this->document, state.heightToolState, *rampStart, state.rampEnd);
+            this->setNote(heightOutcome.note, heightOutcome.error ? "error" : "info");
+            return heightOutcome.done;
+        }
+        if (!this->heightStroke) {
+            return false;
+        }
+        const auto heightOutcome = this->heightEditor.endStroke(*this->document, *this->heightStroke);
+        this->heightStroke.reset();
+        this->document->commit();
+        if (!heightOutcome.note.empty()) {
+            this->setNote(heightOutcome.note, heightOutcome.error ? "error" : "info");
+        }
+        return heightOutcome.done;
+    }
+
+    bool MapEditor::apply(const HeightEdit& edit) {
+        auto& state = this->current;
+        if (const auto* useHeightTool = std::get_if<UseHeightTool>(&edit)) {
+            static constexpr std::array<const char*, 5> names{"raise", "lower", "plateau", "smooth", "ramp"};
+            state.tool = names.at(std::size_t(useHeightTool->heightTool));
+            state.picker = false;
+            state.pending.reset();
+            state.roadStart.reset();
+            this->setNote(useHeightTool->heightTool == HeightTool::ramp
+                              ? "Press at one end of the ramp and release at the other"
+                              : "Press and drag on the ground; the whole stroke is one undo step");
+            return true;
+        }
+        if (this->heightEditor.configure(edit, state.heightToolState)) {
+            return true;
+        }
+        if (this->heightStroke) {
+            this->setNote("Finish the stroke first", "error");
+            return false;
+        }
+        const auto heightOutcome = this->heightEditor.run(edit, *this->document, state.heightToolState);
+        if (!heightOutcome.note.empty()) {
+            this->setNote(heightOutcome.note, heightOutcome.error ? "error" : "info");
+        }
+        return heightOutcome.done;
     }
 
     bool MapEditor::apply(const commands::DeleteSelection&) {

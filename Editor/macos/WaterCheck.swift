@@ -189,7 +189,7 @@ enum WaterCheck {
                              column.maxX, content.bounds.width),
                       column.minX >= -0.5 && column.maxX <= content.bounds.width + 0.5)
                 var frames: [(String, NSRect?)] = []
-                for label in ["Object", "Waypoint", "Road", "Bridge", "Polygon Trigger", "Water"] {
+                for label in ["Object", "Waypoint", "Road", "Bridge", "Polygon Trigger", "Water", "Heights"] {
                     // The segment's part of its picker (a picker's segments are equally wide).
                     guard let control = UICheck.views().lazy.compactMap({ $0.0 as? NSSegmentedControl }).first(where: { control in
                         !control.isHiddenOrHasHiddenAncestor && (0..<control.segmentCount).contains { control.label(forSegment: $0) == label }

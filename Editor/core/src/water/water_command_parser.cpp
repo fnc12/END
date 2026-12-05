@@ -109,7 +109,7 @@ namespace end_editor {
             }
             if (tool != "water") {
                 return bad(name,
-                           "the terrain tools so far: water (raise, lower, plateau, smooth, ramp, paint, fill, "
+                           "the terrain tools so far: raise, lower, plateau, smooth, ramp and water (paint, fill, "
                            "eyedropper, cliff_texture and passability come with the later terrain phases)");
             }
             return WaterEdit{UseWaterTool{}};

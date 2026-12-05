@@ -1452,7 +1452,9 @@ TEST_CASE("Water: water.area, water.height and water.fill write the water flag a
 
     // water.height: every point; the same height again does nothing.
     flow.send("water.height\tSea\t11.6");
-    for (const auto& point: polygonRows(*flow.reader).at(2).points) {
+    // The rows kept: a range-for over a temporary's member reads it after it is gone (seen with GCC 15).
+    const auto raisedRows = polygonRows(*flow.reader);
+    for (const auto& point: raisedRows.at(2).points) {
         CHECK(point.at(2) == 12);
     }
     CHECK(flow.editor().note == "Water area 'Sea' is at height 12 now");
@@ -1595,7 +1597,8 @@ TEST_CASE("Water: the agent's read side, the water at a point and the cells unde
     // Where the sea and the lower "Water Area 1" (at 7) both hold the point, the higher one.
     CHECK(storeTerrainReader.terrainPoint(5, 5)->terrainWater->name == "Sea");
 
-    const auto mapSnapshot = storeTerrainReader.mapSnapshot({agent::SnapshotLayer::water});
+    const auto mapSnapshot =
+        storeTerrainReader.mapSnapshot(agent::GetMapSnapshot{{agent::SnapshotLayer::water}, {}, {}});
     REQUIRE(mapSnapshot);
     CHECK(mapSnapshot->snapshotInfo.name == "Test Map");
     CHECK(mapSnapshot->snapshotInfo.width == 5);
@@ -1612,7 +1615,7 @@ TEST_CASE("Water: the agent's read side, the water at a point and the cells unde
     // Lowered to 10: of the south row's samples (7.5, 8.75, 10, 11.25) the first two are under it, so the
     // two cells on them.
     flow.send("water.height\tSea\t10");
-    const auto lower = storeTerrainReader.mapSnapshot({agent::SnapshotLayer::water});
+    const auto lower = storeTerrainReader.mapSnapshot(agent::GetMapSnapshot{{agent::SnapshotLayer::water}, {}, {}});
     REQUIRE(lower);
     CHECK(lower->cellsUnderWater == 2);
     CHECK_FALSE(storeTerrainReader.mapSnapshot({})->water.has_value());
@@ -1636,4 +1639,117 @@ TEST_CASE("Tools: picking another tool clears the hint of the one left") {
     flow.send("placement.polygon");
     flow.send("map.click_right\t0\t0\t\t2");
     CHECK_FALSE(flow.editor().note.empty());
+}
+
+TEST_CASE("Heights: a stroke with the mouse raises the ground, one undo step, the view and objects follow") {
+    Flow flow("heights-stroke");
+    const auto untouched = flow.saved / "untouched.endmap";
+    flow.send("map.save\t" + argument(untouched));
+    const auto untouchedBytes = endMapChunks(untouched);
+    const auto map = [&] {
+        return flow.reader->get<MapRow>(1);
+    };
+    const auto heightAt = [&](int x, int y) {
+        return int(std::uint8_t(map().heights.at(std::size_t(y * 5 + x))));
+    };
+    const auto treeZ = [&] {
+        return flow.object(1)->z;
+    };
+    const auto openedRevision = map().terrainRevision;
+    const auto treeBefore = treeZ();
+    // The tool and its settings, in world units in the store (whole samples, whole steps).
+    flow.send("terrain.tool\traise");
+    CHECK(flow.editor().tool == "raise");
+    CHECK(flow.editor().note.find("Press and drag") == 0);
+    flow.send("terrain.brush\tround\t21\t0");
+    flow.send("terrain.strength\t2.4");
+    CHECK(flow.editor().brushShape == "round");
+    CHECK(flow.editor().brushWidth == 20);
+    CHECK(flow.editor().brushFeather == 0);
+    CHECK(flow.editor().heightStrength == 2.5);  // 4 steps
+    CHECK(flow.editor().heightTarget == 10);  // WorldBuilder's 16 steps
+    CHECK(map().undoCount == 0);
+
+    // The press applies the brush at once (the test map: sample (x, y) is 2 (5 y + x) steps); width 2 is
+    // centered on sample (2, 2) and is full on it and its west and south neighbours (the box of 2).
+    flow.send("map.press\t10\t10\t\t");
+    CHECK(flow.editor().gesture == "brush");
+    CHECK(heightAt(2, 2) == 28);
+    CHECK(heightAt(1, 2) == 26);
+    CHECK(heightAt(2, 1) == 18);
+    CHECK(heightAt(3, 2) == 26);  // outside the box
+    CHECK(map().undoCount == 0);  // the step closes at the release
+    CHECK(map().terrainRevision > openedRevision);
+    const auto strokeRevision = map().terrainRevision;
+    using namespace sqlite_orm;
+    CHECK(flow.reader->count<MapTerrainRow>(where(c(&MapTerrainRow::revision) == strokeRevision)) == 1);
+    CHECK(treeZ() != treeBefore);  // the tree stays 2 above the ground
+    // At (15, 5) the ground is between samples (2..3, 1..2): two of the four corners 2.5 higher, a quarter each.
+    CHECK(treeZ() == Approx(treeBefore + 1.25));
+    flow.send("map.release\t");
+    CHECK(flow.editor().gesture.empty());
+    CHECK(map().undoCount == 1);
+    CHECK(flow.editor().note.find("Raise: 3 samples changed (+2.5 world units)") == 0);
+    const agent::StoreTerrainReader storeTerrainReader(*flow.reader);
+    CHECK(storeTerrainReader.terrainPoint(10, 10)->groundHeight == Approx(28.0 * 0.625));
+
+    // Undone: the heights, the view's chunk and the tree as they were; the file's bytes too.
+    flow.send("map.undo");
+    CHECK(map().undoCount == 0);
+    CHECK(heightAt(2, 2) == 24);
+    CHECK(map().terrainRevision > strokeRevision);
+    CHECK(flow.reader->count<MapTerrainRow>(where(c(&MapTerrainRow::revision) == map().terrainRevision)) == 1);
+    CHECK(treeZ() == Approx(treeBefore));
+    const auto undone = flow.saved / "undone.endmap";
+    flow.send("map.save\t" + argument(undone));
+    CHECK(endMapChunks(undone) == untouchedBytes);
+    flow.send("map.redo");
+    CHECK(heightAt(2, 2) == 28);
+    flow.send("map.undo");
+
+    // The ramp tool: the press and the release are its ends, one step at the release.
+    flow.send("terrain.tool\tramp");
+    flow.send("terrain.ramp_width\t25");
+    CHECK(flow.editor().rampWidth == 25);
+    flow.send("map.press\t0\t10\t\t");
+    flow.send("map.drag\t30\t10");
+    CHECK(flow.editor().gesture == "ramp");
+    CHECK(flow.editor().rampActive);
+    CHECK(flow.editor().rampX1 == 30);
+    flow.send("map.release\t");
+    CHECK_FALSE(flow.editor().rampActive);
+    CHECK(map().undoCount == 1);
+    CHECK(flow.editor().note.find("Ramp: ") == 0);
+    flow.send("map.undo");
+
+    // A shape command: one step; the agent reads the heights and the passability.
+    flow.send("terrain.height\trect:-10,-10,40,30\tset\t40\t0");
+    CHECK(map().undoCount == 1);
+    CHECK(heightAt(0, 0) == 64);
+    CHECK(heightAt(4, 3) == 64);
+    CHECK(flow.editor().note.find("Height: 20 samples changed") == 0);
+    flow.send("terrain.height\tdisc:10,10,1\traise\t12.5\t0");  // one sample 20 steps up: its four cells cliffs
+    CHECK(heightAt(2, 2) == 84);
+    CHECK(flow.editor().note.find("4 cells became impassable") != std::string::npos);
+    const auto snapshot = storeTerrainReader.mapSnapshot(
+        agent::GetMapSnapshot{{agent::SnapshotLayer::heights, agent::SnapshotLayer::passability}, 1, {}});
+    REQUIRE(snapshot);
+    REQUIRE(snapshot->heights);
+    CHECK(snapshot->heights->columns == 3);
+    CHECK(snapshot->heights->rows == 2);
+    CHECK(snapshot->heights->highest.at(0) == 52.5);  // the cell at (0, 0) has the raised sample (2, 2)
+    CHECK(snapshot->heights->lowest.at(2) == 40);
+    REQUIRE(snapshot->passability);
+    CHECK(snapshot->passability->rows == std::vector<std::string>{"##.", "##."});
+    CHECK(snapshot->passability->cliffCells == 4);
+    CHECK(snapshot->passability->clearCells == 2);
+    // Refused shape commands make no step; the settings work without a map step.
+    CHECK(flow.refused("terrain.height\tdisc:5000,5000,10\tset\t5").empty());
+    CHECK(flow.editor().noteKind == "error");
+    CHECK(map().undoCount == 2);
+    flow.send("map.undo");
+    flow.send("map.undo");
+    const auto again = flow.saved / "again.endmap";
+    flow.send("map.save\t" + argument(again));
+    CHECK(endMapChunks(again) == untouchedBytes);
 }

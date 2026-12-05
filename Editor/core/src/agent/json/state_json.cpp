@@ -96,6 +96,14 @@ namespace end_editor::agent {
         json["water_areas_visible"] = mapEditorState.waterAreasVisible;
         json["water_mode"] = mapEditorState.waterMode;
         json["water_height"] = mapEditorState.waterHeight;
+        json["brush_shape"] = mapEditorState.brushShape;
+        json["brush_width"] = mapEditorState.brushWidth;
+        json["brush_feather"] = mapEditorState.brushFeather;
+        json["height_strength"] = mapEditorState.heightStrength;
+        json["height_target"] = mapEditorState.heightTarget;
+        json["smooth_rate"] = mapEditorState.smoothRate;
+        json["smooth_radius"] = mapEditorState.smoothRadius;
+        json["ramp_width"] = mapEditorState.rampWidth;
     }
 
     void from_json(const Json& json, MapEditorState& mapEditorState) {
@@ -122,6 +130,14 @@ namespace end_editor::agent {
         json.at("water_areas_visible").get_to(mapEditorState.waterAreasVisible);
         json.at("water_mode").get_to(mapEditorState.waterMode);
         json.at("water_height").get_to(mapEditorState.waterHeight);
+        json.at("brush_shape").get_to(mapEditorState.brushShape);
+        json.at("brush_width").get_to(mapEditorState.brushWidth);
+        json.at("brush_feather").get_to(mapEditorState.brushFeather);
+        json.at("height_strength").get_to(mapEditorState.heightStrength);
+        json.at("height_target").get_to(mapEditorState.heightTarget);
+        json.at("smooth_rate").get_to(mapEditorState.smoothRate);
+        json.at("smooth_radius").get_to(mapEditorState.smoothRadius);
+        json.at("ramp_width").get_to(mapEditorState.rampWidth);
     }
 
     void to_json(Json& json, const ModelState& modelState) {

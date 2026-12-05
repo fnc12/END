@@ -383,6 +383,12 @@ namespace end_editor {
         static constexpr std::size_t sliceBytes = std::size_t(4) << 20;
         std::unique_ptr<MapDocument> document;  // the open map, for editing and saving
         std::vector<std::array<float, 3>> tileColors;  // of the open map, for its preview
+        TerrainAtlasLayout terrainAtlasLayout;  // of the open map, to build its terrain chunks again
+        // After an edit, undo or redo changed the ground (editor_core_terrain.cpp): the view's terrain
+        // chunks over those samples (and the cells around them, whose normals change) built again and
+        // replaced with the next terrain_revision, the map row's heights, and the objects there (they stay
+        // at their height above the ground).
+        void refreshTerrainView(const TerrainRectangle& terrainRectangle);
         std::vector<RoadType> roadTypes;  // of the opened game
         MapEditor editor;  // the user's tool, selection, clipboard and note; outlives the maps
         MapEditor::State published;

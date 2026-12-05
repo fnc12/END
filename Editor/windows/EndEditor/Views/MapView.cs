@@ -28,8 +28,19 @@ public sealed class MapView : Border
         this.editor = editor;
         Renderer = new MapRenderer();
         Host.Renderer = Renderer;
-        Renderer.OverlaySource = () => new MapOverlay(editor.MapSelection, editor.MapGesture, editor.MapEditor.RoadStart,
-                                                      editor.MapEditor.Pending, band, editor.PolygonTriggerEditor);
+        Renderer.OverlaySource = () =>
+        {
+            var state = editor.MapEditor;
+            var heights = state.HeightSettings;
+            BrushFeedback? brush = state.HeightTool && state.Tool != "ramp" && editor.CursorGround is { } cursor
+                ? new BrushFeedback(cursor, (float)heights.BrushWidth / 2, (float)heights.BrushFeather, heights.BrushShape == "square")
+                : null;
+            (Vector2, Vector2, float)? ramp = state.Tool == "ramp" && heights.RampFrom is { } from && heights.RampTo is { } to
+                ? (from, to, (float)heights.RampWidth)
+                : null;
+            return new MapOverlay(editor.MapSelection, editor.MapGesture, state.RoadStart, state.Pending, band,
+                                  editor.PolygonTriggerEditor, brush, ramp);
+        };
         Child = Host;
         AutomationProperties.SetAutomationId(this, "map.view");
         Host.MouseDownAt += OnMouseDown;
@@ -46,7 +57,7 @@ public sealed class MapView : Border
     public void Refresh(Changes changes)
     {
         // Uploaded off the UI thread: drawn once they are on the GPU.
-        if ((changes & (Changes.Map | Changes.MapObjects | Changes.Polygons)) != 0) Renderer.Present(editor.MapScene);
+        if ((changes & (Changes.Map | Changes.MapObjects | Changes.Polygons | Changes.Terrain)) != 0) Renderer.Present(editor.MapScene);
         if (editor.MapScene.Key != sceneKey)
         {
             sceneKey = editor.MapScene.Key;

@@ -1,6 +1,9 @@
 #pragma once
 
 #include "commands.h"
+#include "heights/height_editor.h"
+#include "heights/height_stroke.h"
+#include "heights/height_tool_state.h"
 #include "map_document.h"
 #include "new_map/start_position_editor.h"
 #include "polygons/polygon_trigger_editor.h"
@@ -12,6 +15,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace end_editor {
@@ -36,7 +40,9 @@ namespace end_editor {
         };
         // What the store's map_editor row shows (see storage.h).
         struct State {
-            std::string tool = "object";  // "object" | "waypoint" | "road" | "bridge" | "polygon" | "water"
+            // "object" | "waypoint" | "road" | "bridge" | "polygon" | "water" | the height tools: "raise" | "lower"
+            // | "plateau" | "smooth" | "ramp"
+            std::string tool = "object";
             std::string templateName;  // the object a right click places ("" none chosen yet)
             std::string roadType;  // road tools: a Roads.ini Road (or Bridge) name
             std::string team;  // owner of placed objects
@@ -47,7 +53,8 @@ namespace end_editor {
             // "" | "click" (pressed, not moved yet: press_pan, press_move, press_band, press_orbit,
             // press_polygon_point, press_polygon_insert, press_polygon_move) | "pan" | "orbit" | "move"
             // | "band" | "polygon_point" | "polygon_insert" | "polygon_move" (the selected polygon
-            // trigger's point, a point inserted on its edge, the whole polygon)
+            // trigger's point, a point inserted on its edge, the whole polygon) | "brush" (a height tool's
+            // stroke, from the press) | "ramp" (the ramp tool's drag from rampStart to rampEnd)
             std::string gesture;
             Point drag;  // "move", "polygon_*": how far it is dragged (world units)
             std::string note;
@@ -58,6 +65,13 @@ namespace end_editor {
             std::size_t clipboardCount = 0;
             PolygonTriggerState polygonTriggerState;
             WaterToolState waterToolState;
+            HeightToolState heightToolState;
+            // The ramp tool's drag: from the press to where the mouse is (drawn while it is held).
+            std::optional<Point> rampStart;
+            Point rampEnd;
+
+            // Whether the tool is a height tool (raise, lower, plateau, smooth, ramp).
+            bool heightTool() const;
 
             // Whether every polygon trigger is drawn: the layer is on, or the polygon tool is the
             // current tool (WorldBuilder: m_showPolygonTriggers || PolygonTool::isActive()). The
@@ -75,6 +89,9 @@ namespace end_editor {
         struct Game {
             std::function<RoadKind(const std::string&)> roadKind;
             std::function<std::string(bool bridge)> firstRoad;  // the first road (bridge) type, "" none
+            // The editor's clock in milliseconds (raise and lower apply at most every 60 ms while the
+            // mouse is held, like WorldBuilder's); none: at every mouse move (tests).
+            std::function<std::int64_t()> milliseconds;
         };
 
         explicit MapEditor(Game game) : game(std::move(game)) {}
@@ -138,6 +155,10 @@ namespace end_editor {
         bool apply(const PolygonTriggerEdit& edit);
         bool apply(const WaterEdit& edit);
         bool apply(const StartPositionEdit& edit);
+        bool apply(const HeightEdit& edit);
+        // The release of a height tool's gesture ("brush" or "ramp"): the step closed, the note of what it
+        // changed.
+        bool releaseHeightTool(std::string_view gesture);
         // A polygon trigger edit's note; its result.
         bool noted(const PolygonTriggerOutcome& polygonTriggerOutcome);
         bool undoOrRedo(bool undo);
@@ -154,6 +175,9 @@ namespace end_editor {
         PolygonTriggerEditor polygonTriggerEditor;
         WaterEditor waterEditor;
         StartPositionEditor startPositionEditor;
+        HeightEditor heightEditor;
+        // The height tool's stroke between its press and its release (the document's step is open).
+        std::optional<HeightStroke> heightStroke;
         MapDocument* document = nullptr;
         std::vector<std::string> teams;
         Point center;

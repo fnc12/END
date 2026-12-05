@@ -17,12 +17,23 @@ namespace end_editor::agent {
 
         std::optional<TerrainPoint> terrainPoint(double x, double y) const override;
 
-        std::optional<MapSnapshot> mapSnapshot(const std::vector<SnapshotLayer>& snapshotLayers) const override;
+        std::optional<MapSnapshot> mapSnapshot(const GetMapSnapshot& getMapSnapshot) const override;
 
       private:
         // The water areas of the store (map_polygons with the water flag, their points) as the map
         // file holds them, in file order.
         std::vector<MapPolygon> waterAreas() const;
+
+        // The heights and passability layers over the snapshot's region.
+        void gridLayers(const GetMapSnapshot& getMapSnapshot,
+                        int width,
+                        int height,
+                        int border,
+                        const std::vector<char>& heights,
+                        MapSnapshot& mapSnapshot) const;
+
+        // Without grid=: blocks of as many cells as make at most this many on the longer side.
+        static constexpr int snapshotDefaultBlocks = 64;
 
         Storage& storage;
     };

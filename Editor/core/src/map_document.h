@@ -207,6 +207,10 @@ namespace end_editor {
         }
         // Whether a step that changed the terrain is done: save() encodes the terrain chunks.
         bool terrainEdited() const;
+        // The samples and cells that changeTerrain, undo and redo may have changed since the last call
+        // (whole 32 x 32 blocks for an undo or redo, the whole map when the tables changed), and forgets
+        // them; none when nothing. What the view rebuilds, also while a stroke's step is still open.
+        std::optional<TerrainRectangle> takeChangedTerrain();
 
         // A change of the map's own files (map.ini, map.str: its objects, map_layer.h), recorded in the
         // same history as the object edits: one undo goes back through both in the order they were
@@ -328,6 +332,9 @@ namespace end_editor {
         std::int32_t changedPolygon = 0;
         bool changedWorldInfo = false;
         bool changedTerrain = false;
+        std::optional<TerrainRectangle> changedTerrainRectangle;
+        // Adds a rectangle to changedTerrainRectangle (clipped to the map).
+        void markTerrain(const TerrainRectangle& terrainRectangle);
         std::int64_t editRevision = 0;
         const LayerFiles* lastLayerFiles = nullptr;
         std::string lastLayerLabel;

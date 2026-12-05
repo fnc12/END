@@ -63,6 +63,22 @@ struct MapEditState: Equatable {
     var message = ""
     var savedPath = ""
     var polygonRevision: Int64 = -1  // grows when the polygon triggers (and the water areas) change
+    var terrainRevision: Int64 = -1  // grows when the ground changes (a height tool, its undo)
+}
+
+/// The height tools' settings of the core's map_editor row (world units), and the ramp being dragged.
+struct HeightToolSettings: Equatable {
+    var brushShape = "round"
+    var brushWidth: Double = 30
+    var brushFeather: Double = 30
+    var strength: Double = 1.875
+    var target: Double = 10
+    var smoothRate = 2
+    var smoothRadius = 1
+    var rampWidth: Double = 40
+    var ramp: [SIMD2<Float>]?  // from, to
+
+    static let tools = ["raise", "lower", "plateau", "smooth", "ramp"]
 }
 
 /// The core's map_editor row: the placement tool, what waits for input, the note. The client
@@ -83,6 +99,8 @@ struct MapEditorState: Equatable {
     var selectionCount = 0
     var clipboardCount = 0
     var revision: Int64 = -1
+    var heights = HeightToolSettings()
+    var heightTool: Bool { HeightToolSettings.tools.contains(tool) }
 }
 
 /// The mouse gesture in progress (map_editor's gesture, drag_dx, drag_dy): kept apart from
@@ -92,6 +110,14 @@ struct MapGesture: Equatable {
     var drag = SIMD2<Float>(0, 0)
 }
 
+/// A height tool's brush under the cursor (world units): full inside `radius`, fading to `radius` + `feather`.
+struct BrushFeedback: Equatable {
+    var center: SIMD2<Float>
+    var radius: Float
+    var feather: Float
+    var square: Bool
+}
+
 /// What the renderer draws over the map besides the store's objects.
 struct MapOverlay: Equatable {
     var selection: [Int64] = []
@@ -99,6 +125,9 @@ struct MapOverlay: Equatable {
     var roadStart: SIMD2<Float>?
     var pending: SIMD2<Float>?
     var polygons = PolygonTriggerEditorState()
+    var brush: BrushFeedback?
+    var ramp: [SIMD2<Float>]?  // the ramp being dragged: from, to
+    var rampWidth: Float = 0
 }
 
 struct RoadTypeItem: Hashable, Identifiable {
@@ -164,6 +193,9 @@ struct MapScene {
     var waterColor = SIMD4<Float>(0.5, 0.6, 1, 0.5)
     var waterRepeat: Float = 32
     var terrain: [(vertices: Data, indices: Data)] = []
+    var terrainIds: [Int64] = []  // the map_terrain row of each chunk
+    var terrainRevisions: [Int64] = []  // each chunk's revision (0: as opened)
+    var terrainRevision: Int64 = -1  // grows when the ground changes: `heights` and some chunks are new
     var water: [(vertices: Data, indices: Data)] = []
     var objects: [MapObjectItem] = []
     var links: [MapLink] = []
@@ -555,7 +587,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
     private(set) var scene = MapScene()
     private var atlas: MTLTexture?
     private var waterTexture: MTLTexture?
-    private var terrain: [GPUMesh] = []
+    private var terrain: [GPUMesh?] = []  // one per chunk of the scene (nil: a chunk without cells)
     private var water: [GPUMesh] = []
     private var models: [Int64: GPUModel] = [:]
     private var failedModels: Set<Int64> = []
@@ -774,6 +806,14 @@ final class MapRenderer: NSObject, MTKViewDelegate {
                 water = newScene.water.compactMap { mesh($0.vertices, $0.indices) }
                 batchesDirty = true
             }
+            if newScene.terrainRevision != scene.terrainRevision && terrain.count == newScene.terrain.count {
+                // The ground changed: only the chunks built again are uploaded again.
+                for index in newScene.terrain.indices
+                where index >= scene.terrainRevisions.count || newScene.terrainRevisions[index] != scene.terrainRevisions[index] {
+                    terrain[index] = mesh(newScene.terrain[index].vertices, newScene.terrain[index].indices)
+                }
+                batchesDirty = true  // drawn again (the objects on that ground moved too)
+            }
             scene = newScene
             return
         }
@@ -782,7 +822,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         atlas = newScene.atlas.flatMap(texture)
         waterTexture = newScene.waterTexture.flatMap(texture)
         generateMipmaps([atlas, waterTexture].compactMap { $0 })
-        terrain = newScene.terrain.compactMap { mesh($0.vertices, $0.indices) }
+        terrain = newScene.terrain.map { mesh($0.vertices, $0.indices) }
         water = newScene.water.compactMap { mesh($0.vertices, $0.indices) }
         models = [:]
         failedModels = []
@@ -834,7 +874,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
     private var uploadedTextures: [String: MTLTexture] = [:]  // the upload queue's own
 
     private struct UploadedScene {
-        let atlas: MTLTexture?, waterTexture: MTLTexture?, terrain: [GPUMesh], water: [GPUMesh]
+        let atlas: MTLTexture?, waterTexture: MTLTexture?, terrain: [GPUMesh?], water: [GPUMesh]
     }
 
     /// show(_:) without stopping the main thread: a new map is drawn once its terrain is uploaded.
@@ -858,7 +898,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
             let waterTexture = newScene.waterTexture.flatMap(texture)
             generateMipmaps([atlas, waterTexture].compactMap { $0 })
             let uploaded = UploadedScene(atlas: atlas, waterTexture: waterTexture,
-                                         terrain: newScene.terrain.compactMap { mesh($0.vertices, $0.indices) },
+                                         terrain: newScene.terrain.map { mesh($0.vertices, $0.indices) },
                                          water: newScene.water.compactMap { mesh($0.vertices, $0.indices) })
             DispatchQueue.main.async { [self] in
                 guard uploadKey == key, let scene = pendingScene else { return }
@@ -1171,7 +1211,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         encoder.setFragmentBytes(&u, length: MemoryLayout<MapUniforms>.stride, index: 1)
         encoder.setFragmentTexture(atlas, index: 0)
         encoder.setFragmentSamplerState(terrainSampler, index: 0)
-        for chunk in terrain {
+        for case let chunk? in terrain {
             encoder.setVertexBuffer(chunk.vertices, offset: 0, index: 0)
             encoder.drawIndexedPrimitives(type: .triangle, indexCount: chunk.indexCount, indexType: .uint32,
                                           indexBuffer: chunk.indices, indexBufferOffset: 0)
@@ -1277,6 +1317,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
                        ground + SIMD3(0, -6, 1), ground + SIMD3(0, 6, 1)]
         }
         lines(points, SIMD4(0.3, 1, 0.5, 1))
+        drawHeightToolFeedback(lines: lines)
 
         let names = drawPolygonTriggers(encoder, viewSize: viewSize, scale: scale, lines: lines)
         if recordLabels { polygonLabels = names.map { ($0.id, $0.frame) } }
@@ -1284,6 +1325,38 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         let labels = state.showMarkers ? placeStartLabels(viewSize: viewSize, scale: scale) : []
         if recordLabels { startLabels = labels }
         drawStartLabels(labels, encoder: encoder, viewSize: viewSize, scale: scale)
+    }
+
+    // MARK: Height tools
+
+    /// The brush under the cursor (its full part and the feather's edge, on the ground) and the ramp being
+    /// dragged (its band), like WorldBuilder's brush and ramp feedback.
+    private func drawHeightToolFeedback(lines: ([SIMD3<Float>], SIMD4<Float>) -> Void) {
+        func onGround(_ xy: SIMD2<Float>) -> SIMD3<Float> { SIMD3(xy.x, xy.y, scene.groundHeight(x: xy.x, y: xy.y) + 1) }
+        func outline(_ corners: [SIMD2<Float>]) -> [SIMD3<Float>] {
+            corners.indices.flatMap { [onGround(corners[$0]), onGround(corners[($0 + 1) % corners.count])] }
+        }
+        if let brush = overlay.brush {
+            for (radius, color) in [(brush.radius, SIMD4<Float>(1, 0.85, 0.2, 1)),
+                                    (brush.radius + brush.feather, SIMD4<Float>(1, 0.85, 0.2, 0.45))] where radius > 0 {
+                let corners: [SIMD2<Float>]
+                if brush.square {
+                    corners = [SIMD2(-1, -1), SIMD2(1, -1), SIMD2(1, 1), SIMD2(-1, 1)].map { brush.center + $0 * radius }
+                } else {
+                    corners = (0..<48).map { index in
+                        let angle = Float(index) / 48 * 2 * .pi
+                        return brush.center + SIMD2(cos(angle), sin(angle)) * radius
+                    }
+                }
+                lines(outline(corners), color)
+            }
+        }
+        if let ramp = overlay.ramp, ramp.count == 2, simd_distance(ramp[0], ramp[1]) > 0.5 {
+            let along = simd_normalize(ramp[1] - ramp[0])
+            let across = SIMD2(-along.y, along.x) * overlay.rampWidth / 2
+            lines(outline([ramp[0] - across, ramp[1] - across, ramp[1] + across, ramp[0] + across]), SIMD4(0.3, 0.9, 1, 1))
+            lines([onGround(ramp[0]), onGround(ramp[1])], SIMD4(0.3, 0.9, 1, 1))
+        }
     }
 
     // MARK: Polygon triggers
@@ -1704,6 +1777,7 @@ final class MapMTKView: MTKView {
             dragged = hypot(point.x - downPoint.x, point.y - downPoint.y) > 3
             guard dragged else { return }
         }
+        editor.cursorGround = ground(event)  // the brush under the cursor follows the drag
         editor.send("map.drag\t" + groundArgument(event))
         heldMoves.append(SIMD2(dx, dy))
         guard pressRun else { return }
@@ -1951,24 +2025,24 @@ struct MapScreen: View {
     }
 }
 
-/// The placement tool (object, waypoint, road, bridge, polygon trigger, water) with what it places;
+/// The placement tool (object, waypoint, road, bridge, polygon trigger, water, heights) with what it places;
 /// undo, redo, save and the core's note. Two rows like the Windows bar: the tools with the note and the
 /// actions (PlacementToolRowLayout: the actions wrap under the tools when both do not fit, the tools split
 /// into rows when even they alone do not), then the tool's options on a row of their own. Nothing in it
 /// asks for more width than the map's column has next to the map list and the inspector.
 struct PlacementBar: View {
     @Environment(EditorModel.self) private var editor
-    /// How many tools one picker holds (all six, three or two): chosen from the bar's width, which the map's
+    /// How many tools one picker holds (all seven, four, three or two): chosen from the bar's width, which the map's
     /// column gives it and the tools never change (see toolsPerRow).
     @State private var toolsPerRow = PlacementBar.tools.count
 
     private static let tools = [("Object", "object"), ("Waypoint", "waypoint"), ("Road", "road"), ("Bridge", "bridge"),
-                                ("Polygon Trigger", "polygon"), ("Water", "water")]
+                                ("Polygon Trigger", "polygon"), ("Water", "water"), ("Heights", "heights")]
     private static let horizontalPadding: CGFloat = 10
 
     /// The width the tools need with `perRow` of them in a picker: the widest picker, measured as AppKit
     /// draws it (a SwiftUI segmented picker is an NSSegmentedControl with equally wide segments).
-    private static let toolRowWidths: [Int: CGFloat] = Dictionary(uniqueKeysWithValues: [tools.count, 3, 2].map { perRow in
+    private static let toolRowWidths: [Int: CGFloat] = Dictionary(uniqueKeysWithValues: [tools.count, 4, 3, 2].map { perRow in
         let widths = stride(from: 0, to: tools.count, by: perRow).map { start in
             let control = NSSegmentedControl(labels: tools[start..<min(start + perRow, tools.count)].map(\.0),
                                              trackingMode: .selectOne, target: nil, action: nil)
@@ -1978,14 +2052,15 @@ struct PlacementBar: View {
         return (perRow, widths.max() ?? 0)
     })
 
-    /// The most tools per picker that fit in a bar `width` wide: all six in one, else rows of three, else of two.
+    /// The most tools per picker that fit in a bar `width` wide: all seven in one, else rows of four, of three,
+    /// else of two.
     /// Decided here from the bar's own width, never inside a layout pass: a ViewThatFits picked another
     /// child for each size it was asked about (the window's minimum size asks with no width at all), so
     /// every Update Constraints pass changed the view tree and asked for one more, until AppKit stopped
     /// the app ("needing another Update Constraints in Window pass", seen when a modal panel opened).
     private static func toolsPerRow(width: CGFloat) -> Int {
         let available = width - 2 * horizontalPadding
-        return [tools.count, 3].first { (toolRowWidths[$0] ?? .infinity) <= available } ?? 2
+        return [tools.count, 4, 3].first { (toolRowWidths[$0] ?? .infinity) <= available } ?? 2
     }
 
     var body: some View {
@@ -2025,7 +2100,7 @@ struct PlacementBar: View {
                 let row = Array(Self.tools[start..<min(start + perRow, Self.tools.count)])
                 // A row whose tools are all off shows none chosen (the store's tool is in another row).
                 Picker("Place", selection: Binding<String?>(get: {
-                    let tool = editor.mapEditor.tool
+                    let tool = editor.mapEditor.heightTool ? "heights" : editor.mapEditor.tool
                     return row.contains { $0.1 == tool } ? tool : nil
                 }, set: { if let tool = $0 { editor.chooseTool(tool) } })) {
                     ForEach(row, id: \.1) { label, value in Text(label).tag(Optional(value)) }
@@ -2107,6 +2182,8 @@ struct PlacementBar: View {
                 Button("Close") { editor.send("polygon.close") }.disabled(draft < 3)
                     .accessibilityIdentifier("water.close")
             }
+        case "raise", "lower", "plateau", "smooth", "ramp":
+            HeightToolOptions()
         default:
             Text("Right-click places a waypoint linked from the selected one; right-click a waypoint to link it")
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -2126,6 +2203,97 @@ struct PlacementBar: View {
             if editor.mapEdit.edited { Text("Edited").font(.caption).foregroundStyle(.orange) }
         }
         .fixedSize()
+    }
+}
+
+/// The height tools' row of the placement bar: which tool (Raise, Lower, Plateau, Smooth, Ramp, WorldBuilder's
+/// mound, dig, brush, feather and ramp tools), the brush (round or square, width and feather in world units)
+/// and the tool's own setting, each with the core's "?" (editor_terms, subject "terrain"). Every change is a
+/// terrain.* command; the core keeps the settings (map_editor) and rounds them like WorldBuilder.
+struct HeightToolOptions: View {
+    @Environment(EditorModel.self) private var editor
+
+    private func help(_ term: String) -> String { editor.editorTerms[term]?.help ?? "" }
+
+    private static func number(_ value: Double) -> String {
+        value == value.rounded() ? String(Int(value)) : String(format: "%g", value)
+    }
+
+    var body: some View {
+        let state = editor.mapEditor
+        let heights = state.heights
+        Picker("Height tool", selection: Binding(get: { state.tool }, set: { editor.chooseTool($0) })) {
+            Text("Raise").tag("raise")
+            Text("Lower").tag("lower")
+            Text("Plateau").tag("plateau")
+            Text("Smooth").tag("smooth")
+            Text("Ramp").tag("ramp")
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .accessibilityIdentifier("heights.tool")
+        HelpMark(text: help(state.tool), id: "heights.help.tool")
+        if state.tool == "ramp" {
+            Text("Width")
+            CommitField(title: "Ramp width", value: Self.number(heights.rampWidth), identifier: "heights.rampWidth") {
+                editor.send(editorCommand("terrain.ramp_width", $0))
+            }
+            .frame(width: 50)
+            HelpMark(text: help("ramp_width"), id: "heights.help.rampWidth")
+        } else {
+            Picker("Brush", selection: Binding(get: { heights.brushShape }, set: {
+                editor.send("terrain.brush\t\($0)\t\(Self.number(heights.brushWidth))\t\(Self.number(heights.brushFeather))")
+            })) {
+                Text("Round").tag("round")
+                Text("Square").tag("square")
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .accessibilityIdentifier("heights.brushShape")
+            Text("Width")
+            CommitField(title: "Brush width", value: Self.number(heights.brushWidth), identifier: "heights.width") {
+                editor.send("terrain.brush\t\(heights.brushShape)\t\($0)\t\(Self.number(heights.brushFeather))")
+            }
+            .frame(width: 45)
+            HelpMark(text: help("brush"), id: "heights.help.brush")
+            Text("Feather")
+            CommitField(title: "Feather", value: Self.number(heights.brushFeather), identifier: "heights.feather") {
+                editor.send("terrain.brush\t\(heights.brushShape)\t\(Self.number(heights.brushWidth))\t\($0)")
+            }
+            .frame(width: 45)
+            HelpMark(text: help("feather"), id: "heights.help.feather")
+            switch state.tool {
+            case "raise", "lower":
+                Text("Strength")
+                CommitField(title: "Strength", value: Self.number(heights.strength), identifier: "heights.strength") {
+                    editor.send(editorCommand("terrain.strength", $0))
+                }
+                .frame(width: 55)
+                HelpMark(text: help("strength"), id: "heights.help.strength")
+            case "plateau":
+                Text("Height")
+                CommitField(title: "Plateau height", value: Self.number(heights.target), identifier: "heights.target") {
+                    editor.send(editorCommand("terrain.target", $0))
+                }
+                .frame(width: 60)
+                HelpMark(text: help("target"), id: "heights.help.target")
+            default:
+                Text("Rate")
+                CommitField(title: "Rate", value: "\(heights.smoothRate)", identifier: "heights.rate") {
+                    editor.send("terrain.smoothing\t\($0)\t\(heights.smoothRadius)")
+                }
+                .frame(width: 35)
+                Text("Radius")
+                CommitField(title: "Radius", value: "\(heights.smoothRadius)", identifier: "heights.radius") {
+                    editor.send("terrain.smoothing\t\(heights.smoothRate)\t\($0)")
+                }
+                .frame(width: 35)
+                HelpMark(text: help("smoothing"), id: "heights.help.smoothing")
+            }
+        }
+        HelpMark(text: help("passability"), id: "heights.help.passability")
     }
 }
 

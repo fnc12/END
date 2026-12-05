@@ -17,7 +17,8 @@ namespace EndEditor;
 public sealed record UICheckRequest(string ZeroHour, string Base, string Map, string Template, string SaveName, string GameApp,
                                     string Output, bool MapObjects = false, bool Scripts = false, string Search = "",
                                     string Multiplayer = "", string Empty = "", bool Triggers = false, bool Polygons = false,
-                                    bool MapProperties = false, bool Water = false, bool NewMap = false);
+                                    bool MapProperties = false, bool Water = false, bool NewMap = false,
+                                    bool Heights = false);
 
 /// `--ui-check <zh> <base> <map path> <template> <save name> <game exe> <out.txt>`: walks the editor's
 /// features through the real window, as a user does: controls through UI Automation (what
@@ -109,6 +110,17 @@ public static class UICheck
                 Environment.Exit(2);
             }
             return new UICheckRequest(a[0], a[1], a[2], "", "", "-", a[3], Water: true);
+        }
+        var heights = Array.IndexOf(args, "--ui-check-heights");
+        if (heights >= 0)
+        {
+            var a = args[(heights + 1)..];
+            if (a.Length < 4)
+            {
+                Console.Error.WriteLine("usage: --ui-check-heights <zh> <base> <map path> <out.txt>");
+                Environment.Exit(2);
+            }
+            return new UICheckRequest(a[0], a[1], a[2], "", "", "-", a[3], Heights: true);
         }
         var newMap = Array.IndexOf(args, "--ui-check-new-map");
         if (newMap >= 0)
@@ -581,6 +593,7 @@ public static class UICheck
                 else if (request.Triggers) TriggersScenario();
                 else if (request.Polygons) PolygonsScenario();
                 else if (request.Water) WaterScenario();
+                else if (request.Heights) HeightsScenario();
                 else if (request.NewMap) NewMapScenario();
                 else if (request.MapProperties) MapPropertiesScenario();
                 else Walk();
@@ -2618,6 +2631,179 @@ public static class UICheck
             Shot("water-06-tool-left");
         }
 
+        /// `--ui-check-heights`: the height tools of the Maps mode with real input (terrain phase T2), like the macOS
+        /// --ui-check-heights (HeightsCheck.swift): the Heights tool chosen (Raise, WorldBuilder's settings), its "?",
+        /// the brush's width and the strength typed, a mouse stroke in the middle raises the ground under the
+        /// press in one undo step and the view uploads only the chunks built again, Ctrl+Z puts it back, Plateau
+        /// and Smooth strokes, a Ramp drag, three Ctrl+Z back to the ground as it was, the Object tool again.
+        private void HeightsScenario()
+        {
+            mainHandle = Ui(() => new WindowInteropHelper(window).Handle);
+            Log($"END Editor --ui-check-heights on {Environment.MachineName}, GPU {Gpu.Shared.AdapterName}{(Gpu.Shared.Software ? " (WARP)" : "")}");
+            Ui(() => window.WindowState = WindowState.Maximized);
+            Wait("the game data is read", () => Editor.Status.State is "ready" or "error", 300);
+            Check($"the game folder is open: {Ui(() => Editor.Status.Message)}", Ui(() => Editor.Status.State) == "ready");
+            Check("the toolbar's Maps segment is clicked", Invoke("toolbar.mode.Maps"));
+            var mapName = Ui(() => Editor.Maps.FirstOrDefault(m => m.Path == request.Map)?.Name ?? "");
+            Check($"the map list's search is typed into ({mapName})", mapName.Length > 0 && Fill("maps.search", mapName, false));
+            Check($"the map {mapName} is clicked in the map list", SelectItem("maps.list", mapName));
+            Wait("the map is ready", () => Editor.MapState == "ready" && Editor.MapScene.Key.StartsWith(request.Map + "#"), 180);
+            mapHandle = Ui(() => window.MapsScreen.View.Host.Window);
+            Wait("the map view's upload", () => Renderer.ShownSceneKey == Editor.MapScene.Key, 60);
+            Settle(600);
+            Log($"map {mapName}: {Ui(() => Editor.MapScene.Width)} x {Ui(() => Editor.MapScene.Height)} samples, " +
+                $"{Ui(() => Editor.MapScene.Terrain.Count)} terrain chunks");
+
+            // The store's height of the sample nearest a ground point (world units).
+            float Sample(Vector2 point) => Ui(() =>
+            {
+                var scene = Editor.MapScene;
+                var x = Math.Clamp((int)MathF.Round(point.X / 10 + scene.Border), 0, scene.Width - 1);
+                var y = Math.Clamp((int)MathF.Round(point.Y / 10 + scene.Border), 0, scene.Height - 1);
+                return scene.Heights[y * scene.Width + x] * 0.625f;
+            });
+            // A stroke with the mouse: the press, drags 80 ms apart (raise and lower apply at most every 60 ms), the release.
+            void Stroke(IReadOnlyList<Vector2> points)
+            {
+                Post(mapHandle, 0x0200, 0, Pixel(points[0]));
+                Post(mapHandle, 0x0201, 1, Pixel(points[0]));  // WM_LBUTTONDOWN
+                Thread.Sleep(60);
+                foreach (var point in points.Skip(1))
+                {
+                    Post(mapHandle, 0x0200, 1, Pixel(point));  // WM_MOUSEMOVE with the left button
+                    Thread.Sleep(40);
+                }
+                Post(mapHandle, 0x0202, 0, Pixel(points[^1]));  // WM_LBUTTONUP
+                Settle();
+            }
+            string FieldValue(string id) =>
+                Find(id, 5) is { } field && field.TryGetCurrentPattern(ValuePattern.Pattern, out var value) ? ((ValuePattern)value).Current.Value : "";
+
+            // 1. The Heights tool: Raise with WorldBuilder's settings.
+            Check("the Heights tool is chosen in the placement bar", Invoke("placement.tool.heights"));
+            Wait("the tool", () => Editor.MapEditor.Tool == "raise", 10);
+            var heights = Ui(() => Editor.MapEditor.HeightSettings);
+            Check("the store's tool is raise; the brush round, 30 wide, feather 30, strength 1.875 (WorldBuilder's 3, 3, 3)",
+                  Ui(() => Editor.MapEditor.Tool) == "raise" && heights.BrushShape == "round" && heights.BrushWidth == 30 &&
+                  heights.BrushFeather == 30 && heights.Strength == 1.875);
+            Check("the bar shows Raise to Ramp, the brush's width and feather, the strength (30, 30, 1.875)",
+                  new[] { "raise", "lower", "plateau", "smooth", "ramp" }.All(t => Find("heights.tool." + t, 5) != null) &&
+                  FieldValue("heights.width") == "30" && FieldValue("heights.feather") == "30" && FieldValue("heights.strength") == "1.875");
+            BarButtonsShown("the maximized window, Heights");
+
+            // 2. Its "?": the core's help.
+            var help = Ui(() => Editor.EditorTerms.GetValueOrDefault("raise")?.Help ?? "");
+            Check("the \"?\" of Raise has the core's help", help.Length > 0 && Find("heights.help.tool") is { } mark &&
+                  mark.Current.HelpText == help);
+            var builds = Ui(() => window.MapsScreen.Bar.OptionBuilds);
+            var clicked = Invoke("heights.help.tool");
+            var shownHelp = Find("heights.help.tool.text", 5)?.Current.Name;
+            Check($"it is clicked: its pop-up shows the help (the options built {Ui(() => window.MapsScreen.Bar.OptionBuilds) - builds} times meanwhile)",
+                  clicked && shownHelp == help);
+            Key(mainHandle, 0x1B);
+
+            // 3. The brush: 60 wide, strength 5 (8 steps).
+            Check("60 is typed into the brush's width", Fill("heights.width", "60"));
+            Wait("the width", () => Editor.MapEditor.HeightSettings.BrushWidth == 60, 10);
+            Check("5 is typed into the strength", Fill("heights.strength", "5"));
+            Wait("the strength", () => Editor.MapEditor.HeightSettings.Strength == 5, 10);
+            Check("the store's brush is 60 wide, the strength 5",
+                  Ui(() => Editor.MapEditor.HeightSettings.BrushWidth == 60 && Editor.MapEditor.HeightSettings.Strength == 5));
+
+            // 4. A stroke: the ground under the press rises, one undo step, only the chunks built again are uploaded.
+            Ui(() => Renderer.Camera.Frame(Editor.MapScene, top: true));
+            Settle(800);
+            var middle = ViewSize / 2;
+            var path = Enumerable.Range(0, 9).Select(n => middle + new Vector2(n * 12, 0)).ToList();
+            if (GroundAt(middle) is not { } start || !path.All(p => GroundAt(p) != null))
+            {
+                Check("the stroke is on the ground", false);
+                return;
+            }
+            var startXY = new Vector2(start.X, start.Y);
+            var before = Sample(startXY);
+            var undoBefore = Ui(() => Editor.MapEdit.UndoCount);
+            var revisionBefore = Ui(() => Editor.MapScene.TerrainRevision);
+            var uploadsBefore = Ui(() => Renderer.TerrainUploads);
+            var objectsBefore = Ui(() => Editor.MapScene.Objects.ToDictionary(o => o.Id, o => o.Position.Z));
+            Stroke(path);
+            Wait("the stroke's step", () => Editor.MapEdit.UndoCount == undoBefore + 1, 10);
+            Wait("the view", () => Renderer.TerrainUploads > uploadsBefore, 10);
+            var after = Sample(startXY);
+            Check($"the ground under the press rose from {before:0.###} to {after:0.###}", after > before);
+            Check($"one undo step for the whole stroke ({Ui(() => Editor.MapEdit.UndoCount) - undoBefore})",
+                  Ui(() => Editor.MapEdit.UndoCount) == undoBefore + 1);
+            Check($"the note says what changed: {Ui(() => Editor.MapEditor.Note)}", Ui(() => Editor.MapEditor.Note).StartsWith("Raise: "));
+            var rebuilt = Ui(() => Editor.MapScene.TerrainRevisions.Count(r => r > revisionBefore));
+            var chunks = Ui(() => Editor.MapScene.Terrain.Count);
+            Check($"the view took the chunks built again ({rebuilt} of {chunks}, {Ui(() => Renderer.TerrainUploads) - uploadsBefore} uploads)",
+                  rebuilt > 0 && rebuilt < chunks);
+            var moved = Ui(() => Editor.MapScene.Objects.Count(o => objectsBefore.TryGetValue(o.Id, out var z) && MathF.Abs(z - o.Position.Z) > 0.01f));
+            Log($"     {moved} objects follow the ground");
+            Check("the gesture is over", Ui(() => Editor.MapGesture.Kind).Length == 0);
+            Shot("heights-01-raised");
+
+            // 5. Ctrl+Z: the ground back.
+            Key(mapHandle, 'Z', 0x11);
+            Wait("undo", () => Editor.MapEdit.UndoCount == undoBefore, 10);
+            Settle(300);
+            Check($"Ctrl+Z put the ground back at {Sample(startXY):0.###}", Sample(startXY) == before);
+            Check("the objects are back on the ground", Ui(() => Editor.MapScene.Objects.All(o =>
+                !objectsBefore.TryGetValue(o.Id, out var z) || MathF.Abs(z - o.Position.Z) < 0.01f)));
+            Shot("heights-02-undone");
+
+            // 6. Plateau and Smooth: a stroke each, one step each.
+            Check("Plateau is chosen", Invoke("heights.tool.plateau"));
+            Wait("plateau", () => Editor.MapEditor.Tool == "plateau", 10);
+            var target = MathF.Min(150, MathF.Round(before + 15));
+            Settle(300);
+            Check($"{target} is typed into the plateau's height", Fill("heights.target", target.ToString(CultureInfo.InvariantCulture)));
+            // The core keeps whole steps of 0.625: the height typed, rounded.
+            var stepped = MathF.Floor(target / 0.625f + 0.5f) * 0.625f;
+            Wait("the target", () => Editor.MapEditor.HeightSettings.Target == stepped, 10);
+            Check($"the store's plateau height is {stepped} ({target} rounded to a step)",
+                  Ui(() => Editor.MapEditor.HeightSettings.Target) == stepped);
+            Stroke(path);
+            Wait("the plateau's step", () => Editor.MapEdit.UndoCount == undoBefore + 1, 10);
+            Check($"the plateau pulled the ground to {stepped} ({Sample(startXY):0.###})", Sample(startXY) == stepped);
+            Check("Smooth is chosen", Invoke("heights.tool.smooth"));
+            Wait("smooth", () => Editor.MapEditor.Tool == "smooth", 10);
+            var smoothPath = path.Select(p => p + new Vector2(0, 30)).ToList();
+            Stroke(smoothPath.Concat(Enumerable.Reverse(smoothPath)).ToList());
+            Wait("the smooth step", () => Editor.MapEdit.UndoCount == undoBefore + 2, 10);
+            Check($"the smoothing is a step of its own: {Ui(() => Editor.MapEditor.Note)}",
+                  Ui(() => Editor.MapEdit.UndoCount) == undoBefore + 2 && Ui(() => Editor.MapEditor.Note).StartsWith("Smooth"));
+            Shot("heights-03-plateau-smooth");
+
+            // 7. The ramp: dragged from the press to the release.
+            Check("Ramp is chosen", Invoke("heights.tool.ramp"));
+            Wait("ramp", () => Editor.MapEditor.Tool == "ramp", 10);
+            Settle(300);
+            Check("its width field shows 40 (WorldBuilder's 20 on each side)",
+                  FieldValue("heights.rampWidth") == "40" && Ui(() => Editor.MapEditor.HeightSettings.RampWidth) == 40);
+            var rampPath = Enumerable.Range(0, 11).Select(n => middle + new Vector2(-60 + n * 14, 60)).ToList();
+            Post(mapHandle, 0x0200, 0, Pixel(rampPath[0]));
+            Post(mapHandle, 0x0201, 1, Pixel(rampPath[0]));
+            foreach (var point in rampPath.Skip(1)) Post(mapHandle, 0x0200, 1, Pixel(point));
+            Wait("the ramp's band", () => Editor.MapEditor.HeightSettings.RampFrom != null, 5);
+            Check("while dragging the store has the ramp's ends",
+                  Ui(() => Editor.MapEditor.HeightSettings.RampFrom != null && Editor.MapGesture.Kind == "ramp"));
+            Shot("heights-04-ramp-drag");
+            Post(mapHandle, 0x0202, 0, Pixel(rampPath[^1]));
+            Wait("the ramp's step", () => Editor.MapEdit.UndoCount == undoBefore + 3, 10);
+            Check($"the release made the ramp, one step: {Ui(() => Editor.MapEditor.Note)}",
+                  Ui(() => Editor.MapEdit.UndoCount) == undoBefore + 3 && Ui(() => Editor.MapEditor.Note).StartsWith("Ramp: "));
+            for (var n = 0; n < 3; ++n) Key(mapHandle, 'Z', 0x11);
+            Wait("all undone", () => Editor.MapEdit.UndoCount == undoBefore, 10);
+            Settle(300);
+            Check($"three Ctrl+Z: the ground at the press is {Sample(startXY):0.###} again", Sample(startXY) == before);
+
+            // 8. The Object tool again.
+            Check("the Object tool is chosen", Invoke("placement.tool.object"));
+            Wait("object", () => Editor.MapEditor.Tool == "object", 10);
+            Check("the store's tool is object", Ui(() => Editor.MapEditor.Tool) == "object");
+        }
+
         /// The Water tool's height field is shown whole and wide enough for the highest height,
         /// "159.375" (the field cut by the panels it is in, in device-independent pixels).
         private void HeightFieldFits(string where)
@@ -2643,7 +2829,8 @@ public static class UICheck
         {
             Settle(300);
             string[] ids = ["placement.tool.object", "placement.tool.waypoint", "placement.tool.road", "placement.tool.bridge",
-                            "placement.tool.polygon", "placement.tool.water", "placement.undo", "placement.redo", "placement.saveAs"];
+                            "placement.tool.polygon", "placement.tool.water", "placement.tool.heights", "placement.undo",
+                            "placement.redo", "placement.saveAs"];
             foreach (var id in ids)
             {
                 var (shown, whole) = Ui(() =>

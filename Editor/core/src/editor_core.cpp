@@ -43,17 +43,23 @@ namespace end_editor {
     }
 
     EditorCore::EditorCore(std::string dbPath) :
-        path(std::move(dbPath)), editor(MapEditor::Game{[this](const std::string& name) {
-                                                            return this->roadKind(name);
-                                                        },
-                                                        [this](bool bridge) {
-                                                            for (const auto& type: this->roadTypes) {
-                                                                if (type.bridge == bridge) {
-                                                                    return type.name;
-                                                                }
-                                                            }
-                                                            return std::string();
-                                                        }}) {
+        path(std::move(dbPath)),
+        editor(MapEditor::Game{[this](const std::string& name) {
+                                   return this->roadKind(name);
+                               },
+                               [this](bool bridge) {
+                                   for (const auto& type: this->roadTypes) {
+                                       if (type.bridge == bridge) {
+                                           return type.name;
+                                       }
+                                   }
+                                   return std::string();
+                               },
+                               [] {
+                                   return std::int64_t(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                                           std::chrono::steady_clock::now().time_since_epoch())
+                                                           .count());
+                               }}) {
         this->storage = std::make_unique<Storage>(makeStorage(this->path));
         this->storage->open_forever();
         this->storage->pragma.journal_mode(sqlite_orm::journal_mode::WAL);
@@ -717,6 +723,7 @@ namespace end_editor {
         this->editor.open(nullptr, {}, "", {});
         this->document.reset();
         this->tileColors.clear();
+        this->terrainAtlasLayout = TerrainAtlasLayout{};
         this->publishEditor();
         if (!this->layer.objects().empty() || !this->publishedLayerObjects.empty() ||
             !this->publishedLayerSets.empty()) {
@@ -1000,6 +1007,8 @@ namespace end_editor {
 
             const auto& map = this->document->map();
             this->tileColors = std::move(scene.tileColors);
+            this->terrainAtlasLayout = std::move(scene.atlasLayout);
+            this->document->takeChangedTerrain();
             this->writeMapLinks();
             this->publishLayer("");
             this->editor.open(this->document.get(),
@@ -1019,6 +1028,7 @@ namespace end_editor {
                           " models, " + std::to_string(scene.water.size()) + " water areas, " +
                           std::to_string(opened.warningCount) + " warnings";
             row.revision = ++this->revision;
+            row.terrainRevision = row.revision;
             row.progress = 1;
             row.width = map.terrain.width;
             row.height = map.terrain.height;
@@ -1292,6 +1302,12 @@ namespace end_editor {
         const auto revision = this->document ? this->document->revision() : -1;
         const auto startPositions = this->document ? this->document->startPositions() : 0;
         this->editor.run(edit);
+        if (this->document) {
+            // The view's terrain while a stroke goes on too (its step is still open).
+            if (const auto changedTerrain = this->document->takeChangedTerrain()) {
+                this->refreshTerrainView(*changedTerrain);
+            }
+        }
         if (this->document && this->document->revision() != revision) {
             if (this->document->startPositions() != startPositions) {
                 this->publishStartPositions();
@@ -1310,13 +1326,8 @@ namespace end_editor {
                 this->publishProperties();
             }
             if (this->document->lastChangedTerrain()) {
-                // The model's rows and the heights; the view's terrain chunks (map_terrain) are rebuilt
-                // by the height tools' phase (END-TERRAIN-EDITOR-DESIGN.md 5, dirty chunks), none before.
+                // The model's rows (the view's chunks and the heights are refreshTerrainView's).
                 TerrainPublisher().publish(*this->storage, this->document->terrain());
-                using namespace sqlite_orm;
-                const auto& heights = this->document->terrain().heights;
-                this->storage->update_all(set(c(&MapRow::heights) = std::vector<char>(heights.begin(), heights.end())),
-                                          where(c(&MapRow::id) == 1));
             }
             this->updateMapEditState(this->editor.state().note);
         }
@@ -1396,6 +1407,22 @@ namespace end_editor {
         row.waterAreasVisible = state.waterAreasVisible();
         row.waterMode = state.waterToolState.waterToolMode == WaterToolMode::fill ? "fill" : "area";
         row.waterHeight = state.waterToolState.height;
+        const auto& heightToolState = state.heightToolState;
+        row.brushShape = heightToolState.brushShape == BrushShape::square ? "square" : "round";
+        row.brushWidth = double(heightToolState.width) * mapXYFactor;
+        row.brushFeather = double(heightToolState.feather) * mapXYFactor;
+        row.heightStrength = double(heightToolState.strength) * mapHeightScale;
+        row.heightTarget = double(heightToolState.target) * mapHeightScale;
+        row.smoothRate = heightToolState.smoothRate;
+        row.smoothRadius = heightToolState.smoothRadius;
+        row.rampWidth = heightToolState.rampWidth;
+        row.rampActive = state.rampStart.has_value();
+        if (state.rampStart) {
+            row.rampX0 = state.rampStart->x;
+            row.rampY0 = state.rampStart->y;
+            row.rampX1 = state.rampEnd.x;
+            row.rampY1 = state.rampEnd.y;
+        }
         this->publishPolygonDraft();
         row.revision = ++this->revision;
         this->storage->replace(row);

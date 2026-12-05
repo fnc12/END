@@ -21,7 +21,10 @@
 //                  undo and a redo), raises one and edits its properties, copies and pastes it,
 //                  places a linked pair of waypoints and a road, draws a polygon trigger (moves a
 //                  point of it, renames it), saves, opens the saved file and checks what it holds
-//                  (an END map; and that its preview .tga is inside it).
+//                  (an END map; and that its preview .tga is inside it). First, on the map as opened:
+//                  a raise stroke (lower where the ground is high) of the mouse commands (map.press,
+//                  map.drag, map.release) in the middle must change the ground in one undo step, and its undo must give back the
+//                  map's bytes as they were (map_chunks of a save before and after).
 // --play-maps <user Maps folder> saves every listed map twice into the folder, the way the game
 //                  finds user maps (<folder>/<name>/<name>.endmap): untouched (EdU<n>) and edited (EdE<n>:
 //                  an object moved and one turned, three vehicles placed in the middle, a path of three
@@ -1020,8 +1023,68 @@ int main(int argc, char** argv) {
                                                  abs(c(&MapObjectRow::x) - x) < 0.01 and
                                                  abs(c(&MapObjectRow::y) - y) < 0.01));
         };
+        int terrainGood = 0;
+        const auto saveTo = [&](const std::string& file) {
+            end_editor_send(("map.save\t" + arg(file)).c_str());
+            while (end_editor_pending_work() > 0 && savedPath() != file && editMessage().rfind("error", 0) != 0) {
+                end_editor_update();
+            }
+            while (end_editor_pending_work() > 0) {
+                end_editor_update();
+            }
+            return endMapChunks(file);
+        };
+        const auto heightsNow = [] {
+            return front(db->select(&MapRow::heights, where(c(&MapRow::id) == 1), limit(1)))
+                .value_or(std::vector<char>());
+        };
+        const auto undoCount = [] {
+            return front(db->select(&MapRow::undoCount, where(c(&MapRow::id) == 1), limit(1))).value_or(-1);
+        };
         for (const auto& path: paths) {
             send("map.open\t" + arg(path));
+            {
+                // The terrain stroke and its undo (step 17, terrain phase T2).
+                const auto untouched = saveTo((std::filesystem::path(editDir) / "terrain-untouched.endmap").string());
+                const auto heightsBefore = heightsNow();
+                const auto stepsBefore = undoCount();
+                const auto [cx, cy] = playableMiddle();
+                // Raise, or lower where the ground is in the upper half (some maps are at the top, 255, there).
+                const auto size = front(db->select(columns(&MapRow::width, &MapRow::border), limit(1)));
+                bool high = false;
+                if (size) {
+                    const auto [width, border] = *size;
+                    const auto index =
+                        std::size_t(int(cy / 10) + border) * std::size_t(width) + std::size_t(int(cx / 10) + border);
+                    high = index < heightsBefore.size() && std::uint8_t(heightsBefore.at(index)) >= 128;
+                }
+                for (const auto& command: {std::string(high ? "terrain.tool\tlower" : "terrain.tool\traise"),
+                                           std::string("terrain.brush\tround\t50\t30"),
+                                           std::string("terrain.strength\t5"),
+                                           "map.press\t" + at(cx) + "\t" + at(cy) + "\t\t",
+                                           "map.drag\t" + at(cx + 30) + "\t" + at(cy + 10),
+                                           "map.drag\t" + at(cx + 60) + "\t" + at(cy + 20),
+                                           std::string("map.release\t")}) {
+                    end_editor_send(command.c_str());
+                }
+                while (end_editor_pending_work() > 0) {
+                    end_editor_update();
+                }
+                const bool raised = heightsNow() != heightsBefore && undoCount() == stepsBefore + 1;
+                send("map.undo");
+                const bool restored = heightsNow() == heightsBefore && undoCount() == stepsBefore;
+                const auto undone = saveTo((std::filesystem::path(editDir) / "terrain-undone.endmap").string());
+                send("placement.object");
+                const bool terrainOk = raised && restored && !untouched.empty() && undone == untouched;
+                terrainGood += terrainOk;
+                if (!terrainOk) {
+                    std::printf("   %s: terrain stroke: %s, undo: %s, bytes after the undo %s\n",
+                                path.c_str(),
+                                raised ? "changed in one step" : "NOT changed in one step",
+                                restored ? "heights back" : "heights NOT back",
+                                undone == untouched ? "the same" : "DIFFER");
+                }
+            }
             const int before = db->count<MapObjectRow>();
             if (before < 3 || !placed) {
                 ++good;  // nothing to edit
@@ -1127,6 +1190,9 @@ int main(int argc, char** argv) {
             wait();
             const auto saveMessage = editMessage();
             send("map.open\t" + arg(out));
+            while (end_editor_pending_work() > 0) {  // opened over several updates (slices)
+                end_editor_update();
+            }
             const int after = db->count<MapObjectRow>();
             const int added = 1 + 2 + (road ? 2 : 0);  // paste, waypoints, road
             const auto previewSize = endMapPreviewSize(out);
@@ -1205,6 +1271,11 @@ int main(int argc, char** argv) {
                     paths.size(),
                     placed ? placed->c_str() : "nothing",
                     slotMaps);
+        std::printf(
+            "-- terrain: %d of %zu maps: a raise (lower) stroke changed the ground in one undo step, its undo gave "
+            "the map's bytes back\n",
+            terrainGood,
+            paths.size());
     }
     if (!playDir.empty()) {
         const auto at = [](double v) {

@@ -126,7 +126,7 @@ public sealed record MapModelData(long Id, string Name, bool Ready, string Messa
 
 /// The map row's editing columns.
 public record struct MapEditState(long ObjectRevision, int UndoCount, int RedoCount, bool Edited, long LastObject,
-                                  string Message, string SavedPath, long PolygonRevision = -1)
+                                  string Message, string SavedPath, long PolygonRevision = -1, long TerrainRevision = -1)
 {
     public static MapEditState Initial => new(-1, 0, 0, false, 0, "", "");
 }
@@ -135,9 +135,23 @@ public record struct MapEditState(long ObjectRevision, int UndoCount, int RedoCo
 public record struct MapEditorState(string Tool, string TemplateName, string RoadType, string Team, double Angle,
                                     bool Picker, Vector2? Pending, Vector2? RoadStart, string Note, string NoteKind,
                                     long NoteSerial, long SelectionRevision, int SelectionCount, int ClipboardCount,
-                                    long Revision)
+                                    long Revision, HeightToolSettings? Heights = null)
 {
     public static MapEditorState Initial => new("object", "", "", "", 0, false, null, null, "", "", 0, -1, 0, 0, -1);
+
+    /// The height tools' settings (WorldBuilder's defaults until the store says otherwise).
+    public HeightToolSettings HeightSettings => Heights ?? HeightToolSettings.Initial;
+
+    /// Whether the tool is a height tool (raise, lower, plateau, smooth, ramp).
+    public bool HeightTool => HeightToolSettings.Tools.Contains(Tool);
+}
+
+/// The height tools' settings of the map_editor row (world units), and the ramp being dragged (from, to).
+public sealed record HeightToolSettings(string BrushShape, double BrushWidth, double BrushFeather, double Strength, double Target,
+                                        int SmoothRate, int SmoothRadius, double RampWidth, Vector2? RampFrom, Vector2? RampTo)
+{
+    public static readonly HeightToolSettings Initial = new("round", 30, 30, 1.875, 10, 2, 1, 40, null, null);
+    public static readonly string[] Tools = ["raise", "lower", "plateau", "smooth", "ramp"];
 }
 
 /// The mouse gesture in progress (map_editor's gesture, drag_dx, drag_dy).
@@ -172,6 +186,9 @@ public sealed class MapScene
     public Vector4 WaterColor = new(0.5f, 0.6f, 1, 0.5f);
     public float WaterRepeat = 32;
     public List<(byte[] Vertices, byte[] Indices)> Terrain = [];
+    public List<long> TerrainIds = [];  // the map_terrain row of each chunk
+    public List<long> TerrainRevisions = [];  // each chunk's revision (0: as opened)
+    public long TerrainRevision = -1;  // grows when the ground changes: Heights and some chunks are new
     public List<(byte[] Vertices, byte[] Indices)> Water = [];
     public List<MapObjectItem> Objects = [];
     public List<MapLink> Links = [];
@@ -389,13 +406,14 @@ public sealed partial class StoreReader : IDisposable
         Rows("""
              SELECT path, name, state, message, revision, model_revision, models_loaded, model_count,
                     object_revision, undo_count, redo_count, edited, last_object, edit_message, saved_path, progress,
-                    polygon_revision
+                    polygon_revision, terrain_revision
              FROM map WHERE id = 1
              """,
              r => result = new MapHeader(Text(r, 0), Text(r, 1), Text(r, 2), Text(r, 3), r.GetDouble(15), r.GetInt64(4), r.GetInt64(5),
                                          r.GetInt32(6), r.GetInt32(7),
                                          new MapEditState(r.GetInt64(8), r.GetInt32(9), r.GetInt32(10), r.GetInt32(11) != 0,
-                                                          r.GetInt64(12), Text(r, 13), Text(r, 14), r.GetInt64(16))));
+                                                          r.GetInt64(12), Text(r, 13), Text(r, 14), r.GetInt64(16),
+                                                          r.GetInt64(17))));
         return result;
     }
 
@@ -420,7 +438,7 @@ public sealed partial class StoreReader : IDisposable
         var scene = new MapScene();
         Rows("""
              SELECT path, revision, name, width, height, border, playable_x0, playable_y0, playable_x1, playable_y1,
-                    lighting, heights, water_r, water_g, water_b, water_a, water_repeat FROM map WHERE id = 1
+                    lighting, heights, water_r, water_g, water_b, water_a, water_repeat, terrain_revision FROM map WHERE id = 1
              """, r =>
         {
             scene.Key = $"{Text(r, 0)}#{r.GetInt64(1)}";
@@ -435,6 +453,7 @@ public sealed partial class StoreReader : IDisposable
             scene.Heights = Blob(r, 11);
             scene.WaterColor = new Vector4(F(r, 12), F(r, 13), F(r, 14), F(r, 15));
             scene.WaterRepeat = F(r, 16);
+            scene.TerrainRevision = r.GetInt64(17);
         });
         Rows("SELECT name, width, height, rgba FROM map_textures", r =>
         {
@@ -445,12 +464,28 @@ public sealed partial class StoreReader : IDisposable
                 case "water": scene.WaterTexture = texture; break;
             }
         });
-        Rows("SELECT vertices, indices FROM map_terrain ORDER BY id", r => scene.Terrain.Add((Blob(r, 0), Blob(r, 1))));
+        Rows("SELECT vertices, indices, id, revision FROM map_terrain ORDER BY id", r =>
+        {
+            scene.Terrain.Add((Blob(r, 0), Blob(r, 1)));
+            scene.TerrainIds.Add(r.GetInt64(2));
+            scene.TerrainRevisions.Add(r.GetInt64(3));
+        });
         Rows("SELECT vertices, indices FROM map_water ORDER BY id", r => scene.Water.Add((Blob(r, 0), Blob(r, 1))));
         scene.Objects = MapObjects();
         scene.Links = MapLinks();
         scene.PolygonTriggers = MapPolygonTriggers();
         return scene;
+    }
+
+    /// The ground after an edit: the heights and the terrain chunks built again after `revision`.
+    public (byte[] Heights, List<(long Id, byte[] Vertices, byte[] Indices, long Revision)> Chunks) TerrainChanges(long revision)
+    {
+        var heights = Array.Empty<byte>();
+        Rows("SELECT heights FROM map WHERE id = 1", r => heights = Blob(r, 0));
+        var chunks = new List<(long, byte[], byte[], long)>();
+        Rows($"SELECT id, vertices, indices, revision FROM map_terrain WHERE revision > {revision} ORDER BY id",
+             r => chunks.Add((r.GetInt64(0), Blob(r, 1), Blob(r, 2), r.GetInt64(3))));
+        return (heights, chunks);
     }
 
     public List<MapObjectItem> MapObjects()
@@ -480,13 +515,20 @@ public sealed partial class StoreReader : IDisposable
         Rows("""
              SELECT tool, template_name, road_type, team, angle, picker, pending, pending_x, pending_y, road_start, road_x,
                     road_y, gesture, drag_dx, drag_dy, note, note_kind, note_serial, selection_revision, selection_count,
-                    clipboard_count, revision FROM map_editor WHERE id = 1
+                    clipboard_count, revision, brush_shape, brush_width, brush_feather, height_strength, height_target,
+                    smooth_rate, smooth_radius, ramp_width, ramp_active, ramp_x0, ramp_y0, ramp_x1, ramp_y1
+             FROM map_editor WHERE id = 1
              """, r =>
         {
             Vector2? Point(int flag, int x) => r.GetInt32(flag) != 0 ? new Vector2(F(r, x), F(r, x + 1)) : null;
+            var ramp = r.GetInt32(30) != 0;
+            var heights = new HeightToolSettings(Text(r, 22), r.GetDouble(23), r.GetDouble(24), r.GetDouble(25), r.GetDouble(26),
+                                                 r.GetInt32(27), r.GetInt32(28), r.GetDouble(29),
+                                                 ramp ? new Vector2(F(r, 31), F(r, 32)) : null,
+                                                 ramp ? new Vector2(F(r, 33), F(r, 34)) : null);
             var state = new MapEditorState(Text(r, 0), Text(r, 1), Text(r, 2), Text(r, 3), r.GetDouble(4), r.GetInt32(5) != 0,
                                            Point(6, 7), Point(9, 10), Text(r, 15), Text(r, 16), r.GetInt64(17),
-                                           r.GetInt64(18), r.GetInt32(19), r.GetInt32(20), r.GetInt64(21));
+                                           r.GetInt64(18), r.GetInt32(19), r.GetInt32(20), r.GetInt64(21), heights);
             result = (state, new MapGesture(Text(r, 12), new Vector2(F(r, 13), F(r, 14))));
         });
         return result;

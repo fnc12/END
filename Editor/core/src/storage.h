@@ -267,6 +267,9 @@ namespace end_editor {
         // The map's properties (map_properties, map_world_info) or its strings (map_strings) changed:
         // grows with each change.
         std::int64_t propertiesRevision = 0;
+        // The ground changed (a height tool, an undo or redo of one): grows with each change; the rows of
+        // map_terrain built again have this revision, `heights` is the ground as it is now.
+        std::int64_t terrainRevision = 0;
     };
 
     // Players of the open map's SidesList: what a placed object can be owned by (its team).
@@ -395,6 +398,8 @@ namespace end_editor {
         int y = 0;
         std::vector<char> vertices;
         std::vector<char> indices;
+        // The map row's terrain_revision when an edit built it again (0: as the map was opened).
+        std::int64_t revision = 0;
     };
 
     // A water area or river: `vertices` float x y z (world units), `indices` uint32 triangles.
@@ -521,6 +526,20 @@ namespace end_editor {
         bool waterAreasVisible = false;
         std::string waterMode = "area";
         int waterHeight = 7;
+        // The height tools (heights/height_tool_state.h), in world units: the brush ("round" | "square"),
+        // its width and feather, raise and lower's strength, plateau's height, smooth's rate and radius
+        // (samples), the ramp's width; the ramp being dragged (ramp_active: from ramp_x0, ramp_y0 to ramp_x1,
+        // ramp_y1).
+        std::string brushShape = "round";
+        double brushWidth = 30;
+        double brushFeather = 30;
+        double heightStrength = 1.875;
+        double heightTarget = 10;
+        int smoothRate = 2;
+        int smoothRadius = 1;
+        double rampWidth = 40;
+        bool rampActive = false;
+        double rampX0 = 0, rampY0 = 0, rampX1 = 0, rampY1 = 0;
         std::int64_t revision = 0;
     };
 
@@ -638,6 +657,8 @@ namespace end_editor {
                             make_index("objects_name", &ObjectRow::name),
                             make_index("map_object_properties_object", &MapPropertyRow::objectId),
                             make_index("map_model_parts_model", &MapModelPartRow::modelId),
+                            // The chunks an edit built again, without reading every chunk's blobs.
+                            make_index("map_terrain_revision", &MapTerrainRow::revision),
                             make_index("command_sets_set", &CommandSetSlotRow::setName),
                             make_index("command_buttons_name", &CommandButtonRow::name),
                             make_index("map_script_lines_script", &MapScriptLineRow::scriptId),
@@ -825,7 +846,8 @@ namespace end_editor {
                                        make_column("polygon_revision", &MapRow::polygonRevision),
                                        make_column("polygon_count", &MapRow::polygonCount),
                                        make_column("last_polygon", &MapRow::lastPolygon),
-                                       make_column("properties_revision", &MapRow::propertiesRevision)),
+                                       make_column("properties_revision", &MapRow::propertiesRevision),
+                                       make_column("terrain_revision", &MapRow::terrainRevision)),
                             make_table("map_players",
                                        make_column("id", &MapPlayerRow::id, primary_key().autoincrement()),
                                        make_column("name", &MapPlayerRow::name),
@@ -1029,7 +1051,8 @@ namespace end_editor {
                                        make_column("x", &MapTerrainRow::x),
                                        make_column("y", &MapTerrainRow::y),
                                        make_column("vertices", &MapTerrainRow::vertices),
-                                       make_column("indices", &MapTerrainRow::indices)),
+                                       make_column("indices", &MapTerrainRow::indices),
+                                       make_column("revision", &MapTerrainRow::revision)),
                             make_table("map_terrain_data",
                                        make_column("id", &MapTerrainDataRow::id, primary_key()),
                                        make_column("height_map_version", &MapTerrainDataRow::heightMapVersion),
@@ -1155,6 +1178,19 @@ namespace end_editor {
                                        make_column("water_areas_visible", &MapEditorRow::waterAreasVisible),
                                        make_column("water_mode", &MapEditorRow::waterMode),
                                        make_column("water_height", &MapEditorRow::waterHeight),
+                                       make_column("brush_shape", &MapEditorRow::brushShape),
+                                       make_column("brush_width", &MapEditorRow::brushWidth),
+                                       make_column("brush_feather", &MapEditorRow::brushFeather),
+                                       make_column("height_strength", &MapEditorRow::heightStrength),
+                                       make_column("height_target", &MapEditorRow::heightTarget),
+                                       make_column("smooth_rate", &MapEditorRow::smoothRate),
+                                       make_column("smooth_radius", &MapEditorRow::smoothRadius),
+                                       make_column("ramp_width", &MapEditorRow::rampWidth),
+                                       make_column("ramp_active", &MapEditorRow::rampActive),
+                                       make_column("ramp_x0", &MapEditorRow::rampX0),
+                                       make_column("ramp_y0", &MapEditorRow::rampY0),
+                                       make_column("ramp_x1", &MapEditorRow::rampX1),
+                                       make_column("ramp_y1", &MapEditorRow::rampY1),
                                        make_column("revision", &MapEditorRow::revision)),
                             make_table("map_selection",
                                        make_column("id", &MapSelectionRow::id, primary_key().autoincrement()),

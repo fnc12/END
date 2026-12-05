@@ -2,6 +2,7 @@
 
 #include "agent/model/map_snapshot.h"
 #include "agent/model/snapshot_layer.h"
+#include "agent/requests/get_map_snapshot.h"
 #include "agent/model/terrain_point.h"
 #include "agent/model/terrain_summary.h"
 
@@ -21,7 +22,7 @@ namespace end_editor::agent {
         // None without an open map or when the point is outside it (border included).
         virtual std::optional<TerrainPoint> terrainPoint(double x, double y) const = 0;
 
-        // The map as structure with these layers; none without an open map.
-        virtual std::optional<MapSnapshot> mapSnapshot(const std::vector<SnapshotLayer>& snapshotLayers) const = 0;
+        // The map as structure with the layers asked for; none without an open map.
+        virtual std::optional<MapSnapshot> mapSnapshot(const GetMapSnapshot& getMapSnapshot) const = 0;
     };
 }

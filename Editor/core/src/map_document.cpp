@@ -509,7 +509,34 @@ namespace end_editor {
                 before.push_back(std::move(terrainBlock));
             }
         }
+        this->markTerrain(terrainRectangle);
         change(this->file.terrain);
+    }
+
+    void MapDocument::markTerrain(const TerrainRectangle& terrainRectangle) {
+        const auto& terrain = this->file.terrain;
+        const TerrainRectangle clipped{std::max(terrainRectangle.x0, 0),
+                                       std::max(terrainRectangle.y0, 0),
+                                       std::min(terrainRectangle.x1, terrain.width),
+                                       std::min(terrainRectangle.y1, terrain.height)};
+        if (clipped.x0 >= clipped.x1 || clipped.y0 >= clipped.y1) {
+            return;
+        }
+        if (!this->changedTerrainRectangle) {
+            this->changedTerrainRectangle = clipped;
+            return;
+        }
+        auto& changed = *this->changedTerrainRectangle;
+        changed = TerrainRectangle{std::min(changed.x0, clipped.x0),
+                                   std::min(changed.y0, clipped.y0),
+                                   std::max(changed.x1, clipped.x1),
+                                   std::max(changed.y1, clipped.y1)};
+    }
+
+    std::optional<TerrainRectangle> MapDocument::takeChangedTerrain() {
+        auto changed = this->changedTerrainRectangle;
+        this->changedTerrainRectangle.reset();
+        return changed;
     }
 
     void MapDocument::changeTerrainTables(const std::function<void(MapTerrain&)>& change) {
@@ -520,6 +547,7 @@ namespace end_editor {
         if (!this->open.terrain->tablesBefore) {
             this->open.terrain->tablesBefore = TerrainBlockCopier().copyTables(this->file.terrain);
         }
+        this->markTerrain(TerrainRectangle{0, 0, this->file.terrain.width, this->file.terrain.height});
         change(this->file.terrain);
     }
 
@@ -1045,8 +1073,14 @@ namespace end_editor {
             const TerrainBlockCopier terrainBlockCopier;
             for (const auto& terrainBlock: forward ? edit.terrain->after : edit.terrain->before) {
                 terrainBlockCopier.restore(this->file.terrain, terrainBlock);
+                const auto size = TerrainBlockCopier::blockSize;
+                this->markTerrain(TerrainRectangle{terrainBlock.blockX * size,
+                                                   terrainBlock.blockY * size,
+                                                   (terrainBlock.blockX + 1) * size,
+                                                   (terrainBlock.blockY + 1) * size});
             }
             if (edit.terrain->tablesBefore) {
+                this->markTerrain(TerrainRectangle{0, 0, this->file.terrain.width, this->file.terrain.height});
                 terrainBlockCopier.restoreTables(this->file.terrain,
                                                  forward ? *edit.terrain->tablesAfter : *edit.terrain->tablesBefore);
             }

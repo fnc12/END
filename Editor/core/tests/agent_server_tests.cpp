@@ -285,15 +285,29 @@ TEST_CASE("Agent requests are read once into typed values") {
     CHECK(refusal(Method::get, "/map/terrain/at?x=1&y=north").error == "bad_query");
     CHECK(refusal(Method::get, "/map/terrain/at?x=1&y=2&z=3").error == "bad_query");
     CHECK(refusal(Method::post, "/map/terrain/at?x=1&y=2").status == 405);
-    // The snapshot: the layers built so far (water), every one when none is named.
+    // The snapshot: the layers built so far (water, heights, passability), every one when none is named;
+    // the grid in cells and the region in world units.
     CHECK(request<agent::GetMapSnapshot>(Method::get, "/map/snapshot?layers=water").snapshotLayers ==
           std::vector<agent::SnapshotLayer>{agent::SnapshotLayer::water});
     CHECK(request<agent::GetMapSnapshot>(Method::get, "/map/snapshot").snapshotLayers ==
-          std::vector<agent::SnapshotLayer>{agent::SnapshotLayer::water});
+          std::vector<agent::SnapshotLayer>{agent::SnapshotLayer::water,
+                                            agent::SnapshotLayer::heights,
+                                            agent::SnapshotLayer::passability});
     CHECK(request<agent::GetMapSnapshot>(Method::get, "/map/snapshot?layers=").snapshotLayers.empty());
-    CHECK(refusal(Method::get, "/map/snapshot?layers=heights").error == "layer_not_built");
+    const auto gridded =
+        request<agent::GetMapSnapshot>(Method::get,
+                                       "/map/snapshot?layers=heights,passability&grid=40&region=0,0,800,600.5");
+    CHECK(gridded.snapshotLayers ==
+          std::vector<agent::SnapshotLayer>{agent::SnapshotLayer::heights, agent::SnapshotLayer::passability});
+    CHECK(gridded.grid == 40);
+    CHECK(gridded.snapshotRegion == agent::SnapshotRegion{0, 0, 800, 600.5});
+    CHECK(refusal(Method::get, "/map/snapshot?layers=textures").error == "layer_not_built");
     CHECK(refusal(Method::get, "/map/snapshot?layers=water,lava").error == "bad_query");
-    CHECK(refusal(Method::get, "/map/snapshot?grid=40").error == "bad_query");
+    CHECK(refusal(Method::get, "/map/snapshot?grid=0").error == "bad_query");
+    CHECK(refusal(Method::get, "/map/snapshot?grid=2.5").error == "bad_query");
+    CHECK(refusal(Method::get, "/map/snapshot?region=0,0,10").error == "bad_query");
+    CHECK(refusal(Method::get, "/map/snapshot?region=10,0,0,10").error == "bad_query");
+    CHECK(refusal(Method::get, "/map/snapshot?depth=4").error == "bad_query");
     CHECK(refusal(Method::post, "/map/snapshot").status == 405);
     CHECK(refusal(Method::get, "/state?x=1").error == "bad_query");
     CHECK(refusal(Method::post, "/state").status == 405);
