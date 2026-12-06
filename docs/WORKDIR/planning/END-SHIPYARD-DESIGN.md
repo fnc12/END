@@ -19,7 +19,7 @@ Contents:
 7. Reference: Mental Omega's tech buildings
 8. Later: a model editor in the END Editor
 9. Open questions for the owner
-10. The first version (05/12/2026): what was built
+10. The first version (05/12/2026): what was built (10.8: the computer players, 06/12/2026)
 
 ---
 
@@ -325,7 +325,9 @@ editor's agent commands only (2000 x 1200, land at 30, a strait from x 620 to 13
 "Strait" at 22, start positions west and east, two shipyards on each shore turned to the water, the waypoint RallyEast);
 each run of `shipyard/runs.json` adds EA scripts (a shipyard given by `NAMED_TRANSFER_OWNERSHIP_PLAYER`, buildings spawned,
 ships queued with `NAMED_USE_COMMANDBUTTON_ABILITY`, which the game refuses like a click when the shipyard is disabled or
-the prerequisites or the money are missing) and plays it headless (seed 1, one AI). 17 checks:
+the prerequisites or the money are missing) and plays it headless (seed 1, one AI). Since 06/12/2026 the map also has a
+beach on each shore (a ramp from the sea bed up to the land between the two shipyards), the skirmish AI's base areas
+(`InnerPerimeter1/2`, `OuterPerimeter1/2`) and a supply warehouse near each start (placeholders, map layout). 22 checks:
 
 - **ShipyardUSA** (USA with power, 80 s): a gunboat and a transport from W1, a battleship from W2, all appear at the spawn
   point and sail with their team to RallyEast across the strait (x > 1100, over water); a tank boat built later waits at
@@ -335,6 +337,10 @@ the prerequisites or the money are missing) and plays it headless (seed 1, one A
   during the brownout too, no ship built.
 - **ShipyardGLA** (no power, an Arms Dealer, no Barracks, 40 s): W1 works, a gunboat on the water; the transport's button
   lacks its prerequisite (no Barracks: greyed out) and pressing it builds nothing; the battleship lacks the Palace.
+- **ShipyardAI** (the computer's ship teams of 10.8, no run scripts, 300 s): the computer player (east) captures a
+  shipyard on its shore and builds gunboats; its transport crosses the strait and drives up the west beach into player0's
+  base and its infantry (4) gets out there (no land path joins the shores: infantry of the computer in the west came by
+  sea); the west shipyards are not the computer's.
 
 Results and the cross-platform logic CRCs: 10.7.
 
@@ -366,6 +372,43 @@ Results and the cross-platform logic CRCs: 10.7.
   out of the repository.
 
 
+### 10.7.1 Results (06/12/2026)
+
+- With the beaches, AI areas and supply warehouses the map is a new map, so its CRCs are new (the same engine on the old
+  map gives the old ones: ShipyardUSA `EBC2FAC2` with `-noaudio`). Every run with `-noaudio`.
+- macOS (`run-shipyard-tests-macos.sh`): 22 passed, 0 failed. **Logic CRCs, equal on macOS arm64 and Linux x86_64**
+  (casablanca, the CI's Docker image, the same maps; every `list_object` / `list_button` line equal too): ShipyardUSA (2400
+  frames) `A1A01F38`, ShipyardUSANoPower (1200) `0E8471AA`, ShipyardGLA (1200) `D3947AD2`, ShipyardAI (9000) `8AD43F49`.
+- The replay tests (the stock skirmish AI on maps without additions, e.g. `macos_6p_custom_map`: five computer players,
+  220 CRC compares): macOS 13 passed, Linux 13 passed, no CRC of a test replay changed.
+
+### 10.8 Computer players (06/12/2026)
+
+How the computer gets ships, with option B of 10.6 (a tentative decision):
+
+- **Additions on top of the stock scripts** (`Core/GameEngine/Include/GameLogic/SkirmishScriptAdditions.h`,
+  `SidesList::prepareForMP_or_Skirmish`): a map's skirmish script groups named `[END additions] ...` and the teams of
+  those sides do not replace the stock `SkirmishScripts.scb`; the stock scripts and teams load as before and ours are
+  appended to each side's script list. A map without such a group loads exactly as before.
+- **A captured shipyard is a factory for the computer** (`AIPlayer::findFactory`, `CapturedFactorySearch`): the computer
+  looks for a team's factories only in its build list; now a captured tech building that can make the unit counts too
+  (idle first). The stock scripts already capture tech buildings near the base (its tech capture teams, with the map's
+  `InnerPerimeter` / `OuterPerimeter` areas), the shipyard among them.
+- **The teams** (`scripts/qa/maps/shipyard/ai_additions.py`, for every playable skirmish side; written into a map by
+  `add_map_scripts.py`, keys `teams` and `sideGroups`), built while the player owns a shipyard:
+  - gunboats (2) and a battleship (1) that hunt once built;
+  - an invasion: a transport and the side's basic infantry (4). Its steps are keyed on the team's state: it gathers in
+    its own base (the transport leaves the water by the beach), all of it there it stops and the infantry boards, the
+    team's idle script sends it to the enemy's command center across the water and up the far beach, in the enemy's
+    inner perimeter it unloads and hunts.
+  - Every number (sizes, priority 50 and -20 on a failure as the stock "USA Tech Capture Big OFF") is a placeholder for
+    the playtest.
+- Learned on the way (engine facts): a team with an empty production condition is never built; `TEAM_ATTACK_AREA`
+  ends at once without victims (it does not move a transport); a script run as a team's idle script cannot test the team
+  in its conditions; the outer perimeter takes in the beach and some water, too early to unload there.
+- Open: the map's own AI areas and a beach are what the computer needs; Hormuz will need both. The invasion attacks
+  whatever is nearest; a computer that retakes a lost shipyard, or defends against a landing, is not done.
+
 ### 10.6 Open
 
 - **Computer players and the map's skirmish scripts (owner, 06/12/2026, a tentative decision, "a shaky decision we can
@@ -379,11 +422,7 @@ Results and the cross-platform logic CRCs: 10.7.
 
 - Other gamemath functions were not swept on MSVC x86; the same kind of one-bit difference could exist in them.
 
-- **Computer players** (section 5): not in this step. What they need: the skirmish AI to capture a shipyard (the tech
-  building scripts already capture tech buildings: `SKIRMISH_TECH_BUILDING_WITHIN_DISTANCE`, `TEAM_CAPTURE_...`), team
-  templates of ships in the map's skirmish scripts built with `BUILD_TEAM` (`AIPlayer` looks for a factory that can build
-  each unit: the shipyard qualifies as a production building with the buttons), and orders to load the transport, cross and
-  land (`TEAM_LOAD_TRANSPORTS`, a move to the far shore, `TEAM_EXIT_ALL`), or END triggers for the same.
+- **Computer players** (section 5): the first version is in 10.8.
 - The editor draws the marker in the map's owner colour (white for the neutral player): it does not read
   `NeutralHouseColor` yet.
 - The docks and the marker are drawn only (ships pass through them); the Z offsets fit a shore 8 above the water.
