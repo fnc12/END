@@ -376,11 +376,13 @@ Results and the cross-platform logic CRCs: 10.7.
 
 - With the beaches, AI areas and supply warehouses the map is a new map, so its CRCs are new (the same engine on the old
   map gives the old ones: ShipyardUSA `EBC2FAC2` with `-noaudio`). Every run with `-noaudio`.
-- macOS (`run-shipyard-tests-macos.sh`): 22 passed, 0 failed. **Logic CRCs, equal on macOS arm64 and Linux x86_64**
-  (casablanca, the CI's Docker image, the same maps; every `list_object` / `list_button` line equal too): ShipyardUSA (2400
+- macOS (`run-shipyard-tests-macos.sh`): 22 passed, 0 failed. **Logic CRCs, equal on macOS arm64, Linux x86_64**
+  (casablanca, the CI's Docker image) **and Windows x86** (the CI's build of `8130214ba` in the Parallels VM), the same
+  maps, every `list_object` / `list_button` line equal too: ShipyardUSA (2400
   frames) `A1A01F38`, ShipyardUSANoPower (1200) `0E8471AA`, ShipyardGLA (1200) `D3947AD2`, ShipyardAI (9000) `8AD43F49`.
 - The replay tests (the stock skirmish AI on maps without additions, e.g. `macos_6p_custom_map`: five computer players,
-  220 CRC compares): macOS 13 passed, Linux 13 passed, no CRC of a test replay changed.
+  220 CRC compares): macOS 13 passed, Linux 13 passed, no CRC of a test replay changed; Windows (VM) 8 passed, the
+  other 5 with every CRC compare equal and failed only for the VM's lack of Python and for traces on the shared folder.
 
 ### 10.8 Computer players (06/12/2026)
 
