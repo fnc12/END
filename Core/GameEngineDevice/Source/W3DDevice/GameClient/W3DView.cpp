@@ -88,6 +88,7 @@
 #include "W3DDevice/GameClient/W3DDisplay.h"
 #include "W3DDevice/GameClient/W3DScene.h"
 #include "W3DDevice/GameClient/W3DView.h"
+#include "W3DDevice/GameClient/StructureGeometryPick.h"
 #include "d3dx8math.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/Module/W3DModelDraw.h"
@@ -2794,8 +2795,9 @@ Drawable *W3DView::pickDrawable( const ICoord2D *screen, Bool forceAttack, PickT
 	Vector3 rayStart,rayEnd;
 	getPickRay(screen,&rayStart,&rayEnd);
 
-	LineSegClass lineseg;
-	lineseg.Set(rayStart,rayEnd);
+	// GeneralsX @refactor fnc12 06/12/2026 No abbreviation: lineSegment.
+	LineSegClass lineSegment;
+	lineSegment.Set(rayStart,rayEnd);
 
 	CastResultStruct result;
 
@@ -2803,7 +2805,7 @@ Drawable *W3DView::pickDrawable( const ICoord2D *screen, Bool forceAttack, PickT
 		result.ComputeContactPoint = true;
 
 	//Don't check against translucent or hidden objects
-	RayCollisionTestClass raytest(lineseg,&result,COLL_TYPE_ALL,false,false);
+	RayCollisionTestClass raytest(lineSegment,&result,COLL_TYPE_ALL,false,false);
 
 	if( W3DDisplay::m_3DScene->castRay( raytest, false, (Int)pickType ) )
 		renderObj = raytest.CollidedRenderObj;
@@ -2816,6 +2818,14 @@ Drawable *W3DView::pickDrawable( const ICoord2D *screen, Bool forceAttack, PickT
 		drawInfo = (DrawableInfo *)renderObj->Get_User_Data();
 	if (drawInfo)
 		draw=drawInfo->m_drawable;
+
+	// GeneralsX @feature fnc12 06/12/2026 No model hit: a selectable structure whose geometry the ray passes through
+	// (StructureGeometryPick: a building with translucent walls, the tech shipyard's hangar).
+	if( draw == nullptr && (pickType & PICK_TYPE_SELECTABLE) )
+	{
+		const StructureGeometryPick structureGeometryPick(rayStart, rayEnd);
+		draw = structureGeometryPick.nearest();
+	}
 
 	// GeneralsX @feature Mr. Meeseeks 16/10/2026 Allow picking airborne units by clicking their tactical ground indicator ring.
 	if( draw == nullptr && TheGlobalData && TheGlobalData->isAirUnitGroundIndicator() && TheGameClient != nullptr )
