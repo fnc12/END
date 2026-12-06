@@ -18,6 +18,11 @@
 #    - ShipyardGLA: no power at all, an Arms Dealer, no Barracks: W1 works (a gunboat on the water), the transport's
 #      button lacks its prerequisite (no_prereq) and no transport is built.
 #    - in every run above the neutral shipyards E1 and E2 stay the neutral player's.
+#    - ShipyardShips: W1's rally point set on the water (as a click sets it, -testMapRallyPoint), five ships queued at
+#      once (two gunboats and two tank boats in a row): all built, each paid its price, gathered at the rally point
+#      on the water and at least 40 apart (none inside another).
+#    - ShipyardSink / ShipyardSunk: a gunboat and a battleship killed on the water sink (below the surface 6 s later)
+#      and are gone 18 s after.
 #    - ShipyardAI: the computer's ship teams of shipyard/ai_additions.py, no run scripts: the computer player (east)
 #      captures a shipyard on its shore, builds gunboats and an invasion team; the infantry boards the transport, it
 #      crosses the strait and drives up the west beach into player0's base, the infantry unloads there (no land path
@@ -61,9 +66,11 @@ check "the test map made with the editor's agent commands" "$([[ -f "${PROFILE}/
 [[ -f "${PROFILE}/made/ShipyardTest.map" ]] || { cat "${LOG_DIR}/build.log"; exit "${fail}"; }
 
 # The lines of one run: name, faction, frames[, spec of add_map_scripts.py (default: the run's scripts in runs.json)
-# [, more templates to list]].
+# [, more templates to list[, more game arguments]]].
 play() {
     local name="$1" faction="$2" frames="$3" spec="${4:-}" listed="${LISTED}${5:+;$5}"
+    local -a extra=()
+    [[ -n "${6:-}" ]] && read -r -a extra <<< "$6"
     mkdir -p "${USER_MAPS}/${name}"
     if [[ -n "${spec}" ]]; then
         cp "${spec}" "${PROFILE}/${name}.json" || exit 100
@@ -77,7 +84,7 @@ play() {
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
       perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio -testMap "${USER_MAPS}/${name}/${name}.map" \
           -testMapFrames "${frames}" -testMapSeed 1 -testMapFaction "${faction}" -testMapAI 1 \
-          -testMapListObjects "${listed}" ) > "${LOG_DIR}/${name}.log" 2>&1
+          -testMapListObjects "${listed}" ${extra[@]+"${extra[@]}"} ) > "${LOG_DIR}/${name}.log" 2>&1
     echo "exit $?" >> "${LOG_DIR}/${name}.log"
     grep -a -E "^TEST_MAP (ok|error|logic_crc|list_object)" "${LOG_DIR}/${name}.log" | sed "s/^/  ${name}: /"
     echo "${name} $(grep -a -o -E '^TEST_MAP logic_crc frame=[0-9]+ crc=[0-9A-F]+' "${LOG_DIR}/${name}.log" | sed 's/^TEST_MAP logic_crc //')" >> "${LOG_DIR}/crc.txt"
@@ -90,9 +97,14 @@ expect() {  # run, description, expression
     local result
     result="$(python3 -I -c '
 import re, sys
-objects, buttons, names = [], {}, {}
+objects, buttons, names, money, rally = [], {}, {}, {}, {}
 for line in open(sys.argv[1], encoding="latin-1"):
-    if line.startswith("TEST_MAP list_object "):
+    if line.startswith("TEST_MAP player "):
+        fields = dict(re.findall(r"(\w+)=(\x27[^\x27]*\x27|\S+)", line[len("TEST_MAP player "):]))
+        money[fields["name"].strip("\x27")] = int(fields["money"])
+    elif line.startswith("TEST_MAP rally_point "):
+        rally = dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP rally_point "):]))
+    elif line.startswith("TEST_MAP list_object "):
         fields = dict(re.findall(r"(\w+)=(\x27[^\x27]*\x27|\S+)", line[len("TEST_MAP list_object "):]))
         fields = {k: v.strip("\x27") for k, v in fields.items()}
         for key in ("x", "y", "z"):
@@ -106,6 +118,9 @@ def of(template, player=None):
     return [o for o in objects if o["template"] == template and (player is None or o["player_name"] == player)]
 def named(name):
     return [o for o in objects if o["name"] == name][0]
+def closest(templates):  # the smallest distance between two objects of these templates
+    ships = [o for o in objects if o["template"] in templates]
+    return min(((a["x"] - b["x"]) ** 2 + (a["y"] - b["y"]) ** 2) ** 0.5 for i, a in enumerate(ships) for b in ships[i + 1:])
 print("yes" if eval(sys.argv[2]) else "no")
  ' "${LOG_DIR}/$1.log" "$3" "${INFANTRY:-}" 2>&1)"
     check "$1: $2" "$([[ "${result}" == yes ]]; echo $?)"
@@ -140,6 +155,26 @@ expect ShipyardGLA "no Barracks: the transport's button lacks its prerequisite a
     'buttons[("ShipyardW1", "EndShipTransport")] == ("no", "no_prereq") and not of("EndShipTransport")'
 expect ShipyardGLA "with an Arms Dealer: gunboat and tank boat ok; no Palace: battleship no_prereq" \
     'buttons[("ShipyardW1", "EndShipGunboat")] == ("yes", "ok") and buttons[("ShipyardW1", "EndShipTank")] == ("yes", "ok") and buttons[("ShipyardW1", "EndShipBattleship")] == ("no", "no_prereq")'
+
+SHIPS='("EndShipGunboat", "EndShipTank", "EndShipBattleship", "EndShipTransport")'
+play ShipyardShips FactionAmerica 4200 "" "" "-testMapRallyPoint ShipyardW1,1000,450,30"
+expect ShipyardShips "W1's rally point set on the water (1000, 450): a ship's path reaches it" \
+    'rally.get("set") == "yes" and float(rally["x"]) == 1000.0 and float(rally["y"]) == 450.0'
+expect ShipyardShips "two gunboats and two tank boats queued in a row: all five ships built" \
+    'len(of("EndShipGunboat", "player0")) == 2 and len(of("EndShipTank", "player0")) == 2 and len(of("EndShipBattleship", "player0")) == 1'
+expect ShipyardShips "each ship paid its own price: 10000 - 2000 - 2 x 800 - 2 x 900 = 4600 left" \
+    'money["player0"] == 4600'
+expect ShipyardShips "the ships gathered at the rally point on the water (within 150 of it)" \
+    'all(o["over_water"] == "yes" and ((o["x"] - 1000) ** 2 + (o["y"] - 450) ** 2) ** 0.5 < 150 for o in objects if o["template"] in '"${SHIPS}"')'
+expect ShipyardShips "no two ships inside each other: at least 40 apart (the pathfinder keeps up to 5 x 5 cells free)" \
+    'closest('"${SHIPS}"') >= 40'
+
+play ShipyardSink FactionAmerica 240
+expect ShipyardSink "a killed gunboat and battleship sink: 6 s later still there, under the water's surface (z < 22)" \
+    'named("Doomed")["z"] < 22 and named("Doomed2")["z"] < 22 and named("Doomed")["over_water"] == "yes"'
+play ShipyardSunk FactionAmerica 600
+expect ShipyardSunk "18 s after the kill both are gone" \
+    'not [o for o in objects if o["name"] in ("Doomed", "Doomed2")]'
 
 python3 -I "${HERE}/ai_additions.py" "${PROFILE}/ai-spec.json" || exit 100
 INFANTRY="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ai_additions; print(";".join(sorted(set(ai_additions.SIDES.values()))))' "${HERE}")"

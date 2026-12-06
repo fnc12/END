@@ -333,11 +333,30 @@ def trigger_text():
     return "\n".join(line for line in text.split("\n") if not line.startswith("//"))
 
 
+# The escapes of a map.str string, as the game reads them (GameTextManager::translateCopy, end_map::MapStringFile):
+# \n a line break, \t a tab, \\ \' \" \? the character; any other escaped character stands for itself.
+STRING_ESCAPES = {"n": "\n", "t": "\t"}
+
+
+def unescape(text):
+    out = []
+    index = 0
+    while index < len(text):
+        if text[index] == "\\" and index + 1 < len(text):
+            out.append(STRING_ESCAPES.get(text[index + 1], text[index + 1]))
+            index += 2
+        else:
+            out.append(text[index])
+            index += 1
+    return "".join(out)
+
+
 def strings(path):
-    """A map.str: LABEL, "text", END blocks."""
+    """A map.str: LABEL, "text", END blocks; the text as the game shows it (its escapes read: a "\\n" is a line
+    break, as in the game's own strings)."""
     with open(path, encoding="utf-8") as source:
         lines = [line.strip() for line in source.read().split("\n")]
-    return [(line, lines[index + 1].strip('"')) for index, line in enumerate(lines) if line.startswith("MAP:")]
+    return [(line, unescape(lines[index + 1].strip('"'))) for index, line in enumerate(lines) if line.startswith("MAP:")]
 
 
 def neutral_team(agent):
