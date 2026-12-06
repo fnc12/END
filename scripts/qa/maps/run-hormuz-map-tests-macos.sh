@@ -1,0 +1,212 @@
+#!/usr/bin/env bash
+# Headless test (macOS) of the skirmish map "Strait of Hormuz" (scripts/qa/maps/hormuz/build_hormuz_map.py,
+# docs/WORKDIR/planning/END-TERRAIN-EDITOR-DESIGN.md, the Hormuz row).
+#
+# Usage:
+#   ./scripts/qa/maps/run-hormuz-map-tests-macos.sh [GeneralsXZH.app] [end-editor-cli]
+#
+# 1. build_hormuz_map.py makes the map with the END Editor's agent commands only, into a throwaway profile's user Maps
+#    folder (as <Maps>/Strait of Hormuz/Strait of Hormuz.endmap, the file the skirmish list shows).
+# 2. The game plays it headless (seed 1, -noaudio), three runs:
+#    - HormuzLoad (900 frames, three computer players): the map starts as a 4-player skirmish, the END trigger set
+#      compiles and runs (6 triggers, no missing function, no trigger failure), the oil income is shown at $100, the
+#      four shipyards and seven derricks are the neutral player's, and the pathfinder's cells: the strait is water, the
+#      shores and Kharg are land, the beaches are passable ground. Then every cell of the band between the two shores
+#      (the strait and its coasts, the whole width of the map): no ground cell of the north shore joins one of the south
+#      shore (a flood fill over the cells a ground locomotor may enter): nobody reaches the other shore on foot.
+#    - HormuzAI (one computer player across the strait from the local player, who does nothing): the computer captures
+#      a shipyard on its shore, builds ships, and its invasion lands on the local player's shore (its transport and
+#      infantry there came by sea, there is no land path).
+#      Fails today (06/12/2026): the stock tech capture team goes for unreachable targets on this map and never
+#      takes a shipyard (END-TERRAIN-EDITOR-DESIGN.md, "Hormuz as built by an AI").
+#    - HormuzFour (three computer players): a whole game's start with every slot taken, for the logic CRC.
+#    The logic CRC of each run is written to logs/hormuz-map/crc.txt (the other platforms' runs are compared with it).
+# Logs: logs/hormuz-map/. Exit code: number of failed checks.
+#
+# Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
+# PLAY_TIMEOUT seconds per run (default 900), KEEP_MAPS=<folder> to keep the made map there (for the other platforms),
+# AI_FRAMES (default 18000), AI_SEED (default 1).
+set -uo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+APP="${1:-${HOME}/GeneralsX/Apps/GeneralsXZH.app}"
+CLI="${2:-${PROJECT_ROOT}/build/editor-core/end-editor-cli}"
+TIMEOUT_SECONDS="${PLAY_TIMEOUT:-900}"
+HERE="${PROJECT_ROOT}/scripts/qa/maps/hormuz"
+LOG_DIR="${PROJECT_ROOT}/logs/hormuz-map"
+AI_FRAMES="${AI_FRAMES:-18000}"
+AI_SEED="${AI_SEED:-1}"
+NAME="Strait of Hormuz"
+
+ZH_DATA="$(cd "${CNC_GENERALS_ZH_PATH:-${HOME}/GeneralsX/GeneralsZH}" && pwd -P)" || { echo "Zero Hour data not found" >&2; exit 100; }
+GEN_DATA="$(cd "${CNC_GENERALS_PATH:-${HOME}/GeneralsX/Generals}" && pwd -P)" || { echo "Generals data not found" >&2; exit 100; }
+[[ -x "${APP}/Contents/MacOS/run.sh" ]] || { echo "not a GeneralsXZH app: ${APP}" >&2; exit 100; }
+[[ -x "${CLI}" ]] || { echo "no end-editor-cli at ${CLI} (build Editor/core)" >&2; exit 100; }
+
+PROFILE="$(mktemp -d)"
+trap 'rm -rf "${PROFILE}"' EXIT
+USER_MAPS="${PROFILE}/Library/Application Support/GeneralsX/GeneralsZH/Maps"
+MAP="${USER_MAPS}/${NAME}/${NAME}.endmap"
+mkdir -p "${USER_MAPS}" "${LOG_DIR}"
+rm -f "${LOG_DIR}"/*.log "${LOG_DIR}/crc.txt"
+
+fail=0
+pass() { echo "PASS  $1"; }
+failed() { echo "FAIL  $1"; fail=$((fail + 1)); }
+check() {  # description, condition (0 = true)
+    if [[ "$2" == 0 ]]; then pass "$1"; else failed "$1"; fi
+}
+
+python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${USER_MAPS}" > "${LOG_DIR}/build.log" 2>&1
+check "the map made with the editor's agent commands" "$([[ -f "${MAP}" ]]; echo $?)"
+[[ -f "${MAP}" ]] || { tail -20 "${LOG_DIR}/build.log"; exit "${fail}"; }
+
+# The points of the cell checks, and every cell centre of the band between the shores (geometry of the builder).
+python3 -I - "${HERE}" "${PROFILE}" <<'EOF'
+import sys
+sys.path.insert(0, sys.argv[1])
+import build_hormuz_map as hormuz
+north, south = hormuz.NORTH_COAST, hormuz.SOUTH_COAST
+named = {
+    "water_west": (800, 1650), "water_east": (2700, 1650), "water_north_of_kharg": (1750, 2350),
+    "water_south_of_kharg": (1750, 1600), "north_land": (800, 2600), "south_land": (800, 800),
+    "kharg": hormuz.KHARG,
+}
+for name, x, shore in hormuz.SHIPYARDS:
+    low, high = hormuz.beach(hormuz.BEACH_X[name], shore)
+    # On the beach 60 units up from the coast line, above the water: dry passable ground.
+    named["beach_" + name] = (low[0], (low[1] + high[1]) / 2 + (60 if high[1] > low[1] else -60))
+with open(sys.argv[2] + "/named-cells.txt", "w") as out:
+    for name, (x, y) in named.items():
+        out.write("%s %.1f %.1f\n" % (name, x, y))
+lowest = min(y for _, y in south) - 100
+highest = max(y for _, y in north) + 100
+band = []
+for row in range(int(lowest) // 10, int(highest) // 10 + 1):
+    for column in range(hormuz.SIZE // 10):
+        band.append("%d,%d" % (column * 10 + 5, row * 10 + 5))
+with open(sys.argv[2] + "/band-cells.txt", "w") as out:
+    out.write(";".join(band))
+with open(sys.argv[2] + "/named-points.txt", "w") as out:
+    out.write(";".join("%.1f,%.1f" % point for point in named.values()))
+EOF
+
+play() {  # name, frames, ai count, seed, extra arguments...
+    local name="$1" frames="$2" ai="$3" seed="$4"
+    shift 4
+    ( cd "${APP}/Contents/MacOS" && \
+      CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
+      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio -testMap "${MAP}" \
+          -testMapFrames "${frames}" -testMapSeed "${seed}" -testMapFaction FactionAmerica -testMapStart 1 \
+          -testMapAI "${ai}" "$@" ) > "${LOG_DIR}/${name}.log" 2>&1
+    echo "exit $?" >> "${LOG_DIR}/${name}.log"
+    grep -a -E "^TEST_MAP (ok|error|start|end_triggers |logic_crc|trigger )" "${LOG_DIR}/${name}.log" | sed "s/^/  ${name}: /"
+    echo "${name} $(grep -a -o -E '^TEST_MAP logic_crc frame=[0-9]+ crc=[0-9A-F]+' "${LOG_DIR}/${name}.log" | sed 's/^TEST_MAP logic_crc //')" >> "${LOG_DIR}/crc.txt"
+    check "${name}: the map ran ${frames} frames as a skirmish" \
+        "$(grep -a -q -E "^TEST_MAP ok frames=${frames} mode=skirmish" "${LOG_DIR}/${name}.log"; echo $?)"
+}
+
+# Checks on the TEST_MAP lines of a run with a Python expression over `objects` (list_object lines as dicts, numbers as
+# floats), `cells` ({name: cell line as a dict}) and `lines` (all TEST_MAP lines).
+expect() {  # run, description, expression
+    local result
+    result="$(python3 -I -c '
+import re, sys
+objects, cells, lines = [], {}, []
+named = {}
+for line in open(sys.argv[3]):
+    name, x, y = line.split()
+    named["%.1f,%.1f" % (float(x), float(y))] = name
+for line in open(sys.argv[1], encoding="latin-1"):
+    if not line.startswith("TEST_MAP "):
+        continue
+    lines.append(line.rstrip("\n"))
+    if line.startswith("TEST_MAP list_object "):
+        fields = dict(re.findall(r"(\w+)=(\x27[^\x27]*\x27|\S+)", line[len("TEST_MAP list_object "):]))
+        fields = {k: v.strip("\x27") for k, v in fields.items()}
+        for key in ("x", "y", "z"):
+            fields[key] = float(fields[key])
+        objects.append(fields)
+    elif line.startswith("TEST_MAP cell "):
+        fields = dict(re.findall(r"(\w+)=(\x27[^\x27]*\x27|\S+)", line[len("TEST_MAP cell "):]))
+        key = "%.1f,%.1f" % (float(fields["x"]), float(fields["y"]))
+        if key in named:
+            cells[named[key]] = fields
+def of(template, player=None):
+    return [o for o in objects if o["template"] == template and (player is None or o["player_name"] == player)]
+# The shore of the computer player1: that of the shipyards it holds (north: y above the middle of the map).
+held = [o["y"] > 1750 for o in of("EndTechShipyard", "player1")]
+ai_north = bool(held) and all(held)
+def other_shore(o):
+    return o["y"] < 1150 if ai_north else o["y"] > 2080
+infantry = sys.argv[4].split(";")
+print("yes" if eval(sys.argv[2]) else "no")
+ ' "${LOG_DIR}/$1.log" "$3" "${PROFILE}/named-cells.txt" "${INFANTRY:-}" 2>&1)"
+    check "$1: $2" "$([[ "${result}" == yes ]]; echo $?)"
+}
+
+play HormuzLoad 900 3 1 -testMapListObjects 'EndTechShipyard;TechOilDerrick' \
+    -testMapCells "$(cat "${PROFILE}/named-points.txt");$(cat "${PROFILE}/band-cells.txt")"
+expect HormuzLoad "four start positions, the map's name in the list" \
+    'any(" mode=skirmish positions=4 " in l for l in lines) and any("TEST_MAP map_name" in l and "Strait of Hormuz" in l for l in lines)'
+expect HormuzLoad "the trigger set compiled and runs: 6 triggers, no missing function, none failed" \
+    'any(l.startswith("TEST_MAP end_triggers active=yes triggers=6 ") and l.endswith("missing_functions=-") for l in lines) and not [l for l in lines if l.startswith("TEST_MAP trigger ") and " failed=0 " not in l]'
+expect HormuzLoad "the oil income shown, \$100 a barrel at the start" \
+    'any(l.startswith("TEST_MAP oil_income_display type=\x27TechOilDerrick\x27") and l.endswith("income=100") for l in lines)'
+expect HormuzLoad "four shipyards and seven derricks (three on Kharg), all the neutral player's" \
+    'len(of("EndTechShipyard")) == 4 and len(of("TechOilDerrick")) == 7 and all(o["player"] == "0" for o in objects)'
+expect HormuzLoad "the strait is water (also on both sides of Kharg), ground units cannot enter it" \
+    'all(cells[n]["type"] == "water" and cells[n]["ground_locomotor"] == "no" and cells[n]["water_locomotor"] == "yes" for n in ("water_west", "water_east", "water_north_of_kharg", "water_south_of_kharg"))'
+expect HormuzLoad "the shores and Kharg are dry passable land" \
+    'all(cells[n]["underwater"] == "no" and cells[n]["ground_locomotor"] == "yes" for n in ("north_land", "south_land", "kharg"))'
+expect HormuzLoad "every beach is dry passable ground just above the water" \
+    'all(cells[n]["underwater"] == "no" and cells[n]["type"] == "clear" and cells[n]["ground_locomotor"] == "yes" for n in cells if n.startswith("beach_"))'
+# No land path: a flood fill from the north edge of the band over the cells a ground locomotor may enter.
+result="$(python3 -I - "${LOG_DIR}/HormuzLoad.log" <<'EOF'
+import re, sys
+ground = {}
+for line in open(sys.argv[1], encoding="latin-1"):
+    if line.startswith("TEST_MAP cell ") and " cell=" in line:
+        cell = tuple(int(v) for v in re.search(r" cell=(-?\d+),(-?\d+) ", line).groups())
+        ground[cell] = " ground_locomotor=yes " in line
+rows = sorted({y for _, y in ground})
+columns = sorted({x for x, _ in ground})
+if len(ground) < 40000:
+    print("too few cells: %d" % len(ground)); sys.exit()
+top, bottom = rows[-1], rows[0]
+todo = [cell for cell in ground if cell[1] == top and ground[cell]]
+seen = set(todo)
+while todo:
+    x, y = todo.pop()
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            neighbour = (x + dx, y + dy)
+            if neighbour not in seen and ground.get(neighbour):
+                seen.add(neighbour)
+                todo.append(neighbour)
+print("crossed" if any(y == bottom for _, y in seen) else "separate %d cells %d reached" % (len(ground), len(seen)))
+EOF
+)"
+echo "  band: ${result}"
+check "HormuzLoad: no land path between the shores (flood fill of ground cells over the strait)" \
+    "$([[ "${result}" == separate* ]]; echo $?)"
+
+INFANTRY="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ai_additions; print(";".join(sorted(set(ai_additions.SIDES.values()))))' "${PROJECT_ROOT}/scripts/qa/maps/shipyard")"
+play HormuzAI "${AI_FRAMES}" 1 "${AI_SEED}" \
+    -testMapListObjects "EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship;${INFANTRY}"
+expect HormuzAI "the computer player captured shipyards on its own shore only, and built ships" \
+    'held and len(set(held)) == 1 and any(o["template"].startswith("EndShip") and o["player_name"] == "player1" for o in objects)'
+expect HormuzAI "its transport crossed the strait: on the other shore's land" \
+    'any(other_shore(o) and o["over_water"] == "no" for o in of("EndShipTransport", "player1"))'
+expect HormuzAI "its infantry got out on the other shore (no land path: they came by sea)" \
+    'held and len([o for o in objects if o["player_name"] == "player1" and other_shore(o) and o["contained"] == "no" and o["template"] in infantry]) >= 1'
+play HormuzFour 3600 3 1 -testMapListObjects 'EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship'
+
+if [[ -n "${KEEP_MAPS:-}" ]]; then
+    mkdir -p "${KEEP_MAPS}"
+    cp "${MAP}" "${KEEP_MAPS}/"
+    echo "  map kept in ${KEEP_MAPS}"
+fi
+echo "  logic CRCs:"; sed 's/^/    /' "${LOG_DIR}/crc.txt"
+echo "-- ${fail} failed"
+exit "${fail}"
