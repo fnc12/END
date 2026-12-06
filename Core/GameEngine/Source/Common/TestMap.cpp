@@ -528,6 +528,8 @@ static std::string_view canMakeName(CanMakeType canMakeType)
 }
 
 // One object of -testMapListObjects and its build buttons. Read only.
+// GeneralsX @feature fnc12 06/12/2026 contained=: whether the object rides in a transport or sits in a building (its
+// position is then its container's), for the test of the computer's invasion by sea.
 static void printListedObject(Object &object)
 {
 	const Coord3D *position = object.getPosition();
@@ -553,11 +555,11 @@ static void printListedObject(Object &object)
 	if (const PhysicsBehavior *physics = object.getPhysics())
 		velocity = *physics->getVelocity();
 	fprintf(stderr, "TEST_MAP list_object id=%u template=%s name='%s' player=%d player_name='%s' x=%.1f y=%.1f z=%.1f"
-		" over_water=%s disabled=%s underpowered=%s crc=%08X exact=%.9g,%.9g,%.9g,%.9g velocity=%.9g,%.9g,%.9g\n",
+		" over_water=%s disabled=%s underpowered=%s contained=%s crc=%08X exact=%.9g,%.9g,%.9g,%.9g velocity=%.9g,%.9g,%.9g\n",
 		UnsignedInt(object.getID()), object.getTemplate()->getName().str(), object.getName().str(), playerIndex,
 		playerName.str(), position->x, position->y, position->z, overWater ? "yes" : "no",
 		object.isDisabled() ? "yes" : "no", object.isDisabledByType(DISABLED_UNDERPOWERED) ? "yes" : "no",
-		xferCRC.getCRC(), position->x, position->y, position->z, object.getOrientation(), velocity.x, velocity.y, velocity.z);
+		object.getContainedBy() != nullptr ? "yes" : "no", xferCRC.getCRC(), position->x, position->y, position->z, object.getOrientation(), velocity.x, velocity.y, velocity.z);
 	if (TheControlBar == nullptr)
 		return;
 	const CommandSet *commandSet = TheControlBar->findCommandSet(object.getCommandSetString());

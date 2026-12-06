@@ -46,6 +46,7 @@ SHIPYARDS = [
     ("ShipyardE2", 1512, 850, 0.0),
 ]
 RALLY_EAST = (1250, 600)
+SUPPLIES = [(330, 760), (1670, 440)]
 AI_AREAS = [
     ("InnerPerimeter1", "60,300;420,300;420,900;60,900"),
     ("OuterPerimeter1", "20,40;590,40;590,1160;20,1160"),
@@ -165,6 +166,10 @@ def main(argv):
             placed = agent.command("map.place", "EndTechShipyard", str(x), str(y), str(angle), team)
             agent.command("selection.set", str(placed["object"]))
             agent.command("selection.property", "objectName", "string", name)
+        # A supply source near each start, so a computer player builds its whole base (War Factory, Arms Dealer)
+        # and its ship teams (map layout: placeholders).
+        for x, y in SUPPLIES:
+            agent.command("map.place", "SupplyWarehouse", str(x), str(y), "0", team)
         agent.command("placement.waypoint")
         for name, (x, y) in (("RallyEast", RALLY_EAST), ("ShipyardView", SHIPYARD_VIEW)):
             agent.command("map.click_right", str(x), str(y), "")

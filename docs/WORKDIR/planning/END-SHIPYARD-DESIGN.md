@@ -315,7 +315,7 @@ placed object is its models merged, each moved by its offset), so the shipyard s
 - **`W3DModelDraw` `NeutralHouseColor`** (client only, `W3DModelDraw::houseColorFor`): the house colour of a module's model
   while the neutral player owns the object, at the model's creation and when the owner changes (`replaceIndicatorColor`).
 - **`-testMapListObjects <template;...>`** (read only, after the logic CRC): `TEST_MAP list_object` (id, name, owner,
-  position, over water, disabled, underpowered) and `TEST_MAP list_button` for each UNIT_BUILD button (the owner's
+  position, over water, disabled, underpowered, contained) and `TEST_MAP list_button` for each UNIT_BUILD button (the owner's
   prerequisites, `Player::canBuild`, and `BuildAssistant::canMakeUnit`).
 
 ### 10.5 The checks

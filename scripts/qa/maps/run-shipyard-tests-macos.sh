@@ -17,7 +17,11 @@
 #      during the brownout too; no ship built.
 #    - ShipyardGLA: no power at all, an Arms Dealer, no Barracks: W1 works (a gunboat on the water), the transport's
 #      button lacks its prerequisite (no_prereq) and no transport is built.
-#    - in every run the neutral shipyards E1 and E2 stay the neutral player's.
+#    - in every run above the neutral shipyards E1 and E2 stay the neutral player's.
+#    - ShipyardAI: the computer's ship teams of shipyard/ai_additions.py, no run scripts: the computer player (east)
+#      captures a shipyard on its shore, builds gunboats and an invasion team; the infantry boards the transport, it
+#      crosses the strait and drives up the west beach into player0's base, the infantry unloads there (no land path
+#      between the shores: infantry of player1 in the west came by sea).
 #    The logic CRC of each run is written to logs/shipyard/crc.txt (the other platforms' runs are compared with it).
 # Logs: logs/shipyard/. Exit code: number of failed checks.
 #
@@ -56,19 +60,24 @@ python3 -I "${HERE}/build_test_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${PR
 check "the test map made with the editor's agent commands" "$([[ -f "${PROFILE}/made/ShipyardTest.map" ]]; echo $?)"
 [[ -f "${PROFILE}/made/ShipyardTest.map" ]] || { cat "${LOG_DIR}/build.log"; exit "${fail}"; }
 
-# The lines of one run: name, faction, frames.
+# The lines of one run: name, faction, frames[, spec of add_map_scripts.py (default: the run's scripts in runs.json)
+# [, more templates to list]].
 play() {
-    local name="$1" faction="$2" frames="$3"
+    local name="$1" faction="$2" frames="$3" spec="${4:-}" listed="${LISTED}${5:+;$5}"
     mkdir -p "${USER_MAPS}/${name}"
-    python3 -I -c 'import json, sys; run = [r for r in json.load(open(sys.argv[1]))["runs"] if r["name"] == sys.argv[2]][0]; json.dump(run["scripts"], open(sys.argv[3], "w"))' \
-        "${HERE}/runs.json" "${name}" "${PROFILE}/${name}.json" || exit 100
+    if [[ -n "${spec}" ]]; then
+        cp "${spec}" "${PROFILE}/${name}.json" || exit 100
+    else
+        python3 -I -c 'import json, sys; run = [r for r in json.load(open(sys.argv[1]))["runs"] if r["name"] == sys.argv[2]][0]; json.dump(run["scripts"], open(sys.argv[3], "w"))' \
+            "${HERE}/runs.json" "${name}" "${PROFILE}/${name}.json" || exit 100
+    fi
     python3 -I "${TOOL}" "${PROFILE}/made/ShipyardTest.map" "${USER_MAPS}/${name}/${name}.map" "${PROFILE}/${name}.json" || exit 100
     cp "${PROFILE}/made/map.ini" "${PROFILE}/made/map.str" "${USER_MAPS}/${name}/"
     ( cd "${APP}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
       perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio -testMap "${USER_MAPS}/${name}/${name}.map" \
           -testMapFrames "${frames}" -testMapSeed 1 -testMapFaction "${faction}" -testMapAI 1 \
-          -testMapListObjects "${LISTED}" ) > "${LOG_DIR}/${name}.log" 2>&1
+          -testMapListObjects "${listed}" ) > "${LOG_DIR}/${name}.log" 2>&1
     echo "exit $?" >> "${LOG_DIR}/${name}.log"
     grep -a -E "^TEST_MAP (ok|error|logic_crc|list_object)" "${LOG_DIR}/${name}.log" | sed "s/^/  ${name}: /"
     echo "${name} $(grep -a -o -E '^TEST_MAP logic_crc frame=[0-9]+ crc=[0-9A-F]+' "${LOG_DIR}/${name}.log" | sed 's/^TEST_MAP logic_crc //')" >> "${LOG_DIR}/crc.txt"
@@ -98,7 +107,7 @@ def of(template, player=None):
 def named(name):
     return [o for o in objects if o["name"] == name][0]
 print("yes" if eval(sys.argv[2]) else "no")
-' "${LOG_DIR}/$1.log" "$3" 2>&1)"
+ ' "${LOG_DIR}/$1.log" "$3" "${INFANTRY:-}" 2>&1)"
     check "$1: $2" "$([[ "${result}" == yes ]]; echo $?)"
 }
 
@@ -131,6 +140,18 @@ expect ShipyardGLA "no Barracks: the transport's button lacks its prerequisite a
     'buttons[("ShipyardW1", "EndShipTransport")] == ("no", "no_prereq") and not of("EndShipTransport")'
 expect ShipyardGLA "with an Arms Dealer: gunboat and tank boat ok; no Palace: battleship no_prereq" \
     'buttons[("ShipyardW1", "EndShipGunboat")] == ("yes", "ok") and buttons[("ShipyardW1", "EndShipTank")] == ("yes", "ok") and buttons[("ShipyardW1", "EndShipBattleship")] == ("no", "no_prereq")'
+
+python3 -I "${HERE}/ai_additions.py" "${PROFILE}/ai-spec.json" || exit 100
+INFANTRY="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ai_additions; print(";".join(sorted(set(ai_additions.SIDES.values()))))' "${HERE}")"
+play ShipyardAI FactionAmerica 9000 "${PROFILE}/ai-spec.json" "${INFANTRY}"
+expect ShipyardAI "player1 captured a shipyard on its shore (east) and built gunboats" \
+    'any(o["player_name"] == "player1" and o["x"] > 1400 for o in of("EndTechShipyard")) and len(of("EndShipGunboat", "player1")) >= 1'
+expect ShipyardAI "player1's transport crossed the strait: on the west shore's land, in player0's base (x < 560)" \
+    'any(o["x"] < 560 and o["over_water"] == "no" for o in of("EndShipTransport", "player1"))'
+expect ShipyardAI "the invasion's infantry (4) unloaded in player0's base" \
+    'len([o for o in objects if o["player_name"] == "player1" and o["x"] < 560 and o["contained"] == "no" and o["template"] in sys.argv[3].split(";")]) >= 4'
+expect ShipyardAI "the west shipyards are not player1's (it only captures near its base)" \
+    'all(named(n)["player_name"] != "player1" for n in ("ShipyardW1", "ShipyardW2"))'
 
 if [[ -n "${KEEP_MAPS:-}" ]]; then
     mkdir -p "${KEEP_MAPS}"
