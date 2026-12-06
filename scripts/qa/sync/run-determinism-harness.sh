@@ -18,7 +18,7 @@ echo "Running determinism harness on replay: $REPLAY_FILE"
 # Run the game in a controlled, quickstart mode to force replay playback
 # and generate SyncCrash or crc logs.
 cd ~/GeneralsX/GeneralsZH && \
-./run.sh -win -xres 800 -yres 600 -quickstart -replay "$REPLAY_FILE" 2>&1 | tee "$LOG_DIR/harness_run.log"
+./run.sh -win -noaudio -xres 800 -yres 600 -quickstart -replay "$REPLAY_FILE" 2>&1 | tee "$LOG_DIR/harness_run.log"
 
 echo "Harness run complete. Check $LOG_DIR and the generated SyncCrash files."
 echo "Compare the SyncCrash outputs between your Mac ARM64 build and Linux x64 build to find the exact diverging frame."

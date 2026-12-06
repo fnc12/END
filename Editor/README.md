@@ -181,7 +181,9 @@ accessibility tree only for such a client; requests to the own process are answe
 no permission is needed). A pop-up or menu is opened like that; once AppKit tracks its menu, the
 item is chosen the way AppKit does after a click on it. It walks every feature of the
 "Test coverage" table below that is marked "ui"; the exit code is the number of failed checks.
-Run in the gui-sandbox VM (the game app given is the one Play starts):
+Run in the gui-sandbox VM (the game app given is the one Play starts). The editor started with any
+`--` option (macOS: the checks, `--perf`, `--snapshot`, ...; Windows: the UI checks) sets `GENERALSX_NO_AUDIO=1`, so the games its
+Play starts inherit it and stay silent (the game's `-noaudio`); a Play by a person keeps its sound.
 
 ```bash
 open -W -n "END Editor.app" --args --ui-check ~/generalszh-test/GeneralsZH \
