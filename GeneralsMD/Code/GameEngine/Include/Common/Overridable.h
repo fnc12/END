@@ -43,11 +43,12 @@ class Overridable : public MemoryPoolObject
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( Overridable, "Overridable"  )
 
 	private:
-		Overridable *m_nextOverride;
-		Bool m_isOverride;
+		// GeneralsX @refactor fnc12 06/12/2026 Default member initializers.
+		Overridable *m_nextOverride = nullptr;
+		Bool m_isOverride = false;
 
 	public:
-		Overridable() : m_nextOverride(nullptr), m_isOverride(false) {}
+		Overridable() = default;
 
 		// return a constant version of m_nextOverride, which can be null if there is no
 		// override
@@ -97,6 +98,13 @@ class Overridable : public MemoryPoolObject
 		void markAsOverride()
 		{
 			m_isOverride = true;
+		}
+
+		// GeneralsX @feature fnc12 06/12/2026 Whether this was made as an override (or, for a template that is the
+		// first of its name, made by a map's INI): ThingFactory parses a map's second definition into it.
+		Bool isOverride() const
+		{
+			return m_isOverride;
 		}
 
 		// used in factory reset() calls at the end of a game to clean up overrides.  Can return nullptr

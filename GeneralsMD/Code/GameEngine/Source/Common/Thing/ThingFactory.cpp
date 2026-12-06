@@ -402,19 +402,26 @@ AsciiString TheThingTemplateBeingParsedName;
 		//assert to notify in case of two same-name objects.
 		DEBUG_CRASH(( "[LINE: %d in '%s'] Duplicate factionunit %s found!", ini->getLineNum(), ini->getFilename().str(), name.str() ));
 	}
-	else
+	// GeneralsX @bugfix fnc12 06/12/2026 A template the map's INI made itself (an Object or ObjectReskin of a new
+	// name) and defines again (an ObjectReskin, then an Object block with the fields a reskin cannot take) is
+	// completed in place. Before, the second definition made an override of it: the objects were created from the
+	// override, but a command button, the production queue and the build cost and time read the first one (the
+	// button holds the template its Object names), so a map's own unit was built for the reskinned unit's price and
+	// time and showed no queue picture. A game template a map overrides still gets an override, as before.
+	else if( thingTemplate->isOverride() == FALSE )
 	{
 		thingTemplate = TheThingFactory->newOverride( thingTemplate );
 	}
 
 	if (reskinFrom.isNotEmpty())
 	{
-		const ThingTemplate* reskinTmpl = TheThingFactory->findTemplate(reskinFrom);
-		if (reskinTmpl)
+		// GeneralsX @refactor fnc12 06/12/2026 No abbreviation: reskinTemplate.
+		const ThingTemplate* reskinTemplate = TheThingFactory->findTemplate(reskinFrom);
+		if (reskinTemplate)
 		{
-			thingTemplate->copyFrom(reskinTmpl);
+			thingTemplate->copyFrom(reskinTemplate);
 			thingTemplate->setCopiedFromDefault();
-			thingTemplate->setReskinnedFrom(reskinTmpl);
+			thingTemplate->setReskinnedFrom(reskinTemplate);
 			ini->initFromINI( thingTemplate, thingTemplate->getReskinFieldParse() );
 		}
 		else
