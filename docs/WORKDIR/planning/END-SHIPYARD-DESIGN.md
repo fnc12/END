@@ -233,8 +233,10 @@ into the repository. Three small engine pieces were needed (below); the editor f
   `SearchLight`), the capture flag (**owner, 06/12/2026**: the usual flag of a tech building, on the shipyard
   itself, besides the marker on the water; and "where is the flagpole?"): the game's flag on a pole `ZBFlag` (`ZBFlag_E`
   when really damaged, none as rubble; a model of the game data that no object uses; the oil derrick's own flag
-  `ZBODerrick_F` hangs on the derrick's tower and has no pole of its own) in the owner's colour, on the ground at the
-  hangar's land side corner (91, 55, 0); neutral, it shows the flag's own colours like an unowned derrick's, and the spawn point's
+  `ZBODerrick_F` hangs on the derrick's tower and has no pole of its own) in the owner's colour, standing in the middle
+  of the hangar's roof at (21, 0, 45) (**owner, 06/12/2026**: in the centre of the roof, as the hospital carries its
+  flag on its roof: `ZBHospital`'s model has the pole on its roof and `ZBHospital_F` the flag at its top, 62 to 83 units
+  up); neutral, it shows the flag's own colours like an unowned derrick's, and the spawn point's
   marker, the game's rally point flag (`RallyPointMarker`'s model `SCMRally`, waving)
   at (-260, 0, -8). The offsets are
   those of look A on the look test map (`ShipyardLooks.endmap`, the hangar as the origin); the sea is on the object's
@@ -365,6 +367,15 @@ Results and the cross-platform logic CRCs: 10.7.
 
 
 ### 10.6 Open
+
+- **Computer players and the map's skirmish scripts (owner, 06/12/2026, a tentative decision, "a shaky decision we can
+  always revisit").** A map whose skirmish sides have scripts of their own replaces the game's stock skirmish scripts
+  (`SidesList::prepareForMP_or_Skirmish` loads `Data\Scripts\SkirmishScripts.scb` only when no skirmish side has a
+  script), and the stock scripts are the computer's whole behaviour. Chosen: **B**, a small engine change: skirmish
+  scripts marked as additions load on top of the stock ones; maps without the mark load exactly as before. To revisit
+  if B causes trouble: **A**, the map's build tool merges the player's own `SkirmishScripts.scb` with ours into the map
+  (no engine change; every such map then carries the stock scripts); **C**, ship building and crossing as END trigger
+  functions (the largest).
 
 - Other gamemath functions were not swept on MSVC x86; the same kind of one-bit difference could exist in them.
 
