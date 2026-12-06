@@ -31,6 +31,8 @@ public static class Program
         System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
         var check = UICheck.Parse(args);
+        // The games a check starts with Play inherit GENERALSX_NO_AUDIO=1 and stay silent (the game's -noaudio).
+        if (check != null) Environment.SetEnvironmentVariable("GENERALSX_NO_AUDIO", "1");
         // A failure in a view is reported, not a crash that loses the user's edits (the core keeps them).
         app.DispatcherUnhandledException += (_, e) =>
         {

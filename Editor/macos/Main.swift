@@ -1366,6 +1366,11 @@ struct EndEditorApp: App {
         // file or folder as a file to open (an open-documents event instead of the open-application
         // one), and then SwiftUI's WindowGroup makes no window: the app ran without any.
         UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO"])
+        // The checks and tools (--ui-check*, --perf, --snapshot, ...) press Play on their own: the games they start
+        // inherit GENERALSX_NO_AUDIO=1 and stay silent (the game's -noaudio). A Play by a person keeps its sound.
+        if CommandLine.arguments.dropFirst().contains(where: { $0.hasPrefix("--") }) {
+            setenv("GENERALSX_NO_AUDIO", "1", 1)
+        }
         // Before the model exists: the snapshot tools exit without a window, --perf sets defaults.
         Snapshot.runIfRequested()
         PerfHarness.parseArguments()

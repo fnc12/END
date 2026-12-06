@@ -44,6 +44,8 @@
 #include "GameNetwork/NetworkDefs.h"
 
 #include <array>
+#include <cstdlib>
+#include <string_view>
 
 
 
@@ -375,12 +377,18 @@ Int parseLogToConsole(char *args[], int)
 
 //=============================================================================
 //=============================================================================
-Int parseNoAudio(char *args[], int)
+// GeneralsX @tweak fnc12 06/12/2026 Shared by -noaudio, -headless and GENERALSX_NO_AUDIO.
+static void turnAudioOff()
 {
 	TheWritableGlobalData->m_audioOn = false;
 	TheWritableGlobalData->m_speechOn = false;
 	TheWritableGlobalData->m_soundsOn = false;
 	TheWritableGlobalData->m_musicOn = false;
+}
+
+Int parseNoAudio(char *args[], int)
+{
+	turnAudioOff();
 
 	return 1;
 }
@@ -426,6 +434,9 @@ Int parseHeadless(char *args[], int num)
 	TheWritableGlobalData->m_headless = TRUE;
 	TheWritableGlobalData->m_playIntro = FALSE;
 	TheWritableGlobalData->m_playSizzle = FALSE;
+	// GeneralsX @bugfix fnc12 06/12/2026 Headless means no audio, as documented below. GameData.ini sets AudioOn
+	// again, so parseCommandLineForEngineInit applies this once more after it is loaded.
+	turnAudioOff();
 
 	// TheSuperHackers @fix bobtista 03/02/2026 Set DX8Wrapper_IsWindowed to false in headless
 	// mode so that ignoringAsserts() works correctly throughout the entire process lifetime,
@@ -1422,7 +1433,8 @@ Int parseTestMapFrames(char *args[], int num)
 
 // Initial Params are parsed before Windows Creation.
 // Note that except for TheGlobalData, no other global objects exist yet when these are parsed.
-static CommandLineParam paramsForStartup[] =
+// GeneralsX @refactor fnc12 06/12/2026 std::array instead of a C array (std::to_array counts the entries).
+static const auto paramsForStartup = std::to_array<CommandLineParam>(
 {
 	// GeneralsX @feature dogefly233/felipebraz 13/11/2026 Force loose files on disk to override mod archives (#397)
 	{ "-looseWins", parseLooseWins },
@@ -1480,7 +1492,7 @@ static CommandLineParam paramsForStartup[] =
 	{ "-testMapSaveFrame", parseTestMapSaveFrame },
 	{ "-testMapCells", parseTestMapCells },
 	{ "-testMapListObjects", parseTestMapListObjects },
-};
+});
 
 // Parsed on its own, before GameData.ini is loaded, so the mod's archives are mounted
 // in time for its GameData.ini to override the retail one.
@@ -1519,8 +1531,10 @@ static const auto paramsForEngineInit = std::to_array<CommandLineParam>(
 	// TheSuperHackers @feature xezon 03/08/2025 Force full viewport for 'Control Bar Pro' Addons like GenTool did it.
 	{ "-forcefullviewport", parseFullViewport },
 
-#if defined(RTS_DEBUG)
+	// GeneralsX @tweak fnc12 06/12/2026 Is now available in Release builds: test runs with a window stay silent.
 	{ "-noaudio", parseNoAudio },
+
+#if defined(RTS_DEBUG)
 	{ "-map", parseMapName },
 	{ "-nomusic", parseNoMusic },
 	{ "-novideo", parseNoVideo },
@@ -1751,7 +1765,7 @@ void CommandLine::parseCommandLineForStartup()
 		return;
 	TheWritableGlobalData->m_commandLineData.m_hasParsedCommandLineForStartup = true;
 
-	parseCommandLine(paramsForStartup, ARRAY_SIZE(paramsForStartup),
+	parseCommandLine(paramsForStartup.data(), static_cast<int>(paramsForStartup.size()),
 		TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 
 	// GeneralsX @bugfix fbraz 15/09/2026 Restrict default executable working directory fallback to Windows
@@ -1787,4 +1801,12 @@ void CommandLine::parseCommandLineForEngineInit()
 
 	parseCommandLine(paramsForEngineInit.data(), static_cast<int>(paramsForEngineInit.size()),
 		TheWritableGlobalData->m_commandLineData.m_parsedArguments);
+
+	// GeneralsX @bugfix fnc12 06/12/2026 Headless runs and test harnesses are silent. GameData.ini (AudioOn = Yes)
+	// has just undone what parseHeadless set, so it is applied again here. GENERALSX_NO_AUDIO=1 does what -noaudio
+	// does for games started by a tool that sets no arguments of its own (the END Editor's UI checks press Play).
+	const char* noAudioVariable = getenv("GENERALSX_NO_AUDIO");
+	const bool noAudioRequested = noAudioVariable != nullptr && std::string_view(noAudioVariable) == "1";
+	if (TheGlobalData->m_headless || noAudioRequested)
+		turnAudioOff();
 }

@@ -74,6 +74,7 @@
 #endif
 #include <cstdio>
 #include <cstdlib>
+#include <string_view>
 #include <cstring>
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
@@ -318,10 +319,12 @@ void sendToGameMouse(SDL_Event *event, void *context)
 
 namespace {
 
-Bool DecodeNextUtf8Codepoint(const char* text, size_t length, size_t& offset, UnsignedInt& outCodepoint)
+// GeneralsX @refactor fnc12 06/12/2026 std::string_view instead of a pointer and a length.
+Bool DecodeNextUtf8Codepoint(std::string_view text, size_t& offset, UnsignedInt& outCodepoint)
 {
 	outCodepoint = 0;
-	if (!text || offset >= length) {
+	const size_t length = text.size();
+	if (offset >= length) {
 		return false;
 	}
 
@@ -771,7 +774,7 @@ void SDL3GameEngine::forwardTextInputEvent(const char* utf8Text)
 	size_t offset = 0;
 	while (offset < textLength) {
 		UnsignedInt codepoint = 0;
-		if (!DecodeNextUtf8Codepoint(utf8Text, textLength, offset, codepoint)) {
+		if (!DecodeNextUtf8Codepoint(std::string_view(utf8Text, textLength), offset, codepoint)) {
 			continue;
 		}
 
@@ -943,9 +946,10 @@ ParticleSystemManager* SDL3GameEngine::createParticleSystemManager(Bool dummy)
  */
 AudioManager *SDL3GameEngine::createAudioManager(Bool dummy)
 {
-	(void)dummy;
 	fprintf(stderr, "INFO: SDL3GameEngine::createAudioManager()\n");
-	if (TheGlobalData && !TheGlobalData->m_audioOn) {
+	// GeneralsX @bugfix fnc12 06/12/2026 Headless (dummy) runs open no audio device, like the Win32 engine's
+	// MilesAudioManagerDummy: replays and test maps played by scripts were heard on the Mac.
+	if (dummy || (TheGlobalData && !TheGlobalData->m_audioOn)) {
 		fprintf(stderr, "INFO: Creating NullAudio audio backend\n");
 		return new NullAudioManager();
 	}
