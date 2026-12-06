@@ -19,7 +19,7 @@ Contents:
 7. Reference: Mental Omega's tech buildings
 8. Later: a model editor in the END Editor
 9. Open questions for the owner
-10. The first version (05/12/2026): what was built (10.8: the computer players, 06/12/2026)
+10. The first version (05/12/2026): what was built (10.8: the computer players, 10.9: the owner's playtest, 06/12/2026)
 
 ---
 
@@ -416,6 +416,88 @@ How the computer gets ships, with option B of 10.6 (a tentative decision):
 - Open: the map's own AI areas and a beach are what the computer needs; Hormuz will need both. The invasion attacks
   whatever is nearest; a computer that retakes a lost shipyard, or defends against a landing, is not done.
 
+### 10.9 The owner's playtest of "Strait of Hormuz (4)" (06/12/2026)
+
+The owner's names: "gatling boat" is the gunboat, "tank ship" the tank boat, "arta" the battleship. What was wrong and
+what changed (the shipyard's data is shared, `scripts/qa/maps/shipyard/`, so both maps have it):
+
+1. **Ship pictures differed each time, the queue showed none; 2. only one ship of a kind could be queued; ships built
+   too fast.** A ship is an `ObjectReskin` completed by an `Object` block of the same name; the second definition made
+   a second template (an override of the first), and the build button, the production queue, the price and the build
+   time read the first, the reskinned unit's (no picture, price 0, 1 s). The engine now completes a template a map's
+   INI made itself in place (`ThingFactory::parseObjectDefinition`; a game template a map overrides still gets an
+   override). A map's `CommandButton` now looks its picture up when it is read (`ControlBar::parseCommandButtonDefinition`;
+   only the game's own were looked up, once, so a map's button kept the picture its window had last). Checked headless:
+   two gunboats and two tank boats queued in a row are all built, each paid its own price.
+3. **The rally point could not be set on the water.** The check asked for a soldier's path from the building; now, when
+   there is none, each unit the building builds is tried with its own locomotors from the building's exit
+   (`RallyPointPathCheck`), and a new ship goes on to it (`DefaultProductionExitUpdate`: a unit that moves on water had
+   no locomotor chosen when it was made and skipped the rally point). Checked headless (`-testMapRallyPoint`, the message
+   a click sends).
+4. **A tooltip showed "\n".** Hormuz's builder copied the map.str text with its escapes into the map; it now reads them
+   as the game does (`\n` a line break).
+5. **The capture cursor was lost on the hangar's walls.** The mouse picks what its ray hits of a drawable's models; the
+   hangar is picked only on its roof. Where the ray hits no model, a selectable structure whose geometry it passes
+   through is picked, the nearest (`StructureGeometryPick`, client only). Not checked by a person yet.
+6. **In the fog the shipyard was hidden where the derricks show.** The shipyard added its modules to the default
+   object's (a map's INI can only add), so it kept `W3DDefaultDraw`, `InactiveBody` and `DestroyDie`; with the default
+   draw the game makes no fog picture (ghost object, `PartitionData::attachToObject`). They are removed now
+   (`RemoveModule`); the fog picture holds all its pieces (seen in the VM's log: the snapshot takes 8 models). Without
+   `DestroyDie` a destroyed shipyard leaves its rubble.
+7. **The tank boat had no sight.** Every ship has its analog's `VisionRange` and `ShroudClearingRange` (table).
+8. **Ships sailed into each other.** The boats' locomotor is `HOVER`, and a hover unit "adjusts its destination as an
+   aircraft" (`AIUpdateInterface::isAircraftThatAdjustsDestination`): it looked only at aircraft goals while its own
+   goal was kept as a ground unit's, so a group of ships took one spot. The ships have their own locomotors
+   (`EndShipLocomotor`, `EndShipAmphibiousLocomotor`: the boat's and the amphibious transport's with the Crusader's
+   `TREADS`, acceleration and braking); their geometry is set (a tank's width, the boat's length), and the battleship is
+   shown at a fifth of the campaign model's size (80 long, its geometry 40 x 5): the pathfinder keeps at most 5 x 5
+   cells (50 x 50) free around a unit. Checked headless: ships at a rally point and sent to one point together end at
+   least 40 apart.
+9. **Ships vanished when killed.** They sink now: `SlowDeathBehavior` (a tank's death blast, then its fire; the hull goes
+   under the water and is removed 8 s later); the cars' wreck pieces and instant `DestroyDie` are removed. Checked
+   headless: 6 s after the kill the hull is under the water, 18 s after it is gone.
+10. **Silent ships.** Each has its analog's select, move and attack voices (the battleship keeps its own).
+11. **No sound when infantry enters the transport.** The transport plays the Battle Bus's (and Chinook's) `HumveeEnter`
+   and `HumveeExit`.
+12. **Balance by analogy with tanks (the owner's rule).** Every number from the analog named; nothing else changed.
+
+| Ship | Analog (owner) | Cost | Build time | Health | Armor | Sight / shroud clearing | Voices |
+|---|---|---|---|---|---|---|---|
+| Gunboat | Gattling Tank (class: Quad Cannon, Technical, Humvee) | 800 (Gattling Tank) | 10 s (Gattling Tank) | 300 (Gattling Tank) | AntiAirVehicle (Gattling Tank) | 150 / 360 (Gattling Tank) | Gattling Tank's |
+| Tank boat | Crusader (class: Battlemaster, Scorpion); the hardest of the three to kill | 900 (Crusader) | 10 s (Crusader) | 480 (Crusader) | TankArmor (Crusader) | 150 / 300 (Crusader) | Crusader's |
+| Battleship | Rocket Buggy (class: Tomahawk, Inferno Cannon); builds the longest, weak | 2000 (the owner's decision) | 20 s (Tomahawk, the longest of the class) | 120 (Rocket Buggy) | TruckArmor (Rocket Buggy; the Tomahawk's too) | 180 / 300 (Rocket Buggy) | its own (campaign battleship) |
+| Transport | Battle Bus (not in the owner's list: the same 8 slots) | 1000 (Battle Bus) | 15 s (Battle Bus) | 400 (Battle Bus) | BattleBusTruckArmor (Battle Bus) | 150 / 200 (Battle Bus) | Battle Bus's |
+
+Placeholders (not derived from an analog): the ships' weapons (the gunboat's are the Gattling Tank's, the tank boat's
+the Crusader's, the battleship's the campaign battleship's), speeds and turn rates (the game's boat and amphibious
+locomotors), the locomotors' acceleration and braking (the Crusader's, for the stops), the geometry, the battleship's
+size, the sinking's timings, the pictures (borrowed from the analogs, the battleship's its own).
+
+Checks (06/12/2026): `run-shipyard-tests-macos.sh` 31 of 31 (new: ShipyardShips, ShipyardSink, ShipyardSunk);
+`run-hormuz-map-tests-macos.sh` with the stronger ships (HormuzAI 12000 frames: the computer's invasion now destroys
+the idle local player's Command Center at about frame 12200; HormuzNoShipyard keeps the local player, test only); the
+replay tests 13 of 13 on macOS. The logic CRCs of the shipyard and Hormuz runs: 10.9.1.
+
+#### 10.9.1 Logic CRCs (06/12/2026, every run with `-noaudio`)
+
+Equal on macOS arm64 and Linux x86_64 (casablanca, the CI's Docker image, the same maps); Windows x86: below.
+
+| Run | Frames | CRC |
+|---|---|---|
+| ShipyardUSA | 2400 | `A4110545` |
+| ShipyardUSANoPower | 1200 | `0E8471AA` |
+| ShipyardGLA | 1200 | `2BF62E9B` |
+| ShipyardShips | 4200 | `9C07B1D8` |
+| ShipyardSink | 240 | `C4E8B277` |
+| ShipyardSunk | 600 | `13986760` |
+| ShipyardAI | 9000 | `48CE9862` |
+| HormuzLoad | 900 | `F88DE46D` |
+| HormuzAI | 12000 | `EE03E5FF` |
+| HormuzNoShipyard | 27000 | `87A74474` |
+| HormuzFour | 3600 | `04EBB039` |
+
+The replay tests (maps without END additions, the stock skirmish AI): 13 of 13 on macOS and on Linux.
+
 ### 10.6 Open
 
 - **Computer players and the map's skirmish scripts (owner, 06/12/2026, a tentative decision, "a shaky decision we can
@@ -432,6 +514,8 @@ How the computer gets ships, with option B of 10.6 (a tentative decision):
 - **Computer players** (section 5): the first version is in 10.8.
 - The editor draws the marker in the map's owner colour (white for the neutral player): it does not read
   `NeutralHouseColor` yet.
+- 10.9: the hangar's picking by geometry (5) was not tried by a person; the in-game screenshots in the VM failed again
+  (the windowed game's camera does not start at the shipyard), the fog fix was checked in the VM's log.
 - The docks and the marker are drawn only (ships pass through them); the Z offsets fit a shore 8 above the water.
 - The tank boat's and the transport's look, the battleship's length and range, all numbers: by playtest.
 - A capture by a unit was not part of the headless test (the shipyard is given by script); capture is the game's own
