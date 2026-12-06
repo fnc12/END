@@ -637,6 +637,27 @@ The alternative, if the engine change causes trouble: map-side only, an END addi
 to its own shore's shipyard (no engine change; every shipyard map carries it). With the change: the computer player
 (seed 1, China Tank General, north-east) took both north shipyards, built gunboats, a battleship and a transport, and its
 invasion crossed the strait, drove up a south beach and unloaded in the local player's base.
+**The owner's first playtest (06/12/2026, replay `ototo.rep`: him, USA Superweapon General, south-east, against one GLA
+Stealth General computer, north-west; 31:51, traced headless with positions).** The computer took both north shipyards
+and built 2 transports, 18 gunboats and 9 battleships; its land attack teams (terrorists, combat bikes, rocket buggies,
+bomb trucks, rebels) stood at the water's edge of its own shore, up to about eight of them at a time between minutes 10
+and 30: the stock teams end their attack with `TEAM_HUNT`, whose target (`AIHuntState`, `AI::findClosestEnemy`) was the
+nearest enemy across the strait, and the path to it ends at the shore. The owner asked that land teams not wait at the
+shore and that a computer without shipyards go for its superweapon (and GLA for a Sneak Attack tunnel), else defend.
+Built (tentative, the coordinator's decision for the engine part):
+- **Engine**: a hunter whose locomotors are ground only hunts only targets it can get to (terrain zones,
+  `isQuickPathAvailable`) or already reaches with its weapons (`PartitionFilterReachableTarget`); with none left it stays
+  where it is. Ships, amphibious units and aircraft hunt as before. The replay tests keep every CRC.
+- **Map side** (`ai_additions.py`, each side's "[END additions] ships" group): once the side has owned a shipyard and owns
+  none, it builds its faction's superweapon (the stock scripts fire it when ready), and a GLA side fires its Sneak Attack
+  whenever the power is ready.
+Checked: Hormuz games with one computer player (seeds 1 to 3, China Tank, USA Superweapon, China; traced) show no land
+unit of the computer at the coasts after the first minutes; with the shipyards destroyed at 8 minutes by a test script
+(`hormuz/no-shipyard-test.json`) the computer built its superweapon (China Tank General: its nuclear missile launcher at
+10.6 minutes). Not checked: the Sneak Attack in a game (the computer did not have the power in these runs). Logic CRCs
+with these changes (macOS = Linux; Windows below): HormuzLoad `F88DE46D` and HormuzFour `967D7BD1` unchanged, HormuzAI
+`DA871503` (the map's additions changed), HormuzNoShipyard (27000 frames) `0D1C2FD7`; the shipyard map's ShipyardAI
+`0FDD4E6F`, its other runs unchanged; the replay tests unchanged (macOS 13/13, Linux 13/13).
 Logic CRCs with the engine change, the same map file: HormuzLoad (900 frames, 3 computer players) `F88DE46D`,
 HormuzFour (3600, 3) `967D7BD1`, HormuzAI (18000, 1) `BEAE08A8`, equal on macOS arm64 and Linux x86_64 (casablanca, the CI's
 Docker image) and Windows x86 (the CI's build of 5da7fc81b in the Parallels VM). The replay tests keep every CRC (macOS
