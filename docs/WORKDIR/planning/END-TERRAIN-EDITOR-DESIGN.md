@@ -639,7 +639,9 @@ to its own shore's shipyard (no engine change; every shipyard map carries it). W
 invasion crossed the strait, drove up a south beach and unloaded in the local player's base.
 Logic CRCs with the engine change, the same map file: HormuzLoad (900 frames, 3 computer players) `F88DE46D`,
 HormuzFour (3600, 3) `967D7BD1`, HormuzAI (18000, 1) `BEAE08A8`, equal on macOS arm64 and Linux x86_64 (casablanca, the CI's
-Docker image); Windows x86: below. The replay tests keep every CRC (macOS 13 passed, Linux 13 passed). `--roundtrip-maps`
+Docker image) and Windows x86 (the CI's build of 5da7fc81b in the Parallels VM). The replay tests keep every CRC (macOS
+13 passed, Linux 13 passed; Windows in the VM 8 passed and the other 5 with every compare equal, failing only for the VM's
+lack of Python and the traces on the shared folder, as before). `--roundtrip-maps`
 150 of 150 byte for byte.
 
 Throughout: the **EA map round trip stays unchanged** (`--roundtrip-maps` 150/150 byte for byte;

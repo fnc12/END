@@ -411,8 +411,8 @@ How the computer gets ships, with option B of 10.6 (a tentative decision):
 - (06/12/2026) The shipyard is on the stock tech capture team's list: each side's group gives EndTechShipyard its
   faction's "Tech Building Priority" at the stock list's 5000 (on a map with derricks the team took only derricks), and
   a capture hunt skips buildings its unit cannot reach (engine, tentative; END-TERRAIN-EDITOR-DESIGN.md, "Hormuz as
-  built by an AI"). The shipyard test's checks still pass; ShipyardAI's CRC is now `6046BB2B` (macOS, Linux), the other
-  three runs unchanged.
+  built by an AI"). The shipyard test's checks still pass; ShipyardAI's CRC is now `6046BB2B` (macOS, Linux, Windows), the
+  other three runs unchanged (equal on the three platforms).
 - Open: the map's own AI areas and a beach are what the computer needs; Hormuz will need both. The invasion attacks
   whatever is nearest; a computer that retakes a lost shipyard, or defends against a landing, is not done.
 
