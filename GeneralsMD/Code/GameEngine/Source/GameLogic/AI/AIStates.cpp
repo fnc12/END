@@ -54,6 +54,7 @@
 #include "GameLogic/AITNGuard.h"
 #include "GameLogic/AIStateMachine.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/PartitionFilterReachableTarget.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
@@ -6058,7 +6059,8 @@ Object *AIAttackSquadState::chooseVictim()
 			const VecObjectPtr& objects = victimSquad->getLiveObjects();
 			if (!objects.empty())
 			{
-				return objects[0];
+				// GeneralsX @refactor fnc12 06/12/2026 .at(), not [] (the same element; checked non-empty above).
+				return objects.at(0);
 			}
 
 			return nullptr;
@@ -7257,10 +7259,14 @@ StateReturnType AIHuntState::update()
 		else
 		{
 			// do NOT do line of sight check - we want to find everything
-			victim = TheAI->findClosestEnemy( owner, 9999.9f, AI::CAN_ATTACK, info );
+			// GeneralsX @bugfix fnc12 06/12/2026 (tentative) A ground-bound hunter hunts only what it can get to or already
+			// reaches with its weapons (PartitionFilterReachableTarget): on a map split by water it stood at the shore.
+			PartitionFilterReachableTarget reachableTarget(*owner);
+			PartitionFilter* huntFilter = reachableTarget.appliesTo() ? &reachableTarget : nullptr;
+			victim = TheAI->findClosestEnemy( owner, 9999.9f, AI::CAN_ATTACK, info, huntFilter );
 			if (victim==nullptr && owner->getControllingPlayer() && owner->getControllingPlayer()->getUnitsShouldHunt()) {
 				// If we are doing an all hunt, try hunting without the attack priority info. jba.
-				victim = TheAI->findClosestEnemy(owner, 9999.9f, AI::CAN_ATTACK, nullptr);
+				victim = TheAI->findClosestEnemy(owner, 9999.9f, AI::CAN_ATTACK, nullptr, huntFilter);
 			}
 			if (owner->getTeam()->getPrototype()->getTemplateInfo()->m_attackCommonTarget)
 			{
