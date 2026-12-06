@@ -25,7 +25,7 @@
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
 # PLAY_TIMEOUT seconds per run (default 900), KEEP_MAPS=<folder> to keep the made map there (for the other platforms),
-# AI_FRAMES (default 18000), AI_SEED (default 1).
+# AI_FRAMES (default 12000: the computer's invasion destroys the idle local player's Command Center at about 12200), AI_SEED (default 1).
 set -uo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -34,7 +34,7 @@ CLI="${2:-${PROJECT_ROOT}/build/editor-core/end-editor-cli}"
 TIMEOUT_SECONDS="${PLAY_TIMEOUT:-900}"
 HERE="${PROJECT_ROOT}/scripts/qa/maps/hormuz"
 LOG_DIR="${PROJECT_ROOT}/logs/hormuz-map"
-AI_FRAMES="${AI_FRAMES:-18000}"
+AI_FRAMES="${AI_FRAMES:-12000}"
 AI_SEED="${AI_SEED:-1}"
 NAME="Strait of Hormuz"
 
@@ -211,8 +211,9 @@ mkdir -p "${USER_MAPS}/HormuzNoShipyard"
 cp "${TEST_MAPS}/${NAME}/${NAME}.endmap" "${USER_MAPS}/HormuzNoShipyard/HormuzNoShipyard.endmap"
 PLAY_MAP="${USER_MAPS}/HormuzNoShipyard/HormuzNoShipyard.endmap" play HormuzNoShipyard 27000 1 1 \
     -testMapListObjects "EndTechShipyard;${SUPERWEAPONS}"
-expect HormuzNoShipyard "the shipyards destroyed, the computer player built its superweapon" \
-    'not of("EndTechShipyard") and any(o["player_name"] == "player1" for o in objects if o["template"] != "EndTechShipyard")'
+# A destroyed shipyard stays as its rubble (KeepObjectDie, as a destroyed oil derrick), the neutral player's.
+expect HormuzNoShipyard "the shipyards destroyed (rubble, the neutral player's), the computer player built its superweapon" \
+    'all(o["player"] == "0" for o in of("EndTechShipyard")) and any(o["player_name"] == "player1" for o in objects if o["template"] != "EndTechShipyard")'
 play HormuzFour 3600 3 1 -testMapListObjects 'EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship'
 
 if [[ -n "${KEEP_MAPS:-}" ]]; then
