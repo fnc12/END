@@ -1376,6 +1376,11 @@ namespace end_editor {
             if (this->document->lastChangedWorldInfo()) {
                 this->publishProperties();
             }
+            if (this->document->lastChangedSidesList()) {
+                // New teams are owners map.place takes; the scripts are rows of their own.
+                this->publishStartPositions();
+                this->rewriteMapScripts();
+            }
             if (this->document->lastChangedTerrain()) {
                 // The model's rows (the view's chunks and the heights are refreshTerrainView's).
                 TerrainPublisher().publish(*this->storage, this->document->terrain());

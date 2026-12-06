@@ -582,6 +582,11 @@ namespace end_editor {
         return "";
     }
 
+    std::string MapLayer::setIni(std::string_view text) {
+        this->files.ini = ini::Document::parse(text);
+        return this->done();
+    }
+
     std::string MapLayer::done() {
         this->refresh();
         return "";

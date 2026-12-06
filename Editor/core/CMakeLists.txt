@@ -65,6 +65,11 @@ add_library(end_editor_core STATIC
     src/string_table.cpp
     src/game_catalog.cpp
     src/map_layer.cpp
+    src/single_chunk_file.cpp
+    src/scripts_import/scripts_file_reader.cpp
+    src/scripts_import/script_chunk_translator.cpp
+    src/scripts_import/sides_list_splicer.cpp
+    src/scripts_import/scripts_importer.cpp
     src/game_files.cpp
     src/game_data.cpp
     src/w3d.cpp
@@ -289,7 +294,7 @@ if(END_EDITOR_BUILD_TESTS)
         tests/map_scripts_tests.cpp tests/end_triggers_text_tests.cpp tests/end_triggers_check_tests.cpp tests/pinned_sqlite_tests.cpp
         tests/end_map_file_tests.cpp tests/end_map_string_tests.cpp tests/temporary_folder.cpp tests/end_map_converter_tests.cpp tests/editor_triggers_tests.cpp
         tests/end_triggers_machine_tests.cpp tests/end_triggers_fixtures.cpp tests/play_trigger_errors_tests.cpp
-        tests/map_properties_tests.cpp tests/terrain_tests.cpp tests/heights_tests.cpp tests/textures_tests.cpp tests/passability_tests.cpp tests/water_tests.cpp tests/new_map_tests.cpp
+        tests/map_properties_tests.cpp tests/scripts_import_tests.cpp tests/terrain_tests.cpp tests/heights_tests.cpp tests/textures_tests.cpp tests/passability_tests.cpp tests/water_tests.cpp tests/new_map_tests.cpp
         tools/script_template_source.cpp
         ${END_EDITOR_MANIFEST})
     # The EndMap tests edit files the way hostile ones are made, with the library's own schema (src/schema.h).

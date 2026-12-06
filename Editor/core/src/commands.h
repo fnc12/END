@@ -7,8 +7,10 @@
 #include "textures/commands/texture_edit.h"
 #include "play/read_play_log.h"
 #include "map_properties/commands/delete_map_string.h"
+#include "map_properties/commands/set_map_ini.h"
 #include "map_properties/commands/set_map_string.h"
 #include "map_properties/commands/set_world_info.h"
+#include "scripts_import/commands/import_scripts.h"
 #include "map_properties/commands/unset_world_info.h"
 #include "new_map/commands/new_map.h"
 #include "new_map/commands/start_position_edit.h"
@@ -237,6 +239,7 @@ namespace end_editor::commands {
                               LinkWaypoints,
                               SetWorldInfo,
                               UnsetWorldInfo,
+                              ImportScripts,
                               PolygonTriggerEdit,
                               WaterEdit,
                               StartPositionEdit,
@@ -335,7 +338,8 @@ namespace end_editor::commands {
                                    TrainUnit,
                                    AddButton,
                                    SetMapString,
-                                   DeleteMapString>;
+                                   DeleteMapString,
+                                   SetMapIni>;
 
     using Command = std::variant<OpenGame,
                                  OpenModel,

@@ -235,6 +235,19 @@ namespace end_editor {
         return true;
     }
 
+    void parseSidesList(std::string_view chunkFile, MapFile& map) {
+        DataChunkReader file(chunkFile);
+        DataChunkReader::Chunk chunk;
+        if (!file.openChunk(chunk) || chunk.name != "SidesList") {
+            throw ChunkError("not a SidesList chunk");
+        }
+        MapFile read;
+        parseSides(file, chunk, read);
+        map.sides = std::move(read.sides);
+        map.teams = std::move(read.teams);
+        map.scripts = std::move(read.scripts);
+    }
+
     bool isPlausibleObjectHeight(float z) {
         // The engine drops objects far above or below the terrain.
         return z >= -100 * mapXYFactor && z <= 255 * 10 * mapHeightScale;

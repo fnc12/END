@@ -11,6 +11,7 @@
 #include "passability/passability_tool_state.h"
 #include "polygons/polygon_trigger_editor.h"
 #include "polygons/polygon_trigger_state.h"
+#include "scripts_import/scripts_importer.h"
 #include "textures/texture_editor.h"
 #include "textures/texture_palette.h"
 #include "textures/texture_stroke.h"
@@ -178,6 +179,7 @@ namespace end_editor {
         bool apply(const commands::UnsetProperty& edit);
         bool apply(const commands::LinkWaypoints& edit);
         bool apply(const SetWorldInfo& edit);
+        bool apply(const ImportScripts& edit);
         bool apply(const UnsetWorldInfo& edit);
         bool apply(const PolygonTriggerEdit& edit);
         bool apply(const WaterEdit& edit);
@@ -212,6 +214,7 @@ namespace end_editor {
         PolygonTriggerEditor polygonTriggerEditor;
         WaterEditor waterEditor;
         StartPositionEditor startPositionEditor;
+        ScriptsImporter scriptsImporter;
         HeightEditor heightEditor;
         // The height tool's stroke between its press and its release (the document's step is open).
         std::optional<HeightStroke> heightStroke;

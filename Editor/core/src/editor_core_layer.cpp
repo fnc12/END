@@ -330,6 +330,12 @@ namespace end_editor {
                         error,
                         std::string("map.str: " + set.label + (added ? " added: \"" : " is \"") + set.text + "\"")};
                 },
+                [&](const SetMapIni& set) {
+                    auto error = layer.setIni(set.text);
+                    return std::pair{error,
+                                     std::string("map.ini: " + std::to_string(layer.state().ini.size()) + " lines, " +
+                                                 std::to_string(layer.objects().size()) + " objects")};
+                },
                 [&](const DeleteMapString& remove) {
                     auto error = layer.removeString(remove.label);
                     return std::pair{error, std::string("map.str: " + remove.label + " deleted")};

@@ -101,6 +101,10 @@ namespace end_editor {
         std::size_t tableEnd() const {
             return this->tocEnd;
         }
+        // Where the next read starts, from the start of the bytes.
+        std::size_t offset() const {
+            return this->position;
+        }
 
       private:
         void need(std::size_t count) const;
