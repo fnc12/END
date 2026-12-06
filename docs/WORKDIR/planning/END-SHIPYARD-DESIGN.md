@@ -230,7 +230,11 @@ into the repository. Three small engine pieces were needed (below); the editor f
   field of `W3DModelDraw` (below): the two docks `CBMilitDckStr` at (-120, ±50, -6) (`CBMilitDckStrDk` when really damaged
   or rubble), the crane `PMCrane` at (-90, 0, 0) (`PMCrane_D` damaged), the guard tower `CBTower2` at (-50, -110, 0) (its
   damaged, rubble and night models), the searchlight at (-70, 100, 0) (the beam and its animation at night, as
-  `SearchLight`), and the spawn point's marker, the game's rally point flag (`RallyPointMarker`'s model `SCMRally`, waving)
+  `SearchLight`), the capture flag of the tech buildings on the hangar's roof (**owner, 06/12/2026**: the usual flag of a
+  tech building, as on the hospital or the oil derrick, on the shipyard itself, besides the marker on the water: the oil
+  derrick's flag model `ZBODerrick_F`, `ZBODerrick_FE` when really damaged, none as rubble, in the owner's colour like
+  `TechOilDerrick`'s, on the roof at (-16, -11, 33): neutral like an unowned derrick's flag), and the spawn point's
+  marker, the game's rally point flag (`RallyPointMarker`'s model `SCMRally`, waving)
   at (-260, 0, -8). The offsets are
   those of look A on the look test map (`ShipyardLooks.endmap`, the hangar as the origin); the sea is on the object's
   **-x side**: a map maker turns the shipyard so that side faces the water. The Z offsets need the shore 8 units above the
@@ -264,7 +268,7 @@ value of the land unit named, as the owner asked.
 | `EndShipTransport` | `AmphibiousTransport` (8 slots, ground and water) | none | 100, TruckArmor (its own) | 1000, 15 s (the Battle Bus's: an 8-slot land transport) | a Barracks |
 | `EndShipGunboat` | `CivilianVehiclePTBoat` (the gunner's turret) | `GattlingTankGun` + `GattlingTankGunAir` (the Gattling Tank's) | 100, TruckArmor (its own) | 800, 10 s (the Gattling Tank's) | a War Factory or Arms Dealer |
 | `EndShipTank` | `BoatTugboat` (`CVTUGBOAT`) on `BasicBoatLocomotor` | `CrusaderTankGun` (the Crusader's), no turret: it turns to fire forward | 100, TruckArmor (its own) | 900, 10 s (the Crusader's) | a War Factory or Arms Dealer |
-| `EndShipBattleship` | `AmericaVehicleBattleShipDemo` (with its damage models) on `BasicBoatLocomotor` | `BattleShipGunReal` on both turrets (the campaign battleship's own gun) | 180, TruckArmor (the Tomahawk's: the campaign ship is invulnerable, 10000) | 1200, 20 s (the Tomahawk's) | a War Factory or Arms Dealer **and** a Strategy Center, Propaganda Center or Palace |
+| `EndShipBattleship` | `AmericaVehicleBattleShipDemo` (with its damage models) on `BasicBoatLocomotor` | `BattleShipGunReal` on both turrets (the campaign battleship's own gun) | 180, TruckArmor (the Tomahawk's: the campaign ship is invulnerable, 10000) | **2000 (owner, 06/12/2026: an artillery ship is expensive)**, 20 s (the Tomahawk's; placeholder) | a War Factory or Arms Dealer **and** a Strategy Center, Propaganda Center or Palace |
 
 - **The gunboat's weapon, the candidates** (all existing; no single weapon of the game hits both air and ground, every
   unit that does pairs a ground weapon with an air one): the Gattling Tank's `GattlingTankGun` / `GattlingTankGunAir`
