@@ -14,6 +14,8 @@ with the map's InnerPerimeter / OuterPerimeter areas); the engine lets a capture
 (AIPlayer::findFactory). The teams:
   - "<side> END Ship Gunboats": gunboats that hunt (TEAM_HUNT) once built;
   - "<side> END Ship Battleship": a battleship that hunts;
+  - (06/12/2026) EndTechShipyard in the stock tech capture team's attack priority set, at the priority of its "Tech
+    Buildings" (5000): on a map with derricks the team took only the derricks of its list, never a shipyard;
   - "<side> END Ship Invasion": a transport and the side's basic infantry, steps keyed on the team's state
     (TEAM_SET_STATE / TEAM_STATE_IS):
     1. built (its create script): it gathers in the player's own base (TEAM_GUARD_AREA of [Skirmish]MyOuterPerimeter;
@@ -31,6 +33,14 @@ import json
 import sys
 
 GROUP = "[END additions] ships"
+
+# The stock skirmish scripts' attack priority set of each faction's tech capture team ("USA Tech Building Priority", set
+# to 5000 for the object list "Tech Buildings": TechOilDerrick, TechHospital, ...; no shipyard). Each side's additions
+# give EndTechShipyard the same priority, so the team captures a shipyard like any tech building (nearest first).
+TECH_BUILDING_PRIORITY_SETS = {"SkirmishAmerica": "USA Tech Building Priority",
+                               "SkirmishChina": "China Tech Building Priority",
+                               "SkirmishGLA": "GLA Tech Building Priority"}
+TECH_BUILDING_PRIORITY = 5000
 
 # Side -> its basic infantry (the barracks' first unit of that side).
 SIDES = {
@@ -112,6 +122,14 @@ def state_is(state):
     return {"type": "TEAM_STATE_IS", "params": [["TEAM", THIS_TEAM], ["TEAM_STATE", state]]}
 
 
+def priority_set(side):
+    """The stock tech capture team's attack priority set of the side's faction (its generals share it)."""
+    for faction, name in TECH_BUILDING_PRIORITY_SETS.items():
+        if side.startswith(faction):
+            return name
+    raise ValueError("no tech building priority set for %s" % side)
+
+
 def side_spec(side, infantry):
     """The side's teams and its script groups: the ships' scripts, and the invasion team's idle steps."""
     hunt = "%s END Ships Hunt" % side
@@ -144,6 +162,11 @@ def side_spec(side, infantry):
          "actions": [action("TEAM_SET_STATE", ("TEAM", THIS_TEAM), ("TEAM_STATE", "Sailing")),
                      action("TEAM_MOVE_TOWARDS_NEAREST_OBJECT_TYPE", ("TEAM", THIS_TEAM),
                             ("OBJECT_TYPE", LANDING_TARGETS), ("TRIGGER_AREA", ENEMY_BASE))]},
+        {"name": "%s END Shipyard Capture Priority" % side,
+         "comment": "Once: the shipyard is a target of the stock tech capture team, as the tech buildings of its list.",
+         "oneShot": True,
+         "actions": [action("SET_ATTACK_PRIORITY_THING", ("ATTACK_PRIORITY_SET", priority_set(side)),
+                            ("OBJECT_TYPE", "EndTechShipyard"), ("INT", TECH_BUILDING_PRIORITY))]},
         {"name": "%s END Landing Targets" % side, "comment": "Once: the list the invasion sails to.", "oneShot": True,
          "actions": [action("OBJECTLIST_ADDOBJECTTYPE", ("OBJECT_TYPE_LIST", LANDING_TARGETS), ("OBJECT_TYPE", name))
                      for name in COMMAND_CENTERS]},
