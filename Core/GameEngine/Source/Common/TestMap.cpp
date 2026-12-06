@@ -49,7 +49,9 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
+#include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/PolygonTrigger.h"
+#include "GameLogic/ScriptEngine.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameNetwork/GameInfo.h"
 #if RTS_ZEROHOUR
@@ -527,6 +529,22 @@ static std::string_view canMakeName(CanMakeType canMakeType)
 	return "unknown";
 }
 
+// GeneralsX @feature fnc12 06/12/2026 How the local player sees the object (PartitionData's shroud status).
+static std::string_view shroudName(const Object &object)
+{
+	const Player *localPlayer = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
+	if (localPlayer == nullptr)
+		return "-";
+	switch (object.getShroudedStatus(localPlayer->getPlayerIndex()))
+	{
+	case OBJECTSHROUD_CLEAR: return "clear";
+	case OBJECTSHROUD_PARTIAL_CLEAR: return "partial";
+	case OBJECTSHROUD_FOGGED: return "fogged";
+	case OBJECTSHROUD_SHROUDED: return "shrouded";
+	default: return "invalid";
+	}
+}
+
 // One object of -testMapListObjects and its build buttons. Read only.
 // GeneralsX @feature fnc12 06/12/2026 contained=: whether the object rides in a transport or sits in a building (its
 // position is then its container's), for the test of the computer's invasion by sea.
@@ -555,11 +573,11 @@ static void printListedObject(Object &object)
 	if (const PhysicsBehavior *physics = object.getPhysics())
 		velocity = *physics->getVelocity();
 	fprintf(stderr, "TEST_MAP list_object id=%u template=%s name='%s' player=%d player_name='%s' x=%.1f y=%.1f z=%.1f"
-		" over_water=%s disabled=%s underpowered=%s contained=%s crc=%08X exact=%.9g,%.9g,%.9g,%.9g velocity=%.9g,%.9g,%.9g\n",
+		" over_water=%s disabled=%s underpowered=%s contained=%s shroud=%s crc=%08X exact=%.9g,%.9g,%.9g,%.9g velocity=%.9g,%.9g,%.9g\n",
 		UnsignedInt(object.getID()), object.getTemplate()->getName().str(), object.getName().str(), playerIndex,
 		playerName.str(), position->x, position->y, position->z, overWater ? "yes" : "no",
 		object.isDisabled() ? "yes" : "no", object.isDisabledByType(DISABLED_UNDERPOWERED) ? "yes" : "no",
-		object.getContainedBy() != nullptr ? "yes" : "no", xferCRC.getCRC(), position->x, position->y, position->z, object.getOrientation(), velocity.x, velocity.y, velocity.z);
+		object.getContainedBy() != nullptr ? "yes" : "no", shroudName(object).data(), xferCRC.getCRC(), position->x, position->y, position->z, object.getOrientation(), velocity.x, velocity.y, velocity.z);
 	if (TheControlBar == nullptr)
 		return;
 	const CommandSet *commandSet = TheControlBar->findCommandSet(object.getCommandSetString());
@@ -638,6 +656,31 @@ void TestMap::printEndMap()
 	fflush(stderr);
 }
 
+// GeneralsX @feature fnc12 06/12/2026 -testMapRallyPoint "name,x,y,frame": its parts.
+static std::vector<std::string> rallyPointFields()
+{
+	std::vector<std::string> fields;
+	std::string field;
+	for (const char *c = TestMap::s_settings.rallyPoint.str(); *c; ++c)
+	{
+		if (*c == ',')
+		{
+			fields.push_back(field);
+			field.clear();
+		}
+		else
+			field.push_back(*c);
+	}
+	fields.push_back(field);
+	return fields;
+}
+
+static UnsignedInt rallyPointFrame()
+{
+	const std::vector<std::string> fields = rallyPointFields();
+	return fields.size() == 4 ? static_cast<UnsignedInt>(atoi(fields.at(3).c_str())) : 0u;
+}
+
 Bool TestMap::runFrames(UnsignedInt frames)
 {
 	try
@@ -665,8 +708,14 @@ Bool TestMap::runFrames(UnsignedInt frames)
 		for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
 			++s_loadedObjects;
 		Bool saved = FALSE;
+		Bool rallied = s_settings.rallyPoint.isEmpty();
 		while (TheGameLogic->getFrame() < frames && !TheGameEngine->getQuitting())
 		{
+			if (!rallied && TheGameLogic->getFrame() >= rallyPointFrame())
+			{
+				rallied = TRUE;
+				sendRallyPoint();
+			}
 			if (!saved && s_settings.saveFrame > 0 && TheGameLogic->getFrame() >= static_cast<UnsignedInt>(s_settings.saveFrame))
 			{
 				saved = TRUE;
@@ -690,6 +739,38 @@ Bool TestMap::runFrames(UnsignedInt frames)
 			RELEASE_CRASH(("Uncaught Exception in GameEngine::update"));
 	}
 	return TRUE;
+}
+
+void TestMap::sendRallyPoint()
+{
+	const std::vector<std::string> fields = rallyPointFields();
+	Object *object = fields.size() == 4 && TheScriptEngine ? TheScriptEngine->getUnitNamed(AsciiString(fields.at(0).c_str())) : nullptr;
+	if (object == nullptr)
+	{
+		fprintf(stderr, "TEST_MAP error: -testMapRallyPoint '%s': no such object (name,x,y,frame)\n", s_settings.rallyPoint.str());
+		fflush(stderr);
+		return;
+	}
+	Coord3D destination;
+	destination.x = static_cast<Real>(atof(fields.at(1).c_str()));
+	destination.y = static_cast<Real>(atof(fields.at(2).c_str()));
+	destination.z = TheTerrainLogic ? TheTerrainLogic->getGroundHeight(destination.x, destination.y) : 0.0f;
+	GameMessage *message = TheMessageStream->appendMessage(GameMessage::MSG_SET_RALLY_POINT);
+	message->appendObjectIDArgument(object->getID());
+	message->appendLocationArgument(destination);
+}
+
+void TestMap::printRallyPoint()
+{
+	const std::vector<std::string> fields = rallyPointFields();
+	Object *object = fields.size() == 4 && TheScriptEngine ? TheScriptEngine->getUnitNamed(AsciiString(fields.at(0).c_str())) : nullptr;
+	ExitInterface *exitInterface = object ? object->getObjectExitInterface() : nullptr;
+	const Coord3D *rallyPoint = exitInterface ? exitInterface->getRallyPoint() : nullptr;
+	if (rallyPoint == nullptr)
+		fprintf(stderr, "TEST_MAP rally_point object=%s set=no\n", fields.empty() ? "-" : fields.at(0).c_str());
+	else
+		fprintf(stderr, "TEST_MAP rally_point object=%s set=yes x=%.1f y=%.1f\n", fields.at(0).c_str(), rallyPoint->x, rallyPoint->y);
+	fflush(stderr);
 }
 
 Bool TestMap::saveAndLoad()
@@ -755,6 +836,8 @@ Int TestMap::runHeadless()
 	// GeneralsX @feature fnc12 05/12/2026 After the CRC: the objects are only read.
 	if (s_settings.listObjects.isNotEmpty())
 		printListedObjects(s_settings.listObjects.str());
+	if (s_settings.rallyPoint.isNotEmpty())
+		printRallyPoint();
 	// GeneralsX @feature fnc12 02/12/2026 The replay of the game ends here, with its frame count, as a
 	// game that is quit ends it (a test replay can be recorded headless: Tests/replays/macos/README.md).
 	if (TheRecorder != nullptr && TheRecorder->getMode() == RECORDERMODETYPE_RECORD)

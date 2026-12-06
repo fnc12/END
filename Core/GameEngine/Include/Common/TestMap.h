@@ -54,7 +54,14 @@ class Team;
 //                                  set a "TEST_MAP list_button ..." line: whether the owner has the unit's prerequisites
 //                                  (Player::canBuild) and what BuildAssistant::canMakeUnit says (ok, no_prereq,
 //                                  factory_is_disabled, ...), what the control bar greys the button out by. Read only
-//                                  (GeneralsX @feature fnc12 05/12/2026, for END's tech shipyard)
+//                                  (GeneralsX @feature fnc12 05/12/2026, for END's tech shipyard). Each object's
+//                                  shroud= is how the local player sees it (clear, partial, fogged, shrouded;
+//                                  PartitionData's shroud status: fogged objects show as their ghost) (GeneralsX
+//                                  @feature fnc12 06/12/2026)
+//   -testMapRallyPoint <name,x,y,frame>  with -headless: at that frame the local player sets the rally point of the
+//                                  named object at x,y as a click does (MSG_SET_RALLY_POINT through the message
+//                                  stream); after the last frame "TEST_MAP rally_point ..." says where it is
+//                                  (GeneralsX @feature fnc12 06/12/2026, a shipyard's rally point on the water)
 // A map with two or more start positions is started as a skirmish (the local player and the AI
 // opponents at start positions, the default starting cash); any other map as a single player
 // mission, like -file does. No intro, shell map or main menu is shown before it. In -headless mode
@@ -84,6 +91,7 @@ public:
 		Int saveFrame; // -testMapSaveFrame: save at this frame, load the save at once and go on (0: no)
 		AsciiString cells; // -testMapCells: "x,y;x,y" world points whose pathfinder cells are printed
 		AsciiString listObjects; // -testMapListObjects: "template;template" whose objects are printed
+		AsciiString rallyPoint; // -testMapRallyPoint: "name,x,y,frame"
 	};
 
 	static Settings s_settings;
@@ -123,6 +131,10 @@ private:
 
 	// The frames of the headless game; FALSE when the map load failed the way a malformed map.ini does.
 	static Bool runFrames(UnsignedInt frames);
+
+	// GeneralsX @feature fnc12 06/12/2026 -testMapRallyPoint: the message a click on the ground sends, and the result.
+	static void sendRallyPoint();
+	static void printRallyPoint();
 
 public:
 

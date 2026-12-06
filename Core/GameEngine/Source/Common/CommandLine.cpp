@@ -1410,6 +1410,17 @@ Int parseTestMapListObjects(char *args[], int num)
 	return 1;
 }
 
+// GeneralsX @feature fnc12 06/12/2026 -testMapRallyPoint <name,x,y,frame> (Common/TestMap.h)
+Int parseTestMapRallyPoint(char *args[], int num)
+{
+	if (num > 1)
+	{
+		TestMap::s_settings.rallyPoint = args[1];
+		return 2;
+	}
+	return 1;
+}
+
 // GeneralsX @feature fnc12 02/12/2026 -testMapSaveFrame <frame> (Common/TestMap.h)
 Int parseTestMapSaveFrame(char *args[], int num)
 {
@@ -1492,6 +1503,7 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>(
 	{ "-testMapSaveFrame", parseTestMapSaveFrame },
 	{ "-testMapCells", parseTestMapCells },
 	{ "-testMapListObjects", parseTestMapListObjects },
+	{ "-testMapRallyPoint", parseTestMapRallyPoint },
 });
 
 // Parsed on its own, before GameData.ini is loaded, so the mod's archives are mounted
@@ -1740,13 +1752,14 @@ static void parseCommandLine(const CommandLineParam* params, int numParams, Bool
 	}
 }
 
-bool CommandLine::wasCommandLineArgumentParsed(int argIndex)
+// GeneralsX @refactor fnc12 06/12/2026 No abbreviation: argumentIndex.
+bool CommandLine::wasCommandLineArgumentParsed(int argumentIndex)
 {
 	if (TheGlobalData == nullptr)
 		return false;
 
 	const BoolVector &parsedArguments = TheGlobalData->m_commandLineData.m_parsedArguments;
-	return argIndex >= 0 && argIndex < static_cast<int>(parsedArguments.size()) && parsedArguments[argIndex];
+	return argumentIndex >= 0 && argumentIndex < static_cast<int>(parsedArguments.size()) && parsedArguments[argumentIndex];
 }
 
 void createGlobalData()
