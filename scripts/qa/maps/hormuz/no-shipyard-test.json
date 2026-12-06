@@ -1,0 +1,11 @@
+[
+  {"name": "Setup", "comment": "Test only: the shipyards are destroyed at 8 minutes (after the computer took its shore's).",
+   "oneShot": true, "conditions": [[{"type": "CONDITION_TRUE"}]],
+   "actions": [{"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "DestroyShipyards"], ["REAL", 480.0]]}]},
+  {"name": "Destroy the shipyards", "oneShot": true,
+   "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "DestroyShipyards"]]}]],
+   "actions": [{"type": "NAMED_KILL", "params": [["UNIT", "ShipyardSW"]]},
+               {"type": "NAMED_KILL", "params": [["UNIT", "ShipyardNW"]]},
+               {"type": "NAMED_KILL", "params": [["UNIT", "ShipyardNE"]]},
+               {"type": "NAMED_KILL", "params": [["UNIT", "ShipyardSE"]]}]}
+]

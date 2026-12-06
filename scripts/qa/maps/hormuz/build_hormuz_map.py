@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Build the skirmish map "Strait of Hormuz" from nothing, through the END Editor's agent server only.
 
-    build_hormuz_map.py <end-editor-cli> <Zero Hour data> <Generals data> <user Maps folder> [<copy.endmap>]
+    build_hormuz_map.py <end-editor-cli> <Zero Hour data> <Generals data> <user Maps folder> [<test scripts.json>]
 
 Starts `end-editor-cli --serve` on a free port with a throwaway store and sends only agent commands (Editor/README.md,
 "Agent server"), the way an AI connected to the editor builds a map. The map is written as
 <user Maps folder>/Strait of Hormuz/Strait of Hormuz.endmap (map.new names it and puts it in the game's map list as
-"Strait of Hormuz (4)"); with <copy.endmap> it is saved there too. Nothing of the game is written into the repository:
+"Strait of Hormuz (4)"). With <test scripts.json> (a list of scripts in add_map_scripts.py's form) a test copy is made: those
+scripts are imported for the civilian player (the side whose scripts run as they are in a skirmish). Nothing of the game is written into the repository:
 the map is made from the player's own game data. Exit code 0 when saved.
 
 What the owner decided (docs/WORKDIR/planning/END-TERRAIN-EDITOR-DESIGN.md, "Hormuz" row, and END-MAP-IDEAS.md): a
@@ -346,7 +347,7 @@ def neutral_team(agent):
     raise SystemExit("the map has no neutral player")
 
 
-def build(agent, user_maps, work):
+def build(agent, user_maps, work, test_scripts=None):
     agent.command("maps.user", user_maps)
     # 1. The map: land at 30 everywhere, four start positions.
     agent.command("map.new", NAME, str(SIZE // 10), str(SIZE // 10), str(BORDER_CELLS), "%g" % LAND,
@@ -464,6 +465,15 @@ def build(agent, user_maps, work):
     subprocess.run([sys.executable, "-I", os.path.join(SHIPYARD, "ai_additions.py"), spec], check=True)
     subprocess.run([sys.executable, "-I", ADD_MAP_SCRIPTS, "--scb", spec, scb], check=True)
     agent.command("scripts.import", scb)
+    if test_scripts:
+        with open(test_scripts, encoding="utf-8") as source:
+            test_spec = {"sideGroups": [{"side": "PlyrCivilian", "group": "Test", "scripts": json.load(source)}]}
+        test_spec_path = os.path.join(work, "test-scripts.json")
+        with open(test_spec_path, "w", encoding="utf-8") as out:
+            json.dump(test_spec, out)
+        test_scb = os.path.join(work, "test-scripts.scb")
+        subprocess.run([sys.executable, "-I", ADD_MAP_SCRIPTS, "--scb", test_spec_path, test_scb], check=True)
+        agent.command("scripts.import", test_scb)
 
     # 10. Checks on what the editor holds, then save.
     shipyards = agent.get("/map/objects?template=EndTechShipyard")["objects"]
@@ -496,11 +506,7 @@ def main(argv):
                 break
             except (urllib.error.URLError, ConnectionError):
                 time.sleep(0.2)
-        path = build(agent, user_maps, work)
-        if len(argv) == 6:
-            copy = os.path.abspath(argv[5])
-            os.makedirs(os.path.dirname(copy), exist_ok=True)
-            shutil.copyfile(path, copy)
+        path = build(agent, user_maps, work, os.path.abspath(argv[5]) if len(argv) == 6 else None)
         print("saved %s" % path)
     finally:
         server.terminate()

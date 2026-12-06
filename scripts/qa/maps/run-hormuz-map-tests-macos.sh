@@ -17,6 +17,8 @@
 #    - HormuzAI (one computer player across the strait from the local player, who does nothing): the computer captures
 #      a shipyard on its shore, builds ships, and its invasion lands on the local player's shore (its transport and
 #      infantry there came by sea, there is no land path).
+#    - HormuzNoShipyard (a test copy whose script destroys the shipyards at 8 minutes): the computer builds its
+#      superweapon.
 #    - HormuzFour (three computer players): a whole game's start with every slot taken, for the logic CRC.
 #    The logic CRC of each run is written to logs/hormuz-map/crc.txt (the other platforms' runs are compared with it).
 # Logs: logs/hormuz-map/. Exit code: number of failed checks.
@@ -94,7 +96,7 @@ play() {  # name, frames, ai count, seed, extra arguments...
     shift 4
     ( cd "${APP}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio -testMap "${MAP}" \
+      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio -testMap "${PLAY_MAP:-${MAP}}" \
           -testMapFrames "${frames}" -testMapSeed "${seed}" -testMapFaction FactionAmerica -testMapStart 1 \
           -testMapAI "${ai}" "$@" ) > "${LOG_DIR}/${name}.log" 2>&1
     echo "exit $?" >> "${LOG_DIR}/${name}.log"
@@ -198,6 +200,16 @@ expect HormuzAI "its transport crossed the strait: on the other shore's land" \
     'any(other_shore(o) and o["over_water"] == "no" for o in of("EndShipTransport", "player1"))'
 expect HormuzAI "its infantry got out on the other shore (no land path: they came by sea)" \
     'held and len([o for o in objects if o["player_name"] == "player1" and other_shore(o) and o["contained"] == "no" and o["template"] in infantry]) >= 1'
+# The computer that loses its shipyards (a test copy of the map whose script destroys the four at 8 minutes, built
+# into another Maps folder): it builds its superweapon (ai_additions.py; the stock scripts fire it when ready).
+TEST_MAPS="${PROFILE}/test-maps"
+python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${TEST_MAPS}" "${HERE}/no-shipyard-test.json" \
+    > "${LOG_DIR}/build-no-shipyard.log" 2>&1
+SUPERWEAPONS="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ai_additions; print(";".join(sorted(set(ai_additions.SUPERWEAPONS.values()))))' "${PROJECT_ROOT}/scripts/qa/maps/shipyard")"
+PLAY_MAP="${TEST_MAPS}/${NAME}/${NAME}.endmap" play HormuzNoShipyard 27000 1 1 \
+    -testMapListObjects "EndTechShipyard;${SUPERWEAPONS}"
+expect HormuzNoShipyard "the shipyards destroyed, the computer player built its superweapon" \
+    'not of("EndTechShipyard") and any(o["player_name"] == "player1" for o in objects if o["template"] != "EndTechShipyard")'
 play HormuzFour 3600 3 1 -testMapListObjects 'EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship'
 
 if [[ -n "${KEEP_MAPS:-}" ]]; then
