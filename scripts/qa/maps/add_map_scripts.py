@@ -3,6 +3,7 @@
 
     add_map_scripts.py <in.map> <out.map> <scripts.json>
     add_map_scripts.py --extract <archive.big> <path in the archive> <out file>
+    add_map_scripts.py --scb <spec.json> <out.scb>
 
 The scripts are appended to the script list of the map's civilian player (the side whose
 playerFaction is FactionCivilian, usually PlyrCivilian): in a skirmish or multiplayer game that
@@ -31,6 +32,11 @@ and areas appended to the map's polygon triggers (the areas of END triggers' are
 trigger areas), each {"name": "Strait", "points": [[x, y], ...]} in world coordinates (whole
 numbers, at least 3 points; not a water area). Layout: GameLogic/Map/PolygonTrigger.cpp
 (PolygonTrigger::ParsePolygonTriggersDataChunk).
+With --scb the spec's "teams" and "sideGroups" are written as a script file instead (.scb, the file WorldBuilder's
+Script dialog exports and imports, ScriptDialog.cpp): a PlayerScriptsList with one ScriptList per side named in
+sideGroups (in order of first mention), ScriptsPlayers (version 2, no side dictionaries: those names), the empty
+ObjectsList, PolygonTriggers and WaypointsList WorldBuilder writes, and ScriptTeams (the team dicts). The END Editor's
+agent command scripts.import adds such a file to the open map.
 Layout: Common/System/DataChunk.cpp, GameLogic/Map/SidesList.cpp (the PlayerScriptsList
 chunk is the last part of the SidesList chunk) and GameLogic/ScriptEngine/Scripts.cpp
 (Script, OrCondition, Condition, ScriptAction, Parameter::WriteParameter).
@@ -472,6 +478,53 @@ def add_scripts(in_map, out_map, spec):
     open(out_map, "wb").write(chunky.serialize())
 
 
+def write_scb(spec, out_scb):
+    """The spec's teams and side groups as a WorldBuilder script file (ScriptDialog::OnSave's layout)."""
+    actions, conditions, param_types = enums()
+    chunky = Chunky(b"CkMp" + struct.pack("<i", 0))
+    sides = []
+    for entry in spec.get("sideGroups", []):
+        if entry["side"] not in sides:
+            sides.append(entry["side"])
+    w = Writer(chunky)
+    w.open("PlayerScriptsList", 1)  # K_SCRIPTS_DATA_VERSION_1
+    for side in sides:
+        w.open("ScriptList", 1)  # K_SCRIPT_LIST_DATA_VERSION_1
+        for entry in spec["sideGroups"]:
+            if entry["side"] != side:
+                continue
+            w.open("ScriptGroup", 2)  # K_SCRIPT_GROUP_DATA_VERSION_2
+            w.ascii(entry["group"])
+            w.byte(1)  # active
+            w.byte(1 if entry.get("subroutine", False) else 0)
+            for script in entry["scripts"]:
+                write_script(w, script, actions, conditions, param_types)
+            w.close()
+        w.close()
+    w.close()
+    w.open("ScriptsPlayers", 2)  # K_PLAYERS_NAMES_FOR_SCRIPTS_VERSION_2
+    w.int(0)  # no side dictionaries
+    w.int(len(sides))
+    for side in sides:
+        w.ascii(side)
+    w.close()
+    w.open("ObjectsList", 3)
+    w.close()
+    w.open("PolygonTriggers", 3)
+    w.int(0)
+    w.close()
+    w.open("ScriptTeams", 1)  # K_LOCAL_TEAMS_VERSION_1
+    for team in spec.get("teams", []):
+        write_dict(w, team)
+    w.close()
+    w.open("WaypointsList", 1)
+    w.int(0)
+    w.close()
+    chunky.body = bytearray(w.data)
+    with open(out_scb, "wb") as out:
+        out.write(chunky.serialize())
+
+
 def extract(big, inner, out):
     data = open(big, "rb").read()
     if data[:4] not in (b"BIGF", b"BIG4"):
@@ -492,6 +545,10 @@ def extract(big, inner, out):
 def main(argv):
     if len(argv) == 5 and argv[1] == "--extract":
         extract(argv[2], argv[3], argv[4])
+        return 0
+    if len(argv) == 4 and argv[1] == "--scb":
+        with open(argv[2], encoding="utf-8") as spec:
+            write_scb(json.load(spec), argv[3])
         return 0
     if len(argv) != 4:
         sys.stderr.write(__doc__)
