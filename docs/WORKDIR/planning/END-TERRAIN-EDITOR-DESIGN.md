@@ -327,7 +327,7 @@ together; "a feature without its agent command is not done" (`AGENTS.md`).
 | **T5. Passability and cliff textures** (done 05/12/2026) | the passability overlay (the stored bits: what the game uses), the Passability brush (if 8.4 says so), Cliff texture (doCliffAdjustment) | core tests: bits written in v8 rows, the cliff UV rules on fixtures; the game: `TEST_MAP` cell types at points on both sides of a painted wall; equal CRCs on the three platforms. **As built**: see "T5 as built" below |
 | **T6. Resize and boundaries** | Resize with anchor, border change, playable boundaries (BorderTool) | core tests: objects, polygons and waypoints shifted with the anchor; the game check |
 | **T7. Showing AI edits** (section 6, later) | the edit stream, agent session state, client animations | section 6 |
-| **Hormuz** (acceptance) | the owner's map, built once with the mouse and once by an AI through the agent server only | the map in the skirmish list, Play, the trigger set of `END-TRIGGERS-DESIGN.md` 13 running on its areas; crossing the strait: the tech shipyard of `END-SHIPYARD-DESIGN.md` (first version built 05/12/2026: `scripts/qa/maps/shipyard/map.ini`, section 10) |
+| **Hormuz** (acceptance) | the owner's map, built once with the mouse and once by an AI through the agent server only | the map in the skirmish list, Play, the trigger set of `END-TRIGGERS-DESIGN.md` 13 running on its areas; crossing the strait: the tech shipyard of `END-SHIPYARD-DESIGN.md` (first version built 05/12/2026: `scripts/qa/maps/shipyard/map.ini`, section 10). **The AI-built map: first version 06/12/2026**, "Hormuz as built by an AI" below |
 
 **T0 as built (03/12/2026).** `Editor/core/src/terrain/`: `MapTerrain` (`MapFile::terrain`), `TerrainDecoder`,
 `TerrainEncoder`, `CliffRule`, `TerrainBlockCopier` and the undo step `TerrainChange` in `MapDocument`
@@ -587,6 +587,52 @@ undo 150/150 to the original bytes, `--ui-check-passability` on both clients (ma
 ⌘Z / Ctrl+Z back to the same bits), the game check (`run-editor-passability-test-macos.sh`): the painted wall on flat ground
 `type=cliff`, both its sides `type=clear`, a gap painted passable on a steep wall `type=clear`, `logic_crc` 0665B663 on macOS,
 Linux and Windows. Not done: the stretched textures compared by eye with WorldBuilder's in a 3D view.
+
+**Hormuz as built by an AI (06/12/2026), first version.** The skirmish map "Strait of Hormuz" (4) made from nothing with agent
+commands only: `scripts/qa/maps/hormuz/build_hormuz_map.py` (map.new, terrain.heights / height / smooth / ramp, water.area,
+terrain.paint / cliff_texture, map.ini.set, map.str.set, map.place, selection.*, polygon.create, triggers.set_all_text,
+scripts.import, map.save), saved as `<user Maps>/Strait of Hormuz/Strait of Hormuz.endmap`; the same commands give the same
+bytes. Two commands were missing and were added to the core: `map.ini.set` (the map's whole map.ini: the shipyard's objects)
+and `scripts.import` (WorldBuilder's script file Import: the computer players' "[END additions] ships" groups and teams),
+Editor/README.md. What the owner decided: a strait splits the map into two shores, nobody walks across; two neutral tech
+shipyards on each shore (END-SHIPYARD-DESIGN.md 10, battleship 2000); Kharg with oil derricks and no rules of its own; the
+oil price follows the tension (hormuz.etg's rules unchanged; its area condition names this map's areas); the computer's
+ship teams (10.8); the third playtest's fixes (a Center clear of the bases, the derricks the neutral player's, $100 from the
+start). **Placeholders (ours, for the owner to correct):**
+- 4 players, two per shore: start 1 south-west (700, 800), 2 north-west (700, 2700), 3 north-east (2800, 2700), 4 south-east
+  (2800, 800); north an Iran-like coast, south an Oman / Musandam-like coast with a rocky headland in the middle.
+- Size: Tournament B's, 3500 x 3500 playable, border 30. Land at 30, sea bed at 8, the water area "Strait" at 22 (the
+  shipyard wants the shore 8 above the water). The strait runs west to east with a bend to the north in the middle,
+  about 920 wide at the edges and 1100 in the middle; the coasts are cliffs (a 20-unit slope).
+- Kharg: an island in the middle of the strait (480 x 340) with 3 TechOilDerricks and a beach on its north and south
+  side; 2 derricks in the middle of each shore; a SupplyDock near each start and a SupplyWarehouse in the middle of
+  each shore.
+- Shipyards at x 900 and 2600 on each coast, turned to the water, 112 from its edge (look A); a beach (ramp, 160 wide)
+  next to each, on its base's side.
+- Areas: InnerPerimeter1..4 / OuterPerimeter1..4 (the skirmish AI's base areas; the outer ones to the water's edge,
+  with the shore's shipyard and beach); for the trigger set Strait (the water area itself), Kharg, Center (1175..2325 x
+  1395..2545, a square of side 1150 around Kharg clear of every inner perimeter), Oil North and Oil South (the shore
+  derricks).
+- The look: a gentle roll of the land (a 100-unit grid of heights, flat near the coasts and bases), foothills along the
+  north edge, higher mountains along the south edge, hills in the corners; textures SandLargeType3 / SandLargeType4 for the
+  two shores with patches, SandType3wet and SandMediumType9blue2 under water, CliffLargeType9 stretched on the coasts,
+  SandMediumType13b beaches, RocksType6 on hills; palms, desert shrubs and rock clusters placed by a seeded generator.
+**Checked** (`scripts/qa/maps/run-hormuz-map-tests-macos.sh`, `-noaudio`): the map starts as a 4-player skirmish named
+"Strait of Hormuz", the 6 triggers compile and run (no missing function, none failed), the income shows $100, the
+shipyards and derricks are the neutral player's, the strait is water on both sides of Kharg, the shores, Kharg and every
+beach are passable land, and a flood fill over all 55301 cells of the band between the coasts finds **no ground path from
+one shore to the other**. **Not achieved: the computer player does not take a shipyard on this map** (18000 frames, one
+computer player across the strait; China Tank General with seed 1). The stock skirmish scripts' tech capture team goes
+for its "Tech Buildings" object list (TechOilDerrick, TechHospital, ... no shipyard: the attack priority set matches
+templates exactly) and takes the nearest target without asking whether it can reach it: it took the two derricks of its
+shore, then its infantry walked to the coast facing Kharg (or, with the shipyard given a priority in that set, facing the
+other shore's shipyard) and stayed there. On the shipyard test map, with no derricks, the same team took a shipyard.
+Tried and dropped: Kharg's derricks as a map copy of TechOilDerrick, and a priority for EndTechShipyard in the sides'
+"Tech Building Priority" sets. Options for the owner: an engine change so the AI's target searches skip what its units
+cannot reach (it changes the AI's logic, so the replays must be checked), or an END addition that sends the side's
+capture infantry to the shipyard of its own shore. So the invasion by sea is not shown on this map yet (it is on the
+test map, 10.8). Logic CRCs, the same map file, equal on macOS arm64, Linux x86_64 and Windows x86: HormuzLoad (900 frames, 3 computer
+players) `F88DE46D`, HormuzFour (3600, 3) `7B85B00F`, HormuzAI (18000, 1) `54636FDF`.
 
 Throughout: the **EA map round trip stays unchanged** (`--roundtrip-maps` 150/150 byte for byte;
 `--edit-maps` gains a terrain stroke and its undo, which must give back the original bytes), the
