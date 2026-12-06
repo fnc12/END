@@ -480,7 +480,8 @@ replay tests 13 of 13 on macOS. The logic CRCs of the shipyard and Hormuz runs: 
 
 #### 10.9.1 Logic CRCs (06/12/2026, every run with `-noaudio`)
 
-Equal on macOS arm64 and Linux x86_64 (casablanca, the CI's Docker image, the same maps); Windows x86: below.
+Equal on macOS arm64, Linux x86_64 (casablanca, the CI's Docker image) and Windows x86 (the CI's build of `c9002cd07`
+in the Parallels VM), the same maps.
 
 | Run | Frames | CRC |
 |---|---|---|
@@ -496,7 +497,8 @@ Equal on macOS arm64 and Linux x86_64 (casablanca, the CI's Docker image, the sa
 | HormuzNoShipyard | 27000 | `87A74474` |
 | HormuzFour | 3600 | `04EBB039` |
 
-The replay tests (maps without END additions, the stock skirmish AI): 13 of 13 on macOS and on Linux.
+The replay tests (maps without END additions, the stock skirmish AI): 13 of 13 on macOS and on Linux; on Windows (the
+VM) 8 passed, the other 5 with every CRC compare equal (no Python in the VM, traces on the shared folder).
 
 ### 10.6 Open
 
