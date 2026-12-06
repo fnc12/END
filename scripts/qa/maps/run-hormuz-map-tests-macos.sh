@@ -206,7 +206,10 @@ TEST_MAPS="${PROFILE}/test-maps"
 python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${TEST_MAPS}" "${HERE}/no-shipyard-test.json" \
     > "${LOG_DIR}/build-no-shipyard.log" 2>&1
 SUPERWEAPONS="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ai_additions; print(";".join(sorted(set(ai_additions.SUPERWEAPONS.values()))))' "${PROJECT_ROOT}/scripts/qa/maps/shipyard")"
-PLAY_MAP="${TEST_MAPS}/${NAME}/${NAME}.endmap" play HormuzNoShipyard 27000 1 1 \
+# The game finds a map only in the user Maps folder (<name>/<name>.endmap): the copy goes there under a name of its own.
+mkdir -p "${USER_MAPS}/HormuzNoShipyard"
+cp "${TEST_MAPS}/${NAME}/${NAME}.endmap" "${USER_MAPS}/HormuzNoShipyard/HormuzNoShipyard.endmap"
+PLAY_MAP="${USER_MAPS}/HormuzNoShipyard/HormuzNoShipyard.endmap" play HormuzNoShipyard 27000 1 1 \
     -testMapListObjects "EndTechShipyard;${SUPERWEAPONS}"
 expect HormuzNoShipyard "the shipyards destroyed, the computer player built its superweapon" \
     'not of("EndTechShipyard") and any(o["player_name"] == "player1" for o in objects if o["template"] != "EndTechShipyard")'
@@ -214,7 +217,7 @@ play HormuzFour 3600 3 1 -testMapListObjects 'EndTechShipyard;EndShipTransport;E
 
 if [[ -n "${KEEP_MAPS:-}" ]]; then
     mkdir -p "${KEEP_MAPS}"
-    cp "${MAP}" "${KEEP_MAPS}/"
+    cp "${MAP}" "${USER_MAPS}/HormuzNoShipyard/HormuzNoShipyard.endmap" "${KEEP_MAPS}/"
     echo "  map kept in ${KEEP_MAPS}"
 fi
 echo "  logic CRCs:"; sed 's/^/    /' "${LOG_DIR}/crc.txt"
