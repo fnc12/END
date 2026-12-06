@@ -230,10 +230,11 @@ into the repository. Three small engine pieces were needed (below); the editor f
   field of `W3DModelDraw` (below): the two docks `CBMilitDckStr` at (-120, ±50, -6) (`CBMilitDckStrDk` when really damaged
   or rubble), the crane `PMCrane` at (-90, 0, 0) (`PMCrane_D` damaged), the guard tower `CBTower2` at (-50, -110, 0) (its
   damaged, rubble and night models), the searchlight at (-70, 100, 0) (the beam and its animation at night, as
-  `SearchLight`), the capture flag of the tech buildings on the hangar's roof (**owner, 06/12/2026**: the usual flag of a
-  tech building, as on the hospital or the oil derrick, on the shipyard itself, besides the marker on the water: the oil
-  derrick's flag model `ZBODerrick_F`, `ZBODerrick_FE` when really damaged, none as rubble, in the owner's colour like
-  `TechOilDerrick`'s, on the roof at (-16, -11, 33): neutral like an unowned derrick's flag), and the spawn point's
+  `SearchLight`), the capture flag (**owner, 06/12/2026**: the usual flag of a tech building, on the shipyard
+  itself, besides the marker on the water; and "where is the flagpole?"): the game's flag on a pole `ZBFlag` (`ZBFlag_E`
+  when really damaged, none as rubble; a model of the game data that no object uses; the oil derrick's own flag
+  `ZBODerrick_F` hangs on the derrick's tower and has no pole of its own) in the owner's colour, on the ground at the
+  hangar's land side corner (91, 55, 0); neutral, it shows the flag's own colours like an unowned derrick's, and the spawn point's
   marker, the game's rally point flag (`RallyPointMarker`'s model `SCMRally`, waving)
   at (-260, 0, -8). The offsets are
   those of look A on the look test map (`ShipyardLooks.endmap`, the hangar as the origin); the sea is on the object's
