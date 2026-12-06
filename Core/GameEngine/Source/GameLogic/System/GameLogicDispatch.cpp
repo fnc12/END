@@ -56,6 +56,7 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/ObjectCreationList.h"
 #include "GameLogic/ObjectIter.h"
+#include "GameLogic/RallyPointPathCheck.h"
 //#include "GameLogic/PartitionManager.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -131,25 +132,17 @@ static void doMoveTo( Object *obj, const Coord3D *pos )
 // ------------------------------------------------------------------------------------------------
 static void doSetRallyPoint( Object *obj, const Coord3D& pos )
 {
-	Bool isLocalPlayer = obj->isLocallyControlled();
+	// GeneralsX @refactor fnc12 06/12/2026 const.
+	const Bool isLocalPlayer = obj->isLocallyControlled();
 
 	//
 	// we must be able to find a path from the object to the point they have chosen, cause setting
-	// a rally point at a invalid location would suck.  To be super nice, we have to make sure
-	// that every type of object that can be created from the thing setting the rally point
-	// can actually find a path from the thing to the point
+	// a rally point at a invalid location would suck.
 	//
-
-	// to see the never-finished code to check all locomotor sets, see past revs of GUICommandTranslator.cpp -MDC
-
-	//
-	// for now, just use the basic human locomotor ... and enable the above code when Steven
-	// tells me how to get the locomotor sets based on a thing template (CBD)
-	//
-	NameKeyType key = NAMEKEY( "BasicHumanLocomotor" );
-	LocomotorSet locomotorSet;
-	locomotorSet.addLocomotor( TheLocomotorStore->findLocomotorTemplate( key ) );
-	if( TheAI->pathfinder()->clientSafeQuickDoesPathExist( locomotorSet, obj->getPosition(), &pos ) == FALSE )
+	// GeneralsX @feature fnc12 06/12/2026 For the basic soldier from the building, as before, or for a unit
+	// the building builds from its exit (RallyPointPathCheck): a shipyard's rally point on the water.
+	const RallyPointPathCheck rallyPointPathCheck(*obj);
+	if( rallyPointPathCheck.pathExists( pos ) == FALSE )
 	{
 
 		// user feedback
