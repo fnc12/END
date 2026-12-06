@@ -98,12 +98,13 @@ Bool StructureGeometryPick::entry(const Drawable &drawable, Real &fraction) cons
 				return FALSE;
 			continue;
 		}
-		Real near = (low.at(axis) - start.at(axis)) / direction.at(axis);
-		Real far = (high.at(axis) - start.at(axis)) / direction.at(axis);
-		if (near > far)
-			std::swap(near, far);
-		enter = std::max(enter, near);
-		leave = std::min(leave, far);
+		// Not "near" and "far": windows.h defines both as macros.
+		Real slabEnter = (low.at(axis) - start.at(axis)) / direction.at(axis);
+		Real slabLeave = (high.at(axis) - start.at(axis)) / direction.at(axis);
+		if (slabEnter > slabLeave)
+			std::swap(slabEnter, slabLeave);
+		enter = std::max(enter, slabEnter);
+		leave = std::min(leave, slabLeave);
 		if (enter > leave)
 			return FALSE;
 	}
