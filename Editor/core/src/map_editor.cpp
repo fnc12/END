@@ -1108,6 +1108,12 @@ namespace end_editor {
         return done;
     }
 
+    bool MapEditor::apply(const ImportScripts& edit) {
+        const auto scriptsImportOutcome = this->scriptsImporter.run(edit, *this->document);
+        this->setNote(scriptsImportOutcome.note, scriptsImportOutcome.refused ? "error" : "info");
+        return scriptsImportOutcome.done;
+    }
+
     bool MapEditor::apply(const StartPositionEdit& edit) {
         const auto startPositionOutcome = this->startPositionEditor.run(edit, *this->document);
         if (!startPositionOutcome.note.empty() || startPositionOutcome.error) {

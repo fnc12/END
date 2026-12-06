@@ -763,6 +763,19 @@ namespace end_editor::commands {
         if (name == "map.str.set" || name == "map.str.delete") {
             return parseMapString(name, arguments);
         }
+        if (name == "scripts.import") {
+            if (arguments[0].empty()) {
+                return fail("error:missing_argument", "scripts.import: missing the script file (.scb)");
+            }
+            return edit(ImportScripts{std::string(arguments[0]), std::string(arguments[1])});
+        }
+        if (name == "map.ini.set") {
+            // The whole file is one argument ("" empties it), the rest of the line like map.str.set's text.
+            if (arguments.size() < 1) {
+                return missing(name);
+            }
+            return layer(SetMapIni{arguments.rest(0)});
+        }
         if (name == "map.world_info.set" || name == "map.world_info.unset") {
             return parseWorldInfo(name, arguments);
         }

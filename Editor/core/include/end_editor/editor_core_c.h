@@ -135,6 +135,13 @@
  *   its weapon, the modules of its special power), "mapobj.build\t<building>\t<unit>[\t<slot>]";
  *   tables objects (layer, display_text, the edited fields), layer, layer_weapons, layer_notes,
  *   command_sets, command_buttons, armors; status.objects_revision grows when they change
+ *   "map.ini.set\t<text>" (the whole map.ini replaced by the text, line breaks written \n; its objects
+ *   are worked out again, so map.place of one works at once; one undo step)
+ *   Scripts (README "Importing scripts"; WorldBuilder's Script dialog Import, one undo step):
+ *   "scripts.import\t<file.scb>[\t<player>]" (each script list of the file in front of the list of the map's
+ *   player of its name, or of <player> for a file of one list; its teams after the map's, those of a name the
+ *   map has skipped; refused, nothing changed, for a player or team owner the map lacks and for objects,
+ *   polygon triggers or waypoint links in the file); the SidesList is written again on save
  *   The open map's WorldInfo (its world dictionary, the WorldInfo chunk; one undo step each):
  *   "map.world_info.set\t<key>\t<bool|int|real|string|unicode>\t<value>", "map.world_info.unset\t<key>";
  *   mapName is the label of the string the game's map list shows (a string of plain ASCII); tables

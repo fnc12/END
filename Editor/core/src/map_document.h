@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -187,6 +188,31 @@ namespace end_editor {
             return this->changedWorldInfo;
         }
 
+        // The SidesList chunk (players, teams, their scripts): its data as it is now, and its version. Empty
+        // data and version 0 when the map has none.
+        const std::string& sidesListData() const {
+            return this->sidesList;
+        }
+        std::uint16_t sidesListVersion() const {
+            return this->sidesListChunkVersion;
+        }
+        // The table of contents (name id -> name), with the names edits added.
+        const std::map<std::uint32_t, std::string>& names() const {
+            return this->file.names;
+        }
+        // The id of a name new SidesList data uses (added to the table of contents when the map lacks it;
+        // save() writes it while the SidesList holds the edit).
+        std::uint32_t sidesListNameId(const std::string& name);
+        // A dictionary (a team's) as the SidesList stores it, its keys by their ids (added as above).
+        std::string encodeSidesListDict(const Dict& dict);
+        // Replaces the SidesList chunk's data (one undo step): the map's sides, teams and scripts are read
+        // from it again. Throws ChunkError, changing nothing, when the new data cannot be read.
+        void changeSidesList(std::string data);
+        // Whether the last edit, undo or redo changed the SidesList.
+        bool lastChangedSidesList() const {
+            return this->changedSidesList;
+        }
+
         // The terrain (terrain/map_terrain.h: HeightMapData and BlendTileData), as it is now.
         const MapTerrain& terrain() const {
             return this->file.terrain;
@@ -285,6 +311,8 @@ namespace end_editor {
             Dict worldInfoBefore, worldInfoAfter;
             std::optional<LayerChange> layer;
             std::optional<TerrainChange> terrain;
+            bool sidesList = false;
+            std::string sidesListBefore, sidesListAfter;
         };
         // Starts a group for one edit call unless one is open; commits it when it ends.
         struct Step {
@@ -311,6 +339,10 @@ namespace end_editor {
         void touchWorldInfo();
         // The WorldInfo chunk's data: the dictionary, its keys by their ids in the table of contents.
         std::string encodeWorldInfo() const;
+        // DataChunkOutput::writeDict with the table of contents' ids.
+        std::string encodeDict(const Dict& dict) const;
+        // The sides, teams and scripts read again from the SidesList data (throws ChunkError).
+        void readSidesList(const std::string& data);
         std::uint32_t knownNameId(std::string_view name) const;
         std::uint32_t nameId(const std::string& name);
         std::string encodeObject(const MapObject& object);
@@ -342,6 +374,11 @@ namespace end_editor {
         bool changedPolygons = false;
         std::int32_t changedPolygon = 0;
         bool changedWorldInfo = false;
+        std::string sidesList;
+        std::string sidesListAsRead;
+        std::uint16_t sidesListChunkVersion = 0;
+        std::set<std::string, std::less<>> sidesListNames;  // names added for SidesList data
+        bool changedSidesList = false;
         bool changedTerrain = false;
         std::optional<TerrainRectangle> changedTerrainRectangle;
         // Adds a rectangle to changedTerrainRectangle (clipped to the map).

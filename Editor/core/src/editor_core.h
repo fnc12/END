@@ -280,6 +280,9 @@ namespace end_editor {
         void loadScriptNames(const std::vector<Faction>& factions);
         void beginMapScripts();
         std::size_t writeMapScriptStep();
+        // After an edit of the SidesList (scripts.import, its undo and redo): every script row written again,
+        // all at once, the way the map's opening writes them.
+        void rewriteMapScripts();
         std::size_t writeMapScript(const Script& script, std::int64_t playerId, std::int64_t groupId, int position);
         // Scripts.ini: internal name -> the name WorldBuilder lists a condition or an action under.
         std::map<std::string, std::string, std::less<>> scriptConditionNames, scriptActionNames;

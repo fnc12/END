@@ -110,6 +110,11 @@ namespace end_editor {
     // be read at all; damaged or unexpected parts that can be skipped become warnings.
     bool parseMap(std::string_view bytes, MapFile& map, std::string& error);
 
+    // Reads the SidesList again from a chunk file of that one chunk (SingleChunkFile): the sides, teams and
+    // scripts of `map` are replaced. Throws ChunkError when the sides or teams cannot be read (script lists
+    // that cannot be read become MapScripts::problems, as when a map is opened).
+    void parseSidesList(std::string_view chunkFile, MapFile& map);
+
     // Height of the ground at a world position (bilinear over the height map, in world units).
     float groundHeight(const MapTerrain& terrain, float x, float y);
 

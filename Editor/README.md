@@ -766,6 +766,11 @@ shows both files as they will be written, the problems below each object and the
   <slot>`, `mapobj.ability\t<name>\t<source>\t<button>[\t<slot>]`, `mapobj.build\t<building>\t<unit>
   [\t<slot>]`, and the command set's "+": `mapobj.train\t<object>\t<unit>` (the unit's build button),
   `mapobj.add\t<object>\t<button>` (any button), each into the next free slot. The agent server's `GET /map/layer` answers the layer as JSON.
+  `map.ini.set\t<text>` (06/12/2026) replaces the whole map.ini with the text (line breaks written `\n`; `""` leaves
+  no objects), one undo step: what an agent that has a map.ini of its own (the tech shipyard's,
+  `scripts/qa/maps/shipyard/map.ini`) sends instead of opening the map again with the file beside it. The objects are
+  worked out again at once, so `map.place` of an object defined there works in the next command. Note: `map.ini: N
+  lines, M objects`. The clients have no button for it yet.
 - **The store**: `objects` gets `layer` ("" the game's, `copy`, `override`, `map`), `display_text`
   and the edited fields (`command_set`, `build_cost`, `build_time`, `scale`, `tint_r/g/b`,
   `max_health`, `armor`, the weapons `weapon_primary/secondary/tertiary` with `damage_*`, and what the map
@@ -1262,6 +1267,25 @@ quotes or letters beyond ASCII in it (the game matches labels against the map's 
 again, a label that is not there. Store: `map_strings` (each entry, `game_label` when the game's own string table
 has the label, so the game shows its text instead, `used_by`: the map name, an object's DisplayName, a trigger's
 `label()`).
+
+**Importing scripts** (06/12/2026). `scripts.import\t<file.scb>[\t<player>]` is WorldBuilder's Script dialog Import
+(`ScriptDialog::OnLoad`): a script file (.scb, as WorldBuilder exports one: PlayerScriptsList, ScriptsPlayers,
+ObjectsList, PolygonTriggers, ScriptTeams, WaypointsList) added to the open map, one undo step. Each script list of
+the file goes to the map's player of the same name (WorldBuilder matches by name too); a file of one list goes to
+`<player>` when it is given, and must be given for WorldBuilder's "**SELECTION**" export. As WorldBuilder does, the
+file's scripts go in front of the player's own scripts and its groups in front of the player's groups, in file order,
+and a team whose name the map has already is skipped; the others are added after the map's teams. Where WorldBuilder
+asks or guesses, the import is refused and nothing changes: a list for a player the map lacks (WorldBuilder drops it
+with a message), a team whose owner the map lacks (WorldBuilder asks for one), objects, polygon triggers or waypoint
+links exported with the scripts (not supported yet; empty chunks are fine). The chunks and keys keep their bytes; only
+the name ids move to the map's table of contents (`ScriptChunkTranslator`: each chunk header, a Condition's and a
+ScriptAction's name key; team keys), names the map lacks are added to it on save. `MapDocument` keeps the SidesList
+chunk's data as one undoable value (`changeSidesList`, `SidesListSplicer`), writes the chunk again only while it
+differs from the map as read, and reads the sides, teams and scripts from it after each change, so `GET
+/map/scripts`, the store's script rows and `GET /map/players` (new teams are owners `map.place` takes) follow. Note:
+`Imported N scripts and M script groups for K players, T teams (S teams skipped: the map has them already)`. What
+uses it: the computer players' ship teams of `scripts/qa/maps/shipyard/ai_additions.py` (a skirmish side's group
+"[END additions] ...", `SkirmishScriptAdditions.h`). The clients have no button for it yet.
 
 **Both clients**: Map > Map Properties…: the map name field (purple when set; Set, Remove), the name the map list
 will show and where it comes from (red with "Add <label> to the map's strings…" when the label has no string),
@@ -1960,6 +1984,8 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | The "?" of WorldInfo, mapName, the list's name, map.str | the "?" marks | core (editor_terms), ui-mapprops ("it says mapName is a label the map list looks up"), Windows ui-mapprops |
 | Saved in the `.endmap`, opened again | Save | core (the WorldInfo chunk written again, the others as they were; undone back to byte for byte), ui-mapprops ("opened again: mapName MAP:UICheckName…"), Windows ui-mapprops |
 | Agent server: `/map/properties`, `/map/strings`, `map.world_info.*`, `map.str.*` | curl | core (the requests are read, the router's answers, the store readers), curl against `end-editor-cli --serve` (the playtest map rebuilt) |
+| Agent server: `map.ini.set` (the whole map.ini), its object placed at once | curl | core ("Scripts import and map.ini.set through the C ABI…"), curl against `end-editor-cli --serve` (a map.new map with the shipyard's map.ini) |
+| Agent server: `scripts.import` of a .scb (scripts, groups, teams; refusals; one undo step) | curl | core ("Scripts import: …" on made-up maps and files: order, teams, names added to the table of contents, refusals, undo to the exact bytes; through the C ABI: the store's rows), curl against `end-editor-cli --serve` (the computer players' ship teams into a map.new map, saved, opened again) |
 | **Triggers** | | |
 | Map \| Triggers \| Legacy scripts | Maps mode switch | ui-triggers ("the segments are Map, Triggers, Legacy scripts"), Windows ui-triggers |
 | Categories and triggers: add, rename, move, delete, flags, comment | New Category…, New Trigger…, the name field, the category pop-up, Enabled / Initially on | core (Triggers: a whole set built with the commands…), ui-triggers ("the category name is typed", "the trigger is in the category Oil, purple"), Windows ui-triggers |

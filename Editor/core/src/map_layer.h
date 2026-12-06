@@ -144,6 +144,8 @@ namespace end_editor {
         // An entry of map.str added or its text changed; removed. Labels are compared without case.
         std::string setString(const std::string& label, const std::string& text);
         std::string removeString(const std::string& label);
+        // The whole map.ini replaced by this text (its lines kept as written).
+        std::string setIni(std::string_view text);
         std::string setScale(const std::string& name, float scale);
         std::string setTint(const std::string& name, const std::array<float, 3>& tint);
         std::string setBuildCost(const std::string& name, int cost);

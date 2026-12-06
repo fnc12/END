@@ -310,6 +310,25 @@ namespace end_editor {
         opened.scriptsBegun = true;
     }
 
+    void EditorCore::rewriteMapScripts() {
+        if (!this->document || this->opening) {
+            return;  // a map still opening writes its scripts itself
+        }
+        // Runs inside the edit's transaction (runEditMap's job), so no transaction of its own: SQLite has no nested ones.
+        this->storage->remove_all<MapScriptPlayerRow>();
+        this->storage->remove_all<MapScriptRow>();
+        this->storage->remove_all<MapScriptLineRow>();
+        this->storage->remove_all<MapScriptPartRow>();
+        this->storage->remove_all<MapScriptHintRow>();
+        OpeningMap scriptsOnly;
+        scriptsOnly.startPositions = this->document->startPositions();
+        this->opening = std::move(scriptsOnly);
+        while (!this->opening->scriptsWritten) {
+            this->writeMapScriptStep();
+        }
+        this->opening.reset();
+    }
+
     std::size_t EditorCore::writeMapScriptStep() {
         auto& opened = *this->opening;
         const auto& map = this->document->map();

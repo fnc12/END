@@ -1,6 +1,7 @@
 #include "map_document.h"
 
 #include "overloaded.h"
+#include "single_chunk_file.h"
 #include "terrain/terrain_block_copier.h"
 #include "terrain/terrain_encoder.h"
 
@@ -289,6 +290,14 @@ namespace end_editor {
         }
         this->polygonsAsRead = this->file.polygons;
         this->worldInfoAsRead = this->file.worldInfo;
+        for (const auto& chunk: this->file.chunks) {
+            if (chunk.name == "SidesList" && this->sidesListChunkVersion == 0) {
+                const auto start = chunk.header + DataChunkReader::headerBytes;
+                this->sidesList = this->file.data.substr(start, chunk.end - start);
+                this->sidesListChunkVersion = std::max<std::uint16_t>(chunk.version, 1);
+            }
+        }
+        this->sidesListAsRead = this->sidesList;
         for (const auto& polygon: this->polygonsAsRead) {
             this->nextPolygonId = std::max(this->nextPolygonId, polygon.id + 1);
         }
@@ -406,6 +415,10 @@ namespace end_editor {
             edit.worldInfoAfter = this->file.worldInfo;
             edit.worldInfo = edit.worldInfoAfter != edit.worldInfoBefore;
         }
+        if (edit.sidesList) {
+            edit.sidesListAfter = this->sidesList;
+            edit.sidesList = edit.sidesListAfter != edit.sidesListBefore;
+        }
         if (edit.terrain) {
             const TerrainBlockCopier terrainBlockCopier;
             auto& terrainChange = *edit.terrain;
@@ -445,7 +458,8 @@ namespace end_editor {
                 edit.terrain.reset();
             }
         }
-        if (edit.changes.empty() && !edit.links && !edit.layer && !edit.polygons && !edit.worldInfo && !edit.terrain) {
+        if (edit.changes.empty() && !edit.links && !edit.layer && !edit.polygons && !edit.worldInfo && !edit.terrain &&
+            !edit.sidesList) {
             return;
         }
         this->changed.clear();
@@ -456,6 +470,7 @@ namespace end_editor {
         this->changedPolygons = edit.polygons;
         this->changedPolygon = edit.polygons && this->findPolygon(edit.polygon) ? edit.polygon : 0;
         this->changedWorldInfo = edit.worldInfo;
+        this->changedSidesList = edit.sidesList;
         this->changedTerrain = edit.terrain.has_value();
         ++this->editRevision;
         this->record(std::move(edit));
@@ -642,9 +657,13 @@ namespace end_editor {
 
     std::string MapDocument::encodeWorldInfo() const {
         // MapObject's WriteWorldDictDataChunk: the Dict (DataChunkOutput::writeDict).
+        return this->encodeDict(this->file.worldInfo);
+    }
+
+    std::string MapDocument::encodeDict(const Dict& dict) const {
         std::string data;
-        putU16(data, std::uint16_t(this->file.worldInfo.size()));
-        for (const auto& value: this->file.worldInfo) {
+        putU16(data, std::uint16_t(dict.size()));
+        for (const auto& value: dict) {
             putU32(data, (this->knownNameId(value.key) << 8) | value.typeCode());
             std::visit(Overloaded{[&](bool flag) {
                                       data.push_back(char(flag ? 1 : 0));
@@ -664,6 +683,40 @@ namespace end_editor {
                        value.data);
         }
         return data;
+    }
+
+    std::uint32_t MapDocument::sidesListNameId(const std::string& name) {
+        this->sidesListNames.insert(name);
+        return this->nameId(name);
+    }
+
+    std::string MapDocument::encodeSidesListDict(const Dict& dict) {
+        for (const auto& value: dict) {
+            this->sidesListNameId(value.key);
+        }
+        return this->encodeDict(dict);
+    }
+
+    void MapDocument::readSidesList(const std::string& data) {
+        const SingleChunkFile singleChunkFile;
+        parseSidesList(singleChunkFile.make(this->file.names, "SidesList", this->sidesListChunkVersion, data),
+                       this->file);
+    }
+
+    void MapDocument::changeSidesList(std::string data) {
+        if (this->sidesListChunkVersion == 0) {
+            throw ChunkError("the map has no SidesList");
+        }
+        if (data == this->sidesList) {
+            return;
+        }
+        this->readSidesList(data);  // throws before anything changed
+        Step step(*this);
+        if (!this->open.sidesList) {
+            this->open.sidesList = true;
+            this->open.sidesListBefore = this->sidesList;
+        }
+        this->sidesList = std::move(data);
     }
 
     std::size_t MapDocument::polygonIndex(std::int32_t id) const {
@@ -1104,6 +1157,10 @@ namespace end_editor {
         if (edit.worldInfo) {
             this->file.worldInfo = forward ? edit.worldInfoAfter : edit.worldInfoBefore;
         }
+        if (edit.sidesList) {
+            this->sidesList = forward ? edit.sidesListAfter : edit.sidesListBefore;
+            this->readSidesList(this->sidesList);  // it was read once already: it reads again
+        }
         if (edit.terrain) {
             const TerrainBlockCopier terrainBlockCopier;
             for (const auto& terrainBlock: forward ? edit.terrain->after : edit.terrain->before) {
@@ -1126,6 +1183,7 @@ namespace end_editor {
         }
         this->changedTerrain = edit.terrain.has_value();
         this->changedWorldInfo = edit.worldInfo;
+        this->changedSidesList = edit.sidesList;
         this->changedLinks = edit.links;
         this->changedPolygons = edit.polygons;
         this->changedPolygon = edit.polygons && this->findPolygon(edit.polygon) ? edit.polygon : 0;
@@ -1172,6 +1230,7 @@ namespace end_editor {
         const bool linksChanged = this->waypointLinks != this->file.waypointLinks;
         const bool polygonsChanged = this->file.polygons != this->polygonsAsRead;
         const bool worldInfoChanged = this->file.worldInfo != this->worldInfoAsRead;
+        const bool sidesListChanged = this->sidesList != this->sidesListAsRead;
         const bool terrainChanged = this->terrainEdited();
         const auto has = [&](const char* name) {
             return std::any_of(this->file.chunks.begin(), this->file.chunks.end(), [&](const MapChunkSpan& chunk) {
@@ -1188,7 +1247,8 @@ namespace end_editor {
             bool needed = (name == "ObjectsList" && anyShown && !has("ObjectsList")) ||
                           (name == "WaypointsList" && linksChanged && !has("WaypointsList")) ||
                           (name == "PolygonTriggers" && polygonsChanged && !has("PolygonTriggers")) ||
-                          (worldInfoChanged && findDictValue(this->file.worldInfo, name) != nullptr);
+                          (worldInfoChanged && findDictValue(this->file.worldInfo, name) != nullptr) ||
+                          (sidesListChanged && this->sidesListNames.count(name) != 0);
             for (std::size_t i = this->file.objectChunks.size(); i < this->entries.size() && !needed; ++i) {
                 needed = !this->entries[i].removed && name == "Object";
             }
@@ -1286,6 +1346,7 @@ namespace end_editor {
         bool wroteHeightMapData = false;
         bool wroteBlendTileData = false;
         bool wroteWorldInfo = false;
+        bool wroteSidesList = false;
         bool wroteObjects = false;
         bool wroteLinks = false;
         bool wrotePolygons = false;
@@ -1306,6 +1367,9 @@ namespace end_editor {
             } else if (chunk.name == "PolygonTriggers" && polygonsChanged && !wrotePolygons) {
                 writePolygons(nameId, this->polygonsWriteVersion());
                 wrotePolygons = true;
+            } else if (chunk.name == "SidesList" && sidesListChanged && !wroteSidesList) {
+                writeChunk(nameId, chunk.version, this->sidesList);
+                wroteSidesList = true;
             } else if (chunk.name == "WorldInfo" && worldInfoChanged && !wroteWorldInfo) {
                 writeWorldInfo(nameId, chunk.version);
                 wroteWorldInfo = true;
