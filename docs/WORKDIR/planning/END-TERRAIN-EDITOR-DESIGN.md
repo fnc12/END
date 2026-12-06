@@ -621,18 +621,26 @@ start). **Placeholders (ours, for the owner to correct):**
 "Strait of Hormuz", the 6 triggers compile and run (no missing function, none failed), the income shows $100, the
 shipyards and derricks are the neutral player's, the strait is water on both sides of Kharg, the shores, Kharg and every
 beach are passable land, and a flood fill over all 55301 cells of the band between the coasts finds **no ground path from
-one shore to the other**. **Not achieved: the computer player does not take a shipyard on this map** (18000 frames, one
-computer player across the strait; China Tank General with seed 1). The stock skirmish scripts' tech capture team goes
-for its "Tech Buildings" object list (TechOilDerrick, TechHospital, ... no shipyard: the attack priority set matches
-templates exactly) and takes the nearest target without asking whether it can reach it: it took the two derricks of its
-shore, then its infantry walked to the coast facing Kharg (or, with the shipyard given a priority in that set, facing the
-other shore's shipyard) and stayed there. On the shipyard test map, with no derricks, the same team took a shipyard.
-Tried and dropped: Kharg's derricks as a map copy of TechOilDerrick, and a priority for EndTechShipyard in the sides'
-"Tech Building Priority" sets. Options for the owner: an engine change so the AI's target searches skip what its units
-cannot reach (it changes the AI's logic, so the replays must be checked), or an END addition that sends the side's
-capture infantry to the shipyard of its own shore. So the invasion by sea is not shown on this map yet (it is on the
-test map, 10.8). Logic CRCs, the same map file, equal on macOS arm64, Linux x86_64 and Windows x86: HormuzLoad (900 frames, 3 computer
-players) `F88DE46D`, HormuzFour (3600, 3) `7B85B00F`, HormuzAI (18000, 1) `54636FDF`.
+one shore to the other**. **The computer players and the shipyards (decision of 06/12/2026, tentative: the coordinator's, on the owner's word to
+take its recommendation on technical forks).** At first the computer player took no shipyard on this map: the stock
+skirmish scripts' tech capture team hunts with the capture button (`TEAM_HUNT_WITH_COMMAND_BUTTON`,
+`CommandButtonHuntUpdate::scanClosestTarget`) over its "Tech Buildings" list (TechOilDerrick, TechHospital, ... no
+shipyard; the attack priority set matches templates exactly) and took the nearest target without asking whether it could
+get there: after its shore's two derricks its infantry walked to the coast facing Kharg and stayed. Chosen:
+- **an engine change**: a capture hunt skips a building its unit cannot reach on its own locomotors (the pathfinder's
+  terrain zones, `AIUpdateInterface::isQuickPathAvailable`; read only, the same on every machine). Only capture hunts
+  change; the replay tests (stock skirmish AI on stock and custom maps) keep their CRCs on the three platforms;
+- **the shipyard on the list**: every side's "[END additions] ships" group gives EndTechShipyard the stock set's priority
+  (5000) in its faction's "Tech Building Priority" (`scripts/qa/maps/shipyard/ai_additions.py`), so the team takes the
+  nearest shipyard it can reach like any tech building.
+The alternative, if the engine change causes trouble: map-side only, an END addition sending the side's capture infantry
+to its own shore's shipyard (no engine change; every shipyard map carries it). With the change: the computer player
+(seed 1, China Tank General, north-east) took both north shipyards, built gunboats, a battleship and a transport, and its
+invasion crossed the strait, drove up a south beach and unloaded in the local player's base.
+Logic CRCs with the engine change, the same map file: HormuzLoad (900 frames, 3 computer players) `F88DE46D`,
+HormuzFour (3600, 3) `967D7BD1`, HormuzAI (18000, 1) `BEAE08A8`, equal on macOS arm64 and Linux x86_64 (casablanca, the CI's
+Docker image); Windows x86: below. The replay tests keep every CRC (macOS 13 passed, Linux 13 passed). `--roundtrip-maps`
+150 of 150 byte for byte.
 
 Throughout: the **EA map round trip stays unchanged** (`--roundtrip-maps` 150/150 byte for byte;
 `--edit-maps` gains a terrain stroke and its undo, which must give back the original bytes), the

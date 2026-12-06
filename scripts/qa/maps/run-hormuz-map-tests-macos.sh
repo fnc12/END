@@ -17,8 +17,6 @@
 #    - HormuzAI (one computer player across the strait from the local player, who does nothing): the computer captures
 #      a shipyard on its shore, builds ships, and its invasion lands on the local player's shore (its transport and
 #      infantry there came by sea, there is no land path).
-#      Fails today (06/12/2026): the stock tech capture team goes for unreachable targets on this map and never
-#      takes a shipyard (END-TERRAIN-EDITOR-DESIGN.md, "Hormuz as built by an AI").
 #    - HormuzFour (three computer players): a whole game's start with every slot taken, for the logic CRC.
 #    The logic CRC of each run is written to logs/hormuz-map/crc.txt (the other platforms' runs are compared with it).
 # Logs: logs/hormuz-map/. Exit code: number of failed checks.
