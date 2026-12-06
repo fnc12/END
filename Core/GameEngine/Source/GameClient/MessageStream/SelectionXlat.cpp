@@ -1181,6 +1181,18 @@ GameMessageDisposition SelectionTranslator::onMetaCreateTeam(MAYBE_UNUSED const 
 	return DESTROY_MESSAGE;
 }
 
+// GeneralsX @feature fnc12 06/12/2026 What pressing a control group's key selects: in Zero Hour a member carried in a
+// transport selects the transport (Squad::getSelectableObjects, as Player::processSelectTeamGameMessage does in the
+// logic); the base game keeps its live objects. Style step in the callers: .at(), not [].
+static const VecObjectPtr& groupObjects(Squad& squad)
+{
+#if RTS_ZEROHOUR
+	return squad.getSelectableObjects();
+#else
+	return squad.getLiveObjects();
+#endif
+}
+
 GameMessageDisposition SelectionTranslator::onMetaSelectTeam(MAYBE_UNUSED const GameMessage *msg)
 {
 	Int group = msg->getType() - GameMessage::MSG_META_SELECT_TEAM0;
@@ -1209,12 +1221,12 @@ GameMessageDisposition SelectionTranslator::onMetaSelectTeam(MAYBE_UNUSED const 
 				Squad *selectedSquad = player->getHotkeySquad(group);
 				if (selectedSquad != nullptr)
 				{
-					const VecObjectPtr& objlist = selectedSquad->getLiveObjects();
+					const VecObjectPtr& objlist = groupObjects(*selectedSquad);
 					Int numObjs = objlist.size();
 					if (numObjs > 0)
 					{
 						// if there's someone in the group, center the camera on them.
-						Drawable* drawable = objlist[numObjs - 1]->getDrawable();
+						Drawable* drawable = objlist.at(numObjs - 1)->getDrawable();
 						TheTacticalView->userLookAt( drawable->getPosition() );
 						performSelection = !TheInGameUI->areAllObjectsSelected( objlist );
 					}
@@ -1234,13 +1246,13 @@ GameMessageDisposition SelectionTranslator::onMetaSelectTeam(MAYBE_UNUSED const 
 				Squad *selectedSquad = player->getHotkeySquad(group);
 				if (selectedSquad != nullptr)
 				{
-					const VecObjectPtr& objlist = selectedSquad->getLiveObjects();
+					const VecObjectPtr& objlist = groupObjects(*selectedSquad);
 					Int numObjs = objlist.size();
 					for (Int i = 0; i < numObjs; ++i)
 					{
-						if( objlist[i]->getControllingPlayer() == player )
+						if( objlist.at(i)->getControllingPlayer() == player )
 						{
-							TheInGameUI->selectDrawable(objlist[i]->getDrawable());
+							TheInGameUI->selectDrawable(objlist.at(i)->getDrawable());
 						}
 					}
 				}
@@ -1277,12 +1289,12 @@ GameMessageDisposition SelectionTranslator::onMetaAddTeam(MAYBE_UNUSED const Gam
 				Squad *selectedSquad = player->getHotkeySquad(group);
 				if (selectedSquad != nullptr)
 				{
-					const VecObjectPtr& objlist = selectedSquad->getLiveObjects();
+					const VecObjectPtr& objlist = groupObjects(*selectedSquad);
 					Int numObjs = objlist.size();
 					if (numObjs > 0)
 					{
 						// if there's someone in the group, center the camera on them.
-						TheTacticalView->userLookAt( objlist[numObjs-1]->getDrawable()->getPosition() );
+						TheTacticalView->userLookAt( objlist.at(numObjs-1)->getDrawable()->getPosition() );
 					}
 				}
 			}
@@ -1308,18 +1320,18 @@ GameMessageDisposition SelectionTranslator::onMetaAddTeam(MAYBE_UNUSED const Gam
 				Squad *selectedSquad = player->getHotkeySquad(group);
 				if (selectedSquad != nullptr)
 				{
-					const VecObjectPtr& objlist = selectedSquad->getLiveObjects();
+					const VecObjectPtr& objlist = groupObjects(*selectedSquad);
 					Int numObjs = objlist.size();
 
 					// TheSuperHackers @bugfix skyaero 22/07/2025 Can't select other units if you have a structure selected. So deselect the structure to prevent group force attack exploit.
-					if (numObjs > 0 && objlist[0]->getDrawable()->isKindOf(KINDOF_STRUCTURE))
+					if (numObjs > 0 && objlist.at(0)->getDrawable()->isKindOf(KINDOF_STRUCTURE))
 					{
 						TheInGameUI->deselectAllDrawables();
 					}
 
 					for (Int i = 0; i < numObjs; ++i)
 					{
-						TheInGameUI->selectDrawable(objlist[i]->getDrawable());
+						TheInGameUI->selectDrawable(objlist.at(i)->getDrawable());
 					}
 				}
 			}

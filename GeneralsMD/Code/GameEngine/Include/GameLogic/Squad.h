@@ -52,11 +52,12 @@ class Team;
 
 
 // TYPE DEFINES ///////////////////////////////////////////////////////////////
-typedef std::vector<ObjectID> VecObjectID;
-typedef VecObjectID::iterator VecObjectIDIt;
+// GeneralsX @refactor fnc12 06/12/2026 using, not typedef (the same types).
+using VecObjectID = std::vector<ObjectID>;
+using VecObjectIDIt = VecObjectID::iterator;
 
-typedef std::vector<Object*> VecObjectPtr;
-typedef VecObjectPtr::iterator VecObjectPtrIt;
+using VecObjectPtr = std::vector<Object*>;
+using VecObjectPtrIt = VecObjectPtr::iterator;
 
 class Squad : public MemoryPoolObject, public Snapshot
 {
@@ -81,6 +82,10 @@ public:
 	void clearSquad();																// remove all objects from this squad.
 	const VecObjectPtr& getAllObjects();					// get all objects on the list that haven't been deleted
 	const VecObjectPtr& getLiveObjects();					// get all objects that pass "isEffectivelyDead" test
+	// GeneralsX @feature fnc12 06/12/2026 What selecting the squad (a control group) selects: its live objects, and for
+	// a member carried in a transport (or garrisoned) the outermost selectable container its player controls instead,
+	// each object once, in the squad's order. Like Red Alert: pressing the group's key selects the transport.
+	const VecObjectPtr& getSelectableObjects();
 	Int getSizeOfGroup() const;										// get the current number of objects, including dead objects
 	Bool isOnSquad(const Object *objToTest) const;		// returns true if the object is on this squad, otherwise false
 

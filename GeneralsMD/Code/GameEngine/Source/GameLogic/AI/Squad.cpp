@@ -38,6 +38,8 @@
 /*---------------------------------------------------------------------------*/
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include <algorithm>
+
 #include "GameLogic/Squad.h"
 
 #include "Common/GameState.h"
@@ -113,6 +115,34 @@ const VecObjectPtr& Squad::getLiveObjects()
 		}
 	}
 
+	return m_objectsCached;
+}
+
+// getSelectableObjects ///////////////////////////////////////////////////////////////////////////
+const VecObjectPtr& Squad::getSelectableObjects()
+{
+	getAllObjects();
+	VecObjectPtr members;
+	members.swap(m_objectsCached);
+	m_objectsCached.reserve(members.size());
+	for (Object *member : members) {
+		Object *selected = member;
+		if (!member->isSelectable()) {
+			// A member inside a transport: the outermost container, when its player is the member's and it can be selected.
+			Object *container = member->getContainedBy();
+			while (container != nullptr && container->getContainedBy() != nullptr) {
+				container = container->getContainedBy();
+			}
+			if (container == nullptr || !container->isSelectable() ||
+					container->getControllingPlayer() != member->getControllingPlayer()) {
+				continue;
+			}
+			selected = container;
+		}
+		if (std::find(m_objectsCached.begin(), m_objectsCached.end(), selected) == m_objectsCached.end()) {
+			m_objectsCached.push_back(selected);
+		}
+	}
 	return m_objectsCached;
 }
 

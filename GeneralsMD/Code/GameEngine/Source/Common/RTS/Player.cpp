@@ -3751,12 +3751,14 @@ void Player::processSelectTeamGameMessage(Int hotkeyNum) {
 
 	m_currentSelection->clearSquad();
 
-	const VecObjectPtr& objectList = m_squads[hotkeyNum]->getLiveObjects();
+	// GeneralsX @feature fnc12 06/12/2026 A member carried in a transport selects the transport (Squad::getSelectableObjects),
+	// as the client's selection does; before, it was left out as if dead. (Style: .at(), not [].)
+	const VecObjectPtr& objectList = m_squads[hotkeyNum]->getSelectableObjects();
 	Int numObjs = objectList.size();
 
 	for (Int i = 0; i < numObjs; ++i)
 	{
-		m_currentSelection->addObject(objectList[i]);
+		m_currentSelection->addObject(objectList.at(i));
 	}
 
 	if( numObjs > 0 )
@@ -3783,11 +3785,12 @@ void Player::processAddTeamGameMessage(Int hotkeyNum) {
 		m_currentSelection = newInstance( Squad );
 	}
 
-	const VecObjectPtr& objectList = m_squads[hotkeyNum]->getLiveObjects();
+	// GeneralsX @feature fnc12 06/12/2026 A member carried in a transport adds the transport (Squad::getSelectableObjects).
+	const VecObjectPtr& objectList = m_squads[hotkeyNum]->getSelectableObjects();
 	Int numObjs = objectList.size();
 
 	for (Int i = 0; i < numObjs; ++i) {
-		m_currentSelection->addObject(objectList[i]);
+		m_currentSelection->addObject(objectList.at(i));
 	}
 }
 
