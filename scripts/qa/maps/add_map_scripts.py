@@ -21,7 +21,12 @@ GeneralsMD/Code/GameEngine/Include/GameLogic/Scripts.h; the numbers are read fro
 and the engine also matches actions and conditions by name (ScriptAction::ParseAction).
 A parameter value is an int, a real, a string, or [x, y, z] for COORD3D.
 
-scripts.json may instead be an object {"scripts": [...], "areas": [...]}: the scripts as above,
+scripts.json may instead be an object {"scripts": [...], "areas": [...], "teams": [...], "sideGroups": [...]}: the
+scripts as above; "teams" are team dicts appended to the SidesList's teams (keys as the engine's teamName, teamOwner,
+teamUnitType1 ...: a Python int is written as an int, a float as a real, a bool as a bool, text as text); "sideGroups"
+are script groups {"side": <playerName>, "group": <name>, "subroutine": bool, "scripts": [...]} appended to that side's
+script list (a skirmish side's group named "[END additions] ..." adds to the stock skirmish scripts,
+Core/GameEngine/Include/GameLogic/SkirmishScriptAdditions.h);
 and areas appended to the map's polygon triggers (the areas of END triggers' area("Name"), EA's
 trigger areas), each {"name": "Strait", "points": [[x, y], ...]} in world coordinates (whole
 numbers, at least 3 points; not a water area). Layout: GameLogic/Map/PolygonTrigger.cpp
@@ -227,7 +232,7 @@ def write_script(w, script, actions, conditions, param_types):
     w.byte(1 if script.get("oneShot", False) else 0)
     for _ in range(3):  # easy, normal, hard
         w.byte(1)
-    w.byte(0)  # subroutine
+    w.byte(1 if script.get("subroutine", False) else 0)  # subroutine
     w.int(script.get("delaySeconds", 0))
     for ands in script.get("conditions", [[{"type": "CONDITION_TRUE"}]]):
         w.open("OrCondition", K_SCRIPT_OR_CONDITION_DATA_VERSION_1)
@@ -302,6 +307,98 @@ def civilian_side(chunky, sides_header, sides_data):
     return 0
 
 
+def sides_layout(chunky, sides_data):
+    """The SidesList's sides: [(player name, faction)] in order, and the offset of the teams' count after them."""
+    body = chunky.body
+    sides_header = sides_data - 10
+    version, = struct.unpack_from("<H", body, sides_header + 4)
+    names = {v: k for k, v in chunky.ids.items()}
+    count, = struct.unpack_from("<i", body, sides_data)
+    pos = sides_data + 4
+    sides = []
+    for _ in range(count):
+        side, pos = read_dict(chunky, body, pos, names)
+        sides.append((side.get("playerName", ""), side.get("playerFaction", "")))
+        builds, = struct.unpack_from("<i", body, pos)
+        pos += 4
+        for _ in range(builds):
+            for _ in range(2):
+                length, = struct.unpack_from("<H", body, pos)
+                pos += 2 + length
+            pos += 4 * 4 + 1 + 4
+            if version >= 3:
+                length, = struct.unpack_from("<H", body, pos)
+                pos += 2 + length + 4 + 3
+    return sides, pos
+
+
+def write_dict(w, values):
+    """A Dict (DataChunkOutput::writeDict): bool, int, real or ascii values by their Python type."""
+    w.data += struct.pack("<H", len(values))
+    for key, value in values.items():
+        if isinstance(value, bool):
+            w.int((w.chunky.id(key) << 8) | 0)
+            w.byte(1 if value else 0)
+        elif isinstance(value, int):
+            w.int((w.chunky.id(key) << 8) | 1)
+            w.int(value)
+        elif isinstance(value, float):
+            w.int((w.chunky.id(key) << 8) | 2)
+            w.real(value)
+        else:
+            w.int((w.chunky.id(key) << 8) | 3)
+            w.ascii(value)
+
+
+def player_scripts_list(chunky):
+    """(SidesList header, data, end, PlayerScriptsList header) of the map."""
+    body = chunky.body
+    sides, sides_data, sides_end = chunky.find("SidesList", 0, len(body))
+    ident = chunky.ids["PlayerScriptsList"]
+    for pos in range(sides_data, sides_end - 9):
+        cid, _, size = struct.unpack_from("<IHI", body, pos)
+        if cid == ident and pos + 10 + size == sides_end:
+            return sides, sides_data, sides_end, pos
+    raise ValueError("no PlayerScriptsList in the SidesList")
+
+
+def add_teams(chunky, teams):
+    """Append team dicts to the SidesList's teams (SidesList::ParseSidesDataChunk, version 2 and later)."""
+    if not teams:
+        return
+    sides, sides_data, sides_end, psl = player_scripts_list(chunky)
+    _, teams_pos = sides_layout(chunky, sides_data)
+    count, = struct.unpack_from("<i", chunky.body, teams_pos)
+    w = Writer(chunky)
+    for team in teams:
+        write_dict(w, team)
+    chunky.body[psl:psl] = w.data  # the teams end where the PlayerScriptsList begins
+    struct.pack_into("<i", chunky.body, teams_pos, count + len(teams))
+    chunky.resize(sides, len(w.data))
+
+
+def add_side_groups(chunky, side_groups, actions, conditions, param_types):
+    """Append script groups to the script lists of named sides: [{"side", "group", "subroutine", "scripts"}]."""
+    for entry in side_groups:
+        sides_header, sides_data, sides_end, psl = player_scripts_list(chunky)
+        sides, _ = sides_layout(chunky, sides_data)
+        index = [name for name, _ in sides].index(entry["side"])
+        list_header, list_data, list_end = None, psl + 10, psl + 10
+        for _ in range(index + 1):
+            list_header, list_data, list_end = chunky.find("ScriptList", list_end, sides_end)
+        w = Writer(chunky)
+        w.open("ScriptGroup", 2)
+        w.ascii(entry["group"])
+        w.byte(1)  # active
+        w.byte(1 if entry.get("subroutine", False) else 0)
+        for script in entry["scripts"]:
+            write_script(w, script, actions, conditions, param_types)
+        w.close()
+        chunky.body[list_end:list_end] = w.data
+        for header in (list_header, psl, sides_header):
+            chunky.resize(header, len(w.data))
+
+
 def add_areas(chunky, areas):
     """Append polygon triggers to the PolygonTriggers chunk (version 3 or 4) of the map."""
     body = chunky.body
@@ -347,6 +444,8 @@ def add_scripts(in_map, out_map, spec):
     chunky = Chunky(load_map(in_map))
     if isinstance(spec, dict):
         add_areas(chunky, spec.get("areas", []))
+        add_teams(chunky, spec.get("teams", []))
+        add_side_groups(chunky, spec.get("sideGroups", []), actions, conditions, param_types)
         spec = spec.get("scripts", [])
     body = chunky.body
     sides, sides_data, sides_end = chunky.find("SidesList", 0, len(body))

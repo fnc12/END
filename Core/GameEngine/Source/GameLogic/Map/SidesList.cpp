@@ -53,6 +53,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/Scripts.h"
 #include "GameLogic/SidesList.h"
+#include "GameLogic/SkirmishScriptAdditions.h"
 
 static const Int K_SIDES_DATA_VERSION_1 = 1;
 static const Int K_SIDES_DATA_VERSION_2 = 2;	// includes Team list.
@@ -251,7 +252,9 @@ Bool SidesList::ParseSidesDataChunk(DataChunkInput &file, DataChunkInfo *info, v
 
 	TheSidesList->clear();
 	Int count = file.readInt();
-	Int i, j;
+	// GeneralsX @refactor fnc12 06/12/2026 One declaration per statement.
+	Int i;
+	Int j;
 	TheSidesList->emptySides();
 	for (i=0; i<count; i++)
 	{
@@ -531,6 +534,13 @@ void SidesList::prepareForMP_or_Skirmish()
 			gotScripts = true;
 		}
 	}
+	// GeneralsX @feature fnc12 06/12/2026 Skirmish scripts marked as additions (END-SHIPYARD-DESIGN.md 10.6, a tentative
+	// decision): when every script a skirmish side of the map has sits in a group whose name starts with
+	// "[END additions]", the stock SkirmishScripts.scb is loaded as for a map without scripts, and those groups and the
+	// map's teams are added on top of it. A map with any other skirmish script loads exactly as before.
+	SkirmishScriptAdditions additions;
+	if (gotScripts && additions.collect(*this))
+		gotScripts = false;
 	if (!gotScripts) {
 		// GeneralsX @bugfix Copilot 22/03/2026 Load default skirmish scripts relative to the configured asset root.
 		AsciiString path = "Data\\Scripts\\SkirmishScripts.scb";
@@ -600,6 +610,88 @@ void SidesList::prepareForMP_or_Skirmish()
 
 
 	}
+	// GeneralsX @feature fnc12 06/12/2026 The marked groups and the map's teams on top of the stock scripts.
+	additions.apply(*this);
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool SkirmishScriptAdditions::isAdditionsGroup(const ScriptGroup &scriptGroup) const
+{
+	return scriptGroup.getName().startsWith("[END additions]");
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool SkirmishScriptAdditions::collect(SidesList &sidesList)
+{
+	for (Int side = 0; side < sidesList.getNumSkirmishSides(); ++side)
+	{
+		SidesInfo &sidesInfo = *sidesList.getSkirmishSideInfo(side);
+		if (sidesInfo.getDict()->getAsciiString(TheKey_playerFaction) == "FactionCivilian" || sidesInfo.getScriptList() == nullptr)
+			continue;
+		ScriptList &scriptList = *sidesInfo.getScriptList();
+		if (scriptList.getScript() != nullptr)
+			return false;
+		for (const ScriptGroup *scriptGroup = scriptList.getScriptGroup(); scriptGroup != nullptr; scriptGroup = scriptGroup->getNext())
+		{
+			if (!isAdditionsGroup(*scriptGroup))
+				return false;
+		}
+	}
+	for (Int side = 0; side < sidesList.getNumSkirmishSides(); ++side)
+	{
+		SidesInfo &sidesInfo = *sidesList.getSkirmishSideInfo(side);
+		if (sidesInfo.getDict()->getAsciiString(TheKey_playerFaction) == "FactionCivilian" || sidesInfo.getScriptList() == nullptr)
+			continue;
+		const AsciiString playerName = sidesInfo.getDict()->getAsciiString(TheKey_playerName);
+		for (const ScriptGroup *scriptGroup = sidesInfo.getScriptList()->getScriptGroup(); scriptGroup != nullptr; scriptGroup = scriptGroup->getNext())
+			groups.push_back(std::make_pair(playerName, scriptGroup->duplicate()));
+	}
+	for (Int team = 0; team < sidesList.getNumSkirmishTeams(); ++team)
+		teams.push_back(*sidesList.getSkirmishTeamInfo(team)->getDict());
+	active = TRUE;
+	return TRUE;
+}
+
+//-------------------------------------------------------------------------------------------------
+void SkirmishScriptAdditions::apply(SidesList &sidesList)
+{
+	if (!active)
+		return;
+	for (std::pair<AsciiString, ScriptGroup *> &group : groups)
+	{
+		SidesInfo *sidesInfo = sidesList.findSkirmishSideInfo(group.first);
+		if (sidesInfo == nullptr || sidesInfo->getScriptList() == nullptr)
+		{
+			deleteInstance(group.second);
+			continue;
+		}
+		ScriptList &scriptList = *sidesInfo->getScriptList();
+		Int count = 0;
+		for (const ScriptGroup *scriptGroup = scriptList.getScriptGroup(); scriptGroup != nullptr; scriptGroup = scriptGroup->getNext())
+			++count;
+		scriptList.addGroup(group.second, count);
+	}
+	groups.clear();
+	for (Dict &team : teams)
+	{
+		if (sidesList.findSkirmishSideInfo(team.getAsciiString(TheKey_teamOwner)) == nullptr)
+			continue;
+		const AsciiString teamName = team.getAsciiString(TheKey_teamName);
+		Bool known = FALSE;
+		for (Int index = 0; index < sidesList.getNumSkirmishTeams() && !known; ++index)
+			known = sidesList.getSkirmishTeamInfo(index)->getDict()->getAsciiString(TheKey_teamName) == teamName;
+		if (!known)
+			sidesList.addSkirmishTeam(&team);
+	}
+	teams.clear();
+	active = FALSE;
+}
+
+//-------------------------------------------------------------------------------------------------
+SkirmishScriptAdditions::~SkirmishScriptAdditions()
+{
+	for (std::pair<AsciiString, ScriptGroup *> &group : groups)
+		deleteInstance(group.second);
 }
 
 

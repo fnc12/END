@@ -66,7 +66,7 @@ play() {
     cp "${PROFILE}/made/map.ini" "${PROFILE}/made/map.str" "${USER_MAPS}/${name}/"
     ( cd "${APP}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -testMap "${USER_MAPS}/${name}/${name}.map" \
+      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio -testMap "${USER_MAPS}/${name}/${name}.map" \
           -testMapFrames "${frames}" -testMapSeed 1 -testMapFaction "${faction}" -testMapAI 1 \
           -testMapListObjects "${LISTED}" ) > "${LOG_DIR}/${name}.log" 2>&1
     echo "exit $?" >> "${LOG_DIR}/${name}.log"

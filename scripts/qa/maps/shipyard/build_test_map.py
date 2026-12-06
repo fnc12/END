@@ -145,6 +145,10 @@ def main(argv):
         agent.command("map.start", "1", "200,600")
         agent.command("map.start", "2", "1800,600")
         agent.command("terrain.height", "rect:620,0,1380,1200", "set", "8", "20")
+        # A beach on each shore between its two shipyards, a ramp from the sea bed up to the land, where an amphibious
+        # transport drives out of the water and back (the rest of the shore is a cliff).
+        agent.command("terrain.ramp", "700,600,8", "520,600,30", "140")
+        agent.command("terrain.ramp", "1300,600,8", "1480,600,30", "140")
         agent.command("water.area", "Strait", "22", "rect:560,0,1440,1200")
         # The skirmish AI's base areas (the polygon triggers InnerPerimeter<n> and OuterPerimeter<n> of start
         # position n that its scripts read as [Skirmish]MyInnerPerimeter / MyOuterPerimeter, ScriptEngine): each
