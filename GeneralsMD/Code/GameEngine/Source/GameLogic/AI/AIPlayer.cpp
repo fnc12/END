@@ -1474,9 +1474,43 @@ Object *AIPlayer::findFactory(const ThingTemplate *thing, Bool busyOK)
 		}
 
 	}
+	// GeneralsX @feature fnc12 06/12/2026 A production building the player captured is in no build list: a tech
+	// building that produces units (END's tech shipyard, END-SHIPYARD-DESIGN.md) counts too, after the player's own
+	// factories. No tech building of the retail game produces, so its AI is unchanged.
+	CapturedFactorySearch search(*m_player, *thing);
+	m_player->iterateObjects(CapturedFactorySearch::consider, &search);
+	if (search.idleFactory != nullptr)
+		return search.idleFactory;
+	if (busyFactory == nullptr)
+		busyFactory = search.busyFactory;
 	// We didn't find an idle factory, so return the busy one.
 	if (busyOK) return busyFactory;
 	return nullptr;
+}
+
+// ------------------------------------------------------------------------------------------------
+CapturedFactorySearch::CapturedFactorySearch(const Player &player, const ThingTemplate &thingTemplate)
+	: player(player), thingTemplate(thingTemplate), idleFactory(nullptr), busyFactory(nullptr)
+{
+}
+
+// ------------------------------------------------------------------------------------------------
+void CapturedFactorySearch::consider(Object *object, void *userData)
+{
+	CapturedFactorySearch &search = *static_cast<CapturedFactorySearch *>(userData);
+	if (object == nullptr || search.idleFactory != nullptr || !object->isKindOf(KINDOF_TECH_BUILDING))
+		return;
+	if (object->getControllingPlayer() != &search.player)
+		return;
+	if (object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || object->testStatus(OBJECT_STATUS_SOLD) || object->isEffectivelyDead())
+		return;
+	ProductionUpdateInterface *productionUpdate = object->getProductionUpdateInterface();
+	if (productionUpdate == nullptr || !TheBuildAssistant->isPossibleToMakeUnit(object, &search.thingTemplate))
+		return;
+	if (productionUpdate->getProductionCount() == 0)
+		search.idleFactory = object;
+	else if (search.busyFactory == nullptr)
+		search.busyFactory = object;
 }
 
 // ------------------------------------------------------------------------------------------------

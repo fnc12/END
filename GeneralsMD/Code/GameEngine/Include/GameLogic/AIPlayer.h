@@ -31,7 +31,8 @@
 #include "Common/GameMemory.h"
 #include "Common/Snapshot.h"
 
-enum { INVALID_SKILLSET_SELECTION = -1 };
+// GeneralsX @refactor fnc12 06/12/2026 A typed constant instead of an unnamed enum.
+constexpr Int INVALID_SKILLSET_SELECTION = -1;
 
 class BuildListInfo;
 
@@ -140,6 +141,22 @@ public:
 
 };
 
+
+// GeneralsX @feature fnc12 06/12/2026 AIPlayer::findFactory's search of the player's captured production buildings
+// (tech buildings with a ProductionUpdate, such as END's tech shipyard): the first idle one, else the first busy one.
+class CapturedFactorySearch
+{
+public:
+	CapturedFactorySearch(const Player &player, const ThingTemplate &thingTemplate);
+
+	// Player::iterateObjects callback, userData is the search.
+	static void consider(Object *object, void *userData);
+
+	const Player &player;
+	const ThingTemplate &thingTemplate;
+	Object *idleFactory;
+	Object *busyFactory;
+};
 
 /**
  * The computer-controlled opponent.

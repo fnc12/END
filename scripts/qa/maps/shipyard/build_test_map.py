@@ -46,6 +46,12 @@ SHIPYARDS = [
     ("ShipyardE2", 1512, 850, 0.0),
 ]
 RALLY_EAST = (1250, 600)
+AI_AREAS = [
+    ("InnerPerimeter1", "60,300;420,300;420,900;60,900"),
+    ("OuterPerimeter1", "20,40;590,40;590,1160;20,1160"),
+    ("InnerPerimeter2", "1580,300;1940,300;1940,900;1580,900"),
+    ("OuterPerimeter2", "1410,40;1980,40;1980,1160;1410,1160"),
+]
 # A point for a camera (a script's MOVE_CAMERA_TO, for screenshots): the west shipyard W1 from the strait.
 SHIPYARD_VIEW = (700, 420)
 
@@ -140,6 +146,11 @@ def main(argv):
         agent.command("map.start", "2", "1800,600")
         agent.command("terrain.height", "rect:620,0,1380,1200", "set", "8", "20")
         agent.command("water.area", "Strait", "22", "rect:560,0,1440,1200")
+        # The skirmish AI's base areas (the polygon triggers InnerPerimeter<n> and OuterPerimeter<n> of start
+        # position n that its scripts read as [Skirmish]MyInnerPerimeter / MyOuterPerimeter, ScriptEngine): each
+        # shore's land, the outer one up to the water's edge. Map layout, not rules.
+        for name, points in AI_AREAS:
+            agent.command("polygon.create", name, points)
         first = os.path.join(user_maps, NAME, NAME + ".endmap")
         agent.command("map.save", first)
         # 2. Again as an EA map with the map's own objects next to it.
