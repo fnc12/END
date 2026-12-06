@@ -14,6 +14,9 @@ with the map's InnerPerimeter / OuterPerimeter areas); the engine lets a capture
 (AIPlayer::findFactory). The teams:
   - "<side> END Ship Gunboats": gunboats that hunt (TEAM_HUNT) once built;
   - "<side> END Ship Battleship": a battleship that hunts;
+  - (06/12/2026, the owner's wish after a playtest) once the side has lost every shipyard it had: its superweapon is
+    built (SKIRMISH_BUILD_BUILDING; the stock scripts fire it when ready) and a GLA side fires its Sneak Attack when it
+    has the power and it is ready; its land units defend (with the engine's hunt that skips what they cannot reach);
   - (06/12/2026) EndTechShipyard in the stock tech capture team's attack priority set, at the priority of its "Tech
     Buildings" (5000): on a map with derricks the team took only the derricks of its list, never a shipyard;
   - "<side> END Ship Invasion": a transport and the side's basic infantry, steps keyed on the team's state
@@ -41,6 +44,25 @@ TECH_BUILDING_PRIORITY_SETS = {"SkirmishAmerica": "USA Tech Building Priority",
                                "SkirmishChina": "China Tech Building Priority",
                                "SkirmishGLA": "GLA Tech Building Priority"}
 TECH_BUILDING_PRIORITY = 5000
+
+# Side -> its superweapon building (the faction's, with the general's prefix). Built once the side has lost the shipyards
+# it had: across water there is nothing else left to attack with (the owner's wish, 06/12/2026).
+SUPERWEAPONS = {
+    "SkirmishAmerica": "AmericaParticleCannonUplink",
+    "SkirmishAmericaSuperWeaponGeneral": "SupW_AmericaParticleCannonUplink",
+    "SkirmishAmericaLaserGeneral": "Lazr_AmericaParticleCannonUplink",
+    "SkirmishAmericaAirForceGeneral": "AirF_AmericaParticleCannonUplink",
+    "SkirmishChina": "ChinaNuclearMissileLauncher",
+    "SkirmishChinaTankGeneral": "Tank_ChinaNuclearMissileLauncher",
+    "SkirmishChinaInfantryGeneral": "Infa_ChinaNuclearMissileLauncher",
+    "SkirmishChinaNukeGeneral": "Nuke_ChinaNuclearMissileLauncher",
+    "SkirmishGLA": "GLAScudStorm",
+    "SkirmishGLAToxinGeneral": "Chem_GLAScudStorm",
+    "SkirmishGLADemolitionGeneral": "Demo_GLAScudStorm",
+    "SkirmishGLAStealthGeneral": "Slth_GLAScudStorm",
+}
+SNEAK_ATTACK = "SuperweaponSneakAttack"  # GLA's general's power: a tunnel in the enemy's base
+EQUAL = 2  # Parameter COMPARISON (Scripts.h)
 
 # Side -> its basic infantry (the barracks' first unit of that side).
 SIDES = {
@@ -122,6 +144,16 @@ def state_is(state):
     return {"type": "TEAM_STATE_IS", "params": [["TEAM", THIS_TEAM], ["TEAM_STATE", state]]}
 
 
+def had_shipyard(side):
+    return "%s END had a shipyard" % side
+
+
+def owns_shipyards(comparison, count):
+    return {"type": "PLAYER_HAS_OBJECT_COMPARISON",
+            "params": [["SIDE", "<This Player>"], ["COMPARISON", comparison], ["INT", count],
+                       ["OBJECT_TYPE", "EndTechShipyard"]]}
+
+
 def priority_set(side):
     """The stock tech capture team's attack priority set of the side's faction (its generals share it)."""
     for faction, name in TECH_BUILDING_PRIORITY_SETS.items():
@@ -167,10 +199,34 @@ def side_spec(side, infantry):
          "oneShot": True,
          "actions": [action("SET_ATTACK_PRIORITY_THING", ("ATTACK_PRIORITY_SET", priority_set(side)),
                             ("OBJECT_TYPE", "EndTechShipyard"), ("INT", TECH_BUILDING_PRIORITY))]},
+        {"name": "%s END Had A Shipyard" % side, "comment": "The side has owned a shipyard (its flag).", "oneShot": True,
+         "conditions": [[owns_shipyards(GREATER_EQUAL, 1)]],
+         "actions": [action("SET_FLAG", ("FLAG", had_shipyard(side)), ("BOOLEAN", 1))]},
+        {"name": "%s END No Shipyard Left: Superweapon" % side,
+         "comment": "The shipyards it had are lost: no way across the water but the superweapon (the stock scripts fire "
+                    "it when ready). Once.",
+         "oneShot": True,
+         "conditions": [[{"type": "FLAG", "params": [["FLAG", had_shipyard(side)], ["BOOLEAN", 1]]},
+                         owns_shipyards(EQUAL, 0),
+                         {"type": "PLAYER_HAS_OBJECT_COMPARISON",
+                          "params": [["SIDE", "<This Player>"], ["COMPARISON", EQUAL], ["INT", 0],
+                                     ["OBJECT_TYPE", SUPERWEAPONS[side]]]}]],
+         "actions": [action("SKIRMISH_BUILD_BUILDING", ("OBJECT_TYPE", SUPERWEAPONS[side]))]},
         {"name": "%s END Landing Targets" % side, "comment": "Once: the list the invasion sails to.", "oneShot": True,
          "actions": [action("OBJECTLIST_ADDOBJECTTYPE", ("OBJECT_TYPE_LIST", LANDING_TARGETS), ("OBJECT_TYPE", name))
                      for name in COMMAND_CENTERS]},
     ]
+    if side.startswith("SkirmishGLA"):
+        scripts.append(
+            {"name": "%s END No Shipyard Left: Sneak Attack" % side,
+             "comment": "The shipyards it had are lost: a Sneak Attack tunnel (the general's power, when the side has "
+                        "it and it is ready) puts its army on the other shore.",
+             "conditions": [[{"type": "FLAG", "params": [["FLAG", had_shipyard(side)], ["BOOLEAN", 1]]},
+                             owns_shipyards(EQUAL, 0),
+                             {"type": "SKIRMISH_SPECIAL_POWER_READY",
+                              "params": [["SIDE", "<This Player>"], ["SPECIAL_POWER", SNEAK_ATTACK]]}]],
+             "actions": [action("SKIRMISH_FIRE_SPECIAL_POWER_AT_MOST_COST", ("SIDE", "<This Player>"),
+                                ("SPECIAL_POWER", SNEAK_ATTACK))]})
     scripts += [
         {"name": load, "comment": "All of the team on its own land: the infantry boards the transport.",
          "oneShot": True, "subroutine": True,
