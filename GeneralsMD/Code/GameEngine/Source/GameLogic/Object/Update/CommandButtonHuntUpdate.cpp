@@ -33,6 +33,8 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include <array>
+
 #include "Common/ActionManager.h"
 #include "Common/Player.h"
 #include "Common/RandomValue.h"
@@ -268,12 +270,8 @@ Object* CommandButtonHuntUpdate::scanClosestTarget()
 	PartitionFilterRelationship	filterTeam(me, relationship );
 	PartitionFilterStealthedAndUndetected filterStealthed( me, FALSE );
 
-	PartitionFilter *filters[5];
-	filters[0] = &aliveFilter;
-	filters[1] = &filterMapStatus;
-	filters[2] = &filterStealthed;
-	filters[3] = &filterTeam;
-	filters[4] = nullptr;
+	// GeneralsX @refactor fnc12 06/12/2026 A std::array, not a C array (the same layout, passed as its data).
+	std::array<PartitionFilter*, 5> filters{&aliveFilter, &filterMapStatus, &filterStealthed, &filterTeam, nullptr};
 
 	Bool isBlackLotusVehicleHack = FALSE;
 	Bool isCaptureBuilding = FALSE;
@@ -287,7 +285,7 @@ Object* CommandButtonHuntUpdate::scanClosestTarget()
 		isCaptureBuilding = 	(spTemplate->getSpecialPowerType() == SPECIAL_INFANTRY_CAPTURE_BUILDING);
 		if (isCaptureBuilding)
 		{
-			filters[3] = nullptr;  // It's ok (in fact necessary for oil derricks) to capture special buildings.
+			filters.at(3) = nullptr;  // It's ok (in fact necessary for oil derricks) to capture special buildings.
 			if (spTemplate->getSpecialPowerType() == SPECIAL_TIMED_CHARGES)
 				isPlaceExplosive = true;
 			if (spTemplate->getSpecialPowerType() == SPECIAL_TANKHUNTER_TNT_ATTACK)
@@ -296,7 +294,7 @@ Object* CommandButtonHuntUpdate::scanClosestTarget()
 	}
 
 	ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange( me->getPosition(), data->m_scanRange,
-		FROM_CENTER_2D, filters, ITER_SORTED_NEAR_TO_FAR );
+		FROM_CENTER_2D, filters.data(), ITER_SORTED_NEAR_TO_FAR );
 	MemoryPoolObjectHolder hold(iter);
 
 	Object *bestTarget = nullptr;
@@ -322,6 +320,12 @@ Object* CommandButtonHuntUpdate::scanClosestTarget()
 				}
 				if (me->getRelationship(other) == ALLIES) {
 					continue; // It's not polite to capture allies buildings.
+				}
+				// GeneralsX @bugfix fnc12 06/12/2026 A building the capturer cannot reach on its own locomotors (on another
+				// shore, an island) is no target: the hunt would walk to the nearest shore and wait there for good. The
+				// pathfinder's terrain zones answer it (AIUpdateInterface::isQuickPathAvailable), the same on every machine.
+				if (me->getAI() != nullptr && !me->getAI()->isQuickPathAvailable(other->getPosition())) {
+					continue;
 				}
 			}
 			if( TheActionManager->canDoSpecialPowerAtObject( me, other, CMD_FROM_AI, spTemplate, 0 ) )
