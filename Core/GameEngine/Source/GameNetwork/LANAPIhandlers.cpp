@@ -39,34 +39,42 @@
 #include "GameNetwork/LANAPI.h"
 #include "GameNetwork/LANAPICallbacks.h"
 #include "GameNetwork/LANInterfaceDevice.h"
+
+#include <array>
 #include "GameClient/MapUtil.h"
 
 // GeneralsX @build BenderAI 13/02/2026 WideCharWindows conversion helpers (fighter19 pattern)
 // These functions handle conversion between WideChar (wchar_t) and WideCharWindows (uint16_t)
 // Required because wchar_t size varies (2 bytes Windows, 4 bytes Linux) but network protocol needs fixed size
 
+// GeneralsX @bugfix fnc12 07/12/2026 Stop at the end of `src`: copying `len` characters whatever its length read
+// past the string (and sent what lay behind it to the other players).
 void CopyWcharToWindowsWideChar( WideCharWindows *dest, const WideChar *src, UnsignedInt len )
 {
-	for (UnsignedInt i = 0; i < len; ++i)
+	UnsignedInt i = 0;
+	for (; i < len && src[i] != 0; ++i)
 	{
 		dest[i] = src[i];
 	}
-	dest[len] = 0;
+	for (; i <= len; ++i)
+	{
+		dest[i] = 0;
+	}
 }
 
+// GeneralsX @bugfix fnc12 07/12/2026 A string of MAX_COMPUTERNAME_LENGTH characters wrote its terminator one past
+// the buffer, and a longer one returned null (which the callers turn into a UnicodeString). Too long now gives
+// the string cut to fit. Strings from the network are terminated within their field first (LANMessageSanitizer).
 wchar_t *GetWindowsWideCharAsWchar( WideCharWindows *src )
 {
-	static wchar_t buf[MAX_COMPUTERNAME_LENGTH];
+	// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+	static std::array<wchar_t, MAX_COMPUTERNAME_LENGTH> buffer;
+	wchar_t *buf = buffer.data();
 	// Get the length of the string
 	UnsignedInt len = 0;
-	while (src[len] != 0)
+	while (src[len] != 0 && len + 1 < buffer.size())
 	{
 		++len;
-	}
-
-	if (len > MAX_COMPUTERNAME_LENGTH)
-	{
-		return NULL; // too long
 	}
 
 	// Copy the string

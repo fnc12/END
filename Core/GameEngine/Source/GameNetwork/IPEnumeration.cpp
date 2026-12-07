@@ -29,6 +29,9 @@
 #include "GameClient/ClientInstance.h"
 
 #include "GameNetwork/LANInterfaceDevice.h"
+#include "GameNetwork/OnlineRelay.h"
+
+#include <array>
 
 IPEnumeration::IPEnumeration()
 {
@@ -57,6 +60,22 @@ EnumeratedIP * IPEnumeration::getAddresses()
 {
 	if (m_IPlist)
 		return m_IPlist;
+
+	// GeneralsX @feature fnc12 07/12/2026 END online: the game's only address is its virtual one on the relay
+	// (GameNetwork/OnlineRelay.h), also for multi-instance runs.
+	if (TheOnlineRelay.isActive())
+	{
+		const UnsignedInt virtualAddress = TheOnlineRelay.virtualAddress();
+		if (virtualAddress != 0)
+		{
+			addNewIP(
+				(UnsignedByte)((virtualAddress >> 24) & 0xFF),
+				(UnsignedByte)((virtualAddress >> 16) & 0xFF),
+				(UnsignedByte)((virtualAddress >> 8) & 0xFF),
+				(UnsignedByte)(virtualAddress & 0xFF));
+		}
+		return m_IPlist;
+	}
 
 	if (!m_isWinsockInitialized)
 	{
@@ -87,11 +106,12 @@ EnumeratedIP * IPEnumeration::getAddresses()
 	}
 
 	// GeneralsX @refactor Mr. Meesseeks 17/09/2026 Enumerate local IPv4 interfaces via LANInterfaceDevice platform abstraction.
-	UnsignedInt addrs[16];
-	Int count = LANInterfaceDevice::getLocalHostAddresses(addrs, ARRAY_SIZE(addrs));
+	// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+	std::array<UnsignedInt, 16> addrs{};
+	Int count = LANInterfaceDevice::getLocalHostAddresses(addrs.data(), static_cast<Int>(addrs.size()));
 	for (Int i = 0; i < count; ++i)
 	{
-		const UnsignedInt hostAddr = addrs[i];
+		const UnsignedInt hostAddr = addrs.at(i);
 		addNewIP(
 			(UnsignedByte)((hostAddr >> 24) & 0xFF),
 			(UnsignedByte)((hostAddr >> 16) & 0xFF),

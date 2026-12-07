@@ -35,8 +35,18 @@
 //#include "GameNetwork/NetworkInterface.h"
 #include "GameNetwork/udp.h"
 
+#include "GameNetwork/OnlineRelay.h"
+
 #if defined(_WIN32) && defined(_MSC_VER)
-typedef int socklen_t;
+// GeneralsX @refactor fnc12 07/12/2026 using instead of typedef.
+using socklen_t = int;
+#endif
+
+// GeneralsX @feature fnc12 07/12/2026 END online: "would block", the error a full send buffer gives.
+#ifdef _WIN32
+static constexpr Int OnlineRelayWouldBlock = WSAEWOULDBLOCK;
+#else
+static constexpr Int OnlineRelayWouldBlock = EAGAIN;
 #endif
 
 #if defined(__EMSCRIPTEN__)
@@ -143,6 +153,12 @@ UDP::UDP()
 
 UDP::~UDP()
 {
+	// GeneralsX @feature fnc12 07/12/2026 END online (GameNetwork/OnlineRelay.h).
+	if (viaOnlineRelay)
+	{
+		TheOnlineRelay.closePort(myPort);
+		return;
+	}
 #if defined(__EMSCRIPTEN__)
 	if (myPort)
 		GeneralsXWebLanClose(myPort);
@@ -171,6 +187,18 @@ Int UDP::Bind(const char *Host,UnsignedShort port)
 //   Well... you can get implicit binding if you pass 0 for either arg
 Int UDP::Bind(UnsignedInt IP,UnsignedShort Port)
 {
+	// GeneralsX @feature fnc12 07/12/2026 END online: while the relay is active, the port is opened on the
+	// relay server at the game's virtual address; no socket of this machine is used (GameNetwork/OnlineRelay.h).
+	if (TheOnlineRelay.isActive())
+	{
+		viaOnlineRelay = TRUE;
+		myIP = TheOnlineRelay.virtualAddress();
+		myPort = Port;
+		fd = Port;
+		m_lastError = 0;
+		TheOnlineRelay.openPort(Port);
+		return OK;
+	}
 #if defined(__EMSCRIPTEN__)
 	myIP = IP ? IP : GetWebLanVirtualIP();
 	myPort = Port;
@@ -251,6 +279,8 @@ Int UDP::getLocalAddr(UnsignedInt &ip, UnsignedShort &port)
 // private function
 Int UDP::SetBlocking(Int block)
 {
+	if (viaOnlineRelay)
+		return OK;
 #if defined(__EMSCRIPTEN__)
 	return OK;
 #else
@@ -283,6 +313,16 @@ Int UDP::SetBlocking(Int block)
 
 Int UDP::Write(const unsigned char *msg,UnsignedInt len,UnsignedInt IP,UnsignedShort port)
 {
+	// GeneralsX @feature fnc12 07/12/2026 END online (GameNetwork/OnlineRelay.h).
+	if (viaOnlineRelay)
+	{
+		if ((IP == 0) || (port == 0))
+			return ADDRNOTAVAIL;
+		const Int written = TheOnlineRelay.send(myPort, msg, len, IP, port);
+		if (written < 0)
+			m_lastError = OnlineRelayWouldBlock;
+		return written;
+	}
 #if defined(__EMSCRIPTEN__)
 	if ((IP == 0) || (port == 0)) return ADDRNOTAVAIL;
 	const Int written = GeneralsXWebLanWrite(msg, len, IP, port, myPort);
@@ -328,6 +368,21 @@ Int UDP::Write(const unsigned char *msg,UnsignedInt len,UnsignedInt IP,UnsignedS
 
 Int UDP::Read(unsigned char *msg,UnsignedInt len,sockaddr_in *from)
 {
+	// GeneralsX @feature fnc12 07/12/2026 END online (GameNetwork/OnlineRelay.h).
+	if (viaOnlineRelay)
+	{
+		UnsignedInt sourceIP = 0;
+		UnsignedShort sourcePort = 0;
+		const Int received = TheOnlineRelay.receive(myPort, msg, len, sourceIP, sourcePort);
+		if (received > 0 && from != nullptr)
+		{
+			memset(from, 0, sizeof(*from));
+			from->sin_family = AF_INET;
+			from->sin_addr.s_addr = htonl(sourceIP);
+			from->sin_port = htons(sourcePort);
+		}
+		return received;
+	}
 #if defined(__EMSCRIPTEN__)
 	UnsignedInt sourceIP = 0;
 	UnsignedShort sourcePort = 0;
@@ -565,6 +620,8 @@ int UDP::Wait(Int sec,Int usec,fd_set &givenSet,fd_set &returnSet)
 
 Int UDP::SetInputBuffer(UnsignedInt bytes)
 {
+	if (viaOnlineRelay)
+		return TRUE;
 #if defined(__EMSCRIPTEN__)
 	return TRUE;
 #else
@@ -583,6 +640,8 @@ Int UDP::SetInputBuffer(UnsignedInt bytes)
 
 Int UDP::SetOutputBuffer(UnsignedInt bytes)
 {
+	if (viaOnlineRelay)
+		return TRUE;
 #if defined(__EMSCRIPTEN__)
 	return TRUE;
 #else
@@ -601,6 +660,8 @@ Int UDP::SetOutputBuffer(UnsignedInt bytes)
 
 int UDP::GetInputBuffer()
 {
+	if (viaOnlineRelay)
+		return 4 * 1024 * 1024;
 #if defined(__EMSCRIPTEN__)
 	return 4 * 1024 * 1024;
 #else
@@ -617,6 +678,8 @@ int UDP::GetInputBuffer()
 
 int UDP::GetOutputBuffer()
 {
+	if (viaOnlineRelay)
+		return 4 * 1024 * 1024;
 #if defined(__EMSCRIPTEN__)
 	return 4 * 1024 * 1024;
 #else
@@ -632,6 +695,8 @@ int UDP::GetOutputBuffer()
 
 Int UDP::AllowBroadcasts(Bool status)
 {
+	if (viaOnlineRelay)
+		return TRUE;
 #if defined(__EMSCRIPTEN__)
 	return TRUE;
 #else

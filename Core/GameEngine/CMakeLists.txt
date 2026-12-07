@@ -194,6 +194,8 @@ set(GAMEENGINE_SRC
     Include/GameClient/GameWindowID.h
     Include/GameClient/GameWindowManager.h
     Include/GameClient/GameWindowTransitions.h
+    Include/GameClient/OnlineConnectDialog.h
+    Include/GameClient/OnlineConnectOutcome.h
     Include/GameClient/GlobalLanguage.h
     Include/GameClient/GraphDraw.h
 #    Include/GameClient/GUICallbacks.h
@@ -554,6 +556,8 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/GameSpyThread.h
 #    Include/GameNetwork/GUIUtil.h
     Include/GameNetwork/IPEnumeration.h
+    Include/GameNetwork/OnlineRelay.h
+    Include/GameNetwork/LANMessageSanitizer.h
     Include/GameNetwork/LANAPI.h
     Include/GameNetwork/LANAPICallbacks.h
     Include/GameNetwork/LANGameInfo.h
@@ -771,6 +775,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/GameWindowManager.cpp
     Source/GameClient/GUI/GameWindowManagerScript.cpp
     Source/GameClient/GUI/GameWindowTransitions.cpp
+    Source/GameClient/GUI/OnlineConnectDialog.cpp
     Source/GameClient/GUI/GameWindowTransitionsStyles.cpp
     Source/GameClient/GUI/GUICallbacks/ControlBarCallback.cpp
     Source/GameClient/GUI/GUICallbacks/ControlBarPopupDescription.cpp
@@ -1168,6 +1173,8 @@ set(GAMEENGINE_SRC
     Source/GameNetwork/GameSpyOverlay.cpp
 #    Source/GameNetwork/GUIUtil.cpp
     Source/GameNetwork/IPEnumeration.cpp
+    Source/GameNetwork/OnlineRelay.cpp
+    Source/GameNetwork/LANMessageSanitizer.cpp
     Source/GameNetwork/LANAPI.cpp
     Source/GameNetwork/LANAPICallbacks.cpp
     Source/GameNetwork/LANAPIhandlers.cpp
@@ -1243,6 +1250,15 @@ target_link_libraries(corei_gameengine_public INTERFACE
 if(WIN32)
     target_link_libraries(corei_gameengine_public INTERFACE core_user_data_folder)
 endif()
+# GeneralsX @feature fnc12 07/12/2026 END online: the relay connection (Core/Libraries/Source/EndOnline) behind
+# GameNetwork/OnlineRelay.h. Builds without libcurl (iOS, the browser) compile OnlineRelay without it.
+if(TARGET end_online)
+    target_link_libraries(corei_gameengine_public INTERFACE end_online)
+    target_compile_definitions(corei_gameengine_public INTERFACE END_ONLINE_RELAY=1)
+else()
+    target_compile_definitions(corei_gameengine_public INTERFACE END_ONLINE_RELAY=0)
+endif()
+
 # GeneralsX @feature BenderAI 21/04/2026 UpdateChecker shared implementation (SAGE_UPDATE_CHECK builds only)
 # Compiled into both g_gameengine and z_gameengine via INTERFACE source propagation.
 # SDL3::SDL3 is added as a public dependency so that MainMenu.cpp (which calls SDL_OpenURL)
