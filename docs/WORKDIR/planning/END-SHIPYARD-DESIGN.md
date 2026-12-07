@@ -552,8 +552,9 @@ object, for screenshots), and the read-only lines `TEST_MAP list_production` and
 
 New, because the ships now cost their price and build time for the computer too, the battleship is bigger and the
 invasion gathers in the inner perimeter (HormuzLoad, HormuzFour, ShipyardUSANoPower, ShipyardGLA, ShipyardSink and
-ShipyardSunk are unchanged). Equal on macOS arm64 (this branch, release) and Linux x86_64 (casablanca, the CI's Docker
-image, the same map files); Windows: below.
+ShipyardSunk are unchanged). Equal on macOS arm64 (this branch, release; also the CI's macOS job of `c1550ed2c`), Linux
+x86_64 (casablanca, the CI's Docker image) and Windows x86 (the CI's build of `c1550ed2c` on the gaming PC: the
+Parallels VM's licence has expired), the same map files (as `.endmap` on Windows; the same CRCs on macOS).
 
 | Run | Frames | CRC |
 |---|---|---|
