@@ -657,7 +657,8 @@ replay (23:10, a win) plays back on macOS with every one of its 417 CRC compares
 New where the ships' data changed (the radar priority, the battleship's gun and price, the transport's draw modules,
 the computer's additions) and for the new map with the towns; ShipyardUSANoPower, ShipyardGLA, ShipyardClick and
 ShipyardSunk are unchanged. Equal on macOS arm64 (this branch, release) and Linux x86_64 (casablanca, the CI's Docker
-image), the same map files; Windows x86: see the diary of 07/12/2026.
+image) and Windows x86 (the CI's build of `5ab0236ee` on the gaming PC), the same map files; the CI's three replay jobs
+of `5ab0236ee` green (every test replay equal on the three platforms).
 
 | Run | Frames | CRC |
 |---|---|---|
