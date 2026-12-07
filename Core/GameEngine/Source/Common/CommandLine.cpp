@@ -31,6 +31,7 @@
 #endif
 
 #include "Common/ArchiveFileSystem.h"
+#include "Common/CampaignTest.h"
 #include "Common/CommandLine.h"
 #include "Common/CRCDebug.h"
 #include "Common/FrameHitchLog.h"
@@ -1639,6 +1640,63 @@ Int parseLanTestQuit(char *args[], int num)
 	return 1;
 }
 
+// GeneralsX @feature fnc12 07/12/2026 -campaignTest: a campaign's missions one after another (Common/CampaignTest.h).
+Int parseCampaignTest(char *args[], int num)
+{
+	if (num > 1)
+	{
+		TheCampaignTest.settings.campaign = args[1];
+		TheWritableGlobalData->m_shellMapOn = FALSE;
+		TheWritableGlobalData->m_playIntro = FALSE;
+		TheWritableGlobalData->m_playSizzle = FALSE;
+		rts::ClientInstance::setMultiInstance(TRUE);
+		return 2;
+	}
+	return 1;
+}
+
+Int parseCampaignTestMission(char *args[], int num)
+{
+	return parseLanTestInteger(args, num, TheCampaignTest.settings.firstMission);
+}
+
+Int parseCampaignTestMissions(char *args[], int num)
+{
+	return parseLanTestInteger(args, num, TheCampaignTest.settings.missions);
+}
+
+Int parseCampaignTestFrames(char *args[], int num)
+{
+	return parseLanTestInteger(args, num, TheCampaignTest.settings.frames);
+}
+
+Int parseCampaignTestSeed(char *args[], int num)
+{
+	return parseLanTestInteger(args, num, TheCampaignTest.settings.seed);
+}
+
+Int parseCampaignTestDifficulty(char *args[], int num)
+{
+	if (num > 1)
+	{
+		const std::string_view difficulty = args[1];
+		if (difficulty == "easy")
+			TheCampaignTest.settings.difficulty = DIFFICULTY_EASY;
+		else if (difficulty == "hard")
+			TheCampaignTest.settings.difficulty = DIFFICULTY_HARD;
+		else
+			TheCampaignTest.settings.difficulty = DIFFICULTY_NORMAL;
+		return 2;
+	}
+	return 1;
+}
+
+Int parseCampaignTestQuit(char *args[], int num)
+{
+	TheCampaignTest.settings.quitWhenDone = TRUE;
+	return 1;
+}
+
 // Initial Params are parsed before Windows Creation.
 // Note that except for TheGlobalData, no other global objects exist yet when these are parsed.
 // GeneralsX @refactor fnc12 06/12/2026 std::array instead of a C array (std::to_array counts the entries).
@@ -1729,6 +1787,14 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>(
 	{ "-lanTestCount", parseLanTestCount },
 	{ "-lanTestQuit", parseLanTestQuit },
 	{ "-lanTestBot", parseLanTestBot },
+	// GeneralsX @feature fnc12 07/12/2026 A campaign's missions in one process, for tests (Common/CampaignTest.h)
+	{ "-campaignTest", parseCampaignTest },
+	{ "-campaignTestMission", parseCampaignTestMission },
+	{ "-campaignTestMissions", parseCampaignTestMissions },
+	{ "-campaignTestFrames", parseCampaignTestFrames },
+	{ "-campaignTestSeed", parseCampaignTestSeed },
+	{ "-campaignTestDifficulty", parseCampaignTestDifficulty },
+	{ "-campaignTestQuit", parseCampaignTestQuit },
 });
 
 // Parsed on its own, before GameData.ini is loaded, so the mod's archives are mounted

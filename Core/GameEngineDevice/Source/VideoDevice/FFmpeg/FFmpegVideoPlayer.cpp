@@ -316,13 +316,18 @@ FFmpegVideoStream::FFmpegVideoStream(FFmpegFile* file)
 	m_ffmpegFile->setUserData(this);
 
 	// GeneralsX @build Mr. Meeseeks 17/06/2026 Prioritize MiniAudio backend over OpenAL to prevent redefinition conflicts
+	// GeneralsX @bugfix fnc12 07/12/2026 Without sound (-noaudio, no audio device: the null audio manager) there is
+	// no stream for the movie's sound: the movie plays silent. Every campaign mission's load screen opens its intro
+	// movie, so a campaign crashed on its first mission here. static_cast instead of C casts (style).
 #ifdef SAGE_USE_MINIAUDIO
-	MiniAudioStream* audioStream = (MiniAudioStream*)TheAudio->getHandleForBink();
-	audioStream->reset();
+	MiniAudioStream* audioStream = static_cast<MiniAudioStream*>(TheAudio->getHandleForBink());
+	if (audioStream)
+		audioStream->reset();
 #elif defined(SAGE_USE_OPENAL)
 	// Release the audio handle if it's already in use
-	OpenALAudioStream* audioStream = (OpenALAudioStream*)TheAudio->getHandleForBink();
-	audioStream->reset();
+	OpenALAudioStream* audioStream = static_cast<OpenALAudioStream*>(TheAudio->getHandleForBink());
+	if (audioStream)
+		audioStream->reset();
 #endif
 
 	// Decode until we have our first video frame
@@ -330,14 +335,20 @@ FFmpegVideoStream::FFmpegVideoStream(FFmpegFile* file)
 		m_good = m_ffmpegFile->decodePacket();
 
 #ifdef SAGE_USE_MINIAUDIO
-	audioStream->setVolume(1.0f);
-	audioStream->play();
+	if (audioStream)
+	{
+		audioStream->setVolume(1.0f);
+		audioStream->play();
+	}
 #elif defined(SAGE_USE_OPENAL)
 	// Start audio playback
 	// GeneralsX @bugfix fbraz3 23/04/2026 Ensure video stream starts with audible gain even after prior source reuse.
 	// Issue: https://github.com/fbraz3/GeneralsX/issues/38
-	audioStream->setVolume(1.0f);
-	audioStream->play();
+	if (audioStream)
+	{
+		audioStream->setVolume(1.0f);
+		audioStream->play();
+	}
 #endif
 
 	m_startTime = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
@@ -384,10 +395,13 @@ void FFmpegVideoStream::onFrame(AVFrame *frame, int stream_idx, int stream_type,
 #if defined(SAGE_USE_OPENAL) || defined(SAGE_USE_MINIAUDIO)
 	else if (stream_type == AVMEDIA_TYPE_AUDIO) {
 #ifdef SAGE_USE_MINIAUDIO
-		MiniAudioStream* audioStream = (MiniAudioStream*)TheAudio->getHandleForBink();
+		MiniAudioStream* audioStream = static_cast<MiniAudioStream*>(TheAudio->getHandleForBink());
 #elif defined(SAGE_USE_OPENAL)
-		OpenALAudioStream* audioStream = (OpenALAudioStream*)TheAudio->getHandleForBink();
+		OpenALAudioStream* audioStream = static_cast<OpenALAudioStream*>(TheAudio->getHandleForBink());
 #endif
+		// GeneralsX @bugfix fnc12 07/12/2026 No sound, no stream: the movie's sound is dropped.
+		if (audioStream == nullptr)
+			return;
 		AVSampleFormat sampleFmt = static_cast<AVSampleFormat>(frame->format);
 		const int bytesPerSample = av_get_bytes_per_sample(sampleFmt);
 		const int frameSize = av_samples_get_buffer_size(nullptr, frame->ch_layout.nb_channels, frame->nb_samples, sampleFmt, 1);
@@ -481,8 +495,11 @@ void FFmpegVideoStream::onFrame(AVFrame *frame, int stream_idx, int stream_type,
 
 void FFmpegVideoStream::update()
 {
+	// GeneralsX @bugfix fnc12 07/12/2026 No sound, no stream (see the constructor).
 #ifdef SAGE_USE_MINIAUDIO
-	MiniAudioStream* audioStream = (MiniAudioStream*)TheAudio->getHandleForBink();
+	MiniAudioStream* audioStream = static_cast<MiniAudioStream*>(TheAudio->getHandleForBink());
+	if (audioStream == nullptr)
+		return;
 	if (!audioStream->isPlaying()) {
 		audioStream->play();
 	}
@@ -492,7 +509,9 @@ void FFmpegVideoStream::update()
 	// Calling alSourcePlay() on an AL_PLAYING source restarts it from the
 	// first unprocessed buffer (OpenAL 1.1 spec §4.3.9), which causes
 	// effective silence when invoked every game frame.
-	OpenALAudioStream* audioStream = (OpenALAudioStream*)TheAudio->getHandleForBink();
+	OpenALAudioStream* audioStream = static_cast<OpenALAudioStream*>(TheAudio->getHandleForBink());
+	if (audioStream == nullptr)
+		return;
 	if (!audioStream->isPlaying()) {
 		audioStream->play();
 	}

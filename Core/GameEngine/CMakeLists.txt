@@ -107,6 +107,8 @@ set(GAMEENGINE_SRC
 #    Include/Common/Recorder.h
 #    Include/Common/Registry.h
     Include/Common/ReplaySimulation.h
+    Include/Common/CampaignTest.h
+    Include/Common/CampaignTestSettings.h
     Include/Common/FrameHitchLog.h
     Include/Common/FrameHitchScope.h
     Include/Common/LanTest.h
@@ -651,6 +653,7 @@ set(GAMEENGINE_SRC
     Source/Common/RandomValue.cpp
 #    Source/Common/Recorder.cpp
     Source/Common/ReplaySimulation.cpp
+    Source/Common/CampaignTest.cpp
     Source/Common/FrameHitchLog.cpp
     Source/Common/FrameHitchScope.cpp
     Source/Common/LanTest.cpp

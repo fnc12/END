@@ -39,6 +39,7 @@
 #include "Common/GameEngine.h"
 #include "Common/GameState.h"
 #include "Common/Recorder.h"
+#include "Common/CampaignTest.h"
 #include "Common/TestMap.h"
 #include "Common/GameUtility.h"
 #include "Common/GlobalData.h"
@@ -551,6 +552,11 @@ void GameClient::update()
 			else if (TestMap::isRequested())
 			{
 				TestMap::startQueued();
+			}
+			// GeneralsX @feature fnc12 07/12/2026 -campaignTest: the first mission starts right after the intro.
+			else if (TheCampaignTest.isRequested())
+			{
+				TheCampaignTest.startQueued();
 			}
 		}
 	}

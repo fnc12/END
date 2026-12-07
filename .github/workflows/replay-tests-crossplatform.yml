@@ -117,6 +117,17 @@ jobs:
             Tee-Object -FilePath "$env:RUNNER_TEMP\results.txt"
           exit $LASTEXITCODE
 
+      # Every Zero Hour campaign played through in one process per campaign (-campaignTest, scripts/qa/campaign/):
+      # each mission loads as the campaign loads it, runs 300 frames, is won, and the next one loads into the same
+      # process. Added 07/12/2026 after the owner's crash on loading a campaign's second mission.
+      - name: Campaign smoke test
+        if: success() || failure()
+        shell: powershell
+        run: |
+          & powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa\campaign\run-campaign-tests-windows.ps1 `
+            -Game $env:GAME_EXE -WorkDir $env:RUNNER_TEMP | Tee-Object -FilePath "$env:RUNNER_TEMP\campaign.txt"
+          exit $LASTEXITCODE
+
       - name: Collect CRCs, name key summaries and traces
         if: always()
         shell: powershell
@@ -136,6 +147,13 @@ jobs:
             Get-Content "$env:RUNNER_TEMP\results.txt" | ForEach-Object { $_ -replace '\s+log: .*$', '' } |
               Set-Content (Join-Path $out 'results.txt')
           }
+          # The campaign test: its result lines and each mission's logic CRC, in a folder of their own (not compared).
+          New-Item -ItemType Directory -Force (Join-Path $out 'campaign') | Out-Null
+          if (Test-Path "$env:RUNNER_TEMP\campaign.txt") {
+            Get-Content "$env:RUNNER_TEMP\campaign.txt" | ForEach-Object { $_ -replace '\(logs: .*\)$', '' } |
+              Set-Content (Join-Path $out 'campaign\results.txt')
+          }
+          Copy-Item logs\campaign-tests\crc.txt (Join-Path $out 'campaign') -ErrorAction SilentlyContinue
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -207,6 +225,13 @@ jobs:
           hormuz="${PIPESTATUS[0]}"
           exit $((shipyard + hormuz))
 
+      # Every Zero Hour campaign played through in one process per campaign (scripts/qa/campaign/, see the Windows job).
+      - name: Campaign smoke test
+        if: success() || failure()
+        run: |
+          ./scripts/qa/campaign/run-campaign-tests.sh "${RUNNER_TEMP}/app/GeneralsXZH.app" | tee "${RUNNER_TEMP}/campaign.txt"
+          exit "${PIPESTATUS[0]}"
+
       - name: Collect CRCs, name key summaries and traces
         if: always()
         run: |
@@ -227,6 +252,10 @@ jobs:
           done
           cp logs/shipyard/crc.txt "${out}/shipyard-crc.txt" 2>/dev/null || true
           cp logs/hormuz-map/crc.txt "${out}/hormuz-crc.txt" 2>/dev/null || true
+          # The campaign test: its result lines and each mission's logic CRC, in a folder of their own (not compared).
+          mkdir -p "${out}/campaign"
+          [[ -f "${RUNNER_TEMP}/campaign.txt" ]] && sed -E 's/ \(logs: .*\)$//' "${RUNNER_TEMP}/campaign.txt" > "${out}/campaign/results.txt"
+          cp logs/campaign-tests/crc.txt "${out}/campaign/" 2>/dev/null || true
           true
 
       - uses: actions/upload-artifact@v4
@@ -334,6 +363,14 @@ jobs:
             | tee "${RUNNER_TEMP}/hitches.txt"
           exit "${PIPESTATUS[0]}"
 
+      # Every Zero Hour campaign played through in one process per campaign (scripts/qa/campaign/, see the Windows job).
+      - name: Campaign smoke test
+        if: always()
+        run: |
+          CAMPAIGN_DOCKER_IMAGE="${GENERALSX_DOCKER_IMAGE:-generalsx/linux-builder:latest}" WORK_DIR="${RUNNER_TEMP}" \
+            ./scripts/qa/campaign/run-campaign-tests.sh build/linux64-deploy/GeneralsMD/GeneralsXZH | tee "${RUNNER_TEMP}/campaign.txt"
+          exit "${PIPESTATUS[0]}"
+
       - name: Collect CRCs, name key summaries and traces
         if: always()
         run: |
@@ -359,6 +396,10 @@ jobs:
           # The campaign stall test: its result lines (hitch times and phases), not the game logs.
           mkdir -p "${out}/hitches"
           [[ -f "${RUNNER_TEMP}/hitches.txt" ]] && cp "${RUNNER_TEMP}/hitches.txt" "${out}/hitches/results.txt"
+          # The campaign test: its result lines and each mission's logic CRC, in a folder of their own (not compared).
+          mkdir -p "${out}/campaign"
+          [[ -f "${RUNNER_TEMP}/campaign.txt" ]] && sed -E 's/ \(logs: .*\)$//' "${RUNNER_TEMP}/campaign.txt" > "${out}/campaign/results.txt"
+          cp logs/campaign-tests/crc.txt "${out}/campaign/" 2>/dev/null || true
           true
 
       - uses: actions/upload-artifact@v4

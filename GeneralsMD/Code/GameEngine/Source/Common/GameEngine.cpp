@@ -39,6 +39,7 @@
 #include "Common/PlayerList.h"
 #include "Common/GameAudio.h"
 #include "Common/GameEngine.h"
+#include "Common/CampaignTest.h"
 #include "Common/LanTest.h"
 #include "Common/TestMap.h"
 #include "Common/INI.h"
@@ -862,7 +863,8 @@ void GameEngine::init()
 		}
 
 		// GeneralsX @feature fnc12 27/11/2026 -testMap starts its map once the client runs: no shell map.
-		if (TestMap::isRequested())
+		// GeneralsX @feature fnc12 07/12/2026 So does -campaignTest (Common/CampaignTest.h).
+		if (TestMap::isRequested() || TheCampaignTest.isRequested())
 		{
 			TheWritableGlobalData->m_shellMapOn = FALSE;
 		}
@@ -1056,6 +1058,8 @@ void GameEngine::update()
 			TestMap::updateOrders();
 			// GeneralsX @feature fnc12 07/12/2026 A windowed -lanTest game: the lobby clicks and the game's output (LanTest.h).
 			TheLanTest.updateWindowed();
+			// GeneralsX @feature fnc12 07/12/2026 A windowed -campaignTest: the end of a mission, the next one (CampaignTest.h).
+			TheCampaignTest.updateWindowed();
 			TheGameClient->UPDATE();
 			{
 				FrameHitchScope frameHitchScope(TheFrameHitchLog, "MessageStream");

@@ -59,6 +59,7 @@
 #include "Common/GameAudio.h"
 #include "Common/GameEngine.h"
 #include "Common/GameLOD.h"
+#include "Common/GlobalData.h"
 #include "Common/GameState.h"
 #include "Common/MessageStream.h"
 #include "Common/MultiplayerSettings.h"
@@ -473,7 +474,9 @@ void SinglePlayerLoadScreen::init( GameInfo *game )
 */
 	m_ambientLoop.setEventName("LoadScreenAmbient");
 	// create the new stream
-	m_videoStream = TheVideoPlayer->open( TheCampaignManager->getCurrentMission()->m_movieLabel );
+	// GeneralsX @bugfix fnc12 07/12/2026 Without a window (-headless) there is no display to show the intro movie
+	// on (W3DDisplay::createVideoBuffer reads the device's caps): the mission loads as without its movie.
+	m_videoStream = TheGlobalData->m_headless ? nullptr : TheVideoPlayer->open( TheCampaignManager->getCurrentMission()->m_movieLabel );
 	if ( m_videoStream == nullptr )
 	{
 		m_percent->winHide(TRUE);
@@ -963,7 +966,8 @@ void ChallengeLoadScreen::init( GameInfo *game )
 	m_ambientLoop.setEventName("LoadScreenAmbient");
 
 	// create the new background video stream
-	m_videoStream = TheVideoPlayer->open( TheCampaignManager->getCurrentMission()->m_movieLabel );
+	// GeneralsX @bugfix fnc12 07/12/2026 No movie without a window (-headless), as in SinglePlayerLoadScreen::init.
+	m_videoStream = TheGlobalData->m_headless ? nullptr : TheVideoPlayer->open( TheCampaignManager->getCurrentMission()->m_movieLabel );
 	if (m_videoStream == nullptr)
 	{
 		return;
