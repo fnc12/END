@@ -1387,6 +1387,62 @@
           ]
         }
       ]
+    },
+    {
+      "name": "ShipyardBattleship",
+      "faction": "FactionAmerica",
+      "frames": 1860,
+      "comment": "The owner's playtest of 07/12/2026: the battleship fired once per order (the campaign gun's clip of 3, then a 25 s reload). A battleship of player0 on the water (1000, 600), named Gun, and the east shipyard E1 given to player1 (a building the computer keeps: structures of its faction given to it are sold at once); at frame 60 the run's -testMapAttack orders Gun to attack ShipyardE1 as a click does, once. It keeps firing until the shipyard is destroyed: at least 6 shots, never more than 10 s between two.",
+      "scripts": [
+        {
+          "name": "Setup",
+          "oneShot": true,
+          "actions": [
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "Gun"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipBattleship"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    1000,
+                    600,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipyardE1"
+                ],
+                [
+                  "SIDE",
+                  "player1"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

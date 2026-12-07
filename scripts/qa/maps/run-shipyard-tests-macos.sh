@@ -27,6 +27,11 @@
 #    - every run: the shipyard and each ship have a select sound the game knows (owner, 07/12/2026: a silent shipyard);
 #      each ship is drawn at a sane size (its model's length from the END Editor's model reader times the template's
 #      scale): the battleship clearly longer than the gunboat (owner, 07/12/2026: a tiny battleship).
+#    - every ship shows on the radar (minimap) (owner, 07/12/2026: the transport was not on it at all), and every ship
+#      whose model has a house colour part takes its owner's colour (owner, 07/12/2026: the transport showed none).
+#    - ShipyardBattleship: one click orders the battleship to attack player1's shipyard (-testMapAttack): it keeps
+#      firing until the shipyard is destroyed, never more than 10 s between two shots (-testMapShots) (owner, 07/12/2026:
+#      it fired once per order).
 #    - ShipyardSink / ShipyardSunk: a gunboat and a battleship killed on the water sink (below the surface 6 s later)
 #      and are gone 18 s after.
 #    - ShipyardAI: the computer's ship teams of shipyard/ai_additions.py, no run scripts: the computer player (east)
@@ -78,13 +83,18 @@ import json, re, subprocess, sys
 cli, zh, base, ini, out, db = sys.argv[1:]
 sources = dict(re.findall(r"^ObjectReskin (\w+) (\w+)", open(ini).read(), re.M))
 lengths = {}
+house = {}
 for template, request in list(sources.items()) + [("EndTechShipyard", None)]:
     arguments = [cli, zh, "--base", base, "--db", db] + (["--object", request] if request else ["--model", "CBHANGR03"])
     text = subprocess.run(arguments, capture_output=True, text=True).stdout
     row = text.split("-- model\n", 1)[1].splitlines()[0].split(" | ")
     lengths[template] = float(row[11]) - float(row[8])
-    print(template, request, row[0], lengths[template])
+    # The model's parts that take the house colour (a HOUSECOLOR mesh or a ZHC texture: the parts' 7th column).
+    parts = text.split("-- parts\n", 1)[1].split("\n-- ", 1)[0].splitlines()
+    house[template] = len([part for part in parts if part.split(" | ")[6].strip() not in ("", "0")])
+    print(template, request, row[0], lengths[template], "house colour parts", house[template])
 json.dump(lengths, open(out, "w"))
+json.dump(house, open(out.replace(".json", "-house.json"), "w"))
 PYTHON
 check "the models' lengths read (the size checks)" "$([[ -s "${PROFILE}/models.json" ]]; echo $?)"
 export MODELS="${PROFILE}/models.json"
@@ -123,6 +133,8 @@ expect() {  # run, description, expression
 import json, os, re, sys
 objects, buttons, names, money, rally, templates, production, images = [], {}, {}, {}, {}, {}, [], {}
 models = json.load(open(os.environ["MODELS"])) if os.environ.get("MODELS") else {}
+house_parts = json.load(open(os.environ["MODELS"].replace(".json", "-house.json"))) if os.environ.get("MODELS") else {}
+shots, attacks = [], []
 for line in open(sys.argv[1], encoding="latin-1"):
     if line.startswith("TEST_MAP player "):
         fields = dict(re.findall(r"(\w+)=(\x27[^\x27]*\x27|\S+)", line[len("TEST_MAP player "):]))
@@ -139,6 +151,10 @@ for line in open(sys.argv[1], encoding="latin-1"):
     elif line.startswith("TEST_MAP list_template "):
         fields = dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP list_template "):]))
         templates[fields["template"]] = fields
+    elif line.startswith("TEST_MAP shot "):
+        shots.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP shot "):])))
+    elif line.startswith("TEST_MAP attack "):
+        attacks.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP attack "):])))
     elif line.startswith("TEST_MAP list_production "):
         production.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP list_production "):])))
     elif line.startswith("TEST_MAP list_button "):
@@ -153,6 +169,13 @@ def of(template, player=None):
     return [o for o in objects if o["template"] == template and (player is None or o["player_name"] == player)]
 def named(name):
     return [o for o in objects if o["name"] == name][0]
+def shot_frames(name):  # the frames the named object fired on (any weapon slot), in order
+    ids = [o["id"] for o in objects if o["name"] == name]
+    return sorted({int(shot["frame"]) for shot in shots if shot["object"] in ids})
+def longest_pause(frames):
+    return max((b - a for a, b in zip(frames, frames[1:])), default=0)
+def house_colored(template):  # every Draw module of the template takes the colour of its owner (house_color=tag:yes,...)
+    return all(entry.endswith(":yes") for entry in templates[template]["house_color"].split(","))
 def closest(templates):  # the smallest distance between two objects of these templates
     ships = [o for o in objects if o["template"] in templates]
     return min(((a["x"] - b["x"]) ** 2 + (a["y"] - b["y"]) ** 2) ** 0.5 for i, a in enumerate(ships) for b in ships[i + 1:])
@@ -186,6 +209,10 @@ expect ShipyardUSA "every build button of every shipyard has its picture (owner,
     'len(images) == 16 and all(image != "none" for image in images.values()) and len({(builds, image) for (name, builds), image in images.items()}) == 4'
 expect ShipyardUSA "the battleship is drawn clearly longer than the gunboat (at least 1.5 times; owner, 07/12/2026: tiny)" \
     'length("EndShipBattleship") >= 1.5 * length("EndShipGunboat")'
+expect ShipyardUSA "every ship shows on the radar (owner, 07/12/2026: the transport was no dot on the minimap)" \
+    'len([o for o in objects if o["template"].startswith("EndShip")]) == 4 and all(o["radar"] == "yes" for o in objects if o["template"].startswith("EndShip"))'
+expect ShipyardUSA "every ship whose model has house colour parts takes its owner's colour (owner, 07/12/2026: the transport showed none)" \
+    'house_parts["EndShipTransport"] > 0 and all(house_colored(t) for t in ("EndShipGunboat", "EndShipTransport", "EndShipBattleship", "EndShipTank") if house_parts[t] > 0)'
 expect ShipyardUSA "every ship is drawn between 30 and 300 long, the battleship longer than the shipyard's hangar" \
     'all(30 <= length(t) <= 300 for t in ("EndShipGunboat", "EndShipTransport", "EndShipBattleship", "EndShipTank")) and length("EndShipBattleship") > length("EndTechShipyard")'
 
@@ -211,8 +238,8 @@ expect ShipyardShips "W1's rally point set on the water (1000, 450): a ship's pa
     'rally.get("set") == "yes" and float(rally["x"]) == 1000.0 and float(rally["y"]) == 450.0'
 expect ShipyardShips "two gunboats and two tank boats queued in a row: all five ships built" \
     'len(of("EndShipGunboat", "player0")) == 2 and len(of("EndShipTank", "player0")) == 2 and len(of("EndShipBattleship", "player0")) == 1'
-expect ShipyardShips "each ship paid its own price: 10000 - 2000 - 2 x 800 - 2 x 900 = 4600 left" \
-    'money["player0"] == 4600'
+expect ShipyardShips "each ship paid its own price: 10000 - 3000 - 2 x 800 - 2 x 900 = 3600 left" \
+    'money["player0"] == 3600'
 expect ShipyardShips "the ships gathered at the rally point on the water (within 150 of it)" \
     'all(o["over_water"] == "yes" and ((o["x"] - 1000) ** 2 + (o["y"] - 450) ** 2) ** 0.5 < 150 for o in objects if o["template"] in '"${SHIPS}"')'
 expect ShipyardShips "no two ships inside each other: at least 40 apart (the pathfinder keeps up to 5 x 5 cells free)" \
@@ -220,12 +247,22 @@ expect ShipyardShips "no two ships inside each other: at least 40 apart (the pat
 
 CLICKS="ShipyardW1,Command_ConstructEndShipTransport,60;ShipyardW1,Command_ConstructEndShipGunboat,60;ShipyardW1,Command_ConstructEndShipGunboat,60;ShipyardW1,Command_ConstructEndShipTank,60;ShipyardW1,Command_ConstructEndShipBattleship,60"
 play ShipyardClick FactionAmerica 120 "" "" "-testMapBuild ${CLICKS}"
-expect ShipyardClick "five ships ordered by clicks, each paid its price: 10000 - 1000 - 2 x 800 - 900 - 2000 = 4500 left" \
-    'money["player0"] == 4500'
+expect ShipyardClick "five ships ordered by clicks, each paid its price: 10000 - 1000 - 2 x 800 - 900 - 3000 = 3500 left" \
+    'money["player0"] == 3500'
 expect ShipyardClick "the production queue holds the five, in order, with their prices and build times (30 frames a second)" \
-    '[(p["builds"], int(p["cost"]), int(p["frames"])) for p in production] == [("EndShipTransport", 1000, 450), ("EndShipGunboat", 800, 300), ("EndShipGunboat", 800, 300), ("EndShipTank", 900, 300), ("EndShipBattleship", 2000, 600)]'
+    '[(p["builds"], int(p["cost"]), int(p["frames"])) for p in production] == [("EndShipTransport", 1000, 450), ("EndShipGunboat", 800, 300), ("EndShipGunboat", 800, 300), ("EndShipTank", 900, 300), ("EndShipBattleship", 3000, 600)]'
 expect ShipyardClick "each entry of the queue has its picture (the button image)" \
     'len(production) == 5 and all(p["image"] != "none" for p in production)'
+
+# The owner's playtest of 07/12/2026: one click on a target and the battleship fired once (its clip of 3 at once, then 25 s
+# of reload). Ordered once, it keeps firing at the target, never pausing more than 10 s, as artillery does.
+play ShipyardBattleship FactionAmerica 1860 "" "" "-testMapAttack Gun,ShipyardE1,60 -testMapShots EndShipBattleship"
+expect ShipyardBattleship "one click on player1's shipyard: the attack is possible (what the cursor shows)" \
+    'len(attacks) == 1 and attacks[0]["can_attack"].startswith("possible")'
+expect ShipyardBattleship "it keeps firing after the one order: 6 shots or more, never more than 10 s between two" \
+    'len(shot_frames("Gun")) >= 6 and longest_pause(shot_frames("Gun")) <= 300'
+expect ShipyardBattleship "until the target is destroyed (the shipyard's rubble)" \
+    'float(named("ShipyardE1")["health"]) == 0.0'
 
 play ShipyardSink FactionAmerica 240
 expect ShipyardSink "a killed gunboat and battleship sink: 6 s later still there, under the water's surface (z < 22)" \
