@@ -32,11 +32,24 @@
 #include "GameNetwork/networkutil.h"
 #include "GameNetwork/GameMessageParser.h"
 #include "GameNetwork/NetPacketStructs.h"
+#include "GameNetwork/NetPacketValidator.h"
+
+#include <array>
+#include <climits>
 
 
 // This function assumes that all of the fields are either of default value or are
 // present in the raw data.
-NetCommandRef * NetPacket::ConstructNetCommandMsgFromRawData(UnsignedByte *data, UnsignedShort dataLength) {
+// GeneralsX @bugfix fnc12 07/12/2026 The length is the wrapped command's whole length (it was cut to 16 bits, so a
+// map transfer was read past its stated end), and the data is checked first (NetPacketValidator): nullptr when
+// it is malformed.
+NetCommandRef * NetPacket::ConstructNetCommandMsgFromRawData(UnsignedByte *data, UnsignedInt dataLength) {
+	if (dataLength > static_cast<UnsignedInt>(INT_MAX) ||
+		!NetPacketValidator().isValid(data, static_cast<Int>(dataLength), static_cast<UnsignedByte>(NETCOMMANDTYPE_GAMECOMMAND)))
+	{
+		DEBUG_LOG(("NetPacket::ConstructNetCommandMsgFromRawData - dropped a malformed wrapped command"));
+		return nullptr;
+	}
 	NetCommandType commandType = NETCOMMANDTYPE_GAMECOMMAND;
 	UnsignedByte commandTypeByte = static_cast<UnsignedByte>(commandType);
 	UnsignedShort commandID = 0;
@@ -526,6 +539,14 @@ NetCommandList * NetPacket::getCommandList() {
 	UnsignedByte commandType = 0;
 	UnsignedByte relay = 0;
 	NetCommandRef *lastCommand = nullptr;
+
+	// GeneralsX @bugfix fnc12 07/12/2026 A packet is read only when it is well formed (NetPacketValidator) and fits
+	// the packet buffer (a transport message may claim more than MAX_PACKET_SIZE): otherwise nothing of it is used.
+	if (m_packetLen > MAX_PACKET_SIZE || !NetPacketValidator().isValid(m_packet, m_packetLen, 0))
+	{
+		DEBUG_LOG(("NetPacket::getCommandList - dropped a malformed packet of %d bytes", m_packetLen));
+		return retval;
+	}
 
 	Int i = 0;
 	while (i < m_packetLen) {
@@ -1189,16 +1210,17 @@ NetCommandMsg * NetPacket::readPacketRouterAckMessage(UnsignedByte *data, Int &i
 NetCommandMsg * NetPacket::readDisconnectChatMessage(UnsignedByte *data, Int &i) {
 	NetDisconnectChatCommandMsg *msg = newInstance(NetDisconnectChatCommandMsg);
 
-	WideChar text[256];
+	// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+	std::array<WideChar, 256> text;
 	UnsignedByte length;
 	memcpy(&length, data + i, sizeof(UnsignedByte));
 	++i;
-	memcpy(text, data + i, length * sizeof(WideChar));
+	memcpy(text.data(), data + i, length * sizeof(WideChar));
 	i += length * sizeof(WideChar);
-	text[length] = 0;
+	text.at(length) = 0;
 
 	UnicodeString unitext;
-	unitext.set(text);
+	unitext.set(text.data());
 
 	//DEBUG_LOG_LEVEL(DEBUG_LEVEL_NET, ("NetPacket::readDisconnectChatMessage - read message, message is %ls", unitext.str()));
 
@@ -1212,20 +1234,21 @@ NetCommandMsg * NetPacket::readDisconnectChatMessage(UnsignedByte *data, Int &i)
 NetCommandMsg * NetPacket::readChatMessage(UnsignedByte *data, Int &i) {
 	NetChatCommandMsg *msg = newInstance(NetChatCommandMsg);
 
-	WideChar text[256];
+	// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+	std::array<WideChar, 256> text;
 	UnsignedByte length;
 	Int playerMask;
 	memcpy(&length, data + i, sizeof(UnsignedByte));
 	++i;
-	memcpy(text, data + i, length * sizeof(WideChar));
+	memcpy(text.data(), data + i, length * sizeof(WideChar));
 	i += length * sizeof(WideChar);
-	text[length] = 0;
+	text.at(length) = 0;
 	memcpy(&playerMask, data + i, sizeof(Int));
 	i += sizeof(Int);
 
 
 	UnicodeString unitext;
-	unitext.set(text);
+	unitext.set(text.data());
 
 	//DEBUG_LOG_LEVEL(DEBUG_LEVEL_NET, ("NetPacket::readChatMessage - read message, message is %ls", unitext.str()));
 

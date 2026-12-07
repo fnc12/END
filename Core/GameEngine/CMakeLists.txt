@@ -562,6 +562,7 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/IPEnumeration.h
     Include/GameNetwork/OnlineRelay.h
     Include/GameNetwork/LANMessageSanitizer.h
+    Include/GameNetwork/NetPacketValidator.h
     Include/GameNetwork/LANAPI.h
     Include/GameNetwork/LANAPICallbacks.h
     Include/GameNetwork/LANGameInfo.h
@@ -1180,6 +1181,7 @@ set(GAMEENGINE_SRC
     Source/GameNetwork/IPEnumeration.cpp
     Source/GameNetwork/OnlineRelay.cpp
     Source/GameNetwork/LANMessageSanitizer.cpp
+    Source/GameNetwork/NetPacketValidator.cpp
     Source/GameNetwork/LANAPI.cpp
     Source/GameNetwork/LANAPICallbacks.cpp
     Source/GameNetwork/LANAPIhandlers.cpp
