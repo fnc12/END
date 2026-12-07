@@ -1238,6 +1238,11 @@ target_link_libraries(corei_gameengine_public INTERFACE
     $<$<BOOL:${SAGE_USE_GAMESPY}>:gamespy::gamespy>
     stlport
 )
+# GeneralsX @bugfix fnc12 07/12/2026 Windows: the user data of builds before the UTF-8 code page
+# (GlobalData::BuildUserDataPathFromRegistry, Core/Libraries/Source/UserDataFolder).
+if(WIN32)
+    target_link_libraries(corei_gameengine_public INTERFACE core_user_data_folder)
+endif()
 # GeneralsX @feature BenderAI 21/04/2026 UpdateChecker shared implementation (SAGE_UPDATE_CHECK builds only)
 # Compiled into both g_gameengine and z_gameengine via INTERFACE source propagation.
 # SDL3::SDL3 is added as a public dependency so that MainMenu.cpp (which calls SDL_OpenURL)

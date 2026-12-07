@@ -27,3 +27,8 @@ add_subdirectory(Source/EndTriggers)
 # GeneralsX @feature fnc12 03/12/2026 The replay trace database (-replayTrace, GeneralsMD GameLogic/ReplayTrace.h):
 # its schema in sqlite_orm and the writer.
 add_subdirectory(Source/ReplayTraceStore)
+
+# GeneralsX @bugfix fnc12 07/12/2026 Windows: the user data of builds before the UTF-8 code page.
+if(WIN32)
+    add_subdirectory(Source/UserDataFolder)
+endif()

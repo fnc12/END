@@ -15,9 +15,9 @@
 # else the InstallPath registry values.
 #
 # The run uses a throwaway user data folder (GENERALSX_USER_DATA_DIR under -WorkDir, default
-# %TEMP%), so the real Documents profile, maps and replays are not touched. The game runs
-# with -headless: no window. Logs: logs\replay-tests\ (<name>.log, and <name>.crc with the
-# compared CRCs as "frame crc" lines, for diffing against another platform). -KeepDebug <dir>
+# %TEMP%; its name has letters outside ASCII), so the real Documents profile, maps and replays
+# are not touched. The game runs with -headless: no window. Logs: logs\replay-tests\ (<name>.log,
+# and <name>.crc with the compared CRCs as "frame crc" lines, for diffing against another platform). -KeepDebug <dir>
 # keeps the game's Debug folder (deep CRC dumps written on a mismatch).
 #
 # Tests\replays\save-start-replays.json adds replays that start from a save: recorded here first
@@ -72,7 +72,12 @@ if ($replays.Count -eq 0) { Write-Error "no macos_*.rep in $($replayDirs -join '
 $converter = Join-Path $projectRoot 'scripts\replays\convert_wchar32_replay.py'
 $python = Get-Command python -ErrorAction SilentlyContinue
 $logDir = Join-Path $projectRoot 'logs\replay-tests'
-$userData = Join-Path $WorkDir ("replay-profile-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+# The folder's name has Cyrillic and CJK letters (built from their code points: Windows PowerShell 5 reads a
+# script without a byte order mark in the ANSI code page), as a Russian user's OneDrive Documents folder: the
+# game must find its maps, replays and saves there (docs/WORKDIR/planning/WINDOWS-UTF8-PATHS.md). No legacy
+# code page holds both scripts, so a game that reads its narrow paths in one fails here.
+$nonAsciiName = -join ([char[]](0x0414, 0x043E, 0x043A, 0x0443, 0x043C, 0x0435, 0x043D, 0x0442, 0x044B, 0x0020, 0x5730, 0x56F3))
+$userData = Join-Path $WorkDir ("replay-profile-" + [guid]::NewGuid().ToString('N').Substring(0, 8) + " " + $nonAsciiName)
 New-Item -ItemType Directory -Force (Join-Path $userData 'Maps'), (Join-Path $userData 'Replays'), $logDir | Out-Null
 $mapsDir = Join-Path $projectRoot 'GeneralsReplays\GeneralsXZH\Maps'
 if (Test-Path $mapsDir) { Copy-Item (Join-Path $mapsDir '*') (Join-Path $userData 'Maps') -Recurse -Force }

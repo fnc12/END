@@ -62,6 +62,9 @@
 #include "GameClient/TerrainVisual.h"
 
 #include "GameNetwork/FirewallHelper.h"
+#ifdef _WIN32
+#include "LegacyUserDataFolderMigration.h"
+#endif
 
 #include <cstdlib>      // getenv()
 
@@ -1521,7 +1524,8 @@ AsciiString GlobalData::BuildUserDataPathFromRegistry()
 	const DWORD KF_FLAG_DEFAULT = 0;
 #endif
 
-	typedef HRESULT(WINAPI* PFN_SHGetKnownFolderPath)(const GUID& rfid, DWORD dwFlags, HANDLE hToken, PWSTR* ppszPath);
+	// GeneralsX @refactor fnc12 07/12/2026 using, not typedef.
+	using PFN_SHGetKnownFolderPath = HRESULT(WINAPI*)(const GUID& rfid, DWORD dwFlags, HANDLE hToken, PWSTR* ppszPath);
 
 	AsciiString myDocumentsDirectory;
 	HMODULE shell32module = GetModuleHandleA("shell32.dll");
@@ -1566,6 +1570,13 @@ AsciiString GlobalData::BuildUserDataPathFromRegistry()
 		myDocumentsDirectory.concat(leafName);
 		if (!myDocumentsDirectory.endsWith("\\"))
 			myDocumentsDirectory.concat('\\');
+
+		// GeneralsX @bugfix fnc12 07/12/2026 The path is UTF-8 and the process reads narrow paths as UTF-8
+		// (app.manifest). Builds before that read it in the system's code page and used another folder when
+		// it had letters outside ASCII (OneDrive's Documents in Russian): its saves, options and maps are
+		// copied here, nothing is deleted.
+		const LegacyUserDataFolderMigration legacyUserDataFolderMigration;
+		legacyUserDataFolderMigration.run(myDocumentsDirectory.str());
 	}
 
 	userDataDir = myDocumentsDirectory;

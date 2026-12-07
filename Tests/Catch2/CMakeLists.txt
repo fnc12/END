@@ -38,6 +38,9 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     endif()
 
     add_subdirectory(${GENERALSX_ROOT}/Core/Libraries/Source/Compression compression)
+    if(WIN32)
+        add_subdirectory(${GENERALSX_ROOT}/Core/Libraries/Source/UserDataFolder user_data_folder)
+    endif()
 endif()
 
 include(FetchContent)
@@ -55,7 +58,19 @@ add_executable(unit_tests
     compression_tests.cpp
     trackpad_gesture_tests.cpp
     start_position_owner_tests.cpp
+    user_data_path_tests.cpp
 )
+
+# GeneralsX @bugfix fnc12 07/12/2026 Windows: user data paths outside ASCII (user_data_path_tests.cpp). The
+# test program embeds the game's own manifest, so it runs with the code page the game runs with, and checks
+# the narrow file functions and SQLite (the project's pinned one) against wide paths.
+if(WIN32)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/sqlite.cmake)
+    target_link_libraries(unit_tests PRIVATE core_user_data_folder end_sqlite3)
+    if(MSVC)
+        target_sources(unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../GeneralsMD/Code/Main/app.manifest)
+    endif()
+endif()
 
 # GeneralsX @feature fnc12 27/11/2026 TrackpadGesture.h is header-only and standalone.
 target_include_directories(unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Include)

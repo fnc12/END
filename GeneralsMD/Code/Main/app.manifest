@@ -23,6 +23,13 @@
     <asmv3:windowsSettings>
       <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
       <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
+      <!-- GeneralsX @bugfix fnc12 07/12/2026 The process code page is UTF-8 (Windows 10 1903 and later), as the
+           END Editor's: the engine's narrow strings are UTF-8 (AsciiString::translate), so the narrow file
+           functions (CreateFileA, fopen, FindFirstFileA, getenv, std::filesystem) must read them as UTF-8.
+           In the system's code page a Documents folder with Cyrillic letters (OneDrive\Dokumenty in Russian)
+           became another folder.
+           docs/WORKDIR/planning/WINDOWS-UTF8-PATHS.md -->
+      <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
     </asmv3:windowsSettings>
   </asmv3:application>
 </assembly>
