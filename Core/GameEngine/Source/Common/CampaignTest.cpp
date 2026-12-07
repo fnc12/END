@@ -146,7 +146,9 @@ Bool CampaignTest::runMissionHeadless()
 	try
 	{
 		// The first updates run the new game message, which loads the map, and its first frame (as TestMap does).
-		for (Int i = 0; i < 10 && TheGameLogic->getFrame() < 1 && !TheGameEngine->getQuitting(); ++i)
+		// Not by the frame alone: a game its scripts ended leaves the frame counter at 1 (the logic update that
+		// cleared the game data went on counting), so the new mission is started when the logic is in a game again.
+		for (Int i = 0; i < 10 && (!TheGameLogic->isInGame() || TheGameLogic->getFrame() < 1) && !TheGameEngine->getQuitting(); ++i)
 		{
 			TheGameClient->updateHeadless();
 			TheMessageStream->propagateMessages();
