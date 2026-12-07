@@ -6,6 +6,12 @@
 
 class UnicodeString;
 
+// The engine defines min and max as macros (BaseType.h), which break <chrono> when it comes after them
+// (libstdc++ uses std::numeric_limits<...>::min() there): set them aside for these headers.
+#pragma push_macro("min")
+#pragma push_macro("max")
+#undef min
+#undef max
 #include <chrono>
 #include <map>
 #include <optional>
@@ -15,6 +21,8 @@ class UnicodeString;
 #if END_ONLINE_RELAY
 #include "end_online/relay_connection.h"
 #endif
+#pragma pop_macro("max")
+#pragma pop_macro("min")
 
 // END's online play (phase 1): the stock LAN lobby and LAN game, with their UDP carried over one
 // WebSocket to the END relay server instead of the local network. The server puts the game in a
