@@ -301,6 +301,17 @@ jobs:
             | tee "${RUNNER_TEMP}/lan.txt"
           exit "${PIPESTATUS[0]}"
 
+      # Online games through the END relay server (private: built from a checkout on this machine, see
+      # scripts/qa/online/run-online-tests-linux.sh; skipped where there is none), each instance on its own network,
+      # one game with a bad network and a stranger sending malformed packets. Uses the Hormuz map the LAN step made.
+      - name: Online games through the END relay
+        if: always()
+        run: |
+          LAN_DOCKER_IMAGE="${GENERALSX_DOCKER_IMAGE:-generalsx/linux-builder:latest}" WORK_DIR="${RUNNER_TEMP}" \
+            ./scripts/qa/online/run-online-tests-linux.sh build/linux64-deploy/GeneralsMD/GeneralsXZH build/lan-maps \
+            | tee "${RUNNER_TEMP}/online.txt"
+          exit "${PIPESTATUS[0]}"
+
       - name: Collect CRCs, name key summaries and traces
         if: always()
         run: |
@@ -320,6 +331,7 @@ jobs:
             [[ -f "${crc}" ]] && cp "${crc}" "${out}/lan-$(basename "$(dirname "${crc}")")-$(basename "${crc}")"
           done
           [[ -f "${RUNNER_TEMP}/lan.txt" ]] && cp "${RUNNER_TEMP}/lan.txt" "${out}/lan.txt"
+          [[ -f "${RUNNER_TEMP}/online.txt" ]] && cp "${RUNNER_TEMP}/online.txt" "${out}/online.txt"
           true
 
       - uses: actions/upload-artifact@v4
