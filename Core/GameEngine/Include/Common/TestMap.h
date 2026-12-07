@@ -62,6 +62,17 @@ class Team;
 //                                  named object at x,y as a click does (MSG_SET_RALLY_POINT through the message
 //                                  stream); after the last frame "TEST_MAP rally_point ..." says where it is
 //                                  (GeneralsX @feature fnc12 06/12/2026, a shipyard's rally point on the water)
+//   -testMapBuild <name,button,frame;...>  with -headless: at each frame the local player orders a unit from the named
+//                                  object with its command button as a click does (the object selected, then
+//                                  MSG_QUEUE_UNIT_CREATE with the button's template id through the message stream,
+//                                  refused like the click when BuildAssistant::canMakeUnit says no): "TEST_MAP build ...".
+//                                  After the last frame each listed object's production queue is printed,
+//                                  "TEST_MAP list_production ...": what is built, its price and time for the owner and
+//                                  the picture the control bar's queue shows. In a windowed game the producer is also
+//                                  selected on screen, as the click selects it (GeneralsX @feature fnc12 07/12/2026)
+//   -testMapLookAt <name,frame[,dx,dy,zoom];...>  at that frame the camera is centred on the named object, moved by
+//                                  dx,dy (world units), at that zoom (1: the default; TheTacticalView->lookAt), for
+//                                  screenshots of a windowed test game: "TEST_MAP look_at ..." (GeneralsX @feature fnc12 07/12/2026)
 // A map with two or more start positions is started as a skirmish (the local player and the AI
 // opponents at start positions, the default starting cash); any other map as a single player
 // mission, like -file does. No intro, shell map or main menu is shown before it. In -headless mode
@@ -92,6 +103,8 @@ public:
 		AsciiString cells; // -testMapCells: "x,y;x,y" world points whose pathfinder cells are printed
 		AsciiString listObjects; // -testMapListObjects: "template;template" whose objects are printed
 		AsciiString rallyPoint; // -testMapRallyPoint: "name,x,y,frame"
+		AsciiString build; // -testMapBuild: "name,button,frame;name,button,frame"
+		AsciiString lookAt; // -testMapLookAt: "name,frame;name,frame"
 	};
 
 	static Settings s_settings;
@@ -119,6 +132,10 @@ public:
 	// Called by the client once the intro is over (like -loadsave and -loadreplay).
 	static void startQueued();
 
+	// GeneralsX @feature fnc12 07/12/2026 Once per logic frame of a -testMap game, headless or windowed, before the
+	// client's update: the orders of -testMapBuild and the camera of -testMapLookAt due at this frame.
+	static void updateOrders();
+
 	// -headless: prints how the map was read, a "TEST_MAP end_map ..." line.
 	static void printEndMap();
 
@@ -135,6 +152,11 @@ private:
 	// GeneralsX @feature fnc12 06/12/2026 -testMapRallyPoint: the message a click on the ground sends, and the result.
 	static void sendRallyPoint();
 	static void printRallyPoint();
+
+	// GeneralsX @feature fnc12 07/12/2026 -testMapBuild: the orders of this frame, sent as a click on a build button.
+	static void sendBuildOrders(UnsignedInt frame);
+	static void lookAtObjects(UnsignedInt frame);
+	static UnsignedInt s_ordersFrame; // the logic frame whose orders were sent (one pass per frame)
 
 public:
 

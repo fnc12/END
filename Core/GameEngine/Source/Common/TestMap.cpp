@@ -22,8 +22,10 @@
 
 #include "Common/TestMap.h"
 
+#include "Common/AudioEventRTS.h"
 #include "Common/BuildAssistant.h"
 #include "Common/EndMap.h"
+#include "Common/GameAudio.h"
 #include "Common/GameEngine.h"
 #include "Common/GameState.h"
 #include "Common/INIException.h"
@@ -42,13 +44,16 @@
 #include "GameClient/ControlBar.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
+#include "GameClient/Image.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/MapUtil.h"
+#include "GameClient/View.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
+#include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ScriptEngine.h"
@@ -71,6 +76,7 @@
 
 TestMap::Settings TestMap::s_settings;
 Bool TestMap::s_testPlay = FALSE;
+UnsignedInt TestMap::s_ordersFrame = ~0u;
 Int TestMap::s_startObjectsLocal = 0;
 Int TestMap::s_startObjects = 0;
 Int TestMap::s_startObjectsSkipped = 0;
@@ -578,6 +584,32 @@ static void printListedObject(Object &object)
 		playerName.str(), position->x, position->y, position->z, overWater ? "yes" : "no",
 		object.isDisabled() ? "yes" : "no", object.isDisabledByType(DISABLED_UNDERPOWERED) ? "yes" : "no",
 		object.getContainedBy() != nullptr ? "yes" : "no", shroudName(object).data(), xferCRC.getCRC(), position->x, position->y, position->z, object.getOrientation(), velocity.x, velocity.y, velocity.z);
+	// GeneralsX @feature fnc12 07/12/2026 The production queue as the control bar shows it: each entry's unit, its
+	// price and build time for the owner and its picture (ControlBar::populateBuildQueue shows the unit's button image).
+	// GeneralsX @feature fnc12 07/12/2026 The template's draw scale (the size it is drawn at, times its models' bounds) and
+	// its select sound: the audio event's name and whether the game knows that event (AudioManager's events).
+	{
+		const ThingTemplate &thingTemplate = *object.getTemplate();
+		const AudioEventRTS *voiceSelect = thingTemplate.getVoiceSelect();
+		const AsciiString voiceSelectName = voiceSelect != nullptr ? voiceSelect->getEventName() : AsciiString::TheEmptyString;
+		const Bool voiceSelectKnown = TheAudio != nullptr && voiceSelectName.isNotEmpty() && TheAudio->findAudioEventInfo(voiceSelectName) != nullptr;
+		fprintf(stderr, "TEST_MAP list_template object=%u template=%s scale=%.3f voice_select=%s voice_select_event=%s\n",
+			UnsignedInt(object.getID()), thingTemplate.getName().str(), thingTemplate.getAssetScale(),
+			voiceSelectName.isEmpty() ? "-" : voiceSelectName.str(), voiceSelectKnown ? "yes" : "no");
+	}
+	if (const ProductionUpdateInterface *production = object.getProductionUpdateInterface())
+	{
+		for (const ProductionEntry *entry = production->firstProduction(); entry != nullptr; entry = production->nextProduction(entry))
+		{
+			const ThingTemplate *unit = entry->getProductionObject();
+			if (unit == nullptr)
+				continue;
+			const Image *image = unit->getButtonImage();
+			fprintf(stderr, "TEST_MAP list_production object=%u builds=%s cost=%d frames=%d image=%s percent=%.1f\n",
+				UnsignedInt(object.getID()), unit->getName().str(), unit->calcCostToBuild(player), unit->calcTimeToBuild(player),
+				image != nullptr ? image->getName().str() : "none", entry->getPercentComplete());
+		}
+	}
 	if (TheControlBar == nullptr)
 		return;
 	const CommandSet *commandSet = TheControlBar->findCommandSet(object.getCommandSetString());
@@ -675,6 +707,26 @@ static std::vector<std::string> rallyPointFields()
 	return fields;
 }
 
+// GeneralsX @feature fnc12 07/12/2026 A list "a,b,c;d,e,f" of -testMapBuild or -testMapLookAt as its orders, each split at its commas.
+static std::vector<std::vector<std::string>> orderList(const AsciiString &setting)
+{
+	std::vector<std::vector<std::string>> orders(1);
+	orders.back().emplace_back();
+	for (const char *c = setting.str(); *c; ++c)
+	{
+		if (*c == ';')
+		{
+			orders.emplace_back();
+			orders.back().emplace_back();
+		}
+		else if (*c == ',')
+			orders.back().emplace_back();
+		else
+			orders.back().back().push_back(*c);
+	}
+	return orders;
+}
+
 static UnsignedInt rallyPointFrame()
 {
 	const std::vector<std::string> fields = rallyPointFields();
@@ -716,6 +768,7 @@ Bool TestMap::runFrames(UnsignedInt frames)
 				rallied = TRUE;
 				sendRallyPoint();
 			}
+			updateOrders();
 			if (!saved && s_settings.saveFrame > 0 && TheGameLogic->getFrame() >= static_cast<UnsignedInt>(s_settings.saveFrame))
 			{
 				saved = TRUE;
@@ -758,6 +811,83 @@ void TestMap::sendRallyPoint()
 	GameMessage *message = TheMessageStream->appendMessage(GameMessage::MSG_SET_RALLY_POINT);
 	message->appendObjectIDArgument(object->getID());
 	message->appendLocationArgument(destination);
+}
+
+void TestMap::sendBuildOrders(UnsignedInt frame)
+{
+	for (const std::vector<std::string> &order : orderList(s_settings.build))
+	{
+		if (order.size() != 3 || static_cast<UnsignedInt>(atoi(order.at(2).c_str())) != frame)
+			continue;
+		Object *object = TheScriptEngine ? TheScriptEngine->getUnitNamed(AsciiString(order.at(0).c_str())) : nullptr;
+		const CommandButton *button = TheControlBar ? TheControlBar->findCommandButton(AsciiString(order.at(1).c_str())) : nullptr;
+		const ThingTemplate *unit = button ? button->getThingTemplate() : nullptr;
+		ProductionUpdateInterface *production = object ? object->getProductionUpdateInterface() : nullptr;
+		if (unit == nullptr || production == nullptr)
+		{
+			fprintf(stderr, "TEST_MAP error: -testMapBuild '%s,%s': no such producer or build button\n", order.at(0).c_str(), order.at(1).c_str());
+			continue;
+		}
+		// What ControlBar::processCommandUI does for a UNIT_BUILD button of the selected producer.
+		const CanMakeType canMake = TheBuildAssistant->canMakeUnit(object, unit);
+		fprintf(stderr, "TEST_MAP build frame=%u object=%u button=%s builds=%s can_make=%s\n", frame, UnsignedInt(object->getID()),
+			order.at(1).c_str(), unit->getName().str(), canMakeName(canMake).data());
+		if (canMake != CANMAKE_OK)
+			continue;
+		if (TheInGameUI != nullptr && object->getDrawable() != nullptr)
+		{
+			TheInGameUI->deselectAllDrawables();
+			TheInGameUI->selectDrawable(object->getDrawable());
+		}
+		GameMessage *selection = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP_NO_SOUND);
+		selection->appendBooleanArgument(TRUE);
+		selection->appendObjectIDArgument(object->getID());
+		GameMessage *message = TheMessageStream->appendMessage(GameMessage::MSG_QUEUE_UNIT_CREATE);
+		message->appendIntegerArgument(unit->getTemplateID());
+		message->appendIntegerArgument(production->requestUniqueUnitID());
+	}
+	fflush(stderr);
+}
+
+void TestMap::lookAtObjects(UnsignedInt frame)
+{
+	for (const std::vector<std::string> &order : orderList(s_settings.lookAt))
+	{
+		if ((order.size() != 2 && order.size() != 5) || static_cast<UnsignedInt>(atoi(order.at(1).c_str())) != frame)
+			continue;
+		const Object *object = TheScriptEngine ? TheScriptEngine->getUnitNamed(AsciiString(order.at(0).c_str())) : nullptr;
+		if (object == nullptr || TheTacticalView == nullptr)
+		{
+			fprintf(stderr, "TEST_MAP error: -testMapLookAt '%s': no such object\n", order.at(0).c_str());
+			continue;
+		}
+		Coord3D position = *object->getPosition();
+		Real zoom = 1.0f;
+		if (order.size() == 5)
+		{
+			position.x += static_cast<Real>(atof(order.at(2).c_str()));
+			position.y += static_cast<Real>(atof(order.at(3).c_str()));
+			zoom = static_cast<Real>(atof(order.at(4).c_str()));
+		}
+		TheTacticalView->setZoom(zoom);
+		TheTacticalView->lookAt(&position);
+		fprintf(stderr, "TEST_MAP look_at frame=%u object=%s x=%.1f y=%.1f zoom=%.2f\n", frame, order.at(0).c_str(), position.x, position.y, zoom);
+	}
+	fflush(stderr);
+}
+
+void TestMap::updateOrders()
+{
+	if (!s_testPlay || TheGameLogic == nullptr || !TheGameLogic->isInGame() || TheGameLogic->isInShellGame())
+		return;
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	if (frame == s_ordersFrame)
+		return;
+	s_ordersFrame = frame;
+	if (s_settings.build.isNotEmpty())
+		sendBuildOrders(frame);
+	if (s_settings.lookAt.isNotEmpty())
+		lookAtObjects(frame);
 }
 
 void TestMap::printRallyPoint()

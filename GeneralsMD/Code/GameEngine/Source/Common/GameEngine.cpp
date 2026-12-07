@@ -114,6 +114,8 @@
 
 #include "Common/version.h"
 
+#include <string>
+
 
 //-------------------------------------------------------------------------------------------------
 
@@ -515,26 +517,25 @@ void GameEngine::init()
 				fseek(f, 0, SEEK_END);
 				long size = ftell(f);
 				fseek(f, 0, SEEK_SET);
-				char *buffer = new char[size + 1];
-				fread(buffer, 1, size, f);
-				buffer[size] = 0;
+				// GeneralsX @refactor fnc12 07/12/2026 A std::string, not new[] / delete[].
+				std::string buffer(size > 0 ? static_cast<size_t>(size) : 0u, '\0');
+				buffer.resize(fread(buffer.data(), 1, buffer.size(), f));
 				fclose(f);
 
-				if (!strstr(buffer, "FramesPerSecondLimit"))
+				if (buffer.find("FramesPerSecondLimit") == std::string::npos)
 				{
-					char *endPos = strstr(buffer, "End");
-					if (endPos != nullptr)
+					const size_t endPos = buffer.find("End");
+					if (endPos != std::string::npos)
 					{
-						*endPos = '\0';
+						buffer.resize(endPos);
 						FILE *fw = fopen(sagePatchPath.str(), "wb");
 						if (fw)
 						{
-							fprintf(fw, "%s  ; Migrated 60 FPS defaults\n  UseFPSLimit = Yes\n  FramesPerSecondLimit = 60\nEnd\n", buffer);
+							fprintf(fw, "%s  ; Migrated 60 FPS defaults\n  UseFPSLimit = Yes\n  FramesPerSecondLimit = 60\nEnd\n", buffer.c_str());
 							fclose(fw);
 						}
 					}
 				}
-				delete[] buffer;
 			}
 
 			ini.load(sagePatchPath, INI_LOAD_OVERWRITE, nullptr);
@@ -1048,6 +1049,8 @@ void GameEngine::update()
 			/// @todo Move audio init, update, etc, into GameClient update
 
 			TheAudio->UPDATE();
+			// GeneralsX @feature fnc12 07/12/2026 A windowed -testMap game's orders and camera of this frame (TestMap.h).
+			TestMap::updateOrders();
 			TheGameClient->UPDATE();
 			TheMessageStream->propagateMessages();
 
