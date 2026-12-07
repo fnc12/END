@@ -68,6 +68,8 @@
 #include "Common/TerrainTypes.h"
 #include "Common/Upgrade.h"
 #include "Common/OptionPreferences.h"
+#include "Common/FrameHitchLog.h"
+#include "Common/FrameHitchScope.h"
 #include "Common/Xfer.h"
 #include "Common/XferCRC.h"
 #include "Common/GameLOD.h"
@@ -1059,7 +1061,10 @@ void GameEngine::update()
 			// GeneralsX @feature fnc12 07/12/2026 A windowed -campaignTest: the end of a mission, the next one (CampaignTest.h).
 			TheCampaignTest.updateWindowed();
 			TheGameClient->UPDATE();
-			TheMessageStream->propagateMessages();
+			{
+				FrameHitchScope frameHitchScope(TheFrameHitchLog, "MessageStream");
+				TheMessageStream->propagateMessages();
+			}
 
 			if (TheNetwork != nullptr)
 			{
@@ -1069,6 +1074,7 @@ void GameEngine::update()
 #ifdef SAGE_USE_NGMP
 			if (!TheGlobalData->m_headless)
 			{
+				FrameHitchScope frameHitchScope(TheFrameHitchLog, "OnlineServices");
 				NGMP_OnlineServicesManager::getInstance().update();
 			}
 #endif
@@ -1081,6 +1087,7 @@ void GameEngine::update()
 
 			if (!TheFramePacer->isTimeFrozen())
 			{
+				FrameHitchScope frameHitchScope(TheFrameHitchLog, "GameClientStep");
 				TheGameClient->step();
 			}
 		}
@@ -1146,13 +1153,17 @@ void GameEngine::executeFrame()
 		}
 #endif
 
+		// GeneralsX @feature fnc12 07/12/2026 The frame hitch log times the frame (Common/FrameHitchLog.h).
+		TheFrameHitchLog.beginFrame();
+
 		{
 			try
 			{
 				// compute a frame
 				update();
 			}
-			catch (INIException e)
+			// GeneralsX @refactor fnc12 07/12/2026 Caught by reference, not copied.
+			catch (const INIException& e)
 			{
 				// Release CRASH doesn't return, so don't worry about executing additional code.
 				if (e.mFailureMessage)
@@ -1181,11 +1192,16 @@ void GameEngine::executeFrame()
 		// also throttles the input sampling rate. A low FPS cap therefore makes the mouse feel
 		// laggy (hard to click moving units) even though the fixed 30 Hz simulation is unchanged.
 		// See RenderFpsPreset::s_fpsValues in FrameRateLimit.cpp for the full explanation.
-		TheFramePacer->update();
+		{
+			FrameHitchScope frameHitchScope(TheFrameHitchLog, "FramePacer");
+			TheFramePacer->update();
+		}
 
 		// NOTE: TheDisplay->draw() is called via TheGameClient->UPDATE() above.
 		// GameClient::update() dispatches TheDisplay->DRAW() each frame.
 		// Do NOT add an extra draw() call here - it would double-present per frame.
+
+		TheFrameHitchLog.endFrame(TheGameLogic->getFrame(), TheGameLogic->isInGame() && !TheGameLogic->isInShellGame());
 	}
 
 #ifdef PERF_TIMERS

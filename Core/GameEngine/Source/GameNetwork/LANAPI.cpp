@@ -37,6 +37,9 @@
 #include "GameLogic/GameLogic.h"
 
 #include "GameNetwork/LANInterfaceDevice.h"
+#include "GameNetwork/LANMessageSanitizer.h"
+
+#include <array>
 
 static const UnsignedShort lobbyPort = 8086; ///< This is the UDP port used by all LANAPI communication
 
@@ -254,11 +257,12 @@ void LANAPI::sendMessage(LANMessage *msg, UnsignedInt ip /* = 0 */)
 		}
 
 		Bool sentAny = FALSE;
-		UnsignedInt subnetBroadcasts[8];
-		Int subnetCount = LANInterfaceDevice::getSubnetBroadcastAddresses(broadcastFilterIP, subnetBroadcasts, ARRAY_SIZE(subnetBroadcasts));
+		// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+		std::array<UnsignedInt, 8> subnetBroadcasts{};
+		Int subnetCount = LANInterfaceDevice::getSubnetBroadcastAddresses(broadcastFilterIP, subnetBroadcasts.data(), static_cast<Int>(subnetBroadcasts.size()));
 		for (Int i = 0; i < subnetCount; ++i)
 		{
-			UnsignedInt dst = subnetBroadcasts[i];
+			UnsignedInt dst = subnetBroadcasts.at(i);
 			Bool queued = m_transport->queueSend(dst, lobbyPort, (unsigned char *)msg, sizeof(LANMessage) /*, 0, 0 */);
 			sentAny = TRUE;
 			(void)queued;
@@ -437,6 +441,14 @@ void LANAPI::update()
 			}
 
 			LANMessage *msg = (LANMessage *)(m_transport->m_inBuffer[i].data);
+			// GeneralsX @bugfix fnc12 07/12/2026 Check the message before anything reads it: over the END relay
+			// it comes from strangers (GameNetwork/LANMessageSanitizer.h).
+			if (!LANMessageSanitizer().sanitize(*msg, m_transport->m_inBuffer[i].length))
+			{
+				DEBUG_LOG(("LANAPI::update - dropped a malformed message from %d.%d.%d.%d", PRINTF_IP_AS_4_INTS(senderIP)));
+				m_transport->m_inBuffer[i].length = 0;
+				continue;
+			}
 			/* 			fprintf(stderr, "[LAN86] recv type=%s (%u) len=%d from %d.%d.%d.%d local=%d.%d.%d.%d\n",
 				GetMessageTypeString(msg->messageType).str(), msg->messageType, m_transport->m_inBuffer[i].length,
 				PRINTF_IP_AS_4_INTS(senderIP), PRINTF_IP_AS_4_INTS(m_localIP));

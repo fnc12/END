@@ -27,6 +27,9 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 #include "StdDevice/Common/StdLANInterface.h"
+#include "GameNetwork/OnlineRelay.h"
+
+#include <array>
 #include "Common/Debug.h"
 #if defined(__EMSCRIPTEN__)
 #include "GameNetwork/udp.h"
@@ -241,11 +244,12 @@ Bool StdLANInterface::isRealLocalInterfaceAddress(UnsignedInt ip)
 #if defined(__EMSCRIPTEN__)
 	return (ip == GetWebLanVirtualIP()) ? TRUE : FALSE;
 #elif !defined(_WIN32)
-	UnsignedInt addrs[16];
-	Int count = getLocalHostAddresses(addrs, ARRAY_SIZE(addrs));
+	// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+	std::array<UnsignedInt, 16> addrs{};
+	Int count = getLocalHostAddresses(addrs.data(), static_cast<Int>(addrs.size()));
 	for (Int i = 0; i < count; ++i)
 	{
-		if (addrs[i] == ip)
+		if (addrs.at(i) == ip)
 		{
 			return TRUE;
 		}
@@ -376,22 +380,39 @@ Int StdLANInterface::getSubnetBroadcastAddresses(UnsignedInt localIP, UnsignedIn
 // GeneralsX @feature Mr. Meesseeks 17/09/2026 Bridge LANInterfaceDevice platform abstraction to StdLANInterface on POSIX.
 Int LANInterfaceDevice::getLocalHostAddresses(UnsignedInt *outAddrs, Int maxAddrs)
 {
+	// GeneralsX @feature fnc12 07/12/2026 END online: the virtual address on the relay (GameNetwork/OnlineRelay.h).
+	if (TheOnlineRelay.isActive())
+		return TheOnlineRelay.localHostAddresses(outAddrs, maxAddrs);
 	return StdLANInterface::getLocalHostAddresses(outAddrs, maxAddrs);
 }
 
 Int LANInterfaceDevice::getSubnetBroadcastAddresses(UnsignedInt localIP, UnsignedInt *outAddrs, Int maxAddrs)
 {
+	// GeneralsX @feature fnc12 07/12/2026 END online: the room's broadcast address on the relay.
+	if (TheOnlineRelay.isActive())
+	{
+		if (outAddrs == nullptr || maxAddrs <= 0 || TheOnlineRelay.broadcastAddress() == 0)
+			return 0;
+		outAddrs[0] = TheOnlineRelay.broadcastAddress();
+		return 1;
+	}
 	return StdLANInterface::getSubnetBroadcastAddresses(localIP, outAddrs, maxAddrs);
 }
 
 // GeneralsX @bugfix Mr. Meesseeks 29/09/2026 Bridge isLocalHostAddress to StdLANInterface on POSIX.
 Bool LANInterfaceDevice::isLocalHostAddress(UnsignedInt ip)
 {
+	// GeneralsX @feature fnc12 07/12/2026 END online: only the virtual address is this machine's.
+	if (TheOnlineRelay.isActive())
+		return ip != 0 && ip == TheOnlineRelay.virtualAddress();
 	return StdLANInterface::isLocalHostAddress(ip);
 }
 
 // GeneralsX @bugfix Mr. Meesseeks 29/09/2026 Bridge isRealLocalInterfaceAddress to StdLANInterface on POSIX.
 Bool LANInterfaceDevice::isRealLocalInterfaceAddress(UnsignedInt ip)
 {
+	// GeneralsX @feature fnc12 07/12/2026 END online: only the virtual address is this machine's.
+	if (TheOnlineRelay.isActive())
+		return ip != 0 && ip == TheOnlineRelay.virtualAddress();
 	return StdLANInterface::isRealLocalInterfaceAddress(ip);
 }

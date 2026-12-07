@@ -28,6 +28,10 @@ add_subdirectory(Source/EndTriggers)
 # its schema in sqlite_orm and the writer.
 add_subdirectory(Source/ReplayTraceStore)
 
+# GeneralsX @feature fnc12 07/12/2026 END online: the relay protocol and the WebSocket connection to the END
+# server (the engine's GameNetwork/OnlineRelay.h).
+add_subdirectory(Source/EndOnline)
+
 # GeneralsX @bugfix fnc12 07/12/2026 Windows: the user data of builds before the UTF-8 code page.
 if(WIN32)
     add_subdirectory(Source/UserDataFolder)

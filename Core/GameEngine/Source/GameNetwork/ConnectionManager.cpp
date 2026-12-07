@@ -48,6 +48,7 @@
 #include "GameNetwork/NAT.h"
 #include "GameNetwork/NetCommandWrapperList.h"
 #include "GameNetwork/networkutil.h"
+#include "GameNetwork/OnlineRelay.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/ScriptActions.h"
 #include "GameLogic/ScriptEngine.h"
@@ -1247,7 +1248,8 @@ void ConnectionManager::ackCommand(NetCommandRef *ref, UnsignedInt localSlot) {
 
 	ackmsg->setPlayerID(localSlot); // Tell the player who this ack is coming from.
 
-	if (CommandRequiresDirectSend(msg) && CommandRequiresAck(msg)) {
+	// GeneralsX @tweak fnc12 07/12/2026 Online the commands come straight from their player, so the ack goes straight back.
+	if ((CommandRequiresDirectSend(msg) || sendsDirectlyToEveryone()) && CommandRequiresAck(msg)) {
 		// Send this ack directly back to the sending player, don't go through the packet router.
 		if (msg->getPlayerID() < MAX_SLOTS) {
 			if (m_connections[msg->getPlayerID()] != nullptr) {
@@ -1543,6 +1545,14 @@ void ConnectionManager::updateRunAhead(Int oldRunAhead, Int frameRate, Bool didS
 	}
 }
 
+Real ConnectionManager::getAverageLatency() {
+	return m_frameMetrics.getAverageLatency();
+}
+
+Bool ConnectionManager::sendsDirectlyToEveryone() const {
+	return TheOnlineRelay.isActive();
+}
+
 Real ConnectionManager::getMaximumLatency() {
 
 	Real lat1 = 0.0f;
@@ -1676,7 +1686,12 @@ void ConnectionManager::sendLocalCommand(NetCommandMsg *msg, UnsignedByte relay 
 	}
 
 	// Send the packet to everyone else
-	if (m_localSlot == m_packetRouterSlot) {
+	// GeneralsX @tweak fnc12 07/12/2026 Online every player sends like the packet router does: to each player directly.
+	// Through the relay a routed command crossed it twice (player, relay, router, relay, player) and its ack came back
+	// the same way after the router had collected every player's ack, so the latency the run-ahead is made of was four
+	// crossings (4 players at 150 ms settled on 23 frames, 770 ms of input delay). The relay carries the same number of
+	// frames either way. Only the route changes, not the commands: games stay in sync.
+	if (m_localSlot == m_packetRouterSlot || sendsDirectlyToEveryone()) {
 		// I am the packet router, I need to send this packet to everyone individually.
 		for (Int i = 0; i < MAX_SLOTS; ++i) {
 			// Send it to all open connections.
@@ -2123,13 +2138,14 @@ void ConnectionManager::parseUserList(const GameInfo *game)
 	if (!list)
 		return;
 
-	User users[MAX_SLOTS];
+	// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+	std::array<User, MAX_SLOTS> users;
 	int localUser = -1;
 	int i;
 
 	for (i=0; i<MAX_SLOTS; i++)
 	{
-		users[i].setName("");
+		users.at(i).setName("");
 	}
 
 	char *userStr, *nameStr, *addrStr, *portStr;

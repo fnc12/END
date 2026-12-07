@@ -155,8 +155,9 @@ struct FileInfo {
 //===============================
 class FileSystem : public SubsystemInterface
 {
-  FileSystem(const FileSystem&);
-  FileSystem& operator=(const FileSystem&);
+  // GeneralsX @refactor fnc12 07/12/2026 Deleted, not declared and left undefined.
+  FileSystem(const FileSystem&) = delete;
+  FileSystem& operator=(const FileSystem&) = delete;
 
 public:
 	FileSystem();
@@ -193,6 +194,9 @@ public:
 	static Int comparePath(const Char* a, const Char* b);
 
 protected:
+	// GeneralsX @feature fnc12 07/12/2026 openFile() without the frame hitch log's timing.
+	File* openFileUntimed( const Char *filename, Int access, size_t bufferSize, FileInstance instance );
+
 #if ENABLE_FILESYSTEM_EXISTENCE_CACHE
 	struct FileExistData
 	{

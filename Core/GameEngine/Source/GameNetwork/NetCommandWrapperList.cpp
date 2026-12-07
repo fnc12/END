@@ -200,11 +200,16 @@ NetCommandList * NetCommandWrapperList::getReadyCommands()
 		next = temp->m_next;
 		if (temp->isComplete()) {
 			NetCommandRef *msg = NetPacket::ConstructNetCommandMsgFromRawData(temp->getRawData(), temp->getRawDataLength());
-			NetCommandRef *ret = retlist->addMessage(msg->getCommand());
-			ret->setRelay(msg->getRelay());
+			// GeneralsX @bugfix fnc12 07/12/2026 A malformed wrapped command is dropped (NetPacketValidator).
+			if (msg != nullptr) {
+				NetCommandRef *ret = retlist->addMessage(msg->getCommand());
+				if (ret != nullptr) {
+					ret->setRelay(msg->getRelay());
+				}
 
-			deleteInstance(msg);
-			msg = nullptr;
+				deleteInstance(msg);
+				msg = nullptr;
+			}
 
 			removeFromList(temp);
 			temp = nullptr;

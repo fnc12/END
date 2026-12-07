@@ -29,6 +29,8 @@
 #ifndef _WIN32
 
 #include "SDL3GameEngine.h"
+#include "Common/FrameHitchLog.h"
+#include "Common/FrameHitchScope.h"
 #include "NullAudioDevice/NullAudioManager.h"
 // GeneralsX @build Mr. Meeseeks 16/06/2026 Make audio headers mutually exclusive to avoid redefinition conflicts
 #ifdef SAGE_USE_MINIAUDIO
@@ -473,9 +475,13 @@ void SDL3GameEngine::reset(void)
 /**
  * From GameEngine: update() - per-frame update
  */
-void SDL3GameEngine::update(void)
+void SDL3GameEngine::update()
 {
-	pollSDL3Events();
+	{
+		// GeneralsX @feature fnc12 07/12/2026 The event pump is a phase of the frame hitch log (Common/FrameHitchLog.h).
+		FrameHitchScope frameHitchScope(TheFrameHitchLog, "OSEvents");
+		pollSDL3Events();
+	}
 #if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
 	// Pause sim + render while backgrounded OR inactive (see IOSApp.cpp).
 	// Acquiring a Metal drawable in these windows fights iOS for the layer and,

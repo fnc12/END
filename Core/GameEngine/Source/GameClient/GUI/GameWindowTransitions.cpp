@@ -395,6 +395,21 @@ Bool TransitionGroup::hasWindow( AsciiString winName )
 	return FALSE;
 }
 
+// GeneralsX @feature fnc12 07/12/2026 The window keeps its style and delay; the new window is looked up by
+// name when the group starts next (TransitionWindow::init).
+void TransitionGroup::replaceWindow( AsciiString oldWinName, AsciiString newWinName )
+{
+	for (TransitionWindow *transitionWindow : m_transitionWindowList)
+	{
+		if (transitionWindow->m_winName.compareNoCase( oldWinName ) != 0)
+			continue;
+		if (transitionWindow->m_win)
+			transitionWindow->m_win->unlinkTransitionWindow( transitionWindow );
+		transitionWindow->m_win = nullptr;
+		transitionWindow->m_winName = newWinName;
+	}
+}
+
 //-----------------------------------------------------------------------------
 
 GameWindowTransitionsHandler::GameWindowTransitionsHandler()
@@ -632,6 +647,12 @@ void GameWindowTransitionsHandler::parseWindow( INI* ini, void *instance, void *
 }
 
 // GeneralsX @feature fbraz3 14/10/2026 Add window to existing transition group if not already present
+void GameWindowTransitionsHandler::replaceWindowInGroups( AsciiString oldWinName, AsciiString newWinName )
+{
+	for (TransitionGroup *group : m_transitionGroupList)
+		group->replaceWindow( oldWinName, newWinName );
+}
+
 void GameWindowTransitionsHandler::addWindowToGroup( AsciiString groupName, AsciiString winName, Int style, Int frameDelay )
 {
 	TransitionGroup *g = findGroup( groupName );

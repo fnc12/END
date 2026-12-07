@@ -48,6 +48,8 @@
 #include "PreRTS.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
+#include "Common/FrameHitchLog.h"
+#include "Common/FrameHitchScope.h"
 
 #include "Common/ArchiveFileSystem.h"
 #include "Common/GameAudio.h"
@@ -204,7 +206,23 @@ void		FileSystem::reset()
 // FileSystem::open
 //============================================================================
 
+// GeneralsX @feature fnc12 07/12/2026 A file open on the main thread is a phase of the frame hitch log, and the
+// slowest of a frame is named in its line (Common/FrameHitchLog.h).
 File*		FileSystem::openFile( const Char *filename, Int access, size_t bufferSize, FileInstance instance )
+{
+	if (!TheFrameHitchLog.isTimingThisThread())
+		return openFileUntimed(filename, access, bufferSize, instance);
+	const FrameHitchLog::Clock::time_point start = FrameHitchLog::Clock::now();
+	File *file = nullptr;
+	{
+		FrameHitchScope frameHitchScope(TheFrameHitchLog, "FileOpen");
+		file = openFileUntimed(filename, access, bufferSize, instance);
+	}
+	TheFrameHitchLog.noteFileOpen(filename, FrameHitchLog::Clock::now() - start);
+	return file;
+}
+
+File*		FileSystem::openFileUntimed( const Char *filename, Int access, size_t bufferSize, FileInstance instance )
 {
 	USE_PERF_TIMER(FileSystem)
 	File *file = nullptr;

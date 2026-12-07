@@ -128,8 +128,9 @@ protected:
 	Bool m_dumpUpdate;
 	Bool m_dumpDraw;
 #else
-	void UPDATE() {update();}
-	void DRAW() {draw();}
+	// GeneralsX @feature fnc12 07/12/2026 Timed for the frame hitch log when it is on (Common/FrameHitchLog.h).
+	void UPDATE();
+	void DRAW();
 #endif
 protected:
 	AsciiString m_name;
@@ -159,7 +160,8 @@ public:
 
 private:
 
-	typedef std::vector<SubsystemInterface*> SubsystemList;
+	// GeneralsX @refactor fnc12 07/12/2026 using, not typedef.
+	using SubsystemList = std::vector<SubsystemInterface*>;
 	SubsystemList m_subsystems;
 	SubsystemList m_allSubsystems;
 

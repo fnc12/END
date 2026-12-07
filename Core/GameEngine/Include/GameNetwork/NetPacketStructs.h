@@ -83,12 +83,27 @@ inline size_t writeBytes(UnsignedByte *dest, const UnsignedByte* src, size_t len
 	return len;
 }
 
+// GeneralsX @bugfix fnc12 07/12/2026 A character crosses the network as 16 bits on every platform (UTF-16, as
+// Windows keeps it; the LAN lobby does the same, WideCharWindows). WideChar is wchar_t: 2 bytes on Windows,
+// 4 on macOS and Linux, so in-game chat and wide character command arguments between Windows and the others
+// were read at the wrong length (and the rest of the packet with them).
+using NetworkWideChar = UnsignedShort;
+
+inline NetworkWideChar toNetworkWideChar(WideChar character)
+{
+	return static_cast<UnsignedInt>(character) <= 0xFFFFu ? static_cast<NetworkWideChar>(character) : NetworkWideChar(0xFFFD);
+}
+
 inline size_t writeStringWithoutNull(UnsignedByte *dest, const UnicodeString& value, size_t maxLen)
 {
 	const size_t copyLen = std::min<size_t>(value.getLength(), maxLen);
-	const size_t copyBytes = copyLen * sizeof(WideChar);
-	memcpy(dest, value.str(), copyBytes);
-	return copyBytes;
+	const WideChar *characters = value.str();
+	for (size_t index = 0; index < copyLen; ++index)
+	{
+		const NetworkWideChar character = toNetworkWideChar(characters[index]);
+		memcpy(dest + index * sizeof(NetworkWideChar), &character, sizeof(character));
+	}
+	return copyLen * sizeof(NetworkWideChar);
 }
 
 inline size_t writeStringWithNull(UnsignedByte *dest, const AsciiString& value)

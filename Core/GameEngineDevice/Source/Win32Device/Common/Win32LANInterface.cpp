@@ -27,6 +27,9 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 #include "Win32Device/Common/Win32LANInterface.h"
+#include "GameNetwork/OnlineRelay.h"
+
+#include <array>
 
 // GeneralsX @feature Mr. Meesseeks 17/09/2026 Windows fallback implementation of LAN interface device operations.
 // Preserves existing Windows behavior (IPEnumeration relies on gethostname/gethostbyname, LANAPI falls back to m_broadcastAddr).
@@ -53,11 +56,12 @@ Bool Win32LANInterface::isRealLocalInterfaceAddress(UnsignedInt ip)
 		return FALSE;
 	}
 #ifdef _WIN32
-	UnsignedInt addrs[16];
-	Int count = getLocalHostAddresses(addrs, ARRAY_SIZE(addrs));
+	// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+	std::array<UnsignedInt, 16> addrs{};
+	Int count = getLocalHostAddresses(addrs.data(), static_cast<Int>(addrs.size()));
 	for (Int i = 0; i < count; ++i)
 	{
-		if (addrs[i] == ip)
+		if (addrs.at(i) == ip)
 		{
 			return TRUE;
 		}
@@ -83,20 +87,37 @@ Bool Win32LANInterface::isLocalHostAddress(UnsignedInt ip)
 
 Int LANInterfaceDevice::getLocalHostAddresses(UnsignedInt *outAddrs, Int maxAddrs)
 {
+	// GeneralsX @feature fnc12 07/12/2026 END online: the virtual address on the relay (GameNetwork/OnlineRelay.h).
+	if (TheOnlineRelay.isActive())
+		return TheOnlineRelay.localHostAddresses(outAddrs, maxAddrs);
 	return Win32LANInterface::getLocalHostAddresses(outAddrs, maxAddrs);
 }
 
 Int LANInterfaceDevice::getSubnetBroadcastAddresses(UnsignedInt localIP, UnsignedInt *outAddrs, Int maxAddrs)
 {
+	// GeneralsX @feature fnc12 07/12/2026 END online: the room's broadcast address on the relay.
+	if (TheOnlineRelay.isActive())
+	{
+		if (outAddrs == nullptr || maxAddrs <= 0 || TheOnlineRelay.broadcastAddress() == 0)
+			return 0;
+		outAddrs[0] = TheOnlineRelay.broadcastAddress();
+		return 1;
+	}
 	return Win32LANInterface::getSubnetBroadcastAddresses(localIP, outAddrs, maxAddrs);
 }
 
 Bool LANInterfaceDevice::isLocalHostAddress(UnsignedInt ip)
 {
+	// GeneralsX @feature fnc12 07/12/2026 END online: only the virtual address is this machine's.
+	if (TheOnlineRelay.isActive())
+		return ip != 0 && ip == TheOnlineRelay.virtualAddress();
 	return Win32LANInterface::isLocalHostAddress(ip);
 }
 
 Bool LANInterfaceDevice::isRealLocalInterfaceAddress(UnsignedInt ip)
 {
+	// GeneralsX @feature fnc12 07/12/2026 END online: only the virtual address is this machine's.
+	if (TheOnlineRelay.isActive())
+		return ip != 0 && ip == TheOnlineRelay.virtualAddress();
 	return Win32LANInterface::isRealLocalInterfaceAddress(ip);
 }

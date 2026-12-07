@@ -365,7 +365,18 @@ Int OptionPreferences::getJpegQuality() const
 	return clamp(50, quality, 95);
 }
 
-Real OptionPreferences::getScrollFactor()
+// GeneralsX @feature fnc12 07/12/2026 The frame hitch log's threshold (Common/FrameHitchLog.h); missing or 0: off.
+UnsignedInt OptionPreferences::getFrameHitchLogMilliseconds() const
+{
+	OptionPreferences::const_iterator it = find("FrameHitchLogMs");
+	if (it == end())
+		return 0;
+
+	const Int milliseconds = atoi(it->second.str());
+	return milliseconds > 0 ? static_cast<UnsignedInt>(milliseconds) : 0;
+}
+
+Real OptionPreferences::getScrollFactor() const
 {
 	OptionPreferences::const_iterator it = find("ScrollFactor");
 	if (it == end())
