@@ -1971,9 +1971,10 @@ public:
 
 protected:
 	// snapshot interface
-	virtual void crc( Xfer *xfer ) override;
-	virtual void xfer( Xfer *xfer ) override;
-	virtual void loadPostProcess() override;
+	// GeneralsX @refactor fnc12 07/12/2026 override without virtual.
+	void crc( Xfer *xfer ) override;
+	void xfer( Xfer *xfer ) override;
+	void loadPostProcess() override;
 };
 
 // ------------------------------------------------------------------------------------------------
@@ -5346,7 +5347,9 @@ StateReturnType AIAttackFireWeaponState::update()
       {
         // were firing with all barrels
         Weapon *weapon = obj->getWeaponInWeaponSlot( (WeaponSlotType)slot );
-        if ( weapon )
+        // GeneralsX @feature fnc12 07/12/2026 Not a weapon whose pitch limits apply to the ground and cannot reach it
+        // (Weapon::isWithinTargetPitch; true for every retail weapon), as Object::fireCurrentWeapon does.
+        if ( weapon && weapon->isWithinTargetPitch(*obj, *getMachineGoalPosition()) )
         {
           if ( weapon->fireWeapon(obj, getMachineGoalPosition()) ) //fire() returns 'reloaded'
             obj->releaseWeaponLock(LOCKED_TEMPORARILY);// unlock, 'cause we're loaded

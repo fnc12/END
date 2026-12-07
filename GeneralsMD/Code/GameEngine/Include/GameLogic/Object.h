@@ -494,7 +494,7 @@ public:
 	void setFiringConditionForCurrentWeapon() const;
 	void adjustModelConditionForWeaponStatus();	///< Check to see if I should change my model condition.
 	void fireCurrentWeapon(Object *target);
-	void fireCurrentWeapon(const Coord3D* pos);
+	void fireCurrentWeapon(const Coord3D* position);
 	void preFireCurrentWeapon( const Object *victim );
 	UnsignedInt getLastShotFiredFrame() const;					///< Get the frame a shot was last fired on
 	ObjectID getLastVictimID() const;						///< Get the last victim we shot at

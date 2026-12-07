@@ -1572,17 +1572,20 @@ void Object::fireCurrentWeapon(Object *target)
 }
 
 //=============================================================================
-void Object::fireCurrentWeapon(const Coord3D* pos)
+// GeneralsX @refactor fnc12 07/12/2026 No abbreviation: position, not pos.
+void Object::fireCurrentWeapon(const Coord3D* position)
 {
 	//USE_PERF_TIMER(fireCurrentWeapon)
 
-	if (pos == nullptr)
+	if (position == nullptr)
 		return;
 
 	Weapon* weapon = m_weaponSet.getCurWeapon();
-	if (weapon && (weapon->getStatus() == READY_TO_FIRE))
+	// GeneralsX @feature fnc12 07/12/2026 A weapon whose pitch limits apply to the ground does not fire at ground out of
+	// them (Weapon::isWithinTargetPitch; true for every retail weapon), whatever order reached the unit.
+	if (weapon && (weapon->getStatus() == READY_TO_FIRE) && weapon->isWithinTargetPitch(*this, *position))
 	{
-		Bool reloaded = weapon->fireWeapon(this, pos);
+		Bool reloaded = weapon->fireWeapon(this, position);
 		DEBUG_ASSERTCRASH(m_firingTracker, ("hey, we are firing but have no firing tracker. this is wrong."));
 		if (m_firingTracker)
 			m_firingTracker->shotFired(weapon, INVALID_ID);
