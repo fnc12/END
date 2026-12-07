@@ -383,6 +383,9 @@ void StartPressed()
 
 void LANEnableStartButton(Bool enabled)
 {
+	// GeneralsX @bugfix fnc12 07/12/2026 Also called when the menu has no windows: a headless LAN game (-lanTest).
+	if (buttonStart == nullptr || buttonSelectMap == nullptr)
+		return;
 	buttonStart->winEnable(enabled);
 	buttonSelectMap->winEnable(enabled);
 }
