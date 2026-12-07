@@ -121,6 +121,10 @@ Bool CampaignTest::finishMission()
 	// the end of a game clears it, and the next mission loads into the same process.
 	TheCampaignManager->SetVictorious(TRUE);
 	TheCampaignManager->gotoNextMission();
+	// The mission's scripts may have ended the game in its last frame (a victory or defeat: ScriptEngine's end game
+	// timer, GameLogic::exitGame): that MSG_CLEAR_GAME_DATA is for this mission, not for the next one.
+	TheMessageStream->propagateMessages();
+	TheCommandList->reset();
 	if (TheGameLogic->isInGame())
 		TheGameLogic->clearGameData(FALSE);
 	TheCampaignManager->SetVictorious(FALSE);
@@ -138,6 +142,7 @@ Bool CampaignTest::finishMission()
 Bool CampaignTest::runMissionHeadless()
 {
 	const UnsignedInt frames = this->settings.frames > 0 ? static_cast<UnsignedInt>(this->settings.frames) : 300u;
+	this->lastFrame = 0;
 	try
 	{
 		// The first updates run the new game message, which loads the map, and its first frame (as TestMap does).
@@ -154,6 +159,7 @@ Bool CampaignTest::runMissionHeadless()
 		}
 		while (TheGameLogic->getFrame() < frames && !TheGameEngine->getQuitting() && TheGameLogic->isInGame())
 		{
+			this->lastFrame = TheGameLogic->getFrame();
 			TheGameClient->updateHeadless();
 			TheMessageStream->propagateMessages();
 			TheGameLogic->UPDATE();
@@ -164,6 +170,22 @@ Bool CampaignTest::runMissionHeadless()
 		this->failure.format("mission %d (%s): the map load failed: %s", this->missionNumber, this->mission->m_name.str(),
 			exception.mFailureMessage ? exception.mFailureMessage : "");
 		return FALSE;
+	}
+	if (!TheGameLogic->isInGame())
+	{
+		// The mission's scripts ended the game (a won or lost mission ends this way): it loaded and ran, which is
+		// what is tested; said in the line. A game that ended right at its start did not run.
+		fprintf(stderr, "CAMPAIGN_TEST mission campaign=%s mission=%d name=%s map='%s' frames=%u ended=script\n",
+			this->settings.campaign.str(), this->missionNumber, this->mission->m_name.str(), TheGlobalData->m_mapName.str(),
+			this->lastFrame);
+		fflush(stderr);
+		if (this->lastFrame < 2)
+		{
+			this->failure.format("mission %d (%s) ended at frame %u", this->missionNumber, this->mission->m_name.str(),
+				this->lastFrame);
+			return FALSE;
+		}
+		return TRUE;
 	}
 	printMission();
 	if (TheGameLogic->getFrame() < frames)

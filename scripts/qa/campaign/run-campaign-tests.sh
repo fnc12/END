@@ -86,7 +86,7 @@ for campaign in "${CAMPAIGNS[@]}"; do
     code=$?
     seconds=$(( $(date +%s) - start ))
     grep -a "^CAMPAIGN_TEST mission " "${log}" >> "${LOG_DIR}/missions.txt"
-    grep -a "^CAMPAIGN_TEST mission " "${log}" | sed -E 's/.* campaign=([^ ]+) mission=([0-9]+) name=([^ ]+) .* crc=([0-9A-F]+).*/\1 \2 \3 \4/' \
+    grep -a "^CAMPAIGN_TEST mission .* crc=" "${log}" | sed -E 's/.* campaign=([^ ]+) mission=([0-9]+) name=([^ ]+) .* crc=([0-9A-F]+).*/\1 \2 \3 \4/' \
         >> "${LOG_DIR}/crc.txt"
     result="$(grep -a -m1 "^CAMPAIGN_TEST \(ok\|error\)" "${log}")"
     while IFS= read -r line; do

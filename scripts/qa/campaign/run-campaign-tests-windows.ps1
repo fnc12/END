@@ -25,6 +25,21 @@ $ErrorActionPreference = 'Stop'
 
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $Game = (Resolve-Path $Game).Path
+# As run-replay-tests-windows.ps1: the environment, else the install paths in the registry.
+function Get-InstallPath([string]$key) {
+    foreach ($view in @('Registry32', 'Registry64')) {
+        foreach ($hive in @('CurrentUser', 'LocalMachine')) {
+            try {
+                $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, $view)
+                $k = $base.OpenSubKey($key)
+                if ($k) { $v = $k.GetValue('InstallPath'); if ($v) { return $v.TrimEnd('\') } }
+            } catch { }
+        }
+    }
+    return ""
+}
+if (-not $ZeroHourData) { $ZeroHourData = Get-InstallPath 'Software\Electronic Arts\EA Games\Command and Conquer Generals Zero Hour' }
+if (-not $GeneralsData) { $GeneralsData = Get-InstallPath 'Software\Electronic Arts\EA Games\Generals' }
 if (-not $ZeroHourData -or -not (Test-Path $ZeroHourData)) { Write-Error "Zero Hour data not found (CNC_GENERALS_ZH_PATH)"; exit 100 }
 if (-not $GeneralsData -or -not (Test-Path $GeneralsData)) { Write-Error "Generals data not found (CNC_GENERALS_PATH)"; exit 100 }
 

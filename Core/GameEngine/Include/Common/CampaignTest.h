@@ -81,6 +81,7 @@ private:
 	Bool done = FALSE;
 	Int missionNumber = 0;   // 1-based number of the current mission in its campaign
 	Int missionsPlayed = 0;
+	UnsignedInt lastFrame = 0;   // the last logic frame of the headless mission that runs
 	const Mission *mission = nullptr;
 	AsciiString failure;
 };
