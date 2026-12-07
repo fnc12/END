@@ -34,6 +34,9 @@ end-server --config deploy/end-server.development.json     # ws://<this machine>
 - `scripts/qa/online/run-online-test-linux.sh <game> <maps>`: headless games through a local relay server,
   each in its own container (they share no network but the server), with optional latency, jitter, stalls
   and a stranger spraying malformed packets; checks equal logic CRCs. Details in the script's header.
+- Mixed platforms: one headless player each with `run-online-player-macos.sh` (macOS) and
+  `run-online-player-windows.ps1` (Windows; in the Parallels VM with the CI's build and the Mac's game data
+  through `\\Mac\Home`), against one relay that every machine reaches; compare their `LAN_TEST crc` lines.
 - The relay messages: `Tests/Catch2/end_online_protocol_tests.cpp`.
 
 Builds without online play: iOS and the browser build (the Online Lobby button says so).

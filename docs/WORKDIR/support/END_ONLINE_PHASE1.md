@@ -96,6 +96,15 @@ The run-ahead is now about two round trips in frames, which is EA's formula (rou
 gone. `scripts/qa/online/run-online-tests-linux.sh` ("latency") fails when 4 players at 150 ms settle above 12
 frames or below 28 frames per second.
 
+## Mixed platforms
+
+Through a relay on casablanca (headless, bots giving orders, 1500 frames, every CRC checkpoint compared):
+- macOS host, Linux joiner (map sent through the relay): equal;
+- Linux host, Windows joiner (the CI's MSVC x86 build in the Parallels VM "Windows 11 (2)"): equal;
+- Windows host, Linux joiner (map sent from Windows): equal.
+The Windows test found that the CI's Windows build counts its checkout as modified, which had put it in a room of
+its own; the room key has no such mark any more.
+
 ## Malformed packets (a stranger in the room)
 
 `scripts/qa/online/online_garbage.py` joins the players' room and sends lobby and game packets that pass the
