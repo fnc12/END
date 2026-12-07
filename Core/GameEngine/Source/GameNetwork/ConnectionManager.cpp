@@ -33,6 +33,7 @@
 #include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/GameAudio.h"
+#include "Common/GameState.h"
 #include "Common/LocalFileSystem.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
@@ -58,6 +59,7 @@
 #include "end_map/content_digester.h"
 #include "end_map/end_map_reader.h"
 
+#include <array>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -115,7 +117,8 @@ struct TransferFileRule
 	UnsignedInt maxSize;
 };
 
-static const TransferFileRule transferFileRules[] =
+// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array (std::to_array counts the entries).
+static const auto transferFileRules = std::to_array<TransferFileRule>(
 {
 	{ ".map", 5 * 1024 * 1024 },
 	{ ".ini", 2 * 1024 * 1024 },
@@ -125,14 +128,14 @@ static const TransferFileRule transferFileRules[] =
 	{ ".wak", 128 * 1024 },
 	// GeneralsX @feature fnc12 01/12/2026 The file also holds what the side files held.
 	{ ".endmap", 16 * 1024 * 1024 },
-};
-static_assert(ARRAY_SIZE(transferFileRules) == TransferFileType_Count, "Incorrect array size");
+});
+static_assert(transferFileRules.size() == TransferFileType_Count, "Incorrect array size");
 
 static TransferFileType getTransferFileType(const char* extension)
 {
 	for (Int i = 0; i < TransferFileType_Count; ++i)
 	{
-		if (stricmp(extension, transferFileRules[i].ext) == 0)
+		if (stricmp(extension, transferFileRules.at(i).ext) == 0)
 		{
 			return static_cast<TransferFileType>(i);
 		}
@@ -157,7 +160,7 @@ static Bool hasValidTransferFileContent(const AsciiString& filePath, const Unsig
 	}
 
 	// Check size limit
-	const TransferFileRule& rule = transferFileRules[fileType];
+	const TransferFileRule& rule = transferFileRules.at(fileType);
 	if (dataSize > rule.maxSize)
 	{
 		DEBUG_LOG(("File '%s' exceeds maximum size (%u bytes, limit %u bytes).", filePath.str(), dataSize, rule.maxSize));
@@ -936,7 +939,11 @@ void ConnectionManager::processFile(NetFileCommandMsg *msg)
 void ConnectionManager::processFileAnnounce(NetFileAnnounceCommandMsg *msg)
 {
 	DEBUG_LOG(("ConnectionManager::processFileAnnounce() - expecting '%s' (%s) in command %d", msg->getPortableFilename().str(), msg->getRealFilename().str(), msg->getFileID()));
-	s_fileCommandMap[msg->getFileID()] = msg->getRealFilename();
+	// GeneralsX @bugfix fnc12 07/12/2026 The transfer is remembered by its portable name (lower case, backslashes), the
+	// same on every machine. The real name made back from it keeps the case of the user data folder on macOS and
+	// Linux ("Library/Application Support/..."), so it never equalled the lower case map list path the host asks
+	// getFileTransferProgress about: the host never saw a joiner finish and gave the map transfer up after two minutes.
+	s_fileCommandMap[msg->getFileID()] = msg->getPortableFilename();
 	s_fileRecipientMaskMap[msg->getFileID()] = msg->getPlayerMask();
 	for (Int i=0; i<MAX_SLOTS; ++i)
 	{
@@ -2408,16 +2415,14 @@ void ConnectionManager::sendFile(AsciiString path, UnsignedByte playerMask, Unsi
 
 Int ConnectionManager::getFileTransferProgress(Int playerID, AsciiString path)
 {
-	FileCommandMap::iterator commandIt = s_fileCommandMap.begin();
-	while (commandIt != s_fileCommandMap.end())
+	// GeneralsX @bugfix fnc12 07/12/2026 Compared as portable names (see processFileAnnounce).
+	const AsciiString portablePath = TheGameState->realMapPathToPortableMapPath(path);
+	for (const auto& [fileID, portableFilename] : s_fileCommandMap)
 	{
-		//DEBUG_LOG(("ConnectionManager::getFileTransferProgress(%s): looking at existing transfer of '%s'",
-		//	path.str(), commandIt->second.str()));
-		if (commandIt->second == path)
+		if (portableFilename == portablePath)
 		{
-			return s_fileProgressMap[playerID][commandIt->first];
+			return s_fileProgressMap[playerID][fileID];
 		}
-		++commandIt;
 	}
 	//DEBUG_LOG(("Falling back to 0, since we couldn't find the map"));
 	DEBUG_LOG_LEVEL(DEBUG_LEVEL_NET, ("ConnectionManager::getFileTransferProgress: path %s not found",path.str()));
