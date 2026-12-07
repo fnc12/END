@@ -114,11 +114,11 @@ SUPPLY_DOCKS = [(380, 500), (380, 3000), (3120, 3000), (3120, 500)]  # one near 
 CONTESTED_SUPPLIES = [(1750, 2830), (1750, 720)]  # one in the middle of each shore
 
 # (07/12/2026, the owner's design) A small town with streets on the hills in the middle of each shore's far edge, north
-# and south. The battleship's artillery covers the whole shore, the towns not: they stand on a plateau TOWN_HEIGHT high,
-# and the battleship's gun (shipyard/map.ini, EndBattleshipGun) cannot aim at anything 10 or more above the ship (its
-# pitch limits, EA's for that gun, with PitchLimitsGroundTargets for a force attack on the ground too); a ship floats at
-# 26, so ground from 36 up is out of its reach. Its other ships' guns do not reach that far from the water (the towns are
-# about 800 inland). Going through a town is part of the plan: a free square in its middle holds a GLA Tunnel Network or
+# and south. The battleship's artillery covers the shore near the water, the towns not: they stand on a plateau
+# TOWN_HEIGHT high, and the battleship's gun (shipyard/map.ini, EndBattleshipGun) cannot aim at anything 10 or more above
+# the ship (its pitch limits, EA's for that gun, with PitchLimitsGroundTargets for a force attack on the ground too); a
+# ship floats at 26, so ground from 36 up is out of its reach. Its range (525 since 07/12/2026, 1.5 times the Tomahawk's)
+# and its other ships' guns do not reach that far from the water either (the towns are about 800 inland). Going through a town is part of the plan: a free square in its middle holds a GLA Tunnel Network or
 # a Sneak Attack exit that the sea cannot shell, so a tunnel from shore to shore becomes possible. Every position,
 # building and size here is a PLACEHOLDER (the doc's Hormuz section): stock civilian buildings and props by name.
 TOWN_HEIGHT = LAND + 26  # the plateau: 56

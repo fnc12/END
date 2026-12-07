@@ -32,6 +32,9 @@
 #    - ShipyardBattleship: one click orders the battleship to attack player1's shipyard (-testMapAttack): it keeps
 #      firing until the shipyard is destroyed, never more than 10 s between two shots (-testMapShots) (owner, 07/12/2026:
 #      it fired once per order).
+#    - ShipyardBattleshipRange: the battleship's gun reaches 1.5 times the stock Tomahawk's range (owner, 07/12/2026; it
+#      reached the whole map): two ships held in place force-attack the shore's ground 10 inside and 10 beyond that
+#      reach (measured from the edge of the ship's bounding circle, as the engine does); the first fires, the second not.
 #    - ShipyardSink / ShipyardSunk: a gunboat and a battleship killed on the water sink (below the surface 6 s later)
 #      and are gone 18 s after.
 #    - ShipyardAI: the computer's ship teams of shipyard/ai_additions.py, no run scripts: the computer player (east)
@@ -134,7 +137,7 @@ import json, os, re, sys
 objects, buttons, names, money, rally, templates, production, images = [], {}, {}, {}, {}, {}, [], {}
 models = json.load(open(os.environ["MODELS"])) if os.environ.get("MODELS") else {}
 house_parts = json.load(open(os.environ["MODELS"].replace(".json", "-house.json"))) if os.environ.get("MODELS") else {}
-shots, attacks = [], []
+shots, attacks, ground_attacks = [], [], []
 for line in open(sys.argv[1], encoding="latin-1"):
     if line.startswith("TEST_MAP player "):
         fields = dict(re.findall(r"(\w+)=(\x27[^\x27]*\x27|\S+)", line[len("TEST_MAP player "):]))
@@ -155,6 +158,8 @@ for line in open(sys.argv[1], encoding="latin-1"):
         shots.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP shot "):])))
     elif line.startswith("TEST_MAP attack "):
         attacks.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP attack "):])))
+    elif line.startswith("TEST_MAP attack_ground "):
+        ground_attacks.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP attack_ground "):])))
     elif line.startswith("TEST_MAP list_production "):
         production.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP list_production "):])))
     elif line.startswith("TEST_MAP list_button "):
@@ -176,6 +181,16 @@ def longest_pause(frames):
     return max((b - a for a, b in zip(frames, frames[1:])), default=0)
 def house_colored(template):  # every Draw module of the template takes the colour of its owner (house_color=tag:yes,...)
     return all(entry.endswith(":yes") for entry in templates[template]["house_color"].split(","))
+def ranges(template):  # the AttackRange of each weapon of the template (list_template weapons=slot:name:range,...)
+    return [float(entry.split(":")[2]) for entry in templates[template]["weapons"].split(",")]
+def reach_gap(name):  # how far beyond (+) or inside (-) the range of its weapon the ground attack of the named object lies,
+    # measured as Weapon::isWithinAttackRange does: from the edge of the bounding circle of the object (2D)
+    shooter = named(name)
+    order = [a for a in ground_attacks if a["object"] == shooter["id"]][0]
+    distance = ((float(order["x"]) - shooter["x"]) ** 2 + (float(order["y"]) - shooter["y"]) ** 2) ** 0.5
+    return distance - float(shooter["radius"]) - max(ranges(shooter["template"]))
+def ground_attack(name):  # what the cursor showed for the force attack on the ground of the named object
+    return [a for a in ground_attacks if a["object"] == named(name)["id"]][0]["can_attack"]
 def closest(templates):  # the smallest distance between two objects of these templates
     ships = [o for o in objects if o["template"] in templates]
     return min(((a["x"] - b["x"]) ** 2 + (a["y"] - b["y"]) ** 2) ** 0.5 for i, a in enumerate(ships) for b in ships[i + 1:])
@@ -263,6 +278,22 @@ expect ShipyardBattleship "it keeps firing after the one order: 6 shots or more,
     'len(shot_frames("Gun")) >= 6 and longest_pause(shot_frames("Gun")) <= 300'
 expect ShipyardBattleship "until the target is destroyed (the shipyard's rubble)" \
     'float(named("ShipyardE1")["health"]) == 0.0'
+
+# The owner's decision of 07/12/2026: the battleship's gun reached the whole map (the campaign gun's 20000); it reaches 1.5
+# times the stock Tomahawk's range now. Two battleships held in place force-attack the shore's ground, one 10 inside its
+# reach, one 10 beyond it: the first fires, the second never does (it cannot sail closer).
+play ShipyardBattleshipRange FactionAmerica 660 "" "AmericaVehicleTomahawk" \
+    "-testMapAttackGround ShipIn,288,250,60;ShipOut,268,950,60 -testMapShots EndShipBattleship"
+expect ShipyardBattleshipRange "the battleship's gun reaches 1.5 times the stock Tomahawk's range (both read from the game)" \
+    'len(ranges("EndShipBattleship")) == 2 and all(abs(r - 1.5 * ranges("AmericaVehicleTomahawk")[0]) < 0.05 for r in ranges("EndShipBattleship"))'
+expect ShipyardBattleshipRange "the two targets lie just inside (5 to 15) and just beyond (5 to 15) the gun's reach" \
+    '-15 <= reach_gap("ShipIn") <= -5 and 5 <= reach_gap("ShipOut") <= 15'
+expect ShipyardBattleshipRange "just inside: the attack is possible from where it is; just beyond: only after moving (what the cursor shows)" \
+    'ground_attack("ShipIn") == "possible" and ground_attack("ShipOut") == "possible_after_moving"'
+expect ShipyardBattleshipRange "just inside it fires (2 shots or more in 20 s), just beyond it never fires" \
+    'len(shot_frames("ShipIn")) >= 2 and len(shot_frames("ShipOut")) == 0'
+expect ShipyardBattleshipRange "both ships stayed where they were put (held)" \
+    'abs(named("ShipIn")["x"] - 900) < 1 and abs(named("ShipIn")["y"] - 250) < 1 and abs(named("ShipOut")["x"] - 900) < 1 and abs(named("ShipOut")["y"] - 950) < 1'
 
 play ShipyardSink FactionAmerica 240
 expect ShipyardSink "a killed gunboat and battleship sink: 6 s later still there, under the water's surface (z < 22)" \

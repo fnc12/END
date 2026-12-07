@@ -284,7 +284,8 @@ value of the land unit named, as the owner asked.
   car bomb's).
 - **The battleship**: the locomotor is a placeholder, the game's boat locomotor (EA's "Hovercraft" map gives it its own
   `BattleshipDemoLocomotor`, slower: not copied). `BattleShipGunReal` has `AttackRange = 20000` and `MinTargetPitch` 45 to
-  80: not tried in combat yet; an artillery range (the Inferno Cannon's) is the obvious playtest change. Its campaign
+  80: not tried in combat yet; an artillery range (the Inferno Cannon's) is the obvious playtest change. (Since
+  07/12/2026 the ships carry `EndBattleshipGun`, 10.11, with the owner's range of 525, 10.12.) Its campaign
   bombardment power (`ModuleTag_FireWeapon01`) is removed. **Not shortened**: about 400 units long; it crossed the test
   strait (760 wide) fine. Shorten it (Scale) if the Hormuz strait is narrower.
 - **Prerequisites** mirror the Tomahawk, the Inferno Cannon and the Bomb Truck: two `Object` lines (both needed), the
@@ -461,15 +462,15 @@ what changed (the shipyard's data is shared, `scripts/qa/maps/shipyard/`, so bot
    and `HumveeExit`.
 12. **Balance by analogy with tanks (the owner's rule).** Every number from the analog named; nothing else changed.
 
-| Ship | Analog (owner) | Cost | Build time | Health | Armor | Sight / shroud clearing | Voices |
-|---|---|---|---|---|---|---|---|
-| Gunboat | Gattling Tank (class: Quad Cannon, Technical, Humvee) | 800 (Gattling Tank) | 10 s (Gattling Tank) | 300 (Gattling Tank) | AntiAirVehicle (Gattling Tank) | 150 / 360 (Gattling Tank) | Gattling Tank's |
-| Tank boat | Crusader (class: Battlemaster, Scorpion); the hardest of the three to kill | 900 (Crusader) | 10 s (Crusader) | 480 (Crusader) | TankArmor (Crusader) | 150 / 300 (Crusader) | Crusader's |
-| Battleship | Rocket Buggy (class: Tomahawk, Inferno Cannon); builds the longest, weak | 2000 (the owner's decision; 3000 since 07/12/2026, 10.11) | 20 s (Tomahawk, the longest of the class) | 120 (Rocket Buggy) | TruckArmor (Rocket Buggy; the Tomahawk's too) | 180 / 300 (Rocket Buggy) | its own (campaign battleship) |
-| Transport | Battle Bus (not in the owner's list: the same 8 slots) | 1000 (Battle Bus) | 15 s (Battle Bus) | 400 (Battle Bus) | BattleBusTruckArmor (Battle Bus) | 150 / 200 (Battle Bus) | Battle Bus's |
+| Ship | Analog (owner) | Cost | Build time | Health | Armor | Sight / shroud clearing | Weapon range | Voices |
+|---|---|---|---|---|---|---|---|---|
+| Gunboat | Gattling Tank (class: Quad Cannon, Technical, Humvee) | 800 (Gattling Tank) | 10 s (Gattling Tank) | 300 (Gattling Tank) | AntiAirVehicle (Gattling Tank) | 150 / 360 (Gattling Tank) | 150 ground, 350 air (Gattling Tank's guns) | Gattling Tank's |
+| Tank boat | Crusader (class: Battlemaster, Scorpion); the hardest of the three to kill | 900 (Crusader) | 10 s (Crusader) | 480 (Crusader) | TankArmor (Crusader) | 150 / 300 (Crusader) | 150 (Crusader's gun) | Crusader's |
+| Battleship | Rocket Buggy (class: Tomahawk, Inferno Cannon); builds the longest, weak | 2000 (the owner's decision; 3000 since 07/12/2026, 10.11) | 20 s (Tomahawk, the longest of the class) | 120 (Rocket Buggy) | TruckArmor (Rocket Buggy; the Tomahawk's too) | 180 / 300 (Rocket Buggy) | **525: 1.5 x the Tomahawk's 350 (the owner's decision, 07/12/2026, 10.12)**; 20000 before | its own (campaign battleship) |
+| Transport | Battle Bus (not in the owner's list: the same 8 slots) | 1000 (Battle Bus) | 15 s (Battle Bus) | 400 (Battle Bus) | BattleBusTruckArmor (Battle Bus) | 150 / 200 (Battle Bus) | none | Battle Bus's |
 
 Placeholders (not derived from an analog): the ships' weapons (the gunboat's are the Gattling Tank's, the tank boat's
-the Crusader's, the battleship's the campaign battleship's), speeds and turn rates (the game's boat and amphibious
+the Crusader's, the battleship's the campaign battleship's; its range is the owner's, 10.12), speeds and turn rates (the game's boat and amphibious
 locomotors), the locomotors' acceleration and braking (the Crusader's, for the stops), the geometry, the battleship's
 size, the sinking's timings, the pictures (borrowed from the analogs, the battleship's its own).
 
@@ -635,11 +636,12 @@ replay (23:10, a win) plays back on macOS with every one of its 417 CRC compares
    keeps its pitch limits for ground targets too: the cursor shows no attack (`WeaponSet::getAbleToUseWeaponAgainstTarget`)
    and the weapon does not fire there whatever order reached the unit (`Object::fireCurrentWeapon`, and the linked
    turrets' fire in `AIAttackFireWeaponState::update`). No retail weapon has the field, so nothing of the retail game
-   changes (the replay tests). The battleship's range stays the campaign gun's 20000 (the whole map): distance could not
-   make a town safe without a weaker ship. The other ships' guns reach about 150 to 300, the towns are about 800 from
-   the water. Alternatives if it causes trouble: **A**, a finite battleship range shorter than the distance to the towns
-   (weaker: the owner prefers it dearer); **B**, no ground pitch check, the towns safe only from attacks on objects (a
-   Ctrl click could still shell them).
+   changes (the replay tests). ~~The battleship's range stays the campaign gun's 20000 (the whole map)~~ (tentative, replaced
+   by the owner's decision of 07/12/2026: **the battleship's range is 1.5 times the stock Tomahawk's, 525**, 10.12). The
+   height protection stays as it is: the towns are about 800 from the water, out of that range too, and their height
+   keeps them safe whatever the range. The other ships' guns reach about 150 to 300. The other alternative if the pitch
+   check causes trouble: **B**, no ground pitch check, the towns safe only from attacks on objects (a Ctrl click could
+   still shell them).
 
 **The checks** (each failed before its fix):
 
@@ -693,6 +695,75 @@ playtest's setup), `-testMapAttack` (a click on a target, `,force` the Ctrl clic
 click on the ground), `-testMapShots` (every shot of a template's objects), and in `TEST_MAP list_object` `radar=`,
 `health=`, `max_health=`, in `list_template` `house_color=` and `weapons=`.
 
+### 10.12 The battleship's range: 1.5 times the Tomahawk's (owner, 07/12/2026)
+
+**The owner's decision**: the battleship's gun (`EndBattleshipGun`, map.ini) kept the campaign gun's `AttackRange = 20000`,
+the whole map. Its range is now **1.5 times the stock Tomahawk launcher's: 525**. The stock values (the game's own
+`Data\INI\Weapon.ini` in `INIZH.big`, read, not copied):
+
+| Weapon | AttackRange | MinimumAttackRange |
+|---|---|---|
+| Tomahawk launcher, `TomahawkMissileWeapon` | 350 | 100 |
+| Nuke Cannon, `NukeCannonGun` (and its neutron shells, `NukeCannonNeutronWeapon`) | 350 | 150 |
+| Inferno Cannon, `InfernoCannonGun` (for comparison) | 300 | |
+| **The battleship, `EndBattleshipGun`** | **525** (20000 before) | 50 (unchanged) |
+
+- **How far that is on the map**: like every weapon's, the range is counted from the edge of the ship's bounding circle
+  (`Weapon::isWithinAttackRange`, `FROM_BOUNDINGSPHERE_2D`, the engine's rule; the target's circle too when it is an
+  object). The battleship's circle is 96.9 (its geometry, 96 x 13), so a point on the ground is in reach up to 621.9 from
+  the ship's centre, a building up to that plus its own radius. The Tomahawk's own circle is 18.
+- **Nothing else acts map-wide.** The 20000 was the only map-wide number: the campaign's bombardment power was removed in
+  the first version (10.2). The sight is the Rocket Buggy's (owner, 10.9): `VisionRange` 180, `ShroudClearingRange` 300.
+  Choosing targets by itself (`AIUpdateInterface::getNextMoodTarget`) looks only within the sight times AIData's
+  modifiers: a human player's ship 180 x 2.2 = 396 (`GuardOuterModifierHuman`), and only at targets already in range and
+  not fogged; a computer's 180 x 1.333 = 240 (`GuardOuterModifierAI`; alert 1.1 and aggressive 1.5 times that, at most
+  360). Between 396 and 525 the ship fires on an order at what the player sees, as the Tomahawk (range 350, sight 180)
+  does. The sight was not changed (no other balance number changes).
+- **The hill towns** stay safe by height (10.11, `PitchLimitsGroundTargets`, unchanged); at about 800 from the water they
+  are now out of range too.
+- **The check** (run-shipyard-tests-macos.sh, ShipyardBattleshipRange): two battleships held in place (`NAMED_SET_HELD`),
+  each force-attacking the shore's ground, one 10 inside its reach, one 10 beyond; a Tomahawk on the shore. The checks:
+  the battleship's two weapons have 1.5 times the Tomahawk's range, both read from the game (`TEST_MAP list_template
+  weapons=slot:name:range`); the two targets lie 5 to 15 inside and beyond the reach, measured as the engine does (the
+  ship's `radius=` in `TEST_MAP list_object`); the cursor says "possible" inside and "possible after moving" beyond; the
+  ship inside fires (3 shots in 20 s), the one beyond never does; both stayed put. With the old 20000, 4 of the 6 checks
+  failed. Every other shipyard and Hormuz run's checks pass as before.
+
+- **Seen with a finite range**: in HormuzTown the second battleship's refused orders on the town (the cursor shows no
+  attack; the test sends them anyway) now make it sail towards the town until the water ends, still without a shot
+  (before, with 20000, the town was "in range" and it stayed). The run's checks pass as before; its CRC changed.
+- **Seen in the gui-sandbox VM** (windowed, ShipyardBattleshipRange's map, `-noaudio`): the held battleship on the
+  strait at the shore's level. The VM's known fault (10.6: the 3D view drawn once) froze the picture, so no shell in
+  flight was caught; the shots themselves are in the run's `TEST_MAP shot` lines (frames 65, 321, 577, ...).
+
+#### 10.12.1 Logic CRCs (07/12/2026, every run with `-noaudio`)
+
+Equal on macOS arm64 (this branch, release), Linux x86_64 (casablanca, the CI's Docker image) and Windows x86 (the CI's
+build of `5ab0236ee` on the gaming PC; the branch changes only map data and read-only test output), the same map files.
+Changed: HormuzTown (the ship now sails, above) and the new ShipyardBattleshipRange; every other run is unchanged from
+10.11.1 (the battleship's targets there were already within 525).
+
+| Run | Frames | CRC |
+|---|---|---|
+| ShipyardUSA | 2400 | `EA1E95D3` |
+| ShipyardUSANoPower | 1200 | `0E8471AA` |
+| ShipyardGLA | 1200 | `2BF62E9B` |
+| ShipyardShips | 4200 | `0D1023FC` |
+| ShipyardClick | 120 | `372F4A3C` |
+| ShipyardBattleship | 1860 | `70E8FDC1` |
+| **ShipyardBattleshipRange** (new) | 660 | `69D788C2` |
+| ShipyardSink | 240 | `DC6F4C8C` |
+| ShipyardSunk | 600 | `13986760` |
+| ShipyardAI | 13500 | `15338DD5` |
+| HormuzLoad | 900 | `52E29CB3` |
+| HormuzAI | 12000 | `5B2CABB3` |
+| HormuzNoShipyard | 27000 | `DBFADFE6` |
+| **HormuzTown** | 1500 | `001251F7` (was `9EB3FE3F`) |
+| HormuzSupW | 9000 | `AEE96982` |
+| HormuzFour | 3600 | `3F8D6CD5` |
+
+`run-shipyard-tests-macos.sh` 55 of 55, `run-hormuz-map-tests-macos.sh` 28 of 28.
+
 ### 10.6 Open
 
 - **Computer players and the map's skirmish scripts (owner, 06/12/2026, a tentative decision, "a shaky decision we can
@@ -712,6 +783,7 @@ click on the ground), `-testMapShots` (every shot of a template's objects), and 
 - 10.9: the hangar's picking by geometry (5) was not tried by a person; the fog fix was checked in the VM's log.
 - 10.10: the windowed game in the gui-sandbox VM sometimes draws its 3D view only once (the cause is not known).
 - The docks and the marker are drawn only (ships pass through them); the Z offsets fit a shore 8 above the water.
-- The tank boat's and the transport's look, the battleship's length and range, all numbers: by playtest.
+- The tank boat's and the transport's look, the battleship's length, all numbers but the owner's: by playtest (the
+  battleship's range is the owner's decision, 10.12).
 - A capture by a unit was not part of the headless test (the shipyard is given by script); capture is the game's own
   `CAPTURABLE` path, the same team change.
