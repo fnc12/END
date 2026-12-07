@@ -500,6 +500,83 @@ in the Parallels VM), the same maps.
 The replay tests (maps without END additions, the stock skirmish AI): 13 of 13 on macOS and on Linux; on Windows (the
 VM) 8 passed, the other 5 with every CRC compare equal (no Python in the VM, traces on the shared folder).
 
+### 10.10 The owner's second playtest of "Strait of Hormuz (4)" (07/12/2026)
+
+1. **A ship ordered with a click was free and had no picture in the production queue** (the owner saw it with the
+   transport; every ship had it). The fix of 10.9 (1) did not work: `ThingTemplate::copyFrom`, which an `ObjectReskin`
+   uses, copied the whole original template, its override chain included (`Overridable`'s next override and "is an
+   override" mark). The map's reskin was no longer marked as the map's own, so its `Object` block still made a second
+   template. A click sends the button's template id (`MSG_QUEUE_UNIT_CREATE`), which names the first, empty one (price 0,
+   1 s, no picture); the scripts of the earlier check queue the button's template itself, the complete second one, so
+   that check passed. `copyFrom` now keeps the template's own place in its override chain, as it keeps its name, id and
+   list link (`Overridable::restoreOverrideState`). The computer players had the same bug (their ships were free and
+   took 1 s); paying the real price and time, their invasion is slower: ShipyardAI runs 13500 frames (9000 before), and
+   the invasion now gathers and boards in the computer's inner perimeter, on land (`ai_additions.py`): built after its
+   infantry, the transport met them while still afloat at the beach of the outer perimeter, they could not board, and
+   it sailed alone (seen on Hormuz in a trace of the run).
+2. **The shipyard had no select sound.** `VoiceSelect = WarFactoryUSASelect`, the USA War Factory's (a one-shot "ui
+   player" sound; the docks' and crane's sounds of the game are ambient loops). Placeholder: the owner may prefer another.
+3. **The battleship was tiny.** The game draws a model at its `Scale` twice over: `W3DAssetManager::Create_Render_Obj`
+   makes the render object at that scale and `W3DModelDraw::doDrawModule` scales its transform by it again (EA's own
+   code; the amphibious transport's 0.7 is drawn at 0.49 too). Scale 0.2 drew the 341 long campaign model 14 long; 0.5
+   drew it shorter than the PT boat (seen on screen). It is now **0.75** (drawn about 192 long: twice the gunboat, 92,
+   longer than the shipyard's hangar, 112), its geometry the hull as drawn (96 x 13 x 30).
+   **The pathfinder** (a tentative decision, "a shaky decision we can revisit"): it keeps at most 5 x 5 cells (50 x 50)
+   free around any unit (`Pathfinder::getRadiusAndCenter`, `MAX_RADIUS` 2), so other ships sailed into a hull this long
+   (seen: a gunboat on the battleship's bow). Chosen: **an END template field `PathfindCellRadiusLimit`** (0, the
+   default, is the engine's 2; the battleship has 6: 13 x 13 cells). Every game template keeps 0, so nothing of the
+   retail game changes (the replay tests). Seen in the VM: no ship inside another at the rally point. Alternatives if it
+   causes trouble: **A**, the engine's limit as it is, a big ship overlapping others at its ends (what every unit larger
+   than 50 has, the PT boat already); **B**, a longer footprint than a square for long ships (the pathfinder knows only
+   squares around a centre cell; a larger engine change); **C**, a smaller battleship.
+   The other ships keep their models' sizes (the gunboat 92, the tank boat 54, the transport 35: the amphibious
+   transport's own Scale 0.7, drawn at 0.49); by playtest.
+
+**The checks** (`run-shipyard-tests-macos.sh`, 40 checks; each failed before its fix):
+
+| Bug | Check |
+|---|---|
+| clicked ship free, no queue picture | ShipyardClick: five clicks (`-testMapBuild`, what a click sends) pay 4700, the queue holds the five with their prices, build times and pictures (`TEST_MAP list_production`) |
+| no select sound | ShipyardUSA: the shipyard's `VoiceSelect` is an audio event the game knows (`TEST_MAP list_template`) |
+| ship voices (10.9, 10) | ShipyardUSA: every ship's `VoiceSelect` is a known audio event |
+| tiny battleship | ShipyardUSA: the drawn length (the model's length from the END Editor's model reader times Scale squared) of the battleship is at least 1.5 times the gunboat's and longer than the hangar; every ship between 30 and 300 |
+| the battleship's pathing | ShipyardUSA: the battleship crosses the strait to RallyEast; ShipyardShips: five ships at a rally point at least 40 apart |
+
+New test hooks (`TestMap.h`): `-testMapBuild <name,button,frame;...>` (a click on a build button: the producer selected,
+then `MSG_QUEUE_UNIT_CREATE` with the button's template id; refused like the click by `BuildAssistant::canMakeUnit`; in a
+windowed game the producer is selected on screen too), `-testMapLookAt <name,frame[,dx,dy,zoom];...>` (the camera on an
+object, for screenshots), and the read-only lines `TEST_MAP list_production` and `TEST_MAP list_template` of
+`-testMapListObjects`.
+
+#### 10.10.1 Logic CRCs (07/12/2026, every run with `-noaudio`)
+
+New, because the ships now cost their price and build time for the computer too, the battleship is bigger and the
+invasion gathers in the inner perimeter (HormuzLoad, HormuzFour, ShipyardUSANoPower, ShipyardGLA, ShipyardSink and
+ShipyardSunk are unchanged). macOS arm64 (this branch, release):
+
+| Run | Frames | CRC |
+|---|---|---|
+| ShipyardUSA | 2400 | `46CACA7D` |
+| ShipyardUSANoPower | 1200 | `0E8471AA` |
+| ShipyardGLA | 1200 | `2BF62E9B` |
+| ShipyardShips | 4200 | `0BD99F5F` |
+| ShipyardClick | 120 | `372F4A3C` |
+| ShipyardSink | 240 | `C4E8B277` |
+| ShipyardSunk | 600 | `13986760` |
+| ShipyardAI | 13500 | `27A67CF3` |
+| HormuzLoad | 900 | `F88DE46D` |
+| HormuzAI | 12000 | `2F76CD63` |
+| HormuzNoShipyard | 27000 | `429E1D5D` |
+| HormuzFour | 3600 | `04EBB039` |
+
+`run-shipyard-tests-macos.sh` 40 of 40, `run-hormuz-map-tests-macos.sh` 17 of 17, the replay tests 13 of 13 on macOS
+(no CRC of a test replay changed).
+
+**Screenshots in the gui-sandbox VM**: `-testMapLookAt` puts the camera on the shipyard. The view that seemed stuck in
+the map's corner (10.9) was another problem: in about half of the windowed runs in the VM the 3D view is not redrawn
+after its first frame (the same picture of the start position in every such run, the control bar alive); a new run
+draws normally. Not seen outside the VM; open.
+
 ### 10.6 Open
 
 - **Computer players and the map's skirmish scripts (owner, 06/12/2026, a tentative decision, "a shaky decision we can
@@ -516,8 +593,8 @@ VM) 8 passed, the other 5 with every CRC compare equal (no Python in the VM, tra
 - **Computer players** (section 5): the first version is in 10.8.
 - The editor draws the marker in the map's owner colour (white for the neutral player): it does not read
   `NeutralHouseColor` yet.
-- 10.9: the hangar's picking by geometry (5) was not tried by a person; the in-game screenshots in the VM failed again
-  (the windowed game's camera does not start at the shipyard), the fog fix was checked in the VM's log.
+- 10.9: the hangar's picking by geometry (5) was not tried by a person; the fog fix was checked in the VM's log.
+- 10.10: the windowed game in the gui-sandbox VM sometimes draws its 3D view only once (the cause is not known).
 - The docks and the marker are drawn only (ships pass through them); the Z offsets fit a shore 8 above the water.
 - The tank boat's and the transport's look, the battleship's length and range, all numbers: by playtest.
 - A capture by a unit was not part of the headless test (the shipyard is given by script); capture is the game's own
