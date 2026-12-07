@@ -1529,7 +1529,8 @@ Int parseLanTest(char *args[], int num)
 		TheWritableGlobalData->m_shellMapOn = FALSE;
 		TheWritableGlobalData->m_playIntro = FALSE;
 		TheWritableGlobalData->m_playSizzle = FALSE;
-		rts::ClientInstance::setMultiInstance(TRUE);
+		// Not a "multi instance" client (as -testMap is): that puts a 127.0.0.x address of its own first in the
+		// adapter list, and on Windows it is then the only one, so the lobby would not pick what a player's does.
 		return 2;
 	}
 	return 1;

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Build the skirmish map "Strait of Hormuz" from nothing, through the END Editor's agent server only.
+"""Build the skirmish map "Straight to Hormuz" (until 07/12/2026 "Strait of Hormuz"; the owner's pun) from nothing, through the END Editor's agent server only.
 
     build_hormuz_map.py <end-editor-cli> <Zero Hour data> <Generals data> <user Maps folder> [<test scripts.json>]
 
 Starts `end-editor-cli --serve` on a free port with a throwaway store and sends only agent commands (Editor/README.md,
 "Agent server"), the way an AI connected to the editor builds a map. The map is written as
-<user Maps folder>/Strait of Hormuz/Strait of Hormuz.endmap (map.new names it and puts it in the game's map list as
-"Strait of Hormuz (4)"). With <test scripts.json> (a list of scripts in add_map_scripts.py's form) a test copy is made: those
+<user Maps folder>/Straight to Hormuz/Straight to Hormuz.endmap (map.new names it and puts it in the game's map list as
+"Straight to Hormuz (4)"). With <test scripts.json> (a list of scripts in add_map_scripts.py's form) a test copy is made: those
 scripts are imported for the civilian player (the side whose scripts run as they are in a skirmish). Nothing of the game is written into the repository:
 the map is made from the player's own game data. Exit code 0 when saved.
 
@@ -44,7 +44,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SHIPYARD = os.path.join(HERE, "..", "shipyard")
 ADD_MAP_SCRIPTS = os.path.join(HERE, "..", "add_map_scripts.py")
 
-NAME = "Strait of Hormuz"
+NAME = "Straight to Hormuz"
 SIZE = 3500  # playable width and height (Tournament B's)
 BORDER_CELLS = 30
 LAND = 30.0  # the shores' ground

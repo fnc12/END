@@ -26,7 +26,7 @@ struct LanTestSettings
 {
 	LanTestRole role = LanTestRole::none;
 	AsciiString name;            // -lanTestName: the player's name in the lobby
-	AsciiString map;             // -lanTestMap (host): a part of the map's path in the map list, e.g. "strait of hormuz.endmap"
+	AsciiString map;             // -lanTestMap (host): a part of the map's path in the map list, e.g. "straight to hormuz.endmap"
 	Int players = 2;             // -lanTestPlayers (host): the humans in the game, the host included
 	AsciiString ai;              // -lanTestAI (host): "easy;medium;hard", one computer player per item
 	AsciiString slots;           // -lanTestSlots (host): "faction:start:team;..." per slot in slot order (start 1-based)

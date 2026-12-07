@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Headless test (macOS) of the skirmish map "Strait of Hormuz" (scripts/qa/maps/hormuz/build_hormuz_map.py,
+# Headless test (macOS) of the skirmish map "Straight to Hormuz" (scripts/qa/maps/hormuz/build_hormuz_map.py,
 # docs/WORKDIR/planning/END-TERRAIN-EDITOR-DESIGN.md, the Hormuz row).
 #
 # Usage:
 #   ./scripts/qa/maps/run-hormuz-map-tests-macos.sh [GeneralsXZH.app] [end-editor-cli]
 #
 # 1. build_hormuz_map.py makes the map with the END Editor's agent commands only, into a throwaway profile's user Maps
-#    folder (as <Maps>/Strait of Hormuz/Strait of Hormuz.endmap, the file the skirmish list shows).
+#    folder (as <Maps>/Straight to Hormuz/Straight to Hormuz.endmap, the file the skirmish list shows).
 # 2. The game plays it headless (seed 1, -noaudio), three runs:
 #    - HormuzLoad (900 frames, three computer players): the map starts as a 4-player skirmish, the END trigger set
 #      compiles and runs (6 triggers, no missing function, no trigger failure), the oil income is shown at $100, the
@@ -43,7 +43,7 @@ HERE="${PROJECT_ROOT}/scripts/qa/maps/hormuz"
 LOG_DIR="${PROJECT_ROOT}/logs/hormuz-map"
 AI_FRAMES="${AI_FRAMES:-12000}"
 AI_SEED="${AI_SEED:-1}"
-NAME="Strait of Hormuz"
+NAME="Straight to Hormuz"
 
 ZH_DATA="$(cd "${CNC_GENERALS_ZH_PATH:-${HOME}/GeneralsX/GeneralsZH}" && pwd -P)" || { echo "Zero Hour data not found" >&2; exit 100; }
 GEN_DATA="$(cd "${CNC_GENERALS_PATH:-${HOME}/GeneralsX/Generals}" && pwd -P)" || { echo "Generals data not found" >&2; exit 100; }
@@ -179,7 +179,7 @@ TOWN_BUILDINGS="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); im
 play HormuzLoad 900 3 1 -testMapListObjects "EndTechShipyard;TechOilDerrick;${TOWN_BUILDINGS}" \
     -testMapCells "$(cat "${PROFILE}/named-points.txt");$(cat "${PROFILE}/band-cells.txt");$(cat "${PROFILE}/town-cells.txt")"
 expect HormuzLoad "four start positions, the map's name in the list" \
-    'any(" mode=skirmish positions=4 " in l for l in lines) and any("TEST_MAP map_name" in l and "Strait of Hormuz" in l for l in lines)'
+    'any(" mode=skirmish positions=4 " in l for l in lines) and any("TEST_MAP map_name" in l and "Straight to Hormuz" in l for l in lines)'
 expect HormuzLoad "the trigger set compiled and runs: 6 triggers, no missing function, none failed" \
     'any(l.startswith("TEST_MAP end_triggers active=yes triggers=6 ") and l.endswith("missing_functions=-") for l in lines) and not [l for l in lines if l.startswith("TEST_MAP trigger ") and " failed=0 " not in l]'
 expect HormuzLoad "the oil income shown, \$100 a barrel at the start" \
@@ -267,7 +267,7 @@ play HormuzAI "${AI_FRAMES}" 1 "${AI_SEED}" \
 # the test reads the map again) has the map's own name. It was "MISSING: 'MAP:StraitOfHormuz'" (07/12/2026, the owner's
 # Windows PC): a cached map's label was looked up in the game's strings only, not in the END map file's.
 expect HormuzAI "the skirmish list shows the cached map by its own name, not MISSING" \
-    'any(l.startswith("TEST_MAP map_list_name ") and "Strait of Hormuz" in l for l in lines) and not any(l.startswith("TEST_MAP map_list_name ") and "MISSING" in l for l in lines)'
+    'any(l.startswith("TEST_MAP map_list_name ") and "Straight to Hormuz" in l for l in lines) and not any(l.startswith("TEST_MAP map_list_name ") and "MISSING" in l for l in lines)'
 expect HormuzAI "the computer player captured shipyards on its own shore only, and built ships" \
     'held and len(set(held)) == 1 and any(o["template"].startswith("EndShip") and o["player_name"] == "player1" for o in objects)'
 expect HormuzAI "its transport crossed the strait: on the other shore's land" \

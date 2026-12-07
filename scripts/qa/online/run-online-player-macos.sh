@@ -5,7 +5,7 @@
 #
 #   ./scripts/qa/online/run-online-player-macos.sh <GeneralsXZH.app> <ws://server:port/relay> host|join <name> [maps folder] [-- game args]
 #
-# The host needs a maps folder holding the map (LAN_MAP, default "strait of hormuz.endmap"); a joiner receives it.
+# The host needs a maps folder holding the map (LAN_MAP, default "straight to hormuz.endmap"); a joiner receives it.
 # Environment: LAN_PLAYERS, LAN_AI, LAN_SLOTS, LAN_FRAMES (default 1800), LAN_SEED, LAN_CRC_INTERVAL, LAN_BOT=1,
 # LAN_TIMEOUT (seconds, default 1200). The LAN_TEST lines go to stdout; the exit code is the game's.
 set -uo pipefail
@@ -24,7 +24,7 @@ mkdir -p "${USER_DATA}/Maps"
 args=(-headless -noaudio -onlineServer "${SERVER}" -lanTest "${ROLE}" -lanTestName "${NAME}"
       -lanTestFrames "${LAN_FRAMES:-1800}" -lanTestCRCInterval "${LAN_CRC_INTERVAL:-100}" -lanTestTimeout 300)
 if [[ "${ROLE}" == host ]]; then
-    args+=(-lanTestMap "${LAN_MAP:-strait of hormuz.endmap}" -lanTestPlayers "${LAN_PLAYERS:-2}" -lanTestSeed "${LAN_SEED:-1}")
+    args+=(-lanTestMap "${LAN_MAP:-straight to hormuz.endmap}" -lanTestPlayers "${LAN_PLAYERS:-2}" -lanTestSeed "${LAN_SEED:-1}")
     [[ -n "${LAN_AI-}" ]] && args+=(-lanTestAI "${LAN_AI}")
     [[ -n "${LAN_SLOTS:-}" ]] && args+=(-lanTestSlots "${LAN_SLOTS}")
 fi

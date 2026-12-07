@@ -135,6 +135,11 @@ feature and what checks it. Update that table when you add a feature.
   failed replays): `scripts/qa/replays/run-replay-tests-macos.sh [GeneralsXZH.app] [dir]`,
   `run-replay-tests-linux.sh`, `run-replay-tests-windows.ps1 -Game <exe>`. A replay passes only
   if CRCs were actually compared and none mismatched.
+- **LAN games, headless** (`-lanTest`, `Core/GameEngine/Include/Common/LanTest.h`): game instances meet in the stock
+  LAN lobby, the map goes to the joiners, the game runs on the real network code and each instance prints its logic
+  CRCs. `scripts/qa/network/run-lan-tests-linux.sh <GeneralsXZH> <end-editor-cli>` (Linux, Docker: one container per
+  player on a bridge network; the CI's Linux job runs it) plays the Hormuz map with 2 and 4 humans and an observer.
+  Across machines, start one instance per machine with `-lanTestLocalIP` (see `docs/WORKDIR/support/LAN-GAMES.md`).
 - **The game on Windows without the gaming PC**: the Parallels VM "Windows 11 (2)" runs the CI's
   Windows build (x86, emulated on ARM64). `scripts/qa/windows-vm/install-game.sh` puts the newest
   build into the VM (`C:\endgame`, `BUILD.txt` names its commit); `run-test-map.sh <map.endmap>

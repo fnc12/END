@@ -5,7 +5,7 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\qa\online\run-online-player-windows.ps1 `
 #       -Game <GeneralsXZH.exe> -Server ws://<server>:<port>/relay -Role join -Name Win [-Maps <folder>] [-Frames 1800]
 #
-# A host needs -Maps (the folder holding the map, -Map picks it, default "strait of hormuz.endmap"). Prints the
+# A host needs -Maps (the folder holding the map, -Map picks it, default "straight to hormuz.endmap"). Prints the
 # LAN_TEST lines; the exit code is the game's.
 param(
     [Parameter(Mandatory = $true)][string]$Game,
@@ -13,7 +13,7 @@ param(
     [ValidateSet('host', 'join')][string]$Role = 'join',
     [string]$Name = 'Windows',
     [string]$Maps = '',
-    [string]$Map = 'strait of hormuz.endmap',
+    [string]$Map = 'straight to hormuz.endmap',
     [int]$Players = 2,
     [string]$AI = '',
     [int]$Frames = 1800,

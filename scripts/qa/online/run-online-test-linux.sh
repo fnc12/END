@@ -126,7 +126,7 @@ start_player() {
         -lanTestCount "EndShip;EndTechShipyard;EndTech" ${LAN_BOT:+-lanTestBot} "$@" > /dev/null
 }
 
-host_args=(-lanTestMap "${LAN_MAP:-strait of hormuz.endmap}" -lanTestPlayers "${PLAYERS}" -lanTestSeed "${SEED}")
+host_args=(-lanTestMap "${LAN_MAP:-straight to hormuz.endmap}" -lanTestPlayers "${PLAYERS}" -lanTestSeed "${SEED}")
 [[ -n "${AI}" ]] && host_args+=(-lanTestAI "${AI}")
 [[ -n "${LAN_SLOTS:-}" ]] && host_args+=(-lanTestSlots "${LAN_SLOTS}")
 start_player 0 host Host "${host_args[@]}"
