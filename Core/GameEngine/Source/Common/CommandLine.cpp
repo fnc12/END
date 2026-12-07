@@ -35,6 +35,7 @@
 #include "Common/CRCDebug.h"
 #include "Common/LocalFileSystem.h"
 #include "Common/ReplaySimulation.h"
+#include "Common/LanTest.h"
 #include "Common/TestMap.h"
 #include "GameNetwork/OnlineRelay.h"
 #include "Common/version.h"
@@ -1515,6 +1516,107 @@ Int parseTestMapFrames(char *args[], int num)
 	return 1;
 }
 
+// GeneralsX @feature fnc12 07/12/2026 -lanTest: a LAN game without a window (Common/LanTest.h).
+Int parseLanTest(char *args[], int num)
+{
+	if (num > 1)
+	{
+		const std::string_view role = args[1];
+		if (role == "host")
+			TheLanTest.settings.role = LanTestRole::host;
+		else if (role == "join")
+			TheLanTest.settings.role = LanTestRole::join;
+		TheWritableGlobalData->m_shellMapOn = FALSE;
+		TheWritableGlobalData->m_playIntro = FALSE;
+		TheWritableGlobalData->m_playSizzle = FALSE;
+		rts::ClientInstance::setMultiInstance(TRUE);
+		return 2;
+	}
+	return 1;
+}
+
+Int parseLanTestInteger(char *args[], int num, Int &setting)
+{
+	if (num > 1)
+	{
+		setting = atoi(args[1]);
+		return 2;
+	}
+	return 1;
+}
+
+Int parseLanTestName(char *args[], int num)
+{
+	return parseTestMapSetting(args, num, TheLanTest.settings.name);
+}
+
+Int parseLanTestMap(char *args[], int num)
+{
+	return parseTestMapSetting(args, num, TheLanTest.settings.map);
+}
+
+Int parseLanTestPlayers(char *args[], int num)
+{
+	return parseLanTestInteger(args, num, TheLanTest.settings.players);
+}
+
+Int parseLanTestAI(char *args[], int num)
+{
+	return parseTestMapSetting(args, num, TheLanTest.settings.ai);
+}
+
+Int parseLanTestSlots(char *args[], int num)
+{
+	return parseTestMapSetting(args, num, TheLanTest.settings.slots);
+}
+
+Int parseLanTestSeed(char *args[], int num)
+{
+	return parseLanTestInteger(args, num, TheLanTest.settings.seed);
+}
+
+Int parseLanTestFrames(char *args[], int num)
+{
+	return parseLanTestInteger(args, num, TheLanTest.settings.frames);
+}
+
+Int parseLanTestCRCInterval(char *args[], int num)
+{
+	return parseLanTestInteger(args, num, TheLanTest.settings.crcInterval);
+}
+
+Int parseLanTestLocalIP(char *args[], int num)
+{
+	return parseTestMapSetting(args, num, TheLanTest.settings.localIP);
+}
+
+Int parseLanTestJoinIP(char *args[], int num)
+{
+	return parseTestMapSetting(args, num, TheLanTest.settings.joinIP);
+}
+
+Int parseLanTestTimeout(char *args[], int num)
+{
+	return parseLanTestInteger(args, num, TheLanTest.settings.timeoutSeconds);
+}
+
+Int parseLanTestCount(char *args[], int num)
+{
+	return parseTestMapSetting(args, num, TheLanTest.settings.count);
+}
+
+Int parseLanTestBot(char *args[], int num)
+{
+	TheLanTest.settings.bot = TRUE;
+	return 1;
+}
+
+Int parseLanTestQuit(char *args[], int num)
+{
+	TheLanTest.settings.quitWhenDone = TRUE;
+	return 1;
+}
+
 // Initial Params are parsed before Windows Creation.
 // Note that except for TheGlobalData, no other global objects exist yet when these are parsed.
 // GeneralsX @refactor fnc12 06/12/2026 std::array instead of a C array (std::to_array counts the entries).
@@ -1586,6 +1688,23 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>(
 	{ "-testMapAttack", parseTestMapAttack },
 	{ "-testMapAttackGround", parseTestMapAttackGround },
 	{ "-testMapShots", parseTestMapShots },
+
+	// GeneralsX @feature fnc12 07/12/2026 A LAN game without a window, for tests (Common/LanTest.h)
+	{ "-lanTest", parseLanTest },
+	{ "-lanTestName", parseLanTestName },
+	{ "-lanTestMap", parseLanTestMap },
+	{ "-lanTestPlayers", parseLanTestPlayers },
+	{ "-lanTestAI", parseLanTestAI },
+	{ "-lanTestSlots", parseLanTestSlots },
+	{ "-lanTestSeed", parseLanTestSeed },
+	{ "-lanTestFrames", parseLanTestFrames },
+	{ "-lanTestCRCInterval", parseLanTestCRCInterval },
+	{ "-lanTestLocalIP", parseLanTestLocalIP },
+	{ "-lanTestJoinIP", parseLanTestJoinIP },
+	{ "-lanTestTimeout", parseLanTestTimeout },
+	{ "-lanTestCount", parseLanTestCount },
+	{ "-lanTestQuit", parseLanTestQuit },
+	{ "-lanTestBot", parseLanTestBot },
 });
 
 // Parsed on its own, before GameData.ini is loaded, so the mod's archives are mounted

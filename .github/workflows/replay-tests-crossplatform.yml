@@ -291,6 +291,16 @@ jobs:
             | tee "${RUNNER_TEMP}/results.txt"
           exit "${PIPESTATUS[0]}"
 
+      # LAN games between headless game instances, each in its own container on one bridge network: the lobby, the
+      # .endmap transfer to the joiners, 2 and 4 humans, an observer, the players' CRCs (scripts/qa/network/).
+      - name: LAN games on the Hormuz map
+        if: always()
+        run: |
+          LAN_DOCKER_IMAGE="${GENERALSX_DOCKER_IMAGE:-generalsx/linux-builder:latest}" WORK_DIR="${RUNNER_TEMP}" \
+            ./scripts/qa/network/run-lan-tests-linux.sh build/linux64-deploy/GeneralsMD/GeneralsXZH build/editor-cli/end-editor-cli \
+            | tee "${RUNNER_TEMP}/lan.txt"
+          exit "${PIPESTATUS[0]}"
+
       - name: Collect CRCs, name key summaries and traces
         if: always()
         run: |
@@ -305,6 +315,11 @@ jobs:
             grep -a -o "NAMEKEY_TABLE.*" "${log}" > "${out}/$(basename "${log%.log}").namekeys" || true
           done
           [[ -f "${RUNNER_TEMP}/results.txt" ]] && sed -E 's/[[:space:]]+log: .*$//' "${RUNNER_TEMP}/results.txt" > "${out}/results.txt"
+          # The LAN games: each instance's CRCs and the PASS/FAIL lines.
+          for crc in logs/lan-test/*/*.crc; do
+            [[ -f "${crc}" ]] && cp "${crc}" "${out}/lan-$(basename "$(dirname "${crc}")")-$(basename "${crc}")"
+          done
+          [[ -f "${RUNNER_TEMP}/lan.txt" ]] && cp "${RUNNER_TEMP}/lan.txt" "${out}/lan.txt"
           true
 
       - uses: actions/upload-artifact@v4

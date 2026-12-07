@@ -898,6 +898,21 @@ void GameEngine::update()
 	}
 }
 
+// GeneralsX @feature fnc12 07/12/2026 A headless network game (-lanTest): the client is not drawn (as in the
+// headless replay and -testMap runs), the messages go to the network and the logic runs when the network
+// has the next frame's commands of every player.
+Bool GameEngine::updateHeadlessNetworkGame()
+{
+	TheGameClient->updateHeadless();
+	TheMessageStream->propagateMessages();
+	if (TheNetwork != nullptr)
+		TheNetwork->UPDATE();
+	if (!canUpdateGameLogic(FramePacer::IgnoreFrozenTime))
+		return FALSE;
+	TheGameLogic->UPDATE();
+	return TRUE;
+}
+
 // Horrible reference, but we really, really need to know if we are windowed.
 extern bool DX8Wrapper_IsWindowed;
 extern HWND ApplicationHWnd;

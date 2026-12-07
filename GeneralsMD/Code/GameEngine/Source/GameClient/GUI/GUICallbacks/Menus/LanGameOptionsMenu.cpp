@@ -60,6 +60,8 @@
 #include "GameClient/GameText.h"
 #include "GameNetwork/GUIUtil.h"
 
+#include <array>
+
 
 extern char *LANnextScreen;
 extern Bool LANisShuttingDown;
@@ -75,7 +77,8 @@ static NameKeyType comboBoxPlayerID[MAX_SLOTS] = { NAMEKEY_INVALID,NAMEKEY_INVAL
 																											NAMEKEY_INVALID,NAMEKEY_INVALID,
 																											NAMEKEY_INVALID,NAMEKEY_INVALID };
 
-static NameKeyType buttonAcceptID[MAX_SLOTS] = { NAMEKEY_INVALID,NAMEKEY_INVALID,
+// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+static std::array<NameKeyType, MAX_SLOTS> buttonAcceptID = { NAMEKEY_INVALID,NAMEKEY_INVALID,
 																									NAMEKEY_INVALID,NAMEKEY_INVALID,
 																									NAMEKEY_INVALID,NAMEKEY_INVALID,
 																									NAMEKEY_INVALID,NAMEKEY_INVALID };
@@ -389,6 +392,10 @@ void StartPressed()
 
 void LANEnableStartButton(Bool enabled)
 {
+	// GeneralsX @bugfix fnc12 07/12/2026 The lobby code calls this (LANGameInfo::resetAccepted) also when the menu has no
+	// windows: a headless LAN game (-lanTest, Common/LanTest.h).
+	if (buttonStart == nullptr || buttonSelectMap == nullptr)
+		return;
 	buttonStart->winEnable(enabled);
 	buttonSelectMap->winEnable(enabled);
 }
@@ -769,8 +776,8 @@ void InitLanGameGadgets()
 
 		tmpString.clear();
 		tmpString.format("LanGameOptionsMenu.wnd:ButtonAccept%d", i);
-		buttonAcceptID[i] = TheNameKeyGenerator->nameToKey( tmpString );
-		buttonAccept[i] = TheWindowManager->winGetWindowFromId( parentLanGameOptions, buttonAcceptID[i] );
+		buttonAcceptID.at(i) = TheNameKeyGenerator->nameToKey( tmpString );
+		buttonAccept[i] = TheWindowManager->winGetWindowFromId( parentLanGameOptions, buttonAcceptID.at(i) );
 		DEBUG_ASSERTCRASH(buttonAccept[i], ("Could not find the buttonAccept[%d]",i ));
 		buttonAccept[i]->winSetTooltipFunc(gameAcceptTooltip);
 //
