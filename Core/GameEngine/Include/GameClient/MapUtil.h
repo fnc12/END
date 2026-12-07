@@ -110,7 +110,8 @@ public:
 
 class MapCache : public std::map<AsciiString, MapMetaData>
 {
-	typedef std::set<AsciiString> MapNameSet;
+	// GeneralsX @refactor fnc12 07/12/2026 using, not typedef.
+	using MapNameSet = std::set<AsciiString>;
 
 public:
 	MapCache()
@@ -147,6 +148,7 @@ private:
 	Bool loadMapsFromDisk(const AsciiString &mapDir, Bool isOfficial, Bool filterByAllowedMaps = FALSE); // returns true if we needed to (re)parse a map
 	Bool addMap(const AsciiString &mapDir, const AsciiString &fname, const AsciiString &lowerFname, FileInfo &fileInfo, Bool isOfficial); ///< returns true if it had to (re)parse the map
 	void writeCacheINI(const AsciiString &mapDir);
+	UnicodeString mapDisplayName(const AsciiString &fname, const AsciiString &lowerFname, const AsciiString &nameLookupTag, Int numPlayers) const;
 	void computeEndIdentity(MapMetaData &mapMetaData);
 
 	// GeneralsX @refactor fnc12 01/12/2026 No m_ prefix.

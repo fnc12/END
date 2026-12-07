@@ -202,6 +202,11 @@ check "HormuzLoad: no land path between the shores (flood fill of ground cells o
 INFANTRY="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ai_additions; print(";".join(sorted(set(ai_additions.SIDES.values()))))' "${PROJECT_ROOT}/scripts/qa/maps/shipyard")"
 play HormuzAI "${AI_FRAMES}" 1 "${AI_SEED}" \
     -testMapListObjects "EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship;${INFANTRY}"
+# The second start with this profile finds the map in the user MapCache.ini: the skirmish list's entry (printed before
+# the test reads the map again) has the map's own name. It was "MISSING: 'MAP:StraitOfHormuz'" (07/12/2026, the owner's
+# Windows PC): a cached map's label was looked up in the game's strings only, not in the END map file's.
+expect HormuzAI "the skirmish list shows the cached map by its own name, not MISSING" \
+    'any(l.startswith("TEST_MAP map_list_name ") and "Strait of Hormuz" in l for l in lines) and not any(l.startswith("TEST_MAP map_list_name ") and "MISSING" in l for l in lines)'
 expect HormuzAI "the computer player captured shipyards on its own shore only, and built ships" \
     'held and len(set(held)) == 1 and any(o["template"].startswith("EndShip") and o["player_name"] == "player1" for o in objects)'
 expect HormuzAI "its transport crossed the strait: on the other shore's land" \

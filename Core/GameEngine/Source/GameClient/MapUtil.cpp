@@ -600,6 +600,58 @@ Bool MapCache::loadMapsFromDisk( const AsciiString &mapDir, Bool isOfficial, Boo
 	return mapListChanged;
 }
 
+// GeneralsX @bugfix fnc12 07/12/2026 The name the map list shows, for a map just read and for one found in
+// MapCache.ini alike: the label of WorldInfo's mapName in the game's strings, else in the map's own strings
+// (an END map file holds them, an EA map has its map.str); the file name when there is no label; " (n)"
+// for n start positions. The map's strings are read only when the game's strings lack the label.
+UnicodeString MapCache::mapDisplayName(const AsciiString &fname, const AsciiString &lowerFname,
+	const AsciiString &nameLookupTag, Int numPlayers) const
+{
+	UnicodeString displayName;
+	if (nameLookupTag.isEmpty())
+	{
+		DEBUG_LOG(("Missing TheKey_mapName!"));
+		AsciiString fileName = getFileName(fname.str());
+		displayName.translate(fileName);
+	}
+	else
+	{
+		Bool exists = FALSE;
+		displayName = TheGameText->fetch(nameLookupTag, &exists);
+		if (!exists)
+		{
+			const EndMapSource endMapSource;
+			if (isEndMapPath(lowerFname))
+			{
+				// GeneralsX @feature fnc12 01/12/2026 An END map file holds its strings.
+				std::variant<end_map::MapContent, std::string> result = endMapSource.read(fname.str(), fname.str());
+				if (const end_map::MapContent *mapContent = std::get_if<end_map::MapContent>(&result))
+				{
+					TheGameText->initMapStrings(mapContent->mapStrings);
+				}
+			}
+			else if (const std::optional<std::string> folder = endMapSource.sideFileFolder(fname.str()))
+			{
+				// GeneralsX @bugfix fnc12 01/12/2026 The map.str next to the map, found where the game reads
+				// it (EndMapSource::sideFileFolder, as GameLogic::loadMapINI cuts the map path) and read by
+				// the converter's rule (initMapStringFile: a byte order mark means UTF-8). The path was
+				// "<mapDir>\\<map path without .map>\\map.str", but the map path is already the whole
+				// path, so no map.str was ever found and a map's own name showed as "MISSING: '<label>'".
+				TheGameText->initMapStringFile(*folder + "\\map.str");
+			}
+			displayName = TheGameText->fetch(nameLookupTag);
+			TheGameText->reset();
+		}
+	}
+	if (numPlayers >= 2)
+	{
+		UnicodeString extension;
+		extension.format(L" (%d)", numPlayers);
+		displayName.concat(extension);
+	}
+	return displayName;
+}
+
 Bool MapCache::addMap(
 	const AsciiString &mapDir,
 	const AsciiString &fname,
@@ -618,31 +670,10 @@ Bool MapCache::addMap(
 		if (md.legacySize == fileInfo.sizeLow && md.legacyCRC != 0)
 		{
 			// Force a lookup so that we don't display the English localization in all builds.
-			if (md.m_nameLookupTag.isEmpty())
-			{
-				// unofficial maps or maps without names
-				AsciiString tempdisplayname;
-				tempdisplayname = getFileName(fname.str());
-				(*this)[lowerFname].m_displayName.translate(tempdisplayname);
-				if (md.m_numPlayers >= 2)
-				{
-					UnicodeString extension;
-					extension.format(L" (%d)", md.m_numPlayers);
-					(*this)[lowerFname].m_displayName.concat(extension);
-				}
-			}
-			else
-			{
-				// official maps with name tags
-				(*this)[lowerFname].m_displayName = TheGameText->fetch(md.m_nameLookupTag);
-				if (md.m_numPlayers >= 2)
-				{
-					UnicodeString extension;
-					extension.format(L" (%d)", md.m_numPlayers);
-					(*this)[lowerFname].m_displayName.concat(extension);
-				}
-			}
-
+			// GeneralsX @bugfix fnc12 07/12/2026 With the map's own strings, as when it is not cached: a user
+			// map's name label is in its map.str or its END map file, not in the game's strings, so a cached
+			// user map showed as "MISSING: '<label>'" from the second start on.
+			it->second.m_displayName = mapDisplayName(fname, lowerFname, md.m_nameLookupTag, md.m_numPlayers);
 			it->second.m_doesExist = TRUE;
 
 //			DEBUG_LOG(("MapCache::addMap - found match for map %s", lowerFname.str()));
@@ -685,54 +716,8 @@ Bool MapCache::addMap(
 	Bool exists = false;
 	AsciiString nameLookupTag = worldDict.getAsciiString(TheKey_mapName, &exists);
 	md.m_nameLookupTag = nameLookupTag;
-
-	if (!exists || nameLookupTag.isEmpty())
-	{
-		DEBUG_LOG(("Missing TheKey_mapName!"));
-		AsciiString tempdisplayname;
-		tempdisplayname = getFileName(fname.str());
-		md.m_displayName.translate(tempdisplayname);
-		if (md.m_numPlayers >= 2)
-		{
-			UnicodeString extension;
-			extension.format(L" (%d)", md.m_numPlayers);
-			md.m_displayName.concat(extension);
-		}
-		TheGameText->reset();
-	}
-	else
-	{
-		if (isEndMapPath(lowerFname))
-		{
-			// GeneralsX @feature fnc12 01/12/2026 An END map file holds its strings.
-			const EndMapSource endMapSource;
-			std::variant<end_map::MapContent, std::string> result = endMapSource.read(fname.str(), fname.str());
-			if (const end_map::MapContent *mapContent = std::get_if<end_map::MapContent>(&result))
-			{
-				TheGameText->initMapStrings(mapContent->mapStrings);
-			}
-		}
-		else
-		{
-			// GeneralsX @bugfix fnc12 01/12/2026 The map.str next to the map, found where the game reads
-			// it (EndMapSource::sideFileFolder, as GameLogic::loadMapINI cuts the map path) and read by
-			// the converter's rule (initMapStringFile: a byte order mark means UTF-8). The path was
-			// "<mapDir>\\<map path without .map>\\map.str", but the map path is already the whole
-			// path, so no map.str was ever found and a map's own name showed as "MISSING: '<label>'".
-			const EndMapSource endMapSource;
-			if (const std::optional<std::string> folder = endMapSource.sideFileFolder(fname.str()))
-				TheGameText->initMapStringFile(*folder + "\\map.str");
-		}
-		md.m_displayName = TheGameText->fetch(nameLookupTag);
-		if (md.m_numPlayers >= 2)
-		{
-			UnicodeString extension;
-			extension.format(L" (%d)", md.m_numPlayers);
-			md.m_displayName.concat(extension);
-		}
-		DEBUG_LOG(("Map name is now '%ls'", md.m_displayName.str()));
-		TheGameText->reset();
-	}
+	md.m_displayName = mapDisplayName(fname, lowerFname, nameLookupTag, md.m_numPlayers);
+	DEBUG_LOG(("Map name is now '%ls'", md.m_displayName.str()));
 
 	getExtent(&(md.m_extent));
 
@@ -774,8 +759,9 @@ Bool WouldMapTransfer( const AsciiString& mapName )
 }
 
 //-------------------------------------------------------------------------------------------------
-typedef std::set<UnicodeString, rts::less_than_nocase<UnicodeString>/**/> MapNameList;
-typedef std::map<UnicodeString, AsciiString> MapDisplayToFileNameList;
+// GeneralsX @refactor fnc12 07/12/2026 using, not typedef.
+using MapNameList = std::set<UnicodeString, rts::less_than_nocase<UnicodeString>>;
+using MapDisplayToFileNameList = std::map<UnicodeString, AsciiString>;
 
 static void buildMapListForNumPlayers(MapNameList &outMapNames, MapDisplayToFileNameList &outFileNames, Int numPlayers)
 {

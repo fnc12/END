@@ -129,12 +129,16 @@ AsciiString withSeparator(const AsciiString &path, char separator)
 
 // GeneralsX @feature fnc12 01/12/2026 The name the map list shows for the map (MapCache's display
 // name, from its map.str or the game's strings), printed as UTF-8.
-void printMapName(const MapMetaData &mapMetaData)
+// GeneralsX @feature fnc12 07/12/2026 Which name: "map_name" (the map read now) or "map_list_name" (the
+// skirmish list's entry before the test reads the map again, from MapCache.ini when the map is cached).
+// GeneralsX @refactor fnc12 07/12/2026 The kind as a std::string_view.
+void printMapName(const MapMetaData &mapMetaData, std::string_view kind)
 {
 	std::string name;
 	for (Int i = 0; i < mapMetaData.m_displayName.getLength(); ++i)
 		end_map::appendUtf8CodePoint(name, char32_t(mapMetaData.m_displayName.getCharAt(i) & 0xFFFF));
-	fprintf(stderr, "TEST_MAP map_name lookup='%s' name='%s'\n", mapMetaData.m_nameLookupTag.str(), name.c_str());
+	fprintf(stderr, "TEST_MAP %.*s lookup='%s' name='%s'\n", int(kind.size()), kind.data(),
+		mapMetaData.m_nameLookupTag.str(), name.c_str());
 }
 
 // The map's cache entry, read again from its file: a map saved over with the same size (an editor
@@ -174,6 +178,7 @@ const MapMetaData *findTestMap(const AsciiString &name)
 		MapCache::iterator it = TheMapCache->find(lower);
 		if (it != TheMapCache->end() && !it->second.m_isOfficial)
 		{
+			printMapName(it->second, "map_list_name");
 			TheMapCache->erase(it);
 			TheMapCache->updateCache();
 		}
@@ -247,7 +252,7 @@ Bool TestMap::start(Bool toCommandList)
 	s_startObjectsLocal = s_startObjects = s_startObjectsSkipped = 0;
 	s_testPlay = TRUE;
 
-	printMapName(*md);
+	printMapName(*md, "map_name");
 
 	if (!md->m_isMultiplayer)
 	{
