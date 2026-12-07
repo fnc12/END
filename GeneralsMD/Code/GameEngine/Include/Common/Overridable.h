@@ -107,6 +107,16 @@ class Overridable : public MemoryPoolObject
 			return m_isOverride;
 		}
 
+		// GeneralsX @bugfix fnc12 07/12/2026 Puts back where this stands in its override chain: its next override and
+		// whether it is one. A copy of another template's values (ThingTemplate::copyFrom, an ObjectReskin) took the
+		// other's chain, so a map's reskinned unit was no longer marked as the map's own (an Object block completing it
+		// made a second template) and kept a pointer into its original's overrides.
+		void restoreOverrideState(Overridable *nextOverride, Bool isOverride)
+		{
+			m_nextOverride = nextOverride;
+			m_isOverride = isOverride;
+		}
+
 		// used in factory reset() calls at the end of a game to clean up overrides.  Can return nullptr
 		// if the first Overridable is itself an override
 		Overridable *deleteOverrides()
@@ -125,7 +135,8 @@ class Overridable : public MemoryPoolObject
 };
 
 // cleans up and dangling overrides.
-__inline Overridable::~Overridable()
+// GeneralsX @refactor fnc12 07/12/2026 The standard inline, not the compiler keyword __inline.
+inline Overridable::~Overridable()
 {
 	deleteInstance(m_nextOverride);
 }

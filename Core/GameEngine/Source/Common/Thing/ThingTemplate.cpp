@@ -1276,6 +1276,8 @@ const RGBColor *ThingTemplate::getColorTint() const
 
 //-------------------------------------------------------------------------------------------------
 // copy the guts of that into this, but preserve this' name, id, and list-links.
+// GeneralsX @bugfix fnc12 07/12/2026 Its override chain is a list link too: an ObjectReskin made by a map's INI stays
+// marked as the map's own and does not take its original's overrides (Overridable::restoreOverrideState).
 void ThingTemplate::copyFrom(const ThingTemplate* that)
 {
 	if (!that)
@@ -1284,12 +1286,15 @@ void ThingTemplate::copyFrom(const ThingTemplate* that)
 	ThingTemplate* next = this->m_nextThingTemplate;
 	UnsignedShort id = this->m_templateID;
 	AsciiString name = this->m_nameString;
+	Overridable* const nextOverride = this->friend_getNextOverride();
+	const Bool isOverride = this->isOverride();
 
 	*this = *that;
 
 	this->m_nextThingTemplate = next;
 	this->m_templateID = id;
 	this->m_nameString = name;
+	this->restoreOverrideState(nextOverride, isOverride);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1313,7 +1318,9 @@ ThingTemplate::~ThingTemplate()
 //=============================================================================
 void ThingTemplate::resolveNames()
 {
-	Int i, j;
+	// GeneralsX @refactor fnc12 07/12/2026 One declaration per statement.
+	Int i;
+	Int j;
 
 	//Kris: July 31, 2003
 	//NOTE: Make sure that all code in this function supports caching properly. For example,
