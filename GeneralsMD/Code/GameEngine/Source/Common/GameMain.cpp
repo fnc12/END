@@ -63,7 +63,7 @@ Int GameMain()
 	// GeneralsX @feature fnc12 07/12/2026 -headless -campaignTest: a campaign's missions in one process (Common/CampaignTest.h).
 	else if (TheGlobalData->m_headless && TheCampaignTest.isRequested())
 	{
-		exitcode = TheCampaignTest.runHeadless();
+		exitCode = TheCampaignTest.runHeadless();
 	}
 	else if (TheGlobalData->m_headless && TestMap::isRequested())
 	{
