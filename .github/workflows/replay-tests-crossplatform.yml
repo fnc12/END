@@ -183,6 +183,19 @@ jobs:
             | tee "${RUNNER_TEMP}/results.txt"
           exit "${PIPESTATUS[0]}"
 
+      # The END map tests (the tech shipyard and its ships, "Strait of Hormuz"): every bug of the owner's playtests has a
+      # check there (docs/WORKDIR/planning/END-SHIPYARD-DESIGN.md 10.10). Exit code: the failed checks of both.
+      - name: Shipyard and Hormuz map tests
+        if: success() || failure()
+        run: |
+          ./scripts/qa/maps/run-shipyard-tests-macos.sh "${RUNNER_TEMP}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli \
+            | tee "${RUNNER_TEMP}/shipyard.txt"
+          shipyard="${PIPESTATUS[0]}"
+          ./scripts/qa/maps/run-hormuz-map-tests-macos.sh "${RUNNER_TEMP}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli \
+            | tee "${RUNNER_TEMP}/hormuz.txt"
+          hormuz="${PIPESTATUS[0]}"
+          exit $((shipyard + hormuz))
+
       - name: Collect CRCs, name key summaries and traces
         if: always()
         run: |
@@ -197,6 +210,12 @@ jobs:
             grep -a -o "NAMEKEY_TABLE.*" "${log}" > "${out}/$(basename "${log%.log}").namekeys" || true
           done
           [[ -f "${RUNNER_TEMP}/results.txt" ]] && sed -E 's/[[:space:]]+log: .*$//' "${RUNNER_TEMP}/results.txt" > "${out}/results.txt"
+          # The map tests: their check lines and logic CRCs only.
+          for run in shipyard hormuz; do
+            [[ -f "${RUNNER_TEMP}/${run}.txt" ]] && grep -E '^(PASS|FAIL|-- )' "${RUNNER_TEMP}/${run}.txt" > "${out}/${run}-results.txt"
+          done
+          cp logs/shipyard/crc.txt "${out}/shipyard-crc.txt" 2>/dev/null || true
+          cp logs/hormuz-map/crc.txt "${out}/hormuz-crc.txt" 2>/dev/null || true
           true
 
       - uses: actions/upload-artifact@v4
