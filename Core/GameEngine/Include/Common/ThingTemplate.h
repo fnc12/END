@@ -66,8 +66,9 @@ class ArmorTemplateSet;
 class FXList;
 
 // TYPEDEFS FOR FILE //////////////////////////////////////////////////////////////////////////////
-typedef std::map<AsciiString, AudioEventRTS> PerUnitSoundMap;
-typedef std::map<AsciiString, const FXList*> PerUnitFXMap;
+// GeneralsX @refactor fnc12 07/12/2026 using, not typedef.
+using PerUnitSoundMap = std::map<AsciiString, AudioEventRTS>;
+using PerUnitFXMap = std::map<AsciiString, const FXList*>;
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
@@ -538,6 +539,9 @@ public:
 	// GeneralsX @feature fnc12 28/11/2026 ColorTint: the model's color multipliers (1 each: none), or null when untinted.
 	const RGBColor *getColorTint() const;
 	Real getInstanceScaleFuzziness() const { return m_instanceScaleFuzziness; }						///< return uniform scaling
+	// GeneralsX @feature fnc12 07/12/2026 PathfindCellRadiusLimit: the most pathfinder cells around its centre a unit keeps
+	// free of others (Pathfinder::getRadiusAndCenter); 0, the default, is the engine's own limit of 2 (5 x 5 cells).
+	Int getPathfindCellRadiusLimit() const { return m_pathfindCellRadiusLimit; }
 	Real getStructureRubbleHeight() const { return (Real)m_structureRubbleHeight; }						///< return uniform scaling
 
 	/*
@@ -737,6 +741,7 @@ private:
 	Real					m_factoryExtraBibWidth;					///< when placing buildings this will be the width of the reserved exit area on the right side.
 	Real					m_buildTime;									///< Seconds to build
 	Real					m_assetScale;
+	Int						m_pathfindCellRadiusLimit = 0;	///< GeneralsX @feature fnc12 07/12/2026 PathfindCellRadiusLimit (0: the engine's 2)
 	RGBColor			m_colorTint;					///< GeneralsX @feature fnc12 28/11/2026 multipliers of the lit model color (ColorTint)
 	Real					m_instanceScaleFuzziness; ///< scale randomization tolerance to init for each Drawable instance,
 	Real					m_shadowSizeX;				///< world-space extent of decal shadow texture

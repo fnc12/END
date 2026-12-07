@@ -245,6 +245,7 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "UnitSpecificFX",				ThingTemplate::parsePerUnitFX, nullptr, offsetof(ThingTemplate, m_perUnitFX) },
 	{ "Scale",								INI::parseReal,						nullptr,		offsetof( ThingTemplate, m_assetScale ) },
 	{ "ColorTint",						ThingTemplate::parseColorTint,	nullptr,		offsetof( ThingTemplate, m_colorTint ) }, // GeneralsX @feature fnc12 28/11/2026
+	{ "PathfindCellRadiusLimit",	INI::parseInt,						nullptr,		offsetof( ThingTemplate, m_pathfindCellRadiusLimit ) }, // GeneralsX @feature fnc12 07/12/2026
 	{ "Geometry",							GeometryInfo::parseGeometryType,				nullptr,  offsetof( ThingTemplate, m_geometryInfo ) },
 	{ "GeometryMajorRadius",	GeometryInfo::parseGeometryMajorRadius,	nullptr,		offsetof( ThingTemplate, m_geometryInfo ) },
 	{ "GeometryMinorRadius",	GeometryInfo::parseGeometryMinorRadius,	nullptr,		offsetof( ThingTemplate, m_geometryInfo ) },
@@ -283,6 +284,7 @@ const FieldParse ThingTemplate::s_objectReskinFieldParseTable[] =
 {
 	{ "Draw",									ThingTemplate::parseModuleName,		(const void*)MODULETYPE_DRAW, offsetof(ThingTemplate, m_drawModuleInfo) },
 	{ "ColorTint",						ThingTemplate::parseColorTint,	nullptr,		offsetof( ThingTemplate, m_colorTint ) }, // GeneralsX @feature fnc12 28/11/2026
+	{ "PathfindCellRadiusLimit",	INI::parseInt,						nullptr,		offsetof( ThingTemplate, m_pathfindCellRadiusLimit ) }, // GeneralsX @feature fnc12 07/12/2026
 
 	{ "Geometry",							GeometryInfo::parseGeometryType,				nullptr,  offsetof( ThingTemplate, m_geometryInfo ) },
 	{ "GeometryMajorRadius",	GeometryInfo::parseGeometryMajorRadius,	nullptr,		offsetof( ThingTemplate, m_geometryInfo ) },
@@ -1418,6 +1420,7 @@ void ThingTemplate::initForLTA(const AsciiString& name)
 
 	m_kindof = KINDOFMASK_NONE;
 	m_assetScale = 1.0f;
+	m_pathfindCellRadiusLimit = 0;
 	m_instanceScaleFuzziness = 0.0f;	///< tolerance to randomly vary scale per instance
 	m_structureRubbleHeight = 0.0f;		// zero means "use global default"
 	m_displayName.translate( name );

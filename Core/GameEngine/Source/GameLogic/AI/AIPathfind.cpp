@@ -5968,7 +5968,10 @@ void Pathfinder::changeBridgeState( PathfindLayerEnum layer, Bool repaired)
 
 void Pathfinder::getRadiusAndCenter(const Object *obj, Int &iRadius, Bool &center)
 {
-	enum {MAX_RADIUS = 2};
+	// GeneralsX @feature fnc12 07/12/2026 A template may keep more cells free than the engine's limit of 2 (5 x 5 cells,
+	// 50 x 50): a ship far longer than that (END's battleship) otherwise had other units sail into its hull. Every game
+	// template keeps 0, the engine's limit, so nothing of the retail game changes.
+	Int maxRadius = 2;
 	if (!obj)
 	{
 		center = true;
@@ -5987,9 +5990,13 @@ void Pathfinder::getRadiusAndCenter(const Object *obj, Int &iRadius, Bool &cente
 		center = true;
 	}
 	iRadius /= 2;
-	if (iRadius > MAX_RADIUS)
+	if (obj->getTemplate()->getPathfindCellRadiusLimit() > maxRadius)
 	{
-		iRadius = MAX_RADIUS;
+		maxRadius = obj->getTemplate()->getPathfindCellRadiusLimit();
+	}
+	if (iRadius > maxRadius)
+	{
+		iRadius = maxRadius;
 		center = true;
 	}
 }
