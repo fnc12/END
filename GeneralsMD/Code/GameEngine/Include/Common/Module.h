@@ -113,6 +113,9 @@ public:
 	// ugh, hack
 	virtual const W3DTreeDrawModuleData* getAsW3DTreeDrawModuleData() const { return nullptr; }
 	virtual StaticGameLODLevel getMinimumRequiredGameLOD() const { return (StaticGameLODLevel)0;}
+	// GeneralsX @feature fnc12 07/12/2026 Whether a Draw module's models take the owner's colour when the owner is set or
+	// changes (W3DModelDraw's OkToChangeModelColor); read by -testMapListObjects. Defined here like the getters above.
+	virtual Bool isOkToChangeModelColor() const { return false; }
 
 	static void buildFieldParse(MultiIniFieldParse& p)
 	{
@@ -120,9 +123,10 @@ public:
 	}
 
 public:
-	virtual void crc( Xfer *xfer ) override {}
-	virtual void xfer( Xfer *xfer ) override {}
-	virtual void loadPostProcess() override {}
+	// GeneralsX @refactor fnc12 07/12/2026 override without virtual.
+	void crc( Xfer *xfer ) override {}
+	void xfer( Xfer *xfer ) override {}
+	void loadPostProcess() override {}
 
 private:
 	NameKeyType m_moduleTagNameKey;		///< module tag key, unique among all modules for an object instance

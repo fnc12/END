@@ -492,7 +492,8 @@ void WeaponSet::weaponSetOnWeaponBonusChange(const Object *source)
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool WeaponSet::isAnyWithinTargetPitch(const Object* obj, const Object* victim) const
+// GeneralsX @refactor fnc12 07/12/2026 No abbreviation: source, not obj.
+Bool WeaponSet::isAnyWithinTargetPitch(const Object* source, const Object* victim) const
 {
 	if (!m_hasPitchLimit)
 		return true;
@@ -500,10 +501,24 @@ Bool WeaponSet::isAnyWithinTargetPitch(const Object* obj, const Object* victim) 
 	for( Int i = 0; i < WEAPONSLOT_COUNT;	i++ )
 	{
 		const Weapon* weapon = m_weapons[ i ];
-		if (weapon && weapon->isWithinTargetPitch(obj, victim))
+		if (weapon && weapon->isWithinTargetPitch(source, victim))
 		{
 			return true;
 		}
+	}
+	return false;
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool WeaponSet::isAnyWithinTargetPitch(const Object &source, const Coord3D &position) const
+{
+	if (!m_hasPitchLimit)
+		return true;
+
+	for (const Weapon *weapon : m_weapons)
+	{
+		if (weapon != nullptr && weapon->isWithinTargetPitch(source, position))
+			return true;
 	}
 	return false;
 }
@@ -762,8 +777,9 @@ CanAttackResult WeaponSet::getAbleToUseWeaponAgainstTarget( AbleToAttackType att
 
 		//If we don't have a victim, we are force attacking a position. Because
 		//of the weapon mask check preceding this, the attack is possible!
+		// GeneralsX @feature fnc12 07/12/2026 Unless a weapon whose pitch limits apply to the ground cannot reach it.
 		if( !victim )
-			return okResult;
+			return isAnyWithinTargetPitch(*source, *pos) ? okResult : ATTACKRESULT_INVALID_SHOT;
 
 		if (!isAnyWithinTargetPitch(source, victim))
 			return ATTACKRESULT_INVALID_SHOT;

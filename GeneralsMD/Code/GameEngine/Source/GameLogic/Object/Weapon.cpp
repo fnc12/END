@@ -110,7 +110,7 @@ static void parseAllVetLevelsAsciiString( INI* ini, void* /*instance*/, void * s
 //-------------------------------------------------------------------------------------------------
 static void parsePerVetLevelFXList( INI* ini, void* /*instance*/, void * store, const void* /*userData*/ )
 {
-	typedef const FXList* ConstFXListPtr;
+	using ConstFXListPtr = const FXList*; // GeneralsX @refactor fnc12 07/12/2026 using, not typedef
 	ConstFXListPtr* s = (ConstFXListPtr*)store;
 	VeterancyLevel v = (VeterancyLevel)INI::scanIndexList(ini->getNextToken(), TheVeterancyNames);
 	const FXList* fx = nullptr;
@@ -121,7 +121,7 @@ static void parsePerVetLevelFXList( INI* ini, void* /*instance*/, void * store, 
 //-------------------------------------------------------------------------------------------------
 static void parseAllVetLevelsFXList( INI* ini, void* /*instance*/, void * store, const void* /*userData*/ )
 {
-	typedef const FXList* ConstFXListPtr;
+	using ConstFXListPtr = const FXList*; // GeneralsX @refactor fnc12 07/12/2026 using, not typedef
 	ConstFXListPtr* s = (ConstFXListPtr*)store;
 	const FXList* fx = nullptr;
 	INI::parseFXList(ini, nullptr, &fx, nullptr);
@@ -186,6 +186,7 @@ const FieldParse WeaponTemplate::TheWeaponTemplateFieldParseTable[] =
 	{ "WeaponRecoil",							INI::parseAngleReal,										nullptr,							offsetof(WeaponTemplate, m_weaponRecoil) },
 	{ "MinTargetPitch",						INI::parseAngleReal,										nullptr,							offsetof(WeaponTemplate, m_minTargetPitch) },
 	{ "MaxTargetPitch",						INI::parseAngleReal,										nullptr,							offsetof(WeaponTemplate, m_maxTargetPitch) },
+	{ "PitchLimitsGroundTargets",	INI::parseBool,													nullptr,							offsetof(WeaponTemplate, m_pitchLimitsGroundTargets) }, // GeneralsX @feature fnc12 07/12/2026
 	{ "RadiusDamageAngle",				INI::parseAngleReal,										nullptr,							offsetof(WeaponTemplate, m_radiusDamageAngle) },
 	{ "ProjectileObject",					INI::parseAsciiString,									nullptr,							offsetof(WeaponTemplate, m_projectileName) },
 	{ "FireSound",								INI::parseAudioEventRTS,								nullptr,							offsetof(WeaponTemplate, m_fireSound) },
@@ -274,6 +275,7 @@ WeaponTemplate::WeaponTemplate() : m_nextTemplate(nullptr)
 	m_weaponRecoil									= 0.0f;		// no recoil
 	m_minTargetPitch								= -PI;
 	m_maxTargetPitch								= PI;
+	m_pitchLimitsGroundTargets			= FALSE;
 	m_radiusDamageAngle							= PI;	// PI each way, so full circle
 	m_projectileName.clear();					// no projectile
 	m_projectileTmpl								= nullptr;
@@ -2893,6 +2895,29 @@ Bool Weapon::isWithinTargetPitch(const Object *source, const Object *victim) con
 
 	//DEBUG_LOG(("pitch %f-%f is out of range",rad2deg(minPitch),rad2deg(maxPitch),rad2deg(m_template->getMinTargetPitch()),rad2deg(m_template->getMaxTargetPitch())));
 	return false;
+}
+
+//-------------------------------------------------------------------------------------------------
+// GeneralsX @feature fnc12 07/12/2026 A ground target's pitch, as isWithinTargetPitch above measures a victim's: close
+// enough in height is always good, else the pitch from the source's centre to the ground there must be in the limits.
+// END's battleship (a map's weapon with PitchLimitsGroundTargets) then cannot shell high ground by a force attack either:
+// what keeps a town on a hill safe from it. No retail weapon has the field, so nothing of the retail game changes.
+Bool Weapon::isWithinTargetPitch(const Object &source, const Coord3D &position) const
+{
+	if (!m_template->getPitchLimitsGroundTargets() || isContactWeapon() || !isPitchLimited())
+		return true;
+
+	const Coord3D *sourcePosition = source.getPosition();
+	const Real groundZ = TheTerrainLogic->getGroundHeight(position.x, position.y);
+	const Real ACCEPTABLE_DZ = 10.0f;
+	if (WWMath::Fabs(groundZ - sourcePosition->z) < ACCEPTABLE_DZ)
+		return true;
+
+	Coord3D sourceCenter;
+	source.getGeometryInfo().getCenterPosition(*sourcePosition, sourceCenter);
+	const Real horizontalDistance = WWMath::Sqrt(sqr(position.x - sourceCenter.x) + sqr(position.y - sourceCenter.y));
+	const Real pitch = WWMath::Atan2(groundZ - sourceCenter.z, horizontalDistance);
+	return pitch >= m_template->getMinTargetPitch() && pitch <= m_template->getMaxTargetPitch();
 }
 
 //-------------------------------------------------------------------------------------------------

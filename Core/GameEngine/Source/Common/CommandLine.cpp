@@ -1444,6 +1444,43 @@ Int parseTestMapLookAt(char *args[], int num)
 	return 1;
 }
 
+// GeneralsX @feature fnc12 07/12/2026 -testMapAIFaction, -testMapAIStart, -testMapAttack, -testMapAttackGround and
+// -testMapShots (Common/TestMap.h): each takes one argument, kept as written.
+Int parseTestMapSetting(char *args[], int num, AsciiString &setting)
+{
+	if (num > 1)
+	{
+		setting = args[1];
+		return 2;
+	}
+	return 1;
+}
+
+Int parseTestMapAIFaction(char *args[], int num)
+{
+	return parseTestMapSetting(args, num, TestMap::s_settings.aiFactions);
+}
+
+Int parseTestMapAIStart(char *args[], int num)
+{
+	return parseTestMapSetting(args, num, TestMap::s_settings.aiStarts);
+}
+
+Int parseTestMapAttack(char *args[], int num)
+{
+	return parseTestMapSetting(args, num, TestMap::s_settings.attack);
+}
+
+Int parseTestMapAttackGround(char *args[], int num)
+{
+	return parseTestMapSetting(args, num, TestMap::s_settings.attackGround);
+}
+
+Int parseTestMapShots(char *args[], int num)
+{
+	return parseTestMapSetting(args, num, TestMap::s_settings.shots);
+}
+
 // GeneralsX @feature fnc12 02/12/2026 -testMapSaveFrame <frame> (Common/TestMap.h)
 Int parseTestMapSaveFrame(char *args[], int num)
 {
@@ -1529,6 +1566,11 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>(
 	{ "-testMapRallyPoint", parseTestMapRallyPoint },
 	{ "-testMapBuild", parseTestMapBuild },
 	{ "-testMapLookAt", parseTestMapLookAt },
+	{ "-testMapAIFaction", parseTestMapAIFaction },
+	{ "-testMapAIStart", parseTestMapAIStart },
+	{ "-testMapAttack", parseTestMapAttack },
+	{ "-testMapAttackGround", parseTestMapAttackGround },
+	{ "-testMapShots", parseTestMapShots },
 });
 
 // Parsed on its own, before GameData.ini is loaded, so the mod's archives are mounted

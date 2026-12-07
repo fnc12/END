@@ -69,7 +69,7 @@ enum GameLODLevel CPP_11(: Int);
 //-------------------------------------------------------------------------------------------------
 
 //-------------------------------------------------------------------------------------------------
-typedef UnsignedInt64 TransitionSig;
+using TransitionSig = UnsignedInt64; // GeneralsX @refactor fnc12 07/12/2026 using, not typedef
 
 const TransitionSig NO_TRANSITION = 0;
 
@@ -340,6 +340,8 @@ public:
 	// ugh, hack
 	virtual const W3DModelDrawModuleData* getAsW3DModelDrawModuleData() const override { return this; }
 	virtual StaticGameLODLevel getMinimumRequiredGameLOD() const override { return m_minLODRequired;}
+	// GeneralsX @feature fnc12 07/12/2026 (Module.h)
+	Bool isOkToChangeModelColor() const override { return m_okToChangeModelColor; }
 
 private:
 	static void parseConditionState( INI* ini, void *instance, void * /*store*/, const void* /*userData*/ );

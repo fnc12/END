@@ -595,7 +595,7 @@ scripts.import, map.save), saved as `<user Maps>/Strait of Hormuz/Strait of Horm
 bytes. Two commands were missing and were added to the core: `map.ini.set` (the map's whole map.ini: the shipyard's objects)
 and `scripts.import` (WorldBuilder's script file Import: the computer players' "[END additions] ships" groups and teams),
 Editor/README.md. What the owner decided: a strait splits the map into two shores, nobody walks across; two neutral tech
-shipyards on each shore (END-SHIPYARD-DESIGN.md 10, battleship 2000); Kharg with oil derricks and no rules of its own; the
+shipyards on each shore (END-SHIPYARD-DESIGN.md 10, battleship 2000, 3000 since 07/12/2026); Kharg with oil derricks and no rules of its own; the
 oil price follows the tension (hormuz.etg's rules unchanged; its area condition names this map's areas); the computer's
 ship teams (10.8); the third playtest's fixes (a Center clear of the bases, the derricks the neutral player's, $100 from the
 start). **Placeholders (ours, for the owner to correct):**
@@ -617,6 +617,19 @@ start). **Placeholders (ours, for the owner to correct):**
   north edge, higher mountains along the south edge, hills in the corners; textures SandLargeType3 / SandLargeType4 for the
   two shores with patches, SandType3wet and SandMediumType9blue2 under water, CliffLargeType9 stretched on the coasts,
   SandMediumType13b beaches, RocksType6 on hills; palms, desert shrubs and rock clusters placed by a seeded generator.
+- **The hill towns (07/12/2026, the owner's design; every position, building and size a placeholder):** a small town
+  on the hills in the middle of each shore's far edge, north (centre 1760, 3300) and south (1760, 230): a plateau at 56
+  (LAND + 26), its flat top 540 x 380, a walkable slope of 220 around it; packed earth (DirtMediumType8), a main street
+  west to east and two cross streets (Cobble02), a road down the slope towards the strait, and a free square in the
+  middle (140 x 110, CobblestoneType1) for a GLA Tunnel Network or a Sneak Attack exit; 11 stock civilian buildings
+  (Mogadishu houses, shops, a small apartment, an arched house, a dome) facing the streets, and props (a well, food
+  carts, a cart, crates, barrels, street lamps, palms). Areas "Town North", "Town South" and their "... Square". **Why
+  the battleship cannot shell them** (END-SHIPYARD-DESIGN.md 10.11): height. Its gun cannot aim at anything 10 or more
+  above the ship (EA's pitch limits of that gun, and with END's `PitchLimitsGroundTargets` not at the ground there
+  either); a ship floats at 26 and the towns stand at 56. Its range stays the whole map, so the rest of each shore,
+  the bases included, stays under its fire. The other ships' guns do not reach 800 inland. A GLA player who lands
+  can walk up into a town and build a tunnel there that the sea cannot touch, so a tunnel from shore to shore is
+  possible.
 **Checked** (`scripts/qa/maps/run-hormuz-map-tests-macos.sh`, `-noaudio`): the map starts as a 4-player skirmish named
 "Strait of Hormuz", the 6 triggers compile and run (no missing function, none failed), the income shows $100, the
 shipyards and derricks are the neutral player's, the strait is water on both sides of Kharg, the shores, Kharg and every

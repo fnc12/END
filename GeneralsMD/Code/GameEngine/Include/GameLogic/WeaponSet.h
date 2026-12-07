@@ -164,7 +164,7 @@ public:
 };
 
 //-------------------------------------------------------------------------------------------------
-typedef std::vector<WeaponTemplateSet> WeaponTemplateSetVector;
+using WeaponTemplateSetVector = std::vector<WeaponTemplateSet>; // GeneralsX @refactor fnc12 07/12/2026 using, not typedef
 
 //-------------------------------------------------------------------------------------------------
 enum WeaponChoiceCriteria CPP_11(: Int)
@@ -205,7 +205,9 @@ private:
 	Bool											m_hasPitchLimit;
 	Bool											m_hasDamageWeapon;
 
-	Bool isAnyWithinTargetPitch(const Object* obj, const Object* victim) const;
+	Bool isAnyWithinTargetPitch(const Object* source, const Object* victim) const;
+	// GeneralsX @feature fnc12 07/12/2026 A ground target: Weapon::isWithinTargetPitch(const Object&, const Coord3D&).
+	Bool isAnyWithinTargetPitch(const Object &source, const Coord3D &position) const;
 
 protected:
 	// snapshot methods

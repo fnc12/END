@@ -342,7 +342,7 @@ struct HistoricWeaponDamageInfo
 	}
 };
 
-typedef std::list<HistoricWeaponDamageInfo> HistoricWeaponDamageList;
+using HistoricWeaponDamageList = std::list<HistoricWeaponDamageInfo>; // GeneralsX @refactor fnc12 07/12/2026 using, not typedef
 
 //-------------------------------------------------------------------------------------------------
 class WeaponTemplate : public MemoryPoolObject
@@ -429,6 +429,8 @@ public:
 	Real getWeaponRecoilAmount() const { return m_weaponRecoil; }
 	Real getMinTargetPitch() const { return m_minTargetPitch; }
 	Real getMaxTargetPitch() const { return m_maxTargetPitch; }
+	// GeneralsX @feature fnc12 07/12/2026 Whether MinTargetPitch/MaxTargetPitch also limit a force attack on the ground.
+	Bool getPitchLimitsGroundTargets() const { return m_pitchLimitsGroundTargets; }
 	Real getRadiusDamageAngle() const { return m_radiusDamageAngle; }
 	DamageType getDamageType() const { return m_damageType; }
 	ObjectStatusTypes getDamageStatusType() const { return m_damageStatusType; }
@@ -525,6 +527,7 @@ private:
 	Real m_weaponRecoil;										///< amt of recoil caused to firer, in rads
 	Real m_minTargetPitch;									///< min pitch from source->victim allowable in order to target
 	Real m_maxTargetPitch;									///< max pitch from source->victim allowable in order to target
+	Bool m_pitchLimitsGroundTargets;				///< GeneralsX @feature fnc12 07/12/2026 the pitch limits apply to ground targets too
 	Real m_radiusDamageAngle;								///< Damage is directional, so max defelection of straight at target (cone) you do damage
 	AsciiString m_projectileName;																			///< if projectile, object name to "fire"
 	const ThingTemplate* m_projectileTmpl;														///< direct access to projectile object type to "fire"
@@ -732,6 +735,9 @@ public:
 
 	Bool isPitchLimited() const { return m_pitchLimited; }
 	Bool isWithinTargetPitch(const Object *source, const Object *victim) const;
+	// GeneralsX @feature fnc12 07/12/2026 The same rule for a point on the ground, for a weapon whose template has
+	// PitchLimitsGroundTargets (every other weapon: always true, as the engine never checked a ground target's pitch).
+	Bool isWithinTargetPitch(const Object &source, const Coord3D &position) const;
 
 	//Leech range functionality simply means this weapon has unlimited range temporarily. How it works is if the
 	//weapon template has the LeechRangeWeapon set, it means that once the unit has closed to standard weapon range

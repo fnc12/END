@@ -80,6 +80,36 @@ SIDES = {
     "SkirmishGLAStealthGeneral": "Slth_GLAInfantryRebel",
 }
 
+# (07/12/2026) Side -> its barracks. The owner's playtest of 07/12/2026 (a USA Superweapon General computer, Medium): the
+# computer took no shipyard and no derrick in 23 minutes. Its stock scripts never built a Barracks (that general's build
+# list leaves it to a script, and none fired: also not in 23 headless minutes on this map, nor on EA's Tournament Desert),
+# and the stock tech capture team needs one; a plain USA computer with a Barracks took nothing in 11 minutes either (on
+# Tournament Desert neither), while China's took both shores' derricks and shipyards. So every side gets its own way to
+# a shipyard: a Barracks when it has none, the capture upgrade, and a small capture team that hunts shipyards only.
+BARRACKS = {
+    "SkirmishAmerica": "AmericaBarracks",
+    "SkirmishAmericaSuperWeaponGeneral": "SupW_AmericaBarracks",
+    "SkirmishAmericaLaserGeneral": "Lazr_AmericaBarracks",
+    "SkirmishAmericaAirForceGeneral": "AirF_AmericaBarracks",
+    "SkirmishChina": "ChinaBarracks",
+    "SkirmishChinaTankGeneral": "Tank_ChinaBarracks",
+    "SkirmishChinaInfantryGeneral": "Infa_ChinaBarracks",
+    "SkirmishChinaNukeGeneral": "Nuke_ChinaBarracks",
+    "SkirmishGLA": "GLABarracks",
+    "SkirmishGLAToxinGeneral": "Chem_GLABarracks",
+    "SkirmishGLADemolitionGeneral": "Demo_GLABarracks",
+    "SkirmishGLAStealthGeneral": "Slth_GLABarracks",
+}
+# The capture ability of each faction's infantry (the stock "... Tech Building Capture Orders" scripts' buttons).
+CAPTURE_BUTTONS = {"SkirmishAmerica": "Command_AmericaRangerCaptureBuilding",
+                   "SkirmishChina": "Command_ChinaInfantryRedGuardCaptureBuilding",
+                   "SkirmishGLA": "Command_GLAInfantryRebelCaptureBuilding"}
+CAPTURE_UPGRADE = "Upgrade_InfantryCaptureBuilding"
+# The capture team's own attack priority set: shipyards only (an object of no priority is no target of a capture hunt,
+# CommandButtonHuntUpdate::scanClosestTarget), so it leaves the derricks to the stock team.
+SHIPYARD_CAPTURE_PRIORITY_SET = "END Shipyard Capture Priority"
+SHIPYARD_CAPTURERS = 2
+
 # Placeholders for the playtest.
 GUNBOATS = 2
 BATTLESHIPS = 1
@@ -152,38 +182,72 @@ def had_shipyard(side):
 
 
 def owns_shipyards(comparison, count):
-    return {"type": "PLAYER_HAS_OBJECT_COMPARISON",
-            "params": [["SIDE", "<This Player>"], ["COMPARISON", comparison], ["INT", count],
-                       ["OBJECT_TYPE", "EndTechShipyard"]]}
+    return owns("EndTechShipyard", comparison, count)
+
+
+def of_faction(side, table):
+    """The value of the side's faction in a table keyed by the three factions' sides (its generals share it)."""
+    for faction, value in table.items():
+        if side.startswith(faction):
+            return value
+    raise ValueError("no entry for %s" % side)
 
 
 def priority_set(side):
     """The stock tech capture team's attack priority set of the side's faction (its generals share it)."""
-    for faction, name in TECH_BUILDING_PRIORITY_SETS.items():
-        if side.startswith(faction):
-            return name
-    raise ValueError("no tech building priority set for %s" % side)
+    return of_faction(side, TECH_BUILDING_PRIORITY_SETS)
+
+
+def owns(object_type, comparison, count):
+    return {"type": "PLAYER_HAS_OBJECT_COMPARISON",
+            "params": [["SIDE", "<This Player>"], ["COMPARISON", comparison], ["INT", count],
+                       ["OBJECT_TYPE", object_type]]}
 
 
 def side_spec(side, infantry):
     """The side's teams and its script groups: the ships' scripts, and the invasion team's idle steps."""
     hunt = "%s END Ships Hunt" % side
-    owns = "%s END Owns A Shipyard" % side
+    owns_one = "%s END Owns A Shipyard" % side
     gather = "%s END Invasion Gather" % side
     load = "%s END Invasion Load" % side
     sail = "%s END Invasion Sail" % side
     land = "%s END Invasion Land" % side
+    no_shipyard = "%s END Owns No Shipyard" % side
+    capture = "%s END Shipyard Capture Orders" % side
     teams = [
-        team(side, "END Ship Gunboats", [("EndShipGunboat", GUNBOATS)], hunt, owns),
-        team(side, "END Ship Battleship", [("EndShipBattleship", BATTLESHIPS)], hunt, owns),
-        team(side, "END Ship Invasion", [("EndShipTransport", 1), (infantry, INVASION_INFANTRY)], gather, owns,
+        team(side, "END Shipyard Capture", [(infantry, SHIPYARD_CAPTURERS)], capture, no_shipyard),
+        team(side, "END Ship Gunboats", [("EndShipGunboat", GUNBOATS)], hunt, owns_one),
+        team(side, "END Ship Battleship", [("EndShipBattleship", BATTLESHIPS)], hunt, owns_one),
+        team(side, "END Ship Invasion", [("EndShipTransport", 1), (infantry, INVASION_INFANTRY)], gather, owns_one,
              hooks=[load, land], on_idle=sail),
     ]
     scripts = [
-        {"name": owns, "comment": "The teams' production condition: the player owns a tech shipyard.", "subroutine": True,
+        {"name": owns_one, "comment": "The teams' production condition: the player owns a tech shipyard.", "subroutine": True,
          "conditions": [[{"type": "PLAYER_HAS_OBJECT_COMPARISON",
                           "params": [["SIDE", "<This Player>"], ["COMPARISON", GREATER_EQUAL], ["INT", 1],
                                      ["OBJECT_TYPE", "EndTechShipyard"]]}]]},
+        {"name": no_shipyard, "comment": "The capture team's production condition: the player owns no tech shipyard.",
+         "subroutine": True, "conditions": [[owns_shipyards(EQUAL, 0)]]},
+        {"name": capture, "comment": "Built: the team hunts shipyards with its capture ability (only those it can reach: "
+                                     "the engine skips the other shore's).", "subroutine": True,
+         "actions": [action("TEAM_APPLY_ATTACK_PRIORITY_SET", ("TEAM", THIS_TEAM),
+                            ("ATTACK_PRIORITY_SET", SHIPYARD_CAPTURE_PRIORITY_SET)),
+                     action("TEAM_HUNT_WITH_COMMAND_BUTTON", ("TEAM", THIS_TEAM),
+                            ("COMMANDBUTTON_ALL_ABILITIES", of_faction(side, CAPTURE_BUTTONS)))]},
+        {"name": "%s END Shipyard Capture Priority Set" % side,
+         "comment": "Once: the capture team's priority set holds the shipyard only.", "oneShot": True,
+         "actions": [action("SET_ATTACK_PRIORITY_THING", ("ATTACK_PRIORITY_SET", SHIPYARD_CAPTURE_PRIORITY_SET),
+                            ("OBJECT_TYPE", "EndTechShipyard"), ("INT", TECH_BUILDING_PRIORITY))]},
+        {"name": "%s END Barracks For The Shipyards" % side,
+         "comment": "Once: no Barracks of its own and no shipyard (the stock scripts of some generals never build one): "
+                    "build one, for the capture team and the invasion's transport.", "oneShot": True,
+         "conditions": [[owns(BARRACKS[side], EQUAL, 0), owns_shipyards(EQUAL, 0)]],
+         "actions": [action("SKIRMISH_BUILD_BUILDING", ("OBJECT_TYPE", BARRACKS[side]))]},
+        {"name": "%s END Capture Upgrade" % side,
+         "comment": "Once: with a Barracks and no shipyard, the capture upgrade (the stock capture team asks for it "
+                    "only when it is built).", "oneShot": True,
+         "conditions": [[owns(BARRACKS[side], GREATER_EQUAL, 1), owns_shipyards(EQUAL, 0)]],
+         "actions": [action("AI_PLAYER_BUILD_UPGRADE", ("SIDE", "<This Player>"), ("UPGRADE", CAPTURE_UPGRADE))]},
         {"name": hunt, "comment": "Ships hunt the enemy once built.", "subroutine": True,
          "actions": [action("TEAM_HUNT", ("TEAM", THIS_TEAM))]},
         {"name": gather, "comment": "Built: the team gathers in its own inner base, on land (the transport leaves the water by a beach).",
