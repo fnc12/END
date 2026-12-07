@@ -181,7 +181,14 @@ namespace end_editor {
             this->blocks.emplace_back(key);
             const bool atModule =
                 this->blocks.size() == 1 || (this->blocks.size() == 2 && isModuleWrapper(this->blocks.front()));
-            if (atModule && equalsNoCase(key, "Draw") && this->override && !this->drawSeen) {
+            // A Draw module added to an object that has its model already (AddModule in a map's block for a copied or
+            // reskinned object, e.g. the ships' house colour flag) is drawn besides that model, as the engine adds it.
+            const bool addedDraw = atModule && equalsNoCase(key, "Draw") && this->blocks.size() == 2 &&
+                                   equalsNoCase(this->blocks.front(), "AddModule") && !info.model.empty();
+            if (addedDraw) {
+                this->drawDone = true;
+            }
+            if (atModule && equalsNoCase(key, "Draw") && this->override && !this->drawSeen && !addedDraw) {
                 // The override's own Draw module: the copied model is not drawn (ReplaceModule).
                 info.model.clear();
                 info.muzzleFlashes.clear();

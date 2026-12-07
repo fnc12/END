@@ -193,6 +193,48 @@ End
     resolveInheritance(objects);
     CHECK(objects[1].pieces == yard.pieces);  // a reskin keeps them
 
+    // A map's block over a copied object (an override) that adds a Draw module with AddModule: the copied model stays
+    // and the added one is a piece, with its ModelScale (the ships' house colour flag, END-SHIPYARD-DESIGN.md 12); a
+    // replaced Draw module (ReplaceModule) still replaces the copied model.
+    ObjectInfo ship;
+    ship.model = "TBoat";
+    ObjectFieldReader shipReader(ship, true);
+    ini::forEachLine("Object TestShip\n"
+                     "  AddModule\n"
+                     "    Draw = W3DModelDraw ModuleTag_Flag\n"
+                     "      OkToChangeModelColor = Yes\n"
+                     "      Offset = X:-30 Y:0 Z:8\n"
+                     "      ModelScale = 1.3\n"
+                     "      DefaultConditionState\n"
+                     "        Model = TFlag\n"
+                     "      End\n"
+                     "    End\n"
+                     "  End\n"
+                     "End\n",
+                     [&](const ini::LineView& line) {
+                         shipReader.line(line);
+                     });
+    CHECK(ship.model == "TBoat");
+    REQUIRE(ship.pieces.size() == 1);
+    CHECK(ship.pieces[0] == ModelPiece{"TFlag", "", {-30, 0, 8}, 1.3f});
+    ObjectInfo replaced;
+    replaced.model = "TBoat";
+    ObjectFieldReader replacedReader(replaced, true);
+    ini::forEachLine("Object TestShip\n"
+                     "  ReplaceModule ModuleTag_01\n"
+                     "    Draw = W3DModelDraw ModuleTag_01_Map\n"
+                     "      DefaultConditionState\n"
+                     "        Model = TOther\n"
+                     "      End\n"
+                     "    End\n"
+                     "  End\n"
+                     "End\n",
+                     [&](const ini::LineView& line) {
+                         replacedReader.line(line);
+                     });
+    CHECK(replaced.model == "TOther");
+    CHECK(replaced.pieces.empty());
+
     CHECK(parseCoordinates("X:1 Y:2 Z:3") == std::array<float, 3>{1, 2, 3});
     CHECK_FALSE(parseCoordinates("X:1 Y:2"));
     CHECK_FALSE(parseCoordinates("Y:1 X:2 Z:3"));
