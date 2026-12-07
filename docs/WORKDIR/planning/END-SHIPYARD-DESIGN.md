@@ -271,7 +271,7 @@ value of the land unit named, as the owner asked.
 | `EndShipTransport` | `AmphibiousTransport` (8 slots, ground and water) | none | 100, TruckArmor (its own) | 1000, 15 s (the Battle Bus's: an 8-slot land transport) | a Barracks |
 | `EndShipGunboat` | `CivilianVehiclePTBoat` (the gunner's turret) | `GattlingTankGun` + `GattlingTankGunAir` (the Gattling Tank's) | 100, TruckArmor (its own) | 800, 10 s (the Gattling Tank's) | a War Factory or Arms Dealer |
 | `EndShipTank` | `BoatTugboat` (`CVTUGBOAT`) on `BasicBoatLocomotor` | `CrusaderTankGun` (the Crusader's), no turret: it turns to fire forward | 100, TruckArmor (its own) | 900, 10 s (the Crusader's) | a War Factory or Arms Dealer |
-| `EndShipBattleship` | `AmericaVehicleBattleShipDemo` (with its damage models) on `BasicBoatLocomotor` | `BattleShipGunReal` on both turrets (the campaign battleship's own gun) | 180, TruckArmor (the Tomahawk's: the campaign ship is invulnerable, 10000) | **2000 (owner, 06/12/2026: an artillery ship is expensive)**, 20 s (the Tomahawk's; placeholder) | a War Factory or Arms Dealer **and** a Strategy Center, Propaganda Center or Palace |
+| `EndShipBattleship` | `AmericaVehicleBattleShipDemo` (with its damage models) on `BasicBoatLocomotor` | `BattleShipGunReal` on both turrets (the campaign battleship's own gun) | 180, TruckArmor (the Tomahawk's: the campaign ship is invulnerable, 10000) | **3000 (owner, 07/12/2026; 2000 on 06/12/2026: an artillery ship is expensive)**, 20 s (the Tomahawk's; placeholder) | a War Factory or Arms Dealer **and** a Strategy Center, Propaganda Center or Palace |
 
 - **The gunboat's weapon, the candidates** (all existing; no single weapon of the game hits both air and ground, every
   unit that does pairs a ground weapon with an air one): the Gattling Tank's `GattlingTankGun` / `GattlingTankGunAir`
@@ -465,7 +465,7 @@ what changed (the shipyard's data is shared, `scripts/qa/maps/shipyard/`, so bot
 |---|---|---|---|---|---|---|---|
 | Gunboat | Gattling Tank (class: Quad Cannon, Technical, Humvee) | 800 (Gattling Tank) | 10 s (Gattling Tank) | 300 (Gattling Tank) | AntiAirVehicle (Gattling Tank) | 150 / 360 (Gattling Tank) | Gattling Tank's |
 | Tank boat | Crusader (class: Battlemaster, Scorpion); the hardest of the three to kill | 900 (Crusader) | 10 s (Crusader) | 480 (Crusader) | TankArmor (Crusader) | 150 / 300 (Crusader) | Crusader's |
-| Battleship | Rocket Buggy (class: Tomahawk, Inferno Cannon); builds the longest, weak | 2000 (the owner's decision) | 20 s (Tomahawk, the longest of the class) | 120 (Rocket Buggy) | TruckArmor (Rocket Buggy; the Tomahawk's too) | 180 / 300 (Rocket Buggy) | its own (campaign battleship) |
+| Battleship | Rocket Buggy (class: Tomahawk, Inferno Cannon); builds the longest, weak | 2000 (the owner's decision; 3000 since 07/12/2026, 10.11) | 20 s (Tomahawk, the longest of the class) | 120 (Rocket Buggy) | TruckArmor (Rocket Buggy; the Tomahawk's too) | 180 / 300 (Rocket Buggy) | its own (campaign battleship) |
 | Transport | Battle Bus (not in the owner's list: the same 8 slots) | 1000 (Battle Bus) | 15 s (Battle Bus) | 400 (Battle Bus) | BattleBusTruckArmor (Battle Bus) | 150 / 200 (Battle Bus) | Battle Bus's |
 
 Placeholders (not derived from an analog): the ships' weapons (the gunboat's are the Gattling Tank's, the tank boat's
@@ -586,6 +586,111 @@ transport, the computer not lining up at the shore.
 the map's corner (10.9) was another problem: in about half of the windowed runs in the VM the 3D view is not redrawn
 after its first frame (the same picture of the start position in every such run, the control bar alive); a new run
 draws normally. Not seen outside the VM; open.
+
+### 10.11 The owner's third playtest of "Strait of Hormuz (4)" (07/12/2026)
+
+The owner played red (USA, north-east) against one Medium computer on his Windows PC with the build of `c1550ed2c`; his
+replay (23:10, a win) plays back on macOS with every one of its 417 CRC compares equal, traced headless.
+
+1. **The transport was no dot on the minimap.** An object shows on the radar only with a radar priority
+   (`Radar::addObject`, `Object::getRadarPriority`); the civilian amphibious transport and the PT boat have none (the
+   tugboat's is `LOCAL_UNIT_ONLY`). The transport, the gunboat and the tank boat now have `RadarPriority = UNIT`, as the
+   battleship (the campaign ship's own).
+2. **The battleship fired once per order.** It did keep its order, but its gun (the campaign's `BattleShipGunReal`) fired
+   its clip of 3 at once and then reloaded for 25 s (seen in the replay: 6 shells, then 25 s of nothing, while the owner
+   clicked again and again). The ships now carry **`EndBattleshipGun`** (map.ini): the same gun with the same damage
+   per minute, one shot every 8.5 s and no clip (3 shots per 25.5 s as before; the owner finds the ship too strong and
+   wants it dearer, not weaker). Placeholder cadence. The battleship's turrets are linked: both fire together.
+3. **Battleship cost 3000** (the owner's decision; 2000 before).
+4. **The transport showed nothing in the owner's colour.** Its roof's two dark-blue stripes are the model's house colour
+   part (`AVAMPHIB`'s `HOUSECOLOR01`); EA's civilian transport does not allow its colour to change
+   (`OkToChangeModelColor`), and a unit built by a factory gets its owner's colour by that change, so the stripes kept
+   their unpainted blue. The transport's two Draw modules are restated with `OkToChangeModelColor = Yes` (`ReplaceModule`,
+   the same models). The tank boat's tugboat model has no house colour part at all (open: another model, or a part of
+   colour drawn over it, if the owner wants it coloured).
+5. **The computer took no shipyard.** The computer was the **USA Superweapon General**. Its build list leaves the
+   Barracks to its scripts, and they never built one: not in the owner's 23 minutes, not in 23 headless minutes on this
+   map at any start, not on EA's Tournament Desert. Without a Barracks it has no infantry, and the stock tech capture team
+   needs one (`SKIRMISH_TECH_BUILDING_WITHIN_DISTANCE` and "has a SupW_AmericaBarracks"); nor could it build a
+   transport. A plain USA computer, which builds its Barracks, took nothing in 11 minutes either (on Tournament Desert
+   neither), while China's and the China Tank General's took their shore's derricks and shipyards. Not the difficulty:
+   the stock capture of the USA generals is that slow. **Fix (map side, `ai_additions.py`)**: every side's "[END
+   additions] ships" group now builds the side's Barracks when it has none and no shipyard, asks for the capture upgrade,
+   and has its own small team (2 of its basic infantry, built while it owns no shipyard) that hunts shipyards only with
+   the faction's capture button (its own attack priority set: the shipyard alone, so the derricks stay the stock team's).
+   Checked: the Superweapon General computer (south-west, Medium) builds its Barracks at once, takes both south
+   shipyards at about 2 and 4 minutes, builds gunboats, a transport and a battleship and lands on the other shore; a plain
+   USA computer the same. Every number of that team is a placeholder.
+   **Other things seen in the replay** (the game felt easy and fast): the computer had nothing to cross the water with
+   but its 11 Comanches and 9 Chinooks (its Tomahawks, Humvees and Avengers stayed on its shore); it ended with $15000
+   unspent; the owner's 3 battleships were his best killers (36 of the computer's units and buildings, then the gunboats
+   21), shelling its base from the water with nothing able to answer at sea; he took one shipyard and all of Kharg, and
+   won with a landing of Rangers and Burton at 23:00.
+6. **The hill towns** (the owner's design): END-TERRAIN-EDITOR-DESIGN.md, "Hormuz as built by an AI", the towns. What makes
+   a town safe from the battleship: **height**. The battleship's gun keeps EA's pitch limits (`MinTargetPitch` 45,
+   `MaxTargetPitch` 80, checked by the engine only for a target 10 or more above or below the ship,
+   `Weapon::isWithinTargetPitch`): a ship floats at 26, so nothing at 36 or higher can be its target. The engine checked
+   that only for an object; a force attack on the ground had no pitch check, so a player could still shell a hill by
+   Ctrl clicking its ground. **Engine change (END field, tentative)**: a weapon with **`PitchLimitsGroundTargets = Yes`**
+   keeps its pitch limits for ground targets too: the cursor shows no attack (`WeaponSet::getAbleToUseWeaponAgainstTarget`)
+   and the weapon does not fire there whatever order reached the unit (`Object::fireCurrentWeapon`, and the linked
+   turrets' fire in `AIAttackFireWeaponState::update`). No retail weapon has the field, so nothing of the retail game
+   changes (the replay tests). The battleship's range stays the campaign gun's 20000 (the whole map): distance could not
+   make a town safe without a weaker ship. The other ships' guns reach about 150 to 300, the towns are about 800 from
+   the water. Alternatives if it causes trouble: **A**, a finite battleship range shorter than the distance to the towns
+   (weaker: the owner prefers it dearer); **B**, no ground pitch check, the towns safe only from attacks on objects (a
+   Ctrl click could still shell them).
+
+**The checks** (each failed before its fix):
+
+| Bug | Check |
+|---|---|
+| transport not on the minimap | ShipyardUSA: every ship's `radar=yes` (`TEST_MAP list_object`: shown on the radar by the rule of `Radar::addObject`) |
+| fired once per order | ShipyardBattleship: one click (`-testMapAttack`) on player1's shipyard; it keeps firing until it is rubble, at least 6 shots, never more than 10 s between two (`-testMapShots`) |
+| cost | ShipyardClick and ShipyardShips: the money left and the queue's prices with 3000 |
+| no owner colour on the transport | ShipyardUSA: every ship whose model has house colour parts (the END Editor's model reader) takes its owner's colour on every Draw module (`TEST_MAP list_template house_color=`) |
+| no shipyard for the computer | HormuzSupW: the Superweapon General computer at the south-west start (`-testMapAIFaction`, `-testMapAIStart`), 9000 frames: its Barracks and a south shipyard |
+| the towns | HormuzLoad: 11 buildings per town on the plateau, the squares flat high ground, reached on foot from the shore (a flood fill); HormuzTown: a battleship shells the shore's tunnel, while an attack on the town's tunnel and a force attack on its square are refused and it fires no shot at the town |
+
+#### 10.11.1 Logic CRCs (07/12/2026, every run with `-noaudio`)
+
+New where the ships' data changed (the radar priority, the battleship's gun and price, the transport's draw modules,
+the computer's additions) and for the new map with the towns; ShipyardUSANoPower, ShipyardGLA, ShipyardClick and
+ShipyardSunk are unchanged. Equal on macOS arm64 (this branch, release) and Linux x86_64 (casablanca, the CI's Docker
+image), the same map files; Windows x86: see the diary of 07/12/2026.
+
+| Run | Frames | CRC |
+|---|---|---|
+| ShipyardUSA | 2400 | `EA1E95D3` |
+| ShipyardUSANoPower | 1200 | `0E8471AA` |
+| ShipyardGLA | 1200 | `2BF62E9B` |
+| ShipyardShips | 4200 | `0D1023FC` |
+| ShipyardClick | 120 | `372F4A3C` |
+| ShipyardBattleship | 1860 | `70E8FDC1` |
+| ShipyardSink | 240 | `DC6F4C8C` |
+| ShipyardSunk | 600 | `13986760` |
+| ShipyardAI | 13500 | `15338DD5` |
+| HormuzLoad | 900 | `52E29CB3` |
+| HormuzAI | 12000 | `5B2CABB3` |
+| HormuzNoShipyard | 27000 | `DBFADFE6` |
+| HormuzTown | 1500 | `9EB3FE3F` |
+| HormuzSupW | 9000 | `AEE96982` |
+| HormuzFour | 3600 | `3F8D6CD5` |
+
+`run-shipyard-tests-macos.sh` 49 of 49, `run-hormuz-map-tests-macos.sh` 27 of 27, the replay tests 13 of 13 on macOS (no
+CRC of a test replay changed). Before the fixes (the old map.ini and additions with the new test hooks): 7 shipyard
+checks failed (radar, colour, the prices, the steady fire); without `PitchLimitsGroundTargets` HormuzTown's battleship
+shells the town's square by a Ctrl click and destroys its tunnel; with the old additions the Superweapon General
+computer has no Barracks and no shipyard after 42000 frames.
+
+**Seen in the gui-sandbox VM** (windowed, red player, `-testMapLookAt`): the transport's roof stripes in red, the ships
+as red dots on the minimap, the battleship shelling a tunnel on the shore, both towns on their plateaus. The stripes are
+the only house colour part of the transport's model; the tank boat (tugboat) still shows no colour.
+
+New test hooks (`TestMap.h`): `-testMapAIFaction`, `-testMapAIStart` (the computers' factions and starts, to replay a
+playtest's setup), `-testMapAttack` (a click on a target, `,force` the Ctrl click), `-testMapAttackGround` (the Ctrl
+click on the ground), `-testMapShots` (every shot of a template's objects), and in `TEST_MAP list_object` `radar=`,
+`health=`, `max_health=`, in `list_template` `house_color=` and `weapons=`.
 
 ### 10.6 Open
 
