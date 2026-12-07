@@ -68,9 +68,21 @@ LAN on that machine, whose 2 s of stalls come from four game instances and bots 
 else is the network's delay as the game's own run-ahead logic handles it: games never desynced, nobody was
 dropped, maps arrived through the relay every time.
 
-With the send grouping capped at one logic frame while online (`Network::processRunAheadCommand`):
+A try: the send grouping capped at one logic frame while online (`Network::processRunAheadCommand`), to break
+the feedback. Kept out (reverted), because it did not help where it matters most:
 
-SEE_AFTER_CAP
+| Game | Round trip | Run-ahead | Frames/s | Stalled |
+|---|---|---|---|---|
+| 2 players | 100 ms | 5 (was 7) | 30.0 | 0.2 s |
+| 2 players | 250 ms | 10 (was 15) | 29.7 | 0.9 s |
+| 2 players | 200 ms ± 40, 1% stalls | 10 (was 13) | 28.7 | 3.1 s |
+| 2 players | 500 ms | 19 (was 29) | 28.3 | 2.3 s |
+| 4 players | 150 ms | 22 (was 23) | 22.1 (was 26.9) | 20 s (was 7 s) |
+| 4 players | 150 ms ± 25, 0.5% stalls, garbage | 22 | 20.6 | 27 s |
+
+So with 4 players the run-ahead does not come from the grouping; why the router measures ~0.6 s for a 150 ms
+round trip is the next thing to find (the ack path through the router, `ConnectionManager::ackCommand`, is the
+suspect). Until then EA's timing stays: it never desynced or dropped anyone in any of these runs.
 
 ## Malformed packets (a stranger in the room)
 
