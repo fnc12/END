@@ -21,6 +21,12 @@
 #    - ShipyardShips: W1's rally point set on the water (as a click sets it, -testMapRallyPoint), five ships queued at
 #      once (two gunboats and two tank boats in a row): all built, each paid its price, gathered at the rally point
 #      on the water and at least 40 apart (none inside another).
+#    - ShipyardClick: W1's five build buttons clicked (-testMapBuild, what a click sends: the producer selected, then
+#      MSG_QUEUE_UNIT_CREATE with the button's template id): each ship paid its own price and the production queue
+#      holds each with its price, build time and picture (owner, 07/12/2026: a clicked ship was free, no picture).
+#    - every run: the shipyard and each ship have a select sound the game knows (owner, 07/12/2026: a silent shipyard);
+#      each ship is drawn at a sane size (its model's length from the END Editor's model reader times the template's
+#      scale): the battleship clearly longer than the gunboat (owner, 07/12/2026: a tiny battleship).
 #    - ShipyardSink / ShipyardSunk: a gunboat and a battleship killed on the water sink (below the surface 6 s later)
 #      and are gone 18 s after.
 #    - ShipyardAI: the computer's ship teams of shipyard/ai_additions.py, no run scripts: the computer player (east)
@@ -65,6 +71,24 @@ python3 -I "${HERE}/build_test_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${PR
 check "the test map made with the editor's agent commands" "$([[ -f "${PROFILE}/made/ShipyardTest.map" ]]; echo $?)"
 [[ -f "${PROFILE}/made/ShipyardTest.map" ]] || { cat "${LOG_DIR}/build.log"; exit "${fail}"; }
 
+# The length of each ship's and the shipyard's model (x extent, the long side of a ship), from the END Editor's model
+# reader: the ship's source unit (its ObjectReskin line in map.ini) and the hangar, for the size checks.
+python3 -I - "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${HERE}/map.ini" "${PROFILE}/models.json" "${PROFILE}/editor.sqlite" > "${LOG_DIR}/models.log" 2>&1 <<'PYTHON'
+import json, re, subprocess, sys
+cli, zh, base, ini, out, db = sys.argv[1:]
+sources = dict(re.findall(r"^ObjectReskin (\w+) (\w+)", open(ini).read(), re.M))
+lengths = {}
+for template, request in list(sources.items()) + [("EndTechShipyard", None)]:
+    arguments = [cli, zh, "--base", base, "--db", db] + (["--object", request] if request else ["--model", "CBHANGR03"])
+    text = subprocess.run(arguments, capture_output=True, text=True).stdout
+    row = text.split("-- model\n", 1)[1].splitlines()[0].split(" | ")
+    lengths[template] = float(row[11]) - float(row[8])
+    print(template, request, row[0], lengths[template])
+json.dump(lengths, open(out, "w"))
+PYTHON
+check "the models' lengths read (the size checks)" "$([[ -s "${PROFILE}/models.json" ]]; echo $?)"
+export MODELS="${PROFILE}/models.json"
+
 # The lines of one run: name, faction, frames[, spec of add_map_scripts.py (default: the run's scripts in runs.json)
 # [, more templates to list[, more game arguments]]].
 play() {
@@ -96,8 +120,9 @@ play() {
 expect() {  # run, description, expression
     local result
     result="$(python3 -I -c '
-import re, sys
-objects, buttons, names, money, rally = [], {}, {}, {}, {}
+import json, os, re, sys
+objects, buttons, names, money, rally, templates, production = [], {}, {}, {}, {}, {}, []
+models = json.load(open(os.environ["MODELS"])) if os.environ.get("MODELS") else {}
 for line in open(sys.argv[1], encoding="latin-1"):
     if line.startswith("TEST_MAP player "):
         fields = dict(re.findall(r"(\w+)=(\x27[^\x27]*\x27|\S+)", line[len("TEST_MAP player "):]))
@@ -111,9 +136,18 @@ for line in open(sys.argv[1], encoding="latin-1"):
             fields[key] = float(fields[key])
         objects.append(fields)
         names[fields["id"]] = fields["name"]
+    elif line.startswith("TEST_MAP list_template "):
+        fields = dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP list_template "):]))
+        templates[fields["template"]] = fields
+    elif line.startswith("TEST_MAP list_production "):
+        production.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP list_production "):])))
     elif line.startswith("TEST_MAP list_button "):
         fields = dict(re.findall(r"(\w+)=(\S+)", line))
         buttons[(names.get(fields["object"], fields["object"]), fields["builds"])] = (fields["prerequisites"], fields["can_make"])
+def length(template):  # how long the template is drawn: the length of its model (models.json) times its Scale squared
+    # (the game scales a model twice: W3DAssetManager::Create_Render_Obj makes it at that scale, W3DModelDraw::doDrawModule
+    # scales its transform again; seen on screen: at Scale 0.5 the battleship was drawn shorter than the PT boat)
+    return models[template] * float(templates[template]["scale"]) ** 2
 def of(template, player=None):
     return [o for o in objects if o["template"] == template and (player is None or o["player_name"] == player)]
 def named(name):
@@ -139,6 +173,14 @@ expect ShipyardUSA "W2's buttons with a Barracks, a War Factory and a Strategy C
     'all(buttons[("ShipyardW2", t)] == ("yes", "ok") for t in ("EndShipTransport", "EndShipGunboat", "EndShipTank", "EndShipBattleship"))'
 expect ShipyardUSA "the shipyards work with power (not disabled)" \
     'all(o["disabled"] == "no" for o in of("EndTechShipyard"))'
+expect ShipyardUSA "the shipyard has a select sound the game knows (owner, 07/12/2026: silent)" \
+    'templates["EndTechShipyard"]["voice_select"] != "-" and templates["EndTechShipyard"]["voice_select_event"] == "yes"'
+expect ShipyardUSA "each ship has a select sound the game knows (its analog's voices)" \
+    'all(templates[t]["voice_select"] != "-" and templates[t]["voice_select_event"] == "yes" for t in ("EndShipGunboat", "EndShipTransport", "EndShipBattleship", "EndShipTank"))'
+expect ShipyardUSA "the battleship is drawn clearly longer than the gunboat (at least 1.5 times; owner, 07/12/2026: tiny)" \
+    'length("EndShipBattleship") >= 1.5 * length("EndShipGunboat")'
+expect ShipyardUSA "every ship is drawn between 30 and 300 long, the battleship longer than the shipyard's hangar" \
+    'all(30 <= length(t) <= 300 for t in ("EndShipGunboat", "EndShipTransport", "EndShipBattleship", "EndShipTank")) and length("EndShipBattleship") > length("EndTechShipyard")'
 
 play ShipyardUSANoPower FactionAmerica 1200
 expect ShipyardUSANoPower "W1 (the plant killed under it) and W2 (given during the brownout) are disabled and underpowered" \
@@ -169,6 +211,15 @@ expect ShipyardShips "the ships gathered at the rally point on the water (within
 expect ShipyardShips "no two ships inside each other: at least 40 apart (the pathfinder keeps up to 5 x 5 cells free)" \
     'closest('"${SHIPS}"') >= 40'
 
+CLICKS="ShipyardW1,Command_ConstructEndShipTransport,60;ShipyardW1,Command_ConstructEndShipGunboat,60;ShipyardW1,Command_ConstructEndShipGunboat,60;ShipyardW1,Command_ConstructEndShipTank,60;ShipyardW1,Command_ConstructEndShipBattleship,60"
+play ShipyardClick FactionAmerica 120 "" "" "-testMapBuild ${CLICKS}"
+expect ShipyardClick "five ships ordered by clicks, each paid its price: 10000 - 1000 - 2 x 800 - 900 - 2000 = 4500 left" \
+    'money["player0"] == 4500'
+expect ShipyardClick "the production queue holds the five, in order, with their prices and build times (30 frames a second)" \
+    '[(p["builds"], int(p["cost"]), int(p["frames"])) for p in production] == [("EndShipTransport", 1000, 450), ("EndShipGunboat", 800, 300), ("EndShipGunboat", 800, 300), ("EndShipTank", 900, 300), ("EndShipBattleship", 2000, 600)]'
+expect ShipyardClick "each entry of the queue has its picture (the button image)" \
+    'len(production) == 5 and all(p["image"] != "none" for p in production)'
+
 play ShipyardSink FactionAmerica 240
 expect ShipyardSink "a killed gunboat and battleship sink: 6 s later still there, under the water's surface (z < 22)" \
     'named("Doomed")["z"] < 22 and named("Doomed2")["z"] < 22 and named("Doomed")["over_water"] == "yes"'
@@ -178,7 +229,7 @@ expect ShipyardSunk "18 s after the kill both are gone" \
 
 python3 -I "${HERE}/ai_additions.py" "${PROFILE}/ai-spec.json" || exit 100
 INFANTRY="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ai_additions; print(";".join(sorted(set(ai_additions.SIDES.values()))))' "${HERE}")"
-play ShipyardAI FactionAmerica 9000 "${PROFILE}/ai-spec.json" "${INFANTRY}"
+play ShipyardAI FactionAmerica 13500 "${PROFILE}/ai-spec.json" "${INFANTRY}"
 expect ShipyardAI "player1 captured a shipyard on its shore (east) and built gunboats" \
     'any(o["player_name"] == "player1" and o["x"] > 1400 for o in of("EndTechShipyard")) and len(of("EndShipGunboat", "player1")) >= 1'
 expect ShipyardAI "player1's transport crossed the strait: on the west shore's land, in player0's base (x < 560)" \

@@ -21,8 +21,8 @@ with the map's InnerPerimeter / OuterPerimeter areas); the engine lets a capture
     Buildings" (5000): on a map with derricks the team took only the derricks of its list, never a shipyard;
   - "<side> END Ship Invasion": a transport and the side's basic infantry, steps keyed on the team's state
     (TEAM_SET_STATE / TEAM_STATE_IS):
-    1. built (its create script): it gathers in the player's own base (TEAM_GUARD_AREA of [Skirmish]MyOuterPerimeter;
-       the transport leaves the water by a beach);
+    1. built (its create script): it gathers in the player's own base (TEAM_GUARD_AREA of [Skirmish]MyInnerPerimeter,
+       on land; the transport leaves the water by a beach);
     2. all of it there (a generic script of the team): it stops and the infantry boards (TEAM_LOAD_TRANSPORTS);
     3. boarded, the team goes idle (its idle script): to the enemy's command center (an object type list of every
        side's, in [Skirmish]EnemyOuterPerimeter), across the water and up a beach;
@@ -91,8 +91,11 @@ GREATER_EQUAL = 3  # Parameter COMPARISON (Scripts.h)
 
 THIS_TEAM = "<This Team>"
 ENEMY_BASE = "[Skirmish]EnemyOuterPerimeter"
-MY_BASE = "[Skirmish]MyOuterPerimeter"
 ENEMY_INNER = "[Skirmish]EnemyInnerPerimeter"
+# (07/12/2026) The invasion gathers and boards in the inner perimeter, on land: the outer one takes in the beach and some
+# water, and a transport built after its infantry (since ships cost their price and build time, the owner's playtest of
+# 07/12/2026) met it there while still afloat at the beach, the infantry could not board and it sailed alone.
+MY_INNER = "[Skirmish]MyInnerPerimeter"
 # Where an invasion sails to: the enemy's command center (an object type list of every playable side's).
 LANDING_TARGETS = "END landing targets"
 COMMAND_CENTERS = ["AmericaCommandCenter", "AirF_AmericaCommandCenter", "Lazr_AmericaCommandCenter",
@@ -183,10 +186,10 @@ def side_spec(side, infantry):
                                      ["OBJECT_TYPE", "EndTechShipyard"]]}]]},
         {"name": hunt, "comment": "Ships hunt the enemy once built.", "subroutine": True,
          "actions": [action("TEAM_HUNT", ("TEAM", THIS_TEAM))]},
-        {"name": gather, "comment": "Built: the team gathers in its own base (the transport leaves the water by a beach).",
+        {"name": gather, "comment": "Built: the team gathers in its own inner base, on land (the transport leaves the water by a beach).",
          "subroutine": True,
          "actions": [action("TEAM_SET_STATE", ("TEAM", THIS_TEAM), ("TEAM_STATE", "Gathering")),
-                     action("TEAM_GUARD_AREA", ("TEAM", THIS_TEAM), ("TRIGGER_AREA", MY_BASE))]},
+                     action("TEAM_GUARD_AREA", ("TEAM", THIS_TEAM), ("TRIGGER_AREA", MY_INNER))]},
         {"name": sail, "comment": "The team's idle script (after boarding, guarding ended by the stop): to the "
                                   "enemy's command center, across the water and up a beach. A script run as a team's "
                                   "idle script cannot test the team (its <This Team> is not set for conditions).",
@@ -230,7 +233,7 @@ def side_spec(side, infantry):
     scripts += [
         {"name": load, "comment": "All of the team on its own land: the infantry boards the transport.",
          "oneShot": True, "subroutine": True,
-         "conditions": [[state_is("Gathering"), inside_entirely(MY_BASE)]],
+         "conditions": [[state_is("Gathering"), inside_entirely(MY_INNER)]],
          "actions": [action("TEAM_STOP", ("TEAM", THIS_TEAM)),
                      action("TEAM_SET_STATE", ("TEAM", THIS_TEAM), ("TEAM_STATE", "Loading")),
                      action("TEAM_LOAD_TRANSPORTS", ("TEAM", THIS_TEAM))]},

@@ -1218,6 +1218,175 @@
           ]
         }
       ]
+    },
+    {
+      "name": "ShipyardClick",
+      "faction": "FactionAmerica",
+      "frames": 120,
+      "comment": "The owner's playtest of 07/12/2026: a ship ordered with a click was built for nothing and showed no picture in the production queue (a map's ObjectReskin completed by an Object block was two templates; the click sends the template id, which named the empty first one). The setup of ShipyardShips (W1 and W2 player0's, a Barracks, a War Factory, a Strategy Center, a Power Plant), no queue scripts: at frame 60 the run's -testMapBuild clicks W1's buttons: the transport, two gunboats, the tank boat and the battleship. Each is paid its own price (10000 - 1000 - 2 x 800 - 900 - 2000 = 4500 left), and the production queue holds the five with their prices, build times and pictures.",
+      "scripts": [
+        {
+          "name": "Setup",
+          "oneShot": true,
+          "actions": [
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipyardW1"
+                ],
+                [
+                  "SIDE",
+                  "player0"
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipyardW2"
+                ],
+                [
+                  "SIDE",
+                  "player0"
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "Barracks"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaBarracks"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    250,
+                    250,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "Factory"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaWarFactory"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    250,
+                    1000,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "PowerPlant"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaPowerPlant"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    100,
+                    400,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "StrategyCenter"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaStrategyCenter"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    100,
+                    800,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "SET_MILLISECOND_TIMER",
+              "params": [
+                [
+                  "COUNTER",
+                  "Queue"
+                ],
+                [
+                  "REAL",
+                  2.0
+                ]
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
