@@ -517,6 +517,7 @@ LanTestProgress LanTest::observeGame()
 	if (!loaded && TheGameLogic->isInGame() && !TheGameLogic->isInShellGame() && frame >= 1)
 	{
 		loaded = TRUE;
+		loadedTime = now;
 		TestMap::printEndMap();
 		fprintf(stderr, "LAN_TEST loaded frame=%u mode=%d players=%d run_ahead=%u frame_rate=%u\n", frame, Int(TheGameLogic->getGameMode()),
 			ThePlayerList != nullptr ? ThePlayerList->getPlayerCount() : 0, TheNetwork != nullptr ? TheNetwork->getRunAhead() : 0u,
@@ -581,8 +582,12 @@ Int LanTest::printResult(Bool ranAllFrames) const
 // the frames took, and the round trip to the END relay when it played online.
 void LanTest::printNetwork() const
 {
-	const UnsignedInt playedMilliseconds = (endTime != 0 ? endTime : timeGetTime()) - gameStartTime;
-	const UnsignedInt frame = TheGameLogic->getFrame();
+	// From the first frame to the last of the test (the frames after it and the map load are not counted).
+	const UnsignedInt frames = settings.frames > 0 ? static_cast<UnsignedInt>(settings.frames) : 900u;
+	const UnsignedInt playedMilliseconds = loadedTime != 0 ? (endTime != 0 ? endTime : timeGetTime()) - loadedTime : 0u;
+	UnsignedInt frame = TheGameLogic->getFrame();
+	if (frame > frames)
+		frame = frames;
 	const Real framesPerSecond = playedMilliseconds > 0 ? frame * 1000.0f / playedMilliseconds : 0.0f;
 	const std::optional<std::chrono::milliseconds> roundTrip = TheOnlineRelay.roundTrip();
 	fprintf(stderr, "LAN_TEST network run_ahead=%u frame_rate=%u frames_per_second=%.1f stalled_milliseconds=%u relay_round_trip_ms=%d\n",

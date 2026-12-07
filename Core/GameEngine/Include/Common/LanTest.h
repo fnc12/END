@@ -108,6 +108,7 @@ private:
 	UnsignedInt printedFrame = 0;
 	UnsignedInt endTime = 0;
 	UnsignedInt stalledMilliseconds = 0;
+	UnsignedInt loadedTime = 0;
 	Bool loaded = FALSE;
 	Bool lobbyOpened = FALSE;
 	Bool nameSet = FALSE;
