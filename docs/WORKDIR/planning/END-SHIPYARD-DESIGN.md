@@ -532,7 +532,7 @@ VM) 8 passed, the other 5 with every CRC compare equal (no Python in the VM, tra
    The other ships keep their models' sizes (the gunboat 92, the tank boat 54, the transport 35: the amphibious
    transport's own Scale 0.7, drawn at 0.49); by playtest.
 
-**The checks** (`run-shipyard-tests-macos.sh`, 40 checks; each failed before its fix):
+**The checks** (`run-shipyard-tests-macos.sh`; each failed before its fix):
 
 | Bug | Check |
 |---|---|
@@ -552,7 +552,8 @@ object, for screenshots), and the read-only lines `TEST_MAP list_production` and
 
 New, because the ships now cost their price and build time for the computer too, the battleship is bigger and the
 invasion gathers in the inner perimeter (HormuzLoad, HormuzFour, ShipyardUSANoPower, ShipyardGLA, ShipyardSink and
-ShipyardSunk are unchanged). macOS arm64 (this branch, release):
+ShipyardSunk are unchanged). Equal on macOS arm64 (this branch, release) and Linux x86_64 (casablanca, the CI's Docker
+image, the same map files); Windows: below.
 
 | Run | Frames | CRC |
 |---|---|---|
@@ -569,8 +570,16 @@ ShipyardSunk are unchanged). macOS arm64 (this branch, release):
 | HormuzNoShipyard | 27000 | `429E1D5D` |
 | HormuzFour | 3600 | `04EBB039` |
 
-`run-shipyard-tests-macos.sh` 40 of 40, `run-hormuz-map-tests-macos.sh` 17 of 17, the replay tests 13 of 13 on macOS
+`run-shipyard-tests-macos.sh` 43 of 43, `run-hormuz-map-tests-macos.sh` 18 of 18, the replay tests 13 of 13 on macOS
 (no CRC of a test replay changed).
+
+**Back-filled checks for 10.9** (each would have failed before its fix): every ship's sight and shroud clearing range
+above 0 (the tank boat had none); the transport's enter and exit sounds are known audio events; every build button of
+every shipyard has its picture, one per ship; the Hormuz map's strings hold no literal `\n`. Already covered before:
+the rally point on the water, two of a ship queued, the sinking, no two ships inside each other (ShipyardShips,
+ShipyardSink, ShipyardSunk), the superweapon with no shipyard left (HormuzNoShipyard). **Not covered yet**: the hangar's
+picking by geometry and the shipyard's fog picture (client only, no headless hook), the control group key selecting the
+transport, the computer not lining up at the shore.
 
 **Screenshots in the gui-sandbox VM**: `-testMapLookAt` puts the camera on the shipyard. The view that seemed stuck in
 the map's corner (10.9) was another problem: in about half of the windowed runs in the VM the 3D view is not redrawn
