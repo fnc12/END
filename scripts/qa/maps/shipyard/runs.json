@@ -1443,6 +1443,133 @@
           ]
         }
       ]
+    },
+    {
+      "name": "ShipyardBattleshipRange",
+      "faction": "FactionAmerica",
+      "frames": 660,
+      "comment": "The owner's decision of 07/12/2026: the battleship's gun reaches 1.5 times the stock Tomahawk's range (525), not the whole map. Two battleships of player0 on the strait at (900, 250) and (900, 950), held in place (NAMED_SET_HELD: they cannot sail closer; a held object ignores physics, so they are put at 26, where a ship floats on the strait's water at 22), and a Tomahawk of player0 on the west shore (its weapon's range read from the game data). At frame 60 the run's -testMapAttackGround force-attacks the west shore's ground (land, the ship's height within 10: no pitch limit) with each ship: ShipIn 10 units inside its reach (the range plus the ship's bounding circle radius, measured as Weapon::isWithinAttackRange does), ShipOut 10 units beyond. ShipIn fires, ShipOut never does.",
+      "scripts": [
+        {
+          "name": "Setup",
+          "oneShot": true,
+          "actions": [
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipIn"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipBattleship"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    900,
+                    250,
+                    26
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipOut"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipBattleship"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    900,
+                    950,
+                    26
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_SET_HELD",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipIn"
+                ],
+                [
+                  "BOOLEAN",
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_SET_HELD",
+              "params": [
+                [
+                  "UNIT",
+                  "ShipOut"
+                ],
+                [
+                  "BOOLEAN",
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "Tomahawk"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaVehicleTomahawk"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    150,
+                    1100,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

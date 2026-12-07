@@ -597,9 +597,11 @@ public:
 		return this->eventName.isEmpty() ? std::string_view("-") : std::string_view(this->eventName.str());
 	}
 
-	const char *known() const
+	// GeneralsX @refactor fnc12 07/12/2026 A string_view, not a const char* (the project's string rule).
+	std::string_view known() const
 	{
-		return TheAudio != nullptr && this->eventName.isNotEmpty() && TheAudio->findAudioEventInfo(this->eventName) != nullptr ? "yes" : "no";
+		const Bool isKnown = TheAudio != nullptr && this->eventName.isNotEmpty() && TheAudio->findAudioEventInfo(this->eventName) != nullptr;
+		return isKnown ? std::string_view("yes") : std::string_view("no");
 	}
 
 private:
@@ -635,15 +637,17 @@ static void printListedObject(Object &object)
 		velocity = *physics->getVelocity();
 	// GeneralsX @feature fnc12 07/12/2026 radar=: whether the object shows on the radar (minimap) at all, by the rule
 	// Radar::addObject applies to its radar priority (headless, the radar itself is a dummy); health=, max_health=: its body's.
+	// GeneralsX @feature fnc12 07/12/2026 radius=: its geometry's bounding circle radius, where a weapon's range is measured
+	// from (Weapon::isWithinAttackRange, FROM_BOUNDINGSPHERE_2D).
 	const BodyModuleInterface *body = object.getBodyModule();
 	fprintf(stderr, "TEST_MAP list_object id=%u template=%s name='%s' player=%d player_name='%s' x=%.1f y=%.1f z=%.1f"
-		" over_water=%s disabled=%s underpowered=%s contained=%s shroud=%s radar=%s health=%.1f max_health=%.1f crc=%08X exact=%.9g,%.9g,%.9g,%.9g velocity=%.9g,%.9g,%.9g\n",
+		" over_water=%s disabled=%s underpowered=%s contained=%s shroud=%s radar=%s health=%.1f max_health=%.1f radius=%.3f crc=%08X exact=%.9g,%.9g,%.9g,%.9g velocity=%.9g,%.9g,%.9g\n",
 		UnsignedInt(object.getID()), object.getTemplate()->getName().str(), object.getName().str(), playerIndex,
 		playerName.str(), position->x, position->y, position->z, overWater ? "yes" : "no",
 		object.isDisabled() ? "yes" : "no", object.isDisabledByType(DISABLED_UNDERPOWERED) ? "yes" : "no",
 		object.getContainedBy() != nullptr ? "yes" : "no", shroudName(object).data(),
 		Radar::isPriorityVisible(object.getRadarPriority()) ? "yes" : "no", body != nullptr ? body->getHealth() : 0.0f,
-		body != nullptr ? body->getMaxHealth() : 0.0f, xferCRC.getCRC(), position->x, position->y, position->z, object.getOrientation(), velocity.x, velocity.y, velocity.z);
+		body != nullptr ? body->getMaxHealth() : 0.0f, object.getGeometryInfo().getBoundingCircleRadius(), xferCRC.getCRC(), position->x, position->y, position->z, object.getOrientation(), velocity.x, velocity.y, velocity.z);
 	// GeneralsX @feature fnc12 07/12/2026 The production queue as the control bar shows it: each entry's unit, its
 	// price and build time for the owner and its picture (ControlBar::populateBuildQueue shows the unit's button image).
 	// GeneralsX @feature fnc12 07/12/2026 The template's draw scale (the size it is drawn at, times its models' bounds),
@@ -666,7 +670,9 @@ static void printListedObject(Object &object)
 			houseColor.concat(drawModuleInfo.getNthTag(index).str());
 			houseColor.concat(moduleData != nullptr && moduleData->isOkToChangeModelColor() ? ":yes" : ":no");
 		}
-		// weapons=: the object's weapon in each slot (slot:name, "-" for none).
+		// weapons=: the object's weapon in each slot (slot:name:range, "-" for none). GeneralsX @feature fnc12 07/12/2026
+		// range: the weapon's AttackRange as its template has it, without bonuses (owner, 07/12/2026: the battleship's
+		// range is 1.5 times the Tomahawk's; the check reads both from the game).
 		AsciiString weapons;
 		for (Int slot = PRIMARY_WEAPON; slot < WEAPONSLOT_COUNT; ++slot)
 		{
@@ -676,7 +682,7 @@ static void printListedObject(Object &object)
 			if (weapons.isNotEmpty())
 				weapons.concat(',');
 			AsciiString entry;
-			entry.format("%d:%s", slot + 1, weapon->getName().str());
+			entry.format("%d:%s:%.1f", slot + 1, weapon->getName().str(), weapon->getTemplate()->getUnmodifiedAttackRange());
 			weapons.concat(entry);
 		}
 		fprintf(stderr, "TEST_MAP list_template object=%u template=%s scale=%.3f vision=%.1f shroud_clearing=%.1f"
@@ -684,8 +690,8 @@ static void printListedObject(Object &object)
 			" house_color=%s weapons=%s\n",
 			UnsignedInt(object.getID()), thingTemplate.getName().str(), thingTemplate.getAssetScale(),
 			thingTemplate.friend_calcVisionRange(), thingTemplate.friend_calcShroudClearingRange(),
-			voiceSelect.name().data(), voiceSelect.known(), soundEnter.name().data(), soundEnter.known(),
-			soundExit.name().data(), soundExit.known(), houseColor.isEmpty() ? "-" : houseColor.str(),
+			voiceSelect.name().data(), voiceSelect.known().data(), soundEnter.name().data(), soundEnter.known().data(),
+			soundExit.name().data(), soundExit.known().data(), houseColor.isEmpty() ? "-" : houseColor.str(),
 			weapons.isEmpty() ? "-" : weapons.str());
 	}
 	if (const ProductionUpdateInterface *production = object.getProductionUpdateInterface())
