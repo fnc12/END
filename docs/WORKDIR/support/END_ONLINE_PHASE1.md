@@ -68,21 +68,33 @@ LAN on that machine, whose 2 s of stalls come from four game instances and bots 
 else is the network's delay as the game's own run-ahead logic handles it: games never desynced, nobody was
 dropped, maps arrived through the relay every time.
 
-A try: the send grouping capped at one logic frame while online (`Network::processRunAheadCommand`), to break
-the feedback. Kept out (reverted), because it did not help where it matters most:
+### Why the run-ahead was so large, and the fix
 
-| Game | Round trip | Run-ahead | Frames/s | Stalled |
+A frame's latency sample runs from sending its FRAMEINFO to its ack (`FrameMetrics`). For a non-router player the
+command went player → relay → router → relay → every other player; they acked to the router, which sent the
+sender a stage 2 ack once all had acked: **four relay crossings**. Each hop also waited for its send grouping
+(half the run-ahead's time, a quarter on the router), and the run-ahead is made of these samples (the router takes
+the two largest players' averages), so a larger run-ahead lengthened its own samples. Two changes, online only
+(LAN games are as before; commands are unchanged, only their route and timing):
+
+1. **Direct routing** (`ConnectionManager::sendLocalCommand`, `ackCommand`): every player sends its commands to
+   each player directly, as the router always did for its own, and acks come straight back. The relay carries the
+   same number of frames per command either way (2N−2).
+2. **Send at least once per logic frame** (`Network::processRunAheadCommand`): the grouping saved packets on a 2003
+   LAN; over the relay it only added waiting. (Tried alone with the router's star, it made 4-player games stall;
+   with direct routing it is what removes the remaining feedback.)
+
+| Game (1800 frames, bots) | Round trip | Before | Direct routing | Direct + once per frame |
 |---|---|---|---|---|
-| 2 players | 100 ms | 5 (was 7) | 30.0 | 0.2 s |
-| 2 players | 250 ms | 10 (was 15) | 29.7 | 0.9 s |
-| 2 players | 200 ms ± 40, 1% stalls | 10 (was 13) | 28.7 | 3.1 s |
-| 2 players | 500 ms | 19 (was 29) | 28.3 | 2.3 s |
-| 4 players | 150 ms | 22 (was 23) | 22.1 (was 26.9) | 20 s (was 7 s) |
-| 4 players | 150 ms ± 25, 0.5% stalls, garbage | 22 | 20.6 | 27 s |
+| 4 players, no delay | ~1 ms | 6 frames, 28.3 fps, 2.2 s stalled | 4, 29.2 fps, 0.03 s | 4, 29.2 fps, 0 s |
+| 4 players | 150 ms | 23 frames (767 ms), 26.9 fps, 7.1 s | 19, 29.1 fps, 0.8 s | **9 (300 ms), 29.1 fps, 0.1 s** |
+| 4 players, ± 25 ms, 0.5% stalls of 400 ms, garbage | 150 ms | 33 (1.1 s), 24.5 fps, 12 s | 24, 27.3 fps, 5.4 s | 13 (433 ms), 27.2 fps, 5.5 s |
+| 2 players | 100 ms | 7 (233 ms) | 6 | 5 (167 ms) |
+| 2 players | 250 ms | 15 (500 ms), 29.5 fps, 1.4 s | 15, 29.5 fps, 1.2 s | 10 (333 ms), 29.7 fps, 0.9 s |
 
-So with 4 players the run-ahead does not come from the grouping; why the router measures ~0.6 s for a 150 ms
-round trip is the next thing to find (the ack path through the router, `ConnectionManager::ackCommand`, is the
-suspect). Until then EA's timing stays: it never desynced or dropped anyone in any of these runs.
+The run-ahead is now about two round trips in frames, which is EA's formula (round trip × 1.1) with the send wait
+gone. `scripts/qa/online/run-online-tests-linux.sh` ("latency") fails when 4 players at 150 ms settle above 12
+frames or below 28 frames per second.
 
 ## Malformed packets (a stranger in the room)
 
@@ -98,10 +110,10 @@ the end with equal CRCs under 16 785 garbage packets, 3 players under 24 195.
 
 ## Open problems
 
-- **Input delay at high latency** is the game's lockstep design: a command waits for the round trip through the
-  router. With the server in Europe, players across the Atlantic will feel 300–500 ms. Options later: the
-  server as the packet router (one relay crossing instead of two), a UDP path next to the WebSocket (no TCP
-  head-of-line stalls), servers per region.
+- **Input delay** is now about two round trips (EA's formula uses the round trip with a 10% margin where one
+  way would do): 300 ms at 150 ms. Halving it means changing the run-ahead formula itself (one-way latency plus a
+  jitter margin) — a gameplay-feel decision to test with people. The server as the packet router is not needed
+  any more (direct routing already makes every path one relay crossing).
 - **TCP stalls**: a lost segment holds everything behind it for the retransmission time; at 0.5% loss with
   4 players the game lost ~15% of its frame rate. A UDP path would remove that.
 - **Trust inside a game**: packets are now well formed, but a player can still send game commands for other
