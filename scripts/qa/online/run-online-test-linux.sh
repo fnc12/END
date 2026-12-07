@@ -11,7 +11,7 @@
 # end-server (default /mnt/data/ci/end-server/build/end-server on casablanca; build it with
 # `cmake -S . -B build && cmake --build build`). Settings (environment), besides the LAN test's LAN_MAP,
 # LAN_PLAYERS, LAN_AI, LAN_SLOTS, LAN_FRAMES, LAN_SEED, LAN_CRC_INTERVAL, LAN_BOT, LAN_DOCKER_IMAGE, LAN_TIMEOUT
-# (see scripts/qa/network/run-lan-test-linux.sh):
+# LAN_WRAPPER (see scripts/qa/network/run-lan-test-linux.sh):
 #   ONLINE_PORT          the server's port (default 18790 + a random part)
 #   ONLINE_DELAY_MS, ONLINE_JITTER_MS, ONLINE_STALL_PERCENT, ONLINE_STALL_MS
 #                        the server's test impairment: each relayed frame waits delay +- jitter, and with the
@@ -120,7 +120,7 @@ start_player() {
         -v "${ZH_DATA}:${ZH_DATA}:ro" -v "${GEN_DATA}:${GEN_DATA}:ro" -v "${WORK}:${WORK}" \
         -e HOME="${user}" -e GENERALSX_USER_DATA_DIR="${user}" -e CNC_GENERALS_ZH_PATH="${ZH_DATA}" -e CNC_GENERALS_PATH="${GEN_DATA}" \
         -e LD_LIBRARY_PATH="${GAME_LIBS}" -w "${cwd}" "${IMAGE}" \
-        timeout -k 10 "${TIMEOUT}" "${GAME}" -headless -noaudio -onlineServer "ws://${gateway}:${PORT}/relay" \
+        timeout -k 10 "${TIMEOUT}" ${LAN_WRAPPER:-} "${GAME}" -headless -noaudio -onlineServer "ws://${gateway}:${PORT}/relay" \
         -lanTest "${role}" -lanTestName "${player}" \
         -lanTestFrames "${FRAMES}" -lanTestCRCInterval "${INTERVAL}" -lanTestTimeout 300 \
         -lanTestCount "EndShip;EndTechShipyard;EndTech" ${LAN_BOT:+-lanTestBot} "$@" > /dev/null
