@@ -170,6 +170,11 @@ namespace end_editor {
         // when the set has it already or has no free slot.
         std::string train(const std::string& building, const std::string& unit);
         std::string addButton(const std::string& name, const std::string& button);
+        // The object's button image and portrait drawn from its models: ModelCameo blocks <name>Button (60 x 48) and
+        // <name>Portrait (120 x 96) of its Draw modules' models (with their Offset and ModelScale), the object's
+        // ButtonImage and SelectPortrait, and the ButtonImage of the map's build buttons of it.
+        std::string
+        setCameo(const std::string& name, float yaw, float pitch, float zoom, const std::string& background);
 
         // The template name a copy may get: letters, digits and '_', not taken.
         std::string checkNewName(const std::string& name) const;

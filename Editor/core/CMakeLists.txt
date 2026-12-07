@@ -71,10 +71,8 @@ add_library(end_editor_core STATIC
     src/scripts_import/sides_list_splicer.cpp
     src/scripts_import/scripts_importer.cpp
     src/game_files.cpp
+    src/cameos/model_cameo_reader.cpp
     src/game_data.cpp
-    src/w3d.cpp
-    src/texture.cpp
-    src/model_loader.cpp
     src/compression.cpp
     src/data_chunk.cpp
     src/data_chunk_writer.cpp
@@ -154,6 +152,8 @@ add_library(end_editor_core STATIC
     src/agent/agent_loop.c
     src/agent/agent_router.cpp
     src/agent/agent_service.cpp
+    src/agent/base64_encoder.cpp
+    src/agent/json/cameo_json.cpp
     src/agent/json/json_text.cpp
     src/agent/json/state_json.cpp
     src/agent/json/map_object_json.cpp
@@ -204,6 +204,11 @@ target_link_libraries(end_editor_core PUBLIC end_triggers)
 # (Core/Libraries/Source/EndMap). After sqlite.cmake: it links end_sqlite3.
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Libraries/Source/EndMap ${CMAKE_CURRENT_BINARY_DIR}/end_map)
 target_link_libraries(end_editor_core PUBLIC end_map)
+# The game's models (W3D, textures, the model loader, the cameo renderer), shared with the engine
+# (Core/Libraries/Source/EndModel).
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Libraries/Source/EndModel ${CMAKE_CURRENT_BINARY_DIR}/end_model)
+target_link_libraries(end_editor_core PUBLIC end_model)
+set_target_properties(end_model PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 # The Swift client links it next to the core (Editor/macos/build.sh).
 set_target_properties(end_map PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 set_target_properties(end_triggers PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
@@ -267,7 +272,7 @@ if(WIN32)
 endif()
 
 if(END_EDITOR_BUILD_CLI)
-    add_executable(end-editor-cli cli/main.cpp tools/script_template_source.cpp tools/end_map_maker.cpp ${END_EDITOR_MANIFEST})
+    add_executable(end-editor-cli cli/main.cpp tools/script_template_source.cpp tools/end_map_maker.cpp tools/cameo_maker.cpp ${END_EDITOR_MANIFEST})
     target_link_libraries(end-editor-cli PRIVATE end_editor_core)
     # The round-trip check reads the original map bytes with the core's own file and unpacking code.
     target_include_directories(end-editor-cli PRIVATE src tools)
@@ -288,7 +293,7 @@ if(END_EDITOR_BUILD_TESTS)
         FIND_PACKAGE_ARGS 3 CONFIG)
     FetchContent_MakeAvailable(Catch2)
     add_executable(end_editor_tests tests/big_archive_tests.cpp tests/ini_objects_tests.cpp tests/editor_core_tests.cpp
-        tests/model_tests.cpp tests/map_tests.cpp tests/map_edit_tests.cpp
+        tests/model_tests.cpp tests/cameo_tests.cpp tests/map_tests.cpp tests/map_edit_tests.cpp
         tests/map_flow_tests.cpp tests/command_tests.cpp tests/game_launch_tests.cpp tests/agent_server_tests.cpp tests/agent_json_tests.cpp
         tests/agent_router_tests.cpp tests/map_layer_tests.cpp
         tests/map_scripts_tests.cpp tests/end_triggers_text_tests.cpp tests/end_triggers_check_tests.cpp tests/pinned_sqlite_tests.cpp

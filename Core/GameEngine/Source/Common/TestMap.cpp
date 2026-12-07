@@ -698,14 +698,31 @@ static void printListedObject(Object &object)
 			entry.format("%d:%s:%.1f", slot + 1, weapon->getName().str(), weapon->getTemplate()->getUnmodifiedAttackRange());
 			weapons.concat(entry);
 		}
+		// GeneralsX @feature fnc12 07/12/2026 button_image=, portrait=: the template's pictures (a ModelCameo's name when
+		// drawn from models: TEST_MAP model_cameo lines); draw_models=: each Draw module's model in its normal state,
+		// "tag:model,..." (the house colour accessory's module among them).
+		AsciiString drawModels;
+		for (Int index = 0; index < drawModuleInfo.getCount(); ++index)
+		{
+			if (drawModels.isNotEmpty())
+				drawModels.concat(',');
+			drawModels.concat(drawModuleInfo.getNthTag(index).str());
+			drawModels.concat(':');
+			const ModuleData *moduleData = drawModuleInfo.getNthData(index);
+			const AsciiString model = moduleData != nullptr ? moduleData->getNormalModelName() : AsciiString::TheEmptyString;
+			drawModels.concat(model.isEmpty() ? "-" : model.str());
+		}
+		const Image *buttonImage = thingTemplate.getButtonImage();
+		const Image *portrait = thingTemplate.getSelectedPortraitImage();
 		fprintf(stderr, "TEST_MAP list_template object=%u template=%s scale=%.3f vision=%.1f shroud_clearing=%.1f"
 			" voice_select=%s voice_select_event=%s sound_enter=%s sound_enter_event=%s sound_exit=%s sound_exit_event=%s"
-			" house_color=%s weapons=%s\n",
+			" house_color=%s weapons=%s button_image=%s portrait=%s draw_models=%s\n",
 			UnsignedInt(object.getID()), thingTemplate.getName().str(), thingTemplate.getAssetScale(),
 			thingTemplate.friend_calcVisionRange(), thingTemplate.friend_calcShroudClearingRange(),
 			voiceSelect.name().data(), voiceSelect.known().data(), soundEnter.name().data(), soundEnter.known().data(),
 			soundExit.name().data(), soundExit.known().data(), houseColor.isEmpty() ? "-" : houseColor.str(),
-			weapons.isEmpty() ? "-" : weapons.str());
+			weapons.isEmpty() ? "-" : weapons.str(), buttonImage != nullptr ? buttonImage->getName().str() : "none",
+			portrait != nullptr ? portrait->getName().str() : "none", drawModels.isEmpty() ? "-" : drawModels.str());
 	}
 	if (const ProductionUpdateInterface *production = object.getProductionUpdateInterface())
 	{
@@ -741,9 +758,39 @@ static void printListedObject(Object &object)
 	}
 }
 
+// GeneralsX @feature fnc12 07/12/2026 Every ModelCameo block read (GameClient/ModelCameoCollection.h): its image, models,
+// size, how many of its pixels show a model, whether it came from the cache, the cached file, its warnings.
+static void printModelCameos()
+{
+	if (TheMappedImageCollection == nullptr)
+		return;
+	TheMappedImageCollection->modelCameoCollection().forEach([](const ModelCameo &modelCameo)
+	{
+		std::string models;
+		for (const end_model::CameoModel &cameoModel : modelCameo.cameoRequest.cameoModels)
+		{
+			if (!models.empty())
+				models += ',';
+			models += cameoModel.name;
+		}
+		const end_model::Image &image = modelCameo.cameoPicture.image;
+		// pixels_crc=: FNV-1a of the picture's pixels, to tell pictures apart and a cached one from the one drawn.
+		UnsignedInt pixelsCrc = 2166136261u;
+		for (const std::uint8_t component : image.rgba)
+			pixelsCrc = (pixelsCrc ^ component) * 16777619u;
+		fprintf(stderr, "TEST_MAP model_cameo image=%s models=%s size=%ux%u picture=%ux%u model_pixels=%u pixels_crc=%08X cached=%s warnings=%u cache_file=%s\n",
+			modelCameo.imageName.c_str(), models.c_str(), modelCameo.cameoRequest.width, modelCameo.cameoRequest.height,
+			image.width, image.height, unsigned(modelCameo.cameoPicture.modelPixels), pixelsCrc, modelCameo.fromCache ? "yes" : "no",
+			unsigned(modelCameo.cameoPicture.warnings.size()), modelCameo.cachePath.empty() ? "-" : modelCameo.cachePath.c_str());
+		for (const std::string &warning : modelCameo.cameoPicture.warnings)
+			fprintf(stderr, "TEST_MAP model_cameo_warning image=%s %s\n", modelCameo.imageName.c_str(), warning.c_str());
+	});
+}
+
 // The templates of -testMapListObjects, "a;b": every object of them, in the game's object order.
 static void printListedObjects(std::string_view templateNames)
 {
+	printModelCameos();
 	std::vector<std::string> names;
 	while (!templateNames.empty())
 	{

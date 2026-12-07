@@ -277,6 +277,7 @@ Endpoints (JSON answers; `ok` false with an `error` when refused):
 | `GET /triggers/functions[?search=<text>]` | the function table (id, kind, category, name, phrase, hint, `help` (the "?" of an engine term, "" for the rest), `parameters`: the list of parameter types, return type, the call with its default arguments). `search`: the functions whose id, name, category, phrase or hint has the text (no case; `game+time` finds "Every {0} seconds of game time"). Edits go through `POST /command` with the `triggers.*` commands. |
 | `GET /map/polygons[?search=<text>]` | the open map's polygon triggers (step 12) in file order: id (the map's m_triggerID, what `polygon.*` takes), name, kind (`area`, `water`, `river`), the water and river flags, river start, layer, `added` / `changed` (purple), `point_count`, `points` ([x, y, z] whole world units). `search`: those whose name has the text (no case). Edits go through `POST /command` with the `polygon.*` commands. |
 | `GET /map/polygons/<id>` | one polygon trigger by its id (404 when there is none). |
+| `GET /map/cameos`, `GET /map/cameos/<image>` | the open map's `ModelCameo` images; one drawn as the game draws it: `width`, `height`, `model_pixels`, `models`, `warnings`, `png_base64` (07/12/2026, "Map objects" below). 404 `no_cameo` when there is none. |
 | `GET /maps[?search=<text>]`, `GET /templates[?search=<text>]` | the map list; object templates (name, side, kind_of, model...). |
 | `GET /` | this list. |
 
@@ -766,6 +767,19 @@ shows both files as they will be written, the problems below each object and the
   <slot>`, `mapobj.ability\t<name>\t<source>\t<button>[\t<slot>]`, `mapobj.build\t<building>\t<unit>
   [\t<slot>]`, and the command set's "+": `mapobj.train\t<object>\t<unit>` (the unit's build button),
   `mapobj.add\t<object>\t<button>` (any button), each into the next free slot. The agent server's `GET /map/layer` answers the layer as JSON.
+  `mapobj.cameo\t<name>[\t<yaw>\t<pitch>\t<zoom>\t<Water|Ground|None>]` (07/12/2026): the object's button image and
+  portrait drawn from its own models by each player's game (END-SHIPYARD-DESIGN.md 11): two `ModelCameo` blocks,
+  `<name>Button` (60 x 48) and `<name>Portrait` (120 x 96), of its Draw modules' models with their `Offset` and
+  `ModelScale` (divided by the object's Scale: a picture is in the model's own units), written before the objects and
+  buttons (the game looks an image up when it reads a field that names it); the object's `ButtonImage` and
+  `SelectPortrait` and the `ButtonImage` of the map's build buttons of it name them. Done again, the blocks are
+  replaced. Defaults: yaw 30, pitch 25, zoom 1, Water. The clients have no button for it yet.
+  `GET /map/cameos` lists the map's ModelCameo images, `GET /map/cameos/<image>` draws one as the game does
+  (`end_model::CameoRenderer`, from the open game's files) and answers its size, `model_pixels` (how many pixels show a
+  model; 0: nothing could be drawn), `models`, `warnings` and `png_base64` (the picture), so an agent sees a picture
+  before it plays. `end-editor-cli <zh> --base <base> --render-cameo <ini> <image> <out.png>` does the same from a file.
+  The editor reads `ModelCameo` blocks with `cameos/model_cameo_reader.h`, the fields, defaults and limits of the game's
+  `GameClient/ModelCameoCollection.cpp`.
   `map.ini.set\t<text>` (06/12/2026) replaces the whole map.ini with the text (line breaks written `\n`; `""` leaves
   no objects), one undo step: what an agent that has a map.ini of its own (the tech shipyard's,
   `scripts/qa/maps/shipyard/map.ini`) sends instead of opening the map again with the file beside it. The objects are
@@ -1983,6 +1997,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | map.str entries: add, change, delete, one undo step each, what uses each, the game's own label warned | the strings list, Add / Change, Delete, a row click | core (the commands, refusals, undo and redo, the .endmap's rows), ui-mapprops ("map.str has two entries…", "the row's label and text are in the fields", "the delete is undone (one step)", "redone"), Windows ui-mapprops |
 | The "?" of WorldInfo, mapName, the list's name, map.str | the "?" marks | core (editor_terms), ui-mapprops ("it says mapName is a label the map list looks up"), Windows ui-mapprops |
 | Saved in the `.endmap`, opened again | Save | core (the WorldInfo chunk written again, the others as they were; undone back to byte for byte), ui-mapprops ("opened again: mapName MAP:UICheckName…"), Windows ui-mapprops |
+| Button image and portrait drawn from the object's models (`mapobj.cameo`; `GET /map/cameos`, `/map/cameos/<image>`; `--render-cameo`) | curl, CLI | core (Flow: an object's button image and portrait drawn from its models; the cameo renderer, its cache, the ModelCameo reader, base64: cameo_tests.cpp; the router's answers), game (`scripts/qa/maps/run-shipyard-tests-macos.sh`: the shipyard's and ships' pictures drawn, cached, read back) |
 | Agent server: `/map/properties`, `/map/strings`, `map.world_info.*`, `map.str.*` | curl | core (the requests are read, the router's answers, the store readers), curl against `end-editor-cli --serve` (the playtest map rebuilt) |
 | Agent server: `map.ini.set` (the whole map.ini), its object placed at once | curl | core ("Scripts import and map.ini.set through the C ABI…"), curl against `end-editor-cli --serve` (a map.new map with the shipyard's map.ini) |
 | Agent server: `scripts.import` of a .scb (scripts, groups, teams; refusals; one undo step) | curl | core ("Scripts import: …" on made-up maps and files: order, teams, names added to the table of contents, refusals, undo to the exact bytes; through the C ABI: the store's rows), curl against `end-editor-cli --serve` (the computer players' ship teams into a map.new map, saved, opened again) |

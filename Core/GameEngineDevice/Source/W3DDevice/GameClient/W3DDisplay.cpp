@@ -483,6 +483,9 @@ W3DDisplay::~W3DDisplay()
 
 	}
 
+	// GeneralsX @feature fnc12 07/12/2026 The ModelCameo textures, before WW3D shuts down.
+	m_modelCameoTextures.releaseAll();
+
 	//
 	// delete all our views now since they are W3D views and we need to
 	// free them BEFORE we shutdown W3D
@@ -3147,8 +3150,13 @@ void W3DDisplay::drawImage( const Image *image, Int startX, Int startY,
 	const Region2D *uv = image->getUV();
 
 	TextureClass *tex = nullptr;
+	// GeneralsX @feature fnc12 07/12/2026 A picture drawn from models (a ModelCameo block) has a texture of its own,
+	// which the display keeps: it is released with the display, not after each draw like the asset manager's.
+	const Bool ownTexture = BitIsSet(image->getStatus(), IMAGE_STATUS_RAW_TEXTURE) || image->getModelCameo() != nullptr;
 	if (BitIsSet(image->getStatus(), IMAGE_STATUS_RAW_TEXTURE))
 		tex = (TextureClass *)(image->getRawTextureData());
+	else if (image->getModelCameo() != nullptr)
+		tex = m_modelCameoTextures.textureOf(*image->getModelCameo());
 	else
 		tex = WW3DAssetManager::Get_Instance()->Get_Texture(image->getFilename().str(), MIP_LEVELS_1);
 
@@ -3274,7 +3282,7 @@ void W3DDisplay::drawImage( const Image *image, Int startX, Int startY,
 		}
 	}
 
-	if (tex != nullptr && !BitIsSet(image->getStatus(), IMAGE_STATUS_RAW_TEXTURE))
+	if (tex != nullptr && !ownTexture)
 	{
 		tex->Release_Ref();
 	}

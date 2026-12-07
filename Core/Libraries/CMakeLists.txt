@@ -24,6 +24,10 @@ add_subdirectory(Source/EndMap)
 # directory by path.
 add_subdirectory(Source/EndTriggers)
 
+# GeneralsX @feature fnc12 07/12/2026 The game's models without the engine: W3D, textures, the model loader
+# and the cameo renderer (GameClient/ModelCameo.h). The editor core adds the same directory by path.
+add_subdirectory(Source/EndModel)
+
 # GeneralsX @feature fnc12 03/12/2026 The replay trace database (-replayTrace, GeneralsMD GameLogic/ReplayTrace.h):
 # its schema in sqlite_orm and the writer.
 add_subdirectory(Source/ReplayTraceStore)

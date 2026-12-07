@@ -471,7 +471,7 @@ namespace end_editor {
         }
         this->gameFolders = folders;
         this->loader.reset();
-        this->model = LoadedModel{};
+        this->model = end_model::LoadedModel{};
         auto scan = scanGameData(folders, this->files);
         const auto& gameDir = command.folder;
         this->storage->transaction([&] {
@@ -582,7 +582,7 @@ namespace end_editor {
         this->objectsByName.clear();  // views of objectInfos' names
         this->objectInfos.clear();
         if (scan.error.empty()) {
-            this->loader = std::make_unique<ModelLoader>(this->files);
+            this->loader = std::make_unique<end_model::ModelLoader>(this->files);
             this->objectInfos = std::move(scan.objects);
             for (std::size_t i = 0; i < this->objectInfos.size(); ++i) {
                 this->objectsByName.emplace(this->objectInfos[i].name, i);
@@ -601,10 +601,11 @@ namespace end_editor {
 
     void EditorCore::runOpenModel(const commands::OpenModel& command) {
         const std::string& name = command.name;
-        const ModelLoader::Hiding hiding{command.muzzleFlashes, command.hiddenSubObjects};
+        const end_model::ModelLoader::Hiding hiding{command.muzzleFlashes, command.hiddenSubObjects};
         this->model = this->loader->load(name, hiding);
         std::string poseError;
-        const auto pose = this->model.error.empty() ? this->loader->pose(this->model, "", poseError) : ModelPose{};
+        const auto pose =
+            this->model.error.empty() ? this->loader->pose(this->model, "", poseError) : end_model::ModelPose{};
         this->storage->transaction([&] {
             this->storage->remove_all<ModelPartRow>();
             this->storage->remove_all<ModelBoneRow>();
@@ -972,8 +973,8 @@ namespace end_editor {
                                                             toBlob(scene.waterTexture.rgba)});
                     }
                     bytes += scene.atlas.rgba.size() + scene.waterTexture.rgba.size();
-                    scene.atlas = Image{};
-                    scene.waterTexture = Image{};
+                    scene.atlas = end_model::Image{};
+                    scene.waterTexture = end_model::Image{};
                 } else if (opened.nextChunk < scene.chunks.size()) {
                     auto& chunk = scene.chunks[opened.nextChunk++];
                     bytes +=
@@ -1151,72 +1152,74 @@ namespace end_editor {
                 std::array<float, 3> low{1e30f, 1e30f, 1e30f}, high{-1e30f, -1e30f, -1e30f};
                 int parts = 0;
                 // One model's visible parts into the bind pose, moved by its offset, as rows of this map model.
-                auto writeParts = [&](LoadedModel& loadedModel, const std::array<float, 3>& offset) {
-                    std::string poseError;
-                    const auto pose = this->loader->pose(loadedModel, "", poseError);
-                    const auto boneCount = loadedModel.hierarchy.pivots.size();
-                    for (auto& part: loadedModel.parts) {
-                        const bool boneHidden =
-                            !part.skinned && part.bone < pose.visible.size() && pose.visible[part.bone] == 0;
-                        if (part.hidden || boneHidden || part.vertices.empty()) {
-                            continue;
-                        }
-                        // Into the bind pose: the map draws every model standing still.
-                        for (auto& vertex: part.vertices) {
-                            const auto bone =
-                                vertex.bone < boneCount && vertex.bone < pose.matrices.size() ? vertex.bone : 0;
-                            if (bone < pose.matrices.size()) {
-                                const auto& m = pose.matrices[bone];
-                                const float p[3] = {vertex.position[0], vertex.position[1], vertex.position[2]};
-                                const float n[3] = {vertex.normal[0], vertex.normal[1], vertex.normal[2]};
+                auto writeParts =
+                    [&](end_model::LoadedModel& loadedModel, const std::array<float, 3>& offset, float modelScale) {
+                        std::string poseError;
+                        const auto pose = this->loader->pose(loadedModel, "", poseError);
+                        const auto boneCount = loadedModel.hierarchy.pivots.size();
+                        for (auto& part: loadedModel.parts) {
+                            const bool boneHidden =
+                                !part.skinned && part.bone < pose.visible.size() && pose.visible[part.bone] == 0;
+                            if (part.hidden || boneHidden || part.vertices.empty()) {
+                                continue;
+                            }
+                            // Into the bind pose: the map draws every model standing still.
+                            for (auto& vertex: part.vertices) {
+                                const auto bone =
+                                    vertex.bone < boneCount && vertex.bone < pose.matrices.size() ? vertex.bone : 0;
+                                if (bone < pose.matrices.size()) {
+                                    const auto& m = pose.matrices[bone];
+                                    const float p[3] = {vertex.position[0], vertex.position[1], vertex.position[2]};
+                                    const float n[3] = {vertex.normal[0], vertex.normal[1], vertex.normal[2]};
+                                    for (int i = 0; i < 3; ++i) {
+                                        vertex.position[i] = m[std::size_t(i)] * p[0] + m[std::size_t(4 + i)] * p[1] +
+                                                             m[std::size_t(8 + i)] * p[2] + m[std::size_t(12 + i)];
+                                        vertex.normal[i] = m[std::size_t(i)] * n[0] + m[std::size_t(4 + i)] * n[1] +
+                                                           m[std::size_t(8 + i)] * n[2];
+                                    }
+                                }
+                                vertex.bone = 0;
                                 for (int i = 0; i < 3; ++i) {
-                                    vertex.position[i] = m[std::size_t(i)] * p[0] + m[std::size_t(4 + i)] * p[1] +
-                                                         m[std::size_t(8 + i)] * p[2] + m[std::size_t(12 + i)];
-                                    vertex.normal[i] = m[std::size_t(i)] * n[0] + m[std::size_t(4 + i)] * n[1] +
-                                                       m[std::size_t(8 + i)] * n[2];
+                                    vertex.position[i] = vertex.position[i] * modelScale + offset.at(std::size_t(i));
+                                    low[std::size_t(i)] = std::min(low[std::size_t(i)], vertex.position[i]);
+                                    high[std::size_t(i)] = std::max(high[std::size_t(i)], vertex.position[i]);
                                 }
                             }
-                            vertex.bone = 0;
-                            for (int i = 0; i < 3; ++i) {
-                                vertex.position[i] += offset.at(std::size_t(i));
-                                low[std::size_t(i)] = std::min(low[std::size_t(i)], vertex.position[i]);
-                                high[std::size_t(i)] = std::max(high[std::size_t(i)], vertex.position[i]);
+                            MapModelPartRow partRow;
+                            partRow.modelId = pending.id;
+                            partRow.texture = part.texture;
+                            partRow.blend = int(part.blend);
+                            partRow.houseColor = part.houseColor;
+                            partRow.twoSided = part.twoSided;
+                            partRow.vertices = toBlob(part.vertices);
+                            partRow.indices = toBlob(part.indices);
+                            bytes += partRow.vertices.size() + partRow.indices.size();
+                            this->storage->insert(partRow);
+                            ++parts;
+                            if (!part.texture.empty() && !this->mapTextures.count(part.texture)) {
+                                const auto found = loadedModel.textures.find(part.texture);
+                                if (found != loadedModel.textures.end()) {
+                                    this->mapTextures.insert(part.texture);
+                                    // The texture goes once (mapTextures): the model's copy is not needed again.
+                                    auto image = shrinkImage(std::move(found->second), 512);
+                                    bytes += image.rgba.size();
+                                    this->storage->insert(MapModelTextureRow{0,
+                                                                             part.texture,
+                                                                             int(image.width),
+                                                                             int(image.height),
+                                                                             toBlob(image.rgba)});
+                                }
                             }
                         }
-                        MapModelPartRow partRow;
-                        partRow.modelId = pending.id;
-                        partRow.texture = part.texture;
-                        partRow.blend = int(part.blend);
-                        partRow.houseColor = part.houseColor;
-                        partRow.twoSided = part.twoSided;
-                        partRow.vertices = toBlob(part.vertices);
-                        partRow.indices = toBlob(part.indices);
-                        bytes += partRow.vertices.size() + partRow.indices.size();
-                        this->storage->insert(partRow);
-                        ++parts;
-                        if (!part.texture.empty() && !this->mapTextures.count(part.texture)) {
-                            const auto found = loadedModel.textures.find(part.texture);
-                            if (found != loadedModel.textures.end()) {
-                                this->mapTextures.insert(part.texture);
-                                // The texture goes once (mapTextures): the model's copy is not needed again.
-                                auto image = shrinkImage(std::move(found->second), 512);
-                                bytes += image.rgba.size();
-                                this->storage->insert(MapModelTextureRow{0,
-                                                                         part.texture,
-                                                                         int(image.width),
-                                                                         int(image.height),
-                                                                         toBlob(image.rgba)});
-                            }
-                        }
-                    }
-                };
-                writeParts(model, pending.modelOffset);
+                    };
+                writeParts(model, pending.modelOffset, 1.0f);
                 // The template's further Draw modules with an Offset (a model that does not load is left out).
                 for (const auto& piece: pending.pieces) {
-                    auto pieceModel =
-                        this->loader->load(piece.model, ModelLoader::Hiding{"", piece.hiddenSubObjects}, false);
+                    auto pieceModel = this->loader->load(piece.model,
+                                                         end_model::ModelLoader::Hiding{"", piece.hiddenSubObjects},
+                                                         false);
                     if (pieceModel.error.empty()) {
-                        writeParts(pieceModel, piece.offset);
+                        writeParts(pieceModel, piece.offset, piece.modelScale);
                     }
                 }
                 row.state = parts > 0 ? "ready" : "error";
@@ -1284,7 +1287,8 @@ namespace end_editor {
             };
             std::string piecesKey = offsetText(placed.modelOffset);
             for (const auto& piece: placed.pieces) {
-                piecesKey += ";" + piece.model + "|" + piece.hiddenSubObjects + "|" + offsetText(piece.offset);
+                piecesKey += ";" + piece.model + "|" + piece.hiddenSubObjects + "|" + offsetText(piece.offset) + "|" +
+                             formatNumber(piece.modelScale);
             }
             auto [it, added] = this->mapModelIds.emplace(
                 ModelKey{placed.model, placed.muzzleFlashes, placed.hiddenSubObjects, piecesKey},
@@ -1298,7 +1302,7 @@ namespace end_editor {
                 this->mapModels.push_back(
                     PendingMapModel{it->second,
                                     placed.model,
-                                    ModelLoader::Hiding{placed.muzzleFlashes, placed.hiddenSubObjects},
+                                    end_model::ModelLoader::Hiding{placed.muzzleFlashes, placed.hiddenSubObjects},
                                     placed.modelOffset,
                                     placed.pieces});
                 if (!this->mapModelJobQueued && this->loader) {

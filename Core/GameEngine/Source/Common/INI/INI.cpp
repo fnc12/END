@@ -125,6 +125,8 @@ static const BlockParse theTypeTable[] =
 	{ "MapCache",                       INI::parseMapCacheDefinition },
 	{ "MapData",                        INI::parseMapDataDefinition },
 	{ "MappedImage",                    INI::parseMappedImageDefinition },
+	// GeneralsX @feature fnc12 07/12/2026 A MappedImage drawn from models (GameClient/ModelCameoCollection.h).
+	{ "ModelCameo",                     INI::parseModelCameoDefinition },
 	{ "MiscAudio",                      INI::parseMiscAudio },
 	{ "Mouse",                          INI::parseMouseDefinition },
 	{ "MouseCursor",                    INI::parseMouseCursorDefinition },
@@ -967,7 +969,8 @@ void INI::parseMappedImage( INI *ini, void * /*instance*/, void *store, const vo
 
 	if( TheMappedImageCollection )
 	{
-		typedef const Image* ConstImagePtr;
+		// GeneralsX @refactor fnc12 07/12/2026 using, not typedef.
+		using ConstImagePtr = const Image*;
 		*(ConstImagePtr*)store = TheMappedImageCollection->findImageByName( token );
 	}
 

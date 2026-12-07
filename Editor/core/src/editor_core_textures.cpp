@@ -17,7 +17,7 @@ namespace end_editor {
     }
 
     void EditorCore::readTextureSwatch(const std::string& texture, TerrainTextureRow& terrainTextureRow) const {
-        Image image;
+        end_model::Image image;
         std::string error;
         if (!readGameTexture(this->files, "art/terrain/", texture, image, error) || image.width == 0 ||
             image.height == 0) {

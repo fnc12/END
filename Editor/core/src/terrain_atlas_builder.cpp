@@ -24,11 +24,11 @@ namespace end_editor {
 
         // Nearest-neighbour resize to a square of `size` pixels (an image of that size is moved
         // through).
-        Image resizeSquare(Image image, std::uint32_t size) {
+        end_model::Image resizeSquare(end_model::Image image, std::uint32_t size) {
             if (image.width == size && image.height == size) {
                 return image;
             }
-            Image result;
+            end_model::Image result;
             result.width = result.height = size;
             result.rgba.resize(std::size_t(size) * size * 4);
             for (std::uint32_t y = 0; y < size; ++y) {
@@ -44,8 +44,8 @@ namespace end_editor {
         }
     }
 
-    Image TerrainAtlasBuilder::placeholder(std::uint32_t size) const {
-        Image image;
+    end_model::Image TerrainAtlasBuilder::placeholder(std::uint32_t size) const {
+        end_model::Image image;
         image.width = image.height = size;
         image.rgba.resize(std::size_t(size) * size * 4);
         for (std::size_t i = 0; i < image.rgba.size(); i += 4) {
@@ -68,11 +68,11 @@ namespace end_editor {
         if (copies == 0) {
             terrainAtlas.warnings.push_back("Data/INI/Terrain.ini not found");
         }
-        std::vector<Image> images;
+        std::vector<end_model::Image> images;
         images.reserve(terrain.textureClasses.size() + 1);
         for (const auto& textureClass: terrain.textureClasses) {
             const int size = std::clamp(textureClass.width, 1, 16) * tilePixels;
-            Image image;
+            end_model::Image image;
             const auto found = types.find(lower(textureClass.name));
             std::string error;
             if (found == types.end()) {

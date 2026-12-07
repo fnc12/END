@@ -276,6 +276,11 @@ namespace end_editor {
                     auto error = layer.setArmor(set.name, set.armor);
                     return std::pair{error, std::string(set.name + ": armor " + set.armor)};
                 },
+                [&](const SetCameo& set) {
+                    object = set.name;
+                    auto error = layer.setCameo(set.name, set.yaw, set.pitch, set.zoom, set.background);
+                    return std::pair{error, std::string(set.name + ": pictures drawn from its models")};
+                },
                 [&](const SetTint& set) {
                     object = set.name;
                     auto error = layer.setTint(set.name, set.tint);

@@ -1,15 +1,15 @@
 #pragma once
 
-#include "game_files.h"
-#include "texture.h"
-#include "w3d.h"
+#include "end_model/model_files.h"
+#include "end_model/texture.h"
+#include "end_model/w3d.h"
 
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
-namespace end_editor {
+namespace end_model {
 
     // One vertex as the client's renderer takes it (36 bytes, no padding).
     struct ModelVertex {
@@ -67,7 +67,7 @@ namespace end_editor {
     // current model so that switching animations does not read them again.
     class ModelLoader {
       public:
-        explicit ModelLoader(const GameFiles& files) : files(files) {}
+        explicit ModelLoader(const ModelFiles& modelFiles);
 
         // What the object's Draw module keeps hidden (ObjectInfo::muzzleFlashes and
         // ::hiddenSubObjects, space separated).
@@ -90,7 +90,7 @@ namespace end_editor {
         void indexAnimationFiles();
         std::string findTexture(const std::string& textureName) const;
 
-        const GameFiles& files;
+        const ModelFiles& files;
         std::map<std::string, std::unique_ptr<W3dFile>> cache;  // path -> parsed (or empty when missing)
         bool animationsIndexed = false;
         std::multimap<std::string, std::string> animationFilesByHierarchy;  // lower-case hierarchy -> path

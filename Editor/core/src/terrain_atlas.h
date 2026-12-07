@@ -1,7 +1,7 @@
 #pragma once
 
 #include "terrain_atlas_layout.h"
-#include "texture.h"
+#include "end_model/texture.h"
 
 #include <array>
 #include <string>
@@ -13,7 +13,7 @@ namespace end_editor {
     // the average color of each source tile by tile number (black for tiles of no class), and what could
     // not be read.
     struct TerrainAtlas {
-        Image atlas;
+        end_model::Image atlas;
         TerrainAtlasLayout atlasLayout;
         std::vector<std::array<float, 3>> tileColors;
         std::vector<std::string> warnings;

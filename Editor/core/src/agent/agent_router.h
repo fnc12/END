@@ -99,6 +99,10 @@ namespace end_editor::agent {
 
         Reply reply(const GetNewMapDefaults& getNewMapDefaults) const;
 
+        Reply reply(const GetMapCameos& getMapCameos) const;
+
+        Reply reply(const GetMapCameo& getMapCameo) const;
+
         // The store's state with the editor's pending jobs.
         EditorState editorState() const;
 

@@ -6,9 +6,26 @@ Creates, unpacks, and inspects EA BIG (BIGF) archives for Command & Conquer: Gen
 
 import os
 import sys
+import runpy
 import struct
 import argparse
 from typing import List, Tuple
+
+# GeneralsX @feature fnc12 07/12/2026 Generated files: a "<name>.w3d.py" in the packed folder is a model's source (see
+# scripts/tooling/w3d_writer.py); it is run and its build() packed as "<name>.w3d", so our own models live in the
+# repository as source, not as binaries. The generators import their helpers from this folder.
+GENERATOR_SUFFIX = ".w3d.py"
+TOOLING_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def generated_bytes(generator_path: str) -> bytes:
+    sys.dont_write_bytecode = True  # no __pycache__ beside the sources
+    if TOOLING_DIR not in sys.path:
+        sys.path.insert(0, TOOLING_DIR)
+    data = runpy.run_path(generator_path)["build"]()
+    if not isinstance(data, bytes) or not data:
+        raise ValueError(f"{generator_path}: build() made no bytes")
+    return data
 
 BIGF_MAGIC = b"BIGF"
 
@@ -26,18 +43,23 @@ def pack_big(input_dir: str, output_path: str) -> None:
         raise ValueError(f"Input directory does not exist: {input_dir}")
 
     # Gather all files
-    files_to_pack: List[Tuple[str, str, int]] = []  # (rel_path_with_backslashes, full_path, size)
+    files_to_pack: List[Tuple[str, bytes, int]] = []  # (rel_path_with_backslashes, contents, size)
     for root, _, filenames in os.walk(input_dir):
         for filename in filenames:
             # Skip hidden/system files
-            if filename.startswith("."):
+            if filename.startswith(".") or filename.endswith(".pyc"):
                 continue
             full_path = os.path.join(root, filename)
             rel_path = os.path.relpath(full_path, input_dir)
+            if filename.endswith(GENERATOR_SUFFIX):
+                rel_path = rel_path[:-len(".py")]
+                contents = generated_bytes(full_path)
+            else:
+                with open(full_path, "rb") as in_file:
+                    contents = in_file.read()
             # Use backslashes as expected by SAGE engine
             rel_path_win = rel_path.replace("/", "\\")
-            size = os.path.getsize(full_path)
-            files_to_pack.append((rel_path_win, full_path, size))
+            files_to_pack.append((rel_path_win, contents, len(contents)))
 
     # Sort files deterministically (case-insensitive)
     files_to_pack.sort(key=lambda x: x[0].lower())
@@ -93,13 +115,11 @@ def pack_big(input_dir: str, output_path: str) -> None:
             out.write(b"\x00" * padding_header)
 
         # Write file contents
-        for (rel_path, full_path, size), offset in zip(files_to_pack, offsets):
+        for (rel_path, contents, size), offset in zip(files_to_pack, offsets):
             pad = offset - out.tell()
             if pad > 0:
                 out.write(b"\x00" * pad)
-            with open(full_path, "rb") as in_file:
-                chunk = in_file.read()
-                out.write(chunk)
+            out.write(contents)
 
     print(f"Packed {num_files} file(s) into {output_path} ({total_archive_size} bytes)")
 

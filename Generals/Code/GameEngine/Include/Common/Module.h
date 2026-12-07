@@ -116,6 +116,9 @@ public:
 	// GeneralsX @feature fnc12 07/12/2026 Whether a Draw module's models take the owner's colour when the owner is set or
 	// changes (W3DModelDraw's OkToChangeModelColor); read by -testMapListObjects. Defined here like the getters above.
 	virtual Bool isOkToChangeModelColor() const { return false; }
+	// GeneralsX @feature fnc12 07/12/2026 A Draw module's model in the normal state (no condition), "" for modules without
+	// models; read by -testMapListObjects (the house colour accessory's module of END's ships).
+	virtual AsciiString getNormalModelName() const { return AsciiString::TheEmptyString; }
 
 	static void buildFieldParse(MultiIniFieldParse& p)
 	{

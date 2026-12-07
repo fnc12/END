@@ -1,11 +1,11 @@
 #include "editor_core.h"
-#include "model_loader.h"
+#include "end_model/model_loader.h"
 #include "temporary_folder.h"
 #include "test_commands.h"
 #include "test_big_writer.h"
 #include "test_w3d_writer.h"
-#include "texture.h"
-#include "w3d.h"
+#include "end_model/texture.h"
+#include "end_model/w3d.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -13,6 +13,7 @@
 #include <cmath>
 
 using namespace end_editor;
+using namespace end_model;
 using namespace end_editor_tests;
 using Catch::Approx;
 

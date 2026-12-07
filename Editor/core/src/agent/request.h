@@ -3,6 +3,8 @@
 #include "agent/requests/get_help.h"
 #include "agent/requests/get_layer.h"
 #include "agent/requests/get_map_object.h"
+#include "agent/requests/get_map_cameo.h"
+#include "agent/requests/get_map_cameos.h"
 #include "agent/requests/get_map_objects.h"
 #include "agent/requests/get_map_properties.h"
 #include "agent/requests/get_map_snapshot.h"
@@ -60,5 +62,7 @@ namespace end_editor::agent {
                                  GetMaps,
                                  GetTemplates,
                                  GetTerrainTextures,
-                                 GetNewMapDefaults>;
+                                 GetNewMapDefaults,
+                                 GetMapCameos,
+                                 GetMapCameo>;
 }

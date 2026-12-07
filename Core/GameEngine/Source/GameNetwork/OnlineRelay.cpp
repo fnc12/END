@@ -48,10 +48,10 @@ std::string OnlineRelay::gameVersion() const
 {
 	// The commit as the first 12 digits of its full hash: git's short hash has a length that depends on the
 	// clone (9 digits on one machine, 10 on another), which put the same build of two platforms in different rooms.
+	// No mark for uncommitted changes: the CI's own Windows build counts as modified (its checkout holds generated
+	// files), which put it in a room of its own. The players' CRC check still catches a build that differs.
 	std::string version = "END-";
 	version += std::string_view(GitSHA1).substr(0, 12);
-	if (GitUncommittedChanges)
-		version += "-modified";
 	if (TheGlobalData != nullptr)
 	{
 		std::array<char, 16> iniChecksum{};

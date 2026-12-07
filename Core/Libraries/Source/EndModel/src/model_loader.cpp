@@ -1,4 +1,4 @@
-#include "model_loader.h"
+#include "end_model/model_loader.h"
 
 #include <algorithm>
 #include <cmath>
@@ -6,7 +6,7 @@
 #include <set>
 #include <string_view>
 
-namespace end_editor {
+namespace end_model {
 
     namespace {
         std::string lower(std::string text) {
@@ -43,7 +43,7 @@ namespace end_editor {
                    sameName(name.substr(mesh.container.size() + 1), mesh.name);
         }
 
-        bool isW3dPath(const std::string& path) {
+        bool isW3dPath(std::string_view path) {
             return path.rfind("art/w3d/", 0) == 0 && path.size() > 4 && path.compare(path.size() - 4, 4, ".w3d") == 0;
         }
 
@@ -133,6 +133,8 @@ namespace end_editor {
         }
     }
 
+    ModelLoader::ModelLoader(const ModelFiles& modelFiles) : files(modelFiles) {}
+
     std::string ModelLoader::modelPath(const std::string& name) {
         return "art/w3d/" + lower(name) + ".w3d";
     }
@@ -158,14 +160,14 @@ namespace end_editor {
         // Stand-alone animation files start with the animation chunk; reading their first
         // bytes is enough to learn which skeleton they move.
         std::string head;  // one buffer for every file
-        this->files.forEachPath([&](const std::string& path) {
+        this->files.visitModelPaths([&](std::string_view path) {
             if (!isW3dPath(path) || !this->files.readPrefix(path, w3dHeaderPeekSize, head)) {
                 return;
             }
             const auto kind = peekW3dKind(head);
             if (const auto* animation = std::get_if<W3dAnimationFile>(&kind);
                 animation && !animation->hierarchy.empty()) {
-                this->animationFilesByHierarchy.emplace(lower(animation->hierarchy), path);
+                this->animationFilesByHierarchy.emplace(lower(animation->hierarchy), std::string(path));
             }
         });
     }

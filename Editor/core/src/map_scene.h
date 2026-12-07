@@ -5,7 +5,7 @@
 #include "map_file.h"
 #include "terrain_atlas_layout.h"
 #include "terrain_ini.h"
-#include "texture.h"
+#include "end_model/texture.h"
 
 #include <array>
 #include <cstdint>
@@ -74,12 +74,12 @@ namespace end_editor {
     };
 
     struct MapScene {
-        Image atlas;  // every texture class of the map, 64 px per tile
+        end_model::Image atlas;  // every texture class of the map, 64 px per tile
         TerrainAtlasLayout atlasLayout;  // where each class is in it (kept to build chunks again)
         std::vector<TerrainChunk> chunks;
         std::vector<WaterArea> water;
         WaterLook waterLook;
-        Image waterTexture;
+        end_model::Image waterTexture;
         std::array<float, 4> playable{};  // world rectangle x0 y0 x1 y1 of the first boundary
         // Average color (RGB 0..1) of each source tile by tile number (MapFile::tiles >> 2), what
         // WorldHeightMap::getTerrainColorAt gives the map preview; black for tiles of no class.
@@ -107,13 +107,13 @@ namespace end_editor {
     std::vector<std::uint32_t> triangulatePolygon(const std::vector<std::array<float, 2>>& points);
 
     // Halves the image (box filter) until both sides are at most `maxSize`.
-    Image shrinkImage(Image image, std::uint32_t maxSize);
+    end_model::Image shrinkImage(end_model::Image image, std::uint32_t maxSize);
 
     // Reads a texture from Art/Textures (or another folder): `name` with its extension, the .dds
     // twin preferred like the game does. Returns false when it is missing or unreadable.
     bool readGameTexture(const GameFiles& files,
                          const std::string& folder,
                          const std::string& name,
-                         Image& out,
+                         end_model::Image& out,
                          std::string& error);
 }

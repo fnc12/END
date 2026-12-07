@@ -116,6 +116,7 @@ set(GAMEENGINE_SRC
     Include/Common/LanTestRole.h
     Include/Common/LanTestSettings.h
     Include/Common/TestMap.h
+    Include/Common/GameModelFiles.h
 #    Include/Common/ResourceGatheringManager.h
 #    Include/Common/Science.h
 #    Include/Common/ScopedMutex.h
@@ -212,6 +213,8 @@ set(GAMEENGINE_SRC
     Include/GameClient/HintSpy.h
     Include/GameClient/HotKey.h
     Include/GameClient/Image.h
+    Include/GameClient/ModelCameo.h
+    Include/GameClient/ModelCameoCollection.h
     Include/GameClient/IMEManager.h
 #    Include/GameClient/InGameUI.h
     Include/GameClient/Intro.h
@@ -658,6 +661,7 @@ set(GAMEENGINE_SRC
     Source/Common/FrameHitchScope.cpp
     Source/Common/LanTest.cpp
     Source/Common/TestMap.cpp
+    Source/Common/System/GameModelFiles.cpp
     Source/Common/EndMap.cpp
     Source/Common/EndMapCache.cpp
     Source/Common/EndMapSource.cpp
@@ -878,6 +882,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/System/Debug/AudioDebugDisplay.cpp
     Source/GameClient/System/DebugDisplay.cpp
     Source/GameClient/System/Image.cpp
+    Source/GameClient/System/ModelCameoCollection.cpp
     Source/GameClient/System/ParticleSys.cpp
     Source/GameClient/System/RayEffect.cpp
     Source/GameClient/System/Smudge.cpp
@@ -1251,6 +1256,8 @@ target_link_libraries(corei_gameengine_public INTERFACE
     end_map
     # GeneralsX @feature fnc12 02/12/2026 The END trigger system (Core/Libraries/Source/EndTriggers).
     end_triggers
+    # GeneralsX @feature fnc12 07/12/2026 The game's models without the engine: the cameo renderer (Core/Libraries/Source/EndModel).
+    end_model
     core_minidumper
     #core_wwvegas
     corei_platform

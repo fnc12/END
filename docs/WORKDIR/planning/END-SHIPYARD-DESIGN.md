@@ -20,6 +20,8 @@ Contents:
 8. Later: a model editor in the END Editor
 9. Open questions for the owner
 10. The first version (05/12/2026): what was built (10.8: the computer players, 10.9: the owner's playtest, 06/12/2026)
+11. Our own button pictures: drawn from the models on the player's machine (07/12/2026)
+12. The house colour flag on every ship (07/12/2026)
 
 ---
 
@@ -787,3 +789,82 @@ Changed: HormuzTown (the ship now sails, above) and the new ShipyardBattleshipRa
   battleship's range is the owner's decision, 10.12).
 - A capture by a unit was not part of the headless test (the shipyard is given by script); capture is the game's own
   `CAPTURABLE` path, the same team change.
+
+## 11. Our own button pictures: drawn from the models on the player's machine (07/12/2026)
+
+**The owner's decision (07/12/2026)**: the shipyard's and the ships' buttons and portraits were other units' (the Battle
+Bus, the Gattling Tank, the Crusader, the battleship, the aircraft carrier). They are now drawn from the objects' own 3D
+models by each player's game, from the game data that player owns: nothing derived from EA's art is in the repository
+or shipped, only the code and, in the map's INI, how to draw each picture.
+
+- **`ModelCameo <image>`** (an INI block of END, `GameClient/ModelCameoCollection.h`): defines a MappedImage like a
+  `MappedImage` block, whose picture is drawn instead of cut out of an interface texture. Fields: `Model = <name> [X:
+  Y: Z:] [Scale:]` (repeatable: the shipyard is seven models, each with its Draw module's offset), `HideSubObject`,
+  `Size = X: Y:` (the game's buttons are 60 x 48, its portraits 120 x 96), `Yaw`, `Pitch` (degrees: from where the
+  camera looks), `Zoom` (1: the whole model fits), `Pan = X: Y:`, `Background = Water | Ground | None`, `GroundHeight`,
+  `HouseColor = R: G: B:`. `ButtonImage`, `SelectPortrait` and a command button's `ButtonImage` name the image as any
+  other. A general feature: any map (or the mod) can draw any object's picture this way.
+- **How it is drawn**: `end_model::CameoRenderer` (`Core/Libraries/Source/EndModel`, plain C++20 shared by the game
+  and the editor; the editor's W3D reader, texture decoder and model loader moved there): the models in their bind
+  pose (W3D meshes, their DDS/TGA textures, ZHC and HOUSECOLOR parts in the house colour, hidden meshes and glows left
+  out), a perspective camera fitted around them, a sun from the viewer's upper left, a water (or ground) plane with
+  the models' shadow and a sky, 4 x 4 supersampling and a soft vignette, in the stock cameos' manner (the model large,
+  cut off at the edges, a scene behind it). In software: the same with or without a window, so a headless game and
+  CI draw it too, on every platform.
+- **Where it is kept**: `end_model::CameoCache`, in the user's cache folder (`Platform::GetUserCacheDirectory()` +
+  `cameos/`: `~/Library/Caches/GeneralsX/cameos` on macOS, `%LOCALAPPDATA%\GeneralsX\Cache\cameos` on Windows,
+  `~/.cache/GeneralsX/cameos` on Linux): `<key>.tga` and `<key>.sources` (the digest of the bytes of every game file
+  the drawing read, the model pixel count, those files). The key covers the request and the renderer's version; an
+  entry whose files changed (a patch, a mod) is drawn again. Drawn when the map's INI is read, the next time read
+  from the cache.
+- **On screen**: `W3DDisplay::drawImage` puts a ModelCameo picture on a texture of its own
+  (`W3DModelCameoTextures`, a power of two on each side, released with the display).
+- **Logic**: none. Defining the image keys only its name (`findImageByName`), as a `MappedImage` block does, on every
+  machine and whether drawn, cached or headless; the drawing reads files through `TheFileSystem` only.
+- **The pictures** (`scripts/qa/maps/shipyard/map.ini`, placeholders for the owner): each ship from the front left
+  (yaw 35, pitch 25; the battleship 40, 20, closer and panned), with its house colour flag (12) in a steel blue, over
+  water; the shipyard from its sea side (yaw 230, pitch 35) over the water 8 below its land, without the searchlight
+  (its beam reads as a line).
+- **The editor** (`Editor/README.md`, "Map objects"): `mapobj.cameo` writes an object's two blocks from its Draw
+  modules and points its pictures and the map's build buttons at them; `GET /map/cameos/<image>` draws one as the game
+  does and answers it as a base64 PNG; `end-editor-cli --render-cameo <ini> <image> <out.png>`.
+
+**Seen** in the gui-sandbox VM (windowed, `-testMapBuild`, `-testMapLookAt`): the four build buttons and the shipyard's
+portrait in the control bar, the production queue's pictures, all drawn ones; `end-editor-cli --render-cameo` draws the
+same pictures (the same model pixel counts as the game's `TEST_MAP model_cameo` lines). The screenshots are EA art
+(the game's models) and stay out of the repository.
+
+**Checks** (`run-shipyard-tests-macos.sh`, from the game's `TEST_MAP model_cameo` lines and `list_template`'s
+`button_image=` and `portrait=`): the shipyard's and every ship's button and portrait, and every build button of every
+shipyard, are ModelCameo pictures, none of them another unit's; each is drawn at its size, a model on at least a quarter
+of its pixels, without warnings, the ten all different; each is in the cache folder after the first game, and the next
+game reads all ten from it, the same pixels. Core tests (`cameo_tests.cpp`): a made-up model drawn (size, the model's
+pixels and colour, the house colour, two models, the same picture twice), a missing model (background only, a
+warning), the cache (found, another request missed, a changed texture not used), TGA and PNG, the ModelCameo reader.
+
+## 12. The house colour flag on every ship (07/12/2026)
+
+**The owner's decision (07/12/2026)**: every ship must clearly show its owner's colour; only the transport's two small
+roof stripes did, and the tank boat's tugboat has no house colour part at all.
+
+- **`EndHouseFlag`**: END's own model, made from scratch: a steel mast, a band around it and a swallow-tailed pennant,
+  the band and the pennant `HOUSECOLOR` meshes (the engine paints them in the owner's colour,
+  `W3DAssetManager::Recolor_Mesh`). Its source is a Python generator, `assets/generalsx-big/Art/W3D/EndHouseFlag.w3d.py`
+  with `scripts/tooling/w3d_writer.py` (untextured meshes, one colour each, an HLOD): `build_big.py` runs it when it
+  packs `generalsx.big` and packs `Art\W3D\EndHouseFlag.w3d` (no binary in the repository; GPL like the rest). The
+  band reads from any heading, the pennant from the side.
+- **On each ship**: a further Draw module, `ModuleTag_EndHouseFlag`, with `OkToChangeModelColor = Yes`, an `Offset` on
+  its stern deck (the transport on its roof) and **`ModelScale`**, a new END field of `W3DModelDraw` (client only, like
+  `Offset`: the module's model drawn that much larger, `W3DModelDraw::adjustTransformMtx`): 1.3 for the gunboat, the
+  tank boat and the transport, 3.0 for the battleship. The offsets are in the object's space (times its Scale: the
+  transport's 0.7, the battleship's 0.75). The editor's map view draws the piece with its `ModelScale` too.
+- **Logic**: none; the module has no bones the logic asks for, and the logic CRCs of every shipyard run are the same as
+  before (10.12.1).
+
+**Seen** in the gui-sandbox VM (the green player): the battleship, the gunboat and the transport at RallyEast, each
+flag green, the gunboats' and tank boats' flags at the rally point; readable at the game's default camera distance.
+
+**Check** (`run-shipyard-tests-macos.sh`): every ship has the flag's Draw module with the flag's model, taking its
+owner's colour (`list_template` `draw_models=` and `house_color=`), and the flag's model (read by the END Editor's model
+reader from the app's `generalsx.big`) has house colour parts.
+

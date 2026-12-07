@@ -1,8 +1,8 @@
-#include "texture.h"
+#include "end_model/texture.h"
 
 #include <cstring>
 
-namespace end_editor {
+namespace end_model {
 
     namespace {
         std::uint32_t le32(std::string_view data, std::size_t offset) {

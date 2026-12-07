@@ -5,7 +5,7 @@
 #include <string_view>
 #include <vector>
 
-namespace end_editor {
+namespace end_model {
 
     // 8-bit RGBA pixels, rows from top to bottom.
     struct Image {

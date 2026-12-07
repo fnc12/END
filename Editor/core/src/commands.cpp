@@ -513,6 +513,30 @@ namespace end_editor::commands {
                 }
                 return fail("error:bad_argument", std::string(name) + ": unknown field " + std::string(field));
             }
+            if (name == "mapobj.cameo") {
+                SetCameo cameo{object};
+                std::array<float*, 3> numbers{&cameo.yaw, &cameo.pitch, &cameo.zoom};
+                for (std::size_t i = 0; i < numbers.size(); ++i) {
+                    if (arguments.size() <= i + 1 || arguments[i + 1].empty()) {
+                        break;
+                    }
+                    const auto value = parseNumber(arguments[i + 1]);
+                    if (!value) {
+                        return notANumber(name);
+                    }
+                    *numbers.at(i) = float(*value);
+                }
+                if (!(cameo.zoom > 0)) {
+                    return fail("error:bad_argument", "Zoom is a number above 0");
+                }
+                if (arguments.size() > 4 && !arguments[4].empty()) {
+                    cameo.background = std::string(arguments[4]);
+                    if (cameo.background != "Water" && cameo.background != "Ground" && cameo.background != "None") {
+                        return fail("error:bad_argument", "Background is Water, Ground or None");
+                    }
+                }
+                return layer(std::move(cameo));
+            }
             if (name == "mapobj.tint") {
                 if (arguments.size() < 4) {
                     return missing(name);

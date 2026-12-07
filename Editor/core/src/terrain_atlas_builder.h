@@ -3,7 +3,7 @@
 #include "game_files.h"
 #include "terrain/map_terrain.h"
 #include "terrain_atlas.h"
-#include "texture.h"
+#include "end_model/texture.h"
 
 #include <cstdint>
 
@@ -19,6 +19,6 @@ namespace end_editor {
         TerrainAtlas build(const MapTerrain& terrain, const GameFiles& files) const;
 
       private:
-        Image placeholder(std::uint32_t size) const;
+        end_model::Image placeholder(std::uint32_t size) const;
     };
 }
