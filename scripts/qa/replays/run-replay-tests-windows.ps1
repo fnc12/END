@@ -39,6 +39,9 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+# The games run at idle CPU, very low I/O and memory priority: this runs on a PC someone plays on (the gaming PC's
+# CI runner); a test game must never make their game stutter.
+. (Join-Path $PSScriptRoot '..\windows-low-priority.ps1')
 $Game = (Resolve-Path $Game).Path
 
 function Get-InstallPath([string]$key) {
@@ -123,6 +126,7 @@ function Invoke-Game([string]$arguments, [string]$log) {
     $p = Start-Process -FilePath $Game -ArgumentList $arguments -WorkingDirectory $gameDir `
         -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -WindowStyle Hidden
     $null = $p.Handle  # without a cached handle, ExitCode stays empty after the process exits
+    Set-LowPriority -Id $p.Id
     if (-not $p.WaitForExit($TimeoutSeconds * 1000)) {
         Stop-Process -Id $p.Id -Force
         $code = 'timeout'
@@ -175,6 +179,7 @@ try {
             -WorkingDirectory $gameDir -RedirectStandardOutput $out -RedirectStandardError $err `
             -PassThru -WindowStyle Hidden
         $null = $p.Handle  # without a cached handle, ExitCode stays empty after the process exits
+        Set-LowPriority -Id $p.Id
         if (-not $p.WaitForExit($TimeoutSeconds * 1000)) {
             Stop-Process -Id $p.Id -Force
             $code = 'timeout'

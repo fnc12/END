@@ -85,7 +85,9 @@ public:
 	Bool getRetaliationModeEnabled();
 	Bool getDoubleClickAttackMoveEnabled();
 	Int getJpegQuality() const;
-	Real getScrollFactor();
+	// GeneralsX @feature fnc12 07/12/2026 FrameHitchLogMs: frames longer than this go to FrameHitches.log (0: off).
+	UnsignedInt getFrameHitchLogMilliseconds() const;
+	Real getScrollFactor() const; // GeneralsX @refactor fnc12 07/12/2026 const: it only reads.
 	Bool getDrawScrollAnchor();
 	Bool getMoveScrollAnchor();
 	Bool getCursorCaptureEnabledInWindowedGame() const;

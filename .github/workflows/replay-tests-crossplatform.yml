@@ -50,6 +50,17 @@ jobs:
           # Keep build\ between runs (incremental build); ignored files survive.
           clean: false
 
+      # The owner plays on this PC: the job's runner process goes to idle CPU, very low I/O and memory priority, so
+      # everything the later steps start (the compiler, the editor CLI, the test games) runs below his game.
+      # The test script also lowers each game it starts (scripts/qa/windows-low-priority.ps1).
+      - name: Run this job at low priority
+        shell: powershell
+        run: |
+          . scripts\qa\windows-low-priority.ps1
+          Set-LowPriority -Id $PID -Parent
+          $worker = (Get-CimInstance Win32_Process -Filter "ProcessId = $PID").ParentProcessId
+          "runner process $worker priority: $((Get-Process -Id $worker).PriorityClass)"
+
       - name: Fetch replay maps
         uses: actions/checkout@v4
         with:
@@ -312,6 +323,17 @@ jobs:
             | tee "${RUNNER_TEMP}/online.txt"
           exit "${PIPESTATUS[0]}"
 
+      # The first mission of each campaign at the game's speed with the frame hitch log (-frameHitchLog): fails when
+      # the game's frames stall again and again after the load (scripts/qa/smoke/run-campaign-hitch-test-linux.sh).
+      - name: Campaign missions without stalls
+        if: always()
+        run: |
+          python3 -I scripts/qa/smoke/test_check_frame_hitches.py
+          HITCH_DOCKER_IMAGE="${GENERALSX_DOCKER_IMAGE:-generalsx/linux-builder:latest}" WORK_DIR="${RUNNER_TEMP}" \
+            ./scripts/qa/smoke/run-campaign-hitch-test-linux.sh build/linux64-deploy/GeneralsMD/GeneralsXZH \
+            | tee "${RUNNER_TEMP}/hitches.txt"
+          exit "${PIPESTATUS[0]}"
+
       - name: Collect CRCs, name key summaries and traces
         if: always()
         run: |
@@ -334,6 +356,9 @@ jobs:
           done
           [[ -f "${RUNNER_TEMP}/lan.txt" ]] && cp "${RUNNER_TEMP}/lan.txt" "${out}/lan/results.txt"
           [[ -f "${RUNNER_TEMP}/online.txt" ]] && cp "${RUNNER_TEMP}/online.txt" "${out}/lan/online.txt"
+          # The campaign stall test: its result lines (hitch times and phases), not the game logs.
+          mkdir -p "${out}/hitches"
+          [[ -f "${RUNNER_TEMP}/hitches.txt" ]] && cp "${RUNNER_TEMP}/hitches.txt" "${out}/hitches/results.txt"
           true
 
       - uses: actions/upload-artifact@v4

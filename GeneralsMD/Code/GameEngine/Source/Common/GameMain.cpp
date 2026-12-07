@@ -29,6 +29,7 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/FramePacer.h"
+#include "Common/FrameHitchLog.h"
 #include "Common/GameEngine.h"
 #include "Common/ReplaySimulation.h"
 #include "Common/LanTest.h"
@@ -40,7 +41,8 @@
  */
 Int GameMain()
 {
-	int exitcode = 0;
+	// GeneralsX @refactor fnc12 07/12/2026 The engine's Int, a name without an abbreviation.
+	Int exitCode = 0;
 	// initialize the game engine using factory function
 	TheFramePacer = new FramePacer();
 	TheFramePacer->enableFramesPerSecondLimit(TRUE);
@@ -49,17 +51,17 @@ Int GameMain()
 
 	if (!TheGlobalData->m_simulateReplays.empty())
 	{
-		exitcode = ReplaySimulation::simulateReplays(TheGlobalData->m_simulateReplays, TheGlobalData->m_simulateReplayJobs);
+		exitCode = ReplaySimulation::simulateReplays(TheGlobalData->m_simulateReplays, TheGlobalData->m_simulateReplayJobs);
 	}
 	// GeneralsX @feature fnc12 27/11/2026 -headless -testMap: load the map, run its frames and exit.
 	// GeneralsX @feature fnc12 07/12/2026 -headless -lanTest: a LAN game without a window (Common/LanTest.h).
 	else if (TheGlobalData->m_headless && TheLanTest.isRequested())
 	{
-		exitcode = TheLanTest.runHeadless();
+		exitCode = TheLanTest.runHeadless();
 	}
 	else if (TheGlobalData->m_headless && TestMap::isRequested())
 	{
-		exitcode = TestMap::runHeadless();
+		exitCode = TestMap::runHeadless();
 	}
 	else
 	{
@@ -67,12 +69,15 @@ Int GameMain()
 		TheGameEngine->execute();
 	}
 
+	// GeneralsX @feature fnc12 07/12/2026 The frame hitch log's summary of the run (Common/FrameHitchLog.h).
+	TheFrameHitchLog.close();
+
 	// since execute() returned, we are exiting the game
 	delete TheFramePacer;
 	TheFramePacer = nullptr;
 	delete TheGameEngine;
 	TheGameEngine = nullptr;
 
-	return exitcode;
+	return exitCode;
 }
 

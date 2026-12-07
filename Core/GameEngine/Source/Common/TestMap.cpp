@@ -25,6 +25,8 @@
 #include "Common/AudioEventRTS.h"
 #include "Common/BuildAssistant.h"
 #include "Common/EndMap.h"
+#include "Common/FrameHitchLog.h"
+#include "Common/FrameHitchScope.h"
 #include "Common/GameAudio.h"
 #include "Common/GameEngine.h"
 #include "Common/GameState.h"
@@ -73,10 +75,12 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <map>
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 TestMap::Settings TestMap::s_settings;
@@ -108,6 +112,7 @@ TestMap::Settings::Settings()
 	, frames(300)
 	, seed(0)
 	, saveFrame(0)
+	, realTime(FALSE)
 {
 }
 
@@ -860,8 +865,16 @@ Bool TestMap::runFrames(UnsignedInt frames)
 			++s_loadedObjects;
 		Bool saved = FALSE;
 		Bool rallied = s_settings.rallyPoint.isEmpty();
+		// GeneralsX @feature fnc12 07/12/2026 -testMapRealTime: each frame starts at its time of a game at normal speed.
+		const std::chrono::steady_clock::duration frameDuration = std::chrono::microseconds(1000000 / LOGICFRAMES_PER_SECOND);
+		std::chrono::steady_clock::time_point nextFrame = std::chrono::steady_clock::now();
 		while (TheGameLogic->getFrame() < frames && !TheGameEngine->getQuitting())
 		{
+			if (s_settings.realTime)
+			{
+				std::this_thread::sleep_until(nextFrame);
+				nextFrame = std::max(nextFrame + frameDuration, std::chrono::steady_clock::now() - frameDuration);
+			}
 			if (!rallied && TheGameLogic->getFrame() >= rallyPointFrame())
 			{
 				rallied = TRUE;
@@ -874,12 +887,19 @@ Bool TestMap::runFrames(UnsignedInt frames)
 				if (!saveAndLoad())
 					return FALSE;
 			}
+			// GeneralsX @feature fnc12 07/12/2026 A headless frame is a frame of the frame hitch log too
+			// (Common/FrameHitchLog.h): the logic's stalls of a test map are found without a window.
+			TheFrameHitchLog.beginFrame();
 			TheGameClient->updateHeadless();
-			TheMessageStream->propagateMessages();
+			{
+				FrameHitchScope frameHitchScope(TheFrameHitchLog, "MessageStream");
+				TheMessageStream->propagateMessages();
+			}
 			TheGameLogic->UPDATE();
+			TheFrameHitchLog.endFrame(TheGameLogic->getFrame(), TRUE);
 		}
 	}
-	catch (INIException &e)
+	catch (const INIException &e)
 	{
 		// GeneralsX @feature fnc12 02/12/2026 A malformed map ends the game here as GameEngine::execute
 		// ends it in a windowed game (a map.ini, or an END map's trigger rows, END-TRIGGERS-DESIGN.md 10.1).

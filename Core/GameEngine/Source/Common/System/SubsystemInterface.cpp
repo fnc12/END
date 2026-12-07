@@ -29,6 +29,11 @@
 #include "Common/SubsystemInterface.h"
 #include "Common/Xfer.h"
 
+#include "Common/FrameHitchLog.h"
+#include "Common/FrameHitchScope.h"
+
+#include <typeinfo>
+
 
 #ifdef DUMP_PERF_STATS
 #include "GameLogic/GameLogic.h"
@@ -114,6 +119,25 @@ void SubsystemInterface::DRAW()
 		m_curDrawTime = 0;
 	}
 
+}
+#else
+// GeneralsX @feature fnc12 07/12/2026 Each subsystem's update and draw is a phase of the frame hitch log, named after
+// the subsystem (its class when it has no name).
+void SubsystemInterface::UPDATE()
+{
+	if (!TheFrameHitchLog.isTimingThisThread())
+	{
+		update();
+		return;
+	}
+	FrameHitchScope frameHitchScope(TheFrameHitchLog, m_name.isEmpty() ? typeid(*this).name() : m_name.str());
+	update();
+}
+
+void SubsystemInterface::DRAW()
+{
+	FrameHitchScope frameHitchScope(TheFrameHitchLog, "Draw");
+	draw();
 }
 #endif
 

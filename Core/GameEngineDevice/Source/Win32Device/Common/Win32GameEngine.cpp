@@ -33,6 +33,8 @@
 
 #include "Win32Device/Common/Win32GameEngine.h"
 #include "Common/PerfTimer.h"
+#include "Common/FrameHitchLog.h"
+#include "Common/FrameHitchScope.h"
 #include "GameClient/GameText.h"
 
 #include "GameNetwork/LANAPICallbacks.h"
@@ -86,8 +88,6 @@ void Win32GameEngine::reset()
 //-------------------------------------------------------------------------------------------------
 void Win32GameEngine::update()
 {
-
-
 	// call the engine normal update
 	GameEngine::update();
 
@@ -122,6 +122,8 @@ void Win32GameEngine::update()
 	}
 
 	// allow windows to perform regular windows maintenance stuff like msgs
+	// GeneralsX @feature fnc12 07/12/2026 The message pump is a phase of the frame hitch log (Common/FrameHitchLog.h).
+	FrameHitchScope frameHitchScope(TheFrameHitchLog, "OSEvents");
 	serviceWindowsOS();
 
 }
