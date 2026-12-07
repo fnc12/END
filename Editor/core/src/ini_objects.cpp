@@ -3,6 +3,7 @@
 #include "commands.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <charconv>
 #include <cstdio>
 #include <unordered_map>
@@ -365,6 +366,13 @@ namespace end_editor {
             if (auto offset = parseCoordinates(rest)) {
                 piece.offset = *offset;
                 this->pieceHasOffset = true;
+            }
+        } else if (equalsNoCase(key, "ModelScale") && this->blocks.size() == drawLevel) {
+            const std::string text(firstWord(rest));
+            char* end = nullptr;
+            const float scale = std::strtof(text.c_str(), &end);
+            if (end != text.c_str() && scale > 0) {
+                piece.modelScale = scale;
             }
         } else if (equalsNoCase(key, "HideSubObject") && equalsNoCase(this->blocks.back(), "DefaultConditionState")) {
             for (auto names = rest; !names.empty();) {

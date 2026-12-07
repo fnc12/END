@@ -2,10 +2,14 @@
 
 #include "big_archive.h"
 
+#include "end_model/model_files.h"
+
 #include <filesystem>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -18,7 +22,8 @@ namespace end_editor {
     //   - inside a folder a loose file (under Data/ or Art/) wins over an archived one;
     //   - among the archives of a folder the first in lower-case name order wins
     //     (that is why patch archives are named "!..." or "00...").
-    class GameFiles {
+    // It is the model reader's files too (end_model::ModelFiles).
+    class GameFiles : public end_model::ModelFiles {
       public:
         // Replaces what was mounted. Unreadable archives become warnings. Returns false when
         // the first folder does not exist.
@@ -29,10 +34,10 @@ namespace end_editor {
         int archiveCount() const {
             return int(this->archives.size());
         }
-        bool exists(const std::string& path) const {
-            return this->sources.count(path) != 0;
-        }
-        bool read(const std::string& path, std::string& out) const;
+        bool exists(std::string_view path) const override;
+
+        bool read(std::string_view path, std::string& out) const override;
+
         // Calls `visit` with the bytes of every copy of a path, the winning one first (for files
         // the game merges, like a mod's Terrain.ini over the base game's); one buffer is reused.
         // Returns the number of copies read.
@@ -53,7 +58,9 @@ namespace end_editor {
             }
             return copies;
         }
-        bool readPrefix(const std::string& path, std::uint32_t maxBytes, std::string& out) const;
+        bool readPrefix(std::string_view path, std::uint32_t maxBytes, std::string& out) const override;
+
+        void visitModelPaths(const std::function<void(std::string_view)>& visit) const override;
 
         // The path with its original case and '/' separators ("Maps/Alpine Assault/Alpine Assault.map").
         std::string originalPath(const std::string& path) const;
@@ -80,7 +87,7 @@ namespace end_editor {
         void add(const std::string& path, Source source);
         bool readSource(const Source& source, std::uint32_t maxBytes, std::string& out) const;
 
-        std::map<std::string, Source> sources;
+        std::map<std::string, Source, std::less<>> sources;
         std::multimap<std::string, Source> shadowed;  // copies that lost, in mount order
     };
 }

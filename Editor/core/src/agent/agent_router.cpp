@@ -1,5 +1,7 @@
 #include "agent/agent_router.h"
 
+#include "agent/json/cameo_json.h"
+
 #include "agent/json/answer_json.h"
 #include "agent/json/catalog_json.h"
 #include "agent/json/json_text.h"
@@ -92,6 +94,12 @@ namespace end_editor::agent {
                 Endpoint{"GET", "/map/triggers", "", ""},
                 Endpoint{"GET", "/map/triggers/<name>", "", ""},
                 Endpoint{"GET", "/map/triggers.etg", "", ""},
+                Endpoint{"GET", "/map/cameos", "", "the images the open map's ModelCameo blocks define"},
+                Endpoint{"GET",
+                         "/map/cameos/<image>",
+                         "",
+                         "that ModelCameo block drawn from the game's models as the game draws it: size, model "
+                         "pixels, warnings, the picture as a base64 PNG"},
                 Endpoint{"GET", "/triggers/functions", "search=<text> (all)", ""},
                 Endpoint{"GET", "/maps", "search=<text>", ""},
                 Endpoint{"GET", "/templates", "search=<text>", ""},
@@ -415,6 +423,23 @@ namespace end_editor::agent {
         }
         auto json = success();
         json["new_map"] = *newMapDefaults;
+        return jsonReply(200, json);
+    }
+
+    Reply AgentRouter::reply(const GetMapCameos&) const {
+        auto json = success();
+        json["images"] = this->editorControl.mapCameoNames();
+        return jsonReply(200, json);
+    }
+
+    Reply AgentRouter::reply(const GetMapCameo& getMapCameo) const {
+        std::string error;
+        const auto mapCameo = this->editorControl.mapCameo(getMapCameo.imageName, error);
+        if (!mapCameo) {
+            return failed(404, "no_cameo", error);
+        }
+        auto json = success();
+        json["cameo"] = *mapCameo;
         return jsonReply(200, json);
     }
 }

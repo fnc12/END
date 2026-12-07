@@ -1066,6 +1066,68 @@ namespace end_editor {
         return this->done();
     }
 
+    std::string
+    MapLayer::setCameo(const std::string& name, float yaw, float pitch, float zoom, const std::string& background) {
+        const auto* info = this->anyObject(name);
+        if (!info) {
+            return "No object " + name;
+        }
+        if (info->model.empty()) {
+            return name + " has no model to draw";
+        }
+        // A Draw module's Offset is in the object's space, which its Scale scales; the picture's is the model's.
+        const float scale = info->scale.value_or(1.0f) > 0 ? info->scale.value_or(1.0f) : 1.0f;
+        const auto modelLine = [&](const std::string& model, const std::array<float, 3>& offset, float modelScale) {
+            std::string line = "  Model = " + model;
+            if (offset != std::array<float, 3>{}) {
+                line += " X:" + formatNumber(offset.at(0) / scale) + " Y:" + formatNumber(offset.at(1) / scale) +
+                        " Z:" + formatNumber(offset.at(2) / scale);
+            }
+            if (modelScale != 1.0f) {
+                line += " Scale:" + formatNumber(modelScale);
+            }
+            return line;
+        };
+        std::vector<std::string> models{modelLine(info->model, info->modelOffset, 1.0f)};
+        for (const auto& piece: info->pieces) {
+            models.push_back(modelLine(piece.model, piece.offset, piece.modelScale));
+        }
+        for (const auto& [kind, size]: {std::pair{std::string("Button"), std::string("X:60 Y:48")},
+                                        std::pair{std::string("Portrait"), std::string("X:120 Y:96")}}) {
+            const std::string imageName = name + kind;
+            if (const auto existing = this->files.ini.findBlock("ModelCameo", imageName)) {
+                this->files.ini.eraseBlock(*existing);
+            }
+            std::vector<std::string> lines{"ModelCameo " + imageName};
+            lines.insert(lines.end(), models.begin(), models.end());
+            if (!info->hiddenSubObjects.empty()) {
+                lines.push_back("  HideSubObject = " + info->hiddenSubObjects);
+            }
+            lines.push_back("  Size = " + size);
+            lines.push_back("  Yaw = " + formatNumber(yaw));
+            lines.push_back("  Pitch = " + formatNumber(pitch));
+            lines.push_back("  Zoom = " + formatNumber(zoom));
+            lines.push_back("  Background = " + background);
+            lines.push_back("End");
+            this->insertBlock(0, std::move(lines));  // before the objects and buttons that name the image
+        }
+        const auto block = this->ensureEditBlock(name);
+        this->files.ini.setField(block, "ButtonImage", name + "Button");
+        this->files.ini.setField(*this->files.ini.findBlock("Object", name), "SelectPortrait", name + "Portrait");
+        std::vector<std::string> buttons;
+        for (const auto& [buttonName, button]: this->mapButtons) {
+            if (isBuildCommand(button.command) && button.object == name) {
+                buttons.push_back(buttonName);
+            }
+        }
+        for (const auto& buttonName: buttons) {
+            if (const auto buttonBlock = this->files.ini.findBlock("CommandButton", buttonName)) {
+                this->files.ini.setField(*buttonBlock, "ButtonImage", name + "Button");
+            }
+        }
+        return this->done();
+    }
+
     std::string MapLayer::setBuildCost(const std::string& name, int cost) {
         if (!this->anyObject(name)) {
             return "No object " + name;

@@ -1,11 +1,11 @@
-#include "w3d.h"
+#include "end_model/w3d.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 
-namespace end_editor {
+namespace end_model {
 
     namespace {
         // Chunk ids from w3d_file.h.

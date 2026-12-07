@@ -425,6 +425,40 @@ TEST_CASE("Flow: a hero copied for one map, changed, with another unit's ability
     CHECK(flow.slot("TestBarracksCommandSet", 2).empty());
 }
 
+TEST_CASE("Flow: an object's button image and portrait drawn from its models (mapobj.cameo)") {
+    LayerFlow flow("end-editor-layer-cameo");
+    flow.send("mapobj.copy\tTestHero\tTestHeroRed");
+    flow.send("mapobj.build\tTestBarracks\tTestHeroRed");
+    flow.send("mapobj.cameo\tTestHeroRed\t40\t20\t1.5\tGround");
+    const auto ini = flow.layer().iniText;
+    INFO(ini);
+    CHECK(flow.layer().errorCount == 0);
+    CHECK(contains(ini,
+                   "ModelCameo TestHeroRedButton\n  Model = THero\n  Size = X:60 Y:48\n  Yaw = 40.0\n  Pitch = 20.0\n"
+                   "  Zoom = 1.5\n  Background = Ground\nEnd\n"));
+    CHECK(contains(ini, "ModelCameo TestHeroRedPortrait\n  Model = THero\n  Size = X:120 Y:96\n"));
+    CHECK(contains(ini, "  ButtonImage = TestHeroRedButton\n"));
+    CHECK(contains(ini, "  SelectPortrait = TestHeroRedPortrait\n"));
+    // The images come before the object and the build button that name them (the game looks them up when it reads).
+    const auto cameo = ini.find("ModelCameo TestHeroRedButton");
+    const auto object = ini.find("Object TestHeroRed");
+    const auto button = ini.find("CommandButton Command_ConstructTestHeroRed");
+    REQUIRE(button != std::string::npos);
+    CHECK(cameo < object);
+    CHECK(cameo < button);
+    CHECK(ini.find("  ButtonImage = TestHeroRedButton\n", button) != std::string::npos);
+
+    // Again with other numbers: the blocks are replaced, not added.
+    flow.send("mapobj.cameo\tTestHeroRed");
+    const auto again = flow.layer().iniText;
+    CHECK(again.find("ModelCameo TestHeroRedButton") == again.rfind("ModelCameo TestHeroRedButton"));
+    CHECK(contains(again, "  Yaw = 30.0\n  Pitch = 25.0\n  Zoom = 1.0\n  Background = Water\n"));
+
+    CHECK(contains(flow.refusedNote("mapobj.cameo\tNoSuchObject"), "No object NoSuchObject"));
+    CHECK(std::string(end_editor_send("mapobj.cameo\tTestHeroRed\t30\t25\t0")) == "error:bad_argument");
+    CHECK(std::string(end_editor_send("mapobj.cameo\tTestHeroRed\t30\t25\t1\tLava")) == "error:bad_argument");
+}
+
 TEST_CASE("Flow: delete a copy, revert a game object, refusals") {
     LayerFlow flow("end-editor-layer-delete");
     flow.send("mapobj.copy\tTestHero\tTestHeroRed");

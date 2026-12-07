@@ -322,6 +322,7 @@ namespace end_editor::agent {
                                path.substr(0, 13) == "/map/objects/" || path == "/map/scripts" ||
                                path.substr(0, 13) == "/map/scripts/" || path == "/map/triggers" ||
                                path.substr(0, 14) == "/map/triggers/" || path == "/map/triggers.etg" ||
+                               path == "/map/cameos" || path.substr(0, 12) == "/map/cameos/" ||
                                path == "/triggers/functions" || path == "/map/terrain" || path == "/map/terrain/at" ||
                                path == "/map/snapshot" || path == "/terrain/textures" || path == "/new_map";
             if (known) {
@@ -362,7 +363,7 @@ namespace end_editor::agent {
                 path.substr(0, 13) == "/map/objects/" || path.substr(0, 14) == "/map/polygons/" ||
                 path.substr(0, 13) == "/map/scripts/" || path == "/map/triggers" ||
                 path.substr(0, 14) == "/map/triggers/" || path == "/map/triggers.etg" || path == "/map/terrain" ||
-                path == "/new_map") {
+                path == "/map/cameos" || path.substr(0, 12) == "/map/cameos/" || path == "/new_map") {
                 return refuse(400, "bad_query", "this path takes no query");
             }
         }
@@ -395,6 +396,16 @@ namespace end_editor::agent {
         }
         if (path == "/map/triggers") {
             return Request{GetTriggers{}};
+        }
+        if (path == "/map/cameos") {
+            return Request{GetMapCameos{}};
+        }
+        if (path.substr(0, 12) == "/map/cameos/") {
+            auto name = decode(path.substr(12), false);
+            if (!name || name->empty()) {
+                return refuse(400, "bad_name", "an image's name, percent encoded");
+            }
+            return Request{GetMapCameo{std::move(*name)}};
         }
         if (path == "/map/triggers.etg") {
             return Request{GetTriggerSet{}};

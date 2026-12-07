@@ -68,7 +68,11 @@ namespace end_editor {
         return true;
     }
 
-    bool GameFiles::read(const std::string& path, std::string& out) const {
+    bool GameFiles::exists(std::string_view path) const {
+        return this->sources.find(path) != this->sources.end();
+    }
+
+    bool GameFiles::read(std::string_view path, std::string& out) const {
         return this->readPrefix(path, UINT32_MAX, out);
     }
 
@@ -80,7 +84,7 @@ namespace end_editor {
         }
     }
 
-    bool GameFiles::readPrefix(const std::string& path, std::uint32_t maxBytes, std::string& out) const {
+    bool GameFiles::readPrefix(std::string_view path, std::uint32_t maxBytes, std::string& out) const {
         const auto found = this->sources.find(path);
         if (found == this->sources.end()) {
             return false;
@@ -102,6 +106,15 @@ namespace end_editor {
         file.seekg(0);
         out.resize(std::size_t(std::min<std::uint64_t>(size, maxBytes)));
         return bool(file.read(out.data(), std::streamsize(out.size())));
+    }
+
+    void GameFiles::visitModelPaths(const std::function<void(std::string_view)>& visit) const {
+        constexpr std::string_view modelFolder = "art/w3d/";
+        for (auto item = this->sources.lower_bound(modelFolder);
+             item != this->sources.end() && item->first.compare(0, modelFolder.size(), modelFolder) == 0;
+             ++item) {
+            visit(item->first);
+        }
     }
 
     std::string GameFiles::originalPath(const std::string& path) const {

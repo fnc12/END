@@ -13,7 +13,7 @@
 #include "map_layer.h"
 #include "map_side_files.h"
 #include "map_scene.h"
-#include "model_loader.h"
+#include "end_model/model_loader.h"
 #include "new_map/game_data_defaults.h"
 #include "play/play_log_reader.h"
 #include "play/play_trigger_error.h"
@@ -87,6 +87,10 @@ namespace end_editor {
         bool settled(agent::Until until) const override;
 
         std::string triggerSetText() const override;
+
+        std::vector<std::string> mapCameoNames() const override;
+
+        std::optional<agent::MapCameo> mapCameo(std::string_view imageName, std::string& error) const override;
 
       private:
         // Queued work, run by update(). The client's commands that become jobs are queued as they
@@ -343,8 +347,8 @@ namespace end_editor {
         std::deque<Job> jobs;
         std::int64_t revision = 0;
         GameFiles files;
-        std::unique_ptr<ModelLoader> loader;
-        LoadedModel model;
+        std::unique_ptr<end_model::ModelLoader> loader;
+        end_model::LoadedModel model;
 
         // Template names compared without case (ASCII); looked up by a view, without a copy.
         struct NoCaseLess {
@@ -358,7 +362,7 @@ namespace end_editor {
         struct PendingMapModel {
             std::int64_t id = 0;
             std::string model;
-            ModelLoader::Hiding hiding;
+            end_model::ModelLoader::Hiding hiding;
             // The model's Offset and the further models of the template (END-SHIPYARD-DESIGN.md), merged into
             // the one model the map draws.
             std::array<float, 3> modelOffset{};

@@ -319,6 +319,16 @@ namespace end_editor::commands {
     struct AddButton {  // "mapobj.add\t<object>\t<button>": any command button as it is
         std::string name, button;
     };
+    // "mapobj.cameo\t<name>[\t<yaw>\t<pitch>\t<zoom>\t<Water|Ground|None>]": the object's button image and portrait
+    // drawn from its models (two ModelCameo blocks, <name>Button and <name>Portrait), named by the object and by
+    // the map's build buttons of it.
+    struct SetCameo {
+        std::string name;
+        float yaw = 30.0f;
+        float pitch = 25.0f;
+        float zoom = 1.0f;
+        std::string background = "Water";
+    };
     using LayerEdit = std::variant<CopyObject,
                                    OverrideObject,
                                    RemoveObject,
@@ -337,6 +347,7 @@ namespace end_editor::commands {
                                    AddBuildButton,
                                    TrainUnit,
                                    AddButton,
+                                   SetCameo,
                                    SetMapString,
                                    DeleteMapString,
                                    SetMapIni>;

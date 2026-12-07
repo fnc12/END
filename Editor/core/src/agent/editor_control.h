@@ -1,10 +1,13 @@
 #pragma once
 
+#include "agent/model/map_cameo.h"
 #include "agent/until.h"
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace end_editor::agent {
 
@@ -25,5 +28,12 @@ namespace end_editor::agent {
 
         // The open map's trigger set as etg text.
         virtual std::string triggerSetText() const = 0;
+
+        // The images the open map's ModelCameo blocks define (map.ini), in file order.
+        virtual std::vector<std::string> mapCameoNames() const = 0;
+
+        // That ModelCameo block of the open map drawn from the game's models; none with `error` set (no map, no such
+        // block, a field the game would refuse).
+        virtual std::optional<MapCameo> mapCameo(std::string_view imageName, std::string& error) const = 0;
     };
 }

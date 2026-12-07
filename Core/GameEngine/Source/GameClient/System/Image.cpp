@@ -153,6 +153,7 @@ Image::Image()
 	m_imageSize.y = 0;
 	m_rawTextureData = nullptr;
 	m_status = IMAGE_STATUS_NONE;
+	m_modelCameo = nullptr;
 
 }
 

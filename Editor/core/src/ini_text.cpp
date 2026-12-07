@@ -74,6 +74,7 @@ namespace end_editor::ini {
             std::string_view("MapData"),
             std::string_view("MappedImage"),
             std::string_view("MiscAudio"),
+            std::string_view("ModelCameo"),
             std::string_view("Mouse"),
             std::string_view("MouseCursor"),
             std::string_view("MultiplayerColor"),
@@ -121,6 +122,7 @@ namespace end_editor::ini {
             std::string_view("FXList"),
             std::string_view("ObjectCreationList"),
             std::string_view("Science"),
+            std::string_view("ModelCameo"),
         };
 
         template<std::size_t N>

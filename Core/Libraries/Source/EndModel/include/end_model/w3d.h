@@ -11,7 +11,7 @@
 #include <variant>
 #include <vector>
 
-namespace end_editor {
+namespace end_model {
 
     namespace w3d {
         constexpr std::uint32_t meshFlagHidden = 0x00001000;

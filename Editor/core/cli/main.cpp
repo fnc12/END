@@ -61,6 +61,7 @@
 #include "map_layer.h"
 #include "map_strings.h"
 #include "new_map/new_map_size.h"
+#include "cameo_maker.h"
 #include "end_map_maker.h"
 #include "script_template_source.h"
 #include "storage.h"
@@ -422,6 +423,17 @@ int main(int argc, char** argv) {
                 return 1;
             }
             return 0;
+        } else if (arg == "--render-cameo") {
+            // <ini file> <image name> <out.png>: a ModelCameo block drawn as the game draws it (needs the game folder
+            // before it, and --base before it for the base game's files).
+            const std::string iniPath = next();
+            const std::string imageName = next();
+            const std::string outputPath = next();
+            std::vector<std::filesystem::path> folders{gameDir};
+            if (!baseDir.empty()) {
+                folders.emplace_back(baseDir);
+            }
+            return end_editor_tools::CameoMaker().make(folders, iniPath, imageName, outputPath);
         } else if (arg == "--only") {
             onlyMaps = next();  // --all-maps, --edit-maps: only maps whose path has this text
         } else {

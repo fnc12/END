@@ -1040,6 +1040,7 @@ W3DModelDrawModuleData::W3DModelDrawModuleData() :
 
 	m_projectileBoneFeedbackEnabledSlots = 0;
 	offset.zero();
+	modelScale = 1.0f;
 	neutralHouseColor = 0;
 	m_initialRecoil = INITIAL_RECOIL_RATE;
 	m_maxRecoil = MAX_SHIFT;
@@ -1226,6 +1227,8 @@ void W3DModelDrawModuleData::buildFieldParse(MultiIniFieldParse& p)
 		{ "ReceivesDynamicLights", INI::parseBool, nullptr, offsetof(W3DModelDrawModuleData, m_receivesDynamicLights) },
 		// GeneralsX @feature fnc12 05/12/2026 Where this module's model is drawn, in the object's space.
 		{ "Offset", INI::parseCoord3D, nullptr, offsetof(W3DModelDrawModuleData, offset) },
+		// GeneralsX @feature fnc12 07/12/2026 How much larger this module draws its model.
+		{ "ModelScale", INI::parsePositiveNonZeroReal, nullptr, offsetof(W3DModelDrawModuleData, modelScale) },
 		// GeneralsX @feature fnc12 05/12/2026 The house colour while the neutral player owns the object.
 		{ "NeutralHouseColor", INI::parseColorInt, nullptr, offsetof(W3DModelDrawModuleData, neutralHouseColor) },
 		{ nullptr, nullptr, nullptr, 0 }
@@ -2169,6 +2172,12 @@ void W3DModelDraw::adjustTransformMtx(Matrix3D& mtx) const
 	if (d->offset.x != 0.0f || d->offset.y != 0.0f || d->offset.z != 0.0f)
 	{
 		mtx.Translate(Vector3(d->offset.x, d->offset.y, d->offset.z));
+	}
+
+	// GeneralsX @feature fnc12 07/12/2026 The module's ModelScale, around its own origin (after the Offset).
+	if (d->modelScale != 1.0f)
+	{
+		mtx.Scale(d->modelScale);
 	}
 
 #ifdef CACHE_ATTACH_BONE

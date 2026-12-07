@@ -119,7 +119,8 @@ public:
 	Real getNaturalDurationInMsec() const { return m_naturalDurationInMsec; }
 
 };
-typedef std::vector<W3DAnimationInfo>	W3DAnimationVector;
+// GeneralsX @refactor fnc12 07/12/2026 using, not typedef.
+using W3DAnimationVector = std::vector<W3DAnimationInfo>;
 
 //-------------------------------------------------------------------------------------------------
 struct ParticleSysBoneInfo
@@ -320,6 +321,11 @@ public:
 	// do not move.
 	Coord3D														offset;
 
+	// GeneralsX @feature fnc12 07/12/2026 ModelScale = <factor>: how much larger this module draws its model than the
+	// object's Scale does (around the module's own origin, after its Offset), so one accessory model fits ships of
+	// several sizes (END's house colour flag, END-SHIPYARD-DESIGN.md 12). 1: as it is. Client only, like Offset.
+	Real															modelScale;
+
 	// GeneralsX @feature fnc12 05/12/2026 NeutralHouseColor = R:<r> G:<g> B:<b>: the house colour of this module's
 	// model while the object is the neutral player's (whose own colour is white, NEUTRAL_PLAYER_COLOR), so a marker
 	// in the owner's colour can be grey when nobody holds the object (END's tech shipyard). 0: not set. Client only.
@@ -342,6 +348,8 @@ public:
 	virtual StaticGameLODLevel getMinimumRequiredGameLOD() const override { return m_minLODRequired;}
 	// GeneralsX @feature fnc12 07/12/2026 (Module.h)
 	Bool isOkToChangeModelColor() const override { return m_okToChangeModelColor; }
+	// GeneralsX @feature fnc12 07/12/2026 (Module.h)
+	AsciiString getNormalModelName() const override { return getBestModelNameForWB(ModelConditionFlags()); }
 
 private:
 	static void parseConditionState( INI* ini, void *instance, void * /*store*/, const void* /*userData*/ );

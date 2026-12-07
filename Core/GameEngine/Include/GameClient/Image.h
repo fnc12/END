@@ -33,6 +33,7 @@
 #include "Common/AsciiString.h"
 #include "Common/GameMemory.h"
 #include "Common/SubsystemInterface.h"
+#include "GameClient/ModelCameoCollection.h"
 #include <map>
 
 struct FieldParse;
@@ -90,6 +91,10 @@ public:
 	UnsignedInt setStatus( UnsignedInt bit );			///< set status bit
 	UnsignedInt clearStatus( UnsignedInt bit );		///< clear status bit
 	UnsignedInt getStatus() const;								///< get status bits
+	// GeneralsX @feature fnc12 07/12/2026 The ModelCameo block that drew this image's picture (GameClient/ModelCameoCollection.h);
+	// null for an image cut out of a texture. The display puts that picture on a texture of its own.
+	void setModelCameo( const ModelCameo *modelCameo );
+	const ModelCameo *getModelCameo() const;
 
 
 	// for parsing from INI
@@ -108,6 +113,7 @@ friend class ImageCollection;
 	ICoord2D m_imageSize;			///< dimensions of image
 	void *m_rawTextureData;		///< raw texture data
 	UnsignedInt m_status;			///< status bits from ImageStatus
+	const ModelCameo *m_modelCameo;	///< GeneralsX @feature fnc12 07/12/2026 the picture drawn from models, or null
 
 	static const FieldParse m_imageFieldParseTable[];		///< the parse table for INI definition
 
@@ -118,7 +124,8 @@ friend class ImageCollection;
 //-------------------------------------------------------------------------------------------------
 class ImageCollection : public SubsystemInterface
 {
-	typedef std::map<NameKeyType, Image *> ImageMap;
+	// GeneralsX @refactor fnc12 07/12/2026 using, not typedef (the project's style rule).
+	using ImageMap = std::map<NameKeyType, Image *>;
 
 public:
 
@@ -138,6 +145,10 @@ public:
   /// adds the given image to the collection, transfers ownership to this object
   void addImage(Image *image);
 
+  // GeneralsX @feature fnc12 07/12/2026 The ModelCameo blocks: images whose pictures are drawn from models.
+  ModelCameoCollection &modelCameoCollection() { return m_modelCameoCollection; }
+  const ModelCameoCollection &modelCameoCollection() const { return m_modelCameoCollection; }
+
   /// enumerates the list of existing images
   Image *Enum(unsigned index)
   {
@@ -149,6 +160,7 @@ public:
 
 protected:
   ImageMap m_imageMap;  ///< maps named keys to images
+  ModelCameoCollection m_modelCameoCollection;  ///< GeneralsX @feature fnc12 07/12/2026 the ModelCameo blocks read
 };
 
 // INLINING ///////////////////////////////////////////////////////////////////////////////////////
@@ -168,6 +180,8 @@ inline Int Image::getImageHeight() const { return m_imageSize.y; }
 inline void Image::setRawTextureData( void *data ) { m_rawTextureData = data; }
 inline const void *Image::getRawTextureData() const { return m_rawTextureData; }
 inline UnsignedInt Image::getStatus() const { return m_status; }
+inline void Image::setModelCameo( const ModelCameo *modelCameo ) { m_modelCameo = modelCameo; }
+inline const ModelCameo *Image::getModelCameo() const { return m_modelCameo; }
 
 // EXTERNALS //////////////////////////////////////////////////////////////////////////////////////
 extern ImageCollection *TheMappedImageCollection;  ///< mapped images

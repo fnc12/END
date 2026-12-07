@@ -41,6 +41,18 @@ namespace {
             return "etg 1\n";
         }
 
+        std::vector<std::string> mapCameoNames() const override {
+            return {"ShipButton"};
+        }
+
+        std::optional<MapCameo> mapCameo(std::string_view imageName, std::string& error) const override {
+            if (imageName != "ShipButton") {
+                error = "no ModelCameo " + std::string(imageName);
+                return std::nullopt;
+            }
+            return MapCameo{"ShipButton", 60, 48, 900, {"AVPTBoat"}, {}, "iVBORw0KGgo="};
+        }
+
         std::vector<std::string> commands;
 
         std::function<void()> whileRunning;  // what the command changes in the store
@@ -336,7 +348,7 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
     auto body = bodyOf(reply);
     CHECK(body.at("ok") == true);
     CHECK(body.at("server") == "END Editor agent server");
-    CHECK(body.at("endpoints").size() == 25);
+    CHECK(body.at("endpoints").size() == 27);
     CHECK(body.at("endpoints").at(0).at("path") == "/command");
     CHECK(body.at("endpoints").at(2).dump() == R"({"method":"GET","path":"/state"})");
 
@@ -373,6 +385,10 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
           R"({"ok":true,"categories":[{"name":"Oil","triggers":1,"purple":true}],"triggers":[],"variables":[],)"
           R"("predefined":[],"errors":[],"run_errors":[]})");
     CHECK(routerFixture.reply(GetTriggerSet{}).body == R"({"ok":true,"text":"etg 1\n"})");
+    CHECK(routerFixture.reply(GetMapCameos{}).body == R"({"ok":true,"images":["ShipButton"]})");
+    CHECK(routerFixture.reply(GetMapCameo{"ShipButton"}).body ==
+          R"({"ok":true,"cameo":{"image":"ShipButton","width":60,"height":48,"model_pixels":900,"models":["AVPTBoat"],)"
+          R"("warnings":[],"png_base64":"iVBORw0KGgo="}})");
     CHECK(bodyOf(routerFixture.reply(GetTriggerFunctions{"time"})).at("functions").at(0).at("id") == "time");
     const auto polygonTriggers = bodyOf(routerFixture.reply(GetPolygonTriggers{"str"}));
     CHECK(routerFixture.fakeMapReader.polygonSearches == std::vector<std::string>{"str"});
@@ -402,6 +418,9 @@ TEST_CASE("Agent router: what is not there is a 404, a request that cannot be re
     reply = routerFixture.reply(GetTrigger{"Nope"});
     CHECK(reply.status == 404);
     CHECK(bodyOf(reply).at("error") == "no_trigger");
+    reply = routerFixture.reply(GetMapCameo{"Nope"});
+    CHECK(reply.status == 404);
+    CHECK(bodyOf(reply).at("error") == "no_cameo");
     reply = routerFixture.reply(GetPolygonTrigger{13});
     CHECK(reply.status == 404);
     CHECK(bodyOf(reply).at("error") == "no_polygon_trigger");

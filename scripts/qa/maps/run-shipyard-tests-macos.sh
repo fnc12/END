@@ -81,9 +81,12 @@ check "the test map made with the editor's agent commands" "$([[ -f "${PROFILE}/
 
 # The length of each ship's and the shipyard's model (x extent, the long side of a ship), from the END Editor's model
 # reader: the ship's source unit (its ObjectReskin line in map.ini) and the hangar, for the size checks.
-python3 -I - "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${HERE}/map.ini" "${PROFILE}/models.json" "${PROFILE}/editor.sqlite" > "${LOG_DIR}/models.log" 2>&1 <<'PYTHON'
+# The house colour flag is END's own model, in the app's generalsx.big (built from assets/generalsx-big): read from there.
+mkdir -p "${PROFILE}/end-data"
+ln -s "${APP}/Contents/Resources/generalsx.big" "${PROFILE}/end-data/generalsx.big"
+python3 -I - "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${HERE}/map.ini" "${PROFILE}/models.json" "${PROFILE}/editor.sqlite" "${PROFILE}/end-data" > "${LOG_DIR}/models.log" 2>&1 <<'PYTHON'
 import json, re, subprocess, sys
-cli, zh, base, ini, out, db = sys.argv[1:]
+cli, zh, base, ini, out, db, end_data = sys.argv[1:]
 sources = dict(re.findall(r"^ObjectReskin (\w+) (\w+)", open(ini).read(), re.M))
 lengths = {}
 house = {}
@@ -96,6 +99,10 @@ for template, request in list(sources.items()) + [("EndTechShipyard", None)]:
     parts = text.split("-- parts\n", 1)[1].split("\n-- ", 1)[0].splitlines()
     house[template] = len([part for part in parts if part.split(" | ")[6].strip() not in ("", "0")])
     print(template, request, row[0], lengths[template], "house colour parts", house[template])
+text = subprocess.run([cli, end_data, "--base", zh, "--db", db + "-flag", "--model", "EndHouseFlag"], capture_output=True, text=True).stdout
+parts = text.split("-- parts\n", 1)[1].split("\n-- ", 1)[0].splitlines() if "-- parts\n" in text else []
+house["EndHouseFlag"] = len([part for part in parts if len(part.split(" | ")) > 6 and part.split(" | ")[6].strip() not in ("", "0")])
+print("EndHouseFlag house colour parts", house["EndHouseFlag"])
 json.dump(lengths, open(out, "w"))
 json.dump(house, open(out.replace(".json", "-house.json"), "w"))
 PYTHON
@@ -138,6 +145,10 @@ objects, buttons, names, money, rally, templates, production, images = [], {}, {
 models = json.load(open(os.environ["MODELS"])) if os.environ.get("MODELS") else {}
 house_parts = json.load(open(os.environ["MODELS"].replace(".json", "-house.json"))) if os.environ.get("MODELS") else {}
 shots, attacks, ground_attacks = [], [], []
+cameos = {}  # image name -> the TEST_MAP model_cameo line
+SHIPYARD = ("EndTechShipyard", "EndShipGunboat", "EndShipTransport", "EndShipBattleship", "EndShipTank")
+SHIPS = SHIPYARD[1:]
+BORROWED = {"SUbattlebus", "SNGatlingTank", "SACLeopard", "SABattleship", "SAcarrier"}  # the pictures of other units used before
 for line in open(sys.argv[1], encoding="latin-1"):
     if line.startswith("TEST_MAP player "):
         fields = dict(re.findall(r"(\w+)=(\x27[^\x27]*\x27|\S+)", line[len("TEST_MAP player "):]))
@@ -160,6 +171,9 @@ for line in open(sys.argv[1], encoding="latin-1"):
         attacks.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP attack "):])))
     elif line.startswith("TEST_MAP attack_ground "):
         ground_attacks.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP attack_ground "):])))
+    elif line.startswith("TEST_MAP model_cameo "):
+        fields = dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP model_cameo "):]))
+        cameos[fields["image"]] = fields
     elif line.startswith("TEST_MAP list_production "):
         production.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP list_production "):])))
     elif line.startswith("TEST_MAP list_button "):
@@ -181,6 +195,24 @@ def longest_pause(frames):
     return max((b - a for a, b in zip(frames, frames[1:])), default=0)
 def house_colored(template):  # every Draw module of the template takes the colour of its owner (house_color=tag:yes,...)
     return all(entry.endswith(":yes") for entry in templates[template]["house_color"].split(","))
+def pictures():  # the button images and portraits of the shipyard and the ships, and the image of every shipyard build button
+    return {templates[t][kind] for t in SHIPYARD for kind in ("button_image", "portrait")} | set(images.values())
+def drawn(image):  # a picture drawn from models at its size, without warnings, a model on at least a quarter of it
+    cameo = cameos.get(image)
+    if cameo is None:
+        return False
+    width, height = (int(v) for v in cameo["size"].split("x"))
+    return cameo["picture"] == cameo["size"] and cameo["warnings"] == "0" and int(cameo["model_pixels"]) >= width * height // 4
+def earlier_cameos(run):  # the model_cameo lines of an earlier run of this script
+    found = {}
+    for line in open(os.path.join(os.path.dirname(sys.argv[1]), run + ".log"), encoding="latin-1"):
+        if line.startswith("TEST_MAP model_cameo "):
+            fields = dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP model_cameo "):]))
+            found[fields["image"]] = fields
+    return found
+def flagged(template):  # the house colour flag drawn on the template, taking the colour of its owner
+    return ("moduletag_endhouseflag:endhouseflag" in templates[template]["draw_models"].lower().split(",")
+            and "ModuleTag_EndHouseFlag:yes" in templates[template]["house_color"].split(","))
 def ranges(template):  # the AttackRange of each weapon of the template (list_template weapons=slot:name:range,...)
     return [float(entry.split(":")[2]) for entry in templates[template]["weapons"].split(",")]
 def reach_gap(name):  # how far beyond (+) or inside (-) the range of its weapon the ground attack of the named object lies,
@@ -228,10 +260,20 @@ expect ShipyardUSA "every ship shows on the radar (owner, 07/12/2026: the transp
     'len([o for o in objects if o["template"].startswith("EndShip")]) == 4 and all(o["radar"] == "yes" for o in objects if o["template"].startswith("EndShip"))'
 expect ShipyardUSA "every ship whose model has house colour parts takes its owner's colour (owner, 07/12/2026: the transport showed none)" \
     'house_parts["EndShipTransport"] > 0 and all(house_colored(t) for t in ("EndShipGunboat", "EndShipTransport", "EndShipBattleship", "EndShipTank") if house_parts[t] > 0)'
+expect ShipyardUSA "the shipyard's and the ships' buttons and portraits are pictures drawn from their models, none another unit's (owner, 07/12/2026)" \
+    'len(pictures()) == 10 and all(image in cameos for image in pictures()) and not {image.removesuffix("_L") for image in pictures()} & BORROWED'
+expect ShipyardUSA "each picture is drawn: at its size, a model on at least a quarter of it, no warnings; the ten all differ" \
+    'all(drawn(image) for image in pictures()) and len({cameos[image]["pixels_crc"] for image in pictures()}) == 10'
+expect ShipyardUSA "each picture is kept in the user's cache folder (drawn, not read from it, in the first run)" \
+    'all(cameos[image]["cached"] == "no" and os.path.isfile(cameos[image]["cache_file"]) for image in pictures())'
+expect ShipyardUSA "every ship carries the house colour flag and it takes its owner's colour (owner, 07/12/2026: only the transport showed any)" \
+    'house_parts["EndHouseFlag"] >= 2 and all(flagged(t) for t in SHIPS)'
 expect ShipyardUSA "every ship is drawn between 30 and 300 long, the battleship longer than the shipyard's hangar" \
     'all(30 <= length(t) <= 300 for t in ("EndShipGunboat", "EndShipTransport", "EndShipBattleship", "EndShipTank")) and length("EndShipBattleship") > length("EndTechShipyard")'
 
 play ShipyardUSANoPower FactionAmerica 1200
+expect ShipyardUSANoPower "a later game reads the pictures from the cache, the same pictures (the same pixels)" \
+    'len(cameos) == 10 and all(cameo["cached"] == "yes" and cameo["pixels_crc"] == earlier_cameos("ShipyardUSA")[image]["pixels_crc"] for image, cameo in cameos.items())'
 expect ShipyardUSANoPower "W1 (the plant killed under it) and W2 (given during the brownout) are disabled and underpowered" \
     'all(named(n)["underpowered"] == "yes" and named(n)["player_name"] == "player0" for n in ("ShipyardW1", "ShipyardW2"))'
 expect ShipyardUSANoPower "no ship built without power" \

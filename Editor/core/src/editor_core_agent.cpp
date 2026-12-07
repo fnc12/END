@@ -3,6 +3,10 @@
 // live in agent/; commands go through send(), like the clients' (commands::parse reads them once).
 #include "editor_core.h"
 
+#include "agent/base64_encoder.h"
+#include "cameos/model_cameo_reader.h"
+#include "end_model/cameo_renderer.h"
+#include "end_model/image_encoder.h"
 #include "overloaded.h"
 
 #include <algorithm>
@@ -72,5 +76,34 @@ namespace end_editor {
 
     std::string EditorCore::triggerSetText() const {
         return this->triggers.text();
+    }
+
+    std::vector<std::string> EditorCore::mapCameoNames() const {
+        const auto iniText = this->layer.iniText();
+        return iniText ? ModelCameoReader().imageNames(*iniText) : std::vector<std::string>{};
+    }
+
+    std::optional<agent::MapCameo> EditorCore::mapCameo(std::string_view imageName, std::string& error) const {
+        const auto iniText = this->layer.iniText();
+        if (!iniText) {
+            error = "the open map has no map.ini (or no map is open)";
+            return std::nullopt;
+        }
+        const auto cameoRequest = ModelCameoReader().read(*iniText, imageName, error);
+        if (!cameoRequest) {
+            return std::nullopt;
+        }
+        const auto cameoPicture = end_model::CameoRenderer(this->files).render(*cameoRequest);
+        agent::MapCameo mapCameo;
+        mapCameo.image = std::string(imageName);
+        mapCameo.width = cameoPicture.image.width;
+        mapCameo.height = cameoPicture.image.height;
+        mapCameo.modelPixels = cameoPicture.modelPixels;
+        for (const auto& cameoModel: cameoRequest->cameoModels) {
+            mapCameo.models.push_back(cameoModel.name);
+        }
+        mapCameo.warnings = cameoPicture.warnings;
+        mapCameo.pngBase64 = agent::Base64Encoder().encode(end_model::ImageEncoder().png(cameoPicture.image));
+        return mapCameo;
     }
 }

@@ -155,7 +155,8 @@ public:
 //-------------------------------------------------------------------------------------------------
 /** Function typedef for parsing INI types blocks */
 //-------------------------------------------------------------------------------------------------
-typedef void (*INIBlockParse)( INI *ini );
+// GeneralsX @refactor fnc12 07/12/2026 using, not typedef (the project's style rule).
+using INIBlockParse = void (*)( INI *ini );
 typedef void (*BuildMultiIniFieldProc)(MultiIniFieldParse& p);
 
 //-------------------------------------------------------------------------------------------------
@@ -226,6 +227,8 @@ public:
 	static void parseWaterTransparencyDefinition( INI *ini );
 	static void parseWeatherDefinition( INI *ini );
 	static void parseMappedImageDefinition( INI *ini );
+	// GeneralsX @feature fnc12 07/12/2026 A MappedImage drawn from models (GameClient/ModelCameoCollection.h).
+	static void parseModelCameoDefinition( INI *ini );
 	static void parseArmorDefinition( INI *ini );
 	static void parseDamageFXDefinition( INI *ini );
 	static void parseDrawGroupNumberDefinition( INI *ini );

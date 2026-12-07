@@ -173,7 +173,8 @@ file(GENERATE OUTPUT "${GENERALSX_BIG_MANIFEST}" CONTENT "${GENERALSX_BIG_MANIFE
 add_custom_command(
     OUTPUT "${GENERALSX_BIG_OUTPUT}"
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/tooling/build_big.py" pack "${CMAKE_CURRENT_SOURCE_DIR}/assets/generalsx-big" "${GENERALSX_BIG_OUTPUT}"
-    DEPENDS ${GENERALSX_BIG_SOURCES} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/tooling/build_big.py" "${GENERALSX_BIG_MANIFEST}"
+    DEPENDS ${GENERALSX_BIG_SOURCES} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/tooling/build_big.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/tooling/w3d_writer.py" "${GENERALSX_BIG_MANIFEST}"
     COMMENT "Building generalsx.big archive"
     VERBATIM
 )

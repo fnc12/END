@@ -70,7 +70,22 @@ void INI::parseMappedImageDefinition( INI* ini )
 
 	}
 
+	// GeneralsX @feature fnc12 07/12/2026 A MappedImage block over an image a ModelCameo block made: its texture's now.
+	image->setModelCameo( nullptr );
+
 	// parse the ini definition
 	ini->initFromINI( image, image->getFieldParse());
 
+}
+
+//-------------------------------------------------------------------------------------------------
+// GeneralsX @feature fnc12 07/12/2026 Parse a ModelCameo block: a mapped image whose picture is drawn from models
+// (GameClient/ModelCameoCollection.h, docs/WORKDIR/planning/END-SHIPYARD-DESIGN.md 11).
+//-------------------------------------------------------------------------------------------------
+void INI::parseModelCameoDefinition( INI* ini )
+{
+	// Without an image collection (the tools that have none) it is read past like a MappedImage block.
+	if( TheMappedImageCollection == nullptr )
+		return;
+	TheMappedImageCollection->modelCameoCollection().parseDefinition( *ini, *TheMappedImageCollection );
 }

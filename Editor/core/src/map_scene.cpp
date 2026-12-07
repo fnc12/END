@@ -145,9 +145,9 @@ namespace end_editor {
         return result;
     }
 
-    Image shrinkImage(Image image, std::uint32_t maxSize) {
+    end_model::Image shrinkImage(end_model::Image image, std::uint32_t maxSize) {
         while ((image.width > maxSize || image.height > maxSize) && image.width >= 2 && image.height >= 2) {
-            Image half;
+            end_model::Image half;
             half.width = image.width / 2;
             half.height = image.height / 2;
             half.rgba.resize(std::size_t(half.width) * half.height * 4);
@@ -171,7 +171,7 @@ namespace end_editor {
     bool readGameTexture(const GameFiles& files,
                          const std::string& folder,
                          const std::string& name,
-                         Image& out,
+                         end_model::Image& out,
                          std::string& error) {
         const auto file = lower(name);
         const auto dot = file.rfind('.');
@@ -181,8 +181,8 @@ namespace end_editor {
             if (!files.read(stem + extension, bytes)) {
                 continue;
             }
-            const bool ok =
-                std::string_view(extension) == ".dds" ? decodeDds(bytes, out, error) : decodeTga(bytes, out, error);
+            const bool ok = std::string_view(extension) == ".dds" ? end_model::decodeDds(bytes, out, error)
+                                                                  : end_model::decodeTga(bytes, out, error);
             if (ok) {
                 return true;
             }

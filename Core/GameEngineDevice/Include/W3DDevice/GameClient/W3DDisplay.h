@@ -36,6 +36,7 @@
 #include "GameClient/Display.h"
 #include "WW3D2/lightenvironment.h"
 #include "W3DDevice/GameClient/W3DProfilerFrameCapture.h"
+#include "W3DDevice/GameClient/W3DModelCameoTextures.h"
 
 class VideoBuffer;
 class W3DDebugDisplay;
@@ -94,7 +95,7 @@ class W3DDisplay : public Display
 
 public:
 	W3DDisplay();
-	virtual ~W3DDisplay() override;
+	~W3DDisplay() override;  // GeneralsX @refactor fnc12 07/12/2026 override without virtual
 
 	virtual void init() override;  ///< initialize or re-initialize the system
  	virtual void reset() override;																///< Reset system
@@ -224,6 +225,9 @@ protected:
 	Int  m_historyCount;
 	Int64 m_lastUpdateTime64;
 	UnsignedInt m_lastLow1PercentUpdateMs;
+
+	// GeneralsX @feature fnc12 07/12/2026 The textures of the images drawn from models (ModelCameo blocks).
+	W3DModelCameoTextures m_modelCameoTextures;
 
 	TextureClass *m_batchTexture;
 	DrawImageMode m_batchMode;

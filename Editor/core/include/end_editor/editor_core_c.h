@@ -129,6 +129,8 @@
  *   "mapobj.override\t<name>" (a game object, edited for this map), "mapobj.delete\t<name>",
  *   "mapobj.revert\t<name>", "mapobj.set\t<name>\t<display_name|scale|build_cost|build_time|
  *   max_health|armor>\t<value>", "mapobj.tint\t<name>\t<r>\t<g>\t<b>" (ColorTint multipliers),
+ *   "mapobj.cameo\t<name>[\t<yaw>\t<pitch>\t<zoom>\t<Water|Ground|None>]" (its button image and portrait drawn
+ *   from its models by the game: ModelCameo blocks <name>Button and <name>Portrait),
  *   "mapobj.damage\t<name>\t<PRIMARY|SECONDARY|TERTIARY>\t<damage>" (a map copy of the weapon),
  *   "mapobj.button\t<name>\t<slot 1-18>[\t<button>]", "mapobj.swap\t<name>\t<slot>\t<slot>",
  *   "mapobj.ability\t<name>\t<source object>\t<button>[\t<slot>]" (the button and what it needs:
