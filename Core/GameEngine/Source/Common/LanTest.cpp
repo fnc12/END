@@ -22,6 +22,8 @@
 
 #include "Common/LanTest.h"
 
+#include "GameNetwork/OnlineRelay.h"
+
 #include "Common/BuildAssistant.h"
 #include "Common/GameEngine.h"
 #include "Common/GlobalData.h"
@@ -140,6 +142,10 @@ Bool LanTest::isRequested() const
 Int LanTest::runHeadless()
 {
 	startTime = timeGetTime();
+	// GeneralsX @feature fnc12 07/12/2026 With -onlineServer the game joins the END relay first and plays the LAN
+	// game over it (GameNetwork/OnlineRelay.h): its only address is then the virtual one the server gives.
+	if (TheOnlineRelay.hasServerOverride() && !connectOnline())
+		return 1;
 	if (TheLAN == nullptr)
 		TheLAN = NEW LANAPI();
 	const UnsignedInt localIP = chooseLocalIP(settings.localIP);
@@ -177,6 +183,34 @@ Int LanTest::runHeadless()
 		Sleep(10);
 	}
 	return printResult(runGame());
+}
+
+Bool LanTest::connectOnline()
+{
+	AsciiString asciiName = settings.name;
+	if (asciiName.isEmpty())
+		asciiName = settings.role == LanTestRole::host ? "Host" : "Joiner";
+	UnicodeString name;
+	name.translate(asciiName);
+	const std::string url = TheOnlineRelay.serverUrl();
+	TheOnlineRelay.connect(url, name);
+	while (TheOnlineRelay.isConnecting())
+	{
+		if (timeGetTime() - startTime > static_cast<UnsignedInt>(settings.timeoutSeconds) * 1000u)
+			break;
+		TheOnlineRelay.update();
+		Sleep(10);
+	}
+	if (!TheOnlineRelay.isReady())
+	{
+		fprintf(stderr, "LAN_TEST error: could not join the relay %s: %s\n", url.c_str(), TheOnlineRelay.failureText().c_str());
+		fflush(stderr);
+		return FALSE;
+	}
+	fprintf(stderr, "LAN_TEST online server=%s address=%d.%d.%d.%d version=%s\n", url.c_str(),
+		PRINTF_IP_AS_4_INTS(TheOnlineRelay.virtualAddress()), TheOnlineRelay.gameVersion().c_str());
+	fflush(stderr);
+	return TRUE;
 }
 
 Bool LanTest::updateLobby()
@@ -455,8 +489,12 @@ Bool LanTest::runGame()
 	LanTestProgress progress = LanTestProgress::running;
 	while (progress == LanTestProgress::running && !TheGameEngine->getQuitting())
 	{
+		const UnsignedInt before = timeGetTime();
 		const Bool ranFrame = TheGameEngine->updateHeadlessNetworkGame();
 		progress = observeGame();
+		// GeneralsX @feature fnc12 07/12/2026 Time spent waiting for other players' commands (printNetwork).
+		if (loaded && endTime == 0 && TheNetwork != nullptr && TheNetwork->isStalling())
+			stalledMilliseconds += timeGetTime() - before + (ranFrame ? 0u : 1u);
 		if (!ranFrame)
 			Sleep(1);
 	}
@@ -472,6 +510,7 @@ LanTestProgress LanTest::observeGame()
 	if (!loaded && TheGameLogic->isInGame() && !TheGameLogic->isInShellGame() && frame >= 1)
 	{
 		loaded = TRUE;
+		loadedTime = now;
 		TestMap::printEndMap();
 		fprintf(stderr, "LAN_TEST loaded frame=%u mode=%d players=%d run_ahead=%u frame_rate=%u\n", frame, Int(TheGameLogic->getGameMode()),
 			ThePlayerList != nullptr ? ThePlayerList->getPlayerCount() : 0, TheNetwork != nullptr ? TheNetwork->getRunAhead() : 0u,
@@ -522,6 +561,7 @@ LanTestProgress LanTest::observeGame()
 Int LanTest::printResult(Bool ranAllFrames) const
 {
 	const Bool ok = ranAllFrames && !sawCRCMismatch;
+	printNetwork();
 	printPlayers();
 	printCounts();
 	const UnsignedInt seconds = (timeGetTime() - startTime) / 1000u;
@@ -529,6 +569,25 @@ Int LanTest::printResult(Bool ranAllFrames) const
 		sawCRCMismatch ? "yes" : "no", mismatchFrame, seconds);
 	fflush(stderr);
 	return ok ? 0 : 1;
+}
+
+// GeneralsX @feature fnc12 07/12/2026 How the network coped: the run-ahead and frame rate it settled on, how long
+// the frames took, and the round trip to the END relay when it played online.
+void LanTest::printNetwork() const
+{
+	// From the first frame to the last of the test (the frames after it and the map load are not counted).
+	const UnsignedInt frames = settings.frames > 0 ? static_cast<UnsignedInt>(settings.frames) : 900u;
+	const UnsignedInt playedMilliseconds = loadedTime != 0 ? (endTime != 0 ? endTime : timeGetTime()) - loadedTime : 0u;
+	UnsignedInt frame = TheGameLogic->getFrame();
+	if (frame > frames)
+		frame = frames;
+	const Real framesPerSecond = playedMilliseconds > 0 ? frame * 1000.0f / playedMilliseconds : 0.0f;
+	const std::optional<std::chrono::milliseconds> roundTrip = TheOnlineRelay.roundTrip();
+	fprintf(stderr, "LAN_TEST network run_ahead=%u frame_rate=%u frames_per_second=%.1f stalled_milliseconds=%u latency_ms=%d relay_round_trip_ms=%d\n",
+		TheNetwork != nullptr ? TheNetwork->getRunAhead() : 0u, TheNetwork != nullptr ? TheNetwork->getFrameRate() : 0u,
+		framesPerSecond, stalledMilliseconds, TheNetwork != nullptr ? static_cast<Int>(TheNetwork->getAverageLatency() * 1000.0f) : -1,
+		roundTrip ? static_cast<Int>(roundTrip->count()) : -1);
+	fflush(stderr);
 }
 
 void LanTest::updateWindowed()

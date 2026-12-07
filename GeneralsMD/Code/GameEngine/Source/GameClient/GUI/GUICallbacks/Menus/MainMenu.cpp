@@ -68,6 +68,11 @@
 #include "GameNetwork/GameSpyOverlay.h"
 #endif
 #include "GameClient/GameWindowTransitions.h"
+#include "GameClient/OnlineConnectDialog.h"
+#include "GameNetwork/OnlineRelay.h"
+#include "Common/UserPreferences.h"
+
+#include <array>
 #include "GameClient/ChallengeGenerals.h"
 
 #if defined(SAGE_USE_GAMESPY)
@@ -133,6 +138,10 @@ static NameKeyType networkID = NAMEKEY_INVALID;
 static NameKeyType optionsID = NAMEKEY_INVALID;
 // GeneralsX @feature fbraz3 14/10/2026 GeneralsX options menu button
 static NameKeyType generalsxID = NAMEKEY_INVALID;
+// GeneralsX @feature fnc12 07/12/2026 END online: the Online button (the LAN lobby through the END relay server)
+static NameKeyType endOnlineID = NAMEKEY_INVALID;
+static GameWindow *buttonEndOnline = nullptr;
+static OnlineConnectDialog onlineConnectDialog;
 static NameKeyType exitID = NAMEKEY_INVALID;
 static NameKeyType motdID = NAMEKEY_INVALID;
 static NameKeyType worldBuilderID = NAMEKEY_INVALID;
@@ -210,7 +219,8 @@ static GameWindow *buttonEasy = nullptr;
 static GameWindow *buttonMedium = nullptr;
 static GameWindow *buttonHard = nullptr;
 static GameWindow *buttonDiffBack = nullptr;
-static GameWindow *dropDownWindows[DROPDOWN_COUNT];
+// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+static std::array<GameWindow *, DROPDOWN_COUNT> dropDownWindows;
 
 static Bool buttonPushed = FALSE;
 static Bool isShuttingDown = FALSE;
@@ -585,6 +595,52 @@ static GameWindow *createGeneralsXMainMenuButton( GameWindow *buttonCredits, Gam
 	return btnGX;
 }
 
+// GeneralsX @feature fnc12 07/12/2026 END online: our Online button takes the place of the dead Generals Online
+// one (it points at a server we do not run), which stays in the layout, hidden; its code is unchanged. The
+// new button copies the old one's look and place, and takes its place in the menu's transitions (they
+// would show the old one again).
+static GameWindow *createEndOnlineButton( GameWindow &buttonOnline, NameKeyType endOnlineID )
+{
+	GameWindow *parent = buttonOnline.winGetParent();
+	if (parent == nullptr || TheWindowManager == nullptr)
+		return nullptr;
+
+	ICoord2D position;
+	ICoord2D size;
+	buttonOnline.winGetPosition( &position.x, &position.y );
+	buttonOnline.winGetSize( &size.x, &size.y );
+
+	WinInstanceData instanceData;
+	instanceData.init();
+	if (WinInstanceData *onlineInstance = buttonOnline.winGetInstanceData())
+	{
+		instanceData = *onlineInstance;
+		instanceData.m_text = nullptr;
+		instanceData.m_tooltip = nullptr;
+		instanceData.m_videoBuffer = nullptr;
+	}
+	instanceData.m_id = endOnlineID;
+	instanceData.m_decoratedNameString = "MainMenu.wnd:ButtonEndOnline";
+	instanceData.m_tooltipString.clear();
+
+	GameWindow *button = TheWindowManager->gogoGadgetPushButton(
+		parent,
+		buttonOnline.winGetStatus() & ~WIN_STATUS_HIDDEN,
+		position.x, position.y,
+		size.x, size.y,
+		&instanceData,
+		nullptr,
+		FALSE );
+	if (button == nullptr)
+		return nullptr;
+	if (buttonOnline.winGetFont())
+		button->winSetFont( buttonOnline.winGetFont() );
+	GadgetButtonSetText( button, TheGameText->fetch("GUI:EndOnlineLobby") );
+	if (TheTransitionHandler)
+		TheTransitionHandler->replaceWindowInGroups( "MainMenu.wnd:ButtonOnline", "MainMenu.wnd:ButtonEndOnline" );
+	return button;
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Initialize the main menu */
 //-------------------------------------------------------------------------------------------------
@@ -615,6 +671,7 @@ void MainMenuInit( WindowLayout *layout, void *userData )
 	optionsID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonOptions" );
 	// GeneralsX @feature fbraz3 14/10/2026 GeneralsX options menu button
 	generalsxID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonGeneralsX" );
+	endOnlineID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonEndOnline" );
 	exitID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonExit" );
 	motdID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonMOTD" );
 	worldBuilderID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonWorldBuilder" );
@@ -659,6 +716,16 @@ void MainMenuInit( WindowLayout *layout, void *userData )
 		buttonOnline->winEnable(FALSE);
 #endif
 	buttonNetwork = TheWindowManager->winGetWindowFromId( parentMainMenu, networkID );
+	// GeneralsX @feature fnc12 07/12/2026 END online (createEndOnlineButton). Back in the main menu, the relay is closed.
+	if (buttonOnline)
+	{
+		buttonEndOnline = TheWindowManager->winGetWindowFromId( parentMainMenu, endOnlineID );
+		if (!buttonEndOnline)
+			buttonEndOnline = createEndOnlineButton( *buttonOnline, endOnlineID );
+		buttonOnline->winHide( TRUE );
+	}
+	if (TheOnlineRelay.isActive())
+		TheOnlineRelay.disconnect();
 	buttonOptions = TheWindowManager->winGetWindowFromId( parentMainMenu, optionsID );
 	buttonExit = TheWindowManager->winGetWindowFromId( parentMainMenu, exitID );
 #if defined(__EMSCRIPTEN__)
@@ -1022,6 +1089,17 @@ void MainMenuUpdate( WindowLayout *layout, void *userData )
 	}
 	if(DontShowMainMenu && justEntered)
 		justEntered = FALSE;
+
+	// GeneralsX @feature fnc12 07/12/2026 END online: once the relay welcomes us, the LAN lobby opens over it.
+	if (onlineConnectDialog.isOpen() && onlineConnectDialog.update() == OnlineConnectOutcome::connected)
+	{
+		dontAllowTransitions = TRUE;
+		buttonPushed = TRUE;
+		dropDownWindows[DROPDOWN_MULTIPLAYER]->winHide(FALSE);
+		TheTransitionHandler->reverse("MainMenuMultiPlayerMenuTransitionToNext");
+		TheShell->push( "Menus/LanLobbyMenu.wnd" );
+		TheScriptEngine->signalUIInteract(TheShellHookNames[SHELL_SCRIPT_HOOK_MAIN_MENU_NETWORK_SELECTED]);
+	}
 
 #if defined(SAGE_USE_NGMP)
 	if (NGMP_OnlineServicesManager::getInstance().isLoggedIn()) {
@@ -1865,6 +1943,15 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 //				localAnimateWindowManager->reverseAnimateWindow();
 				dropDown = DROPDOWN_NONE;
 
+			}
+			// GeneralsX @feature fnc12 07/12/2026 END online: connect to the relay first (OnlineConnectDialog), then
+			// MainMenuUpdate opens the LAN lobby as the Network button does.
+			else if( controlID == endOnlineID )
+			{
+				if (dontAllowTransitions || onlineConnectDialog.isOpen())
+					break;
+				LANPreferences lanPreferences;
+				onlineConnectDialog.open( lanPreferences.getUserName() );
 			}
 			else if( controlID == networkID )
 			{

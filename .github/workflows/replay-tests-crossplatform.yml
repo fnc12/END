@@ -312,6 +312,17 @@ jobs:
             | tee "${RUNNER_TEMP}/lan.txt"
           exit "${PIPESTATUS[0]}"
 
+      # Online games through the END relay server (private: built from a checkout on this machine, see
+      # scripts/qa/online/run-online-tests-linux.sh; skipped where there is none), each instance on its own network,
+      # one game with a bad network and a stranger sending malformed packets. Uses the Hormuz map the LAN step made.
+      - name: Online games through the END relay
+        if: always()
+        run: |
+          LAN_DOCKER_IMAGE="${GENERALSX_DOCKER_IMAGE:-generalsx/linux-builder:latest}" WORK_DIR="${RUNNER_TEMP}" \
+            ./scripts/qa/online/run-online-tests-linux.sh build/linux64-deploy/GeneralsMD/GeneralsXZH build/lan-maps \
+            | tee "${RUNNER_TEMP}/online.txt"
+          exit "${PIPESTATUS[0]}"
+
       # The first mission of each campaign at the game's speed with the frame hitch log (-frameHitchLog): fails when
       # the game's frames stall again and again after the load (scripts/qa/smoke/run-campaign-hitch-test-linux.sh).
       - name: Campaign missions without stalls
@@ -344,6 +355,7 @@ jobs:
             [[ -f "${crc}" ]] && cp "${crc}" "${out}/lan/$(basename "$(dirname "${crc}")")-$(basename "${crc}")"
           done
           [[ -f "${RUNNER_TEMP}/lan.txt" ]] && cp "${RUNNER_TEMP}/lan.txt" "${out}/lan/results.txt"
+          [[ -f "${RUNNER_TEMP}/online.txt" ]] && cp "${RUNNER_TEMP}/online.txt" "${out}/lan/online.txt"
           # The campaign stall test: its result lines (hitch times and phases), not the game logs.
           mkdir -p "${out}/hitches"
           [[ -f "${RUNNER_TEMP}/hitches.txt" ]] && cp "${RUNNER_TEMP}/hitches.txt" "${out}/hitches/results.txt"

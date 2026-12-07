@@ -38,6 +38,7 @@
 #include "Common/ReplaySimulation.h"
 #include "Common/LanTest.h"
 #include "Common/TestMap.h"
+#include "GameNetwork/OnlineRelay.h"
 #include "Common/version.h"
 #include "Common/WorkingDirectory.h"
 #include "GameClient/ClientInstance.h"
@@ -1446,6 +1447,18 @@ Int parseTestMapLookAt(char *args[], int num)
 	return 1;
 }
 
+// GeneralsX @feature fnc12 07/12/2026 -onlineServer <url>: the END relay server of the Online button
+// (GameNetwork/OnlineRelay.h), e.g. ws://127.0.0.1:8790/relay for a test server.
+Int parseOnlineServer(char *args[], int num)
+{
+	if (num > 1)
+	{
+		TheOnlineRelay.setServerOverride(args[1]);
+		return 2;
+	}
+	return 1;
+}
+
 // GeneralsX @feature fnc12 07/12/2026 -testMapAIFaction, -testMapAIStart, -testMapAttack, -testMapAttackGround and
 // -testMapShots (Common/TestMap.h): each takes one argument, kept as written.
 Int parseTestMapSetting(char *args[], int num, AsciiString &setting)
@@ -1633,6 +1646,8 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>(
 {
 	// GeneralsX @feature dogefly233/felipebraz 13/11/2026 Force loose files on disk to override mod archives (#397)
 	{ "-looseWins", parseLooseWins },
+	// GeneralsX @feature fnc12 07/12/2026 The END relay server (GameNetwork/OnlineRelay.h)
+	{ "-onlineServer", parseOnlineServer },
 
 	{ "-win", parseWin },
 	{ "-fullscreen", parseNoWin },

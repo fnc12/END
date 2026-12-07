@@ -60,6 +60,7 @@ add_executable(unit_tests
     start_position_owner_tests.cpp
     lan_adapter_order_tests.cpp
     user_data_path_tests.cpp
+    end_online_protocol_tests.cpp
 )
 
 # GeneralsX @bugfix fnc12 07/12/2026 Windows: user data paths outside ASCII (user_data_path_tests.cpp). The
@@ -75,6 +76,13 @@ endif()
 
 # GeneralsX @feature fnc12 27/11/2026 TrackpadGesture.h is header-only and standalone.
 target_include_directories(unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Include)
+
+# GeneralsX @feature fnc12 07/12/2026 END online: the relay messages (no libcurl needed for them).
+if(NOT TARGET end_online_protocol)
+    set(END_ONLINE_PROTOCOL_ONLY ON)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Libraries/Source/EndOnline end_online)
+endif()
+target_link_libraries(unit_tests PRIVATE end_online_protocol)
 
 target_link_libraries(unit_tests PRIVATE
     core_compression

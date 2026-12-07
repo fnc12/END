@@ -51,6 +51,9 @@
 #include "GameLogic/ScriptEngine.h"
 #include "Common/Recorder.h"
 #include "GameClient/MessageBox.h"
+#include "GameNetwork/OnlineRelay.h"
+
+#include <array>
 
 
 #if defined(DEBUG_CRC) && !RETAIL_COMPATIBLE_NETWORKING
@@ -161,6 +164,7 @@ public:
 
 	virtual Int getAverageFPS() override { return m_conMgr->getAverageFPS(); }
 	virtual Int getSlotAverageFPS(Int slot) override;
+	virtual Real getAverageLatency() override;
 
 	virtual void attachTransport(Transport *transport) override;
 	virtual void initTransport() override;
@@ -219,7 +223,8 @@ protected:
 	// CRC info
 	Bool m_checkCRCsThisFrame;
 	Bool m_sawCRCMismatch;
-	std::vector<UnsignedInt> m_CRC[MAX_SLOTS];
+	// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+	std::array<std::vector<UnsignedInt>, MAX_SLOTS> m_CRC;
 	std::list<Int> m_playersToDisconnect;
 	GameWindow *m_messageWindow;
 
@@ -679,6 +684,17 @@ void Network::processRunAheadCommand(NetRunAheadCommandMsg *msg) {
 	if (frameGrouping > 500) {
 		frameGrouping = 500; // Max of a half a second.
 	}
+	// GeneralsX @tweak fnc12 07/12/2026 Online (GameNetwork/OnlineRelay.h) a connection sends at least once per logic
+	// frame. The grouping saves packets on a LAN, but the measured latency includes the wait it adds, and the
+	// run-ahead grows with the latency and the grouping with the run-ahead: through the relay 4 players at 150 ms
+	// settled on 23 frames (770 ms of input delay). The relay carries small frames over one TCP connection, so
+	// sending each frame costs little. Only when packets leave changes, not what they say: games stay in sync.
+	if (TheOnlineRelay.isActive() && m_frameRate > 0) {
+		const time_t oneFrame = 1000 / m_frameRate;
+		if (frameGrouping > oneFrame) {
+			frameGrouping = oneFrame > 1 ? oneFrame : 1;
+		}
+	}
 	m_conMgr->setFrameGrouping(frameGrouping);
 }
 
@@ -1072,6 +1088,13 @@ Int Network::getSlotAverageFPS(Int slot) {
 		return m_conMgr->getSlotAverageFPS(slot);
 	}
 	return -1;
+}
+
+Real Network::getAverageLatency() {
+	if (m_conMgr != nullptr) {
+		return m_conMgr->getAverageLatency();
+	}
+	return 0.0f;
 }
 
 #if defined(RTS_DEBUG)

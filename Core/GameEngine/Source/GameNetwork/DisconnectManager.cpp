@@ -437,6 +437,10 @@ void DisconnectManager::processDisconnectScreenOff(NetCommandMsg *msg, Connectio
 }
 
 void DisconnectManager::applyDisconnectVote(Int slot, UnsignedInt frame, Int fromSlot, ConnectionManager *conMgr) {
+	// GeneralsX @bugfix fnc12 07/12/2026 Both slots come from the network: never outside the vote table.
+	if (slot < 0 || slot >= MAX_SLOTS || fromSlot < 0 || fromSlot >= MAX_SLOTS) {
+		return;
+	}
 	m_playerVotes[slot][fromSlot].vote = TRUE;
 	m_playerVotes[slot][fromSlot].frame = frame;
 	Int numVotes = countVotesForPlayer(slot);

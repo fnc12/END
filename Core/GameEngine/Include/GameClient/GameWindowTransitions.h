@@ -642,11 +642,14 @@ public:
 	void addWindow( TransitionWindow *transWin );
 	// GeneralsX @feature fbraz3 14/10/2026 Check if group already contains a window
 	Bool hasWindow( AsciiString winName );
+	// GeneralsX @feature fnc12 07/12/2026 Let another window take a window's place in this group.
+	void replaceWindow( AsciiString oldWinName, AsciiString newWinName );
 	Bool isReversed();
 	Bool isFireOnce() { return m_fireOnce; }
 	Bool m_fireOnce;
 private:
-	typedef std::list<TransitionWindow *> TransitionWindowList;
+	// GeneralsX @refactor fnc12 07/12/2026 using instead of typedef.
+	using TransitionWindowList = std::list<TransitionWindow *>;
 	TransitionWindowList m_transitionWindowList;
 	Int m_directionMultiplier;
 	Real m_currentFrame; ///< maintain how long we've spent on this transition (in 30fps-equivalent frames);
@@ -678,9 +681,12 @@ public:
 	Bool hasGroup( AsciiString groupName ) { return findGroup(groupName) != nullptr; }
 	// GeneralsX @feature fbraz3 14/10/2026 Add window to existing transition group
 	void addWindowToGroup( AsciiString groupName, AsciiString winName, Int style, Int frameDelay );
+	// GeneralsX @feature fnc12 07/12/2026 Every group's transitions of one window go to another window instead
+	// (a button that replaces another one, MainMenu.cpp's END Online button).
+	void replaceWindowInGroups( AsciiString oldWinName, AsciiString newWinName );
 private:
 	TransitionGroup *findGroup( AsciiString groupName );
-	typedef std::list<TransitionGroup *> TransitionGroupList;
+	using TransitionGroupList = std::list<TransitionGroup *>;
 	TransitionGroupList m_transitionGroupList;
 	TransitionGroup *m_currentGroup;
 	TransitionGroup *m_pendingGroup;

@@ -31,6 +31,7 @@
 #include "GameClient/ClientInstance.h"
 
 #include "GameNetwork/LANInterfaceDevice.h"
+#include "GameNetwork/OnlineRelay.h"
 
 #include <array>
 
@@ -61,6 +62,22 @@ EnumeratedIP * IPEnumeration::getAddresses()
 {
 	if (m_IPlist)
 		return m_IPlist;
+
+	// GeneralsX @feature fnc12 07/12/2026 END online: the game's only address is its virtual one on the relay
+	// (GameNetwork/OnlineRelay.h), also for multi-instance runs.
+	if (TheOnlineRelay.isActive())
+	{
+		const UnsignedInt virtualAddress = TheOnlineRelay.virtualAddress();
+		if (virtualAddress != 0)
+		{
+			addNewIP(
+				(UnsignedByte)((virtualAddress >> 24) & 0xFF),
+				(UnsignedByte)((virtualAddress >> 16) & 0xFF),
+				(UnsignedByte)((virtualAddress >> 8) & 0xFF),
+				(UnsignedByte)(virtualAddress & 0xFF));
+		}
+		return m_IPlist;
+	}
 
 	if (!m_isWinsockInitialized)
 	{
