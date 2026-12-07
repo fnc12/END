@@ -868,3 +868,32 @@ flag green, the gunboats' and tank boats' flags at the rally point; readable at 
 owner's colour (`list_template` `draw_models=` and `house_color=`), and the flag's model (read by the END Editor's model
 reader from the app's `generalsx.big`) has house colour parts.
 
+### 12.1 The editor, Windows, and the logic CRCs (07/12/2026)
+
+- **The editor read the flag as the ship** (found with `mapobj.cameo` on the Hormuz map): a Draw module in `AddModule` of
+  a map's block over a copied object replaced the copied model in the editor (the map view and the pictures showed a
+  flag alone), while the engine adds it. It is a piece now (`ObjectFieldReader`; a `ReplaceModule`'d Draw module still
+  replaces), checked by a core test.
+- **Windows** (the CI's build of `9fa44fff2` in the Parallels VM): the pictures are drawn there too; the VM's game folder
+  holds an older `generalsx.big` (the Mac's copy of the game data, shared into the VM), which wins over the new one next
+  to the game, so there the flag is missing (a warning in the picture, no flag on the ships) until the game folder's
+  `generalsx.big` is the new one. A player's install has to copy the new `generalsx.big` into the game folder with each
+  build (END.app does it at launch; the owner's PC: pending). The pictures drawn without the flag on Linux x86_64 and
+  Windows x86 are the same pixels (`pixels_crc`).
+- **Logic CRCs**: every shipyard run is unchanged from 10.12.1, equal on macOS arm64 (this branch, release), Linux
+  x86_64 (casablanca, the CI's Docker image, the branch's build) and Windows x86 (the CI's build of `9fa44fff2` in the
+  Parallels VM, the maps as `.endmap`); the replay tests 13 of 13 on macOS, `run-hormuz-map-tests-macos.sh` 28 of 28.
+
+| Run | Frames | CRC (macOS, Linux, Windows) |
+|---|---|---|
+| ShipyardUSA | 2400 | `EA1E95D3` |
+| ShipyardUSANoPower | 1200 | `0E8471AA` |
+| ShipyardGLA | 1200 | `2BF62E9B` |
+| ShipyardShips | 4200 | `0D1023FC` |
+| ShipyardClick | 120 | `372F4A3C` |
+| ShipyardBattleship | 1860 | `70E8FDC1` |
+| ShipyardBattleshipRange | 660 | `69D788C2` |
+| ShipyardSink | 240 | `DC6F4C8C` |
+| ShipyardSunk | 600 | `13986760` |
+| ShipyardAI | 13500 | `15338DD5` |
+
