@@ -33,6 +33,7 @@
 #include "Common/ArchiveFileSystem.h"
 #include "Common/CommandLine.h"
 #include "Common/CRCDebug.h"
+#include "Common/FrameHitchLog.h"
 #include "Common/LocalFileSystem.h"
 #include "Common/ReplaySimulation.h"
 #include "Common/LanTest.h"
@@ -1482,6 +1483,13 @@ Int parseTestMapShots(char *args[], int num)
 	return parseTestMapSetting(args, num, TestMap::s_settings.shots);
 }
 
+// GeneralsX @feature fnc12 07/12/2026 -testMapRealTime: headless frames at the game's speed (Common/TestMap.h).
+Int parseTestMapRealTime(char *[], int)
+{
+	TestMap::s_settings.realTime = TRUE;
+	return 1;
+}
+
 // GeneralsX @feature fnc12 02/12/2026 -testMapSaveFrame <frame> (Common/TestMap.h)
 Int parseTestMapSaveFrame(char *args[], int num)
 {
@@ -1500,6 +1508,19 @@ Int parseTestMapFrames(char *args[], int num)
 		TestMap::s_settings.frames = atoi(args[1]);
 		return 2;
 	}
+	return 1;
+}
+
+// GeneralsX @feature fnc12 07/12/2026 -frameHitchLog [milliseconds]: write every frame longer than that (default 50)
+// to FrameHitches.log in the user data folder (Common/FrameHitchLog.h).
+Int parseFrameHitchLog(char *args[], int num)
+{
+	if (num > 1 && args[1][0] >= '0' && args[1][0] <= '9')
+	{
+		TheFrameHitchLog.setCommandLineThreshold(static_cast<std::uint32_t>(atoi(args[1])));
+		return 2;
+	}
+	TheFrameHitchLog.setCommandLineThreshold(50);
 	return 1;
 }
 
@@ -1674,6 +1695,8 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>(
 	{ "-testMapAttack", parseTestMapAttack },
 	{ "-testMapAttackGround", parseTestMapAttackGround },
 	{ "-testMapShots", parseTestMapShots },
+	{ "-testMapRealTime", parseTestMapRealTime },
+	{ "-frameHitchLog", parseFrameHitchLog },
 
 	// GeneralsX @feature fnc12 07/12/2026 A LAN game without a window, for tests (Common/LanTest.h)
 	{ "-lanTest", parseLanTest },

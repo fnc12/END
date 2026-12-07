@@ -83,6 +83,9 @@ class Team;
 //                                  what the cursor shows). Sent even when the cursor refuses it (the logic must refuse it too)
 //   -testMapAttackGround <name,x,y,frame;...>  the same with a force attack on the ground at x,y
 //                                  (MSG_DO_FORCE_ATTACK_GROUND, the Ctrl click): "TEST_MAP attack_ground ..."
+//   -testMapRealTime               with -headless: the frames run at the game's speed (30 a second), not as fast as
+//                                  they can, so work that runs on a wall clock timer happens as often as in a played
+//                                  game (with -frameHitchLog, the campaign stall test) (GeneralsX @feature fnc12 07/12/2026)
 //   -testMapShots <template;...>   every shot an object of these templates fires: "TEST_MAP shot frame=... object=... slot=..."
 //                                  (the frame its weapon's last shot changed; read only) (GeneralsX @feature fnc12 07/12/2026)
 // A map with two or more start positions is started as a skirmish (the local player and the AI
@@ -122,6 +125,7 @@ public:
 		AsciiString attack; // -testMapAttack: "name,target,frame;..."
 		AsciiString attackGround; // -testMapAttackGround: "name,x,y,frame;..."
 		AsciiString shots; // -testMapShots: "template;template"
+		Bool realTime; // -testMapRealTime: headless frames at the game's speed
 	};
 
 	static Settings s_settings;

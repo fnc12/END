@@ -51,6 +51,7 @@
 #include "Common/INI.h"
 #include "Common/Registry.h"
 #include "Common/OptionPreferences.h"
+#include "Common/FrameHitchLog.h"
 #include "Common/version.h"
 
 #include "GameLogic/AI.h"
@@ -1295,6 +1296,8 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_clientRetaliationModeEnabled = optionPref.getRetaliationModeEnabled();
 	TheWritableGlobalData->m_doubleClickAttackMove = optionPref.getDoubleClickAttackMoveEnabled();
 	TheWritableGlobalData->m_jpegQuality = optionPref.getJpegQuality();
+	// GeneralsX @feature fnc12 07/12/2026 The frame hitch log, when Options.ini turns it on (Common/FrameHitchLog.h).
+	TheFrameHitchLog.setOptionsThreshold(optionPref.getFrameHitchLogMilliseconds());
 	TheWritableGlobalData->m_keyboardScrollFactor = optionPref.getScrollFactor();
 	TheWritableGlobalData->m_drawScrollAnchor = optionPref.getDrawScrollAnchor();
 	TheWritableGlobalData->m_moveScrollAnchor = optionPref.getMoveScrollAnchor();
