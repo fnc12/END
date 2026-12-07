@@ -93,7 +93,7 @@ namespace
 		case ARGUMENTDATATYPE_PIXEL: return sizeof(ICoord2D);
 		case ARGUMENTDATATYPE_PIXELREGION: return sizeof(IRegion2D);
 		case ARGUMENTDATATYPE_TIMESTAMP: return sizeof(UnsignedInt);
-		case ARGUMENTDATATYPE_WIDECHAR: return sizeof(WideChar);
+		case ARGUMENTDATATYPE_WIDECHAR: return sizeof(network::NetworkWideChar);
 		default: return -1;
 		}
 	}
@@ -126,7 +126,7 @@ namespace
 	Bool readChat(PacketCursor &cursor)
 	{
 		UnsignedByte characterCount = 0;
-		return cursor.read(characterCount) && cursor.skip(characterCount * static_cast<Int>(sizeof(WideChar)));
+		return cursor.read(characterCount) && cursor.skip(characterCount * static_cast<Int>(sizeof(network::NetworkWideChar)));
 	}
 
 	Bool readWrapper(PacketCursor &cursor)

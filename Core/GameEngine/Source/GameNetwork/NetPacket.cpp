@@ -984,7 +984,8 @@ void NetPacket::readGameMessageArgumentFromPacket(GameMessageArgumentDataType ty
 		break;
 
 	case ARGUMENTDATATYPE_WIDECHAR:
-		WideChar c;
+		// GeneralsX @bugfix fnc12 07/12/2026 16 bits on the network on every platform (NetworkWideChar).
+		network::NetworkWideChar c;
 		memcpy(&c, data + i, sizeof(c));
 		i += sizeof(c);
 		arg.wChar = c;
@@ -1215,8 +1216,14 @@ NetCommandMsg * NetPacket::readDisconnectChatMessage(UnsignedByte *data, Int &i)
 	UnsignedByte length;
 	memcpy(&length, data + i, sizeof(UnsignedByte));
 	++i;
-	memcpy(text.data(), data + i, length * sizeof(WideChar));
-	i += length * sizeof(WideChar);
+	// GeneralsX @bugfix fnc12 07/12/2026 16 bits per character on the network on every platform (NetworkWideChar).
+	for (Int index = 0; index < length; ++index)
+	{
+		network::NetworkWideChar character = 0;
+		memcpy(&character, data + i + index * sizeof(character), sizeof(character));
+		text.at(index) = character;
+	}
+	i += length * sizeof(network::NetworkWideChar);
 	text.at(length) = 0;
 
 	UnicodeString unitext;
@@ -1240,8 +1247,14 @@ NetCommandMsg * NetPacket::readChatMessage(UnsignedByte *data, Int &i) {
 	Int playerMask;
 	memcpy(&length, data + i, sizeof(UnsignedByte));
 	++i;
-	memcpy(text.data(), data + i, length * sizeof(WideChar));
-	i += length * sizeof(WideChar);
+	// GeneralsX @bugfix fnc12 07/12/2026 16 bits per character on the network on every platform (NetworkWideChar).
+	for (Int index = 0; index < length; ++index)
+	{
+		network::NetworkWideChar character = 0;
+		memcpy(&character, data + i + index * sizeof(character), sizeof(character));
+		text.at(index) = character;
+	}
+	i += length * sizeof(network::NetworkWideChar);
 	text.at(length) = 0;
 	memcpy(&playerMask, data + i, sizeof(Int));
 	i += sizeof(Int);
