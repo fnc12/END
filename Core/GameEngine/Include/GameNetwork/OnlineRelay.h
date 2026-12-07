@@ -54,8 +54,8 @@ public:
 	// -onlineServer was given (the headless LAN test then plays online).
 	Bool hasServerOverride() const;
 
-	// The build's key for the server's rooms: the commit and the checksum of the INI data, so games that
-	// would not stay in sync never meet.
+	// The build's key for the server's rooms: "END-<12 digits of the commit>[-modified]-<INI checksum>", the
+	// same on every platform, so games that would not stay in sync never meet.
 	std::string gameVersion() const;
 
 	Bool available() const;

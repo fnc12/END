@@ -8,6 +8,7 @@
 #include "Common/GlobalData.h"
 #include "Common/OptionPreferences.h"
 #include "Common/version.h"
+#include "gitinfo.h"
 
 #include <algorithm>
 #include <array>
@@ -45,12 +46,12 @@ Bool OnlineRelay::hasServerOverride() const
 
 std::string OnlineRelay::gameVersion() const
 {
-	std::string version = "END";
-	if (TheVersion != nullptr)
-	{
-		version += "-";
-		version += TheVersion->getAsciiGitShortHash().str();
-	}
+	// The commit as the first 12 digits of its full hash: git's short hash has a length that depends on the
+	// clone (9 digits on one machine, 10 on another), which put the same build of two platforms in different rooms.
+	std::string version = "END-";
+	version += std::string_view(GitSHA1).substr(0, 12);
+	if (GitUncommittedChanges)
+		version += "-modified";
 	if (TheGlobalData != nullptr)
 	{
 		std::array<char, 16> iniChecksum{};
