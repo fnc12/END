@@ -583,9 +583,10 @@ void LanTest::printNetwork() const
 		frame = frames;
 	const Real framesPerSecond = playedMilliseconds > 0 ? frame * 1000.0f / playedMilliseconds : 0.0f;
 	const std::optional<std::chrono::milliseconds> roundTrip = TheOnlineRelay.roundTrip();
-	fprintf(stderr, "LAN_TEST network run_ahead=%u frame_rate=%u frames_per_second=%.1f stalled_milliseconds=%u relay_round_trip_ms=%d\n",
+	fprintf(stderr, "LAN_TEST network run_ahead=%u frame_rate=%u frames_per_second=%.1f stalled_milliseconds=%u latency_ms=%d relay_round_trip_ms=%d\n",
 		TheNetwork != nullptr ? TheNetwork->getRunAhead() : 0u, TheNetwork != nullptr ? TheNetwork->getFrameRate() : 0u,
-		framesPerSecond, stalledMilliseconds, roundTrip ? static_cast<Int>(roundTrip->count()) : -1);
+		framesPerSecond, stalledMilliseconds, TheNetwork != nullptr ? static_cast<Int>(TheNetwork->getAverageLatency() * 1000.0f) : -1,
+		roundTrip ? static_cast<Int>(roundTrip->count()) : -1);
 	fflush(stderr);
 }
 
