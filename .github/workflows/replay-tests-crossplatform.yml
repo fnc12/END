@@ -315,11 +315,13 @@ jobs:
             grep -a -o "NAMEKEY_TABLE.*" "${log}" > "${out}/$(basename "${log%.log}").namekeys" || true
           done
           [[ -f "${RUNNER_TEMP}/results.txt" ]] && sed -E 's/[[:space:]]+log: .*$//' "${RUNNER_TEMP}/results.txt" > "${out}/results.txt"
-          # The LAN games: each instance's CRCs and the PASS/FAIL lines.
+          # The LAN games: each instance's CRCs and the PASS/FAIL lines, in a folder of their own (the compare job
+          # diffs every *.crc at the top across the platforms; the LAN games run on Linux only).
+          mkdir -p "${out}/lan"
           for crc in logs/lan-test/*/*.crc; do
-            [[ -f "${crc}" ]] && cp "${crc}" "${out}/lan-$(basename "$(dirname "${crc}")")-$(basename "${crc}")"
+            [[ -f "${crc}" ]] && cp "${crc}" "${out}/lan/$(basename "$(dirname "${crc}")")-$(basename "${crc}")"
           done
-          [[ -f "${RUNNER_TEMP}/lan.txt" ]] && cp "${RUNNER_TEMP}/lan.txt" "${out}/lan.txt"
+          [[ -f "${RUNNER_TEMP}/lan.txt" ]] && cp "${RUNNER_TEMP}/lan.txt" "${out}/lan/results.txt"
           true
 
       - uses: actions/upload-artifact@v4
