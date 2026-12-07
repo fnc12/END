@@ -1465,6 +1465,16 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 			return s_gxTitle;
 		}
 
+		// GeneralsX @feature fnc12 07/12/2026 END online: the main menu's button and its dialogs (owner's wording).
+		if ( stricmp(label, "GUI:EndOnlineLobby") == 0 )
+		{
+			if ( exists )
+				*exists = TRUE;
+			static UnicodeString s_endOnlineLobbyRussian(L"\x041E\x043D\x043B\x0430\x0439\x043D \x043B\x043E\x0431\x0431\x0438");
+			static UnicodeString s_endOnlineLobby(L"Online Lobby");
+			return GetRegistryLanguage().compareNoCase("russian") == 0 ? s_endOnlineLobbyRussian : s_endOnlineLobby;
+		}
+
 		if ( stricmp(label, "GUI:SagePatchOptions") == 0 )
 		{
 			if ( exists )

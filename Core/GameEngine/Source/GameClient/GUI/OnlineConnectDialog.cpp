@@ -5,6 +5,7 @@
 
 #include "GameClient/OnlineConnectDialog.h"
 
+#include "GameClient/GameText.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/MessageBox.h"
 #include "GameNetwork/OnlineRelay.h"
@@ -26,7 +27,7 @@ void OnlineConnectDialog::open(const UnicodeString &nickname)
 	opened = TRUE;
 	if (!TheOnlineRelay.available())
 	{
-		MessageBoxOk(UnicodeString(L"Online"), UnicodeString(L"This build of the game cannot play online."), nullptr);
+		MessageBoxOk(TheGameText->fetch("GUI:EndOnlineLobby"), UnicodeString(L"This build of the game cannot play online."), nullptr);
 		opened = FALSE;
 		return;
 	}
@@ -35,7 +36,7 @@ void OnlineConnectDialog::open(const UnicodeString &nickname)
 	UnicodeString text(L"Connecting to ");
 	text.concat(TheOnlineRelay.toUnicode(url));
 	text.concat(L"...");
-	box = MessageBoxCancel(UnicodeString(L"Online"), text, requestCancel);
+	box = MessageBoxCancel(TheGameText->fetch("GUI:EndOnlineLobby"), text, requestCancel);
 }
 
 OnlineConnectOutcome OnlineConnectDialog::update()
@@ -64,7 +65,7 @@ OnlineConnectOutcome OnlineConnectDialog::update()
 		UnicodeString text(L"Could not join the online lobby.\n\n");
 		text.concat(TheOnlineRelay.failureMessage());
 		TheOnlineRelay.disconnect();
-		MessageBoxOk(UnicodeString(L"Online"), text, nullptr);
+		MessageBoxOk(TheGameText->fetch("GUI:EndOnlineLobby"), text, nullptr);
 		return OnlineConnectOutcome::failed;
 	}
 	return OnlineConnectOutcome::waiting;

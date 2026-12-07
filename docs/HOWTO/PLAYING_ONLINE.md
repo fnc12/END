@@ -1,6 +1,6 @@
 # Playing online (END relay server)
 
-END plays online through its own relay server: **Multiplayer → Online** connects to the server and opens
+END plays online through its own relay server: **Multiplayer → Online Lobby** («Онлайн лобби» in Russian) connects to the server and opens
 the usual LAN lobby, but the lobby and the game run over the internet. Everybody who connects with the
 same build of the game is in the same lobby; there is nothing to forward on the router.
 
@@ -36,4 +36,4 @@ end-server --config deploy/end-server.development.json     # ws://<this machine>
   and a stranger spraying malformed packets; checks equal logic CRCs. Details in the script's header.
 - The relay messages: `Tests/Catch2/end_online_protocol_tests.cpp`.
 
-Builds without online play: iOS and the browser build (the Online button says so).
+Builds without online play: iOS and the browser build (the Online Lobby button says so).

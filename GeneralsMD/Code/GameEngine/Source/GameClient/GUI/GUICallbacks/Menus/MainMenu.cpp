@@ -635,7 +635,7 @@ static GameWindow *createEndOnlineButton( GameWindow &buttonOnline, NameKeyType 
 		return nullptr;
 	if (buttonOnline.winGetFont())
 		button->winSetFont( buttonOnline.winGetFont() );
-	GadgetButtonSetText( button, UnicodeString(L"Online") );
+	GadgetButtonSetText( button, TheGameText->fetch("GUI:EndOnlineLobby") );
 	if (TheTransitionHandler)
 		TheTransitionHandler->replaceWindowInGroups( "MainMenu.wnd:ButtonOnline", "MainMenu.wnd:ButtonEndOnline" );
 	return button;
