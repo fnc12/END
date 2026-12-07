@@ -73,6 +73,18 @@ class Team;
 //   -testMapLookAt <name,frame[,dx,dy,zoom];...>  at that frame the camera is centred on the named object, moved by
 //                                  dx,dy (world units), at that zoom (1: the default; TheTacticalView->lookAt), for
 //                                  screenshots of a windowed test game: "TEST_MAP look_at ..." (GeneralsX @feature fnc12 07/12/2026)
+//   -testMapAIFaction <name;...>   the AI opponents' PlayerTemplates in slot order (Random or missing: random, as before)
+//   -testMapAIStart <n;...>        the AI opponents' start positions in slot order, 1-based (0 or missing: random)
+//                                  (GeneralsX @feature fnc12 07/12/2026, to replay a playtest's setup headless)
+//   -testMapAttack <name,target,frame[,force];...>  at that frame the local player orders the named object to attack the
+//                                  named target as a click does (the object selected, then MSG_DO_ATTACK_OBJECT through the
+//                                  message stream; with "force" the Ctrl click, MSG_DO_FORCE_ATTACK_OBJECT): "TEST_MAP attack
+//                                  ..." with what the game says of that attack (WeaponSet::getAbleToAttackSpecificObject,
+//                                  what the cursor shows). Sent even when the cursor refuses it (the logic must refuse it too)
+//   -testMapAttackGround <name,x,y,frame;...>  the same with a force attack on the ground at x,y
+//                                  (MSG_DO_FORCE_ATTACK_GROUND, the Ctrl click): "TEST_MAP attack_ground ..."
+//   -testMapShots <template;...>   every shot an object of these templates fires: "TEST_MAP shot frame=... object=... slot=..."
+//                                  (the frame its weapon's last shot changed; read only) (GeneralsX @feature fnc12 07/12/2026)
 // A map with two or more start positions is started as a skirmish (the local player and the AI
 // opponents at start positions, the default starting cash); any other map as a single player
 // mission, like -file does. No intro, shell map or main menu is shown before it. In -headless mode
@@ -105,6 +117,11 @@ public:
 		AsciiString rallyPoint; // -testMapRallyPoint: "name,x,y,frame"
 		AsciiString build; // -testMapBuild: "name,button,frame;name,button,frame"
 		AsciiString lookAt; // -testMapLookAt: "name,frame;name,frame"
+		AsciiString aiFactions; // -testMapAIFaction: "FactionX;FactionY", one per AI slot
+		AsciiString aiStarts; // -testMapAIStart: "1;3", one per AI slot
+		AsciiString attack; // -testMapAttack: "name,target,frame;..."
+		AsciiString attackGround; // -testMapAttackGround: "name,x,y,frame;..."
+		AsciiString shots; // -testMapShots: "template;template"
 	};
 
 	static Settings s_settings;
@@ -156,6 +173,10 @@ private:
 	// GeneralsX @feature fnc12 07/12/2026 -testMapBuild: the orders of this frame, sent as a click on a build button.
 	static void sendBuildOrders(UnsignedInt frame);
 	static void lookAtObjects(UnsignedInt frame);
+	// GeneralsX @feature fnc12 07/12/2026 -testMapAttack, -testMapAttackGround: the orders of this frame, sent as a click;
+	// -testMapShots: the shots fired since the last frame.
+	static void sendAttackOrders(UnsignedInt frame);
+	static void printShots(UnsignedInt frame);
 	static UnsignedInt s_ordersFrame; // the logic frame whose orders were sent (one pass per frame)
 
 public:

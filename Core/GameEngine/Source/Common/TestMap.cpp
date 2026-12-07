@@ -35,6 +35,7 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
+#include "Common/Radar.h"
 #include "Common/RandomValue.h"
 #include "Common/Recorder.h"
 #include "Common/Team.h"
@@ -52,12 +53,15 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/TerrainLogic.h"
+#include "GameLogic/Weapon.h"
+#include "GameLogic/WeaponSet.h"
 #include "GameNetwork/GameInfo.h"
 #if RTS_ZEROHOUR
 #include "GameLogic/EndTriggers.h"
@@ -69,6 +73,7 @@
 
 #include <algorithm>
 #include <array>
+#include <map>
 #include <cstdlib>
 #include <string>
 #include <string_view>
@@ -218,6 +223,19 @@ Int factionIndex(const AsciiString &name)
 	return PLAYERTEMPLATE_RANDOM;
 }
 
+// GeneralsX @feature fnc12 07/12/2026 A list "a;b;c" of -testMapAIFaction or -testMapAIStart as its items.
+std::vector<std::string> listItems(std::string_view list)
+{
+	std::vector<std::string> items;
+	while (!list.empty())
+	{
+		const size_t semicolon = list.find(';');
+		items.emplace_back(list.substr(0, semicolon));
+		list.remove_prefix(semicolon == std::string_view::npos ? list.size() : semicolon + 1);
+	}
+	return items;
+}
+
 void appendNewGame(Bool toCommandList, GameMode mode)
 {
 	GameMessage *msg = toCommandList ? newInstance(GameMessage)(GameMessage::MSG_NEW_GAME)
@@ -293,14 +311,21 @@ Bool TestMap::start(Bool toCommandList)
 		color = -1;
 	local.setColor(color);
 	TheSkirmishGameInfo->setSlot(0, local);
+	// GeneralsX @feature fnc12 07/12/2026 Each AI slot's faction and start position (-testMapAIFaction, -testMapAIStart).
+	const std::vector<std::string> aiFactions = listItems(settings.aiFactions.str());
+	const std::vector<std::string> aiStarts = listItems(settings.aiStarts.str());
 	for (Int i = 1; i < MAX_SLOTS; ++i)
 	{
 		GameSlot slot;
 		if (i <= aiCount)
 		{
+			const size_t aiIndex = static_cast<size_t>(i - 1);
 			slot.setState(aiSlotState(settings.aiDifficulty));
-			slot.setPlayerTemplate(PLAYERTEMPLATE_RANDOM);
-			slot.setStartPos(-1);
+			slot.setPlayerTemplate(aiIndex < aiFactions.size() ? factionIndex(aiFactions.at(aiIndex).c_str()) : PLAYERTEMPLATE_RANDOM);
+			Int aiStart = aiIndex < aiStarts.size() ? atoi(aiStarts.at(aiIndex).c_str()) - 1 : -1;
+			if (aiStart < 0 || aiStart >= positions)
+				aiStart = -1;
+			slot.setStartPos(aiStart);
 			slot.setColor(-1);
 		}
 		else
@@ -603,12 +628,17 @@ static void printListedObject(Object &object)
 	velocity.zero();
 	if (const PhysicsBehavior *physics = object.getPhysics())
 		velocity = *physics->getVelocity();
+	// GeneralsX @feature fnc12 07/12/2026 radar=: whether the object shows on the radar (minimap) at all, by the rule
+	// Radar::addObject applies to its radar priority (headless, the radar itself is a dummy); health=, max_health=: its body's.
+	const BodyModuleInterface *body = object.getBodyModule();
 	fprintf(stderr, "TEST_MAP list_object id=%u template=%s name='%s' player=%d player_name='%s' x=%.1f y=%.1f z=%.1f"
-		" over_water=%s disabled=%s underpowered=%s contained=%s shroud=%s crc=%08X exact=%.9g,%.9g,%.9g,%.9g velocity=%.9g,%.9g,%.9g\n",
+		" over_water=%s disabled=%s underpowered=%s contained=%s shroud=%s radar=%s health=%.1f max_health=%.1f crc=%08X exact=%.9g,%.9g,%.9g,%.9g velocity=%.9g,%.9g,%.9g\n",
 		UnsignedInt(object.getID()), object.getTemplate()->getName().str(), object.getName().str(), playerIndex,
 		playerName.str(), position->x, position->y, position->z, overWater ? "yes" : "no",
 		object.isDisabled() ? "yes" : "no", object.isDisabledByType(DISABLED_UNDERPOWERED) ? "yes" : "no",
-		object.getContainedBy() != nullptr ? "yes" : "no", shroudName(object).data(), xferCRC.getCRC(), position->x, position->y, position->z, object.getOrientation(), velocity.x, velocity.y, velocity.z);
+		object.getContainedBy() != nullptr ? "yes" : "no", shroudName(object).data(),
+		Radar::isPriorityVisible(object.getRadarPriority()) ? "yes" : "no", body != nullptr ? body->getHealth() : 0.0f,
+		body != nullptr ? body->getMaxHealth() : 0.0f, xferCRC.getCRC(), position->x, position->y, position->z, object.getOrientation(), velocity.x, velocity.y, velocity.z);
 	// GeneralsX @feature fnc12 07/12/2026 The production queue as the control bar shows it: each entry's unit, its
 	// price and build time for the owner and its picture (ControlBar::populateBuildQueue shows the unit's button image).
 	// GeneralsX @feature fnc12 07/12/2026 The template's draw scale (the size it is drawn at, times its models' bounds),
@@ -619,12 +649,39 @@ static void printListedObject(Object &object)
 		const SoundReport voiceSelect(thingTemplate.getVoiceSelect());
 		const SoundReport soundEnter(thingTemplate.getSoundEnter());
 		const SoundReport soundExit(thingTemplate.getSoundExit());
+		// GeneralsX @feature fnc12 07/12/2026 house_color=: each Draw module, by its tag, and whether its models take the
+		// owner's colour when the owner is set or changes (W3DModelDraw's OkToChangeModelColor), "tag:yes,tag:no".
+		AsciiString houseColor;
+		const ModuleInfo &drawModuleInfo = thingTemplate.getDrawModuleInfo();
+		for (Int index = 0; index < drawModuleInfo.getCount(); ++index)
+		{
+			const ModuleData *moduleData = drawModuleInfo.getNthData(index);
+			if (houseColor.isNotEmpty())
+				houseColor.concat(',');
+			houseColor.concat(drawModuleInfo.getNthTag(index).str());
+			houseColor.concat(moduleData != nullptr && moduleData->isOkToChangeModelColor() ? ":yes" : ":no");
+		}
+		// weapons=: the object's weapon in each slot (slot:name, "-" for none).
+		AsciiString weapons;
+		for (Int slot = PRIMARY_WEAPON; slot < WEAPONSLOT_COUNT; ++slot)
+		{
+			const Weapon *weapon = object.getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
+			if (weapon == nullptr)
+				continue;
+			if (weapons.isNotEmpty())
+				weapons.concat(',');
+			AsciiString entry;
+			entry.format("%d:%s", slot + 1, weapon->getName().str());
+			weapons.concat(entry);
+		}
 		fprintf(stderr, "TEST_MAP list_template object=%u template=%s scale=%.3f vision=%.1f shroud_clearing=%.1f"
-			" voice_select=%s voice_select_event=%s sound_enter=%s sound_enter_event=%s sound_exit=%s sound_exit_event=%s\n",
+			" voice_select=%s voice_select_event=%s sound_enter=%s sound_enter_event=%s sound_exit=%s sound_exit_event=%s"
+			" house_color=%s weapons=%s\n",
 			UnsignedInt(object.getID()), thingTemplate.getName().str(), thingTemplate.getAssetScale(),
 			thingTemplate.friend_calcVisionRange(), thingTemplate.friend_calcShroudClearingRange(),
 			voiceSelect.name().data(), voiceSelect.known(), soundEnter.name().data(), soundEnter.known(),
-			soundExit.name().data(), soundExit.known());
+			soundExit.name().data(), soundExit.known(), houseColor.isEmpty() ? "-" : houseColor.str(),
+			weapons.isEmpty() ? "-" : weapons.str());
 	}
 	if (const ProductionUpdateInterface *production = object.getProductionUpdateInterface())
 	{
@@ -907,6 +964,109 @@ void TestMap::lookAtObjects(UnsignedInt frame)
 	fflush(stderr);
 }
 
+// GeneralsX @feature fnc12 07/12/2026 What the cursor shows for an attack (WeaponSet's CanAttackResult).
+static std::string_view canAttackName(CanAttackResult canAttackResult)
+{
+	switch (canAttackResult)
+	{
+	case ATTACKRESULT_NOT_POSSIBLE: return "not_possible";
+	case ATTACKRESULT_INVALID_SHOT: return "invalid_shot";
+	case ATTACKRESULT_POSSIBLE_AFTER_MOVING: return "possible_after_moving";
+	case ATTACKRESULT_POSSIBLE: return "possible";
+	default: return "unknown";
+	}
+}
+
+// The local player selects the object as a click does.
+static void selectForOrder(const Object &object)
+{
+	if (TheInGameUI != nullptr && object.getDrawable() != nullptr)
+	{
+		TheInGameUI->deselectAllDrawables();
+		TheInGameUI->selectDrawable(object.getDrawable());
+	}
+	GameMessage *selection = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP_NO_SOUND);
+	selection->appendBooleanArgument(TRUE);
+	selection->appendObjectIDArgument(object.getID());
+}
+
+// The orders are sent even when the cursor would refuse them (what a modified client or a stale message could send), so a
+// check can see that the logic refuses them too; can_attack= says what the cursor shows.
+void TestMap::sendAttackOrders(UnsignedInt frame)
+{
+	for (const std::vector<std::string> &order : orderList(s_settings.attack))
+	{
+		if ((order.size() != 3 && order.size() != 4) || static_cast<UnsignedInt>(atoi(order.at(2).c_str())) != frame)
+			continue;
+		// A fourth field "force": the Ctrl click, a force attack (MSG_DO_FORCE_ATTACK_OBJECT), on a neutral or own object too.
+		const Bool forced = order.size() == 4 && order.at(3) == "force";
+		Object *object = TheScriptEngine ? TheScriptEngine->getUnitNamed(AsciiString(order.at(0).c_str())) : nullptr;
+		Object *target = TheScriptEngine ? TheScriptEngine->getUnitNamed(AsciiString(order.at(1).c_str())) : nullptr;
+		if (object == nullptr || target == nullptr)
+		{
+			fprintf(stderr, "TEST_MAP error: -testMapAttack '%s,%s': no such object or target\n", order.at(0).c_str(), order.at(1).c_str());
+			continue;
+		}
+		const CanAttackResult canAttack = object->getAbleToAttackSpecificObject(forced ? ATTACK_NEW_TARGET_FORCED : ATTACK_NEW_TARGET,
+			target, CMD_FROM_PLAYER);
+		fprintf(stderr, "TEST_MAP attack frame=%u object=%u target=%u forced=%s can_attack=%s\n", frame, UnsignedInt(object->getID()),
+			UnsignedInt(target->getID()), forced ? "yes" : "no", canAttackName(canAttack).data());
+		selectForOrder(*object);
+		GameMessage *message = TheMessageStream->appendMessage(forced ? GameMessage::MSG_DO_FORCE_ATTACK_OBJECT : GameMessage::MSG_DO_ATTACK_OBJECT);
+		message->appendObjectIDArgument(target->getID());
+	}
+	for (const std::vector<std::string> &order : orderList(s_settings.attackGround))
+	{
+		if (order.size() != 4 || static_cast<UnsignedInt>(atoi(order.at(3).c_str())) != frame)
+			continue;
+		Object *object = TheScriptEngine ? TheScriptEngine->getUnitNamed(AsciiString(order.at(0).c_str())) : nullptr;
+		if (object == nullptr)
+		{
+			fprintf(stderr, "TEST_MAP error: -testMapAttackGround '%s': no such object\n", order.at(0).c_str());
+			continue;
+		}
+		Coord3D position;
+		position.x = static_cast<Real>(atof(order.at(1).c_str()));
+		position.y = static_cast<Real>(atof(order.at(2).c_str()));
+		position.z = TheTerrainLogic ? TheTerrainLogic->getGroundHeight(position.x, position.y) : 0.0f;
+		const CanAttackResult canAttack = object->getAbleToUseWeaponAgainstTarget(ATTACK_NEW_TARGET, nullptr, &position, CMD_FROM_PLAYER);
+		fprintf(stderr, "TEST_MAP attack_ground frame=%u object=%u x=%.1f y=%.1f z=%.1f can_attack=%s\n", frame,
+			UnsignedInt(object->getID()), position.x, position.y, position.z, canAttackName(canAttack).data());
+		selectForOrder(*object);
+		GameMessage *message = TheMessageStream->appendMessage(GameMessage::MSG_DO_FORCE_ATTACK_GROUND);
+		message->appendLocationArgument(position);
+	}
+	fflush(stderr);
+}
+
+// Each weapon's last shot frame as seen at the previous logic frame, by object and slot.
+static std::map<std::pair<UnsignedInt, Int>, UnsignedInt> s_lastShotFrames;
+
+void TestMap::printShots(UnsignedInt frame)
+{
+	const std::vector<std::string> names = listItems(s_settings.shots.str());
+	for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+	{
+		if (std::find(names.begin(), names.end(), std::string(object->getTemplate()->getName().str())) == names.end())
+			continue;
+		for (Int slot = PRIMARY_WEAPON; slot < WEAPONSLOT_COUNT; ++slot)
+		{
+			const Weapon *weapon = object->getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
+			if (weapon == nullptr)
+				continue;
+			const std::pair<UnsignedInt, Int> key(UnsignedInt(object->getID()), slot);
+			const UnsignedInt lastShotFrame = weapon->getLastShotFrame();
+			const auto seen = s_lastShotFrames.find(key);
+			if (seen != s_lastShotFrames.end() && seen->second != lastShotFrame)
+				fprintf(stderr, "TEST_MAP shot frame=%u object=%u template=%s slot=%d weapon=%s\n", lastShotFrame,
+					UnsignedInt(object->getID()), object->getTemplate()->getName().str(), slot + 1, weapon->getName().str());
+			s_lastShotFrames[key] = lastShotFrame;
+		}
+	}
+	(void)frame;
+	fflush(stderr);
+}
+
 void TestMap::updateOrders()
 {
 	if (!s_testPlay || TheGameLogic == nullptr || !TheGameLogic->isInGame() || TheGameLogic->isInShellGame())
@@ -919,6 +1079,10 @@ void TestMap::updateOrders()
 		sendBuildOrders(frame);
 	if (s_settings.lookAt.isNotEmpty())
 		lookAtObjects(frame);
+	if (s_settings.attack.isNotEmpty() || s_settings.attackGround.isNotEmpty())
+		sendAttackOrders(frame);
+	if (s_settings.shots.isNotEmpty())
+		printShots(frame);
 }
 
 void TestMap::printRallyPoint()
