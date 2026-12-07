@@ -1,0 +1,747 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2026 TheSuperHackers
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+// GeneralsX @feature fnc12 07/12/2026 -lanTest: a LAN game without a window, for tests (see LanTest.h).
+
+#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+
+#include "Common/LanTest.h"
+
+#include "Common/BuildAssistant.h"
+#include "Common/GameEngine.h"
+#include "Common/GlobalData.h"
+#include "Common/MessageStream.h"
+#include "Common/MultiplayerSettings.h"
+#include "Common/OptionPreferences.h"
+#include "Common/Player.h"
+#include "Common/PlayerList.h"
+#include "Common/PlayerTemplate.h"
+#include "Common/TestMap.h"
+#include "Common/ThingTemplate.h"
+#include "Common/UserPreferences.h"
+#include "GameClient/ControlBar.h"
+#include "GameClient/MapUtil.h"
+#include "GameNetwork/GUIUtil.h"
+#include "GameClient/Shell.h"
+#include "GameLogic/GameLogic.h"
+#include "GameLogic/Object.h"
+#include "GameLogic/Module/ProductionUpdate.h"
+#include "GameNetwork/IPEnumeration.h"
+#include "GameNetwork/LANAPI.h"
+#include "GameNetwork/LANAPICallbacks.h"
+#include "GameNetwork/NetworkInterface.h"
+#include "GameNetwork/networkutil.h"
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+extern Bool LANbuttonPushed;
+extern void StartPressed();
+extern void lanUpdateSlotList();
+extern void updateGameOptions();
+
+LanTest TheLanTest;
+
+namespace
+{
+std::vector<std::string> splitList(std::string_view list, char separator)
+{
+	std::vector<std::string> items;
+	while (!list.empty())
+	{
+		const size_t position = list.find(separator);
+		items.emplace_back(list.substr(0, position));
+		list.remove_prefix(position == std::string_view::npos ? list.size() : position + 1);
+	}
+	return items;
+}
+
+// The PlayerTemplate of a faction name: PLAYERTEMPLATE_RANDOM for Random or an unknown name,
+// PLAYERTEMPLATE_OBSERVER for Observer.
+Int playerTemplateIndex(std::string_view name)
+{
+	const AsciiString asciiName(std::string(name).c_str());
+	if (asciiName.compareNoCase("Observer") == 0)
+		return PLAYERTEMPLATE_OBSERVER;
+	for (Int i = 0; i < ThePlayerTemplateStore->getPlayerTemplateCount(); ++i)
+	{
+		const PlayerTemplate *playerTemplate = ThePlayerTemplateStore->getNthPlayerTemplate(i);
+		if (playerTemplate != nullptr && playerTemplate->isPlayableSide() && playerTemplate->getName().compareNoCase(asciiName) == 0)
+			return i;
+	}
+	return PLAYERTEMPLATE_RANDOM;
+}
+
+SlotState computerSlotState(std::string_view difficulty)
+{
+	if (difficulty == "easy")
+		return SLOT_EASY_AI;
+	if (difficulty == "hard")
+		return SLOT_BRUTAL_AI;
+	return SLOT_MED_AI;
+}
+
+std::string playerTemplateName(Int playerTemplate)
+{
+	if (playerTemplate == PLAYERTEMPLATE_OBSERVER)
+		return "Observer";
+	const PlayerTemplate *found = playerTemplate >= 0 ? ThePlayerTemplateStore->getNthPlayerTemplate(playerTemplate) : nullptr;
+	return found != nullptr ? found->getName().str() : "Random";
+}
+
+std::string toText(const UnicodeString &text)
+{
+	AsciiString ascii;
+	ascii.translate(text);
+	return ascii.str();
+}
+
+// The address the LAN lobby plays on: the one asked for, else as LanLobbyMenuInit picks it (the Options
+// preference or the default, when this machine has it, else the first enumerated address).
+UnsignedInt chooseLocalIP(const AsciiString &wanted)
+{
+	if (wanted.isNotEmpty())
+		return ResolveIP(wanted);
+	OptionPreferences optionPreferences;
+	const UnsignedInt preferred = optionPreferences.getLANIPAddress() != 0 ? optionPreferences.getLANIPAddress() : TheGlobalData->m_defaultIP;
+	IPEnumeration enumeration;
+	EnumeratedIP *first = enumeration.getAddresses();
+	for (EnumeratedIP *candidate = first; candidate != nullptr; candidate = candidate->getNext())
+	{
+		fprintf(stderr, "LAN_TEST adapter ip=%d.%d.%d.%d\n", PRINTF_IP_AS_4_INTS(candidate->getIP()));
+		if (preferred != 0 && candidate->getIP() == preferred)
+			return preferred;
+	}
+	// The first address that is not a loopback one: with -lanTest the game runs as a "multi instance" client,
+	// which puts a 127.0.0.x address of its own first in the list.
+	for (EnumeratedIP *candidate = first; candidate != nullptr; candidate = candidate->getNext())
+	{
+		if ((candidate->getIP() >> 24) != 127)
+			return candidate->getIP();
+	}
+	return first != nullptr ? first->getIP() : 0;
+}
+} // namespace
+
+Bool LanTest::isRequested() const
+{
+	return settings.role != LanTestRole::none;
+}
+
+Int LanTest::runHeadless()
+{
+	startTime = timeGetTime();
+	if (TheLAN == nullptr)
+		TheLAN = NEW LANAPI();
+	const UnsignedInt localIP = chooseLocalIP(settings.localIP);
+	TheLAN->init();
+	if (localIP == 0 || !TheLAN->SetLocalIP(localIP))
+	{
+		fprintf(stderr, "LAN_TEST error: no network address to play on (%d.%d.%d.%d)\n", PRINTF_IP_AS_4_INTS(localIP));
+		fflush(stderr);
+		return 1;
+	}
+	AsciiString asciiName = settings.name;
+	if (asciiName.isEmpty())
+		asciiName = settings.role == LanTestRole::host ? "Host" : "Joiner";
+	UnicodeString name;
+	name.translate(asciiName);
+	name.truncateTo(g_lanPlayerNameLength);
+	TheLAN->RequestSetName(name);
+	TheLAN->RequestLocations();
+	fprintf(stderr, "LAN_TEST lobby role=%s name=%s local_ip=%d.%d.%d.%d\n", settings.role == LanTestRole::host ? "host" : "join",
+		asciiName.str(), PRINTF_IP_AS_4_INTS(localIP));
+	fflush(stderr);
+
+	while (!updateLobby())
+	{
+		if (TheGameEngine->getQuitting())
+			return 1;
+		if (timeGetTime() - startTime > static_cast<UnsignedInt>(settings.timeoutSeconds) * 1000u)
+		{
+			LANGameInfo *game = TheLAN->GetMyGame();
+			fprintf(stderr, "LAN_TEST error: the game did not start in %d seconds (in a game: %s, humans: %d)\n", settings.timeoutSeconds,
+				game != nullptr ? "yes" : "no", game != nullptr ? humanCount(*game) : 0);
+			fflush(stderr);
+			return 1;
+		}
+		Sleep(10);
+	}
+	return printResult(runGame());
+}
+
+Bool LanTest::updateLobby()
+{
+	TheLAN->update();
+	updateLobbyRequests();
+	return updateHeadlessGameOptions();
+}
+
+void LanTest::updateLobbyRequests()
+{
+	const UnsignedInt now = timeGetTime();
+	if (settings.role == LanTestRole::host && !gameCreated)
+	{
+		gameCreated = TRUE;
+		TheLAN->RequestGameCreate(UnicodeString::TheEmptyString, FALSE);
+	}
+	if (settings.role == LanTestRole::join && !gameJoined && TheLAN->GetMyGame() == nullptr && now - lastRequestTime > 2000)
+	{
+		lastRequestTime = now;
+		if (settings.joinIP.isNotEmpty())
+		{
+			TheLAN->RequestGameJoinDirectConnect(ResolveIP(settings.joinIP));
+		}
+		else
+		{
+			TheLAN->RequestLocations();
+			LANGameInfo *found = TheLAN->LookupGameByListOffset(0);
+			if (found != nullptr)
+				TheLAN->RequestGameJoin(found);
+		}
+	}
+}
+
+Bool LanTest::updateHeadlessGameOptions()
+{
+	// The lobby pushed the game options menu (OnGameCreate, OnGameJoin). Headless there are no windows, so
+	// what LanGameOptionsMenuInit does to the game is done here.
+	LANGameInfo *game = TheLAN->GetMyGame();
+	if (LANbuttonPushed)
+	{
+		LANbuttonPushed = FALSE;
+		if (game == nullptr || game->isGameInProgress())
+		{
+			fprintf(stderr, "LAN_TEST error: the lobby left the game\n");
+			fflush(stderr);
+			TheGameEngine->setQuitting(TRUE);
+			return FALSE;
+		}
+		TheMapCache->updateCache();
+		if (TheLAN->AmIHost())
+		{
+			setUpHostedGame(*game);
+		}
+		else
+		{
+			gameJoined = TRUE;
+			game->setMapCRC(game->getMapCRC()); // the menu forces a check whether this player has the map
+			game->setMapSize(game->getMapSize());
+			TheLAN->RequestHasMap();
+			fprintf(stderr, "LAN_TEST joined game slot=%d host_ip=%d.%d.%d.%d\n", game->getLocalSlotNum(), PRINTF_IP_AS_4_INTS(game->getIP(0)));
+			fflush(stderr);
+		}
+	}
+	if (TheNetwork != nullptr)
+	{
+		if (game != nullptr)
+			printGameStart(*game);
+		return TRUE;
+	}
+	if (game != nullptr && !game->isGameInProgress())
+	{
+		if (TheLAN->AmIHost())
+			updateHost(*game);
+		else if (gameJoined)
+			updateJoiner(*game);
+	}
+	return FALSE;
+}
+
+void LanTest::setUpHostedGame(LANGameInfo &game)
+{
+	// LanGameOptionsMenuInit for the host, then the map of -lanTestMap as the map select menu's OK button sets it.
+	LANPreferences preferences;
+	LANGameSlot *hostSlot = game.getLANSlot(0);
+	hostSlot->setColor(preferences.getPreferredColor());
+	hostSlot->setPlayerTemplate(preferences.getPreferredFaction());
+	hostSlot->setNATBehavior(FirewallHelperClass::FIREWALL_TYPE_SIMPLE);
+	game.setStartingCash(preferences.getStartingCash());
+	game.setSuperweaponRestriction(preferences.getSuperweaponRestricted() ? 1 : 0);
+	if (settings.seed != 0)
+		game.setSeed(settings.seed);
+
+	TheMapCache->updateCache();
+	AsciiString wanted = settings.map;
+	wanted.toLower();
+	AsciiString mapKey;
+	const MapMetaData *mapMetaData = nullptr;
+	for (MapCache::iterator it = TheMapCache->begin(); it != TheMapCache->end(); ++it)
+	{
+		AsciiString key = it->first;
+		key.toLower();
+		if (it->second.m_isMultiplayer && strstr(key.str(), wanted.str()) != nullptr)
+		{
+			mapKey = it->first;
+			mapMetaData = &it->second;
+			break;
+		}
+	}
+	if (mapMetaData == nullptr)
+	{
+		fprintf(stderr, "LAN_TEST error: no multiplayer map whose path contains '%s'\n", settings.map.str());
+		fflush(stderr);
+		TheGameEngine->setQuitting(TRUE);
+		return;
+	}
+	game.setMap(mapKey);
+	hostSlot->setMapAvailability(true);
+	game.setMapCRC(mapMetaData->m_CRC);
+	game.setMapSize(mapMetaData->m_filesize);
+	game.resetStartSpots();
+	game.adjustSlotsForMap();
+
+	// The computer players take the slots after the humans.
+	const std::vector<std::string> computers = splitList(settings.ai.str(), ';');
+	for (size_t i = 0; i < computers.size(); ++i)
+	{
+		const Int slotIndex = settings.players + static_cast<Int>(i);
+		LANGameSlot *slot = slotIndex < MAX_SLOTS ? game.getLANSlot(slotIndex) : nullptr;
+		if (slot == nullptr || !slot->isOpen())
+		{
+			fprintf(stderr, "LAN_TEST error: no open slot %d for computer player %u\n", slotIndex, unsigned(i + 1));
+			continue;
+		}
+		slot->setState(computerSlotState(computers.at(i)));
+	}
+	TheLAN->RequestGameOptions(GenerateGameOptionsString(), true);
+	TheLAN->RequestGameAnnounce();
+	fprintf(stderr, "LAN_TEST hosting map='%s' players=%d computers=%u map_crc=%08X map_size=%u contents_mask=%02X seed=%d\n", mapKey.str(),
+		mapMetaData->m_numPlayers, unsigned(computers.size()), mapMetaData->m_CRC, mapMetaData->m_filesize, game.getMapContentsMask(),
+		game.getSeed());
+	fflush(stderr);
+}
+
+Int LanTest::humanCount(const LANGameInfo &game) const
+{
+	Int humans = 0;
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		const GameSlot *slot = game.getConstSlot(i);
+		if (slot != nullptr && slot->isHuman())
+			++humans;
+	}
+	return humans;
+}
+
+void LanTest::applySlotSettings(LANGameInfo &game)
+{
+	const std::vector<std::string> items = splitList(settings.slots.str(), ';');
+	for (size_t i = 0; i < items.size() && i < MAX_SLOTS; ++i)
+	{
+		LANGameSlot *slot = game.getLANSlot(static_cast<Int>(i));
+		if (slot == nullptr || !slot->isOccupied())
+			continue;
+		const std::vector<std::string> fields = splitList(items.at(i), ':');
+		const Int playerTemplate = fields.empty() ? PLAYERTEMPLATE_RANDOM : playerTemplateIndex(fields.at(0));
+		slot->setPlayerTemplate(playerTemplate);
+		if (playerTemplate == PLAYERTEMPLATE_OBSERVER)
+		{
+			slot->setColor(-1);
+			slot->setStartPos(-1);
+			slot->setTeamNumber(-1);
+			continue;
+		}
+		slot->setColor(static_cast<Int>(i));
+		slot->setStartPos(fields.size() > 1 ? atoi(fields.at(1).c_str()) - 1 : -1);
+		slot->setTeamNumber(fields.size() > 2 ? atoi(fields.at(2).c_str()) - 1 : -1);
+	}
+	game.resetAccepted();
+	TheLAN->RequestGameOptions(GenerateGameOptionsString(), true);
+	slotsApplied = TRUE;
+}
+
+Bool LanTest::slotSettingsApplied(const LANGameInfo &game) const
+{
+	if (!slotsApplied)
+		return settings.slots.isEmpty();
+	const std::vector<std::string> items = splitList(settings.slots.str(), ';');
+	for (size_t i = 0; i < items.size() && i < MAX_SLOTS; ++i)
+	{
+		const GameSlot *slot = game.getConstSlot(static_cast<Int>(i));
+		if (slot == nullptr || !slot->isOccupied())
+			continue;
+		const std::vector<std::string> fields = splitList(items.at(i), ':');
+		const Int playerTemplate = fields.empty() ? PLAYERTEMPLATE_RANDOM : playerTemplateIndex(fields.at(0));
+		if (slot->getPlayerTemplate() != playerTemplate)
+			return FALSE;
+		if (playerTemplate != PLAYERTEMPLATE_OBSERVER && fields.size() > 1 && slot->getStartPos() != atoi(fields.at(1).c_str()) - 1)
+			return FALSE;
+	}
+	return TRUE;
+}
+
+void LanTest::updateHost(LANGameInfo &game)
+{
+	const UnsignedInt now = timeGetTime();
+	if (humanCount(game) < settings.players)
+	{
+		allJoinedTime = 0;
+		return;
+	}
+	// The joiners send their own faction and color once they are in: let those arrive first.
+	if (allJoinedTime == 0)
+		allJoinedTime = now;
+	if (now - allJoinedTime < 2000 || (startPressedTime != 0 && now - startPressedTime < 10000))
+		return;
+	if (!slotSettingsApplied(game))
+	{
+		applySlotSettings(game);
+		return;
+	}
+	// The Start button, once every joiner has accepted the options.
+	for (Int i = 1; i < MAX_SLOTS; ++i)
+	{
+		const GameSlot *slot = game.getConstSlot(i);
+		if (slot != nullptr && slot->isHuman() && !slot->isAccepted())
+			return;
+	}
+	startPressedTime = now;
+	hadMapBeforeStart = TRUE;
+	fprintf(stderr, "LAN_TEST start pressed countdown=%d\n", TheMultiplayerSettings->getStartCountdownTimerSeconds());
+	fflush(stderr);
+	StartPressed();
+}
+
+void LanTest::updateJoiner(LANGameInfo &game)
+{
+	const Int localSlotIndex = game.getLocalSlotNum();
+	const GameSlot *localSlot = localSlotIndex >= 0 ? game.getConstSlot(localSlotIndex) : nullptr;
+	if (localSlot == nullptr)
+		return;
+	hadMapBeforeStart = localSlot->hasMap();
+	// The Accept button, pressed again whenever the host's new options took the acceptance back.
+	const UnsignedInt now = timeGetTime();
+	if (!localSlot->isAccepted() && game.getMapCRC() != 0 && now - lastAcceptTime > 1000)
+	{
+		lastAcceptTime = now;
+		TheLAN->RequestAccept();
+	}
+}
+
+void LanTest::printGameStart(const LANGameInfo &game)
+{
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		const GameSlot *slot = game.getConstSlot(i);
+		if (slot == nullptr || !slot->isOccupied())
+			continue;
+		fprintf(stderr, "LAN_TEST slot index=%d kind=%s name=%s ip=%d.%d.%d.%d faction=%s start=%d team=%d color=%d has_map=%s local=%s\n", i,
+			slot->isHuman() ? "human" : "computer", toText(slot->getName()).c_str(), PRINTF_IP_AS_4_INTS(slot->getIP()),
+			playerTemplateName(slot->getPlayerTemplate()).c_str(), slot->getStartPos() + 1, slot->getTeamNumber() + 1, slot->getColor(),
+			slot->hasMap() ? "yes" : "no", i == game.getLocalSlotNum() ? "yes" : "no");
+	}
+	TheMapCache->updateCache();
+	const MapMetaData *mapMetaData = TheMapCache->findMap(game.getMap());
+	fprintf(stderr, "LAN_TEST map name='%s' file='%s' transferred=%s found=%s map_crc=%08X map_size=%u contents_mask=%02X seed=%d\n",
+		game.getMap().str(), mapMetaData != nullptr ? mapMetaData->m_fileName.str() : "-", hadMapBeforeStart ? "no" : "yes",
+		mapMetaData != nullptr ? "yes" : "no", game.getMapCRC(), game.getMapSize(), game.getMapContentsMask(), game.getSeed());
+	fflush(stderr);
+}
+
+Bool LanTest::runGame()
+{
+	gameStartTime = timeGetTime();
+	lastProgressTime = gameStartTime;
+	LanTestProgress progress = LanTestProgress::running;
+	while (progress == LanTestProgress::running && !TheGameEngine->getQuitting())
+	{
+		const Bool ranFrame = TheGameEngine->updateHeadlessNetworkGame();
+		progress = observeGame();
+		if (!ranFrame)
+			Sleep(1);
+	}
+	return progress == LanTestProgress::finished;
+}
+
+LanTestProgress LanTest::observeGame()
+{
+	const UnsignedInt frames = settings.frames > 0 ? static_cast<UnsignedInt>(settings.frames) : 900u;
+	const UnsignedInt interval = settings.crcInterval > 0 ? static_cast<UnsignedInt>(settings.crcInterval) : 100u;
+	const UnsignedInt now = timeGetTime();
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	if (!loaded && TheGameLogic->isInGame() && !TheGameLogic->isInShellGame() && frame >= 1)
+	{
+		loaded = TRUE;
+		TestMap::printEndMap();
+		fprintf(stderr, "LAN_TEST loaded frame=%u mode=%d players=%d run_ahead=%u frame_rate=%u\n", frame, Int(TheGameLogic->getGameMode()),
+			ThePlayerList != nullptr ? ThePlayerList->getPlayerCount() : 0, TheNetwork != nullptr ? TheNetwork->getRunAhead() : 0u,
+			TheNetwork != nullptr ? TheNetwork->getFrameRate() : 0u);
+		fflush(stderr);
+	}
+	if (loaded && frame != printedFrame && frame <= frames && (frame % interval == 0 || frame == frames))
+	{
+		printedFrame = frame;
+		fprintf(stderr, "LAN_TEST crc frame=%u crc=%08X\n", frame, TheGameLogic->getCRC(CRC_RECALC));
+		fflush(stderr);
+	}
+	if (TheNetwork != nullptr && TheNetwork->sawCRCMismatch() && !sawCRCMismatch)
+	{
+		sawCRCMismatch = TRUE;
+		mismatchFrame = frame;
+		fprintf(stderr, "LAN_TEST mismatch frame=%u (the players' logic CRCs differ)\n", frame);
+		fflush(stderr);
+	}
+	if (frame != lastFrame)
+	{
+		lastFrame = frame;
+		lastProgressTime = now;
+		if (loaded && settings.bot && frame < frames)
+			sendBotOrders(frame);
+	}
+	if (loaded && frame >= frames && endTime == 0)
+		endTime = now;
+	// After the last frame the network goes on a little, so the other players get this player's last commands.
+	if (endTime != 0 && now - endTime > 5000)
+		return LanTestProgress::finished;
+	if (loaded && !TheGameLogic->isInGame())
+	{
+		fprintf(stderr, "LAN_TEST error: the game ended at frame %u\n", frame);
+		fflush(stderr);
+		return LanTestProgress::failed;
+	}
+	if (now - lastProgressTime > 60000)
+	{
+		fprintf(stderr, "LAN_TEST error: no logic frame for 60 seconds at frame %u (loaded: %s, stalling: %s)\n", frame, loaded ? "yes" : "no",
+			TheNetwork != nullptr && TheNetwork->isStalling() ? "yes" : "no");
+		fflush(stderr);
+		return LanTestProgress::failed;
+	}
+	return LanTestProgress::running;
+}
+
+Int LanTest::printResult(Bool ranAllFrames) const
+{
+	const Bool ok = ranAllFrames && !sawCRCMismatch;
+	printPlayers();
+	printCounts();
+	const UnsignedInt seconds = (timeGetTime() - startTime) / 1000u;
+	fprintf(stderr, "LAN_TEST %s frames=%u mismatch=%s mismatch_frame=%u seconds=%u\n", ok ? "ok" : "error", TheGameLogic->getFrame(),
+		sawCRCMismatch ? "yes" : "no", mismatchFrame, seconds);
+	fflush(stderr);
+	return ok ? 0 : 1;
+}
+
+void LanTest::updateWindowed()
+{
+	if (!isRequested() || TheGlobalData->m_headless || windowedDone)
+		return;
+	if (TheNetwork == nullptr && (TheGameLogic == nullptr || !TheGameLogic->isInGame() || TheGameLogic->isInShellGame()))
+	{
+		// The lobby, as a player clicks through it: the LAN lobby menu (it makes TheLAN and picks the address),
+		// then Host or the first game in the list, the options menu's own init, and the Start / Accept button.
+		if (TheShell == nullptr || TheShell->top() == nullptr)
+			return;
+		if (TheLAN == nullptr)
+		{
+			if (!lobbyOpened)
+			{
+				lobbyOpened = TRUE;
+				startTime = timeGetTime();
+				TheShell->push("Menus/LanLobbyMenu.wnd");
+			}
+			return;
+		}
+		if (!nameSet)
+		{
+			nameSet = TRUE;
+			if (settings.localIP.isNotEmpty())
+				TheLAN->SetLocalIP(ResolveIP(settings.localIP));
+			if (settings.name.isNotEmpty())
+			{
+				UnicodeString name;
+				name.translate(settings.name);
+				name.truncateTo(g_lanPlayerNameLength);
+				TheLAN->RequestSetName(name);
+			}
+			fprintf(stderr, "LAN_TEST lobby role=%s name=%s local_ip=%d.%d.%d.%d windowed=yes\n", settings.role == LanTestRole::host ? "host" : "join",
+				settings.name.str(), PRINTF_IP_AS_4_INTS(TheLAN->GetLocalIP()));
+			fflush(stderr);
+		}
+		updateLobbyRequests();
+		LANGameInfo *game = TheLAN->GetMyGame();
+		// The options menu's init has run once LANbuttonPushed is back to FALSE.
+		if (game == nullptr || game->isGameInProgress() || LANbuttonPushed || TheShell->top() == nullptr)
+			return;
+		if (TheLAN->AmIHost())
+		{
+			if (!hostSetUp)
+			{
+				hostSetUp = TRUE;
+				setUpHostedGame(*game);
+				lanUpdateSlotList();
+				updateGameOptions();
+			}
+			updateHost(*game);
+		}
+		else
+		{
+			if (!gameJoined)
+			{
+				gameJoined = TRUE;
+				fprintf(stderr, "LAN_TEST joined game slot=%d host_ip=%d.%d.%d.%d\n", game->getLocalSlotNum(), PRINTF_IP_AS_4_INTS(game->getIP(0)));
+				fflush(stderr);
+			}
+			updateJoiner(*game);
+		}
+		return;
+	}
+	if (!gameStartPrinted)
+	{
+		gameStartPrinted = TRUE;
+		gameStartTime = timeGetTime();
+		lastProgressTime = gameStartTime;
+		if (TheLAN != nullptr && TheLAN->GetMyGame() != nullptr)
+			printGameStart(*TheLAN->GetMyGame());
+	}
+	const LanTestProgress progress = observeGame();
+	if (progress != LanTestProgress::running)
+	{
+		windowedDone = TRUE;
+		printResult(progress == LanTestProgress::finished);
+		if (settings.quitWhenDone)
+			TheGameEngine->setQuitting(TRUE);
+	}
+}
+
+// The local player's orders, sent as clicks are (through the message stream, so over the network to every player):
+// each producer without a queue gets the first unit it can make, every 90 frames; the army attack-moves to the
+// nearest enemy structure every 900 frames (the dozers too: what the command center makes).
+void LanTest::sendBotOrders(UnsignedInt frame)
+{
+	Player *localPlayer = ThePlayerList != nullptr ? ThePlayerList->getLocalPlayer() : nullptr;
+	if (localPlayer == nullptr || TheControlBar == nullptr || TheBuildAssistant == nullptr)
+		return;
+	if (frame % 90 == 45)
+	{
+		Int queued = 0;
+		for (Object *object = TheGameLogic->getFirstObject(); object != nullptr; object = object->getNextObject())
+		{
+			ProductionUpdateInterface *production = object->getProductionUpdateInterface();
+			if (object->getControllingPlayer() != localPlayer || production == nullptr || production->getProductionCount() != 0
+				|| object->isEffectivelyDead() || object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+				continue;
+			const CommandSet *commandSet = TheControlBar->findCommandSet(object->getCommandSetString());
+			for (Int i = 0; commandSet != nullptr && i < MAX_COMMANDS_PER_SET; ++i)
+			{
+				const CommandButton *button = commandSet->getCommandButton(i);
+				const ThingTemplate *unit = button != nullptr && button->getCommandType() == GUI_COMMAND_UNIT_BUILD ? button->getThingTemplate() : nullptr;
+				if (unit == nullptr || TheBuildAssistant->canMakeUnit(object, unit) != CANMAKE_OK)
+					continue;
+				GameMessage *selection = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP_NO_SOUND);
+				selection->appendBooleanArgument(TRUE);
+				selection->appendObjectIDArgument(object->getID());
+				GameMessage *message = TheMessageStream->appendMessage(GameMessage::MSG_QUEUE_UNIT_CREATE);
+				message->appendIntegerArgument(unit->getTemplateID());
+				message->appendIntegerArgument(production->requestUniqueUnitID());
+				++queued;
+				break;
+			}
+		}
+		if (queued > 0)
+		{
+			fprintf(stderr, "LAN_TEST bot frame=%u queued=%d\n", frame, queued);
+			fflush(stderr);
+		}
+	}
+	if (frame % 900 == 600)
+	{
+		std::vector<ObjectID> army;
+		const Object *first = nullptr;
+		for (Object *object = TheGameLogic->getFirstObject(); object != nullptr; object = object->getNextObject())
+		{
+			if (object->getControllingPlayer() != localPlayer || object->getAIUpdateInterface() == nullptr || object->isEffectivelyDead()
+				|| object->isKindOf(KINDOF_STRUCTURE) || object->isKindOf(KINDOF_HARVESTER)
+				|| object->getContainedBy() != nullptr)
+				continue;
+			army.push_back(object->getID());
+			if (first == nullptr)
+				first = object;
+		}
+		const Object *target = nullptr;
+		Real targetDistance = 0.0f;
+		for (Object *object = TheGameLogic->getFirstObject(); first != nullptr && object != nullptr; object = object->getNextObject())
+		{
+			if (!object->isKindOf(KINDOF_STRUCTURE) || object->isEffectivelyDead() || first->getRelationship(object) != ENEMIES)
+				continue;
+			const Real dx = object->getPosition()->x - first->getPosition()->x;
+			const Real dy = object->getPosition()->y - first->getPosition()->y;
+			const Real distance = dx * dx + dy * dy;
+			if (target == nullptr || distance < targetDistance)
+			{
+				target = object;
+				targetDistance = distance;
+			}
+		}
+		if (target == nullptr)
+			return;
+		GameMessage *selection = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP_NO_SOUND);
+		selection->appendBooleanArgument(TRUE);
+		for (const ObjectID id : army)
+			selection->appendObjectIDArgument(id);
+		GameMessage *message = TheMessageStream->appendMessage(GameMessage::MSG_DO_ATTACKMOVETO);
+		message->appendLocationArgument(*target->getPosition());
+		fprintf(stderr, "LAN_TEST bot frame=%u attack_move=%u target=%s\n", frame, unsigned(army.size()), target->getTemplate()->getName().str());
+		fflush(stderr);
+	}
+}
+
+void LanTest::printPlayers() const
+{
+	if (ThePlayerList == nullptr)
+		return;
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+	{
+		Player *player = ThePlayerList->getNthPlayer(i);
+		if (player == nullptr || player->getPlayerTemplate() == nullptr)
+			continue;
+		Int objects = 0;
+		for (Object *object = TheGameLogic->getFirstObject(); object != nullptr; object = object->getNextObject())
+		{
+			if (object->getControllingPlayer() == player)
+				++objects;
+		}
+		fprintf(stderr, "LAN_TEST player index=%d name=%s side=%s money=%u objects=%d local=%s\n", i, toText(player->getPlayerDisplayName()).c_str(),
+			player->getSide().str(), player->getMoney() != nullptr ? player->getMoney()->countMoney() : 0u, objects,
+			player == ThePlayerList->getLocalPlayer() ? "yes" : "no");
+	}
+	fflush(stderr);
+}
+
+void LanTest::printCounts() const
+{
+	if (settings.count.isEmpty() || ThePlayerList == nullptr)
+		return;
+	for (const std::string &prefix : splitList(settings.count.str(), ';'))
+	{
+		for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+		{
+			Player *player = ThePlayerList->getNthPlayer(i);
+			Int count = 0;
+			for (Object *object = TheGameLogic->getFirstObject(); object != nullptr; object = object->getNextObject())
+			{
+				if (object->getControllingPlayer() == player && object->getTemplate()->getName().startsWith(prefix.c_str()))
+					++count;
+			}
+			if (count > 0)
+				fprintf(stderr, "LAN_TEST count prefix=%s player=%d count=%d\n", prefix.c_str(), i, count);
+		}
+	}
+	fflush(stderr);
+}

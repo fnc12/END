@@ -61,6 +61,10 @@ public:
 	virtual void reset() override;								///< reset system to starting state
 	virtual void update() override;							///< per frame update
 
+	// GeneralsX @feature fnc12 07/12/2026 One update of a network game without a window (-lanTest, Common/LanTest.h):
+	// what update() does for the logic and the network, without drawing. TRUE when a logic frame ran.
+	Bool updateHeadlessNetworkGame();
+
 	virtual void execute();											/**< The "main loop" of the game engine.
 																								 It will not return until the game exits. */
 
