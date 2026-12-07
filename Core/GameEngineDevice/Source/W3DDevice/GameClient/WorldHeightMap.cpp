@@ -1391,7 +1391,8 @@ Bool WorldHeightMap::ParseObjectData(DataChunkInput &file, DataChunkInfo *info, 
 
 // Targa format:  Header
 
-typedef struct {
+// GeneralsX @refactor fnc12 07/12/2026 A struct, not a typedef of an unnamed one (the same type).
+struct TTargaHeader {
 	UnsignedByte	idLength;
 	UnsignedByte	colorMapType; // 0 = rgb, 1 = indexed.
 	UnsignedByte	imageType; //0x1 = indexed, 0x2 = rgb, 0x8 = rle.
@@ -1404,7 +1405,7 @@ typedef struct {
 	UnsignedByte	flags; //  &0x0F = alpha channel bits, &0x10 is right to left flag,
 						   // 0x20 is top to bottom flag.  (0x0? is left to right, bottom to top)
 						   // 0x3? is top to bottom, right to left.
-} TTargaHeader;
+};
 
 // followed by idLength bytes of ascii data
 
@@ -1903,6 +1904,12 @@ Bool WorldHeightMap::getUVForTileIndex(Int ndx, Short tileNdx, float U[4], float
 		if (nU==0.0) {
 			return false; // missing texture.
 		}
+		// GeneralsX @bugfix fnc12 07/12/2026 No terrain atlas (its D3D texture could not be made, or the device made it
+		// narrower than TEXTURE_WIDTH: TerrainTextureClass::update returned 0): no cliff UVs either. The integer
+		// TEXTURE_WIDTH/m_terrainTexHeight below divided by zero (a crash on loading a map with cliffs).
+		if (m_terrainTexHeight <= 0) {
+			return false;
+		}
 		if (m_cliffInfoNdxes[ndx]) {
 			TCliffInfo info = m_cliffInfo[m_cliffInfoNdxes[ndx]];
 			Bool tilesMatch = false;
@@ -2333,6 +2340,7 @@ TextureClass *WorldHeightMap::getTerrainTexture()
 		m_terrainTex = MSGNEW("WorldHeightMap_getTerrainTexture") TerrainTextureClass(pow2Height);
 		m_terrainTexHeight = m_terrainTex->update(this);
 		DEBUG_LOG(("Base tex height %d", pow2Height));
+		const Int terrainAtlasHeight = pow2Height;
 		REF_PTR_RELEASE(m_alphaTerrainTex);
 		m_alphaTerrainTex = MSGNEW("WorldHeightMap_getTerrainTexture") AlphaTerrainTextureClass(m_terrainTex);
 
@@ -2343,6 +2351,14 @@ TextureClass *WorldHeightMap::getTerrainTexture()
 		REF_PTR_RELEASE(m_alphaEdgeTex);
 		m_alphaEdgeTex = MSGNEW("WorldHeightMap_getTerrainTexture") AlphaEdgeTextureClass(pow2Height);
 		m_alphaEdgeHeight = m_alphaEdgeTex->update(this);
+		// GeneralsX @feature fnc12 07/12/2026 The atlases are big since the HD terrain (TILE_PIXEL_EXTENT 256,
+		// TEXTURE_WIDTH 8192): say how big, so a failed creation (a 32-bit process out of address space, a device
+		// whose texture size limit is smaller) can be told from the log. Bytes of the top level (16 and 32 bit).
+		fprintf(stderr, "[GeneralsX] terrain atlas %dx%d (%d tiles, %lld MB): %s; edge atlas %dx%d (%lld MB): %s\n",
+			TEXTURE_WIDTH, terrainAtlasHeight, m_numBitmapTiles, (static_cast<long long>(TEXTURE_WIDTH) * terrainAtlasHeight * 2) >> 20,
+			m_terrainTexHeight > 0 ? "made" : "NOT MADE", TEXTURE_WIDTH, pow2Height,
+			(static_cast<long long>(TEXTURE_WIDTH) * pow2Height * 4) >> 20, m_alphaEdgeHeight > 0 ? "made" : "NOT MADE");
+		fflush(stderr);
 
 		//Generate lookup table for determining triangle order in each terrain cell.
 		//Not the best place to put this but getAlphaUVData() requires a valid terrain

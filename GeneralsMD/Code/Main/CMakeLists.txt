@@ -21,6 +21,15 @@ if(WIN32)
     )
 endif()
 
+# GeneralsX @bugfix fnc12 07/12/2026 The 32-bit Windows game may use 4 GB of address space on a 64-bit Windows
+# instead of 2 GB. Since the HD terrain (256 px tiles, an 8192 px wide atlas) one map's terrain textures alone take
+# hundreds of MB, and after a campaign mission the second one's atlas no longer found a free block: its D3D texture
+# was not made and the game crashed in TerrainTextureClass::update (07/12/2026). The engine already runs with
+# pointers above 2 GB in the 64-bit builds (macOS, Linux), and retail Zero Hour is commonly patched the same way.
+if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+    target_link_options(z_generals PRIVATE "/LARGEADDRESSAWARE")
+endif()
+
 # Cross-platform core libraries
 target_link_libraries(z_generals PRIVATE
     core_profile_legacy

@@ -31,6 +31,7 @@
 #include "Common/FramePacer.h"
 #include "Common/GameEngine.h"
 #include "Common/ReplaySimulation.h"
+#include "Common/CampaignTest.h"
 #include "Common/LanTest.h"
 #include "Common/TestMap.h"
 
@@ -56,6 +57,11 @@ Int GameMain()
 	else if (TheGlobalData->m_headless && TheLanTest.isRequested())
 	{
 		exitcode = TheLanTest.runHeadless();
+	}
+	// GeneralsX @feature fnc12 07/12/2026 -headless -campaignTest: a campaign's missions in one process (Common/CampaignTest.h).
+	else if (TheGlobalData->m_headless && TheCampaignTest.isRequested())
+	{
+		exitcode = TheCampaignTest.runHeadless();
 	}
 	else if (TheGlobalData->m_headless && TestMap::isRequested())
 	{
