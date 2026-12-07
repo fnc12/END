@@ -128,13 +128,6 @@ UnsignedInt chooseLocalIP(const AsciiString &wanted)
 		if (preferred != 0 && candidate->getIP() == preferred)
 			return preferred;
 	}
-	// The first address that is not a loopback one: with -lanTest the game runs as a "multi instance" client,
-	// which puts a 127.0.0.x address of its own first in the list.
-	for (EnumeratedIP *candidate = first; candidate != nullptr; candidate = candidate->getNext())
-	{
-		if ((candidate->getIP() >> 24) != 127)
-			return candidate->getIP();
-	}
 	return first != nullptr ? first->getIP() : 0;
 }
 } // namespace

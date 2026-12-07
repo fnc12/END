@@ -58,6 +58,7 @@ add_executable(unit_tests
     compression_tests.cpp
     trackpad_gesture_tests.cpp
     start_position_owner_tests.cpp
+    lan_adapter_order_tests.cpp
     user_data_path_tests.cpp
 )
 

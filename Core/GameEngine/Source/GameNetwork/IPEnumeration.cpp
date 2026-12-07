@@ -25,10 +25,14 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "GameNetwork/IPEnumeration.h"
+#include "GameNetwork/LanAdapterOrder.h"
+#include "GameNetwork/udp.h"
 #include "GameNetwork/networkutil.h"
 #include "GameClient/ClientInstance.h"
 
 #include "GameNetwork/LANInterfaceDevice.h"
+
+#include <array>
 
 IPEnumeration::IPEnumeration()
 {
@@ -87,11 +91,12 @@ EnumeratedIP * IPEnumeration::getAddresses()
 	}
 
 	// GeneralsX @refactor Mr. Meesseeks 17/09/2026 Enumerate local IPv4 interfaces via LANInterfaceDevice platform abstraction.
-	UnsignedInt addrs[16];
-	Int count = LANInterfaceDevice::getLocalHostAddresses(addrs, ARRAY_SIZE(addrs));
+	// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+	std::array<UnsignedInt, 16> addresses;
+	const Int count = LANInterfaceDevice::getLocalHostAddresses(addresses.data(), static_cast<Int>(addresses.size()));
 	for (Int i = 0; i < count; ++i)
 	{
-		const UnsignedInt hostAddr = addrs[i];
+		const UnsignedInt hostAddr = addresses.at(i);
 		addNewIP(
 			(UnsignedByte)((hostAddr >> 24) & 0xFF),
 			(UnsignedByte)((hostAddr >> 16) & 0xFF),
@@ -101,6 +106,7 @@ EnumeratedIP * IPEnumeration::getAddresses()
 
 	if (m_IPlist)
 	{
+		putDefaultRouteFirst();
 		return m_IPlist;
 	}
 
@@ -140,7 +146,90 @@ EnumeratedIP * IPEnumeration::getAddresses()
 			(UnsignedByte)entry[3]);
 	}
 
+	putDefaultRouteFirst();
 	return m_IPlist;
+}
+
+// GeneralsX @bugfix fnc12 07/12/2026 The source address of a UDP socket connected to a public address: the one
+// of the adapter the system routes other networks through. Connecting a UDP socket sends nothing. 0 when unknown.
+UnsignedInt IPEnumeration::getDefaultRouteAddress()
+{
+#if defined(__EMSCRIPTEN__)
+	return 0;
+#else
+#ifdef _WIN32
+	const SOCKET probe = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+	if (probe == INVALID_SOCKET)
+		return 0;
+	using socklen_t = int;
+#else
+	const int probe = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+	if (probe < 0)
+		return 0;
+#endif
+	sockaddr_in remote = {};
+	remote.sin_family = AF_INET;
+	remote.sin_port = htons(53);
+	remote.sin_addr.s_addr = htonl(AssembleIp(8, 8, 8, 8));
+	UnsignedInt address = 0;
+	if (connect(probe, reinterpret_cast<const sockaddr *>(&remote), sizeof(remote)) == 0)
+	{
+		sockaddr_in local = {};
+		socklen_t length = sizeof(local);
+		if (getsockname(probe, reinterpret_cast<sockaddr *>(&local), &length) == 0)
+			address = ntohl(local.sin_addr.s_addr);
+	}
+#ifdef _WIN32
+	closesocket(probe);
+#else
+	close(probe);
+#endif
+	return address;
+#endif
+}
+
+// GeneralsX @bugfix fnc12 07/12/2026 The default route's adapter first (GameNetwork/LanAdapterOrder.h), unless this is a
+// "multi instance" client, whose own 127.0.0.x address is meant to be the one it plays on.
+void IPEnumeration::putDefaultRouteFirst()
+{
+	if (m_IPlist == nullptr || m_IPlist->getNext() == nullptr || rts::ClientInstance::isMultiInstance())
+		return;
+	std::vector<std::uint32_t> addresses;
+	for (EnumeratedIP *current = m_IPlist; current != nullptr; current = current->getNext())
+		addresses.push_back(current->getIP());
+	const std::vector<std::uint32_t> ordered = LanAdapterOrder::order(addresses, getDefaultRouteAddress());
+	EnumeratedIP *head = nullptr;
+	EnumeratedIP *tail = nullptr;
+	for (const std::uint32_t address : ordered)
+	{
+		EnumeratedIP *node = m_IPlist;
+		while (node != nullptr && node->getIP() != address)
+			node = node->getNext();
+		if (node == nullptr)
+			continue;
+		// Unlink it from the old list and append it to the new one.
+		if (node == m_IPlist)
+		{
+			m_IPlist = node->getNext();
+		}
+		else
+		{
+			EnumeratedIP *previous = m_IPlist;
+			while (previous->getNext() != node)
+				previous = previous->getNext();
+			previous->setNext(node->getNext());
+		}
+		node->setNext(nullptr);
+		if (tail == nullptr)
+			head = node;
+		else
+			tail->setNext(node);
+		tail = node;
+	}
+	// Nothing is left behind (ordered holds every address of the list), but keep any node all the same.
+	if (tail != nullptr)
+		tail->setNext(m_IPlist);
+	m_IPlist = head != nullptr ? head : m_IPlist;
 }
 
 void IPEnumeration::addNewIP( UnsignedByte a, UnsignedByte b, UnsignedByte c, UnsignedByte d )
