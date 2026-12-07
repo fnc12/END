@@ -113,6 +113,39 @@ DERRICKS = KHARG_DERRICKS + [
 SUPPLY_DOCKS = [(380, 500), (380, 3000), (3120, 3000), (3120, 500)]  # one near each start
 CONTESTED_SUPPLIES = [(1750, 2830), (1750, 720)]  # one in the middle of each shore
 
+# (07/12/2026, the owner's design) A small town with streets on the hills in the middle of each shore's far edge, north
+# and south. The battleship's artillery covers the whole shore, the towns not: they stand on a plateau TOWN_HEIGHT high,
+# and the battleship's gun (shipyard/map.ini, EndBattleshipGun) cannot aim at anything 10 or more above the ship (its
+# pitch limits, EA's for that gun, with PitchLimitsGroundTargets for a force attack on the ground too); a ship floats at
+# 26, so ground from 36 up is out of its reach. Its other ships' guns do not reach that far from the water (the towns are
+# about 800 inland). Going through a town is part of the plan: a free square in its middle holds a GLA Tunnel Network or
+# a Sneak Attack exit that the sea cannot shell, so a tunnel from shore to shore becomes possible. Every position,
+# building and size here is a PLACEHOLDER (the doc's Hormuz section): stock civilian buildings and props by name.
+TOWN_HEIGHT = LAND + 26  # the plateau: 56
+TOWN_HALF = (270, 190)  # the flat top's half width (x) and half depth (inland)
+TOWN_FEATHER = 220  # the slope down to the land, gentle enough to walk (26 over 220)
+# name, centre, inland direction (+1: north, the town's far side towards the map's edge)
+TOWNS = [("Town North", (1760, 3300), 1), ("Town South", (1760, 230), -1)]
+TOWN_SQUARE = (70, 30, 140)  # the square for a tunnel: half width, from / to inland of the main street
+# Buildings: template, local x (east), local y (inland), facing the main street (local y 0) or the square.
+TOWN_BUILDINGS = [
+    ("MogadishuShop01", -225, -70), ("MogadishuHouse02", -105, -70), ("MogadishuShop02", 105, -70),
+    ("MogadishuHouse05", 225, -70),
+    ("MogadishuHouse03", -225, 80), ("MogadishuSmallApartment", -105, 85), ("MogadishuArchedHouse", 115, 85),
+    ("MogadishuHouse08", 225, 80), ("MogadishuDome", 0, 160), ("MogadishuHouse11", -225, 160),
+    ("MogadishuHouse13", 225, 160),
+]
+# Props: template, local x, local y, angle.
+TOWN_PROPS = [
+    ("MogadishuWell", -50, 120, 0.0), ("FoodCart", 55, 45, 0.6), ("FoodCart02", -165, 25, 1.2), ("Cart", 160, -25, 2.0),
+    ("Crate01", -60, -35, 0.3), ("Crate02", -48, -42, 0.9), ("BigWoodenBarrels", 60, -38, 0.0),
+    ("TreePalm1short", -80, 150, 0.0), ("TreePalm2short", 80, 150, 1.0), ("TreePalm03", -260, -140, 0.4),
+    ("TreePalm04", 260, -140, 2.1),
+] + [("StreetLamp", x, side * 24, 0.0) for x in (-200, -120, -40, 40, 120, 200) for side in (-1, 1)]
+TOWN_STREET = "Cobble02"
+TOWN_SQUARE_TEXTURE = "CobblestoneType1"
+TOWN_GROUND = "DirtMediumType8"
+
 # Areas the trigger set counts deaths in (hormuz.etg's rules over this map's areas). Center: a square around Kharg,
 # side 1150 like Hormuz Playtest 3's, clear of every base (the inner perimeters end at x 1100 and 2400).
 CENTER = (1175, 1395, 2325, 2545)
@@ -245,6 +278,8 @@ def props():
         keep_clear.append((px, py, 280))
         keep_clear.append((BEACH_X[name], along(NORTH_COAST if shore == "north" else SOUTH_COAST, BEACH_X[name]), 230))
     keep_clear += [(x, y, 170) for x, y in DERRICKS + SUPPLY_DOCKS + CONTESTED_SUPPLIES]
+    # The towns (their plateau and its slope) have their own props.
+    keep_clear += [(cx, cy, TOWN_HALF[0] + TOWN_FEATHER // 2) for _, (cx, cy), _ in TOWNS]
 
     def clear(x, y):
         if not (60 <= x <= SIZE - 60 and 60 <= y <= SIZE - 60):
@@ -282,6 +317,33 @@ def props():
     scatter(["TreePalm1", "TreePalm2", "TreePalm03", "TreePalm04", "TreePalm1short", "TreePalm2short"], 34, near_coast)
     scatter(["DesertShrub%02d" % number for number in range(1, 14)], 70, anywhere)
     scatter(["RockClusterLarge01", "RockClusterMedium01"], 16, on_hills)
+    return placed
+
+
+def town_point(town, local_x, local_y):
+    """A town's local point (x east, y inland from its main street) in world units."""
+    _, (cx, cy), inland = town
+    return cx + local_x, cy + inland * local_y
+
+
+def town_rect(town, half_x, low_y, high_y):
+    """A rectangle of the town's local space (y from low to high inland) as world points."""
+    corners = [(-half_x, low_y), (half_x, low_y), (half_x, high_y), (-half_x, high_y)]
+    return [town_point(town, x, y) for x, y in corners]
+
+
+def town_objects(town):
+    """The town's buildings and props as (template, x, y, angle): a building faces the main street (or the square)."""
+    _, _, inland = town
+    placed = []
+    for template, x, y in TOWN_BUILDINGS:
+        # Facing the street: north of it the building looks south, south of it north (local), mirrored for the south town.
+        facing = -math.pi / 2 if y > 0 else math.pi / 2
+        wx, wy = town_point(town, x, y)
+        placed.append((template, wx, wy, facing * inland))
+    for template, x, y, angle in TOWN_PROPS:
+        wx, wy = town_point(town, x, y)
+        placed.append((template, wx, wy, angle))
     return placed
 
 
@@ -390,6 +452,10 @@ def build(agent, user_maps, work, test_scripts=None):
         agent.command("terrain.height", "disc:%d,%d,%d" % (x, y, radius), "raise", "%g" % height, "%d" % (radius * 0.8))
     agent.command("terrain.smooth", "rect:1000,2900,2500,3600", "0.5", "2")
     agent.command("terrain.smooth", "rect:1000,-100,2500,700", "0.5", "2")
+    # The towns' plateaus on those hills, flat on top, a walkable slope around.
+    for town in TOWNS:
+        top = town_rect(town, TOWN_HALF[0], -TOWN_HALF[1], TOWN_HALF[1])
+        agent.command("terrain.height", "polygon:" + points(top), "set", "%g" % TOWN_HEIGHT, str(TOWN_FEATHER))
     # Beaches: a ramp next to each shipyard and two on Kharg.
     for name, _, shore in SHIPYARDS:
         low, high = beach(BEACH_X[name], shore)
@@ -431,6 +497,20 @@ def build(agent, user_maps, work, test_scripts=None):
                                                              high_y), "SandMediumType13b")
     for x, y in DERRICKS:
         agent.command("terrain.paint", "disc:%d,%d,60" % (x, y), "Cobble02")
+    # The towns: packed earth on the plateau, a main street, two cross streets, the square, and a road down the slope
+    # towards the strait.
+    for town in TOWNS:
+        agent.command("terrain.paint", "polygon:" + points(town_rect(town, TOWN_HALF[0] + 20, -TOWN_HALF[1] - 20,
+                                                                    TOWN_HALF[1] + 20)), TOWN_GROUND)
+        main_street = [town_point(town, -TOWN_HALF[0], 0), town_point(town, TOWN_HALF[0], 0)]
+        agent.command("terrain.paint", "path:36;" + points(main_street), TOWN_STREET)
+        for x in (-165, 165):
+            agent.command("terrain.paint", "path:28;" + points([town_point(town, x, -TOWN_HALF[1]),
+                                                                town_point(town, x, TOWN_HALF[1])]), TOWN_STREET)
+        road = [town_point(town, 0, 0), town_point(town, 0, -TOWN_HALF[1] - TOWN_FEATHER - 60)]
+        agent.command("terrain.paint", "path:36;" + points(road), TOWN_STREET)
+        half, low, high = TOWN_SQUARE
+        agent.command("terrain.paint", "polygon:" + points(town_rect(town, half, low, high)), TOWN_SQUARE_TEXTURE)
     # The stretched cliff texture on the slopes (WorldBuilder's cliff texture mode: from one steep cell it follows the
     # steep cells of that texture around it), one click per stretch of coast between two beaches and per half of Kharg.
     for x, y in cliff_clicks():
@@ -458,6 +538,9 @@ def build(agent, user_maps, work, test_scripts=None):
         agent.command("map.place", "SupplyWarehouse", str(x), str(y), "0", team)
     for template, x, y, angle in props():
         agent.command("map.place", template, "%d" % x, "%d" % y, "%.3f" % angle, team)
+    for town in TOWNS:
+        for template, x, y, angle in town_objects(town):
+            agent.command("map.place", template, "%d" % x, "%d" % y, "%.3f" % angle, team)
     agent.command("selection.set", "")
 
     # 7. Areas: the skirmish AI's base areas, and those of the trigger set.
@@ -470,6 +553,12 @@ def build(agent, user_maps, work, test_scripts=None):
     agent.command("polygon.create", "Center", points([(x0, y0), (x1, y0), (x1, y1), (x0, y1)]))
     agent.command("polygon.create", "Oil North", points(OIL_NORTH))
     agent.command("polygon.create", "Oil South", points(OIL_SOUTH))
+    # The towns' plateaus (the flat tops) and their squares, by name (for the checks and the map's next triggers).
+    for town in TOWNS:
+        name = town[0]
+        agent.command("polygon.create", name, points(town_rect(town, TOWN_HALF[0], -TOWN_HALF[1], TOWN_HALF[1])))
+        half, low, high = TOWN_SQUARE
+        agent.command("polygon.create", name + " Square", points(town_rect(town, half, low, high)))
 
     # 8. The trigger set: tension and the oil price.
     agent.command("triggers.set_all_text", trigger_text())

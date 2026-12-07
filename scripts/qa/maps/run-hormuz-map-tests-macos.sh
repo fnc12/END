@@ -20,6 +20,13 @@
 #    - HormuzNoShipyard (a test copy whose script destroys the shipyards at 8 minutes): the computer builds its
 #      superweapon.
 #    - HormuzFour (three computer players): a whole game's start with every slot taken, for the logic CRC.
+#    - HormuzLoad also checks the two hill towns (07/12/2026, the owner's design): their buildings stand on the plateau,
+#      their squares are flat high ground, and each square is reached on foot from its shore (a flood fill of the cells).
+#    - HormuzTown (a test copy whose script puts two battleships on the strait and a Tunnel Network in the north town's
+#      square and one on the shore): the battleship shells the shore tunnel, but neither an attack on the town's tunnel
+#      nor a force attack on the square's ground is possible, and it fires no shot at the town.
+#    - HormuzSupW (the owner's playtest of 07/12/2026: a USA Superweapon General computer, Medium, took no shipyard): the
+#      computer at the south-west start builds a Barracks and captures a shipyard on its shore.
 #    The logic CRC of each run is written to logs/hormuz-map/crc.txt (the other platforms' runs are compared with it).
 # Logs: logs/hormuz-map/. Exit code: number of failed checks.
 #
@@ -84,6 +91,11 @@ for name, x, shore in hormuz.SHIPYARDS:
     low, high = hormuz.beach(hormuz.BEACH_X[name], shore)
     # On the beach 60 units up from the coast line, above the water: dry passable ground.
     named["beach_" + name] = (low[0], (low[1] + high[1]) / 2 + (60 if high[1] > low[1] else -60))
+for town in hormuz.TOWNS:
+    half, low, high = hormuz.TOWN_SQUARE
+    side = "north" if town[2] > 0 else "south"
+    named["square_" + side] = hormuz.town_point(town, 0, (low + high) / 2)
+    named["shore_" + side] = (1300, 2600) if town[2] > 0 else (1300, 900)
 with open(sys.argv[2] + "/named-cells.txt", "w") as out:
     for name, (x, y) in named.items():
         out.write("%s %.1f %.1f\n" % (name, x, y))
@@ -95,6 +107,14 @@ for row in range(int(lowest) // 10, int(highest) // 10 + 1):
         band.append("%d,%d" % (column * 10 + 5, row * 10 + 5))
 with open(sys.argv[2] + "/band-cells.txt", "w") as out:
     out.write(";".join(band))
+# The cells around each town, from its shore up to the map's edge (the flood fill to the square).
+town_cells = []
+for x0, y0, x1, y1 in ((1300, 2450, 2200, 3490), (1300, 10, 2200, 1250)):
+    for row in range(y0 // 10, y1 // 10):
+        for column in range(x0 // 10, x1 // 10):
+            town_cells.append("%d,%d" % (column * 10 + 5, row * 10 + 5))
+with open(sys.argv[2] + "/town-cells.txt", "w") as out:
+    out.write(";".join(town_cells))
 with open(sys.argv[2] + "/named-points.txt", "w") as out:
     out.write(";".join("%.1f,%.1f" % point for point in named.values()))
 EOF
@@ -142,6 +162,8 @@ for line in open(sys.argv[1], encoding="latin-1"):
             cells[named[key]] = fields
 def of(template, player=None):
     return [o for o in objects if o["template"] == template and (player is None or o["player_name"] == player)]
+def named_id(name):
+    return [o for o in objects if o["name"] == name][0]["id"]
 # The shore of the computer player1: that of the shipyards it holds (north: y above the middle of the map).
 held = [o["y"] > 1750 for o in of("EndTechShipyard", "player1")]
 ai_north = bool(held) and all(held)
@@ -153,8 +175,9 @@ print("yes" if eval(sys.argv[2]) else "no")
     check "$1: $2" "$([[ "${result}" == yes ]]; echo $?)"
 }
 
-play HormuzLoad 900 3 1 -testMapListObjects 'EndTechShipyard;TechOilDerrick' \
-    -testMapCells "$(cat "${PROFILE}/named-points.txt");$(cat "${PROFILE}/band-cells.txt")"
+TOWN_BUILDINGS="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import build_hormuz_map as h; print(";".join(sorted({t for t, _, _ in h.TOWN_BUILDINGS})))' "${HERE}")"
+play HormuzLoad 900 3 1 -testMapListObjects "EndTechShipyard;TechOilDerrick;${TOWN_BUILDINGS}" \
+    -testMapCells "$(cat "${PROFILE}/named-points.txt");$(cat "${PROFILE}/band-cells.txt");$(cat "${PROFILE}/town-cells.txt")"
 expect HormuzLoad "four start positions, the map's name in the list" \
     'any(" mode=skirmish positions=4 " in l for l in lines) and any("TEST_MAP map_name" in l and "Strait of Hormuz" in l for l in lines)'
 expect HormuzLoad "the trigger set compiled and runs: 6 triggers, no missing function, none failed" \
@@ -163,6 +186,12 @@ expect HormuzLoad "the oil income shown, \$100 a barrel at the start" \
     'any(l.startswith("TEST_MAP oil_income_display type=\x27TechOilDerrick\x27") and l.endswith("income=100") for l in lines)'
 expect HormuzLoad "four shipyards and seven derricks (three on Kharg), all the neutral player's" \
     'len(of("EndTechShipyard")) == 4 and len(of("TechOilDerrick")) == 7 and all(o["player"] == "0" for o in objects)'
+# The owner's design of 07/12/2026: a town on the hills of each shore's far edge, out of the battleship's reach (10 or more
+# above a ship, which floats at 26: its gun cannot aim there).
+expect HormuzLoad "a town of 11 buildings on each shore's hills, every building on the plateau (z 46 or more)" \
+    'len([o for o in objects if o["template"].startswith("Mogadishu") and o["y"] > 2900]) == 11 and len([o for o in objects if o["template"].startswith("Mogadishu") and o["y"] < 600]) == 11 and all(o["z"] >= 46 for o in objects if o["template"].startswith("Mogadishu"))'
+expect HormuzLoad "each town's square is flat dry high ground (46 or more) that ground units can enter" \
+    'all(float(cells[n]["ground_z"]) >= 46 and cells[n]["ground_locomotor"] == "yes" and cells[n]["underwater"] == "no" for n in ("square_north", "square_south"))'
 expect HormuzLoad "the strait is water (also on both sides of Kharg), ground units cannot enter it" \
     'all(cells[n]["type"] == "water" and cells[n]["ground_locomotor"] == "no" and cells[n]["water_locomotor"] == "yes" for n in ("water_west", "water_east", "water_north_of_kharg", "water_south_of_kharg"))'
 expect HormuzLoad "the shores and Kharg are dry passable land" \
@@ -199,6 +228,38 @@ echo "  band: ${result}"
 check "HormuzLoad: no land path between the shores (flood fill of ground cells over the strait)" \
     "$([[ "${result}" == separate* ]]; echo $?)"
 
+# Each town's square is reached on foot from its shore: a flood fill over the ground cells around the town.
+result="$(python3 -I - "${LOG_DIR}/HormuzLoad.log" "${PROFILE}/named-cells.txt" <<'PYTHON'
+import re, sys
+ground = {}
+for line in open(sys.argv[1], encoding="latin-1"):
+    if line.startswith("TEST_MAP cell ") and " cell=" in line:
+        x, y = (float(v) for v in re.search(r" x=(\S+) y=(\S+) ", line).groups())
+        ground[(int(x) // 10, int(y) // 10)] = " ground_locomotor=yes " in line
+named = {}
+for line in open(sys.argv[2]):
+    name, x, y = line.split()
+    named[name] = (int(float(x)) // 10, int(float(y)) // 10)
+answers = []
+for town in ("north", "south"):
+    start, goal = named["shore_" + town], named["square_" + town]
+    todo, seen = [start], {start}
+    while todo:
+        x, y = todo.pop()
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                cell = (x + dx, y + dy)
+                if cell not in seen and ground.get(cell):
+                    seen.add(cell)
+                    todo.append(cell)
+    answers.append("%s:%s" % (town, "reached" if goal in seen and ground.get(start) else "not_reached"))
+print(" ".join(answers))
+PYTHON
+)"
+echo "  towns: ${result}"
+check "HormuzLoad: each town's square is reached on foot from its shore (a flood fill of ground cells)" \
+    "$([[ "${result}" == "north:reached south:reached" ]]; echo $?)"
+
 INFANTRY="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ai_additions; print(";".join(sorted(set(ai_additions.SIDES.values()))))' "${PROJECT_ROOT}/scripts/qa/maps/shipyard")"
 play HormuzAI "${AI_FRAMES}" 1 "${AI_SEED}" \
     -testMapListObjects "EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship;${INFANTRY}"
@@ -222,6 +283,27 @@ PLAY_MAP="${USER_MAPS}/HormuzNoShipyard/HormuzNoShipyard.endmap" play HormuzNoSh
 # A destroyed shipyard stays as its rubble (KeepObjectDie, as a destroyed oil derrick), the neutral player's.
 expect HormuzNoShipyard "the shipyards destroyed (rubble, the neutral player's), the computer player built its superweapon" \
     'all(o["player"] == "0" for o in of("EndTechShipyard")) and any(o["player_name"] == "player1" for o in objects if o["template"] != "EndTechShipyard")'
+# The towns out of the battleship's reach (a test copy: two battleships of the local player on the strait, its Tunnel
+# Network in the north town's square and one on the north shore; the run's Ctrl clicks force the attacks).
+python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${PROFILE}/town-maps" "${HERE}/town-test.json" \
+    > "${LOG_DIR}/build-town.log" 2>&1
+mkdir -p "${USER_MAPS}/HormuzTown"
+cp "${PROFILE}/town-maps/${NAME}/${NAME}.endmap" "${USER_MAPS}/HormuzTown/HormuzTown.endmap"
+PLAY_MAP="${USER_MAPS}/HormuzTown/HormuzTown.endmap" play HormuzTown 1500 1 1 \
+    -testMapAttack "Shelling,ShoreTunnel,60,force;Shelling2,TownTunnel,60,force" -testMapAttackGround "Shelling2,1760,3385,600" \
+    -testMapShots EndShipBattleship -testMapListObjects "EndShipBattleship;GLATunnelNetwork"
+expect HormuzTown "the battleship shells the shore: its attack possible, it fires, the shore's tunnel destroyed" \
+    'any(l.startswith("TEST_MAP attack ") and l.endswith("can_attack=possible") for l in lines) and len([l for l in lines if l.startswith("TEST_MAP shot ") and " object=" + named_id("Shelling") + " " in l]) >= 2 and not [o for o in objects if o["name"] == "ShoreTunnel"]'
+expect HormuzTown "an attack on the town's tunnel and a force attack on its square are refused (what the cursor shows)" \
+    'len([l for l in lines if (l.startswith("TEST_MAP attack ") or l.startswith("TEST_MAP attack_ground ")) and l.endswith("can_attack=invalid_shot")]) == 2'
+expect HormuzTown "the second battleship fired no shot at the town, its tunnel unharmed" \
+    'not [l for l in lines if l.startswith("TEST_MAP shot ") and " object=" + named_id("Shelling2") + " " in l] and [float(o["health"]) == float(o["max_health"]) for o in objects if o["name"] == "TownTunnel"] == [True]'
+# The owner's playtest of 07/12/2026: a USA Superweapon General computer (Medium, south-west) took no shipyard in 23 minutes:
+# its stock scripts never built a Barracks. Our additions give it one, the capture upgrade and a shipyard capture team.
+play HormuzSupW 9000 1 1 -testMapStart 3 -testMapAIFaction FactionAmericaSuperWeaponGeneral -testMapAIStart 1 \
+    -testMapListObjects 'EndTechShipyard;SupW_AmericaBarracks'
+expect HormuzSupW "the Superweapon General computer built a Barracks and took a shipyard on its shore (south)" \
+    'len(of("SupW_AmericaBarracks", "player1")) >= 1 and any(o["y"] < 1750 for o in of("EndTechShipyard", "player1"))'
 play HormuzFour 3600 3 1 -testMapListObjects 'EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship'
 
 if [[ -n "${KEEP_MAPS:-}" ]]; then

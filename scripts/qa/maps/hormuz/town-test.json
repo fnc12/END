@@ -1,0 +1,10 @@
+[
+  {"name": "Setup", "comment": "Test only (run-hormuz-map-tests-macos.sh, HormuzTown): two battleships of the local player on the strait north of Kharg, a Tunnel Network of its own in the north town's square on the plateau (z 56) and one on the north shore near the water (z 30). The run's force attacks (the Ctrl click, -testMapAttack ...,force; -testMapAttackGround) send Shelling at the shore tunnel and Shelling2 at the town's tunnel and the square's ground: the battleship shells the shore, never the town.",
+   "oneShot": true, "conditions": [[{"type": "CONDITION_TRUE"}]],
+   "actions": [
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "Shelling"], ["OBJECT_TYPE", "EndShipBattleship"], ["TEAM", "teamplayer0"], ["COORD3D", [1760, 2400, 0]], ["ANGLE", 0.0]]},
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "Shelling2"], ["OBJECT_TYPE", "EndShipBattleship"], ["TEAM", "teamplayer0"], ["COORD3D", [1500, 2300, 0]], ["ANGLE", 0.0]]},
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "TownTunnel"], ["OBJECT_TYPE", "GLATunnelNetwork"], ["TEAM", "teamplayer0"], ["COORD3D", [1760, 3385, 56]], ["ANGLE", 0.0]]},
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "ShoreTunnel"], ["OBJECT_TYPE", "GLATunnelNetwork"], ["TEAM", "teamplayer0"], ["COORD3D", [1300, 2600, 30]], ["ANGLE", 0.0]]}
+   ]}
+]
