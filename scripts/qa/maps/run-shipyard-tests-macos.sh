@@ -121,7 +121,7 @@ expect() {  # run, description, expression
     local result
     result="$(python3 -I -c '
 import json, os, re, sys
-objects, buttons, names, money, rally, templates, production = [], {}, {}, {}, {}, {}, []
+objects, buttons, names, money, rally, templates, production, images = [], {}, {}, {}, {}, {}, [], {}
 models = json.load(open(os.environ["MODELS"])) if os.environ.get("MODELS") else {}
 for line in open(sys.argv[1], encoding="latin-1"):
     if line.startswith("TEST_MAP player "):
@@ -144,6 +144,7 @@ for line in open(sys.argv[1], encoding="latin-1"):
     elif line.startswith("TEST_MAP list_button "):
         fields = dict(re.findall(r"(\w+)=(\S+)", line))
         buttons[(names.get(fields["object"], fields["object"]), fields["builds"])] = (fields["prerequisites"], fields["can_make"])
+        images[(names.get(fields["object"], fields["object"]), fields["builds"])] = fields.get("image", "none")
 def length(template):  # how long the template is drawn: the length of its model (models.json) times its Scale squared
     # (the game scales a model twice: W3DAssetManager::Create_Render_Obj makes it at that scale, W3DModelDraw::doDrawModule
     # scales its transform again; seen on screen: at Scale 0.5 the battleship was drawn shorter than the PT boat)
@@ -177,6 +178,12 @@ expect ShipyardUSA "the shipyard has a select sound the game knows (owner, 07/12
     'templates["EndTechShipyard"]["voice_select"] != "-" and templates["EndTechShipyard"]["voice_select_event"] == "yes"'
 expect ShipyardUSA "each ship has a select sound the game knows (its analog's voices)" \
     'all(templates[t]["voice_select"] != "-" and templates[t]["voice_select_event"] == "yes" for t in ("EndShipGunboat", "EndShipTransport", "EndShipBattleship", "EndShipTank"))'
+expect ShipyardUSA "every ship has its sight: vision and shroud clearing range above 0 (owner, 06/12/2026: the tank boat had none)" \
+    'all(float(templates[t]["vision"]) > 0 and float(templates[t]["shroud_clearing"]) > 0 for t in ("EndShipGunboat", "EndShipTransport", "EndShipBattleship", "EndShipTank"))'
+expect ShipyardUSA "the transport plays a sound when infantry enters and exits it, events the game knows (owner, 06/12/2026)" \
+    'templates["EndShipTransport"]["sound_enter_event"] == "yes" and templates["EndShipTransport"]["sound_exit_event"] == "yes"'
+expect ShipyardUSA "every build button of every shipyard has its picture (owner, 06/12/2026: pictures missing or changing)" \
+    'len(images) == 16 and all(image != "none" for image in images.values()) and len({(builds, image) for (name, builds), image in images.items()}) == 4'
 expect ShipyardUSA "the battleship is drawn clearly longer than the gunboat (at least 1.5 times; owner, 07/12/2026: tiny)" \
     'length("EndShipBattleship") >= 1.5 * length("EndShipGunboat")'
 expect ShipyardUSA "every ship is drawn between 30 and 300 long, the battleship longer than the shipyard's hangar" \

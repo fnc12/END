@@ -60,6 +60,14 @@ check() {  # description, condition (0 = true)
 python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${USER_MAPS}" > "${LOG_DIR}/build.log" 2>&1
 check "the map made with the editor's agent commands" "$([[ -f "${MAP}" ]]; echo $?)"
 [[ -f "${MAP}" ]] || { tail -20 "${LOG_DIR}/build.log"; exit "${fail}"; }
+# The owner's playtest of 06/12/2026: a tooltip showed "\n" (the builder copied map.str's escapes into the map). The map's
+# strings hold real line breaks, never a backslash followed by n.
+check "the map's strings have no literal \\n (the shipyard's tooltips)" "$(python3 -I -c '
+import sqlite3, sys
+rows = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True).execute("select label, text from map_strings").fetchall()
+bad = [label for label, text in rows if "\\n" in text]
+print("labels with a literal \\n:", bad, file=sys.stderr)
+sys.exit(1 if bad or not rows else 0)' "${MAP}" 2>> "${LOG_DIR}/build.log"; echo $?)"
 
 # The points of the cell checks, and every cell centre of the band between the shores (geometry of the builder).
 python3 -I - "${HERE}" "${PROFILE}" <<'EOF'

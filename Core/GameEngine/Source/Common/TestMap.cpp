@@ -551,6 +551,31 @@ static std::string_view shroudName(const Object &object)
 	}
 }
 
+// GeneralsX @feature fnc12 07/12/2026 A template's sound for the TEST_MAP lines: the audio event's name ("-" when it has
+// none) and whether the game knows that event.
+class SoundReport
+{
+public:
+	explicit SoundReport(const AudioEventRTS *audioEvent)
+	{
+		if (audioEvent != nullptr)
+			this->eventName = audioEvent->getEventName();
+	}
+
+	std::string_view name() const
+	{
+		return this->eventName.isEmpty() ? std::string_view("-") : std::string_view(this->eventName.str());
+	}
+
+	const char *known() const
+	{
+		return TheAudio != nullptr && this->eventName.isNotEmpty() && TheAudio->findAudioEventInfo(this->eventName) != nullptr ? "yes" : "no";
+	}
+
+private:
+	AsciiString eventName;
+};
+
 // One object of -testMapListObjects and its build buttons. Read only.
 // GeneralsX @feature fnc12 06/12/2026 contained=: whether the object rides in a transport or sits in a building (its
 // position is then its container's), for the test of the computer's invasion by sea.
@@ -586,16 +611,20 @@ static void printListedObject(Object &object)
 		object.getContainedBy() != nullptr ? "yes" : "no", shroudName(object).data(), xferCRC.getCRC(), position->x, position->y, position->z, object.getOrientation(), velocity.x, velocity.y, velocity.z);
 	// GeneralsX @feature fnc12 07/12/2026 The production queue as the control bar shows it: each entry's unit, its
 	// price and build time for the owner and its picture (ControlBar::populateBuildQueue shows the unit's button image).
-	// GeneralsX @feature fnc12 07/12/2026 The template's draw scale (the size it is drawn at, times its models' bounds) and
-	// its select sound: the audio event's name and whether the game knows that event (AudioManager's events).
+	// GeneralsX @feature fnc12 07/12/2026 The template's draw scale (the size it is drawn at, times its models' bounds),
+	// its sight and shroud clearing range, and its select, enter and exit sounds: each audio event's name and whether the
+	// game knows that event (AudioManager's events).
 	{
 		const ThingTemplate &thingTemplate = *object.getTemplate();
-		const AudioEventRTS *voiceSelect = thingTemplate.getVoiceSelect();
-		const AsciiString voiceSelectName = voiceSelect != nullptr ? voiceSelect->getEventName() : AsciiString::TheEmptyString;
-		const Bool voiceSelectKnown = TheAudio != nullptr && voiceSelectName.isNotEmpty() && TheAudio->findAudioEventInfo(voiceSelectName) != nullptr;
-		fprintf(stderr, "TEST_MAP list_template object=%u template=%s scale=%.3f voice_select=%s voice_select_event=%s\n",
+		const SoundReport voiceSelect(thingTemplate.getVoiceSelect());
+		const SoundReport soundEnter(thingTemplate.getSoundEnter());
+		const SoundReport soundExit(thingTemplate.getSoundExit());
+		fprintf(stderr, "TEST_MAP list_template object=%u template=%s scale=%.3f vision=%.1f shroud_clearing=%.1f"
+			" voice_select=%s voice_select_event=%s sound_enter=%s sound_enter_event=%s sound_exit=%s sound_exit_event=%s\n",
 			UnsignedInt(object.getID()), thingTemplate.getName().str(), thingTemplate.getAssetScale(),
-			voiceSelectName.isEmpty() ? "-" : voiceSelectName.str(), voiceSelectKnown ? "yes" : "no");
+			thingTemplate.friend_calcVisionRange(), thingTemplate.friend_calcShroudClearingRange(),
+			voiceSelect.name().data(), voiceSelect.known(), soundEnter.name().data(), soundEnter.known(),
+			soundExit.name().data(), soundExit.known());
 	}
 	if (const ProductionUpdateInterface *production = object.getProductionUpdateInterface())
 	{
@@ -623,9 +652,11 @@ static void printListedObject(Object &object)
 			continue;
 		const Bool prerequisites = player != nullptr && player->canBuild(unit);
 		const CanMakeType canMake = TheBuildAssistant->canMakeUnit(&object, unit);
-		fprintf(stderr, "TEST_MAP list_button object=%u slot=%d button=%s builds=%s prerequisites=%s can_make=%s\n",
+		// GeneralsX @feature fnc12 07/12/2026 image=: the button's picture (none when the control bar has none to show).
+		const Image *buttonImage = button->getButtonImage();
+		fprintf(stderr, "TEST_MAP list_button object=%u slot=%d button=%s builds=%s prerequisites=%s can_make=%s image=%s\n",
 			UnsignedInt(object.getID()), slot + 1, button->getName().str(), unit->getName().str(),
-			prerequisites ? "yes" : "no", canMakeName(canMake).data());
+			prerequisites ? "yes" : "no", canMakeName(canMake).data(), buttonImage != nullptr ? buttonImage->getName().str() : "none");
 	}
 }
 
