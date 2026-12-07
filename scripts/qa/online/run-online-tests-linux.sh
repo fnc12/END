@@ -2,6 +2,8 @@
 # The online game tests (Linux, CI): headless game instances, each in a container of its own network, play
 # the Hormuz map through a local END relay server (scripts/qa/online/run-online-test-linux.sh):
 #   relay    2 humans + 1 computer, the joiner gets the map through the relay, both give orders, 1500 frames
+#   latency  4 humans, the relay adds 75 ms per pass (150 ms between players): the run-ahead must stay at most 12
+#            frames (400 ms of input delay; it was 23 before the direct routing) and the game at 28 frames per second
 #   bad-net  3 humans, the relay adds 100 ms per pass (200 ms between players) +-40 ms jitter and a 300 ms stall on
 #            1% of its frames, while a stranger in the room sprays malformed lobby and game packets, 1500 frames
 #
@@ -43,6 +45,9 @@ run() {  # name, settings...
     fail=$((fail + $?))
 }
 run relay LAN_PLAYERS=2 LAN_AI=medium LAN_BOT=1 "LAN_SLOTS=FactionAmerica:1;FactionChina:3;FactionGLA:2" LAN_FRAMES=1500
+run latency LAN_PLAYERS=4 LAN_AI= LAN_BOT=1 "LAN_SLOTS=FactionAmerica:1;FactionChina:2;FactionGLA:3;FactionAmerica:4" LAN_FRAMES=1500 \
+    ONLINE_DELAY_MS=75 ONLINE_MAX_RUN_AHEAD=12 ONLINE_MIN_FPS=28
 run bad-net LAN_PLAYERS=3 LAN_AI= LAN_BOT=1 "LAN_SLOTS=FactionAmerica:1;FactionChina:2;FactionGLA:3" LAN_FRAMES=1500 \
-    ONLINE_DELAY_MS=100 ONLINE_JITTER_MS=40 ONLINE_STALL_PERCENT=1 ONLINE_STALL_MS=300 ONLINE_GARBAGE=60
+    ONLINE_DELAY_MS=100 ONLINE_JITTER_MS=40 ONLINE_STALL_PERCENT=1 ONLINE_STALL_MS=300 ONLINE_GARBAGE=60 \
+    ONLINE_MAX_RUN_AHEAD=18
 exit "${fail}"

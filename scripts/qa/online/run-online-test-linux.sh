@@ -18,6 +18,9 @@
 #                        stall chance a TCP-retransmission-like stall more (the end-server's
 #                        src/relay/impairment_settings.h). A datagram crosses the relay once per hop, so the
 #                        round trip between two players gains about 2 x delay.
+#   ONLINE_MAX_RUN_AHEAD=<frames>, ONLINE_MIN_FPS=<frames per second>
+#                        how the network must cope: each player's final run-ahead at most, its frame rate from the
+#                        first frame to the last at least (the LAN_TEST network line)
 #   ONLINE_GARBAGE=<seconds>  a stranger in the room sprays malformed lobby and game packets for that long
 #                        (scripts/qa/online/online_garbage.py); the games must not notice.
 # Logs: logs/online-test/<name>/<player>.log, .crc, server.log.
@@ -175,6 +178,17 @@ for i in "${!players[@]}"; do
     if [[ "${i}" != 0 ]]; then
         check "${p} received the map through the relay: $(grep -a -o "LAN_TEST map .*" "${log}" | head -1)" \
             "$(grep -a -q "LAN_TEST map .*transferred=yes found=yes" "${log}"; echo $?)"
+    fi
+    network="$(grep -a -o "LAN_TEST network .*" "${log}" | tail -1)"
+    run_ahead="$(sed -E 's/.*run_ahead=([0-9]+).*/\1/' <<< "${network}")"
+    fps="$(sed -E 's/.*frames_per_second=([0-9.]+).*/\1/' <<< "${network}")"
+    if [[ -n "${ONLINE_MAX_RUN_AHEAD:-}" ]]; then
+        check "${p}: run-ahead ${run_ahead:-?} <= ${ONLINE_MAX_RUN_AHEAD} frames" \
+            "$([[ -n "${run_ahead}" && "${run_ahead}" =~ ^[0-9]+$ && "${run_ahead}" -le "${ONLINE_MAX_RUN_AHEAD}" ]]; echo $?)"
+    fi
+    if [[ -n "${ONLINE_MIN_FPS:-}" ]]; then
+        check "${p}: ${fps:-?} >= ${ONLINE_MIN_FPS} frames per second" \
+            "$(awk -v f="${fps:-0}" -v m="${ONLINE_MIN_FPS}" 'BEGIN { exit !(f + 0 >= m + 0) }'; echo $?)"
     fi
     grep -a -h "LAN_TEST \(loaded\|network\)" "${log}" | sed "s/^/      ${p}: /"
 done
