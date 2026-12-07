@@ -88,6 +88,15 @@ class Team;
 //                                  game (with -frameHitchLog, the campaign stall test) (GeneralsX @feature fnc12 07/12/2026)
 //   -testMapShots <template;...>   every shot an object of these templates fires: "TEST_MAP shot frame=... object=... slot=..."
 //                                  (the frame its weapon's last shot changed; read only) (GeneralsX @feature fnc12 07/12/2026)
+//   -testMapCrcLog <first>-<last>  with -headless: after each logic frame in that range the logic CRC and its parts,
+//                                  "TEST_MAP frame_crc frame=... crc=... objects=... seed=... partition=... players=...
+//                                  ai=...", and each object's own CRC, "TEST_MAP object_crc frame=... id=... template=...
+//                                  crc=...": where two platforms' simulations first part, and which object parts them
+//   -testMapCrcTrace <frame>       with -headless: after that logic frame every value the logic CRC reads, in order,
+//                                  "TEST_MAP crc_trace n=... section=... snapshot=... size=... bytes=...", for a diff of
+//                                  two platforms' runs down to the field (GeneralsX @feature fnc12 07/12/2026, the
+//                                  Training01 desync on Windows). Both are read only.
+// -testMapListObjects takes "*" for every object (GeneralsX @feature fnc12 07/12/2026).
 // A map with two or more start positions is started as a skirmish (the local player and the AI
 // opponents at start positions, the default starting cash); any other map as a single player
 // mission, like -file does. No intro, shell map or main menu is shown before it. In -headless mode
@@ -126,6 +135,8 @@ public:
 		AsciiString attackGround; // -testMapAttackGround: "name,x,y,frame;..."
 		AsciiString shots; // -testMapShots: "template;template"
 		Bool realTime; // -testMapRealTime: headless frames at the game's speed
+		AsciiString crcLog; // -testMapCrcLog: "first-last" frames whose CRCs are printed
+		Int crcTraceFrame; // -testMapCrcTrace: the frame whose CRC is traced (0: none)
 	};
 
 	static Settings s_settings;

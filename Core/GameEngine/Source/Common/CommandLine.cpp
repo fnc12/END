@@ -1497,6 +1497,22 @@ Int parseTestMapShots(char *args[], int num)
 	return parseTestMapSetting(args, num, TestMap::s_settings.shots);
 }
 
+// GeneralsX @feature fnc12 07/12/2026 -testMapCrcLog <first>-<last> and -testMapCrcTrace <frame> (Common/TestMap.h).
+Int parseTestMapCrcLog(char *args[], int num)
+{
+	return parseTestMapSetting(args, num, TestMap::s_settings.crcLog);
+}
+
+Int parseTestMapCrcTrace(char *args[], int num)
+{
+	if (num > 1)
+	{
+		TestMap::s_settings.crcTraceFrame = atoi(args[1]);
+		return 2;
+	}
+	return 1;
+}
+
 // GeneralsX @feature fnc12 07/12/2026 -testMapRealTime: headless frames at the game's speed (Common/TestMap.h).
 Int parseTestMapRealTime(char *[], int)
 {
@@ -1769,6 +1785,8 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>(
 	{ "-testMapAttackGround", parseTestMapAttackGround },
 	{ "-testMapShots", parseTestMapShots },
 	{ "-testMapRealTime", parseTestMapRealTime },
+	{ "-testMapCrcLog", parseTestMapCrcLog },
+	{ "-testMapCrcTrace", parseTestMapCrcTrace },
 	{ "-frameHitchLog", parseFrameHitchLog },
 
 	// GeneralsX @feature fnc12 07/12/2026 A LAN game without a window, for tests (Common/LanTest.h)

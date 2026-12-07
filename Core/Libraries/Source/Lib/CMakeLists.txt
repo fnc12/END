@@ -6,6 +6,7 @@ set(CORE_LIBRARIES_SRC
     Include/Lib/Coord2D.h
     Include/Lib/Coord3D.h
     Include/Lib/Debug.h
+    Include/Lib/FloatReturnConvention.h
     Include/Lib/ICoord2D.h
     Include/Lib/ICoord3D.h
     Include/Lib/IRegion2D.h

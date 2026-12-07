@@ -55,6 +55,7 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/PartitionManager.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/ProductionUpdate.h"
@@ -76,6 +77,12 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdio>
+#include <string>
+#include <typeinfo>
+#if !defined(_MSC_VER)
+#include <cxxabi.h>
+#endif
 #include <map>
 #include <cstdlib>
 #include <string>
@@ -113,6 +120,7 @@ TestMap::Settings::Settings()
 	, seed(0)
 	, saveFrame(0)
 	, realTime(FALSE)
+	, crcTraceFrame(0)
 {
 }
 
@@ -795,8 +803,190 @@ static void printListedObjects(std::string_view templateNames)
 	for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
 	{
 		const std::string_view templateName = object->getTemplate()->getName().str();
-		if (std::find(names.begin(), names.end(), templateName) != names.end())
+		// GeneralsX @feature fnc12 07/12/2026 "*": every object.
+		const Bool all = std::find(names.begin(), names.end(), std::string_view("*")) != names.end();
+		if (all || std::find(names.begin(), names.end(), templateName) != names.end())
 			printListedObject(*object);
+	}
+	fflush(stderr);
+}
+
+// GeneralsX @feature fnc12 07/12/2026 -testMapCrcTrace: an XferCRC that also prints every value it adds, with the
+// snapshot (by its class) and the part of the logic CRC it belongs to. Two platforms' traces of the same frame are
+// diffed line by line: the first different line is the field that parts them. Read only, as XferCRC is.
+class CrcTraceXfer : public XferCRC
+{
+public:
+	void setSection(std::string_view section)
+	{
+		this->section = section;
+	}
+
+	void xferSnapshot(Snapshot *snapshot) override
+	{
+		if (snapshot == nullptr)
+			return;
+		const std::string outer = this->snapshot;
+		this->snapshot = className(*snapshot);
+		XferCRC::xferSnapshot(snapshot);
+		this->snapshot = outer;
+	}
+
+protected:
+	void xferImplementation(void *data, Int dataSize) override
+	{
+		XferCRC::xferImplementation(data, dataSize);
+		std::string bytes;
+		const UnsignedByte *byte = static_cast<const UnsignedByte *>(data);
+		for (Int index = 0; data != nullptr && index < dataSize && index < 64; ++index)
+		{
+			std::array<char, 3> hex;
+			snprintf(hex.data(), hex.size(), "%02X", UnsignedInt(byte[index]));
+			bytes.append(hex.data());
+		}
+		fprintf(stderr, "TEST_MAP crc_trace n=%u section=%s snapshot=%s size=%d crc=%08X bytes=%s\n", this->count++,
+			this->section.c_str(), this->snapshot.empty() ? "-" : this->snapshot.c_str(), dataSize, getCRC(),
+			bytes.empty() ? "-" : bytes.c_str());
+	}
+
+private:
+	// The class of a snapshot by the same name on every compiler ("Object", not "class Object" or "6Object").
+	static std::string className(const Snapshot &snapshot)
+	{
+		const char *name = typeid(snapshot).name();
+#if defined(_MSC_VER)
+		std::string_view view(name);
+		for (const std::string_view prefix : { std::string_view("class "), std::string_view("struct ") })
+			if (view.substr(0, prefix.size()) == prefix)
+				view.remove_prefix(prefix.size());
+		return std::string(view);
+#else
+		int status = 0;
+		char *demangled = abi::__cxa_demangle(name, nullptr, nullptr, &status);
+		std::string result = (status == 0 && demangled != nullptr) ? std::string(demangled) : std::string(name);
+		std::free(demangled);
+		return result;
+#endif
+	}
+
+	std::string section = "-";
+	std::string snapshot;
+	UnsignedInt count = 0;
+};
+
+// The parts of the logic CRC in GameLogic::getCRC's order, each into its own XferCRC: what -testMapCrcLog prints
+// and -testMapCrcTrace traces.
+enum class LogicCrcSection
+{
+	Objects,
+	Seed,
+	Partition,
+	Players,
+	AI,
+	EndTriggers,
+	Count
+};
+
+static std::string_view logicCrcSectionName(LogicCrcSection section)
+{
+	switch (section)
+	{
+		case LogicCrcSection::Objects: return "objects";
+		case LogicCrcSection::Seed: return "seed";
+		case LogicCrcSection::Partition: return "partition";
+		case LogicCrcSection::Players: return "players";
+		case LogicCrcSection::AI: return "ai";
+		case LogicCrcSection::EndTriggers: return "end_triggers";
+		default: return "-";
+	}
+}
+
+static void xferLogicCrcSection(XferCRC &xferCRC, LogicCrcSection section)
+{
+	switch (section)
+	{
+		case LogicCrcSection::Objects:
+			for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+				xferCRC.xferSnapshot(object);
+			break;
+		case LogicCrcSection::Seed:
+		{
+			UnsignedInt seed = GetGameLogicRandomSeedCRC();
+			xferCRC.xferUnsignedInt(&seed);
+			break;
+		}
+		case LogicCrcSection::Partition:
+			xferCRC.xferSnapshot(ThePartitionManager);
+			break;
+		case LogicCrcSection::Players:
+			xferCRC.xferSnapshot(ThePlayerList);
+			break;
+		case LogicCrcSection::AI:
+			xferCRC.xferSnapshot(TheAI);
+			break;
+		case LogicCrcSection::EndTriggers:
+#if RTS_ZEROHOUR
+			if (TheEndTriggers->isActive())
+				xferCRC.xferSnapshot(TheEndTriggers);
+#endif
+			break;
+		default:
+			break;
+	}
+}
+
+// -testMapCrcLog <first>-<last>: whether this frame is in the range.
+static Bool isCrcLogFrame(UnsignedInt frame)
+{
+	const std::string_view range(TestMap::s_settings.crcLog.str());
+	if (range.empty())
+		return FALSE;
+	const size_t dash = range.find('-');
+	const UnsignedInt first = UnsignedInt(std::atoi(std::string(range.substr(0, dash)).c_str()));
+	const UnsignedInt last = dash == std::string_view::npos ? first : UnsignedInt(std::atoi(std::string(range.substr(dash + 1)).c_str()));
+	return frame >= first && frame <= last;
+}
+
+// GeneralsX @feature fnc12 07/12/2026 After a logic frame: -testMapCrcLog's and -testMapCrcTrace's lines. Read only.
+static void printFrameCrc()
+{
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	if (isCrcLogFrame(frame))
+	{
+		std::string sections;
+		for (Int index = 0; index < Int(LogicCrcSection::Count); ++index)
+		{
+			const LogicCrcSection section = LogicCrcSection(index);
+			XferCRC xferCRC;
+			xferCRC.open("TestMapCrcLog");
+			xferLogicCrcSection(xferCRC, section);
+			xferCRC.close();
+			std::array<char, 40> part;
+			snprintf(part.data(), part.size(), " %s=%08X", logicCrcSectionName(section).data(), xferCRC.getCRC());
+			sections.append(part.data());
+		}
+		fprintf(stderr, "TEST_MAP frame_crc frame=%u crc=%08X%s\n", frame, TheGameLogic->getCRC(CRC_RECALC), sections.c_str());
+		for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+		{
+			XferCRC xferCRC;
+			xferCRC.open("TestMapCrcLog");
+			xferCRC.xferSnapshot(object);
+			xferCRC.close();
+			fprintf(stderr, "TEST_MAP object_crc frame=%u id=%u template=%s crc=%08X\n", frame, UnsignedInt(object->getID()),
+				object->getTemplate()->getName().str(), xferCRC.getCRC());
+		}
+	}
+	if (TestMap::s_settings.crcTraceFrame > 0 && frame == UnsignedInt(TestMap::s_settings.crcTraceFrame))
+	{
+		CrcTraceXfer crcTraceXfer;
+		crcTraceXfer.open("TestMapCrcTrace");
+		for (Int index = 0; index < Int(LogicCrcSection::Count); ++index)
+		{
+			const LogicCrcSection section = LogicCrcSection(index);
+			crcTraceXfer.setSection(logicCrcSectionName(section));
+			xferLogicCrcSection(crcTraceXfer, section);
+		}
+		crcTraceXfer.close();
 	}
 	fflush(stderr);
 }
@@ -944,6 +1134,7 @@ Bool TestMap::runFrames(UnsignedInt frames)
 			}
 			TheGameLogic->UPDATE();
 			TheFrameHitchLog.endFrame(TheGameLogic->getFrame(), TRUE);
+			printFrameCrc();
 		}
 	}
 	catch (const INIException &e)
