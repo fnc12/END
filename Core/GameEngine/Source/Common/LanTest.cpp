@@ -22,6 +22,8 @@
 
 #include "Common/LanTest.h"
 
+#include "GameNetwork/OnlineRelay.h"
+
 #include "Common/BuildAssistant.h"
 #include "Common/GameEngine.h"
 #include "Common/GlobalData.h"
@@ -147,6 +149,10 @@ Bool LanTest::isRequested() const
 Int LanTest::runHeadless()
 {
 	startTime = timeGetTime();
+	// GeneralsX @feature fnc12 07/12/2026 With -onlineServer the game joins the END relay first and plays the LAN
+	// game over it (GameNetwork/OnlineRelay.h): its only address is then the virtual one the server gives.
+	if (TheOnlineRelay.hasServerOverride() && !connectOnline())
+		return 1;
 	if (TheLAN == nullptr)
 		TheLAN = NEW LANAPI();
 	const UnsignedInt localIP = chooseLocalIP(settings.localIP);
@@ -184,6 +190,34 @@ Int LanTest::runHeadless()
 		Sleep(10);
 	}
 	return printResult(runGame());
+}
+
+Bool LanTest::connectOnline()
+{
+	AsciiString asciiName = settings.name;
+	if (asciiName.isEmpty())
+		asciiName = settings.role == LanTestRole::host ? "Host" : "Joiner";
+	UnicodeString name;
+	name.translate(asciiName);
+	const std::string url = TheOnlineRelay.serverUrl();
+	TheOnlineRelay.connect(url, name);
+	while (TheOnlineRelay.isConnecting())
+	{
+		if (timeGetTime() - startTime > static_cast<UnsignedInt>(settings.timeoutSeconds) * 1000u)
+			break;
+		TheOnlineRelay.update();
+		Sleep(10);
+	}
+	if (!TheOnlineRelay.isReady())
+	{
+		fprintf(stderr, "LAN_TEST error: could not join the relay %s: %s\n", url.c_str(), TheOnlineRelay.failureText().c_str());
+		fflush(stderr);
+		return FALSE;
+	}
+	fprintf(stderr, "LAN_TEST online server=%s address=%d.%d.%d.%d version=%s\n", url.c_str(),
+		PRINTF_IP_AS_4_INTS(TheOnlineRelay.virtualAddress()), TheOnlineRelay.gameVersion().c_str());
+	fflush(stderr);
+	return TRUE;
 }
 
 Bool LanTest::updateLobby()
@@ -462,8 +496,12 @@ Bool LanTest::runGame()
 	LanTestProgress progress = LanTestProgress::running;
 	while (progress == LanTestProgress::running && !TheGameEngine->getQuitting())
 	{
+		const UnsignedInt before = timeGetTime();
 		const Bool ranFrame = TheGameEngine->updateHeadlessNetworkGame();
 		progress = observeGame();
+		// GeneralsX @feature fnc12 07/12/2026 Time spent waiting for other players' commands (printNetwork).
+		if (loaded && endTime == 0 && TheNetwork != nullptr && TheNetwork->isStalling())
+			stalledMilliseconds += timeGetTime() - before + (ranFrame ? 0u : 1u);
 		if (!ranFrame)
 			Sleep(1);
 	}
@@ -529,6 +567,7 @@ LanTestProgress LanTest::observeGame()
 Int LanTest::printResult(Bool ranAllFrames) const
 {
 	const Bool ok = ranAllFrames && !sawCRCMismatch;
+	printNetwork();
 	printPlayers();
 	printCounts();
 	const UnsignedInt seconds = (timeGetTime() - startTime) / 1000u;
@@ -536,6 +575,20 @@ Int LanTest::printResult(Bool ranAllFrames) const
 		sawCRCMismatch ? "yes" : "no", mismatchFrame, seconds);
 	fflush(stderr);
 	return ok ? 0 : 1;
+}
+
+// GeneralsX @feature fnc12 07/12/2026 How the network coped: the run-ahead and frame rate it settled on, how long
+// the frames took, and the round trip to the END relay when it played online.
+void LanTest::printNetwork() const
+{
+	const UnsignedInt playedMilliseconds = (endTime != 0 ? endTime : timeGetTime()) - gameStartTime;
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	const Real framesPerSecond = playedMilliseconds > 0 ? frame * 1000.0f / playedMilliseconds : 0.0f;
+	const std::optional<std::chrono::milliseconds> roundTrip = TheOnlineRelay.roundTrip();
+	fprintf(stderr, "LAN_TEST network run_ahead=%u frame_rate=%u frames_per_second=%.1f stalled_milliseconds=%u relay_round_trip_ms=%d\n",
+		TheNetwork != nullptr ? TheNetwork->getRunAhead() : 0u, TheNetwork != nullptr ? TheNetwork->getFrameRate() : 0u,
+		framesPerSecond, stalledMilliseconds, roundTrip ? static_cast<Int>(roundTrip->count()) : -1);
+	fflush(stderr);
 }
 
 void LanTest::updateWindowed()

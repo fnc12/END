@@ -43,7 +43,9 @@ class LANGameInfo;
 //   -lanTestBot                       the local player gives orders as clicks do (units from each producer, attack moves)
 // Output lines (stderr): "LAN_TEST lobby ...", "LAN_TEST start ...", "LAN_TEST map ...", the TEST_MAP end_map
 // line, "LAN_TEST crc frame=F crc=X" every -lanTestCRCInterval frames, "LAN_TEST player ...", "LAN_TEST count
-// ..." and the last line "LAN_TEST ok|error ...". Exit code 0 only when the game ran all frames and the network
+// ...", "LAN_TEST network ..." (run-ahead, frame rate, stalls, relay round trip) and the last line "LAN_TEST ok|error ...".
+// With -onlineServer <url> the game first joins the END relay ("LAN_TEST online ...") and plays over it.
+// Exit code 0 only when the game ran all frames and the network
 // saw no CRC mismatch.
 class LanTest
 {
@@ -61,6 +63,10 @@ public:
 	void updateWindowed();
 
 private:
+	// -onlineServer: join the END relay before the lobby; FALSE (after an error line) when it fails.
+	Bool connectOnline();
+	// The "LAN_TEST network" line.
+	void printNetwork() const;
 	// One pass of the headless lobby; TRUE once the game is starting (TheNetwork exists).
 	Bool updateLobby();
 	// Host, or look for a game and join it.
@@ -101,6 +107,7 @@ private:
 	UnsignedInt lastFrame = 0;
 	UnsignedInt printedFrame = 0;
 	UnsignedInt endTime = 0;
+	UnsignedInt stalledMilliseconds = 0;
 	Bool loaded = FALSE;
 	Bool lobbyOpened = FALSE;
 	Bool nameSet = FALSE;
