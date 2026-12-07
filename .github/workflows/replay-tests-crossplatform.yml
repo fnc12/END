@@ -147,7 +147,7 @@ jobs:
             Get-Content "$env:RUNNER_TEMP\results.txt" | ForEach-Object { $_ -replace '\s+log: .*$', '' } |
               Set-Content (Join-Path $out 'results.txt')
           }
-          # The campaign test: its result lines and each mission's logic CRC, in a folder of their own (not compared).
+          # The campaign test: its result lines and each mission's logic CRC, in a folder of their own (the CRCs are compared).
           New-Item -ItemType Directory -Force (Join-Path $out 'campaign') | Out-Null
           if (Test-Path "$env:RUNNER_TEMP\campaign.txt") {
             Get-Content "$env:RUNNER_TEMP\campaign.txt" | ForEach-Object { $_ -replace '\(logs: .*\)$', '' } |
@@ -252,7 +252,7 @@ jobs:
           done
           cp logs/shipyard/crc.txt "${out}/shipyard-crc.txt" 2>/dev/null || true
           cp logs/hormuz-map/crc.txt "${out}/hormuz-crc.txt" 2>/dev/null || true
-          # The campaign test: its result lines and each mission's logic CRC, in a folder of their own (not compared).
+          # The campaign test: its result lines and each mission's logic CRC, in a folder of their own (the CRCs are compared).
           mkdir -p "${out}/campaign"
           [[ -f "${RUNNER_TEMP}/campaign.txt" ]] && sed -E 's/ \(logs: .*\)$//' "${RUNNER_TEMP}/campaign.txt" > "${out}/campaign/results.txt"
           cp logs/campaign-tests/crc.txt "${out}/campaign/" 2>/dev/null || true
@@ -396,7 +396,7 @@ jobs:
           # The campaign stall test: its result lines (hitch times and phases), not the game logs.
           mkdir -p "${out}/hitches"
           [[ -f "${RUNNER_TEMP}/hitches.txt" ]] && cp "${RUNNER_TEMP}/hitches.txt" "${out}/hitches/results.txt"
-          # The campaign test: its result lines and each mission's logic CRC, in a folder of their own (not compared).
+          # The campaign test: its result lines and each mission's logic CRC, in a folder of their own (the CRCs are compared).
           mkdir -p "${out}/campaign"
           [[ -f "${RUNNER_TEMP}/campaign.txt" ]] && sed -E 's/ \(logs: .*\)$//' "${RUNNER_TEMP}/campaign.txt" > "${out}/campaign/results.txt"
           cp logs/campaign-tests/crc.txt "${out}/campaign/" 2>/dev/null || true
@@ -475,5 +475,46 @@ jobs:
             for crc in "${p}"/*.crc; do
               [[ -f "${ref}/$(basename "${crc}")" ]] || { echo "::error::$(basename "${crc}") only on ${p#replay-results-}"; fail=1; }
             done
+          done
+          exit "${fail}"
+
+      # GeneralsX @build fnc12 07/12/2026 The campaign test's logic CRC of every mission (campaign/crc.txt: campaign, mission,
+      # map, CRC; the same data, seed and frames on every platform) must be the same on every platform, like the replays'. Added
+      # after the Training01 mission desynced the Windows build under the x86 emulation of Windows on Arm while every replay
+      # and the other campaign missions agreed (Lib/FloatReturnConvention.h).
+      - name: Diff the campaign missions' CRCs
+        if: always()
+        run: |
+          cd "${RUNNER_TEMP}/compare"
+          platforms=(replay-results-*)
+          ref="${platforms[0]}"
+          fail=0
+          # Windows (PowerShell) writes CRLF; compare the values, not the line endings.
+          for f in replay-results-*/campaign/crc.txt; do [[ -f "${f}" ]] && sed -i.bak 's/\r$//' "${f}" && rm -f "${f}.bak"; done
+          {
+            echo "### Campaign missions: logic CRCs across platforms"
+            echo ""
+            echo "Reference: \`${ref#replay-results-}\`"
+            echo ""
+            echo "| Platform | Missions | CRCs |"
+            echo "|----------|----------|------|"
+          } >> "${GITHUB_STEP_SUMMARY}"
+          if [[ ! -s "${ref}/campaign/crc.txt" ]]; then
+            echo "::error::no campaign mission CRCs on ${ref#replay-results-}"
+            exit 1
+          fi
+          for p in "${platforms[@]:1}"; do
+            crc="${p}/campaign/crc.txt"
+            if [[ ! -s "${crc}" ]]; then
+              state="missing"; fail=1
+              echo "::error::no campaign mission CRCs on ${p#replay-results-}"
+            elif ! diff -q "${ref}/campaign/crc.txt" "${crc}" > /dev/null; then
+              state="DIFFERENT: $(diff "${ref}/campaign/crc.txt" "${crc}" | grep '^[<>]' | tr '\n' ' ')"; fail=1
+              echo "::error::campaign mission CRCs differ between ${ref#replay-results-} and ${p#replay-results-}"
+            else
+              state="equal"
+            fi
+            echo "campaign ${p#replay-results-}: $(wc -l < "${crc}" 2>/dev/null | tr -d ' ') missions, ${state}"
+            echo "| ${p#replay-results-} | $(wc -l < "${crc}" 2>/dev/null | tr -d ' ') | ${state} |" >> "${GITHUB_STEP_SUMMARY}"
           done
           exit "${fail}"
