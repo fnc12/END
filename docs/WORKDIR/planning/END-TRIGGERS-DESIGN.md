@@ -926,7 +926,10 @@ content digest equals the announced `MC` / `MS`. Builds without the bit see a ma
 **Not changed**: an EA map is still transferred as its `.map` and side files (the receiver converts
 it and gets the same identity); sending the host's converted `.endmap` instead (7.7) needs the
 converter cache and is left. The `.endmap` is sent uncompressed (`COMPRESS_TARGAS` only packs `.tga`).
-**Untested**: no LAN game could be played here (one machine, no window).
+**Tested 07/12/2026** (`scripts/qa/network/`, `docs/WORKDIR/support/LAN-GAMES.md`): headless LAN games of the Hormuz
+`.endmap` between game instances; the joiners without the map receive the one file and every instance reads the same
+identity. The first run found that a macOS or Linux host never saw a joiner finish the transfer
+(`ConnectionManager::getFileTransferProgress` compared a lower case path with one in the user folder's case); fixed.
 
 **Save games.** `GameStateMap::xfer` embeds `TheEndMap->fileBytes()` for every save (a first save and
 a save of a game loaded from a save alike), so the save is self-contained: on load the extracted
