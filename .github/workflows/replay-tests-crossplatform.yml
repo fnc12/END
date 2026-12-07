@@ -183,7 +183,7 @@ jobs:
             | tee "${RUNNER_TEMP}/results.txt"
           exit "${PIPESTATUS[0]}"
 
-      # The END map tests (the tech shipyard and its ships, "Strait of Hormuz"): every bug of the owner's playtests has a
+      # The END map tests (the tech shipyard and its ships, "Straight to Hormuz"): every bug of the owner's playtests has a
       # check there (docs/WORKDIR/planning/END-SHIPYARD-DESIGN.md 10.10). Exit code: the failed checks of both.
       - name: Shipyard and Hormuz map tests
         if: success() || failure()

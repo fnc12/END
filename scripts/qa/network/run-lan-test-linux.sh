@@ -6,9 +6,9 @@
 #
 #   ./scripts/qa/network/run-lan-test-linux.sh <GeneralsXZH binary> <maps folder> [name]
 #
-# <maps folder> holds the map the host offers (e.g. <folder>/Strait of Hormuz/Strait of Hormuz.endmap,
+# <maps folder> holds the map the host offers (e.g. <folder>/Straight to Hormuz/Straight to Hormuz.endmap,
 # made by scripts/qa/maps/hormuz/build_hormuz_map.py). Settings (environment):
-#   LAN_MAP      a part of the map's path in the map list (default "strait of hormuz.endmap")
+#   LAN_MAP      a part of the map's path in the map list (default "straight to hormuz.endmap")
 #   LAN_PLAYERS  humans, the host included (default 2): one container each
 #   LAN_AI       computer players, "medium;hard" (default "medium;medium")
 #   LAN_SLOTS    each slot's "faction:start:team;..." (default: random factions and positions)
@@ -91,7 +91,7 @@ start_player() {
         -lanTestCount "EndShip;EndTechShipyard;EndTech" ${LAN_BOT:+-lanTestBot} "$@" > /dev/null
 }
 
-host_args=(-lanTestMap "${LAN_MAP:-strait of hormuz.endmap}" -lanTestPlayers "${PLAYERS}" -lanTestSeed "${SEED}")
+host_args=(-lanTestMap "${LAN_MAP:-straight to hormuz.endmap}" -lanTestPlayers "${PLAYERS}" -lanTestSeed "${SEED}")
 [[ -n "${AI}" ]] && host_args+=(-lanTestAI "${AI}")
 [[ -n "${LAN_SLOTS:-}" ]] && host_args+=(-lanTestSlots "${LAN_SLOTS}")
 start_player 0 host Host "${host_args[@]}"

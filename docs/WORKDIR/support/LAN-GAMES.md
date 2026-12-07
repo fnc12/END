@@ -1,7 +1,7 @@
 # LAN games: how they work, how they are tested, what an online lobby will need
 
 Status 07/12/2026. The network code is EA's (`Core/GameEngine/Source/GameNetwork/`) with GeneralsX's
-cross-platform fixes; this page records what was checked for END's maps (the `.endmap` of "Strait of Hormuz")
+cross-platform fixes; this page records what was checked for END's maps (the `.endmap` of "Straight to Hormuz", until 07/12/2026 "Strait of Hormuz")
 and the facts a future online lobby or relay will build on.
 
 ## The two layers

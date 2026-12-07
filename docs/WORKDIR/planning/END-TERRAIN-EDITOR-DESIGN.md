@@ -588,6 +588,10 @@ undo 150/150 to the original bytes, `--ui-check-passability` on both clients (ma
 `type=cliff`, both its sides `type=clear`, a gap painted passable on a steep wall `type=clear`, `logic_crc` 0665B663 on macOS,
 Linux and Windows. Not done: the stretched textures compared by eye with WorldBuilder's in a 3D view.
 
+**Renamed 07/12/2026 (owner): "Straight to Hormuz"** (a pun on the strait): the map list shows "Straight to Hormuz (4)" and the
+builder writes `<user Maps>/Straight to Hormuz/Straight to Hormuz.endmap`; the repository folder `scripts/qa/maps/hormuz/` and
+the test names (HormuzLoad, HormuzAI, ...) stay. The entries below keep the name of their day.
+
 **Hormuz as built by an AI (06/12/2026), first version.** The skirmish map "Strait of Hormuz" (4) made from nothing with agent
 commands only: `scripts/qa/maps/hormuz/build_hormuz_map.py` (map.new, terrain.heights / height / smooth / ramp, water.area,
 terrain.paint / cliff_texture, map.ini.set, map.str.set, map.place, selection.*, polygon.create, triggers.set_all_text,
