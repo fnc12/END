@@ -29,11 +29,16 @@
 
 #pragma once
 
+#include "Lib/FloatReturnConvention.h"
+
 // do NOT use these functions directly, rather use the macros below
-extern Int GetGameLogicRandomValue( int lo, int hi, const char *file, int line );
-extern Int GetGameLogicRandomValueUnchanged(int lo, int hi, const char* file, int line);
-extern Real GetGameLogicRandomValueReal( Real lo, Real hi, const char *file, int line );
-extern Real GetGameLogicRandomValueRealUnchanged(Real lo, Real hi, const char* file, int line);
+// GeneralsX @bugfix fnc12 07/12/2026 The Real ones FLOAT_RETURN_IN_SSE: a 32-bit MSVC build computes with a random Real
+// in SSE, not on the x87 stack, so it rounds as the other platforms do (Lib/FloatReturnConvention.h, the Training01 desync).
+// GeneralsX @refactor fnc12 07/12/2026 Without the redundant extern.
+Int GetGameLogicRandomValue( int lo, int hi, const char *file, int line );
+Int GetGameLogicRandomValueUnchanged(int lo, int hi, const char* file, int line);
+Real FLOAT_RETURN_IN_SSE GetGameLogicRandomValueReal( Real lo, Real hi, const char *file, int line );
+Real FLOAT_RETURN_IN_SSE GetGameLogicRandomValueRealUnchanged(Real lo, Real hi, const char* file, int line);
 
 // use these macros to access the random value functions
 #define GameLogicRandomValue( lo, hi ) GetGameLogicRandomValue( lo, hi, __FILE__, __LINE__ )

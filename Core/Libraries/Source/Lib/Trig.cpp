@@ -32,11 +32,13 @@
 #include "Lib/BaseDefines.h"
 #include "Lib/trig.h"
 
+// GeneralsX @bugfix fnc12 07/12/2026 Each function with the convention of its declaration (FLOAT_RETURN_IN_SSE, Lib/trig.h).
+
 #if USE_DETERMINISTIC_MATH
 #include <gmath.h>
 #endif
 
-Real Sin(Real x)
+Real FLOAT_RETURN_IN_SSE Sin(Real x)
 {
 #if USE_DETERMINISTIC_MATH
 	return gm_sinf(x);
@@ -45,7 +47,7 @@ Real Sin(Real x)
 #endif
 }
 
-Real Cos(Real x)
+Real FLOAT_RETURN_IN_SSE Cos(Real x)
 {
 #if USE_DETERMINISTIC_MATH
 	return gm_cosf(x);
@@ -54,7 +56,7 @@ Real Cos(Real x)
 #endif
 }
 
-Real Tan(Real x)
+Real FLOAT_RETURN_IN_SSE Tan(Real x)
 {
 #if USE_DETERMINISTIC_MATH
 	return gm_tanf(x);
@@ -63,7 +65,7 @@ Real Tan(Real x)
 #endif
 }
 
-Real ACos(Real x)
+Real FLOAT_RETURN_IN_SSE ACos(Real x)
 {
 #if USE_DETERMINISTIC_MATH
 	return gm_acosf(x);
@@ -72,7 +74,7 @@ Real ACos(Real x)
 #endif
 }
 
-Real ASin(Real x)
+Real FLOAT_RETURN_IN_SSE ASin(Real x)
 {
 #if USE_DETERMINISTIC_MATH
 	return gm_asinf(x);
@@ -81,7 +83,7 @@ Real ASin(Real x)
 #endif
 }
 
-Real Sqrt(Real x)
+Real FLOAT_RETURN_IN_SSE Sqrt(Real x)
 {
 #if USE_DETERMINISTIC_MATH
 	return gm_sqrtf(x);
@@ -90,7 +92,7 @@ Real Sqrt(Real x)
 #endif
 }
 
-double Sqrt(double x)
+double FLOAT_RETURN_IN_SSE Sqrt(double x)
 {
 #if USE_DETERMINISTIC_MATH
 	return gm_sqrt(x);

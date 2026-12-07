@@ -32,6 +32,7 @@
 #include "Common/crc.h"
 #include "Common/Debug.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicRandomValue.h" // GeneralsX @bugfix fnc12 07/12/2026 FLOAT_RETURN_IN_SSE of the declarations
 
 #undef DEBUG_RANDOM_AUDIO
 #undef DEBUG_RANDOM_CLIENT
@@ -304,7 +305,7 @@ Int GetGameLogicRandomValue( int lo, int hi, const char *file, int line )
 //
 // Real valued random value
 //
-Real GetGameLogicRandomValueReal( Real lo, Real hi, const char *file, int line )
+Real FLOAT_RETURN_IN_SSE GetGameLogicRandomValueReal( Real lo, Real hi, const char *file, int line )
 {
 #if RETAIL_COMPATIBLE_CRC
 	const Real delta = hi - lo;
@@ -363,7 +364,7 @@ Int GetGameLogicRandomValueUnchanged( int lo, int hi, const char *file, int line
 // The intended use case for this function are randomized values that are desirable to be synchronized across clients,
 // but should not result in a mismatch if they aren't synchronized; e.g. for scripted audio events.
 //
-Real GetGameLogicRandomValueRealUnchanged( Real lo, Real hi, const char *file, int line )
+Real FLOAT_RETURN_IN_SSE GetGameLogicRandomValueRealUnchanged( Real lo, Real hi, const char *file, int line )
 {
 #if RETAIL_COMPATIBLE_CRC
 	return GetGameLogicRandomValueReal(lo, hi, file, line);
