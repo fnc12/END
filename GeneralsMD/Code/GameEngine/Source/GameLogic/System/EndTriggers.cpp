@@ -444,33 +444,6 @@ void EndTriggers::xferSavedProcess(Xfer &xfer, etg::SavedProcess &savedProcess) 
 		Int value = savedVariable.value;
 		xfer.xferInt(&value);
 		savedVariable.value = value;
-
-		Bool hasText = savedVariable.text.has_value();
-		xfer.xferBool(&hasText);
-		if (hasText)
-		{
-			etg::TextConstant textConstant = savedVariable.text.value_or(etg::TextConstant{});
-			UnsignedByte textKind = static_cast<UnsignedByte>(textConstant.textKind);
-			xfer.xferUnsignedByte(&textKind);
-			if (textKind > static_cast<UnsignedByte>(etg::TextKind::label))
-				throw XFER_INVALID_PARAMETERS;
-			textConstant.textKind = static_cast<etg::TextKind>(textKind);
-			this->xferText(xfer, textConstant.utf8);
-			savedVariable.text = std::move(textConstant);
-		}
-		else
-			savedVariable.text.reset();
-
-		Bool hasTriggerName = savedVariable.triggerName.has_value();
-		xfer.xferBool(&hasTriggerName);
-		if (hasTriggerName)
-		{
-			std::string triggerName = savedVariable.triggerName.value_or(std::string());
-			this->xferText(xfer, triggerName);
-			savedVariable.triggerName = std::move(triggerName);
-		}
-		else
-			savedVariable.triggerName.reset();
 	}
 
 	UnsignedInt triggerCount = static_cast<UnsignedInt>(savedProcess.triggers.size());
@@ -545,7 +518,8 @@ void EndTriggers::refuseSave(std::string_view reason) const
 	* 2: The process has no queued engine events (they run when raised, END-TRIGGERS-DESIGN.md 9.1).
 	*    A version 1 save is refused: its program was compiled by virtual machine version 1
 	* 3: The process keyed by names (etg::SavedProcess: each variable by name and type, each trigger's
-	*    on/off and failed mark by the trigger's name), after the hash of the program that ran it. A save
+	*    on/off and failed mark by the trigger's name, the mark with its line path), after the hash of the
+	*    program that ran it. A save
 	*    is loaded with its own trigger set (the map it embeds) compiled by this build; when this build's
 	*    compiler or virtual machine made another program of it, the state is restored by name
 	*    (etg::ProcessMapper). A version 2 save (by place) is named by the places of the program compiled

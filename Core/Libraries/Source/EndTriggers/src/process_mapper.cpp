@@ -15,13 +15,6 @@ namespace etg {
             savedVariable.name = programVariable.name;
             savedVariable.valueType = programVariable.valueType;
             savedVariable.value = process.variableValues.at(index);
-            const auto place = static_cast<std::size_t>(savedVariable.value);
-            if (programVariable.valueType == ValueType::text && savedVariable.value >= 0 && place < program.textConstants.size()) {
-                savedVariable.text = program.textConstants.at(place);
-            } else if (programVariable.valueType == ValueType::trigger && savedVariable.value >= 0 &&
-                       place < program.programTriggers.size()) {
-                savedVariable.triggerName = program.programTriggers.at(place).name;
-            }
             savedProcess.variables.push_back(std::move(savedVariable));
         }
         for (std::size_t index = 0; index < program.programTriggers.size(); ++index) {
@@ -57,8 +50,7 @@ namespace etg {
             return "the save has " + std::to_string(placedProcess.triggerStates.size()) + " trigger states, its trigger set compiled now has " +
                    std::to_string(program.programTriggers.size()) + " triggers";
         }
-        // The values that are places of the program (texts, triggers) are named by this program's: the same
-        // trigger set keeps its triggers in file order and its texts in the order they are written.
+        // The same trigger set compiled again keeps its variables and triggers in file order.
         SavedProcess savedProcess = this->save(program, programHash, placedProcess);
         // The saved layout kept no line path: a failed mark keeps only its instruction.
         for (SavedTrigger& savedTrigger: savedProcess.triggers) {
@@ -91,11 +83,7 @@ namespace etg {
                 return "the variable \"" + savedVariable.name + "\" is " + std::string(valueTypeName(savedVariable.valueType)) +
                        " in the save and " + std::string(valueTypeName(programVariable.valueType)) + " in its trigger set compiled now";
             }
-            std::variant<std::int32_t, std::string> value = this->restoreValue(program, savedVariable);
-            if (std::string* problem = std::get_if<std::string>(&value)) {
-                return std::move(*problem);
-            }
-            process.variableValues.at(*index) = std::get<std::int32_t>(value);
+            process.variableValues.at(*index) = savedVariable.value;
         }
         for (std::size_t index = 0; index < program.programVariables.size(); ++index) {
             if (restoredVariables.count(static_cast<std::uint32_t>(index)) == 0) {
@@ -156,15 +144,6 @@ namespace etg {
         return std::nullopt;
     }
 
-    std::optional<std::uint32_t> ProcessMapper::findText(const Program& program, const TextConstant& textConstant) const {
-        for (std::size_t index = 0; index < program.textConstants.size(); ++index) {
-            if (program.textConstants.at(index) == textConstant) {
-                return static_cast<std::uint32_t>(index);
-            }
-        }
-        return std::nullopt;
-    }
-
     std::uint32_t ProcessMapper::failureInstruction(const Program& program, std::uint32_t triggerIndex, std::string_view linePath) const {
         std::optional<std::uint32_t> firstOfTrigger;
         for (std::size_t index = 0; index < program.instructions.size(); ++index) {
@@ -180,25 +159,5 @@ namespace etg {
             }
         }
         return firstOfTrigger.value_or(program.programTriggers.at(triggerIndex).conditionsEntry);
-    }
-
-    std::variant<std::int32_t, std::string> ProcessMapper::restoreValue(const Program& program, const SavedVariable& savedVariable) const {
-        if (savedVariable.text) {
-            const std::optional<std::uint32_t> index = this->findText(program, *savedVariable.text);
-            if (!index) {
-                return "the text \"" + savedVariable.text->utf8 + "\" of the variable \"" + savedVariable.name +
-                       "\" is not in its trigger set compiled now";
-            }
-            return static_cast<std::int32_t>(*index);
-        }
-        if (savedVariable.triggerName) {
-            const std::optional<std::uint32_t> index = this->findTrigger(program, *savedVariable.triggerName);
-            if (!index) {
-                return "the trigger \"" + *savedVariable.triggerName + "\" of the variable \"" + savedVariable.name +
-                       "\" is not in its trigger set compiled now";
-            }
-            return static_cast<std::int32_t>(*index);
-        }
-        return savedVariable.value;
     }
 }

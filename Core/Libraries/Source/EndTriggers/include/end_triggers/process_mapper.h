@@ -17,8 +17,8 @@ namespace etg {
     // compiler or virtual machine is not the one that saved, the program differs (its hash covers the
     // virtual machine version) but the trigger set does not, and the state is restored by name: each
     // variable's value, each trigger's on/off and failed mark. When it cannot be (a variable or a trigger of
-    // one side is not in the other, a variable changed its type, a text or a trigger a value names is gone)
-    // the restore says why, and the save is refused.
+    // one side is not in the other, a variable changed its type) the restore says why, and the save is
+    // refused.
     class ProcessMapper {
       public:
         // The saved form of a process of this program.
@@ -41,12 +41,8 @@ namespace etg {
 
         std::optional<std::uint32_t> findTrigger(const Program& program, std::string_view name) const;
 
-        std::optional<std::uint32_t> findText(const Program& program, const TextConstant& textConstant) const;
-
         // The instruction of the trigger a failed mark of another program stands at: the one written at the
         // same line path, else the trigger's first, else where its conditions start.
         std::uint32_t failureInstruction(const Program& program, std::uint32_t triggerIndex, std::string_view linePath) const;
-
-        std::variant<std::int32_t, std::string> restoreValue(const Program& program, const SavedVariable& savedVariable) const;
     };
 }
