@@ -61,16 +61,18 @@ has() {  # log, extended regular expression
     grep -a -q -E "$2" "$1"
 }
 
-# The old commit's map scripts (its trigger set and test scripts), built with the editor's agent commands.
+# The old commit's map scripts (its trigger set and test scripts) and the script table they read (Scripts.h), built
+# with the editor's agent commands.
 OLD_SCRIPTS="${WORK}/old-scripts"
 mkdir -p "${OLD_SCRIPTS}"
-git -C "${PROJECT_ROOT}" archive "${OLD_COMMIT}" scripts/qa/maps | tar -x -C "${OLD_SCRIPTS}" \
-    || { echo "cannot take scripts/qa/maps of ${OLD_COMMIT}" >&2; exit 100; }
+git -C "${PROJECT_ROOT}" archive "${OLD_COMMIT}" scripts/qa/maps GeneralsMD/Code/GameEngine/Include/GameLogic/Scripts.h \
+    | tar -x -C "${OLD_SCRIPTS}" || { echo "cannot take scripts/qa/maps of ${OLD_COMMIT}" >&2; exit 100; }
 HERE="${OLD_SCRIPTS}/scripts/qa/maps/hormuz"
 python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${WORK}/maps" "${HERE}/tension-test.json" \
     > "${LOG_DIR}/build.log" 2>&1
-check "the Hormuz test copy of ${OLD_COMMIT} made with the editor" "$([[ -f "${WORK}/maps/${NAME}/${NAME}.endmap" ]]; echo $?)"
-[[ -f "${WORK}/maps/${NAME}/${NAME}.endmap" ]] || { tail -20 "${LOG_DIR}/build.log"; exit "${fail}"; }
+built=$?
+check "the Hormuz test copy of ${OLD_COMMIT} made with the editor" "$([[ "${built}" == 0 && -f "${WORK}/maps/${NAME}/${NAME}.endmap" ]]; echo $?)"
+[[ "${built}" == 0 ]] || { tail -20 "${LOG_DIR}/build.log"; exit "${fail}"; }
 
 profile() {  # name: a throwaway HOME with the map in its user Maps folder
     local home="${WORK}/$1"
@@ -108,7 +110,9 @@ old_saved_crc="$(grep -a -E -o "^TEST_MAP save_load frame=${SAVE_FRAME} loaded_f
 old_crc="$(grep -a -E -o "^TEST_MAP logic_crc frame=${FRAMES} crc=[0-9A-F]{8}" "${OLD_LOG}" | sed 's/.*crc=//')"
 check "OldBuild: the old build saved at frame ${SAVE_FRAME} (CRC ${old_saved_crc:-none}) and went on to frame ${FRAMES} (CRC ${old_crc:-none})" \
     "$([[ -n "${old_saved_crc}" && -n "${old_crc}" && -f "$(save_folder "${OLD_HOME}")/TestMapSaveLoad.sav" ]]; echo $?)"
-check "OldBuild: the tension rose to 140, level 1, before the save" \
+check "OldBuild: the map has the old trigger set (6 triggers, no \"First shot\")" \
+    "$(has "${OLD_LOG}" '^TEST_MAP end_triggers active=yes triggers=6 '; echo $?)"
+check "OldBuild: the shore deaths raised the tension (level 1) and it stays up at frame ${FRAMES}" \
     "$(has "${OLD_LOG}" '^TEST_MAP trigger_variable name=TensionLevel value=1$'; echo $?)"
 
 # 2. The new build loads the old build's save and goes on as the old build did.
