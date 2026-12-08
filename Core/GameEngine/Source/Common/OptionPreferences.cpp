@@ -850,7 +850,7 @@ Int OptionPreferences::getParticleCap()
 	return factor;
 }
 
-Int OptionPreferences::getTextureReduction()
+Int OptionPreferences::getTextureReduction() const
 {
 	OptionPreferences::const_iterator it = find("TextureReduction");
 	if (it == end())
@@ -860,6 +860,16 @@ Int OptionPreferences::getTextureReduction()
 	if (factor > 2)	//clamp it.
 		factor=2;
 	return factor;
+}
+
+Int OptionPreferences::getTerrainTextureMaxSize() const
+{
+	OptionPreferences::const_iterator it = find("TerrainTextureMaxSize");
+	if (it == end())
+		return 0;
+
+	const Int size = atoi(it->second.str());
+	return size > 0 ? size : 0;
 }
 
 Real OptionPreferences::getGammaValue()

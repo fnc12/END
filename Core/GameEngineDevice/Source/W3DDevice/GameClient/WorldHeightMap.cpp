@@ -1433,7 +1433,8 @@ struct TTargaHeader {
 // sub-tile case (a lone 32x32 image = half of a legacy 64px cell) keeps keying off the
 // legacy half-extent (32), not a new native half-extent, so it matches the same files
 // it always did.
-#define LEGACY_TILE_PIXEL_EXTENT 64
+// Style: a constant instead of a macro.
+constexpr Int LEGACY_TILE_PIXEL_EXTENT = 64;
 
 static Bool ChooseTileGrid(Short imageWidth, Short imageHeight, Int expectedTileCount,
 														Int &outTileWidth, Int &outTileHeight, Bool &outIsLegacyGrid)
@@ -1636,9 +1637,16 @@ Int WorldHeightMap::updateTileTexturePositions(Int *edgeHeight)
 {
 	Int i, j;
 	Int maxHeight = 0;
-	const Int tilesPerRow = TEXTURE_WIDTH/(TILE_PIXEL_EXTENT+TILE_OFFSET);
+	// GeneralsX @feature fnc12 08/12/2026 A narrower atlas (TheTerrainTextureWidth, TerrainTex.h) keeps its 4 pixel
+	// border around each texture class: the gap between the slots grows with the reduction, so at 2048 the slots are
+	// EA's own (64 px tiles, 8 px apart), and mip levels and anisotropic filtering do not reach the next class (with
+	// the full-width gap scaled down, 1 pixel, they did: dark seams along the tiles). Fewer slots per row then
+	// (28 at 2048, as in EA's atlas, instead of 31). Render only: the layout gives texture coordinates, nothing else.
+	const Int tileOffset = TILE_OFFSET * (TEXTURE_WIDTH / TheTerrainTextureWidth);
+	constexpr Int maxTilesPerRow = TEXTURE_WIDTH/(TILE_PIXEL_EXTENT+TILE_OFFSET);
+	const Int tilesPerRow = TEXTURE_WIDTH/(TILE_PIXEL_EXTENT+tileOffset);
 
-	Bool availableGrid[tilesPerRow][tilesPerRow];
+	Bool availableGrid[maxTilesPerRow][maxTilesPerRow];
 	Int row, column;
 	for (row=0; row<tilesPerRow; row++) {
 		for (column=0; column<tilesPerRow; column++) {
@@ -1685,11 +1693,11 @@ Int WorldHeightMap::updateTileTexturePositions(Int *edgeHeight)
 				continue;
 			}
 
-			Int xOrigin = TILE_OFFSET/2 + column*(TILE_PIXEL_EXTENT+TILE_OFFSET);
-			Int yOrigin = TILE_OFFSET/2 + row*(TILE_PIXEL_EXTENT+TILE_OFFSET);
+			Int xOrigin = tileOffset/2 + column*(TILE_PIXEL_EXTENT+tileOffset);
+			Int yOrigin = tileOffset/2 + row*(TILE_PIXEL_EXTENT+tileOffset);
 			m_textureClasses[texClass].positionInTexture.x = xOrigin;
 			m_textureClasses[texClass].positionInTexture.y = yOrigin;
-			Int classHeight = yOrigin + width*TILE_PIXEL_EXTENT+ TILE_OFFSET/2;
+			Int classHeight = yOrigin + width*TILE_PIXEL_EXTENT+ tileOffset/2;
 			if (maxHeight < classHeight) maxHeight = classHeight;
 
 			for (i=0; i<width; i++) {
@@ -1749,11 +1757,11 @@ Int WorldHeightMap::updateTileTexturePositions(Int *edgeHeight)
 			continue;
 		}
 
-		Int xOrigin = TILE_OFFSET/2 + column*(TILE_PIXEL_EXTENT+TILE_OFFSET);
-		Int yOrigin = TILE_OFFSET/2 + row*(TILE_PIXEL_EXTENT+TILE_OFFSET);
+		Int xOrigin = tileOffset/2 + column*(TILE_PIXEL_EXTENT+tileOffset);
+		Int yOrigin = tileOffset/2 + row*(TILE_PIXEL_EXTENT+tileOffset);
 		m_edgeTextureClasses[texClass].positionInTexture.x = xOrigin;
 		m_edgeTextureClasses[texClass].positionInTexture.y = yOrigin;
-		Int classHeight = yOrigin + width*TILE_PIXEL_EXTENT+ TILE_OFFSET/2;
+		Int classHeight = yOrigin + width*TILE_PIXEL_EXTENT+ tileOffset/2;
 		if (maxEdgeHeight < classHeight) maxEdgeHeight = classHeight;
 
 		for (i=0; i<width; i++) {
@@ -2354,10 +2362,14 @@ TextureClass *WorldHeightMap::getTerrainTexture()
 		// GeneralsX @feature fnc12 07/12/2026 The atlases are big since the HD terrain (TILE_PIXEL_EXTENT 256,
 		// TEXTURE_WIDTH 8192): say how big, so a failed creation (a 32-bit process out of address space, a device
 		// whose texture size limit is smaller) can be told from the log. Bytes of the top level (16 and 32 bit).
-		fprintf(stderr, "[GeneralsX] terrain atlas %dx%d (%d tiles, %lld MB): %s; edge atlas %dx%d (%lld MB): %s\n",
-			TEXTURE_WIDTH, terrainAtlasHeight, m_numBitmapTiles, (static_cast<long long>(TEXTURE_WIDTH) * terrainAtlasHeight * 2) >> 20,
-			m_terrainTexHeight > 0 ? "made" : "NOT MADE", TEXTURE_WIDTH, pow2Height,
-			(static_cast<long long>(TEXTURE_WIDTH) * pow2Height * 4) >> 20, m_alphaEdgeHeight > 0 ? "made" : "NOT MADE");
+		// GeneralsX @feature fnc12 08/12/2026 The sizes the GPU gets: TheTerrainTextureWidth wide (TerrainTex.h).
+		const Int reduction = TEXTURE_WIDTH / TheTerrainTextureWidth;
+		const long long terrainAtlasDeviceHeight = std::max(1, terrainAtlasHeight / reduction);
+		const long long edgeAtlasDeviceHeight = std::max(1, pow2Height / reduction);
+		fprintf(stderr, "[GeneralsX] terrain atlas %dx%lld (%d tiles, %lld MB): %s; edge atlas %dx%lld (%lld MB): %s\n",
+			TheTerrainTextureWidth, terrainAtlasDeviceHeight, m_numBitmapTiles, (TheTerrainTextureWidth * terrainAtlasDeviceHeight * 2) >> 20,
+			m_terrainTexHeight > 0 ? "made" : "NOT MADE", TheTerrainTextureWidth, edgeAtlasDeviceHeight,
+			(TheTerrainTextureWidth * edgeAtlasDeviceHeight * 4) >> 20, m_alphaEdgeHeight > 0 ? "made" : "NOT MADE");
 		fflush(stderr);
 
 		//Generate lookup table for determining triangle order in each terrain cell.
