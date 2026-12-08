@@ -1651,7 +1651,7 @@ public static class UICheck
             TriggerLineItem? Line(string name, string path) => Ui(() =>
             {
                 var trigger = Editor.MapTriggers.Triggers.FirstOrDefault(t => t.Name == name);
-                return trigger == null ? null : Editor.MapTriggers.Lines.FirstOrDefault(l => l.TriggerId == trigger.Id && l.Path == path && !l.IsHeader);
+                return trigger == null ? null : Editor.MapTriggers.Lines.FirstOrDefault(line => line.TriggerId == trigger.Id && line.Path == path && !line.IsHeader);
             });
             Check("the segments are Map, Triggers, Legacy scripts", Find("map.pane.scripts") != null && Invoke("map.pane.triggers"));
             Check("the Triggers pane is shown", Wait("the pane", () => window.MapsScreen.Triggers.IsVisible, 10));
@@ -1661,12 +1661,13 @@ public static class UICheck
             Check("New Category… is clicked", Invoke("triggers.newCategory"));
             Check("the category name is typed", Fill("triggers.newCategoryName", "Oil"));
             Wait("the category", () => Editor.MapTriggers.Categories.Any(c => c.Name == "Oil"), 10);
-            Check("the category Oil is in the store, purple", Ui(() => Editor.MapTriggers.Categories.FirstOrDefault()?.Purple == true));
+            Check("the category Oil is in the store, not purple (the game has no triggers to differ from)",
+                  Ui(() => Editor.MapTriggers.Categories.FirstOrDefault()?.Purple == false));
             Check("the name dialog is closed (Enter added it; no other dialog opened)", Find("triggers.newCategoryName", 1) == null);
             Check("New Trigger… is clicked", Invoke("triggers.newTrigger"));
             Check("the trigger name is typed", Fill("triggers.newTriggerName", "Oil income"));
             Wait("the trigger", () => Editor.MapTriggers.Triggers.Any(t => t.Name == "Oil income"), 10);
-            Check("the trigger is in Oil, purple", Trigger("Oil income") is { Category: "Oil", Purple: true });
+            Check("the trigger is in Oil, not purple", Trigger("Oil income") is { Category: "Oil", Purple: false });
             Check("the name dialog is closed (Enter added it; no other dialog opened)", Find("triggers.newTriggerName", 1) == null);
             Check("its details are shown", Find("trigger.add.events/0") != null);
             Shot("triggers-1-new-trigger");
@@ -1675,8 +1676,8 @@ public static class UICheck
             Check("the variable name is typed", Fill("variables.name", "Tension", false));
             Check("Add is clicked", Invoke("variables.add"));
             Wait("the variable", () => Editor.MapTriggers.Variables.Any(v => v.Name == "Tension"), 10);
-            Check("the variable Tension is integer 0, purple", Ui(() => Editor.MapTriggers.Variables.FirstOrDefault(v => v.Name == "Tension"))
-                      is { Type: "integer", InitialValue: "0", Purple: true });
+            Check("the variable Tension is integer 0, not purple", Ui(() => Editor.MapTriggers.Variables.FirstOrDefault(v => v.Name == "Tension"))
+                      is { Type: "integer", InitialValue: "0", Purple: false });
             var derrick = Ui(() => Editor.MapTriggers.Predefined.FirstOrDefault(p => p.Label == "TechOilDerrick")
                                    ?? Editor.MapTriggers.Predefined.FirstOrDefault(p => p.DefaultValue.Length > 0));
             if (derrick != null)

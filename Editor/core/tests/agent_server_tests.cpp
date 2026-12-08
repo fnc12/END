@@ -16,6 +16,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <chrono>
 #include <cstdlib>
 #include <optional>
@@ -110,11 +111,11 @@ namespace {
 
         // A whole response if one has come (no update runs here).
         std::optional<Response> poll() {
-            char chunk[65536];
+            std::array<char, 65536> chunk;
             for (;;) {
-                const auto got = ::recv(this->socket, chunk, int(sizeof(chunk)), 0);
+                const auto got = ::recv(this->socket, chunk.data(), int(chunk.size()), 0);
                 if (got > 0) {
-                    this->received.append(chunk, std::size_t(got));
+                    this->received.append(chunk.data(), std::size_t(got));
                     continue;
                 }
                 if (got == 0) {
@@ -408,7 +409,7 @@ TEST_CASE("Agent server: real requests over loopback, answered by updates only, 
     client.request("GET", "/map/triggers");
     response = client.await(core);
     CHECK(response.status == 200);
-    CHECK(response.has(R"("categories":[{"name":"Oil","triggers":1,"purple":true}])"));
+    CHECK(response.has(R"("categories":[{"name":"Oil","triggers":1,"purple":false}])"));
     CHECK(response.has(R"({"name":"Oil income","category":"Oil","enabled":true,"initially_on":true,)"));
     CHECK(response.has(R"("variables":[{"name":"Tension","type":"integer","initial_value":"0",)"));
     client.request("GET", "/map/triggers/Oil%20income");

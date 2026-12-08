@@ -986,8 +986,8 @@ read-only view of EA's scripts. **Triggers** edits the map's END triggers
 
 - On the left the tree: categories (folders) and their triggers, a trigger without a category at the
   top; "triggers: N, variables: N, errors: N"; New Category…, New Trigger…, Variables…. Purple: what
-  differs from its default (12.1); triggers, categories and the map's variables have no default and are
-  always purple. A trigger with checker errors says "errors: N"; a disabled one is struck through.
+  differs from the game's original or default (12.1); the game has no END triggers, so triggers,
+  categories and the map's variables are drawn plain (never purple). A trigger with checker errors says "errors: N"; a disabled one is struck through.
 - On the right the trigger: its name (Return renames it, and the `trigger("...")` arguments that name
   it), its category (moves it), Delete, Enabled, Initially on, its comment, then **Lines | Text**.
 - **Lines**: Events, Conditions, Actions with a + each (and Then / Else under an if); each line is
@@ -1854,6 +1854,12 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
   (`macos/TriggersCheck.swift`) in the gui-sandbox VM, real input like **ui** (the map is opened and saved
   through the model); **Windows ui-triggers**: `END Editor.exe --ui-check-triggers` with the same
   arguments (`UICheck.cs`, `TriggersScenario`: UI Automation, the real mouse for the drag).
+- **ui-trigger-colors** (macOS): `END Editor --ui-check-trigger-colors <zh> <base> <map path> <out.txt>`
+  (`macos/TriggerColorsCheck.swift`) in the gui-sandbox VM, on a map with END triggers (Straight to Hormuz): none
+  of its triggers, categories and variables is purple, the tree draws a trigger plain; an object the map changes is
+  still purple in the Objects table; both shot in the light and the dark appearance. 08/12/2026, gui-sandbox VM,
+  Straight to Hormuz: 15 ok, 0 FAIL (6 triggers, 2 categories, 2 variables plain; EndShipBattleship purple);
+  `--ui-check-triggers` on Tournament Desert 143 ok, 0 FAIL.
 - **ui-mapobj**: `END Editor --ui-check-mapobjects` in the gui-sandbox VM (step 9), real input like **ui**.
   **Windows ui-mapobj**: `END Editor.exe --ui-check-mapobjects` (the same scenario, UI Automation and
   posted messages) in the Windows VM.

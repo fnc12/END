@@ -20,7 +20,13 @@ import AppKit
 import ApplicationServices
 
 enum TriggersCheck {
-    struct Request { let zh: String, base: String, map: String, saved: String, out: String }
+    struct Request {
+        let zh: String
+        let base: String
+        let map: String
+        let saved: String
+        let out: String
+    }
     static var request: Request?
     /// The check runs once, for the first model (SwiftUI can make the app's model more than once).
     static var started = false
@@ -161,14 +167,16 @@ enum TriggersCheck {
                 check("the category name is typed", await UICheck.fill("Category name", id: "triggers.newCategoryName", with: "Oil"))
             }
             _ = await wait("the category", timeout: 5) { editor.mapTriggers.categories.contains { $0.name == "Oil" } }
-            check("the category Oil is in the store, purple", editor.mapTriggers.categories.first?.purple == true)
+            check("the category Oil is in the store, not purple (the game has no triggers to differ from)",
+                  editor.mapTriggers.categories.first?.purple == false)
             await press("triggers.newTrigger", "New Trigger… is pressed")
             if await sheetUp("triggers.newTriggerName") {
                 check("the trigger name is typed",
                       await UICheck.fill("Trigger name", id: "triggers.newTriggerName", with: "Oil income"))
             }
             _ = await wait("the trigger", timeout: 5) { trigger("Oil income") != nil }
-            check("the trigger is in the category Oil, purple", trigger("Oil income")?.category == "Oil" && trigger("Oil income")?.purple == true)
+            check("the trigger is in the category Oil, not purple",
+                  trigger("Oil income")?.category == "Oil" && trigger("Oil income")?.purple == false)
             _ = await wait("its details", timeout: 5) { UICheck.exists("trigger.name") }
             check("its details are shown", UICheck.exists("trigger.name"))
             await shot("triggers-1-new-trigger")
@@ -179,8 +187,8 @@ enum TriggersCheck {
                 check("the variable name is typed", await UICheck.fill("New variable", id: "variables.name", with: "Tension", returnKey: false))
                 await press("variables.add", "Add is pressed")
                 _ = await wait("the variable", timeout: 5) { editor.mapTriggers.variables.contains { $0.name == "Tension" } }
-                check("the variable Tension is integer 0, purple",
-                      editor.mapTriggers.variables.first { $0.name == "Tension" }.map { $0.type == "integer" && $0.initialValue == "0" && $0.purple } == true)
+                check("the variable Tension is integer 0, not purple",
+                      editor.mapTriggers.variables.first { $0.name == "Tension" }.map { $0.type == "integer" && $0.initialValue == "0" && !$0.purple } == true)
                 if let derrick = editor.mapTriggers.predefined.first(where: { $0.label == "TechOilDerrick" })
                     ?? editor.mapTriggers.predefined.first(where: { !$0.defaultValue.isEmpty }) {
                     check("a start value is typed for \(derrick.label)",

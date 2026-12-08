@@ -49,7 +49,7 @@ Blizzard data is copied here.
 | JASS VM | the game compiles JASS to bytecode at map load and interprets it. Integers are 32-bit and wrap silently; reals are 32-bit floats (lockstep relied on identical x86 float behaviour); integer division by zero ends the running thread silently (worse in some patches); a thread is killed after a fixed operation limit, also silently; handles are reference counted and GUI maps "leak" locations and groups. | overflow and division by zero are reported runtime errors (section 10), explicit wrapping operators, no floats, a per-run instruction budget (9.5), no heap objects at run time: values are integers and IDs, nothing to leak or free. |
 | Player numbering | GUI "Player 1 (Red)" is `Player(0)` in JASS: a classic off-by-one | one numbering, 1-based everywhere (GUI, text, function arguments), like the engine's `Player_N_Start` waypoints. |
 | `GetLocalPlayer()` | allowed in JASS; using it in game state desyncs | no local-player function at all (9.4). |
-| Object editor fields | a changed field is shown in purple (bold in some versions); custom units are always purple | the same convention for triggers and variables (12.1). |
+| Object editor fields | a changed field is shown in purple (bold in some versions); custom units are always purple | purple only where the game has an original to differ from: a predefined variable's start value; the map's own triggers, categories and variables are drawn plain (12.1). |
 
 What we take: the ECA model, the type and function tables with categories and sentences,
 nested parameters, variables with types, comments as lines, enable/disable per trigger and per
@@ -1784,8 +1784,9 @@ sets found (names and counts only):
   - A predefined variable is purple when the map gives it an initial value different from the
     INI value (its default); set back to the INI value, it is not purple and no
     `predefined_initials` row is stored.
-  - Triggers, the map's variables and categories have no default, so they are always purple
-    (like custom units in WC3's object editor).
+  - Triggers, the map's variables and categories are never purple **(owner, 08/12/2026)**: the
+    game has no END triggers, so every one of them would be purple and the colour would say
+    nothing. Purple stays only where an original of the game exists to compare with.
   - Computed in the core and stored per row (`purple` columns, 12.2); the clients only draw it.
 
 ### 12.2 Core: commands, store, agent server
@@ -2162,7 +2163,7 @@ cannons stood at x 2404 and beyond), four in the GLA-against-GLA fight in the so
 | 1 | Hormuz mechanic | the direction is right; numbers by playtesting | 13 |
 | 2 | Map file | no separate trigger file; one map = one file, a new END map format (SQLite is fine) with terrain, objects, INI layer, strings, triggers; EA maps and campaigns in a compatibility mode; custom campaigns later (a file of maps and transitions); map CRC = hash of the whole file; the editor keeps the byte-for-byte EA round trip | 7 |
 | 3 | Predefined variables | the first is the deposit amount, a reference to the engine's live per-type value (copied from INI at map load, saved, read by `AutoDepositUpdate`); no "is overridden" flag; the legacy oil income actions write the same value | 8 |
-| 4 | Purple | everything that differs from its default; a predefined variable when its initial value differs from INI; user triggers and variables always | 12.1 |
+| 4 | Purple | everything that differs from the game's original or default; a predefined variable when its initial value differs from INI; the map's triggers, categories and variables never (nothing to differ from; owner, 08/12/2026) | 12.1 |
 | 5 | Overflow, runtime errors | Swift style: trap, `&+ &- &*` wrap; a runtime error aborts the run and marks the trigger failed, the game continues, deterministically; a red line in test play that leads to the editor, the log otherwise; constant overflow caught in the editor | 9.2, 10.3 |
 | 6 | Malformed data, type errors | malformed trigger data behaves like a malformed INI (the game ends at map load with a crash log); type errors are compile errors, handled like a format error at load | 10.1, 10.2 |
 | 7 | EA counters and flags | a bridge later, as predefined variables referencing ScriptEngine's values; not for Hormuz, not in the first phases | 8.4 |

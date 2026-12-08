@@ -10,7 +10,7 @@ namespace end_editor::agent {
         std::string type;
         std::string initialValue;
         std::string error;
-        bool purple = true;
+        bool purple = false;
 
         bool operator==(const TriggerVariable&) const = default;
     };

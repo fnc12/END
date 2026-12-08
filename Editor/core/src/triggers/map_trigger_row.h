@@ -6,8 +6,9 @@
 namespace end_editor {
 
     // map_triggers: A trigger of the open map, in the set's order. `text` is its canonical text (the text view, the map
-    // file's row); `comment` its comment lines joined by line breaks. Always purple. `failed`: the last
-    // test play reported a runtime error of it (map_trigger_run_errors).
+    // file's row); `comment` its comment lines joined by line breaks. `failed`: the last test play reported a runtime
+    // error of it (map_trigger_run_errors). Never purple: purple is what differs from the game's original, and the
+    // game has no END triggers to compare with (END-TRIGGERS-DESIGN.md 12.1).
     struct MapTriggerRow {
         std::int64_t id = 0;
         int position = 0;
@@ -19,7 +20,7 @@ namespace end_editor {
         std::string text;
         int errorCount = 0;
         bool failed = false;
-        bool purple = true;
+        bool purple = false;
         int eventCount = 0;
         int conditionCount = 0;
         int actionCount = 0;

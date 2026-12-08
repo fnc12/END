@@ -629,6 +629,7 @@ final class EditorModel {
         MapObjectsCheck.run(self)
         ScriptsCheck.run(self)
         TriggersCheck.run(self)
+        TriggerColorsCheck.run(self)
         PolygonTriggersCheck.run(self)
         WaterCheck.run(self)
         HeightsCheck.run(self)
@@ -968,7 +969,9 @@ final class EditorModel {
 
     /// Map changes: only those of the map asked for last, while one was asked for.
     private func applyMap(_ changes: StoreChanges) {
-        if let request = mapRequest, changes.mapPath != request { return }
+        guard mapRequest == nil || changes.mapPath == mapRequest else {
+            return
+        }
         if let map = changes.map {
             if mapRequest == nil && !changes.mapPath.isEmpty
                 && (map.state == "loading" || changes.mapPath != appliedMapPath) { externalMapOpens += 1 }
@@ -1378,6 +1381,7 @@ struct EndEditorApp: App {
         MapObjectsCheck.parseArguments()
         ScriptsCheck.parseArguments()
         TriggersCheck.parseArguments()
+        TriggerColorsCheck.parseArguments()
         PolygonTriggersCheck.parseArguments()
         WaterCheck.parseArguments()
         HeightsCheck.parseArguments()

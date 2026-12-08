@@ -8,7 +8,7 @@ namespace end_editor::agent {
     struct TriggerCategory {
         std::string name;
         int triggers = 0;
-        bool purple = true;
+        bool purple = false;
 
         bool operator==(const TriggerCategory&) const = default;
     };

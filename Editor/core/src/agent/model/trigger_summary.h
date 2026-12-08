@@ -17,7 +17,7 @@ namespace end_editor::agent {
         int conditions = 0;
         int actions = 0;
         int errors = 0;
-        bool purple = true;
+        bool purple = false;
         bool failed = false;
         int runOrder = 0;
 

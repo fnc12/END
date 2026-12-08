@@ -5,12 +5,18 @@
 // and the errors at their line and column; a variables dialog with the predefined variables; the
 // last test play's runtime errors (END-TRIGGERS-DESIGN.md 10.3): the failed triggers marked in the
 // tree, the failing line red with the error, a list of them that selects the trigger and its line.
-// Purple: what differs from its default. Every engine term (the object events, KindOf, ObjectStatus,
+// Purple: what differs from the game's original or default; the game has no END triggers, so the core marks
+// none of the map's triggers, categories and variables (only a predefined variable's start value other than the
+// game's). Every engine term (the object events, KindOf, ObjectStatus,
 // DeathType, the kill scored) has a "?" with the core's help. The core decides everything (triggers.*
 // commands); this view draws the store's map_trigger_* tables.
 import SwiftUI
 
-struct TriggerCategoryItem: Hashable { var name: String, triggerCount: Int, purple: Bool }
+struct TriggerCategoryItem: Hashable {
+    var name: String
+    var triggerCount: Int
+    var purple: Bool
+}
 
 struct TriggerItem: Identifiable, Hashable {
     var id: Int64, position: Int, name: String, category: String, enabled: Bool, initiallyOn: Bool
@@ -337,9 +343,11 @@ struct TriggerTreeRow: View {
             // Its place in the run order (one list for the map; categories do not change it).
             Text("\(trigger.position + 1).").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 .help("Runs \(trigger.position + 1) in the map's run order")
-            Image(systemName: "bolt").foregroundStyle(trigger.enabled ? triggerPurple : .secondary)
+            Image(systemName: "bolt").foregroundStyle(trigger.enabled ? Color.primary : Color.secondary)
             Text(trigger.name).foregroundStyle(trigger.purple ? triggerPurple : .primary)
                 .strikethrough(!trigger.enabled)
+                .accessibilityIdentifier("triggers.tree.name.\(trigger.name)")
+                .accessibilityValue(trigger.purple ? "purple" : "plain")
             if trigger.errorCount > 0 {
                 Text("errors: \(trigger.errorCount)").font(.caption).foregroundStyle(.red)
             }

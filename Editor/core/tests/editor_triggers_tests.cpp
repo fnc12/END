@@ -1,6 +1,7 @@
 // The END triggers in the editor (END-TRIGGERS-DESIGN.md 12, phase 3): every triggers.* command
 // through the C ABI as a client sends it, read back from the store like a client; refusals; one undo
-// step per edit; saved, undone and saved again byte for byte; purple of the predefined initial values;
+// step per edit; saved, undone and saved again byte for byte; purple of the predefined initial values (and none
+// of the map's own triggers, categories and variables: the game has no END triggers to differ from);
 // the trigger tables of the .endmap; the agent server's requests; the last test play's runtime
 // errors read from its play.log. The game data is made up here.
 #include "agent/readers/store_trigger_reader.h"
@@ -21,6 +22,7 @@
 #include <chrono>
 #include <fstream>
 #include <iterator>
+#include <string_view>
 #include <thread>
 
 using namespace end_editor;
@@ -32,7 +34,7 @@ namespace {
         return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
     }
 
-    constexpr const char* objectsIni = R"(Object TestDerrick
+    constexpr std::string_view objectsIni = R"(Object TestDerrick
   Side = Civilian
   KindOf = STRUCTURE
   Behavior = AutoDepositUpdate ModuleTag_05
@@ -63,7 +65,7 @@ End
             this->saved = this->savedTemporaryFolder.path();  // never inside the game folder
             writeBig(this->folder / "MapsZH.big", {{"Maps\\Test Map\\Test Map.map", refPack(testMap())}});
             writeBig(this->folder / "INIZH.big",
-                     {{"Data\\INI\\Object\\Test.ini", objectsIni},
+                     {{"Data\\INI\\Object\\Test.ini", std::string(objectsIni)},
                       {"Data\\INI\\Default\\Object.ini",
                        "Object DefaultThingTemplate\n  BuildCost = 0\n  BuildTime = 1\n  Scale = 1.0\nEnd\n"}});
             this->dbPath = (this->folder / "store.sqlite").string();
@@ -249,14 +251,20 @@ TEST_CASE("Triggers: a whole set built with the commands, one undo step each, th
     CHECK(flow.map().edited);
     CHECK(flow.map().triggerErrors == 0);
 
-    // The tree: the category and its triggers, always purple.
+    // The tree: the category and its triggers. Never purple: the game has no END triggers to compare
+    // them with, so they differ from nothing (purple is for what differs from the game's original).
     const auto categories = flow.reader->get_all<MapTriggerCategoryRow>();
     REQUIRE(categories.size() == 1);
     CHECK(categories.front().name == "Oil");
     CHECK(categories.front().triggerCount == 2);
-    CHECK(categories.front().purple);
+    CHECK_FALSE(categories.front().purple);
     const auto income = flow.trigger("Oil income");
-    CHECK(income.purple);
+    CHECK_FALSE(income.purple);
+    // The map's variables: not purple either.
+    CHECK(flow.reader->count<MapTriggerVariableRow>() == 2);
+    for (const auto& mapTriggerVariableRow: flow.reader->iterate<MapTriggerVariableRow>()) {
+        CHECK_FALSE(mapTriggerVariableRow.purple);
+    }
     CHECK(income.eventCount == 1);
     CHECK(income.actionCount == 3);
     CHECK(income.text == "trigger \"Oil income\" category \"Oil\" {\n"
