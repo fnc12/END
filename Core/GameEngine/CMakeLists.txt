@@ -75,6 +75,7 @@ set(GAMEENGINE_SRC
     Include/Common/MapReaderWriterInfo.h
     Include/Common/CachedFileInputStream.h
     Include/Common/EndMap.h
+    Include/Common/SaveLoadFailureReason.h
     Include/Common/EndMapCache.h
     Include/Common/EndMapSource.h
     Include/Common/MessageStream.h
@@ -685,6 +686,7 @@ set(GAMEENGINE_SRC
     Source/Common/EndMap.cpp
     Source/Common/EndMapCache.cpp
     Source/Common/EndMapSource.cpp
+    Source/Common/SaveLoadFailureReason.cpp
     Source/Common/RTS/AcademyStats.cpp
 #    Source/Common/RTS/ActionManager.cpp
 #    Source/Common/RTS/Energy.cpp

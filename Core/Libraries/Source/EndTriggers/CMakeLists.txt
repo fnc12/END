@@ -37,6 +37,7 @@ add_library(end_triggers STATIC
     src/byte_writer.cpp
     src/program_encoder.cpp
     src/program_writer.cpp
+    src/process_mapper.cpp
     src/trigger_rows_reader.cpp
 )
 target_include_directories(end_triggers PUBLIC include)

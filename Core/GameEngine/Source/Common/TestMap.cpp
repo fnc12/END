@@ -30,8 +30,8 @@
 #include "Common/GameAudio.h"
 #include "Common/GameEngine.h"
 #include "Common/GameState.h"
-#include "Common/INIException.h"
 #include "Common/GlobalData.h"
+#include "Common/INIException.h"
 #include "Common/MessageStream.h"
 #include "Common/MultiplayerSettings.h"
 #include "Common/Player.h"
@@ -40,6 +40,7 @@
 #include "Common/Radar.h"
 #include "Common/RandomValue.h"
 #include "Common/Recorder.h"
+#include "Common/SaveLoadFailureReason.h"
 #include "Common/SpecialPower.h"
 #include "Common/Team.h"
 #include "Common/ThingFactory.h"
@@ -1476,7 +1477,9 @@ Bool TestMap::saveAndLoad()
 	const SaveCode loadCode = TheGameState->loadGame(availableGameInfo);
 	if (loadCode != SC_OK)
 	{
-		fprintf(stderr, "TEST_MAP error: loading the save of frame %u failed (code %d)\n", frame, int(loadCode));
+		// GeneralsX @feature fnc12 08/12/2026 With the player's reason, when the load gave one.
+		fprintf(stderr, "TEST_MAP error: loading the save of frame %u failed (code %d) reason='%s'\n", frame, int(loadCode),
+			SaveLoadFailureReason::get().c_str());
 		fflush(stderr);
 		return FALSE;
 	}

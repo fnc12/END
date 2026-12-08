@@ -32,6 +32,7 @@
 #include "end_triggers/program.h"
 #include "end_triggers/runtime_error_kind.h"
 #include "end_triggers/runtime_error_printer.h"
+#include "end_triggers/saved_process.h"
 #include "end_triggers/trigger_failure.h"
 #include "end_triggers/virtual_machine.h"
 
@@ -53,8 +54,9 @@ class Object;
 // where the engine itself makes the change, and their triggers run at once (END-TRIGGERS-DESIGN.md
 // 9.1): Object::onDie raises object.did_die (dead, the kill counted, still whole on the map),
 // GameLogic::destroyObject object.will_destroy first and object.did_destroy last (DESTROYED, deleted
-// at the end of the frame), Object::attemptDamage object.did_take_damage last (its health went down). A map without trigger rows (every EA map) has no END triggers: nothing
-// runs, nothing is added to the logic CRC.
+// at the end of the frame), Object::attemptDamage object.did_take_damage last (its health went down).
+// A map without trigger rows (every EA map) has no END triggers: nothing runs, nothing is added to
+// the logic CRC.
 //
 // Determinism: the program is the same on every client, the pass has a fixed place in the frame,
 // Object::onDie and GameLogic::destroyObject run in game logic only, in the same order on every
@@ -64,7 +66,8 @@ class Object;
 // engine's shutdown, which resets GameLogic first) and while a save game loads (the map's bridges and
 // walls are destroyed and loaded again then: GameLogic::prepareLogicForObjectLoad). The process (variables,
 // on/off, failed marks) and the live deposit table are in the logic CRC under their own marker, and
-// the process is saved (CHUNK_EndTriggers) with the program's hash as a guard. Runtime errors are
+// the process is saved (CHUNK_EndTriggers) keyed by names, so that a save outlives a new build of the
+// compiler or the virtual machine (etg::ProcessMapper, EndTriggers::xfer). Runtime errors are
 // reported as client output only (stderr once per trigger and kind, a red line on screen in a test
 // play); the failed mark is logic state.
 class EndTriggers : public Snapshot
@@ -117,14 +120,33 @@ public:
 	// The logic CRC: the process and the live deposit table (only called when active).
 	void crc(Xfer *xfer) override;
 
-	// Save games: whether there are triggers, the program's hash and the process.
+	// Save games: whether there are triggers, then the process keyed by names (etg::SavedProcess) with the
+	// hash of the program that ran it. A load restores it into the program compiled now from the save's own
+	// trigger set, by name when this build compiled another program; a state that does not map is refused
+	// (the reason in the log, SaveLoadFailureReason for the player).
 	void xfer(Xfer *xfer) override;
 
 	void loadPostProcess() override;
 
 private:
 	// GeneralsX @refactor fnc12 02/12/2026 The Xfer by reference (the Snapshot overrides take the pointer).
-	void xferProcess(Xfer &xfer);
+	// GeneralsX @feature fnc12 08/12/2026 The process by place: the logic CRC and the save layout of version 2.
+	void xferProcess(Xfer &xfer, etg::Process &process) const;
+
+	// The saved form of the process (save version 3).
+	void xferSavedProcess(Xfer &xfer, etg::SavedProcess &savedProcess) const;
+
+	// A text of any length: its byte count, then its bytes.
+	void xferText(Xfer &xfer, std::string &text) const;
+
+	// A save whose trigger state does not map to the program compiled now: the reason on stderr, the
+	// player's message (SaveLoadFailureReason), and the load fails.
+	[[noreturn]] void refuseSave(std::string_view reason) const;
+
+	// Sanity limits of what a save may hold (a broken file must not allocate gigabytes).
+	static constexpr UnsignedInt maximumSavedCount = 1u << 20;
+
+	static constexpr UnsignedInt maximumSavedTextLength = 1u << 20;
 
 	void report(const etg::TriggerFailure &triggerFailure);
 

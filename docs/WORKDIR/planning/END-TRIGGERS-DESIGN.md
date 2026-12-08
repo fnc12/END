@@ -1584,6 +1584,38 @@ Checked in the compiler and the virtual machine (`CompilePass::compile`, `Virtua
   m" with Earlier / Later and a "?" in the trigger's detail; the agent server's `/map/triggers` has
   `run_order`.
 
+### 9.12 Saves outlive a new compiler (settled 08/12/2026)
+
+The owner's playtest of 08/12/2026: a save of "Straight to Hormuz" made by a build of virtual machine version 3
+did not load in a build of version 4 (`object.did_take_damage`): the program's hash covers the version, and
+the hash guard refused it. The trigger set itself was the save's own: a save embeds its map (7.8) and the load
+compiles the trigger rows of that copy, never the map on disk. Only the program differed.
+
+- **`CHUNK_EndTriggers` version 3**: the process keyed by names (`etg::SavedProcess`): the hash of the program
+  that ran it, each variable by name and type with its value (a text value as the text it names, a trigger
+  value as the trigger's name: both are places of the program), each trigger's on/off and failed mark by the
+  trigger's name (the mark with its line path as well as its instruction), and whether `map.init` ran. Texts
+  have any length (a byte count, then the bytes). The logic CRC keeps the process by place, as before: the
+  CRC of every replay is unchanged.
+- **The load** (`etg::ProcessMapper::restore`): into the program this build compiled from the save's trigger
+  set. When the hash is the save's, everything is as saved. When it is not (another compiler or virtual
+  machine), the state is restored by name, a failed mark at the instruction of the same trigger and line path
+  (else the trigger's first), and the log says `[EndTriggers] the save game's END trigger program ... was
+  compiled by another build ...`. `time.every` keeps no counter (it fires on frames that are multiples of
+  its period), so there is nothing else to carry.
+- **Version 2 saves** (by place, every build before this one) are named by the places of the program compiled
+  now (`ProcessMapper::fromPlaces`): the same trigger set keeps its variables, triggers and texts in file
+  order. The counts must match.
+- **A state that does not map** (a variable or a trigger on one side only, a variable of another type, a
+  text or trigger a value names that is gone, other counts in a version 2 save) is refused: the reason in an
+  `[EndTriggers] ERROR the save game's END trigger state cannot be continued: ...` line, and the player sees
+  "This save was made with an older END trigger program and cannot be continued." (`SaveLoadFailureReason`,
+  shown by the load menu instead of the generic error). A version 1 save is refused the same way.
+- **Tests**: `end_triggers_saved_process_tests.cpp` (the editor core's suite) and
+  `scripts/qa/maps/run-end-trigger-save-migration-tests-macos.sh <new END.app> <old END.app>` (a save made by
+  a build of 46bf5c1bb, version 3, goes on in the new build with the old build's CRCs and trigger state; a
+  state that does not map gives the message).
+
 ## 10. Errors: format, type, runtime
 
 ### 10.1 Format errors behave like a malformed INI (verified)

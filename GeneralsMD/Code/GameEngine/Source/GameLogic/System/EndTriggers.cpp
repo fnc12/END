@@ -28,6 +28,7 @@
 #include "Common/INIException.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "Common/SaveLoadFailureReason.h"
 #include "Common/TestMap.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
@@ -47,6 +48,7 @@
 #include "end_triggers/kind_of_names.h"
 #include "end_triggers/linker.h"
 #include "end_triggers/object_status_names.h"
+#include "end_triggers/process_mapper.h"
 #include "end_triggers/program_writer.h"
 #include "end_triggers/start_result.h"
 #include "end_triggers/trigger_rows_reader.h"
@@ -344,24 +346,34 @@ void EndTriggers::printTestLines() const
 	}
 }
 
-void EndTriggers::xferProcess(Xfer &xfer)
+void EndTriggers::xferProcess(Xfer &xfer, etg::Process &process) const
 {
-	UnsignedInt variableCount = static_cast<UnsignedInt>(this->process.variableValues.size());
+	// The process by place, in the program's order: the logic CRC, and the save layout of version 2. A load
+	// takes the counts it reads (ProcessMapper::fromPlaces checks them against the program).
+	UnsignedInt variableCount = static_cast<UnsignedInt>(process.variableValues.size());
 	xfer.xferUnsignedInt(&variableCount);
-	if (variableCount != this->process.variableValues.size())
-		throw XFER_INVALID_PARAMETERS;
-	for (std::int32_t &value : this->process.variableValues)
+	if (xfer.getXferMode() == XFER_LOAD)
+	{
+		if (variableCount > maximumSavedCount)
+			throw XFER_INVALID_PARAMETERS;
+		process.variableValues.assign(variableCount, 0);
+	}
+	for (std::int32_t &value : process.variableValues)
 	{
 		Int cell = value;
 		xfer.xferInt(&cell);
 		value = cell;
 	}
 
-	UnsignedInt triggerCount = static_cast<UnsignedInt>(this->process.triggerStates.size());
+	UnsignedInt triggerCount = static_cast<UnsignedInt>(process.triggerStates.size());
 	xfer.xferUnsignedInt(&triggerCount);
-	if (triggerCount != this->process.triggerStates.size())
-		throw XFER_INVALID_PARAMETERS;
-	for (etg::TriggerState &triggerState : this->process.triggerStates)
+	if (xfer.getXferMode() == XFER_LOAD)
+	{
+		if (triggerCount > maximumSavedCount)
+			throw XFER_INVALID_PARAMETERS;
+		process.triggerStates.assign(triggerCount, etg::TriggerState{});
+	}
+	for (etg::TriggerState &triggerState : process.triggerStates)
 	{
 		Bool on = triggerState.on;
 		xfer.xferBool(&on);
@@ -384,22 +396,145 @@ void EndTriggers::xferProcess(Xfer &xfer)
 		xfer.xferUnsignedInt(&instructionIndex);
 		xfer.xferInt(&firstOperand);
 		xfer.xferInt(&secondOperand);
-		if (kind > static_cast<UnsignedByte>(etg::RuntimeErrorKind::eventDepth) || instructionIndex >= this->program->instructions.size())
+		if (kind > static_cast<UnsignedByte>(etg::RuntimeErrorKind::eventDepth))
 			throw XFER_INVALID_PARAMETERS;
 		triggerState.failure = etg::RuntimeError{static_cast<etg::RuntimeErrorKind>(kind), frame, instructionIndex, firstOperand, secondOperand};
 	}
 
-	Bool mapInitialized = this->process.mapInitialized;
+	Bool mapInitialized = process.mapInitialized;
 	xfer.xferBool(&mapInitialized);
-	this->process.mapInitialized = mapInitialized;
+	process.mapInitialized = mapInitialized;
+}
+
+void EndTriggers::xferText(Xfer &xfer, std::string &text) const
+{
+	// Any length (AsciiString's xfer stops at 255 bytes), UTF-8 as it is.
+	UnsignedInt length = static_cast<UnsignedInt>(text.size());
+	xfer.xferUnsignedInt(&length);
+	if (xfer.getXferMode() == XFER_LOAD)
+	{
+		if (length > maximumSavedTextLength)
+			throw XFER_INVALID_PARAMETERS;
+		text.assign(length, '\0');
+	}
+	if (length > 0)
+		xfer.xferUser(text.data(), static_cast<Int>(length));
+}
+
+void EndTriggers::xferSavedProcess(Xfer &xfer, etg::SavedProcess &savedProcess) const
+{
+	this->xferText(xfer, savedProcess.programHash);
+
+	UnsignedInt variableCount = static_cast<UnsignedInt>(savedProcess.variables.size());
+	xfer.xferUnsignedInt(&variableCount);
+	if (xfer.getXferMode() == XFER_LOAD)
+	{
+		if (variableCount > maximumSavedCount)
+			throw XFER_INVALID_PARAMETERS;
+		savedProcess.variables.assign(variableCount, etg::SavedVariable{});
+	}
+	for (etg::SavedVariable &savedVariable : savedProcess.variables)
+	{
+		this->xferText(xfer, savedVariable.name);
+		UnsignedByte valueType = static_cast<UnsignedByte>(savedVariable.valueType);
+		xfer.xferUnsignedByte(&valueType);
+		if (valueType >= etg::valueTypeNames.size())
+			throw XFER_INVALID_PARAMETERS;
+		savedVariable.valueType = static_cast<etg::ValueType>(valueType);
+		Int value = savedVariable.value;
+		xfer.xferInt(&value);
+		savedVariable.value = value;
+
+		Bool hasText = savedVariable.text.has_value();
+		xfer.xferBool(&hasText);
+		if (hasText)
+		{
+			etg::TextConstant textConstant = savedVariable.text.value_or(etg::TextConstant{});
+			UnsignedByte textKind = static_cast<UnsignedByte>(textConstant.textKind);
+			xfer.xferUnsignedByte(&textKind);
+			if (textKind > static_cast<UnsignedByte>(etg::TextKind::label))
+				throw XFER_INVALID_PARAMETERS;
+			textConstant.textKind = static_cast<etg::TextKind>(textKind);
+			this->xferText(xfer, textConstant.utf8);
+			savedVariable.text = std::move(textConstant);
+		}
+		else
+			savedVariable.text.reset();
+
+		Bool hasTriggerName = savedVariable.triggerName.has_value();
+		xfer.xferBool(&hasTriggerName);
+		if (hasTriggerName)
+		{
+			std::string triggerName = savedVariable.triggerName.value_or(std::string());
+			this->xferText(xfer, triggerName);
+			savedVariable.triggerName = std::move(triggerName);
+		}
+		else
+			savedVariable.triggerName.reset();
+	}
+
+	UnsignedInt triggerCount = static_cast<UnsignedInt>(savedProcess.triggers.size());
+	xfer.xferUnsignedInt(&triggerCount);
+	if (xfer.getXferMode() == XFER_LOAD)
+	{
+		if (triggerCount > maximumSavedCount)
+			throw XFER_INVALID_PARAMETERS;
+		savedProcess.triggers.assign(triggerCount, etg::SavedTrigger{});
+	}
+	for (etg::SavedTrigger &savedTrigger : savedProcess.triggers)
+	{
+		this->xferText(xfer, savedTrigger.name);
+		Bool on = savedTrigger.on;
+		xfer.xferBool(&on);
+		savedTrigger.on = on;
+		Bool failed = savedTrigger.failure.has_value();
+		xfer.xferBool(&failed);
+		if (!failed)
+		{
+			savedTrigger.failure.reset();
+			continue;
+		}
+		etg::SavedFailure savedFailure = savedTrigger.failure.value_or(etg::SavedFailure{});
+		UnsignedByte kind = static_cast<UnsignedByte>(savedFailure.runtimeErrorKind);
+		UnsignedInt frame = savedFailure.frame;
+		UnsignedInt instructionIndex = savedFailure.instructionIndex;
+		Int firstOperand = savedFailure.firstOperand;
+		Int secondOperand = savedFailure.secondOperand;
+		xfer.xferUnsignedByte(&kind);
+		xfer.xferUnsignedInt(&frame);
+		xfer.xferUnsignedInt(&instructionIndex);
+		this->xferText(xfer, savedFailure.linePath);
+		xfer.xferInt(&firstOperand);
+		xfer.xferInt(&secondOperand);
+		if (kind > static_cast<UnsignedByte>(etg::RuntimeErrorKind::eventDepth))
+			throw XFER_INVALID_PARAMETERS;
+		savedFailure.runtimeErrorKind = static_cast<etg::RuntimeErrorKind>(kind);
+		savedFailure.frame = frame;
+		savedFailure.instructionIndex = instructionIndex;
+		savedFailure.firstOperand = firstOperand;
+		savedFailure.secondOperand = secondOperand;
+		savedTrigger.failure = std::move(savedFailure);
+	}
+
+	Bool mapInitialized = savedProcess.mapInitialized;
+	xfer.xferBool(&mapInitialized);
+	savedProcess.mapInitialized = mapInitialized;
 }
 
 void EndTriggers::crc(Xfer *xfer)
 {
 	if (!this->isActive())
 		return;
-	this->xferProcess(*xfer);
+	this->xferProcess(*xfer, this->process);
 	TheLiveDepositTable->crc(xfer);
+}
+
+void EndTriggers::refuseSave(std::string_view reason) const
+{
+	fprintf(stderr, "[EndTriggers] ERROR the save game's END trigger state cannot be continued: %.*s\n", int(reason.size()), reason.data());
+	fflush(stderr);
+	SaveLoadFailureReason::set("This save was made with an older END trigger program and cannot be continued.");
+	throw XFER_INVALID_PARAMETERS;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -409,23 +544,28 @@ void EndTriggers::crc(Xfer *xfer)
 	*    process belongs to that program) and the process
 	* 2: The process has no queued engine events (they run when raised, END-TRIGGERS-DESIGN.md 9.1).
 	*    A version 1 save is refused: its program was compiled by virtual machine version 1
-	* (Virtual machine version 3, the object events and the engine enumerations, keeps this layout: a
-	*  map without END triggers saves and loads as before. The program's hash covers the virtual
-	*  machine version, so a save of a map with END triggers made by a version 2 build is refused by
-	*  the hash guard, with an error line, never run by rules it was not made for.) */
+	* 3: The process keyed by names (etg::SavedProcess: each variable by name and type, each trigger's
+	*    on/off and failed mark by the trigger's name), after the hash of the program that ran it. A save
+	*    is loaded with its own trigger set (the map it embeds) compiled by this build; when this build's
+	*    compiler or virtual machine made another program of it, the state is restored by name
+	*    (etg::ProcessMapper). A version 2 save (by place) is named by the places of the program compiled
+	*    now, which the same trigger set keeps. A state that does not map is refused with a message for
+	*    the player and the reason in the log.
+	* (A map without END triggers saves and loads as before: only the "no triggers" flag.) */
 // ------------------------------------------------------------------------------------------------
 void EndTriggers::xfer(Xfer *xfer)
 {
-	XferVersion currentVersion = 2;
+	XferVersion currentVersion = 3;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
-	if (version < currentVersion)
+	if (version < 2)
 	{
 		// Only dev builds wrote version 1: such a save is refused, not converted (its queued events would
 		// have to run in a pass that no longer exists).
 		fprintf(stderr, "[EndTriggers] ERROR the save game is from a build that queued engine events (END triggers save "
 			"version %d, this build reads %d); it cannot be loaded\n", int(version), int(currentVersion));
 		fflush(stderr);
+		SaveLoadFailureReason::set("This save was made with an older END trigger program and cannot be continued.");
 		throw XFER_INVALID_PARAMETERS;
 	}
 
@@ -439,17 +579,41 @@ void EndTriggers::xfer(Xfer *xfer)
 	}
 	if (!active)
 		return;
-	AsciiString hash(this->programHash.c_str());
-	xfer->xferAsciiString(&hash);
-	if (std::string_view(hash.str()) != this->programHash)
+
+	const etg::ProcessMapper processMapper;
+	if (xfer->getXferMode() != XFER_LOAD)
 	{
-		fprintf(stderr, "[EndTriggers] ERROR the save game's END trigger program %s is not the map's %s (another trigger "
-			"set, or a build of another virtual machine version); it cannot be loaded\n", hash.str(), this->programHash.c_str());
-		fflush(stderr);
-		DEBUG_CRASH(("EndTriggers::xfer - the save's trigger program %s is not the map's %s", hash.str(), this->programHash.c_str()));
-		throw XFER_INVALID_PARAMETERS;
+		etg::SavedProcess savedProcess = processMapper.save(*this->program, this->programHash, this->process);
+		this->xferSavedProcess(*xfer, savedProcess);
+		return;
 	}
-	this->xferProcess(*xfer);
+
+	etg::SavedProcess savedProcess;
+	if (version == 2)
+	{
+		AsciiString hash;
+		xfer->xferAsciiString(&hash);
+		etg::Process placedProcess;
+		this->xferProcess(*xfer, placedProcess);
+		std::variant<etg::SavedProcess, std::string> named = processMapper.fromPlaces(*this->program, hash.str(), placedProcess);
+		if (const std::string *problem = std::get_if<std::string>(&named))
+			this->refuseSave(*problem);
+		savedProcess = std::move(std::get<etg::SavedProcess>(named));
+	}
+	else
+		this->xferSavedProcess(*xfer, savedProcess);
+
+	std::variant<etg::Process, std::string> restored = processMapper.restore(*this->program, this->programHash, savedProcess);
+	if (const std::string *problem = std::get_if<std::string>(&restored))
+		this->refuseSave(*problem);
+	this->process = std::move(std::get<etg::Process>(restored));
+	if (savedProcess.programHash != this->programHash)
+	{
+		fprintf(stderr, "[EndTriggers] the save game's END trigger program %s was compiled by another build; its trigger set, "
+			"compiled by this one as %s, goes on with the saved state restored by name (END triggers save version %d)\n",
+			savedProcess.programHash.c_str(), this->programHash.c_str(), int(version));
+		fflush(stderr);
+	}
 }
 
 void EndTriggers::loadPostProcess()

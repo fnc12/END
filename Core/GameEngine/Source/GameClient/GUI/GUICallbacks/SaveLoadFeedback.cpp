@@ -17,6 +17,7 @@
 */
 
 #include "PreRTS.h"
+#include "Common/SaveLoadFailureReason.h"
 #include "GameClient/GameText.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/MessageBox.h"
@@ -24,9 +25,9 @@
 
 static UnicodeString getUnicodeSavePath( const AsciiString &filename )
 {
-	UnicodeString path;
-	path.translate( TheGameState->getFilePathInSaveDirectory(filename) );
-	return path;
+	UnicodeString unicodePath;
+	unicodePath.translate( TheGameState->getFilePathInSaveDirectory(filename) );
+	return unicodePath;
 }
 
 void presentSaveResult( const SaveResult &result )
@@ -62,7 +63,14 @@ void presentLoadResult( SaveCode result, const AsciiString &filename )
 	if( result == SC_INVALID_DATA )
 	{
 		UnicodeString msg;
-		msg.format( TheGameText->fetch("GUI:ErrorLoadingGame"), getUnicodeSavePath(filename).str() );
+		// GeneralsX @feature fnc12 08/12/2026 The reason a part of the game gave (an END trigger state that does
+		// not map), else the generic line.
+		const std::string &reason = SaveLoadFailureReason::get();
+		if( reason.empty() )
+			msg.format( TheGameText->fetch("GUI:ErrorLoadingGame"), getUnicodeSavePath(filename).str() );
+		else
+			msg.translate( AsciiString( reason.c_str() ) );
 		MessageBoxOk( TheGameText->fetch("GUI:Error"), msg, nullptr );
 	}
+	SaveLoadFailureReason::clear();
 }

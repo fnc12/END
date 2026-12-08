@@ -41,7 +41,6 @@
 #include "Common/FramePacer.h"
 #include "Common/GameEngine.h"
 #include "Common/GameState.h"
-#include "Common/version.h"
 #include "Common/GameStateMap.h"
 #include "Common/LatchRestore.h"
 #include "Common/MapObject.h"
@@ -49,7 +48,9 @@
 #include "Common/RandomValue.h"
 #include "Common/Radar.h"
 #include "Common/Recorder.h"
+#include "Common/SaveLoadFailureReason.h"
 #include "Common/Team.h"
+#include "Common/version.h"
 #include "Common/WellKnownKeys.h"
 #include "Common/XferLoad.h"
 #include "Common/XferSave.h"
@@ -675,6 +676,9 @@ SaveResult GameState::missionSave()
 // ------------------------------------------------------------------------------------------------
 SaveCode GameState::loadGame( AvailableGameInfo gameInfo, LoadGamePurpose loadGamePurpose )
 {
+	// GeneralsX @feature fnc12 08/12/2026 No reason of an earlier load is left for this one.
+	SaveLoadFailureReason::clear();
+
 	// sanity check for file
 	if( doesSaveGameExist( gameInfo.filename ) == FALSE )
 		return SC_FILE_NOT_FOUND;
@@ -858,6 +862,9 @@ void GameState::loadQueuedSaveGame()
 	if( loadGame( gameInfo ) != SC_OK )
 	{
 		std::fprintf(stderr, "Failed to load save game '%s'\n", gameInfo.filename.str());
+		// GeneralsX @feature fnc12 08/12/2026 The player's reason, when a part of the game gave one.
+		if( !SaveLoadFailureReason::get().empty() )
+			std::fprintf(stderr, "Cannot load save game: %s\n", SaveLoadFailureReason::get().c_str());
 		std::fflush(stderr);
 		if( TheGameLogic->isInGame() )
 			TheGameLogic->clearGameData( FALSE );
