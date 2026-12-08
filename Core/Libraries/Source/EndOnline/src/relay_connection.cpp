@@ -1,12 +1,12 @@
 #include "end_online/relay_connection.h"
 
+#include "curl_defaults.h"
 #include "end_online/relay_protocol_version.h"
 
 #include <curl/curl.h>
 
 #include <array>
 #include <cstring>
-#include <filesystem>
 #include <utility>
 #include <variant>
 
@@ -82,24 +82,9 @@ namespace end_online {
         // 2: connect and upgrade to a WebSocket, then hand the connection to curl_ws_send/recv.
         curl_easy_setopt(handle, CURLOPT_CONNECT_ONLY, 2L);
         curl_easy_setopt(handle, CURLOPT_CONNECTTIMEOUT, 10L);
-        curl_easy_setopt(handle, CURLOPT_NOSIGNAL, 1L);
         curl_easy_setopt(handle, CURLOPT_TCP_NODELAY, 1L);
         curl_easy_setopt(handle, CURLOPT_TCP_KEEPALIVE, 1L);
-        curl_easy_setopt(handle, CURLOPT_SSL_VERIFYPEER, 1L);
-        curl_easy_setopt(handle, CURLOPT_SSL_VERIFYHOST, 2L);
-        curl_easy_setopt(handle, CURLOPT_USERAGENT, "END");
-#if defined(__linux__)
-        // A curl built against OpenSSL looks for the CA bundle where the build machine had it; take the
-        // one this system has.
-        for (const char* bundle : {"/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt",
-                                   "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem"}) {
-            std::error_code errorCode;
-            if (std::filesystem::exists(bundle, errorCode)) {
-                curl_easy_setopt(handle, CURLOPT_CAINFO, bundle);
-                break;
-            }
-        }
-#endif
+        CurlDefaults().apply(handle);
         curl_multi_add_handle(multiHandle, handle);
         this->connectionState = RelayConnectionState::connecting;
         this->update();

@@ -21,6 +21,8 @@ namespace
 {
 	constexpr std::string_view defaultServerUrl = "wss://lobby.endrts.com/relay";
 	constexpr Int datagramsPerRead = 128;
+	// The server's limit of a game version (its docs/protocol.md).
+	constexpr std::size_t maximumGameVersionLength = 64;
 }
 
 std::string OnlineRelay::serverUrl() const
@@ -60,7 +62,7 @@ std::string OnlineRelay::gameVersion() const
 	}
 	// The server takes printable ASCII without spaces only.
 	std::replace_if(version.begin(), version.end(), [](char character) { return character < 0x21 || character > 0x7E; }, '_');
-	return version.substr(0, 64);
+	return version.substr(0, maximumGameVersionLength);
 }
 
 Bool OnlineRelay::available() const
@@ -74,17 +76,37 @@ Bool OnlineRelay::available() const
 
 void OnlineRelay::connect(std::string_view url, const UnicodeString &nickname)
 {
+	signedInName.clear();
+	connectAs(url, "development", std::string_view(), utf8Nickname(nickname));
+}
+
+void OnlineRelay::connectSignedIn(std::string_view url, std::string_view accessToken, std::string_view displayName)
+{
+	signedInName = std::string(displayName);
+	// The server names the player after the account; the hello's nickname is only a fallback for its log.
+	connectAs(url, "session", accessToken, signedInName.empty() ? std::string("Player") : signedInName);
+}
+
+UnicodeString OnlineRelay::accountName() const
+{
+	return active ? toUnicode(signedInName) : UnicodeString::TheEmptyString;
+}
+
+void OnlineRelay::connectAs(std::string_view url, std::string_view authenticationMethod, std::string_view credential, std::string nickname)
+{
 	readsInRow.clear();
 #if END_ONLINE_RELAY
 	end_online::ClientHello clientHello;
 	clientHello.gameVersion = gameVersion();
-	// The development login (the LAN name, no account) until the server has real sign-in methods.
-	clientHello.authenticationMethod = "development";
-	clientHello.nickname = utf8Nickname(nickname);
+	clientHello.authenticationMethod = std::string(authenticationMethod);
+	clientHello.credential = std::string(credential);
+	clientHello.nickname = std::move(nickname);
 	relayConnection.connect(url, std::move(clientHello));
 	active = TRUE;
 #else
 	(void)url;
+	(void)authenticationMethod;
+	(void)credential;
 	(void)nickname;
 #endif
 }
@@ -103,6 +125,7 @@ void OnlineRelay::disconnect()
 	relayConnection.close();
 #endif
 	active = FALSE;
+	signedInName.clear();
 	readsInRow.clear();
 }
 

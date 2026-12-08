@@ -9,10 +9,10 @@
 # library uses.
 include(${CMAKE_CURRENT_LIST_DIR}/../../../../cmake/sqlite.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../../cmake/sqlite_orm.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/../../../../cmake/end_map_sha256.cmake)
 
 add_library(end_map STATIC
     src/engine_crc.cpp
-    src/sha256.cpp
     src/content_digest.cpp
     src/digest_sink.cpp
     src/content_digester.cpp
@@ -28,7 +28,7 @@ add_library(end_map STATIC
 )
 target_include_directories(end_map PUBLIC include PRIVATE src)
 target_include_directories(end_map BEFORE PRIVATE ${END_SQLITE_ORM_INCLUDE_DIR})
-target_link_libraries(end_map PUBLIC end_sqlite3)
+target_link_libraries(end_map PUBLIC end_sqlite3 end_map_sha256)
 target_compile_features(end_map PUBLIC cxx_std_20)
 if(MSVC)
     target_compile_options(end_map PRIVATE /W4 /utf-8 /bigobj)

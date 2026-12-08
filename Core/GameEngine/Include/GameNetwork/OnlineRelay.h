@@ -38,8 +38,11 @@ class UnicodeString;
 // the game sees silent players (the lobby times them out, a game shows its disconnect screen).
 //
 // Server address: -onlineServer <url> on the command line, else EndOnlineServer in Options.ini,
-// else wss://lobby.endrts.com/relay. Sign-in: the development login (the LAN name) until the
-// server has real sign-in methods. The protocol is the END server's docs/protocol.md.
+// else wss://lobby.endrts.com/relay. Sign-in: the menu signs the player in first (Telegram in the
+// browser, end_online::SignInFlow, OnlineConnectDialog) and connects with the server's access token;
+// the player's name is then the account's (accountName()). The headless LAN test (-lanTest with
+// -onlineServer) uses the development login with its LAN name, which only a test server accepts. The
+// protocol is the END server's docs/protocol.md.
 //
 // Builds without libcurl's WebSocket support (iOS, the browser build) have no relay: available()
 // is FALSE there and the rest does nothing.
@@ -60,8 +63,16 @@ public:
 
 	Bool available() const;
 
-	// Starts connecting; `nickname` is the player's LAN name (UTF-16 as the game keeps it).
+	// Starts connecting with the development login (a test server only); `nickname` is the player's LAN
+	// name (UTF-16 as the game keeps it).
 	void connect(std::string_view url, const UnicodeString &nickname);
+
+	// Starts connecting as a signed-in account: `accessToken` from the sign-in, `displayName` (UTF-8) the
+	// account's name, which the server uses for the player and the lobby shows.
+	void connectSignedIn(std::string_view url, std::string_view accessToken, std::string_view displayName);
+
+	// The signed-in account's name while connected that way; empty for the development login.
+	UnicodeString accountName() const;
 
 	// Advances the connection without waiting (UDP reads and writes call it too).
 	void update();
@@ -112,7 +123,10 @@ public:
 private:
 	std::string utf8Nickname(const UnicodeString &nickname) const;
 
+	void connectAs(std::string_view url, std::string_view authenticationMethod, std::string_view credential, std::string nickname);
+
 	std::string serverOverride;
+	std::string signedInName;
 	Bool active = FALSE;
 	std::map<UnsignedShort, Int> readsInRow;
 #if END_ONLINE_RELAY

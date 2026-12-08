@@ -60,6 +60,7 @@
 #include "GameNetwork/IPEnumeration.h"
 #include "GameNetwork/LANAPICallbacks.h"
 #include "GameNetwork/LANGameInfo.h"
+#include "GameNetwork/OnlineRelay.h"
 
 Bool LANisShuttingDown = false;
 Bool LANbuttonPushed = false;
@@ -326,6 +327,9 @@ GameWindow *listboxGames = nullptr;
 //static Bool shellmapOn;
 static Bool useFpsLimit;
 static UnicodeString defaultName;
+// GeneralsX @feature fnc12 08/12/2026 END online: the lobby is named after the signed-in account (not the LAN
+// name, which stays as it was in the preferences).
+static Bool namedByAccount = FALSE;
 
 static void playerTooltip(GameWindow *window,
 													WinInstanceData *instData,
@@ -505,9 +509,17 @@ void LanLobbyMenuInit( WindowLayout *layout, void *userData )
 	//txtInput.translate(IPs.getMachineName());
 	LANPreferences prefs;
 	defaultName = prefs.getUserName();
+	// GeneralsX @feature fnc12 08/12/2026 END online: a signed-in player plays under the account's name
+	// (Telegram's), which the player cannot change here.
+	const UnicodeString accountName = TheOnlineRelay.accountName();
+	namedByAccount = !accountName.isEmpty();
+	if (namedByAccount)
+		defaultName = accountName;
 	defaultName.truncateTo(g_lanPlayerNameLength);
 
 	GadgetTextEntrySetText( textEntryPlayerName, defaultName);
+	textEntryPlayerName->winEnable(!namedByAccount);
+	buttonClear->winEnable(!namedByAccount);
 	// Clear the text entry line
 	GadgetTextEntrySetText(textEntryChat, UnicodeString::TheEmptyString);
 
@@ -596,9 +608,14 @@ static void shutdownComplete( WindowLayout *layout )
 //-------------------------------------------------------------------------------------------------
 void LanLobbyMenuShutdown( WindowLayout *layout, void *userData )
 {
-	LANPreferences prefs;
-	prefs["UserName"] = UnicodeStringToQuotedPrintable(GadgetTextEntryGetText( textEntryPlayerName ));
-	prefs.write();
+	// GeneralsX @feature fnc12 08/12/2026 END online: the account's name is not the player's LAN name.
+	if (!namedByAccount)
+	{
+		LANPreferences prefs;
+		prefs["UserName"] = UnicodeStringToQuotedPrintable(GadgetTextEntryGetText( textEntryPlayerName ));
+		prefs.write();
+	}
+	namedByAccount = FALSE;
 
 	DestroyGameInfoWindow();
 	// hide menu
@@ -890,12 +907,13 @@ WindowMsgHandledType LanLobbyMenuSystem( GameWindow *window, UnsignedInt msg,
 					txtInput.set(GadgetTextEntryGetText( textEntryPlayerName ));
 
 					// Clean up the text (remove leading/trailing chars, etc)
-					const WideChar *c = txtInput.str();
-					while (c && (iswspace(*c)))
-						c++;
+					// GeneralsX @refactor fnc12 08/12/2026 Style: no one-letter names (AGENTS.md).
+					const WideChar *characters = txtInput.str();
+					while (characters && (iswspace(*characters)))
+						characters++;
 
-					if (c)
-						txtInput = UnicodeString(c);
+					if (characters)
+						txtInput = UnicodeString(characters);
 					else
 						txtInput = UnicodeString::TheEmptyString;
 
