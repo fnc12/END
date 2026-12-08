@@ -5,7 +5,7 @@ END is a free, open-source engine and mod for Command & Conquer Generals Zero Ho
 It does not include the game: you play with your own copy of Zero Hour.
 
 WHAT YOU NEED
-- A Mac with Apple Silicon (M1 or newer), macOS 15 Sequoia or newer.
+- A Mac with Apple Silicon (M1 or newer), {MACOS_MINIMUM} or newer.
 - Command & Conquer Generals Zero Hour from your own Steam account (app 2732960).
 
 1. GET THE GAME DATA (once)

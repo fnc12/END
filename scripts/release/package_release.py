@@ -62,10 +62,12 @@ def version_text(version, commit):
     return "END %s (%s)" % (version, commit)
 
 
-def readme_text(platform, version, commit):
+def readme_text(platform, version, commit, extra=None):
     with open(os.path.join(README_DIR, "README-%s.txt" % platform), encoding="utf-8") as stream:
         text = stream.read()
     text = text.replace("{VERSION}", version).replace("{VERSION_TEXT}", version_text(version, commit))
+    for key, value in (extra or {}).items():
+        text = text.replace("{%s}" % key, value)
     for dash in ("—", "–"):
         if dash in text:
             sys.exit("README-%s.txt has a long dash; write '-'" % platform)
@@ -125,6 +127,33 @@ def make_zip(folder, name, archive):
                         zip_file.writestr(info, stream.read())
 
 
+MACOS_NAMES = {11: "Big Sur", 12: "Monterey", 13: "Ventura", 14: "Sonoma", 15: "Sequoia", 26: "Tahoe"}
+
+
+def macos_minimum(app):
+    """The newest minimum macOS of the bundle's Mach-O files (Homebrew's dylibs are built for the build machine's
+    macOS): the app's real minimum."""
+    newest = (11, 0)
+    for directory, _, files in os.walk(app):
+        for entry in files:
+            path = os.path.join(directory, entry)
+            if os.path.islink(path):
+                continue
+            with open(path, "rb") as stream:
+                magic = stream.read(4)
+            if magic not in (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"):
+                continue
+            output = subprocess.run(["otool", "-l", path], capture_output=True, text=True).stdout.split("\n")
+            for index, line in enumerate(output):
+                if line.strip() == "cmd LC_BUILD_VERSION":
+                    for following in output[index:index + 6]:
+                        parts = following.split()
+                        if len(parts) == 2 and parts[0] == "minos":
+                            numbers = tuple(int(part) for part in parts[1].split(".")[:2])
+                            newest = max(newest, numbers + (0,) * (2 - len(numbers)))
+    return newest
+
+
 def package_windows(args):
     version = end_version()
     commit = commit_of(args)
@@ -175,6 +204,15 @@ def package_macos(args):
         subprocess.check_call(["ditto", args.app, app])
         resources = os.path.join(app, "Contents", "Resources")
         shutil.copy2(args.end_maps, os.path.join(resources, "EndMaps.big"))
+        # Homebrew's dylibs come read only: a player's "xattr -dr com.apple.quarantine" could not clear them.
+        for directory, _, files in os.walk(app):
+            for entry in files + [directory]:
+                path = os.path.join(directory, entry)
+                if not os.path.islink(path):
+                    os.chmod(path, os.stat(path).st_mode | stat.S_IWUSR)
+        minimum = macos_minimum(app)
+        minimum_text = "%d.%d" % minimum
+        minimum_name = "macOS %d %s" % (minimum[0], MACOS_NAMES.get(minimum[0], "")) if minimum[1] == 0 else "macOS " + minimum_text
         write_text(os.path.join(resources, "VERSION.txt"), version_text(version, commit) + "\n")
         plist_path = os.path.join(app, "Contents", "Info.plist")
         with open(plist_path, "rb") as stream:
@@ -187,6 +225,7 @@ def package_macos(args):
             "CFBundleVersion": version,
             "CFBundleGetInfoString": version_text(version, commit),
             "ENDCommit": commit,
+            "LSMinimumSystemVersion": minimum_text,
         })
         with open(plist_path, "wb") as stream:
             plistlib.dump(plist, stream)
@@ -196,7 +235,7 @@ def package_macos(args):
         helper = os.path.join(stage, "Get Zero Hour data.command")
         shutil.copy2(os.path.join(HERE, "get-zero-hour-data.sh"), helper)
         os.chmod(helper, 0o755)
-        write_text(os.path.join(stage, "README.txt"), readme_text("macos", version, commit))
+        write_text(os.path.join(stage, "README.txt"), readme_text("macos", version, commit, {"MACOS_MINIMUM": minimum_name.strip()}))
         os.makedirs(args.out, exist_ok=True)
         archive = os.path.abspath(os.path.join(args.out, "%s-macos-arm64.zip" % name))
         if os.path.exists(archive):
