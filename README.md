@@ -1,162 +1,156 @@
-# Command & Conquer Generals: Zero Hour — macOS, iOS & iPadOS
+# END
 
-<img width="500" height="281" alt="IMG_3457_500" src="https://github.com/user-attachments/assets/aeaf6692-36e6-40c8-b9f8-8066d014ec4b" />
+**END stands for Empires Never Die.**
 
-**Zero Hour running natively on Apple Silicon Macs, iPhone, and iPad** — campaign,
-skirmish, and Generals Challenge, with touch controls built for RTS (tap-select,
-drag-box, long-press deselect, two-finger scroll, pinch zoom). No emulation: this
-is the real 2003 engine compiled for ARM64, rendering DirectX 8 →
-[DXVK](https://github.com/doitsujin/dxvk) → Vulkan →
-[MoltenVK](https://github.com/KhronosGroup/MoltenVK) → Metal.
+<!-- picture: a screenshot of Straight to Hormuz (the owner chooses it) -->
 
-Built on EA's GPL v3 source release, standing on a chain of community work —
-[TheSuperHackers](https://github.com/TheSuperHackers/GeneralsGameCode),
-[Fighter19's original Unix port](https://github.com/Fighter19/CnC_Generals_Zero_Hour), and
-[fbraz3/GeneralsX](https://github.com/fbraz3/GeneralsX) — this fork adds the iOS/iPadOS
-port and a set of engine fixes. See [Lineage & credits](#lineage--credits) for who built
-what. The original GeneralsX README lives on the `upstream-main` branch.
+END is an open-source engine and modding platform for Command & Conquer Generals: Zero Hour.
+It runs natively on **Windows, macOS and Linux** and plays the same game on all three: a match, a
+replay or a campaign mission gives the same game logic on every platform, and our CI checks that.
 
-**No game assets are included or distributed.** You need your own copy
-([Steam](https://store.steampowered.com/app/2732960/), ~$5 on sale).
+**No game assets are included.** You need your own copy of Zero Hour
+([Steam](https://store.steampowered.com/app/2732960/)).
+END is a fan project, not affiliated with or endorsed by Electronic Arts.
 
-## What this port actually involved
+## The map editor
 
-"Porting" undersells how weird this journey was, so here's the honest shape of it.
-The lineage below built the foundation: EA's source release, the community's
-modernization, Fighter19's original Unix port, GeneralsX's macOS/Linux work.
-What did *not* exist was any of this on iOS — and iOS is a hostile place for a
-2003 Windows RTS:
+The [**map editor**](docs/EDITOR.md) is the core of END. Every new mechanic in END reaches the game
+through a map made with it. The first is *Straight to Hormuz*: a sea strait, shipyards to capture, four
+kinds of ships and an oil price that follows how much fighting there is. More maps like it are planned.
 
-- **The engine assumes a writable filesystem wherever it lives.** iOS apps live in a
-  read-only, code-signed bundle. Every config write, cache, and save path had to be
-  rerouted — and the working directory bootstrapped from the bundle itself.
-- **The renderer speaks DirectX 8. The iPad speaks Metal.** In between: DXVK
-  translating D3D8→Vulkan, MoltenVK translating Vulkan→Metal — and DXVK had never
-  been built for iPhoneOS. That took a Meson cross-build and a patch to its Vulkan
-  loader, because iOS confines `dlopen` to the app bundle ([`Patches/dxvk-ios.patch`](Patches/dxvk-ios.patch)).
-- **iOS owns your process.** Open the app switcher and the OS seizes the Metal
-  drawable *without backgrounding you* — draw one more frame and you're dead on
-  resume. The whole render/sim loop learned to hold its breath.
-- **An RTS needs a mouse.** SDL3 (from the lineage below) delivers raw touch events;
-  the RTS semantics on top are new. Taps defer until the 2003 GUI has processed
-  hover (or menu buttons never highlight), a drag has to decide "selection box or
-  camera pan," long-press became right-click, and a cancelled touch must never
-  ghost-click a rally point.
-- **And then the bug hunts** — the best part. The minimap that rendered black
-  because a 2003 texture-format fallback silently dropped the alpha channel. The
-  EVA voice that went randomly mute because one zombie audio stream held a global
-  "don't talk over speech" flag while chirping forever. Every one chased to root
-  cause on a real device, fixed, and offered upstream.
+The editor edits terrain (heights, textures, passability, water), places and edits objects, gives a
+map its own units, weapons and buildings (`map.ini`), and has its own trigger system in the style of
+Warcraft III. A map is one `.endmap` file, and players get everything in it without installing a mod.
+Play starts the game on the map you are editing.
 
-**→ The war stories: [Porting Playbook §8 — the bug archaeology](docs/port/PORTING_PLAYBOOK.md#8-post-ship-bug-hunts-junejuly-2026--the-archaeology-section)**
-**→ The complete engineering log: [docs/port/PORTING_PLAYBOOK.md](docs/port/PORTING_PLAYBOOK.md)**
-**→ How to do this to another game: [docs/port/PORTING_PATTERNS.md](docs/port/PORTING_PATTERNS.md)**
+We want people to make new maps and new mechanics with us, in the editor and in the code.
+[What the editor does today, and what is planned](docs/EDITOR.md).
 
-Worth saying plainly: this was a **human + AI collaboration**. The engineering —
-the C++, the cross-builds, the device debugging — was done by
-[Claude Code](https://claude.com/claude-code) (Anthropic's Claude, Fable model),
-directed and playtested by a human who described symptoms like *"the minimap is
-black"* and *"I hear chirping"* and owned every decision. Neither half ships this
-alone: one of us can't write C++, and the other can't hear the chirping.
+## What END adds
 
-## Quick start — macOS
+- **Windows, macOS, Linux**: native builds, LAN games between all three. An online lobby through
+  END's own server is in progress.
+- **The END Editor**: see above and [docs/EDITOR.md](docs/EDITOR.md). It runs on macOS and Windows.
+- **Maps with their own content**: one `.endmap` file holds the map and its objects, weapons,
+  strings and triggers, for example the shipyards and ships of *Straight to Hormuz*.
+- **Pictures from models**: button pictures for new units are drawn from their 3D models on the
+  player's machine, so a map needs no EA art files to look right.
+- **Same game on every platform**: on every change to master, test replays and every Zero Hour
+  campaign mission are played on Windows, macOS and Linux, and their game logic checksums are
+  compared. Any difference fails the check.
+
+## Download
+
+Ready-made builds for Windows, macOS and Linux come with the first release. After that they will be
+built by our own CI. Until then, build from source.
+
+## Build from source
+
+You need the game data from your own copy of Zero Hour in every case. On Windows install the game
+with Steam. On macOS and Linux, `scripts/get-assets.sh` downloads it from your Steam account with
+`steamcmd` into `~/GeneralsX/GeneralsZH`.
+
+### Windows
 
 Prerequisites (one time):
 
-```sh
-# Toolchain
-xcode-select --install
-brew install cmake ninja meson pkgconf
-brew install --cask steamcmd
+- Visual Studio 2022 (or its Build Tools) with "Desktop development with C++";
+- CMake, Git and Python 3 on the `PATH`;
+- vcpkg:
 
-# vcpkg (full clone — a shallow clone breaks manifest baselines)
-git clone https://github.com/microsoft/vcpkg ~/vcpkg && ~/vcpkg/bootstrap-vcpkg.sh
-export VCPKG_ROOT=~/vcpkg          # add to your shell profile
+  ```bat
+  git clone https://github.com/microsoft/vcpkg C:\vcpkg
+  C:\vcpkg\bootstrap-vcpkg.bat
+  setx VCPKG_ROOT C:\vcpkg
+  ```
 
-# LunarG Vulkan SDK (NOT the Homebrew cask) — https://vulkan.lunarg.com/sdk/home
-export VULKAN_SDK=$HOME/VulkanSDK/<version>/macOS   # add to your shell profile
+Build, in a new "x86 Native Tools Command Prompt for VS 2022" (the game is 32-bit on Windows):
+
+```bat
+git clone https://github.com/fnc12/END.git
+cd END
+cmake --preset win32-vcpkg -DRTS_BUILD_GENERALS=OFF -DSAGE_USE_DX8=ON
+cmake --build build\win32-vcpkg --config Release --target z_generals
 ```
 
-Clone, build, get assets, play:
+Install and play: copy everything in `build\win32-vcpkg\GeneralsMD\Release\` (`GeneralsXZH.exe` and
+its DLLs), `build\win32-vcpkg\generalsx.big` and the `assets\fonts` folder (as `fonts`) into your
+Zero Hour folder, the one with the game's `.big` files. Keep the game's own `binkw32.dll` and
+`mss32.dll`. Start `GeneralsXZH.exe`.
+
+### macOS
+
+Apple Silicon, macOS 15 or later. Prerequisites (one time):
 
 ```sh
-git clone https://github.com/fnc12/END.git GeneralsX
-cd GeneralsX
-./scripts/build/macos/build-macos-zh.sh     # checks deps, configures, builds
-./scripts/build/macos/deploy-macos-zh.sh    # creates ~/GeneralsX/GeneralsZH + run.sh
-./scripts/get-assets.sh <your_steam_username>   # fetches game data you own
+xcode-select --install
+brew install cmake ninja meson pkgconf autoconf autoconf-archive automake libtool
+brew install ffmpeg freetype fontconfig protobuf abseil openssl@3 glslang sdl3
+brew install --cask steamcmd
+
+# vcpkg: a full clone (a shallow clone breaks the manifest baseline), and recent:
+# vcpkg.json names a baseline commit that an old checkout does not have yet
+git clone https://github.com/microsoft/vcpkg ~/vcpkg && ~/vcpkg/bootstrap-vcpkg.sh
+export VCPKG_ROOT=~/vcpkg
+
+# the LunarG Vulkan SDK (not the Homebrew cask): https://vulkan.lunarg.com/sdk/home
+export VULKAN_SDK=~/VulkanSDK/<version>/macOS
+```
+
+Build, get your game files, play:
+
+```sh
+git clone https://github.com/fnc12/END.git
+cd END
+./scripts/build/macos/build-macos-zh.sh
+./scripts/build/macos/deploy-macos-zh.sh        # into ~/GeneralsX/GeneralsZH
+./scripts/get-assets.sh <your_steam_username>   # the game data you own
 cd ~/GeneralsX/GeneralsZH && ./run.sh -win
 ```
 
-## Quick start — iPhone / iPad
+The first build also builds DXVK and the vcpkg packages, which takes a while.
 
-On top of the macOS prerequisites: full Xcode (signed into your Apple ID),
-`brew install xcodegen`, and a (free or paid) Apple Developer team.
+### Linux
+
+x86_64, Ubuntu 24.04 or newer (or another distribution with the same packages). Prerequisites (one
+time):
 
 ```sh
-cd GeneralsX
-git submodule update --init references/fbraz3-dxvk   # iOS DXVK is built from this + Patches/dxvk-ios.patch
-./scripts/build/ios/fetch-moltenvk.sh                # pinned MoltenVK.framework (checksummed)
-./scripts/build/ios/stage-fonts.sh                   # Liberation fonts, renamed as the game expects
-cmake --preset ios-vulkan
-cmake --build build/ios-vulkan --target z_generals
-GX_TEAM_ID=<your-team-id> GX_BUNDLE_ID=com.you.generalszh \
-    ./scripts/build/ios/package-ios-zh.sh --install  # assembles, signs, installs
+sudo apt install build-essential cmake ninja-build git curl zip unzip tar pkg-config python3 \
+  autoconf automake autoconf-archive libtool libltdl-dev patchelf nasm libprotobuf-dev protobuf-compiler \
+  libasound2-dev libpulse-dev libaudio-dev libjack-dev libsndio-dev libpipewire-0.3-dev \
+  libavcodec-dev libavformat-dev libavutil-dev libswresample-dev libswscale-dev \
+  libpng-dev zlib1g-dev libfribidi-dev libthai-dev libdbus-1-dev libibus-1.0-dev libudev-dev liburing-dev \
+  libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+  libxkbcommon-dev libdrm-dev libgbm-dev libgl1-mesa-dev libgles2-mesa-dev libegl1-mesa-dev \
+  libwayland-dev libdecor-0-dev libvulkan-dev
+
+git clone https://github.com/microsoft/vcpkg ~/vcpkg && ~/vcpkg/bootstrap-vcpkg.sh
+export VCPKG_ROOT=~/vcpkg
 ```
 
-Generals (the base game) is its own scheme and app, installed next to Zero Hour:
-`cmake --preset ios-vulkan-generals`, build `--target g_generals` there and package
-with `--scheme GeneralsX`
-(`GX_BUNDLE_ID=com.you.generals`; assets from `~/GeneralsX/Generals`).
+`steamcmd` for `get-assets.sh` comes from your distribution or from Valve.
 
-Find your team id in Xcode → Settings → Accounts. Assets ship inside the app
-bundle (self-contained install); `--dev` skips the ~2.7 GB copy for fast code
-iteration.
+Build, get your game files, play:
 
-## Where things are
+```sh
+git clone https://github.com/fnc12/END.git
+cd END
+cmake --preset linux64-deploy -DRTS_BUILD_GENERALS=OFF
+cmake --build build/linux64-deploy --target z_generals
+./scripts/build/linux/deploy-linux-zh.sh         # into ~/GeneralsX/GeneralsZH
+./scripts/get-assets.sh <your_steam_username>    # the game data you own
+./scripts/build/linux/run-linux-zh.sh -win
+```
 
-| Path | What it is |
-|---|---|
-| [`docs/port/PORTING_PLAYBOOK.md`](docs/port/PORTING_PLAYBOOK.md) | The complete engineering log of this port: every failure mode, root cause, fix — start with [§8, the bug archaeology](docs/port/PORTING_PLAYBOOK.md#8-post-ship-bug-hunts-junejuly-2026--the-archaeology-section): the black minimap, the silent EVA lines, and the chirp |
-| `docs/port/PORTING_PATTERNS.md` | Generalized methodology for porting classic Windows games to Apple platforms |
-| `docs/port/RELEASE_CHECKLIST.md` | Gate for public release |
-| `scripts/get-assets.sh` | Steam asset fetcher (your own copy; app 2732960) |
-| `scripts/build/macos/`, `scripts/build/ios/` | Build, deploy, packaging pipelines |
-| `ios/` | XcodeGen signing-stub project + `ios/config/` (staged Options.ini, dxvk.conf) |
-| `Patches/dxvk-ios.patch` | DXVK changes the iOS d3d8/d3d9 dylibs are built from (applied via the local-fork build) |
-
-## Known issues
-
-- Long sessions on iPad can be killed by iOS for memory (~3 GB+ resident); the app
-  exits to the home screen with no dialog. Session logs (current + previous) are in
-  the Files app under the game's folder. Under investigation.
-- Backgrounding mid-game can occasionally crash on iOS — the lifecycle pause covers
-  the common paths; a rare race remains. Save often.
-
-## What's next: Renegade 👀
-
-Generals had a chain of giants to stand on. **Command & Conquer: Renegade** — EA's
-2002 FPS from the same GPL source release — has far less: no native macOS or iOS
-build of the W3D engine has ever shipped (Mac players today go through Wine-based
-compatibility layers). The [OpenW3D](https://github.com/w3dhub/OpenW3D) community
-project has real cross-platform groundwork — a DXVK wrapper scaffold and SDL3 build
-plumbing — with Mac/Linux on its roadmap, and that groundwork is exactly what we
-built on.
-
-Same methodology as this repo, much deeper water: OpenW3D's Win32 compat scaffold
-expanded by ~3,000 lines (the engine calls raw Windows APIs for file finding,
-keyboard state, COM), a case-sensitivity strategy for twenty thousand asset paths,
-the DXVK/MoltenVK renderer bring-up, the audio/video stack, and FPS touch controls.
-It's playable today — campaign, cinematics, mission scripts — on a Mac and an
-iPhone. For scale: this Generals port added ~2,200 lines on top of GeneralsX;
-Renegade needed ~6,700 on top of the Windows-only source.
-
-Repo drops soon, with the OpenW3D lineage credited the way this repo credits its
-chain. Same rules: GPL v3, bring your own copy, full engineering log.
+Without installing the packages, `./scripts/build/linux/docker-build-linux-zh.sh` builds the same
+preset in a Docker image (Ubuntu 26.04). The result needs a system at least that new (glibc 2.43);
+on an older one, build natively as above.
 
 ## Lineage & credits
 
-Who built what (checked against commit authorship):
+END is a fork of [Ammaar Reshi's iPhone/iPad port](https://github.com/ammaarreshi/Generals-Mac-iOS-iPad),
+which stands on a long chain of community work:
 
 | Who | For |
 |---|---|
@@ -170,8 +164,10 @@ Who built what (checked against commit authorship):
 | [fbraz3 (GeneralsX)](https://github.com/fbraz3/GeneralsX) | macOS & Linux port, DXVK for Mac |
 | [GeneralsX contributors](https://github.com/fbraz3/GeneralsX/graphs/contributors) | graphics, audio, shadow fixes |
 | [Ammaar Reshi](https://github.com/ammaarreshi/Generals-Mac-iOS-iPad) | iPhone & iPad port, touch controls |
-| [END (us)](https://github.com/fnc12/END) | map editor, triggers, replays, mods |
+| [END](https://github.com/fnc12/END) | map editor, maps with their own content, triggers, replays, the same game on every platform |
 | [DXVK](https://github.com/doitsujin/dxvk), [MoltenVK](https://github.com/KhronosGroup/MoltenVK), [SDL](https://github.com/libsdl-org/SDL), [OpenAL Soft](https://github.com/kcat/openal-soft), [FFmpeg](https://github.com/FFmpeg/FFmpeg), [miniaudio](https://github.com/mackron/miniaudio), [SQLite](https://github.com/sqlite/sqlite) | the libraries it all stands on |
 
-Engine code **GPL v3** (EA's source release → the chain above → this fork). Game
-assets: not included, not licensed here.
+The iPhone and iPad port from that fork is still in the code, but it is not our focus now.
+
+Engine code: **GPL v3** (EA's source release, then the chain above, then END).
+Game assets: not included, not licensed here.
