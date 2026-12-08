@@ -1197,6 +1197,45 @@ trigger "T" {
     CHECK(std::count(calls.begin(), calls.end(), "player.is_playable_side") == 4);
 }
 
+TEST_CASE("EndTriggers VM: the Hormuz set's first shot: the first hit between two sides in an area raises the price",
+          "[end_triggers][vm]") {
+    RunningSet game(hormuzTension());
+    MockEngine& engine = game.mockEngine;
+    // Objects 51 (player 101) and 52 (player 102) in Center, 53 (player 101) outside every area, 54 the civilians'.
+    const std::int32_t center = engine.areas.at("Center");
+    engine.playableSides = {101, 102};
+    engine.controllingPlayers = {{51, 101}, {52, 102}, {53, 101}, {54, 1}};
+    engine.objectAreas = {{51, center}, {52, center}, {54, center}};
+    CHECK(game.pass(0).triggerFailures.empty());
+    const auto hit = [&](std::int32_t objectID, std::int32_t attacker, std::int32_t attackingPlayer) {
+        EventResponses eventResponses;
+        eventResponses.object = objectID;
+        eventResponses.attacker = attacker;
+        eventResponses.attackingPlayer = attackingPlayer;
+        CHECK(game.raise("object.did_take_damage", eventResponses).triggerFailures.empty());
+    };
+    // Nothing counts: outside the areas, self-damage, a civilian hit or hitting, no source.
+    hit(53, 52, 102);
+    hit(51, 0, 101);
+    hit(54, 52, 102);
+    hit(51, 0, 1);
+    hit(51, 0, -1);
+    CHECK(game.variable("TensionPoints") == 0);
+    CHECK(game.variable("TensionLevel") == 0);
+    CHECK(engine.radarEvents.empty());
+    CHECK(engine.depositAmounts.at(7) == 100);
+    // The first hit between the two sides in Center: level 1 and $120 at once, with the level's radar event.
+    hit(51, 52, 102);
+    CHECK(game.variable("TensionPoints") == 100);
+    CHECK(game.variable("TensionLevel") == 1);
+    CHECK(engine.depositAmounts.at(7) == 120);
+    CHECK(engine.radarEvents.size() == 1);
+    // The tension is up: a later hit (its attacker already gone, only its player known) changes nothing.
+    hit(52, 0, 101);
+    CHECK(game.variable("TensionPoints") == 100);
+    CHECK(engine.radarEvents.size() == 1);
+}
+
 TEST_CASE("EndTriggers VM: min, max, clamp; players linked or called; the income display shown and hidden",
           "[end_triggers][vm]") {
     RunningSet game(oneTrigger("variable integer A = -2\nvariable integer B = 7\nvariable integer Smaller = 0\n"
@@ -1308,8 +1347,9 @@ TEST_CASE("EndTriggers VM: the bytecode is deterministic and its hash is the sam
     // Fixed values: a change of the compiler, the instruction set or the byte layout changes them
     // (and must bump virtualMachineVersion); a platform that computes another value would desync. The
     // program also holds its source texts, so a change of the fixture's text changes it too (02/12/2026:
-    // event.unit() and unit.is_structure became event.object() and object.is_structure).
-    CHECK(programWriter.hash(designProgram) == "eb3482c79efe866e840874f9b4c7e9981be983e5880d3c5c7802971c2ec2d389");
+    // event.unit() and unit.is_structure became event.object() and object.is_structure; 08/12/2026:
+    // virtualMachineVersion 4, object.did_take_damage).
+    CHECK(programWriter.hash(designProgram) == "293d03050e74f6082607a65e756721a7ba089ad045c7f47a778dade3270c39fa");
     const std::string arithmetic =
         oneTrigger("variable integer A = -2147483648\nvariable integer B = 7\n"
                    "variable integer R = 0\nvariable boolean S = false\n",
@@ -1317,5 +1357,5 @@ TEST_CASE("EndTriggers VM: the bytecode is deterministic and its hash is the sam
                    "    if S {\n      set R = -R\n    } else {\n      set R = clamp(R, 0, 9)\n    }\n",
                    "    A != B\n");
     CHECK(programWriter.hash(compiled(arithmetic)) ==
-          "711376aac92eba0a96809748803f00b59227f09ea17b60511f86fea11c790681");
+          "4611a377b92efdfa6c8526e06c42d04a1d4f95262c6a32b1e9adf44841598a62");
 }

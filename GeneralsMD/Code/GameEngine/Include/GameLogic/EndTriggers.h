@@ -53,7 +53,7 @@ class Object;
 // where the engine itself makes the change, and their triggers run at once (END-TRIGGERS-DESIGN.md
 // 9.1): Object::onDie raises object.did_die (dead, the kill counted, still whole on the map),
 // GameLogic::destroyObject object.will_destroy first and object.did_destroy last (DESTROYED, deleted
-// at the end of the frame). A map without trigger rows (every EA map) has no END triggers: nothing
+// at the end of the frame), Object::attemptDamage object.did_take_damage last (its health went down). A map without trigger rows (every EA map) has no END triggers: nothing
 // runs, nothing is added to the logic CRC.
 //
 // Determinism: the program is the same on every client, the pass has a fixed place in the frame,
@@ -85,6 +85,13 @@ public:
 	// with the object as event.object(), the damage's source as event.killer(), its death type as
 	// event.death_type() and whether noteScoredKill() was told of this death as event.kill_scored().
 	void raiseObjectDidDie(const Object &object, const DamageInfo &damageInfo);
+
+	// GeneralsX @feature fnc12 08/12/2026 Object::attemptDamage, at its end, when the body dealt damage
+	// (more than 0, not healing): the object.did_take_damage triggers run now, with the object as
+	// event.object(), the damage's source as event.attacker() and its player as
+	// event.attacking_player(). Nothing at all when no trigger listens to the event: it comes with every
+	// hit of every battle.
+	void raiseObjectDidTakeDamage(const Object &object, const DamageInfo &damageInfo);
 
 	// GameLogic::destroyObject, before it does anything: the object.will_destroy triggers run now.
 	void raiseObjectWillDestroy(const Object &object);
@@ -161,6 +168,9 @@ private:
 	// What was reported already: a trigger (or the start values) and the kind of error.
 	std::set<std::pair<std::int64_t, etg::RuntimeErrorKind>> reportedErrors;
 
+	// Whether a trigger listens to object.did_take_damage (compile()).
+	bool listensToDamage = false;
+
 	// The last noteScoredKill(): the victim and the logic frame (INVALID_ID: none). Not saved, not in the
 	// CRC: it is taken by the death that follows at once, and a note left from an earlier frame is never
 	// taken (a game loaded from a save has none, which answers the same).
@@ -173,6 +183,8 @@ private:
 	const etg::FunctionId objectWillDestroyID = etg::builtInFunctionTable().findFunction("object.will_destroy").value();
 
 	const etg::FunctionId objectDidDestroyID = etg::builtInFunctionTable().findFunction("object.did_destroy").value();
+
+	const etg::FunctionId objectDidTakeDamageID = etg::builtInFunctionTable().findFunction("object.did_take_damage").value();
 };
 
 extern EndTriggers *TheEndTriggers;

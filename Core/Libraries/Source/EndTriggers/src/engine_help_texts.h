@@ -29,6 +29,29 @@ namespace etg {
         "Gives event.object() (the dead object), event.killer(), event.death_type() and "
         "event.kill_scored().";
 
+    inline constexpr std::string_view objectDidTakeDamageHelp =
+        "An object has taken damage: Object::attemptDamage, at its end. Its body module has applied the "
+        "damage, its armor counted, and the damage dealt was more than 0 (the same test as the engine's "
+        "\"under attack\" radar warning): a hit its armor makes 0, a hit on an object already dead or "
+        "indestructible, and healing do not fire it. Any damage fires it: a weapon's shot or blast, a "
+        "fire, poison or radiation that goes on burning, a crush, a script's damage, the engine's own "
+        "penalty damage (DAMAGE_PENALTY). When the hit killed the object, object.did_die has already "
+        "fired for it, inside the damage; the object is still on the map. It fires often in a battle: "
+        "put the cheapest condition first (a variable), so most hits stop there. "
+        "Gives event.object() (the damaged object), event.attacker() and event.attacking_player().";
+
+    inline constexpr std::string_view attackerHelp =
+        "The object the damage came from (DamageInfo's source: as a rule the unit that fired, not its shell or "
+        "missile). No object when the damage has no source (a script's damage) or the source no longer "
+        "exists (a shell still in flight when the unit that fired it died).";
+
+    inline constexpr std::string_view attackingPlayerHelp =
+        "The player the damage came from: the controlling player of event.attacker(), or, when that "
+        "object no longer exists, the player the engine recorded with the damage (DamageInfo's source "
+        "player mask). No player when the damage has no source. Compare it with the damaged object's "
+        "player (object.controlling_player(event.object())) to leave out self-damage, and test it with "
+        "player.is_playable_side to leave out civilians and the neutral player.";
+
     inline constexpr std::string_view objectWillDestroyHelp =
         "An object is about to leave the world: GameLogic::destroyObject, before it does anything. This "
         "comes after a death (when the object's DestroyDie or slow death is done) or without any death: "

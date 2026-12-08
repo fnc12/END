@@ -160,7 +160,7 @@ TEST_CASE("end triggers: the Hormuz tension set checks clean", "[end_triggers]")
     const NoStrait noStrait;
     const std::vector<Error> missing = checker.check(triggerMap, CheckOptions{Game::zeroHour, &noStrait});
     INFO(describe(missing));
-    REQUIRE(missing.size() == 2);
+    REQUIRE(missing.size() == 3);
     for (const Error& error: missing) {
         CHECK(error.errorKind == ErrorKind::unknownName);
         CHECK(error.message == "no area 'Center'");
@@ -171,6 +171,9 @@ TEST_CASE("end triggers: the Hormuz tension set checks clean", "[end_triggers]")
     CHECK(missing.at(1).triggerIndex == std::size_t(2));
     CHECK(missing.at(1).sourceSpan.line == 59);
     CHECK(missing.at(1).sourceSpan.column == 24);
+    CHECK(missing.at(2).triggerIndex == std::size_t(3));
+    CHECK(missing.at(2).sourceSpan.line == 85);
+    CHECK(missing.at(2).sourceSpan.column == 24);
 
     // A tree built in code has no positions: the same error, at position 0.
     const auto functionId = [](std::string_view id) {
@@ -553,7 +556,10 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "radar.create_event",
                                             "radar_event_type",
                                             "object.controlling_player",
-                                            "player.is_playable_side"});
+                                            "player.is_playable_side",
+                                            "object.did_take_damage",
+                                            "event.attacker",
+                                            "event.attacking_player"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -568,6 +574,8 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
           (Responses::object | Responses::killer | Responses::deathType | Responses::killScored));
     CHECK(functionTable.at(*functionTable.findFunction("object.will_destroy")).providedResponses == Responses::object);
     CHECK(functionTable.at(*functionTable.findFunction("object.did_destroy")).providedResponses == Responses::object);
+    CHECK(functionTable.at(*functionTable.findFunction("object.did_take_damage")).providedResponses ==
+          (Responses::object | Responses::attacker | Responses::attackingPlayer));
     // unit.dies was renamed in place: its index, which compiled programs hold, is the same.
     CHECK(functionTable.findFunction("object.did_die") == FunctionId(2));
     CHECK_FALSE(functionTable.findFunction("unit.dies"));
@@ -659,6 +667,25 @@ TEST_CASE("end triggers: the object events and the engine's enumerations", "[end
     expectOne(set("", "    object.did_die()\n    object.did_destroy()\n", "    event.kill_scored()\n", ""),
               ErrorKind::missingEventResponse,
               9,
+              5);
+    // The attacker and its player are given by object.did_take_damage only; the attacking player is a player.
+    expectClean(set("",
+                    "    object.did_take_damage()\n",
+                    "    event.attacking_player() != object.controlling_player(event.object())\n"
+                    "    player.is_playable_side(event.attacking_player())\n"
+                    "    object.is_kind_of(event.attacker(), kind_of(\"VEHICLE\"))\n",
+                    ""));
+    expectOne(set("", "    object.did_die()\n", "    player.is_playable_side(event.attacking_player())\n", ""),
+              ErrorKind::missingEventResponse,
+              8,
+              29);
+    expectOne(set("", "    object.did_take_damage()\n", "    event.killer() == event.attacker()\n", ""),
+              ErrorKind::missingEventResponse,
+              8,
+              5);
+    expectOne(set("", "    object.did_take_damage()\n", "    event.attacking_player() == event.attacker()\n", ""),
+              ErrorKind::typeMismatch,
+              8,
               5);
     // The radar event: an action on an object, with one of the engine's RadarEventType names.
     for (const std::string_view event: {"object.did_die()", "object.will_destroy()", "object.did_destroy()"}) {
@@ -768,7 +795,11 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  "radar_event_type",
                                                  // The object's player and the playable side (13.3).
                                                  "object.controlling_player",
-                                                 "player.is_playable_side"};
+                                                 "player.is_playable_side",
+                                                 // The damage event and its responses.
+                                                 "object.did_take_damage",
+                                                 "event.attacker",
+                                                 "event.attacking_player"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));

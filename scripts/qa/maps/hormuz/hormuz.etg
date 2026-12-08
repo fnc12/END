@@ -68,6 +68,31 @@ trigger "Structures lost" category "Tension" {
   }
 }
 
+trigger "First shot" category "Tension" {
+  // The owner's design (08/12/2026), the first impression: the first hit in an area between two players who play a
+  // side raises the price at once while the tension is at its minimum. TensionPoints go to the first level's
+  // threshold (level 1, the smallest visible step; from there everything goes on gradually), and the price follows in
+  // the same moment, not at the next "Oil price". After a calm back to level 0 the next first hit does it again. No
+  // civilians or neutral players on either side, no damage a player does to itself.
+  events {
+    object.did_take_damage()
+  }
+  conditions {
+    TensionLevel == 0
+    player.is_playable_side(event.attacking_player())
+    player.is_playable_side(object.controlling_player(event.object()))
+    event.attacking_player() != object.controlling_player(event.object())
+    area.contains(area("Center"), event.object()) or area.contains(area("Oil NW"), event.object()) or area.contains(area("Oil SE"), event.object()) or area.contains(area("Supplies SW"), event.object()) or area.contains(area("Supplies NE"), event.object())
+  }
+  actions {
+    set TensionPoints = 100
+    set TensionLevel = 1
+    // The level rises: every player's radar shows where.
+    radar.create_event(event.object(), radar_event_type("INFORMATION"))
+    set DepositAmount[object_type("TechOilDerrick")] = 100 + 20 * TensionLevel
+  }
+}
+
 trigger "Calm" category "Tension" {
   // Quiet: tension falls slowly. The level falls only when the points are a whole level below its
   // threshold (level 10, reached at 1000, goes back to 9 below 900), and to 0 when they reach 0.

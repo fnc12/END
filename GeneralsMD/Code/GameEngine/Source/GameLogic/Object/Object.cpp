@@ -1931,7 +1931,7 @@ ObjectShroudStatus Object::getShroudedStatus(Int playerIndex) const
 //-------------------------------------------------------------------------------------------------
 void Object::attemptDamage( DamageInfo *damageInfo )
 {
-	BodyModuleInterface* body = getBodyModule();
+	BodyModuleInterface* body = this->getBodyModule();
 	if (body)
 		body->attemptDamage( damageInfo );
 
@@ -1942,8 +1942,8 @@ void Object::attemptDamage( DamageInfo *damageInfo )
 	  //immuneToShockwaveKindofs.set(KINDOF_PROJECTILE);// projectiles go idle in midair when they get sw'd           //NEW RESTRICTIONS ADDED
 	  //immuneToShockwaveKindofs.set(KINDOF_PRODUCED_AT_HELIPAD);//helicopters go all wonky when they get shockwaved  //NEW RESTRICTIONS ADDED
 
-		PhysicsBehavior *behavior = getPhysics();
-		if ( behavior && (isAirborneTarget() == FALSE) && (! isKindOf(KINDOF_PROJECTILE) ) )
+		PhysicsBehavior *behavior = this->getPhysics();
+		if ( behavior && (this->isAirborneTarget() == FALSE) && (! this->isKindOf(KINDOF_PROJECTILE) ) )
 //		if (behavior && isAnyKindOf( immuneToShockwaveKindofs ) == FALSE )//NEW RESTRICTIONS ADDED
 		{
 			// Calculate the shockwave taperoff amount due to distance from ground zero
@@ -1969,7 +1969,7 @@ void Object::attemptDamage( DamageInfo *damageInfo )
 			// Set stunned state due to the shock for the object
       behavior->setStunned(true);
 
-      setModelConditionState(MODELCONDITION_STUNNED_FLAILING);
+      this->setModelConditionState(MODELCONDITION_STUNNED_FLAILING);
 		}
 	}
 
@@ -1985,13 +1985,18 @@ void Object::attemptDamage( DamageInfo *damageInfo )
 	if( damageInfo->out.m_actualDamageDealt > 0.0f &&
 			damageInfo->in.m_damageType != DAMAGE_PENALTY &&
 			damageInfo->in.m_damageType != DAMAGE_HEALING &&
-			getControllingPlayer() &&
-			!BitIsSet(damageInfo->in.m_sourcePlayerMask, getControllingPlayer()->getPlayerMask()) &&
-			m_radarData != nullptr &&
-			isLocallyControlled() &&
-			!isKindOf( KINDOF_NO_ATTACK_WARNING ) )
+			this->getControllingPlayer() &&
+			!BitIsSet(damageInfo->in.m_sourcePlayerMask, this->getControllingPlayer()->getPlayerMask()) &&
+			this->m_radarData != nullptr &&
+			this->isLocallyControlled() &&
+			!this->isKindOf( KINDOF_NO_ATTACK_WARNING ) )
 		TheRadar->tryUnderAttackEvent( this );
 
+	// GeneralsX @feature fnc12 08/12/2026 object.did_take_damage for the END triggers, last: the body has
+	// dealt the damage (the radar warning's test above, without its local-player parts). Game logic only,
+	// in the same order on every client (END-TRIGGERS-DESIGN.md 9.1).
+	if( damageInfo->out.m_actualDamageDealt > 0.0f && damageInfo->in.m_damageType != DAMAGE_HEALING )
+		TheEndTriggers->raiseObjectDidTakeDamage( *this, *damageInfo );
 }
 
 //-------------------------------------------------------------------------------------------------

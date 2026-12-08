@@ -255,8 +255,8 @@ hormuz_check() {  # frames, TensionPoints, TensionLevel, DepositAmount, earned, 
     grep -a -E "^(TEST_MAP (trigger|radar_event|deposit_amount type=TechOilDerrick|oil_income|player index=[0-9]+ name='player0'|ok|end_triggers )|TRIGGER_ERROR)" "${log}" \
         | sed "s/^/  Hormuz$1: /"
     check "Hormuz $1: the map ran" "${log}" "^TEST_MAP ok frames=$1 "
-    check "Hormuz $1: six triggers, every function implemented" "${log}" \
-        "^TEST_MAP end_triggers active=yes triggers=6 variables=2 .* missing_functions=-$"
+    check "Hormuz $1: seven triggers, every function implemented" "${log}" \
+        "^TEST_MAP end_triggers active=yes triggers=7 variables=2 .* missing_functions=-$"
     check "Hormuz $1: TensionPoints = $2" "${log}" "^TEST_MAP trigger_variable name=TensionPoints value=$2$"
     check "Hormuz $1: TensionLevel = $3" "${log}" "^TEST_MAP trigger_variable name=TensionLevel value=$3$"
     check "Hormuz $1: DepositAmount[TechOilDerrick] = 100 + 20 * $3 = $4" "${log}" \

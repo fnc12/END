@@ -1,0 +1,13 @@
+[
+  {"name": "Setup", "comment": "Test only (run-hormuz-map-tests-macos.sh, HormuzFirstShotBase): the same hit as in first-shot-test.json, inside the local player's main base (no counted area): the tension and the price stay at their minimum.",
+   "oneShot": true, "conditions": [[{"type": "CONDITION_TRUE"}]],
+   "actions": [
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "BaseDozer"], ["OBJECT_TYPE", "AmericaVehicleDozer"], ["TEAM", "teamplayer0"], ["COORD3D", [560, 720, 30]], ["ANGLE", 0.0]]},
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "BaseRanger"], ["OBJECT_TYPE", "AmericaInfantryRanger"], ["TEAM", "teamplayer0"], ["COORD3D", [620, 760, 30]], ["ANGLE", 0.0]]},
+     {"type": "NAMED_TRANSFER_OWNERSHIP_PLAYER", "params": [["UNIT", "BaseRanger"], ["SIDE", "player1"]]},
+     {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "Shoot"], ["REAL", 1.0]]}
+   ]},
+  {"name": "A shot in the base", "oneShot": true,
+   "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "Shoot"]]}]],
+   "actions": [{"type": "NAMED_ATTACK_NAMED", "params": [["UNIT", "BaseRanger"], ["UNIT", "BaseDozer"]]}]}
+]

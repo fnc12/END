@@ -116,6 +116,12 @@ namespace etg {
             case Responses::killScored:
                 value = this->eventResponses.killScored;
                 break;
+            case Responses::attacker:
+                value = this->eventResponses.attacker;
+                break;
+            case Responses::attackingPlayer:
+                value = this->eventResponses.attackingPlayer;
+                break;
             default:
                 throw std::logic_error("an event response the compiler does not load");
         }

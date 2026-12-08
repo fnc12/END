@@ -23,6 +23,8 @@ namespace etg {
         trigger,
         label,
         enableTrigger,
+        eventAttacker,
+        eventAttackingPlayer,
     };
 
     // Whether the checker folds a call of it from folded arguments: min, max, clamp.

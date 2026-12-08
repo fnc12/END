@@ -122,7 +122,8 @@ EndTriggerFunctions::EndTriggerFunctions()
 		{"radar_event_type", &EndTriggerFunctions::linkRadarEventType},
 	}};
 	// The events the engine raises where it makes the change (EndTriggers): they are not called.
-	const std::array<std::string_view, 3> raisedEvents{"object.did_die", "object.will_destroy", "object.did_destroy"};
+	const std::array<std::string_view, 4> raisedEvents{"object.did_die", "object.will_destroy", "object.did_destroy",
+		"object.did_take_damage"};
 	for (std::size_t index = 0; index < functionEntries.size(); ++index)
 	{
 		const etg::FunctionEntry &functionEntry = functionEntries[index];

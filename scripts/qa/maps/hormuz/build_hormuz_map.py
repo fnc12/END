@@ -410,8 +410,8 @@ def trigger_text():
     names = ["Strait Shore", "Kharg", "Center", "Oil North", "Oil South"]
     condition = " or ".join('area.contains(area("%s"), event.object())' % name for name in names)
     text, count = re.subn(r'area\.contains\(area\("Center"\)[^\n]*', condition, text)
-    if count != 2:
-        raise SystemExit("hormuz.etg: %d area conditions found, 2 expected" % count)
+    if count != 3:
+        raise SystemExit("hormuz.etg: %d area conditions found, 3 expected" % count)
     return "\n".join(line for line in text.split("\n") if not line.startswith("//"))
 
 

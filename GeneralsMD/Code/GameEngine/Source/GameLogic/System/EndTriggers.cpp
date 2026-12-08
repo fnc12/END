@@ -26,6 +26,8 @@
 #include "Common/GameState.h"
 #include "Common/GlobalData.h"
 #include "Common/INIException.h"
+#include "Common/Player.h"
+#include "Common/PlayerList.h"
 #include "Common/TestMap.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
@@ -76,6 +78,7 @@ void EndTriggers::reset()
 	this->reportedErrors.clear();
 	this->scoredKillVictimID = INVALID_ID;
 	this->scoredKillFrame = 0;
+	this->listensToDamage = false;
 }
 
 void EndTriggers::refuse(std::string_view message) const
@@ -89,7 +92,7 @@ void EndTriggers::refuse(std::string_view message) const
 
 void EndTriggers::compile(const end_map::MapContent &mapContent, std::string_view mapPath)
 {
-	reset();
+	this->reset();
 	const etg::TriggerRowsReader triggerRowsReader;
 	if (!triggerRowsReader.hasTriggerRows(mapContent))
 		return;
@@ -97,7 +100,7 @@ void EndTriggers::compile(const end_map::MapContent &mapContent, std::string_vie
 
 	std::variant<etg::TriggerMap, std::string> read = triggerRowsReader.read(mapContent);
 	if (const std::string *problem = std::get_if<std::string>(&read))
-		refuse(*problem);
+		this->refuse(*problem);
 	const etg::TriggerMap &triggerMap = std::get<etg::TriggerMap>(read);
 
 	// Type errors are compile errors; one that reaches the game is refused like a format error.
@@ -116,16 +119,25 @@ void EndTriggers::compile(const end_map::MapContent &mapContent, std::string_vie
 			if (const auto *trigger = std::get_if<etg::Spanned<etg::Trigger>>(&entry))
 				where = "trigger \"" + trigger->node.name + "\"";
 		}
-		refuse(where + " " + error.describe());
+		this->refuse(where + " " + error.describe());
 	}
 
 	// The engine's KindOf, ObjectStatus and DeathType names the checker took are the game's own.
 	const std::string differentNames = this->endTriggerFunctions.checkEngineNames();
 	if (!differentNames.empty())
-		refuse("the trigger library's " + differentNames + " names are not this game's");
+		this->refuse("the trigger library's " + differentNames + " names are not this game's");
 
 	this->program = etg::Compiler().compile(triggerMap);
 	this->programHash = etg::ProgramWriter().hash(*this->program);
+	for (const etg::ProgramTrigger &programTrigger : this->program->programTriggers)
+	{
+		for (const etg::TriggerEvent &triggerEvent : programTrigger.triggerEvents)
+		{
+			const auto *engineEvent = std::get_if<etg::EngineEvent>(&triggerEvent.event);
+			if (engineEvent != nullptr && engineEvent->functionId == this->objectDidTakeDamageID)
+				this->listensToDamage = true;
+		}
+	}
 	DEBUG_LOG(("EndTriggers::compile - '%s': %d triggers, %d variables, %d instructions, program %s", this->mapPath.c_str(),
 		int(this->program->programTriggers.size()), int(this->program->programVariables.size()),
 		int(this->program->instructions.size()), this->programHash.c_str()));
@@ -133,7 +145,7 @@ void EndTriggers::compile(const end_map::MapContent &mapContent, std::string_vie
 
 void EndTriggers::link()
 {
-	if (!isActive())
+	if (!this->isActive())
 		return;
 	this->endTriggerFunctions.clear();
 	this->links = etg::Linker().link(*this->program, this->endTriggerFunctions);
@@ -141,8 +153,8 @@ void EndTriggers::link()
 	this->process = std::move(startResult.process);
 	this->started = true;
 	if (startResult.runtimeError)
-		reportStartError(*startResult.runtimeError);
-	traceProcess();
+		this->reportStartError(*startResult.runtimeError);
+	this->traceProcess();
 }
 
 void EndTriggers::traceProcess() const
@@ -154,15 +166,15 @@ void EndTriggers::traceProcess() const
 
 void EndTriggers::update()
 {
-	if (!isActive())
+	if (!this->isActive())
 		return;
-	report(this->virtualMachine.runPass(*this->program, this->links, this->process, this->endTriggerFunctions, TheGameLogic->getFrame()));
-	traceProcess();
+	this->report(this->virtualMachine.runPass(*this->program, this->links, this->process, this->endTriggerFunctions, TheGameLogic->getFrame()));
+	this->traceProcess();
 }
 
 bool EndTriggers::canRaiseObjectEvents() const
 {
-	return isActive() && this->started && !(TheGameState != nullptr && TheGameState->isInLoadGame());
+	return this->isActive() && this->started && !(TheGameState != nullptr && TheGameState->isInLoadGame());
 }
 
 void EndTriggers::raise(etg::FunctionId eventFunctionId, const Object &object, const etg::EventResponses &eventResponses)
@@ -170,18 +182,21 @@ void EndTriggers::raise(etg::FunctionId eventFunctionId, const Object &object, c
 	if (TheGlobalData != nullptr && TheGlobalData->m_headless)
 	{
 		const std::string_view eventId = etg::builtInFunctionTable().at(eventFunctionId).id;
-		fprintf(stderr, "TEST_MAP object_event event=%.*s frame=%u id=%u type=%s death_type=%d killer=%d kill_scored=%d\n",
+		fprintf(stderr, "TEST_MAP object_event event=%.*s frame=%u id=%u type=%s death_type=%d killer=%d kill_scored=%d",
 			int(eventId.size()), eventId.data(), TheGameLogic->getFrame(), unsigned(object.getID()), object.getTemplate()->getName().str(),
 			int(eventResponses.deathType), int(eventResponses.killer), int(eventResponses.killScored));
+		if (eventFunctionId == this->objectDidTakeDamageID)
+			fprintf(stderr, " attacker=%d attacking_player=%d", int(eventResponses.attacker), int(eventResponses.attackingPlayer));
+		fprintf(stderr, "\n");
 	}
-	report(this->virtualMachine.raiseEvent(*this->program, this->links, this->process, this->endTriggerFunctions, eventFunctionId,
+	this->report(this->virtualMachine.raiseEvent(*this->program, this->links, this->process, this->endTriggerFunctions, eventFunctionId,
 		eventResponses, TheGameLogic->getFrame()));
-	traceProcess();
+	this->traceProcess();
 }
 
 void EndTriggers::noteScoredKill(const Object &victim)
 {
-	if (!isActive())
+	if (!this->isActive())
 		return;
 	this->scoredKillVictimID = victim.getID();
 	this->scoredKillFrame = TheGameLogic->getFrame();
@@ -189,43 +204,72 @@ void EndTriggers::noteScoredKill(const Object &victim)
 
 void EndTriggers::raiseObjectDidDie(const Object &object, const DamageInfo &damageInfo)
 {
-	if (!isActive())
+	if (!this->isActive())
 		return;
 	// The note of Object::scoreTheKill belongs to this death or to none (END-TRIGGERS-DESIGN.md 9.1).
 	const bool killScored = this->scoredKillVictimID == object.getID() && this->scoredKillFrame == TheGameLogic->getFrame();
 	this->scoredKillVictimID = INVALID_ID;
-	if (!canRaiseObjectEvents())
+	if (!this->canRaiseObjectEvents())
 		return;
 	etg::EventResponses eventResponses;
 	eventResponses.object = static_cast<std::int32_t>(object.getID());
 	eventResponses.killer = static_cast<std::int32_t>(damageInfo.in.m_sourceID);
 	eventResponses.deathType = static_cast<std::int32_t>(damageInfo.in.m_deathType);
 	eventResponses.killScored = killScored ? 1 : 0;
-	raise(this->objectDidDieID, object, eventResponses);
+	this->raise(this->objectDidDieID, object, eventResponses);
+}
+
+void EndTriggers::raiseObjectDidTakeDamage(const Object &object, const DamageInfo &damageInfo)
+{
+	if (!this->listensToDamage || !this->canRaiseObjectEvents())
+		return;
+	etg::EventResponses eventResponses;
+	eventResponses.object = static_cast<std::int32_t>(object.getID());
+	// The source's player now; a source that no longer exists leaves the player the damage was dealt as.
+	const Object *attacker = TheGameLogic->findObjectByID(damageInfo.in.m_sourceID);
+	const Player *attackingPlayer = nullptr;
+	if (attacker != nullptr)
+	{
+		eventResponses.attacker = static_cast<std::int32_t>(attacker->getID());
+		attackingPlayer = attacker->getControllingPlayer();
+	}
+	else if (damageInfo.in.m_sourcePlayerMask != 0 && ThePlayerList != nullptr)
+	{
+		// Not PlayerList::getPlayerFromMask: it wants one player's mask exactly and crashes a debug build else.
+		for (Int index = 0; index < ThePlayerList->getPlayerCount() && attackingPlayer == nullptr; ++index)
+		{
+			const Player *candidate = ThePlayerList->getNthPlayer(index);
+			if (candidate != nullptr && BitIsSet(damageInfo.in.m_sourcePlayerMask, candidate->getPlayerMask()))
+				attackingPlayer = candidate;
+		}
+	}
+	if (attackingPlayer != nullptr)
+		eventResponses.attackingPlayer = static_cast<std::int32_t>(attackingPlayer->getPlayerIndex());
+	this->raise(this->objectDidTakeDamageID, object, eventResponses);
 }
 
 void EndTriggers::raiseObjectWillDestroy(const Object &object)
 {
-	if (!canRaiseObjectEvents())
+	if (!this->canRaiseObjectEvents())
 		return;
 	etg::EventResponses eventResponses;
 	eventResponses.object = static_cast<std::int32_t>(object.getID());
-	raise(this->objectWillDestroyID, object, eventResponses);
+	this->raise(this->objectWillDestroyID, object, eventResponses);
 }
 
 void EndTriggers::raiseObjectDidDestroy(const Object &object)
 {
-	if (!canRaiseObjectEvents())
+	if (!this->canRaiseObjectEvents())
 		return;
 	etg::EventResponses eventResponses;
 	eventResponses.object = static_cast<std::int32_t>(object.getID());
-	raise(this->objectDidDestroyID, object, eventResponses);
+	this->raise(this->objectDidDestroyID, object, eventResponses);
 }
 
 void EndTriggers::report(const etg::PassResult &passResult)
 {
 	for (const etg::TriggerFailure &triggerFailure : passResult.triggerFailures)
-		report(triggerFailure);
+		this->report(triggerFailure);
 }
 
 void EndTriggers::report(const etg::TriggerFailure &triggerFailure)
@@ -265,7 +309,7 @@ void EndTriggers::reportStartError(const etg::RuntimeError &runtimeError)
 
 void EndTriggers::printTestLines() const
 {
-	if (!isActive())
+	if (!this->isActive())
 	{
 		fprintf(stderr, "TEST_MAP end_triggers active=no missing_functions=%s\n",
 			this->endTriggerFunctions.missingImplementations().empty() ? "-" : this->endTriggerFunctions.missingImplementations().c_str());
@@ -352,9 +396,9 @@ void EndTriggers::xferProcess(Xfer &xfer)
 
 void EndTriggers::crc(Xfer *xfer)
 {
-	if (!isActive())
+	if (!this->isActive())
 		return;
-	xferProcess(*xfer);
+	this->xferProcess(*xfer);
 	TheLiveDepositTable->crc(xfer);
 }
 
@@ -385,12 +429,12 @@ void EndTriggers::xfer(Xfer *xfer)
 		throw XFER_INVALID_PARAMETERS;
 	}
 
-	Bool active = isActive();
+	Bool active = this->isActive();
 	xfer->xferBool(&active);
-	if (active != isActive())
+	if (active != this->isActive())
 	{
 		DEBUG_CRASH(("EndTriggers::xfer - the save's map %s END triggers, the loaded map %s", active ? "has" : "has no",
-			isActive() ? "has" : "has none"));
+			this->isActive() ? "has" : "has none"));
 		throw XFER_INVALID_PARAMETERS;
 	}
 	if (!active)
@@ -405,7 +449,7 @@ void EndTriggers::xfer(Xfer *xfer)
 		DEBUG_CRASH(("EndTriggers::xfer - the save's trigger program %s is not the map's %s", hash.str(), this->programHash.c_str()));
 		throw XFER_INVALID_PARAMETERS;
 	}
-	xferProcess(*xfer);
+	this->xferProcess(*xfer);
 }
 
 void EndTriggers::loadPostProcess()

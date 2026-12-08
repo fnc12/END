@@ -282,7 +282,7 @@ TEST_CASE("end triggers: the Hormuz tension set round trips", "[end_triggers]") 
     const std::string hormuzText = hormuzTension();
     const Spanned<TriggerMap> spannedTriggerMap = parsedValue(parser.parseTriggerMap(hormuzText));
     const TriggerMap& triggerMap = spannedTriggerMap.node;
-    CHECK(triggerMap.triggers.size() == 6);
+    CHECK(triggerMap.triggers.size() == 7);
     // The comment at the top (four lines) belongs to the categories after it.
     REQUIRE(triggerMap.categories.size() == 6);
     CHECK(std::holds_alternative<Spanned<Comment>>(triggerMap.categories.at(0)));

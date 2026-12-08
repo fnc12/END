@@ -10,7 +10,8 @@ namespace etg {
     // the next pass. 3: the object events of the engine (object.did_die, which was unit.dies,
     // object.will_destroy, object.did_destroy) and the engine enumerations as value types (kind_of,
     // object_status, death_type); LoadEventResponse loads event.death_type() and event.kill_scored().
-    inline constexpr std::uint32_t virtualMachineVersion = 3;
+    // 4: object.did_take_damage; LoadEventResponse loads event.attacker() and event.attacking_player().
+    inline constexpr std::uint32_t virtualMachineVersion = 4;
 
     // The instructions one run of a trigger may execute (END-TRIGGERS-DESIGN.md 9.5).
     inline constexpr std::uint32_t defaultInstructionBudget = 100000;

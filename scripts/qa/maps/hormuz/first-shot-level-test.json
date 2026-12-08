@@ -1,0 +1,22 @@
+[
+  {"name": "Setup", "comment": "Test only (run-hormuz-map-tests-macos.sh, HormuzFirstShotLevel): the tension is already up when the hit comes. Three Patriots of the local player on the south-west shore are killed by script at 1 s (3 x 50 = 150: level 1); at 2 s a Ranger of the computer appears there (not before: the Patriots would fire at it) and attacks the local player's Dozer. \"First shot\" does nothing (TensionLevel is not 0): TensionPoints stay 150, not 100.",
+   "oneShot": true, "conditions": [[{"type": "CONDITION_TRUE"}]],
+   "actions": [
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "Patriot1"], ["OBJECT_TYPE", "AmericaPatriotBattery"], ["TEAM", "teamplayer0"], ["COORD3D", [1010, 1050, 30]], ["ANGLE", 0.0]]},
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "Patriot2"], ["OBJECT_TYPE", "AmericaPatriotBattery"], ["TEAM", "teamplayer0"], ["COORD3D", [1080, 1060, 30]], ["ANGLE", 0.0]]},
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "Patriot3"], ["OBJECT_TYPE", "AmericaPatriotBattery"], ["TEAM", "teamplayer0"], ["COORD3D", [1150, 1070, 30]], ["ANGLE", 0.0]]},
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "ShoreDozer"], ["OBJECT_TYPE", "AmericaVehicleDozer"], ["TEAM", "teamplayer0"], ["COORD3D", [1000, 1060, 30]], ["ANGLE", 0.0]]},
+     {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "Kill"], ["REAL", 1.0]]},
+     {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "Shoot"], ["REAL", 2.0]]}
+   ]},
+  {"name": "The tension up", "oneShot": true,
+   "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "Kill"]]}]],
+   "actions": [{"type": "NAMED_KILL", "params": [["UNIT", "Patriot1"]]},
+               {"type": "NAMED_KILL", "params": [["UNIT", "Patriot2"]]},
+               {"type": "NAMED_KILL", "params": [["UNIT", "Patriot3"]]}]},
+  {"name": "A shot after", "oneShot": true,
+   "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "Shoot"]]}]],
+   "actions": [{"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "ShoreRanger"], ["OBJECT_TYPE", "AmericaInfantryRanger"], ["TEAM", "teamplayer0"], ["COORD3D", [940, 1020, 30]], ["ANGLE", 0.0]]},
+   {"type": "NAMED_TRANSFER_OWNERSHIP_PLAYER", "params": [["UNIT", "ShoreRanger"], ["SIDE", "player1"]]},
+               {"type": "NAMED_ATTACK_NAMED", "params": [["UNIT", "ShoreRanger"], ["UNIT", "ShoreDozer"]]}]}
+]

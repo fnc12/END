@@ -11,6 +11,8 @@ namespace etg {
         killer = 2,
         deathType = 4,
         killScored = 8,
+        attacker = 16,
+        attackingPlayer = 32,
     };
 
     constexpr Responses operator|(Responses leftResponses, Responses rightResponses) {

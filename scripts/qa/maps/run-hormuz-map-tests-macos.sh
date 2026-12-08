@@ -9,7 +9,7 @@
 #    folder (as <Maps>/Straight to Hormuz/Straight to Hormuz.endmap, the file the skirmish list shows).
 # 2. The game plays it headless (seed 1, -noaudio), three runs:
 #    - HormuzLoad (900 frames, three computer players): the map starts as a 4-player skirmish, the END trigger set
-#      compiles and runs (6 triggers, no missing function, no trigger failure), the oil income is shown at $100, the
+#      compiles and runs (7 triggers, no missing function, no trigger failure), the oil income is shown at $100, the
 #      four shipyards and seven derricks are the neutral player's, and the pathfinder's cells: the strait is water, the
 #      shores and Kharg are land, the beaches are passable ground. Then every cell of the band between the two shores
 #      (the strait and its coasts, the whole width of the map): no ground cell of the north shore joins one of the south
@@ -29,6 +29,10 @@
 #      all game, the oil price stayed at 100): four ships killed on the strait off the south-west shore, the shipyard
 #      there (the local player's) and a Patriot next to it on the shore: the tension rises by 4 x 10 + 2 x 50 = 140; a
 #      Humvee killed in the main base adds nothing (the area "Strait Shore": the water and 180 units of each shore).
+#    - HormuzFirstShot, HormuzFirstShotBase, HormuzFirstShotLevel (test copies, hormuz/first-shot*-test.json; the owner's
+#      design of 08/12/2026): a computer's Ranger hits the local player's Dozer on the shore: at once TensionLevel 1,
+#      TensionPoints 100 and the price $120 (before the first "Oil price" tick); the same hit in the main base changes
+#      nothing; a hit after three Patriots died on the shore (150, level 1) leaves 150.
 #    - HormuzSupW (the owner's playtest of 07/12/2026: a USA Superweapon General computer, Medium, took no shipyard): the
 #      computer at the south-west start builds a Barracks and captures a shipyard on its shore.
 #    The logic CRC of each run is written to logs/hormuz-map/crc.txt (the other platforms' runs are compared with it).
@@ -199,8 +203,8 @@ play HormuzLoad 900 3 1 -testMapListObjects "EndTechShipyard;TechOilDerrick;${TO
     -testMapCells "$(cat "${PROFILE}/named-points.txt");$(cat "${PROFILE}/band-cells.txt");$(cat "${PROFILE}/town-cells.txt")"
 expect HormuzLoad "four start positions, the map's name in the list" \
     'any(" mode=skirmish positions=4 " in l for l in lines) and any("TEST_MAP map_name" in l and "Straight to Hormuz" in l for l in lines)'
-expect HormuzLoad "the trigger set compiled and runs: 6 triggers, no missing function, none failed" \
-    'any(l.startswith("TEST_MAP end_triggers active=yes triggers=6 ") and l.endswith("missing_functions=-") for l in lines) and not [l for l in lines if l.startswith("TEST_MAP trigger ") and " failed=0 " not in l]'
+expect HormuzLoad "the trigger set compiled and runs: 7 triggers, no missing function, none failed" \
+    'any(l.startswith("TEST_MAP end_triggers active=yes triggers=7 ") and l.endswith("missing_functions=-") for l in lines) and not [l for l in lines if l.startswith("TEST_MAP trigger ") and " failed=0 " not in l]'
 expect HormuzLoad "the oil income shown, \$100 a barrel at the start" \
     'any(l.startswith("TEST_MAP oil_income_display type=\x27TechOilDerrick\x27") and l.endswith("income=100") for l in lines)'
 # The owner's playtest of 08/12/2026: the hover tooltip of the shipyard and of the ships showed "MISSING": the map's INI
@@ -341,6 +345,35 @@ expect HormuzTension "the four ships, the shipyard, the Patriot next to it and t
     'all(any(l.startswith("TEST_MAP object_event event=object.did_die ") and " type=" + t + " " in l for l in lines) for t in ("EndShipBattleship", "EndShipTransport", "EndShipGunboat", "EndShipTank", "EndTechShipyard", "AmericaPatriotBattery", "AmericaVehicleHumvee"))'
 expect HormuzTension "the tension rose by 140: 4 ships x 10 on the water, the shipyard and the Patriot x 50 on the shore, nothing for the base" \
     '"TEST_MAP trigger_variable name=TensionPoints value=140" in lines and "TEST_MAP trigger_variable name=TensionLevel value=1" in lines'
+# The first shot (the owner's design of 08/12/2026): the first hit between two players in a counted area raises the oil
+# price at once while the tension is at its minimum; not in a main base, not when the tension is already up. Three test
+# copies; each run ends at 4 s, before the first "Oil price" (every 5 s) and the first "Calm" (every 10 s).
+first_shot_map() {  # run name, test scripts
+    python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${PROFILE}/$1-maps" "${HERE}/$2" \
+        > "${LOG_DIR}/build-$1.log" 2>&1
+    mkdir -p "${USER_MAPS}/$1"
+    cp "${PROFILE}/$1-maps/${NAME}/${NAME}.endmap" "${USER_MAPS}/$1/$1.endmap"
+}
+DOZER_HIT='any(l.startswith("TEST_MAP object_event event=object.did_take_damage ") and " type=AmericaVehicleDozer " in l and " attacking_player=-1" not in l for l in lines) and not [l for l in lines if l.startswith("TEST_MAP object_event event=object.did_die ") and " type=AmericaVehicleDozer " in l]'
+first_shot_map HormuzFirstShot first-shot-test.json
+PLAY_MAP="${USER_MAPS}/HormuzFirstShot/HormuzFirstShot.endmap" play HormuzFirstShot 120 1 1
+expect HormuzFirstShot "the computer's Ranger hit the local player's Dozer on the shore (object.did_take_damage, an attacking player) and did not kill it" \
+    "${DOZER_HIT}"
+expect HormuzFirstShot "the first hit raised the tension to level 1 at once: TensionPoints 100, TensionLevel 1, one radar event" \
+    '"TEST_MAP trigger_variable name=TensionPoints value=100" in lines and "TEST_MAP trigger_variable name=TensionLevel value=1" in lines and len([l for l in lines if l.startswith("TEST_MAP radar_event ") and " type=INFORMATION " in l]) == 1'
+expect HormuzFirstShot "the price is \$120 at 4 s, written by the first shot itself (the first \"Oil price\" comes at 5 s)" \
+    'any(l.startswith("TEST_MAP deposit_amount type=TechOilDerrick amount=120 ") for l in lines)'
+first_shot_map HormuzFirstShotBase first-shot-base-test.json
+PLAY_MAP="${USER_MAPS}/HormuzFirstShotBase/HormuzFirstShotBase.endmap" play HormuzFirstShotBase 120 1 1
+expect HormuzFirstShotBase "the same hit inside the main base: the Dozer hit, not killed" "${DOZER_HIT}"
+expect HormuzFirstShotBase "a hit inside the main base changes nothing: TensionPoints 0, TensionLevel 0, the price \$100" \
+    '"TEST_MAP trigger_variable name=TensionPoints value=0" in lines and "TEST_MAP trigger_variable name=TensionLevel value=0" in lines and any(l.startswith("TEST_MAP deposit_amount type=TechOilDerrick amount=100 ") for l in lines)'
+first_shot_map HormuzFirstShotLevel first-shot-level-test.json
+PLAY_MAP="${USER_MAPS}/HormuzFirstShotLevel/HormuzFirstShotLevel.endmap" play HormuzFirstShotLevel 120 1 1
+expect HormuzFirstShotLevel "three Patriots on the shore died, then the Dozer there was hit, not killed" \
+    'len([l for l in lines if l.startswith("TEST_MAP object_event event=object.did_die ") and " type=AmericaPatriotBattery " in l]) == 3 and '"${DOZER_HIT}"
+expect HormuzFirstShotLevel "a hit when the tension is already up resets nothing: TensionPoints 150 (not 100), TensionLevel 1" \
+    '"TEST_MAP trigger_variable name=TensionPoints value=150" in lines and "TEST_MAP trigger_variable name=TensionLevel value=1" in lines'
 # The owner's playtest of 07/12/2026: a USA Superweapon General computer (Medium, south-west) took no shipyard in 23 minutes:
 # its stock scripts never built a Barracks. Our additions give it one, the capture upgrade and a shipyard capture team.
 play HormuzSupW 9000 1 1 -testMapStart 3 -testMapAIFaction FactionAmericaSuperWeaponGeneral -testMapAIStart 1 \

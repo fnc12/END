@@ -252,10 +252,10 @@ namespace etg {
         }
 
         // The Hormuz set (13), then the object events and conditions in the engine's terms, then the
-        // radar event (13.2), then the object's player and the playable side (13.3). Ids are
-        // stable forever: append new entries, never reorder or remove
+        // radar event (13.2), then the object's player and the playable side (13.3), then the damage
+        // event and its responses. Ids are stable forever: append new entries, never reorder or remove
         // after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 34> functionEntries{
+        constexpr std::array<FunctionEntry, 37> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -527,6 +527,34 @@ namespace etg {
                         playerValueParameters,
                         ValueType::boolean),
                    playableSideHelp),
+            helped(event("object.did_take_damage",
+                         "Object",
+                         "An object did take damage",
+                         "An object did take damage",
+                         "Object::attemptDamage, last: the damage lowered its health; after did_die if it killed.",
+                         {},
+                         Responses::object | Responses::attacker | Responses::attackingPlayer),
+                   objectDidTakeDamageHelp),
+            helped(computedBy(response(call("event.attacker",
+                                            "Event response",
+                                            "Attacker",
+                                            "Attacker",
+                                            "The object whose damage the object of object.did_take_damage took.",
+                                            {},
+                                            ValueType::object),
+                                       Responses::attacker),
+                              Builtin::eventAttacker),
+                   attackerHelp),
+            helped(computedBy(response(call("event.attacking_player",
+                                            "Event response",
+                                            "Attacking player",
+                                            "Attacking player",
+                                            "The player whose damage the object of object.did_take_damage took.",
+                                            {},
+                                            ValueType::player),
+                                       Responses::attackingPlayer),
+                              Builtin::eventAttackingPlayer),
+                   attackingPlayerHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};

@@ -2154,6 +2154,27 @@ events instead of 81, 10 price changes instead of 105; the level peaks at 8 ($26
 radar events are fights at the front of the owner's base (x 2259–2314, just inside the new east edge; its gattling
 cannons stood at x 2404 and beyond), four in the GLA-against-GLA fight in the south-west of the middle.
 
+### 13.4 The first shot (08/12/2026)
+
+**(owner, 08/12)** New players thought the oil price does not work: it rose only after 100 points of deaths in the
+counted areas. The owner's design: the moment the first damage happens in a counted area between two players who
+play a side, the price goes up at once if it is still at its minimum; after that everything goes on gradually.
+
+- A new engine event, `object.did_take_damage()` (`Object::attemptDamage`, at its end, when the body dealt more than
+  0 damage and it is not healing: the test of the engine's "under attack" radar warning), with `event.object()`,
+  `event.attacker()` (the damage's source object) and `event.attacking_player()` (the source's controlling player,
+  or the player the damage was dealt as when the source no longer exists). A lethal hit raises it after
+  `object.did_die`. The engine raises it only when a trigger of the map listens to it (it comes with every hit).
+  Virtual machine version 4.
+- The trigger "First shot" (category Tension): `TensionLevel == 0`, both players playable sides, not the same
+  player, the damaged object in a counted area. It sets `TensionPoints = 100` and `TensionLevel = 1` (the first
+  level's threshold: the smallest visible step, no new number), makes the level's radar event and writes the price
+  (`100 + 20 * TensionLevel`, $120) in the same moment instead of at the next "Oil price". After a calm back to
+  level 0 the next first hit does it again.
+- Test: `run-hormuz-map-tests-macos.sh`, HormuzFirstShot (a hit on the shore: level 1 and $120 before the first
+  price tick), HormuzFirstShotBase (a hit in a main base: nothing), HormuzFirstShotLevel (a hit at level 1: 150
+  points stay 150). `macos_1p_hormuz_end_triggers.rep` recorded again.
+
 ## 14. Decisions (30/11 and 01/12/2026) and open questions
 
 ### 14.1 Decisions
