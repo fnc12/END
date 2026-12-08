@@ -25,6 +25,10 @@
 #    - HormuzTown (a test copy whose script puts two battleships on the strait and a Tunnel Network in the north town's
 #      square and one on the shore): the battleship shells the shore tunnel, but neither an attack on the town's tunnel
 #      nor a force attack on the square's ground is possible, and it fires no shot at the town.
+#    - HormuzTension (a test copy, hormuz/tension-test.json; the owner's playtest of 08/12/2026: ships fought off his shore
+#      all game, the oil price stayed at 100): four ships killed on the strait off the south-west shore, the shipyard
+#      there (the local player's) and a Patriot next to it on the shore: the tension rises by 4 x 10 + 2 x 50 = 140; a
+#      Humvee killed in the main base adds nothing (the area "Strait Shore": the water and 180 units of each shore).
 #    - HormuzSupW (the owner's playtest of 07/12/2026: a USA Superweapon General computer, Medium, took no shipyard): the
 #      computer at the south-west start builds a Barracks and captures a shipyard on its shore.
 #    The logic CRC of each run is written to logs/hormuz-map/crc.txt (the other platforms' runs are compared with it).
@@ -326,6 +330,17 @@ expect HormuzTown "an attack on the town's tunnel and a force attack on its squa
     'len([l for l in lines if (l.startswith("TEST_MAP attack ") or l.startswith("TEST_MAP attack_ground ")) and l.endswith("can_attack=invalid_shot")]) == 2'
 expect HormuzTown "the second battleship fired no shot at the town, its tunnel unharmed" \
     'not [l for l in lines if l.startswith("TEST_MAP shot ") and " object=" + named_id("Shelling2") + " " in l] and [float(o["health"]) == float(o["max_health"]) for o in objects if o["name"] == "TownTunnel"] == [True]'
+# The tension counts deaths at the shore, not only on the water (a test copy: the local player's ships, shipyard, a Patriot
+# next to it and a Humvee in its base are killed by script at 2 and 3 s; the run ends at 4 s, before Calm first lowers it).
+python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${PROFILE}/tension-maps" "${HERE}/tension-test.json" \
+    > "${LOG_DIR}/build-tension.log" 2>&1
+mkdir -p "${USER_MAPS}/HormuzTension"
+cp "${PROFILE}/tension-maps/${NAME}/${NAME}.endmap" "${USER_MAPS}/HormuzTension/HormuzTension.endmap"
+PLAY_MAP="${USER_MAPS}/HormuzTension/HormuzTension.endmap" play HormuzTension 120 1 1
+expect HormuzTension "the four ships, the shipyard, the Patriot next to it and the Humvee in the base died" \
+    'all(any(l.startswith("TEST_MAP object_event event=object.did_die ") and " type=" + t + " " in l for l in lines) for t in ("EndShipBattleship", "EndShipTransport", "EndShipGunboat", "EndShipTank", "EndTechShipyard", "AmericaPatriotBattery", "AmericaVehicleHumvee"))'
+expect HormuzTension "the tension rose by 140: 4 ships x 10 on the water, the shipyard and the Patriot x 50 on the shore, nothing for the base" \
+    '"TEST_MAP trigger_variable name=TensionPoints value=140" in lines and "TEST_MAP trigger_variable name=TensionLevel value=1" in lines'
 # The owner's playtest of 07/12/2026: a USA Superweapon General computer (Medium, south-west) took no shipyard in 23 minutes:
 # its stock scripts never built a Barracks. Our additions give it one, the capture upgrade and a shipyard capture team.
 play HormuzSupW 9000 1 1 -testMapStart 3 -testMapAIFaction FactionAmericaSuperWeaponGeneral -testMapAIStart 1 \

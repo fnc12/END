@@ -22,7 +22,8 @@ per shore (north: an Iran-like coast, south: an Oman / Musandam-like coast), the
 bend to the north in the middle, the size of Tournament B (3500 x 3500, border 30), Kharg in the middle of the strait
 with 3 derricks, 2 derricks and one contested supply warehouse on each shore, a supply dock near each start, a beach
 (ramp) next to each shipyard and two on Kharg, the skirmish AI's base areas per start, the areas the trigger set
-counts deaths in (Strait, Kharg, Center, Oil North, Oil South), the textures and the hills.
+counts deaths in (Strait Shore, Kharg, Center, Oil North, Oil South), the width of the shore band, the textures and the
+hills.
 
 Coordinates are world units from the playable area's south-west corner, +y north (as map.place and the radar).
 """
@@ -151,6 +152,13 @@ TOWN_GROUND = "DirtMediumType8"
 CENTER = (1175, 1395, 2325, 2545)
 OIL_NORTH = [(1300, 2650), (2200, 2650), (2200, 2960), (1300, 2960)]
 OIL_SOUTH = [(1300, 600), (2200, 600), (2200, 900), (1300, 900)]
+# Strait Shore: the water and a band of each shore this wide from the coast line (the owner's playtest of 08/12/2026:
+# the computer's ships fought right off his shore all game and the oil price stayed at 100; a death on the shore, the
+# shipyard itself or a Patriot next to it, did not count, the water area "Strait" ends 60 units onto the land). 180 takes
+# in the shipyards (the hangar's centre 125 from the coast line, its back 187) and what stands next to them, never more
+# than the main bases' areas allow: the band stops at their InnerPerimeter (y 1000 and 2400 within their x range). A
+# starting value for the playtest.
+SHORE_BAND = 180
 
 
 def free_port():
@@ -216,6 +224,18 @@ def sea_polygon(shift=0, wobble=0, first=-400, last=3900):
     """The strait between the two coasts, each moved `shift` towards the land (a negative shift: towards the water)."""
     north = coast(NORTH_COAST, shift, first, last, wobble=wobble)
     south = coast(SOUTH_COAST, -shift, first, last, wobble=-wobble)
+    return north + list(reversed(south))
+
+
+def shore_band_polygon(width=SHORE_BAND):
+    """The strait and `width` units of each shore (the coast lines moved landwards), cut at the main bases' inner
+    perimeters (perimeters()): a death in a base never counts as one at the shore."""
+    north = []
+    south = []
+    for (x, y_north), (_, y_south) in zip(coast(NORTH_COAST, width), coast(SOUTH_COAST, -width)):
+        in_bases = x <= 1100 or x >= 2400  # the inner perimeters' x ranges
+        north.append((x, min(y_north, 2400) if in_bases else y_north))
+        south.append((x, max(y_south, 1000) if in_bases else y_south))
     return north + list(reversed(south))
 
 
@@ -387,7 +407,7 @@ def trigger_text():
     map file keeps comments only inside a trigger)."""
     with open(os.path.join(HERE, "hormuz.etg"), encoding="utf-8") as source:
         text = source.read()
-    names = ["Strait", "Kharg", "Center", "Oil North", "Oil South"]
+    names = ["Strait Shore", "Kharg", "Center", "Oil North", "Oil South"]
     condition = " or ".join('area.contains(area("%s"), event.object())' % name for name in names)
     text, count = re.subn(r'area\.contains\(area\("Center"\)[^\n]*', condition, text)
     if count != 2:
@@ -464,7 +484,8 @@ def build(agent, user_maps, work, test_scripts=None):
         agent.command("terrain.ramp", "%d,%d,%g" % low, "%d,%d,%g" % high, str(BEACH_WIDTH))
 
     # 3. Water: the strait at 22 (its outline a little landwards of the coasts, over the slope). The trigger set's area
-    # "Strait" is this water area (a polygon trigger like the others: area("Strait") finds it by its name).
+    # "Strait" is this water area (a polygon trigger like the others: area("Strait") finds it by its name); the trigger set
+    # counts deaths in "Strait Shore" (7. below), the water and a band of each shore.
     agent.command("water.area", "Strait", "%g" % WATER, "polygon:" + points(sea_polygon(shift=60)))
 
     # 4. Textures (Terrain.ini types of the game). The two shores in two sands with patches, the sea bed wet near the
@@ -548,6 +569,7 @@ def build(agent, user_maps, work, test_scripts=None):
         inner, outer = perimeters(number)
         agent.command("polygon.create", "InnerPerimeter%d" % number, points(inner))
         agent.command("polygon.create", "OuterPerimeter%d" % number, points(outer))
+    agent.command("polygon.create", "Strait Shore", points(shore_band_polygon()))
     agent.command("polygon.create", "Kharg", points(ellipse(KHARG, KHARG_RADII, grow=40, count=16)))
     x0, y0, x1, y1 = CENTER
     agent.command("polygon.create", "Center", points([(x0, y0), (x1, y0), (x1, y1), (x0, y1)]))

@@ -1,0 +1,26 @@
+[
+  {"name": "Setup", "comment": "Test only (run-hormuz-map-tests-macos.sh, HormuzTension; the owner's playtest of 08/12/2026: ships fought off his shore all game and the oil price stayed at 100). The local player gets the south-west shipyard and puts a Patriot next to it on the shore, four ships on the strait off that shore and a Humvee in its main base; at 2 s the ships, the shipyard and the Patriot are killed, at 3 s the Humvee (TEST_MAP object_event: each death's frame). The run ends at 4 s, before the first fall of the tension (Calm, every 10 s): TensionPoints = 4 ships x 10 + 2 structures x 50 = 140, the Humvee in the base adds nothing.",
+   "oneShot": true, "conditions": [[{"type": "CONDITION_TRUE"}]],
+   "actions": [
+     {"type": "NAMED_TRANSFER_OWNERSHIP_PLAYER", "params": [["UNIT", "ShipyardSW"], ["SIDE", "player0"]]},
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "ShorePatriot"], ["OBJECT_TYPE", "AmericaPatriotBattery"], ["TEAM", "teamplayer0"], ["COORD3D", [1010, 1050, 30]], ["ANGLE", 0.0]]},
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "SeaBattleship"], ["OBJECT_TYPE", "EndShipBattleship"], ["TEAM", "teamplayer0"], ["COORD3D", [1000, 1450, 0]], ["ANGLE", 0.0]]},
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "SeaTransport"], ["OBJECT_TYPE", "EndShipTransport"], ["TEAM", "teamplayer0"], ["COORD3D", [700, 1320, 0]], ["ANGLE", 0.0]]},
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "SeaGunboat"], ["OBJECT_TYPE", "EndShipGunboat"], ["TEAM", "teamplayer0"], ["COORD3D", [820, 1340, 0]], ["ANGLE", 0.0]]},
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "SeaTankBoat"], ["OBJECT_TYPE", "EndShipTank"], ["TEAM", "teamplayer0"], ["COORD3D", [1150, 1360, 0]], ["ANGLE", 0.0]]},
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "BaseHumvee"], ["OBJECT_TYPE", "AmericaVehicleHumvee"], ["TEAM", "teamplayer0"], ["COORD3D", [550, 700, 30]], ["ANGLE", 0.0]]},
+     {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "KillShore"], ["REAL", 2.0]]},
+     {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "KillBase"], ["REAL", 3.0]]}
+   ]},
+  {"name": "Deaths at the shore", "oneShot": true,
+   "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "KillShore"]]}]],
+   "actions": [{"type": "NAMED_KILL", "params": [["UNIT", "SeaBattleship"]]},
+               {"type": "NAMED_KILL", "params": [["UNIT", "SeaTransport"]]},
+               {"type": "NAMED_KILL", "params": [["UNIT", "SeaGunboat"]]},
+               {"type": "NAMED_KILL", "params": [["UNIT", "SeaTankBoat"]]},
+               {"type": "NAMED_KILL", "params": [["UNIT", "ShipyardSW"]]},
+               {"type": "NAMED_KILL", "params": [["UNIT", "ShorePatriot"]]}]},
+  {"name": "A death in the base", "oneShot": true,
+   "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "KillBase"]]}]],
+   "actions": [{"type": "NAMED_KILL", "params": [["UNIT", "BaseHumvee"]]}]}
+]
