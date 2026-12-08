@@ -16,12 +16,12 @@ namespace end_online {
 
     }
 
-    void SignInFlow::start(std::string_view relayUrl, std::filesystem::path storePath, BrowserOpener browserOpener) {
+    void SignInFlow::start(std::string_view relayUrl, std::filesystem::path storePath, BrowserOpener opener) {
         this->cancel();
         this->failure.clear();
         this->access.clear();
         this->name.clear();
-        this->browserOpener = std::move(browserOpener);
+        this->browserOpener = std::move(opener);
         this->endpoints.emplace(relayUrl);
         if (!this->endpoints->valid()) {
             this->fail("The online server address is not a ws:// or wss:// address.");
