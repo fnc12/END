@@ -76,6 +76,21 @@ bad = [label for label, text in rows if "\\n" in text]
 print("labels with a literal \\n:", bad, file=sys.stderr)
 sys.exit(1 if bad or not rows else 0)' "${MAP}" 2>> "${LOG_DIR}/build.log"; echo $?)"
 
+# Every label of the map's INI (DisplayName, a button's TextLabel and DescriptLabel, ...) that names a map string (MAP:...)
+# is one of the map's strings.
+check "every MAP: label of the map's INI is one of the map's strings" "$(python3 -I -c '
+import re, sqlite3, sys
+database = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True)
+strings = {label.lower() for (label,) in database.execute("select label from map_strings")}
+labels = set()
+for (text,) in database.execute("select text from map_ini"):
+    for line in bytes(text).decode("latin-1").splitlines():
+        line = line.split(";")[0]
+        labels.update(re.findall(r"=\s*(MAP:\S+)", line, re.IGNORECASE))
+missing = sorted(label for label in labels if label.lower() not in strings)
+print("labels:", len(labels), "not in map_strings:", missing, file=sys.stderr)
+sys.exit(1 if missing or not labels else 0)' "${MAP}" 2>> "${LOG_DIR}/build.log"; echo $?)"
+
 # The points of the cell checks, and every cell centre of the band between the shores (geometry of the builder).
 python3 -I - "${HERE}" "${PROFILE}" <<'EOF'
 import sys
@@ -184,6 +199,12 @@ expect HormuzLoad "the trigger set compiled and runs: 6 triggers, no missing fun
     'any(l.startswith("TEST_MAP end_triggers active=yes triggers=6 ") and l.endswith("missing_functions=-") for l in lines) and not [l for l in lines if l.startswith("TEST_MAP trigger ") and " failed=0 " not in l]'
 expect HormuzLoad "the oil income shown, \$100 a barrel at the start" \
     'any(l.startswith("TEST_MAP oil_income_display type=\x27TechOilDerrick\x27") and l.endswith("income=100") for l in lines)'
+# The owner's playtest of 08/12/2026: the hover tooltip of the shipyard and of the ships showed "MISSING": the map's INI
+# (DisplayName) was read before the map's strings. Every text the player reads about the listed objects and the units
+# their build buttons make (TEST_MAP list_text: the name the hover tooltip shows, each button's text and tooltip) is
+# found in the game's or the map's strings: the shipyard and the four ships, every object the map's INI defines.
+expect HormuzLoad "the shipyard's and each ship's name (hover tooltip), buttons and tooltips found in the strings, not MISSING" \
+    'all(any(l.startswith("TEST_MAP list_text ") and " template=" + t + " field=display_name " in l for l in lines) for t in ("EndTechShipyard", "EndShipTransport", "EndShipGunboat", "EndShipTank", "EndShipBattleship")) and not [l for l in lines if l.startswith("TEST_MAP list_text ") and not l.endswith(" found=yes")]'
 expect HormuzLoad "four shipyards and seven derricks (three on Kharg), all the neutral player's" \
     'len(of("EndTechShipyard")) == 4 and len(of("TechOilDerrick")) == 7 and all(o["player"] == "0" for o in objects)'
 # The owner's design of 07/12/2026: a town on the hills of each shore's far edge, out of the battleship's reach (10 or more
@@ -268,6 +289,8 @@ play HormuzAI "${AI_FRAMES}" 1 "${AI_SEED}" \
 # Windows PC): a cached map's label was looked up in the game's strings only, not in the END map file's.
 expect HormuzAI "the skirmish list shows the cached map by its own name, not MISSING" \
     'any(l.startswith("TEST_MAP map_list_name ") and "Straight to Hormuz" in l for l in lines) and not any(l.startswith("TEST_MAP map_list_name ") and "MISSING" in l for l in lines)'
+expect HormuzAI "the ships' names (their hover tooltips) found in the strings, not MISSING" \
+    'any(l.startswith("TEST_MAP list_text ") and " template=EndShip" in l for l in lines) and not [l for l in lines if l.startswith("TEST_MAP list_text ") and not l.endswith(" found=yes")]'
 expect HormuzAI "the computer player captured shipyards on its own shore only, and built ships" \
     'held and len(set(held)) == 1 and any(o["template"].startswith("EndShip") and o["player_name"] == "player1" for o in objects)'
 expect HormuzAI "its transport crossed the strait: on the other shore's land" \

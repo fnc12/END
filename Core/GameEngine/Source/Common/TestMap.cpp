@@ -43,10 +43,12 @@
 #include "Common/Team.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
+#include "Common/Upgrade.h"
 #include "Common/XferCRC.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
+#include "GameClient/GameText.h"
 #include "GameClient/Image.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/MapUtil.h"
@@ -85,7 +87,6 @@
 #endif
 #include <map>
 #include <cstdlib>
-#include <string>
 #include <string_view>
 #include <thread>
 #include <vector>
@@ -623,6 +624,50 @@ private:
 	AsciiString eventName;
 };
 
+// GeneralsX @feature fnc12 08/12/2026 The texts the player reads about an object's template, and whether each one was
+// found in the game's or the map's strings: "TEST_MAP list_text object=... template=... field=... label=... found=yes|no".
+// display_name: the template's DisplayName as the hover tooltip shows it (InGameUI), translated when the INI was read,
+// so its label is gone and a missing one shows as "MISSING: '<label>'" (the owner's playtest of 08/12/2026: the
+// shipyard's and the ships' tooltips). Each button of its command set: the button's text and tooltip (ControlBar fetches
+// them when it shows them), and the name of the upgrade it buys. With followBuilds, the same for each unit a build button
+// makes (the shipyard's ships, listed under the shipyard's object id though none is built yet). Read only.
+static void printTemplateTexts(UnsignedInt objectId, const ThingTemplate &thingTemplate, Bool followBuilds)
+{
+	const std::string_view missingPrefix = "MISSING:";
+	AsciiString displayName;
+	displayName.translate(thingTemplate.getDisplayName());
+	const Bool displayNameFound = displayName.isNotEmpty()
+		&& std::string_view(displayName.str()).substr(0, missingPrefix.size()) != missingPrefix;
+	fprintf(stderr, "TEST_MAP list_text object=%u template=%s field=display_name label=- found=%s\n", objectId,
+		thingTemplate.getName().str(), displayNameFound ? "yes" : "no");
+	if (TheControlBar == nullptr || TheGameText == nullptr)
+		return;
+	const auto printLabel = [&](const CommandButton &button, std::string_view field, const AsciiString &label)
+	{
+		if (label.isEmpty())
+			return;
+		Bool exists = FALSE;
+		TheGameText->fetch(label, &exists);
+		fprintf(stderr, "TEST_MAP list_text object=%u template=%s field=%s:%.*s label=%s found=%s\n", objectId,
+			thingTemplate.getName().str(), button.getName().str(), int(field.size()), field.data(), label.str(),
+			exists ? "yes" : "no");
+	};
+	const CommandSet *commandSet = TheControlBar->findCommandSet(thingTemplate.friend_getCommandSetString());
+	for (Int slot = 0; commandSet != nullptr && slot < MAX_COMMANDS_PER_SET; ++slot)
+	{
+		const CommandButton *button = commandSet->getCommandButton(slot);
+		if (button == nullptr)
+			continue;
+		printLabel(*button, "text", button->getTextLabel());
+		printLabel(*button, "description", button->getDescriptionLabel());
+		if (const UpgradeTemplate *upgrade = button->getUpgradeTemplate())
+			printLabel(*button, "upgrade", upgrade->getDisplayNameLabel());
+		const ThingTemplate *unit = button->getThingTemplate();
+		if (followBuilds && button->getCommandType() == GUI_COMMAND_UNIT_BUILD && unit != nullptr)
+			printTemplateTexts(objectId, *unit, FALSE);
+	}
+}
+
 // One object of -testMapListObjects and its build buttons. Read only.
 // GeneralsX @feature fnc12 06/12/2026 contained=: whether the object rides in a transport or sits in a building (its
 // position is then its container's), for the test of the computer's invasion by sea.
@@ -726,6 +771,7 @@ static void printListedObject(Object &object)
 			weapons.isEmpty() ? "-" : weapons.str(), buttonImage != nullptr ? buttonImage->getName().str() : "none",
 			portrait != nullptr ? portrait->getName().str() : "none", drawModels.isEmpty() ? "-" : drawModels.str());
 	}
+	printTemplateTexts(UnsignedInt(object.getID()), *object.getTemplate(), TRUE);
 	if (const ProductionUpdateInterface *production = object.getProductionUpdateInterface())
 	{
 		for (const ProductionEntry *entry = production->firstProduction(); entry != nullptr; entry = production->nextProduction(entry))

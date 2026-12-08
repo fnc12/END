@@ -515,9 +515,14 @@ void SDL3Mouse::setCursor(MouseCursor cursor)
 	m_currentCursor = cursor;
 }
 
-void SDL3Mouse::draw(void)
+// GeneralsX @bugfix fnc12 08/12/2026 Also the tooltip at the cursor, as W3DMouse::draw does on Windows: the
+// SDL3 mouse (macOS, Linux) set it (the hover tooltip of an object, InGameUI::createMouseoverHint; a menu's)
+// but never drew it, so no object showed its name under the cursor there.
+void SDL3Mouse::draw()
 {
 	setCursor(m_currentCursor);
+	if (m_IsVisible)
+		drawTooltip();
 }
 
 #ifndef M_PI

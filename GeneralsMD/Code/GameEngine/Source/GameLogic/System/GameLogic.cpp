@@ -2705,11 +2705,11 @@ static void findAndSelectCommandCenter(Object *obj, void* alreadyFound)
 // GeneralsX @feature fnc12 01/12/2026 The map's INI layer, strings and asset usage list come from
 // TheEndMap (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.4), which tryStartNewGame opened just
 // before. For an EA map they are the files this function used to load from the map's folder (for a
-// map from a save game: from the folder of the pristine map), in the same order: map.ini, then
-// solo.ini, both with INI_LOAD_CREATE_OVERRIDES, then map.str, then AssetUsage.txt.
+// map from a save game: from the folder of the pristine map), in this order: map.str (EA read it after
+// the INI files, 08/12/2026 below), map.ini, then solo.ini, both with INI_LOAD_CREATE_OVERRIDES, then
+// AssetUsage.txt.
 void GameLogic::loadMapINI( std::string_view mapName )
 {
-
 	if (!TheMapCache) {
 		// Need the map cache to get the map and user map directories.
 		return;
@@ -2721,6 +2721,16 @@ void GameLogic::loadMapINI( std::string_view mapName )
 	}
 
 	const end_map::MapContent& mapContent = TheEndMap->content();
+
+	// GeneralsX @bugfix fnc12 08/12/2026 The map's strings before its INI: a DisplayName is translated when the INI is
+	// read (INI::parseAndTranslateLabel), so a map object's MAP: name was "MISSING: '<label>'" in its hover tooltip and
+	// selection (the owner's playtest of 08/12/2026: the tech shipyard of Straight to Hormuz); the buttons' texts were
+	// right, the control bar fetches them when it shows them. The skirmish list (MapCache::mapDisplayName) reads and
+	// resets the map's strings, so none are loaded before this. Client text only: the logic never reads it.
+	if (!mapContent.mapStrings.empty())
+	{
+		TheGameText->initMapStrings(mapContent.mapStrings);
+	}
 
 	// TheSuperHackers @todo Implement ini load directory for map folder.
 	// Requires adjustments in map transfer.
@@ -2734,11 +2744,6 @@ void GameLogic::loadMapINI( std::string_view mapName )
 	}
 
 	// No error here. There could've just *not* been a map.ini file.
-
-	// now the strings
-	if (!mapContent.mapStrings.empty()) {
-		TheGameText->initMapStrings(mapContent.mapStrings);
-	}
 
 	// we want to do this before doing the actual map load!
 	if (TheDisplay)

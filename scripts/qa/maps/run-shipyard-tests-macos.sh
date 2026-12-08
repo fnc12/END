@@ -146,6 +146,7 @@ models = json.load(open(os.environ["MODELS"])) if os.environ.get("MODELS") else 
 house_parts = json.load(open(os.environ["MODELS"].replace(".json", "-house.json"))) if os.environ.get("MODELS") else {}
 shots, attacks, ground_attacks = [], [], []
 cameos = {}  # image name -> the TEST_MAP model_cameo line
+texts = []  # the TEST_MAP list_text lines: each text the player reads about a listed object, found or not
 SHIPYARD = ("EndTechShipyard", "EndShipGunboat", "EndShipTransport", "EndShipBattleship", "EndShipTank")
 SHIPS = SHIPYARD[1:]
 BORROWED = {"SUbattlebus", "SNGatlingTank", "SACLeopard", "SABattleship", "SAcarrier"}  # the pictures of other units used before
@@ -174,6 +175,8 @@ for line in open(sys.argv[1], encoding="latin-1"):
     elif line.startswith("TEST_MAP model_cameo "):
         fields = dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP model_cameo "):]))
         cameos[fields["image"]] = fields
+    elif line.startswith("TEST_MAP list_text "):
+        texts.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP list_text "):])))
     elif line.startswith("TEST_MAP list_production "):
         production.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP list_production "):])))
     elif line.startswith("TEST_MAP list_button "):
@@ -242,6 +245,11 @@ expect ShipyardUSA "the ships stay player0's after the capture" \
     'len([o for o in objects if o["template"].startswith("EndShip") and o["player_name"] != "player0"]) == 0'
 expect ShipyardUSA "W2's buttons with a Barracks, a War Factory and a Strategy Center: all four can be built" \
     'all(buttons[("ShipyardW2", t)] == ("yes", "ok") for t in ("EndShipTransport", "EndShipGunboat", "EndShipTank", "EndShipBattleship"))'
+# The owner's playtest of 08/12/2026: the shipyard's hover tooltip showed "MISSING": the map's INI (DisplayName) was read
+# before the map's strings. Every text of the shipyard and the ships: the name the hover tooltip and the selection show,
+# each button's text and tooltip, found in the game's or the map's strings.
+expect ShipyardUSA "the shipyard's and every ship's name, buttons and tooltips found in the strings (owner, 08/12/2026: MISSING)" \
+    'all(any(t["template"] == template and t["field"] == "display_name" for t in texts) for template in SHIPYARD) and len([t for t in texts if t["template"] == "EndTechShipyard" and t["field"].endswith(":description")]) >= 4 and all(t["found"] == "yes" for t in texts)'
 expect ShipyardUSA "the shipyards work with power (not disabled)" \
     'all(o["disabled"] == "no" for o in of("EndTechShipyard"))'
 expect ShipyardUSA "the shipyard has a select sound the game knows (owner, 07/12/2026: silent)" \
