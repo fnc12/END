@@ -160,7 +160,9 @@ function(GetGitState _working_dir)
 
     if(GIT_EXECUTABLE)
         # Get whether or not the working tree is dirty.
-        RunGitCommand(status --porcelain)
+        # GeneralsX @build fnc12 08/12/2026 Only changes of tracked files make a build "dirty" (the "~" before the commit):
+        # CI drops caches into the checkout, and a release build of a clean commit must name it plainly.
+        RunGitCommand(status --porcelain --untracked-files=no)
         if(NOT exit_code EQUAL 0)
             set(ENV{GIT_IS_DIRTY} "false")
         else()

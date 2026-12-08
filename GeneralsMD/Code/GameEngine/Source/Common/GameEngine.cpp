@@ -202,7 +202,9 @@ static void updateWindowTitle()
 		title.concat(str);
 	}
 
-	UnicodeString productString = TheVersion->getUnicodeProductString();
+	// GeneralsX @feature fnc12 08/12/2026 The END version, not GeneralsX's product string: that one named the author of
+	// the last commit ("GeneralsX ~3384 By <name>") in every player's title bar.
+	UnicodeString productString = TheVersion->getUnicodeEndVersion();
 
 	if (!productString.isEmpty())
 	{
