@@ -1412,8 +1412,14 @@ Bool TestMap::saveAndLoad()
 		return FALSE;
 	}
 	const UnsignedInt crcAfter = TheGameLogic->getCRC(CRC_RECALC);
+#if RTS_ZEROHOUR
+	const AsciiString &endVersion = savedGameInfo.endVersion;
+#else
+	// The base game's saves keep no END version (GameState is Zero Hour's).
+	const AsciiString endVersion;
+#endif
 	fprintf(stderr, "TEST_MAP save_load frame=%u loaded_frame=%u crc_before=%08X crc_after=%08X file='%s' end_version='%s'\n", frame,
-		TheGameLogic->getFrame(), crcBefore, crcAfter, fileName.str(), savedGameInfo.endVersion.str());
+		TheGameLogic->getFrame(), crcBefore, crcAfter, fileName.str(), endVersion.str());
 	fflush(stderr);
 	return TRUE;
 }
