@@ -70,7 +70,6 @@
 #include "GameClient/GameWindowTransitions.h"
 #include "GameClient/OnlineConnectDialog.h"
 #include "GameNetwork/OnlineRelay.h"
-#include "Common/UserPreferences.h"
 
 #include <array>
 #include "GameClient/ChallengeGenerals.h"
@@ -1117,9 +1116,10 @@ void MainMenuUpdate( WindowLayout *layout, void *userData )
 	} else if (!NGMP_OnlineServicesManager::getInstance().isWaitingBrowserLogin()) {
 		// GeneralsX @bugfix fbraz3 12/09/2026 Restore main menu UI if browser login was cancelled or failed
 		if (buttonPushed && dropDown == DROPDOWN_NONE) {
-			for (Int i = 0; i < DROPDOWN_COUNT; ++i) {
-				if (dropDownWindows[i]) {
-					dropDownWindows[i]->winHide(i != DROPDOWN_MAIN);
+			// GeneralsX @refactor fnc12 08/12/2026 Style: no one-letter names (AGENTS.md).
+			for (Int dropDownIndex = 0; dropDownIndex < DROPDOWN_COUNT; ++dropDownIndex) {
+				if (dropDownWindows[dropDownIndex]) {
+					dropDownWindows[dropDownIndex]->winHide(dropDownIndex != DROPDOWN_MAIN);
 				}
 			}
 			TheTransitionHandler->remove("MainMenuMultiPlayerMenuTransitionToNext");
@@ -1944,14 +1944,13 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 				dropDown = DROPDOWN_NONE;
 
 			}
-			// GeneralsX @feature fnc12 07/12/2026 END online: connect to the relay first (OnlineConnectDialog), then
-			// MainMenuUpdate opens the LAN lobby as the Network button does.
+			// GeneralsX @feature fnc12 07/12/2026 END online: sign in and connect to the relay first
+			// (OnlineConnectDialog), then MainMenuUpdate opens the LAN lobby as the Network button does.
 			else if( controlID == endOnlineID )
 			{
 				if (dontAllowTransitions || onlineConnectDialog.isOpen())
 					break;
-				LANPreferences lanPreferences;
-				onlineConnectDialog.open( lanPreferences.getUserName() );
+				onlineConnectDialog.open();
 			}
 			else if( controlID == networkID )
 			{

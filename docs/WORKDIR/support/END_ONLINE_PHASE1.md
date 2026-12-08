@@ -128,4 +128,7 @@ the end with equal CRCs under 16 785 garbage packets, 3 players under 24 195.
 - **Trust inside a game**: packets are now well formed, but a player can still send game commands for other
   players' objects (EA's design trusts players; the same on a LAN). The server could check the player id in
   game packets in a later phase.
-- **Nicknames** are not bound to accounts yet (the development login); the real sign-in needs the domain.
+- **Nicknames**: since 08/12/2026 the menu signs in with Telegram (`docs/HOWTO/PLAYING_ONLINE.md`) and the server
+  names each connection after its account. The LAN lobby's own packets still carry the name the game puts in them
+  (the account's, which the lobby no longer lets the player edit); a modified game could show another name to the
+  others, as anything inside the game's packets can be forged (see "Trust inside a game").
