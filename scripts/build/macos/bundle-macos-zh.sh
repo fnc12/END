@@ -7,7 +7,8 @@ set -e
 # GeneralsX @bugfix BenderAI 09/03/2026 Resolve repository root correctly from scripts/build/macos.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
-BUILD_DIR="${PROJECT_ROOT}/build/macos-vulkan"
+# GeneralsX @build fnc12 08/12/2026 GX_BUNDLE_BUILD_DIR: another build folder (the release build, scripts/release).
+BUILD_DIR="${GX_BUNDLE_BUILD_DIR:-${PROJECT_ROOT}/build/macos-vulkan}"
 SDL3_LIB_DIR="${BUILD_DIR}/_deps/sdl3-build"
 SDL3_IMAGE_LIB_DIR="${BUILD_DIR}/_deps/sdl3_image-build"
 FONTCONFIG_ETC_DIR="${BUILD_DIR}/vcpkg_installed/arm64-osx/etc/fonts"
@@ -421,33 +422,28 @@ if [[ -f "${RESOURCES_DIR}/MoltenVK_icd.json" ]]; then
 fi
 
 # GeneralsX @bugfix BenderAI 01/04/2026 Select default Zero Hour asset path by .big presence, with GeneralsMD fallback.
-# Default asset paths matching the standard macOS deploy layout (allow user override)
-# GeneralsX @bugfix felipebraz 12/07/2026 Default CNC_GENERALS_PATH to ~/GeneralsX/Generals if empty (Issue #205)
+# GeneralsX @feature fnc12 08/12/2026 Only folders that hold the data are passed on. Without one the game finds the
+# player's Zero Hour itself (Steam, CrossOver and Whisky bottles, ~/GeneralsX/GeneralsZH: Common/GameDataLocator.h)
+# and says what to do when there is none; a variable pointing at a missing folder hid that.
 if [[ -z "${CNC_GENERALS_PATH:-}" ]]; then
-    if [[ -d "${HOME}/GeneralsX/Generals" && -n "$(compgen -G "${HOME}/GeneralsX/Generals/*.big" 2>/dev/null)" ]]; then
-        export CNC_GENERALS_PATH="${HOME}/GeneralsX/Generals"
-    elif [[ -d "${HOME}/GeneralsX/data/Generals" && -n "$(compgen -G "${HOME}/GeneralsX/data/Generals/*.big" 2>/dev/null)" ]]; then
-        export CNC_GENERALS_PATH="${HOME}/GeneralsX/data/Generals"
-    else
-        export CNC_GENERALS_PATH="${HOME}/GeneralsX/Generals"
-    fi
+    for candidate in "${HOME}/GeneralsX/Generals" "${HOME}/GeneralsX/data/Generals"; do
+        if [[ -n "$(compgen -G "${candidate}/*.big" 2>/dev/null)" ]]; then
+            export CNC_GENERALS_PATH="${candidate}"
+            break
+        fi
+    done
 fi
 if [[ -z "${CNC_GENERALS_ZH_PATH:-}" ]]; then
-    if [[ -d "${HOME}/GeneralsX/GeneralsZH" && -n "$(compgen -G "${HOME}/GeneralsX/GeneralsZH/*.big" 2>/dev/null)" ]]; then
-        export CNC_GENERALS_ZH_PATH="${HOME}/GeneralsX/GeneralsZH"
-    elif [[ -d "${HOME}/GeneralsX/GeneralsMD" && -n "$(compgen -G "${HOME}/GeneralsX/GeneralsMD/*.big" 2>/dev/null)" ]]; then
-        export CNC_GENERALS_ZH_PATH="${HOME}/GeneralsX/GeneralsMD"
-    elif [[ -d "${HOME}/GeneralsX/data/GeneralsZH" && -n "$(compgen -G "${HOME}/GeneralsX/data/GeneralsZH/*.big" 2>/dev/null)" ]]; then
-        export CNC_GENERALS_ZH_PATH="${HOME}/GeneralsX/data/GeneralsZH"
-    elif [[ -d "${HOME}/GeneralsX/GeneralsZH" ]]; then
-        export CNC_GENERALS_ZH_PATH="${HOME}/GeneralsX/GeneralsZH"
-    else
-        export CNC_GENERALS_ZH_PATH="${HOME}/GeneralsX/GeneralsMD"
-    fi
+    for candidate in "${HOME}/GeneralsX/GeneralsZH" "${HOME}/GeneralsX/GeneralsMD" "${HOME}/GeneralsX/data/GeneralsZH"; do
+        if [[ -n "$(compgen -G "${candidate}/*.big" 2>/dev/null)" ]]; then
+            export CNC_GENERALS_ZH_PATH="${candidate}"
+            break
+        fi
+    done
 fi
 
 # Backward compatibility for existing runtime readers
-if [[ -z "${CNC_GENERALS_INSTALLPATH:-}" ]]; then
+if [[ -z "${CNC_GENERALS_INSTALLPATH:-}" && -n "${CNC_GENERALS_PATH:-}" ]]; then
     export CNC_GENERALS_INSTALLPATH="${CNC_GENERALS_PATH}"
 fi
 
@@ -466,22 +462,11 @@ if [[ -d "${RESOURCES_DIR}/fonts" ]]; then
     export GX_BUNDLE_FONTS="${RESOURCES_DIR}/fonts"
 fi
 
-# Run from the detected Zero Hour asset root when available.
-if [[ -d "${CNC_GENERALS_ZH_PATH}" ]]; then
+# Run from the detected Zero Hour asset root when available (the game changes to the folder it finds itself).
+# GeneralsX @feature fnc12 08/12/2026 generalsx.big (and EndMaps.big in a release) stay in the app: the engine mounts
+# END's archives from Resources (BIGFileSystem::loadEndArchives); nothing is copied into the game's folder.
+if [[ -n "${CNC_GENERALS_ZH_PATH:-}" && -d "${CNC_GENERALS_ZH_PATH}" ]]; then
     cd "${CNC_GENERALS_ZH_PATH}"
-
-    if [[ -f "${RESOURCES_DIR}/generalsx.big" ]]; then
-        _stage_tmp="generalsx.big.tmp.$$"
-        rm -f "${_stage_tmp}" 2>/dev/null || true
-        if cp -f "${RESOURCES_DIR}/generalsx.big" "${_stage_tmp}" 2>/dev/null && mv -f "${_stage_tmp}" "generalsx.big" 2>/dev/null; then
-            rm -f "Data/INI/FXListGeneralsX.ini" "Window/Menus/ExtrasMenu.wnd" 2>/dev/null || true
-        else
-            rm -f "${_stage_tmp}" 2>/dev/null || true
-        fi
-    fi
-
-    # SagePatch INI override: the engine now auto-creates SagePatch.ini with
-    # defaults in the user data directory on first run.
 fi
 
 DYLD_INSERT_LIBRARIES="${GAME_INSERT_LIBRARIES}" "${BIN_DIR}/GeneralsXZH" "$@" 2>&1 | grep --line-buffered -v "Unimplemented render state D3DRS_PATCHSEGMENTS" | grep --line-buffered -v "No accelerated colorspace conversion"

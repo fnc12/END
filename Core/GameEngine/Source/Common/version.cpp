@@ -35,6 +35,9 @@
 #include "endversion.h"
 #include "Common/EndVersionText.h"
 #include <ctype.h>
+#include <algorithm>
+#include <string>
+#include <string_view>
 #include <stdio.h>
 
 Version *TheVersion = nullptr;	///< The Version singleton
@@ -88,8 +91,11 @@ void Version::setShowFullVersion( Bool val )
 
 AsciiString Version::getAsciiEndVersion() const
 {
+	// The commit's first 9 hex digits, not git's abbreviation (its length depends on the clone): the three platforms'
+	// builds of one commit and the release packages name it the same way.
 	const EndVersionText endVersionText;
-	const std::string text = endVersionText.text(EndVersion, GitShortSHA1, GitUncommittedChanges);
+	const std::string_view commit(GitSHA1);
+	const std::string text = endVersionText.text(EndVersion, commit.substr(0, std::min<size_t>(commit.size(), 9)), GitUncommittedChanges);
 	return AsciiString(text.c_str());
 }
 

@@ -1,0 +1,257 @@
+name: END Release Packages
+
+# GeneralsX @build fnc12 08/12/2026 The player packages of one commit for Windows, macOS and Linux, all with the same
+# version ("END <end-version.txt> (<commit>)"), kept as this run's artifacts with their SHA-256 sums
+# (docs/HOWTO/END-RELEASE.md). Manual only. It publishes nothing: no release, no tag, no upload anywhere else; the
+# owner decides when and where the packages go.
+#
+# - maps (casablanca, it holds game data): END's official maps built from nothing with the END Editor
+#   (scripts/release/build-end-maps.sh) into EndMaps.big. Every package gets this one archive.
+# - windows (GitHub-hosted, MSVC x86): END-<v>-windows-x86.zip.
+# - macos (mac-laptop: GitHub's hosted macOS runners often never start): END-<v>-macos-arm64.zip, signed ad hoc.
+# - linux (GitHub-hosted): END-<v>-linux-x86_64.tar.gz with the Flatpak (flatpak/studio.fnc.END.yml).
+# - sums: SHA256SUMS.txt over the three, and one artifact with everything.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit, branch or tag to package (empty: the branch the run was started on)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: end-release-packages
+  cancel-in-progress: false
+
+env:
+  END_MAPS: release-input/EndMaps.big
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - id: version
+        run: |
+          version="$(head -1 end-version.txt | tr -d '[:space:]')"
+          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "end-version.txt: '${version}'"; exit 1; }
+          sha="$(git rev-parse HEAD)"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          echo "### END ${version} (${sha:0:9})" >> "$GITHUB_STEP_SUMMARY"
+
+  maps:
+    name: Official maps (EndMaps.big)
+    needs: version
+    if: github.repository == 'fnc12/END'
+    runs-on: [self-hosted, linux, X64, casablanca]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+          clean: false
+      # The host (Ubuntu 22.04) cannot build the editor; the Docker image of the replay tests can.
+      - name: Build end-editor-cli and the maps (in Docker)
+        run: |
+          image="${GENERALSX_DOCKER_IMAGE:-generalsx/linux-builder:latest}"
+          docker image inspect "${image}" > /dev/null 2>&1 || ./scripts/env/docker/docker-build-images.sh linux
+          zh="$(cd "${CNC_GENERALS_ZH_PATH}" && pwd -P)"
+          generals="$(cd "${CNC_GENERALS_PATH}" && pwd -P)"
+          rm -f "${END_MAPS}"
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp/home -e XDG_CACHE_HOME=/tmp/cache \
+            -e CNC_GENERALS_ZH_PATH="${zh}" -e CNC_GENERALS_PATH="${generals}" \
+            -v "${GITHUB_WORKSPACE}:/work" -v "${zh}:${zh}:ro" -v "${generals}:${generals}:ro" \
+            -w /work "${image}" bash -c '
+              set -e
+              mkdir -p "$HOME" "$XDG_CACHE_HOME"
+              cmake -S Editor/core -B build/editor-cli -G Ninja -DCMAKE_BUILD_TYPE=Release -DEND_EDITOR_BUILD_TESTS=OFF \
+                > /tmp/editor-configure.log 2>&1 || { tail -50 /tmp/editor-configure.log; exit 2; }
+              cmake --build build/editor-cli --target end-editor-cli -j 12
+              ./scripts/release/build-end-maps.sh build/editor-cli/end-editor-cli "$0"' "${END_MAPS}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: end-maps
+          path: ${{ env.END_MAPS }}
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: Windows x86
+    needs: [version, maps]
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v7
+        with:
+          name: end-maps
+          path: release-input
+      - name: Configure MSVC x86
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgGitCommitId: 'ffc071e0c08432c60c9b64f00334c0227667931b'
+          runVcpkgInstall: false
+          doNotCache: true
+      - name: Configure and build
+        shell: pwsh
+        run: |
+          if (-not $env:VCPKG_ROOT) { $env:VCPKG_ROOT = $env:VCPKG_INSTALLATION_ROOT }
+          $env:VCPKG_OVERLAY_TRIPLETS = "${{ github.workspace }}/cmake/triplets"
+          $env:VCPKG_OVERLAY_PORTS = "${{ github.workspace }}/cmake/ports"
+          cmake --preset win32-vcpkg `
+            -DVCPKG_OVERLAY_PORTS="${{ github.workspace }}/cmake/ports" `
+            -DVCPKG_OVERLAY_TRIPLETS="${{ github.workspace }}/cmake/triplets" `
+            -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_ZEROHOUR=ON `
+            -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF `
+            -DRTS_BUILD_OPTION_SAGE_PATCH=OFF -DSAGE_USE_DX8=ON
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build --preset win32-vcpkg --target z_generals
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # The runtime as build-windows.yml collects it, without EA's DLLs (they come with the player's game).
+      - name: Collect the runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force game | Out-Null
+          Copy-Item build/win32-vcpkg/GeneralsMD/Release/GeneralsXZH.exe game/
+          Get-ChildItem -Path @("vcpkg_installed/x86-windows/bin/*.dll", "build/win32-vcpkg/vcpkg_installed/x86-windows/bin/*.dll") -ErrorAction SilentlyContinue |
+            ForEach-Object { Copy-Item $_.FullName game/ }
+          New-Item -ItemType Directory -Force game/fonts | Out-Null
+          Copy-Item assets/fonts/* game/fonts/
+          Copy-Item build/win32-vcpkg/generalsx.big game/generalsx.big
+          $crt = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Redist\MSVC" -Directory -Recurse |
+            Where-Object { $_.FullName -match "\\x86\\" -and $_.FullName -match "Microsoft\.VC143\.CRT$" -and $_.FullName -notmatch "onecore" } |
+            Select-Object -First 1
+          if (-not $crt) { throw "no x86 CRT redistributable" }
+          Get-ChildItem -Path (Join-Path $crt.FullName "*.dll") | ForEach-Object { Copy-Item $_.FullName game/ }
+      - name: Package
+        run: python -I scripts/release/package_release.py --commit ${{ needs.version.outputs.sha }} windows --game game --end-maps ${{ env.END_MAPS }} --out dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-windows
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  macos:
+    name: macOS arm64
+    needs: [version, maps]
+    if: github.repository == 'fnc12/END'
+    runs-on: [self-hosted, macOS, ARM64, mac-laptop]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+          clean: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: end-maps
+          path: release-input
+      # Its own build folder: the replay tests' build/macos-vulkan keeps its settings. No update check against
+      # GeneralsX's releases in END's packages.
+      - name: Build
+        run: |
+          export VCPKG_ROOT="${GENERALSX_VCPKG_ROOT}" VULKAN_SDK="${GENERALSX_VULKAN_SDK}"
+          cmake --preset macos-vulkan -B build/release-macos -DSAGE_UPDATE_CHECK=OFF -DRTS_BUILD_GENERALS=OFF \
+            -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF \
+            > "${RUNNER_TEMP}/configure.log" 2>&1 || { tail -50 "${RUNNER_TEMP}/configure.log"; exit 2; }
+          nice -n 10 cmake --build build/release-macos --target z_generals -j 4
+      - name: Bundle and package
+        run: |
+          export VULKAN_SDK="${GENERALSX_VULKAN_SDK}"
+          rm -rf "${RUNNER_TEMP}/app" dist
+          GX_BUNDLE_BUILD_DIR="${GITHUB_WORKSPACE}/build/release-macos" GX_BUNDLE_APP_OUTPUT="${RUNNER_TEMP}/app/GeneralsXZH.app" \
+            ./scripts/build/macos/bundle-macos-zh.sh > "${RUNNER_TEMP}/bundle.log" 2>&1 || { tail -30 "${RUNNER_TEMP}/bundle.log"; exit 1; }
+          python3 -I scripts/release/package_release.py --commit ${{ needs.version.outputs.sha }} macos \
+            --app "${RUNNER_TEMP}/app/GeneralsXZH.app" --end-maps "${END_MAPS}" --out dist
+      # The package's game, headless, with this machine's data: the version, the official map, a save that names it.
+      - name: Check the packaged game
+        run: |
+          rm -rf "${RUNNER_TEMP}/check" && mkdir -p "${RUNNER_TEMP}/check"
+          ditto -x -k dist/END-*-macos-arm64.zip "${RUNNER_TEMP}/check"
+          ./scripts/qa/release/run-release-check-macos.sh "${RUNNER_TEMP}/check/END.app"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-macos
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  linux:
+    name: Linux x86_64 (Flatpak)
+    needs: [version, maps]
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v7
+        with:
+          name: end-maps
+          path: release-input
+      - name: Install Flatpak tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends flatpak flatpak-builder elfutils libarchive-tools python3
+          flatpak --user remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak --user install -y flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
+      - name: Build the Flatpak
+        env:
+          GENERALS_GIT_OVERRIDE_TSTAMP: "1"
+          GENERALS_GIT_OVERRIDE_SHA1: ${{ needs.version.outputs.sha }}
+        run: |
+          set -o pipefail
+          export GENERALS_GIT_OVERRIDE_TSTAMP="$(git log -1 --format=%ct)"
+          mkdir -p logs
+          bash ./scripts/build/linux/build-linux-flatpak.sh linux64-deploy END 2>&1 | tee logs/build_flatpak_end.log
+      - name: Package
+        run: python3 -I scripts/release/package_release.py --commit ${{ needs.version.outputs.sha }} linux --flatpak build/linux-x86_64-END.flatpak --out dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-linux
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  sums:
+    name: SHA-256 sums
+    needs: [version, windows, macos, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+      - name: Sums
+        run: |
+          python3 -I scripts/release/package_release.py sums dist | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: END-${{ needs.version.outputs.version }}-packages
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30

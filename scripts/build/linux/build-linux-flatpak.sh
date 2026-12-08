@@ -2,7 +2,8 @@
 # GeneralsX @build GitHubCopilot 13/04/2026 Build Flatpak bundles by compiling inside org.freedesktop.Sdk.
 # Usage:
 #   ./scripts/build/linux/build-linux-flatpak.sh [preset] [game]
-#   game: GeneralsMD (default) or Generals
+#   game: GeneralsMD (default), Generals, or END (the END player release: flatpak/studio.fnc.END.yml; put the
+#         official maps' archive at release-input/EndMaps.big first, scripts/release/build-end-maps.sh)
 set -euo pipefail
 
 # GeneralsX @build GitHubCopilot 14/04/2026 Timestamp helper for progress tracking.
@@ -40,8 +41,14 @@ case "${GAME}" in
         APP_ID="com.fbraz3.GeneralsX"
         OUTPUT_BUNDLE="${PROJECT_ROOT}/build/linux-x86_64-GeneralsX.flatpak"
         ;;
+    # GeneralsX @build fnc12 08/12/2026 The END player release (docs/HOWTO/END-RELEASE.md).
+    END)
+        MANIFEST="${FLATPAK_DIR}/studio.fnc.END.yml"
+        APP_ID="studio.fnc.END"
+        OUTPUT_BUNDLE="${PROJECT_ROOT}/build/linux-x86_64-END.flatpak"
+        ;;
     *)
-        echo "ERROR: Unsupported game '${GAME}'. Use GeneralsMD or Generals." >&2
+        echo "ERROR: Unsupported game '${GAME}'. Use GeneralsMD, Generals or END." >&2
         exit 1
         ;;
 esac
@@ -95,10 +102,16 @@ BUILDER_ARGS=(
 )
 
 if [[ -n "${GENERALS_GIT_OVERRIDE_TAG:-}" ]] || [[ -n "${GENERALS_GIT_OVERRIDE_TSTAMP:-}" ]]; then
+    # GeneralsX @build fnc12 08/12/2026 The commit too (GENERALS_GIT_OVERRIDE_SHA1, default: this checkout's HEAD): the
+    # sandbox has no git, and the END version names the commit ("END 0.1.0 (<commit>)").
+    OVERRIDE_SHA1="${GENERALS_GIT_OVERRIDE_SHA1:-$(git -C "${PROJECT_ROOT}" rev-parse HEAD 2>/dev/null || true)}"
     cat > "${PROJECT_ROOT}/.git-override.cmake" <<EOF
 set(GENERALS_GIT_OVERRIDE_TAG "${GENERALS_GIT_OVERRIDE_TAG:-}")
 set(GENERALS_GIT_OVERRIDE_TSTAMP "${GENERALS_GIT_OVERRIDE_TSTAMP:-0}")
 EOF
+    if [[ -n "${OVERRIDE_SHA1}" ]]; then
+        echo "set(GENERALS_GIT_OVERRIDE_SHA1 \"${OVERRIDE_SHA1}\")" >> "${PROJECT_ROOT}/.git-override.cmake"
+    fi
 else
     rm -f "${PROJECT_ROOT}/.git-override.cmake"
 fi

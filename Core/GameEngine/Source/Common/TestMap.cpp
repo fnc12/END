@@ -155,8 +155,10 @@ void printMapName(const MapMetaData &mapMetaData, std::string_view kind)
 	std::string name;
 	for (Int i = 0; i < mapMetaData.m_displayName.getLength(); ++i)
 		end_map::appendUtf8CodePoint(name, char32_t(mapMetaData.m_displayName.getCharAt(i) & 0xFFFF));
-	fprintf(stderr, "TEST_MAP %.*s lookup='%s' name='%s'\n", int(kind.size()), kind.data(),
-		mapMetaData.m_nameLookupTag.str(), name.c_str());
+	// GeneralsX @feature fnc12 08/12/2026 official=: which of the skirmish list's two lists shows the map (END's own
+	// maps of EndMaps.big are official, MapCache::loadEndMapsFromArchives).
+	fprintf(stderr, "TEST_MAP %.*s lookup='%s' name='%s' official=%s\n", int(kind.size()), kind.data(),
+		mapMetaData.m_nameLookupTag.str(), name.c_str(), mapMetaData.m_isOfficial ? "yes" : "no");
 }
 
 // The map's cache entry, read again from its file: a map saved over with the same size (an editor

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>studio.fnc.END</id>
+  <name>END</name>
+  <summary>Empires Never Die: an engine and mod for Generals Zero Hour</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <description>
+    <p>
+      END is a free, open-source engine and mod for Command &amp; Conquer Generals Zero Hour, with its own maps.
+    </p>
+    <p>
+      It does not include the game: it finds your own copy of Zero Hour (Steam app 2732960) in your Steam libraries
+      or in ~/GeneralsX/GeneralsZH.
+    </p>
+  </description>
+  <launchable type="desktop-id">studio.fnc.END.desktop</launchable>
+  <url type="homepage">https://github.com/fnc12/END</url>
+  <project_license>GPL-3.0-or-later</project_license>
+</component>

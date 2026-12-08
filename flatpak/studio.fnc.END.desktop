@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=END
+GenericName=Real-time strategy
+Comment=Empires Never Die: an engine and mod for Command & Conquer Generals Zero Hour (needs your own copy of the game)
+Exec=end-launcher.sh
+Icon=studio.fnc.END
+Type=Application
+Categories=Game;StrategyGame;
+StartupNotify=true
+Terminal=false

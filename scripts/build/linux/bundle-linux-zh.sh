@@ -206,29 +206,9 @@ if [[ -z "${CNC_GENERALS_INSTALLPATH:-}" && -d "${SCRIPT_DIR}/../Generals" ]]; t
     export CNC_GENERALS_INSTALLPATH="${SCRIPT_DIR}/../Generals/"
 fi
 
-# GeneralsX @feature fbraz3 04/11/2026 Stage generalsx.big into active asset root and remove legacy loose overrides
-_zh_asset_dir="${CNC_GENERALS_ZH_PATH:-${GENERALSX_ZH_ASSET_PATH:-${CNC_ZH_INSTALLPATH:-}}}"
-if [[ -f "${SCRIPT_DIR}/generalsx.big" ]]; then
-    if [[ -f "INIZH.big" && "$(pwd)" != "${SCRIPT_DIR}" ]]; then
-        _stage_tmp="generalsx.big.tmp.$$"
-        rm -f "${_stage_tmp}" 2>/dev/null || true
-        if cp -f "${SCRIPT_DIR}/generalsx.big" "${_stage_tmp}" 2>/dev/null && mv -f "${_stage_tmp}" "generalsx.big" 2>/dev/null; then
-            rm -f "Data/INI/FXListGeneralsX.ini" "Window/Menus/ExtrasMenu.wnd" 2>/dev/null || true
-        else
-            rm -f "${_stage_tmp}" 2>/dev/null || true
-        fi
-    fi
-    if [[ -n "${_zh_asset_dir}" && -d "${_zh_asset_dir}" && "${_zh_asset_dir}" != "${SCRIPT_DIR}" ]]; then
-        _stage_tmp="${_zh_asset_dir}/generalsx.big.tmp.$$"
-        rm -f "${_stage_tmp}" 2>/dev/null || true
-        if cp -f "${SCRIPT_DIR}/generalsx.big" "${_stage_tmp}" 2>/dev/null && mv -f "${_stage_tmp}" "${_zh_asset_dir}/generalsx.big" 2>/dev/null; then
-            rm -f "${_zh_asset_dir}/Data/INI/FXListGeneralsX.ini" "${_zh_asset_dir}/Window/Menus/ExtrasMenu.wnd" 2>/dev/null || true
-        else
-            rm -f "${_stage_tmp}" 2>/dev/null || true
-        fi
-    fi
-fi
-rm -f "${SCRIPT_DIR}/Data/INI/FXListGeneralsX.ini" "${SCRIPT_DIR}/Window/Menus/ExtrasMenu.wnd" 2>/dev/null || true
+# GeneralsX @feature fnc12 08/12/2026 generalsx.big (and EndMaps.big in a release) stay next to the game: the engine
+# mounts END's archives from its own folder (BIGFileSystem::loadEndArchives) and finds the player's Zero Hour data
+# itself when CNC_GENERALS_ZH_PATH is not set (Common/GameDataLocator.h). Nothing is copied into the game's folder.
 
 # GeneralsX @bugfix BenderAI 06/03/2026 - Exclude LLVMpipe Vulkan ICD (LLVM 20.x crash workaround)
 # libvulkan_lvp.so (LLVMpipe) crashes during static initialization with LLVM 20.x.
@@ -273,6 +253,17 @@ fi
 exec "${SCRIPT_DIR}/GeneralsXZH" "$@"
 WRAPPER
 chmod +x "${BUNDLE_DIR}/run.sh"
+
+# GeneralsX @build fnc12 08/12/2026 GX_BUNDLE_DIR_OUTPUT=<folder> writes the bundle folder there instead of the
+# tarball (scripts/release/package_release.py makes the player package from it).
+if [[ -n "${GX_BUNDLE_DIR_OUTPUT:-}" ]]; then
+    rm -rf "${GX_BUNDLE_DIR_OUTPUT}"
+    mkdir -p "$(dirname "${GX_BUNDLE_DIR_OUTPUT}")"
+    cp -a "${BUNDLE_DIR}" "${GX_BUNDLE_DIR_OUTPUT}"
+    echo ""
+    echo "Bundle complete: ${GX_BUNDLE_DIR_OUTPUT}"
+    exit 0
+fi
 
 # Create tarball
 echo ""
