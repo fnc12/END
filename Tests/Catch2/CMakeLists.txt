@@ -61,6 +61,9 @@ add_executable(unit_tests
     lan_adapter_order_tests.cpp
     user_data_path_tests.cpp
     end_online_protocol_tests.cpp
+    terrain_texture_size_tests.cpp
+    # GeneralsX @feature fnc12 08/12/2026 The terrain textures' width (standalone: no engine types).
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/TerrainTextureSize.cpp
 )
 
 # GeneralsX @bugfix fnc12 07/12/2026 Windows: user data paths outside ASCII (user_data_path_tests.cpp). The

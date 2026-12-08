@@ -54,6 +54,26 @@
 #include "WW3D2/dx8wrapper.h"
 #include "d3dx8tex.h"
 
+#include <algorithm>
+
+Int TheTerrainTextureWidth = TEXTURE_WIDTH;
+
+namespace
+{
+	// GeneralsX @feature fnc12 08/12/2026 How many full-width atlas pixels (the layout of the tiles, TEXTURE_WIDTH
+	// wide) one pixel of the atlas the GPU gets covers: 1 for the full HD atlas, 2 or 4 for a narrower one.
+	Int terrainAtlasReduction()
+	{
+		return TEXTURE_WIDTH / TheTerrainTextureWidth;
+	}
+
+	// The height of the atlas the GPU gets for an atlas laid out fullWidthHeight pixels high.
+	Int terrainAtlasDeviceHeight(Int fullWidthHeight)
+	{
+		return std::max(1, fullWidthHeight / terrainAtlasReduction());
+	}
+}
+
 /******************************************************************************
 						TerrainTextureClass
 ******************************************************************************/
@@ -68,8 +88,9 @@
 texture of the desired height and mip level. */
 //=============================================================================
 TerrainTextureClass::TerrainTextureClass(int height) :
-	TextureClass(TEXTURE_WIDTH, height,
-		WW3D_FORMAT_A1R5G5B5, MIP_LEVELS_3 )
+	TextureClass(TheTerrainTextureWidth, terrainAtlasDeviceHeight(height),
+		WW3D_FORMAT_A1R5G5B5, MIP_LEVELS_3 ),
+	fullWidthHeight(height)
 {
 }
 
@@ -110,31 +131,29 @@ int TerrainTextureClass::update(WorldHeightMap *htMap)
 	}
 	DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(0, &surface_level));
 	DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
-	if (surface_desc.Width < TEXTURE_WIDTH) {
+	// GeneralsX @feature fnc12 08/12/2026 The atlas is TheTerrainTextureWidth wide (Common/TerrainTextureSize.h):
+	// each tile goes in at TILE_PIXEL_EXTENT/reduction pixels, from its mip level of that size (TileData's box
+	// filtered copies: for EA's 64 px tiles upscaled 4x, the 64 px level is the stock tile), at its full-width
+	// place divided by the reduction (the layout makes every place a multiple of it). A device that made the
+	// texture narrower than asked (a GPU with smaller textures) gets no tiles: they would not fit.
+	const Int reduction = terrainAtlasReduction();
+	if ((Int)surface_desc.Width != TheTerrainTextureWidth) {
 		surface_level->Release();
 		return 0;
 	}
 
 	DX8_ErrorCode(surface_level->LockRect(&locked_rect, nullptr, 0));
 
-	Int tilePixelExtent = TILE_PIXEL_EXTENT;
-	Int tilesPerRow = surface_desc.Width/(2*TILE_PIXEL_EXTENT+TILE_OFFSET);
+	Int tilePixelExtent = TILE_PIXEL_EXTENT/reduction;
+	// The border around each texture class, so bilinear filtering finds no seams: 4 pixels at every width (the
+	// layout spaces the classes TILE_OFFSET*reduction full-width pixels apart, WorldHeightMap::updateTileTexturePositions).
+	const Int border = TILE_OFFSET/2;
+	Int tilesPerRow = surface_desc.Width/(2*tilePixelExtent+2*border);
 	tilesPerRow *= 2;
-//	Int numRows = surface_desc.Height/(tilePixelExtent+TILE_OFFSET);
 #ifdef RTS_DEBUG
-	//DEBUG_ASSERTCRASH(tilesPerRow*numRows >= htMap->m_numBitmapTiles, ("Too many tiles."));
 	DEBUG_ASSERTCRASH((Int)surface_desc.Width >= tilePixelExtent*tilesPerRow, ("Bitmap too small."));
 #endif
 	if (surface_desc.Format == D3DFMT_A1R5G5B5) {
-#if 0
-		UnsignedInt cellX, cellY;
-		for (cellX = 0; cellX < surface_desc.Width; cellX++) {
-			for (cellY = 0; cellY < surface_desc.Height; cellY++) {
-				UnsignedByte *pBGR = ((UnsignedByte *)locked_rect.pBits)+(cellY*surface_desc.Width+cellX)*2;
-				*((Short*)pBGR) = (((255-2*cellY)>>3)<<10) + ((4*cellX)>>4);
-			}
-		}
-#endif
 		Int tileNdx;
 		Int pixelBytes = 2;
 		for (tileNdx=0; tileNdx < htMap->m_numBitmapTiles; tileNdx++) {
@@ -142,6 +161,8 @@ int TerrainTextureClass::update(WorldHeightMap *htMap)
 			if (!pTile) continue;
 			ICoord2D position = pTile->m_tileLocationInTexture;
 			if (position.x<=0) continue; // all real tile offsets start at 2.  jba.
+			position.x /= reduction;
+			position.y /= reduction;
 
 			Int i,j;
 			for (j=0; j<tilePixelExtent; j++) {
@@ -166,8 +187,10 @@ int TerrainTextureClass::update(WorldHeightMap *htMap)
 			Int width = htMap->m_textureClasses[texClass].width;
 			ICoord2D origin = htMap->m_textureClasses[texClass].positionInTexture;
 			if (origin.x<=0) continue;
-			width *= TILE_PIXEL_EXTENT;
-			// Duplicate 4 columns of pixels before and after.
+			origin.x /= reduction;
+			origin.y /= reduction;
+			width *= tilePixelExtent;
+			// Duplicate border columns of pixels before and after.
 			Int j;
 			for (j=0; j<width; j++) {
 				Int row = origin.y+j;
@@ -177,25 +200,25 @@ int TerrainTextureClass::update(WorldHeightMap *htMap)
 				Int column = origin.x;
 				pBGRX += column*pixelBytes;
 				// copy before
-				memcpy(pBGRX-(4)*pixelBytes, pBGRX+(width-4)*pixelBytes, 4*pixelBytes);
+				memcpy(pBGRX-(border)*pixelBytes, pBGRX+(width-border)*pixelBytes, border*pixelBytes);
 				// copy after
-				memcpy(pBGRX+(width*pixelBytes), pBGRX, 4*pixelBytes);
+				memcpy(pBGRX+(width*pixelBytes), pBGRX, border*pixelBytes);
 			}
 
-			// Duplicate 4 rows of pixels before and after.
-			for (j=0; j<4; j++) {
+			// Duplicate border rows of pixels before and after.
+			for (j=0; j<border; j++) {
 				// copy before.
 				Int row = origin.y-j-1;
 				UnsignedByte *pBGRX = ((UnsignedByte*)locked_rect.pBits) +
 							(row)*surface_desc.Width*pixelBytes;
-				UnsignedByte *target = pBGRX+(origin.x-4)*pixelBytes;
-				memcpy(target, target+width*surface_desc.Width*pixelBytes, (width+8)*pixelBytes);
+				UnsignedByte *target = pBGRX+(origin.x-border)*pixelBytes;
+				memcpy(target, target+width*surface_desc.Width*pixelBytes, (width+2*border)*pixelBytes);
 				// copy after.
 				row = origin.y+j;
 				pBGRX = ((UnsignedByte*)locked_rect.pBits) +
 							(row)*surface_desc.Width*pixelBytes;
-				target = pBGRX+(origin.x-4)*pixelBytes;
-				memcpy(target+width*surface_desc.Width*pixelBytes, target, (width+8)*pixelBytes);
+				target = pBGRX+(origin.x-border)*pixelBytes;
+				memcpy(target+width*surface_desc.Width*pixelBytes, target, (width+2*border)*pixelBytes);
 			}
 
 		}
@@ -207,7 +230,9 @@ int TerrainTextureClass::update(WorldHeightMap *htMap)
 	if (WW3D::Get_Texture_Reduction()) {
 		Peek_D3D_Texture()->SetLOD(WW3D::Get_Texture_Reduction());
 	}
-	return(surface_desc.Height);
+	// The height in full-width pixels, which the texture coordinates are computed in (at the full width the
+	// texture's own height).
+	return reduction == 1 ? surface_desc.Height : this->fullWidthHeight;
 }
 
 //=============================================================================
@@ -618,7 +643,8 @@ void LightMapTerrainTextureClass::Apply(unsigned int stage)
 */
 AlphaEdgeTextureClass::AlphaEdgeTextureClass( int height, MipCountType mipLevelCount) :
 //	TextureClass("EdgingTemplate.tga","EdgingTemplate.tga", mipLevelCount )
-	TextureClass(TEXTURE_WIDTH, height, WW3D_FORMAT_A8R8G8B8, mipLevelCount )
+	TextureClass(TheTerrainTextureWidth, terrainAtlasDeviceHeight(height), WW3D_FORMAT_A8R8G8B8, mipLevelCount ),
+	fullWidthHeight(height)
 {
 
 }
@@ -644,13 +670,20 @@ int AlphaEdgeTextureClass::update(WorldHeightMap *htMap)
 		return 0;
 	}
 	DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(0, &surface_level));
-	DX8_ErrorCode(surface_level->LockRect(&locked_rect, nullptr, 0));
 	DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
+	// GeneralsX @feature fnc12 08/12/2026 The edge atlas is TheTerrainTextureWidth wide too (see
+	// TerrainTextureClass::update). Its pixels are taken from the full tile every reduction-th pixel and not
+	// from a box filtered mip level: the alpha comes from exact black and white pixels of the edge tiles, which
+	// averaging would blur into grey. A device that made it narrower than asked (before, the tiles were written
+	// past its end) gets no tiles.
+	const Int reduction = terrainAtlasReduction();
+	if ((Int)surface_desc.Width != TheTerrainTextureWidth) {
+		surface_level->Release();
+		return 0;
+	}
+	DX8_ErrorCode(surface_level->LockRect(&locked_rect, nullptr, 0));
 
-	Int tilePixelExtent = TILE_PIXEL_EXTENT; // blend tiles are 1/4 tiles.
-//	Int tilesPerRow = surface_desc.Width / (tilePixelExtent+8);
-
-//	Int numRows = surface_desc.Height/(tilePixelExtent+8);
+	Int tilePixelExtent = TILE_PIXEL_EXTENT/reduction; // blend tiles are 1/4 tiles.
 
 	if (surface_desc.Format == D3DFMT_A8R8G8B8) {
 #if 1
@@ -659,9 +692,8 @@ int AlphaEdgeTextureClass::update(WorldHeightMap *htMap)
 		for (cellX = 0; (UnsignedInt)cellX < surface_desc.Width; cellX++) {
 			for (cellY = 0; cellY < surface_desc.Height; cellY++) {
 				UnsignedByte *pBGR = ((UnsignedByte *)locked_rect.pBits)+(cellY*surface_desc.Width+cellX)*4;
-				pBGR[2] = 255-cellY/2;
-				pBGR[0] = cellX/2;
-				pBGR[3] = cellX/2;  // alpha.
+				pBGR[2] = 255-cellY*reduction/2;
+				pBGR[0] = cellX*reduction/2;
 				pBGR[3] = 128;  // alpha.
 			}
 		}
@@ -675,11 +707,11 @@ int AlphaEdgeTextureClass::update(WorldHeightMap *htMap)
 			ICoord2D position = pTile->m_tileLocationInTexture;
 			if (position.x<=0) continue; // all real edge offsets start at 4.  jba.
 			Int i,j;
-			Int column = position.x;
+			Int column = position.x/reduction;
 			for (j=0; j<tilePixelExtent; j++) {
-				Int row = position.y+j;
-				UnsignedByte *pBGR = htMap->getEdgeTile(tileNdx)->getRGBDataForWidth(tilePixelExtent);
-				pBGR += (tilePixelExtent-1-j)*TILE_BYTES_PER_PIXEL*tilePixelExtent; // invert to match.
+				Int row = position.y/reduction+j;
+				UnsignedByte *pBGR = pTile->getRGBDataForWidth(TILE_PIXEL_EXTENT);
+				pBGR += (TILE_PIXEL_EXTENT-1-j*reduction)*TILE_BYTES_PER_PIXEL*TILE_PIXEL_EXTENT; // invert to match.
 				UnsignedByte *pBGRX = ((UnsignedByte*)locked_rect.pBits) +
 							(row)*surface_desc.Width*pixelBytes;
 				pBGRX += column*pixelBytes;
@@ -697,7 +729,7 @@ int AlphaEdgeTextureClass::update(WorldHeightMap *htMap)
 					}
 
 					pBGRX += pixelBytes;
-					pBGR += TILE_BYTES_PER_PIXEL;
+					pBGR += TILE_BYTES_PER_PIXEL*reduction;
 				}
 			}
 		}
@@ -707,7 +739,9 @@ int AlphaEdgeTextureClass::update(WorldHeightMap *htMap)
 	surface_level->UnlockRect();
 	surface_level->Release();
 	DX8_ErrorCode(D3DXFilterTexture(Peek_D3D_Texture(), nullptr, 0, D3DX_FILTER_BOX));
-	return(surface_desc.Height);
+	// The height in full-width pixels, which the texture coordinates are computed in (at the full width the
+	// texture's own height).
+	return reduction == 1 ? surface_desc.Height : this->fullWidthHeight;
 }
 
 void AlphaEdgeTextureClass::Apply(unsigned int stage)

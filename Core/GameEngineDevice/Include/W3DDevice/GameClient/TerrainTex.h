@@ -36,6 +36,15 @@
 
 class WorldHeightMap;
 #define TILE_OFFSET 8
+
+// GeneralsX @feature fnc12 08/12/2026 The width of the terrain atlases the GPU gets: TEXTURE_WIDTH (8192, the
+// HD terrain) or narrower (4096, 2048) when the device cannot afford it (Common/TerrainTextureSize.h). W3DDisplay
+// chooses it once when the render device is made. The tiles are laid out in TEXTURE_WIDTH pixels whatever it
+// is (WorldHeightMap::updateTileTexturePositions, with the classes spaced so each keeps a 4 pixel border at this
+// width); TerrainTextureClass and AlphaEdgeTextureClass copy them in at this width and say the full-width height,
+// which the texture coordinates are computed with. Render only: never game logic.
+// Style: the Apply overrides below lose their redundant "virtual".
+extern Int TheTerrainTextureWidth;
 /** ***********************************************************************
 **                             TerrainTextureClass
 ***************************************************************************/
@@ -43,7 +52,7 @@ class TerrainTextureClass : public TextureClass
 {
 	W3DMPO_CODE(TerrainTextureClass)
 protected:
-	virtual void Apply(unsigned int stage) override;
+	void Apply(unsigned int stage) override;
 
 public:
 		/// Create texture for a height map.
@@ -57,6 +66,11 @@ public:
 	int update(WorldHeightMap *htMap); ///< Sets the pixels, and returns the actual height of the texture.
 	Bool updateFlat(WorldHeightMap *htMap, Int xCell, Int yCell, Int cellWidth, Int pixelsPerCell); ///< Sets the pixels.
 	void setLOD(Int LOD);
+
+private:
+	// GeneralsX @feature fnc12 08/12/2026 The atlas height in full-width pixels (TerrainTextureClass(int height)),
+	// what update() returns whatever width the GPU's texture has: the texture coordinates are computed with it.
+	Int fullWidthHeight = 0;
 };
 
 
@@ -64,7 +78,7 @@ class AlphaTerrainTextureClass : public TextureClass
 {
 	W3DMPO_CODE(AlphaTerrainTextureClass)
 protected:
-		virtual void Apply(unsigned int stage) override;
+		void Apply(unsigned int stage) override;
 public:
 		// Create texture for a height map.
 		AlphaTerrainTextureClass(TextureClass *pBaseTex );
@@ -80,7 +94,7 @@ class AlphaEdgeTextureClass : public TextureClass
 {
 	W3DMPO_CODE(AlphaEdgeTextureClass)
 protected:
-	virtual void Apply(unsigned int stage) override;
+	void Apply(unsigned int stage) override;
 	int update256(WorldHeightMap *htMap);///< Sets the pixels, and returns the actual height of the texture.
 
 public:
@@ -91,13 +105,17 @@ public:
 public:
 	int update(WorldHeightMap *htMap); ///< Sets the pixels, and returns the actual height of the texture.
 
+private:
+	// GeneralsX @feature fnc12 08/12/2026 The atlas height in full-width pixels, what update() returns (see
+	// TerrainTextureClass).
+	Int fullWidthHeight = 0;
 };
 
 class LightMapTerrainTextureClass : public TextureClass
 {
 	W3DMPO_CODE(LightMapTerrainTextureClass)
 protected:
-		virtual void Apply(unsigned int stage) override;
+		void Apply(unsigned int stage) override;
 
 public:
 		// Create texture from a height map.
@@ -110,7 +128,7 @@ class ScorchTextureClass : public TextureClass
 {
 	W3DMPO_CODE(ScorchTextureClass)
 protected:
-		virtual void Apply(unsigned int stage) override;
+		void Apply(unsigned int stage) override;
 
 public:
 		// Create texture.
@@ -123,7 +141,7 @@ class CloudMapTerrainTextureClass : public TextureClass
 {
 	W3DMPO_CODE(CloudMapTerrainTextureClass)
 protected:
-		virtual void Apply(unsigned int stage) override;
+		void Apply(unsigned int stage) override;
 
 protected:
 		float m_xSlidePerSecond ;	 ///< How far the clouds move per second.

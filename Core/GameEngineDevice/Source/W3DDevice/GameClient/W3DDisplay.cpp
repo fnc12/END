@@ -112,6 +112,13 @@ static void drawFramerateBar();
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/rddesc.h"
 #include "WWLib/TARGA.h"
+#include "Common/OptionPreferences.h"
+#include "Common/TerrainTextureSize.h"
+#include "W3DDevice/GameClient/TerrainTex.h"
+#include "W3DDevice/GameClient/TileData.h"
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 
 #include "GameLogic/ScriptEngine.h"		// For TheScriptEngine - jkmcd
 #include "GameLogic/GameLogic.h"
@@ -930,6 +937,33 @@ void W3DDisplay::init2DScene()
 
 }
 
+// GeneralsX @feature fnc12 08/12/2026 Chooses the width of the terrain atlases once the render device is made
+// (Common/TerrainTextureSize.h): the GPU's largest texture, the texture memory it says is free, the kind of
+// process, and Options.ini TerrainTextureMaxSize. Render only: the game logic does not depend on it (TerrainTex.h).
+static void chooseTerrainTextureWidth()
+{
+	TerrainTextureDevice terrainTextureDevice;
+	const D3DCAPS8 &caps = DX8Wrapper::Get_Current_Caps()->Get_DX8_Caps();
+	terrainTextureDevice.maxTextureSize = static_cast<int>(std::min(caps.MaxTextureWidth, caps.MaxTextureHeight));
+	terrainTextureDevice.availableTextureMemory = DX8Wrapper::Get_Free_Texture_RAM();
+#if (defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE) || defined(__ANDROID__)
+	terrainTextureDevice.process = TerrainTextureProcess::Mobile;
+	const char *processName = "mobile";
+#else
+	const bool is32Bit = sizeof(void *) == 4;
+	terrainTextureDevice.process = is32Bit ? TerrainTextureProcess::Desktop32Bit : TerrainTextureProcess::Desktop64Bit;
+	const char *processName = is32Bit ? "32-bit desktop" : "64-bit desktop";
+#endif
+	OptionPreferences optionPreferences;
+	const Int requestedWidth = optionPreferences.getTerrainTextureMaxSize();
+	const TerrainTextureSize terrainTextureSize(TEXTURE_WIDTH);
+	TheTerrainTextureWidth = terrainTextureSize.choose(terrainTextureDevice, requestedWidth);
+	fprintf(stderr, "[GeneralsX] terrain texture size %d (full %d; GPU max texture %d, free texture memory %llu MB, %s process, "
+		"Options.ini TerrainTextureMaxSize %d)\n", TheTerrainTextureWidth, TEXTURE_WIDTH, terrainTextureDevice.maxTextureSize,
+		static_cast<unsigned long long>(terrainTextureDevice.availableTextureMemory >> 20), processName, requestedWidth);
+	fflush(stderr);
+}
+
 // W3DDisplay::init ===========================================================
 /** Initialize or re-initialize the W3D display system.  Here we need to
   * create our window, and get our 3D hardware setup and online */
@@ -1151,6 +1185,7 @@ void W3DDisplay::init()
 		// GeneralsX @bugfix Jaredl-Dev 28/08/2026 Import display-based texture depth and normalize it for WW3D.
 		// Upstream PR: https://github.com/TheSuperHackers/GeneralsGameCode/pull/3181
 		WW3D::Set_Texture_Bitdepth(getBitDepth() == 16 ? 16 : 32);
+		chooseTerrainTextureWidth();
 
 		#ifdef SAGE_USE_SDL3
 		SDL3_ApplyWindowModeForRenderConfig(getWindowed(), getWidth(), getHeight());
@@ -2493,7 +2528,7 @@ AGAIN:
 #endif
 }
 
-#define LETTER_BOX_FADE_TIME	1000.0f		///1000 ms.
+constexpr Real LETTER_BOX_FADE_TIME = 1000.0f; ///< 1000 ms. GeneralsX @refactor fnc12 08/12/2026 A constant, not a macro.
 
 /** Render letter-box border at top/bottom of display
 */

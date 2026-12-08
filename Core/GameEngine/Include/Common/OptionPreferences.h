@@ -116,7 +116,10 @@ public:
 	Int getStaticGameDetail();
 	Int getIdealStaticGameDetail();
 	Real getGammaValue();
-	Int getTextureReduction();
+	Int getTextureReduction() const; // GeneralsX @refactor fnc12 08/12/2026 const: it only reads.
+	// GeneralsX @feature fnc12 08/12/2026 TerrainTextureMaxSize: the terrain atlases' width (2048, 4096 or 8192)
+	// instead of the one the device can afford (Common/TerrainTextureSize.h); 0 when not set.
+	Int getTerrainTextureMaxSize() const;
 	void getResolution(Int *xres, Int *yres);
 	Bool get3DShadowsEnabled();
 	Bool get2DShadowsEnabled();

@@ -137,6 +137,9 @@ set(GAMEENGINE_SRC
     Include/Common/SubsystemInterface.h
 #    Include/Common/Team.h
 #    Include/Common/Terrain.h
+    Include/Common/TerrainTextureDevice.h
+    Include/Common/TerrainTextureProcess.h
+    Include/Common/TerrainTextureSize.h
     Include/Common/TerrainTypes.h
 #    Include/Common/Thing.h
 #    Include/Common/ThingFactory.h
@@ -657,6 +660,7 @@ set(GAMEENGINE_SRC
 #    Source/Common/Recorder.cpp
     Source/Common/ReplaySimulation.cpp
     Source/Common/CampaignTest.cpp
+    Source/Common/TerrainTextureSize.cpp
     Source/Common/FrameHitchLog.cpp
     Source/Common/FrameHitchScope.cpp
     Source/Common/LanTest.cpp
