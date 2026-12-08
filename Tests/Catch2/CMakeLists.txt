@@ -64,7 +64,16 @@ add_executable(unit_tests
     terrain_texture_size_tests.cpp
     # GeneralsX @feature fnc12 08/12/2026 The terrain textures' width (standalone: no engine types).
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/TerrainTextureSize.cpp
+    # GeneralsX @feature fnc12 08/12/2026 The first player release: the END version and finding the player's Zero Hour
+    # data (standalone: no engine types).
+    end_version_tests.cpp
+    game_data_locator_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/EndVersionText.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/GameDataLocator.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/ValveDataNode.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/ValveDataReader.cpp
 )
+target_compile_definitions(unit_tests PRIVATE END_VERSION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../../end-version.txt")
 
 # GeneralsX @bugfix fnc12 07/12/2026 Windows: user data paths outside ASCII (user_data_path_tests.cpp). The
 # test program embeds the game's own manifest, so it runs with the code page the game runs with, and checks

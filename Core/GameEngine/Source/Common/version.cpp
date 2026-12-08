@@ -32,6 +32,8 @@
 #include "Common/version.h"
 
 #include "gitinfo.h"
+#include "endversion.h"
+#include "Common/EndVersionText.h"
 #include <ctype.h>
 #include <stdio.h>
 
@@ -72,6 +74,38 @@ void Version::setVersion(Int major, Int minor, Int buildNum,
 	m_buildLocation = location;
 	m_buildTime = buildTime;
 	m_buildDate = buildDate;
+}
+
+Bool Version::showFullVersion() const
+{
+	return m_showFullVersion;
+}
+
+void Version::setShowFullVersion( Bool val )
+{
+	m_showFullVersion = val;
+}
+
+AsciiString Version::getAsciiEndVersion() const
+{
+	const EndVersionText endVersionText;
+	const std::string text = endVersionText.text(EndVersion, GitShortSHA1, GitUncommittedChanges);
+	return AsciiString(text.c_str());
+}
+
+UnicodeString Version::getUnicodeEndVersion() const
+{
+	UnicodeString text;
+	text.translate(getAsciiEndVersion());
+	return text;
+}
+
+UnicodeString Version::getUnicodeReplayBuildString() const
+{
+	UnicodeString text = getUnicodeBuildTime();
+	text.concat(L" ");
+	text.concat(getUnicodeEndVersion());
+	return text;
 }
 
 UnsignedInt Version::getVersionNumber() const
@@ -455,39 +489,9 @@ UnicodeString Version::buildUnicodeGitCommitTime()
 }
 
 // GeneralsX @tweak FelipeBraz 13/09/2026 Support SemVer release tags and legacy tags in project watermark
+// GeneralsX @feature fnc12 08/12/2026 The watermark is the END version, "END 0.1.0 (<commit>)": the main menu's
+// corner says which build a player runs (a screenshot of a bug names it).
 UnicodeString Version::getUnicodeProjectWatermark() const
 {
-	char finalCredit[256];
-	char versionSuffix[128] = "";
-
-	if (GitTag && GitTag[0] != '\0')
-	{
-		const char* tagBase = GitTag;
-		if (strncmp(tagBase, "generalsx-", 10) == 0 || strncmp(tagBase, "GeneralsX-", 10) == 0)
-		{
-			tagBase += 10;
-		}
-
-		char formattedTag[128];
-		strncpy(formattedTag, tagBase, sizeof(formattedTag) - 1);
-		formattedTag[sizeof(formattedTag) - 1] = '\0';
-
-		// Preserve lowercase 'v' prefix if SemVer format like v1.0.0, or capitalize words like Beta-XX
-		if ((formattedTag[0] == 'v' || formattedTag[0] == 'V') && isdigit((unsigned char)formattedTag[1]))
-		{
-			formattedTag[0] = 'v';
-		}
-		else if (formattedTag[0] != '\0' && !isdigit((unsigned char)formattedTag[0]))
-		{
-			formattedTag[0] = toupper((unsigned char)formattedTag[0]);
-		}
-
-		snprintf(versionSuffix, sizeof(versionSuffix), " - %s", formattedTag);
-	}
-
-	snprintf(finalCredit, sizeof(finalCredit), "GeneralsX - Cross Platform C&C Generals%s", versionSuffix);
-
-	UnicodeString watermark;
-	watermark.translate(finalCredit);
-	return watermark;
+	return getUnicodeEndVersion();
 }

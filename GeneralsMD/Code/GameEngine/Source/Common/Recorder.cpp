@@ -363,11 +363,12 @@ void RecorderClass::cleanUpReplayFile()
 			if (ifp && ofp)
 			{
 				fseek(ifp, fileSize-MAX_DEBUG_SIZE, SEEK_SET);
-				char buf[4096];
+				// GeneralsX @refactor fnc12 08/12/2026 std::array, not a C array.
+				std::array<char, 4096> buf;
 				Int len;
-				while ( (len=fread(buf, 1, 4096, ifp)) > 0 )
+				while ( (len=fread(buf.data(), 1, buf.size(), ifp)) > 0 )
 				{
-					fwrite(buf, 1, len, ofp);
+					fwrite(buf.data(), 1, len, ofp);
 				}
 				fclose(ofp);
 				fclose(ifp);
@@ -650,7 +651,9 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
 
 	// write out version info
 	UnicodeString versionString = TheVersion->getUnicodeVersion();
-	UnicodeString versionTimeString = TheVersion->getUnicodeBuildTime();
+	// GeneralsX @feature fnc12 08/12/2026 The build time and the END version ("END 0.1.0 (<commit>)"): a replay names
+	// the END build that recorded it. The field is a free text in EA's header, so the format stays the same.
+	UnicodeString versionTimeString = TheVersion->getUnicodeReplayBuildString();
 	UnsignedInt versionNumber = TheVersion->getVersionNumber();
 	writeReplayUnicodeString(versionString);
 	writeReplayUnicodeString(versionTimeString);
@@ -1403,7 +1406,7 @@ Bool RecorderClass::playbackFile(AsciiString filename)
 
 #ifdef DEBUG_CRASHING
 	Bool versionStringDiff = header.versionString != TheVersion->getUnicodeVersion();
-	Bool versionTimeStringDiff = header.versionTimeString != TheVersion->getUnicodeBuildTime();
+	Bool versionTimeStringDiff = header.versionTimeString != TheVersion->getUnicodeReplayBuildString();
 	Bool versionNumberDiff = header.versionNumber != TheVersion->getVersionNumber();
 	Bool exeCRCDiff = header.exeCRC != TheGlobalData->m_exeCRC;
 	Bool exeDifferent = versionStringDiff || versionTimeStringDiff || versionNumberDiff || exeCRCDiff;
@@ -1425,7 +1428,7 @@ Bool RecorderClass::playbackFile(AsciiString filename)
 		}
 		if (versionTimeStringDiff)
 		{
-			tempStrWide.format(L"   Build Time [%s] vs [%s]\n", TheVersion->getUnicodeBuildTime().str(), header.versionTimeString.str());
+			tempStrWide.format(L"   Build Time [%s] vs [%s]\n", TheVersion->getUnicodeReplayBuildString().str(), header.versionTimeString.str());
 			tempStr.translate(tempStrWide);
 			debugString.concat(tempStr);
 		}

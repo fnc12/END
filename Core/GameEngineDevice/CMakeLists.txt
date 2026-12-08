@@ -214,6 +214,11 @@ if(NOT IS_VS6_BUILD)
         Include/StdDevice/Common/StdLocalFileSystem.h
         Source/StdDevice/Common/StdLocalFile.cpp
         Source/StdDevice/Common/StdLocalFileSystem.cpp
+        # GeneralsX @feature fnc12 08/12/2026 Finding the player's Zero Hour data before the engine starts.
+        Include/StdDevice/Common/HostGameDataSystem.h
+        Include/StdDevice/Common/GameDataStartup.h
+        Source/StdDevice/Common/HostGameDataSystem.cpp
+        Source/StdDevice/Common/GameDataStartup.cpp
     )
 endif()
 

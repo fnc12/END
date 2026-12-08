@@ -1531,6 +1531,17 @@ Int parseTestMapSaveFrame(char *args[], int num)
 	return 1;
 }
 
+// GeneralsX @feature fnc12 08/12/2026 -testMapLoadFile <save> (Common/TestMap.h)
+Int parseTestMapLoadFile(char *args[], int num)
+{
+	if (num > 1)
+	{
+		TestMap::s_settings.loadFile = args[1];
+		return 2;
+	}
+	return 1;
+}
+
 Int parseTestMapFrames(char *args[], int num)
 {
 	if (num > 1)
@@ -1774,6 +1785,7 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>(
 	{ "-testMapSeed", parseTestMapSeed },
 	{ "-testMapObject", parseTestMapObject },
 	{ "-testMapSaveFrame", parseTestMapSaveFrame },
+	{ "-testMapLoadFile", parseTestMapLoadFile },
 	{ "-testMapCells", parseTestMapCells },
 	{ "-testMapListObjects", parseTestMapListObjects },
 	{ "-testMapRallyPoint", parseTestMapRallyPoint },

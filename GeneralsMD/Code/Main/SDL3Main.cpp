@@ -40,7 +40,9 @@
 #include <SDL3/SDL_main.h>
 #include "SDL3Device/Common/IOSApp.h"
 #endif
+#include <array>
 #include <cstdlib>
+#include <string>
 #include <cctype>
 #include <cstring>
 #include <cstdio>
@@ -57,6 +59,7 @@
 #include "Common/Debug.h"
 #include "Common/version.h"  // GeneralsX @bugfix BenderAI 14/02/2026 Version class + TheVersion extern
 #include "SDL3GameEngine.h"
+#include "StdDevice/Common/GameDataStartup.h"
 
 // DXVK WSI
 #define DXVK_WSI_SDL3 1
@@ -128,16 +131,16 @@ static void FilterSoftwareVulkanICDs()
 	};
 
 	static char hw_icds[4096] = "";
-	const char *patterns[] = {
+	// GeneralsX @refactor fnc12 08/12/2026 std::array, not a C array ended by a null.
+	constexpr std::array<const char *, 2> patterns = {
 		"/usr/share/vulkan/icd.d/*.json",
 		"/etc/vulkan/icd.d/*.json",
-		nullptr
 	};
 
 	glob_t gl = {};
 	int gflags = 0;
-	for (int i = 0; patterns[i]; ++i) {
-		if (glob(patterns[i], gflags, nullptr, &gl) == 0) {
+	for (const char *pattern : patterns) {
+		if (glob(pattern, gflags, nullptr, &gl) == 0) {
 			gflags = GLOB_APPEND;
 		}
 	}
@@ -281,6 +284,25 @@ int main(int argc, char* argv[])
 		// Store argc/argv for CommandLine parser to access via _NSGetArgc/_NSGetArgv or /proc/self/cmdline
 		// For now, let CommandLine::parseCommandLineForStartup() handle this
 		CommandLine::parseCommandLineForStartup();
+
+		// GeneralsX @feature fnc12 08/12/2026 The END build, first in the log, and the player's Zero Hour data (Steam,
+		// Wine bottles, ~/GeneralsX/GeneralsZH), unless the player chose the folder; without it the game cannot
+		// start, so the player is told what to do. (The iOS app and the browser build bring their own data.)
+		fprintf(stderr, "[END] %s\n", TheVersion->getAsciiEndVersion().str());
+#if !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE) && !defined(SAGE_USE_WEBGPU)
+		{
+			const GameDataStartup gameDataStartup;
+			if (!gameDataStartup.prepare(TheGlobalData->m_assetPath.str()))
+			{
+				if (!TheGlobalData->m_headless)
+				{
+					const std::string message = gameDataStartup.failureMessage();
+					SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "END", message.c_str(), nullptr);
+				}
+				return 3;
+			}
+		}
+#endif
 
 		// GeneralsX @bugfix Copilot 17/05/2026 Skip SDL3 window bootstrap for CLI/headless replay execution.
 #if defined(SAGE_USE_WEBGPU)

@@ -140,6 +140,13 @@ set(GAMEENGINE_SRC
     Include/Common/TerrainTextureDevice.h
     Include/Common/TerrainTextureProcess.h
     Include/Common/TerrainTextureSize.h
+    Include/Common/EndVersionText.h
+    Include/Common/GameDataLocation.h
+    Include/Common/GameDataLocator.h
+    Include/Common/GameDataPlatform.h
+    Include/Common/GameDataSystem.h
+    Include/Common/ValveDataNode.h
+    Include/Common/ValveDataReader.h
     Include/Common/TerrainTypes.h
 #    Include/Common/Thing.h
 #    Include/Common/ThingFactory.h
@@ -661,6 +668,10 @@ set(GAMEENGINE_SRC
     Source/Common/ReplaySimulation.cpp
     Source/Common/CampaignTest.cpp
     Source/Common/TerrainTextureSize.cpp
+    Source/Common/EndVersionText.cpp
+    Source/Common/GameDataLocator.cpp
+    Source/Common/ValveDataNode.cpp
+    Source/Common/ValveDataReader.cpp
     Source/Common/FrameHitchLog.cpp
     Source/Common/FrameHitchScope.cpp
     Source/Common/LanTest.cpp

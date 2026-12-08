@@ -1034,15 +1034,16 @@ static std::vector<std::string> rallyPointFields()
 {
 	std::vector<std::string> fields;
 	std::string field;
-	for (const char *c = TestMap::s_settings.rallyPoint.str(); *c; ++c)
+	// GeneralsX @refactor fnc12 08/12/2026 The setting walked as a std::string_view, not a char pointer.
+	for (const char character : std::string_view(TestMap::s_settings.rallyPoint.str()))
 	{
-		if (*c == ',')
+		if (character == ',')
 		{
 			fields.push_back(field);
 			field.clear();
 		}
 		else
-			field.push_back(*c);
+			field.push_back(character);
 	}
 	fields.push_back(field);
 	return fields;
@@ -1371,16 +1372,34 @@ Bool TestMap::saveAndLoad()
 {
 	const UnsignedInt frame = TheGameLogic->getFrame();
 	const UnsignedInt crcBefore = TheGameLogic->getCRC(CRC_RECALC);
-	const SaveResult saveResult = TheGameState->saveGame("TestMapSaveLoad.sav", UnicodeString(L"TestMap"), SAVE_FILE_TYPE_NORMAL);
-	if (saveResult.saveCode != SC_OK)
+	AsciiString fileName = s_settings.loadFile;
+	if (fileName.isEmpty())
 	{
-		fprintf(stderr, "TEST_MAP error: the save at frame %u failed (code %d)\n", frame, int(saveResult.saveCode));
+		const SaveResult saveResult = TheGameState->saveGame("TestMapSaveLoad.sav", UnicodeString(L"TestMap"), SAVE_FILE_TYPE_NORMAL);
+		if (saveResult.saveCode != SC_OK)
+		{
+			fprintf(stderr, "TEST_MAP error: the save at frame %u failed (code %d)\n", frame, int(saveResult.saveCode));
+			fflush(stderr);
+			return FALSE;
+		}
+		fileName = saveResult.filename;
+	}
+	// GeneralsX @feature fnc12 08/12/2026 The END version the save names, read back from the file as the load menu
+	// reads it (GameState::getSaveGameInfoFromFile throws on a file it cannot read).
+	SaveGameInfo savedGameInfo;
+	try
+	{
+		TheGameState->getSaveGameInfoFromFile(fileName, &savedGameInfo);
+	}
+	catch (...)
+	{
+		fprintf(stderr, "TEST_MAP error: the save '%s' cannot be read\n", fileName.str());
 		fflush(stderr);
 		return FALSE;
 	}
 	AvailableGameInfo availableGameInfo;
-	availableGameInfo.filename = saveResult.filename;
-	availableGameInfo.saveGameInfo.saveFileType = SAVE_FILE_TYPE_NORMAL;
+	availableGameInfo.filename = fileName;
+	availableGameInfo.saveGameInfo.saveFileType = savedGameInfo.saveFileType;
 	availableGameInfo.next = nullptr;
 	availableGameInfo.prev = nullptr;
 	const SaveCode loadCode = TheGameState->loadGame(availableGameInfo);
@@ -1391,8 +1410,8 @@ Bool TestMap::saveAndLoad()
 		return FALSE;
 	}
 	const UnsignedInt crcAfter = TheGameLogic->getCRC(CRC_RECALC);
-	fprintf(stderr, "TEST_MAP save_load frame=%u loaded_frame=%u crc_before=%08X crc_after=%08X\n", frame, TheGameLogic->getFrame(),
-		crcBefore, crcAfter);
+	fprintf(stderr, "TEST_MAP save_load frame=%u loaded_frame=%u crc_before=%08X crc_after=%08X file='%s' end_version='%s'\n", frame,
+		TheGameLogic->getFrame(), crcBefore, crcAfter, fileName.str(), savedGameInfo.endVersion.str());
 	fflush(stderr);
 	return TRUE;
 }

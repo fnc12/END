@@ -34,22 +34,24 @@ class BIGFileSystem : public ArchiveFileSystem
 {
 public:
 	BIGFileSystem();
-	virtual ~BIGFileSystem() override;
+	~BIGFileSystem() override;
 
-	virtual void init() override;
-	virtual void update() override;
-	virtual void reset() override;
-	virtual void postProcessLoad() override;
+	void init() override;
+	void update() override;
+	void reset() override;
+	void postProcessLoad() override;
+
+	// GeneralsX @refactor fnc12 08/12/2026 "override" without "virtual".
 
 	// ArchiveFile operations
-	virtual void closeAllArchiveFiles() override;											///< Close all Archivefiles currently open
+	void closeAllArchiveFiles() override;											///< Close all Archivefiles currently open
 
 	// File operations
-	virtual ArchiveFile * openArchiveFile(const Char *filename) override;
-	virtual void closeArchiveFile(const Char *filename) override;
-	virtual void closeAllFiles() override;															///< Close all files associated with ArchiveFiles
+	ArchiveFile * openArchiveFile(const Char *filename) override;
+	void closeArchiveFile(const Char *filename) override;
+	void closeAllFiles() override;															///< Close all files associated with ArchiveFiles
 
-	virtual Bool loadArchiveFilesFromDirectory(AsciiString dir, AsciiString fileMask, Bool overwrite = FALSE) override;
+	Bool loadArchiveFilesFromDirectory(AsciiString dir, AsciiString fileMask, Bool overwrite = FALSE) override;
 
 	// GeneralsX @bugfix UnicodeApocalypse 11/09/2026 allowPatchPrecedence=FALSE for fallback asset
 	// roots so their Patch*.big can't outrank content already loaded from the primary root.
@@ -62,8 +64,13 @@ public:
 		return loadArchiveFilesFromDirectory(dir, fileMask, overwrite, allowPatchPrecedence);
 	}
 
-	virtual void loadMods() override;
+	void loadMods() override;
 protected:
+	// GeneralsX @feature fnc12 08/12/2026 END's own archives (generalsx*.big, EndMaps.big) come with END, not with the
+	// player's game data: they are mounted from END's folder (the executable's; on macOS also END.app's Resources)
+	// after the game data, over it. The launchers no longer copy them into the game's folder.
+	void loadEndArchives(const AsciiString& primaryAssetsDirectory);
+
 	// GeneralsX @bugfix UnicodeApocalypse 11/09/2026 Opens one BIG file and merges it into the directory tree.
 	// Returns TRUE if opened and added.
 	Bool loadOneArchiveFile(const AsciiString& archivePath, Bool overwrite);

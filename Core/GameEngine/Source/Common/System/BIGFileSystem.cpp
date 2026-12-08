@@ -40,6 +40,8 @@
 
 #include "Utility/endian_compat.h"
 
+#include <vector>
+
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
@@ -735,6 +737,46 @@ void BIGFileSystem::init() {
 #if RTS_ZEROHOUR
     loadBaseGeneralsAssetsForZH(this, primaryAssetsDirectory);
 #endif
+
+	loadEndArchives(primaryAssetsDirectory);
+}
+
+void BIGFileSystem::loadEndArchives(const AsciiString& primaryAssetsDirectory)
+{
+	AsciiString exeDirectory;
+	if (!getExecutableDirectory(exeDirectory)) {
+		return;
+	}
+	std::vector<AsciiString> folders;
+	folders.push_back(exeDirectory);
+#ifdef __APPLE__
+	// END.app: the executable is in Contents/Resources/bin, END's archives in Contents/Resources.
+	AsciiString resourcesDirectory = exeDirectory;
+	resourcesDirectory.concat("/..");
+	folders.push_back(resourcesDirectory);
+#endif
+	for (const AsciiString& folder : folders) {
+		if (folder == primaryAssetsDirectory) {
+			continue;
+		}
+		FilenameList archives;
+		TheLocalFileSystem->getFileListInDirectory(folder, "", "*.big", archives, FALSE);
+		for (const AsciiString& archive : archives) {
+			const char* baseName = archive.reverseFind('/');
+			const char* backslashBaseName = archive.reverseFind('\\');
+			if (baseName == nullptr || (backslashBaseName != nullptr && backslashBaseName > baseName)) {
+				baseName = backslashBaseName;
+			}
+			const AsciiString name(baseName != nullptr ? baseName + 1 : archive.str());
+			if (!name.startsWithNoCase("generalsx") && !name.startsWithNoCase("EndMaps")) {
+				continue;
+			}
+			if (loadOneArchiveFile(archive, TRUE)) {
+				fprintf(stderr, "[BIG] Mounted END archive: %s\n", archive.str());
+				fflush(stderr);
+			}
+		}
+	}
 }
 
 void BIGFileSystem::reset() {

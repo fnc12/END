@@ -33,6 +33,8 @@
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////
 #include <windows.h>
 #include <stdlib.h>
+#include <stdio.h>
+#include <string>
 #include <crtdbg.h>
 #include <eh.h>
 #include <ole2.h>
@@ -61,6 +63,7 @@
 #include "Win32Device/GameClient/Win32Mouse.h"
 #include "Win32Device/Common/Win32GameEngine.h"
 #include "Common/version.h"
+#include "StdDevice/Common/GameDataStartup.h"
 #include "BuildVersion.h"
 #include "GeneratedVersion.h"
 #include "resource.h"
@@ -84,7 +87,8 @@ static Bool gInitializing = false;
 static Bool gDoPaint = true;
 static Bool isWinMainActive = false;
 
-static HBITMAP gLoadScreenBitmap = nullptr;
+// GeneralsX @refactor fnc12 08/12/2026 No prefix that encodes the kind of a name.
+static HBITMAP loadScreenBitmap = nullptr;
 
 //#define DEBUG_WINDOWS_MESSAGES
 
@@ -611,10 +615,10 @@ LRESULT CALLBACK WndProc( HWND hWnd, UINT message,
 					::SetBkColor(dc, RGB(0,0,0));
 					::TextOut(dc, 30, 30, "Loading Command & Conquer Generals...", 37);
 #endif
-					if (gLoadScreenBitmap!=nullptr) {
+					if (loadScreenBitmap!=nullptr) {
 						Int savContext = ::SaveDC(dc);
 						HDC tmpDC = ::CreateCompatibleDC(dc);
-						HBITMAP savBitmap = (HBITMAP)::SelectObject(tmpDC, gLoadScreenBitmap);
+						HBITMAP savBitmap = (HBITMAP)::SelectObject(tmpDC, loadScreenBitmap);
 						::BitBlt(dc, 0, 0, DEFAULT_DISPLAY_WIDTH, DEFAULT_DISPLAY_HEIGHT, tmpDC, 0, 0, SRCCOPY);
 						::SelectObject(tmpDC, savBitmap);
 						::DeleteDC(tmpDC);
@@ -823,6 +827,22 @@ Int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 
 		CommandLine::parseCommandLineForStartup();
 
+		// GeneralsX @feature fnc12 08/12/2026 The player's Zero Hour data (Steam, the registry, the folder of END), unless
+		// the player chose the folder; without it the game cannot start, so the player is told what to do.
+		{
+			const GameDataStartup gameDataStartup;
+			if (!gameDataStartup.prepare(TheGlobalData->m_assetPath.str()))
+			{
+				if (!TheGlobalData->m_headless)
+				{
+					const std::string message = gameDataStartup.failureMessage();
+					MessageBoxA(nullptr, message.c_str(), "END", MB_OK | MB_ICONERROR);
+				}
+				shutdownMemoryManager();
+				return 3;
+			}
+		}
+
 
 		#ifdef RTS_DEBUG
 			// Turn on Memory heap tracking
@@ -851,19 +871,19 @@ Int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 		FILE *fileImage = fopen(filePath, "r");
 		if (fileImage) {
 			fclose(fileImage);
-			gLoadScreenBitmap = (HBITMAP)LoadImage(hInstance, filePath, IMAGE_BITMAP, 0, 0, LR_SHARED|LR_LOADFROMFILE);
+			loadScreenBitmap = (HBITMAP)LoadImage(hInstance, filePath, IMAGE_BITMAP, 0, 0, LR_SHARED|LR_LOADFROMFILE);
 		}
 		else {
-			gLoadScreenBitmap = (HBITMAP)LoadImage(hInstance, fileName, IMAGE_BITMAP, 0, 0, LR_SHARED|LR_LOADFROMFILE);
+			loadScreenBitmap = (HBITMAP)LoadImage(hInstance, fileName, IMAGE_BITMAP, 0, 0, LR_SHARED|LR_LOADFROMFILE);
 		}
 #else
 
 		// in release, the file only ever lives in the root dir
-		gLoadScreenBitmap = (HBITMAP)LoadImage(hInstance, "Install_Final.bmp", IMAGE_BITMAP, 0, 0, LR_SHARED|LR_LOADFROMFILE);
+		loadScreenBitmap = (HBITMAP)LoadImage(hInstance, "Install_Final.bmp", IMAGE_BITMAP, 0, 0, LR_SHARED|LR_LOADFROMFILE);
 #endif
 		// GeneralsX @bugfix fnc12 28/11/2026 An exe outside the game folder (the data from CNC_GENERALS_ZH_PATH): the
 		// splash image is in the game data. The file systems do not exist yet, so the variable is read here.
-		if (!gLoadScreenBitmap)
+		if (!loadScreenBitmap)
 		{
 			const char *dataDir = getenv("CNC_GENERALS_ZH_PATH");
 			if (dataDir && dataDir[0])
@@ -872,7 +892,7 @@ Int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 				if (!splashPath.endsWith("\\") && !splashPath.endsWith("/"))
 					splashPath.concat('\\');
 				splashPath.concat("Install_Final.bmp");
-				gLoadScreenBitmap = (HBITMAP)LoadImage(hInstance, splashPath.str(), IMAGE_BITMAP, 0, 0, LR_SHARED|LR_LOADFROMFILE);
+				loadScreenBitmap = (HBITMAP)LoadImage(hInstance, splashPath.str(), IMAGE_BITMAP, 0, 0, LR_SHARED|LR_LOADFROMFILE);
 			}
 		}
 
@@ -890,9 +910,9 @@ Int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 		// save our application instance for future use
 		ApplicationHInstance = hInstance;
 
-		if (gLoadScreenBitmap!=nullptr) {
-			::DeleteObject(gLoadScreenBitmap);
-			gLoadScreenBitmap = nullptr;
+		if (loadScreenBitmap!=nullptr) {
+			::DeleteObject(loadScreenBitmap);
+			loadScreenBitmap = nullptr;
 		}
 
 
@@ -906,6 +926,9 @@ Int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 		TheVersion->setVersion(VERSION_MAJOR, VERSION_MINOR, VERSION_BUILDNUM, VERSION_LOCALBUILDNUM,
 			AsciiString(VERSION_BUILDUSER), AsciiString(VERSION_BUILDLOC),
 			AsciiString(__TIME__), AsciiString(__DATE__));
+		// GeneralsX @feature fnc12 08/12/2026 The END build, first in the log.
+		fprintf(stderr, "[END] %s\n", TheVersion->getAsciiEndVersion().str());
+		fflush(stderr);
 
 		// TheSuperHackers @refactor The instance mutex now lives in its own class.
 

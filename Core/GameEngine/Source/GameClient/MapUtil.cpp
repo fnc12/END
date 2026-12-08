@@ -477,6 +477,34 @@ void MapCache::updateCache()
 		loadMapsFromMapCacheINI(mapDir);
 		m_doLoadStandardMapCacheINI = FALSE;
 	}
+
+	// GeneralsX @feature fnc12 08/12/2026 END's official maps, after EA's (MapUtil.h).
+	loadEndMapsFromArchives(mapDir);
+}
+
+void MapCache::loadEndMapsFromArchives( const AsciiString &mapDir )
+{
+	AsciiString toplevelPattern;
+	toplevelPattern.format("%s%c", mapDir.str(), getNativePathSeparator());
+	AsciiString filenamePattern;
+	filenamePattern.format("*%s", end_map::Format::extension.data());
+	FilenameList filepathList;
+	TheFileSystem->getFileListInDirectory(toplevelPattern, filenamePattern, filepathList, TRUE);
+	for (const AsciiString &filepath : filepathList)
+	{
+		AsciiString filepathLower = filepath;
+		filepathLower.toLower();
+		if (!isEndMapPath(filepathLower))
+		{
+			continue;
+		}
+		FileInfo fileInfo;
+		if (!TheFileSystem->getFileInfo(filepath, &fileInfo))
+		{
+			continue;
+		}
+		addMap(mapDir, filepath, filepathLower, fileInfo, TRUE);
+	}
 }
 
 void MapCache::prepareUnseenMaps( const AsciiString &mapDir )

@@ -41,6 +41,7 @@
 #include "Common/FramePacer.h"
 #include "Common/GameEngine.h"
 #include "Common/GameState.h"
+#include "Common/version.h"
 #include "Common/GameStateMap.h"
 #include "Common/LatchRestore.h"
 #include "Common/MapObject.h"
@@ -75,7 +76,8 @@
 GameState *TheGameState = nullptr;
 
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
-static const Char *SAVE_FILE_EOF       = "SG_EOF";
+// GeneralsX @refactor fnc12 08/12/2026 A constant array, as the block names below.
+constexpr char SAVE_FILE_EOF[] = "SG_EOF";
 static const Char *SAVE_GAME_EXTENSION = ".sav";
 static const Char *ZERO_NAME_ONLY      = "00000000";
 static const Int MAX_SAVE_FILE_NUMBER  =  99999999;
@@ -1753,13 +1755,14 @@ void GameState::gameStatePostProcessLoad()
 /** Xfer method for the game state itself
 	* Version Info:
 	* 1: Initial version
-	* 2: Added save file type and mission map name (regular save vs automatic mission save) */
+	* 2: Added save file type and mission map name (regular save vs automatic mission save)
+	* 3: Added the END version that wrote the save (GeneralsX @feature fnc12 08/12/2026) */
 // ------------------------------------------------------------------------------------------------
 void GameState::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 2;
+	XferVersion currentVersion = 3;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -1843,6 +1846,21 @@ void GameState::xfer( Xfer *xfer )
 		saveGameInfo->missionNumber = CampaignManager::INVALID_MISSION_NUMBER;
 		xfer->xferInt( &saveGameInfo->missionNumber );
 
+	}
+
+	// GeneralsX @feature fnc12 08/12/2026 Version 3: the END build that wrote the save, last in the block so a
+	// version 2 save (before the first END release) reads as before and gets an empty END version.
+	if( xfer->getXferMode() == XFER_SAVE )
+	{
+		saveGameInfo->endVersion = TheVersion->getAsciiEndVersion();
+	}
+	else if( version < 3 )
+	{
+		saveGameInfo->endVersion.clear();
+	}
+	if( version >= 3 )
+	{
+		xfer->xferAsciiString( &saveGameInfo->endVersion );
 	}
 
 }

@@ -43,7 +43,8 @@ class DataChunkInput;
 struct DataChunkInfo;
 // This matches the windows timestamp.
 enum { SUPPLY_TECH_SIZE = 15};
-typedef std::list <ICoord2D> ICoord2DList;
+// GeneralsX @refactor fnc12 08/12/2026 using, not typedef.
+using ICoord2DList = std::list <ICoord2D>;
 
 class TechAndSupplyImages
 {
@@ -146,6 +147,10 @@ private:
 	Bool clearUnseenMaps(const AsciiString &mapDir);
 	void loadMapsFromMapCacheINI(const AsciiString &mapDir);
 	Bool loadMapsFromDisk(const AsciiString &mapDir, Bool isOfficial, Bool filterByAllowedMaps = FALSE); // returns true if we needed to (re)parse a map
+	// GeneralsX @feature fnc12 08/12/2026 END's official maps: the END map files (<mapDir>\<name>\<name>.endmap) of the
+	// archives END brings (EndMaps.big, BIGFileSystem::loadEndArchives), listed among the official maps like EA's, which
+	// come from the archives' MapCache.ini. Read again at each update (a map already in the cache is not reloaded).
+	void loadEndMapsFromArchives(const AsciiString &mapDir);
 	Bool addMap(const AsciiString &mapDir, const AsciiString &fname, const AsciiString &lowerFname, FileInfo &fileInfo, Bool isOfficial); ///< returns true if it had to (re)parse the map
 	void writeCacheINI(const AsciiString &mapDir);
 	UnicodeString mapDisplayName(const AsciiString &fname, const AsciiString &lowerFname, const AsciiString &nameLookupTag, Int numPlayers) const;

@@ -124,6 +124,9 @@ public:
 		Int seed; // 0: the clock
 		AsciiString reportObject; // -testMapObject
 		Int saveFrame; // -testMapSaveFrame: save at this frame, load the save at once and go on (0: no)
+		// GeneralsX @feature fnc12 08/12/2026 -testMapLoadFile <save>: at -testMapSaveFrame load this save of the
+		// user data's Save folder instead of saving (a save of another build: old saves must still load).
+		AsciiString loadFile;
 		AsciiString cells; // -testMapCells: "x,y;x,y" world points whose pathfinder cells are printed
 		AsciiString listObjects; // -testMapListObjects: "template;template" whose objects are printed
 		AsciiString rallyPoint; // -testMapRallyPoint: "name,x,y,frame"
@@ -176,6 +179,8 @@ private:
 
 	// GeneralsX @feature fnc12 02/12/2026 -testMapSaveFrame: saves the game, loads the save at once and
 	// prints "TEST_MAP save_load ..." with the logic CRC before and after; FALSE when either failed.
+	// GeneralsX @feature fnc12 08/12/2026 The line also gives the END version the save names (end_version=, empty for
+	// a save of a build before END 0.1.0); with -testMapLoadFile that save is loaded and nothing is saved.
 	static Bool saveAndLoad();
 
 	// The frames of the headless game; FALSE when the map load failed the way a malformed map.ini does.
