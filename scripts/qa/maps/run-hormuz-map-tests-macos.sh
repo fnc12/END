@@ -33,12 +33,19 @@
 #      design of 08/12/2026): a computer's Ranger hits the local player's Dozer on the shore: at once TensionLevel 1,
 #      TensionPoints 100 and the price $120 (before the first "Oil price" tick); the same hit in the main base changes
 #      nothing; a hit after three Patriots died on the shore (150, level 1) leaves 150.
+#    - The countdowns at the top right (the owner's playtest of 08/12/2026, Russian data: "MISSING:
+#      'GUI:SpecialAbilityRangerCaptureBuilding': 0:15" after HormuzFirstShot's script gave a Ranger to the computer at
+#      frame 0): every countdown a player can get (a power with PublicTimer = Yes of an object a button builds, the game's
+#      INI and the map's) has its label in every language of the game data and in STRINGS_BIGS
+#      (check_countdown_labels.py); in every run, each countdown shown (TEST_MAP superweapon_timer) is of a power with a
+#      public timer and its label is found; HormuzNoShipyard's computer superweapon shows one.
 #    - HormuzSupW (the owner's playtest of 07/12/2026: a USA Superweapon General computer, Medium, took no shipyard): the
 #      computer at the south-west start builds a Barracks and captures a shipyard on its shore.
 #    The logic CRC of each run is written to logs/hormuz-map/crc.txt (the other platforms' runs are compared with it).
 # Logs: logs/hormuz-map/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
+# STRINGS_BIGS (more .big files with a generals.csf, space separated: other languages, e.g. 00RussianZH.big),
 # PLAY_TIMEOUT seconds per run (default 900), KEEP_MAPS=<folder> to keep the made map there (for the other platforms),
 # AI_FRAMES (default 12000: the computer's invasion destroys the idle local player's Command Center at about 12200), AI_SEED (default 1).
 set -uo pipefail
@@ -98,6 +105,12 @@ for (text,) in database.execute("select text from map_ini"):
 missing = sorted(label for label in labels if label.lower() not in strings)
 print("labels:", len(labels), "not in map_strings:", missing, file=sys.stderr)
 sys.exit(1 if missing or not labels else 0)' "${MAP}" 2>> "${LOG_DIR}/build.log"; echo $?)"
+
+# Every countdown a player of the map can get has its label in every language (the game's strings or the map's).
+check "every countdown a player can get (PublicTimer = Yes) has its label GUI:<power> in every language" \
+    "$(python3 -I "${PROJECT_ROOT}/scripts/qa/maps/check_countdown_labels.py" "${ZH_DATA}" "${MAP}" ${STRINGS_BIGS:-} \
+        > "${LOG_DIR}/countdown-labels.log" 2>&1; echo $?)"
+tail -1 "${LOG_DIR}/countdown-labels.log" | sed 's/^/  /'
 
 # The points of the cell checks, and every cell centre of the band between the shores (geometry of the builder).
 python3 -I - "${HERE}" "${PROFILE}" <<'EOF'
@@ -319,6 +332,8 @@ PLAY_MAP="${USER_MAPS}/HormuzNoShipyard/HormuzNoShipyard.endmap" play HormuzNoSh
 # A destroyed shipyard stays as its rubble (KeepObjectDie, as a destroyed oil derrick), the neutral player's.
 expect HormuzNoShipyard "the shipyards destroyed (rubble, the neutral player's), the computer player built its superweapon" \
     'all(o["player"] == "0" for o in of("EndTechShipyard")) and any(o["player_name"] == "player1" for o in objects if o["template"] != "EndTechShipyard")'
+expect HormuzNoShipyard "its superweapon's countdown is shown, a power with a public timer, its label found" \
+    'any(l.startswith("TEST_MAP superweapon_timer player=") and " public_timer=yes " in l and l.endswith(" found=yes") for l in lines)'
 # The towns out of the battleship's reach (a test copy: two battleships of the local player on the strait, its Tunnel
 # Network in the north town's square and one on the north shore; the run's Ctrl clicks force the attacks).
 python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${PROFILE}/town-maps" "${HERE}/town-test.json" \
@@ -363,6 +378,10 @@ expect HormuzFirstShot "the first hit raised the tension to level 1 at once: Ten
     '"TEST_MAP trigger_variable name=TensionPoints value=100" in lines and "TEST_MAP trigger_variable name=TensionLevel value=1" in lines and len([l for l in lines if l.startswith("TEST_MAP radar_event ") and " type=INFORMATION " in l]) == 1'
 expect HormuzFirstShot "the price is \$120 at 4 s, written by the first shot itself (the first \"Oil price\" comes at 5 s)" \
     'any(l.startswith("TEST_MAP deposit_amount type=TechOilDerrick amount=120 ") for l in lines)'
+# The Ranger was given to the computer at frame 0: EA's frame 0 path of InGameUI::objectChangedTeam gave its capture
+# (PublicTimer = No) a countdown, "MISSING: 'GUI:SpecialAbilityRangerCaptureBuilding': 0:15" (the owner's playtest of 08/12/2026).
+expect HormuzFirstShot "the Ranger given to the computer at frame 0 has no countdown at the top right (its capture has no public timer)" \
+    'not [l for l in lines if l.startswith("TEST_MAP superweapon_timer ") and " power=SpecialAbilityRangerCaptureBuilding " in l]'
 first_shot_map HormuzFirstShotBase first-shot-base-test.json
 PLAY_MAP="${USER_MAPS}/HormuzFirstShotBase/HormuzFirstShotBase.endmap" play HormuzFirstShotBase 120 1 1
 expect HormuzFirstShotBase "the same hit inside the main base: the Dozer hit, not killed" "${DOZER_HIT}"
@@ -381,6 +400,11 @@ play HormuzSupW 9000 1 1 -testMapStart 3 -testMapAIFaction FactionAmericaSuperWe
 expect HormuzSupW "the Superweapon General computer built a Barracks and took a shipyard on its shore (south)" \
     'len(of("SupW_AmericaBarracks", "player1")) >= 1 and any(o["y"] < 1750 for o in of("EndTechShipyard", "player1"))'
 play HormuzFour 3600 3 1 -testMapListObjects 'EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship'
+
+# Every countdown shown in any run is of a power with a public timer, and its label is found (not MISSING).
+bad_timers="$(grep -a -h "^TEST_MAP superweapon_timer " "${LOG_DIR}"/*.log | grep -v -E " public_timer=yes .* found=yes$")"
+[[ -n "${bad_timers}" ]] && echo "${bad_timers}" | sed 's/^/  /'
+check "every countdown shown in the runs has a public timer and its label found" "$([[ -z "${bad_timers}" ]]; echo $?)"
 
 if [[ -n "${KEEP_MAPS:-}" ]]; then
     mkdir -p "${KEEP_MAPS}"

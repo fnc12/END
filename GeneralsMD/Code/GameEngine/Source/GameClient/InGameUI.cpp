@@ -679,7 +679,8 @@ void InGameUI::objectChangedTeam(const Object *obj, Int oldPlayerIndex, Int newP
 			powerName = powerTemplate->getName();
 
 			SuperweaponMap::iterator mapIt = m_superweapons[oldPlayerIndex].find(powerName);
-			Bool found = false;
+			// GeneralsX @refactor fnc12 08/12/2026 The engine's TRUE and FALSE for a Bool.
+			Bool found = FALSE;
 			if (mapIt != m_superweapons[oldPlayerIndex].end())
 			{
 				for (SuperweaponList::iterator listIt = mapIt->second.begin(); listIt != mapIt->second.end(); ++listIt)
@@ -688,12 +689,17 @@ void InGameUI::objectChangedTeam(const Object *obj, Int oldPlayerIndex, Int newP
 					{
 						removeSuperweapon(oldPlayerIndex, powerName, id, powerTemplate);
 						addSuperweapon(newPlayerIndex, powerName, id, powerTemplate);
-						found = true;
+						found = TRUE;
 						break;
 					}
 				}
 			}
-			if (!found)
+			// GeneralsX @bugfix fnc12 08/12/2026 Only a power with a public timer (PublicTimer = Yes) gets a countdown, as on
+			// every other path to addSuperweapon. EA's frame 0 path (meant for a superweapon placed on the map and given to a
+			// player at the start) took every special power of the object: a Ranger given to a player by a script at frame 0
+			// showed "MISSING: 'GUI:SpecialAbilityRangerCaptureBuilding': 0:15" (no such label in any language: the capture
+			// has PublicTimer = No).
+			if (!found && powerTemplate->hasPublicTimer())
 			{
 				if( TheGameLogic->getFrame() == 0 && !obj->getStatusBits().test( OBJECT_STATUS_UNDER_CONSTRUCTION ) &&
 					obj->isKindOf( KINDOF_COMMANDCENTER ) == FALSE )

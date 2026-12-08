@@ -215,8 +215,9 @@ public:
 };
 
 // ------------------------------------------------------------------------------------------------
-typedef std::list<SuperweaponInfo *> SuperweaponList;
-typedef std::map<AsciiString, SuperweaponList> SuperweaponMap;
+// GeneralsX @refactor fnc12 08/12/2026 using instead of typedef.
+using SuperweaponList = std::list<SuperweaponInfo *>;
+using SuperweaponMap = std::map<AsciiString, SuperweaponList>;
 
 // ------------------------------------------------------------------------------------------------
 // Popup message box
@@ -413,6 +414,9 @@ public:  // ********************************************************************
 	virtual void addSuperweapon(Int playerIndex, const AsciiString& powerName, ObjectID id, const SpecialPowerTemplate *powerTemplate);
 	virtual Bool removeSuperweapon(Int playerIndex, const AsciiString& powerName, ObjectID id, const SpecialPowerTemplate *powerTemplate);
 	virtual void objectChangedTeam(const Object *obj, Int oldPlayerIndex, Int newPlayerIndex);	// notification for superweapons, etc
+	// GeneralsX @feature fnc12 08/12/2026 A player's superweapon countdowns (the timers at the top right), read only: -testMap
+	// prints them (TEST_MAP superweapon_timer).
+	const SuperweaponMap& getSuperweapons(Int playerIndex) const { return m_superweapons[playerIndex]; }
 
 	virtual void setSuperweaponDisplayEnabledByScript( Bool enable );	///< Set the superweapon display enabled or disabled
 	virtual Bool getSuperweaponDisplayEnabledByScript() const;				///< Get the current superweapon display status

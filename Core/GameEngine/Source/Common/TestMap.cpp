@@ -40,6 +40,7 @@
 #include "Common/Radar.h"
 #include "Common/RandomValue.h"
 #include "Common/Recorder.h"
+#include "Common/SpecialPower.h"
 #include "Common/Team.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
@@ -80,13 +81,14 @@
 #include <array>
 #include <chrono>
 #include <cstdio>
+// GeneralsX @refactor fnc12 08/12/2026 The standard headers in order.
+#include <cstdlib>
+#include <map>
 #include <string>
 #include <typeinfo>
 #if !defined(_MSC_VER)
 #include <cxxabi.h>
 #endif
-#include <map>
-#include <cstdlib>
 #include <string_view>
 #include <thread>
 #include <vector>
@@ -424,6 +426,27 @@ static void printHeadlessDetails()
 
 #if RTS_ZEROHOUR
 	TheInGameUI->forEachIncomeDisplay(printIncomeDisplay, nullptr);
+
+	// GeneralsX @feature fnc12 08/12/2026 The superweapon countdowns at the top right, each player's: the power, the object,
+	// whether the power has a public timer (PublicTimer) and whether the label the line shows (GUI:<power>) is found in the
+	// strings. A Ranger given to the computer by a script at frame 0 showed "MISSING: 'GUI:SpecialAbilityRangerCaptureBuilding'".
+	for (Int playerIndex = 0; ThePlayerList != nullptr && playerIndex < ThePlayerList->getPlayerCount(); ++playerIndex)
+	{
+		for (const auto &[powerName, superweapons] : TheInGameUI->getSuperweapons(playerIndex))
+		{
+			for (const SuperweaponInfo *superweapon : superweapons)
+			{
+				const SpecialPowerTemplate *powerTemplate = superweapon->getSpecialPowerTemplate();
+				AsciiString label;
+				label.format("GUI:%s", powerName.str());	// as InGameUI draws it
+				Bool exists = FALSE;
+				TheGameText->fetch(label, &exists);
+				fprintf(stderr, "TEST_MAP superweapon_timer player=%d power=%s object=%u public_timer=%s label=%s found=%s\n",
+					playerIndex, powerName.str(), UnsignedInt(superweapon->m_id), powerTemplate->hasPublicTimer() ? "yes" : "no",
+					label.str(), exists ? "yes" : "no");
+			}
+		}
+	}
 
 	// GeneralsX @feature fnc12 02/12/2026 The live deposit table: what each type pays now and its INI amount.
 	for (const LiveDepositEntry &liveDepositEntry : TheLiveDepositTable->entries())
