@@ -32,6 +32,7 @@
 
 #include "Common/ArchiveFileSystem.h"
 #include "Common/CampaignTest.h"
+#include "GameClient/ShellClicks.h"
 #include "Common/CommandLine.h"
 #include "Common/CRCDebug.h"
 #include "Common/FrameHitchLog.h"
@@ -1531,6 +1532,18 @@ Int parseTestMapSaveFrame(char *args[], int num)
 	return 1;
 }
 
+// GeneralsX @feature fnc12 08/12/2026 -shellClicks "<window>,<seconds>;..." (GameClient/ShellClicks.h)
+Int parseShellClicks(char *args[], int num)
+{
+	if (num > 1)
+	{
+		if (!TheShellClicks.parse(args[1]))
+			fprintf(stderr, "SHELL_CLICK error: -shellClicks '%s' is not \"<window>,<seconds>;...\"\n", args[1]);
+		return 2;
+	}
+	return 1;
+}
+
 // GeneralsX @feature fnc12 08/12/2026 -testMapLoadFile <save> (Common/TestMap.h)
 Int parseTestMapLoadFile(char *args[], int num)
 {
@@ -1786,6 +1799,7 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>(
 	{ "-testMapObject", parseTestMapObject },
 	{ "-testMapSaveFrame", parseTestMapSaveFrame },
 	{ "-testMapLoadFile", parseTestMapLoadFile },
+	{ "-shellClicks", parseShellClicks },
 	{ "-testMapCells", parseTestMapCells },
 	{ "-testMapListObjects", parseTestMapListObjects },
 	{ "-testMapRallyPoint", parseTestMapRallyPoint },

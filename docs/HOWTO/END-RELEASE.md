@@ -1,0 +1,85 @@
+# Making an END player release
+
+How the player packages of END are made and what a player gets. Nothing here publishes anything: the workflow
+keeps the packages as its run's artifacts, and where they go (a GitHub Release, a website) is decided separately.
+
+## What a player gets
+
+| OS | Download | Steps |
+|----|----------|-------|
+| Windows 10 1903+ / 11 | `END-<v>-windows-x86.zip` | unzip anywhere, double-click `END.exe` (SmartScreen: More info, Run anyway) |
+| macOS 15+, Apple Silicon | `END-<v>-macos-arm64.zip` | drag `END.app` to Applications, first start through System Settings, Privacy & Security, Open Anyway (or `xattr -dr com.apple.quarantine`) |
+| Linux x86_64 | `END-<v>-linux-x86_64.tar.gz` | unpack, `./install.sh` (a user Flatpak), start "END" |
+
+Each package has a `README.txt` for players (`scripts/release/readme/`), `VERSION.txt` and the license. No package
+holds game data: the game finds the player's own Zero Hour (`Core/GameEngine/Include/Common/GameDataLocator.h`):
+
+- the folder of END itself, then on Windows the registry key the game's installers write (retail, The First
+  Decade, Origin, the EA App, Steam's install script);
+- every Steam library listed in `libraryfolders.vdf` (both of its formats), the app folder from
+  `appmanifest_2732960.acf`: Steam on Windows (registry), `~/Library/Application Support/Steam`, `~/.steam`,
+  `~/.local/share/Steam`, the Steam Flatpak and snap;
+- `~/GeneralsX/GeneralsZH`, where `get-zero-hour-data.sh` (in the macOS and Linux packages) downloads the player's
+  own copy with steamcmd;
+- Steam for Windows in CrossOver or Whisky bottles (macOS) and in `~/.wine` (Linux).
+
+`-assetPath`, `CNC_GENERALS_ZH_PATH` and `AssetPath` under `[Paths]` in an `Options.ini` next to END still choose
+the folder. Without data the game shows a message box that says what to do and exits with code 3.
+
+END's own archives (`generalsx.big`, `EndMaps.big`) stay in END's folder (`Contents/Resources` in END.app); the
+engine mounts them over the game data. Nothing is written into the game's folder.
+
+## The version
+
+`end-version.txt` holds END's version (MAJOR.MINOR.PATCH). The game names its build `END 0.1.0 (<9 hex digits of
+the commit>)`, with `~` before the commit when the build had uncommitted changes:
+
+- in the main menu's bottom corner;
+- first in the log (`[END] END 0.1.0 (...)`);
+- in every save: the game state block is version 3 and ends with this text (`SaveGameInfo::endVersion`). Saves of
+  builds before 0.1.0 (version 2) load as before, with an empty END version: later releases can migrate saves by it;
+- in every replay: the header's build time text is followed by it (the header's format is EA's, unchanged).
+
+Raise the version in `end-version.txt` before a release; the packages' file names and README take it from there.
+
+## The official maps
+
+`scripts/release/build-end-maps.sh <end-editor-cli> <EndMaps.big>` makes every official END map from nothing
+with the END Editor's agent commands and this machine's game data, and packs them as `Maps\<name>\<name>.endmap`.
+The game lists END map files of its archives among the official maps (`MapCache::loadEndMapsFromArchives`). Today:
+"Straight to Hormuz" (`scripts/qa/maps/hormuz/build_hormuz_map.py`; on 08/12/2026 the build gave the owner's file of
+07/12/2026 byte for byte).
+
+## Building the packages
+
+GitHub Actions, workflow **END Release Packages** (`.github/workflows/end-release-packages.yml`), started by hand
+with the commit to package. It builds:
+
+1. `EndMaps.big` on casablanca (game data, the replay tests' Docker image for the editor);
+2. Windows on GitHub's Windows runner (MSVC x86), macOS on mac-laptop, the Flatpak on GitHub's Ubuntu runner;
+3. `SHA256SUMS.txt`, and one artifact `END-<v>-packages` with the three packages and the sums.
+
+`package_release.py check <package>` opens a package and checks it (the version, the map, the README; on Windows
+the UTF-8 code page manifest of `END.exe` and that no EA DLL is in it). On macOS
+`scripts/qa/release/run-release-check-macos.sh <END.app> [old app]` plays the packaged game headless as a player
+starts it: no data (exit 3), data in a CrossOver bottle, the version, Hormuz as an official map, a save with the
+version, and an old build's save loading with the same CRCs.
+
+By hand, on one machine:
+
+```bash
+./scripts/release/build-end-maps.sh build/editor-core/end-editor-cli release-input/EndMaps.big
+GX_BUNDLE_APP_OUTPUT=/tmp/app/GeneralsXZH.app ./scripts/build/macos/bundle-macos-zh.sh
+python3 scripts/release/package_release.py macos --app /tmp/app/GeneralsXZH.app --end-maps release-input/EndMaps.big --out dist
+python3 scripts/release/package_release.py windows --game <the Windows runtime folder> --end-maps release-input/EndMaps.big --out dist
+./scripts/build/linux/build-linux-flatpak.sh linux64-deploy END     # with release-input/EndMaps.big in place
+python3 scripts/release/package_release.py linux --flatpak build/linux-x86_64-END.flatpak --out dist
+python3 scripts/release/package_release.py sums dist
+```
+
+## Not decided yet
+
+- Apple signing: the app is signed ad hoc (it runs on Apple Silicon), not with a Developer ID, and is not
+  notarized, so macOS asks once (README-macos.txt says how). A Developer ID costs a yearly fee.
+- Windows signing: `END.exe` is not signed, SmartScreen asks once.
+- Where the downloads are hosted.

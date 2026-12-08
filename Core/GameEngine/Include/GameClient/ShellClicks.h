@@ -1,0 +1,50 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2026 TheSuperHackers
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+// GeneralsX @feature fnc12 08/12/2026 -shellClicks "<window>,<seconds>;<window>,<seconds>;...": once the shell runs,
+// presses those menu buttons one after another, each <seconds> after the one before, the way a click does (the
+// button's owner gets GBM_SELECTED with the button). For screenshots and checks of the menus on a machine nobody
+// uses, without moving its mouse: the player release's check of the skirmish map list
+// (docs/HOWTO/END-RELEASE.md). Each press prints "SHELL_CLICK window=<name> found=yes|no". Only buttons that exist
+// and are shown are pressed; a missing one is skipped. Called from Shell::update; it never touches the game logic.
+
+#pragma once
+
+#include <chrono>
+#include <string_view>
+#include <vector>
+
+#include "GameClient/ShellClick.h"
+
+class ShellClicks
+{
+public:
+	// The -shellClicks argument; FALSE when it is malformed.
+	bool parse(std::string_view clicks);
+
+	// Once per shell update: presses the next button when its time has come.
+	void update();
+
+private:
+	std::vector<ShellClick> clicks;
+	size_t next = 0;
+	bool started = false;
+	std::chrono::steady_clock::time_point lastTime;
+};
+
+extern ShellClicks TheShellClicks;

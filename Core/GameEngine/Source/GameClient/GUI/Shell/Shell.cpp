@@ -38,6 +38,7 @@
 #include "GameClient/IMEManager.h"
 #include "GameClient/AnimateWindowManager.h"
 #include "GameClient/ShellMenuScheme.h"
+#include "GameClient/ShellClicks.h"
 #include "GameLogic/GameLogic.h"
 #if defined(SAGE_USE_GAMESPY)
 #include "GameNetwork/GameSpyOverlay.h"
@@ -235,6 +236,9 @@ void Shell::update()
 	}
 
 	m_animateWindowManager->update();
+
+	// GeneralsX @feature fnc12 08/12/2026 -shellClicks: the menu buttons a check presses (GameClient/ShellClicks.h).
+	TheShellClicks.update();
 
 }
 
