@@ -324,6 +324,16 @@ void HideDiplomacy( Bool immediate )
 }
 
 // ------------------------------------------------------------------------------------------------
+// GeneralsX @feature fnc12 08/12/2026 Lets Esc close the player list (Tab) before opening the pause menu
+// (GameClient/EscapeRouting.h): the window does not take the keyboard focus, so DiplomacyInput never
+// sees the key.
+// ------------------------------------------------------------------------------------------------
+Bool IsDiplomacyVisible()
+{
+	return theWindow != nullptr && !theWindow->winIsHidden();
+}
+
+// ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void ToggleDiplomacy( Bool immediate )
 {
@@ -368,7 +378,6 @@ WindowMsgHandledType DiplomacyInput( GameWindow *window, UnsignedInt msg,
 				{
 					HideDiplomacy();
 					return MSG_HANDLED;
-					//return MSG_IGNORED;
 				}
 
 			}

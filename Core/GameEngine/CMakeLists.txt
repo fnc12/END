@@ -188,6 +188,8 @@ set(GAMEENGINE_SRC
 #    Include/GameClient/Drawable.h
 #    Include/GameClient/DrawableInfo.h
     Include/GameClient/DrawGroupInfo.h
+    Include/GameClient/EscapeRouting.h
+    Include/GameClient/EscapeTarget.h
     Include/GameClient/EstablishConnectionsMenu.h
 #    Include/GameClient/Eva.h
     Include/GameClient/ExtendedMessageBox.h
@@ -226,6 +228,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/ModelCameo.h
     Include/GameClient/ModelCameoCollection.h
     Include/GameClient/IMEManager.h
+    Include/GameClient/InGameOverlay.h
 #    Include/GameClient/InGameUI.h
     Include/GameClient/Intro.h
     Include/GameClient/Keyboard.h
@@ -769,6 +772,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/Drawable/Update/BeaconClientUpdate.cpp
     Source/GameClient/Drawable/Update/SwayClientUpdate.cpp
     Source/GameClient/DrawGroupInfo.cpp
+    Source/GameClient/EscapeRouting.cpp
 #    Source/GameClient/Eva.cpp
     Source/GameClient/FXList.cpp
 #    Source/GameClient/GameClient.cpp

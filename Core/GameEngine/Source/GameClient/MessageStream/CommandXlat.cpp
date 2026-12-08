@@ -63,6 +63,7 @@
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/Shell.h"
 #include "GameClient/ControlBar.h"
+#include "GameClient/EscapeRouting.h"
 #include "GameClient/SelectionInfo.h"
 #include "GameClient/SelectionXlat.h"
 
@@ -4197,21 +4198,33 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 
 		//-----------------------------------------------------------------------------------------
 		case GameMessage::MSG_META_OPTIONS:
-
+		{
 			// GeneralsX @feature fnc12 21/11/2026 ESC closes the topmost thing first: with the
 			// General's Powers window open, the first ESC only closes it (it hides at once, so the
 			// next ESC opens the menu). The window's own ESC handler only works while it has focus.
-			if (TheControlBar && TheControlBar->isPurchaseScienceVisible()
-				&& !(TheInGameUI && TheInGameUI->isQuitMenuVisible()))
+			// GeneralsX @bugfix fnc12 08/12/2026 Also the player list Tab opens (Diplomacy), which
+			// takes no focus either: Esc opened the pause menu over it (the owner's playtest of
+			// 08/12/2026). The windows Esc closes first, topmost first: GameClient/EscapeRouting.h.
+			const std::vector<InGameOverlay> inGameOverlays = {
+				{ EscapeTarget::Diplomacy, IsDiplomacyVisible() },
+				{ EscapeTarget::GeneralsPowers, TheControlBar != nullptr && TheControlBar->isPurchaseScienceVisible() },
+			};
+			const EscapeRouting escapeRouting;
+			switch (escapeRouting.route(TheInGameUI != nullptr && TheInGameUI->isQuitMenuVisible(), inGameOverlays))
 			{
-				TheControlBar->hidePurchaseScience();
-			}
-			else
-			{
-				ToggleQuitMenu();
+				case EscapeTarget::Diplomacy:
+					HideDiplomacy( FALSE );
+					break;
+				case EscapeTarget::GeneralsPowers:
+					TheControlBar->hidePurchaseScience();
+					break;
+				case EscapeTarget::PauseMenu:
+					ToggleQuitMenu();
+					break;
 			}
 			disp = DESTROY_MESSAGE;
 			break;
+		}
 
 		//-----------------------------------------------------------------------------------------
 		case GameMessage::MSG_META_INCREASE_MAX_RENDER_FPS:
