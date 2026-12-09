@@ -52,7 +52,8 @@ const wchar_t *OnlineSignInTexts::text(OnlineSignInTextKey key) const
 		case OnlineSignInTextKey::OpenTelegramButton:
 			return this->russian ? L"\x041E\x0422\x041A\x0420\x042B\x0422\x042C TELEGRAM" : L"OPEN TELEGRAM";
 		case OnlineSignInTextKey::CopyLinkButton:
-			return this->russian ? L"\x041A\x041E\x041F\x0418\x0420\x041E\x0412\x0410\x0422\x042C \x0421\x0421\x042B\x041B\x041A\x0423" : L"COPY LINK";
+			// "Copy", short enough for the button row; the link is right above it.
+			return this->russian ? L"\x0421\x041A\x041E\x041F\x0418\x0420\x041E\x0412\x0410\x0422\x042C" : L"COPY LINK";
 		case OnlineSignInTextKey::WaitingBody:
 			return this->russian ? L"\x0416\x0434\x0451\x043C \x043F\x043E\x0434\x0442\x0432\x0435\x0440\x0436\x0434\x0435\x043D\x0438\x044F \x0432 Telegram...\n\n\x041D\x0430\x0436\x043C\x0438\x0442\x0435 \"\x0417\x0430\x043F\x0443\x0441\x0442\x0438\x0442\x044C\" \x0432 \x0447\x0430\x0442\x0435 \x0441 \x0431\x043E\x0442\x043E\x043C END." : L"Waiting for confirmation in Telegram...\n\nPress Start in the chat with the END bot.";
 		case OnlineSignInTextKey::SigningInBody:
