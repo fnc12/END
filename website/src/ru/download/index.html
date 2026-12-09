@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Скачать END {{version}}</title>
+<meta name="description" content="Скачать END {{version}} для Windows, macOS и Linux и карту Straight to Hormuz. Установка и вход в онлайн лобби.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="en" href="https://endrts.com/download/">
+</head>
+<body>
+<header class="top">
+	<div class="wrap">
+		<a class="logo" href="/ru/">END</a>
+		<nav class="nav">
+			<a href="/ru/">Главная</a>
+			<a href="/editor/" hreflang="en">Редактор</a>
+			<a href="/ru/download/" aria-current="page">Скачать</a>
+			<a href="https://github.com/fnc12/END">GitHub</a>
+			<a class="lang" href="/download/" hreflang="en" lang="en">EN</a>
+		</nav>
+	</div>
+</header>
+
+<main>
+<div class="wrap hero">
+	<h1 style="font-size:clamp(34px,7vw,52px);letter-spacing:0.02em">Скачать END {{version}}</h1>
+	<p class="lead">Бесплатно, открытый код. Самой игры в END нет: нужна своя копия
+	Command &amp; Conquer Generals Zero Hour, например из <a href="https://store.steampowered.com/app/2732960/">Steam</a>.</p>
+
+	<div class="downloads">
+		<div class="card {{windows.state}}">
+			<h3>Windows</h3>
+			<p class="meta">Windows 10 (1903+) или 11, 64 бита<span class="size"> &middot; {{windows.size}} МБ</span></p>
+			<a class="btn" href="{{windows.url}}">Скачать для Windows</a>
+			<span class="soon-note">Скоро</span>
+			<p class="sha">{{windows.file}}<br>SHA-256 <code>{{windows.sha256}}</code></p>
+		</div>
+		<div class="card {{macos.state}}">
+			<h3>macOS</h3>
+			<p class="meta">Apple Silicon (M1 и новее)<span class="size"> &middot; {{macos.size}} МБ</span></p>
+			<a class="btn" href="{{macos.url}}">Скачать для macOS</a>
+			<span class="soon-note">Скоро</span>
+			<p class="sha">{{macos.file}}<br>SHA-256 <code>{{macos.sha256}}</code></p>
+		</div>
+		<div class="card {{linux.state}}">
+			<h3>Linux</h3>
+			<p class="meta">x86_64, Flatpak, Vulkan<span class="size"> &middot; {{linux.size}} МБ</span></p>
+			<a class="btn" href="{{linux.url}}">Скачать для Linux</a>
+			<span class="soon-note">Скоро</span>
+			<p class="sha">{{linux.file}}<br>SHA-256 <code>{{linux.sha256}}</code></p>
+		</div>
+	</div>
+	<p class="muted" style="font-size:15px">Все контрольные суммы одним файлом: <a href="{{sums.url}}">{{sums.file}}</a>.
+	Исходный код: <a href="https://github.com/fnc12/END">github.com/fnc12/END</a>.</p>
+
+	<div class="card map-card {{map.state}}">
+		<div class="row">
+			<div>
+				<h3>Straight to Hormuz</h3>
+				<p class="meta">Файл карты<span class="size"> &middot; {{map.size}} МБ</span></p>
+				<p style="margin:8px 0 0">Карта уже есть внутри END {{version}}. Отдельно её стоит скачать, чтобы поделиться ею или взять более новую версию карты.</p>
+			</div>
+			<div>
+				<a class="btn" href="{{map.url}}" style="display:block">Скачать Straight to Hormuz.endmap</a>
+				<span class="soon-note">Скоро</span>
+				<p class="sha" style="margin-top:10px">SHA-256 <code>{{map.sha256}}</code></p>
+			</div>
+		</div>
+		<p style="margin:6px 0 0">Положите её в папку Maps, в папку с тем же именем (создайте папки, если их нет):</p>
+		<div class="table-scroll">
+		<table>
+			<tr><th>Windows</th><td><span class="path">Документы\Command and Conquer Generals Zero Hour Data\Maps\Straight to Hormuz\Straight to Hormuz.endmap</span></td></tr>
+			<tr><th>macOS</th><td><span class="path">~/Library/Application Support/GeneralsX/GeneralsZH/Maps/Straight to Hormuz/Straight to Hormuz.endmap</span></td></tr>
+			<tr><th>Linux</th><td><span class="path">~/.var/app/studio.fnc.END/data/GeneralsX/GeneralsZH/Maps/Straight to Hormuz/Straight to Hormuz.endmap</span></td></tr>
+		</table>
+		</div>
+	</div>
+</div>
+
+<section class="steps" id="install">
+	<div class="wrap">
+		<h2>Установка</h2>
+
+		<h3 id="windows">Windows</h3>
+		<ol>
+			<li>Установите Zero Hour: из Steam, EA app, Origin, The First Decade или с дисков.</li>
+			<li>Распакуйте архив куда угодно, например в <span class="path">Документы\END</span>. Только не в папку игры.</li>
+			<li>Запустите <strong>END.exe</strong>.</li>
+			<li>END не подписан, поэтому Windows может написать «Система Windows защитила ваш компьютер». Нажмите <strong>Подробнее</strong>, затем <strong>Выполнить в любом случае</strong>. Это спрашивается один раз.</li>
+		</ol>
+		<p>END сам находит Zero Hour (по записи установщика в реестре или в любой библиотеке Steam). Если не нашёл, запустите
+		Zero Hour один раз из Steam или запустите END с папкой игры, той, где лежит <code>INIZH.big</code>:
+		<code>END.exe -assetPath "D:\Games\Zero Hour"</code></p>
+
+		<h3 id="macos">macOS</h3>
+		<ol>
+			<li>Один раз получите файлы игры. END ищет Zero Hour в <span class="path">~/GeneralsX/GeneralsZH</span>, в Steam для Windows внутри CrossOver или Whisky и в <span class="path">~/Library/Application Support/Steam</span>.
+			Если ничего из этого нет, запустите <strong>Get Zero Hour data.command</strong> из архива: он спросит имя пользователя Steam и скачает вашу копию через steamcmd от Valve (<code>brew install --cask steamcmd</code>).</li>
+			<li>Перетащите <strong>END.app</strong> в папку «Программы».</li>
+			<li>END не подписан Apple Developer ID, поэтому macOS не даёт запустить его в первый раз:
+				<ul>
+					<li>macOS 15 и новее: откройте END.app, нажмите <strong>Готово</strong>, затем <strong>Системные настройки &gt; Конфиденциальность и безопасность</strong>, пролистайте вниз и нажмите <strong>Всё равно открыть</strong> рядом с END.</li>
+					<li>macOS 14 и старше: правый клик по END.app (или Control-клик), <strong>Открыть</strong>, и ещё раз <strong>Открыть</strong>.</li>
+					<li>Или один раз в Терминале: <code>xattr -dr com.apple.quarantine /Applications/END.app</code></li>
+				</ul>
+			После этого END запускается как обычное приложение.</li>
+		</ol>
+
+		<h3 id="linux">Linux</h3>
+		<ol>
+			<li>Нужны Flatpak и драйвер Vulkan (Mesa или NVIDIA). END работает на любом дистрибутиве.</li>
+			<li>Один раз получите файлы игры. END находит Zero Hour в библиотеках Steam (обычный Steam, Flatpak или snap, с включённым Proton) и в <span class="path">~/GeneralsX/GeneralsZH</span>.
+			Если Steam на этом компьютере нет, запустите <code>./get-zero-hour-data.sh</code> из архива (нужен steamcmd).</li>
+			<li>Установка:
+<pre><code>tar -xzf {{linux.file}}
+cd END-{{version}}
+./install.sh</code></pre></li>
+			<li>Запускайте END из меню приложений или командой <code>flatpak run studio.fnc.END</code>.</li>
+		</ol>
+
+		<p>В каждом архиве есть README.txt с теми же шагами и с тем, что делать, если END не находит игру.</p>
+	</div>
+</section>
+
+<section class="steps" id="online">
+	<div class="wrap">
+		<h2>Вход в онлайн лобби</h2>
+		<ol>
+			<li>В главном меню выберите <strong>Multiplayer</strong>, затем <strong>ONLINE LOBBY</strong> (в русской версии «Онлайн лобби»).</li>
+			<li>В первый раз END попросит войти. Нажмите <strong>ВОЙТИ ЧЕРЕЗ TELEGRAM</strong>.</li>
+			<li>Нажмите <strong>ОТКРЫТЬ TELEGRAM</strong> и в чате с ботом END, <a href="https://t.me/endrts_bot">@endrts_bot</a>, нажмите <strong>Запустить</strong>.
+			Нет Telegram на этом компьютере? Нажмите <strong>СКОПИРОВАТЬ</strong> и откройте ссылку в браузере или на телефоне.</li>
+			<li>Игра откроет лобби, как только Telegram подтвердит вход.</li>
+		</ol>
+		<p>Имя в лобби будет вашим именем в Telegram. END запоминает вход на этом компьютере; кнопка <strong>ВЫЙТИ</strong>
+		рядом с вашим именем в лобби его забывает. Для игры по локальной сети (Multiplayer, NETWORK) входить не нужно.</p>
+	</div>
+</section>
+
+<section id="verify">
+	<div class="wrap">
+		<h2>Проверка файла</h2>
+		<p>Сравните SHA-256 скачанного файла с указанной на этой странице:</p>
+		<ul>
+			<li>Windows (PowerShell): <code>Get-FileHash .\{{windows.file}}</code></li>
+			<li>macOS: <code>shasum -a 256 {{macos.file}}</code></li>
+			<li>Linux: <code>sha256sum -c {{sums.file}} --ignore-missing</code></li>
+		</ul>
+		<p>Нашли ошибку? Укажите версию из угла главного меню и откройте issue на
+		<a href="https://github.com/fnc12/END/issues">GitHub</a>.</p>
+	</div>
+</section>
+</main>
+
+<footer class="foot">
+	<div class="wrap">
+		<p>END - фанатский проект. Его не делает, не одобряет и не поддерживает Electronic Arts, и он не связан с EA.
+		Command &amp; Conquer - торговая марка Electronic Arts. Файлы игры не входят в END и не распространяются:
+		нужна своя копия Zero Hour.</p>
+		<p>Код движка: GPL v3. <a href="https://github.com/fnc12/END">github.com/fnc12/END</a>.
+		На сайте нет cookies, трекеров и скриптов.</p>
+	</div>
+</footer>
+</body>
+</html>
