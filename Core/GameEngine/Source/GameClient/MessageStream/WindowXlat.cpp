@@ -54,6 +54,7 @@
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/WindowXlat.h"
 #include "GameClient/Shell.h"
+#include "GameClient/ShellEscape.h"
 #include "GameClient/Display.h"
 #include "GameClient/Gadget.h"
 #include "GameClient/InGameUI.h"
@@ -398,6 +399,14 @@ GameMessageDisposition WindowTranslator::translateGameMessage(const GameMessage 
 					TheDisplay->stopMovie();
 					returnCode = WIN_INPUT_USED;
 				}
+				// GeneralsX @feature fnc12 09/12/2026 A shell screen that does not handle Esc itself (the main
+				// menu's submenus, the Options menu over it): Esc presses its Back button (GameClient/ShellEscape.h).
+				else
+				{
+					const ShellEscape shellEscape;
+					if (shellEscape.pressBackButton())
+						returnCode = WIN_INPUT_USED;
+				}
 			}
 
 			// TheSuperHackers @bugfix If the input is disabled, then only allow the ESC button to get through.
@@ -421,7 +430,7 @@ GameMessageDisposition WindowTranslator::translateGameMessage(const GameMessage 
 
 	// remove event from the stream if the return code specifies to do so
 	// If TheShell doesn't exist, then well, we're not in RTS, we're in GUIEdit
-	if( returnCode == WIN_INPUT_USED && !forceKeepMessage )// || (TheShell && TheShell->isShellActive()))
+	if( returnCode == WIN_INPUT_USED && !forceKeepMessage )
 	{
 		disp = DESTROY_MESSAGE;
 	}

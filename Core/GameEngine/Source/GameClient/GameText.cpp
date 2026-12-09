@@ -46,6 +46,7 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "GameClient/GameText.h"
+#include "GameClient/EndMenuText.h"
 #include "Common/Language.h"
 #include "Common/Registry.h"
 #include "GameClient/LanguageFilter.h"
@@ -1411,10 +1412,9 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 
 	StringLookUp *lookUp;
 	StringLookUp key;
-	AsciiString lb;
-	lb = label;
+	AsciiString labelString = label;
 	key.info = nullptr;
-	key.label = &lb;
+	key.label = &labelString;
 
 	// GeneralsX @bugfix UnicodeApocalypse 10/09/2026 Data\Patch.str is an override patch: it must win over the base
 	// CSF for any key it redefines, not just fill in keys the CSF is missing. Check it before the base table.
@@ -1466,13 +1466,18 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 		}
 
 		// GeneralsX @feature fnc12 07/12/2026 END online: the main menu's button and its dialogs (owner's wording).
+		// GeneralsX @bugfix fnc12 09/12/2026 In capitals like EA's menu buttons next to it (GameClient/EndMenuText.h).
 		if ( stricmp(label, "GUI:EndOnlineLobby") == 0 )
 		{
 			if ( exists )
 				*exists = TRUE;
-			static UnicodeString s_endOnlineLobbyRussian(L"\x041E\x043D\x043B\x0430\x0439\x043D \x043B\x043E\x0431\x0431\x0438");
-			static UnicodeString s_endOnlineLobby(L"Online Lobby");
-			return GetRegistryLanguage().compareNoCase("russian") == 0 ? s_endOnlineLobbyRussian : s_endOnlineLobby;
+			const EndMenuText endMenuText;
+			// Russian also when EA's own menu text is (a Russian CSF over an English install): NETWORK next to it.
+			const bool russian = GetRegistryLanguage().compareNoCase("russian") == 0 ||
+				endMenuText.isRussianText(fetch("GUI:Network").str());
+			static UnicodeString s_endOnlineLobbyRussian(std::wstring(endMenuText.onlineLobby(true)).c_str());
+			static UnicodeString s_endOnlineLobby(std::wstring(endMenuText.onlineLobby(false)).c_str());
+			return russian ? s_endOnlineLobbyRussian : s_endOnlineLobby;
 		}
 
 		if ( stricmp(label, "GUI:SagePatchOptions") == 0 )

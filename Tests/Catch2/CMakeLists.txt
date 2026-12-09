@@ -79,9 +79,12 @@ add_executable(unit_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/GameDataLocator.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/ValveDataNode.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/ValveDataReader.cpp
-    # GeneralsX @feature fnc12 08/12/2026 What Esc acts on in a game (standalone: no engine types).
+    # GeneralsX @feature fnc12 08/12/2026 What Esc acts on in a game and in the shell (standalone: no engine types).
     escape_routing_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/EscapeRouting.cpp
+    # GeneralsX @bugfix fnc12 09/12/2026 END's main menu buttons in capitals (standalone: no engine types).
+    end_menu_text_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/EndMenuText.cpp
 )
 target_compile_definitions(unit_tests PRIVATE END_VERSION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../../end-version.txt")
 
