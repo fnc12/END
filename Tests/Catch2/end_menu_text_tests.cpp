@@ -27,3 +27,26 @@ TEST_CASE("END menu text: EA's text in Russian makes END's buttons Russian") {
     CHECK_FALSE(endMenuText.isRussianText(L"NETWORK"));
     CHECK_FALSE(endMenuText.isRussianText(L""));
 }
+
+// GeneralsX @bugfix fnc12 09/12/2026 The lobby's title: the owner found EA's Russian "LAN Lobby" absurd, and online the
+// lobby is END's ONLINE LOBBY, the main menu's button.
+TEST_CASE("END menu text: the lobby's title online and on the LAN, in English and Russian") {
+    const EndMenuText endMenuText;
+    // GUI:LANLobby from EnglishZH.big and from 00RussianZH.big ("ПРИХОЖАЯ ЛОКАЛЬНОЙ СЕТИ").
+    const std::wstring_view englishTitle = L"LAN LOBBY";
+    const std::wstring_view russianTitle =
+        L"\x041F\x0420\x0418\x0425\x041E\x0416\x0410\x042F \x041B\x041E\x041A\x0410\x041B\x042C\x041D\x041E\x0419 \x0421\x0415\x0422\x0418";
+    // Online: the main menu's button, "ONLINE LOBBY" / "ОНЛАЙН ЛОББИ".
+    CHECK(endMenuText.lobbyTitle(true, englishTitle) == L"ONLINE LOBBY");
+    CHECK(endMenuText.lobbyTitle(true, russianTitle) == endMenuText.onlineLobby(true));
+    CHECK(endMenuText.lobbyTitle(true, russianTitle) == std::wstring_view(L"\x041E\x041D\x041B\x0410\x0419\x041D \x041B\x041E\x0411\x0411\x0418"));
+    // LAN: EA's English stays; Russian "ЛОББИ ЛОКАЛЬНОЙ СЕТИ".
+    CHECK(endMenuText.lobbyTitle(false, englishTitle) == L"LAN LOBBY");
+    CHECK(endMenuText.lobbyTitle(false, russianTitle) ==
+        std::wstring_view(L"\x041B\x041E\x0411\x0411\x0418 \x041B\x041E\x041A\x0410\x041B\x042C\x041D\x041E\x0419 \x0421\x0415\x0422\x0418"));
+    for (const bool online : { false, true }) {
+        CHECK(endMenuText.isMenuCase(endMenuText.lobbyTitle(online, englishTitle)));
+        CHECK(endMenuText.isMenuCase(endMenuText.lobbyTitle(online, russianTitle)));
+        CHECK(endMenuText.lobbyTitle(online, russianTitle) != russianTitle);
+    }
+}

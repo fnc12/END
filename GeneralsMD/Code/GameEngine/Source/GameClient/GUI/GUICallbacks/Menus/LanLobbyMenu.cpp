@@ -42,6 +42,7 @@
 #include "Common/OptionPreferences.h"
 #include "GameClient/AnimateWindowManager.h"
 #include "GameClient/ClientInstance.h"
+#include "GameClient/EndMenuText.h"
 #include "GameClient/GameText.h"
 #include "GameClient/MapUtil.h"
 #include "GameClient/Mouse.h"
@@ -54,6 +55,7 @@
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GadgetListBox.h"
 #include "GameClient/GadgetPushButton.h"
+#include "GameClient/GadgetStaticText.h"
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/MessageBox.h"
 #include "GameClient/OnlineConnectDialog.h"
@@ -335,6 +337,63 @@ static UnicodeString defaultName;
 // name, which stays as it was in the preferences).
 static Bool namedByAccount = FALSE;
 
+// GeneralsX @bugfix fnc12 09/12/2026 EA's static text that shows `text` (the lobby's title has no name in the .wnd).
+static GameWindow *findStaticText(GameWindow *parent, const UnicodeString &text)
+{
+	for (GameWindow *child = parent->winGetChild(); child != nullptr; child = child->winGetNext())
+	{
+		if (BitIsSet(child->winGetStyle(), GWS_STATIC_TEXT) && GadgetStaticTextGetText(child).compare(text) == 0)
+			return child;
+		GameWindow *found = findStaticText(child, text);
+		if (found != nullptr)
+			return found;
+	}
+	return nullptr;
+}
+
+// GeneralsX @bugfix fnc12 09/12/2026 The lobby's title (EndMenuText::lobbyTitle): ONLINE LOBBY online, and in Russian
+// on the LAN not EA's "entrance hall of the local network".
+static void setLobbyTitle(Bool online)
+{
+	const UnicodeString eaTitle = TheGameText->fetch("GUI:LANLobby");
+	GameWindow *title = findStaticText(parentLanLobby, eaTitle);
+	if (title == nullptr)
+		return;
+	const std::wstring lobbyTitle(EndMenuText().lobbyTitle(online, eaTitle.str()));
+	GadgetStaticTextSetText(title, UnicodeString(lobbyTitle.c_str()));
+}
+
+// GeneralsX @bugfix fnc12 09/12/2026 Online there is no direct connect (an address on the player's own network): the
+// button is hidden and CREATE GAME, JOIN GAME and MAIN MENU share its place in the row.
+static void hideDirectConnect()
+{
+	GameWindow *rowButtons[] = { buttonHost, buttonJoin, buttonBack };
+	ICoord2D hostPosition;
+	ICoord2D hostSize;
+	ICoord2D joinPosition;
+	ICoord2D backPosition;
+	ICoord2D backSize;
+	buttonHost->winGetPosition(&hostPosition.x, &hostPosition.y);
+	buttonHost->winGetSize(&hostSize.x, &hostSize.y);
+	buttonJoin->winGetPosition(&joinPosition.x, &joinPosition.y);
+	buttonBack->winGetPosition(&backPosition.x, &backPosition.y);
+	buttonBack->winGetSize(&backSize.x, &backSize.y);
+	buttonDirectConnect->winHide(TRUE);
+	const Int gap = joinPosition.x - (hostPosition.x + hostSize.x);
+	const Int rowWidth = backPosition.x + backSize.x - hostPosition.x;
+	const Int count = Int(ARRAY_SIZE(rowButtons));
+	const Int buttonWidth = (rowWidth - gap * (count - 1)) / count;
+	Int left = hostPosition.x;
+	for (GameWindow *button : rowButtons)
+	{
+		ICoord2D position;
+		button->winGetPosition(&position.x, &position.y);
+		button->winSetPosition(left, position.y);
+		button->winSetSize(buttonWidth, hostSize.y);
+		left += buttonWidth + gap;
+	}
+}
+
 static void playerTooltip(GameWindow *window,
 													WinInstanceData *instData,
 													UnsignedInt mouse)
@@ -521,14 +580,19 @@ void LanLobbyMenuInit( WindowLayout *layout, void *userData )
 		defaultName = accountName;
 	defaultName.truncateTo(g_lanPlayerNameLength);
 
+	// GeneralsX @bugfix fnc12 09/12/2026 The entry takes the whole name (EA's .wnd allows 12 characters).
+	GadgetTextEntrySetMaxLen(textEntryPlayerName, g_lanPlayerNameLength + 1);
 	GadgetTextEntrySetText( textEntryPlayerName, defaultName);
 	textEntryPlayerName->winEnable(!namedByAccount);
+	setLobbyTitle(namedByAccount);
 	// GeneralsX @feature fnc12 09/12/2026 END online: beside the account's name, the Clear button is SIGN OUT. The screen
 	// is made anew from its .wnd at every visit, so the LAN lobby keeps EA's Clear.
 	if (namedByAccount)
 	{
 		const OnlineSignInTexts signInTexts(OnlineConnectDialog::russianTexts());
 		GadgetButtonSetText(buttonClear, UnicodeString(signInTexts.text(OnlineSignInTextKey::SignOutButton)));
+		buttonClear->winSetTooltip(UnicodeString(signInTexts.text(OnlineSignInTextKey::SignOutTooltip)));
+		hideDirectConnect();
 		// SIGN OUT is longer than CLEAR: the button takes some of the name entry's width (the name cannot be typed here).
 		ICoord2D buttonPosition;
 		ICoord2D buttonSize;
@@ -547,7 +611,7 @@ void LanLobbyMenuInit( WindowLayout *layout, void *userData )
 	GadgetListBoxReset(listboxPlayers);
 	GadgetListBoxReset(listboxGames);
 
-	defaultName.truncateTo(g_lanPlayerNameLength);
+	// GeneralsX @refactor fnc12 09/12/2026 Style: defaultName is cut to the name's length once, above.
 	TheLAN->RequestSetName(defaultName);
 	// GeneralsX @build GitHubCopilot 11/04/2026 Trace initial LAN discovery request from menu bootstrap.
 	/* 	fprintf(stderr, "[LAN86] LanLobbyMenuInit RequestLocations initial\n");

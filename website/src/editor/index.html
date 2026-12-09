@@ -28,6 +28,7 @@
 	<p class="lead">The map editor of END. It opens every map of Zero Hour and of the base game, edits terrain,
 	objects, a map's own units and its triggers, and saves the result as one <code>.endmap</code> file that the game
 	plays and sends to other players. The Play button starts the game on the map you are editing.</p>
+	<p>This page is a summary; the full description is <a href="https://github.com/fnc12/END/blob/master/docs/EDITOR.md">docs/EDITOR.md</a>.</p>
 	<figure>
 		<img src="/img/editor-overview.jpg" width="1100" height="694" alt="The editor's 3D view of the whole map Straight to Hormuz with four start positions">
 		<figcaption>Straight to Hormuz in the editor: two shores, the strait, Kharg and four start positions.</figcaption>
@@ -45,7 +46,7 @@
 		</table>
 		</div>
 		<p style="margin-top:14px">All editing logic is in one shared C++ core, so both window apps behave the same.
-		Ready builds of the editor are not in END {{version}} yet: today you <a href="https://github.com/fnc12/END/blob/master/Editor/README.md">build it from source</a>.</p>
+		Ready builds of the editor are not in END {{version}} yet: today you <a href="https://github.com/fnc12/END/blob/master/docs/EDITOR.md#build-the-editor">build it from source</a>.</p>
 	</div>
 </section>
 
@@ -132,7 +133,7 @@
 		(this machine only). A script or an AI assistant sends the same commands the window sends and reads the map as JSON;
 		you see its edits on screen as they happen, and each one is an undo step. <code>end-editor-cli --serve</code> runs the
 		same server without a window, on Linux too. Straight to Hormuz itself is built from nothing through this interface.</p>
-		<p>Every command and table: <a href="https://github.com/fnc12/END/blob/master/Editor/README.md">Editor/README.md</a>.</p>
+		<p>What the editor does: <a href="https://github.com/fnc12/END/blob/master/docs/EDITOR.md">docs/EDITOR.md</a>. Every command and table, for developers: <a href="https://github.com/fnc12/END/blob/master/Editor/README.md">Editor/README.md</a>.</p>
 	</div>
 </section>
 </main>

@@ -38,6 +38,7 @@
 #include "Common/FrameHitchLog.h"
 #include "Common/LocalFileSystem.h"
 #include "Common/ReplaySimulation.h"
+#include "Common/LanNamesCheck.h"
 #include "Common/LanTest.h"
 #include "Common/TestMap.h"
 #include "GameNetwork/OnlineRelay.h"
@@ -1199,12 +1200,13 @@ Int parseSetDebugLevel(char *args[], int num)
 {
 	if (num > 1)
 	{
-		AsciiString val = args[1];
-		for (Int i=0; i<DEBUG_LEVEL_MAX; ++i)
+		// GeneralsX @refactor fnc12 09/12/2026 Style: names without abbreviations.
+		const AsciiString levelName = args[1];
+		for (Int level = 0; level < DEBUG_LEVEL_MAX; ++level)
 		{
-			if (val == TheDebugLevels[i])
+			if (levelName == TheDebugLevels[level])
 			{
-				DebugLevelMask |= 1<<i;
+				DebugLevelMask |= 1 << level;
 				break;
 			}
 		}
@@ -1578,6 +1580,16 @@ Int parseFrameHitchLog(char *args[], int num)
 	return 1;
 }
 
+// GeneralsX @bugfix fnc12 09/12/2026 -lanNamesCheck: 8 long Cyrillic names through the game options (Common/LanNamesCheck.h).
+Int parseLanNamesCheck(char *args[], int num)
+{
+	TheLanNamesCheck.requested = TRUE;
+	TheWritableGlobalData->m_shellMapOn = FALSE;
+	TheWritableGlobalData->m_playIntro = FALSE;
+	TheWritableGlobalData->m_playSizzle = FALSE;
+	return 1;
+}
+
 // GeneralsX @feature fnc12 07/12/2026 -lanTest: a LAN game without a window (Common/LanTest.h).
 Int parseLanTest(char *args[], int num)
 {
@@ -1817,6 +1829,7 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>(
 
 	// GeneralsX @feature fnc12 07/12/2026 A LAN game without a window, for tests (Common/LanTest.h)
 	{ "-lanTest", parseLanTest },
+	{ "-lanNamesCheck", parseLanNamesCheck },
 	{ "-lanTestName", parseLanTestName },
 	{ "-lanTestMap", parseLanTestMap },
 	{ "-lanTestPlayers", parseLanTestPlayers },

@@ -113,6 +113,7 @@ set(GAMEENGINE_SRC
     Include/Common/CampaignTestSettings.h
     Include/Common/FrameHitchLog.h
     Include/Common/FrameHitchScope.h
+    Include/Common/LanNamesCheck.h
     Include/Common/LanTest.h
     Include/Common/LanTestProgress.h
     Include/Common/LanTestRole.h
@@ -222,6 +223,10 @@ set(GAMEENGINE_SRC
     Include/GameClient/MapLinkDialog.h
     Include/GameClient/MapLinkFailure.h
     Include/GameClient/MapLinkTexts.h
+    Include/GameClient/MessageBoxFit.h
+    Include/GameClient/MessageBoxFitInput.h
+    Include/GameClient/MessageBoxLayout.h
+    Include/GameClient/MessageBoxRectangle.h
     Include/GameClient/OnlineSignInProvider.h
     Include/GameClient/OnlineSignInTextKey.h
     Include/GameClient/OnlineSignInTexts.h
@@ -692,6 +697,7 @@ set(GAMEENGINE_SRC
     Source/Common/ValveDataReader.cpp
     Source/Common/FrameHitchLog.cpp
     Source/Common/FrameHitchScope.cpp
+    Source/Common/LanNamesCheck.cpp
     Source/Common/LanTest.cpp
     Source/Common/TestMap.cpp
     Source/Common/System/GameModelFiles.cpp
@@ -830,6 +836,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/GameWindowManagerScript.cpp
     Source/GameClient/GUI/GameWindowTransitions.cpp
     Source/GameClient/GUI/OnlineConnectDialog.cpp
+    Source/GameClient/MessageBoxFit.cpp
     Source/GameClient/OnlineSignInTexts.cpp
     Source/GameClient/GUI/MapLinkDialog.cpp
     Source/GameClient/MapLinkTexts.cpp

@@ -32,7 +32,8 @@ Signing in is a step of its own, in windows of its own:
      clipboard, for when the default browser does not take the hand-off: paste it into any browser and sign in
      with Telegram's widget there.
 3. In the online lobby, **SIGN OUT** (next to your name) forgets the sign-in on this computer and ends that session
-   on the server; the next Online Lobby asks again.
+   on the server; the next Online Lobby asks again. The online lobby is titled ONLINE LOBBY and has no DIRECT
+   CONNECT (that joins an address on your own network). Names are shown whole up to 20 letters.
 
 CANCEL or Esc closes any of these windows and ends the sign-in. The game remembers the sign-in for 30 days after
 the last use. Your name in the online lobby is your Telegram name; it cannot be changed in the lobby (the LAN name

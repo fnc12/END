@@ -11,19 +11,24 @@
 #include "Common/NameKeyGenerator.h"
 #include "Common/Registry.h"
 #include "GameClient/Display.h"
+#include "GameClient/DisplayStringManager.h"
 #include "GameClient/EndMenuText.h"
 #include "GameClient/Gadget.h"
 #include "GameClient/GadgetPushButton.h"
+#include "GameClient/GadgetStaticText.h"
 #include "GameClient/GameText.h"
 #include "GameClient/GameWindowManager.h"
+#include "GameClient/HeaderTemplate.h"
 #include "GameClient/KeyDefs.h"
 #include "GameClient/MessageBox.h"
+#include "GameClient/MessageBoxFit.h"
 #include "GameClient/OnlineSignInTexts.h"
 #include "GameNetwork/OnlineRelay.h"
 #include "PlatformBrowser.h"
 #include "PlatformClipboard.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <vector>
 
 #if END_ONLINE_RELAY
@@ -82,6 +87,58 @@ namespace
 			return MSG_HANDLED;
 		}
 		return boxInput != nullptr ? boxInput(window, message, firstData, secondData) : MSG_IGNORED;
+	}
+
+	// A window's place in its parent and its size.
+	struct WindowRectangle
+	{
+		explicit WindowRectangle(GameWindow *window)
+		{
+			window->winGetPosition(&position.x, &position.y);
+			window->winGetSize(&size.x, &size.y);
+		}
+
+		ICoord2D position;
+		ICoord2D size;
+	};
+
+	// The size of `text` in `font`, wrapped at `wrapWidth` (0: only at its line breaks).
+	ICoord2D measureText(GameFont *font, const UnicodeString &text, Int wrapWidth)
+	{
+		ICoord2D size = { 0, 0 };
+		if (font == nullptr || TheDisplayStringManager == nullptr)
+			return size;
+		DisplayString *displayString = TheDisplayStringManager->newDisplayString();
+		displayString->setFont(font);
+		displayString->setWordWrap(wrapWidth);
+		displayString->setText(text);
+		displayString->getSize(&size.x, &size.y);
+		TheDisplayStringManager->freeDisplayString(displayString);
+		return size;
+	}
+
+	// The widest word of `text` in `font`: the rest wraps, a word (the browser link) cannot.
+	Int widestWord(GameFont *font, const UnicodeString &text)
+	{
+		Int widest = 0;
+		UnicodeString word;
+		const WideChar *character = text.str();
+		while (true)
+		{
+			const Bool atEnd = *character == 0;
+			if (atEnd || *character == L' ' || *character == L'\n')
+			{
+				if (!word.isEmpty())
+					widest = std::max(widest, measureText(font, word, 0).x);
+				word.clear();
+				if (atEnd)
+					break;
+			}
+			else
+				word.concat(*character);
+			++character;
+		}
+		return widest;
 	}
 
 	OnlineSignInTexts signInTexts()
@@ -267,7 +324,6 @@ void OnlineConnectDialog::handleAction()
 			signInWindows.cancel();
 			return;
 		case PlayerAction::yes:
-			break;
 		case PlayerAction::no:
 			break;
 	}
@@ -371,7 +427,6 @@ void OnlineConnectDialog::showBox(const UnicodeString &title, const UnicodeStrin
 		nullptr, pressCancel);
 	if (box == nullptr)
 		return;
-	widenBox();
 	// The buttons say what they do, in capitals like EA's.
 	const OnlineSignInTexts texts = signInTexts();
 	const struct
@@ -389,6 +444,8 @@ void OnlineConnectDialog::showBox(const UnicodeString &title, const UnicodeStrin
 		if (buttonWindow != nullptr && !button.label.isEmpty())
 			GadgetButtonSetText(buttonWindow, button.label);
 	}
+	// Sized to the words, the buttons' labels included.
+	fitBox();
 	// Esc presses Cancel: the box's focused window gets the key first.
 	GameWindow *focus = TheWindowManager->winGetFocus();
 	if (focus != nullptr)
@@ -399,84 +456,86 @@ void OnlineConnectDialog::showBox(const UnicodeString &title, const UnicodeStrin
 	}
 }
 
-void OnlineConnectDialog::widenBox()
+void OnlineConnectDialog::fitBox()
 {
-	// EA's message box is made for a line or two and YES/NO; the sign-in has the browser link and longer buttons.
-	// The box grows around its centre and its parts with it, as gogoMessageBox does for a size of its own; then the
-	// shown buttons share the bottom row.
-	constexpr Real widthScale = 1.5f;
-	constexpr Real heightScale = 1.3f;
+	// EA's message box (the one of "Please select a file") keeps its look: the black panel, the title bar, EA's buttons.
+	// It is sized to its words (GameClient/MessageBoxFit.h) instead of stretched over the screen.
 	GameWindow *parent = TheWindowManager->winGetWindowFromId(box, TheNameKeyGenerator->nameToKey("MessageBox.wnd:MessageBoxParent"));
-	if (parent == nullptr)
+	GameWindow *title = TheWindowManager->winGetWindowFromId(box, TheNameKeyGenerator->nameToKey("MessageBox.wnd:StaticTextTitle"));
+	GameWindow *message = TheWindowManager->winGetWindowFromId(box, TheNameKeyGenerator->nameToKey("MessageBox.wnd:StaticTextMessage"));
+	if (parent == nullptr || title == nullptr || message == nullptr || TheDisplay == nullptr)
 		return;
-	ICoord2D size;
-	ICoord2D position;
-	parent->winGetSize(&size.x, &size.y);
-	parent->winGetPosition(&position.x, &position.y);
-	// At least 70% of the screen (Zero Hour's data sets have message boxes of different widths), at most 90%.
-	Int width = Int(size.x * widthScale);
-	if (TheDisplay != nullptr)
-	{
-		const Int screenWidth = Int(TheDisplay->getWidth());
-		if (width < screenWidth * 7 / 10)
-			width = screenWidth * 7 / 10;
-		if (width > screenWidth * 9 / 10)
-			width = screenWidth * 9 / 10;
-	}
-	const Real boxScale = Real(width) / Real(size.x);
-	const Int height = Int(size.y * heightScale);
-	parent->winSetSize(width, height);
-	parent->winSetPosition(position.x - (width - size.x) / 2, position.y - (height - size.y) / 2);
+	// The words in the size of EA's own online login (GameSpyLoginQuick.wnd: Arial 12, the header template "Button"):
+	// the message box's Arial 10 is made for a line or two.
+	GameFont *messageFont = TheHeaderTemplateManager->getFontFromTemplate("Button");
+	if (messageFont != nullptr)
+		message->winSetFont(messageFont);
+
+	const WindowRectangle parentRectangle(parent);
+	const WindowRectangle titleRectangle(title);
+	const WindowRectangle messageRectangle(message);
+	MessageBoxFitInput input;
+	input.screenWidth = Int(TheDisplay->getWidth());
+	input.screenHeight = Int(TheDisplay->getHeight());
+	input.boxWidth = parentRectangle.size.x;
+	input.titleLeft = titleRectangle.position.x;
+	input.margin = messageRectangle.position.x;
+	input.titleBarHeight = messageRectangle.position.y - input.margin;
+	input.titleTextWidth = measureText(title->winGetFont(), GadgetStaticTextGetText(title), 0).x;
+	const UnicodeString messageText = GadgetStaticTextGetText(message);
+	input.messageTextWidth = widestWord(message->winGetFont(), messageText);
+	// Under the lowest button (EA's YES sits a row above NO and CANCEL).
+	input.bottomMargin = parentRectangle.size.y;
 	std::vector<GameWindow *> shownButtons;
-	Int loneButtonWidth = 0;
+	GameWindow *titleBar = nullptr;
 	for (GameWindow *child = parent->winGetChild(); child != nullptr; child = child->winGetNext())
 	{
-		ICoord2D childSize;
-		ICoord2D childPosition;
-		child->winGetSize(&childSize.x, &childSize.y);
-		child->winGetPosition(&childPosition.x, &childPosition.y);
-		const Bool button = BitIsSet(child->winGetStyle(), GWS_PUSH_BUTTON);
-		child->winSetPosition(Int(childPosition.x * boxScale), Int(childPosition.y * heightScale));
-		if (!button)
+		if (BitIsSet(child->winGetStyle(), GWS_PUSH_BUTTON))
 		{
-			child->winSetSize(Int(childSize.x * boxScale), Int(childSize.y * heightScale));
-			continue;
+			if (!child->winIsHidden())
+				shownButtons.push_back(child);
+			const WindowRectangle buttonRectangle(child);
+			input.buttonWidth = buttonRectangle.size.x;
+			input.buttonHeight = buttonRectangle.size.y;
+			input.bottomMargin = std::min(input.bottomMargin, parentRectangle.size.y - buttonRectangle.position.y - buttonRectangle.size.y);
 		}
-		if (!child->winIsHidden())
+		else if (child != title && child != message)
 		{
-			shownButtons.push_back(child);
-			loneButtonWidth = childSize.x;
+			// The bar under the title (a window of its own in MessageBox.wnd, drawn with a border).
+			titleBar = child;
+			input.titleBarHeight = WindowRectangle(child).size.y;
 		}
 	}
-	if (shownButtons.empty())
-		return;
 	std::sort(shownButtons.begin(), shownButtons.end(), [](GameWindow *left, GameWindow *right) {
-		ICoord2D leftPosition;
-		ICoord2D rightPosition;
-		left->winGetPosition(&leftPosition.x, &leftPosition.y);
-		right->winGetPosition(&rightPosition.x, &rightPosition.y);
-		return leftPosition.x < rightPosition.x;
+		return WindowRectangle(left).position.x < WindowRectangle(right).position.x;
 	});
-	// The row spans the box but for a margin, so the longer labels fit on one line. Cancel, always the rightmost,
-	// keeps its own width (a little more); the others share the rest. A lone Cancel stays on the right.
-	const Int buttonsLeft = width / 16;
-	const Int buttonsRight = width - width / 16;
-	const Int count = Int(shownButtons.size());
-	const Int gap = (buttonsRight - buttonsLeft) / 40;
-	const Int cancelWidth = loneButtonWidth * 5 / 4;
-	const Int otherWidth = count == 1 ? 0 : (buttonsRight - buttonsLeft - cancelWidth - gap * (count - 1)) / (count - 1);
-	Int left = count == 1 ? buttonsRight - loneButtonWidth : buttonsLeft;
-	for (Int index = 0; index < count; ++index)
+	for (GameWindow *button : shownButtons)
+		input.buttonTextWidths.push_back(measureText(button->winGetFont(), button->winGetText(), 0).x);
+
+	const MessageBoxFit fit;
+	const Int wrapWidth = fit.messageWidth(input) - MessageBoxFit::staticTextWrapInset;
+	const MessageBoxLayout layout = fit.layout(input, measureText(message->winGetFont(), messageText, wrapWidth).y);
+	// A line for the checks that look at the windows (the VM's screenshots).
+	fprintf(stderr, "ONLINE_SIGN_IN_BOX screen=%dx%d ea_box=%dx%d title_bar=%d margin=%d bottom=%d button=%dx%d title_text=%d message_text=%d box=%d,%d,%dx%d message=%d,%d,%dx%d buttons=",
+		input.screenWidth, input.screenHeight, parentRectangle.size.x, parentRectangle.size.y, input.titleBarHeight, input.margin, input.bottomMargin,
+		input.buttonWidth, input.buttonHeight, input.titleTextWidth, input.messageTextWidth, layout.box.x, layout.box.y, layout.box.width,
+		layout.box.height, layout.message.x, layout.message.y, layout.message.width, layout.message.height);
+	for (size_t index = 0; index < layout.buttons.size(); ++index)
+		fprintf(stderr, "%s%d:%d,%d,%dx%d", index == 0 ? "" : ";", input.buttonTextWidths.at(index), layout.buttons.at(index).x,
+			layout.buttons.at(index).y, layout.buttons.at(index).width, layout.buttons.at(index).height);
+	fprintf(stderr, "\n");
+	parent->winSetPosition(layout.box.x, layout.box.y);
+	parent->winSetSize(layout.box.width, layout.box.height);
+	title->winSetSize(layout.titleWidth, titleRectangle.size.y);
+	if (titleBar != nullptr)
+		titleBar->winSetSize(layout.box.width, WindowRectangle(titleBar).size.y);
+	message->winSetPosition(layout.message.x, layout.message.y);
+	message->winSetSize(layout.message.width, layout.message.height);
+	for (size_t index = 0; index < shownButtons.size(); ++index)
 	{
-		GameWindow *button = shownButtons.at(index);
-		const Int buttonWidth = count == 1 ? loneButtonWidth : (index == count - 1 ? cancelWidth : otherWidth);
-		ICoord2D buttonSize;
-		ICoord2D buttonPosition;
-		button->winGetSize(&buttonSize.x, &buttonSize.y);
-		button->winGetPosition(&buttonPosition.x, &buttonPosition.y);
-		button->winSetSize(buttonWidth, buttonSize.y);
-		button->winSetPosition(left, buttonPosition.y);
-		left += buttonWidth + gap;
+		const MessageBoxRectangle &place = layout.buttons.at(index);
+		shownButtons.at(index)->winSetPosition(place.x, place.y);
+		shownButtons.at(index)->winSetSize(place.width, place.height);
 	}
 }
 
