@@ -66,6 +66,11 @@ add_executable(unit_tests
     # Esc through EscapeRouting); standalone, no engine types.
     end_online_bot_sign_in_tests.cpp
     online_sign_in_windows_tests.cpp
+    # GeneralsX @feature fnc12 09/12/2026 Map links from the web: the link, map.json, the download's check, the
+    # single-instance handoff (Core/Libraries/Source/EndLinks).
+    end_links_tests.cpp
+    map_link_texts_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MapLinkTexts.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OnlineSignInWindows.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OnlineSignInTexts.cpp
     terrain_texture_size_tests.cpp
@@ -108,6 +113,10 @@ if(NOT TARGET end_online_protocol)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Libraries/Source/EndOnline end_online)
 endif()
 target_link_libraries(unit_tests PRIVATE end_online_protocol)
+if(NOT TARGET end_links)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Libraries/Source/EndLinks end_links)
+endif()
+target_link_libraries(unit_tests PRIVATE end_links)
 
 target_link_libraries(unit_tests PRIVATE
     core_compression

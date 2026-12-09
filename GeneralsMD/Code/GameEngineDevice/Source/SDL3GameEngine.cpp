@@ -66,6 +66,8 @@
 #include "Common/LocalFileSystem.h"
 #include "GameLogic/VictoryConditions.h"
 #include "GameClient/MapUtil.h"
+#include "Common/MapLinkInbox.h"
+#include "end_links/map_link_parser.h"
 #include "GameNetwork/LANAPICallbacks.h"
 #include "GameNetwork/NetworkInterface.h"
 #include <SDL3/SDL.h>
@@ -663,7 +665,7 @@ void SDL3GameEngine::pollSDL3Events(void)
 				break;
 
 			case SDL_EVENT_TEXT_INPUT:
-				forwardTextInputEvent(event.text.text);
+				forwardTextInputEvent(event.text.text != nullptr ? std::string_view(event.text.text) : std::string_view());
 				break;
 
 			case SDL_EVENT_MOUSE_MOTION:
@@ -701,6 +703,14 @@ void SDL3GameEngine::pollSDL3Events(void)
 				}
 				break;
 #endif
+
+			// GeneralsX @feature fnc12 09/12/2026 Map links from the web: macOS hands the app its endrts:// links as
+			// Apple events, which SDL3 gives as a dropped "file" with the link as its text (at start too).
+			case SDL_EVENT_DROP_FILE:
+				if (event.drop.data != nullptr && end_links::MapLinkParser().isGameLink(event.drop.data)) {
+					TheMapLinkInbox.receive(event.drop.data);
+				}
+				break;
 
 			case SDL_EVENT_WINDOW_RESIZED:
 				handleWindowEvent(event.window);
@@ -764,9 +774,10 @@ void SDL3GameEngine::updateTextInputState(void)
 }
 
 // GeneralsX @bugfix felipebraz 01/04/2026 Forward SDL UTF-8 text input through existing GWM_IME_CHAR path.
-void SDL3GameEngine::forwardTextInputEvent(const char* utf8Text)
+// GeneralsX @refactor fnc12 09/12/2026 Style: string_view to look at text (AGENTS.md).
+void SDL3GameEngine::forwardTextInputEvent(std::string_view utf8Text)
 {
-	if (!utf8Text || !TheWindowManager) {
+	if (utf8Text.empty() || !TheWindowManager) {
 		return;
 	}
 
@@ -776,11 +787,11 @@ void SDL3GameEngine::forwardTextInputEvent(const char* utf8Text)
 		return;
 	}
 
-	const size_t textLength = strlen(utf8Text);
+	const size_t textLength = utf8Text.size();
 	size_t offset = 0;
 	while (offset < textLength) {
 		UnsignedInt codepoint = 0;
-		if (!DecodeNextUtf8Codepoint(std::string_view(utf8Text, textLength), offset, codepoint)) {
+		if (!DecodeNextUtf8Codepoint(utf8Text, offset, codepoint)) {
 			continue;
 		}
 

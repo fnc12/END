@@ -242,6 +242,17 @@ cat > "${CONTENTS_DIR}/Info.plist" <<'PLIST'
     <string>15.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>END map link</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>endrts</string>
+            </array>
+        </dict>
+    </array>
 </dict>
 </plist>
 PLIST
@@ -469,8 +480,12 @@ if [[ -n "${CNC_GENERALS_ZH_PATH:-}" && -d "${CNC_GENERALS_ZH_PATH}" ]]; then
     cd "${CNC_GENERALS_ZH_PATH}"
 fi
 
-DYLD_INSERT_LIBRARIES="${GAME_INSERT_LIBRARIES}" "${BIN_DIR}/GeneralsXZH" "$@" 2>&1 | grep --line-buffered -v "Unimplemented render state D3DRS_PATCHSEGMENTS" | grep --line-buffered -v "No accelerated colorspace conversion"
-exit ${PIPESTATUS[0]}
+# GeneralsX @feature fnc12 09/12/2026 Map links from the web (endrts://, CFBundleURLTypes above): the game replaces this
+# script (exec), so it is the process macOS started for END.app and gets the app's Apple events: a link that starts
+# END and a link while END runs (SDL3 hands them on as SDL_EVENT_DROP_FILE). Run as a child, the game never saw them.
+# The log filter stays, as a process substitution. Checked in a VM: both links arrive (09/12/2026).
+exec > >(grep --line-buffered -v "Unimplemented render state D3DRS_PATCHSEGMENTS" | grep --line-buffered -v "No accelerated colorspace conversion") 2>&1
+DYLD_INSERT_LIBRARIES="${GAME_INSERT_LIBRARIES}" exec "${BIN_DIR}/GeneralsXZH" "$@"
 WRAPPER
 chmod +x "${MACOS_DIR}/run.sh"
 

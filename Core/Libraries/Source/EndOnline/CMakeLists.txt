@@ -53,6 +53,7 @@ if(end_online_with_connection)
         src/curl_defaults.cpp
         src/relay_connection.cpp
         src/http_json_request.cpp
+        src/http_file_download.cpp
         src/sign_in_flow.cpp
         src/sign_out.cpp)
     target_include_directories(end_online PUBLIC include PRIVATE src)
