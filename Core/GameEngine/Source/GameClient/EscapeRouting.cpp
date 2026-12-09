@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 What Esc acts on in a game (GameClient/EscapeRouting.h).
+// GeneralsX @feature fnc12 08/12/2026 What Esc acts on in a game and in the shell (GameClient/EscapeRouting.h).
 
 #include "GameClient/EscapeRouting.h"
 
@@ -30,4 +30,41 @@ EscapeTarget EscapeRouting::route(bool pauseMenuVisible, const std::vector<InGam
 			return inGameOverlay.target;
 	}
 	return EscapeTarget::PauseMenu;
+}
+
+std::optional<std::size_t> EscapeRouting::shellBackButton(const std::vector<ShellButton> &shellButtons) const
+{
+	std::optional<std::size_t> screenButton;
+	for (std::size_t index = 0; index < shellButtons.size(); ++index)
+	{
+		const ShellButton &shellButton = shellButtons.at(index);
+		if (!shellButton.visible || !shellButton.enabled || !this->isBackButtonName(shellButton.name))
+			continue;
+		const std::string_view name = this->buttonName(shellButton.name);
+		if (name != "ButtonBack" && name != "ButtonCancel")
+			return index;
+		if (!screenButton)
+			screenButton = index;
+	}
+	return screenButton;
+}
+
+bool EscapeRouting::isBackButtonName(std::string_view windowName) const
+{
+	const std::string_view name = this->buttonName(windowName);
+	constexpr std::string_view button = "Button";
+	constexpr std::string_view back = "Back";
+	constexpr std::string_view cancel = "Cancel";
+	if (name.size() <= button.size() || name.substr(0, button.size()) != button)
+		return false;
+	const auto endsWith = [name](std::string_view ending) {
+		return name.size() >= ending.size() && name.substr(name.size() - ending.size()) == ending;
+	};
+	return endsWith(back) || endsWith(cancel);
+}
+
+std::string_view EscapeRouting::buttonName(std::string_view windowName) const
+{
+	const std::size_t colon = windowName.rfind(':');
+	return colon == std::string_view::npos ? windowName : windowName.substr(colon + 1);
 }

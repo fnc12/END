@@ -258,7 +258,9 @@ set(GAMEENGINE_SRC
 #    Include/GameClient/Shadow.h
     Include/GameClient/Shell.h
     Include/GameClient/ShellClick.h
+    Include/GameClient/ShellButton.h
     Include/GameClient/ShellClicks.h
+    Include/GameClient/ShellEscape.h
     Include/GameClient/ShellHooks.h
     Include/GameClient/ShellMenuScheme.h
     Include/GameClient/Smudge.h
@@ -878,6 +880,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/ProcessAnimateWindow.cpp
     Source/GameClient/GUI/Shell/Shell.cpp
     Source/GameClient/GUI/Shell/ShellClicks.cpp
+    Source/GameClient/GUI/Shell/ShellEscape.cpp
     Source/GameClient/GUI/Shell/ShellMenuScheme.cpp
     Source/GameClient/GUI/WindowLayout.cpp
     Source/GameClient/GUI/WindowVideoManager.cpp
