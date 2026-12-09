@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>END Editor</title>
+<meta name="description" content="The END Editor: the map editor of END for C&amp;C Generals Zero Hour. Terrain, objects, a map's own units, triggers, one .endmap file.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="top">
+	<div class="wrap">
+		<a class="logo" href="/">END</a>
+		<nav class="nav">
+			<a href="/">Home</a>
+			<a href="/editor/" aria-current="page">Editor</a>
+			<a href="/download/">Download</a>
+			<a href="https://github.com/fnc12/END">GitHub</a>
+			<a class="lang" href="/ru/" hreflang="ru" lang="ru">RU</a>
+		</nav>
+	</div>
+</header>
+
+<main>
+<div class="wrap hero">
+	<h1 style="font-size:clamp(34px,7vw,52px);letter-spacing:0.02em">END Editor</h1>
+	<p class="lead">The map editor of END. It opens every map of Zero Hour and of the base game, edits terrain,
+	objects, a map's own units and its triggers, and saves the result as one <code>.endmap</code> file that the game
+	plays and sends to other players. The Play button starts the game on the map you are editing.</p>
+	<figure>
+		<img src="/img/editor-overview.jpg" width="1100" height="694" alt="The editor's 3D view of the whole map Straight to Hormuz with four start positions">
+		<figcaption>Straight to Hormuz in the editor: two shores, the strait, Kharg and four start positions.</figcaption>
+	</figure>
+</div>
+
+<section>
+	<div class="wrap">
+		<h2>Platforms</h2>
+		<div class="table-scroll">
+		<table>
+			<tr><th>macOS</th><td>The full editor: a native app with a Metal view.</td></tr>
+			<tr><th>Windows</th><td>The full editor: a native app on .NET 8 with a Direct3D 11 view. The same features as on macOS, except Export GIF and trackpad gestures.</td></tr>
+			<tr><th>Linux</th><td>The editor core and its command line, <code>end-editor-cli</code>. A window app is planned.</td></tr>
+		</table>
+		</div>
+		<p style="margin-top:14px">All editing logic is in one shared C++ core, so both window apps behave the same.
+		Ready builds of the editor are not in END {{version}} yet: today you <a href="https://github.com/fnc12/END/blob/master/Editor/README.md">build it from source</a>.</p>
+	</div>
+</section>
+
+<section>
+	<div class="wrap split">
+		<div>
+			<h2>Terrain</h2>
+			<ul>
+				<li><strong>Heights</strong>: Raise, Lower, Plateau, Smooth and Ramp brushes, as in EA's WorldBuilder. A stroke is one undo step.</li>
+				<li><strong>Textures</strong>: paint, fill, eyedropper and blend, with every ground texture of the game. The palette shows how much texture space the map uses.</li>
+				<li><strong>Passability</strong>: paint cells impassable or passable; a red overlay shows what the pathfinder sees.</li>
+				<li><strong>Water</strong>: draw a water area or fill a basin; the ground below the water line becomes water for the pathfinder.</li>
+				<li><strong>New Map</strong>: size, border, base height, ground texture and 2 to 8 start positions.</li>
+			</ul>
+		</div>
+		<div>
+			<h2>Objects</h2>
+			<ul>
+				<li>Place any object of the game or of the map, with its angle and owner. The owner can be a start position: the object then goes to whoever starts there.</li>
+				<li>Select, move, turn, copy, paste and delete one object or a whole selection.</li>
+				<li>The inspector edits health, flags, script and every other property.</li>
+				<li>Waypoints with paths, roads, bridges, players and start positions.</li>
+			</ul>
+		</div>
+	</div>
+</section>
+
+<section>
+	<div class="wrap">
+		<h2>A map's own units</h2>
+		<p>A map can have units, buildings and weapons of its own, or change the game's ones only for itself. The editor
+		writes them into the map's <code>map.ini</code> and <code>map.str</code>, which the game reads before the map starts,
+		so players need no mod.</p>
+		<ul>
+			<li><strong>Copy to This Map</strong>: a copy of any game object under a new name; then change its name, scale, color, cost, build time, health, armor and weapon damage.</li>
+			<li><strong>Edit for This Map</strong>: change a game object only on this map.</li>
+			<li><strong>Command buttons</strong>: give an object an ability of another one, or make a building build a new unit.</li>
+			<li>Changed values are shown in purple, as in Warcraft III's object editor; the game's own values stay visible.</li>
+		</ul>
+		<p>The tech shipyard of Straight to Hormuz and its four ships are such objects of the map.</p>
+	</div>
+</section>
+
+<section>
+	<div class="wrap">
+		<h2>Triggers</h2>
+		<p>END has its own trigger system in the style of Warcraft III, next to EA's scripts. Each trigger has events,
+		conditions and actions with if, then and else. Each line reads as a sentence; a click on an argument opens a dialog
+		with the map's areas, object types, players, variables and functions. Every trigger also has a text form, and a
+		checker marks errors at their line before you play. EA's scripts of a map are shown read-only under
+		<strong>Legacy scripts</strong>.</p>
+		<p>A part of the Straight to Hormuz triggers, in the text form:</p>
+<pre><code>trigger "Units lost" category "Tension" {
+  events {
+    object.did_die()
+  }
+  conditions {
+    object.is_kind_of(event.object(), kind_of("INFANTRY")) or object.is_kind_of(event.object(), kind_of("VEHICLE"))
+    area.contains(area("Center"), event.object())
+  }
+  actions {
+    set TensionPoints = min(1000, TensionPoints + 10)
+  }
+}</code></pre>
+	</div>
+</section>
+
+<section>
+	<div class="wrap">
+		<h2>Play, undo, one file</h2>
+		<ul>
+			<li><strong>Play</strong> (Cmd+R, Ctrl+R on Windows) saves a test copy with your unsaved edits and starts the game on it: your faction, color and start, 0 to 7 computer opponents. Your own file is not touched.</li>
+			<li><strong>Undo</strong>: one history for the whole map: objects, terrain, water, units, triggers, strings.</li>
+			<li><strong>The .endmap file</strong>: one file (an SQLite database) with the map, its <code>map.ini</code>, strings, triggers and preview. In LAN and online games it is sent to players who do not have it. EA <code>.map</code> files are opened, never written, and the editor never writes into the game's folders.</li>
+			<li><strong>Pictures from models</strong>: a map's new units get their button pictures drawn from their 3D models on each player's machine.</li>
+		</ul>
+	</div>
+</section>
+
+<section>
+	<div class="wrap">
+		<h2>Driven by a program</h2>
+		<p>With <code>END_EDITOR_AGENT=1</code> set, the editor runs a small HTTP server on <code>127.0.0.1:47800</code>
+		(this machine only). A script or an AI assistant sends the same commands the window sends and reads the map as JSON;
+		you see its edits on screen as they happen, and each one is an undo step. <code>end-editor-cli --serve</code> runs the
+		same server without a window, on Linux too. Straight to Hormuz itself is built from nothing through this interface.</p>
+		<p>Every command and table: <a href="https://github.com/fnc12/END/blob/master/Editor/README.md">Editor/README.md</a>.</p>
+	</div>
+</section>
+</main>
+
+<footer class="foot">
+	<div class="wrap">
+		<p>END is a fan project. It is not made, endorsed or supported by Electronic Arts and is not affiliated with EA.
+		Command &amp; Conquer is a trademark of Electronic Arts. No game assets are included or distributed:
+		you need your own copy of Zero Hour.</p>
+		<p>Engine code: GPL v3. <a href="https://github.com/fnc12/END">github.com/fnc12/END</a>.
+		This site has no cookies, no trackers and no scripts.</p>
+	</div>
+</footer>
+</body>
+</html>

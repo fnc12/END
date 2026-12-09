@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Publishes endrts.com: builds the site (build_site.py), uploads the release files, checks their SHA-256 on the
+# server, then uploads the pages. Runs from any machine with ssh access to the server as the user that owns the
+# site's folder (no sudo).
+#
+#   website/publish.sh --version 0.1.0 --release <dist> --map "<.../Straight to Hormuz.endmap>" [--dry-run]
+#   website/publish.sh --version 0.1.0                      # pages only, every download "Coming soon"
+#
+# <dist> is the folder of scripts/release/package_release.py: END-<version>-*.zip/.tar.gz and SHA256SUMS.txt.
+# Environment: END_SITE_HOST (ssh host, default "generals"), END_SITE_ROOT (default /var/www/endrts),
+# END_SITE_URL (default https://endrts.com, only for the check at the end).
+#
+# Order: the files go first and are checked with sha256sum on the server; only then the pages, so a page never
+# links to a file that is not there or not whole. The pages are synced with --delete; download/files/ is never
+# deleted from (older versions stay downloadable).
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+HOST="${END_SITE_HOST:-generals}"
+ROOT="${END_SITE_ROOT:-/var/www/endrts}"
+URL="${END_SITE_URL:-https://endrts.com}"
+VERSION=""
+RELEASE=""
+MAP=""
+DRY_RUN=0
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--version) VERSION="$2"; shift 2 ;;
+		--release) RELEASE="$2"; shift 2 ;;
+		--map) MAP="$2"; shift 2 ;;
+		--dry-run) DRY_RUN=1; shift ;;
+		-h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+		*) echo "publish.sh: unknown argument $1" >&2; exit 2 ;;
+	esac
+done
+[ -n "$VERSION" ] || { echo "publish.sh: --version is required" >&2; exit 2; }
+
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/endrts-site.XXXXXX")"
+trap 'rm -rf "$STAGE"' EXIT
+
+BUILD_ARGS=(--version "$VERSION" --out "$STAGE/site")
+[ -n "$RELEASE" ] && BUILD_ARGS+=(--release "$RELEASE")
+[ -n "$MAP" ] && BUILD_ARGS+=(--map "$MAP")
+python3 -I "$HERE/build_site.py" "${BUILD_ARGS[@]}"
+
+SUMS="END-${VERSION}-SHA256SUMS.txt"
+FILES="$STAGE/site/download/files"
+
+# The server's folder must exist and be ours (the owner creates it once as root, see end-server docs/deploy.md).
+if ! ssh "$HOST" "test -d '$ROOT' && test -w '$ROOT'"; then
+	echo "publish.sh: $HOST:$ROOT is missing or not writable; it is created once as root (end-server docs/deploy.md)" >&2
+	exit 1
+fi
+
+# Every file the server already lists for this version must be in this build too, or the pages would show
+# it as "Coming soon" again: pass the same --release and --map every time (unchanged files are not re-sent).
+REMOTE_NAMES="$(ssh "$HOST" "cat '$ROOT/download/files/$SUMS' 2>/dev/null" | sed -E 's/^[0-9a-f]{64} [ *]//' || true)"
+if [ -n "$REMOTE_NAMES" ]; then
+	while IFS= read -r name; do
+		if [ ! -f "$FILES/$name" ]; then
+			echo "publish.sh: $HOST already has '$name' of END $VERSION; pass it again (--release/--map)" >&2
+			exit 1
+		fi
+	done <<< "$REMOTE_NAMES"
+fi
+
+RSYNC=(rsync -rtp --chmod=D755,F644 --human-readable --itemize-changes)
+[ "$DRY_RUN" = 1 ] && RSYNC+=(--dry-run)
+
+# 1. The release files, without --delete; partial uploads are kept aside until whole.
+if [ -d "$FILES" ]; then
+	ssh "$HOST" "mkdir -p '$ROOT/download/files'"
+	"${RSYNC[@]}" --partial-dir=.rsync-partial "$FILES/" "$HOST:$ROOT/download/files/"
+	if [ "$DRY_RUN" = 0 ]; then
+		echo "Checking SHA-256 on $HOST:"
+		ssh "$HOST" "cd '$ROOT/download/files' && sha256sum --check --strict '$SUMS'"
+	fi
+fi
+
+# 2. The pages. download/files/ is excluded from both the copy and the delete.
+"${RSYNC[@]}" --delete --exclude=/download/files/ "$STAGE/site/" "$HOST:$ROOT/"
+
+[ "$DRY_RUN" = 1 ] && { echo "Dry run: nothing changed on $HOST."; exit 0; }
+
+# 3. What the world sees (works once Caddy serves the folder; a warning, not an error, before that).
+if [ -d "$FILES" ]; then
+	if curl -fsS "$URL/download/files/$SUMS" | cmp -s - "$FILES/$SUMS"; then
+		echo "$URL/download/files/$SUMS matches."
+	else
+		echo "warning: $URL/download/files/$SUMS is not served yet or differs (is the new Caddyfile installed?)" >&2
+	fi
+fi
+if curl -fsS "$URL/" | grep -q "Download END $VERSION"; then
+	echo "$URL/ shows END $VERSION."
+else
+	echo "warning: $URL/ does not show END $VERSION yet (is the new Caddyfile installed?)" >&2
+fi
+echo "Published END $VERSION to $HOST:$ROOT."
