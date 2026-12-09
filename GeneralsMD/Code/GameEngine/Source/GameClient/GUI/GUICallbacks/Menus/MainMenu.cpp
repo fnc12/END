@@ -640,6 +640,46 @@ static GameWindow *createEndOnlineButton( GameWindow &buttonOnline, NameKeyType 
 	return button;
 }
 
+// GeneralsX @bugfix fnc12 09/12/2026 The END online button must look like EA's buttons next to it (the owner's
+// playtest of 09/12/2026). Prints END_ONLINE_BUTTON look=same, or the parts that differ from sibling (NETWORK):
+// font, text and outline colours per state, the images and colours of every draw data entry, the image status.
+static void checkEndOnlineButtonLook( GameWindow &button, GameWindow &sibling )
+{
+	WinInstanceData &buttonData = *button.winGetInstanceData();
+	WinInstanceData &siblingData = *sibling.winGetInstanceData();
+	AsciiString differences;
+	const auto compare = [&differences]( Bool same, const char *part )
+	{
+		if (!same)
+			differences.concat( part );
+	};
+	compare( button.winGetFont() == sibling.winGetFont(), " font" );
+	compare( buttonData.m_headerTemplateName == siblingData.m_headerTemplateName, " headerTemplate" );
+	compare( BitIsSet( button.winGetStatus(), WIN_STATUS_IMAGE ) == BitIsSet( sibling.winGetStatus(), WIN_STATUS_IMAGE ), " imageStatus" );
+	const auto sameText = []( const TextDrawData &left, const TextDrawData &right )
+	{
+		return left.color == right.color && left.borderColor == right.borderColor;
+	};
+	compare( sameText( buttonData.m_enabledText, siblingData.m_enabledText ), " enabledText" );
+	compare( sameText( buttonData.m_disabledText, siblingData.m_disabledText ), " disabledText" );
+	compare( sameText( buttonData.m_hiliteText, siblingData.m_hiliteText ), " hiliteText" );
+	const auto sameDrawData = []( const WinDrawData *left, const WinDrawData *right )
+	{
+		for (Int index = 0; index < MAX_DRAW_DATA; ++index)
+		{
+			if (left[index].image != right[index].image || left[index].color != right[index].color ||
+				left[index].borderColor != right[index].borderColor)
+				return FALSE;
+		}
+		return TRUE;
+	};
+	compare( sameDrawData( buttonData.m_enabledDrawData, siblingData.m_enabledDrawData ), " enabledDrawData" );
+	compare( sameDrawData( buttonData.m_disabledDrawData, siblingData.m_disabledDrawData ), " disabledDrawData" );
+	compare( sameDrawData( buttonData.m_hiliteDrawData, siblingData.m_hiliteDrawData ), " hiliteDrawData" );
+	DEBUG_LOG(( "END_ONLINE_BUTTON look=%s%s", differences.isEmpty() ? "same" : "differs:", differences.str() ));
+	fprintf( stderr, "END_ONLINE_BUTTON look=%s%s\n", differences.isEmpty() ? "same" : "differs:", differences.str() );
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Initialize the main menu */
 //-------------------------------------------------------------------------------------------------
@@ -661,7 +701,6 @@ void MainMenuInit( WindowLayout *layout, void *userData )
 
 	// get ids for our windows
 	mainMenuID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:MainMenuParent" );
-//	campaignID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonCampaign" );
 	skirmishID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonSkirmish" );
 	// GeneralsX @feature fbraz3 18/09/2026 Enable Steam Custom Mission button
 	buttonCustomMissionID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonCustomMission" );
@@ -722,6 +761,8 @@ void MainMenuInit( WindowLayout *layout, void *userData )
 		if (!buttonEndOnline)
 			buttonEndOnline = createEndOnlineButton( *buttonOnline, endOnlineID );
 		buttonOnline->winHide( TRUE );
+		if (buttonEndOnline && buttonNetwork)
+			checkEndOnlineButtonLook( *buttonEndOnline, *buttonNetwork );
 	}
 	if (TheOnlineRelay.isActive())
 		TheOnlineRelay.disconnect();

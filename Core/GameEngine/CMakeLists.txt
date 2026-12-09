@@ -189,6 +189,7 @@ set(GAMEENGINE_SRC
 #    Include/GameClient/Drawable.h
 #    Include/GameClient/DrawableInfo.h
     Include/GameClient/DrawGroupInfo.h
+    Include/GameClient/EndMenuText.h
     Include/GameClient/EscapeRouting.h
     Include/GameClient/EscapeTarget.h
     Include/GameClient/EstablishConnectionsMenu.h
@@ -774,6 +775,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/Drawable/Update/BeaconClientUpdate.cpp
     Source/GameClient/Drawable/Update/SwayClientUpdate.cpp
     Source/GameClient/DrawGroupInfo.cpp
+    Source/GameClient/EndMenuText.cpp
     Source/GameClient/EscapeRouting.cpp
 #    Source/GameClient/Eva.cpp
     Source/GameClient/FXList.cpp
