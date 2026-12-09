@@ -1,16 +1,28 @@
 // GeneralsX @feature fnc12 07/12/2026 END online: the "Connecting..." step of the main menu's Online button
 // (GameClient/OnlineConnectDialog.h).
+// GeneralsX @feature fnc12 09/12/2026 The sign-in windows (GameClient/OnlineSignInWindows.h): the owner rejected the
+// browser opening by itself behind Online Lobby (his test of 09/12/2026).
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "GameClient/OnlineConnectDialog.h"
 
 #include "Common/GlobalData.h"
+#include "Common/NameKeyGenerator.h"
+#include "Common/Registry.h"
+#include "GameClient/Gadget.h"
+#include "GameClient/GadgetPushButton.h"
 #include "GameClient/GameText.h"
 #include "GameClient/GameWindowManager.h"
+#include "GameClient/KeyDefs.h"
 #include "GameClient/MessageBox.h"
+#include "GameClient/OnlineSignInTexts.h"
 #include "GameNetwork/OnlineRelay.h"
 #include "PlatformBrowser.h"
+#include "PlatformClipboard.h"
+
+#include <algorithm>
+#include <vector>
 
 #if END_ONLINE_RELAY
 // The engine's min and max macros break <chrono> (see OnlineRelay.h).
@@ -19,45 +31,103 @@
 #undef min
 #undef max
 #include "end_online/sign_in_flow.h"
+#include "end_online/sign_out.h"
 #pragma pop_macro("max")
 #pragma pop_macro("min")
 #endif
 
 namespace
 {
-	// The message box's Cancel button calls a plain function.
-	Bool cancelRequested = FALSE;
-
-	void requestCancel()
+	// What the player pressed; the message box's buttons call plain functions, the box closes itself after them.
+	enum class PlayerAction
 	{
-		cancelRequested = TRUE;
+		none,
+		cancel,
+		yes,
+		no,
+	};
+
+	PlayerAction playerAction = PlayerAction::none;
+	Bool boxClosedItself = FALSE;
+	// Esc in a sign-in window (the box's input function sees it first: it has the keyboard focus).
+	Bool escapePressed = FALSE;
+	GameWinInputFunc boxInput = nullptr;
+
+	void pressYes()
+	{
+		playerAction = PlayerAction::yes;
+		boxClosedItself = TRUE;
 	}
 
-#if END_ONLINE_RELAY
+	void pressNo()
+	{
+		playerAction = PlayerAction::no;
+		boxClosedItself = TRUE;
+	}
+
+	void pressCancel()
+	{
+		playerAction = PlayerAction::cancel;
+		boxClosedItself = TRUE;
+	}
+
+	WindowMsgHandledType signInBoxInput(GameWindow *window, UnsignedInt message, WindowMsgData firstData, WindowMsgData secondData)
+	{
+		if (message == GWM_CHAR && firstData == KEY_ESC)
+		{
+			if (BitIsSet(secondData, KEY_STATE_UP))
+				escapePressed = TRUE;
+			return MSG_HANDLED;
+		}
+		return boxInput != nullptr ? boxInput(window, message, firstData, secondData) : MSG_IGNORED;
+	}
+
+	OnlineSignInTexts signInTexts()
+	{
+		return OnlineSignInTexts(GetRegistryLanguage().compareNoCase("russian") == 0);
+	}
+
+	UnicodeString signInText(OnlineSignInTextKey key)
+	{
+		return UnicodeString(signInTexts().text(key));
+	}
+
 	// The refresh token file in the user data folder (end_online::SignInStore).
 	constexpr const char *signInFileName = "EndOnlineSignIn.json";
 
+	std::string signInStorePath()
+	{
+		std::string storePath = TheGlobalData->getPath_UserData().str();
+		storePath += signInFileName;
+		return storePath;
+	}
+
+#if END_ONLINE_RELAY
 	end_online::SignInFlow signInFlow;
+	end_online::SignOut signOutRequest;
 #endif
 }
 
 void OnlineConnectDialog::open()
 {
-	cancelRequested = FALSE;
+	playerAction = PlayerAction::none;
+	boxClosedItself = FALSE;
+	escapePressed = FALSE;
 	opened = TRUE;
 	if (!TheOnlineRelay.available())
 	{
-		MessageBoxOk(TheGameText->fetch("GUI:EndOnlineLobby"), UnicodeString(L"This build of the game cannot play online."), nullptr);
+		MessageBoxOk(TheGameText->fetch("GUI:EndOnlineLobby"), signInText(OnlineSignInTextKey::NotAvailable), nullptr);
 		opened = FALSE;
 		return;
 	}
 #if END_ONLINE_RELAY
 	stage = Stage::signingIn;
-	shownSignInState = -1;
-	std::string storePath = TheGlobalData->getPath_UserData().str();
-	storePath += signInFileName;
-	signInFlow.start(TheOnlineRelay.serverUrl(), storePath, [](const std::string &url) { return Platform::OpenBrowserURL(url.c_str()); });
-	showSignInStep();
+	shownRevision = -1;
+	progressText = signInText(OnlineSignInTextKey::SigningInBody);
+	signInWindows.showProgress();
+	signInFlow.start(TheOnlineRelay.serverUrl(), signInStorePath());
+	followSignIn();
+	showWindow();
 #endif
 }
 
@@ -65,15 +135,16 @@ OnlineConnectOutcome OnlineConnectDialog::update()
 {
 	if (!opened)
 		return OnlineConnectOutcome::cancelled;
-	if (cancelRequested)
+	if (boxClosedItself)
 	{
-		// The message box closed itself.
 		box = nullptr;
-		opened = FALSE;
-#if END_ONLINE_RELAY
-		signInFlow.cancel();
-#endif
-		TheOnlineRelay.disconnect();
+		boxClosedItself = FALSE;
+		shownRevision = -1;
+	}
+	handleAction();
+	if (signInWindows.cancelled())
+	{
+		finishCancelled();
 		return OnlineConnectOutcome::cancelled;
 	}
 #if END_ONLINE_RELAY
@@ -83,37 +154,41 @@ OnlineConnectOutcome OnlineConnectDialog::update()
 		const end_online::SignInState state = signInFlow.state();
 		if (state == end_online::SignInState::failed)
 		{
-			fail(UnicodeString(L"Could not sign in.\n\n"), TheOnlineRelay.toUnicode(signInFlow.failureText()));
+			fail(signInText(OnlineSignInTextKey::CouldNotSignIn), TheOnlineRelay.toUnicode(signInFlow.failureText()));
 			signInFlow.cancel();
 			return OnlineConnectOutcome::failed;
 		}
 		if (state != end_online::SignInState::signedIn)
 		{
-			showSignInStep();
+			followSignIn();
+			showWindow();
 			return OnlineConnectOutcome::waiting;
 		}
 		const std::string url = TheOnlineRelay.serverUrl();
 		TheOnlineRelay.connectSignedIn(url, signInFlow.accessToken(), signInFlow.displayName());
 		signInFlow.cancel();
 		stage = Stage::connecting;
-		UnicodeString text(L"Signed in as ");
+		UnicodeString text(signInText(OnlineSignInTextKey::SignedInAs));
 		text.concat(TheOnlineRelay.accountName());
-		text.concat(L".\n\nConnecting to ");
+		text.concat(L".\n\n");
+		text.concat(signInText(OnlineSignInTextKey::ConnectingTo));
 		text.concat(TheOnlineRelay.toUnicode(url));
 		text.concat(L"...");
-		showBox(text);
+		showProgress(text);
 	}
 #endif
+	showWindow();
 	TheOnlineRelay.update();
 	if (TheOnlineRelay.isReady())
 	{
 		closeBox();
+		signInWindows.close();
 		opened = FALSE;
 		return OnlineConnectOutcome::connected;
 	}
 	if (TheOnlineRelay.hasFailed())
 	{
-		fail(UnicodeString(L"Could not join the online lobby.\n\n"), TheOnlineRelay.failureMessage());
+		fail(signInText(OnlineSignInTextKey::CouldNotJoin), TheOnlineRelay.failureMessage());
 		TheOnlineRelay.disconnect();
 		return OnlineConnectOutcome::failed;
 	}
@@ -125,39 +200,265 @@ Bool OnlineConnectDialog::isOpen() const
 	return opened;
 }
 
-void OnlineConnectDialog::showSignInStep()
+void OnlineConnectDialog::signOut()
 {
 #if END_ONLINE_RELAY
-	const Int state = static_cast<Int>(signInFlow.state());
-	if (state == shownSignInState)
-		return;
-	shownSignInState = state;
-	if (signInFlow.state() == end_online::SignInState::waitingForBrowser)
+	signInFlow.cancel();
+	signOutRequest.signOut(TheOnlineRelay.serverUrl(), signInStorePath());
+#endif
+}
+
+void OnlineConnectDialog::followSignIn()
+{
+#if END_ONLINE_RELAY
+	switch (signInFlow.state())
 	{
-		UnicodeString text(L"Sign in with Telegram in your browser, then come back here.");
-		if (!signInFlow.browserOpened())
-		{
-			text.concat(L"\n\nThe browser did not open. Open this address in it:\n");
-			text.concat(TheOnlineRelay.toUnicode(signInFlow.loginUrl()));
-		}
-		showBox(text);
-	}
-	else
-	{
-		showBox(UnicodeString(L"Signing in..."));
+		case end_online::SignInState::choosingProvider:
+			if (signInWindows.window() == OnlineSignInWindow::Progress)
+				signInWindows.showProviders({ OnlineSignInProvider::Telegram });
+			break;
+		case end_online::SignInState::waitingForConfirmation:
+			if (signInWindows.window() == OnlineSignInWindow::Progress)
+				signInWindows.showTelegramWays();
+			break;
+		default:
+			break;
 	}
 #endif
 }
 
-void OnlineConnectDialog::showBox(const UnicodeString &text)
+void OnlineConnectDialog::handleAction()
+{
+	if (escapePressed)
+	{
+		escapePressed = FALSE;
+		// Esc acts on the topmost sign-in window, as Esc over a game does (GameClient/EscapeRouting.h); every one of
+		// them is cancelled by its Cancel button.
+		switch (signInWindows.escapeTarget())
+		{
+			case EscapeTarget::OnlineSignInProgress:
+			case EscapeTarget::OnlineSignInProviders:
+			case EscapeTarget::OnlineTelegramWays:
+			case EscapeTarget::OnlineTelegramWaiting:
+				playerAction = PlayerAction::cancel;
+				break;
+			default:
+				break;
+		}
+	}
+	const PlayerAction action = playerAction;
+	playerAction = PlayerAction::none;
+	switch (action)
+	{
+		case PlayerAction::none:
+			return;
+		case PlayerAction::cancel:
+			signInWindows.cancel();
+			return;
+		case PlayerAction::yes:
+			break;
+		case PlayerAction::no:
+			break;
+	}
+#if END_ONLINE_RELAY
+	switch (signInWindows.window())
+	{
+		case OnlineSignInWindow::Providers:
+			if (action == PlayerAction::yes)
+			{
+				signInWindows.chooseProvider(OnlineSignInProvider::Telegram);
+				progressText = signInText(OnlineSignInTextKey::SigningInBody);
+				signInFlow.startTelegram();
+			}
+			break;
+		case OnlineSignInWindow::TelegramWays:
+			if (action == PlayerAction::yes)
+			{
+				// The installed app first; without one, Telegram's web page (Telegram Web, or it offers the app).
+				Bool openedTelegram = Platform::OpenAppURL(signInFlow.telegramAppLink().c_str());
+				if (!openedTelegram)
+					openedTelegram = Platform::OpenBrowserURL(signInFlow.telegramWebLink().c_str());
+				signInWindows.openTelegram(openedTelegram);
+			}
+			else if (action == PlayerAction::no)
+			{
+				const std::string link = signInFlow.browserLink();
+				signInWindows.copyLink(!link.empty() && Platform::SetClipboardText(link.c_str()));
+			}
+			break;
+		default:
+			break;
+	}
+#endif
+}
+
+void OnlineConnectDialog::showWindow()
+{
+	if (signInWindows.revision() == shownRevision && box != nullptr)
+		return;
+	shownRevision = signInWindows.revision();
+	const OnlineSignInTexts texts = signInTexts();
+	switch (signInWindows.window())
+	{
+		case OnlineSignInWindow::None:
+			closeBox();
+			break;
+		case OnlineSignInWindow::Progress:
+			showBox(TheGameText->fetch("GUI:EndOnlineLobby"), progressText, MSG_BOX_CANCEL, UnicodeString(), UnicodeString());
+			break;
+		case OnlineSignInWindow::Providers:
+			// One button per provider: Telegram now (Yes); Apple and Google later.
+			showBox(UnicodeString(texts.text(OnlineSignInTextKey::SignInTitle)), UnicodeString(texts.text(OnlineSignInTextKey::ProvidersBody)),
+				MSG_BOX_YES | MSG_BOX_CANCEL, UnicodeString(texts.text(OnlineSignInTextKey::SignInWithTelegramButton)), UnicodeString());
+			break;
+		case OnlineSignInWindow::TelegramWays:
+		{
+#if END_ONLINE_RELAY
+			const std::string link = signInFlow.browserLink();
+			UnicodeString text;
+			if (link.empty())
+				text = texts.text(OnlineSignInTextKey::NoBrowserLinkNote);
+			else
+			{
+				if (signInWindows.linkCopied())
+					text = texts.text(OnlineSignInTextKey::LinkCopiedNote);
+				else if (signInWindows.copyFailed())
+					text = texts.text(OnlineSignInTextKey::CopyFailedNote);
+				else if (signInWindows.telegramNotOpened())
+					text = texts.text(OnlineSignInTextKey::TelegramNotOpenedNote);
+				else
+					text = texts.text(OnlineSignInTextKey::TelegramWaysBody);
+				text.concat(TheOnlineRelay.toUnicode(link));
+			}
+			showBox(UnicodeString(texts.text(OnlineSignInTextKey::TelegramTitle)), text,
+				link.empty() ? MSG_BOX_YES | MSG_BOX_CANCEL : MSG_BOX_YES | MSG_BOX_NO | MSG_BOX_CANCEL,
+				UnicodeString(texts.text(OnlineSignInTextKey::OpenTelegramButton)), UnicodeString(texts.text(OnlineSignInTextKey::CopyLinkButton)));
+#endif
+			break;
+		}
+		case OnlineSignInWindow::TelegramWaiting:
+			showBox(UnicodeString(texts.text(OnlineSignInTextKey::TelegramTitle)), UnicodeString(texts.text(OnlineSignInTextKey::WaitingBody)),
+				MSG_BOX_CANCEL, UnicodeString(), UnicodeString());
+			break;
+	}
+}
+
+void OnlineConnectDialog::showProgress(const UnicodeString &text)
+{
+	progressText = text;
+	signInWindows.showProgress();
+	showWindow();
+}
+
+void OnlineConnectDialog::showBox(const UnicodeString &title, const UnicodeString &text, UnsignedShort buttonFlags,
+	const UnicodeString &yesLabel, const UnicodeString &noLabel)
 {
 	closeBox();
-	box = MessageBoxCancel(TheGameText->fetch("GUI:EndOnlineLobby"), text, requestCancel);
+	box = TheWindowManager->gogoMessageBox(-1, -1, -1, -1, buttonFlags, title, text,
+		BitIsSet(buttonFlags, MSG_BOX_YES) ? pressYes : nullptr,
+		BitIsSet(buttonFlags, MSG_BOX_NO) ? pressNo : nullptr,
+		nullptr, pressCancel);
+	if (box == nullptr)
+		return;
+	widenBox();
+	// The buttons say what they do, in capitals like EA's.
+	const OnlineSignInTexts texts = signInTexts();
+	const struct
+	{
+		const char *name;
+		UnicodeString label;
+	} buttons[] = {
+		{ "MessageBox.wnd:ButtonYes", yesLabel },
+		{ "MessageBox.wnd:ButtonNo", noLabel },
+		{ "MessageBox.wnd:ButtonCancel", UnicodeString(texts.text(OnlineSignInTextKey::CancelButton)) },
+	};
+	for (const auto &button : buttons)
+	{
+		GameWindow *buttonWindow = TheWindowManager->winGetWindowFromId(box, TheNameKeyGenerator->nameToKey(button.name));
+		if (buttonWindow != nullptr && !button.label.isEmpty())
+			GadgetButtonSetText(buttonWindow, button.label);
+	}
+	// Esc presses Cancel: the box's focused window gets the key first.
+	GameWindow *focus = TheWindowManager->winGetFocus();
+	if (focus != nullptr)
+	{
+		if (focus->winGetInputFunc() != signInBoxInput)
+			boxInput = focus->winGetInputFunc();
+		focus->winSetInputFunc(signInBoxInput);
+	}
+}
+
+void OnlineConnectDialog::widenBox()
+{
+	// EA's message box is made for a line or two and YES/NO; the sign-in has the browser link and longer buttons.
+	// The box grows around its centre and its parts with it, as gogoMessageBox does for a size of its own; then the
+	// shown buttons share the bottom row evenly (a lone Cancel keeps its size, on the right).
+	constexpr Real widthScale = 1.5f;
+	constexpr Real heightScale = 1.3f;
+	GameWindow *parent = TheWindowManager->winGetWindowFromId(box, TheNameKeyGenerator->nameToKey("MessageBox.wnd:MessageBoxParent"));
+	if (parent == nullptr)
+		return;
+	ICoord2D size;
+	ICoord2D position;
+	parent->winGetSize(&size.x, &size.y);
+	parent->winGetPosition(&position.x, &position.y);
+	const Int width = Int(size.x * widthScale);
+	const Int height = Int(size.y * heightScale);
+	parent->winSetSize(width, height);
+	parent->winSetPosition(position.x - (width - size.x) / 2, position.y - (height - size.y) / 2);
+	std::vector<GameWindow *> shownButtons;
+	Int loneButtonWidth = 0;
+	for (GameWindow *child = parent->winGetChild(); child != nullptr; child = child->winGetNext())
+	{
+		ICoord2D childSize;
+		ICoord2D childPosition;
+		child->winGetSize(&childSize.x, &childSize.y);
+		child->winGetPosition(&childPosition.x, &childPosition.y);
+		const Bool button = BitIsSet(child->winGetStyle(), GWS_PUSH_BUTTON);
+		child->winSetPosition(Int(childPosition.x * widthScale), Int(childPosition.y * heightScale));
+		if (!button)
+		{
+			child->winSetSize(Int(childSize.x * widthScale), Int(childSize.y * heightScale));
+			continue;
+		}
+		if (!child->winIsHidden())
+		{
+			shownButtons.push_back(child);
+			loneButtonWidth = childSize.x;
+		}
+	}
+	if (shownButtons.empty())
+		return;
+	std::sort(shownButtons.begin(), shownButtons.end(), [](GameWindow *left, GameWindow *right) {
+		ICoord2D leftPosition;
+		ICoord2D rightPosition;
+		left->winGetPosition(&leftPosition.x, &leftPosition.y);
+		right->winGetPosition(&rightPosition.x, &rightPosition.y);
+		return leftPosition.x < rightPosition.x;
+	});
+	// The row spans the box but for a margin, so the longer labels fit on one line.
+	const Int buttonsLeft = width / 16;
+	const Int buttonsRight = width - width / 16;
+	const Int count = Int(shownButtons.size());
+	const Int gap = (buttonsRight - buttonsLeft) / 30;
+	const Int buttonWidth = count == 1 ? loneButtonWidth : (buttonsRight - buttonsLeft - gap * (count - 1)) / count;
+	Int left = count == 1 ? buttonsRight - buttonWidth : buttonsLeft;
+	for (GameWindow *button : shownButtons)
+	{
+		ICoord2D buttonSize;
+		ICoord2D buttonPosition;
+		button->winGetSize(&buttonSize.x, &buttonSize.y);
+		button->winGetPosition(&buttonPosition.x, &buttonPosition.y);
+		button->winSetSize(buttonWidth, buttonSize.y);
+		button->winSetPosition(left, buttonPosition.y);
+		left += buttonWidth + gap;
+	}
 }
 
 void OnlineConnectDialog::fail(const UnicodeString &heading, const UnicodeString &reason)
 {
 	closeBox();
+	signInWindows.close();
 	opened = FALSE;
 	UnicodeString text(heading);
 	text.concat(reason);
@@ -171,4 +472,14 @@ void OnlineConnectDialog::closeBox()
 		TheWindowManager->winDestroy(box);
 		box = nullptr;
 	}
+}
+
+void OnlineConnectDialog::finishCancelled()
+{
+	closeBox();
+	opened = FALSE;
+#if END_ONLINE_RELAY
+	signInFlow.cancel();
+#endif
+	TheOnlineRelay.disconnect();
 }

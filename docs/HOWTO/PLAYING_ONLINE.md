@@ -19,17 +19,34 @@ In this order:
 
 ## Signing in
 
-The first time, Online Lobby opens the system browser on the server's sign-in page
-(`https://lobby.endrts.com/login`, which goes on to `https://endrts.com/login`): sign in with Telegram there,
-and the page sends you back to the game. The game remembers the sign-in (for 30 days after the last use) and
-signs in by itself from then on. Your name in the online lobby is your Telegram name; it cannot be changed in the
-lobby (the LAN name stays as it was for LAN games).
+Signing in is a step of its own, in windows of its own:
 
-How it works (the server's `docs/sign-in.md` has the details): the game listens once on `127.0.0.1` at a port
-the system picks and opens the page with a PKCE challenge and a random state; after Telegram, the page goes to
-`http://127.0.0.1:<port>/callback` with a one-time code, which the game exchanges (with the PKCE verifier) for an
-access token for the relay and a refresh token. The refresh token is in `EndOnlineSignIn.json` in the user data
-folder (readable by you only on macOS and Linux); delete that file to sign out on this computer.
+1. **Online Lobby** with a stored sign-in goes straight to the lobby. Without one, a window asks how to sign in:
+   **SIGN IN WITH TELEGRAM** or **CANCEL** (Apple and Google later, one more button each).
+2. **SIGN IN WITH TELEGRAM** opens a second window with two ways:
+   - **OPEN TELEGRAM**: the Telegram app opens the chat with the END bot (`tg://resolve?domain=endrts_bot&start=...`;
+     without the app, `https://t.me/endrts_bot?start=...`, Telegram Web or the page that offers the app). Press
+     Start there; the bot answers "You are signed in to END" (in Russian for a Russian Telegram). The game shows
+     "Waiting for confirmation in Telegram..." meanwhile and opens the lobby as soon as the bot confirms.
+   - **COPY LINK**: the browser link (`https://lobby.endrts.com/login?n=...`, shown in the window) goes onto the
+     clipboard, for when the default browser does not take the hand-off: paste it into any browser and sign in
+     with Telegram's widget there.
+3. In the online lobby, **SIGN OUT** (next to your name) forgets the sign-in on this computer and ends that session
+   on the server; the next Online Lobby asks again.
+
+CANCEL or Esc closes any of these windows and ends the sign-in. The game remembers the sign-in for 30 days after
+the last use. Your name in the online lobby is your Telegram name; it cannot be changed in the lobby (the LAN name
+stays as it was for LAN games).
+
+How it works (the server's `docs/sign-in.md` has the details): one login with one PKCE verifier. The game asks the
+server for a bot login (`/auth/telegram/start`, with the PKCE challenge, a random state and its loopback address on
+`127.0.0.1`); the server gives a nonce, the bot's start parameter. The Telegram way: the bot's webhook marks the
+nonce confirmed and the game, polling `/auth/telegram/poll` every 2 seconds with the verifier, gets the tokens. The
+browser way: the short link is the same login with Telegram's widget, which ends on
+`http://127.0.0.1:<port>/callback` with a one-time code the game exchanges with the verifier. Either way the game
+gets an access token for the relay and a refresh token, kept in `EndOnlineSignIn.json` in the user data folder
+(readable by you only on macOS and Linux). The windows: `GameClient/OnlineSignInWindows.h`; the flow:
+`end_online::SignInFlow`.
 
 A test server (`deploy/end-server.development.json`) shows a name field on its sign-in page instead of a real
 account. The headless online test (`-lanTest` with `-onlineServer`) still uses the test login with its LAN name,
@@ -54,6 +71,11 @@ end-server --config deploy/end-server.development.json     # ws://<this machine>
   through `\\Mac\Home`), against one relay that every machine reaches; compare their `LAN_TEST crc` lines.
 - The relay messages: `Tests/Catch2/end_online_protocol_tests.cpp`; the sign-in's PKCE, addresses, loopback
   listener (real sockets on 127.0.0.1), token answers and refresh token file:
-  `Tests/Catch2/end_online_sign_in_tests.cpp`.
+  `Tests/Catch2/end_online_sign_in_tests.cpp`; the bot sign-in's links, server answers and poll timing:
+  `Tests/Catch2/end_online_bot_sign_in_tests.cpp`; the sign-in windows, Esc in each, and their English and
+  Russian words: `Tests/Catch2/online_sign_in_windows_tests.cpp`.
+- Against a test server with a test bot token, the server's `tools/relay_probe.py telegramstart <relay> <token
+  file> <nonce>` posts the update Telegram would send when the player presses Start (the nonce is in the link
+  COPY LINK puts on the clipboard).
 
 Builds without online play: iOS and the browser build (the Online Lobby button says so).

@@ -1,18 +1,21 @@
 // GeneralsX @feature fnc12 07/12/2026 END online: the "Connecting..." step of the main menu's Online button.
+// GeneralsX @feature fnc12 09/12/2026 Signing in is the player's own step in windows of its own (OnlineSignInWindows).
 
 #pragma once
 
+#include "Common/UnicodeString.h"
 #include "GameClient/OnlineConnectOutcome.h"
+#include "GameClient/OnlineSignInWindows.h"
 #include "Lib/BaseType.h"
 
 class GameWindow;
-class UnicodeString;
 
-// Signs the player in (end_online::SignInFlow: the stored sign-in, or Telegram in the system browser),
-// then connects TheOnlineRelay (GameNetwork/OnlineRelay.h) to the configured server with the account's
-// access token, showing a message box with Cancel meanwhile. The menu calls update() every frame: once
-// the server welcomes the game the box closes and the menu opens the LAN lobby (with the account's
-// name); when it fails the box says why (the server's own words when it refused) and the relay is closed.
+// Online Lobby: signed in already (a stored refresh token the server still takes) goes straight to the lobby;
+// otherwise the sign-in windows (GameClient/OnlineSignInWindows.h): SIGN IN WITH TELEGRAM, then OPEN TELEGRAM (the bot's
+// chat in the app) or COPY LINK (the browser), then waiting for the confirmation. Signed in, TheOnlineRelay
+// (GameNetwork/OnlineRelay.h) connects with the account's access token. The menu calls update() every frame: once the
+// server welcomes the game the window closes and the menu opens the LAN lobby (with the account's name); when it fails
+// a message says why and the relay is closed. CANCEL or Esc ends it from any window.
 class OnlineConnectDialog
 {
 public:
@@ -22,6 +25,9 @@ public:
 
 	Bool isOpen() const;
 
+	// The online lobby's SIGN OUT: the stored sign-in is forgotten and the server ends that session.
+	static void signOut();
+
 private:
 	enum class Stage
 	{
@@ -29,17 +35,34 @@ private:
 		connecting,
 	};
 
-	// The box for the sign-in's current step (redrawn only when the step changes).
-	void showSignInStep();
+	// The sign-in's progress into the windows.
+	void followSignIn();
 
-	void showBox(const UnicodeString &text);
+	// The player's button (or Esc) of the last frame.
+	void handleAction();
+
+	// Redraws the window when what it shows changed.
+	void showWindow();
+
+	void showProgress(const UnicodeString &text);
+
+	// `buttonFlags`: MSG_BOX_YES, MSG_BOX_NO, MSG_BOX_CANCEL; labels for Yes and No (empty: not shown).
+	void showBox(const UnicodeString &title, const UnicodeString &text, UnsignedShort buttonFlags,
+		const UnicodeString &yesLabel, const UnicodeString &noLabel);
+
+	// Room for the link and the longer buttons (EA's message box is small).
+	void widenBox();
 
 	void fail(const UnicodeString &heading, const UnicodeString &reason);
 
 	void closeBox();
 
+	void finishCancelled();
+
 	GameWindow *box = nullptr;
 	Bool opened = FALSE;
 	Stage stage = Stage::signingIn;
-	Int shownSignInState = -1;
+	OnlineSignInWindows signInWindows;
+	Int shownRevision = -1;
+	UnicodeString progressText;
 };

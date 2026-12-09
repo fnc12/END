@@ -62,6 +62,12 @@ add_executable(unit_tests
     user_data_path_tests.cpp
     end_online_protocol_tests.cpp
     end_online_sign_in_tests.cpp
+    # GeneralsX @feature fnc12 09/12/2026 END online: the sign-in through the Telegram bot and the sign-in windows (with
+    # Esc through EscapeRouting); standalone, no engine types.
+    end_online_bot_sign_in_tests.cpp
+    online_sign_in_windows_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OnlineSignInWindows.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OnlineSignInTexts.cpp
     terrain_texture_size_tests.cpp
     # GeneralsX @feature fnc12 08/12/2026 The terrain textures' width (standalone: no engine types).
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/TerrainTextureSize.cpp

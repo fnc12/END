@@ -40,6 +40,7 @@
 #include "Common/PlayerTemplate.h"
 #include "Common/QuotedPrintable.h"
 #include "Common/OptionPreferences.h"
+#include "Common/Registry.h"
 #include "GameClient/AnimateWindowManager.h"
 #include "GameClient/ClientInstance.h"
 #include "GameClient/GameText.h"
@@ -53,8 +54,11 @@
 #include "GameClient/GameInfoWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GadgetListBox.h"
+#include "GameClient/GadgetPushButton.h"
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/MessageBox.h"
+#include "GameClient/OnlineConnectDialog.h"
+#include "GameClient/OnlineSignInTexts.h"
 #include "GameClient/GameWindowTransitions.h"
 #include "GameLogic/GameLogic.h"
 #include "GameNetwork/IPEnumeration.h"
@@ -211,11 +215,12 @@ Int LANPreferences::getNumRemoteIPs()
 	return ret;
 }
 
-UnicodeString LANPreferences::getRemoteIPEntry(Int i)
+// GeneralsX @refactor fnc12 09/12/2026 Style: no one-letter names (AGENTS.md).
+UnicodeString LANPreferences::getRemoteIPEntry(Int entryIndex)
 {
 	UnicodeString ret;
 	AsciiString key;
-	key.format("RemoteIP%d", i);
+	key.format("RemoteIP%d", entryIndex);
 
 	AsciiString ipstr;
 	AsciiString asciientry;
@@ -330,6 +335,9 @@ static UnicodeString defaultName;
 // GeneralsX @feature fnc12 08/12/2026 END online: the lobby is named after the signed-in account (not the LAN
 // name, which stays as it was in the preferences).
 static Bool namedByAccount = FALSE;
+// GeneralsX @feature fnc12 09/12/2026 END online: beside the account's name, the name entry's Clear button is SIGN OUT
+// (the owner's request of 09/12/2026); its own label comes back on the LAN.
+static UnicodeString clearButtonLabel;
 
 static void playerTooltip(GameWindow *window,
 													WinInstanceData *instData,
@@ -519,7 +527,17 @@ void LanLobbyMenuInit( WindowLayout *layout, void *userData )
 
 	GadgetTextEntrySetText( textEntryPlayerName, defaultName);
 	textEntryPlayerName->winEnable(!namedByAccount);
-	buttonClear->winEnable(!namedByAccount);
+	if (clearButtonLabel.isEmpty())
+		clearButtonLabel = buttonClear->winGetText();
+	if (namedByAccount)
+	{
+		const OnlineSignInTexts signInTexts(GetRegistryLanguage().compareNoCase("russian") == 0);
+		GadgetButtonSetText(buttonClear, UnicodeString(signInTexts.text(OnlineSignInTextKey::SignOutButton)));
+	}
+	else
+	{
+		GadgetButtonSetText(buttonClear, clearButtonLabel);
+	}
 	// Clear the text entry line
 	GadgetTextEntrySetText(textEntryChat, UnicodeString::TheEmptyString);
 
@@ -840,6 +858,16 @@ WindowMsgHandledType LanLobbyMenuSystem( GameWindow *window, UnsignedInt msg,
 				{
 					TheLAN->RequestGameCreate( L"", FALSE);
 
+				}
+				else if ( controlID == buttonClearID && namedByAccount )
+				{
+					// SIGN OUT: the stored sign-in is forgotten, the server ends the session, back to the main menu
+					// (which closes the relay); the next Online Lobby asks how to sign in.
+					OnlineConnectDialog::signOut();
+					LANbuttonPushed = true;
+					TheShell->pop();
+					delete TheLAN;
+					TheLAN = nullptr;
 				}
 				else if ( controlID == buttonClearID )
 				{

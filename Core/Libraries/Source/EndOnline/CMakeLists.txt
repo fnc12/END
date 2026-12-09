@@ -6,8 +6,9 @@
 #   refresh token file); unit tested in Tests/Catch2. SHA-256 from EndMap (cmake/end_map_sha256.cmake),
 #   JSON from the pinned nlohmann/json (cmake/nlohmann_json.cmake).
 # - end_online: RelayConnection, the WebSocket through libcurl (vcpkg's, with WebSocket support), and
-#   the sign-in's HTTP requests and flow (SignInFlow); the engine's OnlineRelay and OnlineConnectDialog
-#   use it.
+#   the sign-in's HTTP requests and flow (SignInFlow, SignOut); the engine's OnlineRelay and
+#   OnlineConnectDialog use it. The bot sign-in's links, answers and poll timing are in
+#   end_online_protocol (tested without a network).
 include(${CMAKE_CURRENT_LIST_DIR}/../../../../cmake/end_map_sha256.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../../cmake/nlohmann_json.cmake)
 add_library(end_online_protocol STATIC
@@ -24,6 +25,9 @@ add_library(end_online_protocol STATIC
     src/loopback_listener.cpp
     src/token_response_parser.cpp
     src/sign_in_store.cpp
+    src/telegram_bot_links.cpp
+    src/bot_sign_in_answers.cpp
+    src/poll_schedule.cpp
 )
 target_include_directories(end_online_protocol PUBLIC include PRIVATE src)
 target_include_directories(end_online_protocol BEFORE PUBLIC ${END_NLOHMANN_JSON_INCLUDE_DIR})
@@ -49,9 +53,11 @@ if(end_online_with_connection)
         src/curl_defaults.cpp
         src/relay_connection.cpp
         src/http_json_request.cpp
-        src/sign_in_flow.cpp)
+        src/sign_in_flow.cpp
+        src/sign_out.cpp)
     target_include_directories(end_online PUBLIC include PRIVATE src)
-    target_link_libraries(end_online PUBLIC end_online_protocol PRIVATE CURL::libcurl)
+    find_package(Threads REQUIRED)
+    target_link_libraries(end_online PUBLIC end_online_protocol PRIVATE CURL::libcurl Threads::Threads)
     target_compile_features(end_online PUBLIC cxx_std_20)
 endif()
 

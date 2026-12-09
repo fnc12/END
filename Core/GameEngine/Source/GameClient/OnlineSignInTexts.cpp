@@ -1,0 +1,74 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2026 TheSuperHackers
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+// GeneralsX @feature fnc12 09/12/2026 END online: the sign-in windows' words (GameClient/OnlineSignInTexts.h). The Russian
+// texts are \x escapes, so the file stays ASCII for every compiler.
+
+#include "GameClient/OnlineSignInTexts.h"
+
+OnlineSignInTexts::OnlineSignInTexts(bool useRussian) : russian(useRussian)
+{
+}
+
+const wchar_t *OnlineSignInTexts::text(OnlineSignInTextKey key) const
+{
+	switch (key)
+	{
+		case OnlineSignInTextKey::SignInTitle:
+			return this->russian ? L"\x0412\x0425\x041E\x0414" : L"SIGN IN";
+		case OnlineSignInTextKey::ProvidersBody:
+			return this->russian ? L"\x0412\x043E\x0439\x0434\x0438\x0442\x0435, \x0447\x0442\x043E\x0431\x044B \x0438\x0433\x0440\x0430\x0442\x044C \x043E\x043D\x043B\x0430\x0439\x043D." : L"Sign in to play online.";
+		case OnlineSignInTextKey::SignInWithTelegramButton:
+			return this->russian ? L"\x0412\x041E\x0419\x0422\x0418 \x0427\x0415\x0420\x0415\x0417 TELEGRAM" : L"SIGN IN WITH TELEGRAM";
+		case OnlineSignInTextKey::CancelButton:
+			return this->russian ? L"\x041E\x0422\x041C\x0415\x041D\x0410" : L"CANCEL";
+		case OnlineSignInTextKey::TelegramTitle:
+			return this->russian ? L"\x0412\x0425\x041E\x0414 \x0427\x0415\x0420\x0415\x0417 TELEGRAM" : L"SIGN IN WITH TELEGRAM";
+		case OnlineSignInTextKey::TelegramWaysBody:
+			return this->russian ? L"\x041E\x0442\x043A\x0440\x043E\x0439\x0442\x0435 \x043F\x0440\x0438\x043B\x043E\x0436\x0435\x043D\x0438\x0435 Telegram \x0438 \x043D\x0430\x0436\x043C\x0438\x0442\x0435 \"\x0417\x0430\x043F\x0443\x0441\x0442\x0438\x0442\x044C\" \x0432 \x0447\x0430\x0442\x0435 \x0441 \x0431\x043E\x0442\x043E\x043C END.\n\n\x0418\x043B\x0438 \x043E\x0442\x043A\x0440\x043E\x0439\x0442\x0435 \x044D\x0442\x0443 \x0441\x0441\x044B\x043B\x043A\x0443 \x0432 \x0431\x0440\x0430\x0443\x0437\x0435\x0440\x0435:\n" : L"Open the Telegram app and press Start in the chat with the END bot.\n\nOr open this link in your browser:\n";
+		case OnlineSignInTextKey::LinkCopiedNote:
+			return this->russian ? L"\x0421\x0441\x044B\x043B\x043A\x0430 \x0441\x043A\x043E\x043F\x0438\x0440\x043E\x0432\x0430\x043D\x0430. \x0412\x0441\x0442\x0430\x0432\x044C\x0442\x0435 \x0435\x0451 \x0432 \x0431\x0440\x0430\x0443\x0437\x0435\x0440:\n" : L"The link is copied. Paste it into your browser:\n";
+		case OnlineSignInTextKey::CopyFailedNote:
+			return this->russian ? L"\x041D\x0435 \x0443\x0434\x0430\x043B\x043E\x0441\x044C \x0441\x043A\x043E\x043F\x0438\x0440\x043E\x0432\x0430\x0442\x044C \x0441\x0441\x044B\x043B\x043A\x0443. \x041D\x0430\x0431\x0435\x0440\x0438\x0442\x0435 \x0435\x0451 \x0432 \x0431\x0440\x0430\x0443\x0437\x0435\x0440\x0435:\n" : L"Could not copy the link. Type it into your browser:\n";
+		case OnlineSignInTextKey::TelegramNotOpenedNote:
+			return this->russian ? L"Telegram \x043D\x0435 \x043E\x0442\x043A\x0440\x044B\x043B\x0441\x044F. \x041E\x0442\x043A\x0440\x043E\x0439\x0442\x0435 \x044D\x0442\x0443 \x0441\x0441\x044B\x043B\x043A\x0443 \x0432 \x0431\x0440\x0430\x0443\x0437\x0435\x0440\x0435:\n" : L"Telegram did not open. Open this link in your browser instead:\n";
+		case OnlineSignInTextKey::NoBrowserLinkNote:
+			return this->russian ? L"\x041E\x0442\x043A\x0440\x043E\x0439\x0442\x0435 \x043F\x0440\x0438\x043B\x043E\x0436\x0435\x043D\x0438\x0435 Telegram \x0438 \x043D\x0430\x0436\x043C\x0438\x0442\x0435 \"\x0417\x0430\x043F\x0443\x0441\x0442\x0438\x0442\x044C\" \x0432 \x0447\x0430\x0442\x0435 \x0441 \x0431\x043E\x0442\x043E\x043C END." : L"Open the Telegram app and press Start in the chat with the END bot.";
+		case OnlineSignInTextKey::OpenTelegramButton:
+			return this->russian ? L"\x041E\x0422\x041A\x0420\x042B\x0422\x042C TELEGRAM" : L"OPEN TELEGRAM";
+		case OnlineSignInTextKey::CopyLinkButton:
+			return this->russian ? L"\x041A\x041E\x041F\x0418\x0420\x041E\x0412\x0410\x0422\x042C \x0421\x0421\x042B\x041B\x041A\x0423" : L"COPY LINK";
+		case OnlineSignInTextKey::WaitingBody:
+			return this->russian ? L"\x0416\x0434\x0451\x043C \x043F\x043E\x0434\x0442\x0432\x0435\x0440\x0436\x0434\x0435\x043D\x0438\x044F \x0432 Telegram...\n\n\x041D\x0430\x0436\x043C\x0438\x0442\x0435 \"\x0417\x0430\x043F\x0443\x0441\x0442\x0438\x0442\x044C\" \x0432 \x0447\x0430\x0442\x0435 \x0441 \x0431\x043E\x0442\x043E\x043C END." : L"Waiting for confirmation in Telegram...\n\nPress Start in the chat with the END bot.";
+		case OnlineSignInTextKey::SigningInBody:
+			return this->russian ? L"\x0412\x0445\x043E\x0434..." : L"Signing in...";
+		case OnlineSignInTextKey::SignedInAs:
+			return this->russian ? L"\x0412\x044B \x0432\x043E\x0448\x043B\x0438 \x043A\x0430\x043A " : L"Signed in as ";
+		case OnlineSignInTextKey::ConnectingTo:
+			return this->russian ? L"\x041F\x043E\x0434\x043A\x043B\x044E\x0447\x0435\x043D\x0438\x0435 \x043A " : L"Connecting to ";
+		case OnlineSignInTextKey::CouldNotSignIn:
+			return this->russian ? L"\x041D\x0435 \x0443\x0434\x0430\x043B\x043E\x0441\x044C \x0432\x043E\x0439\x0442\x0438.\n\n" : L"Could not sign in.\n\n";
+		case OnlineSignInTextKey::CouldNotJoin:
+			return this->russian ? L"\x041D\x0435 \x0443\x0434\x0430\x043B\x043E\x0441\x044C \x0432\x043E\x0439\x0442\x0438 \x0432 \x043E\x043D\x043B\x0430\x0439\x043D \x043B\x043E\x0431\x0431\x0438.\n\n" : L"Could not join the online lobby.\n\n";
+		case OnlineSignInTextKey::NotAvailable:
+			return this->russian ? L"\x042D\x0442\x0430 \x0441\x0431\x043E\x0440\x043A\x0430 \x0438\x0433\x0440\x044B \x043D\x0435 \x043C\x043E\x0436\x0435\x0442 \x0438\x0433\x0440\x0430\x0442\x044C \x043E\x043D\x043B\x0430\x0439\x043D." : L"This build of the game cannot play online.";
+		case OnlineSignInTextKey::SignOutButton:
+			return this->russian ? L"\x0412\x042B\x0419\x0422\x0418" : L"SIGN OUT";
+	}
+	return L"";
+}

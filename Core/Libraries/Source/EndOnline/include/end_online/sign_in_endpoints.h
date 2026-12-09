@@ -26,6 +26,14 @@ namespace end_online {
 
         std::string logoutUrl() const;
 
+        // The sign-in through the Telegram bot's chat: POST /auth/telegram/start and /auth/telegram/poll.
+        std::string telegramStartUrl() const;
+
+        std::string telegramPollUrl() const;
+
+        // The same login in the browser, short enough to show and copy: <origin>/login?n=<nonce>.
+        std::string shortLoginUrl(std::string_view nonce) const;
+
       private:
         std::string originText;
     };

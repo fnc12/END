@@ -2154,10 +2154,11 @@ GameMessage::Type CommandTranslator::handleCaptureBuildingCommand( Drawable *dra
 	const CommandSet *set = TheControlBar->findCommandSet( source->getCommandSetString() );
 	if( set )
 	{
-		for( Int i = 0; i < MAX_COMMANDS_PER_SET; i++ )
+		// GeneralsX @refactor fnc12 09/12/2026 Style: no one-letter names (AGENTS.md).
+		for( Int buttonIndex = 0; buttonIndex < MAX_COMMANDS_PER_SET; buttonIndex++ )
 		{
 			// get command button
-			const CommandButton *command = set->getCommandButton(i);
+			const CommandButton *command = set->getCommandButton(buttonIndex);
 			if( command && command->getCommandType() == GUI_COMMAND_SPECIAL_POWER )
 			{
 				SpecialPowerType spType = command->getSpecialPowerTemplate()->getSpecialPowerType();
@@ -4220,6 +4221,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 					break;
 				case EscapeTarget::PauseMenu:
 					ToggleQuitMenu();
+					break;
+				// GeneralsX @feature fnc12 09/12/2026 The online sign-in's windows are the shell's (their own Esc:
+				// OnlineConnectDialog), never over a game.
+				case EscapeTarget::OnlineSignInProgress:
+				case EscapeTarget::OnlineSignInProviders:
+				case EscapeTarget::OnlineTelegramWays:
+				case EscapeTarget::OnlineTelegramWaiting:
 					break;
 			}
 			disp = DESTROY_MESSAGE;

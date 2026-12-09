@@ -217,6 +217,11 @@ set(GAMEENGINE_SRC
     Include/GameClient/GameWindowManager.h
     Include/GameClient/GameWindowTransitions.h
     Include/GameClient/OnlineConnectDialog.h
+    Include/GameClient/OnlineSignInProvider.h
+    Include/GameClient/OnlineSignInTextKey.h
+    Include/GameClient/OnlineSignInTexts.h
+    Include/GameClient/OnlineSignInWindow.h
+    Include/GameClient/OnlineSignInWindows.h
     Include/GameClient/OnlineConnectOutcome.h
     Include/GameClient/GlobalLanguage.h
     Include/GameClient/GraphDraw.h
@@ -816,6 +821,8 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/GameWindowManagerScript.cpp
     Source/GameClient/GUI/GameWindowTransitions.cpp
     Source/GameClient/GUI/OnlineConnectDialog.cpp
+    Source/GameClient/OnlineSignInTexts.cpp
+    Source/GameClient/OnlineSignInWindows.cpp
     Source/GameClient/GUI/GameWindowTransitionsStyles.cpp
     Source/GameClient/GUI/GUICallbacks/ControlBarCallback.cpp
     Source/GameClient/GUI/GUICallbacks/ControlBarPopupDescription.cpp

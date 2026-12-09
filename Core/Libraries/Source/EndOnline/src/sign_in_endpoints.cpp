@@ -52,4 +52,16 @@ namespace end_online {
         return this->originText + "/auth/logout";
     }
 
+    std::string SignInEndpoints::telegramStartUrl() const {
+        return this->originText + "/auth/telegram/start";
+    }
+
+    std::string SignInEndpoints::telegramPollUrl() const {
+        return this->originText + "/auth/telegram/poll";
+    }
+
+    std::string SignInEndpoints::shortLoginUrl(std::string_view nonce) const {
+        return this->originText + "/login?n=" + UrlEncoder().encode(nonce);
+    }
+
 }
