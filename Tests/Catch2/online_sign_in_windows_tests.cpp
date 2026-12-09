@@ -113,7 +113,7 @@ TEST_CASE("sign-in texts: English and Russian, buttons in capitals, no long dash
 	for (const bool russian : { false, true })
 	{
 		const OnlineSignInTexts texts(russian);
-		for (int key = 0; key <= static_cast<int>(OnlineSignInTextKey::SignOutButton); ++key)
+		for (int key = 0; key <= static_cast<int>(OnlineSignInTextKey::SignOutTooltip); ++key)
 		{
 			const std::wstring text = texts.text(static_cast<OnlineSignInTextKey>(key));
 			CHECK_FALSE(text.empty());

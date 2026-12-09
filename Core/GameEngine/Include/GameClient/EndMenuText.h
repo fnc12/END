@@ -34,6 +34,11 @@ public:
 	// No lower case letter, Latin or Cyrillic: how EA writes its menu buttons.
 	bool isMenuCase(std::wstring_view text) const;
 
+	// GeneralsX @bugfix fnc12 09/12/2026 The title of the lobby, EA's LAN lobby in both modes, in the language of EA's own
+	// title (GUI:LANLobby): online the main menu's button (ONLINE LOBBY); on the LAN EA's title, but in Russian
+	// "LOBBY OF THE LOCAL NETWORK" instead of EA's "ENTRANCE HALL OF THE LOCAL NETWORK", which the owner found absurd (09/12/2026).
+	std::wstring_view lobbyTitle(bool online, std::wstring_view eaTitle) const;
+
 	// The text has Cyrillic letters. EA's own text in Russian (a Russian CSF such as 00RussianZH.big over an English
 	// install, whose registry language stays "english") tells END's buttons to be in Russian too.
 	bool isRussianText(std::wstring_view text) const;

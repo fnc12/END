@@ -33,6 +33,7 @@
 #include "Common/GameEngine.h"
 #include "Common/ReplaySimulation.h"
 #include "Common/CampaignTest.h"
+#include "Common/LanNamesCheck.h"
 #include "Common/LanTest.h"
 #include "Common/TestMap.h"
 
@@ -60,6 +61,11 @@ Int GameMain()
 	{
 		exitCode = TheLanTest.runHeadless();
 	}
+	// GeneralsX @bugfix fnc12 09/12/2026 -headless -lanNamesCheck: long names through the game options (Common/LanNamesCheck.h).
+	else if (TheGlobalData->m_headless && TheLanNamesCheck.requested)
+	{
+		exitCode = TheLanNamesCheck.run();
+	}
 	// GeneralsX @feature fnc12 07/12/2026 -headless -campaignTest: a campaign's missions in one process (Common/CampaignTest.h).
 	else if (TheGlobalData->m_headless && TheCampaignTest.isRequested())
 	{
@@ -71,7 +77,8 @@ Int GameMain()
 	}
 	else
 	{
-		// run it
+		// GeneralsX @refactor fnc12 09/12/2026 Style: a comment that says what runs.
+		// The game itself, until the player quits.
 		TheGameEngine->execute();
 	}
 

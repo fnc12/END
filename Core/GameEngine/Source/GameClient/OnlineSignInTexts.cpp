@@ -70,6 +70,9 @@ const wchar_t *OnlineSignInTexts::text(OnlineSignInTextKey key) const
 			return this->russian ? L"\x042D\x0442\x0430 \x0441\x0431\x043E\x0440\x043A\x0430 \x0438\x0433\x0440\x044B \x043D\x0435 \x043C\x043E\x0436\x0435\x0442 \x0438\x0433\x0440\x0430\x0442\x044C \x043E\x043D\x043B\x0430\x0439\x043D." : L"This build of the game cannot play online.";
 		case OnlineSignInTextKey::SignOutButton:
 			return this->russian ? L"\x0412\x042B\x0419\x0422\x0418" : L"SIGN OUT";
+		case OnlineSignInTextKey::SignOutTooltip:
+			// In place of EA's tooltip of the Clear button the SIGN OUT button is ("Clear out the player name text box").
+			return this->russian ? L"\x0412\x044B\x0439\x0442\x0438 \x0438\x0437 \x0430\x043A\x043A\x0430\x0443\x043D\x0442\x0430 \x0438 \x0432\x0435\x0440\x043D\x0443\x0442\x044C\x0441\x044F \x0432 \x0433\x043B\x0430\x0432\x043D\x043E\x0435 \x043C\x0435\x043D\x044E." : L"Sign out and go back to the main menu.";
 	}
 	return L"";
 }

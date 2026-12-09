@@ -68,6 +68,9 @@ add_executable(unit_tests
     online_sign_in_windows_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OnlineSignInWindows.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OnlineSignInTexts.cpp
+    # GeneralsX @bugfix fnc12 09/12/2026 The sign-in windows: EA's message box sized to its words (standalone).
+    message_box_fit_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MessageBoxFit.cpp
     terrain_texture_size_tests.cpp
     # GeneralsX @feature fnc12 08/12/2026 The terrain textures' width (standalone: no engine types).
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/TerrainTextureSize.cpp

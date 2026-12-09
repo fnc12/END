@@ -65,9 +65,6 @@ static constexpr const Int MAX_UDP_PAYLOAD_SIZE = 1100;
 // UDP (8 bytes) + IP header (28 bytes) = 36 bytes total.  We want a total packet size of 512, so 512 - 36 = 476
 static constexpr const Int RETAIL_GAME_PACKET_SIZE = 476;
 
-// TheSuperHackers @info The legacy lanapi cannot use a larger packet size without breaking the gameinfo command
-static constexpr const Int MAX_LANAPI_PACKET_SIZE = RETAIL_GAME_PACKET_SIZE;
-
 // TheSuperHackers @bugfix Mauller 08/02/2026 Allow larger ethernet UDP payload to be used for game messages, this fixes connection issues and eliminates disconnection bugs
 #if RETAIL_COMPATIBLE_NETWORKING
 static constexpr const Int MAX_PACKET_SIZE = RETAIL_GAME_PACKET_SIZE;
@@ -77,7 +74,14 @@ static constexpr const Int MAX_PACKET_SIZE = MAX_UDP_PAYLOAD_SIZE - sizeof(Trans
 static constexpr const Int MAX_NETWORK_MESSAGE_LEN = MAX_UDP_PAYLOAD_SIZE;
 #endif
 
-// TheSuperHackers @bugfix Mauller 08/02/2026 Double send and receive buffer sizes to alleviate the occurance of disconnection issues in retail and non retail code.
+// TheSuperHackers @info The legacy lanapi cannot use a larger packet size without breaking the gameinfo command
+// GeneralsX @bugfix fnc12 09/12/2026 END: the lobby's messages carry player names of 20 characters (EA's first length)
+// and the game options with 8 of them, Cyrillic ones two bytes a letter in UTF-8. Retail's 476 bytes held names of
+// 12 characters only (the owner's Telegram name lost its last three letters). The receive buffer (MAX_NETWORK_MESSAGE_LEN with
+// the transport header) and the END relay (1200 bytes) take this size. END builds talk to END builds only.
+static constexpr const Int MAX_LANAPI_PACKET_SIZE = MAX_NETWORK_MESSAGE_LEN - sizeof(TransportMessageHeader);
+
+// TheSuperHackers @bugfix Mauller 08/02/2026 Double send and receive buffer sizes to alleviate the occurrence of disconnection issues in retail and non retail code.
 static constexpr const Int MAX_MESSAGES = 256;
 
 /**
@@ -117,6 +121,8 @@ struct TransportMessage
 	UnsignedShort port;
 };
 #pragma pack(pop)
+
+static_assert(MAX_LANAPI_PACKET_SIZE <= sizeof(TransportMessage::data), "a LAN lobby message must fit in a transport message");
 
 #if defined(RTS_DEBUG)
 #pragma pack(push, 1)

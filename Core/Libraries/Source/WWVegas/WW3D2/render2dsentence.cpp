@@ -1310,7 +1310,7 @@ FontCharsClass::Get_Char_Data (WCHAR ch)
 	{
 		return AlternateBrandFont->Get_Char_Data( glyph );
 	}
- 	else if ( Get_Char_Font( ch ) != this )
+	else if ( Get_Char_Font( ch ) != this )
 	{
 		return AlternateUnicodeFont->Get_Char_Data( glyph );
 	}
@@ -1350,7 +1350,12 @@ FontCharsClass::Get_Char_Font (WCHAR ch) const
 	//
 	//	Characters outside the first 256 come from the alternate Unicode font, if there is one
 	//
-	if ( ch >= 256 && AlternateUnicodeFont && this != AlternateUnicodeFont ) {
+	//	GeneralsX @bugfix fnc12 09/12/2026 ...unless this font has the character itself. Arial and Liberation Sans
+	//	have Cyrillic, but the alternate font is Arial Unicode MS on macOS, whose glyphs sit lower in a taller
+	//	cell: Russian text with a Latin word in it (the sign-in window's "... TELEGRAM") came out in two sizes.
+	//	One font for both scripts is what EA's Russian Language.ini asks for (UnicodeFontName = "Arial").
+	//
+	if ( ch >= 256 && AlternateUnicodeFont && this != AlternateUnicodeFont && !Has_Glyph( ch ) ) {
 		return AlternateUnicodeFont;
 	}
 
@@ -1372,7 +1377,7 @@ FontCharsClass::Get_Char_Width (WCHAR ch)
 	if ( normalized_char >= 0xE000 && normalized_char <= 0xF8FF && AlternateBrandFont && this != AlternateBrandFont ) {
 		return AlternateBrandFont->Get_Char_Width( glyph );
 	}
-	if ( normalized_char >= 256 && AlternateUnicodeFont && this != AlternateUnicodeFont ) {
+	if ( Get_Char_Font( glyph ) != this ) {
 		return AlternateUnicodeFont->Get_Char_Width( glyph );
 	}
 
@@ -1399,7 +1404,7 @@ FontCharsClass::Get_Char_Spacing (WCHAR ch)
 	if ( normalized_char >= 0xE000 && normalized_char <= 0xF8FF && AlternateBrandFont && this != AlternateBrandFont ) {
 		return AlternateBrandFont->Get_Char_Spacing( glyph );
 	}
-	if ( normalized_char >= 256 && AlternateUnicodeFont && this != AlternateUnicodeFont ) {
+	if ( Get_Char_Font( glyph ) != this ) {
 		return AlternateUnicodeFont->Get_Char_Spacing( glyph );
 	}
 
@@ -1429,7 +1434,7 @@ FontCharsClass::Blit_Char (WCHAR ch, uint16 *dest_ptr, int dest_stride, int x, i
 		AlternateBrandFont->Blit_Char( glyph, dest_ptr, dest_stride, x, y );
 		return;
 	}
-	if ( normalized_char >= 256 && AlternateUnicodeFont && this != AlternateUnicodeFont ) {
+	if ( Get_Char_Font( glyph ) != this ) {
 		AlternateUnicodeFont->Blit_Char( glyph, dest_ptr, dest_stride, x, y );
 		return;
 	}

@@ -42,4 +42,5 @@ enum class OnlineSignInTextKey
 	CouldNotJoin,
 	NotAvailable,
 	SignOutButton,
+	SignOutTooltip,
 };

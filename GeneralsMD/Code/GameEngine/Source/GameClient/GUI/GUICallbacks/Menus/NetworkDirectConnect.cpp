@@ -282,14 +282,16 @@ void NetworkDirectConnectInit( WindowLayout *layout, void *userData )
 //	TheShell->registerWithAnimateManager(buttonJoin, WIN_ANIMATION_SLIDE_LEFT, TRUE, 200);
 //
 	LANPreferences userprefs;
-	UnicodeString name;
-	name = userprefs.getUserName();
+	// GeneralsX @refactor fnc12 09/12/2026 Style: initialized where declared.
+	UnicodeString name = userprefs.getUserName();
 
 	if (name.isEmpty())
 	{
 		name = TheGameText->fetch("GUI:Player");
 	}
 
+	// GeneralsX @bugfix fnc12 09/12/2026 The entry takes a name as long as the lobby keeps (EA's .wnd says 12).
+	GadgetTextEntrySetMaxLen(editPlayerName, g_lanPlayerNameLength + 1);
 	GadgetTextEntrySetText(editPlayerName, name);
 
 	PopulateRemoteIPComboBox();

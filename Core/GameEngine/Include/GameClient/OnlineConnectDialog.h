@@ -53,8 +53,8 @@ private:
 	void showBox(const UnicodeString &title, const UnicodeString &text, UnsignedShort buttonFlags,
 		const UnicodeString &yesLabel, const UnicodeString &noLabel);
 
-	// Room for the link and the longer buttons (EA's message box is small).
-	void widenBox();
+	// EA's message box sized to its words, the browser link and the longer buttons (GameClient/MessageBoxFit.h).
+	void fitBox();
 
 	void fail(const UnicodeString &heading, const UnicodeString &reason);
 

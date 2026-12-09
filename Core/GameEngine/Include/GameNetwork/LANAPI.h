@@ -34,8 +34,9 @@
 #include "GameNetwork/LANPlayer.h"
 #include "GameNetwork/LANGameInfo.h"
 
-//static const Int g_lanPlayerNameLength = 20;
-static const Int g_lanPlayerNameLength = 12; // reduced length because of game option length
+// GeneralsX @bugfix fnc12 09/12/2026 Back to EA's 20: full names in the lobby, online (Telegram's) and on the LAN. The
+// options fit in the larger LAN packet (MAX_LANAPI_PACKET_SIZE in NetworkDefs.h).
+static const Int g_lanPlayerNameLength = 20;
 //static const Int g_lanLoginNameLength = 16;
 //static const Int g_lanHostNameLength = 16;
 static const Int g_lanLoginNameLength = 1;
@@ -196,7 +197,7 @@ struct LANMessage
 			Int seconds;
 		} StartTimer;
 
-		// GameJoined is sent with REQUEST_GAME_LEAVE
+		// GameToLeave is sent with REQUEST_GAME_LEAVE
 		struct
 		{
 			WideCharWindows gameName[g_lanGameNameLength+1];
@@ -252,7 +253,7 @@ struct LANMessage
 			Bool isAccepted;
 		} Accept;
 
-		// Accept is sent with MAP_AVAILABILITY
+		// MapStatus is sent with MAP_AVAILABILITY
 		struct
 		{
 			WideCharWindows gameName[g_lanGameNameLength+1];

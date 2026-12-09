@@ -129,7 +129,8 @@ static GameWindow *checkboxLimitSuperweapons = nullptr;
 static GameWindow *comboBoxStartingCash = nullptr;
 static GameWindow *windowMap = nullptr;
 
-static GameWindow *comboBoxPlayer[MAX_SLOTS] = {0};
+// GeneralsX @refactor fnc12 09/12/2026 Style: value-initialized, no 0 for pointers.
+static GameWindow *comboBoxPlayer[MAX_SLOTS] = {};
 static GameWindow *buttonAccept[MAX_SLOTS] = {0};
 
 static GameWindow *comboBoxColor[MAX_SLOTS] = {0};
@@ -679,6 +680,42 @@ void lanUpdateSlotList()
 //-------------------------------------------------------------------------------------------------
 /** Initialize the Gadgets Options Menu */
 //-------------------------------------------------------------------------------------------------
+// GeneralsX @bugfix fnc12 09/12/2026 Player names of 20 letters (LANAPI.h) lost their last letters in EA's Players
+// column (a 20-letter Russian name in the check). The column takes a ninth more width from the Army column, which
+// keeps room for the longest faction name (Russian "China Tank General", 26 letters); Color keeps its width and moves along.
+static void widenPlayerColumn()
+{
+	for (Int slot = 0; slot < MAX_SLOTS; ++slot)
+	{
+		if (comboBoxPlayer[slot] == nullptr || comboBoxColor[slot] == nullptr || comboBoxPlayerTemplate[slot] == nullptr)
+			return;
+	}
+	ICoord2D playerSize;
+	comboBoxPlayer[0]->winGetSize(&playerSize.x, &playerSize.y);
+	const Int extraWidth = playerSize.x / 9;
+	const auto moveRight = [extraWidth](GameWindow *window) {
+		ICoord2D position;
+		window->winGetPosition(&position.x, &position.y);
+		window->winSetPosition(position.x + extraWidth, position.y);
+	};
+	for (Int slot = 0; slot < MAX_SLOTS; ++slot)
+	{
+		ICoord2D size;
+		comboBoxPlayer[slot]->winGetSize(&size.x, &size.y);
+		comboBoxPlayer[slot]->winSetSize(size.x + extraWidth, size.y);
+		moveRight(comboBoxColor[slot]);
+		moveRight(comboBoxPlayerTemplate[slot]);
+		comboBoxPlayerTemplate[slot]->winGetSize(&size.x, &size.y);
+		comboBoxPlayerTemplate[slot]->winSetSize(size.x - extraWidth, size.y);
+	}
+	for (const char *header : { "LanGameOptionsMenu.wnd:StaticTextColor", "LanGameOptionsMenu.wnd:StaticTextFaction" })
+	{
+		GameWindow *window = TheWindowManager->winGetWindowFromId(parentLanGameOptions, TheNameKeyGenerator->nameToKey(header));
+		if (window != nullptr)
+			moveRight(window);
+	}
+}
+
 void InitLanGameGadgets()
 {
 	//Initialize the gadget IDs
@@ -796,6 +833,7 @@ void InitLanGameGadgets()
 	}
 	if( buttonAccept[0] )
 		GadgetButtonSetEnabledColor(buttonAccept[0], acceptTrueColor );
+	widenPlayerColumn();
 
 }
 

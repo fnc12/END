@@ -45,6 +45,7 @@
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameNetwork/IPEnumeration.h"
 #include "GameNetwork/LANAPI.h"
+#include "GameNetwork/GameSpy/ThreadUtils.h"
 #include "GameNetwork/LANAPICallbacks.h"
 #include "GameNetwork/NetworkInterface.h"
 #include "GameNetwork/networkutil.h"
@@ -107,11 +108,23 @@ std::string playerTemplateName(Int playerTemplate)
 	return found != nullptr ? found->getName().str() : "Random";
 }
 
+// GeneralsX @bugfix fnc12 09/12/2026 Text for the output lines in UTF-8 (player names may be Cyrillic).
 std::string toText(const UnicodeString &text)
 {
-	AsciiString ascii;
-	ascii.translate(text);
-	return ascii.str();
+	return WideCharStringToMultiByte(text.str());
+}
+
+// GeneralsX @bugfix fnc12 09/12/2026 -lanTestName is UTF-8 (a Cyrillic name as the owner's Telegram one), cut to the
+// lobby's name length; empty: "Host" or "Joiner".
+UnicodeString playerName(const AsciiString &utf8Name, LanTestRole role)
+{
+	UnicodeString name;
+	if (utf8Name.isEmpty())
+		name.set(role == LanTestRole::host ? L"Host" : L"Joiner");
+	else
+		name.set(MultiByteToWideCharSingleLine(utf8Name.str()).c_str());
+	name.truncateTo(g_lanPlayerNameLength);
+	return name;
 }
 
 // The address the LAN lobby plays on: the one asked for, else as LanLobbyMenuInit picks it (the Options
@@ -156,16 +169,12 @@ Int LanTest::runHeadless()
 		fflush(stderr);
 		return 1;
 	}
-	AsciiString asciiName = settings.name;
-	if (asciiName.isEmpty())
-		asciiName = settings.role == LanTestRole::host ? "Host" : "Joiner";
-	UnicodeString name;
-	name.translate(asciiName);
-	name.truncateTo(g_lanPlayerNameLength);
+	const UnicodeString name = playerName(settings.name, settings.role);
+	const std::string nameText = toText(name);
 	TheLAN->RequestSetName(name);
 	TheLAN->RequestLocations();
 	fprintf(stderr, "LAN_TEST lobby role=%s name=%s local_ip=%d.%d.%d.%d\n", settings.role == LanTestRole::host ? "host" : "join",
-		asciiName.str(), PRINTF_IP_AS_4_INTS(localIP));
+		nameText.c_str(), PRINTF_IP_AS_4_INTS(localIP));
 	fflush(stderr);
 
 	while (!updateLobby())
@@ -187,11 +196,7 @@ Int LanTest::runHeadless()
 
 Bool LanTest::connectOnline()
 {
-	AsciiString asciiName = settings.name;
-	if (asciiName.isEmpty())
-		asciiName = settings.role == LanTestRole::host ? "Host" : "Joiner";
-	UnicodeString name;
-	name.translate(asciiName);
+	const UnicodeString name = playerName(settings.name, settings.role);
 	const std::string url = TheOnlineRelay.serverUrl();
 	TheOnlineRelay.connect(url, name);
 	while (TheOnlineRelay.isConnecting())
@@ -616,12 +621,7 @@ void LanTest::updateWindowed()
 			if (settings.localIP.isNotEmpty())
 				TheLAN->SetLocalIP(ResolveIP(settings.localIP));
 			if (settings.name.isNotEmpty())
-			{
-				UnicodeString name;
-				name.translate(settings.name);
-				name.truncateTo(g_lanPlayerNameLength);
-				TheLAN->RequestSetName(name);
-			}
+				TheLAN->RequestSetName(playerName(settings.name, settings.role));
 			fprintf(stderr, "LAN_TEST lobby role=%s name=%s local_ip=%d.%d.%d.%d windowed=yes\n", settings.role == LanTestRole::host ? "host" : "join",
 				settings.name.str(), PRINTF_IP_AS_4_INTS(TheLAN->GetLocalIP()));
 			fflush(stderr);
