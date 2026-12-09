@@ -2,7 +2,7 @@
 
 **END stands for Empires Never Die.**
 
-<!-- picture: a screenshot of Straight to Hormuz (the owner chooses it) -->
+![Battleships, a gunboat and a transport in the strait on the map Straight to Hormuz](website/src/img/hormuz-ships.jpg)
 
 END is an open-source engine and modding platform for Command & Conquer Generals: Zero Hour.
 It runs natively on **Windows, macOS and Linux** and plays the same game on all three: a match, a
@@ -41,8 +41,8 @@ We want people to make new maps and new mechanics with us, in the editor and in 
 
 ## Download
 
-Ready-made builds for Windows, macOS and Linux come with the first release. After that they will be
-built by our own CI. Until then, build from source.
+Ready-made builds: [endrts.com/download](https://endrts.com/download/) (END 0.1.0 for Windows and macOS;
+Linux comes next). Later they will be built by our own CI. Or build from source:
 
 ## Build from source
 
