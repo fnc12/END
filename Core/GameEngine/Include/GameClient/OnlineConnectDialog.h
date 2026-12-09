@@ -28,6 +28,9 @@ public:
 	// The online lobby's SIGN OUT: the stored sign-in is forgotten and the server ends that session.
 	static void signOut();
 
+	// The sign-in's words in Russian (OnlineSignInTexts): the game's language, as for GUI:EndOnlineLobby.
+	static Bool russianTexts();
+
 private:
 	enum class Stage
 	{

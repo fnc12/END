@@ -10,6 +10,8 @@
 #include "Common/GlobalData.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/Registry.h"
+#include "GameClient/Display.h"
+#include "GameClient/EndMenuText.h"
 #include "GameClient/Gadget.h"
 #include "GameClient/GadgetPushButton.h"
 #include "GameClient/GameText.h"
@@ -84,7 +86,7 @@ namespace
 
 	OnlineSignInTexts signInTexts()
 	{
-		return OnlineSignInTexts(GetRegistryLanguage().compareNoCase("russian") == 0);
+		return OnlineSignInTexts(OnlineConnectDialog::russianTexts());
 	}
 
 	UnicodeString signInText(OnlineSignInTextKey key)
@@ -198,6 +200,15 @@ OnlineConnectOutcome OnlineConnectDialog::update()
 Bool OnlineConnectDialog::isOpen() const
 {
 	return opened;
+}
+
+Bool OnlineConnectDialog::russianTexts()
+{
+	// As GUI:EndOnlineLobby: the registry's language, or EA's own menu text in Russian (00RussianZH.big over an
+	// English install, where the registry language stays "english").
+	if (GetRegistryLanguage().compareNoCase("russian") == 0)
+		return TRUE;
+	return EndMenuText().isRussianText(TheGameText->fetch("GUI:Network").str());
 }
 
 void OnlineConnectDialog::signOut()
@@ -402,7 +413,17 @@ void OnlineConnectDialog::widenBox()
 	ICoord2D position;
 	parent->winGetSize(&size.x, &size.y);
 	parent->winGetPosition(&position.x, &position.y);
-	const Int width = Int(size.x * widthScale);
+	// At least 70% of the screen (Zero Hour's data sets have message boxes of different widths), at most 90%.
+	Int width = Int(size.x * widthScale);
+	if (TheDisplay != nullptr)
+	{
+		const Int screenWidth = Int(TheDisplay->getWidth());
+		if (width < screenWidth * 7 / 10)
+			width = screenWidth * 7 / 10;
+		if (width > screenWidth * 9 / 10)
+			width = screenWidth * 9 / 10;
+	}
+	const Real boxScale = Real(width) / Real(size.x);
 	const Int height = Int(size.y * heightScale);
 	parent->winSetSize(width, height);
 	parent->winSetPosition(position.x - (width - size.x) / 2, position.y - (height - size.y) / 2);
@@ -415,10 +436,10 @@ void OnlineConnectDialog::widenBox()
 		child->winGetSize(&childSize.x, &childSize.y);
 		child->winGetPosition(&childPosition.x, &childPosition.y);
 		const Bool button = BitIsSet(child->winGetStyle(), GWS_PUSH_BUTTON);
-		child->winSetPosition(Int(childPosition.x * widthScale), Int(childPosition.y * heightScale));
+		child->winSetPosition(Int(childPosition.x * boxScale), Int(childPosition.y * heightScale));
 		if (!button)
 		{
-			child->winSetSize(Int(childSize.x * widthScale), Int(childSize.y * heightScale));
+			child->winSetSize(Int(childSize.x * boxScale), Int(childSize.y * heightScale));
 			continue;
 		}
 		if (!child->winIsHidden())

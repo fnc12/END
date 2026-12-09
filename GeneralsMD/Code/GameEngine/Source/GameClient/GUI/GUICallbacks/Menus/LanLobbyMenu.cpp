@@ -40,7 +40,6 @@
 #include "Common/PlayerTemplate.h"
 #include "Common/QuotedPrintable.h"
 #include "Common/OptionPreferences.h"
-#include "Common/Registry.h"
 #include "GameClient/AnimateWindowManager.h"
 #include "GameClient/ClientInstance.h"
 #include "GameClient/GameText.h"
@@ -335,9 +334,6 @@ static UnicodeString defaultName;
 // GeneralsX @feature fnc12 08/12/2026 END online: the lobby is named after the signed-in account (not the LAN
 // name, which stays as it was in the preferences).
 static Bool namedByAccount = FALSE;
-// GeneralsX @feature fnc12 09/12/2026 END online: beside the account's name, the name entry's Clear button is SIGN OUT
-// (the owner's request of 09/12/2026); its own label comes back on the LAN.
-static UnicodeString clearButtonLabel;
 
 static void playerTooltip(GameWindow *window,
 													WinInstanceData *instData,
@@ -527,16 +523,23 @@ void LanLobbyMenuInit( WindowLayout *layout, void *userData )
 
 	GadgetTextEntrySetText( textEntryPlayerName, defaultName);
 	textEntryPlayerName->winEnable(!namedByAccount);
-	if (clearButtonLabel.isEmpty())
-		clearButtonLabel = buttonClear->winGetText();
+	// GeneralsX @feature fnc12 09/12/2026 END online: beside the account's name, the Clear button is SIGN OUT. The screen
+	// is made anew from its .wnd at every visit, so the LAN lobby keeps EA's Clear.
 	if (namedByAccount)
 	{
-		const OnlineSignInTexts signInTexts(GetRegistryLanguage().compareNoCase("russian") == 0);
+		const OnlineSignInTexts signInTexts(OnlineConnectDialog::russianTexts());
 		GadgetButtonSetText(buttonClear, UnicodeString(signInTexts.text(OnlineSignInTextKey::SignOutButton)));
-	}
-	else
-	{
-		GadgetButtonSetText(buttonClear, clearButtonLabel);
+		// SIGN OUT is longer than CLEAR: the button takes some of the name entry's width (the name cannot be typed here).
+		ICoord2D buttonPosition;
+		ICoord2D buttonSize;
+		ICoord2D entrySize;
+		buttonClear->winGetPosition(&buttonPosition.x, &buttonPosition.y);
+		buttonClear->winGetSize(&buttonSize.x, &buttonSize.y);
+		textEntryPlayerName->winGetSize(&entrySize.x, &entrySize.y);
+		const Int extraWidth = buttonSize.x * 3 / 4;
+		buttonClear->winSetPosition(buttonPosition.x - extraWidth, buttonPosition.y);
+		buttonClear->winSetSize(buttonSize.x + extraWidth, buttonSize.y);
+		textEntryPlayerName->winSetSize(entrySize.x - extraWidth, entrySize.y);
 	}
 	// Clear the text entry line
 	GadgetTextEntrySetText(textEntryChat, UnicodeString::TheEmptyString);
