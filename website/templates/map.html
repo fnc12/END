@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{page.title}} - a map for END</title>
+<meta name="description" content="{{page.summary}}">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="ru" href="https://endrts.com/ru/map/{{page.owner}}/{{page.name}}/">
+<meta property="og:title" content="{{page.title}} - a map for END">
+<meta property="og:description" content="{{page.summary}}">
+<meta property="og:image" content="https://endrts.com{{page.screenshot}}">
+</head>
+<body>
+<header class="top">
+	<div class="wrap">
+		<a class="logo" href="/">END</a>
+		<nav class="nav">
+			<a href="/">Home</a>
+			<a href="/editor/">Editor</a>
+			<a href="/download/">Download</a>
+			<a href="https://github.com/fnc12/END">GitHub</a>
+			<a class="lang" href="/ru/map/{{page.owner}}/{{page.name}}/" hreflang="ru" lang="ru">RU</a>
+		</nav>
+	</div>
+</header>
+
+<main>
+<div class="wrap map-page {{page.state}}">
+	<p class="map-path"><span>{{page.owner}}</span> / <strong>{{page.name}}</strong></p>
+	<h1>{{page.title}}</h1>
+	<p class="map-facts">Version {{page.version}}<span class="size"> &middot; {{page.size}} MB</span> &middot; by {{page.owner}}</p>
+	<p class="lead">{{page.summary}}</p>
+
+	<div class="map-pictures">
+		<figure>
+			<img src="{{page.screenshot}}" width="{{page.screenshot_width}}" height="{{page.screenshot_height}}" alt="{{page.screenshot_alt}}">
+		</figure>
+		<figure class="minimap">
+			<img src="/map/{{page.owner}}/{{page.name}}/minimap.png" width="128" height="128" alt="The map from above, as the game's map list shows it">
+			<figcaption>The whole map</figcaption>
+		</figure>
+	</div>
+
+	<div class="map-actions">
+		<a class="btn open-game" href="{{page.link}}">OPEN IN YOUR GAME</a>
+		<span class="soon-note">Coming soon</span>
+		<p class="download-link"><a href="/map/{{page.owner}}/{{page.name}}/{{page.file}}" download>Download {{page.file}}</a> ({{page.size}} MB)
+		<span class="sha">SHA-256 <code>{{page.sha256}}</code></span></p>
+	</div>
+
+	<div class="map-text">{{page.description}}</div>
+</div>
+
+<section class="steps" id="how">
+	<div class="wrap">
+		<h2>How to play it</h2>
+		<ol>
+			<li><a href="/download/">Install END</a> and start it once, so your computer knows that END opens <code>endrts://</code> links.</li>
+			<li>Press <strong>OPEN IN YOUR GAME</strong>. Your browser asks whether to open END: allow it.</li>
+			<li>END downloads the map when you do not have it or yours is older, and opens the <strong>Skirmish</strong> screen with the map selected.
+			If END is already running, the same window takes the link. In a battle you only get a note: open the link again after the battle.</li>
+		</ol>
+		<p>The button needs an END newer than 0.1.0. Without it, download the file and put it into your Maps folder,
+		in a folder named <strong>{{page.install_name}}</strong>, as <strong>{{page.install_name}}.endmap</strong>:</p>
+		<div class="table-scroll">
+		<table>
+			<tr><th>Windows</th><td><span class="path">Documents\Command and Conquer Generals Zero Hour Data\Maps\{{page.install_name}}\</span></td></tr>
+			<tr><th>macOS</th><td><span class="path">~/Library/Application Support/GeneralsX/GeneralsZH/Maps/{{page.install_name}}/</span></td></tr>
+			<tr><th>Linux</th><td><span class="path">~/.var/app/studio.fnc.END/data/GeneralsX/GeneralsZH/Maps/{{page.install_name}}/</span></td></tr>
+		</table>
+		</div>
+	</div>
+</section>
+</main>
+
+<footer class="foot">
+	<div class="wrap">
+		<p>END is a fan project. It is not made, endorsed or supported by Electronic Arts and is not affiliated with EA.
+		Command &amp; Conquer is a trademark of Electronic Arts. You need your own copy of Zero Hour.</p>
+	</div>
+</footer>
+</body>
+</html>

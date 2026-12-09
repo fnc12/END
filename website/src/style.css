@@ -182,6 +182,51 @@ th { color: var(--muted); font-weight: 600; }
 
 .steps h3 { margin-top: 26px; }
 
+/* A map's page: /map/<owner>/<map>/ (website/templates/map.html) */
+.map-page { padding-top: 32px; padding-bottom: 28px; }
+.map-page h1 { font-size: clamp(32px, 6vw, 48px); line-height: 1.1; margin: 0 0 8px; }
+.map-path { color: var(--muted); font-size: 16px; margin: 0 0 6px; }
+.map-path strong { color: var(--text); }
+.map-facts { color: var(--muted); font-size: 15px; margin: 0 0 14px; }
+.map-page .lead { font-size: 19px; max-width: 40em; }
+.map-pictures {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 220px;
+	gap: 16px;
+	align-items: start;
+	margin: 22px 0;
+}
+.map-pictures .minimap img { image-rendering: pixelated; aspect-ratio: 1; }
+.map-actions {
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	padding: 18px;
+	margin: 0 0 22px;
+}
+.map-actions .open-game {
+	display: block;
+	text-align: center;
+	font-size: 22px;
+	letter-spacing: 0.06em;
+	padding: 16px 20px;
+}
+.map-actions .download-link { margin: 12px 0 0; font-size: 15px; }
+.map-actions .sha { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; overflow-wrap: anywhere; }
+.map-actions .sha code { font-size: 12px; }
+.map-actions .soon-note {
+	display: none;
+	text-align: center;
+	padding: 16px 20px;
+	border: 1px dashed var(--line);
+	border-radius: 6px;
+	color: var(--muted);
+}
+.map-page.soon .open-game, .map-page.soon .download-link, .map-page.soon .size, .map-page.soon .minimap { display: none; }
+.map-page.soon .soon-note { display: block; }
+.map-page.soon .map-pictures { grid-template-columns: 1fr; }
+.map-text { max-width: 44em; }
+
 /* Footer */
 .foot { border-top: 1px solid var(--line); padding: 26px 0 40px; color: var(--muted); font-size: 14px; }
 .foot p { margin: 0 0 8px; }
@@ -189,6 +234,8 @@ th { color: var(--muted); font-weight: 600; }
 @media (max-width: 820px) {
 	.features, .downloads { grid-template-columns: 1fr; }
 	.split, .shots { grid-template-columns: 1fr; }
+	.map-pictures { grid-template-columns: 1fr; }
+	.map-pictures .minimap { max-width: 260px; }
 	.hero { padding-top: 32px; }
 	.nav { gap: 14px; }
 	.hero .lead { font-size: 18px; }

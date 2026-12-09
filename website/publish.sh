@@ -13,6 +13,10 @@
 # Order: the files go first and are checked with sha256sum on the server; only then the pages, so a page never
 # links to a file that is not there or not whole. The pages are synced with --delete; download/files/ is never
 # deleted from (older versions stay downloadable).
+#
+# Map pages (map/<owner>/<map>/, build_site.py): the --map file goes onto its page too, as <map>.endmap with map.json,
+# which the game reads for endrts://map/<owner>/<map>. Those files are checked against map.json on the server after
+# the upload. Publishing without --map turns the map pages to "Coming soon" and removes their files.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -82,6 +86,19 @@ fi
 "${RSYNC[@]}" --delete --exclude=/download/files/ "$STAGE/site/" "$HOST:$ROOT/"
 
 [ "$DRY_RUN" = 1 ] && { echo "Dry run: nothing changed on $HOST."; exit 0; }
+
+# 2b. The map pages' files on the server against their map.json (the game checks them the same way).
+for manifest in "$STAGE"/site/map/*/*/map.json; do
+	[ -f "$manifest" ] || continue
+	folder="${manifest#"$STAGE/site/"}"
+	folder="${folder%/map.json}"
+	expected="$(python3 -I -c 'import json, sys; m = json.load(open(sys.argv[1])); print(m["sha256"] + "  " + m["file"])' "$manifest")"
+	if ! ssh "$HOST" "cd '$ROOT/$folder' && echo '$expected' | sha256sum --check --strict --quiet"; then
+		echo "publish.sh: $HOST:$ROOT/$folder does not match its map.json" >&2
+		exit 1
+	fi
+	echo "$folder: the map file matches map.json."
+done
 
 # 3. What the world sees (works once Caddy serves the folder; a warning, not an error, before that).
 if [ -d "$FILES" ]; then
