@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>END - Empires Never Die</title>
+<meta name="description" content="END: бесплатный движок с открытым кодом и платформа для модов к Command &amp; Conquer Generals Zero Hour, для Windows, macOS и Linux, со своим редактором карт.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="en" href="https://endrts.com/">
+<meta property="og:title" content="END - Empires Never Die">
+<meta property="og:description" content="Движок с открытым кодом и платформа для модов к C&amp;C Generals Zero Hour, со своим редактором карт.">
+<meta property="og:image" content="https://endrts.com/img/hormuz-ships.jpg">
+</head>
+<body>
+<header class="top">
+	<div class="wrap">
+		<a class="logo" href="/ru/">END</a>
+		<nav class="nav">
+			<a href="/ru/" aria-current="page">Главная</a>
+			<a href="/editor/" hreflang="en">Редактор</a>
+			<a href="/ru/download/">Скачать</a>
+			<a href="https://github.com/fnc12/END">GitHub</a>
+			<a class="lang" href="/" hreflang="en" lang="en">EN</a>
+		</nav>
+	</div>
+</header>
+
+<main>
+<div class="wrap hero">
+	<h1>END</h1>
+	<p class="name">END значит Empires Never Die: «империи не умирают»</p>
+	<p class="lead">Бесплатный движок с открытым кодом и платформа для модов к Command &amp; Conquer Generals Zero Hour.
+	Работает на Windows, macOS и Linux без эмуляторов, и у него есть свой редактор карт.</p>
+	<div class="buttons">
+		<a class="btn" href="/ru/download/">Скачать END {{version}}</a>
+		<a class="btn ghost" href="https://github.com/fnc12/END">Исходный код на GitHub</a>
+	</div>
+	<p class="note">Играете вы на своей копии Zero Hour (<a href="https://store.steampowered.com/app/2732960/">Steam</a>). Файлов игры в END нет.</p>
+	<figure>
+		<img src="/img/hormuz-ships.jpg" width="748" height="331" alt="Линкоры, канонерка и транспорт в проливе на карте Straight to Hormuz">
+		<figcaption>Straight to Hormuz: корабли с захваченной верфи, в углу цена нефти.</figcaption>
+	</figure>
+</div>
+
+<section>
+	<div class="wrap">
+		<h2>Что такое END</h2>
+		<p>END продолжает открытый код Zero Hour, который выложила EA (GPL v3), и порты сообщества, сделанные на его основе.
+		Игра одна и та же на всех платформах: один и тот же матч, реплей или миссия кампании дают одинаковую игровую логику
+		на Windows, macOS и Linux, и CI проверяет это при каждом изменении.</p>
+		<div class="features">
+			<div class="feature">
+				<h3>Windows, macOS, Linux</h3>
+				<p>Сборки под все три системы, и они играют вместе: в LAN и онлайн можно смешивать платформы.</p>
+			</div>
+			<div class="feature">
+				<h3>Свой редактор карт</h3>
+				<p>Рельеф, объекты, свои юниты карты и триггеры, всё в одном файле <code>.endmap</code>.</p>
+			</div>
+			<div class="feature">
+				<h3>Карты со своим содержимым</h3>
+				<p>Новые объекты, оружие, корабли и скрипты лежат внутри файла карты. Отдельный мод игрокам не нужен.</p>
+			</div>
+			<div class="feature">
+				<h3>Онлайн лобби</h3>
+				<p>Игра через интернет на сервере END. Вход через Telegram, на роутере ничего настраивать не надо.</p>
+			</div>
+			<div class="feature">
+				<h3>Картинки из моделей</h3>
+				<p>Кнопки новых юнитов рисуются из их 3D-моделей на компьютере игрока, поэтому картам не нужна графика EA.</p>
+			</div>
+			<div class="feature">
+				<h3>Открытый код</h3>
+				<p>Код движка под GPL v3 на <a href="https://github.com/fnc12/END">GitHub</a>. Новые карты и механики приветствуются, в редакторе и в коде.</p>
+			</div>
+		</div>
+	</div>
+</section>
+
+<section id="editor">
+	<div class="wrap split">
+		<div>
+			<h2>Главное: редактор</h2>
+			<p>Каждая новая механика END начинается в END Editor, и пользоваться им может каждый. Он открывает любую карту
+			Zero Hour и оригинальной игры и сохраняет один файл <code>.endmap</code>: игра его запускает и сама отправляет другим игрокам.</p>
+			<ul>
+				<li>Высоты, текстуры, проходимость, вода и скалы, кисти как в WorldBuilder от EA.</li>
+				<li>Расстановка и правка любых объектов; игроки и стартовые позиции.</li>
+				<li>Свои юниты и здания карты: копия объекта игры с другой ценой, здоровьем, оружием и кнопками.</li>
+				<li>Триггеры в стиле Warcraft III: каждая строка читается как фраза, а проверка показывает ошибки ещё до игры.</li>
+				<li>Кнопка Play запускает игру на редактируемой карте, вместе с несохранёнными правками.</li>
+				<li>Одна история отмены на всю карту.</li>
+			</ul>
+			<p><a href="/editor/" hreflang="en">Подробнее о редакторе</a> и <a href="https://github.com/fnc12/END/blob/master/docs/EDITOR.md">полное описание</a> (на английском)</p>
+		</div>
+		<figure>
+			<img src="/img/editor-shipyard.jpg" width="1100" height="688" alt="3D-вид редактора: верфь на берегу, пляж и остров Харк на карте Straight to Hormuz">
+			<figcaption>Straight to Hormuz в 3D-виде редактора.</figcaption>
+		</figure>
+	</div>
+</section>
+
+<section id="hormuz">
+	<div class="wrap">
+		<h2>Straight to Hormuz</h2>
+		<p>Первая карта, сделанная в END, она входит в комплект. Пролив делит карту на два берега, и пешком на другой
+		берег не попасть. На побережье стоят четыре технические верфи. Захватите верфь и стройте корабли:</p>
+		<ul>
+			<li><strong>Транспорт</strong>: перевозит 8 пехотинцев или машин по воде и высаживает на берег.</li>
+			<li><strong>Канонерка</strong>: стреляет по воздуху и по земле.</li>
+			<li><strong>Танковый катер</strong>: катер с пушкой, которая бьёт вперёд.</li>
+			<li><strong>Линкор</strong>: дальнобойные орудия, обстреливают берег.</li>
+		</ul>
+		<p>Посреди пролива лежит остров Харк с нефтяными вышками. Бои у пролива поднимают напряжённость, а напряжённость
+		поднимает цену нефти: каждая вышка приносит больше. Хватает первого выстрела, чтобы цена сдвинулась. Когда становится
+		тихо, цена снова падает. Компьютерные игроки тоже строят корабли и воюют ими.</p>
+		<div class="shots">
+			<figure>
+				<img src="/img/hormuz-shipyard.jpg" width="1000" height="428" alt="Захваченная верфь, у причалов линкор, канонерка и транспорт" loading="lazy">
+				<figcaption>Захваченная верфь и её первые корабли.</figcaption>
+			</figure>
+			<figure>
+				<img src="/img/hormuz-oil.jpg" width="567" height="328" alt="Верфь под обстрелом; в углу цена нефти 120 долларов" loading="lazy">
+				<figcaption>Одно попадание у пролива, и нефть дорожает со $100 до $120.</figcaption>
+			</figure>
+		</div>
+		<p class="muted" style="margin-top:16px">Вся карта строится с нуля скриптом, который управляет редактором, поэтому в репозитории она лежит как код, а не как данные EA.</p>
+	</div>
+</section>
+
+<section id="online">
+	<div class="wrap">
+		<h2>Игра онлайн</h2>
+		<p>В главном меню выберите <strong>Multiplayer</strong>, затем <strong>ONLINE LOBBY</strong> (в русской версии «Онлайн лобби»).
+		END подключится к своему серверу. Это обычное LAN-лобби, только лобби и игра идут через интернет, а карты сами
+		отправляются тем, у кого их нет. В первый раз нужно войти через Telegram; имя в лобби будет вашим именем в Telegram.
+		<a href="/ru/download/#online">Как войти</a>.</p>
+		<p>Для игры по локальной сети (Multiplayer, NETWORK) входить не нужно.</p>
+	</div>
+</section>
+
+<section id="get">
+	<div class="wrap">
+		<h2>Скачать END</h2>
+		<p>Готовые сборки для Windows, macOS (Apple Silicon) и Linux лежат на <a href="/ru/download/">странице загрузки</a>
+		вместе с инструкцией по установке. Как собрать из исходников, написано в <a href="https://github.com/fnc12/END">README на GitHub</a>.</p>
+		<div class="buttons">
+			<a class="btn" href="/ru/download/">Скачать END {{version}}</a>
+		</div>
+	</div>
+</section>
+
+<section id="credits">
+	<div class="wrap">
+		<h2>Благодарности</h2>
+		<p>END стоит на длинной цепочке работы сообщества:</p>
+		<div class="table-scroll">
+		<table>
+			<tr><th>Кто</th><th>Что</th></tr>
+			<tr><td>Westwood / EA Pacific</td><td>эта замечательная игра</td></tr>
+			<tr><td><a href="https://github.com/electronicarts/CnC_Generals_Zero_Hour">EA</a></td><td>открытый код (GPL v3)</td></tr>
+			<tr><td><a href="https://github.com/TheSuperHackers/GeneralsGameCode">TheSuperHackers</a> (<a href="https://github.com/xezon">xezon</a> и команда)</td><td>исправления движка, современный компилятор</td></tr>
+			<tr><td><a href="https://github.com/OmniBlade">OmniBlade</a></td><td>сборка на CMake</td></tr>
+			<tr><td><a href="https://github.com/feliwir">feliwir</a></td><td>SDL3, звук OpenAL, видео FFmpeg, шрифты</td></tr>
+			<tr><td><a href="https://github.com/Fighter19/CnC_Generals_Zero_Hour">Fighter19</a></td><td>первый порт на Linux, 64 бита, ARM, DXVK</td></tr>
+			<tr><td><a href="https://github.com/d10sfan">d10sfan</a></td><td>окно и ввод на SDL3, пакеты для Linux</td></tr>
+			<tr><td><a href="https://github.com/fbraz3/GeneralsX">fbraz3 (GeneralsX)</a></td><td>порт на macOS и Linux, DXVK для Mac</td></tr>
+			<tr><td><a href="https://github.com/fbraz3/GeneralsX/graphs/contributors">участники GeneralsX</a></td><td>графика, звук, тени</td></tr>
+			<tr><td><a href="https://github.com/ammaarreshi/Generals-Mac-iOS-iPad">Ammaar Reshi</a></td><td>порт на iPhone и iPad, сенсорное управление</td></tr>
+			<tr><td><a href="https://github.com/fnc12/END">END</a></td><td>редактор карт, карты со своим содержимым, триггеры, онлайн лобби, одинаковая игра на всех платформах</td></tr>
+			<tr><td><a href="https://github.com/doitsujin/dxvk">DXVK</a>, <a href="https://github.com/KhronosGroup/MoltenVK">MoltenVK</a>, <a href="https://github.com/libsdl-org/SDL">SDL</a>, <a href="https://github.com/kcat/openal-soft">OpenAL Soft</a>, <a href="https://github.com/FFmpeg/FFmpeg">FFmpeg</a>, <a href="https://github.com/mackron/miniaudio">miniaudio</a>, <a href="https://github.com/sqlite/sqlite">SQLite</a></td><td>библиотеки, на которых всё держится</td></tr>
+		</table>
+		</div>
+	</div>
+</section>
+</main>
+
+<footer class="foot">
+	<div class="wrap">
+		<p>END - фанатский проект. Его не делает, не одобряет и не поддерживает Electronic Arts, и он не связан с EA.
+		Command &amp; Conquer - торговая марка Electronic Arts. Файлы игры не входят в END и не распространяются:
+		нужна своя копия Zero Hour.</p>
+		<p>Код движка: GPL v3. <a href="https://github.com/fnc12/END">github.com/fnc12/END</a>.
+		На сайте нет cookies, трекеров и скриптов.</p>
+	</div>
+</footer>
+</body>
+</html>

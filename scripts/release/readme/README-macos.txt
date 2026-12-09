@@ -34,6 +34,17 @@ PLAY THE NEW MAP
 In the main menu choose Skirmish (or Network for a LAN game). In the map list,
 under the official maps, pick "Straight to Hormuz". It ships with END.
 
+PLAY ONLINE (ONLINE LOBBY)
+In the main menu choose Multiplayer, then ONLINE LOBBY. END connects to its
+own server (lobby.endrts.com). The first time, it asks you to sign in:
+1. Click SIGN IN WITH TELEGRAM.
+2. Click OPEN TELEGRAM and press Start in the chat with the END bot
+   (@endrts_bot), or click COPY LINK and open the link in your browser.
+3. The game opens the online lobby as soon as Telegram confirms.
+Your name in the lobby is your Telegram name. END remembers the sign-in on
+this computer; SIGN OUT next to your name in the lobby forgets it.
+LAN games (Multiplayer, NETWORK) need no sign-in.
+
 IF END CANNOT FIND THE GAME
 A message says so. Get the data (step 1), or start END from Terminal with
 the game folder, the one with INIZH.big:
