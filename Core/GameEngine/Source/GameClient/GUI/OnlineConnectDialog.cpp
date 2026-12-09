@@ -403,7 +403,7 @@ void OnlineConnectDialog::widenBox()
 {
 	// EA's message box is made for a line or two and YES/NO; the sign-in has the browser link and longer buttons.
 	// The box grows around its centre and its parts with it, as gogoMessageBox does for a size of its own; then the
-	// shown buttons share the bottom row evenly (a lone Cancel keeps its size, on the right).
+	// shown buttons share the bottom row.
 	constexpr Real widthScale = 1.5f;
 	constexpr Real heightScale = 1.3f;
 	GameWindow *parent = TheWindowManager->winGetWindowFromId(box, TheNameKeyGenerator->nameToKey("MessageBox.wnd:MessageBoxParent"));
@@ -457,15 +457,19 @@ void OnlineConnectDialog::widenBox()
 		right->winGetPosition(&rightPosition.x, &rightPosition.y);
 		return leftPosition.x < rightPosition.x;
 	});
-	// The row spans the box but for a margin, so the longer labels fit on one line.
+	// The row spans the box but for a margin, so the longer labels fit on one line. Cancel, always the rightmost,
+	// keeps its own width (a little more); the others share the rest. A lone Cancel stays on the right.
 	const Int buttonsLeft = width / 16;
 	const Int buttonsRight = width - width / 16;
 	const Int count = Int(shownButtons.size());
-	const Int gap = (buttonsRight - buttonsLeft) / 30;
-	const Int buttonWidth = count == 1 ? loneButtonWidth : (buttonsRight - buttonsLeft - gap * (count - 1)) / count;
-	Int left = count == 1 ? buttonsRight - buttonWidth : buttonsLeft;
-	for (GameWindow *button : shownButtons)
+	const Int gap = (buttonsRight - buttonsLeft) / 40;
+	const Int cancelWidth = loneButtonWidth * 5 / 4;
+	const Int otherWidth = count == 1 ? 0 : (buttonsRight - buttonsLeft - cancelWidth - gap * (count - 1)) / (count - 1);
+	Int left = count == 1 ? buttonsRight - loneButtonWidth : buttonsLeft;
+	for (Int index = 0; index < count; ++index)
 	{
+		GameWindow *button = shownButtons.at(index);
+		const Int buttonWidth = count == 1 ? loneButtonWidth : (index == count - 1 ? cancelWidth : otherWidth);
 		ICoord2D buttonSize;
 		ICoord2D buttonPosition;
 		button->winGetSize(&buttonSize.x, &buttonSize.y);
