@@ -71,6 +71,71 @@ def size_text(path):
     return "%.1f" % (os.path.getsize(path) / 1048576.0)
 
 
+# The credits' pictures: GitHub avatars of the people and projects the home pages thank, as (login, initials). They
+# are downloaded while building and served from the site itself (img/credits/), so a visitor's browser loads
+# nothing from GitHub. A page writes {{avatar.<login>}} (lower case, "-" as "_"): an <img>, or a circle with the
+# initials when the download fails. EA and Westwood get no picture at all (their logos are trademarks).
+CREDIT_AVATARS = (
+    ("TheSuperHackers", "SH"),
+    ("OmniBlade", "OB"),
+    ("feliwir", "FE"),
+    ("Fighter19", "F19"),
+    ("d10sfan", "D10"),
+    ("fbraz3", "FB"),
+    ("ammaarreshi", "AR"),
+    ("KhronosGroup", "VK"),
+    ("libsdl-org", "SDL"),
+    ("FFmpeg", "FF"),
+    ("sqlite", "SQL"),
+)
+AVATAR_PATH = "img/credits"
+AVATAR_TYPES = ((b"\x89PNG\r\n\x1a\n", ".png"), (b"\xff\xd8\xff", ".jpg"))
+
+
+def avatar_field(login):
+    return "avatar." + login.lower().replace("-", "_")
+
+
+def initials_html(initials):
+    return '<span class="avatar initials" aria-hidden="true">%s</span>' % initials
+
+
+def fetch_avatars(out, fields, offline):
+    """Downloads every CREDIT_AVATARS picture into <out>/img/credits/ and fills the avatar.* fields."""
+    import urllib.request
+    folder = os.path.join(out, AVATAR_PATH)
+    os.makedirs(folder, exist_ok=True)
+    missing = []
+    for login, initials in CREDIT_AVATARS:
+        field = avatar_field(login)
+        fields[field] = initials_html(initials)
+        if offline:
+            continue
+        request = urllib.request.Request("https://github.com/%s.png?size=112" % login,
+                                         headers={"User-Agent": "endrts-site-build"})
+        try:
+            with urllib.request.urlopen(request, timeout=20) as response:
+                data = response.read(1 << 20)
+        except OSError as error:
+            missing.append("%s (%s)" % (login, error))
+            continue
+        extension = next((suffix for magic, suffix in AVATAR_TYPES if data.startswith(magic)), None)
+        if extension is None:
+            missing.append("%s (not a PNG or JPEG)" % login)
+            continue
+        name = login.lower() + extension
+        with open(os.path.join(folder, name), "wb") as stream:
+            stream.write(data)
+        fields[field] = '<img class="avatar" src="/%s/%s" width="56" height="56" alt="" loading="lazy">' % (
+            AVATAR_PATH, name)
+    if offline:
+        print("avatars  initials only (--no-avatars)")
+    elif missing:
+        print("note: no avatar, initials instead: %s" % ", ".join(missing))
+    else:
+        print("avatars  %d downloaded" % len(CREDIT_AVATARS))
+
+
 def ready(fields, key, name, path, digest):
     fields[key + ".state"] = "ready"
     fields[key + ".url"] = FILES_URL + urllib.parse.quote(name)
@@ -151,6 +216,7 @@ def build(args):
     out = os.path.abspath(args.out)
     if os.path.exists(out) and os.listdir(out):
         fail("%s is not empty" % out)
+    fetch_avatars(out, fields, args.no_avatars)
     for directory, _, names in os.walk(SOURCE):
         relative = os.path.relpath(directory, SOURCE)
         target_directory = os.path.normpath(os.path.join(out, relative))
@@ -183,6 +249,8 @@ def build(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--no-avatars", action="store_true",
+                        help="do not download the credits' GitHub avatars; circles with initials instead")
     parser.add_argument("--version", required=True, help="the release's version, e.g. 0.1.0")
     parser.add_argument("--out", required=True, help="an empty or new folder for the site")
     parser.add_argument("--release", help="the folder with the packages and SHA256SUMS.txt")

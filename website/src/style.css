@@ -197,3 +197,133 @@ th { color: var(--muted); font-weight: 600; }
 	/* Long commands wrap instead of running off a phone screen. */
 	pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
+
+/* Home page (index.html, ru/index.html) */
+.motto {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	color: var(--muted);
+	font-size: 12px;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	line-height: 1.6;
+	margin: 0 0 20px;
+}
+.motto::before, .motto::after { content: ""; flex: 0 0 28px; height: 1px; background: var(--muted); opacity: 0.5; }
+.hero .note strong { color: var(--text); font-weight: 600; }
+
+.feature .num { color: var(--accent); font-weight: 700; }
+
+.loop {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	margin: 18px 0 22px;
+	padding: 0;
+	list-style: none;
+}
+.loop li { margin: 0; display: flex; align-items: center; gap: 10px; }
+.loop span {
+	display: inline-block;
+	padding: 8px 18px;
+	border-radius: 999px;
+	border: 1px solid var(--line);
+	background: var(--panel);
+	font-weight: 700;
+	letter-spacing: 0.04em;
+}
+.loop li:last-child span { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.loop li + li::before { content: "\2192"; color: var(--accent); font-size: 22px; font-weight: 700; }
+
+.big-shot { margin: 8px 0 26px; }
+.trigger-line {
+	margin: 14px 0 18px;
+	padding: 14px 18px;
+	border-left: 3px solid var(--accent);
+	background: var(--panel);
+	border-radius: 0 8px 8px 0;
+	font-size: 20px;
+	line-height: 1.4;
+	font-weight: 600;
+}
+
+.ships { list-style: none; padding: 0; margin: 16px 0 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ships li { display: flex; align-items: center; gap: 14px; margin: 0; }
+.ships img, .yard img { width: 60px; height: 48px; flex: 0 0 60px; border-radius: 4px; border: 1px solid var(--line); image-rendering: auto; }
+.ships p { margin: 0; }
+.yard { display: flex; align-items: center; gap: 14px; margin: 0 0 6px; }
+.yard p { margin: 0; }
+.price { color: var(--accent); font-weight: 700; white-space: nowrap; }
+#hormuz .shots { margin-bottom: 8px; }
+#hormuz figcaption { margin-bottom: 0; }
+
+.path-steps { font-size: 20px; font-weight: 700; margin: 6px 0 14px; }
+.path-steps .arrow { color: var(--accent); padding: 0 6px; }
+
+.credits {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	gap: 12px;
+	margin: 12px 0 22px;
+}
+.credits.libs { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.credits.libs .credit { padding: 14px 6px 12px; }
+.credit {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	gap: 8px;
+	padding: 16px 10px 14px;
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	text-decoration: none;
+	color: var(--text);
+	min-width: 0;
+}
+a.credit:hover { border-color: var(--muted); color: var(--text); }
+.credit .avatar {
+	width: 56px;
+	height: 56px;
+	border-radius: 50%;
+	border: 1px solid var(--line);
+	background: #fff;
+	object-fit: cover;
+}
+.credit .initials {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #232a33;
+	color: var(--accent);
+	font-weight: 800;
+	font-size: 17px;
+	letter-spacing: 0.04em;
+}
+.credit .wordmark {
+	height: 56px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-weight: 800;
+	font-size: 17px;
+	line-height: 1.2;
+	letter-spacing: 0.02em;
+}
+.credit strong { font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+.credit small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.credits-label { color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: 0.1em; margin: 18px 0 0; }
+
+@media (max-width: 820px) {
+	.ships { grid-template-columns: 1fr; }
+	.motto { font-size: 11px; letter-spacing: 0.12em; }
+	.motto::before, .motto::after { display: none; }
+	.trigger-line { font-size: 18px; }
+	.credits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.credits.libs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+	.credits.libs strong { font-size: 13px; }
+	.loop span { padding: 7px 14px; }
+}

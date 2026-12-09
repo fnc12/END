@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>END - Empires Never Die</title>
-<meta name="description" content="END is a free, open-source engine and modding platform for Command &amp; Conquer Generals Zero Hour, for Windows, macOS and Linux, with its own map editor.">
+<meta name="description" content="END is a free program you install on top of your Command &amp; Conquer Generals Zero Hour: maps with ships and new mechanics, our own online lobby and our own map editor. Windows, macOS and Linux.">
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="alternate" hreflang="ru" href="https://endrts.com/ru/">
 <meta property="og:title" content="END - Empires Never Die">
-<meta property="og:description" content="An open-source engine and modding platform for C&amp;C Generals Zero Hour, with its own map editor.">
+<meta property="og:description" content="Ships, oil that pays more the harder you fight, our own online lobby and map editor. A free program on top of your C&amp;C Generals Zero Hour.">
 <meta property="og:image" content="https://endrts.com/img/hormuz-ships.jpg">
 </head>
 <body>
@@ -30,91 +30,100 @@
 <div class="wrap hero">
 	<h1>END</h1>
 	<p class="name">END stands for Empires Never Die</p>
-	<p class="lead">A free, open-source engine and modding platform for Command &amp; Conquer Generals Zero Hour.
-	It runs natively on Windows, macOS and Linux and comes with its own map editor.</p>
+	<p class="motto">Generals never retire. Soldiers never surrender. Empires never die.</p>
+	<p class="lead">New life for Command &amp; Conquer Generals Zero Hour. Ships, oil wars, our own online lobby
+	and our own map editor. Free, on Windows, macOS and Linux.</p>
 	<div class="buttons">
 		<a class="btn" href="/download/">Download END {{version}}</a>
 		<a class="btn ghost" href="https://github.com/fnc12/END">Source code on GitHub</a>
 	</div>
-	<p class="note">You play with your own copy of Zero Hour (<a href="https://store.steampowered.com/app/2732960/">Steam</a>). No game files are included.</p>
+	<p class="note"><strong>END is a separate program you install on top of your own Zero Hour</strong>
+	(<a href="https://store.steampowered.com/app/2732960/">Steam</a>). END maps play in END: plain Zero Hour can't open them.
+	No game files are included.</p>
 	<figure>
 		<img src="/img/hormuz-ships.jpg" width="748" height="331" alt="Battleships, a gunboat and a transport in the strait on the map Straight to Hormuz">
-		<figcaption>Straight to Hormuz: ships built at a captured shipyard, with the oil price in the corner.</figcaption>
+		<figcaption>Straight to Hormuz: a fleet from a captured shipyard, and the oil price in the corner.</figcaption>
 	</figure>
 </div>
 
 <section>
 	<div class="wrap">
-		<h2>What END is</h2>
-		<p>END continues EA's open source release of Zero Hour (GPL v3) and the community ports built on it.
-		It plays the same game on every platform: the same match, replay or campaign mission gives identical game logic
-		on Windows, macOS and Linux, and CI checks that on every change.</p>
+		<h2>What you get</h2>
 		<div class="features">
 			<div class="feature">
+				<h3>New mechanics, out of the box</h3>
+				<p>Ships, naval battles, an oil market that reacts to war. It's all built into END: install it and every END map just works.</p>
+			</div>
+			<div class="feature">
+				<h3>Oil that pays for war</h3>
+				<p>On Straight to Hormuz an oil derrick brings $100. Fight a lot and it brings $300: war makes oil expensive, just like in real life.</p>
+			</div>
+			<div class="feature">
+				<h3>Our own online lobby</h3>
+				<p>Play online in 3 clicks. Don't have the map? The lobby sends it to you.</p>
+			</div>
+			<div class="feature">
+				<h3>Our own map editor</h3>
+				<p>Written from scratch for maps Zero Hour never had. Edit, press Play, fight.</p>
+			</div>
+			<div class="feature">
 				<h3>Windows, macOS, Linux</h3>
-				<p>Native builds for all three, and they play together: LAN and online games mix platforms.</p>
+				<p>Native on all three, and all three meet in the same match.</p>
 			</div>
 			<div class="feature">
-				<h3>Its own map editor</h3>
-				<p>Terrain, objects, a map's own units and triggers, saved as one <code>.endmap</code> file.</p>
-			</div>
-			<div class="feature">
-				<h3>Maps with their own content</h3>
-				<p>New objects, weapons, ships and scripts live inside the map file. Players need no separate mod.</p>
-			</div>
-			<div class="feature">
-				<h3>Online lobby</h3>
-				<p>Play over the internet through END's own server. Sign in with Telegram, nothing to set up on the router.</p>
-			</div>
-			<div class="feature">
-				<h3>Pictures from models</h3>
-				<p>Buttons for new units are drawn from their 3D models on the player's machine, so maps need no EA art.</p>
-			</div>
-			<div class="feature">
-				<h3>Open source</h3>
-				<p>Engine code under GPL v3 on <a href="https://github.com/fnc12/END">GitHub</a>. Maps and mechanics are welcome, in the editor and in code.</p>
+				<h3>Free and open source</h3>
+				<p>GPL v3 on <a href="https://github.com/fnc12/END">GitHub</a>. Bring your maps, your mechanics, your ideas.</p>
 			</div>
 		</div>
 	</div>
 </section>
 
 <section id="editor">
-	<div class="wrap split">
-		<div>
-			<h2>The editor is the point</h2>
-			<p>Every new mechanic in END starts in the END Editor, and anybody can use it. It opens every map of Zero Hour
-			and of the base game and saves one <code>.endmap</code> file that the game plays and sends to other players.</p>
-			<ul>
-				<li>Heights, textures, passability, water and cliffs, with brushes like EA's WorldBuilder.</li>
-				<li>Place, move and edit any object; players and start positions.</li>
-				<li>A map's own units and buildings: copy a game object, change its cost, health, weapons and buttons.</li>
-				<li>Triggers in the style of Warcraft III, each line readable as a sentence, with a checker that marks errors before you play.</li>
-				<li>Play starts the game on the map you are editing, with your unsaved changes.</li>
-				<li>One undo history for the whole map.</li>
-			</ul>
-			<p><a href="/editor/">More about the editor</a>, or its full description: <a href="https://github.com/fnc12/END/blob/master/docs/EDITOR.md">docs/EDITOR.md</a></p>
-		</div>
-		<figure>
-			<img src="/img/editor-shipyard.jpg" width="1100" height="688" alt="The editor's 3D view of Straight to Hormuz: a shipyard on the coast, a beach and the island Kharg">
-			<figcaption>Straight to Hormuz in the editor's 3D view.</figcaption>
+	<div class="wrap">
+		<h2>Our own map editor</h2>
+		<p>EA's old WorldBuilder could never make a map like Hormuz: no ships, no oil market, no rules of your own.
+		So we wrote a new editor from scratch, inspired by the Warcraft III World Editor. It lives in our engine fork, END.</p>
+		<ol class="loop" aria-label="Edit, then Play, then Fight">
+			<li><span>Edit</span></li>
+			<li><span>Play</span></li>
+			<li><span>Fight</span></li>
+		</ol>
+		<p>Carve a strait, drop a shipyard on the beach, teach oil to get pricier with every shot.
+		Press <strong>Play</strong> and you are in the game on that very map.</p>
+		<figure class="big-shot">
+			<a href="/img/editor-map.jpg"><img src="/img/editor-map.jpg" width="1600" height="1064" alt="The END Editor window with Straight to Hormuz open: the 3D map with the strait, the island and four start positions, and the tool panels below" loading="lazy"></a>
+			<figcaption>The END Editor with Straight to Hormuz open.</figcaption>
 		</figure>
+		<h3>Triggers that read like sentences</h3>
+		<p>Like in Warcraft III, a map's rules are triggers: an event, a check, an action, each one a plain line.
+		This one is on Straight to Hormuz:</p>
+		<p class="trigger-line">When the first shot hits near the strait, oil jumps from $100 to $120 for everyone.</p>
+		<p>The editor checks every line and marks a mistake before you press Play.</p>
+		<figure class="big-shot">
+			<a href="/img/editor-triggers.jpg"><img src="/img/editor-triggers.jpg" width="1600" height="734" alt="The Triggers view of the END Editor: the trigger Oil price sets the derricks' price from the tension level every 5 seconds" loading="lazy"></a>
+			<figcaption>The trigger that sets the oil price, line by line.</figcaption>
+		</figure>
+		<p><a href="/editor/">More about the editor</a></p>
 	</div>
 </section>
 
 <section id="hormuz">
 	<div class="wrap">
-		<h2>Straight to Hormuz</h2>
-		<p>The first map made with END, and it ships with it. A strait splits the map into two shores, and nobody
-		reaches the other side on foot. Four tech shipyards stand on the coasts. Capture one and build ships:</p>
-		<ul>
-			<li><strong>Transport</strong>: carries 8 infantry or vehicles over water and onto land.</li>
-			<li><strong>Gunboat</strong>: fires at air and ground.</li>
-			<li><strong>Tank Boat</strong>: a boat with a gun that fires forward.</li>
-			<li><strong>Battleship</strong>: long range guns that shell the shore.</li>
+		<h2>🚢 Straight to Hormuz: the first map with ships and a new mechanic</h2>
+		<p>A strait cuts the map in two, and nobody walks to the other shore.</p>
+		<div class="yard">
+			<img src="/img/ships/shipyard.png" width="60" height="48" alt="">
+			<p>Capture a <strong>shipyard</strong> on the coast and build a fleet:</p>
+		</div>
+		<ul class="ships">
+			<li><img src="/img/ships/transport.png" width="60" height="48" alt=""><p><strong>Transport</strong>: lands 8 soldiers or vehicles on the other shore.</p></li>
+			<li><img src="/img/ships/gunboat.png" width="60" height="48" alt=""><p><strong>Gunboat</strong>: hits air and ground.</p></li>
+			<li><img src="/img/ships/tank-boat.png" width="60" height="48" alt=""><p><strong>Tank Boat</strong>: a tank gun on the water.</p></li>
+			<li><img src="/img/ships/battleship.png" width="60" height="48" alt=""><p><strong>Battleship</strong>: long guns that shell the shore.</p></li>
 		</ul>
-		<p>In the middle of the strait lies the island Kharg with its oil derricks. Fighting near the strait raises the
-		tension, and the tension raises the oil price: every derrick pays more. The first shot is enough to move it.
-		When it gets quiet, the price falls again. The computer players build and use ships too.</p>
+		<p>In the middle lies the island Kharg with its oil derricks. <strong>The more you fight, the higher the oil price</strong>:
+		a derrick pays <span class="price">$100</span> in peace and up to <span class="price">$300</span> in a hot war.
+		Stop fighting and the price falls. Computer players build ships and fight at sea too.</p>
 		<div class="shots">
 			<figure>
 				<img src="/img/hormuz-shipyard.jpg" width="1000" height="428" alt="A captured shipyard with a battleship, a gunboat and a transport at the docks" loading="lazy">
@@ -122,29 +131,26 @@
 			</figure>
 			<figure>
 				<img src="/img/hormuz-oil.jpg" width="567" height="328" alt="A shipyard under attack; the oil price in the corner reads 120 dollars" loading="lazy">
-				<figcaption>One hit near the strait, and the oil price goes from $100 to $120.</figcaption>
+				<figcaption>One hit near the strait, and oil goes from $100 to $120.</figcaption>
 			</figure>
 		</div>
-		<p class="muted" style="margin-top:16px">The whole map is built from nothing by a script that drives the editor, so it is in the repository as code, not as EA data.</p>
 	</div>
 </section>
 
 <section id="online">
 	<div class="wrap">
 		<h2>Play online</h2>
-		<p>In the main menu choose <strong>Multiplayer</strong>, then <strong>ONLINE LOBBY</strong>. END connects to its own
-		server. It is the usual LAN lobby, but the lobby and the game run over the internet, and maps are sent to
-		players who do not have them. The first time you sign in with Telegram; your name in the lobby is your Telegram name.
-		<a href="/download/#online">How to sign in</a>.</p>
-		<p>LAN games (Multiplayer, NETWORK) need no sign-in.</p>
+		<p>Our own online lobby. Play online in 3 clicks:</p>
+		<p class="path-steps">Multiplayer <span class="arrow">&rarr;</span> Online Lobby</p>
+		<p>Join a game or host one. If someone doesn't have the map, the lobby sends it.</p>
 	</div>
 </section>
 
 <section id="get">
 	<div class="wrap">
 		<h2>Get END</h2>
-		<p>Ready builds for Windows, macOS (Apple Silicon) and Linux are on the <a href="/download/">download page</a>,
-		with install steps. To build from source, see the <a href="https://github.com/fnc12/END">README on GitHub</a>.</p>
+		<p>Install END on top of your Zero Hour on Windows, macOS (Apple Silicon) or Linux. Builds and steps are on the
+		<a href="/download/">download page</a>; to build from source, see the <a href="https://github.com/fnc12/END">README on GitHub</a>.</p>
 		<div class="buttons">
 			<a class="btn" href="/download/">Download END {{version}}</a>
 		</div>
@@ -155,22 +161,27 @@
 	<div class="wrap">
 		<h2>Credits</h2>
 		<p>END stands on a long chain of community work:</p>
-		<div class="table-scroll">
-		<table>
-			<tr><th>Who</th><th>For</th></tr>
-			<tr><td>Westwood / EA Pacific</td><td>this amazing game</td></tr>
-			<tr><td><a href="https://github.com/electronicarts/CnC_Generals_Zero_Hour">EA</a></td><td>open source (GPL v3)</td></tr>
-			<tr><td><a href="https://github.com/TheSuperHackers/GeneralsGameCode">TheSuperHackers</a> (<a href="https://github.com/xezon">xezon</a> &amp; team)</td><td>engine fixes, modern compiler</td></tr>
-			<tr><td><a href="https://github.com/OmniBlade">OmniBlade</a></td><td>CMake build</td></tr>
-			<tr><td><a href="https://github.com/feliwir">feliwir</a></td><td>SDL3, OpenAL audio, FFmpeg video, fonts</td></tr>
-			<tr><td><a href="https://github.com/Fighter19/CnC_Generals_Zero_Hour">Fighter19</a></td><td>first Linux port, 64-bit, ARM, DXVK</td></tr>
-			<tr><td><a href="https://github.com/d10sfan">d10sfan</a></td><td>SDL3 window &amp; input, Linux packages</td></tr>
-			<tr><td><a href="https://github.com/fbraz3/GeneralsX">fbraz3 (GeneralsX)</a></td><td>macOS &amp; Linux port, DXVK for Mac</td></tr>
-			<tr><td><a href="https://github.com/fbraz3/GeneralsX/graphs/contributors">GeneralsX contributors</a></td><td>graphics, audio, shadow fixes</td></tr>
-			<tr><td><a href="https://github.com/ammaarreshi/Generals-Mac-iOS-iPad">Ammaar Reshi</a></td><td>iPhone &amp; iPad port, touch controls</td></tr>
-			<tr><td><a href="https://github.com/fnc12/END">END</a></td><td>map editor, maps with content, triggers, online lobby, cross-platform determinism</td></tr>
-			<tr><td><a href="https://github.com/doitsujin/dxvk">DXVK</a>, <a href="https://github.com/KhronosGroup/MoltenVK">MoltenVK</a>, <a href="https://github.com/libsdl-org/SDL">SDL</a>, <a href="https://github.com/kcat/openal-soft">OpenAL Soft</a>, <a href="https://github.com/FFmpeg/FFmpeg">FFmpeg</a>, <a href="https://github.com/mackron/miniaudio">miniaudio</a>, <a href="https://github.com/sqlite/sqlite">SQLite</a></td><td>the libraries it all stands on</td></tr>
-		</table>
+		<div class="credits people">
+			<div class="credit"><span class="wordmark">Westwood<br>EA Pacific</span><small>this amazing game</small></div>
+			<a class="credit" href="https://github.com/electronicarts/CnC_Generals_Zero_Hour"><span class="wordmark">Electronic Arts</span><small>open source (GPL v3)</small></a>
+			<a class="credit" href="https://github.com/TheSuperHackers/GeneralsGameCode">{{avatar.thesuperhackers}}<strong>TheSuperHackers</strong><small>xezon &amp; team: engine fixes, modern compiler</small></a>
+			<a class="credit" href="https://github.com/OmniBlade">{{avatar.omniblade}}<strong>OmniBlade</strong><small>CMake build</small></a>
+			<a class="credit" href="https://github.com/feliwir">{{avatar.feliwir}}<strong>feliwir</strong><small>SDL3, OpenAL audio, FFmpeg video, fonts</small></a>
+			<a class="credit" href="https://github.com/Fighter19/CnC_Generals_Zero_Hour">{{avatar.fighter19}}<strong>Fighter19</strong><small>first Linux port, 64-bit, ARM, DXVK</small></a>
+			<a class="credit" href="https://github.com/d10sfan">{{avatar.d10sfan}}<strong>d10sfan</strong><small>SDL3 window &amp; input, Linux packages</small></a>
+			<a class="credit" href="https://github.com/fbraz3/GeneralsX">{{avatar.fbraz3}}<strong>fbraz3 (GeneralsX)</strong><small>macOS &amp; Linux port, DXVK for Mac</small></a>
+			<a class="credit" href="https://github.com/fbraz3/GeneralsX/graphs/contributors"><span class="avatar initials" aria-hidden="true">GX</span><strong>GeneralsX contributors</strong><small>graphics, audio, shadow fixes</small></a>
+			<a class="credit" href="https://github.com/ammaarreshi/Generals-Mac-iOS-iPad">{{avatar.ammaarreshi}}<strong>Ammaar Reshi</strong><small>iPhone &amp; iPad port, touch controls</small></a>
+		</div>
+		<p class="credits-label">The libraries it all stands on</p>
+		<div class="credits libs">
+			<a class="credit" href="https://github.com/doitsujin/dxvk"><span class="avatar initials" aria-hidden="true">DX</span><strong>DXVK</strong></a>
+			<a class="credit" href="https://github.com/KhronosGroup/MoltenVK">{{avatar.khronosgroup}}<strong>MoltenVK</strong></a>
+			<a class="credit" href="https://github.com/libsdl-org/SDL">{{avatar.libsdl_org}}<strong>SDL</strong></a>
+			<a class="credit" href="https://github.com/kcat/openal-soft"><span class="avatar initials" aria-hidden="true">AL</span><strong>OpenAL Soft</strong></a>
+			<a class="credit" href="https://github.com/FFmpeg/FFmpeg">{{avatar.ffmpeg}}<strong>FFmpeg</strong></a>
+			<a class="credit" href="https://github.com/mackron/miniaudio"><span class="avatar initials" aria-hidden="true">MA</span><strong>miniaudio</strong></a>
+			<a class="credit" href="https://sqlite.org">{{avatar.sqlite}}<strong>SQLite</strong></a>
 		</div>
 	</div>
 </section>
