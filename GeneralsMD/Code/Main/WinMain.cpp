@@ -52,6 +52,7 @@
 #include "Common/StackDump.h"
 #include "Common/MessageStream.h"
 #include "Common/PlayerList.h"
+#include "Common/MapLinkInbox.h"
 #include "Common/Registry.h"
 #include "Common/Team.h"
 #include "GameClient/ClientInstance.h"
@@ -794,6 +795,42 @@ static LONG WINAPI UnHandledExceptionFilter( struct _EXCEPTION_POINTERS* e_info 
 	return EXCEPTION_EXECUTE_HANDLER;
 }
 
+// GeneralsX @feature fnc12 09/12/2026 Map links from the web: HKCU\Software\Classes\endrts says that endrts:// links
+// open this exe with the link as its argument ("<exe>" "%1"), the way Windows registers a URL scheme for one user.
+static void registerMapLinkScheme()
+{
+	std::wstring executable(32768, L'\0');
+	const DWORD length = GetModuleFileNameW(nullptr, executable.data(), DWORD(executable.size()));
+	if (length == 0 || length >= executable.size())
+		return;
+	executable.resize(length);
+	const std::wstring description = L"URL:END map link";
+	const std::wstring icon = L"\"" + executable + L"\",0";
+	const std::wstring command = L"\"" + executable + L"\" \"%1\"";
+	const std::wstring empty;
+	const struct
+	{
+		const wchar_t *subKey;
+		const wchar_t *valueName;
+		const std::wstring &value;
+	} values[] = {
+		{ L"Software\\Classes\\endrts", nullptr, description },
+		{ L"Software\\Classes\\endrts", L"URL Protocol", empty },
+		{ L"Software\\Classes\\endrts\\DefaultIcon", nullptr, icon },
+		{ L"Software\\Classes\\endrts\\shell\\open\\command", nullptr, command },
+	};
+	for (const auto &value : values)
+	{
+		const LSTATUS status = RegSetKeyValueW(HKEY_CURRENT_USER, value.subKey, value.valueName, REG_SZ, value.value.c_str(),
+			DWORD((value.value.size() + 1) * sizeof(wchar_t)));
+		if (status != ERROR_SUCCESS)
+		{
+			DEBUG_LOG(("registerMapLinkScheme: the registry refused (%ld)", long(status)));
+			return;
+		}
+	}
+}
+
 // WinMain ====================================================================
 /** Application entry point */
 //=============================================================================
@@ -826,6 +863,16 @@ Int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 		initMemoryManager();
 
 		CommandLine::parseCommandLineForStartup();
+
+		// GeneralsX @feature fnc12 09/12/2026 Map links from the web (Common/MapLinkInbox.h): endrts:// opens this game
+		// (HKCU, no administrator needed, written on every start so a moved END folder is followed). A start by a link
+		// gives it to the game that already runs and quits, so there is never a second game.
+		registerMapLinkScheme();
+		if (TheMapLinkInbox.handOffArguments(__argc, __argv))
+		{
+			shutdownMemoryManager();
+			return 0;
+		}
 
 		// GeneralsX @feature fnc12 08/12/2026 The player's Zero Hour data (Steam, the registry, the folder of END), unless
 		// the player chose the folder; without it the game cannot start, so the player is told what to do.
@@ -885,10 +932,11 @@ Int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 		// splash image is in the game data. The file systems do not exist yet, so the variable is read here.
 		if (!loadScreenBitmap)
 		{
-			const char *dataDir = getenv("CNC_GENERALS_ZH_PATH");
-			if (dataDir && dataDir[0])
+			// GeneralsX @refactor fnc12 09/12/2026 Style: no abbreviations (AGENTS.md).
+			const char *dataDirectory = getenv("CNC_GENERALS_ZH_PATH");
+			if (dataDirectory && dataDirectory[0])
 			{
-				AsciiString splashPath(dataDir);
+				AsciiString splashPath(dataDirectory);
 				if (!splashPath.endsWith("\\") && !splashPath.endsWith("/"))
 					splashPath.concat('\\');
 				splashPath.concat("Install_Final.bmp");

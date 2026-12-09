@@ -34,6 +34,7 @@
 #include "Common/LocalFileSystem.h"
 #include "Common/ArchiveFileSystem.h"
 #include <SDL3/SDL.h>
+#include <string_view>
 
 // EXTERNALS
 // GeneralsX @feature felipebraz 16/02/2026
@@ -112,7 +113,7 @@ protected:
 	// GeneralsX @bugfix felipebraz 01/04/2026 Bridge SDL text events to GUI text-entry widgets.
 	void updateTextInputState(void);
 	// GeneralsX @bugfix felipebraz 01/04/2026 Forward UTF-8 text input as GWM_IME_CHAR messages.
-	void forwardTextInputEvent(const char* utf8Text);
+	void forwardTextInputEvent(std::string_view utf8Text);
 	void handleKeyboardEvent(const SDL_KeyboardEvent& event);
 	void handleMouseMotionEvent(const SDL_MouseMotionEvent& event);
 	void handleMouseButtonEvent(const SDL_MouseButtonEvent& event);

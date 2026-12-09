@@ -69,6 +69,9 @@
 #endif
 #include "GameClient/GameWindowTransitions.h"
 #include "GameClient/OnlineConnectDialog.h"
+#include "Common/MapLinkInbox.h"
+#include "Common/SkirmishPreferences.h"
+#include "GameClient/MapLinkDialog.h"
 #include "GameNetwork/OnlineRelay.h"
 
 #include <array>
@@ -141,6 +144,8 @@ static NameKeyType generalsxID = NAMEKEY_INVALID;
 static NameKeyType endOnlineID = NAMEKEY_INVALID;
 static GameWindow *buttonEndOnline = nullptr;
 static OnlineConnectDialog onlineConnectDialog;
+// GeneralsX @feature fnc12 09/12/2026 Map links from the web (Common/MapLinkInbox.h): the download box, then Skirmish.
+static MapLinkDialog mapLinkDialog;
 static NameKeyType exitID = NAMEKEY_INVALID;
 static NameKeyType motdID = NAMEKEY_INVALID;
 static NameKeyType worldBuilderID = NAMEKEY_INVALID;
@@ -239,7 +244,8 @@ enum
 	SHOW_FRAMES_LIMIT = 20
 };
 
-static Int showFade = FALSE;
+// GeneralsX @refactor fnc12 09/12/2026 Style: a flag is a Bool (AGENTS.md).
+static Bool showFade = FALSE;
 static Int dropDown = DROPDOWN_NONE;
 static Int pendingDropDown = DROPDOWN_NONE;
 static AnimateWindowManager *localAnimateWindowManager = nullptr;
@@ -1310,6 +1316,34 @@ void MainMenuUpdate( WindowLayout *layout, void *userData )
 
 	if(dontAllowTransitions && TheTransitionHandler->isFinished())
 		dontAllowTransitions = FALSE;
+
+	// GeneralsX @feature fnc12 09/12/2026 Map links from the web: a waiting link opens once the menu stands still (no
+	// transition, no other dialog); its map, current, opens on the Skirmish screen. ?mode=online opens Skirmish too
+	// for now (the online lobby's map comes later).
+	if (!mapLinkDialog.isOpen() && !onlineConnectDialog.isOpen() && !justEntered && !dontAllowTransitions &&
+		!campaignSelected && !buttonPushed && TheTransitionHandler->isFinished())
+	{
+		const std::optional<end_links::MapLink> mapLink = TheMapLinkInbox.take();
+		if (mapLink.has_value())
+			mapLinkDialog.open(*mapLink);
+	}
+	if (mapLinkDialog.isOpen())
+	{
+		const AsciiString mapKey = mapLinkDialog.update();
+		const MapMetaData *mapMetaData = mapKey.isEmpty() ? nullptr : TheMapCache->findMap(mapKey);
+		if (mapMetaData != nullptr && !dontAllowTransitions)
+		{
+			SkirmishPreferences skirmishPreferences;
+			skirmishPreferences["Map"] = mapKey;
+			skirmishPreferences["UseSystemMapDir"] = mapMetaData->m_isOfficial ? "yes" : "no";
+			// UserPreferences::write: SkirmishPreferences::write takes the map from a skirmish game that is not set up yet.
+			skirmishPreferences.UserPreferences::write();
+			dontAllowTransitions = TRUE;
+			TheShell->push( "Menus/SkirmishGameOptionsMenu.wnd" );
+			dropDownWindows[DROPDOWN_MAIN]->winHide( FALSE );
+			TheTransitionHandler->reverse( "MainMenuDefaultMenu" );
+		}
+	}
 
 	if(showLogo && dontAllowTransitions == FALSE)
 	{

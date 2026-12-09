@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the static site of endrts.com from website/src into a folder that is the site's root.
 
-    build_site.py --version 0.1.0 --out <dir> [--release <dist>] [--map <Straight to Hormuz.endmap>] [--no-files]
+    build_site.py --version 0.1.0 --out <dir> [--release <dist>] [--map <Straight to Hormuz.endmap>]... [--no-files]
 
 --release is the folder scripts/release/package_release.py wrote: END-<version>-windows-x86.zip,
 END-<version>-macos-arm64.zip, END-<version>-linux-x86_64.tar.gz and SHA256SUMS.txt. Each package found there is
@@ -12,6 +12,14 @@ copied, in sha256sum's format, so the server can check the upload (publish.sh do
 
 --no-files fills the pages in the same way but does not copy the files (a preview of the pages only).
 
+Map pages, GitHub style (endrts.com/map/<owner>/<map>/ and /ru/map/<owner>/<map>/): every website/maps/<owner>/<map>/
+page.json (title, version, install_name, source, screenshot, the English and Russian texts) is rendered with
+templates/map.html and templates/map.ru.html. The --map file whose name is the page's "source" becomes
+map/<owner>/<map>/<map>.endmap, with map.json next to it (format 1: owner, map, title, version, file, install_name, size,
+sha256: what the game reads to open endrts://map/<owner>/<map>, end_links::MapManifestParser) and minimap.png (the map's
+own preview from inside the .endmap). A page without its file says "Coming soon" and has no map.json. Owner and map
+names are those the game accepts in a link (end_links::MapNameRules): 1..64 of a-z, 0-9, '-' and '_'.
+
 The pages in src are HTML with {{name}} fields (version, windows.url, windows.size, windows.sha256, windows.file,
 windows.state, the same for macos, linux and map, and sums.url, sums.file). An unknown field, a field left over or
 a long dash in a page stops the build.
@@ -19,11 +27,16 @@ a long dash in a page stops the build.
 
 import argparse
 import hashlib
+import html
+import json
 import os
 import re
 import shutil
+import sqlite3
+import struct
 import sys
 import urllib.parse
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.path.join(HERE, "src")
@@ -36,6 +49,14 @@ PACKAGES = (
     ("linux", "END-%s-linux-x86_64.tar.gz"),
 )
 FIELD = re.compile(r"\{\{([a-z0-9_.]+)\}\}")
+MAPS_SOURCE = os.path.join(HERE, "maps")
+TEMPLATES = os.path.join(HERE, "templates")
+MAP_TEMPLATES = (("map.html", "map"), ("map.ru.html", "ru/map"))
+# end_links::MapNameRules: the game opens only these names.
+LINK_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+INSTALL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _'().-]{0,63}")
+# end_links::MapManifestParser::maximumSize.
+MAP_MAXIMUM_SIZE = 256 * 1024 * 1024
 LONG_DASHES = ("\u2014", "\u2013")
 
 
@@ -182,12 +203,13 @@ def collect(args):
         else:
             soon(fields, key)
     fields["map.file"] = MAP_NAME
-    if args.map:
-        if not os.path.isfile(args.map):
-            fail("no map file %s" % args.map)
-        digest = sha256_of(args.map)
-        ready(fields, "map", MAP_NAME, args.map, digest)
-        files.append((MAP_NAME, args.map, digest))
+    download_map = args.map[0] if args.map else None
+    if download_map:
+        if not os.path.isfile(download_map):
+            fail("no map file %s" % download_map)
+        digest = sha256_of(download_map)
+        ready(fields, "map", MAP_NAME, download_map, digest)
+        files.append((MAP_NAME, download_map, digest))
     else:
         soon(fields, "map")
     sums_name = "END-%s-SHA256SUMS.txt" % version
@@ -209,6 +231,147 @@ def render(text, fields, where):
         if dash in result:
             fail("%s: a long dash (U+%04X); use \"-\"" % (where, ord(dash)))
     return result
+
+
+def png_of_tga(data):
+    """An uncompressed true colour TGA (the game's map preview, preview.tga) as a PNG, without alpha."""
+    if len(data) < 18:
+        fail("preview.tga is too short")
+    id_length, colour_map_type, image_type = data[0], data[1], data[2]
+    width, height, bits, descriptor = struct.unpack_from("<HHBB", data, 12)
+    if colour_map_type != 0 or image_type != 2 or bits not in (24, 32) or not 0 < width <= 1024 or not 0 < height <= 1024:
+        fail("preview.tga is not an uncompressed 24 or 32 bit image")
+    pixel_bytes = bits // 8
+    stride = width * pixel_bytes
+    pixels = data[18 + id_length:]
+    if len(pixels) < stride * height:
+        fail("preview.tga is cut short")
+    rows = bytearray()
+    for y in range(height):
+        source_row = y if descriptor & 0x20 else height - 1 - y
+        row = pixels[source_row * stride:(source_row + 1) * stride]
+        rows.append(0)
+        for x in range(width):
+            blue, green, red = row[x * pixel_bytes:x * pixel_bytes + 3]
+            rows += bytes((red, green, blue))
+
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b"")
+
+
+def preview_of(endmap):
+    """preview.tga from inside an .endmap (an SQLite file: the map_files table)."""
+    uri = "file:" + urllib.parse.quote(os.path.abspath(endmap)) + "?mode=ro&immutable=1"
+    connection = sqlite3.connect(uri, uri=True)
+    try:
+        row = connection.execute("SELECT bytes FROM map_files WHERE name = 'preview.tga'").fetchone()
+    except sqlite3.DatabaseError as error:
+        fail("%s is not an END map file: %s" % (endmap, error))
+    finally:
+        connection.close()
+    if row is None:
+        fail("%s has no preview.tga" % endmap)
+    return png_of_tga(bytes(row[0]))
+
+
+def map_pages(args):
+    """[(owner, name, page.json, the .endmap or None)] for every website/maps/<owner>/<map>/page.json."""
+    pages = []
+    sources = {os.path.basename(path): path for path in args.map}
+    if not os.path.isdir(MAPS_SOURCE):
+        return pages
+    for owner in sorted(os.listdir(MAPS_SOURCE)):
+        owner_folder = os.path.join(MAPS_SOURCE, owner)
+        if owner.startswith(".") or not os.path.isdir(owner_folder):
+            continue
+        for name in sorted(os.listdir(owner_folder)):
+            page_path = os.path.join(owner_folder, name, "page.json")
+            if name.startswith(".") or not os.path.isfile(page_path):
+                continue
+            if not LINK_NAME.fullmatch(owner) or not LINK_NAME.fullmatch(name):
+                fail("maps/%s/%s: owner and map are 1..64 of a-z, 0-9, '-' and '_'" % (owner, name))
+            with open(page_path, encoding="utf-8") as stream:
+                page = json.load(stream)
+            install_name = page["install_name"]
+            if (not INSTALL_NAME.fullmatch(install_name) or ".." in install_name or install_name.endswith((" ", "."))):
+                fail("%s: install_name %r is not one safe folder name" % (page_path, install_name))
+            source = sources.get(page["source"])
+            if source and not os.path.isfile(source):
+                fail("no map file %s" % source)
+            pages.append((owner, name, page, source))
+    return pages
+
+
+def build_map_pages(args, fields, out):
+    for owner, name, page, source in map_pages(args):
+        folder = os.path.join(out, "map", owner, name)
+        os.makedirs(folder, exist_ok=True)
+        file_name = name + ".endmap"
+        page_fields = dict(fields)
+        width, height = page["screenshot_size"]
+        page_fields.update({
+            "page.owner": owner,
+            "page.name": name,
+            "page.title": html.escape(page["title"]),
+            "page.version": html.escape(page["version"]),
+            "page.install_name": html.escape(install_name_of(page)),
+            "page.file": file_name,
+            "page.link": "endrts://map/%s/%s" % (owner, name),
+            "page.screenshot": page["screenshot"],
+            "page.screenshot_width": str(width),
+            "page.screenshot_height": str(height),
+        })
+        if source:
+            digest = sha256_of(source)
+            size = os.path.getsize(source)
+            if not 0 < size <= MAP_MAXIMUM_SIZE:
+                fail("%s: %d bytes" % (source, size))
+            page_fields.update({"page.state": "ready", "page.size": size_text(source), "page.sha256": digest})
+            with open(os.path.join(folder, "minimap.png"), "wb") as stream:
+                stream.write(preview_of(source))
+            if not args.no_files:
+                shutil.copy2(source, os.path.join(folder, file_name))
+                manifest = {
+                    "format": 1,
+                    "owner": owner,
+                    "map": name,
+                    "title": page["title"],
+                    "version": page["version"],
+                    "file": file_name,
+                    "install_name": install_name_of(page),
+                    "size": size,
+                    "sha256": digest,
+                }
+                with open(os.path.join(folder, "map.json"), "w", encoding="utf-8") as stream:
+                    json.dump(manifest, stream, indent=1)
+                    stream.write("\n")
+        else:
+            page_fields.update({"page.state": "soon", "page.size": "-", "page.sha256": "-"})
+        for template, prefix in MAP_TEMPLATES:
+            language = "ru" if prefix.startswith("ru/") else "en"
+            texts = page[language]
+            language_fields = dict(page_fields)
+            language_fields.update({
+                "page.summary": html.escape(texts["summary"]),
+                "page.screenshot_alt": html.escape(texts["screenshot_alt"]),
+                # The description is HTML written in the repository.
+                "page.description": texts["description"],
+            })
+            template_path = os.path.join(TEMPLATES, template)
+            with open(template_path, encoding="utf-8") as stream:
+                text = render(stream.read(), language_fields, os.path.relpath(template_path, HERE))
+            target_folder = os.path.join(out, prefix, owner, name)
+            os.makedirs(target_folder, exist_ok=True)
+            with open(os.path.join(target_folder, "index.html"), "w", encoding="utf-8") as stream:
+                stream.write(text)
+        print("%-8s %-6s map/%s/%s/" % ("page", page_fields["page.state"], owner, name))
+
+
+def install_name_of(page):
+    return page["install_name"]
 
 
 def build(args):
@@ -242,6 +405,7 @@ def build(args):
         with open(os.path.join(files_directory, sums_name), "w", encoding="utf-8") as stream:
             for name, _, digest in files:
                 stream.write("%s  %s\n" % (digest, name))
+    build_map_pages(args, fields, out)
     for key in ("windows", "macos", "linux", "map"):
         print("%-8s %-6s %s" % (key, fields[key + ".state"], fields[key + ".file"]))
     print("built %s" % out)
@@ -254,7 +418,9 @@ def main():
     parser.add_argument("--version", required=True, help="the release's version, e.g. 0.1.0")
     parser.add_argument("--out", required=True, help="an empty or new folder for the site")
     parser.add_argument("--release", help="the folder with the packages and SHA256SUMS.txt")
-    parser.add_argument("--map", help="Straight to Hormuz.endmap to publish")
+    parser.add_argument("--map", action="append", default=[],
+                        help="a map file to publish: the first is the download page's Straight to Hormuz.endmap; each also "
+                             "goes on the map page whose page.json names it as its source")
     parser.add_argument("--no-files", action="store_true", help="fill in the pages but do not copy the files")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?", args.version):

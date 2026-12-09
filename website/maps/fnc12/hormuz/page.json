@@ -1,0 +1,18 @@
+{
+	"title": "Straight to Hormuz",
+	"version": "1.0",
+	"install_name": "Straight to Hormuz",
+	"source": "Straight to Hormuz.endmap",
+	"screenshot": "/img/hormuz-ships.jpg",
+	"screenshot_size": [748, 331],
+	"en": {
+		"summary": "A strait between two shores, four tech shipyards and an oil price that rises with every fight.",
+		"screenshot_alt": "Battleships, a gunboat and a transport in the strait on the map Straight to Hormuz",
+		"description": "<p>The first map made with END. A strait splits the map into two shores, and nobody reaches the other side on foot. Four tech shipyards stand on the coasts: capture one and build transports, gunboats, tank boats and battleships.</p><p>In the middle of the strait lies the island Kharg with its oil derricks. Fighting near the strait raises the tension, and the tension raises the oil price: every derrick pays more. When it gets quiet, the price falls again. The computer players build and use ships too.</p>"
+	},
+	"ru": {
+		"summary": "Пролив между двумя берегами, четыре технические верфи и цена нефти, которая растёт с каждым боем.",
+		"screenshot_alt": "Линкоры, канонерка и транспорт в проливе на карте Straight to Hormuz",
+		"description": "<p>Первая карта, сделанная в END. Пролив делит карту на два берега, и пешком на другой берег не попасть. На побережье стоят четыре технические верфи: захватите верфь и стройте транспорты, канонерки, танковые катера и линкоры.</p><p>Посреди пролива лежит остров Харк с нефтяными вышками. Бои у пролива поднимают напряжённость, а напряжённость поднимает цену нефти: каждая вышка приносит больше. Когда становится тихо, цена снова падает. Компьютерные игроки тоже строят корабли и воюют ими.</p>"
+	}
+}

@@ -36,6 +36,10 @@ add_subdirectory(Source/ReplayTraceStore)
 # server (the engine's GameNetwork/OnlineRelay.h).
 add_subdirectory(Source/EndOnline)
 
+# GeneralsX @feature fnc12 09/12/2026 Map links from the web (endrts://map/<owner>/<map>): the link, the site's
+# map.json, the download's check and the single-instance handoff (Common/MapLinks.h).
+add_subdirectory(Source/EndLinks)
+
 # GeneralsX @bugfix fnc12 07/12/2026 Windows: the user data of builds before the UTF-8 code page.
 if(WIN32)
     add_subdirectory(Source/UserDataFolder)

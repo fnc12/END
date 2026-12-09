@@ -52,6 +52,7 @@
 // USER INCLUDES (match WinMain.cpp pattern)
 #include "Lib/BaseType.h"
 #include "Common/CommandLine.h"
+#include "Common/MapLinkInbox.h"
 #include "Common/CriticalSection.h"
 #include "Common/GlobalData.h"
 #include "Common/GameEngine.h"
@@ -124,8 +125,9 @@ static void FilterSoftwareVulkanICDs()
 
 	auto icd_is_software = [](const char *name) -> bool {
 		char low[256] = "";
-		for (int i = 0; name[i] && i < 255; ++i) {
-			low[i] = (char)tolower((unsigned char)name[i]);
+		// GeneralsX @refactor fnc12 09/12/2026 Style: no one-letter names (AGENTS.md).
+		for (int index = 0; name[index] && index < 255; ++index) {
+			low[index] = (char)tolower((unsigned char)name[index]);
 		}
 		return strstr(low, "lvp") || strstr(low, "lavapipe") || strstr(low, "softpipe") || strstr(low, "llvmpipe");
 	};
@@ -284,6 +286,17 @@ int main(int argc, char* argv[])
 		// Store argc/argv for CommandLine parser to access via _NSGetArgc/_NSGetArgv or /proc/self/cmdline
 		// For now, let CommandLine::parseCommandLineForStartup() handle this
 		CommandLine::parseCommandLineForStartup();
+
+#if !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
+		// GeneralsX @feature fnc12 09/12/2026 Map links from the web (Common/MapLinkInbox.h): a start with an endrts://
+		// link (Linux' .desktop file passes it) gives it to the game that already runs and quits, so there is never a
+		// second game; otherwise the link waits for the main menu and this game listens for later starts.
+		if (TheMapLinkInbox.handOffArguments(argc, argv))
+		{
+			fprintf(stderr, "INFO: the running game took the map link\n");
+			return 0;
+		}
+#endif
 
 		// GeneralsX @feature fnc12 08/12/2026 The END build, first in the log, and the player's Zero Hour data (Steam,
 		// Wine bottles, ~/GeneralsX/GeneralsZH), unless the player chose the folder; without it the game cannot

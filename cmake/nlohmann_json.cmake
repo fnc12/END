@@ -8,6 +8,9 @@
 # and #include <nlohmann/json.hpp> in .cpp files, <nlohmann/json_fwd.hpp> in headers.
 # Plain -I, not SYSTEM: Apple clang searches /usr/local/include before -isystem paths, so a
 # nlohmann/json installed there would silently replace the pinned one.
+# GeneralsX @build fnc12 09/12/2026 The include folder is set before the guard: a second library in another directory
+# (EndLinks next to EndOnline) gets the variable too, while the download runs once.
+set(END_NLOHMANN_JSON_INCLUDE_DIR ${CMAKE_BINARY_DIR}/_deps/nlohmann_json-3.12.0/include)
 include_guard(GLOBAL)
 
 # v3.12.0 (2025-04-11). json.hpp's SHA-256 is the one the release notes give; json_fwd.hpp's was
@@ -18,7 +21,9 @@ set(END_NLOHMANN_JSON_HASHES
     aaf127c04cb31c406e5b04a63f1ae89369fccde6d8fa7cdda1ed4f32dfc5de63
     fb6aa70cbece087f37ab4685c182b287c53be54f785f981b9db9d30d2d028b37)
 
-set(END_NLOHMANN_JSON_INCLUDE_DIR ${CMAKE_BINARY_DIR}/_deps/nlohmann_json-${END_NLOHMANN_JSON_VERSION}/include)
+if(NOT END_NLOHMANN_JSON_INCLUDE_DIR STREQUAL "${CMAKE_BINARY_DIR}/_deps/nlohmann_json-${END_NLOHMANN_JSON_VERSION}/include")
+    message(FATAL_ERROR "nlohmann_json.cmake: the folder above the guard names another version")
+endif()
 foreach(end_nlohmann_json_file end_nlohmann_json_hash IN ZIP_LISTS END_NLOHMANN_JSON_FILES END_NLOHMANN_JSON_HASHES)
     set(end_nlohmann_json_path ${END_NLOHMANN_JSON_INCLUDE_DIR}/nlohmann/${end_nlohmann_json_file})
     # Downloaded once per build folder; a file that does not match (cut off, changed) is fetched again.

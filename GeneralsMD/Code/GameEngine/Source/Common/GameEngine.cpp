@@ -41,6 +41,7 @@
 #include "Common/GameEngine.h"
 #include "Common/CampaignTest.h"
 #include "Common/LanTest.h"
+#include "Common/MapLinkInbox.h"
 #include "Common/TestMap.h"
 #include "Common/INI.h"
 #include "Common/INIException.h"
@@ -480,12 +481,13 @@ void GameEngine::init()
 		AsciiString sagePatchPath = TheWritableGlobalData->getPath_UserData();
 		sagePatchPath.concat("SagePatch.ini");
 
+		// GeneralsX @refactor fnc12 09/12/2026 Style: no one-letter names (AGENTS.md).
 		if (!TheLocalFileSystem->doesFileExist(sagePatchPath.str()))
 		{
-			FILE *f = fopen(sagePatchPath.str(), "w");
-			if (f)
+			FILE *sagePatchFile = fopen(sagePatchPath.str(), "w");
+			if (sagePatchFile)
 			{
-				fprintf(f,
+				fprintf(sagePatchFile,
 				"; -----------------------------------------------------------------------------\n"
 				"; SagePatch - Casual QoL overrides for GeneralsX\n"
 				";\n"
@@ -510,7 +512,7 @@ void GameEngine::init()
 					"  FramesPerSecondLimit = 60\n"
 					"End\n"
 				);
-				fclose(f);
+				fclose(sagePatchFile);
 			}
 		}
 
@@ -1062,6 +1064,8 @@ void GameEngine::update()
 			TheLanTest.updateWindowed();
 			// GeneralsX @feature fnc12 07/12/2026 A windowed -campaignTest: the end of a mission, the next one (CampaignTest.h).
 			TheCampaignTest.updateWindowed();
+			// GeneralsX @feature fnc12 09/12/2026 Map links from later starts of the game; a note in a battle (MapLinkInbox.h).
+			TheMapLinkInbox.update();
 			TheGameClient->UPDATE();
 			{
 				FrameHitchScope frameHitchScope(TheFrameHitchLog, "MessageStream");

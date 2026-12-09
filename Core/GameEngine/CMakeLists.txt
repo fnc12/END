@@ -77,6 +77,7 @@ set(GAMEENGINE_SRC
     Include/Common/EndMap.h
     Include/Common/SaveLoadFailureReason.h
     Include/Common/EndMapCache.h
+    Include/Common/MapLinkInbox.h
     Include/Common/EndMapSource.h
     Include/Common/MessageStream.h
     Include/Common/MiniLog.h
@@ -219,6 +220,9 @@ set(GAMEENGINE_SRC
     Include/GameClient/GameWindowManager.h
     Include/GameClient/GameWindowTransitions.h
     Include/GameClient/OnlineConnectDialog.h
+    Include/GameClient/MapLinkDialog.h
+    Include/GameClient/MapLinkFailure.h
+    Include/GameClient/MapLinkTexts.h
     Include/GameClient/MessageBoxFit.h
     Include/GameClient/MessageBoxFitInput.h
     Include/GameClient/MessageBoxLayout.h
@@ -699,6 +703,7 @@ set(GAMEENGINE_SRC
     Source/Common/System/GameModelFiles.cpp
     Source/Common/EndMap.cpp
     Source/Common/EndMapCache.cpp
+    Source/Common/MapLinkInbox.cpp
     Source/Common/EndMapSource.cpp
     Source/Common/SaveLoadFailureReason.cpp
     Source/Common/RTS/AcademyStats.cpp
@@ -833,6 +838,8 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/OnlineConnectDialog.cpp
     Source/GameClient/MessageBoxFit.cpp
     Source/GameClient/OnlineSignInTexts.cpp
+    Source/GameClient/GUI/MapLinkDialog.cpp
+    Source/GameClient/MapLinkTexts.cpp
     Source/GameClient/OnlineSignInWindows.cpp
     Source/GameClient/GUI/GameWindowTransitionsStyles.cpp
     Source/GameClient/GUI/GUICallbacks/ControlBarCallback.cpp
@@ -1316,6 +1323,8 @@ if(WIN32)
 endif()
 # GeneralsX @feature fnc12 07/12/2026 END online: the relay connection (Core/Libraries/Source/EndOnline) behind
 # GameNetwork/OnlineRelay.h. Builds without libcurl (iOS, the browser) compile OnlineRelay without it.
+# GeneralsX @feature fnc12 09/12/2026 Map links from the web (Core/Libraries/Source/EndLinks; Common/MapLinkInbox.h).
+target_link_libraries(corei_gameengine_public INTERFACE end_links)
 if(TARGET end_online)
     target_link_libraries(corei_gameengine_public INTERFACE end_online)
     target_compile_definitions(corei_gameengine_public INTERFACE END_ONLINE_RELAY=1)
