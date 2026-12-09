@@ -32,7 +32,8 @@ const wchar_t *MapLinkTexts::pick(const wchar_t *english, const wchar_t *russian
 
 std::wstring MapLinkTexts::title() const
 {
-	return this->pick(L"MAP FROM ENDRTS.COM", L"\x041A\x0410\x0420\x0422\x0410 \x0421 ENDRTS.COM");
+	// Short: EA's message box has a narrow title line (a longer one wrapped into the box, the VM check of 09/12/2026).
+	return this->pick(L"MAP LINK", L"\x041A\x0410\x0420\x0422\x0410");
 }
 
 std::wstring MapLinkTexts::checking() const
