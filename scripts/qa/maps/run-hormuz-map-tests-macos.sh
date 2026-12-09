@@ -7,6 +7,8 @@
 #
 # 1. build_hormuz_map.py makes the map with the END Editor's agent commands only, into a throwaway profile's user Maps
 #    folder (as <Maps>/Straight to Hormuz/Straight to Hormuz.endmap, the file the skirmish list shows).
+#    check_base_areas.py reads it back through the editor: every start's base area (InnerPerimeter<n>) still buildable
+#    after the map's dressing (09/12/2026): nothing in it that blocks a building, its ground flat enough.
 # 2. The game plays it headless (seed 1, -noaudio), three runs:
 #    - HormuzLoad (900 frames, three computer players): the map starts as a 4-player skirmish, the END trigger set
 #      compiles and runs (7 triggers, no missing function, no trigger failure), the oil income is shown at $100, the
@@ -82,6 +84,13 @@ check() {  # description, condition (0 = true)
 python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${USER_MAPS}" > "${LOG_DIR}/build.log" 2>&1
 check "the map made with the editor's agent commands" "$([[ -f "${MAP}" ]]; echo $?)"
 [[ -f "${MAP}" ]] || { tail -20 "${LOG_DIR}/build.log"; exit "${fail}"; }
+# The dressing (09/12/2026, the owner: the map looked empty) leaves every start's base area buildable: no object in it
+# that stops a building (only shrubs and what a building clears), the ground under a building's footprint within the
+# game's height rule everywhere near the start and on at least 85 % of the area (check_base_areas.py, through the editor).
+python3 -I "${HERE}/check_base_areas.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAP}" > "${LOG_DIR}/base-areas.log" 2>&1
+check "every start's base area is buildable: nothing in it blocks a building, the ground flat enough (check_base_areas.py)" \
+    "$(grep -q '^-- 0 failed$' "${LOG_DIR}/base-areas.log"; echo $?)"
+grep -E "^(objects|FAIL)" "${LOG_DIR}/base-areas.log" | sed 's/^/  /'
 # The owner's playtest of 06/12/2026: a tooltip showed "\n" (the builder copied map.str's escapes into the map). The map's
 # strings hold real line breaks, never a backslash followed by n.
 check "the map's strings have no literal \\n (the shipyard's tooltips)" "$(python3 -I -c '
