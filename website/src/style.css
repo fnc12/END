@@ -340,6 +340,20 @@ a.credit:hover { border-color: var(--muted); color: var(--text); }
 	background: #fff;
 	object-fit: cover;
 }
+.credit .logo-placeholder {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	background: #232a33;
+	border: 1px dashed var(--muted);
+	color: var(--muted);
+	font-size: 6.5px;
+	line-height: 1.15;
+	padding: 6px;
+	box-sizing: border-box;
+	overflow: hidden;
+}
 .credit .initials {
 	display: flex;
 	align-items: center;
