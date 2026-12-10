@@ -33,10 +33,10 @@ enum TriggerSyntax {
 
     static let keyword = color(light: 0x9B2393, dark: 0xFC5FA3)  // Keywords
     static let typeName = color(light: 0x3900A0, dark: 0xD0A8FF)  // Other Type Names
-    static let event = color(light: 0x0B4F79, dark: 0x5DD8FF)  // Type Declarations
+    static let event = color(light: 0x815F03, dark: 0xBF8555)  // Attributes
     static let call = color(light: 0x6C36A9, dark: 0xA167E6)  // Other Function and Method Names: conditions, functions
     static let action = color(light: 0x326D74, dark: 0x67B7A4)  // Project Function and Method Names
-    static let predefinedVariable = color(light: 0x643820, dark: 0xFD8F3F)  // Preprocessor Statements
+    static let predefinedVariable = color(light: 0x1C464A, dark: 0x9EF1DD)  // Project Class Names
     static let variable = color(light: 0x0F68A0, dark: 0x41A1C0)  // Other Declarations
     static let text = color(light: 0xC41A16, dark: 0xFC6A5D)  // Strings
     static let number = color(light: 0x1C00CF, dark: 0xD0BF69)  // Numbers
