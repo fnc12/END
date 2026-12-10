@@ -64,5 +64,30 @@ class BuildSiteMapTest(unittest.TestCase):
         self.assertFalse(os.path.exists(self.out) and os.listdir(self.out))
 
 
+sys.path.insert(0, HERE)
+import build_site  # noqa: E402
+
+
+class BuildSiteEditorShotsTest(unittest.TestCase):
+    def test_if_blocks_take_the_part_their_flag_says(self):
+        fields = {"editor.linux.ready": "yes", "editor.macos.ready": "no"}
+        text = "{{if editor.linux.ready}}L{{else}}soon{{end}} {{if editor.macos.ready}}M{{else}}soon{{end}} " \
+               "{{if editor.macos.ready}}only{{end}}."
+        self.assertEqual(build_site.render(text, fields, "test"), "L soon .")
+
+    def test_an_unknown_flag_stops_the_build(self):
+        with self.assertRaises(SystemExit):
+            build_site.render("{{if editor.amiga.ready}}A{{end}}", {}, "test")
+
+    def test_the_screenshots_in_the_repository_have_the_pictures_size(self):
+        fields = {}
+        build_site.editor_shots(fields)
+        for system in build_site.EDITOR_SYSTEMS:
+            self.assertIn(fields["editor.%s.ready" % system], ("yes", "no"))
+        for name in os.listdir(os.path.join(build_site.SOURCE, build_site.EDITOR_SHOTS)):
+            path = os.path.join(build_site.SOURCE, build_site.EDITOR_SHOTS, name)
+            self.assertEqual(build_site.webp_size(path), build_site.EDITOR_SHOT_SIZE, name)
+
+
 if __name__ == "__main__":
     unittest.main()
