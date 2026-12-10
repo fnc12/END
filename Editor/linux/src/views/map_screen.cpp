@@ -208,6 +208,18 @@ namespace end_editor::client {
         return this->polygons;
     }
 
+    Gtk::CheckButton& MapScreen::polygonsSwitch() {
+        return this->showPolygons;
+    }
+
+    Gtk::CheckButton& MapScreen::passabilitySwitch() {
+        return this->showPassability;
+    }
+
+    Inspector& MapScreen::inspectorView() {
+        return this->inspector;
+    }
+
     void MapScreen::fillList() {
         const std::string search = this->searchEntry.get_text();
         std::string selected;

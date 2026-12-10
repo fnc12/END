@@ -31,9 +31,13 @@ namespace end_editor::client {
 
         Gtk::SearchEntry& searchEntry();
 
-      private:
+        // How many templates the list shows (after the search).
+        guint shownCount() const;
+
+        // Chooses the template the list shows at a position (a click on its row, Enter in the search: the first).
         void choose(guint position);
 
+      private:
         EditorModel& editorModel;
         Gtk::Box box{Gtk::Orientation::VERTICAL, 6};
         Gtk::SearchEntry search;

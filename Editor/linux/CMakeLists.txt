@@ -62,6 +62,7 @@ add_library(end_editor_client STATIC
     src/views/segmented_choice.cpp
     src/views/texture_palette.cpp
     src/views/texture_swatch.cpp
+    src/views/ui_check.cpp
     src/views/window_screenshot.cpp
 )
 target_include_directories(end_editor_client PUBLIC src)

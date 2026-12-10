@@ -48,6 +48,13 @@ namespace end_editor::client {
 
         PolygonTriggerPanel& polygonTriggerPanel();
 
+        // The view's switches (the checks toggle them as a user does).
+        Gtk::CheckButton& polygonsSwitch();
+
+        Gtk::CheckButton& passabilitySwitch();
+
+        Inspector& inspectorView();
+
       private:
         void fillList();
 

@@ -3,6 +3,7 @@
 // the core's SQLite store with the client's own read-only connection (sqlite_orm, the pinned SQLite).
 //
 //   end-editor [--play-app <game>]
+//   end-editor --ui-check <zh> <base> <map path> <out.txt>
 //   end-editor --screenshot <zh> <base> <map path> <out.png> [--size <w>x<h>] [--look <x> <y> <distance> <yaw°> <pitch°>]
 
 #include "core/command_text.h"
@@ -12,6 +13,7 @@
 #include "theme/system_color_scheme.h"
 #include "views/main_window.h"
 #include "views/screenshot_run.h"
+#include "views/ui_check.h"
 
 #include <glibmm/miscutils.h>
 #include <gdkmm/display.h>
@@ -41,6 +43,7 @@ int main(int argumentCount, char* arguments[]) {
     using namespace end_editor::client;
     const std::vector<std::string_view> options(arguments + 1, arguments + argumentCount);
     std::optional<std::vector<std::string>> screenshot;
+    std::optional<std::vector<std::string>> uiCheck;
     std::string playApp;
     std::optional<std::array<float, 5>> look;
     int width = 0;
@@ -51,6 +54,12 @@ int main(int argumentCount, char* arguments[]) {
                                                   std::string(options.at(at + 2)),
                                                   std::string(options.at(at + 3)),
                                                   std::string(options.at(at + 4))};
+            at += 4;
+        } else if (options.at(at) == "--ui-check" && at + 4 < options.size()) {
+            uiCheck = std::vector<std::string>{std::string(options.at(at + 1)),
+                                               std::string(options.at(at + 2)),
+                                               std::string(options.at(at + 3)),
+                                               std::string(options.at(at + 4))};
             at += 4;
         } else if (options.at(at) == "--play-app" && at + 1 < options.size()) {
             playApp = options.at(++at);
@@ -71,7 +80,8 @@ int main(int argumentCount, char* arguments[]) {
         }
     }
     // The games a check starts with Play stay silent (the game's -noaudio).
-    if (screenshot) {
+    const bool check = screenshot || uiCheck;
+    if (check) {
         Glib::setenv("GENERALSX_NO_AUDIO", "1", true);
     }
     auto application = Gtk::Application::create("studio.fnc.END.Editor", Gio::Application::Flags::NON_UNIQUE);
@@ -85,13 +95,14 @@ int main(int argumentCount, char* arguments[]) {
         settings.windowHeight = height;
     }
     std::string databasePath;
-    if (screenshot) {
-        databasePath = (std::filesystem::path(Glib::get_tmp_dir()) / "end-editor-screenshot.sqlite").string();
+    if (check) {
+        databasePath = (std::filesystem::path(Glib::get_tmp_dir()) / "end-editor-check.sqlite").string();
     }
     std::optional<EditorModel> editorModel;
     std::optional<SystemColorScheme> systemColorScheme;
     std::optional<MainWindow> mainWindow;
     std::optional<ScreenshotRun> screenshotRun;
+    std::optional<UiCheck> uiCheckRun;
     application->signal_activate().connect([&] {
         systemColorScheme.emplace();
         systemColorScheme->follow();
@@ -112,6 +123,10 @@ int main(int argumentCount, char* arguments[]) {
             screenshotRun.emplace(*editorModel, *mainWindow, application, screenshot->at(2), screenshot->at(3));
             screenshotRun->look = look;
             screenshotRun->start();
+        } else if (uiCheck) {
+            editorModel->start(uiCheck->at(0), uiCheck->at(1));
+            uiCheckRun.emplace(*editorModel, *mainWindow, application, uiCheck->at(2), uiCheck->at(3));
+            uiCheckRun->start();
         } else {
             editorModel->start();
             if (!playApp.empty()) {
@@ -120,6 +135,10 @@ int main(int argumentCount, char* arguments[]) {
         }
     });
     application->signal_shutdown().connect([&] {
+        // Nothing the core's thread still posts reaches the views being taken down.
+        if (editorModel) {
+            editorModel->changed.clear();
+        }
         mainWindow.reset();
         if (editorModel) {
             editorModel->shutdown();
@@ -128,6 +147,9 @@ int main(int argumentCount, char* arguments[]) {
     const int code = application->run(1, arguments);
     if (screenshotRun) {
         return screenshotRun->exitCode;
+    }
+    if (uiCheckRun) {
+        return uiCheckRun->failures;
     }
     return code;
 }

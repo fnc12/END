@@ -71,6 +71,10 @@ namespace end_editor::client {
         return this->search;
     }
 
+    guint ObjectPicker::shownCount() const {
+        return this->filtered->get_n_items();
+    }
+
     void ObjectPicker::fill() {
         if (this->filledCount == this->editorModel.objects.size()) {
             return;
