@@ -255,6 +255,12 @@ public sealed class TriggersPanel : Grid
                 var add = Ui.Button("+", () => new NewLineDialog(editor, owner, trigger.Name, line.Section, line.AddPath, null).Show(),
                                     "trigger.add." + line.AddPath);
                 row = Ui.Row(title, add);
+                if (line.Kind == "section")
+                {
+                    var icon = ColorEmoji.Of(TriggerSectionIcon.Of(line.Section), 16);
+                    icon.Margin = new Thickness(0, 0, 6, 0);
+                    ((StackPanel)row).Children.Insert(0, icon);
+                }
             }
             else
             {
@@ -377,11 +383,7 @@ public sealed class TriggersPanel : Grid
             draft = trigger.Text;
             draftOf = trigger.Name + "\n" + trigger.Text;
         }
-        var box = new TextBox
-        {
-            Text = draft, AcceptsReturn = true, AcceptsTab = true, FontFamily = new FontFamily("Consolas"), FontSize = 13,
-            MinHeight = 260, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-        }.Id("trigger.text");
+        var box = new TriggerCodeEditor(draft) { MinHeight = 260, MaxHeight = 640 }.Id("trigger.text");
         box.TextChanged += (_, _) => draft = box.Text;
         detail.Children.Add(box);
         var errors = new List<(int Line, int Column, string Message)>();
