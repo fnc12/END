@@ -75,6 +75,8 @@ add_executable(unit_tests
     # a fresh install's resolution is the desktop's (standalone: no engine types).
     map_link_start_flow_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/MapLinkStartFlow.cpp
+    default_resolution_choice_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/DefaultResolutionChoice.cpp
     map_link_texts_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MapLinkTexts.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OnlineSignInWindows.cpp

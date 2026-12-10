@@ -144,6 +144,8 @@ set(GAMEENGINE_SRC
     Include/Common/TerrainTextureDevice.h
     Include/Common/TerrainTextureProcess.h
     Include/Common/TerrainTextureSize.h
+    Include/Common/DisplayResolution.h
+    Include/Common/DefaultResolutionChoice.h
     Include/Common/EndVersionText.h
     Include/Common/GameDataLocation.h
     Include/Common/GameDataLocator.h
@@ -705,6 +707,7 @@ set(GAMEENGINE_SRC
     Source/Common/ReplaySimulation.cpp
     Source/Common/CampaignTest.cpp
     Source/Common/TerrainTextureSize.cpp
+    Source/Common/DefaultResolutionChoice.cpp
     Source/Common/EndVersionText.cpp
     Source/Common/GameDataLocator.cpp
     Source/Common/GameDataFolderCheck.cpp
