@@ -71,6 +71,10 @@ add_executable(unit_tests
     end_links_tests.cpp
     # GeneralsX @bugfix fnc12 10/12/2026 Map links: the command that opens them starts the game as the player does.
     map_link_start_command_tests.cpp
+    # GeneralsX @feature fnc12 10/12/2026 Map links: a link that starts the game skips the intro and the main menu;
+    # a fresh install's resolution is the desktop's (standalone: no engine types).
+    map_link_start_flow_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/MapLinkStartFlow.cpp
     map_link_texts_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MapLinkTexts.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OnlineSignInWindows.cpp

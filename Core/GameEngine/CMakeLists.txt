@@ -78,6 +78,7 @@ set(GAMEENGINE_SRC
     Include/Common/SaveLoadFailureReason.h
     Include/Common/EndMapCache.h
     Include/Common/MapLinkInbox.h
+    Include/Common/MapLinkStartFlow.h
     Include/Common/EndMapSource.h
     Include/Common/MessageStream.h
     Include/Common/MiniLog.h
@@ -722,6 +723,7 @@ set(GAMEENGINE_SRC
     Source/Common/EndMap.cpp
     Source/Common/EndMapCache.cpp
     Source/Common/MapLinkInbox.cpp
+    Source/Common/MapLinkStartFlow.cpp
     Source/Common/EndMapSource.cpp
     Source/Common/SaveLoadFailureReason.cpp
     Source/Common/RTS/AcademyStats.cpp
