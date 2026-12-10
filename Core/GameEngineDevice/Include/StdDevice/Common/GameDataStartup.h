@@ -20,19 +20,20 @@
 // (Common/GameDataLocator.h) unless the player chose the folder, and hands it to the engine as CNC_GENERALS_ZH_PATH,
 // the variable every part of the engine already reads (the archives, the loose files, the language). On macOS and
 // Linux the game then runs in that folder, as its launchers did. Called by the platform's main().
+// GeneralsX @feature fnc12 10/12/2026 The folder is remembered between starts, and when none is found the player is
+// asked where it is (Common/GameDataStartupFlow.h).
 
 #pragma once
 
-#include <string>
 #include <string_view>
+
+class GameDataPrompt;
 
 class GameDataStartup
 {
 public:
-	// FALSE when no Zero Hour data was found: the game cannot start, failureMessage() says why to the player.
-	// assetPathArgument: the -assetPath argument, empty when none.
-	bool prepare(std::string_view assetPathArgument) const;
-
-	// What to tell the player when prepare() found nothing (plain text, for a message box).
-	std::string failureMessage() const;
+	// FALSE when the game has no Zero Hour data to start with: the player chose Quit in the dialog, or (without a
+	// prompt, a headless run) none was found. assetPathArgument: the -assetPath argument, empty when none.
+	// gameDataPrompt: the system's dialog, nullptr when nobody can be asked.
+	bool prepare(std::string_view assetPathArgument, GameDataPrompt *gameDataPrompt) const;
 };

@@ -161,8 +161,13 @@ target_include_directories(z_generals PRIVATE
 target_sources(z_generals PRIVATE
     $<$<BOOL:${WIN32}>:WinMain.cpp>
     $<$<BOOL:${WIN32}>:WinMain.h>
+    # GeneralsX @feature fnc12 10/12/2026 The "Where is Zero Hour?" dialog (Common/GameDataPrompt.h).
+    $<$<BOOL:${WIN32}>:WindowsGameDataPrompt.cpp>
+    $<$<BOOL:${WIN32}>:WindowsGameDataPrompt.h>
     # Linux SDL3 entry point (Phase 1.5 - TheSuperHackers @build 10/02/2026)
     $<$<NOT:$<BOOL:${WIN32}>>:SDL3Main.cpp>
+    $<$<NOT:$<BOOL:${WIN32}>>:SdlGameDataPrompt.cpp>
+    $<$<NOT:$<BOOL:${WIN32}>>:SdlGameDataPrompt.h>
     # Linux stubs for P2-P3 platform functions (P2-P3 - TheSuperHackers @build 13/02/2026 BenderAI Session 37)
     $<$<NOT:$<BOOL:${WIN32}>>:LinuxStubs.cpp>
 )

@@ -65,6 +65,7 @@
 #include "Win32Device/Common/Win32GameEngine.h"
 #include "Common/version.h"
 #include "StdDevice/Common/GameDataStartup.h"
+#include "WindowsGameDataPrompt.h"
 #include "BuildVersion.h"
 #include "GeneratedVersion.h"
 #include "resource.h"
@@ -876,15 +877,13 @@ Int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 
 		// GeneralsX @feature fnc12 08/12/2026 The player's Zero Hour data (Steam, the registry, the folder of END), unless
 		// the player chose the folder; without it the game cannot start, so the player is told what to do.
+		// GeneralsX @feature fnc12 10/12/2026 The folder is remembered; without one the player is asked where Zero Hour
+		// is (Common/GameDataStartupFlow.h). Quit there ends the game here.
 		{
 			const GameDataStartup gameDataStartup;
-			if (!gameDataStartup.prepare(TheGlobalData->m_assetPath.str()))
+			WindowsGameDataPrompt windowsGameDataPrompt;
+			if (!gameDataStartup.prepare(TheGlobalData->m_assetPath.str(), TheGlobalData->m_headless ? nullptr : &windowsGameDataPrompt))
 			{
-				if (!TheGlobalData->m_headless)
-				{
-					const std::string message = gameDataStartup.failureMessage();
-					MessageBoxA(nullptr, message.c_str(), "END", MB_OK | MB_ICONERROR);
-				}
 				shutdownMemoryManager();
 				return 3;
 			}
