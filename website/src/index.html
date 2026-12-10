@@ -90,10 +90,32 @@
 		</ol>
 		<p>Carve a strait, drop a shipyard on the beach, teach oil to get pricier with every shot.
 		Press <strong>Play</strong> and you are in the game on that very map.</p>
-		<figure class="big-shot">
-			<a href="/img/editor-hormuz-map.jpg"><img src="/img/editor-hormuz-map.jpg" width="1600" height="1064" alt="The END Editor window with Straight to Hormuz open: the 3D map with the strait, the island and four start positions, and the tool panels below" loading="lazy"></a>
-			<figcaption>The END Editor with Straight to Hormuz open.</figcaption>
+		<figure class="big-shot os-shots" data-os-shots>
+			<input class="os-pick" type="radio" name="editor-os" id="editor-os-windows" value="windows" checked>
+			<input class="os-pick" type="radio" name="editor-os" id="editor-os-macos" value="macos">
+			<input class="os-pick" type="radio" name="editor-os" id="editor-os-linux" value="linux">
+			<div class="os-frame">
+				<div class="os-shot" data-os="windows">{{if editor.windows.ready}}<picture>
+					<source srcset="/img/editor/windows-dark.webp" media="(prefers-color-scheme: dark)">
+					<img src="/img/editor/windows-light.webp" width="1600" height="1064" alt="The END Editor on Windows with Straight to Hormuz open: the 3D map with the strait, the island and four start positions, and the tool panels below" loading="lazy">
+				</picture>{{else}}<p class="os-soon">Screenshots of the editor on Windows are coming soon.</p>{{end}}</div>
+				<div class="os-shot" data-os="macos">{{if editor.macos.ready}}<picture>
+					<source srcset="/img/editor/macos-dark.webp" media="(prefers-color-scheme: dark)">
+					<img src="/img/editor/macos-light.webp" width="1600" height="1064" alt="The END Editor on macOS with Straight to Hormuz open: the 3D map with the strait, the island and four start positions, and the tool panels below" loading="lazy">
+				</picture>{{else}}<p class="os-soon">Screenshots of the editor on macOS are coming soon.</p>{{end}}</div>
+				<div class="os-shot" data-os="linux">{{if editor.linux.ready}}<picture>
+					<source srcset="/img/editor/linux-dark.webp" media="(prefers-color-scheme: dark)">
+					<img src="/img/editor/linux-light.webp" width="1600" height="1064" alt="The END Editor on Linux with Straight to Hormuz open: the 3D map with the strait, the island and four start positions, and the tool panels below" loading="lazy">
+				</picture>{{else}}<p class="os-soon">Screenshots of the editor on Linux are coming soon.</p>{{end}}</div>
+			</div>
+			<div class="os-tabs" role="group" aria-label="The editor on">
+				<label for="editor-os-windows" data-os="windows">Windows</label>
+				<label for="editor-os-macos" data-os="macos">macOS</label>
+				<label for="editor-os-linux" data-os="linux">Linux</label>
+			</div>
+			<figcaption>The END Editor with Straight to Hormuz open, on Windows, macOS and Linux. The picture is light or dark, like your system.</figcaption>
 		</figure>
+		<script src="/editor-os.js"></script>
 		<h3>Triggers that read like sentences</h3>
 		<p>Like in Warcraft III, a map's rules are triggers: an event, a check, an action, each one a plain line.
 		This one is on Straight to Hormuz:</p>
@@ -201,7 +223,7 @@
 		Command &amp; Conquer is a trademark of Electronic Arts. No game assets are included or distributed:
 		you need your own copy of Zero Hour.</p>
 		<p>Engine code: GPL v3 (EA's source release, the community chain above, END). <a href="https://github.com/fnc12/END">github.com/fnc12/END</a>.
-		This site has no cookies, no trackers and no scripts.</p>
+		This site has no cookies and no trackers. Its only script, on this page, picks the editor screenshot for your system.</p>
 	</div>
 </footer>
 </body>

@@ -255,6 +255,8 @@ set(GAMEENGINE_SRC
     Include/GameClient/LookAtXlat.h
     Include/GameClient/MapUtil.h
     Include/GameClient/MessageBox.h
+    Include/GameClient/MessageBoxKey.h
+    Include/GameClient/MessageBoxKeys.h
     Include/GameClient/MetaEvent.h
     Include/GameClient/Module/AnimatedParticleSysBoneClientUpdate.h
     Include/GameClient/Module/BeaconClientUpdate.h
@@ -285,6 +287,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/VideoPlayer.h
     Include/GameClient/View.h
     Include/GameClient/Water.h
+    Include/GameClient/WindowButtons.h
     Include/GameClient/WindowLayout.h
     Include/GameClient/WindowVideoManager.h
     Include/GameClient/WindowXlat.h
@@ -839,6 +842,8 @@ set(GAMEENGINE_SRC
     Source/GameClient/MessageBoxFit.cpp
     Source/GameClient/OnlineSignInTexts.cpp
     Source/GameClient/GUI/MapLinkDialog.cpp
+    Source/GameClient/GUI/MessageBoxKeys.cpp
+    Source/GameClient/GUI/WindowButtons.cpp
     Source/GameClient/MapLinkTexts.cpp
     Source/GameClient/OnlineSignInWindows.cpp
     Source/GameClient/GUI/GameWindowTransitionsStyles.cpp

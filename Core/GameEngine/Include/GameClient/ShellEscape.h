@@ -22,13 +22,10 @@
 // Which button: EscapeRouting::shellBackButton (GameClient/EscapeRouting.h); this class finds the buttons and presses
 // the chosen one the way a mouse click does. Called by WindowTranslator for an Esc no window used.
 
+// GeneralsX @refactor fnc12 10/12/2026 Finding and pressing the buttons moved to WindowButtons (GameClient/WindowButtons.h),
+// shared with the message boxes' Esc and Enter (GameClient/MessageBoxKeys.h).
+
 #pragma once
-
-#include <vector>
-
-#include "GameClient/ShellButton.h"
-
-class GameWindow;
 
 class ShellEscape
 {
@@ -36,10 +33,4 @@ public:
 	// Presses the Back or Cancel button of the topmost layout that has one shown, from the top down to the shell
 	// screen on top. FALSE when there is none to press, the shell is not active or a modal window (a message box) is up.
 	Bool pressBackButton() const;
-
-private:
-	// The push buttons of window and its children, depth first.
-	void collectButtons(GameWindow *window, std::vector<GameWindow *> &buttons, std::vector<ShellButton> &shellButtons) const;
-	// The window and all its parents are shown.
-	Bool isShown(GameWindow *window) const;
 };
