@@ -22,8 +22,8 @@
 
 #include <SDL3/SDL.h>
 
-#include <array>
 #include <atomic>
+#include <vector>
 #include <cstdio>
 #include <cstdlib>
 
@@ -31,6 +31,7 @@ namespace
 {
 	constexpr int chooseButtonIdentifier = 1;
 	constexpr int quitButtonIdentifier = 0;
+	constexpr int storePageButtonIdentifier = 2;
 
 	// The picker's answer; SDL may call back on another thread.
 	struct FolderPickerAnswer
@@ -75,10 +76,13 @@ std::optional<std::string> SdlGameDataPrompt::askForFolder(const GameDataQuestio
 			std::fprintf(stderr, "[END] SDL video for the Zero Hour dialog: %s\n", SDL_GetError());
 		}
 	}
-	const std::array<SDL_MessageBoxButtonData, 2> buttons{ {
-		{ SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, chooseButtonIdentifier, gameDataQuestion.chooseButton.c_str() },
-		{ SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, quitButtonIdentifier, gameDataQuestion.quitButton.c_str() },
-	} };
+	std::vector<SDL_MessageBoxButtonData> buttons;
+	buttons.push_back({ SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, chooseButtonIdentifier, gameDataQuestion.chooseButton.c_str() });
+	if (!gameDataQuestion.storePageUrl.empty())
+	{
+		buttons.push_back({ 0, storePageButtonIdentifier, gameDataQuestion.storePageButton.c_str() });
+	}
+	buttons.push_back({ SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, quitButtonIdentifier, gameDataQuestion.quitButton.c_str() });
 	SDL_MessageBoxData messageBox{};
 	messageBox.flags = SDL_MESSAGEBOX_INFORMATION;
 	messageBox.window = nullptr;
@@ -87,10 +91,21 @@ std::optional<std::string> SdlGameDataPrompt::askForFolder(const GameDataQuestio
 	messageBox.numbuttons = static_cast<int>(buttons.size());
 	messageBox.buttons = buttons.data();
 	int pressed = quitButtonIdentifier;
-	if (!SDL_ShowMessageBox(&messageBox, &pressed))
+	for (;;)
 	{
-		std::fprintf(stderr, "[END] The Zero Hour dialog could not open: %s\n", SDL_GetError());
-		return std::nullopt;
+		if (!SDL_ShowMessageBox(&messageBox, &pressed))
+		{
+			std::fprintf(stderr, "[END] The Zero Hour dialog could not open: %s\n", SDL_GetError());
+			return std::nullopt;
+		}
+		if (pressed != storePageButtonIdentifier)
+		{
+			break;
+		}
+		if (!SDL_OpenURL(gameDataQuestion.storePageUrl.c_str()))
+		{
+			std::fprintf(stderr, "[END] Could not open %s: %s\n", gameDataQuestion.storePageUrl.c_str(), SDL_GetError());
+		}
 	}
 	// The window's close button gives -1: as Quit.
 	if (pressed != chooseButtonIdentifier)

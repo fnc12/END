@@ -15,7 +15,7 @@ finish-args:
   - --socket=wayland
   - --socket=fallback-x11
   - --device=dri
-  # The game data (get-zero-hour-data.sh downloads into ~/GeneralsX/GeneralsZH); Steam's own folders and other drives
+  # The game data (~/GeneralsX/GeneralsZH, where END's own tools put it); Steam's own folders and other drives
   # are only read.
   - --filesystem=~/GeneralsX:create
   - --filesystem=~/.steam:ro

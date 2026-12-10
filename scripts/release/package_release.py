@@ -22,7 +22,7 @@ macos-sign: signs and notarizes app bundles in place the same way (the END Edito
 linux: --flatpak is the bundle of scripts/build/linux/build-linux-flatpak.sh <preset> END (flatpak/studio.fnc.END.yml,
 EndMaps.big built in from release-input/). A Flatpak, because it brings its own runtime: a plain build needs the glibc
 of the Ubuntu it was built on. The package is END-<version>-linux-x86_64.tar.gz with one folder END-<version>/:
-END-<version>.flatpak, install.sh, get-zero-hour-data.sh, README.txt.
+END-<version>.flatpak, install.sh, README.txt. The game asks where Zero Hour is when it finds none.
 sums: SHA256SUMS.txt over the packages in <dist>.
 check: opens a package and checks what a player needs is in it (the game, END's archives with the map, the
 README, the version), and for Windows that END.exe carries the UTF-8 code page manifest, the version resource with
@@ -604,9 +604,6 @@ def package_linux(args):
         install = os.path.join(folder, "install.sh")
         write_text(install, LINUX_INSTALL.replace("{VERSION_TEXT}", version_text(version, commit)).replace("{FLATPAK}", flatpak_name))
         os.chmod(install, 0o755)
-        helper = os.path.join(folder, "get-zero-hour-data.sh")
-        shutil.copy2(os.path.join(HERE, "get-zero-hour-data.sh"), helper)
-        os.chmod(helper, 0o755)
         write_text(os.path.join(folder, "README.txt"), readme_text("linux", version, commit))
         write_text(os.path.join(folder, "VERSION.txt"), version_text(version, commit) + "\n")
         shutil.copy2(os.path.join(ROOT, "LICENSE.md"), os.path.join(folder, "LICENSE.txt"))

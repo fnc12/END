@@ -17,7 +17,8 @@
 */
 
 // GeneralsX @feature fnc12 10/12/2026 The "Where is Zero Hour?" dialog on Windows (Common/GameDataPrompt.h): a task
-// dialog with "Choose folder..." (the default, Enter) and "Quit" (Esc), then the system's folder picker
+// dialog with "Choose folder..." (the default, Enter), "Open Steam page" (opens the store page in the browser, the
+// dialog stays open) and "Quit" (Esc), then the system's folder picker
 // (IFileOpenDialog with FOS_PICKFOLDERS).
 
 #pragma once

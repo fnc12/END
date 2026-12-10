@@ -14,9 +14,7 @@ END looks for Zero Hour by itself in every Steam library of ~/.steam/steam,
 ~/.local/share/Steam, the Steam Flatpak and the Steam snap (install the game
 there with Steam Play / Proton turned on), on other drives under /mnt and
 /media, and in ~/GeneralsX/GeneralsZH.
-Without Steam on this PC, run ./get-zero-hour-data.sh: it asks for your Steam
-user name and downloads your copy with Valve's steamcmd tool into
-~/GeneralsX/GeneralsZH (sudo apt install steamcmd).
+If it finds none, END asks "Where is Zero Hour?" when it starts (see below).
 
 2. INSTALL
     tar -xzf END-{VERSION}-linux-x86_64.tar.gz
