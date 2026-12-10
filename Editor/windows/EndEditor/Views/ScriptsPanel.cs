@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using EndEditor.Core;
+using EndEditor.Themes;
 
 namespace EndEditor.Views;
 
@@ -25,11 +26,11 @@ public sealed class ScriptsPanel : Grid
     private readonly StackPanel emptyText;
     private readonly Border empty;
     private MapScripts shownScripts = new();
-    private static readonly Brush ValueBrush = new SolidColorBrush(Color.FromRgb(0x0A, 0x5F, 0xC8));
-    private static readonly Brush ValueBack = new SolidColorBrush(Color.FromArgb(0x18, 0x0A, 0x5F, 0xC8));
-    private static readonly Brush HintBack = new SolidColorBrush(Color.FromArgb(0x14, 0x0A, 0x5F, 0xC8));
-    private static readonly Brush OrBrush = new SolidColorBrush(Color.FromRgb(0x8E, 0x44, 0xAD));
-    private static readonly Brush SearchBack = new SolidColorBrush(Color.FromArgb(0x60, 0xFF, 0xE0, 0x00));
+    private static readonly Brush ValueBrush = Theme.Brush(Palette.Link);
+    private static readonly Brush ValueBack = Theme.Brush(Palette.ValueBack);
+    private static readonly Brush HintBack = Theme.Brush(Palette.HintBack);
+    private static readonly Brush OrBrush = Theme.Brush(Palette.Or);
+    private static readonly Brush SearchBack = Theme.Brush(Palette.SearchBack);
 
     public ScriptsPanel(EditorModel editor)
     {
@@ -37,7 +38,7 @@ public sealed class ScriptsPanel : Grid
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(380), MinWidth = 240 });
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 360 });
-        Background = SystemColors.WindowBrush;
+        Background = Ui.WindowBrush;
 
         var left = new DockPanel { Margin = new Thickness(6) };
         // A map without scripts: "This map has no scripts." and what that means in play, where the
@@ -84,7 +85,7 @@ public sealed class ScriptsPanel : Grid
             var headline = hint.Topic == "empty";
             var text = new TextBlock { Text = hint.Text, TextWrapping = TextWrapping.Wrap, FontSize = headline ? 16 : 12,
                                        FontWeight = headline ? FontWeights.SemiBold : FontWeights.Normal,
-                                       Foreground = headline ? SystemColors.ControlTextBrush : Ui.Secondary,
+                                       Foreground = headline ? Ui.TextBrush : Ui.Secondary,
                                        ToolTip = hint.Source.Length > 0 ? "In the game's code: " + hint.Source : null };
             AutomationProperties.SetName(text, hint.Text);
             // A Border is not in the UI Automation tree: the texts carry the ids.

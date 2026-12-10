@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using EndEditor.Themes;
 
 namespace EndEditor.Views;
 
@@ -12,10 +13,16 @@ namespace EndEditor.Views;
 /// (the same names as the macOS client's accessibility identifiers where there is one).
 internal static class Ui
 {
-    public static readonly Brush Secondary = new SolidColorBrush(Color.FromRgb(0x6B, 0x6B, 0x6B));
-    public static readonly Brush Tertiary = new SolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0x9A));
-    public static readonly Brush ErrorBrush = new SolidColorBrush(Color.FromRgb(0xC4, 0x2B, 0x1C));
-    public static readonly Brush Warning = new SolidColorBrush(Color.FromRgb(0xCA, 0x6A, 0x00));
+    // The palette (Themes/Palette.cs): light or dark with the Windows app theme, on screen as it changes.
+    public static readonly Brush TextBrush = Theme.Brush(Palette.Text);
+    public static readonly Brush WindowBrush = Theme.Brush(Palette.Window);
+    public static readonly Brush BorderBrush = Theme.Brush(Palette.Border);
+    public static readonly Brush AccentBrush = Theme.Brush(Palette.Accent);
+    public static readonly Brush AccentBack = Theme.Brush(Palette.AccentBack);
+    public static readonly Brush Secondary = Theme.Brush(Palette.Secondary);
+    public static readonly Brush Tertiary = Theme.Brush(Palette.Tertiary);
+    public static readonly Brush ErrorBrush = Theme.Brush(Palette.Error);
+    public static readonly Brush Warning = Theme.Brush(Palette.Warning);
 
     public static T Id<T>(this T element, string id) where T : DependencyObject
     {
@@ -31,7 +38,7 @@ internal static class Ui
 
     public static TextBlock Text(string text, double size = 12, Brush? brush = null, FontWeight? weight = null) => new()
     {
-        Text = text, FontSize = size, Foreground = brush ?? SystemColors.ControlTextBrush, FontWeight = weight ?? FontWeights.Normal,
+        Text = text, FontSize = size, Foreground = brush ?? TextBrush, FontWeight = weight ?? FontWeights.Normal,
         VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
     };
 
@@ -65,7 +72,7 @@ internal static class Ui
             StaysOpen = false, Placement = PlacementMode.Bottom,
             Child = new Border
             {
-                Background = SystemColors.WindowBrush, BorderBrush = Secondary, BorderThickness = new Thickness(1),
+                Background = WindowBrush, BorderBrush = Secondary, BorderThickness = new Thickness(1),
                 Child = new ScrollViewer { Content = shown, MaxHeight = 420, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
             },
         };

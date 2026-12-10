@@ -6,7 +6,7 @@
 #   website/publish.sh --version 0.1.0 --release <dist> --map "<.../Straight to Hormuz.endmap>" [--dry-run]
 #   website/publish.sh --version 0.1.0                      # pages only, every download "Coming soon"
 #
-# <dist> is the folder of scripts/release/package_release.py: END-<version>-*.zip/.tar.gz and SHA256SUMS.txt.
+# <dist> is the folder of scripts/release/package_release.py: END-<version>-*.zip/.dmg/.tar.gz and SHA256SUMS.txt.
 # Environment: END_SITE_HOST (ssh host, default "generals"), END_SITE_ROOT (default /var/www/endrts),
 # END_SITE_URL (default https://endrts.com, only for the check at the end).
 #

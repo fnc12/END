@@ -8,6 +8,7 @@
 !.devin
 !.gitmodules
 !.coderabbit.yaml
+!.signpath
 
 *.user
 *.ncb

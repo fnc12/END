@@ -180,7 +180,7 @@ public sealed class MapScreen : Grid
         Inspector = new Inspector(editor);
         Polygons = new PolygonTriggerPanel(editor, polygon => View.Renderer.Camera.Frame(polygon, editor.MapScene));
         inspectorScroll = new ScrollViewer { Content = Inspector, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(10) };
-        var inspectorBorder = new Border { Child = inspectorScroll, BorderBrush = SystemColors.ActiveBorderBrush, BorderThickness = new Thickness(1, 0, 0, 0) };
+        var inspectorBorder = new Border { Child = inspectorScroll, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1, 0, 0, 0) };
         SetColumn(inspectorBorder, 3);
         Children.Add(inspectorBorder);
     }
@@ -377,7 +377,7 @@ public sealed class PlacementBar : StackPanel
         pickerPanel.Children.Add(pickerList);
         Picker = new Popup
         {
-            Child = new Border { Child = pickerPanel, Background = SystemColors.WindowBrush, BorderBrush = SystemColors.ActiveBorderBrush, BorderThickness = new Thickness(1) },
+            Child = new Border { Child = pickerPanel, Background = Ui.WindowBrush, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1) },
             // Open while the store says so: a right click opens it while the mouse button is still
             // down, which would close a pop-up that closes itself on clicks outside it. A click
             // elsewhere (MainWindow, MapView) or Esc cancels it, like the macOS popover.
