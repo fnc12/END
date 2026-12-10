@@ -3,6 +3,10 @@
 #include "editor_core.h"
 #include "pinned_sqlite.h"
 
+#include "end_triggers/highlighter.h"
+
+#include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -112,5 +116,38 @@ int end_editor_pending_work(void) {
 
 int end_editor_agent_port(void) {
     return core ? int(core->agentPort()) : 0;
+}
+
+int end_editor_trigger_tokens(const char* text, int length, EndEditorTriggerToken* tokens, int capacity) {
+    if (!text || length <= 0) {
+        return 0;
+    }
+    try {
+        const etg::Highlighter highlighter;
+        const auto highlightTokens = highlighter.highlight(std::string_view(text, std::size_t(length)));
+        const std::size_t written =
+            tokens && capacity > 0 ? std::min(highlightTokens.size(), std::size_t(capacity)) : 0;
+        for (std::size_t index = 0; index < written; ++index) {
+            const etg::HighlightToken& highlightToken = highlightTokens.at(index);
+            tokens[index] = EndEditorTriggerToken{std::uint32_t(highlightToken.highlightKind),
+                                                  highlightToken.byteStart,
+                                                  highlightToken.byteLength,
+                                                  highlightToken.utf16Start,
+                                                  highlightToken.utf16Length,
+                                                  highlightToken.characterStart,
+                                                  highlightToken.characterLength};
+        }
+        return int(highlightTokens.size());
+    } catch (const std::exception&) {
+        return 0;
+    }
+}
+
+const char* end_editor_trigger_token_kind_name(int kind) {
+    if (kind < 0 || std::size_t(kind) >= etg::highlightKindNames.size()) {
+        return "";
+    }
+    // The names are string literals: their data ends with a NUL.
+    return etg::highlightKindNames.at(std::size_t(kind)).data();
 }
 }

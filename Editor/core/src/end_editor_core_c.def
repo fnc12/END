@@ -10,3 +10,5 @@ EXPORTS
     end_editor_update
     end_editor_pending_work
     end_editor_agent_port
+    end_editor_trigger_tokens
+    end_editor_trigger_token_kind_name
