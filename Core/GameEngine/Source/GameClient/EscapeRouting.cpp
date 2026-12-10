@@ -63,8 +63,55 @@ bool EscapeRouting::isBackButtonName(std::string_view windowName) const
 	return endsWith(back) || endsWith(cancel);
 }
 
+std::optional<std::size_t> EscapeRouting::messageBoxButton(MessageBoxKey key, const std::vector<ShellButton> &buttons) const
+{
+	std::vector<std::size_t> shownButtons;
+	for (std::size_t index = 0; index < buttons.size(); ++index)
+	{
+		const ShellButton &button = buttons.at(index);
+		if (button.visible && button.enabled && this->isMessageBoxButtonName(button.name))
+			shownButtons.push_back(index);
+	}
+	if (shownButtons.empty())
+		return std::nullopt;
+	if (shownButtons.size() == 1)
+	{
+		const std::size_t onlyButton = shownButtons.front();
+		if (key == MessageBoxKey::Escape || this->buttonName(buttons.at(onlyButton).name) == "ButtonOk")
+			return onlyButton;
+		return std::nullopt;
+	}
+	if (key != MessageBoxKey::Escape)
+		return std::nullopt;
+	for (const std::string_view escapeButton : {std::string_view("ButtonCancel"), std::string_view("ButtonNo")})
+	{
+		for (const std::size_t index : shownButtons)
+		{
+			if (this->buttonName(buttons.at(index).name) == escapeButton)
+				return index;
+		}
+	}
+	return std::nullopt;
+}
+
+bool EscapeRouting::isMessageBoxButtonName(std::string_view windowName) const
+{
+	constexpr std::string_view messageBoxLayout = "MessageBox.wnd";
+	const std::string_view layout = this->layoutName(windowName);
+	if (layout.size() < messageBoxLayout.size() || layout.substr(layout.size() - messageBoxLayout.size()) != messageBoxLayout)
+		return false;
+	const std::string_view name = this->buttonName(windowName);
+	return name == "ButtonOk" || name == "ButtonYes" || name == "ButtonNo" || name == "ButtonCancel";
+}
+
 std::string_view EscapeRouting::buttonName(std::string_view windowName) const
 {
 	const std::size_t colon = windowName.rfind(':');
 	return colon == std::string_view::npos ? windowName : windowName.substr(colon + 1);
+}
+
+std::string_view EscapeRouting::layoutName(std::string_view windowName) const
+{
+	const std::size_t colon = windowName.rfind(':');
+	return colon == std::string_view::npos ? std::string_view() : windowName.substr(0, colon);
 }

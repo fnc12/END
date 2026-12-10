@@ -1481,6 +1481,12 @@ Int GameWindowManager::winDestroyAll()
 
 }
 
+// GeneralsX @bugfix fnc12 10/12/2026 The modal window on top (GameClient/GameWindowManager.h).
+GameWindow *GameWindowManager::winGetModalTop() const
+{
+	return m_modalHead != nullptr ? m_modalHead->window : nullptr;
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Sets selected window into a modal state.  This window will get
 	* put at the top of a modal stack */

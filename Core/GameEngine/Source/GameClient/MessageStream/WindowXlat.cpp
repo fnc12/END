@@ -55,6 +55,7 @@
 #include "GameClient/WindowXlat.h"
 #include "GameClient/Shell.h"
 #include "GameClient/ShellEscape.h"
+#include "GameClient/MessageBoxKeys.h"
 #include "GameClient/Display.h"
 #include "GameClient/Gadget.h"
 #include "GameClient/InGameUI.h"
@@ -384,6 +385,17 @@ GameMessageDisposition WindowTranslator::translateGameMessage(const GameMessage 
 			if( TheWindowManager )
 				returnCode = TheWindowManager->winProcessKey( key, state );
 
+
+			// GeneralsX @bugfix fnc12 10/12/2026 A message box on top answers Esc and Enter: its OK (the MAP LINK
+			// box), CANCEL or NO is pressed (GameClient/MessageBoxKeys.h). EA's boxes never handled a key.
+			if(returnCode != WIN_INPUT_USED &&
+				(key == KEY_ESC || key == KEY_ENTER || key == KEY_KPENTER) )
+			{
+				const MessageBoxKeys messageBoxKeys;
+				const MessageBoxKey messageBoxKey = key == KEY_ESC ? MessageBoxKey::Escape : MessageBoxKey::Enter;
+				if (messageBoxKeys.handleKey(messageBoxKey, BitIsSet( state, KEY_STATE_UP )))
+					returnCode = WIN_INPUT_USED;
+			}
 
 			// If we're in a movie, we want to be able to escape out of it
 			if(returnCode != WIN_INPUT_USED &&

@@ -25,9 +25,8 @@
 #include "GameClient/EscapeRouting.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
-#include "GameClient/Gadget.h"
-#include "GameClient/GadgetPushButton.h"
 #include "GameClient/Shell.h"
+#include "GameClient/WindowButtons.h"
 #include "GameClient/WindowLayout.h"
 
 Bool ShellEscape::pressBackButton() const
@@ -42,6 +41,7 @@ Bool ShellEscape::pressBackButton() const
 	// main menu without the shell and whose own Esc handler never gets the key: its parent takes no focus) before
 	// the screen; never anything under the screen.
 	const EscapeRouting escapeRouting;
+	const WindowButtons windowButtons;
 	for (GameWindow *root = TheWindowManager->winGetWindowList(); root != nullptr; root = root->winGetNext())
 	{
 		WindowLayout *layout = root->winGetLayout();
@@ -49,43 +49,15 @@ Bool ShellEscape::pressBackButton() const
 			continue;
 		std::vector<GameWindow *> buttons;
 		std::vector<ShellButton> shellButtons;
-		this->collectButtons(root, buttons, shellButtons);
+		windowButtons.collect(root, buttons, shellButtons);
 		const std::optional<std::size_t> buttonIndex = escapeRouting.shellBackButton(shellButtons);
 		if (buttonIndex)
 		{
-			GameWindow *button = buttons.at(*buttonIndex);
-			// What GadgetPushButtonInput sends for a click.
-			TheWindowManager->winSendSystemMsg(button->winGetInstanceData()->getOwner(), GBM_SELECTED,
-				(WindowMsgData)button, button->winGetWindowId());
+			windowButtons.press(buttons.at(*buttonIndex));
 			return TRUE;
 		}
 		if (layout == screen)
 			return FALSE;
 	}
 	return FALSE;
-}
-
-void ShellEscape::collectButtons(GameWindow *window, std::vector<GameWindow *> &buttons, std::vector<ShellButton> &shellButtons) const
-{
-	if (BitIsSet(window->winGetStyle(), GWS_PUSH_BUTTON))
-	{
-		ShellButton shellButton;
-		shellButton.name = window->winGetInstanceData()->m_decoratedNameString.str();
-		shellButton.visible = this->isShown(window);
-		shellButton.enabled = window->winGetEnabled();
-		buttons.push_back(window);
-		shellButtons.push_back(shellButton);
-	}
-	for (GameWindow *child = window->winGetChild(); child != nullptr; child = child->winGetNext())
-		this->collectButtons(child, buttons, shellButtons);
-}
-
-Bool ShellEscape::isShown(GameWindow *window) const
-{
-	for (; window != nullptr; window = window->winGetParent())
-	{
-		if (window->winIsHidden())
-			return FALSE;
-	}
-	return TRUE;
 }

@@ -17,8 +17,9 @@ page.json (title, version, install_name, source, screenshot, the English and Rus
 templates/map.html and templates/map.ru.html. The --map file whose name is the page's "source" becomes
 map/<owner>/<map>/<map>.endmap, with map.json next to it (format 1: owner, map, title, version, file, install_name, size,
 sha256: what the game reads to open endrts://map/<owner>/<map>, end_links::MapManifestParser) and minimap.png (the map's
-own preview from inside the .endmap). A page without its file says "Coming soon" and has no map.json. Owner and map
-names are those the game accepts in a link (end_links::MapNameRules): 1..64 of a-z, 0-9, '-' and '_'.
+own preview from inside the .endmap). A page without its file says "Coming soon" and has no map.json. A --map file
+whose name is no page's "source" stops the build (a renamed copy would otherwise empty the map page on the site).
+Owner and map names are those the game accepts in a link (end_links::MapNameRules): 1..64 of a-z, 0-9, '-' and '_'.
 
 The pages in src are HTML with {{name}} fields (version, windows.url, windows.size, windows.sha256, windows.file,
 windows.state, the same for macos, linux and map, and sums.url, sums.file) and {{if <flag>}}...{{else}}...{{end}}
@@ -353,6 +354,13 @@ def map_pages(args):
             if source and not os.path.isfile(source):
                 fail("no map file %s" % source)
             pages.append((owner, name, page, source))
+    # A --map that is no page's source would leave every map page "Coming soon" and, once published, delete the
+    # map files and map.json from the site (10/12/2026: "Straight-to-Hormuz.endmap" for "Straight to Hormuz.endmap").
+    page_sources = sorted(page["source"] for _, _, page, _ in pages)
+    for base_name, path in sorted(sources.items()):
+        if base_name not in page_sources:
+            fail("--map %s: no map page has the source %r; the file must be named as a page.json \"source\" says: %s"
+                 % (path, base_name, ", ".join(repr(page_source) for page_source in page_sources) or "no map pages"))
     return pages
 
 
@@ -427,6 +435,8 @@ def install_name_of(page):
 
 def build(args):
     fields, files, sums_name = collect(args)
+    # Every --map must belong to a map page; checked before anything is written.
+    map_pages(args)
     out = os.path.abspath(args.out)
     if os.path.exists(out) and os.listdir(out):
         fail("%s is not empty" % out)
