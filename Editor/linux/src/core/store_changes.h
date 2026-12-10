@@ -9,6 +9,7 @@
 #include "core/polygon_triggers_change.h"
 #include "core/terrain_change.h"
 #include "model/map_edit_state.h"
+#include "model/map_triggers.h"
 #include "storage.h"
 
 #include <optional>
@@ -43,6 +44,8 @@ namespace end_editor::client {
         std::vector<MapTextureRefusalRow> textureRefusals;
         std::optional<std::vector<PolygonTriggerTermRow>> polygonTriggerTerms;
         std::optional<std::vector<EditorTermRow>> editorTerms;
+        // The open map's END triggers, when their tables changed or an Apply was answered (empty without a map).
+        std::optional<MapTriggers> mapTriggers;
 
         bool empty() const;
     };

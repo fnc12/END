@@ -9,6 +9,7 @@
 #include "model/map_edit_state.h"
 #include "model/map_model.h"
 #include "model/map_scene.h"
+#include "model/map_triggers.h"
 #include "model/settings.h"
 #include "storage.h"
 
@@ -55,6 +56,8 @@ namespace end_editor::client {
         int mapModelCount = 0;
         MapEditState mapEditState;
         std::vector<MapPlayerRow> mapPlayers;
+        // The open map's END triggers (views/triggers_panel.h).
+        MapTriggers mapTriggers;
         std::vector<RoadTypeRow> roadTypes;
         MapEditorRow mapEditorRow;
         // The height and texture tools chosen last: what the Heights and Textures tools pick again.

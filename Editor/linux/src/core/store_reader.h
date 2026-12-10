@@ -6,6 +6,7 @@
 #include "model/map_header.h"
 #include "model/map_polygon_trigger.h"
 #include "model/map_scene.h"
+#include "model/map_triggers.h"
 #include "storage.h"
 
 #include <cstdint>
@@ -79,6 +80,12 @@ namespace end_editor::client {
 
         // The textures the open map could not take now, with the core's reason.
         std::vector<MapTextureRefusalRow> textureRefusals();
+
+        // The last Apply's serial (map_trigger_apply): it grows with every triggers.set_text answered.
+        std::int64_t triggerApplySerial();
+
+        // The open map's END triggers, every table of them.
+        MapTriggers mapTriggers();
 
         // The object's properties dictionary as the map stores it.
         std::vector<MapPropertyRow> mapObjectProperties(std::int64_t objectId);
