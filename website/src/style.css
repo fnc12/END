@@ -462,7 +462,7 @@ html.lightbox-on { overflow: hidden; }
 	content: "";
 	position: fixed;
 	inset: 0;
-	background: rgba(5, 7, 9, 0.93);
+	background: #000;
 	opacity: 0;
 	transition: opacity 180ms ease-out;
 }
