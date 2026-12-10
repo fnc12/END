@@ -16,7 +16,9 @@ STATE_DIR="${PROJECT_ROOT}/.flatpak-builder"
 
 command -v flatpak-builder > /dev/null || { echo "flatpak-builder is not installed" >&2; exit 1; }
 mkdir -p "$(dirname "${OUT}")"
-flatpak-builder --user --force-clean --disable-rofiles-fuse --state-dir="${STATE_DIR}" --repo="${REPO_DIR}" \
+# At most FLATPAK_JOBS (default 4) compilers at a time and at nice 19: flatpak-builder's default is every core, and the
+# machines that build this (casablanca) run other services too.
+nice -n 19 flatpak-builder --jobs="${FLATPAK_JOBS:-4}" --user --force-clean --disable-rofiles-fuse --state-dir="${STATE_DIR}" --repo="${REPO_DIR}" \
     --default-branch=master "${BUILD_DIR}" "${MANIFEST}"
 flatpak build-bundle "${REPO_DIR}" "${OUT}" studio.fnc.END.Editor master
 ls -l "${OUT}"

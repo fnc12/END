@@ -81,7 +81,7 @@ start_player() {
     local container="${NETWORK}-${player}"
     containers+=("${container}")
     docker run -d --name "${container}" --network "${NETWORK}" \
-        --user "$(id -u):$(id -g)" --cpus 2 \
+        --user "$(id -u):$(id -g)" --cpus 2 --memory 4g --memory-swap 4g \
         -v "${GAME_LIBS%%:*}:${GAME_LIBS%%:*}:ro" -v "${BUILD_ROOT}:${BUILD_ROOT}:ro" \
         -v "${ZH_DATA}:${ZH_DATA}:ro" -v "${GEN_DATA}:${GEN_DATA}:ro" -v "${WORK}:${WORK}" \
         -e HOME="${user}" -e GENERALSX_USER_DATA_DIR="${user}" -e CNC_GENERALS_ZH_PATH="${ZH_DATA}" -e CNC_GENERALS_PATH="${GEN_DATA}" \

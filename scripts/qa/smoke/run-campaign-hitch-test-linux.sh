@@ -33,7 +33,7 @@ if [[ -n "${HITCH_DOCKER_IMAGE:-}" && -z "${HITCH_IN_DOCKER:-}" ]]; then
     for d in "${PROJECT_ROOT}" "${ZH_DATA}" "${GEN_DATA}" "$(dirname "${GAME}")" "${work_root}"; do
         [[ -d "${d}" ]] && mounts+=(-v "${d}:${d}")
     done
-    exec docker run --rm --user "$(id -u):$(id -g)" --network none "${mounts[@]}" \
+    exec docker run --rm --user "$(id -u):$(id -g)" --memory 8g --memory-swap 8g --cpus 4 --network none "${mounts[@]}" \
         -e HITCH_IN_DOCKER=1 -e HOME=/tmp -e WORK_DIR="${work_root}" \
         -e CNC_GENERALS_ZH_PATH="${ZH_DATA}" -e CNC_GENERALS_PATH="${GEN_DATA}" \
         -e HITCH_FRAMES="${HITCH_FRAMES:-}" -e HITCH_MS="${HITCH_MS:-}" -e HITCH_MAX="${HITCH_MAX:-}" -w "${PROJECT_ROOT}" \

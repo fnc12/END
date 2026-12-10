@@ -291,6 +291,10 @@ jobs:
     if: github.repository == 'fnc12/END'
     runs-on: [self-hosted, linux, X64, casablanca]
     timeout-minutes: 180
+    # casablanca also runs the owner's services: an END build there takes at most 4 cores and 16 GB, never the host's
+    # memory (docker's own limits: the container is not in the runner's cgroup), and the compilers run at nice 19.
+    env:
+      END_DOCKER_LIMITS: --memory=16g --memory-swap=16g --cpus=4 --cpu-shares=256
     steps:
       - uses: actions/checkout@v4
         with:
@@ -311,7 +315,7 @@ jobs:
           image="${GENERALSX_DOCKER_IMAGE:-generalsx/linux-builder:latest}"
           docker image inspect "${image}" > /dev/null 2>&1 || ./scripts/env/docker/docker-build-images.sh linux
           mkdir -p "${GENERALSX_VCPKG_BINARY_CACHE}" "${GENERALSX_VCPKG_DOWNLOADS}"
-          docker run --rm --user "$(id -u):$(id -g)" \
+          docker run --rm ${END_DOCKER_LIMITS} --user "$(id -u):$(id -g)" \
             -e HOME=/tmp/home -e XDG_CACHE_HOME=/tmp/cache \
             -e VCPKG_ROOT=/opt/vcpkg -e VCPKG_DOWNLOADS=/opt/vcpkg-downloads \
             -e VCPKG_BINARY_SOURCES="clear;files,/opt/vcpkg-cache,readwrite" \
@@ -323,13 +327,13 @@ jobs:
               cmake --preset linux64-deploy -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_CORE_TOOLS=OFF \
                 -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF > /tmp/configure.log 2>&1 \
                 || { tail -50 /tmp/configure.log; exit 2; }
-              cmake --build build/linux64-deploy --target z_generals -j 12'
+              nice -n 19 cmake --build build/linux64-deploy --target z_generals -j 4'
 
       - name: Build the END test maps (end-editor-cli, in Docker)
         run: |
           image="${GENERALSX_DOCKER_IMAGE:-generalsx/linux-builder:latest}"
           zh="$(cd "${CNC_GENERALS_ZH_PATH}" && pwd -P)"
-          docker run --rm --user "$(id -u):$(id -g)" \
+          docker run --rm ${END_DOCKER_LIMITS} --user "$(id -u):$(id -g)" \
             -e HOME=/tmp/home -e XDG_CACHE_HOME=/tmp/cache \
             -v "${GITHUB_WORKSPACE}:/work" -v "${zh}:${zh}:ro" \
             -w /work "${image}" bash -c '
@@ -337,7 +341,7 @@ jobs:
               mkdir -p "$HOME" "$XDG_CACHE_HOME"
               cmake -S Editor/core -B build/editor-cli -G Ninja -DCMAKE_BUILD_TYPE=Release -DEND_EDITOR_BUILD_TESTS=OFF \
                 > /tmp/editor-configure.log 2>&1 || { tail -50 /tmp/editor-configure.log; exit 2; }
-              cmake --build build/editor-cli --target end-editor-cli -j 12
+              nice -n 19 cmake --build build/editor-cli --target end-editor-cli -j 4
               rm -rf build/replay-maps
               python3 -I scripts/qa/maps/make_test_maps.py "$0" build/editor-cli/end-editor-cli build/replay-maps' "${zh}"
 
