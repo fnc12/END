@@ -50,6 +50,75 @@ namespace end_editor::client {
         return this->storage.get_all<ObjectRow>(order_by(&ObjectRow::name).collate_nocase());
     }
 
+    ObjectsData StoreReader::objectsData() {
+        ObjectsData objectsData;
+        objectsData.objects = this->objects();
+        for (auto& commandSetSlotRow: this->storage.iterate<CommandSetSlotRow>()) {
+            if (commandSetSlotRow.slot < 1 || commandSetSlotRow.slot > 18) {
+                continue;
+            }
+            objectsData.commandSets[commandSetSlotRow.setName].at(std::size_t(commandSetSlotRow.slot - 1)) =
+                std::move(commandSetSlotRow.button);
+        }
+        for (auto& commandButtonRow: this->storage.iterate<CommandButtonRow>()) {
+            auto name = commandButtonRow.name;
+            objectsData.commandButtons.insert_or_assign(std::move(name), std::move(commandButtonRow));
+        }
+        for (auto& [name]: this->storage.select(columns(&ArmorRow::name), order_by(&ArmorRow::name))) {
+            objectsData.armors.push_back(std::move(name));
+        }
+        if (auto layerRow = this->storage.get_pointer<LayerRow>(1)) {
+            objectsData.layerRow = std::move(*layerRow);
+        }
+        objectsData.layerWeapons = this->storage.get_all<LayerWeaponRow>(order_by(&LayerWeaponRow::id));
+        objectsData.layerNotes = this->storage.get_all<LayerNoteRow>(order_by(&LayerNoteRow::id));
+        return objectsData;
+    }
+
+    std::optional<ModelRow> StoreReader::modelHeader() {
+        for (auto& [name, state, message, revision]:
+             this->storage.select(columns(&ModelRow::name, &ModelRow::state, &ModelRow::message, &ModelRow::revision),
+                                  where(c(&ModelRow::id) == 1),
+                                  limit(1))) {
+            ModelRow modelRow;
+            modelRow.name = std::move(name);
+            modelRow.state = std::move(state);
+            modelRow.message = std::move(message);
+            modelRow.revision = revision;
+            return modelRow;
+        }
+        return std::nullopt;
+    }
+
+    PreviewModel StoreReader::previewModel(bool withGeometry, const PreviewModel& previous) {
+        PreviewModel previewModel;
+        if (auto modelRow = this->storage.get_pointer<ModelRow>(1)) {
+            previewModel.modelRow = std::move(*modelRow);
+        }
+        if (!withGeometry) {
+            previewModel.parts = previous.parts;
+            previewModel.textures = previous.textures;
+            previewModel.geometryKey = previous.geometryKey;
+            return previewModel;
+        }
+        previewModel.parts = this->storage.get_all<ModelPartRow>(order_by(&ModelPartRow::id));
+        for (auto& modelTextureRow: this->storage.iterate<ModelTextureRow>()) {
+            auto name = modelTextureRow.name;
+            previewModel.textures.insert_or_assign(std::move(name), std::move(modelTextureRow));
+        }
+        previewModel.geometryKey = previewModel.modelRow.name + "#" + std::to_string(previewModel.modelRow.revision);
+        return previewModel;
+    }
+
+    std::vector<std::string> StoreReader::animationNames() {
+        std::vector<std::string> names;
+        for (auto& [name]:
+             this->storage.select(columns(&ModelAnimationRow::name), order_by(&ModelAnimationRow::name))) {
+            names.push_back(std::move(name));
+        }
+        return names;
+    }
+
     std::vector<TerrainTextureRow> StoreReader::terrainTextures() {
         return this->storage.get_all<TerrainTextureRow>(order_by(&TerrainTextureRow::id));
     }

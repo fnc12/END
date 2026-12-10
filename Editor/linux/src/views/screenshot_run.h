@@ -34,6 +34,8 @@ namespace end_editor::client {
         std::string trigger;
         std::string script;
         std::string dialog;
+        // `--object <name>`: the Objects mode with that object selected, its model in the preview.
+        std::string object;
 
         void start();
 
@@ -51,6 +53,7 @@ namespace end_editor::client {
         int framesAtReady = -1;
         // Ticks to wait after the pane or the dialog was set up (a hidden map view draws no frames).
         int settleTicks = 0;
+        bool objectSelected = false;
         std::chrono::steady_clock::time_point started;
     };
 }

@@ -40,6 +40,7 @@ add_library(end_editor_client STATIC
     src/model/map_scripts.cpp
     src/model/new_map_sizes.cpp
     src/model/map_trigger_line.cpp
+    src/model/preview_model.cpp
     src/model/settings.cpp
     src/model/tool_kinds.cpp
     src/render/gl_buffer.cpp
@@ -48,19 +49,29 @@ add_library(end_editor_client STATIC
     src/render/gpu_mesh.cpp
     src/render/map_camera.cpp
     src/render/map_renderer.cpp
+    src/render/preview_camera.cpp
+    src/render/preview_playback.cpp
+    src/render/preview_renderer.cpp
     src/theme/system_color_scheme.cpp
     src/views/argument_dialog.cpp
+    src/views/button_choice_dialog.cpp
     src/views/choice_drop_down.cpp
     src/views/commit_entry.cpp
     src/views/help_mark.cpp
     src/views/inspector.cpp
     src/views/main_window.cpp
     src/views/map_properties_dialog.cpp
+    src/views/map_object_panel.cpp
     src/views/map_screen.cpp
+    src/views/model_preview.cpp
+    src/views/name_prompt.cpp
     src/views/map_view.cpp
     src/views/new_map_dialog.cpp
     src/views/new_line_dialog.cpp
+    src/views/object_choice_dialog.cpp
+    src/views/object_list_item.cpp
     src/views/object_picker.cpp
+    src/views/objects_screen.cpp
     src/views/placement_bar.cpp
     src/views/play_settings_view.cpp
     src/views/polygon_trigger_panel.cpp
@@ -107,6 +118,7 @@ if(END_EDITOR_LINUX_TESTS)
         tests/editor_model_tests.cpp
         tests/new_map_sizes_tests.cpp
         tests/triggers_model_tests.cpp
+        tests/preview_tests.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/tests/temporary_folder.cpp
     )
     # The core tests' fixtures: small .big archives and maps made in memory, no game data.

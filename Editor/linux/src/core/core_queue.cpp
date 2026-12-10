@@ -90,6 +90,9 @@ namespace end_editor::client {
     void CoreQueue::send(std::string command, Answer answer) {
         this->post([this, command = std::move(command), answer = std::move(answer)] {
             auto result = this->coreLibrary.send(command);
+            if (result.empty() && command.starts_with("model.open\t")) {
+                this->geometryRequested = true;
+            }
             if (!result.empty()) {
                 std::cerr << "END Editor: " << command.substr(0, command.find('\t')) << ": " << result << '\n';
             }
@@ -173,11 +176,13 @@ namespace end_editor::client {
                 storeChanges.maps = this->storeReader.maps();
             } else if (revisionChanged && (fresh->state == "ready" || fresh->state == "error")) {
                 storeChanges.gameData = this->storeReader.gameData();
-                storeChanges.objects = this->storeReader.objects();
+                storeChanges.objectsData = this->storeReader.objectsData();
+                this->previewModel = PreviewModel{};
             }
-            if (objectsChanged && !storeChanges.objects) {
-                // Only the objects and the map's layer changed (a mapobj.* edit, a map opened or closed).
-                storeChanges.objects = this->storeReader.objects();
+            if (objectsChanged && !storeChanges.objectsData) {
+                // Only the objects and the map's layer changed (a mapobj.* edit, a map opened or closed): the preview
+                // stays.
+                storeChanges.objectsData = this->storeReader.objectsData();
             }
             if (swatchesChanged && !storeChanges.gameData) {
                 storeChanges.terrainTextures = this->storeReader.terrainTextures();
@@ -208,7 +213,35 @@ namespace end_editor::client {
                 storeChanges.playRow = std::move(playRow);
             }
         }
+        this->readPreview(storeChanges);
         return storeChanges;
+    }
+
+    void CoreQueue::readPreview(StoreChanges& storeChanges) {
+        auto header = this->storeReader.modelHeader();
+        if (!header || header->revision == this->modelRevision) {
+            return;
+        }
+        this->modelRevision = header->revision;
+        PreviewChange previewChange;
+        previewChange.name = header->name;
+        previewChange.state = header->state;
+        previewChange.message = header->message;
+        if (header->state == "ready") {
+            // Same model, new animation: the geometry stays. model.open brings new parts; model.animation a new pose.
+            const bool geometryChanged = this->geometryRequested || this->previewModel.parts.empty();
+            this->geometryRequested = false;
+            this->previewModel = this->storeReader.previewModel(geometryChanged, this->previewModel);
+            previewChange.previewModel = this->previewModel;
+            if (geometryChanged) {
+                previewChange.animations = this->storeReader.animationNames();
+            }
+        } else if (header->state == "error" || header->state == "idle") {
+            this->previewModel = PreviewModel{};
+            previewChange.previewModel = this->previewModel;
+            previewChange.animations = std::vector<std::string>{};
+        }
+        storeChanges.previewChange = std::move(previewChange);
     }
 
     void CoreQueue::readMap(StoreChanges& storeChanges) {

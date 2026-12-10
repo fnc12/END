@@ -7,6 +7,7 @@
 //   end-editor --screenshot <zh> <base> <map path> <out.png> [--size <w>x<h>] [--look <x> <y> <distance> <yaw°> <pitch°>]
 //       [--pane <map|triggers|triggers-text|scripts>] [--trigger <name>] [--script <name>]
 //       [--dialog <new-map|map-properties>]
+//       [--object <name>]   (the Objects mode with that object and its model)
 
 #include "core/command_text.h"
 #include "model/editor_model.h"
@@ -44,6 +45,12 @@ namespace {
 .script-or-block { padding: 8px; border-radius: 6px; border: 1px solid #8E44AD; }
 .script-joiner { color: #8E44AD; font-weight: bold; font-size: 0.85em; }
 .focused-line { background-color: alpha(#E02020, 0.19); border-radius: 4px; }
+.map-object-badge { background-color: #9E52F2; color: white; border-radius: 3px; padding: 1px 6px; font-size: 0.85em; }
+.command-slot { background: #2B2F36; color: white; }
+.command-slot-empty { background: transparent; }
+.command-slot-empty .command-slot-text { opacity: 0.5; }
+.command-slot-changed { background: #3A225A; box-shadow: inset 0 0 0 2px #9E52F2; }
+.command-slot-text { font-size: 0.75em; }
 )";
 }
 
@@ -58,6 +65,7 @@ int main(int argumentCount, char* arguments[]) {
     std::string script;
     std::string dialog;
     std::string trigger;
+    std::string object;
     int width = 0;
     int height = 0;
     for (std::size_t at = 0; at < options.size(); ++at) {
@@ -90,6 +98,8 @@ int main(int argumentCount, char* arguments[]) {
             dialog = options.at(++at);
         } else if (options.at(at) == "--trigger" && at + 1 < options.size()) {
             trigger = options.at(++at);
+        } else if (options.at(at) == "--object" && at + 1 < options.size()) {
+            object = options.at(++at);
         } else if (options.at(at) == "--size" && at + 1 < options.size()) {
             const std::string size(options.at(++at));
             const auto cross = size.find('x');
@@ -146,6 +156,7 @@ int main(int argumentCount, char* arguments[]) {
             screenshotRun->script = script;
             screenshotRun->dialog = dialog;
             screenshotRun->trigger = trigger;
+            screenshotRun->object = object;
             screenshotRun->start();
         } else if (uiCheck) {
             editorModel->start(uiCheck->at(0), uiCheck->at(1));
