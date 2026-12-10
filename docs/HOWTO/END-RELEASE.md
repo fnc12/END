@@ -19,8 +19,7 @@ holds game data: the game finds the player's own Zero Hour (`Core/GameEngine/Inc
 - every Steam library listed in `libraryfolders.vdf` (both of its formats), the app folder from
   `appmanifest_2732960.acf`: Steam on Windows (registry), `~/Library/Application Support/Steam`, `~/.steam`,
   `~/.local/share/Steam`, the Steam Flatpak and snap;
-- `~/GeneralsX/GeneralsZH`, where `get-zero-hour-data.sh` (in the Linux package) downloads the player's own copy
-  with steamcmd;
+- `~/GeneralsX/GeneralsZH`;
 - Steam for Windows in CrossOver or Whisky bottles (macOS) and in `~/.wine` (Linux).
 
 `-assetPath`, `CNC_GENERALS_ZH_PATH` and `AssetPath` under `[Paths]` in an `Options.ini` next to END still choose

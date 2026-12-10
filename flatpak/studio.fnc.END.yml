@@ -16,8 +16,9 @@ finish-args:
   - --socket=fallback-x11
   - --socket=pulseaudio
   - --device=dri
-  # The game data: get-zero-hour-data.sh downloads into ~/GeneralsX/GeneralsZH; Steam's own folders (native, Flatpak,
-  # snap) and other drives' Steam libraries are only read.
+  # The game data: ~/GeneralsX/GeneralsZH, Steam's own folders (native, Flatpak, snap) and other drives' Steam libraries
+  # are only read. Any other folder the player picks in the "Where is Zero Hour?" dialog comes through the desktop
+  # portal's FileChooser, which grants it for good (SdlGameDataPrompt.h).
   - --filesystem=~/GeneralsX:create
   - --filesystem=~/.steam:ro
   - --filesystem=~/.local/share/Steam:ro
@@ -125,7 +126,6 @@ modules:
       # END's archives next to the game: the engine mounts them from its own folder.
       - install -Dm644 build-flatpak/generalsx.big /app/bin/generalsx.big
       - if [ -f release-input/EndMaps.big ]; then install -Dm644 release-input/EndMaps.big /app/bin/EndMaps.big; fi
-      - install -Dm755 scripts/release/get-zero-hour-data.sh /app/bin/get-zero-hour-data.sh
       - install -d /app/share/fonts
       - if [ -d assets/fonts ]; then cp assets/fonts/*.ttf assets/fonts/LICENSE.liberation assets/fonts/LICENSE.fontawesome /app/share/fonts/; fi
       - install -d /app/lib
