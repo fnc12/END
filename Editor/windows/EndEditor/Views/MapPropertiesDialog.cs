@@ -134,7 +134,7 @@ public sealed class MapPropertiesDialog : Window
             shownMapName = name.MapName;
             mapName.Text = name.MapName;
         }
-        mapName.Foreground = name.Purple ? TriggersPanel.Purple : SystemColors.ControlTextBrush;
+        mapName.Foreground = name.Purple ? TriggersPanel.Purple : Ui.TextBrush;
         listHelp.Children.Clear();
         listHelp.Children.Add(Ui.Text(TitleOf("list_name") + ": ", 12, Ui.Secondary));
         listHelp.Children.Add(Ui.HelpMark(HelpOf("list_name"), "properties.help.list_name"));

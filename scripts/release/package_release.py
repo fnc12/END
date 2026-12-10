@@ -24,7 +24,8 @@ of the Ubuntu it was built on. The package is END-<version>-linux-x86_64.tar.gz 
 END-<version>.flatpak, install.sh, get-zero-hour-data.sh, README.txt.
 sums: SHA256SUMS.txt over the packages in <dist>.
 check: opens a package and checks what a player needs is in it (the game, END's archives with the map, the
-README, the version), and for Windows that END.exe carries the UTF-8 code page manifest and no EA DLL.
+README, the version), and for Windows that END.exe carries the UTF-8 code page manifest, the version resource with
+ProductName "END" and ProductVersion end-version.txt (what SignPath's signing requires, .signpath/), and no EA DLL.
 
 The version is end-version.txt and the commit (its first 9 hex digits, as the game shows it: "END 0.1.0
 (1a2b3c4d5)"); --commit overrides the commit (default: git rev-parse HEAD). Nothing is uploaded anywhere.
@@ -711,6 +712,26 @@ def sums(args):
     sys.stdout.write("".join(lines))
 
 
+def windows_version_string(binary, key):
+    """The value of <key> in a PE file's version resource (StringFileInfo), or None.
+
+    A String entry is wLength, wValueLength, wType (2 bytes each), the key in UTF-16LE ending in a zero, padding to 4
+    bytes, then the value in UTF-16LE ending in a zero."""
+    needle = (key + "\0").encode("utf-16-le")
+    start = binary.find(needle)
+    while start != -1:
+        header = start - 6
+        if header >= 0 and header % 4 == 0 and int.from_bytes(binary[header + 4:header + 6], "little") == 1:
+            value = start + len(needle)
+            value += (4 - (value - header) % 4) % 4
+            end = value
+            while end + 1 < len(binary) and binary[end:end + 2] != b"\0\0":
+                end += 2
+            return binary[value:end].decode("utf-16-le", errors="replace")
+        start = binary.find(needle, start + 2)
+    return None
+
+
 def check_unpacked(archive, unpacked, names, problems):
     """check_package's checks of the unpacked (or mounted) package: names are its paths, relative, with "/"."""
     def find(name):
@@ -748,6 +769,11 @@ def check_unpacked(archive, unpacked, names, problems):
             # must be UTF-8, or a Documents folder outside ASCII is another folder.
             if b"activeCodePage" not in binary or b">UTF-8<" not in binary:
                 problems.append("END.exe has no UTF-8 activeCodePage manifest")
+            # resources/endversion/endversion.rc.in; SignPath signs only files whose metadata says so.
+            for key, expected in (("ProductName", "END"), ("ProductVersion", version)):
+                found = windows_version_string(binary, key)
+                if found != expected:
+                    problems.append("END.exe's %s is %r, not %r" % (key, found, expected))
         for banned in ("binkw32.dll", "mss32.dll"):
             if find(banned) is not None:
                 problems.append("%s is EA's, it comes with the player's game" % banned)

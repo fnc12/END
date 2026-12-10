@@ -1,5 +1,5 @@
 # Builds END Editor for Windows: the C++ core as end_editor_core_c.dll (CMake, MSVC x64, with its
-# unit tests and the command line harness) and the WPF client, published self-contained into one
+# unit tests and the command line harness) and the WPF client (with its tests, EndEditor.Tests), published self-contained into one
 # folder (no .NET install needed to run it).
 #   powershell -ExecutionPolicy Bypass -File Editor\windows\build.ps1 [-Out <folder>] [-Build <folder>] [-SkipTests] [-Jobs <n>]
 # -Jobs limits the parallel compilers (CMake and dotnet; default: all cores), e.g. while the PC is in use.
@@ -39,6 +39,12 @@ if ($LASTEXITCODE -ne 0) { throw "core build failed" }
 if (-not $SkipTests) {
     & (Join-Path $coreBuild 'end_editor_tests.exe')
     if ($LASTEXITCODE -ne 0) { throw "core tests failed ($LASTEXITCODE)" }
+}
+
+if (-not $SkipTests) {
+    # The client's logic without a window (Themes: the theme from the Windows app mode, the palette).
+    & dotnet test (Join-Path $PSScriptRoot 'EndEditor.Tests\EndEditor.Tests.csproj') $(if ($Jobs -gt 0) { "-maxcpucount:$Jobs" })
+    if ($LASTEXITCODE -ne 0) { throw "client tests failed ($LASTEXITCODE)" }
 }
 
 $dll = Join-Path $coreBuild 'end_editor_core_c.dll'

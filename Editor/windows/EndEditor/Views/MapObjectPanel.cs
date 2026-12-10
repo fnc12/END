@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using EndEditor.Core;
+using EndEditor.Themes;
 
 namespace EndEditor.Views;
 
@@ -16,10 +17,18 @@ public static class MapObjectPanel
 {
     /// What this map changes (Warcraft III's object editor shows a changed value in purple): the map's
     /// objects in the table, changed fields' labels and values, the slots it fills.
-    public static readonly Brush Purple = new SolidColorBrush(Color.FromRgb(0x9E, 0x52, 0xF2));
+    public static readonly Brush Purple = Theme.Brush(Palette.MapPurple);
+    /// The layer badge's background, under white text in both themes.
+    private static readonly Brush BadgeBack = Frozen(new SolidColorBrush(Color.FromRgb(0x9E, 0x52, 0xF2)));
     private static readonly Brush SlotBrush = new SolidColorBrush(Color.FromRgb(0x2B, 0x2F, 0x36));
 
-    public static Brush BadgeBrush(string layer) => Purple;
+    public static Brush BadgeBrush(string layer) => BadgeBack;
+
+    private static Brush Frozen(Brush brush)
+    {
+        brush.Freeze();
+        return brush;
+    }
 
     /// A field of the details; its label and value purple when this map changes it.
     private static Grid Changed(string label, UIElement content, bool changed)

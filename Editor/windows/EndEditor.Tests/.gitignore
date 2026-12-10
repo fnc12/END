@@ -1,0 +1,3 @@
+# dotnet build output of a plain `dotnet build` here (build.ps1 runs these tests with it)
+bin/
+obj/

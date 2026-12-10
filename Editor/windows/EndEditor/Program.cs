@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using EndEditor.Core;
+using EndEditor.Themes;
 
 namespace EndEditor;
 
@@ -43,6 +44,8 @@ public static class Program
         };
         var editor = new EditorModel(check != null ? Path.Combine(Path.GetTempPath(), "end-editor-ui-check.sqlite") : null);
         var window = new MainWindow(editor);
+        // Light or dark like the Windows app theme, now and when it changes (the macOS client follows its system too).
+        Theme.Follow(app, window);
         window.Loaded += (_, _) =>
         {
             if (check != null) editor.Start(check.ZeroHour, check.Base);

@@ -42,7 +42,7 @@ public sealed class TexturePalette
         {
             Child = new Border
             {
-                Child = scroll, Background = SystemColors.WindowBrush, BorderBrush = SystemColors.ActiveBorderBrush,
+                Child = scroll, Background = Ui.WindowBrush, BorderBrush = Ui.BorderBrush,
                 BorderThickness = new Thickness(1),
             },
             StaysOpen = true, Placement = PlacementMode.Top, AllowsTransparency = false,
@@ -171,9 +171,8 @@ public sealed class TexturePalette
         AutomationProperties.SetName(button, item.Name);
         if (chosen)
         {
-            button.BorderBrush = SystemColors.HighlightBrush;
-            button.Background = new SolidColorBrush(Color.FromArgb(0x40, SystemColors.HighlightColor.R, SystemColors.HighlightColor.G,
-                                                                  SystemColors.HighlightColor.B));
+            button.BorderBrush = Ui.AccentBrush;
+            button.Background = Ui.AccentBack;
             AutomationProperties.SetItemStatus(button, "chosen");
         }
         if (!item.Paintable || refusal != null) button.Opacity = 0.45;
@@ -200,7 +199,7 @@ public sealed class TexturePalette
             help.HorizontalAlignment = HorizontalAlignment.Right;
             help.VerticalAlignment = VerticalAlignment.Top;
             help.Margin = new Thickness(0, 4, 4, 0);
-            help.Background = SystemColors.WindowBrush;
+            help.Background = Ui.WindowBrush;
             tile.Children.Add(help);
         }
         return tile;

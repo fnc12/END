@@ -20,7 +20,7 @@ public sealed record PolygonTriggerEntry(MapPolygonTrigger Item)
 /// core decides (polygon.* commands); the same as macos/PolygonTriggers.swift.
 public sealed class PolygonTriggerPanel : StackPanel
 {
-    private static readonly Brush Purple = new SolidColorBrush(Color.FromRgb(0x9E, 0x52, 0xF2));
+    private static readonly Brush Purple = MapObjectPanel.Purple;
     private readonly EditorModel editor;
     private readonly Action<MapPolygonTrigger> frame;
     public readonly TextBox Search;
@@ -102,7 +102,7 @@ public sealed class PolygonTriggerPanel : StackPanel
         {
             if (List.ItemContainerGenerator.ContainerFromItem(entry) is ListBoxItem item)
             {
-                item.Foreground = entry.Item.Changed ? Purple : SystemColors.ControlTextBrush;
+                item.Foreground = entry.Item.Changed ? Purple : Ui.TextBrush;
                 item.Id("polygons.row." + entry.Item.Id);
             }
         }
@@ -152,7 +152,7 @@ public sealed class PolygonTriggerPanel : StackPanel
             detail.Children.Add(text);
             return;
         }
-        var purple = polygon.Changed ? Purple : SystemColors.ControlTextBrush;
+        var purple = polygon.Changed ? Purple : Ui.TextBrush;
         var nameLabel = Ui.Text("Name", 12, purple);
         nameLabel.Width = 60;
         var name = Ui.CommitField(polygon.Name, text => editor.Send(CommandText.Of("polygon.rename", $"{polygon.Id}", text)), "polygons.name", 200);
@@ -189,7 +189,7 @@ public sealed class PolygonTriggerPanel : StackPanel
             points.Items.Add(new ListBoxItem
             {
                 Content = $"{i}:  {p.X:0}, {p.Y:0}, {p.Z:0}", FontSize = 11, Tag = i,
-                Foreground = i == state.Point ? SystemColors.HighlightBrush : SystemColors.ControlTextBrush,
+                Foreground = i == state.Point ? Ui.AccentBrush : Ui.TextBrush,
             });
         }
         points.SelectedIndex = state.Point;
