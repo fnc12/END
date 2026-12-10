@@ -33,4 +33,5 @@ public:
 	std::optional<std::string> readTextFile(std::string_view path) const override;
 	std::vector<std::string> subdirectories(std::string_view path) const override;
 	std::string executableDirectory() const override;
+	bool writeTextFile(std::string_view path, std::string_view text) const override;
 };

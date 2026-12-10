@@ -87,6 +87,14 @@ add_executable(unit_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/GameDataLocator.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/ValveDataNode.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/ValveDataReader.cpp
+    # GeneralsX @feature fnc12 10/12/2026 The remembered Zero Hour folder and the "Where is Zero Hour?" dialog's logic
+    # (standalone: no engine types, a fake system and a fake dialog).
+    game_data_startup_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/GameDataFolderCheck.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/GameDataPathText.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/GameDataPromptTexts.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/GameDataSettings.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/GameDataStartupFlow.cpp
     # GeneralsX @feature fnc12 08/12/2026 What Esc acts on in a game and in the shell (standalone: no engine types).
     escape_routing_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/EscapeRouting.cpp

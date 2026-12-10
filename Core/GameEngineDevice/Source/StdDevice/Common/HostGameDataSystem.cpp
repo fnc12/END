@@ -191,3 +191,44 @@ std::string HostGameDataSystem::executableDirectory() const
 	return std::filesystem::path(std::string(buffer.data(), static_cast<size_t>(length))).parent_path().string();
 #endif
 }
+
+// GeneralsX @feature fnc12 10/12/2026 The remembered Zero Hour folder (Common/GameDataSettings.h): a temporary file next
+// to the file, renamed over it (rename replaces the old file on every system, MoveFileEx on Windows).
+bool HostGameDataSystem::writeTextFile(std::string_view path, std::string_view text) const
+{
+	const std::filesystem::path filePath = pathOf(path);
+	std::error_code errorCode;
+	if (filePath.has_parent_path())
+	{
+		std::filesystem::create_directories(filePath.parent_path(), errorCode);
+		if (errorCode)
+		{
+			return false;
+		}
+	}
+	std::filesystem::path temporaryPath = filePath;
+	temporaryPath += ".new";
+	{
+		std::ofstream stream(temporaryPath, std::ios::binary | std::ios::trunc);
+		if (!stream)
+		{
+			return false;
+		}
+		stream.write(text.data(), static_cast<std::streamsize>(text.size()));
+		stream.flush();
+		if (!stream)
+		{
+			stream.close();
+			std::filesystem::remove(temporaryPath, errorCode);
+			return false;
+		}
+	}
+	std::filesystem::rename(temporaryPath, filePath, errorCode);
+	if (errorCode)
+	{
+		std::error_code removeErrorCode;
+		std::filesystem::remove(temporaryPath, removeErrorCode);
+		return false;
+	}
+	return true;
+}
