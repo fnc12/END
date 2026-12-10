@@ -273,7 +273,16 @@ namespace end_editor::client {
         }
         for (const auto& category: triggers.categories) {
             auto* folder = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 4);
-            auto& name = label("▾ " + category.name, {"heading"});
+            const bool collapsed = this->collapsedCategories.contains(category.name);
+            std::size_t count = 0;
+            for (const auto& trigger: triggers.triggers) {
+                if (trigger.category == category.name) {
+                    ++count;
+                }
+            }
+            auto& name =
+                label((collapsed ? "▸ " : "▾ ") + category.name + (collapsed ? " (" + std::to_string(count) + ")" : ""),
+                      {"heading"});
             if (category.purple) {
                 name.add_css_class("changed-in-session");
             }
@@ -300,14 +309,50 @@ namespace end_editor::client {
                 menu->popup();
             });
             folder->add_controller(click);
+            // A click on it folds or unfolds it.
+            auto fold = Gtk::GestureClick::create();
+            fold->set_button(GDK_BUTTON_PRIMARY);
+            fold->signal_released().connect([this, categoryName](int, double, double) {
+                Glib::signal_idle().connect_once([this, categoryName] {
+                    this->toggleCategory(categoryName);
+                });
+            });
+            folder->add_controller(fold);
+            folder->set_tooltip_text(collapsed ? "Click to show its triggers" : "Click to fold it");
             this->rows.append(*row);
             for (const auto& trigger: triggers.triggers) {
-                if (trigger.category == category.name) {
+                if (!collapsed && trigger.category == category.name) {
                     addTrigger(trigger, 1);
                 }
             }
         }
         this->filling = false;
+    }
+
+    void TriggersPanel::toggleCategory(std::string_view categoryName) {
+        const auto found = this->collapsedCategories.find(categoryName);
+        if (found == this->collapsedCategories.end()) {
+            this->collapsedCategories.emplace(categoryName);
+        } else {
+            this->collapsedCategories.erase(found);
+        }
+        this->fillTree();
+    }
+
+    bool TriggersPanel::categoryCollapsed(std::string_view categoryName) const {
+        return this->collapsedCategories.contains(categoryName);
+    }
+
+    ArgumentDialog* TriggersPanel::argumentDialogShown() {
+        return this->argumentDialog && this->argumentDialog->get_visible() ? &*this->argumentDialog : nullptr;
+    }
+
+    NewLineDialog* TriggersPanel::newLineDialogShown() {
+        return this->newLineDialog && this->newLineDialog->get_visible() ? &*this->newLineDialog : nullptr;
+    }
+
+    VariablesDialog* TriggersPanel::variablesDialogShown() {
+        return this->variablesDialog && this->variablesDialog->get_visible() ? &*this->variablesDialog : nullptr;
     }
 
     void TriggersPanel::fillDetail() {

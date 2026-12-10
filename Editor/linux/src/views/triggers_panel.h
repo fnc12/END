@@ -18,6 +18,7 @@
 #include <gtkmm/textview.h>
 
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -46,6 +47,18 @@ namespace end_editor::client {
         void showText(bool text);
 
         Gtk::ListBox& tree();
+
+        // A category of the tree folded (its triggers hidden) or unfolded, as a click on its row does.
+        void toggleCategory(std::string_view categoryName);
+
+        bool categoryCollapsed(std::string_view categoryName) const;
+
+        // The dialogs it opened and still shows, for the checks (nothing when none is shown).
+        ArgumentDialog* argumentDialogShown();
+
+        NewLineDialog* newLineDialogShown();
+
+        VariablesDialog* variablesDialogShown();
 
       private:
         const MapTriggerRow* selected() const;
@@ -82,6 +95,8 @@ namespace end_editor::client {
         Gtk::ScrolledWindow detailScroll;
         Gtk::Box detail{Gtk::Orientation::VERTICAL, 6};
         std::string selectedName;
+        // The tree's folded categories (kept while the editor runs, by name).
+        std::set<std::string, std::less<>> collapsedCategories;
         bool textShown = false;
         // The text view's draft: what was typed, of which trigger and text, on which map; the Apply answered.
         std::string draft;
