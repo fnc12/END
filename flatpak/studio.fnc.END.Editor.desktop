@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=END Editor
+GenericName=Map editor
+Comment=Empires Never Die: the map and object editor for Command & Conquer Generals Zero Hour (needs your own copy of the game)
+Exec=end-editor-launcher.sh
+Icon=studio.fnc.END.Editor
+Type=Application
+Categories=Development;Game;
+StartupNotify=true
+Terminal=false

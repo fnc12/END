@@ -1,0 +1,133 @@
+// END Editor for Linux: a native gtkmm-4 client of the editor core (Editor/core), like the macOS (SwiftUI) and Windows
+// (WPF) clients. Commands go to the core through its C ABI on the core's own thread; everything shown is read from
+// the core's SQLite store with the client's own read-only connection (sqlite_orm, the pinned SQLite).
+//
+//   end-editor [--play-app <game>]
+//   end-editor --screenshot <zh> <base> <map path> <out.png> [--size <w>x<h>] [--look <x> <y> <distance> <yaw°> <pitch°>]
+
+#include "core/command_text.h"
+#include "model/editor_model.h"
+#include "model/game_folders.h"
+#include "model/settings.h"
+#include "theme/system_color_scheme.h"
+#include "views/main_window.h"
+#include "views/screenshot_run.h"
+
+#include <glibmm/miscutils.h>
+#include <gdkmm/display.h>
+#include <gtkmm/application.h>
+#include <gtkmm/cssprovider.h>
+#include <gtkmm/stylecontext.h>
+
+#include <array>
+#include <cstdlib>
+#include <filesystem>
+#include <iostream>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace {
+    // A little of the other clients' look GTK's theme lacks: the "?" marks small.
+    constexpr auto styleSheet = R"(
+.help-mark { min-width: 18px; min-height: 18px; padding: 0; font-size: 0.8em; font-weight: bold; }
+.help-mark > button { min-width: 18px; min-height: 18px; padding: 0; }
+.changed-in-session { color: #9E52F2; }
+)";
+}
+
+int main(int argumentCount, char* arguments[]) {
+    using namespace end_editor::client;
+    const std::vector<std::string_view> options(arguments + 1, arguments + argumentCount);
+    std::optional<std::vector<std::string>> screenshot;
+    std::string playApp;
+    std::optional<std::array<float, 5>> look;
+    int width = 0;
+    int height = 0;
+    for (std::size_t at = 0; at < options.size(); ++at) {
+        if (options.at(at) == "--screenshot" && at + 4 < options.size()) {
+            screenshot = std::vector<std::string>{std::string(options.at(at + 1)),
+                                                  std::string(options.at(at + 2)),
+                                                  std::string(options.at(at + 3)),
+                                                  std::string(options.at(at + 4))};
+            at += 4;
+        } else if (options.at(at) == "--play-app" && at + 1 < options.size()) {
+            playApp = options.at(++at);
+        } else if (options.at(at) == "--look" && at + 5 < options.size()) {
+            std::array<float, 5> values{};
+            for (std::size_t index = 0; index < values.size(); ++index) {
+                values.at(index) = float(std::atof(std::string(options.at(at + 1 + index)).c_str()));
+            }
+            look = values;
+            at += 5;
+        } else if (options.at(at) == "--size" && at + 1 < options.size()) {
+            const std::string size(options.at(++at));
+            const auto cross = size.find('x');
+            if (cross != std::string::npos) {
+                width = std::atoi(size.substr(0, cross).c_str());
+                height = std::atoi(size.substr(cross + 1).c_str());
+            }
+        }
+    }
+    // The games a check starts with Play stay silent (the game's -noaudio).
+    if (screenshot) {
+        Glib::setenv("GENERALSX_NO_AUDIO", "1", true);
+    }
+    auto application = Gtk::Application::create("studio.fnc.END.Editor", Gio::Application::Flags::NON_UNIQUE);
+    Settings settings(screenshot ? std::filesystem::path(Glib::get_tmp_dir()) / "end-editor-screenshot.ini"
+                                 : Settings::defaultFile());
+    if (!screenshot) {
+        settings.load();
+    }
+    if (width > 0 && height > 0) {
+        settings.windowWidth = width;
+        settings.windowHeight = height;
+    }
+    std::string databasePath;
+    if (screenshot) {
+        databasePath = (std::filesystem::path(Glib::get_tmp_dir()) / "end-editor-screenshot.sqlite").string();
+    }
+    std::optional<EditorModel> editorModel;
+    std::optional<SystemColorScheme> systemColorScheme;
+    std::optional<MainWindow> mainWindow;
+    std::optional<ScreenshotRun> screenshotRun;
+    application->signal_activate().connect([&] {
+        systemColorScheme.emplace();
+        systemColorScheme->follow();
+        auto provider = Gtk::CssProvider::create();
+        provider->load_from_data(styleSheet);
+        Gtk::StyleProvider::add_provider_for_display(Gdk::Display::get_default(),
+                                                     provider,
+                                                     GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+        editorModel.emplace(databasePath, settings, GameFolders::fromEnvironment());
+        for (const auto& [action, keys]: MainWindow::accelerators()) {
+            application->set_accels_for_action(action, keys);
+        }
+        mainWindow.emplace(*editorModel);
+        application->add_window(*mainWindow);
+        mainWindow->present();
+        if (screenshot) {
+            editorModel->start(screenshot->at(0), screenshot->at(1));
+            screenshotRun.emplace(*editorModel, *mainWindow, application, screenshot->at(2), screenshot->at(3));
+            screenshotRun->look = look;
+            screenshotRun->start();
+        } else {
+            editorModel->start();
+            if (!playApp.empty()) {
+                editorModel->send(CommandText("play.app").argument(playApp).text());
+            }
+        }
+    });
+    application->signal_shutdown().connect([&] {
+        mainWindow.reset();
+        if (editorModel) {
+            editorModel->shutdown();
+        }
+    });
+    const int code = application->run(1, arguments);
+    if (screenshotRun) {
+        return screenshotRun->exitCode;
+    }
+    return code;
+}

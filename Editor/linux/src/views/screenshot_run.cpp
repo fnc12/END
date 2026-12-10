@@ -1,0 +1,85 @@
+#include "views/screenshot_run.h"
+
+#include "views/window_screenshot.h"
+
+#include <iostream>
+
+namespace end_editor::client {
+
+    ScreenshotRun::ScreenshotRun(EditorModel& editorModel,
+                                 MainWindow& mainWindow,
+                                 Glib::RefPtr<Gtk::Application> application,
+                                 std::string mapPath,
+                                 std::string output) :
+        editorModel(editorModel), mainWindow(mainWindow), application(std::move(application)),
+        mapPath(std::move(mapPath)), output(std::move(output)) {}
+
+    void ScreenshotRun::start() {
+        this->started = std::chrono::steady_clock::now();
+        Glib::signal_timeout().connect(sigc::mem_fun(*this, &ScreenshotRun::tick), 250);
+    }
+
+    bool ScreenshotRun::tick() {
+        const auto elapsed = std::chrono::steady_clock::now() - this->started;
+        if (elapsed > std::chrono::minutes(5)) {
+            std::cerr << "screenshot: timed out (game " << this->editorModel.statusRow.state << ", map "
+                      << this->editorModel.mapState << ", models " << this->editorModel.mapModelsLoaded << "/"
+                      << this->editorModel.mapModelCount << ")\n";
+            this->application->quit();
+            return false;
+        }
+        if (this->editorModel.statusRow.state == "error") {
+            std::cerr << "screenshot: game.open: " << this->editorModel.statusRow.message << '\n';
+            this->application->quit();
+            return false;
+        }
+        if (this->editorModel.statusRow.state != "ready") {
+            return true;
+        }
+        if (!this->mapRequested) {
+            this->mapRequested = true;
+            this->mainWindow.setMode("Maps");
+            this->editorModel.openMap(this->mapPath);
+            return true;
+        }
+        if (this->editorModel.mapState == "error") {
+            std::cerr << "screenshot: map.open: " << this->editorModel.mapMessage << '\n';
+            this->application->quit();
+            return false;
+        }
+        auto& view = this->mainWindow.mapScreen().mapView();
+        const bool modelsLoaded = this->editorModel.mapModelsLoaded >= this->editorModel.mapModelCount;
+        if (this->editorModel.mapState != "ready" || !modelsLoaded ||
+            view.renderer().shownSceneKey() != this->editorModel.mapScene.key) {
+            view.glArea().queue_render();
+            return true;
+        }
+        // A few frames after everything is in: the last models are drawn.
+        if (this->framesAtReady < 0) {
+            if (this->look) {
+                auto& camera = view.renderer().mapCamera;
+                const auto& [x, y, distance, yaw, pitch] = *this->look;
+                camera.target = glm::vec3(x, y, this->editorModel.mapScene.groundHeight(x, y));
+                camera.distance = distance;
+                camera.yaw = glm::radians(yaw);
+                camera.pitch = glm::radians(pitch);
+            }
+            this->framesAtReady = view.framesDrawn;
+            view.glArea().queue_render();
+            return true;
+        }
+        if (view.framesDrawn < this->framesAtReady + 2) {
+            view.glArea().queue_render();
+            return true;
+        }
+        if (WindowScreenshot{}.save(this->mainWindow, this->output)) {
+            std::cout << "screenshot: " << this->output << " (" << this->editorModel.mapScene.objects.size()
+                      << " objects, " << this->editorModel.mapModelCount << " models)\n";
+            this->exitCode = 0;
+        } else {
+            std::cerr << "screenshot: could not draw the window\n";
+        }
+        this->application->quit();
+        return false;
+    }
+}
