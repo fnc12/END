@@ -7,6 +7,7 @@
 <meta name="description" content="END - бесплатная программа, которая ставится поверх вашей Command &amp; Conquer Generals Zero Hour: карты с кораблями и новыми механиками, своё онлайн лобби и свой редактор карт. Windows, macOS и Linux.">
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/gallery.js" defer></script>
 <link rel="alternate" hreflang="en" href="https://endrts.com/">
 <meta property="og:title" content="END - Empires Never Die">
 <meta property="og:description" content="Корабли, нефть, которая дорожает от войны, своё онлайн лобби и свой редактор карт. Бесплатная программа поверх вашей C&amp;C Generals Zero Hour.">
@@ -18,7 +19,7 @@
 		<a class="logo" href="/ru/">END</a>
 		<nav class="nav">
 			<a href="/ru/" aria-current="page">Главная</a>
-			<a href="/editor/" hreflang="en">Редактор</a>
+			<a href="/ru/editor/">Редактор</a>
 			<a href="/ru/download/">Скачать</a>
 			<a href="https://github.com/fnc12/END">GitHub</a>
 			<a class="lang" href="/" hreflang="en" lang="en">EN</a>
@@ -41,7 +42,7 @@
 	(<a href="https://store.steampowered.com/app/2732960/">Steam</a>). Карты END играются в END: обычная Zero Hour их не откроет.
 	Файлов игры в END нет.</p>
 	<figure>
-		<img src="/img/hormuz-battle.jpg" width="1280" height="693" alt="Синий и зелёный флоты бьются в проливе у захваченной верфи; в углу цена нефти 160 долларов">
+		<a href="/img/hormuz-battle.jpg" data-zoom><img src="/img/hormuz-battle.jpg" width="1280" height="693" alt="Синий и зелёный флоты бьются в проливе у захваченной верфи; в углу цена нефти 160 долларов"></a>
 		<figcaption>Straight to Hormuz: два флота бьются в проливе, а нефть уже по $160.</figcaption>
 	</figure>
 </div>
@@ -83,30 +84,28 @@
 		<h2>Свой редактор карт</h2>
 		<p>Старый WorldBuilder от EA не смог бы сделать карту вроде Ормуза: ни кораблей, ни рынка нефти, ни своих правил.
 		Поэтому мы написали новый редактор с нуля, по мотивам World Editor из Warcraft III. Он живёт в нашем форке движка, END.</p>
-		<ol class="loop" aria-label="Правка, потом Play, потом бой">
-			<li><span>Правка</span></li>
-			<li><span>Play</span></li>
-			<li><span>Бой</span></li>
+		<ol class="flow" aria-label="Как карта из редактора попадает в бой">
+			<li><span class="flow-num">1</span><p><strong>Правите карту.</strong> Прорежьте пролив, поставьте верфь на пляж, научите нефть дорожать с каждым выстрелом.</p></li>
+			<li><span class="flow-num">2</span><p><strong>Жмёте <span class="play-key" role="img" aria-label="Play"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.6 2.9c0-.9 1-1.5 1.8-1l8 4.9c.7.5.7 1.6 0 2.1l-8 4.9c-.8.5-1.8 0-1.8-1z"/></svg></span>.</strong> Кнопка Play на панели редактора (или Cmd+R, в Windows Ctrl+R). Ничего не нужно сохранять или экспортировать.</p></li>
+			<li><span class="flow-num">3</span><p><strong>И вы уже в бою.</strong> Игра открывается сразу на этой карте, с вашими правками: без главного меню, без настройки схватки, без списка карт. Сыграли, поправили, снова Play.</p></li>
 		</ol>
-		<p>Прорежьте пролив, поставьте верфь на пляж, научите нефть дорожать с каждым выстрелом.
-		Нажмите <strong>Play</strong>, и вы уже в игре на этой самой карте.</p>
 		<figure class="big-shot os-shots" data-os-shots>
 			<input class="os-pick" type="radio" name="editor-os" id="editor-os-windows" value="windows" checked>
 			<input class="os-pick" type="radio" name="editor-os" id="editor-os-macos" value="macos">
 			<input class="os-pick" type="radio" name="editor-os" id="editor-os-linux" value="linux">
 			<div class="os-frame">
-				<div class="os-shot" data-os="windows">{{if editor.windows.ready}}<picture>
+				<div class="os-shot" data-os="windows">{{if editor.windows.ready}}<a href="/img/editor/windows-light.webp" data-zoom><picture>
 					<source srcset="/img/editor/windows-dark.webp" media="(prefers-color-scheme: dark)">
 					<img src="/img/editor/windows-light.webp" width="1600" height="1064" alt="END Editor в Windows с картой Straight to Hormuz: 3D-вид пролива, остров и четыре стартовые позиции, внизу панели инструментов" loading="lazy">
-				</picture>{{else}}<p class="os-soon">Скриншоты редактора в Windows скоро будут.</p>{{end}}</div>
-				<div class="os-shot" data-os="macos">{{if editor.macos.ready}}<picture>
+				</picture></a>{{else}}<p class="os-soon">Скриншоты редактора в Windows скоро будут.</p>{{end}}</div>
+				<div class="os-shot" data-os="macos">{{if editor.macos.ready}}<a href="/img/editor/macos-light.webp" data-zoom><picture>
 					<source srcset="/img/editor/macos-dark.webp" media="(prefers-color-scheme: dark)">
 					<img src="/img/editor/macos-light.webp" width="1600" height="1064" alt="END Editor в macOS с картой Straight to Hormuz: 3D-вид пролива, остров и четыре стартовые позиции, внизу панели инструментов" loading="lazy">
-				</picture>{{else}}<p class="os-soon">Скриншоты редактора в macOS скоро будут.</p>{{end}}</div>
-				<div class="os-shot" data-os="linux">{{if editor.linux.ready}}<picture>
+				</picture></a>{{else}}<p class="os-soon">Скриншоты редактора в macOS скоро будут.</p>{{end}}</div>
+				<div class="os-shot" data-os="linux">{{if editor.linux.ready}}<a href="/img/editor/linux-light.webp" data-zoom><picture>
 					<source srcset="/img/editor/linux-dark.webp" media="(prefers-color-scheme: dark)">
 					<img src="/img/editor/linux-light.webp" width="1600" height="1064" alt="END Editor в Linux с картой Straight to Hormuz: 3D-вид пролива, остров и четыре стартовые позиции, внизу панели инструментов" loading="lazy">
-				</picture>{{else}}<p class="os-soon">Скриншоты редактора в Linux скоро будут.</p>{{end}}</div>
+				</picture></a>{{else}}<p class="os-soon">Скриншоты редактора в Linux скоро будут.</p>{{end}}</div>
 			</div>
 			<div class="os-tabs" role="group" aria-label="Редактор в системе">
 				<label for="editor-os-windows" data-os="windows">Windows</label>
@@ -116,16 +115,48 @@
 			<figcaption>END Editor с открытой картой Straight to Hormuz в Windows, macOS и Linux. Картинка светлая или тёмная, как у вас в системе.</figcaption>
 		</figure>
 		<script src="/editor-os.js"></script>
-		<h3>Триггеры читаются как фразы</h3>
-		<p>Как в Warcraft III, правила карты - это триггеры: событие, условие, действие, каждое одной понятной строкой.
-		Вот один с карты Straight to Hormuz:</p>
-		<p class="trigger-line">Когда у пролива звучит первый выстрел, нефть у всех дорожает со $100 до $120.</p>
-		<p>Редактор проверяет каждую строку и показывает ошибку ещё до того, как вы нажмёте Play.</p>
-		<figure class="big-shot">
-			<a href="/img/editor-hormuz-triggers.jpg"><img src="/img/editor-hormuz-triggers.jpg" width="1600" height="734" alt="Триггеры в END Editor: триггер Oil price каждые 5 секунд ставит цену вышек по уровню напряжённости" loading="lazy"></a>
-			<figcaption>Триггер, который задаёт цену нефти, строка за строкой.</figcaption>
+		<h3>Триггеры из понятных блоков</h3>
+		<p>Как в Warcraft III, правила карты - это триггеры. Каждый триггер собран из блоков трёх видов:
+		<strong>события</strong> (что произошло), <strong>условия</strong> (когда это считается) и <strong>действия</strong> (что сделать).
+		Писать их не нужно: каждый блок выбирается из списка, а его синие части&nbsp;- зона, игрок, число&nbsp;- выбираются кликом.
+		Каждый блок читается как одна обычная строка, поэтому весь триггер легко читается сверху вниз.</p>
+		<p>Вот триггер <strong>First shot</strong> с карты Straight to Hormuz. Что он делает: когда всё спокойно и кто-то
+		первым попадает по врагу у пролива, нефть сразу дорожает для всех, со $100 до $120. Его блоки:</p>
+		<dl class="trigger-blocks">
+			<div class="block-event"><dt>Событие</dt><dd>объект получает урон.</dd></div>
+			<div class="block-condition"><dt>Условия</dt><dd>уровень напряжённости 0; и атакующий, и владелец задетого объекта - игроки, а не мирные; это разные игроки;
+			объект на берегу пролива, на Харке, в центре или у нефти на севере или юге.</dd></div>
+			<div class="block-action"><dt>Действия</dt><dd>напряжённость встаёт на уровень 1; радар каждого игрока показывает, где это случилось; нефтяные вышки
+			теперь платят 100 + 20 &times; уровень, то есть $120 вместо $100.</dd></div>
+		</dl>
+		<figure class="big-shot slides" data-slides aria-roledescription="carousel" aria-label="Триггер First shot в редакторе">
+			<div class="slides-view">
+				<div class="slides-track" tabindex="0">
+				<div class="slide" id="trigger-lines" aria-roledescription="slide" aria-label="1 из 2: строки">
+					<a href="/img/editor/triggers-lines-light.webp" data-zoom data-zoom-group="trigger-slides"><picture>
+						<source srcset="/img/editor/triggers-lines-dark.webp" media="(prefers-color-scheme: dark)">
+						<img src="/img/editor/triggers-lines-light.webp" width="{{editor.triggers.width}}" height="{{editor.triggers.height}}" alt="Вкладка Triggers в END Editor, триггер First shot карты Straight to Hormuz в виде строк: событие, пять условий и действия, их синие части кликабельны" loading="lazy">
+					</picture></a>
+				</div>
+				<div class="slide" id="trigger-code" aria-roledescription="slide" aria-label="2 из 2: текст">
+					<a href="/img/editor/triggers-code-light.webp" data-zoom data-zoom-group="trigger-slides"><picture>
+						<source srcset="/img/editor/triggers-code-dark.webp" media="(prefers-color-scheme: dark)">
+						<img src="/img/editor/triggers-code-light.webp" width="{{editor.triggers.width}}" height="{{editor.triggers.height}}" alt="Тот же триггер First shot в виде текста на вкладке Text редактора: события, условия и действия кодом" loading="lazy">
+					</picture></a>
+				</div>
+				</div>
+				<button type="button" class="slides-arrow slides-previous" aria-label="Предыдущая картинка"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg></button>
+				<button type="button" class="slides-arrow slides-next" aria-label="Следующая картинка"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg></button>
+			</div>
+			<div class="slides-tabs">
+				<a href="#trigger-lines" data-slide-to="0">Строки</a>
+				<a href="#trigger-code" data-slide-to="1">Текст</a>
+			</div>
+			<figcaption>Триггер First shot в редакторе: строками, а затем тот же триггер текстом. Листайте пальцем или стрелками.</figcaption>
 		</figure>
-		<p><a href="/editor/" hreflang="en">Подробнее о редакторе</a> (на английском)</p>
+		<p>Вкладка <strong>Text</strong> показывает тот же триггер кодом, для тех, кому удобнее печатать. Редактор проверяет
+		каждую строку и показывает ошибку ещё до того, как вы нажмёте Play.</p>
+		<p><a href="/ru/editor/">Подробнее о редакторе</a></p>
 	</div>
 </section>
 
@@ -148,19 +179,19 @@
 		Перестали воевать, и цена падает. Компьютерные игроки тоже строят корабли и воюют на море.</p>
 		<div class="shots">
 			<figure>
-				<img src="/img/hormuz-yard.jpg" width="1000" height="578" alt="Захваченная верфь на берегу, у причалов линкор, канонерка, транспорт и танковый катер" loading="lazy">
+				<a href="/img/hormuz-yard.jpg" data-zoom data-zoom-group="hormuz-shots"><img src="/img/hormuz-yard.jpg" width="1000" height="578" alt="Захваченная верфь на берегу, у причалов линкор, канонерка, транспорт и танковый катер" loading="lazy"></a>
 				<figcaption>Захваченная верфь и её первые корабли.</figcaption>
 			</figure>
 			<figure>
-				<img src="/img/hormuz-oil-fight.jpg" width="1000" height="578" alt="Танки бьются у нефтяной вышки на берегу; в углу цена нефти 200 долларов" loading="lazy">
+				<a href="/img/hormuz-oil-fight.jpg" data-zoom data-zoom-group="hormuz-shots"><img src="/img/hormuz-oil-fight.jpg" width="1000" height="578" alt="Танки бьются у нефтяной вышки на берегу; в углу цена нефти 200 долларов" loading="lazy"></a>
 				<figcaption>Танки бьются за нефтяную вышку, а нефть уже по $200.</figcaption>
 			</figure>
 			<figure>
-				<img src="/img/hormuz-kharg.jpg" width="1000" height="578" alt="Остров Харк с тремя нефтяными вышками и пальмами посреди пролива" loading="lazy">
+				<a href="/img/hormuz-kharg.jpg" data-zoom data-zoom-group="hormuz-shots"><img src="/img/hormuz-kharg.jpg" width="1000" height="578" alt="Остров Харк с тремя нефтяными вышками и пальмами посреди пролива" loading="lazy"></a>
 				<figcaption>Харк: три вышки и пальмы посреди пролива.</figcaption>
 			</figure>
 			<figure>
-				<img src="/img/hormuz-town.jpg" width="1000" height="578" alt="Город на холме: дома, площадь, фонари, тележки и бельё на верёвках" loading="lazy">
+				<a href="/img/hormuz-town.jpg" data-zoom data-zoom-group="hormuz-shots"><img src="/img/hormuz-town.jpg" width="1000" height="578" alt="Город на холме: дома, площадь, фонари, тележки и бельё на верёвках" loading="lazy"></a>
 				<figcaption>Город на холмах: линкоры до него не достают.</figcaption>
 			</figure>
 		</div>
@@ -223,7 +254,7 @@
 		Command &amp; Conquer - торговая марка Electronic Arts. Файлы игры не входят в END и не распространяются:
 		нужна своя копия Zero Hour.</p>
 		<p>Код движка: GPL v3. <a href="https://github.com/fnc12/END">github.com/fnc12/END</a>.
-		На сайте нет cookies и трекеров. Единственный скрипт, на этой странице, выбирает скриншот редактора под вашу систему.</p>
+		На сайте нет cookies и трекеров. Два маленьких скрипта увеличивают скриншоты и листают слайды, а на этой странице выбирают скриншот редактора под вашу систему.</p>
 	</div>
 </footer>
 </body>
