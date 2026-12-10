@@ -4,6 +4,7 @@
 #include "core/store_changes.h"
 #include "core/store_reader.h"
 #include "model/map_edit_state.h"
+#include "model/preview_model.h"
 #include "storage.h"
 
 #include <chrono>
@@ -64,6 +65,8 @@ namespace end_editor::client {
 
         void readMap(StoreChanges& storeChanges);
 
+        void readPreview(StoreChanges& storeChanges);
+
         CoreLibrary& coreLibrary;
         StoreReader& storeReader;
         Publish publish;
@@ -91,5 +94,8 @@ namespace end_editor::client {
         int draftCount = -1;
         std::int64_t playRevision = -1;
         std::int64_t textureUsageRevision = -2;
+        std::int64_t modelRevision = -1;
+        bool geometryRequested = false;
+        PreviewModel previewModel;
     };
 }

@@ -9,6 +9,7 @@
 #include "model/map_edit_state.h"
 #include "model/map_model.h"
 #include "model/map_scene.h"
+#include "model/preview_model.h"
 #include "model/settings.h"
 #include "storage.h"
 
@@ -36,6 +37,20 @@ namespace end_editor::client {
 
         StatusRow statusRow;
         std::vector<ObjectRow> objects;
+        // Every command set's 18 slots ("" empty), the buttons by name, Armor.ini's armors, and the open map's layer:
+        // its row, its objects' weapons and its notes.
+        std::map<std::string, std::array<std::string, 18>> commandSets;
+        std::map<std::string, CommandButtonRow> commandButtons;
+        std::vector<std::string> armors;
+        LayerRow layerRow;
+        std::vector<LayerWeaponRow> layerWeapons;
+        std::vector<LayerNoteRow> layerNotes;
+        // The Objects mode's preview: the model, its animations, its state ("idle", "loading", "ready", "error") and
+        // message.
+        PreviewModel previewModel;
+        std::vector<std::string> animations;
+        std::string modelState = "idle";
+        std::string modelMessage;
         std::vector<std::string> warnings;
         // What went wrong talking to the core, shown once by the window.
         std::string coreError;
@@ -140,6 +155,19 @@ namespace end_editor::client {
 
         bool canEditMap() const;
 
+        // Shows an object's model in the preview: its Model with what its Draw module hides when idle (muzzle
+        // flashes, hidden sub objects); "This object has no model" without one.
+        void showModel(const ObjectRow& objectRow);
+
+        // Plays one of the preview model's animations ("" the bind pose).
+        void playAnimation(std::string_view animation);
+
+        // The command set's 18 slots of an object as the open map has them ("" empty).
+        std::array<std::string, 18> slots(const ObjectRow& objectRow) const;
+
+        // A command button by name, nothing when there is none.
+        const CommandButtonRow* commandButton(std::string_view name) const;
+
         std::filesystem::path userMapsFolder() const;
 
         // The object's properties as the map stores them (read on demand for the inspector).
@@ -177,5 +205,7 @@ namespace end_editor::client {
         std::optional<std::string> mapRequest;
         // END_EDITOR_PLAY_APP (the Flatpak's launcher): the game Play starts while the user chose none, offered once.
         bool playAppOffered = false;
+        // The model asked for last (name, muzzle flashes, hidden sub objects, tab separated).
+        std::string modelRequest;
     };
 }

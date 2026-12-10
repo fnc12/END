@@ -3,9 +3,11 @@
 #include "core/game_data.h"
 #include "core/map_models_change.h"
 #include "core/terrain_change.h"
+#include "core/objects_data.h"
 #include "model/map_header.h"
 #include "model/map_polygon_trigger.h"
 #include "model/map_scene.h"
+#include "model/preview_model.h"
 #include "storage.h"
 
 #include <cstdint>
@@ -32,6 +34,18 @@ namespace end_editor::client {
         std::vector<MapListRow> maps();
 
         std::vector<ObjectRow> objects();
+
+        // The objects with every command set, button and armor, and the open map's layer.
+        ObjectsData objectsData();
+
+        // The preview's model row without its pose: name, state, message, revision.
+        std::optional<ModelRow> modelHeader();
+
+        // The preview's model with its pose; its parts and textures only `withGeometry` (else those of `previous`).
+        PreviewModel previewModel(bool withGeometry, const PreviewModel& previous);
+
+        // The preview model's animations by name.
+        std::vector<std::string> animationNames();
 
         std::vector<TerrainTextureRow> terrainTextures();
 
