@@ -24,7 +24,16 @@ namespace end_editor::client {
         GskRenderNode* node = gtk_snapshot_free_to_node(snapshot);
         bool saved = false;
         if (node != nullptr) {
-            const graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, float(width), float(height));
+            // At the display's scale (GDK_SCALE=2: twice the logical size), as the window shows it.
+            const int scale = gtk_widget_get_scale_factor(native);
+            if (scale > 1) {
+                GskTransform* transform = gsk_transform_scale(nullptr, float(scale), float(scale));
+                GskRenderNode* scaled = gsk_transform_node_new(node, transform);
+                gsk_transform_unref(transform);
+                gsk_render_node_unref(node);
+                node = scaled;
+            }
+            const graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, float(width * scale), float(height * scale));
             GdkTexture* texture = gsk_renderer_render_texture(renderer, node, &bounds);
             if (texture != nullptr) {
                 saved = gdk_texture_save_to_png(texture, std::string(path).c_str());

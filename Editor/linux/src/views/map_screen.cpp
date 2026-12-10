@@ -57,7 +57,7 @@ namespace end_editor::client {
         this->set_start_child(this->left);
         this->set_resize_start_child(false);
         this->set_shrink_start_child(false);
-        this->set_position(260);
+        this->set_position(230);
 
         // The map, its triggers or its legacy scripts.
         this->paneChoice.set_name("map.pane");
@@ -91,6 +91,9 @@ namespace end_editor::client {
         this->stack.add(this->scripts, "scripts");
         this->stack.add(this->triggers, "triggers");
         this->stack.set_vexpand(true);
+        // Sized by the pane shown (the triggers and scripts panes are wider than the map's least width).
+        this->stack.set_hhomogeneous(false);
+        this->stack.set_vhomogeneous(false);
         this->stack.set_hexpand(true);
         this->center.append(this->stack);
         this->center.append(this->bar);
@@ -143,7 +146,11 @@ namespace end_editor::client {
         this->toggles.append(this->passabilityHelp);
         this->toggles.append(this->showPolygons);
         this->toggles.append(this->polygonsHelp);
-        this->modelProgress.set_size_request(100, -1);
+        // Small, and its text cut: while the models load the row must not need more than the window's least width (a
+        // GTK window never gets narrower again by itself).
+        this->modelProgress.set_size_request(60, -1);
+        this->modelText.set_ellipsize(Pango::EllipsizeMode::END);
+        this->modelText.set_max_width_chars(14);
         this->modelProgress.set_valign(Gtk::Align::CENTER);
         this->modelProgress.set_margin_start(8);
         this->toggles.append(this->modelProgress);

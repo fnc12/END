@@ -4,7 +4,8 @@
 # (scripts/qa/maps/hormuz/build_hormuz_map.py) and this machine's game data (nothing of the game is written here):
 # - `end-editor --ui-check`: the window driven as a user does (src/views/ui_check.cpp), into <out dir>/ui-check.txt;
 # - screenshots of the whole window, light and dark: the system's color scheme set through GNOME's setting (the
-#   editor follows it like on a desktop), <out dir>/linux-light.png and linux-dark.png.
+#   editor follows it like on a desktop), <out dir>/linux-light.png and linux-dark.png, the shape website/editor_shots.py
+#   takes.
 #
 #   Editor/linux/run-ui-checks.sh <build dir> <Zero Hour data> <Generals data> <out dir>
 #
@@ -32,7 +33,7 @@ MAP="${WORK}/maps/Straight to Hormuz/Straight to Hormuz.endmap"
 [[ -s "${MAP}" ]] || { echo "the Hormuz map was not made" >&2; exit 1; }
 
 DISPLAY_NUMBER=97
-Xvfb ":${DISPLAY_NUMBER}" -screen 0 1600x1000x24 -nolisten tcp > "${WORK}/xvfb.log" 2>&1 &
+Xvfb ":${DISPLAY_NUMBER}" -screen 0 2600x1800x24 -nolisten tcp > "${WORK}/xvfb.log" 2>&1 &
 XVFB_PID=$!
 for _ in $(seq 50); do
     [[ -e "/tmp/.X11-unix/X${DISPLAY_NUMBER}" ]] && break
@@ -47,7 +48,9 @@ failed=0
 cat "${OUT}/ui-check.txt"
 for scheme in light dark; do
     gsettings set org.gnome.desktop.interface color-scheme "prefer-${scheme}"
-    "${BUILD}/end-editor" --screenshot "${ZH}" "${GENERALS}" "${MAP}" "${OUT}/linux-${scheme}.png" --size 1400x900
+    # The website's pictures (website/editor_shots.py): 1024 x 681 points like the macOS and Windows shots, at twice
+    # the scale (2048 x 1362 pixels); --size is the window with its 10 points of client-side decoration.
+    GDK_SCALE=2 "${BUILD}/end-editor" --screenshot "${ZH}" "${GENERALS}" "${MAP}" "${OUT}/linux-${scheme}.png" --size 1034x691
 done
 ls -l "${OUT}"/linux-light.png "${OUT}"/linux-dark.png
 exit "${failed}"

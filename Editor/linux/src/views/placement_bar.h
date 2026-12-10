@@ -17,8 +17,8 @@
 namespace end_editor::client {
 
     // The placement tool (object, waypoint, road, bridge, polygon trigger, water, heights, textures) with what it
-    // places; undo, redo, Save As and the core's note. Two rows like the other clients' bars: the tools with the
-    // actions and the note, then the tool's options. Every control sends a command; the core keeps the settings.
+    // places; undo, redo, Save As and the core's note. Two rows like the macOS bar: the tools with the note,
+    // then the tool's options with the actions. Every control sends a command; the core keeps the settings.
     class PlacementBar : public Gtk::Box {
       public:
         PlacementBar(EditorModel& editorModel, std::function<void()> saveAs);
@@ -70,6 +70,9 @@ namespace end_editor::client {
         Gtk::Button saveAsButton{"Save As…"};
         Gtk::Label edited{"Edited"};
         Gtk::Box options{Gtk::Orientation::HORIZONTAL, 4};
+        // The second row: the tool's options, then undo, redo and Save As at its end (like the macOS bar), so the window
+        // can be as narrow as the other clients' (1024 points).
+        Gtk::Box optionsRow{Gtk::Orientation::HORIZONTAL, 8};
         ObjectPicker objectPicker;
         TexturePalette texturePalette;
         Gtk::Button* templateButton = nullptr;

@@ -92,10 +92,12 @@ namespace end_editor::client {
         this->actions.append(this->redoButton);
         this->actions.append(this->saveAsButton);
         this->actions.append(this->edited);
-        this->toolRow.append(this->actions);
         this->append(this->toolRow);
-        this->options.set_margin_top(2);
-        this->append(this->options);
+        this->options.set_hexpand(true);
+        this->optionsRow.set_margin_top(2);
+        this->optionsRow.append(this->options);
+        this->optionsRow.append(this->actions);
+        this->append(this->optionsRow);
         this->objectPicker.set_parent(*this);
         this->texturePalette.set_parent(*this);
         this->objectPicker.set_position(Gtk::PositionType::TOP);

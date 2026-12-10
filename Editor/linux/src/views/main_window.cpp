@@ -94,6 +94,9 @@ namespace end_editor::client {
         this->content.add(this->objects, "Objects");
         this->content.add(this->maps, "Maps");
         this->content.set_transition_type(Gtk::StackTransitionType::NONE);
+        // Sized by the mode shown, not by the widest of both: the window can be as small as the other clients'.
+        this->content.set_hhomogeneous(false);
+        this->content.set_vhomogeneous(false);
         this->set_child(this->content);
         this->addActions();
         this->setMode(editorModel.settings.mode == "Objects" ? "Objects" : "Maps");
