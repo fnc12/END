@@ -303,6 +303,7 @@ namespace end_editor::client {
         auto* badge = Gtk::make_managed<Gtk::Label>(layerLabel(objectRow.layer));
         badge->set_name("mapobj.badge");
         badge->add_css_class("map-object-badge");
+        badge->set_valign(Gtk::Align::CENTER);
         kind->append(*badge);
         std::string kindText = "an object only this map's map.ini defines";
         if (objectRow.layer == "copy") {

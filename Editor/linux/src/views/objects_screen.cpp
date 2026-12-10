@@ -114,7 +114,7 @@ namespace end_editor::client {
             [](const ObjectRow& objectRow) {
                 return layerLabel(objectRow.layer);
             },
-            70,
+            82,
             false);
         this->addColumn(
             "Name",
