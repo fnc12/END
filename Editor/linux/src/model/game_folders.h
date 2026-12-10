@@ -1,0 +1,53 @@
+#pragma once
+
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace end_editor::client {
+
+    // Where the game data and the game's user folders are on Linux: GeneralsX's own folders (~/GeneralsX), Steam's
+    // libraries (native, Flatpak and snap Steam), and the game's user data folder as the Linux build finds it
+    // ($XDG_DATA_HOME/GeneralsX/GeneralsZH; inside the editor's Flatpak, the END Flatpak's own data folder).
+    class GameFolders {
+      public:
+        // `home`: the user's home folder; `dataHome`: $XDG_DATA_HOME ("" unset); `flatpak`: the editor runs in its
+        // Flatpak.
+        GameFolders(std::filesystem::path home, std::filesystem::path dataHome, bool flatpak);
+
+        // The folders of this process's environment.
+        static GameFolders fromEnvironment();
+
+        // The Steam library folders (each libraryfolders.vdf's "path"s, the Steam folders first).
+        std::vector<std::filesystem::path> steamLibraries() const;
+
+        // The install folder of a Steam app (its appmanifest's installdir), if installed.
+        std::optional<std::filesystem::path> steamApp(std::string_view appId) const;
+
+        // The base Generals folder: the one chosen, next to the Zero Hour folder ("Generals" or Steam's "Command
+        // and Conquer Generals"), or Steam's Generals.
+        std::optional<std::filesystem::path> baseGameDirectory(const std::filesystem::path& gameDirectory,
+                                                               std::string_view chosen) const;
+
+        // Whether a game folder is Zero Hour's (it has *ZH.big archives, or none at all).
+        bool isZeroHour(const std::filesystem::path& gameDirectory) const;
+
+        // The game's user Maps folder: where the game finds maps saved there.
+        std::filesystem::path userMapsFolder(const std::filesystem::path& gameDirectory) const;
+
+        // The first Zero Hour folder to open: the last one, else ~/GeneralsX/GeneralsZH, else Steam's Zero Hour.
+        std::optional<std::filesystem::path> initialGameDirectory(std::string_view lastGameDirectory) const;
+
+        // A text file's "key" "value" pairs of Valve's KeyValues format: every value of that key.
+        std::vector<std::string> keyValues(std::string_view text, std::string_view key) const;
+
+      private:
+        bool hasArchives(const std::filesystem::path& folder) const;
+
+        std::filesystem::path home;
+        std::filesystem::path dataHome;
+        bool flatpak = false;
+    };
+}
