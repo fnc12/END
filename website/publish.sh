@@ -17,6 +17,8 @@
 # Map pages (map/<owner>/<map>/, build_site.py): the --map file goes onto its page too, as <map>.endmap with map.json,
 # which the game reads for endrts://map/<owner>/<map>. Those files are checked against map.json on the server after
 # the upload. Publishing without --map turns the map pages to "Coming soon" and removes their files.
+# A --map file whose name is no page.json's "source" (e.g. "Straight-to-Hormuz.endmap" for
+# "Straight to Hormuz.endmap") stops build_site.py before anything is uploaded.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
