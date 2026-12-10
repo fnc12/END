@@ -29,7 +29,9 @@ page stops the build.
 The editor's screenshots on the home pages, one pair per system: src/img/editor/<system>-light.webp and
 <system>-dark.webp (windows, macos, linux), each 1600x1064 (website/editor_shots.py makes them from the screenshots).
 The flag editor.<system>.ready is set when both are there; a page shows "coming soon" without them. Only one of the
-two, or another size, stops the build.
+two, or another size, stops the build. The home pages' trigger slideshow: src/img/editor/triggers-lines-<theme>.webp
+and triggers-code-<theme>.webp, all four 1600 wide and the same size (editor_shots.py makes them too), which the
+fields editor.triggers.width and editor.triggers.height give; one missing stops the build.
 """
 
 import argparse
@@ -70,6 +72,8 @@ EDITOR_SHOTS = "img/editor"
 EDITOR_SYSTEMS = ("windows", "macos", "linux")
 EDITOR_THEMES = ("light", "dark")
 EDITOR_SHOT_SIZE = (1600, 1064)
+EDITOR_TRIGGER_VIEWS = ("triggers-lines", "triggers-code")
+EDITOR_TRIGGER_WIDTH = 1600
 
 
 def fail(message):
@@ -260,6 +264,19 @@ def editor_shots(fields):
             if size != EDITOR_SHOT_SIZE:
                 fail("%s is %s, not a %dx%d WebP" % (os.path.relpath(path, HERE), size, *EDITOR_SHOT_SIZE))
         fields["editor.%s.ready" % system] = "yes" if present else "no"
+    sizes = {}
+    for view in EDITOR_TRIGGER_VIEWS:
+        for theme in EDITOR_THEMES:
+            path = os.path.join(SOURCE, EDITOR_SHOTS, "%s-%s.webp" % (view, theme))
+            if not os.path.isfile(path):
+                fail("no %s (website/editor_shots.py makes the trigger slideshow's pictures)" % os.path.relpath(path, HERE))
+            sizes[os.path.relpath(path, HERE)] = webp_size(path)
+    if len(set(sizes.values())) != 1 or next(iter(sizes.values()))[0] != EDITOR_TRIGGER_WIDTH:
+        fail("the trigger slideshow's pictures must be %d wide WebP files of one size: %s" % (
+            EDITOR_TRIGGER_WIDTH, ", ".join("%s %s" % item for item in sorted(sizes.items()))))
+    width, height = next(iter(sizes.values()))
+    fields["editor.triggers.width"] = str(width)
+    fields["editor.triggers.height"] = str(height)
 
 
 def render(text, fields, where):
