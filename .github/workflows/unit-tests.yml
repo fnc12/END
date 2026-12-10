@@ -43,16 +43,20 @@ jobs:
 
       # GeneralsX @bugfix fnc12 10/12/2026 The site's build script (website/build_site.py): a --map named as no map
       # page's source stops the build instead of emptying the map page.
+      # GeneralsX @bugfix fnc12 10/12/2026 Every *-dark.webp screenshot of the site must be dark and its light pair
+      # light (a light picture was published as windows-dark.webp); the test decodes them with dwebp.
       - name: Website build script
         if: runner.os == 'Linux'
-        run: python3 -I website/test_build_site.py
+        run: |
+          sudo apt-get install -y --no-install-recommends webp
+          python3 -I website/test_build_site.py
       # GeneralsX @build fnc12 10/12/2026 The Windows package takes the build's END.exe as it is (no rename).
       - name: Release packaging script
         if: runner.os == 'Linux'
         run: python3 -I scripts/release/test_package_release.py
       - name: Website scripts
         if: runner.os == 'Linux'
-        run: node --test website/tests/editor_os.test.js website/tests/gallery.test.js
+        run: node --test website/tests/editor_os.test.js website/tests/gallery.test.js website/tests/shot_theme.test.js
       # GeneralsX @feature fnc12 10/12/2026 The Windows editor client's logic without a window (its theme from the
       # Windows app mode, the dark palette's contrast): plain .NET, so on Linux.
       - name: Editor Windows client tests

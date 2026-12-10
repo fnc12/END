@@ -132,7 +132,18 @@
 		this.goingBack = false;
 	};
 
+	// The file the zoom opens for a link: the one the page shows. A themed screenshot's link already points to the
+	// shown theme's picture (shot-theme.js marks it data-themed): its <img> may not have loaded yet (lazy, a hidden
+	// slide or system) or may still show the other theme for a moment after a switch.
+	function zoomSource(link, image) {
+		if (link.hasAttribute("data-themed")) {
+			return link.href;
+		}
+		return (image && image.currentSrc) || link.href;
+	}
+
 	var api = {
+		zoomSource: zoomSource,
 		stepIndex: stepIndex,
 		keyAction: keyAction,
 		gesture: gesture,
@@ -369,7 +380,7 @@
 		var image = thumbnailOf(link);
 		var size = naturalSize(link);
 		var target = fitRect(size.width, size.height, window.innerWidth, window.innerHeight, margin());
-		picture.src = (image && image.currentSrc) || link.href;
+		picture.src = zoomSource(link, image);
 		picture.alt = image ? image.alt : "";
 		picture.style.left = target.left + "px";
 		picture.style.top = target.top + "px";

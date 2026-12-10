@@ -1,5 +1,5 @@
-/* endrts.com: one stylesheet, no web fonts. Scripts: gallery.js (the screenshots' zoom, the slideshows) and editor-os.js
-   on the home pages. */
+/* endrts.com: one stylesheet, no web fonts. Scripts: gallery.js (the screenshots' zoom, the slideshows), editor-os.js
+   and shot-theme.js (the screenshots' Light / Dark switch) on the home pages. */
 :root {
 	--bg: #101317;
 	--panel: #181d23;
@@ -358,7 +358,26 @@ th { color: var(--muted); font-weight: 600; }
 	border-radius: 10px;
 	background: var(--panel);
 }
-.os-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
+/* Under a screenshot block, one row: the systems or slides on the left, the Light / Dark switch (shot-theme.js) on
+   the right; on a narrow screen the switch wraps to its own line, still on the right. */
+.shot-bar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; margin: 12px 0 8px; }
+.os-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.theme-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.theme-tabs[hidden] { display: none; }
+.theme-tabs button {
+	padding: 7px 16px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: transparent;
+	color: var(--text);
+	font: inherit;
+	font-weight: 600;
+	line-height: inherit;
+	cursor: pointer;
+}
+.theme-tabs button:hover { border-color: var(--muted); }
+.theme-tabs button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.theme-tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .os-tabs label {
 	padding: 7px 16px;
 	border: 1px solid var(--line);
@@ -369,12 +388,12 @@ th { color: var(--muted); font-weight: 600; }
 	user-select: none;
 }
 .os-tabs label:hover { border-color: var(--muted); }
-#editor-os-windows:checked ~ .os-tabs [data-os="windows"],
-#editor-os-macos:checked ~ .os-tabs [data-os="macos"],
-#editor-os-linux:checked ~ .os-tabs [data-os="linux"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-#editor-os-windows:focus-visible ~ .os-tabs [data-os="windows"],
-#editor-os-macos:focus-visible ~ .os-tabs [data-os="macos"],
-#editor-os-linux:focus-visible ~ .os-tabs [data-os="linux"] { outline: 2px solid var(--link); outline-offset: 2px; }
+#editor-os-windows:checked ~ .shot-bar .os-tabs [data-os="windows"],
+#editor-os-macos:checked ~ .shot-bar .os-tabs [data-os="macos"],
+#editor-os-linux:checked ~ .shot-bar .os-tabs [data-os="linux"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+#editor-os-windows:focus-visible ~ .shot-bar .os-tabs [data-os="windows"],
+#editor-os-macos:focus-visible ~ .shot-bar .os-tabs [data-os="macos"],
+#editor-os-linux:focus-visible ~ .shot-bar .os-tabs [data-os="linux"] { outline: 2px solid var(--link); outline-offset: 2px; }
 /* A trigger's blocks in words: event, conditions, actions. */
 .trigger-blocks { display: grid; gap: 8px; margin: 14px 0 22px; }
 .trigger-blocks > div {
@@ -439,7 +458,7 @@ th { color: var(--muted); font-weight: 600; }
 	stroke-linecap: round;
 	stroke-linejoin: round;
 }
-.slides-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
+.slides-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .slides-tabs a {
 	padding: 7px 16px;
 	border: 1px solid var(--line);

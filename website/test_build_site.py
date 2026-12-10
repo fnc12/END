@@ -102,6 +102,53 @@ class BuildSiteEditorShotsTest(unittest.TestCase):
                 self.assertEqual(build_site.webp_size(path), size, path)
 
 
+
+def mean_luma(path):
+    """The mean luma (0..255) of a WebP picture: its Y plane, decoded by dwebp (libwebp) or else by Pillow."""
+    import shutil as shell_tools
+    dwebp = shell_tools.which("dwebp")
+    if dwebp:
+        data = subprocess.run([dwebp, "-quiet", "-pgm", path, "-o", "-"], check=True, capture_output=True).stdout
+        # dwebp's -pgm: "P5 <width> <height + chroma rows> 255", then the Y plane (width x height) and U, V.
+        header = data.split(b"\n", 3)
+        width = int(header[1].split()[0])
+        luma = data[len(b"\n".join(header[:3])) + 1:]
+        size = build_site.webp_size(path)
+        plane = luma[:width * size[1]]
+        return sum(plane) / len(plane)
+    try:
+        from PIL import Image
+    except ImportError:
+        raise AssertionError("decoding WebP needs dwebp (apt install webp, brew install webp) or Pillow")
+    with Image.open(path) as image:
+        histogram = image.convert("L").histogram()
+    return sum(level * count for level, count in enumerate(histogram)) / sum(histogram)
+
+
+class BuildSiteScreenshotThemesTest(unittest.TestCase):
+    def test_every_dark_picture_is_dark_and_its_light_pair_light(self):
+        # 10/12/2026: endrts.com served a light screenshot as windows-dark.webp (mean luma 159, the light one's), so
+        # the pictures switched between light and dark while a visitor went through the systems.
+        pairs = 0
+        for directory, _, names in os.walk(os.path.join(build_site.SOURCE, "img")):
+            for name in sorted(names):
+                if not name.endswith("-dark.webp"):
+                    continue
+                dark = os.path.join(directory, name)
+                light = os.path.join(directory, name[:-len("-dark.webp")] + "-light.webp")
+                self.assertTrue(os.path.isfile(light), "%s has no light pair" % dark)
+                dark_luma, light_luma = mean_luma(dark), mean_luma(light)
+                self.assertLess(dark_luma, 100, "%s is not dark: mean luma %.0f" % (name, dark_luma))
+                self.assertGreater(light_luma, 100, "%s is not light: mean luma %.0f" % (os.path.basename(light), light_luma))
+                self.assertGreater(light_luma - dark_luma, 40, "%s: %.0f, its light pair %.0f" % (name, dark_luma, light_luma))
+                pairs += 1
+        self.assertGreaterEqual(pairs, 5)
+        for directory, _, names in os.walk(os.path.join(build_site.SOURCE, "img")):
+            for name in names:
+                if name.endswith("-light.webp"):
+                    self.assertTrue(os.path.isfile(os.path.join(directory, name[:-len("-light.webp")] + "-dark.webp")), name)
+
+
 class Tags(html.parser.HTMLParser):
     """Every start tag of a page as (tag, {attribute: value}), with the text of <script> elements."""
 
@@ -129,6 +176,37 @@ class Tags(html.parser.HTMLParser):
 
     def all(self, tag):
         return [attributes for name, attributes in self.tags if name == tag]
+
+
+class Tree(html.parser.HTMLParser):
+    """Every start tag of a page as (tag, {attribute: value}, [its open ancestors' (tag, attributes)])."""
+
+    VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+    def __init__(self, text):
+        super().__init__(convert_charrefs=True)
+        self.elements = []
+        self.stack = []
+        self.feed(text)
+
+    def handle_starttag(self, tag, attributes):
+        element = (tag, dict(attributes), list(self.stack))
+        self.elements.append(element)
+        if tag not in self.VOID:
+            self.stack.append(element)
+
+    def handle_startendtag(self, tag, attributes):
+        self.elements.append((tag, dict(attributes), list(self.stack)))
+
+    def handle_endtag(self, tag):
+        for index in range(len(self.stack) - 1, -1, -1):
+            if self.stack[index][0] == tag:
+                del self.stack[index:]
+                break
+
+    def inside(self, block):
+        """The elements inside `block` (an element of self.elements)."""
+        return [element for element in self.elements if any(ancestor is block for ancestor in element[2])]
 
 
 class BuiltSiteTest(unittest.TestCase):
@@ -213,6 +291,63 @@ class BuiltSiteTest(unittest.TestCase):
                                                                     fields["editor.triggers.height"])), 2, page)
             # The editor's Play button is drawn in the steps.
             self.assertIn('class="play-key"', text, page)
+
+    def test_every_themed_screenshot_block_has_the_theme_switch(self):
+        # The owner, 10/12/2026: a Light / Dark switch at the bottom right of every screenshot block that has themes,
+        # the systems' (bottom left) on the same row; shot-theme.js shows it and switches the page's pictures.
+        blocks_seen = 0
+        for page, text in sorted(self.pages.items()):
+            tree = Tree(text)
+            themed_sources = [element for element in tree.elements
+                              if element[0] == "source" and "prefers-color-scheme" in element[1].get("media", "")]
+            blocks = [element for element in tree.elements if "data-theme-shots" in element[1]]
+            for tag, attributes, ancestors in themed_sources:
+                self.assertIn("data-shot-dark", attributes, "%s: %s" % (page, attributes))
+                self.assertTrue(any("data-theme-shots" in ancestor[1] for ancestor in ancestors),
+                                "%s: %s is in no data-theme-shots block" % (page, attributes["srcset"]))
+            for block in blocks:
+                blocks_seen += 1
+                inside = tree.inside(block)
+                sources = [element for element in inside if element[0] == "source" and "data-shot-dark" in element[1]]
+                self.assertTrue(sources, "%s: a themed block without themed pictures" % page)
+                for source in sources:
+                    dark = source[1]["srcset"]
+                    self.assertTrue(dark.endswith("-dark.webp"), "%s: %s" % (page, dark))
+                    picture = source[2][-1]
+                    self.assertEqual(picture[0], "picture", "%s: %s" % (page, dark))
+                    images = [element for element in tree.inside(picture) if element[0] == "img"]
+                    self.assertEqual(len(images), 1, "%s: %s" % (page, dark))
+                    light = images[0][1]["src"]
+                    self.assertEqual(light, dark[:-len("-dark.webp")] + "-light.webp", page)
+                    for path in (dark, light):
+                        self.assertTrue(os.path.isfile(os.path.join(self.out, path.lstrip("/"))), "%s: %s" % (page, path))
+                    link = picture[2][-1]
+                    self.assertEqual(link[0], "a", "%s: %s" % (page, dark))
+                    self.assertEqual(link[1]["href"], light, "%s: without the script the link opens the light picture" % page)
+                switches = [element for element in inside if "data-theme-switch" in element[1]]
+                self.assertEqual(len(switches), 1, page)
+                switch = switches[0]
+                self.assertIn("hidden", switch[1], "%s: without the script the switch is hidden" % page)
+                self.assertIn("theme-tabs", switch[1].get("class", "").split(), page)
+                bar = switch[2][-1]
+                self.assertIn("shot-bar", bar[1].get("class", "").split(), "%s: the switch is not in the row" % page)
+                row = [element for element in tree.inside(bar) if element[2][-1] is bar]
+                self.assertEqual(row[-1], switch, "%s: the switch is not the row's last (right) part" % page)
+                self.assertTrue(set(row[0][1].get("class", "").split()) & {"os-tabs", "slides-tabs"}, page)
+                buttons = [element for element in tree.inside(switch) if element[0] == "button"]
+                self.assertEqual([button[1].get("data-theme") for button in buttons], ["light", "dark"], page)
+                for button in buttons:
+                    self.assertEqual(button[1].get("type"), "button", page)
+            if blocks:
+                self.assertIn('<script src="/shot-theme.js" defer></script>', text, page)
+                russian = page.startswith("ru" + os.sep)
+                for words in (("Светлая", "Тёмная") if russian else (">Light<", ">Dark<")):
+                    self.assertIn(words, text, page)
+                # The captions say the switch is there, not "like your system" only.
+                self.assertNotIn("like your system.", text, page)
+                self.assertNotIn("как у вас в системе.", text, page)
+        # The home pages, English and Russian: the systems' block and the trigger slideshow.
+        self.assertEqual(blocks_seen, 4)
 
     def test_the_language_switcher_leads_to_the_same_page_in_the_other_language(self):
         twins = {"index.html": "ru/index.html", "editor/index.html": "ru/editor/index.html",
