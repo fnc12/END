@@ -1,7 +1,6 @@
 #include "views/triggers_panel.h"
 
 #include "views/trigger_section_icon.h"
-#include <gtkmm/settings.h>
 
 #include "core/command_text.h"
 #include "views/choice_drop_down.h"
@@ -653,9 +652,12 @@ namespace end_editor::client {
         text->set_monospace(true);
         text->set_name("trigger.text");
         text->get_buffer()->set_text(this->draft);
-        const auto settings = Gtk::Settings::get_default();
-        this->highlighter.emplace(text->get_buffer(),
-                                  settings && settings->property_gtk_application_prefer_dark_theme());
+        // The dark colors on a dark theme, picked by the theme's own text color (light text: a dark background), as the
+        // Windows client picks them by the editor's background.
+        const auto foreground = this->get_color();
+        const bool dark =
+            0.2126 * foreground.get_red() + 0.7152 * foreground.get_green() + 0.0722 * foreground.get_blue() > 0.5;
+        this->highlighter.emplace(text->get_buffer(), dark);
         this->highlighter->highlight();
         text->get_buffer()->signal_changed().connect([this, text] {
             this->draft = text->get_buffer()->get_text();
