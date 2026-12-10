@@ -41,6 +41,15 @@ jobs:
       - name: Run
         run: ctest --test-dir build/unit-tests -C Release --output-on-failure
 
+      # GeneralsX @bugfix fnc12 10/12/2026 The site's build script (website/build_site.py): a --map named as no map
+      # page's source stops the build instead of emptying the map page.
+      - name: Website build script
+        if: runner.os == 'Linux'
+        run: python3 -I website/test_build_site.py
+      - name: Website script
+        if: runner.os == 'Linux'
+        run: node --test website/tests/editor_os.test.js
+
   editor-core:
     name: Editor Core (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

@@ -17,12 +17,19 @@ page.json (title, version, install_name, source, screenshot, the English and Rus
 templates/map.html and templates/map.ru.html. The --map file whose name is the page's "source" becomes
 map/<owner>/<map>/<map>.endmap, with map.json next to it (format 1: owner, map, title, version, file, install_name, size,
 sha256: what the game reads to open endrts://map/<owner>/<map>, end_links::MapManifestParser) and minimap.png (the map's
-own preview from inside the .endmap). A page without its file says "Coming soon" and has no map.json. Owner and map
-names are those the game accepts in a link (end_links::MapNameRules): 1..64 of a-z, 0-9, '-' and '_'.
+own preview from inside the .endmap). A page without its file says "Coming soon" and has no map.json. A --map file
+whose name is no page's "source" stops the build (a renamed copy would otherwise empty the map page on the site).
+Owner and map names are those the game accepts in a link (end_links::MapNameRules): 1..64 of a-z, 0-9, '-' and '_'.
 
 The pages in src are HTML with {{name}} fields (version, windows.url, windows.size, windows.sha256, windows.file,
-windows.state, the same for macos, linux and map, and sums.url, sums.file). An unknown field, a field left over or
-a long dash in a page stops the build.
+windows.state, the same for macos, linux and map, and sums.url, sums.file) and {{if <flag>}}...{{else}}...{{end}}
+blocks (not nested; the else part may be left out). An unknown field or flag, a field left over or a long dash in a
+page stops the build.
+
+The editor's screenshots on the home pages, one pair per system: src/img/editor/<system>-light.webp and
+<system>-dark.webp (windows, macos, linux), each 1600x1064 (website/editor_shots.py makes them from the screenshots).
+The flag editor.<system>.ready is set when both are there; a page shows "coming soon" without them. Only one of the
+two, or another size, stops the build.
 """
 
 import argparse
@@ -58,6 +65,11 @@ INSTALL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _'().-]{0,63}")
 # end_links::MapManifestParser::maximumSize.
 MAP_MAXIMUM_SIZE = 256 * 1024 * 1024
 LONG_DASHES = ("\u2014", "\u2013")
+IF_BLOCK = re.compile(r"\{\{if ([a-z0-9_.]+)\}\}(.*?)(?:\{\{else\}\}(.*?))?\{\{end\}\}", re.S)
+EDITOR_SHOTS = "img/editor"
+EDITOR_SYSTEMS = ("windows", "macos", "linux")
+EDITOR_THEMES = ("light", "dark")
+EDITOR_SHOT_SIZE = (1600, 1064)
 
 
 def fail(message):
@@ -218,7 +230,47 @@ def collect(args):
     return fields, files, sums_name
 
 
+def webp_size(path):
+    """(width, height) of a WebP file (lossy VP8, lossless VP8L or extended VP8X), or None when it is not one."""
+    with open(path, "rb") as stream:
+        head = stream.read(30)
+    if len(head) < 30 or head[0:4] != b"RIFF" or head[8:12] != b"WEBP":
+        return None
+    kind = head[12:16]
+    if kind == b"VP8 " and head[23:26] == b"\x9d\x01\x2a":
+        return struct.unpack("<H", head[26:28])[0] & 0x3FFF, struct.unpack("<H", head[28:30])[0] & 0x3FFF
+    if kind == b"VP8L" and head[20] == 0x2F:
+        bits = struct.unpack("<I", head[21:25])[0]
+        return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+    if kind == b"VP8X":
+        return 1 + int.from_bytes(head[24:27], "little"), 1 + int.from_bytes(head[27:30], "little")
+    return None
+
+
+def editor_shots(fields):
+    """Sets editor.<system>.ready ("yes" or "no") from the screenshot pairs in src/img/editor/."""
+    for system in EDITOR_SYSTEMS:
+        paths = [os.path.join(SOURCE, EDITOR_SHOTS, "%s-%s.webp" % (system, theme)) for theme in EDITOR_THEMES]
+        present = [path for path in paths if os.path.isfile(path)]
+        if present and len(present) != len(paths):
+            fail("the editor's %s screenshots need both themes: %s" % (
+                system, ", ".join(os.path.relpath(path, HERE) for path in paths)))
+        for path in present:
+            size = webp_size(path)
+            if size != EDITOR_SHOT_SIZE:
+                fail("%s is %s, not a %dx%d WebP" % (os.path.relpath(path, HERE), size, *EDITOR_SHOT_SIZE))
+        fields["editor.%s.ready" % system] = "yes" if present else "no"
+
+
 def render(text, fields, where):
+    def block(match):
+        flag = match.group(1)
+        if fields.get(flag) not in ("yes", "no"):
+            fail("%s: unknown flag {{if %s}}" % (where, flag))
+        return match.group(2) if fields[flag] == "yes" else (match.group(3) or "")
+
+    text = IF_BLOCK.sub(block, text)
+
     def field(match):
         name = match.group(1)
         if name not in fields:
@@ -302,6 +354,13 @@ def map_pages(args):
             if source and not os.path.isfile(source):
                 fail("no map file %s" % source)
             pages.append((owner, name, page, source))
+    # A --map that is no page's source would leave every map page "Coming soon" and, once published, delete the
+    # map files and map.json from the site (10/12/2026: "Straight-to-Hormuz.endmap" for "Straight to Hormuz.endmap").
+    page_sources = sorted(page["source"] for _, _, page, _ in pages)
+    for base_name, path in sorted(sources.items()):
+        if base_name not in page_sources:
+            fail("--map %s: no map page has the source %r; the file must be named as a page.json \"source\" says: %s"
+                 % (path, base_name, ", ".join(repr(page_source) for page_source in page_sources) or "no map pages"))
     return pages
 
 
@@ -376,10 +435,13 @@ def install_name_of(page):
 
 def build(args):
     fields, files, sums_name = collect(args)
+    # Every --map must belong to a map page; checked before anything is written.
+    map_pages(args)
     out = os.path.abspath(args.out)
     if os.path.exists(out) and os.listdir(out):
         fail("%s is not empty" % out)
     fetch_avatars(out, fields, args.no_avatars)
+    editor_shots(fields)
     for directory, _, names in os.walk(SOURCE):
         relative = os.path.relpath(directory, SOURCE)
         target_directory = os.path.normpath(os.path.join(out, relative))
@@ -408,6 +470,8 @@ def build(args):
     build_map_pages(args, fields, out)
     for key in ("windows", "macos", "linux", "map"):
         print("%-8s %-6s %s" % (key, fields[key + ".state"], fields[key + ".file"]))
+    print("editor   %s" % ", ".join("%s %s" % (system, "ready" if fields["editor.%s.ready" % system] == "yes" else "soon")
+                                    for system in EDITOR_SYSTEMS))
     print("built %s" % out)
 
 

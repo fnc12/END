@@ -107,3 +107,74 @@ TEST_CASE("Esc in the shell: which window names are Back or Cancel buttons") {
     CHECK_FALSE(escapeRouting.isBackButtonName("ChallengeMenu.wnd:BackgroundWindow"));
     CHECK_FALSE(escapeRouting.isBackButtonName("Screen.wnd:Button"));
 }
+
+// GeneralsX @bugfix fnc12 10/12/2026 A message box answers Esc and Enter: the owner's report of 10/12/2026, the MAP
+// LINK box ("The map could not be opened: ...") has a single OK and Esc and Enter did nothing.
+namespace {
+    // EA's MessageBox.wnd as gogoMessageBox leaves it: the buttons it was not asked for stay hidden.
+    std::vector<ShellButton> messageBox(bool ok, bool yes, bool no, bool cancel) {
+        return {
+            {"MessageBox.wnd:ButtonOk", ok, true},
+            {"MessageBox.wnd:ButtonYes", yes, true},
+            {"MessageBox.wnd:ButtonNo", no, true},
+            {"MessageBox.wnd:ButtonCancel", cancel, true},
+        };
+    }
+}
+
+TEST_CASE("Message box: Esc and Enter press the single OK (the MAP LINK box)") {
+    const EscapeRouting escapeRouting;
+    const std::vector<ShellButton> okBox = messageBox(true, false, false, false);
+    CHECK(escapeRouting.messageBoxButton(MessageBoxKey::Escape, okBox) == std::optional<std::size_t>(0));
+    CHECK(escapeRouting.messageBoxButton(MessageBoxKey::Enter, okBox) == std::optional<std::size_t>(0));
+}
+
+TEST_CASE("Message box: the other message box layouts answer too") {
+    const EscapeRouting escapeRouting;
+    const std::vector<ShellButton> quitBox = {{"QuitMessageBox.wnd:ButtonOk", true, true}};
+    CHECK(escapeRouting.messageBoxButton(MessageBoxKey::Enter, quitBox) == std::optional<std::size_t>(0));
+    const std::vector<ShellButton> extendedBox = {
+        {"ExtendedMessageBox.wnd:ButtonOk", false, true},
+        {"ExtendedMessageBox.wnd:ButtonCancel", true, true},
+        {"ExtendedMessageBox.wnd:ButtonYes", true, true},
+    };
+    CHECK(escapeRouting.messageBoxButton(MessageBoxKey::Escape, extendedBox) == std::optional<std::size_t>(1));
+}
+
+TEST_CASE("Message box: a single CANCEL (the map download, \"Signing in...\") is pressed by Esc, not by Enter") {
+    const EscapeRouting escapeRouting;
+    const std::vector<ShellButton> cancelBox = messageBox(false, false, false, true);
+    CHECK(escapeRouting.messageBoxButton(MessageBoxKey::Escape, cancelBox) == std::optional<std::size_t>(3));
+    CHECK_FALSE(escapeRouting.messageBoxButton(MessageBoxKey::Enter, cancelBox).has_value());
+}
+
+TEST_CASE("Message box: with several buttons Esc presses CANCEL, else NO, and Enter presses nothing") {
+    const EscapeRouting escapeRouting;
+    const std::vector<ShellButton> okCancel = messageBox(true, false, false, true);
+    CHECK(escapeRouting.messageBoxButton(MessageBoxKey::Escape, okCancel) == std::optional<std::size_t>(3));
+    CHECK_FALSE(escapeRouting.messageBoxButton(MessageBoxKey::Enter, okCancel).has_value());
+    const std::vector<ShellButton> yesNo = messageBox(false, true, true, false);
+    CHECK(escapeRouting.messageBoxButton(MessageBoxKey::Escape, yesNo) == std::optional<std::size_t>(2));
+    CHECK_FALSE(escapeRouting.messageBoxButton(MessageBoxKey::Enter, yesNo).has_value());
+    const std::vector<ShellButton> yesNoCancel = messageBox(false, true, true, true);
+    CHECK(escapeRouting.messageBoxButton(MessageBoxKey::Escape, yesNoCancel) == std::optional<std::size_t>(3));
+}
+
+TEST_CASE("Message box: a disabled button, other windows' buttons and an empty box are left alone") {
+    const EscapeRouting escapeRouting;
+    CHECK_FALSE(escapeRouting.messageBoxButton(MessageBoxKey::Escape, {{"MessageBox.wnd:ButtonOk", true, false}}).has_value());
+    CHECK_FALSE(escapeRouting.messageBoxButton(MessageBoxKey::Enter, messageBox(false, false, false, false)).has_value());
+    CHECK_FALSE(escapeRouting.messageBoxButton(MessageBoxKey::Enter, {{"PopupHostGame.wnd:ButtonOk", true, true}}).has_value());
+    CHECK_FALSE(escapeRouting.messageBoxButton(MessageBoxKey::Escape, {{"DifficultySelect.wnd:ButtonCancel", true, true}}).has_value());
+}
+
+TEST_CASE("Message box: which window names are message box buttons") {
+    const EscapeRouting escapeRouting;
+    CHECK(escapeRouting.isMessageBoxButtonName("MessageBox.wnd:ButtonOk"));
+    CHECK(escapeRouting.isMessageBoxButtonName("QuitMessageBox.wnd:ButtonYes"));
+    CHECK(escapeRouting.isMessageBoxButtonName("ExtendedMessageBox.wnd:ButtonCancel"));
+    CHECK_FALSE(escapeRouting.isMessageBoxButtonName("MessageBox.wnd:StaticTextMessage"));
+    CHECK_FALSE(escapeRouting.isMessageBoxButtonName("MessageBox.wnd:MessageBoxParent"));
+    CHECK_FALSE(escapeRouting.isMessageBoxButtonName("OptionsMenu.wnd:ButtonOk"));
+    CHECK_FALSE(escapeRouting.isMessageBoxButtonName("ButtonOk"));
+}

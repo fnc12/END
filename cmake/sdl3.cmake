@@ -78,40 +78,23 @@ if(SAGE_USE_SDL3)
             find_library(PNG_LIBRARY NAMES png16 png NO_CMAKE_PATH NO_CMAKE_FIND_ROOT_PATH)
             find_path(PNG_PNG_INCLUDE_DIR png.h PATH_SUFFIXES libpng16 NO_CMAKE_PATH NO_CMAKE_FIND_ROOT_PATH)
             find_package(PNG REQUIRED MODULE)
-        elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+        else()
             # iOS: no shared libpng exists for the target and SDL3_image rejects a static
             # one. Disable its libpng backend entirely — PNG decoding still works through
             # the stb and Apple ImageIO backends that SDL3_image enables on Apple platforms.
-            set(SDLIMAGE_PNG_LIBPNG OFF CACHE BOOL "No libpng on iOS; stb/ImageIO decode PNG" FORCE)
-            set(SDLIMAGE_PNG_SHARED OFF CACHE BOOL "No shared libpng on iOS" FORCE)
-        else()
-            # macOS: Force Homebrew's dynamic libpng, bypassing vcpkg's static .a
-            # GeneralsX @build BenderAI 24/02/2026 - Phase 5 macOS port
-            # vcpkg provides static libpng16.a but SDL3_image requires dynamic .dylib
-            # Homebrew installs libpng16.16.dylib at /usr/local/lib (Intel) or /opt/homebrew/lib (ARM)
-            set(PNG_SHARED ON CACHE BOOL "Require PNG as shared library" FORCE)
-            # GeneralsX @bugfix BenderAI 25/02/2026 Check Apple Silicon Homebrew (/opt/homebrew) FIRST.
-            # A machine with both Homebrew installations (Intel Rosetta + native arm64) could have
-            # /usr/local/lib/libpng16.dylib (x86_64) AND /opt/homebrew/lib/libpng16.dylib (arm64).
-            # Linking the x86_64 dylib into an arm64 binary produces:
-            #   ld: warning: ignoring file '...libpng16.dylib': found architecture 'x86_64', required 'arm64'
-            # Always prefer /opt/homebrew (arm64) for arm64 builds.
-            if(EXISTS "/opt/homebrew/lib/libpng16.dylib")
-                # Apple Silicon Mac (Homebrew prefix: /opt/homebrew)
-                set(PNG_INCLUDE_DIR "/opt/homebrew/include" CACHE PATH "PNG include dir (Homebrew)" FORCE)
-                set(PNG_LIBRARY "/opt/homebrew/lib/libpng16.dylib" CACHE FILEPATH "PNG library (Homebrew .dylib)" FORCE)
-                set(PNG_LIBRARY_DEBUG "/opt/homebrew/lib/libpng16.dylib" CACHE FILEPATH "" FORCE)
-                set(PNG_LIBRARY_RELEASE "/opt/homebrew/lib/libpng16.dylib" CACHE FILEPATH "" FORCE)
-            elseif(EXISTS "/usr/local/lib/libpng16.dylib")
-                # Intel Mac fallback (Homebrew prefix: /usr/local)
-                set(PNG_INCLUDE_DIR "/usr/local/include" CACHE PATH "PNG include dir (Homebrew)" FORCE)
-                set(PNG_LIBRARY "/usr/local/lib/libpng16.dylib" CACHE FILEPATH "PNG library (Homebrew .dylib)" FORCE)
-                set(PNG_LIBRARY_DEBUG "/usr/local/lib/libpng16.dylib" CACHE FILEPATH "" FORCE)
-                set(PNG_LIBRARY_RELEASE "/usr/local/lib/libpng16.dylib" CACHE FILEPATH "" FORCE)
-            else()
-                message(FATAL_ERROR "libpng not found. Install: brew install libpng")
+            # GeneralsX @build fnc12 10/12/2026 macOS the same way. Homebrew's libpng16.dylib (and libwebp's, loaded
+            # at run time) were built for the build machine's macOS (26), so the release needed macOS 26; they also
+            # leaked into the game's own link (freetype's PNG). ImageIO and stb read PNG on every macOS.
+            set(SDLIMAGE_PNG_LIBPNG OFF CACHE BOOL "No libpng on Apple; stb/ImageIO decode PNG" FORCE)
+            set(SDLIMAGE_PNG_SHARED OFF CACHE BOOL "No shared libpng on Apple" FORCE)
+            if(NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+                set(SDLIMAGE_WEBP OFF CACHE BOOL "No WebP on macOS: Homebrew's libwebp needs the build machine's macOS" FORCE)
+                unset(PNG_LIBRARY CACHE)
+                unset(PNG_LIBRARY_DEBUG CACHE)
+                unset(PNG_LIBRARY_RELEASE CACHE)
+                unset(PNG_INCLUDE_DIR CACHE)
+                unset(PNG_SHARED CACHE)
             endif()
-            find_package(PNG REQUIRED MODULE)
         endif()
         
         # Tell CMake to find PNG - this should use our explicit system .so above, not vcpkg
@@ -145,7 +128,9 @@ if(SAGE_USE_SDL3)
             set(SDLIMAGE_JPG ON CACHE BOOL "Enable JPG support" FORCE)
             set(SDLIMAGE_PNG ON CACHE BOOL "Enable PNG support (ANI cursor loading)" FORCE)
             set(SDLIMAGE_TIF ON CACHE BOOL "Enable TIF support" FORCE)
-            set(SDLIMAGE_WEBP ON CACHE BOOL "Enable WebP support" FORCE)
+            if(NOT (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS"))
+                set(SDLIMAGE_WEBP ON CACHE BOOL "Enable WebP support" FORCE)
+            endif()
             set(SDLIMAGE_AVIF OFF CACHE BOOL "Disable AVIF (optional)" FORCE)
             set(SDLIMAGE_XCUR ON CACHE BOOL "Enable X cursor support" FORCE)
         endif()

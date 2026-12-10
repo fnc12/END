@@ -177,6 +177,20 @@ elseif(APPLE AND SAGE_USE_MOLTENVK)
     set(DXVK_MESON_MACHINE_ARGS --cross-file ${CMAKE_BINARY_DIR}/meson-arm64-ios-cross.ini)
   else()
     set(DXVK_MESON_MACHINE_ARGS --native-file ${CMAKE_SOURCE_DIR}/cmake/meson-arm64-native.ini)
+    # GeneralsX @build fnc12 10/12/2026 DXVK's dylibs get the game's minimum macOS (CMAKE_OSX_DEPLOYMENT_TARGET,
+    # 14.0 in the presets): without it clang stamped them with its own default (16.0 and newer) and the release
+    # needed that macOS. A second native file; its [built-in options] win over the CFLAGS/LDFLAGS below, so they
+    # carry the arch and CPU flags too. Meson re-reads it on --reconfigure, an existing build folder follows.
+    if(CMAKE_OSX_DEPLOYMENT_TARGET)
+      set(_DXVK_MACOS_ARGS "'-arch', '${DXVK_HOST_ARCH}', '-mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET}'")
+      file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/meson-macos-deployment.ini CONTENT "[built-in options]
+c_args = [${_DXVK_MACOS_ARGS}, '-mcpu=apple-m1']
+cpp_args = [${_DXVK_MACOS_ARGS}, '-mcpu=apple-m1']
+c_link_args = [${_DXVK_MACOS_ARGS}]
+cpp_link_args = [${_DXVK_MACOS_ARGS}]
+")
+      list(APPEND DXVK_MESON_MACHINE_ARGS --native-file ${CMAKE_BINARY_DIR}/meson-macos-deployment.ini)
+    endif()
   endif()
 
   # Generate a pkg-config file for the in-tree (FetchContent) SDL3 so meson's
