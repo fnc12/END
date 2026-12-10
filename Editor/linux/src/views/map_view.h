@@ -3,6 +3,7 @@
 #include "model/change_set.h"
 #include "model/editor_model.h"
 #include "render/map_overlay.h"
+#include "render/gpu_uploader.h"
 #include "render/map_renderer.h"
 
 #include <gdk/gdk.h>
@@ -13,6 +14,7 @@
 #include <gtkmm/gestureclick.h>
 #include <gtkmm/gesturedrag.h>
 #include <gtkmm/glarea.h>
+#include <gtkmm/native.h>
 #include <gtkmm/overlay.h>
 
 #include <glm/glm.hpp>
@@ -100,6 +102,8 @@ namespace end_editor::client {
         Gtk::GLArea area;
         Gtk::DrawingArea labels;
         MapRenderer mapRenderer;
+        // Uploads a new map and its models off the UI thread (nothing when the display gives no second GL context).
+        std::optional<GpuUploader> uploader;
         std::string glError;
         std::optional<glm::vec2> downPoint;
         std::optional<glm::vec2> lastPoint;

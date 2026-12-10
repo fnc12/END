@@ -5,9 +5,11 @@
 #include "model/tool_kinds.h"
 
 #include <gdk/gdkkeysyms.h>
+#include <gdkmm/surface.h>
 #include <pangomm/layout.h>
 
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
 
 namespace end_editor::client {
@@ -181,10 +183,35 @@ namespace end_editor::client {
         } catch (const std::exception& exception) {
             this->glError = exception.what();
             std::cerr << "END Editor: " << exception.what() << '\n';
+            return;
+        }
+        // A second context of the view's display for the upload thread (GDK's contexts of a display share their objects).
+        // END_EDITOR_GL_UPLOAD_THREAD=0 keeps the uploads on the UI thread.
+        const char* uploadThread = std::getenv("END_EDITOR_GL_UPLOAD_THREAD");
+        if (uploadThread == nullptr || std::string_view(uploadThread) != "0") {
+            try {
+                auto context = this->area.get_native()->get_surface()->create_gl_context();
+                context->set_required_version(3, 3);
+                context->realize();
+                this->uploader.emplace(context);
+                this->mapRenderer.setUploader(
+                    &*this->uploader,
+                    [this] {
+                        this->area.make_current();
+                    },
+                    [this] {
+                        this->area.queue_render();
+                    });
+            } catch (const Glib::Error& error) {
+                std::cerr << "END Editor: no upload thread (" << error.what() << "), uploads on the UI thread\n";
+            }
+            this->area.make_current();
         }
     }
 
     void MapView::unrealize() {
+        this->mapRenderer.setUploader(nullptr, {}, {});
+        this->uploader.reset();
         this->area.make_current();
         if (!this->area.has_error()) {
             this->mapRenderer.unrealize();

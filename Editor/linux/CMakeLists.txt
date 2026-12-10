@@ -47,6 +47,9 @@ add_library(end_editor_client STATIC
     src/render/gl_program.cpp
     src/render/gl_texture.cpp
     src/render/gpu_mesh.cpp
+    src/render/gpu_uploader.cpp
+    src/render/uploaded_models.cpp
+    src/render/uploaded_scene.cpp
     src/render/map_camera.cpp
     src/render/map_renderer.cpp
     src/render/preview_camera.cpp

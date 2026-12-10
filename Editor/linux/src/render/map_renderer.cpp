@@ -3,6 +3,8 @@
 #include "render/map_shaders.h"
 #include "render/model_instance.h"
 
+#include <memory>
+
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
@@ -112,6 +114,8 @@ namespace end_editor::client {
 
     void MapRenderer::unrealize() {
         this->realized = false;
+        this->uploadingKey.clear();
+        this->modelJobRunning = false;
         this->terrainProgram = {};
         this->impassableProgram = {};
         this->modelProgram = {};
@@ -197,53 +201,102 @@ namespace end_editor::client {
         }
     }
 
+    void MapRenderer::setUploader(GpuUploader* gpuUploader,
+                                  std::function<void()> makeCurrent,
+                                  std::function<void()> redraw) {
+        this->uploader = gpuUploader;
+        this->makeCurrent = std::move(makeCurrent);
+        this->redraw = std::move(redraw);
+    }
+
+    void MapRenderer::install(UploadedScene uploadedScene) {
+        if (this->makeCurrent) {
+            this->makeCurrent();
+        }
+        this->uploadingKey.clear();
+        if (uploadedScene.key != this->mapScene.key) {
+            // Another map was opened meanwhile: this one's objects go (with the view's context current).
+            if (this->redraw) {
+                this->redraw();
+            }
+            return;
+        }
+        this->sceneKey = uploadedScene.key;
+        this->atlas = std::move(uploadedScene.atlas);
+        this->waterTexture = std::move(uploadedScene.waterTexture);
+        this->shownAtlasRevision = uploadedScene.atlasRevision;
+        this->terrain = std::move(uploadedScene.terrain);
+        this->impassable = std::move(uploadedScene.impassable);
+        this->shownTerrainRevisions = std::move(uploadedScene.terrainRevisions);
+        this->water = std::move(uploadedScene.water);
+        this->shownPolygonRevision = uploadedScene.polygonRevision;
+        this->shownObjectsRevision = uploadedScene.objectsRevision;
+        this->models.clear();
+        this->modelTextures.clear();
+        this->uploadedModels = 0;
+        ++this->sceneUploads;
+        this->markDirty();
+        if (this->redraw) {
+            this->redraw();
+        }
+    }
+
+    void MapRenderer::installModels(const std::string& key, UploadedModels uploaded) {
+        if (this->makeCurrent) {
+            this->makeCurrent();
+        }
+        this->modelJobRunning = false;
+        if (key == this->sceneKey) {
+            for (auto& [name, texture]: uploaded.textures) {
+                this->modelTextures.try_emplace(name, std::move(texture));
+            }
+            for (auto& [modelId, parts]: uploaded.models) {
+                this->models.insert_or_assign(modelId, std::move(parts));
+            }
+            this->markDirty();
+        }
+        if (this->redraw) {
+            this->redraw();
+        }
+    }
+
     void MapRenderer::synchronize() {
         this->refreshBounds();
         const auto& scene = this->mapScene;
         if (scene.key != this->sceneKey) {
-            // Another map: everything of the last one goes.
-            this->sceneKey = scene.key;
-            this->atlas = {};
-            this->waterTexture = {};
-            if (scene.atlas) {
-                this->atlas =
-                    GlTexture(scene.atlas->width, scene.atlas->height, scene.atlas->rgba, TextureSampling::atlas);
-            }
-            if (scene.waterTexture) {
-                this->waterTexture = GlTexture(scene.waterTexture->width,
-                                               scene.waterTexture->height,
-                                               scene.waterTexture->rgba,
-                                               TextureSampling::repeat);
-            }
-            this->shownAtlasRevision = scene.atlasRevision;
-            this->terrain.clear();
-            this->impassable.clear();
-            this->shownTerrainRevisions.clear();
-            for (const auto& chunk: scene.terrain) {
-                if (isDrawableMesh(chunk.vertices, chunk.indices)) {
-                    this->terrain.emplace_back(std::in_place, chunk.vertices, chunk.indices);
-                } else {
-                    this->terrain.emplace_back();
+            // Another map: everything of the last one goes; the new one's ground is made off the UI thread when the
+            // view has an upload thread, and drawn once it is in.
+            if (this->uploader == nullptr) {
+                this->install(uploadScene(scene));
+            } else {
+                if (this->uploadingKey != scene.key) {
+                    this->uploadingKey = scene.key;
+                    this->sceneKey.clear();
+                    this->atlas = {};
+                    this->waterTexture = {};
+                    this->terrain.clear();
+                    this->impassable.clear();
+                    this->water.clear();
+                    this->models.clear();
+                    this->modelTextures.clear();
+                    auto copy = std::make_shared<MapScene>();
+                    copy->key = scene.key;
+                    copy->atlas = scene.atlas;
+                    copy->waterTexture = scene.waterTexture;
+                    copy->atlasRevision = scene.atlasRevision;
+                    copy->terrain = scene.terrain;
+                    copy->water = scene.water;
+                    copy->polygonRevision = scene.polygonRevision;
+                    copy->objectsRevision = scene.objectsRevision;
+                    this->uploader->post([this, copy] {
+                        auto uploaded = std::make_shared<UploadedScene>(uploadScene(*copy));
+                        return std::function<void()>([this, uploaded] {
+                            this->install(std::move(*uploaded));
+                        });
+                    });
                 }
-                if (isDrawableMesh(chunk.vertices, chunk.impassableIndices)) {
-                    this->impassable.emplace_back(std::in_place, std::vector<char>{}, chunk.impassableIndices);
-                } else {
-                    this->impassable.emplace_back();
-                }
-                this->shownTerrainRevisions.push_back(chunk.revision);
+                return;
             }
-            this->water.clear();
-            for (const auto& area: scene.water) {
-                if (isDrawableMesh(area.vertices, area.indices)) {
-                    this->water.emplace_back(area.vertices, area.indices);
-                }
-            }
-            this->shownPolygonRevision = scene.polygonRevision;
-            this->shownObjectsRevision = scene.objectsRevision;
-            this->models.clear();
-            this->modelTextures.clear();
-            this->uploadedModels = 0;
-            this->markDirty();
         }
         if (scene.atlasRevision != this->shownAtlasRevision) {
             // The core made the terrain texture again (the map's texture classes changed).
@@ -296,39 +349,41 @@ namespace end_editor::client {
     }
 
     void MapRenderer::uploadModels() {
-        for (; this->uploadedModels < this->mapModels.size(); ++this->uploadedModels) {
-            const auto& mapModel = this->mapModels.at(this->uploadedModels);
-            std::vector<GpuPart> parts;
+        if (this->uploadedModels >= this->mapModels.size() || this->modelJobRunning) {
+            return;
+        }
+        auto batch =
+            std::make_shared<std::vector<MapModel>>(this->mapModels.begin() + std::ptrdiff_t(this->uploadedModels),
+                                                    this->mapModels.end());
+        this->uploadedModels = this->mapModels.size();
+        auto known = std::make_shared<std::map<std::string, GLuint>>();
+        for (const auto& [name, texture]: this->modelTextures) {
+            known->emplace(name, texture.name());
+        }
+        auto textures = std::make_shared<std::map<std::string, MapModelTextureRow>>();
+        for (const auto& mapModel: *batch) {
             for (const auto& part: mapModel.parts) {
-                if (!isDrawableMesh(part.vertices, part.indices)) {
+                if (part.texture.empty() || known->contains(part.texture) || textures->contains(part.texture)) {
                     continue;
                 }
-                GLuint texture = 0;
-                if (!part.texture.empty()) {
-                    auto uploaded = this->modelTextures.find(part.texture);
-                    if (uploaded == this->modelTextures.end()) {
-                        const auto stored = this->mapModelTextures.find(part.texture);
-                        if (stored != this->mapModelTextures.end()) {
-                            uploaded = this->modelTextures
-                                           .emplace(part.texture,
-                                                    GlTexture(stored->second.width,
-                                                              stored->second.height,
-                                                              stored->second.rgba,
-                                                              TextureSampling::repeat))
-                                           .first;
-                        }
-                    }
-                    if (uploaded != this->modelTextures.end()) {
-                        texture = uploaded->second.name();
-                    }
+                if (const auto stored = this->mapModelTextures.find(part.texture);
+                    stored != this->mapModelTextures.end()) {
+                    textures->emplace(stored->first, stored->second);
                 }
-                parts.push_back(GpuPart{GpuMesh(part.vertices, part.indices), texture, part.blend, part.houseColor});
             }
-            if (mapModel.mapModelRow.state == "ready" && !parts.empty()) {
-                this->models.insert_or_assign(mapModel.mapModelRow.id, std::move(parts));
-            }
-            this->markDirty();
         }
+        if (this->uploader == nullptr) {
+            this->installModels(this->sceneKey, client::uploadModels(*batch, *known, *textures));
+            return;
+        }
+        // One batch at a time: the next one knows the textures this one makes.
+        this->modelJobRunning = true;
+        this->uploader->post([this, batch, known, textures, key = this->sceneKey] {
+            auto uploaded = std::make_shared<UploadedModels>(client::uploadModels(*batch, *known, *textures));
+            return std::function<void()>([this, uploaded, key] {
+                this->installModels(key, std::move(*uploaded));
+            });
+        });
     }
 
     MapObjectRow MapRenderer::displayed(const MapObjectRow& mapObjectRow) const {

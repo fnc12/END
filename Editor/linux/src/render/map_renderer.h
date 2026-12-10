@@ -7,6 +7,9 @@
 #include "render/gl_texture.h"
 #include "render/gpu_mesh.h"
 #include "render/gpu_part.h"
+#include "render/gpu_uploader.h"
+#include "render/uploaded_models.h"
+#include "render/uploaded_scene.h"
 #include "render/map_camera.h"
 #include "render/map_overlay.h"
 #include "render/model_batch.h"
@@ -18,6 +21,7 @@
 #include <glm/glm.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -44,6 +48,10 @@ namespace end_editor::client {
 
         // Makes the programs (the context is current).
         void realize();
+
+        // The view's upload thread (nothing: uploads on the view's thread), how to make the view's context current and
+        // how to have it drawn again when an upload is in.
+        void setUploader(GpuUploader* gpuUploader, std::function<void()> makeCurrent, std::function<void()> redraw);
 
         // Drops every GL object (the context is current).
         void unrealize();
@@ -79,6 +87,8 @@ namespace end_editor::client {
         // For the checks: how many times the view took a changed ground or terrain texture, the passability overlay's
         // indices drawn in the last frame and uploaded for the shown map.
         int terrainUploads = 0;
+        // How many maps were uploaded whole (on the upload thread when there is one).
+        int sceneUploads = 0;
         int atlasUploads = 0;
         long long impassableIndicesDrawn = 0;
 
@@ -92,6 +102,10 @@ namespace end_editor::client {
         void refreshBounds();
 
         void uploadModels();
+
+        void install(UploadedScene uploadedScene);
+
+        void installModels(const std::string& key, UploadedModels uploaded);
 
         void rebuildBatches();
 
@@ -162,5 +176,11 @@ namespace end_editor::client {
         bool batchesDirty = true;
         bool batchedModels = true;
         bool batchedMarkers = true;
+        GpuUploader* uploader = nullptr;
+        std::function<void()> makeCurrent;
+        std::function<void()> redraw;
+        // The map whose ground the upload thread is making, and whether a batch of models is on its way.
+        std::string uploadingKey;
+        bool modelJobRunning = false;
     };
 }
