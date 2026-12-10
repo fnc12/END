@@ -1,0 +1,91 @@
+#include "model/game_folders.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <fstream>
+#include <random>
+
+using namespace end_editor::client;
+
+namespace {
+    // A folder of the test's own, removed with it.
+    class Scratch {
+      public:
+        Scratch() {
+            std::random_device device;
+            this->folder =
+                std::filesystem::temp_directory_path() / ("end-editor-linux-tests-" + std::to_string(device()));
+            std::filesystem::create_directories(this->folder);
+        }
+
+        ~Scratch() {
+            std::error_code error;
+            std::filesystem::remove_all(this->folder, error);
+        }
+
+        void file(const std::filesystem::path& relative, std::string_view text = "") const {
+            std::filesystem::create_directories((this->folder / relative).parent_path());
+            std::ofstream(this->folder / relative) << text;
+        }
+
+        std::filesystem::path folder;
+    };
+}
+
+TEST_CASE("Valve's KeyValues values are read by key", "[folders]") {
+    const GameFolders gameFolders("/home/me", "", false);
+    const auto values =
+        gameFolders.keyValues("\"libraryfolders\"\n{\n \"0\"\n {\n  \"path\"\t\t\"/home/me/.local/share/Steam\"\n }\n"
+                              " \"1\"\n {\n  \"path\"\t\t\"/mnt/games/Steam \\\"Library\\\"\"\n }\n}\n",
+                              "path");
+    REQUIRE(values.size() == 2);
+    CHECK(values.at(0) == "/home/me/.local/share/Steam");
+    CHECK(values.at(1) == "/mnt/games/Steam \"Library\"");
+    CHECK(gameFolders.keyValues("\"installdir\" \"Command & Conquer Generals - Zero Hour\"", "installdir").at(0) ==
+          "Command & Conquer Generals - Zero Hour");
+}
+
+TEST_CASE("the game's user Maps folder is where the Linux build looks", "[folders]") {
+    const Scratch scratch;
+    scratch.file("ZeroHour/INIZH.big");
+    scratch.file("Base/INI.big");
+    CHECK(GameFolders("/home/me", "", false).userMapsFolder(scratch.folder / "ZeroHour") ==
+          "/home/me/.local/share/GeneralsX/GeneralsZH/Maps");
+    CHECK(GameFolders("/home/me", "/data", false).userMapsFolder(scratch.folder / "ZeroHour") ==
+          "/data/GeneralsX/GeneralsZH/Maps");
+    CHECK(GameFolders("/home/me", "/data", false).userMapsFolder(scratch.folder / "Base") ==
+          "/data/GeneralsX/Generals/Maps");
+    // In the editor's Flatpak: the END Flatpak's data folder.
+    CHECK(GameFolders("/home/me", "/home/me/.var/app/studio.fnc.END.Editor/data", true)
+              .userMapsFolder(scratch.folder / "ZeroHour") ==
+          "/home/me/.var/app/studio.fnc.END/data/GeneralsX/GeneralsZH/Maps");
+}
+
+TEST_CASE("the base Generals folder and the first game folder are found", "[folders]") {
+    const Scratch scratch;
+    scratch.file("GeneralsX/GeneralsZH/INIZH.big");
+    scratch.file("GeneralsX/Generals/INI.big");
+    const GameFolders gameFolders(scratch.folder, "", false);
+    const auto zeroHour = scratch.folder / "GeneralsX" / "GeneralsZH";
+    CHECK(gameFolders.baseGameDirectory(zeroHour, "") == scratch.folder / "GeneralsX" / "Generals");
+    CHECK(gameFolders.baseGameDirectory(zeroHour, scratch.folder.string()) == scratch.folder);
+    CHECK(gameFolders.isZeroHour(zeroHour));
+    CHECK_FALSE(gameFolders.isZeroHour(scratch.folder / "GeneralsX" / "Generals"));
+    CHECK(gameFolders.initialGameDirectory("") == zeroHour);
+    CHECK(gameFolders.initialGameDirectory(scratch.folder.string()) == scratch.folder);
+}
+
+TEST_CASE("Steam's Zero Hour is found through its library folders", "[folders]") {
+    const Scratch scratch;
+    const auto library = scratch.folder / "games" / "SteamLibrary";
+    scratch.file(".steam/steam/steamapps/libraryfolders.vdf",
+                 "\"libraryfolders\" { \"0\" { \"path\" \"" + library.string() + "\" } }");
+    scratch.file("games/SteamLibrary/steamapps/appmanifest_2732960.acf",
+                 "\"AppState\" { \"installdir\" \"Zero Hour\" }");
+    scratch.file("games/SteamLibrary/steamapps/common/Zero Hour/INIZH.big");
+    const GameFolders gameFolders(scratch.folder, "", false);
+    const auto found = gameFolders.steamApp("2732960");
+    REQUIRE(found);
+    CHECK(std::filesystem::equivalent(*found, library / "steamapps" / "common" / "Zero Hour"));
+    CHECK_FALSE(gameFolders.steamApp("1"));
+}
