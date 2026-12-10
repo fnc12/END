@@ -560,7 +560,10 @@ struct TriggerLinesView: View {
     @ViewBuilder private func row(_ line: TriggerLineItem) -> some View {
         let indent = CGFloat(line.depth) * 22
         if line.isHeader {
-            HStack {
+            HStack(alignment: .firstTextBaseline) {
+                if line.kind == "section" {
+                    Text(TriggerSectionIcon.of(line.section)).font(.headline).accessibilityHidden(true)
+                }
                 Text(line.phrase).font(line.kind == "section" ? .headline : .subheadline.bold())
                 Button {
                     sheet = .newLine(section: line.section, path: line.addPath)
@@ -773,7 +776,8 @@ struct TriggerTextView: View {
 }
 
 /// A plain text editor for code: no smart quotes, dashes or replacements (a SwiftUI TextEditor turns
-/// " into “, which the text form does not read), monospaced.
+/// " into “, which the text form does not read), monospaced, colored by the core's tokens
+/// (TriggerSyntax): every edit colors its lines again at once.
 struct CodeTextView: NSViewRepresentable {
     @Binding var text: String
 
@@ -787,7 +791,8 @@ struct CodeTextView: NSViewRepresentable {
         textView.isContinuousSpellCheckingEnabled = false
         textView.isRichText = false
         textView.allowsUndo = true
-        textView.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        textView.font = TriggerSyntax.font
+        textView.textStorage?.delegate = context.coordinator
         textView.string = text
         textView.delegate = context.coordinator
         textView.setAccessibilityIdentifier("trigger.text")
@@ -801,9 +806,14 @@ struct CodeTextView: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
-    final class Coordinator: NSObject, NSTextViewDelegate {
+    final class Coordinator: NSObject, NSTextViewDelegate, NSTextStorageDelegate {
         var text: Binding<String>
         init(text: Binding<String>) { self.text = text }
+        func textStorage(_ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorageEditActions,
+                         range editedRange: NSRange, changeInLength delta: Int) {
+            guard editedMask.contains(.editedCharacters) else { return }
+            TriggerSyntax.color(textStorage, in: editedRange)
+        }
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
             text.wrappedValue = textView.string
