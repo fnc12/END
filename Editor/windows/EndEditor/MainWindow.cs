@@ -81,7 +81,7 @@ public sealed class MainWindow : Window
         playSettingsView = new PlaySettingsView(editor);
         PlaySettings = new Popup
         {
-            Child = new Border { Child = playSettingsView, Background = SystemColors.WindowBrush, BorderBrush = SystemColors.ActiveBorderBrush, BorderThickness = new Thickness(1) },
+            Child = new Border { Child = playSettingsView, Background = Ui.WindowBrush, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1) },
             StaysOpen = false, Placement = PlacementMode.Bottom, PlacementTarget = playSettingsButton,
         };
 

@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using EndEditor.Core;
+using EndEditor.Themes;
 
 namespace EndEditor.Views;
 
@@ -19,10 +20,10 @@ namespace EndEditor.Views;
 /// panel draws the store.
 public sealed class TriggersPanel : Grid
 {
-    public static readonly Brush Purple = new SolidColorBrush(Color.FromRgb(0x9E, 0x40, 0xD9));
-    private static readonly Brush LinkBrush = new SolidColorBrush(Color.FromRgb(0x0A, 0x5F, 0xC8));
-    private static readonly Brush DropBrush = new SolidColorBrush(Color.FromArgb(0x40, 0x0A, 0x5F, 0xC8));
-    private static readonly Brush FocusBrush = new SolidColorBrush(Color.FromArgb(0x30, 0xE0, 0x20, 0x20));
+    public static readonly Brush Purple = Theme.Brush(Palette.TriggerPurple);
+    private static readonly Brush LinkBrush = Theme.Brush(Palette.Link);
+    private static readonly Brush DropBrush = Theme.Brush(Palette.DropBack);
+    private static readonly Brush FocusBrush = Theme.Brush(Palette.FocusBack);
 
     private readonly EditorModel editor;
     private readonly Window owner;
@@ -49,7 +50,7 @@ public sealed class TriggersPanel : Grid
         this.owner = owner;
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300) });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        Background = SystemColors.WindowBrush;
+        Background = Ui.WindowBrush;
         this.Id("triggers.panel");
 
         var left = new DockPanel { Margin = new Thickness(6) };
@@ -92,7 +93,7 @@ public sealed class TriggersPanel : Grid
         detail = new StackPanel { Margin = new Thickness(12) };
         var scroll = new ScrollViewer { Content = detail, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         SetColumn(scroll, 1);
-        Children.Add(new Border { BorderBrush = SystemColors.ActiveBorderBrush, BorderThickness = new Thickness(1, 0, 0, 0) });
+        Children.Add(new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1, 0, 0, 0) });
         Children.Add(scroll);
         PreviewMouseMove += (_, e) => DragMove(e);
         PreviewMouseLeftButtonUp += (_, e) => DragEnd(e);
@@ -116,7 +117,7 @@ public sealed class TriggersPanel : Grid
         {
             var folder = new TreeViewItem
             {
-                Header = new TextBlock { Text = "📁 " + category.Name, Foreground = category.Purple ? Purple : SystemColors.ControlTextBrush },
+                Header = new TextBlock { Text = "📁 " + category.Name, Foreground = category.Purple ? Purple : Ui.TextBrush },
                 IsExpanded = true,
             }.Id("triggers.category." + category.Name);
             var menu = new ContextMenu();
@@ -178,7 +179,7 @@ public sealed class TriggersPanel : Grid
     {
         // Its place in the run order (one list for the map; categories do not change it).
         var header = Ui.Row(Ui.Text($"{trigger.Position + 1}. ", 11, Ui.Secondary).Tip($"Runs {trigger.Position + 1} in the map's run order"),
-                            new TextBlock { Text = "⚡ " + trigger.Name, Foreground = trigger.Purple ? Purple : SystemColors.ControlTextBrush,
+                            new TextBlock { Text = "⚡ " + trigger.Name, Foreground = trigger.Purple ? Purple : Ui.TextBrush,
                                             TextDecorations = trigger.Enabled ? null : TextDecorations.Strikethrough });
         if (trigger.ErrorCount > 0) header.Children.Add(Ui.Text($"  errors: {trigger.ErrorCount}", 11, Ui.ErrorBrush));
         if (trigger.Failed) header.Children.Add(Ui.Text("  ⚠ failed in test play", 11, Ui.ErrorBrush).Id("triggers.failed." + trigger.Name));
@@ -205,7 +206,7 @@ public sealed class TriggersPanel : Grid
             editor.Send(CommandText.Of("triggers.rename", trigger.Name, fresh));
         }, "trigger.name", 300);
         name.FontSize = 15;
-        name.Foreground = trigger.Purple ? Purple : SystemColors.ControlTextBrush;
+        name.Foreground = trigger.Purple ? Purple : Ui.TextBrush;
         var categories = new List<(string, string)> { ("(none)", "") };
         categories.AddRange(editor.MapTriggers.Categories.Select(c => (c.Name, c.Name)));
         var category = Ui.Choice(categories, trigger.Category, c => editor.Send(CommandText.Of("triggers.move", trigger.Name, c, "1000000")),
@@ -273,7 +274,7 @@ public sealed class TriggersPanel : Grid
                     var color = line.Error.Length > 0 || line.RunError.Length > 0 ? Ui.ErrorBrush : (Brush?)null;
                     if (part.Path.Length == 0 || !line.Enabled)
                     {
-                        phrase.Children.Add(new TextBlock { Text = part.Text, Foreground = color ?? SystemColors.ControlTextBrush, FontSize = 13 });
+                        phrase.Children.Add(new TextBlock { Text = part.Text, Foreground = color ?? Ui.TextBrush, FontSize = 13 });
                         continue;
                     }
                     var link = new Button
@@ -687,7 +688,7 @@ public sealed class VariablesDialog : Window
                                                                                   ? CommandText.Of("triggers.initial.clear", item.Reference)
                                                                                   : CommandText.Of("triggers.initial.set", item.Reference, fresh)),
                                        "predefined.value." + item.Label, 100);
-            value.Foreground = item.Purple ? TriggersPanel.Purple : SystemColors.ControlTextBrush;
+            value.Foreground = item.Purple ? TriggersPanel.Purple : Ui.TextBrush;
             panel.Children.Add(Ui.Row(label, Ui.Text($"game: {(item.DefaultValue.Length == 0 ? "?" : item.DefaultValue)}  ", 12, Ui.Secondary), value,
                                       Ui.Text("  " + item.Error, 11, Ui.ErrorBrush)));
         }
