@@ -34,7 +34,10 @@
 #include <windows.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
 #include <crtdbg.h>
 #include <eh.h>
 #include <ole2.h>
@@ -53,6 +56,7 @@
 #include "Common/MessageStream.h"
 #include "Common/PlayerList.h"
 #include "Common/MapLinkInbox.h"
+#include "end_links/map_link_start_command.h"
 #include "Common/Registry.h"
 #include "Common/Team.h"
 #include "GameClient/ClientInstance.h"
@@ -798,16 +802,47 @@ static LONG WINAPI UnHandledExceptionFilter( struct _EXCEPTION_POINTERS* e_info 
 
 // GeneralsX @feature fnc12 09/12/2026 Map links from the web: HKCU\Software\Classes\endrts says that endrts:// links
 // open this exe with the link as its argument ("<exe>" "%1"), the way Windows registers a URL scheme for one user.
-static void registerMapLinkScheme()
+// GeneralsX @bugfix fnc12 10/12/2026 The command starts the game the way this start did: the launcher's folders
+// (GENERALSX_USER_DATA_DIR, CNC_GENERALS_ZH_PATH, ...) and the player's settings go into it as arguments
+// (end_links::MapLinkStartCommand). A bare "<exe>" "%1" lost them: the owner's game opened by a link read the Documents
+// folder's old Options.ini instead of his launcher's and showed 4:3 with black bars. A tool's or a test's start does
+// not write it, unless there is none yet.
+class MapLinkSchemeRegistration
 {
-	std::wstring executable(32768, L'\0');
-	const DWORD length = GetModuleFileNameW(nullptr, executable.data(), DWORD(executable.size()));
-	if (length == 0 || length >= executable.size())
+public:
+	void write() const;
+
+private:
+	std::optional<std::wstring> executablePath() const;
+
+	end_links::GameStart gameStart() const;
+
+	Bool commandExists() const;
+
+	std::wstring wide(std::string_view text) const;
+
+	std::string utf8(std::wstring_view text) const;
+};
+
+void MapLinkSchemeRegistration::write() const
+{
+	const std::optional<std::wstring> executable = this->executablePath();
+	if (!executable.has_value())
 		return;
-	executable.resize(length);
+	const end_links::MapLinkStartCommand mapLinkStartCommand;
+	std::optional<std::vector<std::string>> arguments = mapLinkStartCommand.arguments(this->gameStart());
+	if (!arguments.has_value())
+	{
+		if (this->commandExists())
+		{
+			DEBUG_LOG(("MapLinkSchemeRegistration: a tool's or a test's start; the link command stays as it is"));
+			return;
+		}
+		arguments = std::vector<std::string>();
+	}
 	const std::wstring description = L"URL:END map link";
-	const std::wstring icon = L"\"" + executable + L"\",0";
-	const std::wstring command = L"\"" + executable + L"\" \"%1\"";
+	const std::wstring icon = L"\"" + *executable + L"\",0";
+	const std::wstring command = this->wide(mapLinkStartCommand.windowsCommand(this->utf8(*executable), *arguments));
 	const std::wstring empty;
 	const struct
 	{
@@ -826,10 +861,61 @@ static void registerMapLinkScheme()
 			DWORD((value.value.size() + 1) * sizeof(wchar_t)));
 		if (status != ERROR_SUCCESS)
 		{
-			DEBUG_LOG(("registerMapLinkScheme: the registry refused (%ld)", long(status)));
+			DEBUG_LOG(("MapLinkSchemeRegistration: the registry refused (%ld)", long(status)));
 			return;
 		}
 	}
+}
+
+std::optional<std::wstring> MapLinkSchemeRegistration::executablePath() const
+{
+	std::wstring executable(32768, L'\0');
+	const DWORD length = GetModuleFileNameW(nullptr, executable.data(), DWORD(executable.size()));
+	if (length == 0 || length >= executable.size())
+		return std::nullopt;
+	executable.resize(length);
+	return executable;
+}
+
+end_links::GameStart MapLinkSchemeRegistration::gameStart() const
+{
+	// The process runs with the UTF-8 code page (app.manifest): the arguments and the variables are UTF-8.
+	end_links::GameStart gameStart;
+	for (Int argumentIndex = 1; argumentIndex < __argc; ++argumentIndex)
+		gameStart.arguments.emplace_back(__argv[argumentIndex]);
+	for (const std::string_view variable : end_links::MapLinkStartCommand().environmentVariables())
+	{
+		const std::string name(variable);
+		const char *value = getenv(name.c_str());
+		if (value != nullptr && value[0] != '\0')
+			gameStart.environment.emplace(name, value);
+	}
+	return gameStart;
+}
+
+Bool MapLinkSchemeRegistration::commandExists() const
+{
+	DWORD size = 0;
+	return RegGetValueW(HKEY_CURRENT_USER, L"Software\\Classes\\endrts\\shell\\open\\command", nullptr, RRF_RT_REG_SZ,
+		nullptr, nullptr, &size) == ERROR_SUCCESS;
+}
+
+std::wstring MapLinkSchemeRegistration::wide(std::string_view text) const
+{
+	const int length = MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), nullptr, 0);
+	std::wstring result(size_t(length > 0 ? length : 0), L'\0');
+	if (length > 0)
+		MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), result.data(), length);
+	return result;
+}
+
+std::string MapLinkSchemeRegistration::utf8(std::wstring_view text) const
+{
+	const int length = WideCharToMultiByte(CP_UTF8, 0, text.data(), int(text.size()), nullptr, 0, nullptr, nullptr);
+	std::string result(size_t(length > 0 ? length : 0), '\0');
+	if (length > 0)
+		WideCharToMultiByte(CP_UTF8, 0, text.data(), int(text.size()), result.data(), length, nullptr, nullptr);
+	return result;
 }
 
 // WinMain ====================================================================
@@ -868,7 +954,7 @@ Int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 		// GeneralsX @feature fnc12 09/12/2026 Map links from the web (Common/MapLinkInbox.h): endrts:// opens this game
 		// (HKCU, no administrator needed, written on every start so a moved END folder is followed). A start by a link
 		// gives it to the game that already runs and quits, so there is never a second game.
-		registerMapLinkScheme();
+		MapLinkSchemeRegistration().write();
 		if (TheMapLinkInbox.handOffArguments(__argc, __argv))
 		{
 			shutdownMemoryManager();

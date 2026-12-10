@@ -529,11 +529,24 @@ Int parseGeneralsAssetPath(char *args[], int num)
 }
 #endif
 
+// GeneralsX @feature fnc12 10/12/2026 -userDataDir <folder>: the user data folder (Options.ini, maps, saves, replays),
+// as GENERALSX_USER_DATA_DIR. The folder is applied before GlobalData makes its path (exportLauncherFolderArguments);
+// here it is only consumed.
+Int parseUserDataDirectory(char *args[], int num)
+{
+	if (num > 1)
+		return 2;
+	return 1;
+}
+
+// GeneralsX @bugfix fnc12 10/12/2026 A resolution on the command line is the player's choice
+// (m_resolutionChosen): the display does not replace it with the desktop's.
 Int parseXRes(char *args[], int num)
 {
 	if (num > 1)
 	{
 		TheWritableGlobalData->m_xResolution = atoi(args[1]);
+		TheWritableGlobalData->m_resolutionChosen = TRUE;
 		return 2;
 	}
 	return 1;
@@ -544,6 +557,7 @@ Int parseYRes(char *args[], int num)
 	if (num > 1)
 	{
 		TheWritableGlobalData->m_yResolution = atoi(args[1]);
+		TheWritableGlobalData->m_resolutionChosen = TRUE;
 		return 2;
 	}
 	return 1;
@@ -1798,6 +1812,8 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>(
 #if RTS_ZEROHOUR
 	{ "-generalsAssetPath", parseGeneralsAssetPath },
 #endif
+	// GeneralsX @feature fnc12 10/12/2026 The user data folder (the endrts:// command passes it: MapLinkStartCommand).
+	{ "-userDataDir", parseUserDataDirectory },
 
 	// GeneralsX @feature fnc12 27/11/2026 Start a map at once, as a skirmish or a mission (Common/TestMap.h)
 	{ "-testMap", parseTestMap },
@@ -1853,6 +1869,47 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>(
 	{ "-campaignTestDifficulty", parseCampaignTestDifficulty },
 	{ "-campaignTestQuit", parseCampaignTestQuit },
 });
+
+// GeneralsX @feature fnc12 10/12/2026 The folders a launcher chooses with variables (a .cmd setting GENERALSX_USER_DATA_DIR
+// and CNC_GENERALS_ZH_PATH) can come as arguments too: the endrts:// command passes them so (end_links::MapLinkStartCommand),
+// since a start by a link cannot have the launcher's variables. Each becomes its variable before GlobalData exists, so
+// every reader (the user data path, the splash image, the mouse cursors, the file systems, the game data search) sees
+// the same folder as when the launcher set it. An argument wins over a variable.
+static void exportLauncherFolderArguments()
+{
+	struct FolderArgument
+	{
+		std::string_view name;
+
+		const char *variable;
+	};
+	static constexpr std::array<FolderArgument, 3> folderArguments{ {
+		{ "-userDataDir", "GENERALSX_USER_DATA_DIR" },
+		{ "-assetPath", "CNC_GENERALS_ZH_PATH" },
+		{ "-generalsAssetPath", "CNC_GENERALS_PATH" },
+	} };
+#ifndef _WIN32
+	extern int __argc;
+	extern char **__argv;
+#endif
+	for (int argumentIndex = 1; argumentIndex + 1 < __argc; ++argumentIndex)
+	{
+		std::string_view argument = __argv[argumentIndex];
+		if (argument.size() > 2 && argument.substr(0, 2) == "--")
+			argument.remove_prefix(1);
+		for (const FolderArgument &folderArgument : folderArguments)
+		{
+			if (argument.size() != folderArgument.name.size() || strnicmp(argument.data(), folderArgument.name.data(), argument.size()) != 0)
+				continue;
+			const char *value = __argv[argumentIndex + 1];
+#ifdef _WIN32
+			_putenv_s(folderArgument.variable, value);
+#else
+			setenv(folderArgument.variable, value, 1);
+#endif
+		}
+	}
+}
 
 // Parsed on its own, before GameData.ini is loaded, so the mod's archives are mounted
 // in time for its GameData.ini to override the retail one.
@@ -2118,6 +2175,10 @@ void createGlobalData()
 
 void CommandLine::parseCommandLineForStartup()
 {
+	// GeneralsX @feature fnc12 10/12/2026 Before GlobalData makes the user data path from GENERALSX_USER_DATA_DIR.
+	if (TheGlobalData == nullptr)
+		exportLauncherFolderArguments();
+
 	// We need the GlobalData initialized before parsing the command line.
 	// Note that this function is potentially called multiple times and only initializes the first time.
 	createGlobalData();

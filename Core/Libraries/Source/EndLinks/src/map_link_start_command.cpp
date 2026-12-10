@@ -19,7 +19,9 @@ namespace end_links {
             std::array<std::string_view, 3> variables;
         };
 
-        constexpr std::array<KeptOption, 8> keptOptions{{
+        // The folders, then the settings a player puts into a shortcut: the display, the mod, the server, what the
+        // start shows (the intro, the shell map) and the music.
+        constexpr std::array<KeptOption, 16> keptOptions{{
             {"-userDataDir", true, {"GENERALSX_USER_DATA_DIR"}},
             {"-assetPath", true, {"CNC_GENERALS_ZH_PATH", "GENERALSX_ASSET_PATH", "CNC_ZH_INSTALLPATH"}},
             {"-generalsAssetPath", true, {"CNC_GENERALS_PATH", "GENERALSX_GENERALS_ASSET_PATH", "CNC_GENERALS_INSTALLPATH"}},
@@ -27,7 +29,15 @@ namespace end_links {
             {"-fullscreen", false, {}},
             {"-xres", true, {}},
             {"-yres", true, {}},
+            {"-forcefullviewport", false, {}},
+            {"-noFPSLimit", false, {}},
+            {"-winCursors", false, {}},
+            {"-mod", true, {}},
             {"-onlineServer", true, {}},
+            {"-nologo", false, {}},
+            {"-quickstart", false, {}},
+            {"-noshellmap", false, {}},
+            {"-nomusic", false, {}},
         }};
 
         char lowerCase(char character) {

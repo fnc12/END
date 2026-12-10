@@ -49,15 +49,15 @@ TEST_CASE("The Generals folder and the older variables count too", "[end_links]"
     CHECK(MapLinkStartCommand().arguments(GameStart{{}, {{"GENERALSX_USER_DATA_DIR", ""}}}) == Arguments{});
 }
 
-TEST_CASE("The start's own folder, display and server arguments are kept, the link is not", "[end_links]") {
+TEST_CASE("The start's own folder and settings are kept, the link is not", "[end_links]") {
     GameStart gameStart;
     gameStart.arguments = {"-win", "--XRES", "1920", "-yres", "1080", "-onlineServer", "ws://127.0.0.1:8080/relay",
-                           "-userDataDir", "E:\\Profile", "endrts://map/fnc12/hormuz"};
+                           "-userDataDir", "E:\\Profile", "-mod", "Shockwave", "-QuickStart", "endrts://map/fnc12/hormuz"};
     gameStart.environment = {{"GENERALSX_USER_DATA_DIR", "D:\\END\\UserData"}, {"CNC_GENERALS_ZH_PATH", "D:\\ZH"}};
     // -userDataDir of the start wins over the variable (the game applies arguments over variables).
     CHECK(MapLinkStartCommand().arguments(gameStart) ==
           Arguments{"-assetPath", "D:\\ZH", "-win", "-xres", "1920", "-yres", "1080", "-onlineServer",
-                    "ws://127.0.0.1:8080/relay", "-userDataDir", "E:\\Profile"});
+                    "ws://127.0.0.1:8080/relay", "-userDataDir", "E:\\Profile", "-mod", "Shockwave", "-quickstart"});
     // A start by such a link writes the same command again.
     const Arguments linkArguments = *MapLinkStartCommand().arguments(gameStart);
     GameStart linkStart;

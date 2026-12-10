@@ -17,9 +17,10 @@ namespace end_links {
     //
     // So the game writes the command on each start of a player's game, with the folders that start used, as
     // arguments: the variables become -userDataDir, -assetPath and -generalsAssetPath (the game turns them back into
-    // the variables, CommandLine.cpp), and the start's own display and server arguments are kept. A start with any
-    // other argument is a tool's or a test's (-testMap from the END Editor, -replay, -headless, -noaudio, ...): it
-    // leaves the command as it is, or every test run would point links at its throwaway folder.
+    // the variables, CommandLine.cpp), and the start's own settings (display, mod, server, -nologo, -quickstart, ...)
+    // are kept. A start with any other argument is a tool's or a test's (-testMap from the END Editor, -replay,
+    // -headless, -noaudio, ...): it does not write the command, or every test run would point links at its throwaway
+    // folder (the game writes the bare command then only when there is none yet, as before).
     class MapLinkStartCommand {
       public:
         // The variables a launcher chooses folders with, the ones arguments() reads.
