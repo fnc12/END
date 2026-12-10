@@ -1,4 +1,4 @@
-/* endrts.com: one stylesheet, no web fonts, no scripts. */
+/* endrts.com: one stylesheet, no web fonts. The only script is editor-os.js on the home pages. */
 :root {
 	--bg: #101317;
 	--panel: #181d23;
@@ -285,6 +285,49 @@ th { color: var(--muted); font-weight: 600; }
 .loop li + li::before { content: "\2192"; color: var(--accent); font-size: 22px; font-weight: 700; }
 
 .big-shot { margin: 8px 0 26px; }
+
+/* The editor's screenshots on three systems (index.html, ru/index.html): radio inputs pick the picture without a
+   script; editor-os.js only puts the visitor's system first. Every picture has the frame's shape, so switching never
+   moves the page. */
+.os-shots { position: relative; }
+.os-pick { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.os-frame { aspect-ratio: 1600 / 1064; }
+.os-shot { display: none; height: 100%; }
+.os-shot picture, .os-shot img { width: 100%; height: 100%; }
+.os-shot img { object-fit: contain; border: 0; border-radius: 0; }
+#editor-os-windows:checked ~ .os-frame [data-os="windows"],
+#editor-os-macos:checked ~ .os-frame [data-os="macos"],
+#editor-os-linux:checked ~ .os-frame [data-os="linux"] { display: block; }
+.os-soon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 100%;
+	margin: 0;
+	padding: 20px;
+	text-align: center;
+	color: var(--muted);
+	border: 1px dashed var(--line);
+	border-radius: 10px;
+	background: var(--panel);
+}
+.os-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
+.os-tabs label {
+	padding: 7px 16px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	color: var(--text);
+	font-weight: 600;
+	cursor: pointer;
+	user-select: none;
+}
+.os-tabs label:hover { border-color: var(--muted); }
+#editor-os-windows:checked ~ .os-tabs [data-os="windows"],
+#editor-os-macos:checked ~ .os-tabs [data-os="macos"],
+#editor-os-linux:checked ~ .os-tabs [data-os="linux"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+#editor-os-windows:focus-visible ~ .os-tabs [data-os="windows"],
+#editor-os-macos:focus-visible ~ .os-tabs [data-os="macos"],
+#editor-os-linux:focus-visible ~ .os-tabs [data-os="linux"] { outline: 2px solid var(--link); outline-offset: 2px; }
 .trigger-line {
 	margin: 14px 0 18px;
 	padding: 14px 18px;

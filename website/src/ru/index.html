@@ -90,10 +90,32 @@
 		</ol>
 		<p>Прорежьте пролив, поставьте верфь на пляж, научите нефть дорожать с каждым выстрелом.
 		Нажмите <strong>Play</strong>, и вы уже в игре на этой самой карте.</p>
-		<figure class="big-shot">
-			<a href="/img/editor-hormuz-map.jpg"><img src="/img/editor-hormuz-map.jpg" width="1600" height="1064" alt="Окно END Editor с картой Straight to Hormuz: 3D-вид пролива, остров и четыре стартовые позиции, внизу панели инструментов" loading="lazy"></a>
-			<figcaption>END Editor с открытой картой Straight to Hormuz.</figcaption>
+		<figure class="big-shot os-shots" data-os-shots>
+			<input class="os-pick" type="radio" name="editor-os" id="editor-os-windows" value="windows" checked>
+			<input class="os-pick" type="radio" name="editor-os" id="editor-os-macos" value="macos">
+			<input class="os-pick" type="radio" name="editor-os" id="editor-os-linux" value="linux">
+			<div class="os-frame">
+				<div class="os-shot" data-os="windows">{{if editor.windows.ready}}<picture>
+					<source srcset="/img/editor/windows-dark.webp" media="(prefers-color-scheme: dark)">
+					<img src="/img/editor/windows-light.webp" width="1600" height="1064" alt="END Editor в Windows с картой Straight to Hormuz: 3D-вид пролива, остров и четыре стартовые позиции, внизу панели инструментов" loading="lazy">
+				</picture>{{else}}<p class="os-soon">Скриншоты редактора в Windows скоро будут.</p>{{end}}</div>
+				<div class="os-shot" data-os="macos">{{if editor.macos.ready}}<picture>
+					<source srcset="/img/editor/macos-dark.webp" media="(prefers-color-scheme: dark)">
+					<img src="/img/editor/macos-light.webp" width="1600" height="1064" alt="END Editor в macOS с картой Straight to Hormuz: 3D-вид пролива, остров и четыре стартовые позиции, внизу панели инструментов" loading="lazy">
+				</picture>{{else}}<p class="os-soon">Скриншоты редактора в macOS скоро будут.</p>{{end}}</div>
+				<div class="os-shot" data-os="linux">{{if editor.linux.ready}}<picture>
+					<source srcset="/img/editor/linux-dark.webp" media="(prefers-color-scheme: dark)">
+					<img src="/img/editor/linux-light.webp" width="1600" height="1064" alt="END Editor в Linux с картой Straight to Hormuz: 3D-вид пролива, остров и четыре стартовые позиции, внизу панели инструментов" loading="lazy">
+				</picture>{{else}}<p class="os-soon">Скриншоты редактора в Linux скоро будут.</p>{{end}}</div>
+			</div>
+			<div class="os-tabs" role="group" aria-label="Редактор в системе">
+				<label for="editor-os-windows" data-os="windows">Windows</label>
+				<label for="editor-os-macos" data-os="macos">macOS</label>
+				<label for="editor-os-linux" data-os="linux">Linux</label>
+			</div>
+			<figcaption>END Editor с открытой картой Straight to Hormuz в Windows, macOS и Linux. Картинка светлая или тёмная, как у вас в системе.</figcaption>
 		</figure>
+		<script src="/editor-os.js"></script>
 		<h3>Триггеры читаются как фразы</h3>
 		<p>Как в Warcraft III, правила карты - это триггеры: событие, условие, действие, каждое одной понятной строкой.
 		Вот один с карты Straight to Hormuz:</p>
@@ -201,7 +223,7 @@
 		Command &amp; Conquer - торговая марка Electronic Arts. Файлы игры не входят в END и не распространяются:
 		нужна своя копия Zero Hour.</p>
 		<p>Код движка: GPL v3. <a href="https://github.com/fnc12/END">github.com/fnc12/END</a>.
-		На сайте нет cookies, трекеров и скриптов.</p>
+		На сайте нет cookies и трекеров. Единственный скрипт, на этой странице, выбирает скриншот редактора под вашу систему.</p>
 	</div>
 </footer>
 </body>

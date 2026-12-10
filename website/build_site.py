@@ -21,8 +21,14 @@ own preview from inside the .endmap). A page without its file says "Coming soon"
 names are those the game accepts in a link (end_links::MapNameRules): 1..64 of a-z, 0-9, '-' and '_'.
 
 The pages in src are HTML with {{name}} fields (version, windows.url, windows.size, windows.sha256, windows.file,
-windows.state, the same for macos, linux and map, and sums.url, sums.file). An unknown field, a field left over or
-a long dash in a page stops the build.
+windows.state, the same for macos, linux and map, and sums.url, sums.file) and {{if <flag>}}...{{else}}...{{end}}
+blocks (not nested; the else part may be left out). An unknown field or flag, a field left over or a long dash in a
+page stops the build.
+
+The editor's screenshots on the home pages, one pair per system: src/img/editor/<system>-light.webp and
+<system>-dark.webp (windows, macos, linux), each 1600x1064 (website/editor_shots.py makes them from the screenshots).
+The flag editor.<system>.ready is set when both are there; a page shows "coming soon" without them. Only one of the
+two, or another size, stops the build.
 """
 
 import argparse
@@ -58,6 +64,11 @@ INSTALL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _'().-]{0,63}")
 # end_links::MapManifestParser::maximumSize.
 MAP_MAXIMUM_SIZE = 256 * 1024 * 1024
 LONG_DASHES = ("\u2014", "\u2013")
+IF_BLOCK = re.compile(r"\{\{if ([a-z0-9_.]+)\}\}(.*?)(?:\{\{else\}\}(.*?))?\{\{end\}\}", re.S)
+EDITOR_SHOTS = "img/editor"
+EDITOR_SYSTEMS = ("windows", "macos", "linux")
+EDITOR_THEMES = ("light", "dark")
+EDITOR_SHOT_SIZE = (1600, 1064)
 
 
 def fail(message):
@@ -218,7 +229,47 @@ def collect(args):
     return fields, files, sums_name
 
 
+def webp_size(path):
+    """(width, height) of a WebP file (lossy VP8, lossless VP8L or extended VP8X), or None when it is not one."""
+    with open(path, "rb") as stream:
+        head = stream.read(30)
+    if len(head) < 30 or head[0:4] != b"RIFF" or head[8:12] != b"WEBP":
+        return None
+    kind = head[12:16]
+    if kind == b"VP8 " and head[23:26] == b"\x9d\x01\x2a":
+        return struct.unpack("<H", head[26:28])[0] & 0x3FFF, struct.unpack("<H", head[28:30])[0] & 0x3FFF
+    if kind == b"VP8L" and head[20] == 0x2F:
+        bits = struct.unpack("<I", head[21:25])[0]
+        return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+    if kind == b"VP8X":
+        return 1 + int.from_bytes(head[24:27], "little"), 1 + int.from_bytes(head[27:30], "little")
+    return None
+
+
+def editor_shots(fields):
+    """Sets editor.<system>.ready ("yes" or "no") from the screenshot pairs in src/img/editor/."""
+    for system in EDITOR_SYSTEMS:
+        paths = [os.path.join(SOURCE, EDITOR_SHOTS, "%s-%s.webp" % (system, theme)) for theme in EDITOR_THEMES]
+        present = [path for path in paths if os.path.isfile(path)]
+        if present and len(present) != len(paths):
+            fail("the editor's %s screenshots need both themes: %s" % (
+                system, ", ".join(os.path.relpath(path, HERE) for path in paths)))
+        for path in present:
+            size = webp_size(path)
+            if size != EDITOR_SHOT_SIZE:
+                fail("%s is %s, not a %dx%d WebP" % (os.path.relpath(path, HERE), size, *EDITOR_SHOT_SIZE))
+        fields["editor.%s.ready" % system] = "yes" if present else "no"
+
+
 def render(text, fields, where):
+    def block(match):
+        flag = match.group(1)
+        if fields.get(flag) not in ("yes", "no"):
+            fail("%s: unknown flag {{if %s}}" % (where, flag))
+        return match.group(2) if fields[flag] == "yes" else (match.group(3) or "")
+
+    text = IF_BLOCK.sub(block, text)
+
     def field(match):
         name = match.group(1)
         if name not in fields:
@@ -380,6 +431,7 @@ def build(args):
     if os.path.exists(out) and os.listdir(out):
         fail("%s is not empty" % out)
     fetch_avatars(out, fields, args.no_avatars)
+    editor_shots(fields)
     for directory, _, names in os.walk(SOURCE):
         relative = os.path.relpath(directory, SOURCE)
         target_directory = os.path.normpath(os.path.join(out, relative))
@@ -408,6 +460,8 @@ def build(args):
     build_map_pages(args, fields, out)
     for key in ("windows", "macos", "linux", "map"):
         print("%-8s %-6s %s" % (key, fields[key + ".state"], fields[key + ".file"]))
+    print("editor   %s" % ", ".join("%s %s" % (system, "ready" if fields["editor.%s.ready" % system] == "yes" else "soon")
+                                    for system in EDITOR_SYSTEMS))
     print("built %s" % out)
 
 

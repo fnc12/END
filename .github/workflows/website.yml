@@ -1,0 +1,33 @@
+# endrts.com (website/): the home page script's tests (node) and a build of the pages without files or avatars.
+name: Website
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'website/**'
+      - '.github/workflows/website.yml'
+  pull_request:
+    branches:
+      - master
+    paths:
+      - 'website/**'
+      - '.github/workflows/website.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  website:
+    name: Website
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+      - name: Script tests
+        run: node --test website/tests/editor_os.test.js
+      - name: Build the pages
+        run: python3 -I website/build_site.py --version 0.1.0 --out "$RUNNER_TEMP/site" --no-avatars --no-files
