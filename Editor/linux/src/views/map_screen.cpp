@@ -29,10 +29,12 @@ namespace end_editor::client {
                        this->setPane(chosen);
                    }),
         view(editorModel), bar(editorModel, std::move(saveAs)), inspector(editorModel),
-        polygons(editorModel, [this](const MapPolygonTrigger& mapPolygonTrigger) {
-            this->view.renderer().mapCamera.frame(mapPolygonTrigger, this->editorModel.mapScene);
-            this->view.glArea().queue_render();
-        }) {
+        polygons(editorModel,
+                 [this](const MapPolygonTrigger& mapPolygonTrigger) {
+                     this->view.renderer().mapCamera.frame(mapPolygonTrigger, this->editorModel.mapScene);
+                     this->view.glArea().queue_render();
+                 }),
+        scripts(editorModel) {
         // The map list.
         this->searchEntry.set_placeholder_text("Map name");
         this->searchEntry.set_name("maps.search");
@@ -86,6 +88,7 @@ namespace end_editor::client {
         this->stateBox.set_can_target(false);
         this->mapOverlay.add_overlay(this->stateBox);
         this->stack.add(this->mapOverlay, "map");
+        this->stack.add(this->scripts, "scripts");
         this->stack.set_vexpand(true);
         this->stack.set_hexpand(true);
         this->center.append(this->stack);
@@ -204,6 +207,10 @@ namespace end_editor::client {
         return this->stack;
     }
 
+    ScriptsPanel& MapScreen::scriptsPanel() {
+        return this->scripts;
+    }
+
     PolygonTriggerPanel& MapScreen::polygonTriggerPanel() {
         return this->polygons;
     }
@@ -263,7 +270,8 @@ namespace end_editor::client {
         this->bar.set_visible(mapPane);
         this->toggles.set_visible(mapPane);
         this->hint.set_visible(mapPane);
-        this->paneNote.set_text("");
+        this->paneNote.set_text(this->pane == "scripts" ? this->scripts.paneNote() : "");
+        this->scripts.set_visible(ready);
         const auto& editorRow = this->editorModel.mapEditorRow;
         const bool side = this->editorModel.selection.empty() &&
                           (editorRow.polygonsVisible || editorRow.waterAreasVisible || editorRow.polygonSelected) &&
@@ -318,6 +326,7 @@ namespace end_editor::client {
             this->showPane();
         }
         this->bar.refresh(changeSet);
+        this->scripts.refresh(changeSet);
         if (changeSet.any({Change::selection, Change::mapObjects, Change::map, Change::mapModels, Change::mapEdit})) {
             this->showPane();
             this->inspector.refresh(changeSet);
