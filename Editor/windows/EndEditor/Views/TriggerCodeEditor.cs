@@ -10,7 +10,7 @@ namespace EndEditor.Views;
 /// The trigger's text form in the Text view: a code editor (AvalonEdit: line numbers, undo, a plain text model) colored
 /// by the core's tokens (Native.TriggerTokens: the parser's own lexer, names told apart by the function table), so the
 /// clients color the same pieces. The palette is Visual Studio's light and dark themes, picked by the editor's
-/// background. A line's colors depend only on that line, so each line is tokenized when it is drawn and kept by its
+/// background (the theme's window color). A line's colors depend only on that line, so each line is tokenized when it is drawn and kept by its
 /// text: typing tokenizes just the line typed in.
 internal sealed class TriggerCodeEditor : TextEditor
 {
@@ -27,9 +27,11 @@ internal sealed class TriggerCodeEditor : TextEditor
         Options.HighlightCurrentLine = false;
         HorizontalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto;
         VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto;
-        Background = SystemColors.WindowBrush;
-        Foreground = SystemColors.ControlTextBrush;
-        BorderBrush = SystemColors.ActiveBorderBrush;
+        // The theme's brushes (Themes/Palette.cs): they change color in place with the Windows app mode, and the
+        // editor follows (OnPropertyChanged hooks their Changed).
+        Background = Ui.WindowBrush;
+        Foreground = Ui.TextBrush;
+        BorderBrush = Ui.BorderBrush;
         BorderThickness = new Thickness(1);
         Padding = new Thickness(4, 2, 2, 2);
         colorizer = new TokenColorizer(this);
