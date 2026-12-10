@@ -31,6 +31,15 @@ foreach(end_nlohmann_json_file end_nlohmann_json_hash IN ZIP_LISTS END_NLOHMANN_
     if(EXISTS ${end_nlohmann_json_path})
         file(SHA256 ${end_nlohmann_json_path} end_nlohmann_json_have)
     endif()
+    # GeneralsX @build fnc12 10/12/2026 END_NLOHMANN_JSON_SOURCE_DIR: a folder that already holds the two headers (the
+    # Flatpak build has no network; flatpak/*.yml downloads them as sources with these hashes).
+    if(NOT end_nlohmann_json_have STREQUAL end_nlohmann_json_hash AND DEFINED END_NLOHMANN_JSON_SOURCE_DIR
+        AND EXISTS ${END_NLOHMANN_JSON_SOURCE_DIR}/${end_nlohmann_json_file})
+        file(SHA256 ${END_NLOHMANN_JSON_SOURCE_DIR}/${end_nlohmann_json_file} end_nlohmann_json_have)
+        if(end_nlohmann_json_have STREQUAL end_nlohmann_json_hash)
+            file(COPY ${END_NLOHMANN_JSON_SOURCE_DIR}/${end_nlohmann_json_file} DESTINATION ${END_NLOHMANN_JSON_INCLUDE_DIR}/nlohmann)
+        endif()
+    endif()
     if(NOT end_nlohmann_json_have STREQUAL end_nlohmann_json_hash)
         file(DOWNLOAD
             https://github.com/nlohmann/json/releases/download/v${END_NLOHMANN_JSON_VERSION}/${end_nlohmann_json_file}

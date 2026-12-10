@@ -100,7 +100,8 @@ modules:
           -DFETCHCONTENT_SOURCE_DIR_GAMEMATH=/run/build/generalsxzh/gamemath-src \
           -DFETCHCONTENT_SOURCE_DIR_STB=/run/build/generalsxzh/stb-src \
           -DFETCHCONTENT_SOURCE_DIR_END_SQLITE_AMALGAMATION=/run/build/generalsxzh/sqlite-amalgamation-src \
-          -DFETCHCONTENT_SOURCE_DIR_SQLITE_ORM=/run/build/generalsxzh/sqlite-orm-src
+          -DFETCHCONTENT_SOURCE_DIR_SQLITE_ORM=/run/build/generalsxzh/sqlite-orm-src \
+          -DEND_NLOHMANN_JSON_SOURCE_DIR=/run/build/generalsxzh/nlohmann-json-src
       - cmake --build build-flatpak --target z_generals -j "${FLATPAK_BUILDER_N_JOBS:-4}"
       - cmake --build build-flatpak --target sage_patch -j "${FLATPAK_BUILDER_N_JOBS:-4}" || true
       - install -Dm755 build-flatpak/GeneralsMD/GeneralsXZH /app/bin/GeneralsXZH
@@ -288,3 +289,13 @@ modules:
         sha256: 97a8518abb45446844d7a93654af86a0807d3faaee9ef595535e56afd3b27c1f
         dest: sqlite-orm-src
         strip-components: 1
+      # nlohmann/json's two single headers (cmake/nlohmann_json.cmake: the same release and hashes), for the END online
+      # library; the build has no network.
+      - type: file
+        url: https://github.com/nlohmann/json/releases/download/v3.12.0/json.hpp
+        sha256: aaf127c04cb31c406e5b04a63f1ae89369fccde6d8fa7cdda1ed4f32dfc5de63
+        dest: nlohmann-json-src
+      - type: file
+        url: https://github.com/nlohmann/json/releases/download/v3.12.0/json_fwd.hpp
+        sha256: fb6aa70cbece087f37ab4685c182b287c53be54f785f981b9db9d30d2d028b37
+        dest: nlohmann-json-src
