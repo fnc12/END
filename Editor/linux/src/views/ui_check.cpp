@@ -7,6 +7,7 @@
 #include <glibmm/miscutils.h>
 #include <gtkmm/button.h>
 #include <gtkmm/label.h>
+#include <gtkmm/textview.h>
 #include <gtkmm/togglebutton.h>
 
 #include <cmath>
@@ -490,6 +491,144 @@ namespace end_editor::client {
             30000,
             [this] {
                 return this->editorModel.playRow.state + " " + this->editorModel.playRow.message;
+            });
+        this->add(
+            "the Triggers pane lists the map's END triggers",
+            [&screen] {
+                screen.setPane("triggers");
+            },
+            [this, &screen] {
+                std::size_t rows = 0;
+                for (auto* child = screen.triggersPanel().tree().get_first_child(); child != nullptr;
+                     child = child->get_next_sibling()) {
+                    ++rows;
+                }
+                return screen.triggersPanel().get_mapped() && !this->editorModel.mapTriggers.triggers.empty() &&
+                       rows >= this->editorModel.mapTriggers.triggers.size();
+            });
+        this->add(
+            "a trigger's text, edited and applied, changes the trigger in one undo step",
+            [this, &screen] {
+                this->undoBefore = this->editorModel.mapEditState.undoCount;
+                screen.triggersPanel().select("Calm");
+                screen.triggersPanel().showText(true);
+                Glib::signal_idle().connect_once([this, &screen] {
+                    auto* text = dynamic_cast<Gtk::TextView*>(this->find(screen.triggersPanel(), "trigger.text"));
+                    if (text == nullptr) {
+                        return;
+                    }
+                    auto buffer = text->get_buffer();
+                    auto line = buffer->get_iter_at_line(1);
+                    buffer->insert(line, "  // checked by the Linux UI check\n");
+                    if (auto* apply = this->find(screen.triggersPanel(), "trigger.apply")) {
+                        apply->activate();
+                    }
+                });
+            },
+            [this] {
+                for (const auto& trigger: this->editorModel.mapTriggers.triggers) {
+                    if (trigger.name == "Calm") {
+                        return trigger.text.find("checked by the Linux UI check") != std::string::npos &&
+                               this->editorModel.mapEditState.undoCount == this->undoBefore + 1;
+                    }
+                }
+                return false;
+            },
+            10000,
+            [this] {
+                return "apply: " + this->editorModel.mapTriggers.apply.message;
+            });
+        this->add(
+            "Ctrl+Z gives the trigger its text back",
+            [this] {
+                this->mainWindow.activate_action("win.undo");
+            },
+            [this] {
+                for (const auto& trigger: this->editorModel.mapTriggers.triggers) {
+                    if (trigger.name == "Calm") {
+                        return trigger.text.find("checked by the Linux UI check") == std::string::npos;
+                    }
+                }
+                return false;
+            });
+        this->add(
+            "the Legacy scripts pane shows the map's scripts",
+            [&screen] {
+                screen.setPane("scripts");
+            },
+            [this, &screen] {
+                return screen.scriptsPanel().get_mapped() && !this->editorModel.mapScripts.nodes.empty();
+            });
+        this->add(
+            "Map > Map Properties… opens its window",
+            [this, &screen] {
+                screen.setPane("map");
+                this->mainWindow.activate_action("win.map-properties");
+            },
+            [this] {
+                auto* dialog = this->mainWindow.mapPropertiesDialog();
+                return dialog != nullptr && dialog->get_mapped();
+            });
+        this->add(
+            "a map.str entry added there is the map's",
+            [this] {
+                if (auto* dialog = this->mainWindow.mapPropertiesDialog()) {
+                    dialog->labelEntry().set_text("MAP:LinuxUiCheck");
+                    dialog->textView().get_buffer()->set_text("Checked on Linux");
+                    dialog->setStringButton().activate();
+                }
+            },
+            [this] {
+                for (const auto& entry: this->editorModel.mapProperties.strings) {
+                    if (entry.label == "MAP:LinuxUiCheck" && entry.text == "Checked on Linux") {
+                        return true;
+                    }
+                }
+                return false;
+            });
+        this->add(
+            "the Objects mode shows an object's model",
+            [this] {
+                if (auto* dialog = this->mainWindow.mapPropertiesDialog()) {
+                    dialog->close();
+                }
+                this->mainWindow.setMode("Objects");
+                this->mainWindow.objectsScreen().select("AmericaTankCrusader");
+            },
+            [this] {
+                return this->editorModel.modelState == "ready" &&
+                       this->mainWindow.objectsScreen().preview().renderer().partCount() > 0;
+            },
+            60000,
+            [this] {
+                return this->editorModel.modelState + " " + this->editorModel.modelMessage;
+            });
+        this->add(
+            "File > New Map… opens its window",
+            [this] {
+                this->mainWindow.activate_action("win.new-map");
+            },
+            [this] {
+                auto* dialog = this->mainWindow.newMapDialog();
+                return dialog != nullptr && dialog->get_mapped();
+            });
+        this->add(
+            "Create makes the new map and shows it in the Maps mode",
+            [this] {
+                if (auto* dialog = this->mainWindow.newMapDialog()) {
+                    dialog->nameEntry().set_text("LinuxUiCheckNew");
+                    dialog->createButton().activate();
+                }
+            },
+            [this] {
+                return this->editorModel.mapState == "ready" &&
+                       this->editorModel.mapScene.key.find("LinuxUiCheckNew") != std::string::npos &&
+                       this->mainWindow.mode() == "Maps";
+            },
+            120000,
+            [this] {
+                return this->editorModel.mapState + " " + this->editorModel.mapScene.key + " " +
+                       this->editorModel.mapEditorRow.note;
             });
     }
 }
