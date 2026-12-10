@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code signing policy - END</title>
+<meta name="description" content="How END's downloads are signed (Windows by SignPath Foundation, macOS with an Apple Developer ID), who may change and sign them, and what END sends over the network.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="ru" href="https://endrts.com/ru/code-signing/">
+</head>
+<body>
+<header class="top">
+	<div class="wrap">
+		<a class="logo" href="/">END</a>
+		<nav class="nav">
+			<a href="/">Home</a>
+			<a href="/editor/">Editor</a>
+			<a href="/download/">Download</a>
+			<a href="https://github.com/fnc12/END">GitHub</a>
+			<a class="lang" href="/ru/code-signing/" hreflang="ru" lang="ru">RU</a>
+		</nav>
+	</div>
+</header>
+
+<main>
+<div class="wrap hero">
+	<h1 class="page-title">Code signing policy</h1>
+	<p class="lead">Free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</p>
+	<p>END is free and open source (GNU GPL v3). Every program in its downloads is built from the public source code at
+	<a href="https://github.com/fnc12/END">github.com/fnc12/END</a>, and only the END team's own programs are signed.</p>
+</div>
+
+<section id="signed">
+	<div class="wrap">
+		<h2>What is signed, and how</h2>
+		<ul>
+			<li><strong>Windows:</strong> <code>END.exe</code> in <code>END-&lt;version&gt;-windows-x86.zip</code> is signed with
+			Authenticode, with the certificate of SignPath Foundation. It is built from the source code on GitHub's own
+			(GitHub-hosted) build machines by the public workflow
+			<a href="https://github.com/fnc12/END/blob/master/.github/workflows/end-release-packages.yml">end-release-packages.yml</a>,
+			without caches. SignPath checks that the file comes from that build of this repository, and a team approver
+			approves every release by hand before it is signed. The DLLs next to <code>END.exe</code> are third-party
+			libraries as their projects ship them (OpenSSL, curl, Protocol Buffers, Abseil, zlib, GameNetworkingSockets
+			and the Microsoft Visual C++ runtime, which carries Microsoft's own signature). Until SignPath has signed
+			the first release, <code>END.exe</code> is not signed yet.</li>
+			<li><strong>macOS:</strong> the disk image, <code>END.app</code> in it and <code>Get Zero Hour data.command</code> are signed with END's Apple Developer ID and notarized by Apple.
+			The first upload of END 0.1.0 was signed ad hoc only.</li>
+			<li><strong>Linux:</strong> the Flatpak bundle is not signed; check it with the SHA-256 sums on the
+			<a href="/download/#verify">download page</a>.</li>
+		</ul>
+		<p>To check a signature on Windows: right-click <code>END.exe</code>, <strong>Properties</strong>,
+		<strong>Digital Signatures</strong>. The signer is SignPath Foundation, and the file's details say product
+		"END" with END's version.</p>
+	</div>
+</section>
+
+<section id="team">
+	<div class="wrap">
+		<h2>Team roles</h2>
+		<ul>
+			<li><strong>Committers and reviewers:</strong> <a href="https://github.com/fnc12">fnc12</a>. Only committers
+			change the repository directly. A change from anyone else comes as a pull request and is reviewed by a
+			committer before it is merged.</li>
+			<li><strong>Approvers:</strong> <a href="https://github.com/fnc12">fnc12</a>. Every signing request is
+			approved by hand in SignPath.</li>
+		</ul>
+		<p>Every team member signs in to GitHub and to SignPath with multi-factor authentication.</p>
+	</div>
+</section>
+
+<section id="privacy">
+	<div class="wrap">
+		<h2>Privacy policy</h2>
+		<p>This program will not transfer any information to other networked systems unless specifically requested by
+		the user or the person installing or operating it.</p>
+		<p>END has no telemetry, no analytics, no automatic update check and no crash reporting. It goes online only
+		when you ask it to:</p>
+		<ul>
+			<li><strong>Online Lobby</strong> (<strong>Multiplayer &rarr; Online Lobby</strong>). You sign in with
+			Telegram, in your browser or in the Telegram app. END's server (<code>lobby.endrts.com</code>) receives
+			from Telegram your Telegram user id, name, username and profile photo link, keeps your END account with
+			them and shows your name to the other players in the lobby. The game itself never sees your Telegram
+			data: it keeps only END's sign-in token, in <code>EndOnlineSignIn.json</code> in your user data folder,
+			and <strong>SIGN OUT</strong> in the lobby forgets it. While you are in the lobby or in an online game, the
+			game's network messages go through END's server to the other players of your room; like any server, it
+			sees your IP address.</li>
+			<li><strong>Map links.</strong> When you open a map link from endrts.com (<code>endrts://map/...</code>) and
+			confirm the download, the game downloads that map's description and file from endrts.com.</li>
+			<li><strong>LAN games</strong> (<strong>Multiplayer &rarr; Network</strong>) talk only to computers on your
+			local network.</li>
+		</ul>
+		<p>The END Editor works offline. Its agent server, for tools on your own computer, listens only on
+		<code>127.0.0.1</code>. This website has no cookies and no trackers.</p>
+		<p>Questions: <a href="https://github.com/fnc12/END/issues">github.com/fnc12/END/issues</a>.</p>
+	</div>
+</section>
+</main>
+
+<footer class="foot">
+	<div class="wrap">
+		<p>END is a fan project. It is not made, endorsed or supported by Electronic Arts and is not affiliated with EA.
+		Command &amp; Conquer is a trademark of Electronic Arts. No game assets are included or distributed:
+		you need your own copy of Zero Hour.</p>
+		<p>Engine code: GPL v3. <a href="https://github.com/fnc12/END">github.com/fnc12/END</a>.
+		<a href="/code-signing/">Code signing policy</a>. This site has no cookies and no trackers.</p>
+	</div>
+</footer>
+</body>
+</html>

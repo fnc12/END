@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Политика подписи кода - END</title>
+<meta name="description" content="Как подписаны загрузки END (Windows - SignPath Foundation, macOS - Apple Developer ID), кто может их менять и подписывать и что END отправляет по сети.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="en" href="https://endrts.com/code-signing/">
+</head>
+<body>
+<header class="top">
+	<div class="wrap">
+		<a class="logo" href="/ru/">END</a>
+		<nav class="nav">
+			<a href="/ru/">Главная</a>
+			<a href="/ru/editor/">Редактор</a>
+			<a href="/ru/download/">Скачать</a>
+			<a href="https://github.com/fnc12/END">GitHub</a>
+			<a class="lang" href="/code-signing/" hreflang="en" lang="en">EN</a>
+		</nav>
+	</div>
+</header>
+
+<main>
+<div class="wrap hero">
+	<h1 class="page-title">Политика подписи кода</h1>
+	<p class="lead" lang="en">Free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</p>
+	<p>То есть: бесплатную подпись кода для END делает сервис SignPath.io, сертификат выдан фондом SignPath Foundation
+	(Code signing policy, по-английски эта страница <a href="/code-signing/">здесь</a>).</p>
+	<p>END бесплатный, код открыт (GNU GPL v3). Каждая программа в загрузках собрана из открытого кода
+	<a href="https://github.com/fnc12/END">github.com/fnc12/END</a>, и подписываются только собственные программы команды END.</p>
+</div>
+
+<section id="signed">
+	<div class="wrap">
+		<h2>Что подписано и как</h2>
+		<ul>
+			<li><strong>Windows:</strong> <code>END.exe</code> в <code>END-&lt;версия&gt;-windows-x86.zip</code> подписан
+			Authenticode сертификатом SignPath Foundation. Его собирает из исходного кода открытый workflow
+			<a href="https://github.com/fnc12/END/blob/master/.github/workflows/end-release-packages.yml">end-release-packages.yml</a>
+			на машинах самого GitHub (GitHub-hosted), без кэшей. SignPath проверяет, что файл получен именно этой
+			сборкой этого репозитория, а каждый релиз перед подписью вручную одобряет утверждающий из команды. DLL рядом
+			с <code>END.exe</code> - сторонние библиотеки в том виде, в каком их выпускают их проекты (OpenSSL, curl,
+			Protocol Buffers, Abseil, zlib, GameNetworkingSockets и среда Microsoft Visual C++, у которой своя подпись
+			Microsoft). Пока SignPath не подписал первый релиз, <code>END.exe</code> ещё не подписан.</li>
+			<li><strong>macOS:</strong> образ диска, <code>END.app</code> в нём и <code>Get Zero Hour data.command</code> подписаны Apple Developer ID проекта END и нотаризованы Apple.
+			Первая выкладка END 0.1.0 была подписана только ad hoc.</li>
+			<li><strong>Linux:</strong> пакет Flatpak не подписан; проверить его можно по суммам SHA-256 на
+			<a href="/ru/download/#verify">странице загрузки</a>.</li>
+		</ul>
+		<p>Проверить подпись в Windows: правой кнопкой по <code>END.exe</code>, <strong>Свойства</strong>,
+		<strong>Цифровые подписи</strong>. Подписант - SignPath Foundation, а в подробностях файла продукт "END"
+		и версия END.</p>
+	</div>
+</section>
+
+<section id="team">
+	<div class="wrap">
+		<h2>Роли в команде</h2>
+		<ul>
+			<li><strong>Коммитеры и ревьюеры:</strong> <a href="https://github.com/fnc12">fnc12</a>. Напрямую менять
+			репозиторий могут только коммитеры. Изменение от любого другого человека приходит пулл-реквестом, и
+			коммитер проверяет его перед слиянием.</li>
+			<li><strong>Утверждающие (approvers):</strong> <a href="https://github.com/fnc12">fnc12</a>. Каждый запрос
+			на подпись одобряется вручную в SignPath.</li>
+		</ul>
+		<p>Все участники команды входят в GitHub и SignPath с многофакторной аутентификацией.</p>
+	</div>
+</section>
+
+<section id="privacy">
+	<div class="wrap">
+		<h2>Политика конфиденциальности</h2>
+		<p>Программа не передаёт никакой информации другим компьютерам в сети, пока об этом прямо не попросит
+		пользователь или тот, кто её устанавливает или запускает.</p>
+		<p>В END нет телеметрии, аналитики, автоматической проверки обновлений и отправки отчётов о сбоях. В сеть
+		игра выходит, только когда вы сами об этом просите:</p>
+		<ul>
+			<li><strong>Онлайн лобби</strong> (<strong>Multiplayer &rarr; Online Lobby</strong>). Вход через
+			Telegram, в браузере или в приложении Telegram. Сервер END (<code>lobby.endrts.com</code>) получает от
+			Telegram ваш id пользователя Telegram, имя, username и ссылку на фото профиля, хранит с ними ваш аккаунт
+			END и показывает ваше имя другим игрокам в лобби. Сама игра данных Telegram не видит: она хранит только
+			токен входа END, в файле <code>EndOnlineSignIn.json</code> в папке данных пользователя, а
+			<strong>SIGN OUT</strong> в лобби его забывает. Пока вы в лобби или в онлайн игре, сетевые сообщения игры
+			идут через сервер END к другим игрокам вашей комнаты; как любой сервер, он видит ваш IP адрес.</li>
+			<li><strong>Ссылки на карты.</strong> Когда вы открываете ссылку на карту с endrts.com
+			(<code>endrts://map/...</code>) и подтверждаете загрузку, игра скачивает описание и файл этой карты с
+			endrts.com.</li>
+			<li><strong>Игры по локальной сети</strong> (<strong>Multiplayer &rarr; Network</strong>) общаются только с
+			компьютерами вашей локальной сети.</li>
+		</ul>
+		<p>Редактор END работает без сети. Его агентский сервер, для программ на вашем же компьютере, слушает только
+		<code>127.0.0.1</code>. На этом сайте нет cookies и трекеров.</p>
+		<p>Вопросы: <a href="https://github.com/fnc12/END/issues">github.com/fnc12/END/issues</a>.</p>
+	</div>
+</section>
+</main>
+
+<footer class="foot">
+	<div class="wrap">
+		<p>END - фанатский проект. Его не делает, не одобряет и не поддерживает Electronic Arts, и он не связан с EA.
+		Command &amp; Conquer - торговая марка Electronic Arts. Файлы игры не входят в END и не распространяются:
+		нужна своя копия Zero Hour.</p>
+		<p>Код движка: GPL v3. <a href="https://github.com/fnc12/END">github.com/fnc12/END</a>.
+		<a href="/ru/code-signing/">Политика подписи кода (Code signing policy)</a>. На сайте нет cookies и трекеров.</p>
+	</div>
+</footer>
+</body>
+</html>

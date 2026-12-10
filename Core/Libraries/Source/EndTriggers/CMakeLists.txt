@@ -18,6 +18,7 @@ add_library(end_triggers STATIC
     src/keywords.cpp
     src/parse_failure.cpp
     src/lexer.cpp
+    src/highlighter.cpp
     src/recursive_descent.cpp
     src/parser.cpp
     src/precedence.cpp

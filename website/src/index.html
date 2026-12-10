@@ -7,6 +7,7 @@
 <meta name="description" content="END is a free program you install on top of your Command &amp; Conquer Generals Zero Hour: maps with ships and new mechanics, our own online lobby and our own map editor. Windows, macOS and Linux.">
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/gallery.js" defer></script>
 <link rel="alternate" hreflang="ru" href="https://endrts.com/ru/">
 <meta property="og:title" content="END - Empires Never Die">
 <meta property="og:description" content="Ships, oil that pays more the harder you fight, our own online lobby and map editor. A free program on top of your C&amp;C Generals Zero Hour.">
@@ -41,7 +42,7 @@
 	(<a href="https://store.steampowered.com/app/2732960/">Steam</a>). END maps play in END: plain Zero Hour can't open them.
 	No game files are included.</p>
 	<figure>
-		<img src="/img/hormuz-battle.jpg" width="1280" height="693" alt="Two fleets, blue and green, fight in the strait next to a captured shipyard; the oil price in the corner reads 160 dollars">
+		<a href="/img/hormuz-battle.jpg" data-zoom><img src="/img/hormuz-battle.jpg" width="1280" height="693" alt="Two fleets, blue and green, fight in the strait next to a captured shipyard; the oil price in the corner reads 160 dollars"></a>
 		<figcaption>Straight to Hormuz: two fleets fight in the strait, and oil is already at $160.</figcaption>
 	</figure>
 </div>
@@ -83,30 +84,28 @@
 		<h2>Our own map editor</h2>
 		<p>EA's old WorldBuilder could never make a map like Hormuz: no ships, no oil market, no rules of your own.
 		So we wrote a new editor from scratch, inspired by the Warcraft III World Editor. It lives in our engine fork, END.</p>
-		<ol class="loop" aria-label="Edit, then Play, then Fight">
-			<li><span>Edit</span></li>
-			<li><span>Play</span></li>
-			<li><span>Fight</span></li>
+		<ol class="flow" aria-label="How a map goes from the editor into a battle">
+			<li><span class="flow-num">1</span><p><strong>Edit the map.</strong> Carve a strait, drop a shipyard on the beach, teach oil to get pricier with every shot.</p></li>
+			<li><span class="flow-num">2</span><p><strong>Press <svg class="play-key" viewBox="0 0 24 24" role="img" aria-label="Play" focusable="false"><circle cx="12" cy="12" r="11.25"/><path d="M9.4 7.5 17.19 12 9.4 16.5z"/></svg>.</strong> The Play button in the editor's toolbar (or Cmd+R, Ctrl+R on Windows). Nothing to save or export first.</p></li>
+			<li><span class="flow-num">3</span><p><strong>You are in the battle.</strong> The game opens straight on that map with your edits in it: no main menu, no skirmish setup, no map list. Play, fix something, press Play again.</p></li>
 		</ol>
-		<p>Carve a strait, drop a shipyard on the beach, teach oil to get pricier with every shot.
-		Press <strong>Play</strong> and you are in the game on that very map.</p>
 		<figure class="big-shot os-shots" data-os-shots>
 			<input class="os-pick" type="radio" name="editor-os" id="editor-os-windows" value="windows" checked>
 			<input class="os-pick" type="radio" name="editor-os" id="editor-os-macos" value="macos">
 			<input class="os-pick" type="radio" name="editor-os" id="editor-os-linux" value="linux">
 			<div class="os-frame">
-				<div class="os-shot" data-os="windows">{{if editor.windows.ready}}<picture>
+				<div class="os-shot" data-os="windows">{{if editor.windows.ready}}<a href="/img/editor/windows-light.webp" data-zoom><picture>
 					<source srcset="/img/editor/windows-dark.webp" media="(prefers-color-scheme: dark)">
 					<img src="/img/editor/windows-light.webp" width="1600" height="1064" alt="The END Editor on Windows with Straight to Hormuz open: the 3D map with the strait, the island and four start positions, and the tool panels below" loading="lazy">
-				</picture>{{else}}<p class="os-soon">Screenshots of the editor on Windows are coming soon.</p>{{end}}</div>
-				<div class="os-shot" data-os="macos">{{if editor.macos.ready}}<picture>
+				</picture></a>{{else}}<p class="os-soon">Screenshots of the editor on Windows are coming soon.</p>{{end}}</div>
+				<div class="os-shot" data-os="macos">{{if editor.macos.ready}}<a href="/img/editor/macos-light.webp" data-zoom><picture>
 					<source srcset="/img/editor/macos-dark.webp" media="(prefers-color-scheme: dark)">
 					<img src="/img/editor/macos-light.webp" width="1600" height="1064" alt="The END Editor on macOS with Straight to Hormuz open: the 3D map with the strait, the island and four start positions, and the tool panels below" loading="lazy">
-				</picture>{{else}}<p class="os-soon">Screenshots of the editor on macOS are coming soon.</p>{{end}}</div>
-				<div class="os-shot" data-os="linux">{{if editor.linux.ready}}<picture>
+				</picture></a>{{else}}<p class="os-soon">Screenshots of the editor on macOS are coming soon.</p>{{end}}</div>
+				<div class="os-shot" data-os="linux">{{if editor.linux.ready}}<a href="/img/editor/linux-light.webp" data-zoom><picture>
 					<source srcset="/img/editor/linux-dark.webp" media="(prefers-color-scheme: dark)">
 					<img src="/img/editor/linux-light.webp" width="1600" height="1064" alt="The END Editor on Linux with Straight to Hormuz open: the 3D map with the strait, the island and four start positions, and the tool panels below" loading="lazy">
-				</picture>{{else}}<p class="os-soon">Screenshots of the editor on Linux are coming soon.</p>{{end}}</div>
+				</picture></a>{{else}}<p class="os-soon">Screenshots of the editor on Linux are coming soon.</p>{{end}}</div>
 			</div>
 			<div class="os-tabs" role="group" aria-label="The editor on">
 				<label for="editor-os-windows" data-os="windows">Windows</label>
@@ -116,15 +115,47 @@
 			<figcaption>The END Editor with Straight to Hormuz open, on Windows, macOS and Linux. The picture is light or dark, like your system.</figcaption>
 		</figure>
 		<script src="/editor-os.js"></script>
-		<h3>Triggers that read like sentences</h3>
-		<p>Like in Warcraft III, a map's rules are triggers: an event, a check, an action, each one a plain line.
-		This one is on Straight to Hormuz:</p>
-		<p class="trigger-line">When the first shot hits near the strait, oil jumps from $100 to $120 for everyone.</p>
-		<p>The editor checks every line and marks a mistake before you press Play.</p>
-		<figure class="big-shot">
-			<a href="/img/editor-hormuz-triggers.jpg"><img src="/img/editor-hormuz-triggers.jpg" width="1600" height="734" alt="The Triggers view of the END Editor: the trigger Oil price sets the derricks' price from the tension level every 5 seconds" loading="lazy"></a>
-			<figcaption>The trigger that sets the oil price, line by line.</figcaption>
+		<h3>Triggers you build from readable blocks</h3>
+		<p>Like in Warcraft III, a map's rules are triggers. Each trigger is made of three kinds of blocks:
+		<strong>events</strong> (what happened), <strong>conditions</strong> (when it counts) and <strong>actions</strong> (what to do).
+		You don't write them out: you pick each block from a list, then click its blue parts to choose an area, a player
+		or a number. Each block reads as one plain line, so a whole trigger reads easily from top to bottom.</p>
+		<p>Here is the trigger <strong>First shot</strong> from Straight to Hormuz. What it does: when it is calm and someone
+		lands the first hit near the strait, oil gets more expensive for everyone at once, from $100 to $120. Its blocks:</p>
+		<dl class="trigger-blocks">
+			<div class="block-event"><dt>Event</dt><dd>an object takes damage.</dd></div>
+			<div class="block-condition"><dt>Conditions</dt><dd>the tension level is 0; the attacker and the owner of the object hit are both players, not civilians; they are
+			different players; the object is on the strait's shore, on Kharg, in the center or by the oil in the north or the south.</dd></div>
+			<div class="block-action"><dt>Actions</dt><dd>the tension goes to level 1; every player's radar shows where it happened; oil derricks now pay
+			100 + 20 &times; level, so $120 instead of $100.</dd></div>
+		</dl>
+		<figure class="big-shot slides" data-slides aria-roledescription="carousel" aria-label="The trigger First shot in the editor">
+			<div class="slides-view">
+				<div class="slides-track" tabindex="0">
+				<div class="slide" id="trigger-lines" aria-roledescription="slide" aria-label="1 of 2: Lines">
+					<a href="/img/editor/triggers-lines-light.webp" data-zoom data-zoom-group="trigger-slides"><picture>
+						<source srcset="/img/editor/triggers-lines-dark.webp" media="(prefers-color-scheme: dark)">
+						<img src="/img/editor/triggers-lines-light.webp" width="{{editor.triggers.width}}" height="{{editor.triggers.height}}" alt="The Triggers tab of the END Editor with the trigger First shot of Straight to Hormuz shown as lines: an event, five conditions and the actions, their blue parts clickable" loading="lazy">
+					</picture></a>
+				</div>
+				<div class="slide" id="trigger-code" aria-roledescription="slide" aria-label="2 of 2: Text">
+					<a href="/img/editor/triggers-code-light.webp" data-zoom data-zoom-group="trigger-slides"><picture>
+						<source srcset="/img/editor/triggers-code-dark.webp" media="(prefers-color-scheme: dark)">
+						<img src="/img/editor/triggers-code-light.webp" width="{{editor.triggers.width}}" height="{{editor.triggers.height}}" alt="The same trigger First shot shown as text in the editor's Text tab: events, conditions and actions as code" loading="lazy">
+					</picture></a>
+				</div>
+				</div>
+				<button type="button" class="slides-arrow slides-previous" aria-label="Previous picture"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 5l-7 7 7 7"/></svg></button>
+				<button type="button" class="slides-arrow slides-next" aria-label="Next picture"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.5 5l7 7-7 7"/></svg></button>
+			</div>
+			<div class="slides-tabs">
+				<a href="#trigger-lines" data-slide-to="0">Lines</a>
+				<a href="#trigger-code" data-slide-to="1">Text</a>
+			</div>
+			<figcaption>The trigger First shot in the editor: as lines, then the same trigger as text. Swipe, or use the arrows.</figcaption>
 		</figure>
+		<p>The <strong>Text</strong> tab shows the same trigger as code, for those who prefer to type. The editor checks every
+		line and marks a mistake before you press Play.</p>
 		<p><a href="/editor/">More about the editor</a></p>
 	</div>
 </section>
@@ -148,19 +179,19 @@
 		Stop fighting and the price falls. Computer players build ships and fight at sea too.</p>
 		<div class="shots">
 			<figure>
-				<img src="/img/hormuz-yard.jpg" width="1000" height="578" alt="A captured shipyard on the shore with a battleship, a gunboat, a transport and a tank boat at the docks" loading="lazy">
+				<a href="/img/hormuz-yard.jpg" data-zoom data-zoom-group="hormuz-shots"><img src="/img/hormuz-yard.jpg" width="1000" height="578" alt="A captured shipyard on the shore with a battleship, a gunboat, a transport and a tank boat at the docks" loading="lazy"></a>
 				<figcaption>A captured shipyard with its first ships.</figcaption>
 			</figure>
 			<figure>
-				<img src="/img/hormuz-oil-fight.jpg" width="1000" height="578" alt="Tanks fight around an oil derrick on the shore; the oil price in the corner reads 200 dollars" loading="lazy">
+				<a href="/img/hormuz-oil-fight.jpg" data-zoom data-zoom-group="hormuz-shots"><img src="/img/hormuz-oil-fight.jpg" width="1000" height="578" alt="Tanks fight around an oil derrick on the shore; the oil price in the corner reads 200 dollars" loading="lazy"></a>
 				<figcaption>Tanks fight over an oil derrick, and oil is at $200.</figcaption>
 			</figure>
 			<figure>
-				<img src="/img/hormuz-kharg.jpg" width="1000" height="578" alt="The island Kharg with three oil derricks and palms in the middle of the strait" loading="lazy">
+				<a href="/img/hormuz-kharg.jpg" data-zoom data-zoom-group="hormuz-shots"><img src="/img/hormuz-kharg.jpg" width="1000" height="578" alt="The island Kharg with three oil derricks and palms in the middle of the strait" loading="lazy"></a>
 				<figcaption>Kharg: three derricks and palms in the middle of the strait.</figcaption>
 			</figure>
 			<figure>
-				<img src="/img/hormuz-town.jpg" width="1000" height="578" alt="A town on a hill: houses, a square, street lamps, carts and washing lines" loading="lazy">
+				<a href="/img/hormuz-town.jpg" data-zoom data-zoom-group="hormuz-shots"><img src="/img/hormuz-town.jpg" width="1000" height="578" alt="A town on a hill: houses, a square, street lamps, carts and washing lines" loading="lazy"></a>
 				<figcaption>A town on the hills, out of the battleships' reach.</figcaption>
 			</figure>
 		</div>
@@ -223,7 +254,7 @@
 		Command &amp; Conquer is a trademark of Electronic Arts. No game assets are included or distributed:
 		you need your own copy of Zero Hour.</p>
 		<p>Engine code: GPL v3 (EA's source release, the community chain above, END). <a href="https://github.com/fnc12/END">github.com/fnc12/END</a>.
-		This site has no cookies and no trackers. Its only script, on this page, picks the editor screenshot for your system.</p>
+		<a href="/code-signing/">Code signing policy</a>. This site has no cookies and no trackers. Its two small scripts zoom the screenshots and turn the slideshow, and on this page pick the editor screenshot for your system.</p>
 	</div>
 </footer>
 </body>

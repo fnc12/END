@@ -207,6 +207,7 @@ extern "C" {
 #endif
 
 #include <stdbool.h>
+#include <stdint.h>
 
 /* Library version (static string). */
 const char* end_editor_get_version(void);
@@ -243,6 +244,50 @@ int end_editor_pending_work(void);
  * is served inside end_editor_update(), so while it is on the client keeps calling end_editor_update()
  * a few times a second even when nothing else happens (README "Agent server"). */
 int end_editor_agent_port(void);
+
+/* The colors of the END trigger text form, for a text view's syntax highlighting (the text tab of the
+ * trigger editor on every client). One tokenizer for all clients: the parser's own lexer
+ * (Core/Libraries/Source/EndTriggers, etg::Highlighter), read line by line and never stopping at an
+ * error, so a half-typed text is colored too. Names are told apart by the function table. A token's
+ * place is given in three units, each client takes its own: UTF-8 bytes, UTF-16 code units (NSString,
+ * .NET) and Unicode characters (GtkTextBuffer offsets). Spaces, tabs and line breaks are in no token;
+ * tokens come in order and do not overlap. A line's colors depend only on that line (a text or a
+ * comment ends with its line, a name's kind looks only at its own line), so a client may tokenize
+ * just the lines an edit touched, with the offsets counted from that line's start. */
+typedef enum EndEditorTriggerTokenKind {
+    END_EDITOR_TOKEN_KEYWORD = 0, /* etg trigger events conditions actions set if else and or not true false ... */
+    END_EDITOR_TOKEN_TYPE = 1, /* variable <integer> X = 0 */
+    END_EDITOR_TOKEN_EVENT = 2, /* an event of the function table: object.did_die */
+    END_EDITOR_TOKEN_CONDITION = 3, /* a call that gives a boolean */
+    END_EDITOR_TOKEN_ACTION = 4, /* an action: message.all */
+    END_EDITOR_TOKEN_FUNCTION = 5, /* a call that gives another value: object_type, event.object */
+    END_EDITOR_TOKEN_PREDEFINED_VARIABLE = 6, /* DepositAmount */
+    END_EDITOR_TOKEN_VARIABLE = 7, /* a map variable (any other name) */
+    END_EDITOR_TOKEN_TEXT = 8, /* "a text", quotes included */
+    END_EDITOR_TOKEN_NUMBER = 9,
+    END_EDITOR_TOKEN_COMMENT = 10, /* "//" to the end of the line */
+    END_EDITOR_TOKEN_OPERATOR = 11, /* = == != < <= > >= + - * / % &+ &- &* */
+    END_EDITOR_TOKEN_PUNCTUATION = 12, /* ( ) [ ] { } , ; */
+    END_EDITOR_TOKEN_ERROR = 13 /* a stray character, an unclosed text, a bad escape, an unknown function */
+} EndEditorTriggerTokenKind;
+
+typedef struct EndEditorTriggerToken {
+    uint32_t kind; /* EndEditorTriggerTokenKind */
+    uint32_t byte_start, byte_length;
+    uint32_t utf16_start, utf16_length;
+    uint32_t character_start, character_length;
+} EndEditorTriggerToken;
+
+/* Tokenizes text (UTF-8, length bytes; NULL or length <= 0: no tokens) into tokens[0..capacity) and
+ * returns how many the whole text has: when that is more than capacity, call again with a bigger
+ * array. A pure function: it needs no end_editor_initialize() and may be called from any thread at
+ * any time (the UI thread while typing: about a microsecond per token). */
+int end_editor_trigger_tokens(const char* text, int length, EndEditorTriggerToken* tokens, int capacity);
+
+/* The kind's name ("keyword", "type", "event", "condition", "action", "function",
+ * "predefined_variable", "variable", "text", "number", "comment", "operator", "punctuation",
+ * "error"), "" for a number that is no kind (static string). */
+const char* end_editor_trigger_token_kind_name(int kind);
 
 #ifdef __cplusplus
 }

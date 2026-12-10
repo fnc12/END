@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace EndEditor.Core;
 
@@ -35,6 +36,37 @@ internal static partial class Native
     /// The agent server's port (END_EDITOR_AGENT), 0 when it is off.
     [LibraryImport(Dll, EntryPoint = "end_editor_agent_port")]
     public static partial int AgentPort();
+
+    /// A token of the trigger text form (EndEditorTriggerToken): its kind and place in UTF-8 bytes, UTF-16 units (a .NET
+    /// string's) and characters.
+    [StructLayout(LayoutKind.Sequential)]
+    public struct TriggerToken
+    {
+        public uint Kind, ByteStart, ByteLength, Utf16Start, Utf16Length, CharacterStart, CharacterLength;
+    }
+
+    [LibraryImport(Dll, EntryPoint = "end_editor_trigger_tokens")]
+    private static unsafe partial int TriggerTokensRaw(byte* text, int length, TriggerToken* tokens, int capacity);
+
+    /// The tokens of a trigger text (end_editor_trigger_tokens): a pure function of the core, called on the UI thread.
+    public static unsafe TriggerToken[] TriggerTokens(string text)
+    {
+        var bytes = Encoding.UTF8.GetBytes(text);
+        if (bytes.Length == 0) return [];
+        var tokens = new TriggerToken[Math.Max(16, bytes.Length / 2)];
+        fixed (byte* textBytes = bytes)
+        {
+            int count;
+            fixed (TriggerToken* buffer = tokens) count = TriggerTokensRaw(textBytes, bytes.Length, buffer, tokens.Length);
+            if (count > tokens.Length)
+            {
+                tokens = new TriggerToken[count];
+                fixed (TriggerToken* buffer = tokens) count = TriggerTokensRaw(textBytes, bytes.Length, buffer, tokens.Length);
+            }
+            Array.Resize(ref tokens, Math.Min(count, tokens.Length));
+        }
+        return tokens;
+    }
 
     public static string Version => Marshal.PtrToStringUTF8(GetVersionRaw()) ?? "";
     /// The pinned SQLite release the core is built with (cmake/sqlite.cmake).

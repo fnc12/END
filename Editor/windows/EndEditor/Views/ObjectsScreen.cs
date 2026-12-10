@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using EndEditor.Core;
 using EndEditor.Render;
+using EndEditor.Themes;
 
 namespace EndEditor.Views;
 
@@ -67,10 +68,11 @@ public sealed class ObjectsScreen : Grid
         // The Layer column: the open map's own objects, marked (Map copy, Map edit, Map).
         var layerStyle = new Style(typeof(TextBlock));
         layerStyle.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.SemiBold));
-        foreach (var (value, brush) in new[] { ("copy", MapObjectPanel.BadgeBrush("copy")), ("override", MapObjectPanel.BadgeBrush("override")), ("map", MapObjectPanel.BadgeBrush("map")) })
+        // The purple by its resource key: a style's setter would freeze the palette's brush, which changes with the theme.
+        foreach (var value in new[] { "copy", "override", "map" })
         {
             var trigger = new DataTrigger { Binding = new Binding("Layer"), Value = value };
-            trigger.Setters.Add(new Setter(TextBlock.ForegroundProperty, brush));
+            trigger.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension(Theme.Key(Palette.MapPurple))));
             layerStyle.Triggers.Add(trigger);
         }
         Table.Columns.Add(new DataGridTextColumn { Header = "Layer", Binding = new Binding("LayerLabel"), SortMemberPath = "Layer", ElementStyle = layerStyle, Width = new DataGridLength(70) });
@@ -81,7 +83,7 @@ public sealed class ObjectsScreen : Grid
         foreach (var value in new[] { "copy", "override", "map" })
         {
             var trigger = new DataTrigger { Binding = new Binding("Layer"), Value = value };
-            trigger.Setters.Add(new Setter(DataGridRow.ForegroundProperty, MapObjectPanel.Purple));
+            trigger.Setters.Add(new Setter(DataGridRow.ForegroundProperty, new DynamicResourceExtension(Theme.Key(Palette.MapPurple))));
             rowStyle.Triggers.Add(trigger);
         }
         Table.RowStyle = rowStyle;

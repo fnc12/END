@@ -166,13 +166,13 @@ TEST_CASE("end triggers: the Hormuz tension set checks clean", "[end_triggers]")
         CHECK(error.message == "no area 'Center'");
     }
     CHECK(missing.at(0).triggerIndex == std::size_t(1));
-    CHECK(missing.at(0).sourceSpan.line == 36);
+    CHECK(missing.at(0).sourceSpan.line == 34);
     CHECK(missing.at(0).sourceSpan.column == 24);
     CHECK(missing.at(1).triggerIndex == std::size_t(2));
-    CHECK(missing.at(1).sourceSpan.line == 59);
+    CHECK(missing.at(1).sourceSpan.line == 56);
     CHECK(missing.at(1).sourceSpan.column == 24);
     CHECK(missing.at(2).triggerIndex == std::size_t(3));
-    CHECK(missing.at(2).sourceSpan.line == 85);
+    CHECK(missing.at(2).sourceSpan.line == 80);
     CHECK(missing.at(2).sourceSpan.column == 24);
 
     // A tree built in code has no positions: the same error, at position 0.

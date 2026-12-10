@@ -1,9 +1,8 @@
 etg 1
 
-// Strait of Hormuz (END-TRIGGERS-DESIGN.md 13): fighting raises the tension, the tension raises the
-// oil price. The owner's starting numbers; the areas of the second playtest (13.2); the third
-// playtest's rules (13.3): the level rises at once and falls only a whole level below its threshold,
-// only the deaths of real units and structures count, and the price is $100 from the start.
+// Straight to Hormuz: fighting in the strait raises the tension, and the tension raises the oil price.
+// The tension level rises at once and falls only when the points drop a whole level below its
+// threshold. Only the deaths of real units and structures count. Oil starts at $100 a barrel.
 category "Tension"
 category "Oil"
 
@@ -13,7 +12,7 @@ variable integer TensionLevel = 0
 initial DepositAmount[object_type("TechOilDerrick")] = 100
 
 trigger "Show the income" category "Oil" {
-  // The income of every derrick, on screen for the whole game.
+  // Shows the income of every oil derrick on screen for the whole game.
   events {
     map.init()
   }
@@ -23,10 +22,9 @@ trigger "Show the income" category "Oil" {
 }
 
 trigger "Units lost" category "Tension" {
-  // A unit dies in one of the areas: KindOf INFANTRY or VEHICLE (aircraft are VEHICLE too) with SCORE or
-  // SCORE_DESTROY, the units the engine's score counts as destroyed (ScoreKeeper::addObjectDestroyed).
-  // Debris and hulls have neither INFANTRY nor VEHICLE; the burning or poisoned body a dying soldier
-  // leaves (FlamingInfantry, ToxicInfantry...) and civilians are INFANTRY or VEHICLE without SCORE.
+  // A unit dies in one of the contested areas: +10 tension points. Infantry and vehicles (aircraft
+  // too) that the score counts as destroyed; debris, hulls, burning or poisoned bodies and civilians
+  // do not count.
   events {
     object.did_die()
   }
@@ -46,9 +44,8 @@ trigger "Units lost" category "Tension" {
 }
 
 trigger "Structures lost" category "Tension" {
-  // A structure (KindOf STRUCTURE) of a player who plays a side dies in one of the areas. Not the hole a
-  // GLA building leaves when it dies (KindOf REBUILD_HOLE: the building has counted), not a civilian
-  // building (the civilian player is no playable side; one with a garrison is its garrison's).
+  // A player's structure dies in one of the contested areas: +50 tension points. The hole a GLA
+  // building leaves behind and civilian buildings do not count.
   events {
     object.did_die()
   }
@@ -69,11 +66,9 @@ trigger "Structures lost" category "Tension" {
 }
 
 trigger "First shot" category "Tension" {
-  // The owner's design (08/12/2026), the first impression: the first hit in an area between two players who play a
-  // side raises the price at once while the tension is at its minimum. TensionPoints go to the first level's
-  // threshold (level 1, the smallest visible step; from there everything goes on gradually), and the price follows in
-  // the same moment, not at the next "Oil price". After a calm back to level 0 the next first hit does it again. No
-  // civilians or neutral players on either side, no damage a player does to itself.
+  // While the strait is calm, the first hit between two players in a contested area raises the tension
+  // to level 1 and the oil price at once. Once the tension falls back to 0, the next first hit does it
+  // again. Civilians, neutral players and damage a player does to itself do not count.
   events {
     object.did_take_damage()
   }
@@ -94,7 +89,7 @@ trigger "First shot" category "Tension" {
 }
 
 trigger "Calm" category "Tension" {
-  // Quiet: tension falls slowly. The level falls only when the points are a whole level below its
+  // Quiet: the tension falls slowly. The level falls only when the points are a whole level below its
   // threshold (level 10, reached at 1000, goes back to 9 below 900), and to 0 when they reach 0.
   events {
     time.every(10)

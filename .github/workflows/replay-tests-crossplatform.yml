@@ -228,14 +228,21 @@ jobs:
       # The player package (docs/HOWTO/END-RELEASE.md): EndMaps.big, END.app packaged as a player downloads it, and the
       # packaged game played headless as a player starts it (no data, data in a CrossOver bottle, the version, Hormuz as
       # an official map, the save's END version).
+      # Signed ad hoc (END_SIGNING=adhoc): the Developer ID signature and Apple's notarization are for the release
+      # workflow only, not for every test run.
       - name: Release package check
         if: success() || failure()
+        env:
+          END_SIGNING: adhoc
         run: |
-          rm -rf "${RUNNER_TEMP}/release" && mkdir -p "${RUNNER_TEMP}/release/check"
+          rm -rf "${RUNNER_TEMP}/release" && mkdir -p "${RUNNER_TEMP}/release/check" "${RUNNER_TEMP}/release/mount"
           ./scripts/release/build-end-maps.sh build/editor-cli/end-editor-cli "${RUNNER_TEMP}/release/EndMaps.big"
           python3 -I scripts/release/package_release.py macos --app "${RUNNER_TEMP}/app/GeneralsXZH.app" \
             --end-maps "${RUNNER_TEMP}/release/EndMaps.big" --out "${RUNNER_TEMP}/release/dist"
-          ditto -x -k "${RUNNER_TEMP}"/release/dist/END-*-macos-arm64.zip "${RUNNER_TEMP}/release/check"
+          hdiutil attach -quiet -nobrowse -readonly -mountpoint "${RUNNER_TEMP}/release/mount" \
+            "$(ls "${RUNNER_TEMP}"/release/dist/END-*-macos-arm64.dmg)"
+          ditto "${RUNNER_TEMP}/release/mount/END.app" "${RUNNER_TEMP}/release/check/END.app"
+          hdiutil detach -quiet "${RUNNER_TEMP}/release/mount"
           ./scripts/qa/release/run-release-check-macos.sh "${RUNNER_TEMP}/release/check/END.app"
 
       # Every Zero Hour campaign played through in one process per campaign (scripts/qa/campaign/, see the Windows job).

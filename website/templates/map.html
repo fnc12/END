@@ -7,6 +7,7 @@
 <meta name="description" content="{{page.summary}}">
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/gallery.js" defer></script>
 <link rel="alternate" hreflang="ru" href="https://endrts.com/ru/map/{{page.owner}}/{{page.name}}/">
 <meta property="og:title" content="{{page.title}} - a map for END">
 <meta property="og:description" content="{{page.summary}}">
@@ -35,7 +36,7 @@
 
 	<div class="map-pictures">
 		<figure>
-			<img src="{{page.screenshot}}" width="{{page.screenshot_width}}" height="{{page.screenshot_height}}" alt="{{page.screenshot_alt}}">
+			<a href="{{page.screenshot}}" data-zoom><img src="{{page.screenshot}}" width="{{page.screenshot_width}}" height="{{page.screenshot_height}}" alt="{{page.screenshot_alt}}"></a>
 		</figure>
 		<figure class="minimap">
 			<img src="/map/{{page.owner}}/{{page.name}}/minimap.png" width="128" height="128" alt="The map from above, as the game's map list shows it">
@@ -80,6 +81,7 @@
 	<div class="wrap">
 		<p>END is a fan project. It is not made, endorsed or supported by Electronic Arts and is not affiliated with EA.
 		Command &amp; Conquer is a trademark of Electronic Arts. You need your own copy of Zero Hour.</p>
+		<p><a href="/code-signing/">Code signing policy</a></p>
 	</div>
 </footer>
 </body>

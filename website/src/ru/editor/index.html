@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>END Editor</title>
+<meta name="description" content="END Editor: редактор карт END для C&amp;C Generals Zero Hour. Рельеф, объекты, свои юниты карты, триггеры, один файл .endmap.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="en" href="https://endrts.com/editor/">
+<script src="/gallery.js" defer></script>
+</head>
+<body>
+<header class="top">
+	<div class="wrap">
+		<a class="logo" href="/ru/">END</a>
+		<nav class="nav">
+			<a href="/ru/">Главная</a>
+			<a href="/ru/editor/" aria-current="page">Редактор</a>
+			<a href="/ru/download/">Скачать</a>
+			<a href="https://github.com/fnc12/END">GitHub</a>
+			<a class="lang" href="/editor/" hreflang="en" lang="en">EN</a>
+		</nav>
+	</div>
+</header>
+
+<main>
+<div class="wrap hero">
+	<h1 class="page-title">END Editor</h1>
+	<p class="lead">Редактор карт END. Он открывает все карты Zero Hour и базовой игры, правит рельеф, объекты,
+	собственные юниты карты и её триггеры и сохраняет результат одним файлом <code>.endmap</code>, который игра
+	запускает и отправляет другим игрокам. Кнопка Play запускает игру на карте, которую вы сейчас правите.</p>
+	<p>Здесь краткий обзор; полное описание - в <a href="https://github.com/fnc12/END/blob/master/docs/EDITOR.md" hreflang="en">docs/EDITOR.md</a> (на английском).</p>
+	<figure>
+		<a href="/img/editor-hormuz-overview.jpg" data-zoom><img src="/img/editor-hormuz-overview.jpg" width="1100" height="481" alt="3D-вид всей карты Straight to Hormuz в редакторе с четырьмя стартовыми позициями"></a>
+		<figcaption>Straight to Hormuz в редакторе: два берега, пролив, Харк и четыре стартовые позиции.</figcaption>
+	</figure>
+</div>
+
+<section>
+	<div class="wrap">
+		<h2>Платформы</h2>
+		<div class="table-scroll">
+		<table>
+			<tr><th>macOS</th><td>Полный редактор: родное приложение с видом на Metal.</td></tr>
+			<tr><th>Windows</th><td>Полный редактор: родное приложение на .NET 8 с видом на Direct3D 11. Те же возможности, что в macOS, кроме Export GIF и жестов трекпада.</td></tr>
+			<tr><th>Linux</th><td>Ядро редактора и его командная строка, <code>end-editor-cli</code>. Оконное приложение в планах.</td></tr>
+		</table>
+		</div>
+		<p class="after-table">Вся логика правки - в одном общем ядре на C++, поэтому оба оконных приложения ведут себя одинаково.
+		Готовых сборок редактора в END {{version}} пока нет: сейчас его <a href="https://github.com/fnc12/END/blob/master/docs/EDITOR.md#build-the-editor" hreflang="en">собирают из исходников</a>.</p>
+	</div>
+</section>
+
+<section>
+	<div class="wrap split">
+		<div>
+			<h2>Рельеф</h2>
+			<ul>
+				<li><strong>Высоты</strong>: кисти Raise, Lower, Plateau, Smooth и Ramp, как в WorldBuilder от EA. Один мазок - один шаг отмены.</li>
+				<li><strong>Текстуры</strong>: рисование, заливка, пипетка и смешивание, со всеми текстурами земли из игры. Палитра показывает, сколько места под текстуры карта уже заняла.</li>
+				<li><strong>Проходимость</strong>: клетки закрашиваются непроходимыми или проходимыми; красный слой показывает то, что видит поиск пути.</li>
+				<li><strong>Вода</strong>: нарисуйте водную область или залейте впадину; земля ниже уровня воды становится водой для поиска пути.</li>
+				<li><strong>New Map</strong>: размер, край, базовая высота, текстура земли и от 2 до 8 стартовых позиций.</li>
+			</ul>
+		</div>
+		<div>
+			<h2>Объекты</h2>
+			<ul>
+				<li>Ставьте любой объект игры или карты, с углом и владельцем. Владельцем может быть стартовая позиция: тогда объект достаётся тому, кто стартует там.</li>
+				<li>Выделение, перемещение, поворот, копирование, вставка и удаление одного объекта или всего выделения.</li>
+				<li>Инспектор правит здоровье, флаги, скрипт и все остальные свойства.</li>
+				<li>Путевые точки с маршрутами, дороги, мосты, игроки и стартовые позиции.</li>
+			</ul>
+		</div>
+	</div>
+</section>
+
+<section>
+	<div class="wrap">
+		<h2>Свои юниты карты</h2>
+		<p>У карты могут быть свои юниты, здания и оружие, или она может менять игровые только для себя. Редактор
+		записывает их в <code>map.ini</code> и <code>map.str</code> карты, которые игра читает перед запуском карты,
+		так что игрокам не нужен мод.</p>
+		<ul>
+			<li><strong>Copy to This Map</strong>: копия любого объекта игры под новым именем; дальше меняйте ей имя, масштаб, цвет, цену, время постройки, здоровье, броню и урон оружия.</li>
+			<li><strong>Edit for This Map</strong>: изменить объект игры только на этой карте.</li>
+			<li><strong>Кнопки команд</strong>: дать объекту способность другого или научить здание строить новый юнит.</li>
+			<li>Изменённые значения показаны фиолетовым, как в редакторе объектов Warcraft III; значения самой игры остаются видны.</li>
+		</ul>
+		<p>Техническая верфь на Straight to Hormuz и её четыре корабля - как раз такие объекты карты.</p>
+	</div>
+</section>
+
+<section>
+	<div class="wrap">
+		<h2>Триггеры</h2>
+		<p>В END своя система триггеров в стиле Warcraft III, рядом со скриптами EA. У каждого триггера есть события,
+		условия и действия, с if, then и else. Каждый блок выбирается из списка и читается как обычная строка; клик по аргументу
+		открывает окно с зонами карты, типами объектов, игроками, переменными и функциями. У каждого триггера есть и
+		текстовый вид, а проверка отмечает ошибки на их строке ещё до запуска. Скрипты EA на карте показаны только для
+		чтения в разделе <strong>Legacy scripts</strong>.</p>
+		<p>Часть триггеров Straight to Hormuz в текстовом виде:</p>
+<pre><code>trigger "Units lost" category "Tension" {
+  events {
+    object.did_die()
+  }
+  conditions {
+    object.is_kind_of(event.object(), kind_of("INFANTRY")) or object.is_kind_of(event.object(), kind_of("VEHICLE"))
+    area.contains(area("Center"), event.object())
+  }
+  actions {
+    set TensionPoints = min(1000, TensionPoints + 10)
+  }
+}</code></pre>
+	</div>
+</section>
+
+<section>
+	<div class="wrap">
+		<h2>Запуск, отмена, один файл</h2>
+		<ul>
+			<li><strong>Play</strong> (Cmd+R, в Windows Ctrl+R) сохраняет тестовую копию с несохранёнными правками и запускает игру на ней: ваша фракция, цвет и старт, от 0 до 7 компьютерных противников. Ваш собственный файл не трогается.</li>
+			<li><strong>Отмена</strong>: одна история на всю карту: объекты, рельеф, вода, юниты, триггеры, строки.</li>
+			<li><strong>Файл .endmap</strong>: один файл (база SQLite) с картой, её <code>map.ini</code>, строками, триггерами и превью. В играх по сети и онлайн он отправляется игрокам, у которых его нет. Файлы EA <code>.map</code> только открываются, но никогда не записываются, и редактор никогда не пишет в папки игры.</li>
+			<li><strong>Картинки из моделей</strong>: картинки кнопок новых юнитов карты рисуются из их 3D-моделей на машине каждого игрока.</li>
+		</ul>
+	</div>
+</section>
+
+<section>
+	<div class="wrap">
+		<h2>Управление из программы</h2>
+		<p>С переменной <code>END_EDITOR_AGENT=1</code> редактор запускает небольшой HTTP-сервер на <code>127.0.0.1:47800</code>
+		(только на этой машине). Скрипт или ИИ-ассистент шлёт те же команды, что и окно, и читает карту как JSON;
+		вы видите его правки на экране по ходу дела, и каждая - шаг отмены. <code>end-editor-cli --serve</code> запускает
+		тот же сервер без окна, в том числе в Linux. Сама Straight to Hormuz построена с нуля через этот интерфейс.</p>
+		<p>Что умеет редактор: <a href="https://github.com/fnc12/END/blob/master/docs/EDITOR.md" hreflang="en">docs/EDITOR.md</a>. Все команды и таблицы, для разработчиков: <a href="https://github.com/fnc12/END/blob/master/Editor/README.md" hreflang="en">Editor/README.md</a> (на английском).</p>
+	</div>
+</section>
+</main>
+
+<footer class="foot">
+	<div class="wrap">
+		<p>END - фанатский проект. Его не делает, не одобряет и не поддерживает Electronic Arts, и он не связан с EA.
+		Command &amp; Conquer - торговая марка Electronic Arts. Файлы игры не входят в END и не распространяются:
+		нужна своя копия Zero Hour.</p>
+		<p>Код движка: GPL v3. <a href="https://github.com/fnc12/END">github.com/fnc12/END</a>.
+		<a href="/ru/code-signing/">Политика подписи кода (Code signing policy)</a>. На сайте нет cookies и трекеров. Единственный маленький скрипт увеличивает скриншоты.</p>
+	</div>
+</footer>
+</body>
+</html>
