@@ -58,7 +58,7 @@ jobs:
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp/home -v "${GITHUB_WORKSPACE}:/work" -w /work "${IMAGE}" bash -c '
             set -e
             mkdir -p "$HOME"
-            cmake -S Editor/linux -B build/editor-linux -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            cmake -S Editor/linux -B build/editor-linux -G Ninja -DCMAKE_BUILD_TYPE=Release \
               > /tmp/configure.log 2>&1 || { tail -50 /tmp/configure.log; exit 2; }
             cmake --build build/editor-linux -j 12
             ctest --test-dir build/editor-linux --output-on-failure'
@@ -68,9 +68,11 @@ jobs:
           zh="$(cd "${CNC_GENERALS_ZH_PATH}" && pwd -P)"
           generals="$(cd "${CNC_GENERALS_PATH}" && pwd -P)"
           rm -rf build/editor-linux-shots && mkdir -p build/editor-linux-shots
+          # The game data at paths of their own in the container (a deep host path under a folder only its owner may
+          # read does not show to the container's user).
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp/home \
-            -v "${GITHUB_WORKSPACE}:/work" -v "${zh}:${zh}:ro" -v "${generals}:${generals}:ro" -w /work "${IMAGE}" \
-            ./Editor/linux/run-screenshots.sh build/editor-linux "${zh}" "${generals}" build/editor-linux-shots
+            -v "${GITHUB_WORKSPACE}:/work" -v "${zh}:/data/GeneralsZH:ro" -v "${generals}:/data/Generals:ro" -w /work "${IMAGE}" \
+            ./Editor/linux/run-screenshots.sh build/editor-linux /data/GeneralsZH /data/Generals build/editor-linux-shots
 
       - uses: actions/upload-artifact@v7
         with:
