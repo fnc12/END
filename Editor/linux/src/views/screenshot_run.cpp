@@ -54,8 +54,39 @@ namespace end_editor::client {
             view.glArea().queue_render();
             return true;
         }
-        // A few frames after everything is in: the last models are drawn.
-        if (this->framesAtReady < 0) {
+        if (!this->object.empty()) {
+            auto& objects = this->mainWindow.objectsScreen();
+            auto& preview = objects.preview();
+            if (!this->objectSelected) {
+                this->objectSelected = true;
+                this->mainWindow.setMode("Objects");
+                if (!objects.select(this->object)) {
+                    std::cerr << "screenshot: no object " << this->object << '\n';
+                    this->application->quit();
+                    return false;
+                }
+                return true;
+            }
+            if (this->editorModel.modelState == "loading" || preview.renderer().partCount() == 0) {
+                if (this->editorModel.modelState == "error") {
+                    std::cerr << "screenshot: model: " << this->editorModel.modelMessage << '\n';
+                    this->application->quit();
+                    return false;
+                }
+                preview.glArea().queue_render();
+                return true;
+            }
+            if (this->framesAtReady < 0) {
+                this->framesAtReady = preview.framesDrawn;
+                preview.glArea().queue_render();
+                return true;
+            }
+            if (preview.framesDrawn < this->framesAtReady + 3) {
+                preview.glArea().queue_render();
+                return true;
+            }
+        } else if (this->framesAtReady < 0) {
+            // A few frames after everything is in: the last models are drawn.
             if (this->look) {
                 auto& camera = view.renderer().mapCamera;
                 const auto& [x, y, distance, yaw, pitch] = *this->look;
@@ -68,11 +99,43 @@ namespace end_editor::client {
             view.glArea().queue_render();
             return true;
         }
-        if (view.framesDrawn < this->framesAtReady + 2) {
+        if (this->object.empty() && view.framesDrawn < this->framesAtReady + 2) {
             view.glArea().queue_render();
             return true;
         }
-        if (WindowScreenshot{}.save(this->mainWindow, this->output)) {
+        if (this->settleTicks == 0 && (this->pane != "map" || !this->dialog.empty())) {
+            auto& mapScreen = this->mainWindow.mapScreen();
+            // "triggers-text": the Triggers pane with the trigger's text view.
+            const bool text = this->pane == "triggers-text";
+            mapScreen.setPane(text ? "triggers" : this->pane);
+            if (!this->trigger.empty()) {
+                mapScreen.triggersPanel().select(this->trigger);
+            }
+            if (text) {
+                mapScreen.triggersPanel().showText(true);
+            }
+            if (!this->script.empty() && !mapScreen.scriptsPanel().selectScript(this->script)) {
+                std::cerr << "screenshot: no script named " << this->script << '\n';
+            }
+            if (this->dialog == "new-map") {
+                this->mainWindow.showNewMap();
+            } else if (this->dialog == "map-properties") {
+                this->mainWindow.showMapProperties();
+            }
+            this->settleTicks = 1;
+            return true;
+        }
+        if (this->settleTicks > 0 && this->settleTicks < 6) {
+            ++this->settleTicks;
+            return true;
+        }
+        Gtk::Widget* shown = &this->mainWindow;
+        if (this->dialog == "new-map" && this->mainWindow.newMapDialog()) {
+            shown = this->mainWindow.newMapDialog();
+        } else if (this->dialog == "map-properties" && this->mainWindow.mapPropertiesDialog()) {
+            shown = this->mainWindow.mapPropertiesDialog();
+        }
+        if (WindowScreenshot{}.save(*shown, this->output)) {
             std::cout << "screenshot: " << this->output << " (" << this->editorModel.mapScene.objects.size()
                       << " objects, " << this->editorModel.mapModelCount << " models)\n";
             this->exitCode = 0;

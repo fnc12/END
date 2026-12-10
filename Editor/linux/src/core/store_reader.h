@@ -3,9 +3,15 @@
 #include "core/game_data.h"
 #include "core/map_models_change.h"
 #include "core/terrain_change.h"
+#include "core/objects_data.h"
 #include "model/map_header.h"
 #include "model/map_polygon_trigger.h"
+#include "model/map_properties_data.h"
+#include "model/map_scripts.h"
+#include "model/script_detail.h"
 #include "model/map_scene.h"
+#include "model/map_triggers.h"
+#include "model/preview_model.h"
 #include "storage.h"
 
 #include <cstdint>
@@ -32,6 +38,18 @@ namespace end_editor::client {
         std::vector<MapListRow> maps();
 
         std::vector<ObjectRow> objects();
+
+        // The objects with every command set, button and armor, and the open map's layer.
+        ObjectsData objectsData();
+
+        // The preview's model row without its pose: name, state, message, revision.
+        std::optional<ModelRow> modelHeader();
+
+        // The preview's model with its pose; its parts and textures only `withGeometry` (else those of `previous`).
+        PreviewModel previewModel(bool withGeometry, const PreviewModel& previous);
+
+        // The preview model's animations by name.
+        std::vector<std::string> animationNames();
 
         std::vector<TerrainTextureRow> terrainTextures();
 
@@ -79,6 +97,20 @@ namespace end_editor::client {
 
         // The textures the open map could not take now, with the core's reason.
         std::vector<MapTextureRefusalRow> textureRefusals();
+
+        // The open map's scripts (players, groups and scripts, the hints about the whole map).
+        MapScripts mapScripts();
+
+        // One script's or group's lines with their parts, and its hints.
+        ScriptDetail scriptDetail(std::int64_t scriptId);
+
+        // The open map's name, WorldInfo and strings.
+        MapPropertiesData mapProperties();
+        // The last Apply's serial (map_trigger_apply): it grows with every triggers.set_text answered.
+        std::int64_t triggerApplySerial();
+
+        // The open map's END triggers, every table of them.
+        MapTriggers mapTriggers();
 
         // The object's properties dictionary as the map stores it.
         std::vector<MapPropertyRow> mapObjectProperties(std::int64_t objectId);

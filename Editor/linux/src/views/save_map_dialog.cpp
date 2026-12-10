@@ -122,7 +122,7 @@ namespace end_editor::client {
         }
         this->sent = true;
         const bool replace = this->editorModel.mapEditState.saveConflict == this->target().string();
-        CommandText command("map.saveActionas");
+        CommandText command("map.save_as");
         command.argument(mapName);
         if (replace) {
             command.argument("replace");

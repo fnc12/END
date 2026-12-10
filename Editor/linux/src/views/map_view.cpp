@@ -89,9 +89,9 @@ namespace end_editor::client {
         });
         this->add_controller(middleDrag);
 
-        auto rightClick = Gtk::GestureClick::create();
-        rightClick->set_button(GDK_BUTTON_SECONDARY);
-        rightClick->signal_pressed().connect([this](int, double x, double y) {
+        auto rightButton = Gtk::GestureClick::create();
+        rightButton->set_button(GDK_BUTTON_SECONDARY);
+        rightButton->signal_pressed().connect([this](int, double x, double y) {
             this->grab_focus();
             this->pressed.emit();
             // A click outside the open object picker closes it (and only that).
@@ -103,10 +103,10 @@ namespace end_editor::client {
             this->editorModel.send("map.click_right\t" + this->groundArgument(point) + "\t" +
                                    this->hitsArgument(point) + this->pickRadiusArgument(point));
         });
-        this->add_controller(rightClick);
+        this->add_controller(rightButton);
 
         auto motion = Gtk::EventControllerMotion::create();
-        motion->signal_motion().connect([this](double x, double y) {
+        this->pointerConnections.push_back(motion->signal_motion().connect([this](double x, double y) {
             const auto ground = this->ground(glm::vec2(x, y));
             if (ground) {
                 this->editorModel.cursorGround = std::array<float, 2>{ground->x, ground->y};
@@ -117,11 +117,11 @@ namespace end_editor::client {
                 isTextureTool(this->editorModel.mapEditorRow.tool)) {
                 this->area.queue_render();
             }
-        });
-        motion->signal_leave().connect([this] {
+        }));
+        this->pointerConnections.push_back(motion->signal_leave().connect([this] {
             this->editorModel.cursorGround.reset();
             this->area.queue_render();
-        });
+        }));
         this->add_controller(motion);
 
         auto scroll = Gtk::EventControllerScroll::create();
@@ -150,6 +150,12 @@ namespace end_editor::client {
         auto keys = Gtk::EventControllerKey::create();
         keys->signal_key_pressed().connect(sigc::mem_fun(*this, &MapView::key), false);
         this->add_controller(keys);
+    }
+
+    MapView::~MapView() {
+        for (auto& connection: this->pointerConnections) {
+            connection.disconnect();
+        }
     }
 
     MapRenderer& MapView::renderer() {
@@ -451,6 +457,21 @@ namespace end_editor::client {
                                        release();
                                    }
                                });
+    }
+
+    void MapView::rightClick(glm::vec2 point) {
+        this->pressed.emit();
+        // A click outside the open object picker closes it (and only that).
+        if (this->editorModel.mapEditorRow.picker) {
+            this->editorModel.send("placement.cancel");
+            return;
+        }
+        this->editorModel.send("map.click_right\t" + this->groundArgument(point) + "\t" + this->hitsArgument(point) +
+                               this->pickRadiusArgument(point));
+    }
+
+    bool MapView::pressAnswered() const {
+        return this->pressRun && !this->heldRelease;
     }
 
     void MapView::moveCamera() {

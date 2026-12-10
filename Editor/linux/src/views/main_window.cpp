@@ -19,7 +19,7 @@ namespace end_editor::client {
                                              [this](std::string_view chosen) {
                                                  this->setMode(chosen);
                                              }),
-        playSettingsView(editorModel, *this), maps(editorModel, [this] {
+        playSettingsView(editorModel, *this), objects(editorModel, *this), maps(editorModel, [this] {
             this->saveMapAs();
         }) {
         this->set_title("END Editor");
@@ -91,8 +91,7 @@ namespace end_editor::client {
         this->header.pack_end(this->play);
         this->set_titlebar(this->header);
 
-        this->objectsPlaceholder.set_text("Objects");
-        this->content.add(this->objectsPlaceholder, "Objects");
+        this->content.add(this->objects, "Objects");
         this->content.add(this->maps, "Maps");
         this->content.set_transition_type(Gtk::StackTransitionType::NONE);
         this->set_child(this->content);
@@ -134,9 +133,7 @@ namespace end_editor::client {
     }
 
     void MainWindow::addActions() {
-        this->add_action("new-map", [this] {
-            this->editorModel.send("note.clear");
-        });
+        this->add_action("new-map", sigc::mem_fun(*this, &MainWindow::showNewMap));
         this->add_action("zero-hour-folder", sigc::mem_fun(*this, &MainWindow::chooseGameFolder));
         this->add_action("base-folder", sigc::mem_fun(*this, &MainWindow::chooseBaseGameFolder));
         this->add_action("open-map", sigc::mem_fun(*this, &MainWindow::chooseMapFile));
@@ -166,7 +163,7 @@ namespace end_editor::client {
         this->add_action("delete", [this] {
             this->editorModel.send("edit.delete");
         });
-        this->add_action("map-properties", [] {});
+        this->add_action("map-properties", sigc::mem_fun(*this, &MainWindow::showMapProperties));
         this->add_action("play", [this] {
             this->editorModel.playMap();
         });
@@ -189,8 +186,58 @@ namespace end_editor::client {
         return this->maps;
     }
 
+    ObjectsScreen& MainWindow::objectsScreen() {
+        return this->objects;
+    }
+
     SaveMapDialog* MainWindow::saveDialog() {
         return this->saveSheet ? &*this->saveSheet : nullptr;
+    }
+
+    NewMapDialog* MainWindow::newMapDialog() {
+        return this->newMapSheet ? &*this->newMapSheet : nullptr;
+    }
+
+    MapPropertiesDialog* MainWindow::mapPropertiesDialog() {
+        return this->propertiesSheet ? &*this->propertiesSheet : nullptr;
+    }
+
+    void MainWindow::showNewMap() {
+        if (this->editorModel.statusRow.state != "ready" || this->newMapSheet) {
+            return;
+        }
+        this->newMapSheet.emplace(this->editorModel, *this, [this] {
+            this->setMode("Maps");
+        });
+        this->newMapSheet->signal_close_request().connect(
+            [this] {
+                Glib::signal_idle().connect_once([this] {
+                    this->newMapSheet.reset();
+                });
+                return false;
+            },
+            false);
+        this->newMapSheet->present();
+    }
+
+    void MainWindow::showMapProperties() {
+        if (!this->editorModel.canEditMap()) {
+            return;
+        }
+        if (this->propertiesSheet) {
+            this->propertiesSheet->present();
+            return;
+        }
+        this->propertiesSheet.emplace(this->editorModel, *this);
+        this->propertiesSheet->signal_close_request().connect(
+            [this] {
+                Glib::signal_idle().connect_once([this] {
+                    this->propertiesSheet.reset();
+                });
+                return false;
+            },
+            false);
+        this->propertiesSheet->present();
     }
 
     void MainWindow::refresh(const ChangeSet& changeSet) {
@@ -217,6 +264,7 @@ namespace end_editor::client {
             this->status.set_tooltip_text(statusRow.gameDir);
         }
         this->play.set_sensitive(this->editorModel.canEditMap());
+        this->objects.refresh(changeSet);
         this->maps.refresh(changeSet);
         if (changeSet.any({Change::play, Change::objects}) && !this->playSettingsPopover.is_visible()) {
             this->playSettingsView.refresh();

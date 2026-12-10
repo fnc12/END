@@ -270,6 +270,18 @@ namespace end_editor::client {
         }
     }
 
+    ScriptDetail EditorModel::scriptDetail(std::int64_t scriptId) {
+        if (!this->storeReader) {
+            return {};
+        }
+        try {
+            return this->storeReader->scriptDetail(scriptId);
+        } catch (const std::exception& exception) {
+            std::cerr << "END Editor: " << exception.what() << '\n';
+            return {};
+        }
+    }
+
     const EditorTermRow* EditorModel::editorTerm(std::string_view key) const {
         const auto found = this->editorTerms.find(std::string(key));
         return found == this->editorTerms.end() ? nullptr : &found->second;
@@ -298,8 +310,15 @@ namespace end_editor::client {
             }
             changeSet.add(Change::status);
         }
-        if (storeChanges.objects) {
-            this->objects = std::move(*storeChanges.objects);
+        if (storeChanges.objectsData) {
+            auto& objectsData = *storeChanges.objectsData;
+            this->objects = std::move(objectsData.objects);
+            this->commandSets = std::move(objectsData.commandSets);
+            this->commandButtons = std::move(objectsData.commandButtons);
+            this->armors = std::move(objectsData.armors);
+            this->layerRow = std::move(objectsData.layerRow);
+            this->layerWeapons = std::move(objectsData.layerWeapons);
+            this->layerNotes = std::move(objectsData.layerNotes);
             changeSet.add(Change::objects).add(Change::layer);
         }
         if (storeChanges.gameData) {
@@ -373,9 +392,80 @@ namespace end_editor::client {
                 }
             }
         }
+        if (storeChanges.previewChange) {
+            auto& previewChange = *storeChanges.previewChange;
+            // A model asked for before the last one: the last one's result follows.
+            const auto requested = this->modelRequest.substr(0, this->modelRequest.find('\t'));
+            if (requested.empty() || previewChange.name == requested) {
+                this->modelState = previewChange.state;
+                this->modelMessage = previewChange.state == "loading" ? previewChange.name : previewChange.message;
+                if (previewChange.previewModel) {
+                    this->previewModel = std::move(*previewChange.previewModel);
+                }
+                if (previewChange.animations) {
+                    this->animations = std::move(*previewChange.animations);
+                }
+                changeSet.add(Change::preview);
+            }
+        }
         if (!changeSet.empty()) {
             this->changed.emit(changeSet);
         }
+    }
+
+    void EditorModel::showModel(const ObjectRow& objectRow) {
+        const auto request = objectRow.model + "\t" + objectRow.muzzleFlashes + "\t" + objectRow.hiddenSubObjects;
+        if (request == this->modelRequest) {
+            return;
+        }
+        this->modelRequest = request;
+        if (objectRow.model.empty()) {
+            this->modelState = "error";
+            this->modelMessage = "This object has no model";
+            this->previewModel = PreviewModel{};
+            this->animations.clear();
+            this->changed.emit(ChangeSet{Change::preview});
+            return;
+        }
+        // Shown at once; the store says "loading" too once the core's thread gets to the command.
+        this->modelState = "loading";
+        this->modelMessage = objectRow.model;
+        this->changed.emit(ChangeSet{Change::preview});
+        this->send(CommandText("model.open")
+                       .argument(objectRow.model)
+                       .argument(objectRow.muzzleFlashes)
+                       .argument(objectRow.hiddenSubObjects)
+                       .text(),
+                   [this, request](std::string_view result) {
+                       if (result.empty() || this->modelRequest != request) {
+                           return;
+                       }
+                       this->modelState = "error";
+                       this->modelMessage = result;
+                       this->changed.emit(ChangeSet{Change::preview});
+                   });
+    }
+
+    void EditorModel::playAnimation(std::string_view animation) {
+        this->send(CommandText("model.animation").argument(animation).text());
+    }
+
+    std::array<std::string, 18> EditorModel::slots(const ObjectRow& objectRow) const {
+        if (!objectRow.commandSet.empty()) {
+            const auto found = this->commandSets.find(objectRow.commandSet);
+            if (found != this->commandSets.end()) {
+                return found->second;
+            }
+        }
+        return {};
+    }
+
+    const CommandButtonRow* EditorModel::commandButton(std::string_view name) const {
+        if (name.empty()) {
+            return nullptr;
+        }
+        const auto found = this->commandButtons.find(std::string(name));
+        return found == this->commandButtons.end() ? nullptr : &found->second;
     }
 
     void EditorModel::applyMap(StoreChanges& storeChanges, ChangeSet& changeSet) {
@@ -398,6 +488,8 @@ namespace end_editor::client {
             this->mapWarnings = std::move(openedMap.warnings);
             this->mapEditState = std::move(openedMap.mapEditState);
             this->mapPlayers = std::move(openedMap.players);
+            this->mapScripts = std::move(openedMap.scripts);
+            this->mapProperties = {};
             changeSet.add(Change::map)
                 .add(Change::mapObjects)
                 .add(Change::mapEdit)
@@ -457,6 +549,10 @@ namespace end_editor::client {
             }
             changeSet.add(Change::terrain);
         }
+        if (storeChanges.mapTriggers) {
+            this->mapTriggers = std::move(*storeChanges.mapTriggers);
+            changeSet.add(Change::triggers);
+        }
         if (storeChanges.polygonTriggerTerms) {
             this->polygonTriggerTerms.clear();
             for (auto& polygonTriggerTermRow: *storeChanges.polygonTriggerTerms) {
@@ -471,6 +567,10 @@ namespace end_editor::client {
                 this->editorTerms.insert_or_assign(editorTermRow.subject + "/" + editorTermRow.term, editorTermRow);
             }
             changeSet.add(Change::properties).add(Change::triggers);
+        }
+        if (storeChanges.mapProperties) {
+            this->mapProperties = std::move(*storeChanges.mapProperties);
+            changeSet.add(Change::properties);
         }
         if (storeChanges.textureUsage) {
             this->textureUsage = std::move(*storeChanges.textureUsage);

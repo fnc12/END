@@ -29,10 +29,12 @@ namespace end_editor::client {
                        this->setPane(chosen);
                    }),
         view(editorModel), bar(editorModel, std::move(saveAs)), inspector(editorModel),
-        polygons(editorModel, [this](const MapPolygonTrigger& mapPolygonTrigger) {
-            this->view.renderer().mapCamera.frame(mapPolygonTrigger, this->editorModel.mapScene);
-            this->view.glArea().queue_render();
-        }) {
+        polygons(editorModel,
+                 [this](const MapPolygonTrigger& mapPolygonTrigger) {
+                     this->view.renderer().mapCamera.frame(mapPolygonTrigger, this->editorModel.mapScene);
+                     this->view.glArea().queue_render();
+                 }),
+        scripts(editorModel), triggers(editorModel) {
         // The map list.
         this->searchEntry.set_placeholder_text("Map name");
         this->searchEntry.set_name("maps.search");
@@ -86,6 +88,8 @@ namespace end_editor::client {
         this->stateBox.set_can_target(false);
         this->mapOverlay.add_overlay(this->stateBox);
         this->stack.add(this->mapOverlay, "map");
+        this->stack.add(this->scripts, "scripts");
+        this->stack.add(this->triggers, "triggers");
         this->stack.set_vexpand(true);
         this->stack.set_hexpand(true);
         this->center.append(this->stack);
@@ -204,8 +208,28 @@ namespace end_editor::client {
         return this->stack;
     }
 
+    ScriptsPanel& MapScreen::scriptsPanel() {
+        return this->scripts;
+    }
+
+    TriggersPanel& MapScreen::triggersPanel() {
+        return this->triggers;
+    }
+
     PolygonTriggerPanel& MapScreen::polygonTriggerPanel() {
         return this->polygons;
+    }
+
+    Gtk::CheckButton& MapScreen::polygonsSwitch() {
+        return this->showPolygons;
+    }
+
+    Gtk::CheckButton& MapScreen::passabilitySwitch() {
+        return this->showPassability;
+    }
+
+    Inspector& MapScreen::inspectorView() {
+        return this->inspector;
     }
 
     void MapScreen::fillList() {
@@ -256,14 +280,17 @@ namespace end_editor::client {
 
     void MapScreen::showPane() {
         const bool ready = this->editorModel.mapState == "ready";
-        if (this->stack.get_child_by_name(this->pane)) {
-            this->stack.set_visible_child(this->pane);
+        // Another pane than the map only once there is a map (the map's place says why there is none).
+        const std::string shown = ready ? this->pane : std::string("map");
+        if (this->stack.get_child_by_name(shown)) {
+            this->stack.set_visible_child(shown);
         }
         const bool mapPane = this->pane == "map";
         this->bar.set_visible(mapPane);
         this->toggles.set_visible(mapPane);
         this->hint.set_visible(mapPane);
-        this->paneNote.set_text("");
+        this->paneNote.set_text(this->pane == "scripts" ? this->scripts.paneNote() : "");
+        this->scripts.set_visible(ready);
         const auto& editorRow = this->editorModel.mapEditorRow;
         const bool side = this->editorModel.selection.empty() &&
                           (editorRow.polygonsVisible || editorRow.waterAreasVisible || editorRow.polygonSelected) &&
@@ -318,6 +345,10 @@ namespace end_editor::client {
             this->showPane();
         }
         this->bar.refresh(changeSet);
+        this->scripts.refresh(changeSet);
+        if (changeSet.any({Change::triggers, Change::map})) {
+            this->triggers.refresh();
+        }
         if (changeSet.any({Change::selection, Change::mapObjects, Change::map, Change::mapModels, Change::mapEdit})) {
             this->showPane();
             this->inspector.refresh(changeSet);

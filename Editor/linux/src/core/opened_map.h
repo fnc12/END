@@ -2,6 +2,7 @@
 
 #include "model/map_edit_state.h"
 #include "model/map_scene.h"
+#include "model/map_scripts.h"
 #include "storage.h"
 
 #include <string>
@@ -19,5 +20,6 @@ namespace end_editor::client {
         std::vector<std::string> warnings;
         MapEditState mapEditState;
         std::vector<MapPlayerRow> players;
+        MapScripts scripts;
     };
 }

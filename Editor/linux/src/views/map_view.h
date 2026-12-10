@@ -35,6 +35,9 @@ namespace end_editor::client {
       public:
         explicit MapView(EditorModel& editorModel);
 
+        // Its pointer handlers go first: taking the window down sends a last "leave" to the view.
+        ~MapView() override;
+
         // Takes what the store says about the map: a new scene, edits, models; draws again.
         void refresh(const ChangeSet& changeSet);
 
@@ -57,6 +60,19 @@ namespace end_editor::client {
         // What the last frame drew, for the checks.
         int framesDrawn = 0;
 
+        // The input as the view's gestures give it, in view points (also what the UI check drives): a left (or, with
+        // `middle`, a middle) button press, the drag after it and its release, a right click.
+        void press(glm::vec2 point, Gdk::ModifierType modifiers, bool middle);
+
+        void dragTo(glm::vec2 point);
+
+        void release(glm::vec2 point);
+
+        void rightClick(glm::vec2 point);
+
+        // Whether the press last sent was answered by the core (a release waits for it).
+        bool pressAnswered() const;
+
       private:
         void realize();
 
@@ -75,12 +91,6 @@ namespace end_editor::client {
         std::string pickRadiusArgument(glm::vec2 point) const;
 
         std::string modifiersArgument(Gdk::ModifierType modifiers, bool middle) const;
-
-        void press(glm::vec2 point, Gdk::ModifierType modifiers, bool middle);
-
-        void dragTo(glm::vec2 point);
-
-        void release(glm::vec2 point);
 
         void moveCamera();
 
@@ -101,5 +111,6 @@ namespace end_editor::client {
         int pressSerial = 0;
         std::vector<glm::vec2> heldMoves;
         std::function<void()> heldRelease;
+        std::vector<sigc::connection> pointerConnections;
     };
 }
