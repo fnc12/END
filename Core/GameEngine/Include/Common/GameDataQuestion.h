@@ -17,7 +17,8 @@
 */
 
 // GeneralsX @feature fnc12 10/12/2026 One question of the "Where is Zero Hour?" dialog (Common/GameDataPrompt.h): its
-// words (UTF-8) and the folder the folder picker opens in (empty: the system's choice).
+// words (UTF-8), the folder the folder picker opens in (empty: the system's choice) and, when storePageUrl is set, a
+// button that opens that page in the browser and leaves the question open.
 
 #pragma once
 
@@ -31,4 +32,6 @@ struct GameDataQuestion
 	std::string quitButton;
 	std::string pickerTitle;
 	std::string startFolder;
+	std::string storePageButton;
+	std::string storePageUrl;
 };

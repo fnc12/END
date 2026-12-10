@@ -17,7 +17,8 @@
 */
 
 // GeneralsX @feature fnc12 10/12/2026 The "Where is Zero Hour?" dialog on macOS and Linux (Common/GameDataPrompt.h):
-// SDL's message box (NSAlert on macOS) with "Choose folder..." (Enter) and "Quit" (Esc), then SDL's folder picker
+// SDL's message box (NSAlert on macOS) with "Choose folder..." (Enter), "Open Steam page" (SDL_OpenURL, then the box
+// comes back: a message box closes on any button) and "Quit" (Esc), then SDL's folder picker
 // (NSOpenPanel on macOS; on Linux the desktop portal's FileChooser, or zenity without a portal). In the Flatpak the
 // FileChooser grants the game the picked folder: a folder the sandbox cannot see comes back as a document portal path
 // (/run/user/<uid>/doc/<id>/<name>), registered as persistent (xdg-desktop-portal, get_document_add_flags in

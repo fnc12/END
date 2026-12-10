@@ -280,7 +280,13 @@ TEST_CASE("GameDataPromptTexts speaks the system's language", "[game_data_startu
 	CHECK(where.quitButton == "Quit");
 	CHECK(where.startFolder == "/start");
 	CHECK(contains(where.message, "your own copy"));
-	CHECK(contains(where.message, GameDataPromptTexts::steamStorePage));
+	// The store's address is a button: in the text a message box wrapped it in the middle of a word.
+	CHECK(contains(where.message, "You can buy it on Steam."));
+	CHECK_FALSE(contains(where.message, "https://"));
+	CHECK(where.storePageButton == "Open Steam page");
+	CHECK(where.storePageUrl == GameDataPromptTexts::steamStorePage);
+	CHECK(english.missingQuestion("/games/ZH", "/games").storePageUrl.empty());
+	CHECK(english.invalidFolderQuestion("/docs", { "INIZH.big" }, "/docs").storePageUrl.empty());
 	CHECK(english.missingQuestion("/games/ZH", "/games").message == "Can't find the Zero Hour files in /games/ZH. Show where they are.");
 	const GameDataQuestion invalid = english.invalidFolderQuestion("/docs", { "INIZH.big", "W3DZH.big" }, "/docs");
 	CHECK(contains(invalid.message, "There are no Zero Hour files in /docs. Missing: INIZH.big, W3DZH.big."));
@@ -290,6 +296,11 @@ TEST_CASE("GameDataPromptTexts speaks the system's language", "[game_data_startu
 	CHECK(russian.whereQuestion("").title == "\xD0\x93\xD0\xB4\xD0\xB5 Zero Hour?");
 	CHECK(russian.whereQuestion("").quitButton == "\xD0\x92\xD1\x8B\xD0\xB9\xD1\x82\xD0\xB8");
 	CHECK(contains(russian.missingQuestion("/games/ZH", "").message, "/games/ZH"));
+	CHECK_FALSE(contains(russian.whereQuestion("").message, "https://"));
+	CHECK(russian.whereQuestion("").storePageUrl == GameDataPromptTexts::steamStorePage);
+	// "Открыть страницу в Steam".
+	CHECK(russian.whereQuestion("").storePageButton
+		== "\xD0\x9E\xD1\x82\xD0\xBA\xD1\x80\xD1\x8B\xD1\x82\xD1\x8C \xD1\x81\xD1\x82\xD1\x80\xD0\xB0\xD0\xBD\xD0\xB8\xD1\x86\xD1\x83 \xD0\xB2 Steam");
 	CHECK(contains(russian.invalidFolderQuestion("/docs", { "MapsZH.big" }, "").message, "MapsZH.big"));
 
 	for (const GameDataPromptTexts &texts : { english, russian })
@@ -302,6 +313,7 @@ TEST_CASE("GameDataPromptTexts speaks the system's language", "[game_data_startu
 				CHECK_FALSE(text.empty());
 				CHECK_FALSE(hasLongDash(text));
 			}
+			CHECK_FALSE(hasLongDash(question.storePageButton));
 		}
 	}
 }

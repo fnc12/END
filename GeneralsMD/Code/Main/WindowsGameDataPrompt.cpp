@@ -23,14 +23,30 @@
 
 #include <windows.h>
 #include <commctrl.h>
+#include <shellapi.h>
 #include <shobjidl.h>
 
 #include <cstdio>
+#include <vector>
 
 namespace
 {
 	constexpr int chooseButtonIdentifier = 100;
 	constexpr int quitButtonIdentifier = 101;
+	constexpr int storePageButtonIdentifier = 102;
+
+	// "Open Steam page" opens the page and keeps the dialog open (S_FALSE); referenceData: the page's address.
+	HRESULT CALLBACK taskDialogCallback(HWND window, UINT notification, WPARAM wParam, LPARAM lParam, LONG_PTR referenceData)
+	{
+		(void)window;
+		(void)lParam;
+		if (notification == TDN_BUTTON_CLICKED && static_cast<int>(wParam) == storePageButtonIdentifier)
+		{
+			ShellExecuteW(nullptr, L"open", reinterpret_cast<const wchar_t *>(referenceData), nullptr, nullptr, SW_SHOWNORMAL);
+			return S_FALSE;
+		}
+		return S_OK;
+	}
 
 	std::wstring wideText(const std::string &text)
 	{
@@ -64,10 +80,15 @@ std::optional<std::string> WindowsGameDataPrompt::askForFolder(const GameDataQue
 	const std::wstring message = wideText(gameDataQuestion.message);
 	const std::wstring chooseButton = wideText(gameDataQuestion.chooseButton);
 	const std::wstring quitButton = wideText(gameDataQuestion.quitButton);
-	const TASKDIALOG_BUTTON buttons[] = {
-		{ chooseButtonIdentifier, chooseButton.c_str() },
-		{ quitButtonIdentifier, quitButton.c_str() },
-	};
+	const std::wstring storePageButton = wideText(gameDataQuestion.storePageButton);
+	const std::wstring storePageUrl = wideText(gameDataQuestion.storePageUrl);
+	std::vector<TASKDIALOG_BUTTON> buttons;
+	buttons.push_back({ chooseButtonIdentifier, chooseButton.c_str() });
+	if (!storePageUrl.empty())
+	{
+		buttons.push_back({ storePageButtonIdentifier, storePageButton.c_str() });
+	}
+	buttons.push_back({ quitButtonIdentifier, quitButton.c_str() });
 	TASKDIALOGCONFIG config{};
 	config.cbSize = sizeof(config);
 	// Esc and the close button cancel: as Quit.
@@ -76,8 +97,10 @@ std::optional<std::string> WindowsGameDataPrompt::askForFolder(const GameDataQue
 	config.pszMainIcon = TD_INFORMATION_ICON;
 	config.pszMainInstruction = title.c_str();
 	config.pszContent = message.c_str();
-	config.cButtons = static_cast<UINT>(sizeof(buttons) / sizeof(buttons[0]));
-	config.pButtons = buttons;
+	config.cButtons = static_cast<UINT>(buttons.size());
+	config.pButtons = buttons.data();
+	config.pfCallback = taskDialogCallback;
+	config.lpCallbackData = reinterpret_cast<LONG_PTR>(storePageUrl.c_str());
 	config.nDefaultButton = chooseButtonIdentifier;
 	int pressed = quitButtonIdentifier;
 	const HRESULT result = TaskDialogIndirect(&config, &pressed, nullptr, nullptr);
