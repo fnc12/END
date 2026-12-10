@@ -317,7 +317,7 @@ class BuiltSiteTest(unittest.TestCase):
             for script in parsed.all("script"):
                 source = script.get("src", "")
                 self.assertTrue(source.startswith("/") and not source.startswith("//"), "%s: %s" % (page, source))
-                self.assertTrue(os.path.isfile(os.path.join(self.out, source.lstrip("/"))), "%s: %s" % (page, source))
+                self.assertTrue(os.path.isfile(os.path.join(self.out, source.split("?")[0].lstrip("/"))), "%s: %s" % (page, source))
 
     def test_every_page_shows_the_shield_icon(self):
         # Browsers, Google and YouTube's link cards take the icon from these links; the files must be on the site.
@@ -328,6 +328,20 @@ class BuiltSiteTest(unittest.TestCase):
                              ["/apple-touch-icon.png", "/favicon-96.png", "/favicon.ico"], page)
             for link in links:
                 self.assertTrue(os.path.isfile(os.path.join(self.out, link["href"].lstrip("/"))), "%s: %s" % (page, link))
+
+    def test_stylesheets_and_scripts_carry_the_hash_of_their_file(self):
+        # A browser that kept an old style.css showed the new page unstyled (Brave, 10.12): every link to a stylesheet
+        # or script names the file's content, so a changed file is a new address.
+        import hashlib
+        import re
+        linked = 0
+        for page, text in self.pages.items():
+            self.assertNotRegex(text, r'(?:href|src)="/[^"?]+\.(?:css|js)"', page)
+            for path, version in re.findall(r'(?:href|src)="/([^"?]+\.(?:css|js))\?v=([0-9a-f]+)"', text):
+                with open(os.path.join(self.out, path), "rb") as stream:
+                    self.assertEqual(version, hashlib.sha256(stream.read()).hexdigest()[:10], "%s: %s" % (page, path))
+                linked += 1
+        self.assertGreater(linked, 10)
 
     def test_every_zoomable_screenshot_links_to_its_picture(self):
         # Without the script the link itself opens the picture.
@@ -343,7 +357,7 @@ class BuiltSiteTest(unittest.TestCase):
                 following = [name for name, _ in parsed.tags[index + 1:index + 4]]
                 self.assertIn("img", following, "%s: %s holds no picture" % (page, href))
             if 'data-zoom' in text:
-                self.assertIn('<script src="/gallery.js" defer></script>', text, page)
+                self.assertRegex(text, r'<script src="/gallery\.js\?v=[0-9a-f]{10}" defer></script>', page)
         self.assertGreater(zoomable, 10)
 
     def test_the_trigger_slideshow_on_both_home_pages(self):
@@ -409,7 +423,7 @@ class BuiltSiteTest(unittest.TestCase):
                 for button in buttons:
                     self.assertEqual(button[1].get("type"), "button", page)
             if blocks:
-                self.assertIn('<script src="/shot-theme.js" defer></script>', text, page)
+                self.assertRegex(text, r'<script src="/shot-theme\.js\?v=[0-9a-f]{10}" defer></script>', page)
                 russian = page.startswith("ru" + os.sep)
                 for words in (("Светлая", "Тёмная") if russian else (">Light<", ">Dark<")):
                     self.assertIn(words, text, page)
