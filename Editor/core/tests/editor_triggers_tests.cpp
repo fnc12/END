@@ -425,6 +425,29 @@ TEST_CASE("Triggers: a whole set built with the commands, one undo step each, th
     CHECK(flow.trigger("Income").text == finalText);
 }
 
+TEST_CASE("Triggers: a chain of or (and of and) reads flat, a mix keeps its parentheses") {
+    TriggerFlow flow("end-editor-triggers-flat-or");
+    flow.send("triggers.add\t\tAreas");
+    flow.send("triggers.line.add\tAreas\tevents/0\tobject.did_die()");
+    const std::string inArea = "area.contains(area(\"Water Area 1\"), event.object())";
+    flow.send("triggers.line.add\tAreas\tconditions/0\t" + inArea + " or " + inArea + " or " + inArea);
+    flow.send("triggers.line.add\tAreas\tconditions/1\tobject.is_structure(event.object()) and not " + inArea +
+              " and 1 < 2");
+    flow.send("triggers.line.add\tAreas\tconditions/2\t(" + inArea + " or 1 < 2) and " + inArea);
+    CHECK(flow.map().triggerErrors == 0);
+    const std::string phrase = "(Area \"Water Area 1\") contains Triggering object";
+    CHECK(flow.line("Areas", "conditions/0").phrase == phrase + " or " + phrase + " or " + phrase);
+    CHECK(flow.line("Areas", "conditions/1").phrase ==
+          "Triggering object is a structure and not (" + phrase + ") and (1 < 2)");
+    CHECK(flow.line("Areas", "conditions/2").phrase == "(" + phrase + " or (1 < 2)) and " + phrase);
+    // Every operand still has its own parts and paths: a click opens the right argument (the last area's).
+    bool rightmost = false;
+    for (const auto& part: flow.parts(flow.line("Areas", "conditions/0").id)) {
+        rightmost = rightmost || part.path.ends_with("/right/argument/0");
+    }
+    CHECK(rightmost);
+}
+
 TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the engine's names as presets") {
     TriggerFlow flow("end-editor-triggers-help");
     flow.send("triggers.add\t\tDeaths");
