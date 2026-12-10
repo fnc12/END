@@ -2,7 +2,7 @@
 
 **END stands for Empires Never Die.**
 
-![Battleships, a gunboat and a transport in the strait on the map Straight to Hormuz](website/src/img/hormuz-ships.jpg)
+![Two fleets fight in the strait on the map Straight to Hormuz, next to a captured shipyard](website/src/img/hormuz-battle.jpg)
 
 END is an open-source engine and modding platform for Command & Conquer Generals: Zero Hour.
 It runs natively on **Windows, macOS and Linux** and plays the same game on all three: a match, a

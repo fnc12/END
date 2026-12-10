@@ -130,8 +130,8 @@ figcaption { color: var(--muted); font-size: 14px; margin-top: 6px; }
 	gap: 18px;
 	margin-top: 20px;
 }
-/* Both pictures of a pair the same height; the shipyard keeps its ships (they are on the right). */
-.shots img { aspect-ratio: 567 / 328; object-fit: cover; object-position: 80% 50%; }
+/* Every picture of the grid the same size (the in-game shots are cropped to 1000x578). */
+.shots img { aspect-ratio: 1000 / 578; object-fit: cover; }
 
 .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 8px; }
 .feature {
