@@ -4,7 +4,7 @@
 # check_frame_hitches.py fails when the game's own frames stall again and again (a timer that blocks the main
 # thread, as the owner's "it hitches every 10-15 seconds" report of 07/12/2026 suspected).
 #
-#   ./scripts/qa/smoke/run-campaign-hitch-test-linux.sh <GeneralsXZH binary> [map ...]
+#   ./scripts/qa/smoke/run-campaign-hitch-test-linux.sh <END binary> [map ...]
 #
 # Default maps: Maps\MD_USA01\MD_USA01.map, Maps\MD_CHI01\MD_CHI01.map, Maps\MD_GLA01\MD_GLA01.map (from the game's
 # MapsZH.big). Options (environment): HITCH_FRAMES (default 2700: 90 seconds of game per map), HITCH_MS (the
@@ -17,7 +17,7 @@
 set -uo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-[[ $# -ge 1 ]] || { echo "usage: $0 <GeneralsXZH binary> [map ...]" >&2; exit 100; }
+[[ $# -ge 1 ]] || { echo "usage: $0 <END binary> [map ...]" >&2; exit 100; }
 GAME="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 [[ -x "${GAME}" ]] || { echo "not an executable: $1" >&2; exit 100; }
 shift

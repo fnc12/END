@@ -2,7 +2,7 @@
 # Every campaign is played through in one game process (-campaignTest, Common/CampaignTest.h): each mission loads as
 # the campaign loads it, runs -Frames logic frames, is won, and the next mission loads into the same process.
 #
-#   powershell -ExecutionPolicy Bypass -File scripts\qa\campaign\run-campaign-tests-windows.ps1 -Game <GeneralsXZH.exe>
+#   powershell -ExecutionPolicy Bypass -File scripts\qa\campaign\run-campaign-tests-windows.ps1 -Game <END.exe>
 #       [-Campaigns USA,GLA,China,TRAINING] [-Frames 300] [-Windowed]
 #
 # -Windowed plays the campaigns in a window instead (the renderer's side of every mission load: terrain textures,

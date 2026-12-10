@@ -38,6 +38,9 @@ case "${APP_NAME}" in
     GeneralsXZH)
         GAME_SUBDIR="GeneralsMD"
         GAME_TARGET="z_generals"
+        # GeneralsX @build fnc12 10/12/2026 The engine target's output is END (GeneralsMD/Code/Main/CMakeLists.txt);
+        # the iOS app and its executable keep the target's name.
+        ENGINE_NAME="END"
         BUILD_PRESET="ios-vulkan"
         DEFAULT_BUNDLE_ID="me.ammaar.generalszh"
         DEFAULT_GAME_DATA="${HOME}/GeneralsX/GeneralsZH"
@@ -45,6 +48,7 @@ case "${APP_NAME}" in
     GeneralsX)
         GAME_SUBDIR="Generals"
         GAME_TARGET="g_generals"
+        ENGINE_NAME="GeneralsX"
         BUILD_PRESET="ios-vulkan-generals"
         DEFAULT_BUNDLE_ID="me.ammaar.generals"
         DEFAULT_GAME_DATA="${HOME}/GeneralsX/Generals"
@@ -66,7 +70,7 @@ IDENTITY="${GX_SIGN_IDENTITY:-Apple Development}"
 TEAM_ID="${GX_TEAM_ID:-7S264298H8}"
 BUNDLE_ID="${GX_BUNDLE_ID:-${DEFAULT_BUNDLE_ID}}"
 
-GAME_BIN="${BUILD_DIR}/${GAME_SUBDIR}/${APP_NAME}.app/${APP_NAME}"
+GAME_BIN="${BUILD_DIR}/${GAME_SUBDIR}/${ENGINE_NAME}.app/${ENGINE_NAME}"
 DXVK_BUILD="${BUILD_DIR}/_deps/dxvk-build-macos"
 
 if [[ ! -f "${GAME_BIN}" ]]; then

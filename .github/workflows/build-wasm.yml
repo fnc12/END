@@ -99,9 +99,9 @@ jobs:
       - name: Verify Generated WASM Outputs
         run: |
           for f in \
-            build/webgpu/GeneralsMD/GeneralsXZH.js \
-            build/webgpu/GeneralsMD/GeneralsXZH.wasm \
-            build/webgpu/GeneralsMD/GeneralsXZH.data \
+            build/webgpu/GeneralsMD/END.js \
+            build/webgpu/GeneralsMD/END.wasm \
+            build/webgpu/GeneralsMD/END.data \
             build/webgpu/generalsx.big; do
             test -s "$f" || { echo "Missing or empty WASM output: $f"; exit 1; }
           done
@@ -122,9 +122,9 @@ jobs:
         run: |
           mkdir -p dist-wasm-bundle
           cp -r web/dist/* dist-wasm-bundle/
-          cp build/webgpu/GeneralsMD/GeneralsXZH.js \
-             build/webgpu/GeneralsMD/GeneralsXZH.wasm \
-             build/webgpu/GeneralsMD/GeneralsXZH.data \
+          cp build/webgpu/GeneralsMD/END.js \
+             build/webgpu/GeneralsMD/END.wasm \
+             build/webgpu/GeneralsMD/END.data \
              build/webgpu/generalsx.big \
              dist-wasm-bundle/
           cp scripts/qa/smoke/serve-webgpu.py dist-wasm-bundle/

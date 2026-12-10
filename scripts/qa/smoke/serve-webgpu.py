@@ -287,7 +287,7 @@ class WebGPURequestHandler(SimpleHTTPRequestHandler):
 <h1 style="color:#e1a94b">GeneralsX hit the memory guard</h1>
 <p>The runtime log below was saved before the page was torn down. A copy is also on the
 server at <code>~/Library/Logs/GeneralsX/</code>.</p>
-<p><a style="color:#e1a94b" href="/GeneralsXZH.html">Reload the game</a></p>
+<p><a style="color:#e1a94b" href="/">Reload the game</a></p>
 <pre id="log" style="background:#000;padding:16px;overflow:auto;max-height:70vh;white-space:pre-wrap"></pre>
 <script>
 document.getElementById("log").textContent =

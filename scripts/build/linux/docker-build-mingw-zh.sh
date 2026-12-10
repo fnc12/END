@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build GeneralsXZH for Windows using MinGW cross-compiler in Docker
+# Build Zero Hour (END) for Windows using MinGW cross-compiler in Docker
 # Usage: ./scripts/build/linux/docker-build-mingw-zh.sh [preset]
 
 set -e
@@ -13,7 +13,7 @@ CONTAINER_NAME="generalsx-build-mingw-zh-${PRESET}"
 HOST_UID="$(id -u)"
 HOST_GID="$(id -g)"
 
-echo "🐳 Building GeneralsXZH (Windows/MinGW, preset: ${PRESET})..."
+echo "🐳 Building Zero Hour (END, Windows/MinGW, preset: ${PRESET})..."
 mkdir -p logs
 
 # Check if container is already running
@@ -47,11 +47,11 @@ docker run --rm \
         echo '⚙️  Configuring CMake (MinGW cross-compile)...'
         cmake --preset ${PRESET}
         
-        echo '🔨 Building GeneralsXZH (Windows .exe)...'
+        echo '🔨 Building Zero Hour (END, Windows .exe)...'
         cmake --build build/${PRESET} --target z_generals
         
         echo '✅ Build complete!'
-        ls -lh build/${PRESET}/GeneralsMD/GeneralsXZH.exe || echo '⚠️  Binary not found'
+        ls -lh build/${PRESET}/GeneralsMD/END.exe || echo '⚠️  Binary not found'
     " 2>&1 | tee "$LOG_FILE"
 
 echo "✅ Build complete. Log: $LOG_FILE"

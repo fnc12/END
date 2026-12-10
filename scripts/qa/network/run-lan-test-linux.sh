@@ -4,7 +4,7 @@
 # and the stock LAN lobby finds the host by its broadcasts, as on a real LAN. The host has the map, the
 # joiners start with an empty Maps folder: the map (an .endmap: one file) is transferred at the start.
 #
-#   ./scripts/qa/network/run-lan-test-linux.sh <GeneralsXZH binary> <maps folder> [name]
+#   ./scripts/qa/network/run-lan-test-linux.sh <END binary> <maps folder> [name]
 #
 # <maps folder> holds the map the host offers (e.g. <folder>/Straight to Hormuz/Straight to Hormuz.endmap,
 # made by scripts/qa/maps/hormuz/build_hormuz_map.py). Settings (environment):
@@ -29,7 +29,7 @@
 set -uo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-[[ $# -ge 2 ]] || { echo "usage: $0 <GeneralsXZH binary> <maps folder> [name]" >&2; exit 100; }
+[[ $# -ge 2 ]] || { echo "usage: $0 <END binary> <maps folder> [name]" >&2; exit 100; }
 GAME="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 [[ -x "${GAME}" ]] || { echo "not an executable: $1" >&2; exit 100; }
 MAPS="$(cd "$2" && pwd)" || { echo "no maps folder: $2" >&2; exit 100; }

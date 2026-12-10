@@ -13,7 +13,7 @@ $env:CNC_GENERALS_ZH_PATH = '\\Mac\Home\GeneralsX\steam\Command & Conquer Genera
 $env:CNC_GENERALS_PATH = '\\Mac\Home\GeneralsX\steam\Command and Conquer Generals'
 $env:GENERALSX_USER_DATA_DIR = "$work\user"
 $arguments = "-headless -noaudio -testMap `"$work\user\Maps\$name\$name.endmap`" $GameArgs"
-$process = Start-Process -FilePath C:\endgame\GeneralsXZH.exe -ArgumentList $arguments -WorkingDirectory C:\endgame `
+$process = Start-Process -FilePath C:\endgame\END.exe -ArgumentList $arguments -WorkingDirectory C:\endgame `
     -RedirectStandardOutput "$work\game.log" -RedirectStandardError "$work\error.log" -PassThru -WindowStyle Hidden
 $null = $process.Handle
 if (-not $process.WaitForExit($TimeoutSeconds * 1000)) { $process.Kill(); $code = 124 } else { $code = $process.ExitCode }

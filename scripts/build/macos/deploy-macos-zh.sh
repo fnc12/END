@@ -1,6 +1,6 @@
 #!/bin/bash
 # GeneralsX @build BenderAI 24/02/2026 Deploy macOS build to runtime directory
-# Copies GeneralsXZH binary and required dylibs to ~/GeneralsX/GeneralsZH (legacy fallback: ~/GeneralsX/GeneralsMD)
+# Copies the Zero Hour binary (END) and required dylibs to ~/GeneralsX/GeneralsZH (legacy fallback: ~/GeneralsX/GeneralsMD)
 
 set -e
 
@@ -49,7 +49,7 @@ for sdk_candidate in "${_VULKAN_SDK_ENV}" "${_VULKAN_SDK_ROOT_ENV}" "${HOME}/Vul
         break
     fi
 done
-BINARY_SRC="${BUILD_DIR}/GeneralsMD/GeneralsXZH"
+BINARY_SRC="${BUILD_DIR}/GeneralsMD/END"
 
 DXVK_D3D8_LIB="${DXVK_D3D8_LIB_INSTALL}"
 DXVK_D3D9_LIB="${DXVK_D3D9_LIB_INSTALL}"
@@ -60,7 +60,7 @@ if [[ ! -f "${DXVK_D3D9_LIB}" && -f "${DXVK_D3D9_LIB_MESON}" ]]; then
     DXVK_D3D9_LIB="${DXVK_D3D9_LIB_MESON}"
 fi
 
-echo "Deploying GeneralsXZH (macOS) to ${RUNTIME_DIR}"
+echo "Deploying Zero Hour (END, macOS) to ${RUNTIME_DIR}"
 
 if [[ ! -f "${BINARY_SRC}" ]]; then
     echo "ERROR: Binary not found at ${BINARY_SRC}"
@@ -74,9 +74,9 @@ fi
 
 mkdir -p "${RUNTIME_DIR}"
 
-echo "  Copying GeneralsXZH..."
-cp -v "${BINARY_SRC}" "${RUNTIME_DIR}/GeneralsXZH"
-chmod +x "${RUNTIME_DIR}/GeneralsXZH"
+echo "  Copying END..."
+cp -v "${BINARY_SRC}" "${RUNTIME_DIR}/END"
+chmod +x "${RUNTIME_DIR}/END"
 
 echo "  Copying SDL3 libraries..."
 cp -v "${SDL3_LIB_DIR}"/libSDL3.0.dylib "${RUNTIME_DIR}/"
@@ -273,14 +273,14 @@ fi
 cd "\${SCRIPT_DIR}" || exit 1
 
 LOG_FILE="\${SCRIPT_DIR}/game.log"
-DYLD_INSERT_LIBRARIES="\${GAME_INSERT_LIBRARIES}" "./GeneralsXZH" "\$@" 2>&1 | grep --line-buffered -v "Unimplemented render state D3DRS_PATCHSEGMENTS" | grep --line-buffered -v "No accelerated colorspace conversion" | tee "\${LOG_FILE}"
+DYLD_INSERT_LIBRARIES="\${GAME_INSERT_LIBRARIES}" "./END" "\$@" 2>&1 | grep --line-buffered -v "Unimplemented render state D3DRS_PATCHSEGMENTS" | grep --line-buffered -v "No accelerated colorspace conversion" | tee "\${LOG_FILE}"
 exit \${PIPESTATUS[0]}
 WRAPPER
 chmod +x "${RUNTIME_DIR}/run.sh"
 
 echo ""
 echo "Deploy complete"
-echo "   Executable: ${RUNTIME_DIR}/GeneralsXZH"
+echo "   Executable: ${RUNTIME_DIR}/END"
 echo "   SDL3 libs:  ${RUNTIME_DIR}/libSDL3*.dylib"
 echo "   GameSpy:    ${RUNTIME_DIR}/libgamespy.dylib"
 echo "   DXVK d3d9:  ${RUNTIME_DIR}/libdxvk_d3d9.0.dylib"

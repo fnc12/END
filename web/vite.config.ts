@@ -10,6 +10,6 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     target: "es2022",
-    rollupOptions: { external: ["./GeneralsXZH.js", "/GeneralsXZH.js"] },
+    rollupOptions: { external: ["./END.js", "/END.js"] },
   },
 });

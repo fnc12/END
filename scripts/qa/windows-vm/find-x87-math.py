@@ -9,7 +9,7 @@ CRCs part (the Training01 desync, 07/12/2026). One step alone is safe (an exact 
 rounded to double and then to float gives the float result).
 
 Usage (on the Mac, with Homebrew LLVM):
-    find-x87-math.py <GeneralsXZH.exe> [--all]
+    find-x87-math.py <END.exe> [--all]
 The PDB must lie next to the exe (the CI's Windows build has it; the VM's C:\\endgame holds both). Prints
 "file:line  function" for every chain in game logic code (GameLogic, Common, Lib, WWMath, gamemath); --all prints the
 client and rendering code too. The exit code is the number of chains printed.

@@ -7,7 +7,7 @@
 # campaign mission before.
 #
 # Usage:
-#   ./scripts/qa/campaign/run-campaign-tests.sh <GeneralsXZH.app | GeneralsXZH binary> [campaign ...]
+#   ./scripts/qa/campaign/run-campaign-tests.sh <GeneralsXZH.app | END binary> [campaign ...]
 #   (default campaigns: USA GLA China TRAINING; Campaign.ini of the Zero Hour data)
 #
 # Each mission prints a "CAMPAIGN_TEST mission ..." line (map, frames, objects, logic CRC, the process's memory);
@@ -20,7 +20,7 @@
 set -uo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-[[ $# -ge 1 ]] || { echo "usage: $0 <GeneralsXZH.app | GeneralsXZH binary> [campaign ...]" >&2; exit 100; }
+[[ $# -ge 1 ]] || { echo "usage: $0 <GeneralsXZH.app | END binary> [campaign ...]" >&2; exit 100; }
 GAME="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 shift
 CAMPAIGNS=("$@")

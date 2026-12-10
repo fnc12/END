@@ -23,7 +23,7 @@ elif [[ -d "${LEGACY_GAME_DIR}" ]]; then
     echo "INFO: Using legacy runtime path ${LEGACY_GAME_DIR}"
 fi
 
-GAME_BINARY="${GAME_DIR}/GeneralsXZH"
+GAME_BINARY="${GAME_DIR}/END"
 
 # Check if binary exists
 if [[ ! -f "${GAME_BINARY}" ]]; then
@@ -110,7 +110,7 @@ fi
 # auto-detected by the game from filesystem (ZH_Generals/ or ../Generals/).
 # Override by setting CNC_GENERALS_INSTALLPATH and/or CNC_ZH_LANGUAGE explicitly.
 
-echo "🚀 Launching GeneralsXZH (Linux)"
+echo "🚀 Launching Zero Hour (END, Linux)"
 echo "   Game: ${GAME_BINARY}"
 echo "   DXVK: libdxvk_*.so (local + LD_LIBRARY_PATH)"
 echo ""

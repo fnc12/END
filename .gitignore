@@ -105,7 +105,7 @@ references/GameServer/
 # WebAssembly / Vite shell build outputs
 web/node_modules/
 web/dist/
-web/public/GeneralsXZH.*
+web/public/END.*
 
 # GeneralsX @build fnc12 08/12/2026 The release build inputs (scripts/release, build-linux-flatpak.sh)
 .git-override.cmake

@@ -483,7 +483,7 @@
 		{
 			"label": "[Linux] Debug GeneralsXZH (GDB)",
 			"type": "shell",
-			"command": "mkdir -p logs && gdb -batch -ex \"run -win\" -ex \"bt full\" -ex \"info locals\" -ex \"frame 0\" -ex \"list\" -ex \"thread apply all bt\" ./build/linux64-deploy/GeneralsMD/GeneralsXZH 2>&1 | tee logs/gdb.log",
+			"command": "mkdir -p logs && gdb -batch -ex \"run -win\" -ex \"bt full\" -ex \"info locals\" -ex \"frame 0\" -ex \"list\" -ex \"thread apply all bt\" ./build/linux64-deploy/GeneralsMD/END 2>&1 | tee logs/gdb.log",
 			"isBackground": false,
 			"group": "test",
 			"icon": {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build GeneralsXZH (Zero Hour) natively on macOS (Apple Silicon / arm64)
+# Build Zero Hour (END) natively on macOS (Apple Silicon / arm64)
 # GeneralsX @build BenderAI 24/02/2026 - Phase 5 macOS port
 #
 # Prerequisites (install once):
@@ -30,7 +30,7 @@ done
 
 mkdir -p logs
 
-echo "Building GeneralsXZH (macOS, preset: ${PRESET})..."
+echo "Building Zero Hour (END, macOS, preset: ${PRESET})..."
 
 # ── Prerequisite checks ──────────────────────────────────────────────────────
 
@@ -135,13 +135,13 @@ fi
 
 # GeneralsX @build fnc12 02/12/2026 GX_BUILD_JOBS caps the parallel jobs (the END apps updater builds in the background).
 JOBS="${GX_BUILD_JOBS:-$(( ($(sysctl -n hw.logicalcpu) + 1) / 2 ))}"
-echo "Building GeneralsXZH (${JOBS} parallel jobs)..."
+echo "Building Zero Hour (END, ${JOBS} parallel jobs)..."
 
 cmake --build "${BUILD_DIR}" --target z_generals -j"${JOBS}" 2>&1 | tee -a "${LOG_FILE}"
 
 # ── Result ───────────────────────────────────────────────────────────────────
 
-BINARY="${BUILD_DIR}/GeneralsMD/GeneralsXZH"
+BINARY="${BUILD_DIR}/GeneralsMD/END"
 if [[ -f "${BINARY}" ]]; then
     SIZE=$(du -sh "${BINARY}" | cut -f1)
     echo ""

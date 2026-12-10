@@ -73,10 +73,10 @@ cmake --preset win32-vcpkg -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_OPTION_SAGE_PATC
 cmake --build build\win32-vcpkg --config Release --target z_generals
 ```
 
-Install and play: copy everything in `build\win32-vcpkg\GeneralsMD\Release\` (`GeneralsXZH.exe` and
+Install and play: copy everything in `build\win32-vcpkg\GeneralsMD\Release\` (`END.exe` and
 its DLLs), `build\win32-vcpkg\generalsx.big` and the `assets\fonts` folder (as `fonts`) into your
 Zero Hour folder, the one with the game's `.big` files. Keep the game's own `binkw32.dll` and
-`mss32.dll`. Start `GeneralsXZH.exe`. Or keep these files in a folder of their own and set
+`mss32.dll`. Start `END.exe`. Or keep these files in a folder of their own and set
 `CNC_GENERALS_ZH_PATH` and `CNC_GENERALS_PATH` to your Zero Hour and Generals folders.
 
 ### macOS

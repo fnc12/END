@@ -68,7 +68,7 @@ jobs:
           ref: ${{ env.REPLAYS_REF }}
           path: GeneralsReplays
 
-      - name: Build GeneralsXZH (win32-vcpkg, MSVC x86)
+      - name: Build END (win32-vcpkg, MSVC x86)
         shell: cmd
         env:
           # vcpkg runs git in its root, which belongs to another account on this machine.
@@ -88,7 +88,7 @@ jobs:
           cmake --preset win32-vcpkg -B "%GENERALSX_BUILD_DIR%" -DCMAKE_MAKE_PROGRAM="%NINJA%" -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_ZEROHOUR=ON -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF -DRTS_BUILD_OPTION_SAGE_PATCH=OFF -DSAGE_USE_DX8=ON > "%RUNNER_TEMP%\configure.log" 2>&1 || (powershell -NoProfile -Command "Get-Content $env:RUNNER_TEMP\configure.log -Tail 50" & exit /b 2)
           rem The owner plays on this PC: build with 1 job.
           cmake --build "%GENERALSX_BUILD_DIR%" --config Release --target z_generals --parallel 1 || exit /b 3
-          echo GAME_EXE=%GENERALSX_BUILD_DIR%\GeneralsMD\Release\GeneralsXZH.exe>> "%GITHUB_ENV%"
+          echo GAME_EXE=%GENERALSX_BUILD_DIR%\GeneralsMD\Release\END.exe>> "%GITHUB_ENV%"
 
       # The END test maps a replay plays on are built from the game's own maps at run time, never
       # committed (scripts/qa/maps/make_test_maps.py, Tests/replays/generated-maps.json).
@@ -180,7 +180,7 @@ jobs:
           ref: ${{ env.REPLAYS_REF }}
           path: GeneralsReplays
 
-      - name: Build GeneralsXZH (macos-vulkan)
+      - name: Build END (macos-vulkan)
         run: |
           export VCPKG_ROOT="${GENERALSX_VCPKG_ROOT}" VULKAN_SDK="${GENERALSX_VULKAN_SDK}"
           cmake --preset macos-vulkan -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_CORE_TOOLS=OFF \
@@ -310,7 +310,7 @@ jobs:
       # The host (Ubuntu 22.04, GCC 11) cannot build linux64-deploy, so the build runs in the
       # Dockerfile.linux image (Ubuntu 26.04). vcpkg, its binary cache and downloads are folders of
       # the machine (runner .env), mounted so they persist between runs.
-      - name: Build GeneralsXZH (linux64-deploy, in Docker)
+      - name: Build END (linux64-deploy, in Docker)
         run: |
           image="${GENERALSX_DOCKER_IMAGE:-generalsx/linux-builder:latest}"
           docker image inspect "${image}" > /dev/null 2>&1 || ./scripts/env/docker/docker-build-images.sh linux
@@ -351,7 +351,7 @@ jobs:
         run: |
           rm -rf logs/replay-tests
           REPLAY_DOCKER_IMAGE="${GENERALSX_DOCKER_IMAGE:-generalsx/linux-builder:latest}" WORK_DIR="${RUNNER_TEMP}" \
-            ./scripts/qa/replays/run-replay-tests-linux.sh build/linux64-deploy/GeneralsMD/GeneralsXZH Tests/replays/macos \
+            ./scripts/qa/replays/run-replay-tests-linux.sh build/linux64-deploy/GeneralsMD/END Tests/replays/macos \
             | tee "${RUNNER_TEMP}/results.txt"
           exit "${PIPESTATUS[0]}"
 
@@ -361,7 +361,7 @@ jobs:
         if: always()
         run: |
           LAN_DOCKER_IMAGE="${GENERALSX_DOCKER_IMAGE:-generalsx/linux-builder:latest}" WORK_DIR="${RUNNER_TEMP}" \
-            ./scripts/qa/network/run-lan-tests-linux.sh build/linux64-deploy/GeneralsMD/GeneralsXZH build/editor-cli/end-editor-cli \
+            ./scripts/qa/network/run-lan-tests-linux.sh build/linux64-deploy/GeneralsMD/END build/editor-cli/end-editor-cli \
             | tee "${RUNNER_TEMP}/lan.txt"
           exit "${PIPESTATUS[0]}"
 
@@ -372,7 +372,7 @@ jobs:
         if: always()
         run: |
           LAN_DOCKER_IMAGE="${GENERALSX_DOCKER_IMAGE:-generalsx/linux-builder:latest}" WORK_DIR="${RUNNER_TEMP}" \
-            ./scripts/qa/online/run-online-tests-linux.sh build/linux64-deploy/GeneralsMD/GeneralsXZH build/lan-maps \
+            ./scripts/qa/online/run-online-tests-linux.sh build/linux64-deploy/GeneralsMD/END build/lan-maps \
             | tee "${RUNNER_TEMP}/online.txt"
           exit "${PIPESTATUS[0]}"
 
@@ -383,7 +383,7 @@ jobs:
         run: |
           python3 -I scripts/qa/smoke/test_check_frame_hitches.py
           HITCH_DOCKER_IMAGE="${GENERALSX_DOCKER_IMAGE:-generalsx/linux-builder:latest}" WORK_DIR="${RUNNER_TEMP}" \
-            ./scripts/qa/smoke/run-campaign-hitch-test-linux.sh build/linux64-deploy/GeneralsMD/GeneralsXZH \
+            ./scripts/qa/smoke/run-campaign-hitch-test-linux.sh build/linux64-deploy/GeneralsMD/END \
             | tee "${RUNNER_TEMP}/hitches.txt"
           exit "${PIPESTATUS[0]}"
 
@@ -392,7 +392,7 @@ jobs:
         if: always()
         run: |
           CAMPAIGN_DOCKER_IMAGE="${GENERALSX_DOCKER_IMAGE:-generalsx/linux-builder:latest}" WORK_DIR="${RUNNER_TEMP}" \
-            ./scripts/qa/campaign/run-campaign-tests.sh build/linux64-deploy/GeneralsMD/GeneralsXZH | tee "${RUNNER_TEMP}/campaign.txt"
+            ./scripts/qa/campaign/run-campaign-tests.sh build/linux64-deploy/GeneralsMD/END | tee "${RUNNER_TEMP}/campaign.txt"
           exit "${PIPESTATUS[0]}"
 
       - name: Collect CRCs, name key summaries and traces

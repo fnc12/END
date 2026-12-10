@@ -7,7 +7,7 @@
 #   four     4 humans, each joins the host by its address ("Direct Connect"), three get the map, 1500 frames
 #   observer 2 humans and an observer + 1 computer player, 1500 frames
 #
-#   ./scripts/qa/network/run-lan-tests-linux.sh <GeneralsXZH binary> <end-editor-cli>
+#   ./scripts/qa/network/run-lan-tests-linux.sh <END binary> <end-editor-cli>
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH, LAN_DOCKER_IMAGE (default generalsx/linux-builder:latest; the
 # map builder runs in it too), LAN_TEST_FRAMES_SCALE (1 = the frames above). Logs: logs/lan-test/<name>/.
@@ -15,7 +15,7 @@
 set -uo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-[[ $# -ge 2 ]] || { echo "usage: $0 <GeneralsXZH binary> <end-editor-cli>" >&2; exit 100; }
+[[ $# -ge 2 ]] || { echo "usage: $0 <END binary> <end-editor-cli>" >&2; exit 100; }
 GAME="$1"
 CLI="$2"
 IMAGE="${LAN_DOCKER_IMAGE:-generalsx/linux-builder:latest}"

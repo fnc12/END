@@ -92,7 +92,7 @@ This skips the preload step. The INI override remains active — delete
 ## Architecture
 
 ```
-Game process (GeneralsXZH)
+Game process (END)
     │
     ├── DYLD_INSERT_LIBRARIES (macOS) / LD_PRELOAD (Linux) → libsage_patch.{dylib,so}
     │       │

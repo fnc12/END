@@ -22,7 +22,7 @@ elif [[ -d "${LEGACY_GAME_DIR}" ]]; then
     GAME_DIR="${LEGACY_GAME_DIR}"
     echo "INFO: Using legacy runtime path ${LEGACY_GAME_DIR}"
 fi
-GAME_BINARY="${GAME_DIR}/GeneralsXZH"
+GAME_BINARY="${GAME_DIR}/END"
 LOG_FILE="${PROJECT_ROOT}/logs/run_zh_macos.log"
 
 if [[ ! -f "${GAME_BINARY}" ]]; then
@@ -96,7 +96,7 @@ fi
 
 mkdir -p "${PROJECT_ROOT}/logs"
 
-echo "Launching GeneralsXZH (macOS)"
+echo "Launching Zero Hour (END, macOS)"
 echo "   Game:  ${GAME_BINARY}"
 echo "   SDL3:  ${GAME_DIR}/libSDL3.0.dylib"
 echo "   Vulkan ICD: ${VK_ICD_FILENAMES:-system default}"

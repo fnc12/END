@@ -142,7 +142,7 @@ feature and what checks it. Update that table when you add a feature.
   if CRCs were actually compared and none mismatched.
 - **LAN games, headless** (`-lanTest`, `Core/GameEngine/Include/Common/LanTest.h`): game instances meet in the stock
   LAN lobby, the map goes to the joiners, the game runs on the real network code and each instance prints its logic
-  CRCs. `scripts/qa/network/run-lan-tests-linux.sh <GeneralsXZH> <end-editor-cli>` (Linux, Docker: one container per
+  CRCs. `scripts/qa/network/run-lan-tests-linux.sh <END binary> <end-editor-cli>` (Linux, Docker: one container per
   player on a bridge network; the CI's Linux job runs it) plays the Hormuz map with 2 and 4 humans and an observer.
   Across machines, start one instance per machine with `-lanTestLocalIP` (see `docs/WORKDIR/support/LAN-GAMES.md`).
 - **The game on Windows without the gaming PC**: the Parallels VM "Windows 11 (2)" runs the CI's

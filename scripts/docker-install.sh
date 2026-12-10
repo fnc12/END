@@ -179,7 +179,7 @@ check_build() {
         exit 1
     fi
 
-    if [ ! -f "$BUILD_DIR/GeneralsMD/GeneralsXZH.exe" ] && [ ! -f "$BUILD_DIR/GeneralsMD/generalszh.exe" ]; then
+    if [ ! -f "$BUILD_DIR/GeneralsMD/END.exe" ] && [ ! -f "$BUILD_DIR/GeneralsMD/generalszh.exe" ]; then
         print_error "Built executables not found"
         echo ""
         echo "Please build the project first:"
@@ -226,8 +226,8 @@ install_game() {
 
     if [ "$game_type" == "zh" ]; then
         build_game_dir="$BUILD_DIR/GeneralsMD"
-        if [ -f "$build_game_dir/GeneralsXZH.exe" ]; then
-            exe_name="GeneralsXZH.exe"
+        if [ -f "$build_game_dir/END.exe" ]; then
+            exe_name="END.exe"
         else
             exe_name="generalszh.exe"
         fi

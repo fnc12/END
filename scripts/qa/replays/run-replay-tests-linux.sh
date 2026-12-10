@@ -4,10 +4,10 @@
 # recordings, so a pass here means the Linux build simulates exactly like the macOS one
 # (cross-platform determinism).
 #
-#   ./scripts/qa/replays/run-replay-tests-linux.sh <GeneralsXZH binary> [replay dir]
+#   ./scripts/qa/replays/run-replay-tests-linux.sh <END binary> [replay dir]
 #
-# The binary is e.g. build/linux64-deploy/GeneralsMD/GeneralsXZH (its shared libraries are
-# found in the build tree) or a deployed GeneralsXZH with the libraries next to it.
+# The binary is e.g. build/linux64-deploy/GeneralsMD/END (its shared libraries are
+# found in the build tree) or a deployed END with the libraries next to it.
 # Defaults: replays are macos_*.rep from GeneralsReplays/GeneralsXZH/Replays and
 # Tests/replays/macos (a later dir replaces a replay with the same name); with a replay dir
 # given, only that dir is used. Old 4-byte wide char replays are converted with
@@ -39,7 +39,7 @@
 set -uo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-[[ $# -ge 1 ]] || { echo "usage: $0 <GeneralsXZH binary> [replay dir]" >&2; exit 100; }
+[[ $# -ge 1 ]] || { echo "usage: $0 <END binary> [replay dir]" >&2; exit 100; }
 GAME="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 [[ -x "${GAME}" ]] || { echo "not an executable: $1" >&2; exit 100; }
 if [[ $# -ge 2 ]]; then
@@ -106,7 +106,7 @@ if (( ${#replays[@]} == 0 )); then
 fi
 
 # Shared libraries: next to the binary (a deployed folder), or, for a binary straight from a
-# CMake build tree (build/<preset>/GeneralsMD/GeneralsXZH), the build root (libgamespy.so) and
+# CMake build tree (build/<preset>/GeneralsMD/END), the build root (libgamespy.so) and
 # the fetched SDL3 / SDL3_image / DXVK libraries.
 GAME_LIBS="$(dirname "${GAME}")"
 BUILD_ROOT="$(dirname "$(dirname "${GAME}")")"

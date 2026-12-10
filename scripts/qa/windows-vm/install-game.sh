@@ -40,4 +40,4 @@ source_share="\\\\Mac\\Home\\${STAGE#"${HOME}/"}\\game"
 prlctl exec "${VM}" powershell -NoProfile -Command \
     "if (Test-Path C:\\endgame) { Remove-Item C:\\endgame -Recurse -Force }; \
      robocopy '${source_share}' C:\\endgame /E /NFL /NDL /NJH /NJS /NP | Out-Null; \
-     if (-not (Test-Path C:\\endgame\\GeneralsXZH.exe)) { exit 1 }; Get-Content C:\\endgame\\BUILD.txt"
+     if (-not (Test-Path C:\\endgame\\END.exe)) { exit 1 }; Get-Content C:\\endgame\\BUILD.txt"

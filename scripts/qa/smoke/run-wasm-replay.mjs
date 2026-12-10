@@ -3,7 +3,7 @@
  * Run a GeneralsX Zero Hour replay (.rep) headlessly in Node.js using the WebAssembly build.
  *
  * Usage:
- *   node scripts/qa/smoke/run-wasm-replay.mjs <replay.rep> [--runtime path/to/GeneralsXZH.js]
+ *   node scripts/qa/smoke/run-wasm-replay.mjs <replay.rep> [--runtime path/to/END.js]
  *        [--zh-dir /path/to/GeneralsZH] [--gen-dir /path/to/Generals] [--user-data /path/to/UserData]
  */
 
@@ -67,7 +67,7 @@ function firstExistingDir(candidates) {
 
 const opts = parseArgs(process.argv);
 if (!opts.replay || !fs.existsSync(opts.replay)) {
-  console.error(`Usage: node run-wasm-replay.mjs <replay.rep> [--runtime GeneralsXZH.js]`);
+  console.error(`Usage: node run-wasm-replay.mjs <replay.rep> [--runtime END.js]`);
   process.exit(2);
 }
 
@@ -89,9 +89,9 @@ if (!zhDir) {
 
 const runtimePath = path.resolve(
   opts.runtime ||
-    (fs.existsSync("build/webgpu/GeneralsMD/GeneralsXZH.js")
-      ? "build/webgpu/GeneralsMD/GeneralsXZH.js"
-      : "GeneralsXZH.js")
+    (fs.existsSync("build/webgpu/GeneralsMD/END.js")
+      ? "build/webgpu/GeneralsMD/END.js"
+      : "END.js")
 );
 const runtimeDir = path.dirname(runtimePath);
 const generalsxBigCandidates = [
@@ -123,8 +123,8 @@ process.on("uncaughtException", (err) => {
 
 const { default: createGeneralsX } = await import(pathToFileURL(runtimePath).href);
 globalThis.generalsXLanHostIP = 0x0a000001;
-const wasmPath = path.join(runtimeDir, "GeneralsXZH.wasm");
-const dataPath = path.join(runtimeDir, "GeneralsXZH.data");
+const wasmPath = path.join(runtimeDir, "END.wasm");
+const dataPath = path.join(runtimeDir, "END.data");
 
 let exitCode = 0;
 let sawReplayMismatch = false;

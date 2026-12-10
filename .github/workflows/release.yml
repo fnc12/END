@@ -246,7 +246,7 @@ jobs:
 
           WIN_ZH_ZIP=$(find artifacts/windows-zh -type f -name "*.zip" | head -1)
           if [ -z "$WIN_ZH_ZIP" ]; then
-            WIN_ZH_EXE=$(find artifacts/windows-zh -name "GeneralsXZH.exe" | head -1)
+            WIN_ZH_EXE=$(find artifacts/windows-zh -name "END.exe" | head -1)
             if [ -z "$WIN_ZH_EXE" ] || [ ! -f "$WIN_ZH_EXE" ]; then
               echo "ERROR: Windows Zero Hour executable or zip not found in artifacts/windows-zh"
               find artifacts/windows-zh -maxdepth 3 -type f || true

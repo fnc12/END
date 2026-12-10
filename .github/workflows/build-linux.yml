@@ -46,12 +46,15 @@ jobs:
           - id: generalsxzh
             value: GeneralsMD
             target: z_generals
+            # GeneralsX @build fnc12 10/12/2026 output names the packages, binary the program the build makes (END).
             output: GeneralsXZH
+            binary: END
             log_suffix: zh
           - id: generalsx
             value: Generals
             target: g_generals
             output: GeneralsX
+            binary: GeneralsX
             log_suffix: generals
         package_format:
           - ${{ inputs.package_format }}
@@ -183,9 +186,9 @@ jobs:
         env:
           PRESET: ${{ inputs.preset }}
         run: |
-          BINARY="build/${PRESET}/${{ matrix.game.value }}/${{ matrix.game.output }}"
+          BINARY="build/${PRESET}/${{ matrix.game.value }}/${{ matrix.game.binary }}"
           if [ -f "$BINARY" ]; then
-            echo "✅ Binary built: ${{ matrix.game.output }} ($BINARY)"
+            echo "✅ Binary built: ${{ matrix.game.binary }} ($BINARY)"
             file "$BINARY"
             ls -lh "$BINARY"
           else
@@ -212,7 +215,7 @@ jobs:
         env:
           PRESET: ${{ inputs.preset }}
         run: |
-          BINARY="build/${PRESET}/${{ matrix.game.value }}/${{ matrix.game.output }}"
+          BINARY="build/${PRESET}/${{ matrix.game.value }}/${{ matrix.game.binary }}"
           RUNTIME_DIR="/tmp/GeneralsX-${{ matrix.game.value }}-deploy"
           FFMPEG_LIB_DIR="/usr/lib/x86_64-linux-gnu"
           FFMPEG_DEP_LIB_DIR="/lib/x86_64-linux-gnu"

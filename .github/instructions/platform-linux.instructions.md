@@ -26,7 +26,7 @@ cmake --build build/linux64-deploy --target z_generals
 
 # GDB backtrace
 mkdir -p logs && gdb -batch -ex "run -win" -ex "bt full" -ex "thread apply all bt" \
-  ./build/linux64-deploy/GeneralsMD/GeneralsXZH 2>&1 | tee logs/gdb.log
+  ./build/linux64-deploy/GeneralsMD/END 2>&1 | tee logs/gdb.log
 ```
 
 ## Linux-Specific Notes

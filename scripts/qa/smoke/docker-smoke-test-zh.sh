@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Smoke test GeneralsXZH Linux binary (launch and check output)
+# Smoke test the Linux Zero Hour binary (END) (launch and check output)
 # Usage: ./scripts/qa/smoke/docker-smoke-test-zh.sh [preset]
 
 set -e
 
 PRESET="${1:-linux64-deploy}"
-BINARY="build/${PRESET}/GeneralsMD/GeneralsXZH"
+BINARY="build/${PRESET}/GeneralsMD/END"
 LOG_FILE="logs/smoke_test_zh_${PRESET}.log"
 DOCKER_IMAGE="generalsx/linux-builder:latest"
 CONTAINER_NAME="generalsx-smoke-test-zh-${PRESET}"
@@ -14,7 +14,7 @@ CONTAINER_NAME="generalsx-smoke-test-zh-${PRESET}"
 HOST_UID="$(id -u)"
 HOST_GID="$(id -g)"
 
-echo "🧪 Smoke testing GeneralsXZH (Linux)..."
+echo "🧪 Smoke testing END (Linux)..."
 mkdir -p logs
 
 # Check if container is already running
@@ -54,7 +54,7 @@ docker run --rm \
     "$DOCKER_IMAGE" \
     bash -c "
         mkdir -p \"\$HOME\" \"\$XDG_CACHE_HOME\"
-        echo '🚀 Launching GeneralsXZH...'
+        echo '🚀 Launching END...'
         echo '   (Expect crash, we want to see initialization output)'
         echo ''
         

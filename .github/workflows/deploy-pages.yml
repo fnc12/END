@@ -52,9 +52,9 @@ jobs:
           for f in \
             pages-dist/index.html \
             pages-dist/coi-serviceworker.js \
-            pages-dist/GeneralsXZH.js \
-            pages-dist/GeneralsXZH.wasm \
-            pages-dist/GeneralsXZH.data \
+            pages-dist/END.js \
+            pages-dist/END.wasm \
+            pages-dist/END.data \
             pages-dist/generalsx.big; do
             test -s "$f" || { echo "Missing or empty GitHub Pages file: $f"; exit 1; }
           done

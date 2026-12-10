@@ -32,10 +32,10 @@ elif [[ -d "${LEGACY_RUNTIME_DIR}" ]]; then
     RUNTIME_DIR="${LEGACY_RUNTIME_DIR}"
     echo "INFO: No .big assets found; using existing legacy runtime ${LEGACY_RUNTIME_DIR}"
 fi
-# Note: CMakeLists.txt uses OUTPUT_NAME GeneralsXZH on Linux (see GeneralsMD/Code/Main/CMakeLists.txt)
-BINARY_SRC="${BUILD_DIR}/GeneralsMD/GeneralsXZH"
+# Note: CMakeLists.txt uses OUTPUT_NAME END (see GeneralsMD/Code/Main/CMakeLists.txt)
+BINARY_SRC="${BUILD_DIR}/GeneralsMD/END"
 
-echo "Deploying GeneralsXZH (Linux) to ${RUNTIME_DIR}"
+echo "Deploying Zero Hour (END, Linux) to ${RUNTIME_DIR}"
 
 # Check if binary exists and is non-zero (CMake creates a 0-byte placeholder before the link step)
 if [[ ! -f "${BINARY_SRC}" ]]; then
@@ -70,10 +70,10 @@ fi
 # Create runtime directory if needed
 mkdir -p "${RUNTIME_DIR}"
 
-# Copy executable (deploy as GeneralsXZH for run script compatibility)
-echo "  Copying GeneralsXZH..."
-cp -v "${BINARY_SRC}" "${RUNTIME_DIR}/GeneralsXZH"
-chmod +x "${RUNTIME_DIR}/GeneralsXZH"
+# Copy executable (as END, the name the run script starts)
+echo "  Copying END..."
+cp -v "${BINARY_SRC}" "${RUNTIME_DIR}/END"
+chmod +x "${RUNTIME_DIR}/END"
 
 # Copy DXVK libraries
 echo "  Copying DXVK libraries..."
@@ -161,7 +161,7 @@ fi
 
 # Set RPATH so executable finds libraries in same directory
 echo "  Setting RPATH to \$ORIGIN..."
-patchelf --set-rpath '$ORIGIN' "${RUNTIME_DIR}/GeneralsXZH" 2>/dev/null || {
+patchelf --set-rpath '$ORIGIN' "${RUNTIME_DIR}/END" 2>/dev/null || {
     echo "WARNING: patchelf not found. Install with: sudo apt install patchelf"
     echo "    Libraries will need LD_LIBRARY_PATH or manual RPATH setting"
 }
@@ -285,7 +285,7 @@ fi
 # These env vars are read by openal-soft's static constructor at library load time,
 # so they must be set here in the launcher before the binary starts.
 # Legacy OpenAL workaround (only applied if executable links to libopenal.so)
-if ldd "${SCRIPT_DIR}/GeneralsXZH" 2>/dev/null | grep -q 'libopenal\.so'; then
+if ldd "${SCRIPT_DIR}/END" 2>/dev/null | grep -q 'libopenal\.so'; then
     if [[ -z "${ALSOFT_DISABLE_CPU_EXTS:-}" ]]; then
         export ALSOFT_DISABLE_CPU_EXTS="all"
         echo "INFO: OpenAL: ALSOFT_DISABLE_CPU_EXTS=all (movaps alignment crash workaround)"
@@ -302,14 +302,14 @@ fi
 cd "${SCRIPT_DIR}"
 
 # Run game with all arguments
-"./GeneralsXZH" "$@" 2>&1 | grep --line-buffered -v "Unimplemented render state D3DRS_PATCHSEGMENTS" | grep --line-buffered -v "No accelerated colorspace conversion"
+"./END" "$@" 2>&1 | grep --line-buffered -v "Unimplemented render state D3DRS_PATCHSEGMENTS" | grep --line-buffered -v "No accelerated colorspace conversion"
 exit ${PIPESTATUS[0]}
 EOF
 chmod +x "${RUNTIME_DIR}/run.sh"
 
 echo ""
 echo "Deploy complete"
-echo "   Executable: ${RUNTIME_DIR}/GeneralsXZH"
+echo "   Executable: ${RUNTIME_DIR}/END"
 echo "   SDL3 libs:  ${RUNTIME_DIR}/libSDL3*.so* + ${RUNTIME_DIR}/libSDL3_image*.so*"
 echo "   GameSpy:    ${RUNTIME_DIR}/libgamespy.so"
 echo "   FFmpeg:     ${RUNTIME_DIR}/libavcodec*.so* + libavformat*.so* + libavutil*.so*"

@@ -511,7 +511,7 @@
             "name": "webgpu",
             "configurePreset": "webgpu",
             "displayName": "Build Chrome WebAssembly + WebGPU",
-            "description": "Build GeneralsXZH for Chrome with WebAssembly and WebGPU"
+            "description": "Build Zero Hour (END) for Chrome with WebAssembly and WebGPU"
         }
     ],
     "testPresets": [

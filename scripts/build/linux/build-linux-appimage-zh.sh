@@ -22,7 +22,7 @@ SDL3_IMAGE_LIB_DIR="${BUILD_DIR}/_deps/sdl3_image-build"
 OPENAL_LIB_DIR="${BUILD_DIR}/_deps/openal_soft-build"
 FFMPEG_LIB_DIR="/usr/lib/x86_64-linux-gnu"
 FFMPEG_DEP_LIB_DIR="/lib/x86_64-linux-gnu"
-BINARY_SRC="${BUILD_DIR}/GeneralsMD/GeneralsXZH"
+BINARY_SRC="${BUILD_DIR}/GeneralsMD/END"
 GAMESPY_LIB="${BUILD_DIR}/libgamespy.so"
 DXVK_CONF_SRC="${PROJECT_ROOT}/resources/dxvk/dxvk.conf"
 ICON_SRC_ZH="${PROJECT_ROOT}/assets/generalsx-zh_icon.png"
@@ -147,8 +147,8 @@ fi
 rm -rf "${APPDIR}"
 mkdir -p "${APPDIR}/usr/bin" "${APPDIR}/usr/lib" "${APPDIR}/usr/share/applications" "${APPDIR}/usr/share/icons/hicolor/512x512/apps"
 
-cp "${BINARY_SRC}" "${APPDIR}/usr/bin/GeneralsXZH"
-chmod +x "${APPDIR}/usr/bin/GeneralsXZH"
+cp "${BINARY_SRC}" "${APPDIR}/usr/bin/END"
+chmod +x "${APPDIR}/usr/bin/END"
 cp "${GAMESPY_LIB}" "${APPDIR}/usr/lib/"
 copy_optional_libs "${DXVK_LIB_DIR}" "libdxvk_d3d8.so*"
 copy_optional_libs "${DXVK_LIB_DIR}" "libdxvk_d3d9.so*"
@@ -321,7 +321,7 @@ if [[ -z "${ALSOFT_DRIVERS:-}" ]]; then
     export ALSOFT_DRIVERS="pulse,alsa,oss,jack,null,wave"
 fi
 
-exec "${APPDIR}/usr/bin/GeneralsXZH" "$@"
+exec "${APPDIR}/usr/bin/END" "$@"
 EOF
 chmod +x "${APPDIR}/AppRun"
 
@@ -330,7 +330,7 @@ cat > "${APPDIR}/GeneralsXZH.desktop" << 'EOF'
 Type=Application
 Name=Command & Conquer Generals Zero Hour (GeneralsXZH)
 Comment=Cross-platform Generals Zero Hour runtime
-Exec=GeneralsXZH
+Exec=END
 Icon=GeneralsXZH
 Categories=Game;StrategyGame;
 Terminal=false

@@ -38,12 +38,16 @@ jobs:
           - id: generalsxzh
             value: GeneralsMD
             target: z_generals
+            # GeneralsX @build fnc12 10/12/2026 output names the bundle and the artifact (GeneralsXZH.app in
+            # macos-arm64-GeneralsXZH.zip), binary the program the build makes and the bundle runs (END).
             output: GeneralsXZH
+            binary: END
             log_suffix: zh
           - id: generalsx
             value: Generals
             target: g_generals
             output: GeneralsX
+            binary: GeneralsX
             log_suffix: generals
 
     steps:
@@ -404,9 +408,9 @@ jobs:
 
       - name: Verify Build Artifacts
         run: |
-          BINARY="build/${{ inputs.preset }}/${{ matrix.game.value }}/${{ matrix.game.output }}"
+          BINARY="build/${{ inputs.preset }}/${{ matrix.game.value }}/${{ matrix.game.binary }}"
           if [ -f "$BINARY" ]; then
-            echo "✅ Binary built: ${{ matrix.game.output }}"
+            echo "✅ Binary built: ${{ matrix.game.binary }}"
             file "$BINARY"
             ls -lh "$BINARY"
             
@@ -467,6 +471,11 @@ jobs:
           # GeneralsX @bugfix Meeseeks 14/09/2026 Verify zip contains .app bundle directly at root and stage for artifact upload.
           if ! unzip -l "${OUTPUT_ZIP}" | grep -q "${APP_NAME}/"; then
             echo "❌ App bundle not found in ${OUTPUT_ZIP}"
+            unzip -l "${OUTPUT_ZIP}"
+            exit 1
+          fi
+          if ! unzip -l "${OUTPUT_ZIP}" | grep -q "${APP_NAME}/Contents/Resources/bin/${{ matrix.game.binary }}$"; then
+            echo "❌ ${{ matrix.game.binary }} not found in ${APP_NAME}/Contents/Resources/bin"
             unzip -l "${OUTPUT_ZIP}"
             exit 1
           fi

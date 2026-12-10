@@ -9,8 +9,8 @@ were slow and what in them took the time.
 Either start the game with
 
 ```
-GeneralsXZH.exe -frameHitchLog            (frames longer than 50 ms)
-GeneralsXZH.exe -frameHitchLog 30         (frames longer than 30 ms)
+END.exe -frameHitchLog            (frames longer than 50 ms)
+END.exe -frameHitchLog 30         (frames longer than 30 ms)
 ```
 
 or, with no command line (a shortcut, Steam, Launchpad), add one line to `Options.ini` in the user data folder:
@@ -55,7 +55,7 @@ program using the CPU or the disk, the antivirus scanning, the driver).
 
 ## The automated check
 
-`scripts/qa/smoke/run-campaign-hitch-test-linux.sh <GeneralsXZH>` plays the first mission of each campaign headless
+`scripts/qa/smoke/run-campaign-hitch-test-linux.sh <END binary>` plays the first mission of each campaign headless
 at the game's speed (`-testMapRealTime`) with the log on and fails when frames stall again and again after the load
 (`scripts/qa/smoke/check_frame_hitches.py`). It runs in the Linux job of the cross-platform replay CI. Headless means
 no drawing and no sound device, so it covers the logic, the scripts and the main loop's timers, not the renderer.

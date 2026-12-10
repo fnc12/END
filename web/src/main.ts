@@ -594,7 +594,7 @@ config.onRuntimeInitialized = function (this: EmscriptenModule) {
 };
 
 setStatus("Loading…");
-const runtimeUrl = new URL("GeneralsXZH.js", document.baseURI).href;
+const runtimeUrl = new URL("END.js", document.baseURI).href;
 const factory = (await import(/* @vite-ignore */ runtimeUrl)).default as ModuleFactory;
 
 // Chrome refuses to start an AudioContext without user activation, and the engine creates its
@@ -616,8 +616,8 @@ async function preload(url: string, label: string): Promise<void> {
   }
 }
 
-await preload("./GeneralsXZH.wasm", "engine");
-await preload("./GeneralsXZH.data", "startup files");
+await preload("./END.wasm", "engine");
+await preload("./END.data", "startup files");
 const manifest = await loadManifest().catch(() => null);
 if (manifest && !manifest.missing) {
   lastManifest = manifest.entries;

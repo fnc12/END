@@ -5,7 +5,7 @@
 # network), joins the room of its build over the relay and plays the stock LAN game through it. The host has
 # the map, the joiners receive it through the relay (the game's file transfer).
 #
-#   ./scripts/qa/online/run-online-test-linux.sh <GeneralsXZH binary> <maps folder> [name]
+#   ./scripts/qa/online/run-online-test-linux.sh <END binary> <maps folder> [name]
 #
 # The server is the END relay (a private repository, fnc12/end-server): END_SERVER_BINARY names its built
 # end-server (default /mnt/data/ci/end-server/build/end-server on casablanca; build it with
@@ -28,7 +28,7 @@
 set -uo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-[[ $# -ge 2 ]] || { echo "usage: $0 <GeneralsXZH binary> <maps folder> [name]" >&2; exit 100; }
+[[ $# -ge 2 ]] || { echo "usage: $0 <END binary> <maps folder> [name]" >&2; exit 100; }
 GAME="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 [[ -x "${GAME}" ]] || { echo "not an executable: $1" >&2; exit 100; }
 MAPS="$(cd "$2" && pwd)" || { echo "no maps folder: $2" >&2; exit 100; }

@@ -92,7 +92,7 @@ jobs:
       # -----------------------------------------------------------------------
       # 3. Extract game bundle from artifact
       #    Linux:  GeneralsX-GeneralsMD-deploy/ (binary + .so libs at root)
-      #    macOS:  GeneralsXZH.app/Contents/Resources/bin/ + lib/ + MoltenVK_icd.json
+      #    macOS:  GeneralsXZH.app/Contents/Resources/bin/END + lib/ + MoltenVK_icd.json
       # -----------------------------------------------------------------------
       - name: Extract game bundle (Linux)
         if: inputs.platform == 'linux'
@@ -103,7 +103,7 @@ jobs:
           tar -xf "$TAR_FILE" -C /tmp/game-bundle
 
           # Locate the binary to identify the game dir
-          GAME_BIN=$(find /tmp/game-bundle -name "GeneralsXZH" -type f | head -1)
+          GAME_BIN=$(find /tmp/game-bundle -name "END" -type f | head -1)
           GAME_DIR=$(dirname "$GAME_BIN")
           echo "GAME_DIR=$GAME_DIR" >> $GITHUB_ENV
           echo "GAME_BIN=$GAME_BIN" >> $GITHUB_ENV
@@ -152,7 +152,7 @@ jobs:
 
           APP_RESOURCES="$APP_DIR/Contents/Resources"
           GAME_DIR="$APP_RESOURCES/bin"
-          GAME_BIN="$GAME_DIR/GeneralsXZH"
+          GAME_BIN="$GAME_DIR/END"
 
           if [ ! -d "$APP_RESOURCES" ]; then
             echo "ERROR: Resources dir not found: $APP_RESOURCES"
@@ -162,7 +162,7 @@ jobs:
 
           if [ ! -f "$GAME_BIN" ]; then
             echo "ERROR: Game binary not found at expected path: $GAME_BIN"
-            find "$APP_RESOURCES" -maxdepth 4 -type f -name "GeneralsXZH" -print
+            find "$APP_RESOURCES" -maxdepth 4 -type f -name "END" -print
             exit 1
           fi
 
@@ -431,7 +431,7 @@ jobs:
             echo "=== $NAME ==="
 
             set +e
-            OUTPUT=$(timeout 180 ./GeneralsXZH -headless -replay "$rep" 2>&1)
+            OUTPUT=$(timeout 180 ./END -headless -replay "$rep" 2>&1)
             CODE=$?
             set -e
 
@@ -555,7 +555,7 @@ jobs:
             echo "=== $NAME ==="
 
             set +e
-            OUTPUT=$($TIMEOUT_BIN 180 ./GeneralsXZH -headless -replay "$rep" 2>&1)
+            OUTPUT=$($TIMEOUT_BIN 180 ./END -headless -replay "$rep" 2>&1)
             CODE=$?
             set -e
 
@@ -606,7 +606,7 @@ jobs:
 
             set +e
             OUTPUT=$(timeout 180 node "$GAME_DIR/run-wasm-replay.mjs" "$rep" \
-              --runtime "$GAME_DIR/GeneralsXZH.js" \
+              --runtime "$GAME_DIR/END.js" \
               --zh-dir /tmp/cached-assets \
               --user-data "$USER_DATA" 2>&1)
             CODE=$?

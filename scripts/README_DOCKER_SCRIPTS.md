@@ -91,9 +91,9 @@ The content below is kept for reference but please use the resources above for c
 ### Build Linux (Native ELF)
 
 **`docker-build-linux-zh.sh [preset]`**
-- Builds GeneralsXZH (Zero Hour) for Linux
+- Builds Zero Hour (END) for Linux
 - Native ELF binary (not Windows .exe)
-- Output: `build/linux64-deploy/GeneralsMD/GeneralsXZH`
+- Output: `build/linux64-deploy/GeneralsMD/END`
 - Log: `logs/build_zh_linux64-deploy_docker.log`
 
 ```bash
@@ -113,7 +113,7 @@ The content below is kept for reference but please use the resources above for c
 
 **`docker-build-mingw-zh.sh [preset]`**
 - Cross-compiles Windows .exe using MinGW in Docker
-- Output: `build/mingw-w64-i686/GeneralsMD/GeneralsXZH.exe`
+- Output: `build/mingw-w64-i686/GeneralsMD/END.exe`
 - Log: `logs/build_zh_mingw-w64-i686_docker.log`
 - **Testing**: Run in Windows VM or Wine
 
@@ -173,7 +173,7 @@ All scripts are integrated into VS Code tasks (Cmd+Shift+P → "Tasks: Run Task"
 # Build Windows .exe on macOS/Linux using MinGW
 ./scripts/docker-build-mingw-zh.sh
 
-# Result: build/mingw-w64-i686/GeneralsMD/GeneralsXZH.exe
+# Result: build/mingw-w64-i686/GeneralsMD/END.exe
 # Test in Windows VM or Wine
 ```
 

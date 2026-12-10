@@ -104,7 +104,7 @@ modules:
           -DEND_NLOHMANN_JSON_SOURCE_DIR=/run/build/generalsxzh/nlohmann-json-src
       - cmake --build build-flatpak --target z_generals -j "${FLATPAK_BUILDER_N_JOBS:-4}"
       - cmake --build build-flatpak --target sage_patch -j "${FLATPAK_BUILDER_N_JOBS:-4}" || true
-      - install -Dm755 build-flatpak/GeneralsMD/GeneralsXZH /app/bin/GeneralsXZH
+      - install -Dm755 build-flatpak/GeneralsMD/END /app/bin/END
       - install -Dm755 flatpak/run-flatpak.sh /app/bin/generalsxzh-wrapper.sh
       - install -Dm644 flatpak/com.fbraz3.GeneralsXZH.desktop /app/share/applications/com.fbraz3.GeneralsXZH.desktop
       - install -Dm644 flatpak/com.fbraz3.GeneralsXZH.metainfo.xml /app/share/metainfo/com.fbraz3.GeneralsXZH.metainfo.xml
@@ -235,7 +235,7 @@ modules:
         # SagePatch INI override: the engine now auto-creates SagePatch.ini with
         # defaults in the user data directory on first run.
 
-        /app/bin/GeneralsXZH -setCwd "${CNC_GENERALS_INSTALLPATH}" "$@" 2>&1 | grep --line-buffered -v "Unimplemented render state D3DRS_PATCHSEGMENTS" | grep --line-buffered -v "No accelerated colorspace conversion"
+        /app/bin/END -setCwd "${CNC_GENERALS_INSTALLPATH}" "$@" 2>&1 | grep --line-buffered -v "Unimplemented render state D3DRS_PATCHSEGMENTS" | grep --line-buffered -v "No accelerated colorspace conversion"
         exit ${PIPESTATUS[0]}
         EOF
       - chmod +x /app/bin/run.sh

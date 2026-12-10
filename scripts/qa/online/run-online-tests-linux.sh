@@ -7,7 +7,7 @@
 #   bad-net  3 humans, the relay adds 100 ms per pass (200 ms between players) +-40 ms jitter and a 300 ms stall on
 #            1% of its frames, while a stranger in the room sprays malformed lobby and game packets, 1500 frames
 #
-#   ./scripts/qa/online/run-online-tests-linux.sh <GeneralsXZH binary> <maps folder>
+#   ./scripts/qa/online/run-online-tests-linux.sh <END binary> <maps folder>
 #
 # The relay server is private (fnc12/end-server). END_SERVER_BINARY names a built end-server; otherwise it is
 # built from END_SERVER_SOURCE (default /mnt/data/ci/end-server, a checkout on casablanca) into build/end-server.
@@ -16,7 +16,7 @@
 set -uo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-[[ $# -ge 2 ]] || { echo "usage: $0 <GeneralsXZH binary> <maps folder>" >&2; exit 100; }
+[[ $# -ge 2 ]] || { echo "usage: $0 <END binary> <maps folder>" >&2; exit 100; }
 GAME="$1"
 MAPS="$2"
 SERVER="${END_SERVER_BINARY:-}"

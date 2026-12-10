@@ -1,56 +1,56 @@
 # Command Line Parameters
 
-Common command line parameters for `GeneralsX` (Generals) and `GeneralsXZH` (Zero Hour).
+Common command line parameters for `GeneralsX` (Generals) and `END` (Zero Hour).
 
 ## Window & Display
 
 | Parameter | Description | Example |
 |-----------|-------------|---------|
-| `-win` | Forces windowed mode | `./GeneralsXZH -win` |
-| `-fullscreen` | Forces fullscreen mode | `./GeneralsXZH -fullscreen` |
-| `-xres <width>` | Sets horizontal resolution | `./GeneralsXZH -xres 1920` |
-| `-yres <height>` | Sets vertical resolution | `./GeneralsXZH -yres 1080` |
+| `-win` | Forces windowed mode | `./END -win` |
+| `-fullscreen` | Forces fullscreen mode | `./END -fullscreen` |
+| `-xres <width>` | Sets horizontal resolution | `./END -xres 1920` |
+| `-yres <height>` | Sets vertical resolution | `./END -yres 1080` |
 
 ## Development & Testing
 
 | Parameter | Description | Example |
 |-----------|-------------|---------|
-| `-noshellmap` | Disables the shell map (skip intro) | `./GeneralsXZH -noshellmap` |
-| `-quickstart` | Quick launch (skip movies + shell) | `./GeneralsXZH -quickstart` |
-| `-debug` | Enable debug mode | `./GeneralsXZH -debug` |
-| `-logToCon` | Enables legacy debug-log console routing (`DEBUG_LOG`). **Debug builds only** (`ALLOW_DEBUG_UTILS` / `RTS_BUILD_OPTION_DEBUG=ON`); ignored in release builds. | `./GeneralsXZH -logToCon` |
+| `-noshellmap` | Disables the shell map (skip intro) | `./END -noshellmap` |
+| `-quickstart` | Quick launch (skip movies + shell) | `./END -quickstart` |
+| `-debug` | Enable debug mode | `./END -debug` |
+| `-logToCon` | Enables legacy debug-log console routing (`DEBUG_LOG`). **Debug builds only** (`ALLOW_DEBUG_UTILS` / `RTS_BUILD_OPTION_DEBUG=ON`); ignored in release builds. | `./END -logToCon` |
 
 ## Mods & Content
 
 | Parameter | Description | Example |
 |-----------|-------------|---------|
-| `-mod <path>` | Loads a mod from directory or .big file | `./GeneralsXZH -mod /path/to/mod.big` |
+| `-mod <path>` | Loads a mod from directory or .big file | `./END -mod /path/to/mod.big` |
 
 ## Replay & Multiplayer
 
 | Parameter | Description | Example |
 |-----------|-------------|---------|
-| `-replay <file>` | Play a replay file | `./GeneralsXZH -replay match.rep` |
-| `-jobs <count>` | Number of parallel replay jobs | `./GeneralsXZH -jobs 4 -replay *.rep` |
-| `-headless` | Run without graphics (replay testing) | `./GeneralsXZH -headless -replay *.rep` |
+| `-replay <file>` | Play a replay file | `./END -replay match.rep` |
+| `-jobs <count>` | Number of parallel replay jobs | `./END -jobs 4 -replay *.rep` |
+| `-headless` | Run without graphics (replay testing) | `./END -headless -replay *.rep` |
 
 ## Common Combinations
 
 ### Quick Testing
 ```bash
-./GeneralsXZH -win -noshellmap
+./END -win -noshellmap
 ```
 Launch in windowed mode, skip intro.
 
 ### Replay Compatibility Testing
 ```bash
-./GeneralsXZH -jobs 4 -headless -replay subfolder/*.rep
+./END -jobs 4 -headless -replay subfolder/*.rep
 ```
 Test multiple replays in parallel without graphics (requires optimized VC6 build with `RTS_BUILD_OPTION_DEBUG=OFF`).
 
 ### High Resolution Testing
 ```bash
-./GeneralsXZH -win -xres 2560 -yres 1440
+./END -win -xres 2560 -yres 1440
 ```
 Test in windowed mode at 1440p resolution.
 
@@ -65,7 +65,7 @@ On displays wider than 16:9 the tactical camera can keep the 16:9 vertical field
 | `UltrawideUI = yes/no` | `GENERALSX_ULTRAWIDE_UI=1/0` | `no` | Lays out menus and the HUD in a centred 16:9 rect on wider displays instead of stretching them. Read at startup; a change in the menu applies after a restart. |
 
 ```bash
-GENERALSX_ULTRAWIDE_HORPLUS=1 GENERALSX_ULTRAWIDE_MAX_HFOV=120 ./GeneralsXZH -win -xres 5120 -yres 1440
+GENERALSX_ULTRAWIDE_HORPLUS=1 GENERALSX_ULTRAWIDE_MAX_HFOV=120 ./END -win -xres 5120 -yres 1440
 ```
 Runs 32:9 with Hor+ and without an effective limit (86 degree horizontal field of view).
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build GeneralsXZH (Zero Hour) for Linux using Docker
+# Build Zero Hour (END) for Linux using Docker
 # Usage: ./scripts/build/linux/docker-build-linux-zh.sh [preset]
 
 set -euo pipefail
@@ -17,7 +17,7 @@ HOST_UID="$(id -u)"
 HOST_GID="$(id -g)"
 VCPKG_DIR="${VCPKG_DIR:-${HOME}/.generalsx/vcpkg}"
 
-echo "🐳 Building GeneralsXZH (Linux, preset: ${PRESET})..."
+echo "🐳 Building Zero Hour (END, Linux, preset: ${PRESET})..."
 mkdir -p logs
 mkdir -p "$VCPKG_DIR"
 
@@ -99,11 +99,11 @@ docker run --rm \
         echo '⚙️  Configuring CMake with vcpkg...'
         cmake --preset ${PRESET}
 
-        echo '🔨 Building GeneralsXZH...'
+        echo '🔨 Building Zero Hour (END)...'
         cmake --build build/${PRESET} --target z_generals -j\$PROC
 
         echo '✅ Build complete!'
-        ls -lh build/${PRESET}/GeneralsMD/GeneralsXZH || echo '⚠️  Binary not found'
+        ls -lh build/${PRESET}/GeneralsMD/END || echo '⚠️  Binary not found'
     " 2>&1 | tee "$LOG_FILE"
 
 echo "✅ Build complete. Log: $LOG_FILE"

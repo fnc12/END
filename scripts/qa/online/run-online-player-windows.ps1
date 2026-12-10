@@ -3,7 +3,7 @@
 # -noaudio, below-normal priority (the machine may be someone's).
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\qa\online\run-online-player-windows.ps1 `
-#       -Game <GeneralsXZH.exe> -Server ws://<server>:<port>/relay -Role join -Name Win [-Maps <folder>] [-Frames 1800]
+#       -Game <END.exe> -Server ws://<server>:<port>/relay -Role join -Name Win [-Maps <folder>] [-Frames 1800]
 #
 # A host needs -Maps (the folder holding the map, -Map picks it, default "straight to hormuz.endmap"). Prints the
 # LAN_TEST lines; the exit code is the game's.

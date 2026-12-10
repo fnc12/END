@@ -1,5 +1,5 @@
 #!/bin/bash
-# GeneralsX @build BenderAI 03/03/2026 Bundle Linux GeneralsXZH binary + .so libs into a tarball archive
+# GeneralsX @build BenderAI 03/03/2026 Bundle the Linux Zero Hour binary (END) + .so libs into a tarball archive
 # Packages the same files as deploy-linux-zh.sh into GeneralsXZH-linux-x86_64.tar.gz
 
 set -e
@@ -14,7 +14,7 @@ SDL3_IMAGE_LIB_DIR="${BUILD_DIR}/_deps/sdl3_image-build"
 GAMESPY_LIB="${BUILD_DIR}/libgamespy.so"
 FFMPEG_LIB_DIR="/usr/lib/x86_64-linux-gnu"
 FFMPEG_DEP_LIB_DIR="/lib/x86_64-linux-gnu"
-BINARY_SRC="${BUILD_DIR}/GeneralsMD/GeneralsXZH"
+BINARY_SRC="${BUILD_DIR}/GeneralsMD/END"
 DXVK_CONF_SRC="${PROJECT_ROOT}/resources/dxvk/dxvk.conf"
 OUTPUT_TARBALL="${PROJECT_ROOT}/GeneralsXZH-linux-x86_64.tar.gz"
 
@@ -47,7 +47,7 @@ copy_ldd_deps() {
     done < <(ldd "${root}" | awk '{for (i = 1; i <= NF; ++i) { if ($i ~ /^\//) { print $i; break } }}' | sort -u)
 }
 
-echo "Bundling GeneralsXZH (Linux x86_64)"
+echo "Bundling Zero Hour (END, Linux x86_64)"
 
 # Validate binary
 if [[ ! -f "${BINARY_SRC}" ]]; then
@@ -96,9 +96,9 @@ mkdir -p "${BUNDLE_DIR}"
 echo "  Staging files to ${BUNDLE_DIR}..."
 
 # Binary
-echo "  + GeneralsXZH"
-cp "${BINARY_SRC}" "${BUNDLE_DIR}/GeneralsXZH"
-chmod +x "${BUNDLE_DIR}/GeneralsXZH"
+echo "  + END"
+cp "${BINARY_SRC}" "${BUNDLE_DIR}/END"
+chmod +x "${BUNDLE_DIR}/END"
 
 # DXVK libraries
 echo "  + DXVK libraries"
@@ -239,7 +239,7 @@ if [[ -z "${VK_DRIVER_FILES:-}" && -z "${VK_ICD_FILENAMES:-}" ]]; then
 fi
 
 # Legacy OpenAL workaround (only applied if executable links to libopenal.so)
-if ldd "${SCRIPT_DIR}/GeneralsXZH" 2>/dev/null | grep -q 'libopenal\.so'; then
+if ldd "${SCRIPT_DIR}/END" 2>/dev/null | grep -q 'libopenal\.so'; then
     if [[ -z "${ALSOFT_DISABLE_CPU_EXTS:-}" ]]; then
         export ALSOFT_DISABLE_CPU_EXTS="all"
         echo "INFO: OpenAL: ALSOFT_DISABLE_CPU_EXTS=all (movaps alignment crash workaround)"
@@ -250,7 +250,7 @@ if ldd "${SCRIPT_DIR}/GeneralsXZH" 2>/dev/null | grep -q 'libopenal\.so'; then
     fi
 fi
 
-exec "${SCRIPT_DIR}/GeneralsXZH" "$@"
+exec "${SCRIPT_DIR}/END" "$@"
 WRAPPER
 chmod +x "${BUNDLE_DIR}/run.sh"
 

@@ -1,4 +1,4 @@
-declare module "/GeneralsXZH.js" {
+declare module "/END.js" {
   const factory: (config: Record<string, unknown>) => Promise<unknown>;
   export default factory;
 }

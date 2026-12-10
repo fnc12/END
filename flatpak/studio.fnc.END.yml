@@ -118,7 +118,7 @@ modules:
           -DEND_NLOHMANN_JSON_SOURCE_DIR=/run/build/end/nlohmann-json-src
       - cmake --build build-flatpak --target z_generals -j "${FLATPAK_BUILDER_N_JOBS:-4}"
       - cmake --build build-flatpak --target sage_patch -j "${FLATPAK_BUILDER_N_JOBS:-4}" || true
-      - install -Dm755 build-flatpak/GeneralsMD/GeneralsXZH /app/bin/GeneralsXZH
+      - install -Dm755 build-flatpak/GeneralsMD/END /app/bin/END
       - install -Dm644 flatpak/studio.fnc.END.desktop /app/share/applications/studio.fnc.END.desktop
       - install -Dm644 flatpak/studio.fnc.END.metainfo.xml /app/share/metainfo/studio.fnc.END.metainfo.xml
       - install -Dm644 flatpak/generalsx-zh_icon_512.png /app/share/icons/hicolor/512x512/apps/studio.fnc.END.png
@@ -165,7 +165,7 @@ modules:
         fi
         export ALSOFT_DISABLE_CPU_EXTS="${ALSOFT_DISABLE_CPU_EXTS:-all}"
         export ALSOFT_DRIVERS="${ALSOFT_DRIVERS:-pulse,alsa,oss,jack,null,wave}"
-        exec /app/bin/GeneralsXZH "$@"
+        exec /app/bin/END "$@"
         EOF
       - chmod +x /app/bin/end-launcher.sh
     sources:

@@ -10,16 +10,16 @@ This folder is organized by function for easier maintenance and discovery.
 Scripts for Linux native and Docker-based builds:
 - `build-linux-appimage-generals.sh` - Package GeneralsX as AppImage (portable single-file Linux distribution)
 - `docker-configure-linux.sh` - Configure CMake for Linux build
-- `docker-build-linux-zh.sh` - Build GeneralsXZH (Zero Hour) for Linux
+- `docker-build-linux-zh.sh` - Build Zero Hour (END) for Linux
 - `docker-build-linux-generals.sh` - Build GeneralsX (base game) for Linux
 - `docker-build-mingw-zh.sh` - Cross-compile Windows .exe via MinGW in Docker
-- `build-linux-appimage-zh.sh` - Package GeneralsXZH as AppImage (portable single-file Linux distribution)
+- `build-linux-appimage-zh.sh` - Package Zero Hour (END) as AppImage (portable single-file Linux distribution)
 - `bundle-linux-zh.sh` - Bundle compiled binaries
 - `deploy-linux-zh.sh` - Deploy to runtime directory
 - `run-linux-zh.sh` - Launch the game windowed
 
 #### `build/macos/` - macOS Build
-- `build-macos-zh.sh` - Configure + build GeneralsXZH
+- `build-macos-zh.sh` - Configure + build Zero Hour (END)
 - `build-macos-generals.sh` - Configure + build GeneralsX
 - `bundle-macos-zh.sh` - Bundle app
 - `bundle-macos-generals.sh` - Bundle app
@@ -195,7 +195,7 @@ CNC_GENERALS_PATH="/path/to/Generals" \
 # Build Windows .exe via MinGW in Docker
 ./scripts/build/linux/docker-build-mingw-zh.sh
 
-# Output: build/mingw-w64-i686/GeneralsMD/GeneralsXZH.exe
+# Output: build/mingw-w64-i686/GeneralsMD/END.exe
 # Test in Windows VM or Wine
 ```
 

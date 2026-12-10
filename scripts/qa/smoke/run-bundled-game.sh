@@ -30,13 +30,13 @@ export DXVK_HUD="${DXVK_HUD:-0}"
 # Find the game executable in this directory
 # Try both common names
 EXECUTABLE=""
-if [ -f "${SCRIPT_DIR}/GeneralsXZH" ]; then
-    EXECUTABLE="${SCRIPT_DIR}/GeneralsXZH"
+if [ -f "${SCRIPT_DIR}/END" ]; then
+    EXECUTABLE="${SCRIPT_DIR}/END"
 elif [ -f "${SCRIPT_DIR}/GeneralsX" ]; then
     EXECUTABLE="${SCRIPT_DIR}/GeneralsX"
 else
     echo "ERROR: Game executable not found in ${SCRIPT_DIR}"
-    echo "Expected: GeneralsXZH or GeneralsX"
+    echo "Expected: END (Zero Hour) or GeneralsX"
     exit 1
 fi
 

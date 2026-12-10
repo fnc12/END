@@ -1,5 +1,5 @@
 #!/bin/bash
-# GeneralsX @build BenderAI 02/03/2026 Bundle macOS GeneralsXZH binary + dylibs into a zip archive
+# GeneralsX @build BenderAI 02/03/2026 Bundle the macOS Zero Hour binary (END) + dylibs into a zip archive
 # Packages a self-contained .app for local distribution testing.
 
 set -e
@@ -18,7 +18,10 @@ DXVK_D3D8_LIB_INSTALL="${BUILD_DIR}/libdxvk_d3d8.0.dylib"
 DXVK_D3D9_LIB_INSTALL="${BUILD_DIR}/libdxvk_d3d9.0.dylib"
 DXVK_D3D8_LIB_MESON="${BUILD_DIR}/_deps/dxvk-build-macos/src/d3d8/libdxvk_d3d8.0.dylib"
 DXVK_D3D9_LIB_MESON="${BUILD_DIR}/_deps/dxvk-build-macos/src/d3d9/libdxvk_d3d9.0.dylib"
-BINARY_SRC="${BUILD_DIR}/GeneralsMD/GeneralsXZH"
+# GeneralsX @build fnc12 10/12/2026 The game is END (GeneralsMD/Code/Main/CMakeLists.txt); the bundle keeps its
+# GeneralsXZH.app name (the zip, the CI artifact, ~/GeneralsX/Apps) and runs Contents/Resources/bin/END.
+GAME_BINARY_NAME="END"
+BINARY_SRC="${BUILD_DIR}/GeneralsMD/${GAME_BINARY_NAME}"
 DXVK_CONF_SRC="${PROJECT_ROOT}/resources/dxvk/dxvk.conf"
 OUTPUT_ZIP="${PROJECT_ROOT}/macos-arm64-GeneralsXZH.zip"
 
@@ -223,9 +226,9 @@ cat > "${CONTENTS_DIR}/Info.plist" <<'PLIST'
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>GeneralsXZH</string>
+    <string>END</string>
     <key>CFBundleDisplayName</key>
-    <string>GeneralsXZH</string>
+    <string>END</string>
     <key>CFBundleIdentifier</key>
     <string>com.generalsx.generalsxzh</string>
     <key>CFBundleVersion</key>
@@ -260,9 +263,9 @@ PLIST
 echo "  Staging files to ${APP_DIR}..."
 
 # Binary
-echo "  + GeneralsXZH"
-cp "${BINARY_SRC}" "${BIN_DIR}/GeneralsXZH"
-chmod +x "${BIN_DIR}/GeneralsXZH"
+echo "  + ${GAME_BINARY_NAME}"
+cp "${BINARY_SRC}" "${BIN_DIR}/${GAME_BINARY_NAME}"
+chmod +x "${BIN_DIR}/${GAME_BINARY_NAME}"
 
 # Icon
 echo "  + Icon (generalsx-zh_icon.png)"
@@ -309,7 +312,7 @@ fi
 if [[ "${INCLUDE_EXTERNAL_DYLIBS}" == "1" ]]; then
     echo "  + scanning for external dylibs (Homebrew/system extras)"
     collect_external_dylibs "${LIB_DIR}" \
-        "${BIN_DIR}/GeneralsXZH" \
+        "${BIN_DIR}/${GAME_BINARY_NAME}" \
         "${LIB_DIR}/libSDL3.0.dylib" \
         "${LIB_DIR}/libSDL3_image.0.4.0.dylib" \
         "${LIB_DIR}/libgamespy.dylib" \
@@ -493,12 +496,12 @@ fi
 # END and a link while END runs (SDL3 hands them on as SDL_EVENT_DROP_FILE). Run as a child, the game never saw them.
 # The log filter stays, as a process substitution. Checked in a VM: both links arrive (09/12/2026).
 exec > >(grep --line-buffered -v "Unimplemented render state D3DRS_PATCHSEGMENTS" | grep --line-buffered -v "No accelerated colorspace conversion") 2>&1
-DYLD_INSERT_LIBRARIES="${GAME_INSERT_LIBRARIES}" exec "${BIN_DIR}/GeneralsXZH" "$@"
+DYLD_INSERT_LIBRARIES="${GAME_INSERT_LIBRARIES}" exec "${BIN_DIR}/END" "$@"
 WRAPPER
 chmod +x "${MACOS_DIR}/run.sh"
 
 # Keep compatibility with direct calls using the game name.
-ln -sf run.sh "${MACOS_DIR}/GeneralsXZH"
+ln -sf run.sh "${MACOS_DIR}/${GAME_BINARY_NAME}"
 
 # Helper CLI launcher for terminal-based local tests.
 echo "  + run.sh"

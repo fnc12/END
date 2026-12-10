@@ -3,7 +3,7 @@
 # the Windows build simulates exactly like the macOS one (cross-platform determinism).
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\qa\replays\run-replay-tests-windows.ps1 `
-#       -Game <GeneralsXZH.exe> [-ReplayDir <dir>] [-ZeroHourData <dir>] [-GeneralsData <dir>]
+#       -Game <END.exe> [-ReplayDir <dir>] [-ZeroHourData <dir>] [-GeneralsData <dir>]
 #
 # Defaults: replays are macos_*.rep from GeneralsReplays\GeneralsXZH\Replays and
 # Tests\replays\macos (a later dir replaces a replay with the same name); with -ReplayDir
