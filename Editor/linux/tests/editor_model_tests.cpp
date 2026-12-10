@@ -152,3 +152,43 @@ TEST_CASE("a polygon trigger and the layer come through the editor row", "[model
     CHECK(model.mapEditorRow.polygonsShown);
     CHECK_FALSE(model.polygonTriggerTerms.empty());
 }
+
+TEST_CASE("the map's scripts and properties come with the map and its edits", "[model]") {
+    Fixture fixture;
+    auto& model = *fixture.editorModel;
+    model.openGame(fixture.gameFolder.path().string());
+    model.drain();
+    model.openMap("maps/test map/test map.map");
+    model.drain();
+    REQUIRE(model.mapState == "ready");
+    // The test map's players, without scripts: the "empty" hint, nothing to show for a script.
+    CHECK_FALSE(model.mapScripts.players.empty());
+    CHECK(model.mapScripts.scriptCount() == 0);
+    CHECK(model.mapScripts.isEmpty());
+    CHECK(model.scriptDetail(12345).lines.empty());
+
+    // The map's strings and its name in the map list, as the Map Properties dialog changes them.
+    fixture.changes = {};
+    fixture.send(CommandText("map.str.set").argument("MAP:LinuxTest").argument("Linux Test").text());
+    CHECK(fixture.changes.has(Change::properties));
+    const auto& strings = model.mapProperties.strings;
+    const auto entry = std::find_if(strings.begin(), strings.end(), [](const auto& row) {
+        return row.label == "MAP:LinuxTest";
+    });
+    REQUIRE(entry != strings.end());
+    CHECK(entry->text == "Linux Test");
+    fixture.send(
+        CommandText("map.world_info.set").argument("mapName").argument("string").argument("MAP:LinuxTest").text());
+    CHECK(model.mapProperties.mapPropertiesRow.mapName == "MAP:LinuxTest");
+    CHECK(model.mapProperties.mapPropertiesRow.listNameSource == "map.str");
+    CHECK(model.mapProperties.mapPropertiesRow.listName.starts_with("Linux Test"));
+    const auto worldInfo =
+        std::find_if(model.mapProperties.worldInfo.begin(), model.mapProperties.worldInfo.end(), [](const auto& row) {
+            return row.key == "mapName";
+        });
+    REQUIRE(worldInfo != model.mapProperties.worldInfo.end());
+    CHECK(worldInfo->value == "MAP:LinuxTest");
+    // Undo takes the name back.
+    fixture.send("map.undo");
+    CHECK(model.mapProperties.mapPropertiesRow.mapName != "MAP:LinuxTest");
+}
