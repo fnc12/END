@@ -74,7 +74,15 @@ namespace end_editor::client {
         }
         if (this->settleTicks == 0 && (this->pane != "map" || !this->dialog.empty())) {
             auto& mapScreen = this->mainWindow.mapScreen();
-            mapScreen.setPane(this->pane);
+            // "triggers-text": the Triggers pane with the trigger's text view.
+            const bool text = this->pane == "triggers-text";
+            mapScreen.setPane(text ? "triggers" : this->pane);
+            if (!this->trigger.empty()) {
+                mapScreen.triggersPanel().select(this->trigger);
+            }
+            if (text) {
+                mapScreen.triggersPanel().showText(true);
+            }
             if (!this->script.empty() && !mapScreen.scriptsPanel().selectScript(this->script)) {
                 std::cerr << "screenshot: no script named " << this->script << '\n';
             }

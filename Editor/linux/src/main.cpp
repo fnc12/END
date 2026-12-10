@@ -5,7 +5,8 @@
 //   end-editor [--play-app <game>]
 //   end-editor --ui-check <zh> <base> <map path> <out.txt>
 //   end-editor --screenshot <zh> <base> <map path> <out.png> [--size <w>x<h>] [--look <x> <y> <distance> <yaw°> <pitch°>]
-//       [--pane <map|triggers|scripts>] [--script <name>] [--dialog <new-map|map-properties>]
+//       [--pane <map|triggers|triggers-text|scripts>] [--trigger <name>] [--script <name>]
+//       [--dialog <new-map|map-properties>]
 
 #include "core/command_text.h"
 #include "model/editor_model.h"
@@ -42,6 +43,7 @@ namespace {
 .script-hints { padding: 8px 10px; border-radius: 6px; background: alpha(#3584e4, 0.10); }
 .script-or-block { padding: 8px; border-radius: 6px; border: 1px solid #8E44AD; }
 .script-joiner { color: #8E44AD; font-weight: bold; font-size: 0.85em; }
+.focused-line { background-color: alpha(#E02020, 0.19); border-radius: 4px; }
 )";
 }
 
@@ -55,6 +57,7 @@ int main(int argumentCount, char* arguments[]) {
     std::string pane = "map";
     std::string script;
     std::string dialog;
+    std::string trigger;
     int width = 0;
     int height = 0;
     for (std::size_t at = 0; at < options.size(); ++at) {
@@ -85,6 +88,8 @@ int main(int argumentCount, char* arguments[]) {
             script = options.at(++at);
         } else if (options.at(at) == "--dialog" && at + 1 < options.size()) {
             dialog = options.at(++at);
+        } else if (options.at(at) == "--trigger" && at + 1 < options.size()) {
+            trigger = options.at(++at);
         } else if (options.at(at) == "--size" && at + 1 < options.size()) {
             const std::string size(options.at(++at));
             const auto cross = size.find('x');
@@ -140,6 +145,7 @@ int main(int argumentCount, char* arguments[]) {
             screenshotRun->pane = pane;
             screenshotRun->script = script;
             screenshotRun->dialog = dialog;
+            screenshotRun->trigger = trigger;
             screenshotRun->start();
         } else if (uiCheck) {
             editorModel->start(uiCheck->at(0), uiCheck->at(1));

@@ -10,6 +10,7 @@
 #include "core/terrain_change.h"
 #include "model/map_edit_state.h"
 #include "model/map_properties_data.h"
+#include "model/map_triggers.h"
 #include "storage.h"
 
 #include <optional>
@@ -46,6 +47,8 @@ namespace end_editor::client {
         std::optional<std::vector<EditorTermRow>> editorTerms;
         // The open map's name, WorldInfo and strings (a new map, or properties_revision grew).
         std::optional<MapPropertiesData> mapProperties;
+        // The open map's END triggers, when their tables changed or an Apply was answered (empty without a map).
+        std::optional<MapTriggers> mapTriggers;
 
         bool empty() const;
     };

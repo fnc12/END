@@ -8,6 +8,7 @@
 #include "views/polygon_trigger_panel.h"
 #include "views/scripts_panel.h"
 #include "views/segmented_choice.h"
+#include "views/triggers_panel.h"
 
 #include <gtkmm/box.h>
 #include <gtkmm/checkbutton.h>
@@ -57,6 +58,7 @@ namespace end_editor::client {
         Inspector& inspectorView();
 
         ScriptsPanel& scriptsPanel();
+        TriggersPanel& triggersPanel();
 
       private:
         void fillList();
@@ -100,6 +102,8 @@ namespace end_editor::client {
         PolygonTriggerPanel polygons;
         // The map's scripts, read-only: the "Legacy scripts" pane.
         ScriptsPanel scripts;
+        // The open map's END triggers: the "triggers" pane.
+        TriggersPanel triggers;
         std::string pane = "map";
         bool filling = false;
         bool showingToggles = false;

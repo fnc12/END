@@ -39,6 +39,7 @@ add_library(end_editor_client STATIC
     src/model/map_scene.cpp
     src/model/map_scripts.cpp
     src/model/new_map_sizes.cpp
+    src/model/map_trigger_line.cpp
     src/model/settings.cpp
     src/model/tool_kinds.cpp
     src/render/gl_buffer.cpp
@@ -48,6 +49,7 @@ add_library(end_editor_client STATIC
     src/render/map_camera.cpp
     src/render/map_renderer.cpp
     src/theme/system_color_scheme.cpp
+    src/views/argument_dialog.cpp
     src/views/choice_drop_down.cpp
     src/views/commit_entry.cpp
     src/views/help_mark.cpp
@@ -57,6 +59,7 @@ add_library(end_editor_client STATIC
     src/views/map_screen.cpp
     src/views/map_view.cpp
     src/views/new_map_dialog.cpp
+    src/views/new_line_dialog.cpp
     src/views/object_picker.cpp
     src/views/placement_bar.cpp
     src/views/play_settings_view.cpp
@@ -68,6 +71,9 @@ add_library(end_editor_client STATIC
     src/views/texture_palette.cpp
     src/views/texture_swatch.cpp
     src/views/ui_check.cpp
+    src/views/trigger_name_dialog.cpp
+    src/views/triggers_panel.cpp
+    src/views/variables_dialog.cpp
     src/views/window_screenshot.cpp
 )
 target_include_directories(end_editor_client PUBLIC src)
@@ -100,6 +106,7 @@ if(END_EDITOR_LINUX_TESTS)
         tests/game_folders_tests.cpp
         tests/editor_model_tests.cpp
         tests/new_map_sizes_tests.cpp
+        tests/triggers_model_tests.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/tests/temporary_folder.cpp
     )
     # The core tests' fixtures: small .big archives and maps made in memory, no game data.

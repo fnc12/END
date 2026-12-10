@@ -12,6 +12,7 @@
 #include "model/map_scripts.h"
 #include "model/script_detail.h"
 #include "model/map_scene.h"
+#include "model/map_triggers.h"
 #include "model/settings.h"
 #include "storage.h"
 
@@ -62,6 +63,8 @@ namespace end_editor::client {
         MapScripts mapScripts;
         // The open map's name in the map list, WorldInfo and map.str.
         MapPropertiesData mapProperties;
+        // The open map's END triggers (views/triggers_panel.h).
+        MapTriggers mapTriggers;
         std::vector<RoadTypeRow> roadTypes;
         MapEditorRow mapEditorRow;
         // The height and texture tools chosen last: what the Heights and Textures tools pick again.

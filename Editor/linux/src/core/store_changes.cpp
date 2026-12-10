@@ -7,6 +7,8 @@ namespace end_editor::client {
                !this->mapProgress && !this->mapEditState && !this->mapObjectsChange && !this->polygonTriggersChange &&
                !this->terrainChange && !this->mapModelsChange && !this->editorChange && !this->playRow &&
                !this->terrainTextures && !this->textureUsage && !this->polygonTriggerTerms && !this->editorTerms &&
-               !this->mapProperties;
+               !this->mapProperties &&
+
+               !this->mapTriggers;
     }
 }

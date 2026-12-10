@@ -91,5 +91,10 @@ namespace end_editor::client {
         int draftCount = -1;
         std::int64_t playRevision = -1;
         std::int64_t textureUsageRevision = -2;
+        // The trigger tables as last read: the map row's trigger revision, the last Apply's serial, whether the map was
+        // ready.
+        std::int64_t triggerRevision = -2;
+        std::int64_t triggerApplySerial = -2;
+        bool triggersOfReadyMap = false;
     };
 }

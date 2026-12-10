@@ -27,9 +27,11 @@ namespace end_editor::client {
         // `--look <x> <y> <distance> <yaw°> <pitch°>`: the camera looks at that ground point instead of framing the map.
         std::optional<std::array<float, 5>> look;
 
-        // `--pane <map|triggers|scripts>`: the pane shown; `--script <name>`: the first script of that name selected in
-        // the scripts pane; `--dialog <new-map|map-properties>`: that dialog opened, and the PNG is of its window.
+        // `--pane <map|triggers|triggers-text|scripts>`: the pane shown; `--trigger <name>`: the trigger the Triggers
+        // pane shows; `--script <name>`: the first script of that name selected in the scripts pane;
+        // `--dialog <new-map|map-properties>`: that dialog opened, and the PNG is of its window.
         std::string pane = "map";
+        std::string trigger;
         std::string script;
         std::string dialog;
 

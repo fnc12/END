@@ -276,6 +276,14 @@ namespace end_editor::client {
             this->mapEditState = fresh;
             storeChanges.mapEditState = fresh;
         }
+        const auto applySerial = this->storeReader.triggerApplySerial();
+        if (fresh.triggerRevision != this->triggerRevision || applySerial != this->triggerApplySerial ||
+            ready != this->triggersOfReadyMap) {
+            this->triggerRevision = fresh.triggerRevision;
+            this->triggerApplySerial = applySerial;
+            this->triggersOfReadyMap = ready;
+            storeChanges.mapTriggers = ready ? this->storeReader.mapTriggers() : MapTriggers{};
+        }
         if (auto textureUsage = this->storeReader.textureUsage()) {
             if (textureUsage->revision != this->textureUsageRevision) {
                 this->textureUsageRevision = textureUsage->revision;

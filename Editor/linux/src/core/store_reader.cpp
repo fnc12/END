@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <map>
 #include <system_error>
 
 namespace end_editor::client {
@@ -370,6 +371,56 @@ namespace end_editor::client {
         mapPropertiesData.worldInfo = this->storage.get_all<MapWorldInfoRow>(order_by(&MapWorldInfoRow::position));
         mapPropertiesData.strings = this->storage.get_all<MapStringEntryRow>(order_by(&MapStringEntryRow::position));
         return mapPropertiesData;
+    }
+
+    std::int64_t StoreReader::triggerApplySerial() {
+        for (auto& [serial]: this->storage.select(columns(&MapTriggerApplyRow::serial),
+                                                  where(c(&MapTriggerApplyRow::id) == 1),
+                                                  limit(1))) {
+            return serial;
+        }
+        return 0;
+    }
+
+    MapTriggers StoreReader::mapTriggers() {
+        MapTriggers mapTriggers;
+        for (auto& [revision, errors]: this->storage.select(columns(&MapRow::triggerRevision, &MapRow::triggerErrors),
+                                                            where(c(&MapRow::id) == 1),
+                                                            limit(1))) {
+            mapTriggers.revision = revision;
+            mapTriggers.errorTotal = errors;
+        }
+        mapTriggers.categories =
+            this->storage.get_all<MapTriggerCategoryRow>(order_by(&MapTriggerCategoryRow::position));
+        mapTriggers.triggers = this->storage.get_all<MapTriggerRow>(order_by(&MapTriggerRow::position));
+        for (auto& mapTriggerLineRow: this->storage.iterate<MapTriggerLineRow>(
+                 multi_order_by(order_by(&MapTriggerLineRow::triggerId), order_by(&MapTriggerLineRow::position)))) {
+            mapTriggers.lines.push_back(MapTriggerLine{std::move(mapTriggerLineRow), {}});
+        }
+        // The parts by their line: the lines' ids are not in order of the lines, so they are looked up.
+        std::map<std::int64_t, std::size_t> lineIndex;
+        for (std::size_t index = 0; index < mapTriggers.lines.size(); ++index) {
+            lineIndex.emplace(mapTriggers.lines.at(index).mapTriggerLineRow.id, index);
+        }
+        for (auto& mapTriggerPartRow: this->storage.iterate<MapTriggerPartRow>(
+                 multi_order_by(order_by(&MapTriggerPartRow::lineId), order_by(&MapTriggerPartRow::position)))) {
+            const auto found = lineIndex.find(mapTriggerPartRow.lineId);
+            if (found != lineIndex.end()) {
+                mapTriggers.lines.at(found->second).parts.push_back(std::move(mapTriggerPartRow));
+            }
+        }
+        mapTriggers.errors = this->storage.get_all<MapTriggerErrorRow>(order_by(&MapTriggerErrorRow::id));
+        mapTriggers.runErrors = this->storage.get_all<MapTriggerRunErrorRow>(order_by(&MapTriggerRunErrorRow::id));
+        mapTriggers.variables =
+            this->storage.get_all<MapTriggerVariableRow>(order_by(&MapTriggerVariableRow::position));
+        mapTriggers.predefined =
+            this->storage.get_all<MapPredefinedVariableRow>(order_by(&MapPredefinedVariableRow::id));
+        mapTriggers.presets = this->storage.get_all<MapTriggerPresetRow>(order_by(&MapTriggerPresetRow::id));
+        mapTriggers.functions = this->storage.get_all<TriggerFunctionRow>(order_by(&TriggerFunctionRow::id));
+        if (auto mapTriggerApplyRow = this->storage.get_pointer<MapTriggerApplyRow>(1)) {
+            mapTriggers.apply = std::move(*mapTriggerApplyRow);
+        }
+        return mapTriggers;
     }
 
     std::vector<MapPropertyRow> StoreReader::mapObjectProperties(std::int64_t objectId) {

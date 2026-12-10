@@ -471,6 +471,10 @@ namespace end_editor::client {
             }
             changeSet.add(Change::terrain);
         }
+        if (storeChanges.mapTriggers) {
+            this->mapTriggers = std::move(*storeChanges.mapTriggers);
+            changeSet.add(Change::triggers);
+        }
         if (storeChanges.polygonTriggerTerms) {
             this->polygonTriggerTerms.clear();
             for (auto& polygonTriggerTermRow: *storeChanges.polygonTriggerTerms) {
