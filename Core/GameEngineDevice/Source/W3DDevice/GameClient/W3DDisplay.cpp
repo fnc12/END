@@ -50,6 +50,7 @@ static void drawFramerateBar();
 #include <vector>
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
+#include "Common/DefaultResolutionChoice.h"
 #include "Common/FramePacer.h"
 #include "Common/ThingFactory.h"
 #include "Common/GlobalData.h"
@@ -737,6 +738,52 @@ void W3DDisplay::getDisplayModeDescription(Int modeIndex, Int *xres, Int *yres, 
 	}
 }
 
+// GeneralsX @bugfix fnc12 10/12/2026 The desktop's resolution in pixels (the primary monitor's on Windows, the
+// window's display under SDL), or 0x0 when it is not known.
+static DisplayResolution currentDesktopResolution()
+{
+#ifdef SAGE_USE_SDL3
+	int width = 0;
+	int height = 0;
+	float density = 1.0f;
+	if (SDL3_GetNativeDisplaySize(width, height, density))
+		return DisplayResolution{ width, height };
+#elif defined(_WIN32)
+	DEVMODEW deviceMode = {};
+	deviceMode.dmSize = sizeof(deviceMode);
+	if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &deviceMode))
+		return DisplayResolution{ int(deviceMode.dmPelsWidth), int(deviceMode.dmPelsHeight) };
+#endif
+	return DisplayResolution{};
+}
+
+// GeneralsX @bugfix fnc12 10/12/2026 A fullscreen game whose player chose no resolution (no Resolution in Options.ini,
+// no -xres/-yres: a fresh install) takes the desktop's instead of GameData.ini's 800x600, which showed 4:3 with black
+// bars on a wide monitor (Common/DefaultResolutionChoice.h). A windowed game keeps its size: a desktop-sized window
+// would not fit under its title bar.
+static void chooseDesktopResolution(W3DDisplay &w3dDisplay)
+{
+	if (TheGlobalData->m_resolutionChosen || TheGlobalData->m_windowed)
+		return;
+	std::vector<DisplayResolution> supportedResolutions;
+	const Int displayModeCount = w3dDisplay.getDisplayModeCount();
+	for (Int displayModeIndex = 0; displayModeIndex < displayModeCount; ++displayModeIndex)
+	{
+		Int width = 0;
+		Int height = 0;
+		Int bitDepth = 0;
+		w3dDisplay.getDisplayModeDescription(displayModeIndex, &width, &height, &bitDepth);
+		supportedResolutions.push_back(DisplayResolution{ width, height });
+	}
+	const DisplayResolution fallbackResolution{ TheGlobalData->m_xResolution, TheGlobalData->m_yResolution };
+	const DisplayResolution desktopResolution = currentDesktopResolution();
+	const DisplayResolution chosenResolution = DefaultResolutionChoice().choose(desktopResolution, supportedResolutions, fallbackResolution);
+	fprintf(stderr, "[END] Display: no resolution chosen by the player: %dx%d (the desktop is %dx%d)\n", chosenResolution.width,
+		chosenResolution.height, desktopResolution.width, desktopResolution.height);
+	TheWritableGlobalData->m_xResolution = chosenResolution.width;
+	TheWritableGlobalData->m_yResolution = chosenResolution.height;
+}
+
 void W3DDisplay::setGamma(Real gamma, Real bright, Real contrast, Bool calibrate)
 {
 	if (m_windowed)
@@ -1110,6 +1157,8 @@ void W3DDisplay::init()
 			{
 			case 0:
 			{
+				// GeneralsX @bugfix fnc12 10/12/2026 No resolution chosen: the desktop's.
+				chooseDesktopResolution(*this);
 				// set our default width and height and bit depth
 				setWidth( TheGlobalData->m_xResolution );
 				setHeight( TheGlobalData->m_yResolution );

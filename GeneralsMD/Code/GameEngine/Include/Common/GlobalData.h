@@ -133,6 +133,9 @@ public:
 	Bool m_windowed;
 	Int m_xResolution;
 	Int m_yResolution;
+	// GeneralsX @bugfix fnc12 10/12/2026 The resolution is the player's (Options.ini or -xres/-yres); without that the
+	// display takes the desktop's (Common/DefaultResolutionChoice.h), not GameData.ini's 800x600.
+	Bool m_resolutionChosen;
 	Int m_maxShellScreens;  ///< this many shells layouts can be loaded at once
 	Bool m_useCloudMap;
 	Int  m_use3WayTerrainBlends;	///< 0 is none, 1 is normal, 2 is debug.
