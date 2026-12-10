@@ -4,6 +4,7 @@
 //
 //   end-editor [--play-app <game>]
 //   end-editor --screenshot <zh> <base> <map path> <out.png> [--size <w>x<h>] [--look <x> <y> <distance> <yaw°> <pitch°>]
+//       [--pane <map|triggers|scripts>] [--script <name>] [--dialog <new-map|map-properties>]
 
 #include "core/command_text.h"
 #include "model/editor_model.h"
@@ -34,6 +35,11 @@ namespace {
 .help-mark { min-width: 18px; min-height: 18px; padding: 0; font-size: 0.8em; font-weight: bold; }
 .help-mark > button { min-width: 18px; min-height: 18px; padding: 0; }
 .changed-in-session { color: #9E52F2; }
+.script-badge { font-size: 0.8em; padding: 0 5px; border-radius: 6px; background: alpha(currentColor, 0.12); }
+.script-chip { padding: 1px 6px; border-radius: 4px; background: alpha(currentColor, 0.12); }
+.script-hints { padding: 8px 10px; border-radius: 6px; background: alpha(#3584e4, 0.10); }
+.script-or-block { padding: 8px; border-radius: 6px; border: 1px solid #8E44AD; }
+.script-joiner { color: #8E44AD; font-weight: bold; font-size: 0.85em; }
 )";
 }
 
@@ -43,6 +49,9 @@ int main(int argumentCount, char* arguments[]) {
     std::optional<std::vector<std::string>> screenshot;
     std::string playApp;
     std::optional<std::array<float, 5>> look;
+    std::string pane = "map";
+    std::string script;
+    std::string dialog;
     int width = 0;
     int height = 0;
     for (std::size_t at = 0; at < options.size(); ++at) {
@@ -61,6 +70,12 @@ int main(int argumentCount, char* arguments[]) {
             }
             look = values;
             at += 5;
+        } else if (options.at(at) == "--pane" && at + 1 < options.size()) {
+            pane = options.at(++at);
+        } else if (options.at(at) == "--script" && at + 1 < options.size()) {
+            script = options.at(++at);
+        } else if (options.at(at) == "--dialog" && at + 1 < options.size()) {
+            dialog = options.at(++at);
         } else if (options.at(at) == "--size" && at + 1 < options.size()) {
             const std::string size(options.at(++at));
             const auto cross = size.find('x');
@@ -111,6 +126,9 @@ int main(int argumentCount, char* arguments[]) {
             editorModel->start(screenshot->at(0), screenshot->at(1));
             screenshotRun.emplace(*editorModel, *mainWindow, application, screenshot->at(2), screenshot->at(3));
             screenshotRun->look = look;
+            screenshotRun->pane = pane;
+            screenshotRun->script = script;
+            screenshotRun->dialog = dialog;
             screenshotRun->start();
         } else {
             editorModel->start();
