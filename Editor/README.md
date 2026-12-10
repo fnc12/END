@@ -1904,7 +1904,8 @@ Checked (10/12/2026, casablanca, Ubuntu 24.04 container, GCC 14, Xvfb with Mesa'
 `--ui-check` on Straight to Hormuz 41 ok, 0 FAIL (it found Save As sending a mangled `map.save_as`, fixed); the window
 on Hormuz in the light and the dark theme looks like the macOS and Windows clients' (978 objects, 79 models, the four
 start labels, the strait's water); the Triggers, Legacy scripts and Objects panes, Map Properties and New Map shot and
-looked at.
+looked at. The Flatpak: built with flatpak-builder on GNOME 51 (GTK 4.24; a 6.4 MB bundle), installed and run with
+`flatpak run studio.fnc.END.Editor --screenshot ...` in a container under Xvfb: the same window, light and dark.
 
 Not done (compared with the other clients): the Linux UI check walks each feature once (the map, the tools, the polygon
 layer, the picker, Save As, Play, a trigger's text, the scripts, a map.str entry, the Objects mode, New Map), not the

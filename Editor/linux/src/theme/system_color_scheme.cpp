@@ -2,6 +2,7 @@
 
 #include <giomm/settingsschemasource.h>
 #include <glibmm/variant.h>
+#include <gtk/gtk.h>
 #include <gtkmm/settings.h>
 
 #include <cstdlib>
@@ -122,7 +123,20 @@ namespace end_editor::client {
     void SystemColorScheme::apply(ColorScheme colorScheme) {
         this->scheme = colorScheme;
         if (auto settings = Gtk::Settings::get_default()) {
-            settings->property_gtk_application_prefer_dark_theme() = colorScheme == ColorScheme::dark;
+            GtkSettings* gtkSettings = settings->gobj();
+            if (g_object_class_find_property(G_OBJECT_GET_CLASS(gtkSettings), "gtk-interface-color-scheme")) {
+                // GTK 4.20 and later (the Flatpak's GNOME runtime): the scheme itself, GtkInterfaceColorScheme's
+                // default (1), dark (2) or light (3); gtk-application-prefer-dark-theme is deprecated there.
+                int value = 1;
+                if (colorScheme == ColorScheme::dark) {
+                    value = 2;
+                } else if (colorScheme == ColorScheme::light) {
+                    value = 3;
+                }
+                g_object_set(gtkSettings, "gtk-interface-color-scheme", value, nullptr);
+            } else {
+                settings->property_gtk_application_prefer_dark_theme() = colorScheme == ColorScheme::dark;
+            }
         }
         this->changed.emit(colorScheme);
     }
