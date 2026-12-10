@@ -62,8 +62,8 @@ public sealed class PlaySettingsView : StackPanel
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Choose the game (GeneralsXZH.exe)", Filter = "Programs (*.exe)|*.exe",
-            FileName = "GeneralsXZH.exe",
+            Title = "Choose the game (END.exe)", Filter = "Programs (*.exe)|*.exe",
+            FileName = "END.exe",
         };
         if (editor.Play.AppResolved is { Length: > 0 } current && Path.GetDirectoryName(current) is { } folder && Directory.Exists(folder))
             dialog.InitialDirectory = folder;

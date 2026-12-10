@@ -148,7 +148,7 @@ namespace end_editor::client {
 
     void PlaySettingsView::chooseApp() {
         auto dialog = Gtk::FileDialog::create();
-        dialog->set_title("Choose the game (GeneralsXZH)");
+        dialog->set_title("Choose the game (END)");
         const auto& current = this->editorModel.playRow.appResolved;
         if (!current.empty()) {
             const auto folder = std::filesystem::path(current).parent_path();

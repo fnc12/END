@@ -131,10 +131,13 @@ TEST_CASE("Launch: what starts a game app, the default app and the base game's u
     CHECK(programForApp("").empty());
     CHECK(programForApp((folder / "missing").string()).empty());
 #ifdef _WIN32
-    // An .exe, or a folder with <folder>.exe, GeneralsXZH.exe or GeneralsX.exe; nothing else runs.
+    // An .exe, or a folder with <folder>.exe, END.exe, GeneralsXZH.exe or GeneralsX.exe; nothing else runs.
     std::filesystem::create_directories(folder / "GeneralsXZH");
-    std::ofstream(folder / "GeneralsXZH" / "GeneralsXZH.exe") << "MZ";
-    CHECK(programForApp((folder / "GeneralsXZH").string()) == (folder / "GeneralsXZH" / "GeneralsXZH.exe").string());
+    std::ofstream(folder / "GeneralsXZH" / "END.exe") << "MZ";
+    CHECK(programForApp((folder / "GeneralsXZH").string()) == (folder / "GeneralsXZH" / "END.exe").string());
+    std::filesystem::create_directories(folder / "Old");
+    std::ofstream(folder / "Old" / "GeneralsXZH.exe") << "MZ";
+    CHECK(programForApp((folder / "Old").string()) == (folder / "Old" / "GeneralsXZH.exe").string());
     std::filesystem::create_directories(folder / "Build");
     std::ofstream(folder / "Build" / "GeneralsX.exe") << "MZ";
     CHECK(programForApp((folder / "Build").string()) == (folder / "Build" / "GeneralsX.exe").string());
@@ -142,7 +145,7 @@ TEST_CASE("Launch: what starts a game app, the default app and the base game's u
     CHECK(programForApp((folder / "run.bat").string()).empty());
     CHECK(programForApp((folder / "Build" / "GeneralsX.exe").string()) ==
           (folder / "Build" / "GeneralsX.exe").string());
-    CHECK(defaultGameApp("C:\\Users\\me", false) == "C:\\Users\\me\\GeneralsX\\Apps\\GeneralsXZH\\GeneralsXZH.exe");
+    CHECK(defaultGameApp("C:\\Users\\me", false) == "C:\\Users\\me\\GeneralsX\\Apps\\GeneralsXZH\\END.exe");
     CHECK(defaultGameApp("C:\\Users\\me", true) == "C:\\Users\\me\\GeneralsX\\Apps\\GeneralsX\\GeneralsX.exe");
 #else
     // A bundle's run.sh, else its CFBundleExecutable; or an executable itself.

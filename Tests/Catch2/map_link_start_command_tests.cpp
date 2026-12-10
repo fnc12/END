@@ -17,8 +17,8 @@ using Arguments = std::vector<std::string>;
 TEST_CASE("A bare start gives a bare link command", "[end_links]") {
     const MapLinkStartCommand mapLinkStartCommand;
     CHECK(mapLinkStartCommand.arguments(GameStart{}) == Arguments{});
-    CHECK(mapLinkStartCommand.windowsCommand("D:\\END\\Game\\GeneralsXZH.exe", Arguments{}) ==
-          "\"D:\\END\\Game\\GeneralsXZH.exe\" \"%1\"");
+    CHECK(mapLinkStartCommand.windowsCommand("D:\\END\\Game\\END.exe", Arguments{}) ==
+          "\"D:\\END\\Game\\END.exe\" \"%1\"");
 }
 
 TEST_CASE("The launcher's folders reach a start by a link as arguments", "[end_links]") {
@@ -31,8 +31,8 @@ TEST_CASE("The launcher's folders reach a start by a link as arguments", "[end_l
     REQUIRE(arguments.has_value());
     CHECK(*arguments == Arguments{"-userDataDir", "D:\\END\\UserData", "-assetPath",
                                   "D:\\Games\\Command and Conquer Generals Zero Hour"});
-    CHECK(mapLinkStartCommand.windowsCommand("D:\\END\\Game\\GeneralsXZH.exe", *arguments) ==
-          "\"D:\\END\\Game\\GeneralsXZH.exe\" -userDataDir D:\\END\\UserData -assetPath "
+    CHECK(mapLinkStartCommand.windowsCommand("D:\\END\\Game\\END.exe", *arguments) ==
+          "\"D:\\END\\Game\\END.exe\" -userDataDir D:\\END\\UserData -assetPath "
           "\"D:\\Games\\Command and Conquer Generals Zero Hour\" \"%1\"");
 }
 

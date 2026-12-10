@@ -74,7 +74,8 @@ namespace end_editor {
         if (std::filesystem::is_directory(path, error)) {
 #ifdef _WIN32
             for (const auto& name:
-                 {path.filename().string() + ".exe", std::string("GeneralsXZH.exe"), std::string("GeneralsX.exe")}) {
+                 {path.filename().string() + ".exe", std::string("END.exe"), std::string("GeneralsXZH.exe"),
+                  std::string("GeneralsX.exe")}) {
                 if (isExecutable(path / name)) {
                     return (path / name).string();
                 }
@@ -113,8 +114,9 @@ namespace end_editor {
         }
         const auto apps = std::filesystem::path(home) / "GeneralsX" / "Apps";
 #ifdef _WIN32
-        const char* name = baseGame ? "GeneralsX" : "GeneralsXZH";
-        return (apps / name / (std::string(name) + ".exe")).string();
+        // The Zero Hour build's program is END.exe (GeneralsMD/Code/Main), in the launchers' GeneralsXZH folder.
+        return baseGame ? (apps / "GeneralsX" / "GeneralsX.exe").string()
+                        : (apps / "GeneralsXZH" / "END.exe").string();
 #elif defined(__APPLE__)
         if (!baseGame) {
             // END.app from master, installed and kept up to date by scripts/tooling/update-end-apps-macos.sh.

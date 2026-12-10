@@ -26,8 +26,8 @@ namespace end_editor {
     // What starts a game app: <app>/Contents/MacOS/run.sh (GeneralsX's launcher, which sets the
     // runtime's library and Vulkan paths), else the bundle's CFBundleExecutable, else `app` itself
     // (an executable or script, e.g. on Linux). On Windows `app` is the game's .exe (or .com), or
-    // a folder with <folder name>.exe, GeneralsXZH.exe or GeneralsX.exe in it. "" when there is
-    // nothing to start.
+    // a folder with <folder name>.exe, END.exe, GeneralsXZH.exe (a build from before 10/12/2026) or
+    // GeneralsX.exe in it. "" when there is nothing to start.
     std::string programForApp(const std::string& app);
 
     // The user's home folder: HOME, on Windows USERPROFILE; "" when not set.
@@ -40,7 +40,7 @@ namespace end_editor {
     // The game app Play starts when none is chosen: on macOS /Applications/END.app (the game from
     // master, scripts/tooling/update-end-apps-macos.sh), elsewhere in the user's GeneralsX folder:
     // GeneralsX/Apps/GeneralsXZH.app (GeneralsX.app for the base game), on Windows
-    // GeneralsX\Apps\GeneralsXZH\GeneralsXZH.exe (GeneralsX\GeneralsX.exe), the layout of
+    // GeneralsX\Apps\GeneralsXZH\END.exe (GeneralsX\GeneralsX.exe), the layout of
     // scripts/mods/install-windows-launchers.ps1. "" without a home folder.
     std::string defaultGameApp(const std::string& home, bool baseGame);
 

@@ -470,7 +470,7 @@ are not read.
   written uncompressed (the game reads both). Checked: all 150 maps of the Zero Hour and base
   archives save unchanged byte for byte (`--roundtrip-maps`), and all 150 are edited (move,
   turn, delete, place, undo, redo), saved and read back as expected (`--edit-maps`). In the VM
-  the game (GeneralsXZH, `-headless`) read a saved Tournament Desert with a placed tank into its
+  the game (END, `-headless`) read a saved Tournament Desert with a placed tank into its
   user map cache as a 2-player multiplayer map with its start, tech and supply positions.
 
 Not yet: moving or turning several objects at once, copy and paste, editing an object's
@@ -548,7 +548,7 @@ game here.
   Purple, Pink = 0..7), start position (1–8 or random), AI opponents (0–7) and difficulty, the game app (Choose…,
   Default = `/Applications/END.app` on macOS, the game from master that
   `scripts/tooling/update-end-apps-macos.sh` keeps current; `~/GeneralsX/Apps/GeneralsX.app` for the
-  base game; on Windows `~\GeneralsX\Apps\GeneralsXZH\GeneralsXZH.exe`). The defaults
+  base game; on Windows `~\GeneralsX\Apps\GeneralsXZH\END.exe`). The defaults
   (FactionAmerica at position 1 against one medium AI) need no setup; the settings are stored by the
   core and kept across sessions.
 - **The game** (`Core/GameEngine/Source/Common/TestMap.cpp`, release builds, Zero Hour and the base
