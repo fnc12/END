@@ -460,6 +460,34 @@ def install_name_of(page):
     return page["install_name"]
 
 
+ASSET_LINK = re.compile(r'(href|src|srcset)="/([A-Za-z0-9_./-]+\.(?:css|js|webp|png|jpg|jpeg|svg|ico|gif))"')
+
+
+def version_assets(out):
+    """Pages link their stylesheet, scripts and pictures as /style.css?v=<hash of the file>: a browser that kept
+    yesterday's style.css or screenshot (the server sends no Cache-Control) gets the new one with the new page."""
+    digests = {}
+
+    def versioned(match):
+        path = match.group(2)
+        if not os.path.isfile(os.path.join(out, path)):
+            # A map page's minimap before its map is published: nothing to version yet.
+            return match.group(0)
+        if path not in digests:
+            with open(os.path.join(out, path), "rb") as stream:
+                digests[path] = hashlib.sha256(stream.read()).hexdigest()[:10]
+        return '%s="/%s?v=%s"' % (match.group(1), path, digests[path])
+
+    for directory, _, names in os.walk(out):
+        for name in names:
+            if name.endswith(".html"):
+                path = os.path.join(directory, name)
+                with open(path, encoding="utf-8") as stream:
+                    text = stream.read()
+                with open(path, "w", encoding="utf-8") as stream:
+                    stream.write(ASSET_LINK.sub(versioned, text))
+
+
 def build(args):
     fields, files, sums_name = collect(args)
     # Every --map must belong to a map page; checked before anything is written.
@@ -495,6 +523,7 @@ def build(args):
             for name, _, digest in files:
                 stream.write("%s  %s\n" % (digest, name))
     build_map_pages(args, fields, out)
+    version_assets(out)
     for key in ("windows", "macos", "linux", "map"):
         print("%-8s %-6s %s" % (key, fields[key + ".state"], fields[key + ".file"]))
     print("editor   %s" % ", ".join("%s %s" % (system, "ready" if fields["editor.%s.ready" % system] == "yes" else "soon")

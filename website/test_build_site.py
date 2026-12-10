@@ -317,17 +317,34 @@ class BuiltSiteTest(unittest.TestCase):
             for script in parsed.all("script"):
                 source = script.get("src", "")
                 self.assertTrue(source.startswith("/") and not source.startswith("//"), "%s: %s" % (page, source))
-                self.assertTrue(os.path.isfile(os.path.join(self.out, source.lstrip("/"))), "%s: %s" % (page, source))
+                self.assertTrue(os.path.isfile(os.path.join(self.out, source.split("?")[0].lstrip("/"))), "%s: %s" % (page, source))
 
     def test_every_page_shows_the_shield_icon(self):
         # Browsers, Google and YouTube's link cards take the icon from these links; the files must be on the site.
         for page, text in self.pages.items():
             links = [attributes for tag, attributes in Tags(text).tags
                      if tag == "link" and attributes.get("rel") in ("icon", "apple-touch-icon")]
-            self.assertEqual(sorted(link["href"] for link in links),
+            self.assertEqual(sorted(link["href"].split("?")[0] for link in links),
                              ["/apple-touch-icon.png", "/favicon-96.png", "/favicon.ico"], page)
             for link in links:
-                self.assertTrue(os.path.isfile(os.path.join(self.out, link["href"].lstrip("/"))), "%s: %s" % (page, link))
+                self.assertTrue(os.path.isfile(os.path.join(self.out, link["href"].split("?")[0].lstrip("/"))), "%s: %s" % (page, link))
+
+    def test_stylesheets_scripts_and_pictures_carry_the_hash_of_their_file(self):
+        # A browser that kept an old style.css showed the new page unstyled, and one that kept the old light
+        # windows-dark.webp showed it under Dark (Brave, 10.12): every link to a stylesheet, script or picture names
+        # the file's content, so a changed file is a new address.
+        import hashlib
+        import re
+        linked = 0
+        for page, text in self.pages.items():
+            for path in re.findall(r'(?:href|src|srcset)="/([^"?]+\.(?:css|js|webp|png|jpg|jpeg|svg|ico|gif))"', text):
+                self.assertFalse(os.path.isfile(os.path.join(self.out, path)), "%s: /%s has no ?v=" % (page, path))
+            for path, version in re.findall(r'(?:href|src|srcset)="/([^"?]+\.(?:css|js|webp|png|jpg|jpeg|svg|ico|gif))'
+                                            r'\?v=([0-9a-f]+)"', text):
+                with open(os.path.join(self.out, path), "rb") as stream:
+                    self.assertEqual(version, hashlib.sha256(stream.read()).hexdigest()[:10], "%s: %s" % (page, path))
+                linked += 1
+        self.assertGreater(linked, 10)
 
     def test_every_zoomable_screenshot_links_to_its_picture(self):
         # Without the script the link itself opens the picture.
@@ -339,11 +356,11 @@ class BuiltSiteTest(unittest.TestCase):
                     continue
                 zoomable += 1
                 href = attributes["href"]
-                self.assertTrue(os.path.isfile(os.path.join(self.out, href.lstrip("/"))), "%s: %s" % (page, href))
+                self.assertTrue(os.path.isfile(os.path.join(self.out, href.split("?")[0].lstrip("/"))), "%s: %s" % (page, href))
                 following = [name for name, _ in parsed.tags[index + 1:index + 4]]
                 self.assertIn("img", following, "%s: %s holds no picture" % (page, href))
             if 'data-zoom' in text:
-                self.assertIn('<script src="/gallery.js" defer></script>', text, page)
+                self.assertRegex(text, r'<script src="/gallery\.js\?v=[0-9a-f]{10}" defer></script>', page)
         self.assertGreater(zoomable, 10)
 
     def test_the_trigger_slideshow_on_both_home_pages(self):
@@ -381,19 +398,19 @@ class BuiltSiteTest(unittest.TestCase):
                 sources = [element for element in inside if element[0] == "source" and "data-shot-dark" in element[1]]
                 self.assertTrue(sources, "%s: a themed block without themed pictures" % page)
                 for source in sources:
-                    dark = source[1]["srcset"]
+                    dark = source[1]["srcset"].split("?")[0]
                     self.assertTrue(dark.endswith("-dark.webp"), "%s: %s" % (page, dark))
                     picture = source[2][-1]
                     self.assertEqual(picture[0], "picture", "%s: %s" % (page, dark))
                     images = [element for element in tree.inside(picture) if element[0] == "img"]
                     self.assertEqual(len(images), 1, "%s: %s" % (page, dark))
-                    light = images[0][1]["src"]
+                    light = images[0][1]["src"].split("?")[0]
                     self.assertEqual(light, dark[:-len("-dark.webp")] + "-light.webp", page)
                     for path in (dark, light):
-                        self.assertTrue(os.path.isfile(os.path.join(self.out, path.lstrip("/"))), "%s: %s" % (page, path))
+                        self.assertTrue(os.path.isfile(os.path.join(self.out, path.split("?")[0].lstrip("/"))), "%s: %s" % (page, path))
                     link = picture[2][-1]
                     self.assertEqual(link[0], "a", "%s: %s" % (page, dark))
-                    self.assertEqual(link[1]["href"], light, "%s: without the script the link opens the light picture" % page)
+                    self.assertEqual(link[1]["href"], images[0][1]["src"], "%s: without the script the link opens the light picture" % page)
                 switches = [element for element in inside if "data-theme-switch" in element[1]]
                 self.assertEqual(len(switches), 1, page)
                 switch = switches[0]
@@ -409,7 +426,7 @@ class BuiltSiteTest(unittest.TestCase):
                 for button in buttons:
                     self.assertEqual(button[1].get("type"), "button", page)
             if blocks:
-                self.assertIn('<script src="/shot-theme.js" defer></script>', text, page)
+                self.assertRegex(text, r'<script src="/shot-theme\.js\?v=[0-9a-f]{10}" defer></script>', page)
                 russian = page.startswith("ru" + os.sep)
                 for words in (("Светлая", "Тёмная") if russian else (">Light<", ">Dark<")):
                     self.assertIn(words, text, page)

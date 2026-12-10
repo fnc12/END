@@ -155,6 +155,8 @@ int main(int argumentCount, char* arguments[]) {
         for (const auto& [action, keys]: MainWindow::accelerators()) {
             application->set_accels_for_action(action, keys);
         }
+        // The windows' icon (X11; Wayland shows the desktop file's): the editor's, installed in hicolor under the app id.
+        Gtk::Window::set_default_icon_name("studio.fnc.END.Editor");
         mainWindow.emplace(*editorModel);
         application->add_window(*mainWindow);
         mainWindow->present();
