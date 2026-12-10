@@ -51,6 +51,7 @@ modules:
   - name: libsigc++
     buildsystem: meson
     config-opts:
+      - --libdir=lib
       - -Dbuild-documentation=false
       - -Dbuild-examples=false
       - -Dbuild-tests=false
@@ -62,6 +63,7 @@ modules:
   - name: glibmm
     buildsystem: meson
     config-opts:
+      - --libdir=lib
       - -Dbuild-documentation=false
       - -Dbuild-examples=false
     sources:
@@ -72,6 +74,7 @@ modules:
   - name: cairomm
     buildsystem: meson
     config-opts:
+      - --libdir=lib
       - -Dbuild-documentation=false
       - -Dbuild-examples=false
       - -Dbuild-tests=false
@@ -83,6 +86,7 @@ modules:
   - name: pangomm
     buildsystem: meson
     config-opts:
+      - --libdir=lib
       - -Dbuild-documentation=false
     sources:
       - type: archive
@@ -92,6 +96,7 @@ modules:
   - name: gtkmm
     buildsystem: meson
     config-opts:
+      - --libdir=lib
       - -Dbuild-documentation=false
       - -Dbuild-demos=false
       - -Dbuild-tests=false
