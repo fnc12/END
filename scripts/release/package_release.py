@@ -26,8 +26,10 @@ END-<version>.flatpak, install.sh, README.txt. The game asks where Zero Hour is 
 sums: SHA256SUMS.txt over the packages in <dist>.
 check: opens a package and checks what a player needs is in it (the game, END's archives with the map, the
 README, the version), and for Windows that END.exe carries the UTF-8 code page manifest, the version resource with
-ProductName "END" and ProductVersion end-version.txt (what SignPath's signing requires, .signpath/), that it is the
-only program in it, and no EA DLL.
+ProductName "END" and ProductVersion end-version.txt (what SignPath's signing requires, .signpath/), END's icon
+(GeneralsMD/Code/Main/end-game.ico), that it is the only program in it, and no EA DLL; for macOS that END.app's icon
+is END's (assets/end-game/end-game.icns).
+exe-icon: checks that a built END.exe carries END's icon (the Windows build checks it before it uploads the game).
 
 The version is end-version.txt and the commit (its first 9 hex digits, as the game shows it: "END 0.1.0
 (1a2b3c4d5)"); --commit overrides the commit (default: git rev-parse HEAD). Nothing is uploaded anywhere.
@@ -53,6 +55,10 @@ README_DIR = os.path.join(HERE, "readme")
 MAP_NAME = "Straight to Hormuz"
 MAP_ENTRY = "Maps\\%s\\%s.endmap" % (MAP_NAME, MAP_NAME)
 BUNDLE_ID = "studio.fnc.end"
+# GeneralsX @feature fnc12 10/12/2026 END's own icon "A1" (the graphite shield): END.exe carries GAME_ICON_WINDOWS
+# (GeneralsMD/Code/Main/RTS.RC), END.app carries GAME_ICON_MACOS (scripts/build/macos/bundle-macos-zh.sh).
+GAME_ICON_WINDOWS = os.path.join(ROOT, "GeneralsMD", "Code", "Main", "end-game.ico")
+GAME_ICON_MACOS = os.path.join(ROOT, "assets", "end-game", "end-game.icns")
 
 
 def end_version():
@@ -565,6 +571,9 @@ def package_macos(args):
         })
         with open(plist_path, "wb") as stream:
             plistlib.dump(plist, stream)
+        icon_problem = macos_icon_problem(app)
+        if icon_problem:
+            sys.exit("%s: %s" % (args.app, icon_problem))
         # Developer ID, notarized and stapled when this Mac has the certificate; otherwise ad hoc, which Apple Silicon
         # needs to run it at all.
         signing = sign_and_notarize_app(app)
@@ -662,6 +671,118 @@ def windows_version_string(binary, key):
     return None
 
 
+def windows_resources(binary):
+    """The resources of a PE file: {(type, name): data}, the first language of each, or {} without any.
+
+    The resource directory (data directory 2) is a tree of IMAGE_RESOURCE_DIRECTORY tables: type, name, language.
+    Its offsets are relative to the start of the tree; the data entries hold RVAs."""
+    if binary[:2] != b"MZ":
+        return {}
+    header = int.from_bytes(binary[0x3C:0x40], "little")
+    if binary[header:header + 4] != b"PE\0\0":
+        return {}
+    section_count = int.from_bytes(binary[header + 6:header + 8], "little")
+    optional_size = int.from_bytes(binary[header + 20:header + 22], "little")
+    optional = header + 24
+    magic = int.from_bytes(binary[optional:optional + 2], "little")
+    directories = optional + (96 if magic == 0x10B else 112)
+    resource_rva = int.from_bytes(binary[directories + 16:directories + 20], "little")
+    if resource_rva == 0:
+        return {}
+    sections = []
+    for index in range(section_count):
+        section = optional + optional_size + index * 40
+        virtual_size, virtual_address, raw_size, raw_offset = struct.unpack_from("<IIII", binary, section + 8)
+        sections.append((virtual_address, max(virtual_size, raw_size), raw_offset))
+
+    def offset_of(rva):
+        for virtual_address, size, raw_offset in sections:
+            if virtual_address <= rva < virtual_address + size:
+                return raw_offset + rva - virtual_address
+        raise ValueError("RVA 0x%x is in no section" % rva)
+
+    root = offset_of(resource_rva)
+
+    def entries(table):
+        named, numbered = struct.unpack_from("<HH", binary, root + table + 12)
+        for index in range(named + numbered):
+            name, target = struct.unpack_from("<II", binary, root + table + 16 + index * 8)
+            yield name, target
+
+    resources = {}
+    for type_id, names in entries(0):
+        if not names & 0x80000000:
+            continue
+        for name, languages in entries(names & 0x7FFFFFFF):
+            if not languages & 0x80000000:
+                continue
+            for _, data_entry in entries(languages & 0x7FFFFFFF):
+                rva, size = struct.unpack_from("<II", binary, root + data_entry)
+                start = offset_of(rva)
+                resources.setdefault((type_id, name), binary[start:start + size])
+    return resources
+
+
+def ico_images(data):
+    """The images of an .ico file, in its order: (width, height, bit count, image bytes)."""
+    reserved, kind, count = struct.unpack_from("<HHH", data, 0)
+    if reserved != 0 or kind != 1:
+        raise ValueError("not an .ico file")
+    images = []
+    for index in range(count):
+        width, height, _, _, _, bit_count, size, offset = struct.unpack_from("<BBBBHHII", data, 6 + index * 16)
+        images.append((width, height, bit_count, data[offset:offset + size]))
+    return images
+
+
+RT_ICON = 3
+RT_GROUP_ICON = 14
+
+
+def windows_icon_images(binary):
+    """The images of a PE file's application icon (its first RT_GROUP_ICON, what Explorer shows), as ico_images."""
+    resources = windows_resources(binary)
+    groups = sorted(name for kind, name in resources if kind == RT_GROUP_ICON)
+    if not groups:
+        return []
+    group = resources[(RT_GROUP_ICON, groups[0])]
+    _, _, count = struct.unpack_from("<HHH", group, 0)
+    images = []
+    for index in range(count):
+        width, height, _, _, _, bit_count, _, icon_id = struct.unpack_from("<BBBBHHIH", group, 6 + index * 14)
+        images.append((width, height, bit_count, resources.get((RT_ICON, icon_id), b"")))
+    return images
+
+
+def windows_icon_problem(binary):
+    """None when the PE file's application icon is END's (GAME_ICON_WINDOWS, image for image), else what is wrong."""
+    with open(GAME_ICON_WINDOWS, "rb") as stream:
+        expected = ico_images(stream.read())
+    found = windows_icon_images(binary)
+    if not found:
+        return "END.exe has no icon"
+    if found != expected:
+        return "END.exe's icon is not END's (%s)" % os.path.relpath(GAME_ICON_WINDOWS, ROOT)
+    return None
+
+
+def macos_icon_problem(app):
+    """None when the app's Info.plist names END's icon (GAME_ICON_MACOS) and Resources holds it, else what is wrong."""
+    with open(os.path.join(app, "Contents", "Info.plist"), "rb") as stream:
+        icon = plistlib.load(stream).get("CFBundleIconFile", "")
+    if not icon:
+        return "END.app's Info.plist names no icon"
+    if not os.path.splitext(icon)[1]:
+        icon += ".icns"
+    path = os.path.join(app, "Contents", "Resources", icon)
+    if not os.path.isfile(path):
+        return "END.app has no %s" % icon
+    with open(path, "rb") as stream, open(GAME_ICON_MACOS, "rb") as expected:
+        if stream.read() != expected.read():
+            return "END.app's icon %s is not END's (%s)" % (icon, os.path.relpath(GAME_ICON_MACOS, ROOT))
+    return None
+
+
 def check_unpacked(archive, unpacked, names, problems):
     """check_package's checks of the unpacked (or mounted) package: names are its paths, relative, with "/"."""
     def find(name):
@@ -704,6 +825,9 @@ def check_unpacked(archive, unpacked, names, problems):
                 found = windows_version_string(binary, key)
                 if found != expected:
                     problems.append("END.exe's %s is %r, not %r" % (key, found, expected))
+            icon_problem = windows_icon_problem(binary)
+            if icon_problem:
+                problems.append(icon_problem)
         # The game is END.exe from the build itself (GeneralsMD/Code/Main): no other program beside it.
         others = sorted(name for name in names if name.lower().endswith(".exe") and os.path.basename(name) != "END.exe")
         if others:
@@ -714,6 +838,10 @@ def check_unpacked(archive, unpacked, names, problems):
     if "macos" in archive:
         if not any(name.startswith("END.app/Contents/MacOS/") for name in names):
             problems.append("no END.app")
+        else:
+            icon_problem = macos_icon_problem(os.path.join(unpacked, "END.app"))
+            if icon_problem:
+                problems.append(icon_problem)
         too_new = macos_too_new(unpacked)
         if too_new:
             problems.append("%d Mach-O files need a macOS newer than %d.%d: %s" % (
@@ -754,6 +882,17 @@ def check_package(archive):
     print("checked %s" % archive)
 
 
+def check_exe_icon(exe):
+    """exe-icon: exits with the problem when the program's icon is not END's."""
+    with open(exe, "rb") as stream:
+        binary = stream.read()
+    problem = windows_icon_problem(binary)
+    if problem:
+        sys.exit("%s: %s" % (exe, problem))
+    sizes = ", ".join("%dx%d" % (width or 256, height or 256) for width, height, _, _ in windows_icon_images(binary))
+    print("%s: END's icon (%s)" % (exe, sizes))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--commit", help="the commit the packages were built from (default: HEAD)")
@@ -774,6 +913,8 @@ def main():
     sums_command.add_argument("dist")
     check_command = commands.add_parser("check")
     check_command.add_argument("archive")
+    exe_icon_command = commands.add_parser("exe-icon")
+    exe_icon_command.add_argument("exe")
     args = parser.parse_args()
     if args.command == "windows":
         package_windows(args)
@@ -785,6 +926,8 @@ def main():
         sign_macos_app(args)
     elif args.command == "sums":
         sums(args)
+    elif args.command == "exe-icon":
+        check_exe_icon(args.exe)
     else:
         check_package(args.archive)
 

@@ -54,7 +54,8 @@ END
 
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems.
-IDI_ApplicationIcon     ICON    DISCARDABLE     "Generals.ico"
+// GeneralsX @feature fnc12 10/12/2026 END's own icon "A1" (the graphite shield), not GeneralsX's; its macOS and Linux sizes are in assets/end-game/.
+IDI_ApplicationIcon     ICON    DISCARDABLE     "end-game.ico"
 #endif    // English (U.S.) resources
 /////////////////////////////////////////////////////////////////////////////
 

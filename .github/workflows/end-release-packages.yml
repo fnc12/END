@@ -172,6 +172,9 @@ jobs:
           if ($info.ProductName -ne "END") { throw "END.exe: ProductName is '$($info.ProductName)', not 'END'" }
           if ($info.ProductVersion -ne "${{ needs.version.outputs.version }}") { throw "END.exe: ProductVersion is '$($info.ProductVersion)', not '${{ needs.version.outputs.version }}'" }
           Get-ChildItem game -Recurse -File | Sort-Object FullName | ForEach-Object { "{0,12}  {1}" -f $_.Length, $_.FullName.Substring((Resolve-Path game).Path.Length + 1) }
+      # END's own icon (GeneralsMD/Code/Main/end-game.ico in RTS.RC): Explorer, shortcuts and the taskbar show it.
+      - name: Check the icon
+        run: python -I scripts/release/package_release.py exe-icon game/END.exe
       # The zip SignPath receives (.signpath/artifact-configuration.xml: the files at its root).
       - name: Upload the unsigned runtime
         id: upload-unsigned

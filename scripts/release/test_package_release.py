@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Tests of package_release.py's Windows package: python3 -I scripts/release/test_package_release.py"""
+"""Tests of package_release.py's Windows package and END's icon: python3 -I scripts/release/test_package_release.py"""
 
 import contextlib
 import io
 import os
+import plistlib
+import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -32,9 +35,96 @@ def version_string(key, value):
     return entry + b"\0" * ((4 - len(entry) % 4) % 4)
 
 
-def fake_game_exe():
-    """Enough of END.exe for the package check: the UTF-8 manifest and the version resource END's build writes."""
-    binary = b"MZ" + b"\0" * 62 + b'<activeCodePage xmlns="x">UTF-8</activeCodePage>'
+def resource_section(resources, rva):
+    """A PE resource tree (type, name, language 0x409) with these {(type, name): data}, placed at this RVA."""
+    keys = sorted(resources)
+    types = sorted({kind for kind, _ in keys})
+    offset = 16 + 8 * len(types)
+    type_tables = {}
+    for kind in types:
+        names = [name for key_kind, name in keys if key_kind == kind]
+        type_tables[kind] = (offset, names)
+        offset += 16 + 8 * len(names)
+    language_tables = {}
+    for key in keys:
+        language_tables[key] = offset
+        offset += 16 + 8
+    data_entries = {}
+    for key in keys:
+        data_entries[key] = offset
+        offset += 16
+    data_offsets = {}
+    for key in keys:
+        data_offsets[key] = offset
+        offset += len(resources[key])
+        offset += (4 - offset % 4) % 4
+    section = bytearray(offset)
+
+    def table(at, children):
+        struct.pack_into("<IIHHHH", section, at, 0, 0, 0, 0, 0, len(children))
+        for index, (name, target) in enumerate(children):
+            struct.pack_into("<II", section, at + 16 + 8 * index, name, target)
+
+    table(0, [(kind, 0x80000000 | type_tables[kind][0]) for kind in types])
+    for kind, (at, names) in type_tables.items():
+        table(at, [(name, 0x80000000 | language_tables[(kind, name)]) for name in names])
+    for key, at in language_tables.items():
+        table(at, [(0x409, data_entries[key])])
+    for key, at in data_entries.items():
+        struct.pack_into("<IIII", section, at, rva + data_offsets[key], len(resources[key]), 0, 0)
+        section[data_offsets[key]:data_offsets[key] + len(resources[key])] = resources[key]
+    return bytes(section)
+
+
+def portable_executable(resources):
+    """A PE32 file of one section, .rsrc, holding these resources: what package_release.windows_resources reads."""
+    rva = 0x1000
+    raw_offset = 0x200
+    section = resource_section(resources, rva)
+    binary = bytearray(raw_offset)
+    binary[0:2] = b"MZ"
+    struct.pack_into("<I", binary, 0x3C, 0x40)
+    binary[0x40:0x44] = b"PE\0\0"
+    struct.pack_into("<HHIIIHH", binary, 0x44, 0x14C, 1, 0, 0, 0, 224, 0x102)
+    optional = 0x58
+    struct.pack_into("<H", binary, optional, 0x10B)
+    struct.pack_into("<II", binary, optional + 96 + 2 * 8, rva, len(section))
+    section_header = optional + 224
+    binary[section_header:section_header + 8] = b".rsrc\0\0\0"
+    struct.pack_into("<IIII", binary, section_header + 8, len(section), rva, len(section), raw_offset)
+    return bytes(binary) + section
+
+
+def icon_resources(ico):
+    """The RT_GROUP_ICON 102 (IDI_ApplicationIcon) and RT_ICON resources rc.exe makes of an .ico file."""
+    _, _, count = struct.unpack_from("<HHH", ico, 0)
+    group = struct.pack("<HHH", 0, 1, count)
+    resources = {}
+    for index in range(count):
+        width, height, colors, reserved, planes, bit_count, size, offset = struct.unpack_from("<BBBBHHII", ico, 6 + index * 16)
+        group += struct.pack("<BBBBHHIH", width, height, colors, reserved, planes, bit_count, size, index + 1)
+        resources[(package_release.RT_ICON, index + 1)] = ico[offset:offset + size]
+    resources[(package_release.RT_GROUP_ICON, 102)] = group
+    return resources
+
+
+def end_icon():
+    with open(package_release.GAME_ICON_WINDOWS, "rb") as stream:
+        return stream.read()
+
+
+def other_icon():
+    """A one-image .ico that is not END's (as GeneralsX's was)."""
+    image = b"\x89PNG\r\n\x1a\n" + b"GeneralsX" * 8
+    return struct.pack("<HHH", 0, 1, 1) + struct.pack("<BBBBHHII", 16, 16, 0, 0, 1, 32, len(image), 22) + image
+
+
+def fake_game_exe(icon=None, resources=None):
+    """Enough of END.exe for the package check: the icon, the UTF-8 manifest and the version resource END's build
+    writes."""
+    if resources is None:
+        resources = icon_resources(end_icon() if icon is None else icon)
+    binary = portable_executable(resources) + b'<activeCodePage xmlns="x">UTF-8</activeCodePage>'
     binary += b"\0" * ((4 - len(binary) % 4) % 4)
     binary += version_string("ProductName", "END") + version_string("ProductVersion", package_release.end_version())
     return binary
@@ -86,6 +176,28 @@ class WindowsPackageTest(unittest.TestCase):
             self.assertNotIn("%s/%s" % (name, left_out), names)
         self.assertEqual([entry for entry in names if entry.lower().endswith(".exe")], ["%s/END.exe" % name])
 
+    def check_problems(self, binary):
+        self.write_game("END.exe")
+        self.assertEqual(self.package().returncode, 0)
+        name = "END-%s" % package_release.end_version()
+        archive = os.path.join(self.out, "%s-windows-x86.zip" % name)
+        # The same package with this END.exe in place of the built one.
+        with zipfile.ZipFile(archive) as stream:
+            entries = [(entry, stream.read(entry)) for entry in stream.namelist()]
+        with zipfile.ZipFile(archive, "w") as stream:
+            for entry, data in entries:
+                stream.writestr(entry, binary if entry == "%s/END.exe" % name else data)
+        with self.assertRaises(SystemExit) as raised, contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()):
+            package_release.check_package(archive)
+        return str(raised.exception.code)
+
+    def test_the_check_refuses_an_exe_with_another_icon(self):
+        self.assertIn("END.exe's icon is not END's", self.check_problems(fake_game_exe(icon=other_icon())))
+
+    def test_the_check_refuses_an_exe_without_an_icon(self):
+        self.assertIn("END.exe has no icon", self.check_problems(fake_game_exe(resources={(16, 1): b"version"})))
+
     def test_a_build_folder_with_the_old_name_only_is_refused(self):
         self.write_game("GeneralsXZH.exe")
         result = self.package()
@@ -109,6 +221,100 @@ class WindowsPackageTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as raised, contextlib.redirect_stdout(io.StringIO()):
             package_release.check_package(archive)
         self.assertIn("programs besides END.exe", str(raised.exception.code))
+
+
+class WindowsIconTest(unittest.TestCase):
+    def test_the_resources_come_back_as_they_went_in(self):
+        resources = {(3, 1): b"one", (3, 2): b"two!", (14, 102): b"group", (24, 1): b"<manifest/>"}
+        self.assertEqual(package_release.windows_resources(portable_executable(resources)), resources)
+
+    def test_the_icon_is_the_ico_image_for_image(self):
+        images = package_release.windows_icon_images(fake_game_exe())
+        self.assertEqual(images, package_release.ico_images(end_icon()))
+        self.assertIsNone(package_release.windows_icon_problem(fake_game_exe()))
+
+    def test_end_ico_has_every_size_windows_asks_for(self):
+        sizes = {(width or 256, height or 256) for width, height, _, _ in package_release.ico_images(end_icon())}
+        for size in (16, 24, 32, 48, 64, 128, 256):
+            self.assertIn((size, size), sizes)
+
+    def test_the_rc_file_takes_end_ico(self):
+        with open(os.path.join(package_release.ROOT, "GeneralsMD", "Code", "Main", "RTS.RC"), encoding="latin-1") as stream:
+            text = stream.read()
+        self.assertRegex(text, r'IDI_ApplicationIcon\s+ICON\s+DISCARDABLE\s+"end-game.ico"')
+
+    def test_exe_icon_command(self):
+        with tempfile.TemporaryDirectory() as folder:
+            exe = os.path.join(folder, "END.exe")
+            for binary, code in ((fake_game_exe(), 0), (fake_game_exe(icon=other_icon()), 1)):
+                with open(exe, "wb") as stream:
+                    stream.write(binary)
+                result = subprocess.run([sys.executable, "-I", os.path.join(package_release.HERE, "package_release.py"),
+                                         "exe-icon", exe], capture_output=True, text=True)
+                self.assertEqual(result.returncode, code, result.stderr + result.stdout)
+
+
+class MacosIconTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.app = os.path.join(self.temporary.name, "END.app")
+        os.makedirs(os.path.join(self.app, "Contents", "Resources"))
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def write_app(self, icon_name, icon_bytes=None):
+        with open(os.path.join(self.app, "Contents", "Info.plist"), "wb") as stream:
+            plistlib.dump({"CFBundleIconFile": icon_name} if icon_name else {}, stream)
+        if icon_bytes is not None:
+            with open(os.path.join(self.app, "Contents", "Resources", icon_bytes[0]), "wb") as stream:
+                stream.write(icon_bytes[1])
+
+    def test_end_icns(self):
+        self.write_app("end-game.icns")
+        shutil.copy2(package_release.GAME_ICON_MACOS, os.path.join(self.app, "Contents", "Resources"))
+        self.assertIsNone(package_release.macos_icon_problem(self.app))
+
+    def test_the_name_without_extension_is_the_icns(self):
+        self.write_app("end-game")
+        shutil.copy2(package_release.GAME_ICON_MACOS, os.path.join(self.app, "Contents", "Resources"))
+        self.assertIsNone(package_release.macos_icon_problem(self.app))
+
+    def test_the_generalsx_icon_is_refused(self):
+        self.write_app("generalsx-zh_icon.png", ("generalsx-zh_icon.png", b"\x89PNG GeneralsX"))
+        self.assertIn("is not END's", package_release.macos_icon_problem(self.app))
+
+    def test_a_missing_icon_is_refused(self):
+        self.write_app("end-game.icns")
+        self.assertIn("has no end-game.icns", package_release.macos_icon_problem(self.app))
+        self.write_app(None)
+        self.assertIn("names no icon", package_release.macos_icon_problem(self.app))
+
+    def test_the_bundle_script_installs_end_icns(self):
+        with open(os.path.join(package_release.ROOT, "scripts", "build", "macos", "bundle-macos-zh.sh"), encoding="utf-8") as stream:
+            script = stream.read()
+        self.assertIn("<key>CFBundleIconFile</key>\n    <string>end-game.icns</string>", script)
+        self.assertIn('cp "${PROJECT_ROOT}/assets/end-game/end-game.icns" "${RESOURCES_DIR}/"', script)
+        self.assertNotIn("generalsx-zh_icon", script)
+
+
+class LinuxIconTest(unittest.TestCase):
+    def test_the_flatpak_installs_every_size_of_end_icon(self):
+        with open(os.path.join(package_release.ROOT, "flatpak", "studio.fnc.END.yml"), encoding="utf-8") as stream:
+            manifest = stream.read()
+        with open(os.path.join(package_release.ROOT, "flatpak", "studio.fnc.END.desktop"), encoding="utf-8") as stream:
+            self.assertIn("\nIcon=studio.fnc.END\n", stream.read())
+        hicolor = os.path.join(package_release.ROOT, "assets", "end-game", "hicolor")
+        sizes = sorted(int(name[len("end-game-"):-len(".png")]) for name in os.listdir(hicolor))
+        self.assertEqual(sizes, [16, 24, 32, 48, 64, 128, 256, 512])
+        for size in sizes:
+            with open(os.path.join(hicolor, "end-game-%d.png" % size), "rb") as stream:
+                header = stream.read(24)
+            self.assertEqual(header[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(struct.unpack(">II", header[16:24]), (size, size))
+        self.assertIn("assets/end-game/hicolor/end-game-${size}.png", manifest)
+        self.assertIn("/app/share/icons/hicolor/${size}x${size}/apps/studio.fnc.END.png", manifest)
+        self.assertNotIn("generalsx-zh_icon_512.png /app/share/icons/hicolor/512x512/apps/studio.fnc.END.png", manifest)
 
 
 if __name__ == "__main__":

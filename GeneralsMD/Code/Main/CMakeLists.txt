@@ -174,6 +174,31 @@ target_sources(z_generals PRIVATE
     $<$<NOT:$<BOOL:${WIN32}>>:LinuxStubs.cpp>
 )
 
+# GeneralsX @feature fnc12 10/12/2026 END's own icon "A1" on the game's window on macOS and Linux (SdlWindowIcon.h):
+# the PNG is built into the program as EndWindowIconImage.h. macOS takes the rounded macOS shape (SDL makes it the Dock
+# icon), Linux the plain shield. Windows has it in RTS.RC; iOS and the browser have no window icon.
+if(SAGE_USE_SDL3 AND NOT WIN32 AND NOT SAGE_USE_WEBGPU AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    if(APPLE)
+        set(END_WINDOW_ICON_RELATIVE "assets/end-game/end-game-macos-256.png")
+    else()
+        set(END_WINDOW_ICON_RELATIVE "assets/end-game/hicolor/end-game-256.png")
+    endif()
+    set(END_WINDOW_ICON "${CMAKE_SOURCE_DIR}/${END_WINDOW_ICON_RELATIVE}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${END_WINDOW_ICON}")
+    file(READ "${END_WINDOW_ICON}" END_WINDOW_ICON_HEX HEX)
+    string(LENGTH "${END_WINDOW_ICON_HEX}" END_WINDOW_ICON_HEX_LENGTH)
+    math(EXPR END_WINDOW_ICON_SIZE "${END_WINDOW_ICON_HEX_LENGTH} / 2")
+    # Eight bytes a line.
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," END_WINDOW_ICON_BYTES "${END_WINDOW_ICON_HEX}")
+    string(REGEX REPLACE "((0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],))" "\\1\n" END_WINDOW_ICON_BYTES "${END_WINDOW_ICON_BYTES}")
+    configure_file(EndWindowIconImage.h.in "${CMAKE_CURRENT_BINARY_DIR}/EndWindowIconImage.h" @ONLY)
+    target_sources(z_generals PRIVATE
+        SdlWindowIcon.cpp
+        SdlWindowIcon.h
+    )
+    target_compile_definitions(z_generals PRIVATE END_WINDOW_ICON=1)
+endif()
+
 # RC files optional for MinGW builds
 # Icon: LoadIcon() handles missing resource gracefully (uses default system icon)
 # Manifest: DPI awareness metadata (nice to have but not essential)

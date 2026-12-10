@@ -121,7 +121,8 @@ modules:
       - install -Dm755 build-flatpak/GeneralsMD/END /app/bin/END
       - install -Dm644 flatpak/studio.fnc.END.desktop /app/share/applications/studio.fnc.END.desktop
       - install -Dm644 flatpak/studio.fnc.END.metainfo.xml /app/share/metainfo/studio.fnc.END.metainfo.xml
-      - install -Dm644 flatpak/generalsx-zh_icon_512.png /app/share/icons/hicolor/512x512/apps/studio.fnc.END.png
+      # END's own icon "A1" (the graphite shield) in every hicolor size.
+      - for size in 16 24 32 48 64 128 256 512; do install -Dm644 assets/end-game/hicolor/end-game-${size}.png /app/share/icons/hicolor/${size}x${size}/apps/studio.fnc.END.png; done
       - install -Dm644 resources/dxvk/dxvk.conf /app/share/end/dxvk.conf
       # END's archives next to the game: the engine mounts them from its own folder.
       - install -Dm644 build-flatpak/generalsx.big /app/bin/generalsx.big

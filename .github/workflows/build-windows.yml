@@ -190,6 +190,11 @@ jobs:
           Compress-Archive -Path artifacts/* -DestinationPath "${{ matrix.game.artifact_name }}"
           Compress-Archive -Path ci-artifacts/* -DestinationPath "${{ matrix.game.ci_artifact_name }}"
 
+      # GeneralsX @feature fnc12 10/12/2026 END.exe carries END's own icon (GeneralsMD/Code/Main/end-game.ico, RTS.RC).
+      - name: Check END's icon
+        if: matrix.game.id == 'generalsxzh'
+        run: python -I scripts/release/package_release.py exe-icon artifacts/END.exe
+
       - name: Upload runtime
         uses: actions/upload-artifact@v7
         with:

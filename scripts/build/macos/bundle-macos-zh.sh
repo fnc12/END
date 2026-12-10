@@ -238,7 +238,7 @@ cat > "${CONTENTS_DIR}/Info.plist" <<'PLIST'
     <key>CFBundleExecutable</key>
     <string>run.sh</string>
     <key>CFBundleIconFile</key>
-    <string>generalsx-zh_icon.png</string>
+    <string>end-game.icns</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>LSMinimumSystemVersion</key>
@@ -268,8 +268,10 @@ cp "${BINARY_SRC}" "${BIN_DIR}/${GAME_BINARY_NAME}"
 chmod +x "${BIN_DIR}/${GAME_BINARY_NAME}"
 
 # Icon
-echo "  + Icon (generalsx-zh_icon.png)"
-cp "${PROJECT_ROOT}/assets/generalsx-zh_icon.png" "${RESOURCES_DIR}/"
+# GeneralsX @feature fnc12 10/12/2026 END's own icon "A1" (the graphite shield), not GeneralsX's: Finder, Launchpad
+# and the Dock show it (scripts/release/package_release.py checks the packaged END.app carries it).
+echo "  + Icon (end-game.icns)"
+cp "${PROJECT_ROOT}/assets/end-game/end-game.icns" "${RESOURCES_DIR}/"
 
 # SDL3
 echo "  + libSDL3"

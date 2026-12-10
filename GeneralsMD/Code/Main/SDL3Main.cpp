@@ -62,6 +62,9 @@
 #include "SDL3GameEngine.h"
 #include "StdDevice/Common/GameDataStartup.h"
 #include "SdlGameDataPrompt.h"
+#ifdef END_WINDOW_ICON
+#include "SdlWindowIcon.h"
+#endif
 
 // DXVK WSI
 #define DXVK_WSI_SDL3 1
@@ -140,17 +143,18 @@ static void FilterSoftwareVulkanICDs()
 		"/etc/vulkan/icd.d/*.json",
 	};
 
-	glob_t gl = {};
-	int gflags = 0;
+	// GeneralsX @refactor fnc12 10/12/2026 Style: no abbreviations (AGENTS.md).
+	glob_t globResult = {};
+	int globFlags = 0;
 	for (const char *pattern : patterns) {
-		if (glob(pattern, gflags, nullptr, &gl) == 0) {
-			gflags = GLOB_APPEND;
+		if (glob(pattern, globFlags, nullptr, &globResult) == 0) {
+			globFlags = GLOB_APPEND;
 		}
 	}
 
 	bool found_hw = false;
-	for (size_t i = 0; i < gl.gl_pathc; ++i) {
-		const char *path = gl.gl_pathv[i];
+	for (size_t i = 0; i < globResult.gl_pathc; ++i) {
+		const char *path = globResult.gl_pathv[i];
 		const char *base = strrchr(path, '/');
 		base = base ? base + 1 : path;
 		if (icd_is_software(base)) {
@@ -163,7 +167,7 @@ static void FilterSoftwareVulkanICDs()
 		strncat(hw_icds, path, sizeof(hw_icds) - strlen(hw_icds) - 1);
 		found_hw = true;
 	}
-	globfree(&gl);
+	globfree(&globResult);
 
 	if (found_hw) {
 		setenv("VK_DRIVER_FILES", hw_icds, 1);
@@ -406,6 +410,11 @@ int main(int argc, char* argv[])
 				fprintf(stderr, "WARNING: SDL_GetPrimaryDisplay failed: %s\n", SDL_GetError());
 			}
 		}
+#endif
+
+#ifdef END_WINDOW_ICON
+		// GeneralsX @feature fnc12 10/12/2026 END's icon on the window (and the Dock on macOS), not SDL's default.
+		SdlWindowIcon().applyTo(*TheSDL3Window);
 #endif
 
 		// Store window handle globally (cast SDL_Window* to HWND for compatibility)
