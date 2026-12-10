@@ -20,6 +20,9 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <StartupObject>EndEditor.Program</StartupObject>
+    <!-- The editor's icon (Editor/icons, the blueprint with the END shield): the .exe's own icon (Explorer, the
+         taskbar's pin, Start) and, as a resource, the window's (MainWindow.cs). -->
+    <ApplicationIcon>..\..\icons\end-editor.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <!-- Only the ADO layer and SQLitePCLRaw's dynamic provider: the native SQLite is the project's
@@ -33,6 +36,9 @@
     <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
     <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
     <PackageReference Include="Vortice.DXGI" Version="3.8.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="..\..\icons\end-editor.ico" Link="end-editor.ico" />
   </ItemGroup>
   <ItemGroup>
     <!-- The core, built by build.ps1 (CMake, MSVC x64). -->

@@ -18,7 +18,9 @@ cmake -S "$HERE/../core" -B "$CORE_BUILD" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX
 cmake --build "$CORE_BUILD" --target end_editor_core end_map end_triggers end_model end_sqlite3
 
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+# The editor's icon (Editor/icons: the blueprint with the END shield): Finder, the Dock, the About window.
+cp "$HERE/../icons/end-editor.icns" "$APP/Contents/Resources/end-editor.icns"
 swiftc -O -parse-as-library -target "arm64-apple-macos$MACOS_MINIMUM" \
     -import-objc-header "$HERE/bridge.h" \
     -I "$HERE/../core/include" -I "$CORE_BUILD/include" \
@@ -44,6 +46,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleExecutable</key><string>END Editor</string>
     <key>CFBundleIdentifier</key><string>studio.fnc.end-editor</string>
     <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleIconFile</key><string>end-editor</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>LSMinimumSystemVersion</key><string>$MACOS_MINIMUM</string>
     <key>NSHighResolutionCapable</key><true/>

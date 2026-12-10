@@ -27,6 +27,8 @@ public sealed class MainWindow : Window
     {
         Editor = editor;
         Title = "END Editor";
+        // The editor's icon (the .exe's too, ApplicationIcon): the title bar, the taskbar and Alt+Tab.
+        Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/end-editor.ico"));
         Width = editor.Settings.WindowWidth;
         Height = editor.Settings.WindowHeight;
         MinWidth = 1000;

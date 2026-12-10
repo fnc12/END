@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Tests of package_release.py's Windows package: python3 -I scripts/release/test_package_release.py"""
+"""Tests of package_release.py's Windows package and the macOS apps it signs: python3 -I scripts/release/test_package_release.py"""
 
 import contextlib
 import io
 import os
+import plistlib
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,8 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import package_release  # noqa: E402
+
+EDITOR_ICNS = os.path.join(package_release.ROOT, "Editor", "icons", "end-editor.icns")
 
 
 def big_archive(names):
@@ -109,6 +112,61 @@ class WindowsPackageTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as raised, contextlib.redirect_stdout(io.StringIO()):
             package_release.check_package(archive)
         self.assertIn("programs besides END.exe", str(raised.exception.code))
+
+
+
+
+class MacosAppIconTest(unittest.TestCase):
+    """macos-sign refuses an app without its icon: END Editor.app carries Editor/icons/end-editor.icns."""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.app = os.path.join(self.temporary.name, "END Editor.app")
+        os.makedirs(os.path.join(self.app, "Contents", "Resources"))
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def bundle(self, plist, icon=None):
+        with open(os.path.join(self.app, "Contents", "Info.plist"), "wb") as stream:
+            plistlib.dump(plist, stream)
+        if icon is not None:
+            with open(os.path.join(self.app, "Contents", "Resources", "end-editor.icns"), "wb") as stream:
+                stream.write(icon)
+
+    def refusal(self):
+        with self.assertRaises(SystemExit) as refused:
+            package_release.check_app_icon(self.app)
+        return str(refused.exception.code)
+
+    def test_the_editor_bundle_as_build_sh_makes_it_has_its_icon(self):
+        # Editor/macos/build.sh copies end-editor.icns into Contents/Resources and names it in Info.plist.
+        with open(EDITOR_ICNS, "rb") as stream:
+            self.bundle({"CFBundleExecutable": "END Editor", "CFBundleIconFile": "end-editor"}, stream.read())
+        package_release.check_app_icon(self.app)
+
+    def test_the_icon_named_with_its_extension_is_found(self):
+        self.bundle({"CFBundleIconFile": "end-editor.icns"}, b"icns\0\0\0\x08")
+        package_release.check_app_icon(self.app)
+
+    def test_no_icon_named_is_refused(self):
+        self.bundle({"CFBundleExecutable": "END Editor"}, b"icns\0\0\0\x08")
+        self.assertIn("no CFBundleIconFile", self.refusal())
+
+    def test_a_missing_icon_file_is_refused(self):
+        self.bundle({"CFBundleIconFile": "end-editor"})
+        self.assertIn("is missing", self.refusal())
+
+    def test_a_file_that_is_no_icns_is_refused(self):
+        self.bundle({"CFBundleIconFile": "end-editor"}, b"\x89PNG")
+        self.assertIn("not an .icns file", self.refusal())
+
+    def test_macos_sign_refuses_before_signing(self):
+        self.bundle({"CFBundleExecutable": "END Editor"})
+        result = subprocess.run([sys.executable, "-I", os.path.join(package_release.HERE, "package_release.py"),
+                                 "macos-sign", self.app], capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("has no icon", result.stderr)
 
 
 if __name__ == "__main__":

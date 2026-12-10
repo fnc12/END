@@ -469,11 +469,29 @@ class MountedImage:
         shutil.rmtree(self.folder, ignore_errors=True)
 
 
+def check_app_icon(app):
+    """The bundle's icon (Info.plist CFBundleIconFile) is an .icns in Contents/Resources: an app without one shows
+    the blank generic icon in Finder and the Dock (the END Editor's is Editor/icons/end-editor.icns)."""
+    with open(os.path.join(app, "Contents", "Info.plist"), "rb") as stream:
+        name = plistlib.load(stream).get("CFBundleIconFile", "")
+    if not name:
+        sys.exit("%s has no icon (no CFBundleIconFile in its Info.plist)" % app)
+    if not name.endswith(".icns"):
+        name += ".icns"
+    icon = os.path.join(app, "Contents", "Resources", name)
+    if not os.path.isfile(icon):
+        sys.exit("%s has no icon: Contents/Resources/%s is missing" % (app, name))
+    with open(icon, "rb") as stream:
+        if stream.read(4) != b"icns":
+            sys.exit("%s has no icon: Contents/Resources/%s is not an .icns file" % (app, name))
+
+
 def sign_macos_app(args):
     """macos-sign: an app built elsewhere (the END Editor's bundle), signed and notarized in place like END.app."""
     for app in args.app:
         if not os.path.isfile(os.path.join(app, "Contents", "Info.plist")):
             sys.exit("%s is not an app bundle" % app)
+        check_app_icon(app)
         print("%s: %s" % (app, sign_and_notarize_app(app)))
 
 
