@@ -54,7 +54,19 @@ namespace end_editor::client {
         // A widget of the window by its name (what the views set_name), nothing when there is none.
         Gtk::Widget* find(Gtk::Widget& root, std::string_view name);
 
+        // The first widget whose name starts with the text.
+        Gtk::Widget* findStarting(Gtk::Widget& root, std::string_view start);
+
         const MapObjectRow* object(std::int64_t id) const;
+
+        // A button's click as its own signal (also one in a closed menu, which is not drawn).
+        void click(Gtk::Widget* widget);
+
+        // A trigger's text, "" when the map has no trigger of that name.
+        std::string triggerText(std::string_view name) const;
+
+        // The open map's own object of that name, nothing when there is none.
+        const ObjectRow* objectRow(std::string_view name) const;
 
         EditorModel& editorModel;
         MainWindow& mainWindow;
@@ -76,5 +88,8 @@ namespace end_editor::client {
         std::int64_t playRuns = 0;
         std::string fakeGame;
         std::string savedName = "LinuxUiCheck";
+        std::int64_t noteSerial = 0;
+        std::size_t treeRows = 0;
+        std::string slotsBefore;
     };
 }

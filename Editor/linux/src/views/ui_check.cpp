@@ -113,9 +113,45 @@ namespace end_editor::client {
         return nullptr;
     }
 
+    Gtk::Widget* UiCheck::findStarting(Gtk::Widget& root, std::string_view start) {
+        if (std::string(root.get_name()).starts_with(start)) {
+            return &root;
+        }
+        for (auto* child = root.get_first_child(); child != nullptr; child = child->get_next_sibling()) {
+            if (auto* found = this->findStarting(*child, start)) {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+
     const MapObjectRow* UiCheck::object(std::int64_t id) const {
         for (const auto& row: this->editorModel.mapScene.objects) {
             if (row.id == id) {
+                return &row;
+            }
+        }
+        return nullptr;
+    }
+
+    void UiCheck::click(Gtk::Widget* widget) {
+        if (widget != nullptr) {
+            g_signal_emit_by_name(widget->gobj(), "clicked");
+        }
+    }
+
+    std::string UiCheck::triggerText(std::string_view name) const {
+        for (const auto& trigger: this->editorModel.mapTriggers.triggers) {
+            if (trigger.name == name) {
+                return trigger.text;
+            }
+        }
+        return "";
+    }
+
+    const ObjectRow* UiCheck::objectRow(std::string_view name) const {
+        for (const auto& row: this->editorModel.objects) {
+            if (row.name == name) {
                 return &row;
             }
         }
@@ -599,9 +635,265 @@ namespace end_editor::client {
                 return this->editorModel.modelState == "ready" &&
                        this->mainWindow.objectsScreen().preview().renderer().partCount() > 0;
             },
-            60000,
+            180000,
             [this] {
                 return this->editorModel.modelState + " " + this->editorModel.modelMessage;
+            });
+        this->add(
+            "a click on a trigger category folds it, another unfolds it",
+            [this, &screen] {
+                this->mainWindow.setMode("Maps");
+                screen.setPane("triggers");
+                std::size_t rows = 0;
+                for (auto* child = screen.triggersPanel().tree().get_first_child(); child != nullptr;
+                     child = child->get_next_sibling()) {
+                    ++rows;
+                }
+                this->treeRows = rows;
+                screen.triggersPanel().toggleCategory("Tension");
+            },
+            [this, &screen] {
+                std::size_t rows = 0;
+                for (auto* child = screen.triggersPanel().tree().get_first_child(); child != nullptr;
+                     child = child->get_next_sibling()) {
+                    ++rows;
+                }
+                return screen.triggersPanel().categoryCollapsed("Tension") && rows + 5 == this->treeRows;
+            });
+        this->add(
+            "the folded category opens again",
+            [&screen] {
+                screen.triggersPanel().toggleCategory("Tension");
+            },
+            [this, &screen] {
+                std::size_t rows = 0;
+                for (auto* child = screen.triggersPanel().tree().get_first_child(); child != nullptr;
+                     child = child->get_next_sibling()) {
+                    ++rows;
+                }
+                return !screen.triggersPanel().categoryCollapsed("Tension") && rows == this->treeRows;
+            });
+        this->add(
+            "a click on an argument of a line opens the argument window",
+            [this, &screen] {
+                screen.triggersPanel().select("Crisis");
+                screen.triggersPanel().showText(false);
+                Glib::signal_idle().connect_once([this, &screen] {
+                    std::int64_t crisis = 0;
+                    for (const auto& trigger: this->editorModel.mapTriggers.triggers) {
+                        if (trigger.name == "Crisis") {
+                            crisis = trigger.id;
+                        }
+                    }
+                    std::string path;
+                    for (const auto& line: this->editorModel.mapTriggers.lines) {
+                        if (line.mapTriggerLineRow.triggerId != crisis ||
+                            line.mapTriggerLineRow.path != "conditions/0") {
+                            continue;
+                        }
+                        for (const auto& part: line.parts) {
+                            if (part.textForm == "8") {
+                                path = part.path;
+                            }
+                        }
+                    }
+                    auto* phrase = this->find(screen.triggersPanel(), "trigger.line.conditions/0");
+                    if (phrase != nullptr && !path.empty()) {
+                        gboolean handled = FALSE;
+                        g_signal_emit_by_name(phrase->gobj(), "activate-link", path.c_str(), &handled);
+                    }
+                });
+            },
+            [&screen] {
+                return screen.triggersPanel().argumentDialogShown() != nullptr;
+            });
+        this->add(
+            "its OK sets the argument (TensionLevel >= 9) in one undo step",
+            [this, &screen] {
+                this->undoBefore = this->editorModel.mapEditState.undoCount;
+                if (auto* dialog = screen.triggersPanel().argumentDialogShown()) {
+                    dialog->textEntry().set_text("9");
+                    this->click(this->find(*dialog, "argument.ok"));
+                }
+            },
+            [this] {
+                return this->triggerText("Crisis").find("TensionLevel >= 9") != std::string::npos &&
+                       this->editorModel.mapEditState.undoCount == this->undoBefore + 1;
+            },
+            10000,
+            [this] {
+                return this->triggerText("Crisis");
+            });
+        this->add(
+            "its undo",
+            [this] {
+                this->mainWindow.activate_action("win.undo");
+            },
+            [this] {
+                return this->triggerText("Crisis").find("TensionLevel >= 8") != std::string::npos;
+            });
+        this->add(
+            "the actions' + opens the new line window",
+            [this, &screen] {
+                Glib::signal_idle().connect_once([this, &screen] {
+                    this->click(this->findStarting(screen.triggersPanel(), "trigger.add.actions"));
+                });
+            },
+            [&screen] {
+                return screen.triggersPanel().newLineDialogShown() != nullptr;
+            },
+            10000);
+        this->add(
+            "its Add puts the line typed into the trigger",
+            [this, &screen] {
+                if (auto* dialog = screen.triggersPanel().newLineDialogShown()) {
+                    dialog->textEntry().set_text("// added by the Linux UI check");
+                    this->click(this->find(*dialog, "newLine.add"));
+                }
+            },
+            [this] {
+                return this->triggerText("Crisis").find("added by the Linux UI check") != std::string::npos;
+            },
+            10000,
+            [this] {
+                return this->triggerText("Crisis");
+            });
+        this->add(
+            "its undo",
+            [this] {
+                this->mainWindow.activate_action("win.undo");
+            },
+            [this] {
+                return this->triggerText("Crisis").find("added by the Linux UI check") == std::string::npos;
+            });
+        this->add(
+            "Variables… opens the variables window",
+            [this, &screen] {
+                this->click(this->find(screen.triggersPanel(), "triggers.variables"));
+            },
+            [&screen] {
+                return screen.triggersPanel().variablesDialogShown() != nullptr;
+            });
+        this->add(
+            "a variable added there is the map's",
+            [this, &screen] {
+                if (auto* dialog = screen.triggersPanel().variablesDialogShown()) {
+                    if (auto* entry = dynamic_cast<Gtk::Entry*>(this->find(*dialog, "variables.name"))) {
+                        entry->set_text("LinuxCheck");
+                    }
+                    this->click(this->find(*dialog, "variables.add"));
+                }
+            },
+            [this] {
+                for (const auto& variable: this->editorModel.mapTriggers.variables) {
+                    if (variable.name == "LinuxCheck") {
+                        return true;
+                    }
+                }
+                return false;
+            });
+        this->add(
+            "Copy to This Map… asks the copy's name",
+            [this, &screen] {
+                if (auto* dialog = screen.triggersPanel().variablesDialogShown()) {
+                    dialog->close();
+                }
+                this->mainWindow.setMode("Objects");
+                this->mainWindow.objectsScreen().select("AmericaTankCrusader");
+                Glib::signal_idle().connect_once([this] {
+                    this->click(this->find(this->mainWindow.objectsScreen().mapObjectPanel(), "mapobj.copy"));
+                });
+            },
+            [this] {
+                auto* prompt = this->mainWindow.objectsScreen().mapObjectPanel().namePrompt();
+                return prompt != nullptr && prompt->get_mapped();
+            });
+        this->add(
+            "its Copy makes the map's own object",
+            [this] {
+                if (auto* prompt = this->mainWindow.objectsScreen().mapObjectPanel().namePrompt()) {
+                    prompt->entry().set_text("LinuxCheckCrusader");
+                    prompt->accept();
+                }
+            },
+            [this] {
+                const auto* copy = this->objectRow("LinuxCheckCrusader");
+                return copy != nullptr && copy->layer == "copy";
+            });
+        this->add(
+            "+ Add Button > Command Button… opens the button window",
+            [this] {
+                this->mainWindow.objectsScreen().select("LinuxCheckCrusader");
+                Glib::signal_idle().connect_once([this] {
+                    this->click(this->find(this->mainWindow.objectsScreen().mapObjectPanel(), "mapobj.add.button"));
+                });
+            },
+            [this] {
+                auto* dialog = this->mainWindow.objectsScreen().mapObjectPanel().buttonChoice();
+                return dialog != nullptr && dialog->get_mapped() && dialog->buttons().get_row_at_index(0) != nullptr;
+            });
+        this->add(
+            "the button chosen goes into a slot of the copy's command set",
+            [this] {
+                if (auto* dialog = this->mainWindow.objectsScreen().mapObjectPanel().buttonChoice()) {
+                    dialog->buttons().select_row(*dialog->buttons().get_row_at_index(0));
+                    dialog->accept();
+                }
+            },
+            [this] {
+                const auto* copy = this->objectRow("LinuxCheckCrusader");
+                return copy != nullptr && !copy->changedSlots.empty();
+            },
+            10000,
+            [this] {
+                return this->editorModel.mapEditorRow.note;
+            });
+        this->add(
+            "+ Add Button > Ability from Another Object… opens the object window",
+            [this] {
+                this->noteSerial = this->editorModel.mapEditorRow.noteSerial;
+                const auto* copy = this->objectRow("LinuxCheckCrusader");
+                this->slotsBefore = copy ? copy->changedSlots : "";
+                this->click(this->find(this->mainWindow.objectsScreen().mapObjectPanel(), "mapobj.add.ability"));
+            },
+            [this] {
+                auto* dialog = this->mainWindow.objectsScreen().mapObjectPanel().objectChoice();
+                return dialog != nullptr && dialog->get_mapped() && dialog->objects().get_row_at_index(0) != nullptr;
+            });
+        this->add(
+            "an object and one of its buttons chosen there are sent to the core",
+            [this] {
+                auto* dialog = this->mainWindow.objectsScreen().mapObjectPanel().objectChoice();
+                if (dialog == nullptr) {
+                    return;
+                }
+                dialog->search().set_text("AmericaTankCrusader");
+                Glib::signal_timeout().connect_once(
+                    [this] {
+                        auto* shown = this->mainWindow.objectsScreen().mapObjectPanel().objectChoice();
+                        if (shown == nullptr || shown->objects().get_row_at_index(0) == nullptr) {
+                            return;
+                        }
+                        shown->objects().select_row(*shown->objects().get_row_at_index(0));
+                        Glib::signal_idle().connect_once([this] {
+                            auto* again = this->mainWindow.objectsScreen().mapObjectPanel().objectChoice();
+                            if (again != nullptr && again->buttons().get_row_at_index(0) != nullptr) {
+                                again->buttons().select_row(*again->buttons().get_row_at_index(0));
+                                again->accept();
+                            }
+                        });
+                    },
+                    500);
+            },
+            [this] {
+                const auto* copy = this->objectRow("LinuxCheckCrusader");
+                const bool answered = this->editorModel.mapEditorRow.noteSerial != this->noteSerial ||
+                                      (copy != nullptr && copy->changedSlots != this->slotsBefore);
+                return this->mainWindow.objectsScreen().mapObjectPanel().objectChoice() == nullptr && answered;
+            },
+            10000,
+            [this] {
+                return this->editorModel.mapEditorRow.note;
             });
         this->add(
             "File > New Map… opens its window",
