@@ -70,6 +70,7 @@
 #include "GameClient/IMEManager.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/Intro.h"
+#include "Common/MapLinkInbox.h"
 #include "GameClient/Keyboard.h"
 #include "GameClient/LanguageFilter.h"
 #include "GameClient/LookAtXlat.h"
@@ -530,6 +531,10 @@ void GameClient::update()
 	// Update intro
 	if (m_intro != nullptr)
 	{
+		// GeneralsX @feature fnc12 10/12/2026 A map link started the game: no EA logo, no intro movie, its map opens at
+		// once (Common/MapLinkStartFlow.h). macOS' link may come during the logo; it ends there.
+		if (TheMapLinkInbox.startFlow().skipsIntro())
+			m_intro->skipAll();
 		m_intro->update();
 
 		if (m_intro->isDone())

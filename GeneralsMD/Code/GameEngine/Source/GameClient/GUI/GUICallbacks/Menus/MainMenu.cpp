@@ -848,7 +848,16 @@ void MainMenuInit( WindowLayout *layout, void *userData )
 		rule->winHide(TRUE);
 	campaignSelected = FALSE;
 //	dropDownWindows[DROPDOWN_MAIN]->winHide(FALSE);
-	if(FirstTimeRunningTheGame)
+	// GeneralsX @feature fnc12 10/12/2026 A map link started the game (Common/MapLinkStartFlow.h): the menu stays hidden
+	// under the link's box and Skirmish screen, as if the player had moved the mouse already, so Back from Skirmish shows
+	// it the usual way.
+	if (TheMapLinkInbox.startFlow().hidesMainMenu())
+	{
+		FirstTimeRunningTheGame = FALSE;
+		notShown = FALSE;
+		TheTransitionHandler->reverse("FadeWholeScreen");
+	}
+	else if(FirstTimeRunningTheGame)
 	{
 		TheMouse->setVisibility(FALSE);
 
@@ -866,6 +875,7 @@ void MainMenuInit( WindowLayout *layout, void *userData )
 	// GeneralsX @feature fnc12 21/11/2026 Consume the request once, whatever path the menu takes
 	openSinglePlayerMenuOnEnter = returnToSinglePlayerMenu;
 	returnToSinglePlayerMenu = FALSE;
+	TheMapLinkInbox.startFlow().mainMenuShown();
 
 	layout->bringForward();
 	// set keyboard focus to main parent
@@ -1239,8 +1249,13 @@ void MainMenuUpdate( WindowLayout *layout, void *userData )
 	// GeneralsX @feature fnc12 09/12/2026 Map links from the web: a waiting link opens once the menu stands still (no
 	// transition, no other dialog); its map, current, opens on the Skirmish screen. ?mode=online opens Skirmish too
 	// for now (the online lobby's map comes later).
-	if (!mapLinkDialog.isOpen() && !onlineConnectDialog.isOpen() && !justEntered && !dontAllowTransitions &&
-		!campaignSelected && !buttonPushed && TheTransitionHandler->isFinished())
+	// GeneralsX @feature fnc12 10/12/2026 A link that started the game opens at once, the menu hidden: no transition of
+	// it to wait for (Common/MapLinkStartFlow.h).
+	MapLinkStartFlow &mapLinkStartFlow = TheMapLinkInbox.startFlow();
+	const Bool coldMapLink = mapLinkStartFlow.hidesMainMenu();
+	const Bool menuStandsStill = !justEntered && !dontAllowTransitions && !campaignSelected && !buttonPushed &&
+		TheTransitionHandler->isFinished();
+	if (!mapLinkDialog.isOpen() && !onlineConnectDialog.isOpen() && (coldMapLink || menuStandsStill))
 	{
 		const std::optional<end_links::MapLink> mapLink = TheMapLinkInbox.take();
 		if (mapLink.has_value())
@@ -1259,8 +1274,25 @@ void MainMenuUpdate( WindowLayout *layout, void *userData )
 			skirmishPreferences.UserPreferences::write();
 			dontAllowTransitions = TRUE;
 			TheShell->push( "Menus/SkirmishGameOptionsMenu.wnd" );
+			if (coldMapLink)
+			{
+				// The menu never showed: nothing to fade out. Back from Skirmish brings it the usual way.
+				TheMouse->setVisibility(TRUE);
+				mapLinkStartFlow.linkFinished();
+			}
+			else
+			{
+				dropDownWindows[DROPDOWN_MAIN]->winHide( FALSE );
+				TheTransitionHandler->reverse( "MainMenuDefaultMenu" );
+			}
+		}
+		else if (mapMetaData == nullptr && coldMapLink && !mapLinkDialog.isOpen())
+		{
+			// The link's map could not be had (cancelled, failed, not in the map list): the menu shows.
+			mapLinkStartFlow.linkFinished();
+			TheMouse->setVisibility(TRUE);
 			dropDownWindows[DROPDOWN_MAIN]->winHide( FALSE );
-			TheTransitionHandler->reverse( "MainMenuDefaultMenu" );
+			TheTransitionHandler->setGroup( "MainMenuDefaultMenuLogoFade" );
 		}
 	}
 

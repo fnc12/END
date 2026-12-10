@@ -76,6 +76,7 @@ void MapLinkInbox::receive(std::string_view link)
 		return;
 	}
 	this->waiting = mapLink;
+	this->mapLinkStartFlow.linkArrived();
 }
 
 void MapLinkInbox::update()
@@ -96,6 +97,11 @@ std::optional<end_links::MapLink> MapLinkInbox::take()
 void MapLinkInbox::stop()
 {
 	this->instanceHandoffServer.close();
+}
+
+MapLinkStartFlow &MapLinkInbox::startFlow()
+{
+	return this->mapLinkStartFlow;
 }
 
 std::optional<std::filesystem::path> MapLinkInbox::portFilePath() const

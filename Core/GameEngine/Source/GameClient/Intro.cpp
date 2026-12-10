@@ -92,6 +92,14 @@ Bool Intro::skipCurrentIntroStage()
 
 	return isSkipping;
 }
+void Intro::skipAll()
+{
+	if (TheDisplay->isMoviePlaying())
+		TheDisplay->stopMovie();
+	m_waitUntilMs = 0;
+	m_currentState = IntroState_Done;
+}
+
 void Intro::doEALogoMovie()
 {
 	if (TheGameLODManager && TheGameLODManager->didMemPass())

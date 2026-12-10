@@ -25,11 +25,15 @@
 //     there is never a second game.
 // Outside a battle the newest link waits until the main menu takes it (MapLinkDialog). In a battle a link
 // only gets a note in the corner (the owner's rule: never interrupt the fight) and is not kept.
+// GeneralsX @feature fnc12 10/12/2026 A link that starts the game skips the intro and the main menu and opens its
+// Skirmish screen at once (Common/MapLinkStartFlow.h); startFlow() says whether that is happening.
 
 #pragma once
 
 #include "end_links/instance_handoff_server.h"
 #include "end_links/map_link.h"
+
+#include "Common/MapLinkStartFlow.h"
 
 #include <filesystem>
 #include <optional>
@@ -52,6 +56,9 @@ public:
 
 	void stop();
 
+	// Whether a link started the game (the intro and the main menu are skipped for it).
+	MapLinkStartFlow &startFlow();
+
 private:
 	std::optional<std::filesystem::path> portFilePath() const;
 
@@ -60,6 +67,8 @@ private:
 	void noteInBattle(const end_links::MapLink &mapLink) const;
 
 	std::optional<end_links::MapLink> waiting;
+
+	MapLinkStartFlow mapLinkStartFlow;
 
 	end_links::InstanceHandoffServer instanceHandoffServer;
 };

@@ -18,6 +18,7 @@
 
 #pragma once
 
+// GeneralsX @refactor fnc12 10/12/2026 Style: a blank line between declarations (AGENTS.md).
 class Intro
 {
 	enum IntroState
@@ -36,6 +37,10 @@ public:
 	void update();
 
 	Bool skipCurrentIntroStage();
+
+	// GeneralsX @feature fnc12 10/12/2026 Ends the intro at once (a map link started the game: Common/MapLinkStartFlow.h).
+	void skipAll();
+
 	Bool isDone() const { return m_currentState == IntroState_Done; }
 
 private:
@@ -43,11 +48,16 @@ private:
 	void enterNextState();
 
 	void doEALogoMovie();
+
 	void doSizzleMovie();
+
 	void doPostIntro();
+
 	void doAsyncWait(UnsignedInt milliseconds);
 
 	IntroState m_currentState;
+
 	UnsignedInt m_allowedStateFlags;
+
 	UnsignedInt m_waitUntilMs;
 };
