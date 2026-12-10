@@ -6,9 +6,8 @@
   (docs/HOWTO/END-RELEASE.md, Windows signing).
 
   The artifact is the zip GitHub Actions makes of the Windows game's runtime folder (.github/workflows/
-  end-release-packages.yml, job windows-build, artifact windows-game-unsigned): GeneralsXZH.exe (packaged as END.exe)
-  at its root, beside third-party DLLs (OpenSSL, curl, protobuf, abseil, zlib, GameNetworkingSockets, the MSVC
-  runtime), fonts/ and generalsx.big. Only END's own program is signed; the third-party DLLs pass through unchanged.
+  end-release-packages.yml, job windows-build, artifact windows-game-unsigned): END.exe at its root,
+  beside third-party DLLs (OpenSSL, curl, protobuf, abseil, zlib, GameNetworkingSockets, the MSVC runtime), fonts/ and generalsx.big. Only END's own program is signed; the third-party DLLs pass through unchanged.
   SignPath refuses to sign it unless its version resource says ProductName "END" and ProductVersion the version the
   workflow passes (end-version.txt, resources/endversion/endversion.rc.in).
 -->
@@ -17,7 +16,7 @@
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
-    <pe-file path="GeneralsXZH.exe" product-name="END" product-version="${version}">
+    <pe-file path="END.exe" product-name="END" product-version="${version}">
       <authenticode-sign />
     </pe-file>
   </zip-file>

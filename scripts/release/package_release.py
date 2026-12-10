@@ -2,15 +2,15 @@
 """Make END's player packages (the first player release, docs/HOWTO/END-RELEASE.md).
 
     package_release.py windows --game <folder> --end-maps <EndMaps.big> --out <dist>
-    package_release.py macos   --app <GeneralsXZH.app> --end-maps <EndMaps.big> --out <dist>
+    package_release.py macos   --app <game .app> --end-maps <EndMaps.big> --out <dist>
     package_release.py linux   --flatpak <END.flatpak> --out <dist>
     package_release.py macos-sign <app> [<app> ...]
     package_release.py sums    <dist>
     package_release.py check   <package archive>
 
-windows: --game is the Windows build's runtime folder (GeneralsXZH.exe, its DLLs, fonts/, generalsx.big: what
+windows: --game is the Windows build's runtime folder (END.exe, its DLLs, fonts/, generalsx.big: what
 build-windows.yml collects). The package is END-<version>-windows-x86.zip with one folder END-<version>/: END.exe
-(the game, renamed), the DLLs, fonts/, generalsx.big, EndMaps.big, README.txt, VERSION.txt, LICENSE.txt.
+(the game, as the build names it), the DLLs, fonts/, generalsx.big, EndMaps.big, README.txt, VERSION.txt, LICENSE.txt.
 macos: --app is the bundle of scripts/build/macos/bundle-macos-zh.sh (GX_BUNDLE_APP_OUTPUT). The package is
 END-<version>-macos-arm64.dmg, a disk image whose window shows END.app (named, versioned, EndMaps.big in its
 Resources), a link to /Applications to drag it onto and README.txt (make_dmg). The game asks the player where Zero
@@ -26,7 +26,8 @@ END-<version>.flatpak, install.sh, README.txt. The game asks where Zero Hour is 
 sums: SHA256SUMS.txt over the packages in <dist>.
 check: opens a package and checks what a player needs is in it (the game, END's archives with the map, the
 README, the version), and for Windows that END.exe carries the UTF-8 code page manifest, the version resource with
-ProductName "END" and ProductVersion end-version.txt (what SignPath's signing requires, .signpath/), and no EA DLL.
+ProductName "END" and ProductVersion end-version.txt (what SignPath's signing requires, .signpath/), that it is the
+only program in it, and no EA DLL.
 
 The version is end-version.txt and the commit (its first 9 hex digits, as the game shows it: "END 0.1.0
 (1a2b3c4d5)"); --commit overrides the commit (default: git rev-parse HEAD). Nothing is uploaded anywhere.
@@ -476,28 +477,37 @@ def sign_macos_app(args):
         print("%s: %s" % (app, sign_and_notarize_app(app)))
 
 
+def check_windows_game(game):
+    """The Windows build's runtime folder has the game, END.exe (the build names it so: GeneralsMD/Code/Main)."""
+    if not os.path.isfile(os.path.join(game, "END.exe")):
+        sys.exit("no END.exe in %s" % game)
+
+
+def copy_windows_game(game, folder):
+    """The runtime folder into the package's folder, every name as it is, without what a player must not get."""
+    for entry in sorted(os.listdir(game)):
+        source = os.path.join(game, entry)
+        if entry.lower() in ("install.txt", "binkw32.dll", "mss32.dll") or entry.lower().endswith(".pdb"):
+            continue  # EA's DLLs come with the player's game; the debug symbols stay with the CI
+        target = os.path.join(folder, entry)
+        if os.path.isdir(source):
+            copy_tree(source, target)
+        else:
+            shutil.copy2(source, target)
+
+
 def package_windows(args):
     version = end_version()
     commit = commit_of(args)
     game = args.game
-    exe = os.path.join(game, "GeneralsXZH.exe")
-    if not os.path.isfile(exe):
-        sys.exit("no GeneralsXZH.exe in %s" % game)
+    check_windows_game(game)
     check_end_maps(args.end_maps)
     name = "END-%s" % version
     stage = tempfile.mkdtemp()
     try:
         folder = os.path.join(stage, name)
         os.makedirs(folder)
-        for entry in sorted(os.listdir(game)):
-            source = os.path.join(game, entry)
-            if entry.lower() in ("install.txt", "binkw32.dll", "mss32.dll") or entry.lower().endswith(".pdb"):
-                continue  # EA's DLLs come with the player's game; the debug symbols stay with the CI
-            target = os.path.join(folder, "END.exe" if entry == "GeneralsXZH.exe" else entry)
-            if os.path.isdir(source):
-                copy_tree(source, target)
-            else:
-                shutil.copy2(source, target)
+        copy_windows_game(game, folder)
         shutil.copy2(args.end_maps, os.path.join(folder, "EndMaps.big"))
         write_text(os.path.join(folder, "README.txt"), readme_text("windows", version, commit), "\r\n")
         write_text(os.path.join(folder, "VERSION.txt"), version_text(version, commit) + "\n", "\r\n")
@@ -694,6 +704,10 @@ def check_unpacked(archive, unpacked, names, problems):
                 found = windows_version_string(binary, key)
                 if found != expected:
                     problems.append("END.exe's %s is %r, not %r" % (key, found, expected))
+        # The game is END.exe from the build itself (GeneralsMD/Code/Main): no other program beside it.
+        others = sorted(name for name in names if name.lower().endswith(".exe") and os.path.basename(name) != "END.exe")
+        if others:
+            problems.append("programs besides END.exe: %s" % ", ".join(others))
         for banned in ("binkw32.dll", "mss32.dll"):
             if find(banned) is not None:
                 problems.append("%s is EA's, it comes with the player's game" % banned)

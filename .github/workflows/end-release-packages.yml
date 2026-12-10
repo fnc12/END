@@ -8,7 +8,7 @@ name: END Release Packages
 # - maps (casablanca, it holds game data): END's official maps built from nothing with the END Editor
 #   (scripts/release/build-end-maps.sh) into EndMaps.big. Every package gets this one archive.
 # - windows-build (GitHub-hosted, MSVC x86): the game's runtime folder, unsigned, as the artifact windows-game-unsigned.
-# - windows-sign (GitHub-hosted): SignPath signs END.exe (GeneralsXZH.exe) in it with the SignPath Foundation
+# - windows-sign (GitHub-hosted): SignPath signs END.exe in it with the SignPath Foundation
 #   certificate after an approver's manual approval in SignPath (docs/HOWTO/END-RELEASE.md, Windows signing). It runs
 #   only once the repository variable SIGNPATH_ORGANIZATION_ID and the secret SIGNPATH_API_TOKEN are set; without
 #   them the package is unsigned. SignPath signs open source builds only when every job before the signing request
@@ -151,7 +151,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force game | Out-Null
-          Copy-Item build/win32-vcpkg/GeneralsMD/Release/GeneralsXZH.exe game/
+          Copy-Item build/win32-vcpkg/GeneralsMD/Release/END.exe game/
           Get-ChildItem -Path @("vcpkg_installed/x86-windows/bin/*.dll", "build/win32-vcpkg/vcpkg_installed/x86-windows/bin/*.dll") -ErrorAction SilentlyContinue |
             ForEach-Object { Copy-Item $_.FullName game/ }
           New-Item -ItemType Directory -Force game/fonts | Out-Null
@@ -162,15 +162,15 @@ jobs:
             Select-Object -First 1
           if (-not $crt) { throw "no x86 CRT redistributable" }
           Get-ChildItem -Path (Join-Path $crt.FullName "*.dll") | ForEach-Object { Copy-Item $_.FullName game/ }
-      # SignPath's artifact configuration signs GeneralsXZH.exe only when its version resource says product "END",
+      # SignPath's artifact configuration signs END.exe only when its version resource says product "END",
       # version end-version.txt (resources/endversion/endversion.rc.in).
       - name: Check the version resource
         shell: pwsh
         run: |
-          $info = (Get-Item game/GeneralsXZH.exe).VersionInfo
+          $info = (Get-Item game/END.exe).VersionInfo
           Write-Output "ProductName '$($info.ProductName)', ProductVersion '$($info.ProductVersion)', FileDescription '$($info.FileDescription)'"
-          if ($info.ProductName -ne "END") { throw "GeneralsXZH.exe: ProductName is '$($info.ProductName)', not 'END'" }
-          if ($info.ProductVersion -ne "${{ needs.version.outputs.version }}") { throw "GeneralsXZH.exe: ProductVersion is '$($info.ProductVersion)', not '${{ needs.version.outputs.version }}'" }
+          if ($info.ProductName -ne "END") { throw "END.exe: ProductName is '$($info.ProductName)', not 'END'" }
+          if ($info.ProductVersion -ne "${{ needs.version.outputs.version }}") { throw "END.exe: ProductVersion is '$($info.ProductVersion)', not '${{ needs.version.outputs.version }}'" }
           Get-ChildItem game -Recurse -File | Sort-Object FullName | ForEach-Object { "{0,12}  {1}" -f $_.Length, $_.FullName.Substring((Resolve-Path game).Path.Length + 1) }
       # The zip SignPath receives (.signpath/artifact-configuration.xml: the files at its root).
       - name: Upload the unsigned runtime
@@ -241,10 +241,10 @@ jobs:
       - name: Check the signature
         shell: pwsh
         run: |
-          $signature = Get-AuthenticodeSignature game/GeneralsXZH.exe
-          Write-Output "GeneralsXZH.exe: $($signature.Status) $($signature.SignerCertificate.Subject)"
+          $signature = Get-AuthenticodeSignature game/END.exe
+          Write-Output "END.exe: $($signature.Status) $($signature.SignerCertificate.Subject)"
           if ("${{ needs.windows-sign.result }}" -eq "success") {
-            if ($signature.Status -ne "Valid") { throw "GeneralsXZH.exe is not validly signed: $($signature.Status) $($signature.StatusMessage)" }
+            if ($signature.Status -ne "Valid") { throw "END.exe is not validly signed: $($signature.Status) $($signature.StatusMessage)" }
           } else {
             Write-Output "::warning::END.exe is not signed (SignPath is not configured, or the run packages another commit than it started on)"
           }

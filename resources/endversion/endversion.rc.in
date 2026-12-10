@@ -1,7 +1,7 @@
-// GeneralsX @build fnc12 10/12/2026 The Windows version resource of END's own programs (GeneralsXZH.exe, packaged
-// as END.exe): Explorer's Properties > Details and the code signing service read it. ProductName is always "END"
-// and ProductVersion end-version.txt (MAJOR.MINOR.PATCH): SignPath's artifact configuration
-// (.signpath/artifact-configuration.xml) signs only files whose metadata says exactly that.
+// GeneralsX @build fnc12 10/12/2026 The Windows version resource of END's own programs (END.exe, the game):
+// Explorer's Properties > Details and the code signing service read it. ProductName is always "END" and ProductVersion
+// end-version.txt (MAJOR.MINOR.PATCH): SignPath's artifact configuration (.signpath/artifact-configuration.xml) signs
+// only files whose metadata says exactly that.
 // Configured by resources/CMakeLists.txt; @END_PROGRAM_*@ are set per program by end_add_version_resource().
 #include <winver.h>
 

@@ -27,8 +27,8 @@ jobs:
             name: Zero Hour
             target: z_generals
             folder: GeneralsMD
-            exe: GeneralsXZH.exe
-            pdb: GeneralsXZH.pdb
+            exe: END.exe
+            pdb: END.pdb
             build_zh: "ON"
             build_generals: "OFF"
             artifact_name: windows-x86-GeneralsXZH.zip
@@ -133,6 +133,9 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force artifacts | Out-Null
           New-Item -ItemType Directory -Force ci-artifacts | Out-Null
+          # GeneralsX @build fnc12 10/12/2026 The Zero Hour build's program is END.exe (GeneralsMD/Code/Main).
+          $exe = "build/win32-vcpkg/${{ matrix.game.folder }}/Release/${{ matrix.game.exe }}"
+          if (-not (Test-Path $exe)) { throw "the build made no ${{ matrix.game.exe }}" }
           Copy-Item build/win32-vcpkg/${{ matrix.game.folder }}/Release/${{ matrix.game.exe }} artifacts/
           Copy-Item build/win32-vcpkg/${{ matrix.game.folder }}/Release/${{ matrix.game.pdb }} artifacts/
           Copy-Item build/win32-vcpkg/${{ matrix.game.folder }}/Release/${{ matrix.game.exe }} ci-artifacts/

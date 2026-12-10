@@ -3,7 +3,9 @@ add_executable(z_generals WIN32)
 # Use a binary name that doesn't conflict with original game.
 # GeneralsX @build BenderAI 15/02/2026 Linux branding update
 # GeneralsX @build fbraz3 19/08/2026 Standardize executable name across all platforms
-set_target_properties(z_generals PROPERTIES OUTPUT_NAME GeneralsXZH)
+# GeneralsX @build fnc12 10/12/2026 The game is END in every build (END.exe on Windows, END on macOS and Linux,
+# END.js/.wasm/.data in the browser), not only in the release packages. The target stays z_generals.
+set_target_properties(z_generals PROPERTIES OUTPUT_NAME END)
 
 # GeneralsX @build BenderAI 13/02/2026 Windows-specific libraries
 if(WIN32)
@@ -45,7 +47,7 @@ if(SAGE_USE_SDL3)
     target_link_libraries(z_generals PRIVATE sdl3lib)
 endif()
 
-# GeneralsX @feature Codex 04/08/2026 Link browser runtime contracts into GeneralsXZH.
+# GeneralsX @feature Codex 04/08/2026 Link browser runtime contracts into the game (END.js).
 if(SAGE_USE_WEBGPU)
     target_link_libraries(z_generals PRIVATE webgpu_context)
     target_link_options(z_generals PRIVATE
@@ -193,7 +195,7 @@ endif()
 end_add_version_resource(z_generals "END - Empires Never Die" "END.exe")
 
 # Strip debug symbols to separate file for MinGW Release builds
-# This creates generalszh${RTS_BUILD_OUTPUT_SUFFIX}.exe.debug (similar to MSVC .pdb files)
+# This creates END.exe.debug (similar to MSVC .pdb files)
 if(MINGW AND COMMAND add_debug_strip_target)
     add_debug_strip_target(z_generals)
 endif()

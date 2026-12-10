@@ -95,7 +95,7 @@ python3 scripts/release/package_release.py sums dist
 (hardened runtime, secure timestamp, every Mach-O inside first), sends it to Apple's notary service, staples the ticket
 and checks it with `spctl`. The certificate and its private key, and the notarytool profile `end-notary` (an App Store
 Connect API key), are in the login keychain of mac-laptop; nothing of them is in the repository or the workflow. The
-only entitlement is `com.apple.security.cs.allow-dyld-environment-variables` on `GeneralsXZH`: `run.sh` gives it its
+only entitlement is `com.apple.security.cs.allow-dyld-environment-variables` on `END`: `run.sh` gives it its
 libraries and SagePatch through `DYLD_*` variables. On a Mac without the certificate the app is signed ad hoc as
 before and its README says how to allow it (`END_SIGNING=adhoc` forces that, `END_NOTARIZE=0` signs without
 notarizing). `package_release.py macos-sign <app>` signs and notarizes another bundle (the END Editor) the same way.
@@ -113,7 +113,7 @@ players see is https://endrts.com/code-signing/). Their rules shape the workflow
 
 - the exe is built from the commit on GitHub-hosted runners only, without caches; every job before the signing
   request runs on a GitHub-hosted runner (`maps` on casablanca and `macos` on mac-laptop wait for it);
-- only END's own program is signed, `GeneralsXZH.exe`, and only when its version resource says ProductName `END`
+- only END's own program is signed, `END.exe`, and only when its version resource says ProductName `END`
   and ProductVersion `end-version.txt` (`resources/endversion/endversion.rc.in`, checked by the workflow and by
   `package_release.py check`). The third-party DLLs stay as their projects ship them;
 - every signing request is approved by hand in SignPath (approver: fnc12), for a run started on `master` or a tag
