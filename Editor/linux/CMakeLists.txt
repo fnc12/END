@@ -76,6 +76,7 @@ add_library(end_editor_client STATIC
     src/views/object_picker.cpp
     src/views/objects_screen.cpp
     src/views/placement_bar.cpp
+    src/views/play_check.cpp
     src/views/play_settings_view.cpp
     src/views/polygon_trigger_panel.cpp
     src/views/save_map_dialog.cpp

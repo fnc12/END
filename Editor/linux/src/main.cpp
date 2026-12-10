@@ -4,6 +4,7 @@
 //
 //   end-editor [--play-app <game>]
 //   end-editor --ui-check <zh> <base> <map path> <out.txt>
+//   end-editor --play-check <zh> <base> <map path> <out.txt>
 //   end-editor --screenshot <zh> <base> <map path> <out.png> [--size <w>x<h>] [--look <x> <y> <distance> <yaw°> <pitch°>]
 //       [--pane <map|triggers|triggers-text|scripts>] [--trigger <name>] [--script <name>]
 //       [--dialog <new-map|map-properties>]
@@ -15,6 +16,7 @@
 #include "model/settings.h"
 #include "theme/system_color_scheme.h"
 #include "views/main_window.h"
+#include "views/play_check.h"
 #include "views/screenshot_run.h"
 #include "views/ui_check.h"
 
@@ -59,6 +61,7 @@ int main(int argumentCount, char* arguments[]) {
     const std::vector<std::string_view> options(arguments + 1, arguments + argumentCount);
     std::optional<std::vector<std::string>> screenshot;
     std::optional<std::vector<std::string>> uiCheck;
+    std::optional<std::vector<std::string>> playCheck;
     std::string playApp;
     std::optional<std::array<float, 5>> look;
     std::string pane = "map";
@@ -80,6 +83,12 @@ int main(int argumentCount, char* arguments[]) {
                                                std::string(options.at(at + 2)),
                                                std::string(options.at(at + 3)),
                                                std::string(options.at(at + 4))};
+            at += 4;
+        } else if (options.at(at) == "--play-check" && at + 4 < options.size()) {
+            playCheck = std::vector<std::string>{std::string(options.at(at + 1)),
+                                                 std::string(options.at(at + 2)),
+                                                 std::string(options.at(at + 3)),
+                                                 std::string(options.at(at + 4))};
             at += 4;
         } else if (options.at(at) == "--play-app" && at + 1 < options.size()) {
             playApp = options.at(++at);
@@ -110,7 +119,7 @@ int main(int argumentCount, char* arguments[]) {
         }
     }
     // The games a check starts with Play stay silent (the game's -noaudio).
-    const bool check = screenshot || uiCheck;
+    const bool check = screenshot || uiCheck || playCheck;
     if (check) {
         Glib::setenv("GENERALSX_NO_AUDIO", "1", true);
     }
@@ -133,6 +142,7 @@ int main(int argumentCount, char* arguments[]) {
     std::optional<MainWindow> mainWindow;
     std::optional<ScreenshotRun> screenshotRun;
     std::optional<UiCheck> uiCheckRun;
+    std::optional<PlayCheck> playCheckRun;
     application->signal_activate().connect([&] {
         systemColorScheme.emplace();
         systemColorScheme->follow();
@@ -158,6 +168,10 @@ int main(int argumentCount, char* arguments[]) {
             screenshotRun->trigger = trigger;
             screenshotRun->object = object;
             screenshotRun->start();
+        } else if (playCheck) {
+            editorModel->start(playCheck->at(0), playCheck->at(1));
+            playCheckRun.emplace(*editorModel, *mainWindow, application, playCheck->at(2), playCheck->at(3));
+            playCheckRun->start();
         } else if (uiCheck) {
             editorModel->start(uiCheck->at(0), uiCheck->at(1));
             uiCheckRun.emplace(*editorModel, *mainWindow, application, uiCheck->at(2), uiCheck->at(3));
@@ -185,6 +199,9 @@ int main(int argumentCount, char* arguments[]) {
     }
     if (uiCheckRun) {
         return uiCheckRun->failures;
+    }
+    if (playCheckRun) {
+        return playCheckRun->exitCode;
     }
     return code;
 }
