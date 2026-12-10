@@ -68,6 +68,14 @@ namespace end_editor {
                          const Slot& owner,
                          Slot slot) const;
 
+        // An operand of a binary operator: a child (appendChild), except under "and" or "or", where a call and the
+        // same operator again need no parentheses (a or b or c reads flat, not ((a or b) or c)).
+        void appendOperand(std::vector<PhrasePart>& phraseParts,
+                           const etg::Expression& expression,
+                           const Slot& owner,
+                           Slot slot,
+                           etg::BinaryOperator binaryOperator) const;
+
         const etg::TriggerMap& triggerMap;
         const etg::FunctionTable& functionTable;
     };

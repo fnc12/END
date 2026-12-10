@@ -133,6 +133,22 @@ namespace end_editor {
         }
     }
 
+    void PhraseBuilder::appendOperand(std::vector<PhrasePart>& phraseParts,
+                                      const etg::Expression& expression,
+                                      const Slot& owner,
+                                      Slot slot,
+                                      etg::BinaryOperator binaryOperator) const {
+        if (etg::isLogical(binaryOperator)) {
+            const auto* binaryOperation = std::get_if<etg::BinaryOperation>(&expression.node);
+            if (std::holds_alternative<etg::Call>(expression.node) ||
+                (binaryOperation && binaryOperation->binaryOperator == binaryOperator)) {
+                this->appendArgument(phraseParts, expression, std::move(slot));
+                return;
+            }
+        }
+        this->appendChild(phraseParts, expression, owner, std::move(slot));
+    }
+
     void PhraseBuilder::appendVariable(std::vector<PhrasePart>& phraseParts,
                                        const etg::VariableReference& variableReference,
                                        Slot slot) const {
@@ -214,11 +230,19 @@ namespace end_editor {
                         }
                     }
                     if (binaryOperation.leftExpression) {
-                        this->appendChild(phraseParts, binaryOperation.leftExpression->node, slot, std::move(left));
+                        this->appendOperand(phraseParts,
+                                            binaryOperation.leftExpression->node,
+                                            slot,
+                                            std::move(left),
+                                            binaryOperator);
                     }
                     this->appendText(phraseParts, " " + std::string(operatorWord(binaryOperator)) + " ", &slot);
                     if (binaryOperation.rightExpression) {
-                        this->appendChild(phraseParts, binaryOperation.rightExpression->node, slot, std::move(right));
+                        this->appendOperand(phraseParts,
+                                            binaryOperation.rightExpression->node,
+                                            slot,
+                                            std::move(right),
+                                            binaryOperator);
                     }
                 }},
             expression.node);
