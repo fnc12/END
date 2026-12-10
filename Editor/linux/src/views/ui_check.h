@@ -83,6 +83,7 @@ namespace end_editor::client {
         int undoBefore = 0;
         float groundBefore = 0;
         glm::vec2 strokePoint{0, 0};
+        glm::vec2 strokeGround{0, 0};
         std::size_t objectCount = 0;
         std::string chosenTexture;
         std::int64_t playRuns = 0;

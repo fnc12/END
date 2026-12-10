@@ -278,25 +278,26 @@ namespace end_editor::client {
             });
         this->add(
             "a Raise stroke raises the ground in one undo step",
-            [this, &view] {
-                this->strokePoint = this->viewCenter();
-                const auto ground = view.ground(this->strokePoint);
-                this->groundBefore = ground ? this->editorModel.mapScene.groundHeight(ground->x, ground->y) : 0;
+            [this] {
+                // On the land of Start 1's shore, a fixed ground point (the view's middle can be a slope, where the
+                // same pixel shows another point of the ground once it rose).
+                this->strokeGround = glm::vec2(this->startPosition) + glm::vec2(0, -150);
+                this->groundBefore =
+                    this->editorModel.mapScene.groundHeight(this->strokeGround.x, this->strokeGround.y);
                 this->undoBefore = this->editorModel.mapEditState.undoCount;
+                this->strokePoint = this->viewPointOf(glm::vec3(this->strokeGround, this->groundBefore));
                 this->stroke(this->strokePoint, this->strokePoint + glm::vec2(4, 0));
             },
-            [this, &view] {
-                const auto ground = view.ground(this->strokePoint);
-                return ground &&
-                       this->editorModel.mapScene.groundHeight(ground->x, ground->y) > this->groundBefore + 0.5f &&
+            [this] {
+                return this->editorModel.mapScene.groundHeight(this->strokeGround.x, this->strokeGround.y) >
+                           this->groundBefore + 0.5f &&
                        this->editorModel.mapEditState.undoCount == this->undoBefore + 1;
             },
             10000,
-            [this, &view] {
-                const auto ground = view.ground(this->strokePoint);
+            [this] {
                 return "ground " +
-                       NumberText{}.format(ground ? this->editorModel.mapScene.groundHeight(ground->x, ground->y)
-                                                  : -1) +
+                       NumberText{}.format(
+                           this->editorModel.mapScene.groundHeight(this->strokeGround.x, this->strokeGround.y)) +
                        " (was " + NumberText{}.format(this->groundBefore) + ")";
             });
         this->add("the view took the chunks built again", {}, [&view] {
@@ -307,10 +308,9 @@ namespace end_editor::client {
             [this] {
                 this->mainWindow.activate_action("win.undo");
             },
-            [this, &view] {
-                const auto ground = view.ground(this->strokePoint);
-                return ground && std::abs(this->editorModel.mapScene.groundHeight(ground->x, ground->y) -
-                                          this->groundBefore) < 0.01f;
+            [this] {
+                return std::abs(this->editorModel.mapScene.groundHeight(this->strokeGround.x, this->strokeGround.y) -
+                                this->groundBefore) < 0.01f;
             });
         this->add(
             "the Textures tool (Paint)",
