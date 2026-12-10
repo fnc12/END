@@ -27,6 +27,10 @@ namespace end_editor::client {
         // `--look <x> <y> <distance> <yaw°> <pitch°>`: the camera looks at that ground point instead of framing the map.
         std::optional<std::array<float, 5>> look;
 
+        // `--pane <map|triggers|triggers-text|scripts>`: the pane shown; `--trigger <name>`: the trigger the Triggers pane shows.
+        std::string pane = "map";
+        std::string trigger;
+
         void start();
 
         int exitCode = 1;
@@ -41,6 +45,7 @@ namespace end_editor::client {
         std::string output;
         bool mapRequested = false;
         int framesAtReady = -1;
+        bool paneShown = false;
         std::chrono::steady_clock::time_point started;
     };
 }

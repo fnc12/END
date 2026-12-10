@@ -4,6 +4,7 @@
 //
 //   end-editor [--play-app <game>]
 //   end-editor --screenshot <zh> <base> <map path> <out.png> [--size <w>x<h>] [--look <x> <y> <distance> <yaw°> <pitch°>]
+//       [--pane <map|triggers|triggers-text|scripts>] [--trigger <name>]
 
 #include "core/command_text.h"
 #include "model/editor_model.h"
@@ -34,6 +35,7 @@ namespace {
 .help-mark { min-width: 18px; min-height: 18px; padding: 0; font-size: 0.8em; font-weight: bold; }
 .help-mark > button { min-width: 18px; min-height: 18px; padding: 0; }
 .changed-in-session { color: #9E52F2; }
+.focused-line { background-color: alpha(#E02020, 0.19); border-radius: 4px; }
 )";
 }
 
@@ -43,6 +45,8 @@ int main(int argumentCount, char* arguments[]) {
     std::optional<std::vector<std::string>> screenshot;
     std::string playApp;
     std::optional<std::array<float, 5>> look;
+    std::string pane = "map";
+    std::string trigger;
     int width = 0;
     int height = 0;
     for (std::size_t at = 0; at < options.size(); ++at) {
@@ -61,6 +65,10 @@ int main(int argumentCount, char* arguments[]) {
             }
             look = values;
             at += 5;
+        } else if (options.at(at) == "--pane" && at + 1 < options.size()) {
+            pane = options.at(++at);
+        } else if (options.at(at) == "--trigger" && at + 1 < options.size()) {
+            trigger = options.at(++at);
         } else if (options.at(at) == "--size" && at + 1 < options.size()) {
             const std::string size(options.at(++at));
             const auto cross = size.find('x');
@@ -111,6 +119,8 @@ int main(int argumentCount, char* arguments[]) {
             editorModel->start(screenshot->at(0), screenshot->at(1));
             screenshotRun.emplace(*editorModel, *mainWindow, application, screenshot->at(2), screenshot->at(3));
             screenshotRun->look = look;
+            screenshotRun->pane = pane;
+            screenshotRun->trigger = trigger;
             screenshotRun->start();
         } else {
             editorModel->start();

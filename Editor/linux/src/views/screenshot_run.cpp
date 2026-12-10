@@ -72,6 +72,23 @@ namespace end_editor::client {
             view.glArea().queue_render();
             return true;
         }
+        // The pane asked for, once the map is drawn (another pane hides the map view, which then draws no frames);
+        // saved at the next tick, laid out.
+        if (!this->paneShown) {
+            this->paneShown = true;
+            // "triggers-text": the Triggers pane with the trigger's text view.
+            const bool text = this->pane == "triggers-text";
+            this->mainWindow.mapScreen().setPane(text ? "triggers" : this->pane);
+            if (!this->trigger.empty()) {
+                this->mainWindow.mapScreen().triggersPanel().select(this->trigger);
+            }
+            if (text) {
+                this->mainWindow.mapScreen().triggersPanel().showText(true);
+            }
+            if (this->pane != "map") {
+                return true;
+            }
+        }
         if (WindowScreenshot{}.save(this->mainWindow, this->output)) {
             std::cout << "screenshot: " << this->output << " (" << this->editorModel.mapScene.objects.size()
                       << " objects, " << this->editorModel.mapModelCount << " models)\n";
