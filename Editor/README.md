@@ -1894,21 +1894,21 @@ ABI commands, the same store read, the same views.
 - **Checks**: `end_editor_linux_tests` (Catch2, no display: commands and numbers, the scene and the camera, the game
   folders, and the model against the real core with the core tests' fixtures: a game, a map, placements, undo,
   heights, polygon triggers, triggers, scripts, properties, objects and the preview); `end-editor --ui-check <zh>
-  <base> <map> <out.txt>` drives the real window (src/views/ui_check.cpp, 32 checks); `--screenshot <zh> <base> <map>
+  <base> <map> <out.txt>` drives the real window (src/views/ui_check.cpp, 41 checks); `--screenshot <zh> <base> <map>
   <out.png> [--size WxH] [--look x y distance yaw pitch] [--pane ...] [--trigger ...] [--script ...] [--dialog ...]
   [--object ...]` draws the whole window into a PNG. CI: `.github/workflows/editor-linux.yml` (casablanca, the Ubuntu
   24.04 container: build, tests, the UI check and the light and dark screenshots on Hormuz as the run's artifact; the
   Flatpak on dispatch).
 
 Checked (10/12/2026, casablanca, Ubuntu 24.04 container, GCC 14, Xvfb with Mesa's llvmpipe): the client's tests pass;
-`--ui-check` on Straight to Hormuz 32 ok, 0 FAIL (it found Save As sending a mangled `map.save_as`, fixed); the window
+`--ui-check` on Straight to Hormuz 41 ok, 0 FAIL (it found Save As sending a mangled `map.save_as`, fixed); the window
 on Hormuz in the light and the dark theme looks like the macOS and Windows clients' (978 objects, 79 models, the four
 start labels, the strait's water); the Triggers, Legacy scripts and Objects panes, Map Properties and New Map shot and
 looked at.
 
-Not done (compared with the other clients): the Linux UI check covers the map, the tools, the polygon layer, the
-picker, Save As and Play, not yet the triggers, scripts, map properties, new map and map objects scenarios the others
-have; no `--perf`; the model preview has no GIF export (macOS has); the trigger tree's categories do not collapse;
+Not done (compared with the other clients): the Linux UI check walks each feature once (the map, the tools, the polygon
+layer, the picker, Save As, Play, a trigger's text, the scripts, a map.str entry, the Objects mode, New Map), not the
+other clients' long per-feature scenarios (`--ui-check-triggers`, `--ui-check-mapobjects`, ...); no `--perf`; the model preview has no GIF export (macOS has); the trigger tree's categories do not collapse;
 uploads run on the UI thread (the Windows client uploads a new map's terrain off it); Play from the Flatpak is built,
 not run against the END Flatpak.
 
@@ -1949,7 +1949,8 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
   ui_check.cpp`, step 20) in the Ubuntu 24.04 container under Xvfb: the game, the pinned SQLite, the map with its
   models and start labels, select and drag a waypoint, Edit > Undo, a Raise stroke and its undo, the texture palette,
   the Passability brush and its overlay, the polygon trigger layer and panel, the object picker placing an object,
-  Save As, Play (the rows below name the macOS and Windows checks).
+  Save As, Play, a trigger's text applied and undone, the Legacy scripts, a map.str entry, the Objects mode's model,
+  New Map (the rows below name the macOS and Windows checks).
 - **ui**: `END Editor --ui-check` in the gui-sandbox VM: only real input (posted mouse and key events on
   the views, clicks and Accessibility presses on the real controls, menu items chosen the way AppKit
   does after a click); the step it checks is quoted.
