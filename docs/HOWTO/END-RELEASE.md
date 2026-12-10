@@ -8,7 +8,7 @@ keeps the packages as its run's artifacts, and where they go (a GitHub Release, 
 | OS | Download | Steps |
 |----|----------|-------|
 | Windows 10 1903+ / 11 | `END-<v>-windows-x86.zip` | unzip anywhere, double-click `END.exe` (SmartScreen: More info, Run anyway) |
-| macOS 14+ (Sonoma), Apple Silicon | `END-<v>-macos-arm64.zip` | drag `END.app` to Applications, first start through System Settings, Privacy & Security, Open Anyway (or `xattr -dr com.apple.quarantine`) |
+| macOS 14+ (Sonoma), Apple Silicon | `END-<v>-macos-arm64.zip` | drag `END.app` to Applications; it is signed with END's Developer ID and notarized, macOS asks once "Open?" |
 | Linux x86_64 | `END-<v>-linux-x86_64.tar.gz` | unpack, `./install.sh` (a user Flatpak), start "END" |
 
 Each package has a `README.txt` for players (`scripts/release/readme/`), `VERSION.txt` and the license. No package
@@ -77,9 +77,19 @@ python3 scripts/release/package_release.py linux --flatpak build/linux-x86_64-EN
 python3 scripts/release/package_release.py sums dist
 ```
 
+## Apple signing
+
+`package_release.py macos` signs `END.app` with the Developer ID Application certificate of team `QDTPG5DB79`
+(hardened runtime, secure timestamp, every Mach-O inside first), sends it to Apple's notary service, staples the ticket
+and checks it with `spctl`. The certificate and its private key, and the notarytool profile `end-notary` (an App Store
+Connect API key), are in the login keychain of mac-laptop; nothing of them is in the repository or the workflow. The
+only entitlement is `com.apple.security.cs.allow-dyld-environment-variables` on `GeneralsXZH`: `run.sh` gives it its
+libraries and SagePatch through `DYLD_*` variables. On a Mac without the certificate the app is signed ad hoc as
+before and its README says how to allow it (`END_SIGNING=adhoc` forces that, `END_NOTARIZE=0` signs without
+notarizing). `package_release.py macos-sign <app>` signs and notarizes another bundle (the END Editor) the same way.
+"Get Zero Hour data.command" stays unsigned: Apple notarizes a loose script only inside a dmg or pkg.
+
 ## Not decided yet
 
-- Apple signing: the app is signed ad hoc (it runs on Apple Silicon), not with a Developer ID, and is not
-  notarized, so macOS asks once (README-macos.txt says how). A Developer ID costs a yearly fee.
 - Windows signing: `END.exe` is not signed, SmartScreen asks once.
 - Where the downloads are hosted.

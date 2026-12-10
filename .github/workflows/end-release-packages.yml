@@ -8,8 +8,9 @@ name: END Release Packages
 # - maps (casablanca, it holds game data): END's official maps built from nothing with the END Editor
 #   (scripts/release/build-end-maps.sh) into EndMaps.big. Every package gets this one archive.
 # - windows (GitHub-hosted, MSVC x86): END-<v>-windows-x86.zip.
-# - macos (mac-laptop: GitHub's hosted macOS runners often never start): END-<v>-macos-arm64.zip, signed ad hoc,
-#   for macOS 14 Sonoma and newer.
+# - macos (mac-laptop: GitHub's hosted macOS runners often never start): END-<v>-macos-arm64.zip, signed with
+#   the Developer ID in mac-laptop's keychain, notarized and stapled (docs/HOWTO/END-RELEASE.md, Apple signing), for
+#   macOS 14 Sonoma and newer.
 # - linux (GitHub-hosted): END-<v>-linux-x86_64.tar.gz with the Flatpak (flatpak/studio.fnc.END.yml).
 # - sums: SHA256SUMS.txt over the three, and one artifact with everything.
 on:
@@ -190,6 +191,13 @@ jobs:
         run: |
           rm -rf "${RUNNER_TEMP}/check" && mkdir -p "${RUNNER_TEMP}/check"
           ditto -x -k dist/END-*-macos-arm64.zip "${RUNNER_TEMP}/check"
+          codesign --verify --deep --strict --verbose=2 "${RUNNER_TEMP}/check/END.app"
+          if codesign -dvv "${RUNNER_TEMP}/check/END.app" 2>&1 | grep -q "^Authority=Developer ID Application"; then
+            xcrun stapler validate "${RUNNER_TEMP}/check/END.app"
+            spctl --assess --type execute -vv "${RUNNER_TEMP}/check/END.app"
+          else
+            echo "::warning::END.app is signed ad hoc, not notarized (no Developer ID certificate on this runner)"
+          fi
           ./scripts/qa/release/run-release-check-macos.sh "${RUNNER_TEMP}/check/END.app"
       - uses: actions/upload-artifact@v7
         with:
