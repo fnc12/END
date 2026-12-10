@@ -1894,24 +1894,29 @@ ABI commands, the same store read, the same views.
 - **Checks**: `end_editor_linux_tests` (Catch2, no display: commands and numbers, the scene and the camera, the game
   folders, and the model against the real core with the core tests' fixtures: a game, a map, placements, undo,
   heights, polygon triggers, triggers, scripts, properties, objects and the preview); `end-editor --ui-check <zh>
-  <base> <map> <out.txt>` drives the real window (src/views/ui_check.cpp, 41 checks); `--screenshot <zh> <base> <map>
+  <base> <map> <out.txt>` drives the real window (src/views/ui_check.cpp, 57 checks); `--play-check <zh> <base> <map> <out.txt>` presses Play and
+  reports what the core started and the game's first output; `--screenshot <zh> <base> <map>
   <out.png> [--size WxH] [--look x y distance yaw pitch] [--pane ...] [--trigger ...] [--script ...] [--dialog ...]
   [--object ...]` draws the whole window into a PNG. CI: `.github/workflows/editor-linux.yml` (casablanca, the Ubuntu
   24.04 container: build, tests, the UI check and the light and dark screenshots on Hormuz as the run's artifact; the
   Flatpak on dispatch).
 
 Checked (10/12/2026, casablanca, Ubuntu 24.04 container, GCC 14, Xvfb with Mesa's llvmpipe): the client's tests pass;
-`--ui-check` on Straight to Hormuz 41 ok, 0 FAIL (it found Save As sending a mangled `map.save_as`, fixed); the window
+`--ui-check` on Straight to Hormuz 57 ok, 0 FAIL, the trigger and map-object dialogs clicked through (it found Save
+As sending a mangled `map.save_as`, fixed); the window
 on Hormuz in the light and the dark theme looks like the macOS and Windows clients' (978 objects, 79 models, the four
 start labels, the strait's water); the Triggers, Legacy scripts and Objects panes, Map Properties and New Map shot and
 looked at. The Flatpak: built with flatpak-builder on GNOME 51 (GTK 4.24; a 6.4 MB bundle), installed and run with
-`flatpak run studio.fnc.END.Editor --screenshot ...` in a container under Xvfb: the same window, light and dark.
+`flatpak run studio.fnc.END.Editor --screenshot ...` in a container under Xvfb: the same window, light and dark; with
+the END Flatpak of the 0.1.0 release installed next to it, `--play-check` on Hormuz: Play ran `end-editor-play.sh` and
+the END Flatpak started on the host ("END 0.1.0 (60eb95c4d)", the archives and the test map mounted). The website's
+pictures (`website/src/img/editor/linux-*.webp`) are the window at 1024 x 681 points like the other clients', at
+twice the scale. A new map's ground, textures and models are uploaded on a thread of their own with a second GL
+context of the display (`src/render/gpu_uploader.cpp`; `END_EDITOR_GL_UPLOAD_THREAD=0` keeps them on the UI thread).
 
-Not done (compared with the other clients): the Linux UI check walks each feature once (the map, the tools, the polygon
-layer, the picker, Save As, Play, a trigger's text, the scripts, a map.str entry, the Objects mode, New Map), not the
-other clients' long per-feature scenarios (`--ui-check-triggers`, `--ui-check-mapobjects`, ...); no `--perf`; the model preview has no GIF export (macOS has); the trigger tree's categories do not collapse;
-uploads run on the UI thread (the Windows client uploads a new map's terrain off it); Play from the Flatpak is built,
-not run against the END Flatpak.
+Not done (compared with the other clients): the Linux UI check walks each feature and dialog once, not the other
+clients' long per-feature scenarios (`--ui-check-triggers`, `--ui-check-mapobjects`, ...); no `--perf`; the model
+preview has no GIF export (macOS has).
 
 ## Test coverage
 
@@ -1950,8 +1955,9 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
   ui_check.cpp`, step 20) in the Ubuntu 24.04 container under Xvfb: the game, the pinned SQLite, the map with its
   models and start labels, select and drag a waypoint, Edit > Undo, a Raise stroke and its undo, the texture palette,
   the Passability brush and its overlay, the polygon trigger layer and panel, the object picker placing an object,
-  Save As, Play, a trigger's text applied and undone, the Legacy scripts, a map.str entry, the Objects mode's model,
-  New Map (the rows below name the macOS and Windows checks).
+  Save As, Play, a trigger's text applied and undone, folding a trigger category, the argument, new line and variables
+  windows, the Legacy scripts, a map.str entry, the Objects mode's model, Copy to This Map and the button and object
+  windows of the map's own objects, New Map (the rows below name the macOS and Windows checks).
 - **ui**: `END Editor --ui-check` in the gui-sandbox VM: only real input (posted mouse and key events on
   the views, clicks and Accessibility presses on the real controls, menu items chosen the way AppKit
   does after a click); the step it checks is quoted.
