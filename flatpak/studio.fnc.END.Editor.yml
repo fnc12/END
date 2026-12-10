@@ -6,7 +6,7 @@
 # Built by scripts/build/linux/build-editor-flatpak.sh; the build has no network, so every source is listed here.
 app-id: studio.fnc.END.Editor
 runtime: org.gnome.Platform
-runtime-version: "49"
+runtime-version: "51"
 sdk: org.gnome.Sdk
 command: end-editor-launcher.sh
 
