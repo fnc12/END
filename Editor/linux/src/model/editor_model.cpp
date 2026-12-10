@@ -270,6 +270,18 @@ namespace end_editor::client {
         }
     }
 
+    ScriptDetail EditorModel::scriptDetail(std::int64_t scriptId) {
+        if (!this->storeReader) {
+            return {};
+        }
+        try {
+            return this->storeReader->scriptDetail(scriptId);
+        } catch (const std::exception& exception) {
+            std::cerr << "END Editor: " << exception.what() << '\n';
+            return {};
+        }
+    }
+
     const EditorTermRow* EditorModel::editorTerm(std::string_view key) const {
         const auto found = this->editorTerms.find(std::string(key));
         return found == this->editorTerms.end() ? nullptr : &found->second;
@@ -398,6 +410,8 @@ namespace end_editor::client {
             this->mapWarnings = std::move(openedMap.warnings);
             this->mapEditState = std::move(openedMap.mapEditState);
             this->mapPlayers = std::move(openedMap.players);
+            this->mapScripts = std::move(openedMap.scripts);
+            this->mapProperties = {};
             changeSet.add(Change::map)
                 .add(Change::mapObjects)
                 .add(Change::mapEdit)
@@ -471,6 +485,10 @@ namespace end_editor::client {
                 this->editorTerms.insert_or_assign(editorTermRow.subject + "/" + editorTermRow.term, editorTermRow);
             }
             changeSet.add(Change::properties).add(Change::triggers);
+        }
+        if (storeChanges.mapProperties) {
+            this->mapProperties = std::move(*storeChanges.mapProperties);
+            changeSet.add(Change::properties);
         }
         if (storeChanges.textureUsage) {
             this->textureUsage = std::move(*storeChanges.textureUsage);

@@ -1,5 +1,6 @@
 #include "core/store_reader.h"
 
+#include <algorithm>
 #include <cstring>
 #include <system_error>
 
@@ -308,6 +309,67 @@ namespace end_editor::client {
 
     std::vector<MapTextureRefusalRow> StoreReader::textureRefusals() {
         return this->storage.get_all<MapTextureRefusalRow>(order_by(&MapTextureRefusalRow::id));
+    }
+
+    MapScripts StoreReader::mapScripts() {
+        MapScripts mapScripts;
+        mapScripts.players = this->storage.get_all<MapScriptPlayerRow>(order_by(&MapScriptPlayerRow::id));
+        mapScripts.nodes = this->storage.get_all<MapScriptRow>(multi_order_by(order_by(&MapScriptRow::playerId),
+                                                                              order_by(&MapScriptRow::groupId),
+                                                                              order_by(&MapScriptRow::position)));
+        mapScripts.hints = this->storage.get_all<MapScriptHintRow>(
+            where(c(&MapScriptHintRow::playerId) == 0 && c(&MapScriptHintRow::scriptId) == 0),
+            order_by(&MapScriptHintRow::id));
+        return mapScripts;
+    }
+
+    ScriptDetail StoreReader::scriptDetail(std::int64_t scriptId) {
+        ScriptDetail scriptDetail;
+        std::vector<std::int64_t> lineIds;
+        for (auto& mapScriptLineRow: this->storage.iterate<MapScriptLineRow>(
+                 where(c(&MapScriptLineRow::scriptId) == scriptId),
+                 multi_order_by(order_by(&MapScriptLineRow::clause), order_by(&MapScriptLineRow::position)))) {
+            lineIds.push_back(mapScriptLineRow.id);
+            scriptDetail.lines.push_back(ScriptLine{std::move(mapScriptLineRow), {}});
+        }
+        // "if", then "then", then "else"; by clause and position within each.
+        const auto sectionRank = [](const ScriptLine& scriptLine) {
+            const auto& section = scriptLine.mapScriptLineRow.section;
+            if (section == "if") {
+                return 0;
+            }
+            return section == "then" ? 1 : 2;
+        };
+        std::stable_sort(scriptDetail.lines.begin(),
+                         scriptDetail.lines.end(),
+                         [&sectionRank](const ScriptLine& left, const ScriptLine& right) {
+                             return sectionRank(left) < sectionRank(right);
+                         });
+        if (!lineIds.empty()) {
+            for (auto& mapScriptPartRow: this->storage.iterate<MapScriptPartRow>(
+                     where(in(&MapScriptPartRow::lineId, lineIds)),
+                     multi_order_by(order_by(&MapScriptPartRow::lineId), order_by(&MapScriptPartRow::position)))) {
+                for (auto& scriptLine: scriptDetail.lines) {
+                    if (scriptLine.mapScriptLineRow.id == mapScriptPartRow.lineId) {
+                        scriptLine.parts.push_back(std::move(mapScriptPartRow));
+                        break;
+                    }
+                }
+            }
+        }
+        scriptDetail.hints = this->storage.get_all<MapScriptHintRow>(where(c(&MapScriptHintRow::scriptId) == scriptId),
+                                                                     order_by(&MapScriptHintRow::id));
+        return scriptDetail;
+    }
+
+    MapPropertiesData StoreReader::mapProperties() {
+        MapPropertiesData mapPropertiesData;
+        if (auto mapPropertiesRow = this->storage.get_pointer<MapPropertiesRow>(1)) {
+            mapPropertiesData.mapPropertiesRow = std::move(*mapPropertiesRow);
+        }
+        mapPropertiesData.worldInfo = this->storage.get_all<MapWorldInfoRow>(order_by(&MapWorldInfoRow::position));
+        mapPropertiesData.strings = this->storage.get_all<MapStringEntryRow>(order_by(&MapStringEntryRow::position));
+        return mapPropertiesData;
     }
 
     std::vector<MapPropertyRow> StoreReader::mapObjectProperties(std::int64_t objectId) {

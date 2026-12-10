@@ -9,6 +9,7 @@
 #include "core/polygon_triggers_change.h"
 #include "core/terrain_change.h"
 #include "model/map_edit_state.h"
+#include "model/map_properties_data.h"
 #include "storage.h"
 
 #include <optional>
@@ -43,6 +44,8 @@ namespace end_editor::client {
         std::vector<MapTextureRefusalRow> textureRefusals;
         std::optional<std::vector<PolygonTriggerTermRow>> polygonTriggerTerms;
         std::optional<std::vector<EditorTermRow>> editorTerms;
+        // The open map's name, WorldInfo and strings (a new map, or properties_revision grew).
+        std::optional<MapPropertiesData> mapProperties;
 
         bool empty() const;
     };

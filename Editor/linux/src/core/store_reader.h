@@ -5,6 +5,9 @@
 #include "core/terrain_change.h"
 #include "model/map_header.h"
 #include "model/map_polygon_trigger.h"
+#include "model/map_properties_data.h"
+#include "model/map_scripts.h"
+#include "model/script_detail.h"
 #include "model/map_scene.h"
 #include "storage.h"
 
@@ -79,6 +82,15 @@ namespace end_editor::client {
 
         // The textures the open map could not take now, with the core's reason.
         std::vector<MapTextureRefusalRow> textureRefusals();
+
+        // The open map's scripts (players, groups and scripts, the hints about the whole map).
+        MapScripts mapScripts();
+
+        // One script's or group's lines with their parts, and its hints.
+        ScriptDetail scriptDetail(std::int64_t scriptId);
+
+        // The open map's name, WorldInfo and strings.
+        MapPropertiesData mapProperties();
 
         // The object's properties dictionary as the map stores it.
         std::vector<MapPropertyRow> mapObjectProperties(std::int64_t objectId);
