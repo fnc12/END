@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  END's SignPath artifact configuration "windows-game" (SignPath project "END", signing policy "release-signing").
+  SignPath does not read this file from the repository: it is pasted into the project's artifact configuration in
+  SignPath's web UI, and kept here so that every change to what gets signed is reviewed like code
+  (docs/HOWTO/END-RELEASE.md, Windows signing).
+
+  The artifact is the zip GitHub Actions makes of the Windows game's runtime folder (.github/workflows/
+  end-release-packages.yml, job windows-build, artifact windows-game-unsigned): GeneralsXZH.exe (packaged as END.exe)
+  at its root, beside third-party DLLs (OpenSSL, curl, protobuf, abseil, zlib, GameNetworkingSockets, the MSVC
+  runtime), fonts/ and generalsx.big. Only END's own program is signed; the third-party DLLs pass through unchanged.
+  SignPath refuses to sign it unless its version resource says ProductName "END" and ProductVersion the version the
+  workflow passes (end-version.txt, resources/endversion/endversion.rc.in).
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="GeneralsXZH.exe" product-name="END" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>
