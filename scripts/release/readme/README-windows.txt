@@ -35,10 +35,11 @@ this computer; SIGN OUT next to your name in the lobby forgets it.
 LAN games (Multiplayer, NETWORK) need no sign-in.
 
 IF END CANNOT FIND THE GAME
-A message says so. Then:
-- Steam: start Zero Hour once from Steam, close it, start END again.
-- Or start END from a shortcut with the game folder, the one with INIZH.big:
-    END.exe -assetPath "D:\Games\Zero Hour"
+END asks "Where is Zero Hour?" when it starts: click "Choose folder..." and
+pick the Zero Hour folder (the one with INIZH.big) or the folder it is in.
+END remembers it in %APPDATA%\END\Settings.ini. If you move or rename the
+game's folder later, END says it can't find the Zero Hour files there: show
+it the new folder.
 
 YOUR FILES
 Saves, replays, options and your own maps stay in

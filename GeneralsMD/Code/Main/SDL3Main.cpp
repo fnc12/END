@@ -61,6 +61,7 @@
 #include "Common/version.h"  // GeneralsX @bugfix BenderAI 14/02/2026 Version class + TheVersion extern
 #include "SDL3GameEngine.h"
 #include "StdDevice/Common/GameDataStartup.h"
+#include "SdlGameDataPrompt.h"
 
 // DXVK WSI
 #define DXVK_WSI_SDL3 1
@@ -303,15 +304,13 @@ int main(int argc, char* argv[])
 		// start, so the player is told what to do. (The iOS app and the browser build bring their own data.)
 		fprintf(stderr, "[END] %s\n", TheVersion->getAsciiEndVersion().str());
 #if !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE) && !defined(SAGE_USE_WEBGPU)
+		// GeneralsX @feature fnc12 10/12/2026 The folder is remembered; without one the player is asked where Zero Hour
+		// is (Common/GameDataStartupFlow.h). Quit there ends the game here.
 		{
 			const GameDataStartup gameDataStartup;
-			if (!gameDataStartup.prepare(TheGlobalData->m_assetPath.str()))
+			SdlGameDataPrompt sdlGameDataPrompt;
+			if (!gameDataStartup.prepare(TheGlobalData->m_assetPath.str(), TheGlobalData->m_headless ? nullptr : &sdlGameDataPrompt))
 			{
-				if (!TheGlobalData->m_headless)
-				{
-					const std::string message = gameDataStartup.failureMessage();
-					SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "END", message.c_str(), nullptr);
-				}
 				return 3;
 			}
 		}

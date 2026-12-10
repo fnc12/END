@@ -27,6 +27,7 @@
 #include <system_error>
 
 #include "Common/GameDataLocator.h"
+#include "Common/GameDataStartupFlow.h"
 #include "StdDevice/Common/HostGameDataSystem.h"
 
 namespace
@@ -52,7 +53,7 @@ namespace
 	}
 }
 
-bool GameDataStartup::prepare(std::string_view assetPathArgument) const
+bool GameDataStartup::prepare(std::string_view assetPathArgument, GameDataPrompt *gameDataPrompt) const
 {
 	const HostGameDataSystem hostGameDataSystem;
 	const GameDataLocator gameDataLocator(hostGameDataSystem, hostPlatform());
@@ -61,10 +62,11 @@ bool GameDataStartup::prepare(std::string_view assetPathArgument) const
 		std::fprintf(stderr, "[END] Zero Hour data: the folder the player chose (-assetPath, CNC_GENERALS_ZH_PATH or Options.ini)\n");
 		return true;
 	}
-	const std::optional<GameDataLocation> gameDataLocation = gameDataLocator.locate();
+	const GameDataStartupFlow gameDataStartupFlow(hostGameDataSystem, hostPlatform(), gameDataPrompt);
+	const std::optional<GameDataLocation> gameDataLocation = gameDataStartupFlow.run();
 	if (!gameDataLocation)
 	{
-		std::fprintf(stderr, "[END] Zero Hour data not found. Looked in:\n");
+		std::fprintf(stderr, "[END] Zero Hour data not found%s. Looked in:\n", gameDataPrompt != nullptr ? " (the player chose Quit)" : "");
 		for (const GameDataLocation &candidate : gameDataLocator.candidates())
 		{
 			std::fprintf(stderr, "[END]   %s (%s)\n", candidate.zeroHourPath.c_str(), candidate.source.c_str());
@@ -81,13 +83,4 @@ bool GameDataStartup::prepare(std::string_view assetPathArgument) const
 #endif
 	std::fflush(stderr);
 	return true;
-}
-
-std::string GameDataStartup::failureMessage() const
-{
-	return "END could not find Command & Conquer Generals Zero Hour on this computer.\n\n"
-		"END plays with your own copy of Zero Hour (Steam, the EA App or a disc). Install it, then start END again.\n\n"
-		"Zero Hour is installed already? Start it once from Steam, or tell END where it is: start END with "
-		"-assetPath \"<the game folder>\", or set the environment variable CNC_GENERALS_ZH_PATH to the game folder "
-		"(the folder that holds INIZH.big).";
 }

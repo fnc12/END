@@ -8,17 +8,16 @@ WHAT YOU NEED
 - A Mac with Apple Silicon (M1 or newer), {MACOS_MINIMUM} or newer.
 - Command & Conquer Generals Zero Hour from your own Steam account (app 2732960).
 
-1. GET THE GAME DATA (once)
-END looks for Zero Hour by itself in:
-- ~/GeneralsX/GeneralsZH
-- Steam for Windows inside CrossOver or Whisky (any Steam library there)
+1. THE GAME DATA
+Install Zero Hour from your Steam account (in CrossOver or Whisky, for
+example). END looks for it by itself in:
+- every Steam library of Steam for Windows inside CrossOver or Whisky
 - ~/Library/Application Support/Steam
-If you have none of these, double-click "Get Zero Hour data.command" in the
-END disk image (END-{VERSION}-macos-arm64.dmg). It asks
-for your Steam user name and downloads your copy with Valve's steamcmd tool
-into ~/GeneralsX/GeneralsZH. It needs steamcmd: brew install --cask steamcmd
-(see https://brew.sh for Homebrew).
-It opens in Terminal. If macOS asks whether to open it, click Open.
+- ~/GeneralsX/GeneralsZH
+If it finds none, END asks "Where is Zero Hour?" when it starts: click
+"Choose folder..." and pick the Zero Hour folder (the one with INIZH.big)
+or the folder it is in. END remembers the folder in
+~/Library/Application Support/END/Settings.ini.
 
 2. INSTALL END
 Double-click END-{VERSION}-macos-arm64.dmg. In its window, drag END.app onto
@@ -43,9 +42,9 @@ this computer; SIGN OUT next to your name in the lobby forgets it.
 LAN games (Multiplayer, NETWORK) need no sign-in.
 
 IF END CANNOT FIND THE GAME
-A message says so. Get the data (step 1), or start END from Terminal with
-the game folder, the one with INIZH.big:
-    CNC_GENERALS_ZH_PATH="/path/to/Zero Hour" /Applications/END.app/Contents/MacOS/run.sh
+END asks where Zero Hour is (see step 1). If you moved or renamed the game's
+folder, END says it can't find the Zero Hour files there: show it the new
+folder. Quit closes END.
 
 YOUR FILES
 Saves, replays, options and your own maps:

@@ -90,14 +90,14 @@
 			<li>Double-click <strong>END.exe</strong>.</li>
 			<li>END is not signed, so Windows may say "Windows protected your PC". Click <strong>More info</strong>, then <strong>Run anyway</strong>. It asks only once.</li>
 		</ol>
-		<p>END finds Zero Hour by itself (the installer's registry entry or any Steam library). If it does not, start
-		Zero Hour once from Steam, or start END with the game folder, the one with <code>INIZH.big</code>:
-		<code>END.exe -assetPath "D:\Games\Zero Hour"</code></p>
+		<p>END finds Zero Hour by itself (the installer's registry entry or any Steam library). If it does not, it asks
+		<strong>Where is Zero Hour?</strong> when it starts: click <strong>Choose folder...</strong> and pick the game folder
+		(the one with <code>INIZH.big</code>) or the folder it is in. END remembers it.</p>
 
 		<h3 id="macos">macOS</h3>
 		<ol>
-			<li>Get the game data once. END looks for Zero Hour in <span class="path">~/GeneralsX/GeneralsZH</span>, in Steam for Windows inside CrossOver or Whisky, and in <span class="path">~/Library/Application Support/Steam</span>.
-			If you have none of these, double-click <strong>Get Zero Hour data.command</strong> in the END disk image: it opens in Terminal, asks for your Steam user name and downloads your copy with Valve's steamcmd (<code>brew install --cask steamcmd</code>).</li>
+			<li>Install Zero Hour from your Steam account, for example in Steam for Windows inside CrossOver or Whisky. END looks for it there, in <span class="path">~/Library/Application Support/Steam</span> and in <span class="path">~/GeneralsX/GeneralsZH</span>.
+			If it finds none, END asks <strong>Where is Zero Hour?</strong> when it starts: click <strong>Choose folder...</strong> and pick the game folder (the one with <code>INIZH.big</code>) or the folder it is in. END remembers it.</li>
 			<li>Double-click <strong>{{macos.file}}</strong>. In its window, drag <strong>END.app</strong> onto the Applications folder next to it, then eject the END disk image.</li>
 			<li>Start END from Applications or Launchpad. END is signed with its Developer ID and checked by Apple (notarized): the first time, macOS asks whether to open an app downloaded from the internet. Click <strong>Open</strong>.</li>
 		</ol>
@@ -106,7 +106,7 @@
 		<ol>
 			<li>You need Flatpak and a Vulkan driver (Mesa or NVIDIA). END runs on any distribution.</li>
 			<li>Get the game data once. END finds Zero Hour in your Steam libraries (native, Flatpak or snap Steam, with Proton turned on) and in <span class="path">~/GeneralsX/GeneralsZH</span>.
-			Without Steam on this PC, run <code>./get-zero-hour-data.sh</code> from the download (needs steamcmd).</li>
+			Without Steam on this PC, run <code>./get-zero-hour-data.sh</code> from the download (needs steamcmd). Anywhere else, END asks <strong>Where is Zero Hour?</strong> when it starts and remembers the folder you pick.</li>
 			<li>Install:
 <pre><code>tar -xzf {{linux.file}}
 cd END-{{version}}

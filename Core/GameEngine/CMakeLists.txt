@@ -147,6 +147,14 @@ set(GAMEENGINE_SRC
     Include/Common/GameDataLocation.h
     Include/Common/GameDataLocator.h
     Include/Common/GameDataPlatform.h
+    Include/Common/GameDataFolderCheck.h
+    Include/Common/GameDataFolderChoice.h
+    Include/Common/GameDataPathText.h
+    Include/Common/GameDataPrompt.h
+    Include/Common/GameDataPromptTexts.h
+    Include/Common/GameDataQuestion.h
+    Include/Common/GameDataSettings.h
+    Include/Common/GameDataStartupFlow.h
     Include/Common/GameDataSystem.h
     Include/Common/ValveDataNode.h
     Include/Common/ValveDataReader.h
@@ -696,6 +704,11 @@ set(GAMEENGINE_SRC
     Source/Common/TerrainTextureSize.cpp
     Source/Common/EndVersionText.cpp
     Source/Common/GameDataLocator.cpp
+    Source/Common/GameDataFolderCheck.cpp
+    Source/Common/GameDataPathText.cpp
+    Source/Common/GameDataPromptTexts.cpp
+    Source/Common/GameDataSettings.cpp
+    Source/Common/GameDataStartupFlow.cpp
     Source/Common/ValveDataNode.cpp
     Source/Common/ValveDataReader.cpp
     Source/Common/FrameHitchLog.cpp

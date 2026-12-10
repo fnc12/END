@@ -4,93 +4,14 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <map>
 #include <set>
 
 #include "Common/GameDataLocator.h"
 #include "Common/ValveDataReader.h"
+#include "FakeGameDataSystem.h"
 
 namespace
 {
-	class FakeGameDataSystem : public GameDataSystem
-	{
-	public:
-		std::optional<std::string> environmentVariable(std::string_view name) const override
-		{
-			const auto found = this->environment.find(std::string(name));
-			if (found == this->environment.end())
-			{
-				return std::nullopt;
-			}
-			return found->second;
-		}
-
-		std::optional<std::string> currentUserRegistryText(std::string_view keyPath, std::string_view valueName) const override
-		{
-			return this->registryText(this->currentUserRegistry, keyPath, valueName);
-		}
-
-		std::optional<std::string> localMachineRegistryText(std::string_view keyPath, std::string_view valueName) const override
-		{
-			return this->registryText(this->localMachineRegistry, keyPath, valueName);
-		}
-
-		bool fileExists(std::string_view path) const override
-		{
-			return this->files.count(std::string(path)) != 0;
-		}
-
-		std::optional<std::string> readTextFile(std::string_view path) const override
-		{
-			const auto found = this->files.find(std::string(path));
-			if (found == this->files.end())
-			{
-				return std::nullopt;
-			}
-			return found->second;
-		}
-
-		std::vector<std::string> subdirectories(std::string_view path) const override
-		{
-			const auto found = this->folders.find(std::string(path));
-			if (found == this->folders.end())
-			{
-				return {};
-			}
-			return found->second;
-		}
-
-		std::string executableDirectory() const override
-		{
-			return this->executableFolder;
-		}
-
-		// A folder with Zero Hour's data in it.
-		void addZeroHour(const std::string &folder)
-		{
-			this->files[folder + "/INIZH.big"] = "";
-		}
-
-		std::map<std::string, std::string> environment;
-		std::map<std::string, std::string> currentUserRegistry; // "key|value" -> text
-		std::map<std::string, std::string> localMachineRegistry;
-		std::map<std::string, std::string> files;
-		std::map<std::string, std::vector<std::string>> folders;
-		std::string executableFolder = "/apps/END";
-
-	private:
-		std::optional<std::string> registryText(const std::map<std::string, std::string> &registry, std::string_view keyPath,
-			std::string_view valueName) const
-		{
-			const auto found = registry.find(std::string(keyPath) + "|" + std::string(valueName));
-			if (found == registry.end())
-			{
-				return std::nullopt;
-			}
-			return found->second;
-		}
-	};
-
 	// Steam's libraryfolders.vdf since 2021 (a library is a block with its path and apps).
 	const char *const newLibraryFolders = R"("libraryfolders"
 {

@@ -13,9 +13,10 @@ build-windows.yml collects). The package is END-<version>-windows-x86.zip with o
 (the game, renamed), the DLLs, fonts/, generalsx.big, EndMaps.big, README.txt, VERSION.txt, LICENSE.txt.
 macos: --app is the bundle of scripts/build/macos/bundle-macos-zh.sh (GX_BUNDLE_APP_OUTPUT). The package is
 END-<version>-macos-arm64.dmg, a disk image whose window shows END.app (named, versioned, EndMaps.big in its
-Resources), a link to /Applications to drag it onto, "Get Zero Hour data.command" and README.txt (make_dmg). With a
-Developer ID certificate in the keychain (see DEVELOPER_ID_TEAM) the app and the script are signed with it (the app
-with the hardened runtime), the app notarized and stapled, then the disk image signed, notarized and stapled; without
+Resources), a link to /Applications to drag it onto and README.txt (make_dmg). The game asks the player where Zero
+Hour is when it finds none, so nothing else is in it. With a Developer ID certificate in the keychain (see
+DEVELOPER_ID_TEAM) the app is signed with it (with the hardened runtime), notarized and stapled, then the disk image
+signed, notarized and stapled; without
 one, the app is signed ad hoc so it runs on Apple Silicon, and the README tells the player how to allow it.
 macos-sign: signs and notarizes app bundles in place the same way (the END Editor's).
 linux: --flatpak is the bundle of scripts/build/linux/build-linux-flatpak.sh <preset> END (flatpak/studio.fnc.END.yml,
@@ -322,8 +323,8 @@ def sign_and_notarize_app(app):
     subprocess.check_call(["spctl", "--assess", "--type", "execute", "-vv", app])
     return "notarized"
 
-# The macOS package is a disk image: a Finder window with END.app, a link to /Applications to drag it onto, "Get Zero
-# Hour data.command" and README.txt. dmgbuild (a pinned PyPI release, installed by hash into a virtual environment of
+# The macOS package is a disk image: a Finder window with END.app, a link to /Applications to drag it onto and
+# README.txt. dmgbuild (a pinned PyPI release, installed by hash into a virtual environment of
 # its own) writes the window's .DS_Store and the /Applications link itself: no Finder and no AppleScript are involved.
 DMGBUILD_REQUIREMENTS = """\
 dmgbuild==1.6.7 --hash=sha256:37ee5771c377beb3203d9164aae8046ffed8531c06edf9227f5788b3c599b1bf
@@ -332,11 +333,10 @@ mac_alias==2.2.3 --hash=sha256:7362b521d2132ef92f606a37abfed5fcd849ceb2f28b6f974
 """
 # The window: 640 x 480 points with its title bar (which takes 28 to 32 of them, more on newer macOS), the
 # background as big, two rows of 112-point icons within the top 400 so no row ever needs a scroll bar. The arrow of the
-# background points from END.app to Applications; the helper script and the README sit below.
+# background points from END.app to Applications; the README sits below, in the middle.
 DMG_WINDOW = (640, 480)
 DMG_ICON_SIZE = 112
-DMG_ICONS = {"END.app": (160, 130), "Applications": (480, 130),
-             "Get Zero Hour data.command": (160, 295), "README.txt": (480, 295)}
+DMG_ICONS = {"END.app": (160, 130), "Applications": (480, 130), "README.txt": (320, 295)}
 DMG_BACKGROUND_COLOR = (247, 247, 249)
 DMG_ARROW_COLOR = (154, 163, 178)
 # dmgbuild's options are a dict of plain values; tuples where it unpacks them.
@@ -412,79 +412,6 @@ def write_dmg_background(folder):
     return paths[0]
 
 
-# "Get Zero Hour data.command" in the macOS package is a small arm64 program that runs get-zero-hour-data.sh (built in)
-# with /bin/bash, not the script itself: Apple's notary service tickets Mach-O code only, so a script, even signed and
-# inside the notarized disk image, is blocked when the player double-clicks it ("Apple could not verify"). Terminal
-# runs a .command that is a program just as it runs a script.
-ZERO_HOUR_LAUNCHER_SOURCE = """\
-#include <stdio.h>
-#include <unistd.h>
-
-static const char script[] =
-%s;
-
-/* bash reads the script from a pipe (it is far smaller than a pipe's buffer), so the terminal stays its input and
-   the window's title says "bash /dev/fd/N", not the whole script. */
-int main(int argc, char **argv) {
-    int pipe_ends[2];
-    if (pipe(pipe_ends) != 0) {
-        perror("pipe");
-        return 127;
-    }
-    if (write(pipe_ends[1], script, sizeof(script) - 1) != (ssize_t)(sizeof(script) - 1)) {
-        perror("write");
-        return 127;
-    }
-    close(pipe_ends[1]);
-    char path[32];
-    snprintf(path, sizeof(path), "/dev/fd/%%d", pipe_ends[0]);
-    char *arguments[argc + 2];
-    arguments[0] = "bash";
-    arguments[1] = path;
-    for (int index = 1; index < argc; ++index) {
-        arguments[index + 1] = argv[index];
-    }
-    arguments[argc + 1] = NULL;
-    execv("/bin/bash", arguments);
-    perror("/bin/bash");
-    return 127;
-}
-"""
-
-
-def c_string_literal(text):
-    """text as C string literal lines, one per line of text (non-ASCII and control bytes as octal escapes)."""
-    lines = []
-    for line in text.encode("utf-8").splitlines(True):
-        escaped = ""
-        for byte in line:
-            character = chr(byte)
-            if character in "\\\"":
-                escaped += "\\" + character
-            elif character == "\n":
-                escaped += "\\n"
-            elif 32 <= byte < 127 and character != "?":
-                escaped += character
-            else:
-                escaped += "\\%03o" % byte
-        lines.append('    "%s"' % escaped)
-    return "\n".join(lines)
-
-
-def build_zero_hour_launcher(target):
-    """target: the arm64 program running get-zero-hour-data.sh, for MACOS_DEPLOYMENT_TARGET and newer."""
-    with open(os.path.join(HERE, "get-zero-hour-data.sh"), encoding="utf-8") as stream:
-        script = stream.read()
-    if len(script.encode("utf-8")) > 8192:
-        sys.exit("get-zero-hour-data.sh is bigger than the launcher's pipe can take at once (8 KiB)")
-    with tempfile.TemporaryDirectory() as work:
-        source = os.path.join(work, "launcher.c")
-        write_text(source, ZERO_HOUR_LAUNCHER_SOURCE % c_string_literal(script))
-        subprocess.check_call(["xcrun", "clang", "-O2", "-Wall", "-Werror", "-arch", "arm64",
-                               "-mmacosx-version-min=%d.%d" % MACOS_DEPLOYMENT_TARGET, source, "-o", target])
-    os.chmod(target, 0o755)
-
-
 def make_dmg(items, volume_name, image):
     """A compressed (LZFSE) disk image of items (paths, laid out by DMG_ICONS) with the /Applications link."""
     with tempfile.TemporaryDirectory() as work:
@@ -510,7 +437,7 @@ def make_dmg(items, volume_name, image):
 
 
 def sign_and_notarize_dmg(image, identity):
-    """The disk image signed with the Developer ID, notarized (which covers what is in it, the signed script too) and
+    """The disk image signed with the Developer ID, notarized (which covers what is in it) and
     stapled, so Gatekeeper accepts it offline."""
     subprocess.check_call(["codesign", "--force", "--sign", identity, "--timestamp", image])
     if os.environ.get("END_NOTARIZE", "1") == "0":
@@ -628,21 +555,17 @@ def package_macos(args):
         })
         with open(plist_path, "wb") as stream:
             plistlib.dump(plist, stream)
-        helper = os.path.join(stage, "Get Zero Hour data.command")
-        build_zero_hour_launcher(helper)
         # Developer ID, notarized and stapled when this Mac has the certificate; otherwise ad hoc, which Apple Silicon
-        # needs to run it at all. The helper gets the Developer ID too: the notarized disk image's ticket covers it.
+        # needs to run it at all.
         signing = sign_and_notarize_app(app)
         identity = developer_id_identity() if signing != "adhoc" else None
-        if identity:
-            codesign(helper, identity)
         readme = os.path.join(stage, "README.txt")
         write_text(readme, readme_text("macos", version, commit, {
             "MACOS_MINIMUM": minimum_name.strip(),
             "MACOS_FIRST_START": MACOS_FIRST_START_SIGNED if signing == "notarized" else MACOS_FIRST_START_ADHOC}))
         os.makedirs(args.out, exist_ok=True)
         archive = os.path.abspath(os.path.join(args.out, "%s-macos-arm64.dmg" % name))
-        make_dmg([app, helper, readme], "END %s" % version, archive)
+        make_dmg([app, readme], "END %s" % version, archive)
         if identity:
             print("disk image: %s" % sign_and_notarize_dmg(archive, identity))
     finally:
@@ -800,8 +723,9 @@ def check_package(archive):
             applications = os.path.join(unpacked, "Applications")
             if not os.path.islink(applications) or os.readlink(applications) != "/Applications":
                 problems.append("no Applications link in the disk image")
-            if not os.access(os.path.join(unpacked, "Get Zero Hour data.command"), os.X_OK):
-                problems.append("no Get Zero Hour data.command")
+            # GeneralsX @feature fnc12 10/12/2026 The game itself asks where Zero Hour is: no helper in the image.
+            if os.path.exists(os.path.join(unpacked, "Get Zero Hour data.command")):
+                problems.append("Get Zero Hour data.command is back in the disk image")
             check_unpacked(archive, unpacked, names, problems)
     else:
         with tempfile.TemporaryDirectory() as unpacked:

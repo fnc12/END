@@ -51,4 +51,8 @@ public:
 
 	// The folder of the game's executable; empty when unknown.
 	virtual std::string executableDirectory() const = 0;
+
+	// GeneralsX @feature fnc12 10/12/2026 Writes the whole file atomically (a temporary file next to it, then renamed
+	// over it, so a crash never leaves half a file), making its folders first; false when it could not.
+	virtual bool writeTextFile(std::string_view path, std::string_view text) const = 0;
 };

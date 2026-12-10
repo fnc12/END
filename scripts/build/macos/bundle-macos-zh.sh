@@ -457,14 +457,9 @@ if [[ -z "${CNC_GENERALS_PATH:-}" ]]; then
         fi
     done
 fi
-if [[ -z "${CNC_GENERALS_ZH_PATH:-}" ]]; then
-    for candidate in "${HOME}/GeneralsX/GeneralsZH" "${HOME}/GeneralsX/GeneralsMD" "${HOME}/GeneralsX/data/GeneralsZH"; do
-        if [[ -n "$(compgen -G "${candidate}/*.big" 2>/dev/null)" ]]; then
-            export CNC_GENERALS_ZH_PATH="${candidate}"
-            break
-        fi
-    done
-fi
+# GeneralsX @feature fnc12 10/12/2026 Zero Hour's folder is not set here: the game takes the folder it remembered first,
+# then the one it finds (~/GeneralsX/GeneralsZH among them), else asks the player (Common/GameDataStartupFlow.h). A
+# variable set here would count as the player's own choice and pass over the remembered folder.
 
 # Backward compatibility for existing runtime readers
 if [[ -z "${CNC_GENERALS_INSTALLPATH:-}" && -n "${CNC_GENERALS_PATH:-}" ]]; then

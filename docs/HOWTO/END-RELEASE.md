@@ -19,12 +19,22 @@ holds game data: the game finds the player's own Zero Hour (`Core/GameEngine/Inc
 - every Steam library listed in `libraryfolders.vdf` (both of its formats), the app folder from
   `appmanifest_2732960.acf`: Steam on Windows (registry), `~/Library/Application Support/Steam`, `~/.steam`,
   `~/.local/share/Steam`, the Steam Flatpak and snap;
-- `~/GeneralsX/GeneralsZH`, where `get-zero-hour-data.sh` (in the macOS and Linux packages) downloads the player's
-  own copy with steamcmd;
+- `~/GeneralsX/GeneralsZH`, where `get-zero-hour-data.sh` (in the Linux package) downloads the player's own copy
+  with steamcmd;
 - Steam for Windows in CrossOver or Whisky bottles (macOS) and in `~/.wine` (Linux).
 
 `-assetPath`, `CNC_GENERALS_ZH_PATH` and `AssetPath` under `[Paths]` in an `Options.ini` next to END still choose
-the folder. Without data the game shows a message box that says what to do and exits with code 3.
+the folder. Otherwise (`Core/GameEngine/Include/Common/GameDataStartupFlow.h`) the game first takes the folder it
+remembered, then the one it finds, and remembers that; with none it asks before the engine starts, in a system dialog
+in English or Russian by the system's language: "Where is Zero Hour?" with "Choose folder..." (Enter) and "Quit"
+(Esc), then the system's folder picker (NSOpenPanel, IFileOpenDialog, the desktop portal's FileChooser in the
+Flatpak). The picked folder may be the game's folder, the one it is in or a Steam library; a folder without the
+game's archives is named with what it lacks and the question comes again. When the remembered folder lost its files
+the dialog says "Can't find the Zero Hour files in <path>. Show where they are." The folder is remembered in
+`Settings.ini` (`[GameData]`, `ZeroHourPath=`, written atomically) in `~/Library/Application Support/END/`,
+`%APPDATA%\END\` or `$XDG_CONFIG_HOME/END/` (the Flatpak's `~/.var/app/studio.fnc.END/config/END/`), which outlive
+reinstalling END. Quit, and a headless run without data, exit with code 3. There is no separate helper for the
+data: the game is the one entry point on every system.
 
 END's own archives (`generalsx.big`, `EndMaps.big`) stay in END's folder (`Contents/Resources` in END.app); the
 engine mounts them over the game data. Nothing is written into the game's folder.
@@ -91,13 +101,10 @@ libraries and SagePatch through `DYLD_*` variables. On a Mac without the certifi
 before and its README says how to allow it (`END_SIGNING=adhoc` forces that, `END_NOTARIZE=0` signs without
 notarizing). `package_release.py macos-sign <app>` signs and notarizes another bundle (the END Editor) the same way.
 The package is a disk image (`make_dmg`, with dmgbuild from PyPI, pinned by hash in a virtual environment under
-`~/Library/Caches/END/release-tools`): a Finder window of 640 x 480 with END.app, an arrow to a link to /Applications,
-"Get Zero Hour data.command" and README.txt. Its window layout (.DS_Store) and the arrow background are made without
+`~/Library/Caches/END/release-tools`): a Finder window of 640 x 480 with END.app, an arrow to a link to /Applications
+and README.txt. Its window layout (.DS_Store) and the arrow background are made without
 Finder. The disk image is signed with the Developer ID too, notarized and stapled; `package_release.py check` mounts it
 and checks it like the other packages (with the macOS 14 check over every Mach-O in it).
-"Get Zero Hour data.command" is a small arm64 program with `get-zero-hour-data.sh` built in, not the script: Apple's
-notary service tickets Mach-O code only, and Gatekeeper blocks a script on a downloaded disk image ("Apple could not
-verify") even when it is signed. Terminal runs it like a script.
 
 ## Windows signing (SignPath)
 
