@@ -7,6 +7,8 @@
 <meta name="description" content="The END Editor: the map editor of END for C&amp;C Generals Zero Hour. Terrain, objects, a map's own units, triggers, one .endmap file.">
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="ru" href="https://endrts.com/ru/editor/">
+<script src="/gallery.js" defer></script>
 </head>
 <body>
 <header class="top">
@@ -17,20 +19,20 @@
 			<a href="/editor/" aria-current="page">Editor</a>
 			<a href="/download/">Download</a>
 			<a href="https://github.com/fnc12/END">GitHub</a>
-			<a class="lang" href="/ru/" hreflang="ru" lang="ru">RU</a>
+			<a class="lang" href="/ru/editor/" hreflang="ru" lang="ru">RU</a>
 		</nav>
 	</div>
 </header>
 
 <main>
 <div class="wrap hero">
-	<h1 style="font-size:clamp(34px,7vw,52px);letter-spacing:0.02em">END Editor</h1>
+	<h1 class="page-title">END Editor</h1>
 	<p class="lead">The map editor of END. It opens every map of Zero Hour and of the base game, edits terrain,
 	objects, a map's own units and its triggers, and saves the result as one <code>.endmap</code> file that the game
 	plays and sends to other players. The Play button starts the game on the map you are editing.</p>
 	<p>This page is a summary; the full description is <a href="https://github.com/fnc12/END/blob/master/docs/EDITOR.md">docs/EDITOR.md</a>.</p>
 	<figure>
-		<img src="/img/editor-hormuz-overview.jpg" width="1100" height="481" alt="The editor's 3D view of the whole map Straight to Hormuz with four start positions">
+		<a href="/img/editor-hormuz-overview.jpg" data-zoom><img src="/img/editor-hormuz-overview.jpg" width="1100" height="481" alt="The editor's 3D view of the whole map Straight to Hormuz with four start positions"></a>
 		<figcaption>Straight to Hormuz in the editor: two shores, the strait, Kharg and four start positions.</figcaption>
 	</figure>
 </div>
@@ -45,7 +47,7 @@
 			<tr><th>Linux</th><td>The editor core and its command line, <code>end-editor-cli</code>. A window app is planned.</td></tr>
 		</table>
 		</div>
-		<p style="margin-top:14px">All editing logic is in one shared C++ core, so both window apps behave the same.
+		<p class="after-table">All editing logic is in one shared C++ core, so both window apps behave the same.
 		Ready builds of the editor are not in END {{version}} yet: today you <a href="https://github.com/fnc12/END/blob/master/docs/EDITOR.md#build-the-editor">build it from source</a>.</p>
 	</div>
 </section>
@@ -94,7 +96,7 @@
 	<div class="wrap">
 		<h2>Triggers</h2>
 		<p>END has its own trigger system in the style of Warcraft III, next to EA's scripts. Each trigger has events,
-		conditions and actions with if, then and else. Each line reads as a sentence; a click on an argument opens a dialog
+		conditions and actions with if, then and else. Each block is picked from a list and reads as a plain line; a click on an argument opens a dialog
 		with the map's areas, object types, players, variables and functions. Every trigger also has a text form, and a
 		checker marks errors at their line before you play. EA's scripts of a map are shown read-only under
 		<strong>Legacy scripts</strong>.</p>
@@ -144,7 +146,7 @@
 		Command &amp; Conquer is a trademark of Electronic Arts. No game assets are included or distributed:
 		you need your own copy of Zero Hour.</p>
 		<p>Engine code: GPL v3. <a href="https://github.com/fnc12/END">github.com/fnc12/END</a>.
-		This site has no cookies, no trackers and no scripts.</p>
+		This site has no cookies and no trackers. Its one small script zooms the screenshots.</p>
 	</div>
 </footer>
 </body>

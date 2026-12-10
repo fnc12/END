@@ -1,0 +1,163 @@
+# GeneralsX @build fnc12 10/12/2026 The END Editor for Linux (Editor/linux, gtkmm-4), a Flatpak of its own like the
+# macOS and Windows editors are apps of their own next to the game. The GNOME runtime brings GTK 4; the C++ bindings
+# (libsigc++, glibmm, cairomm, pangomm, gtkmm) and glm are built here. The editor reads the player's game data (the
+# same places the END Flatpak looks), writes maps into the game's user Maps folder (the END Flatpak's data folder, or
+# the native game's ~/.local/share/GeneralsX), and its Play starts the END Flatpak on the host (flatpak-spawn).
+# Built by scripts/build/linux/build-editor-flatpak.sh; the build has no network, so every source is listed here.
+app-id: studio.fnc.END.Editor
+runtime: org.gnome.Platform
+runtime-version: "49"
+sdk: org.gnome.Sdk
+command: end-editor-launcher.sh
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # The game data (get-zero-hour-data.sh downloads into ~/GeneralsX/GeneralsZH); Steam's own folders and other drives
+  # are only read.
+  - --filesystem=~/GeneralsX:create
+  - --filesystem=~/.steam:ro
+  - --filesystem=~/.local/share/Steam:ro
+  - --filesystem=~/.var/app/com.valvesoftware.Steam:ro
+  - --filesystem=~/snap/steam:ro
+  - --filesystem=/mnt:ro
+  - --filesystem=/media:ro
+  - --filesystem=/run/media:ro
+  # The game's user Maps folders, where Save As writes so the game lists the map: the END Flatpak's and the native
+  # build's.
+  - --filesystem=~/.var/app/studio.fnc.END/data/GeneralsX:create
+  - --filesystem=~/.local/share/GeneralsX:create
+  # Play: the END Flatpak is started on the host.
+  - --talk-name=org.freedesktop.Flatpak
+
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /lib/cmake
+  - /share/pkgconfig
+  - /share/aclocal
+  - /share/doc
+  - /lib/*.a
+  - /lib/sigc++-3.0
+  - /lib/glibmm-2.68
+  - /lib/giomm-2.68
+  - /lib/cairomm-1.16
+  - /lib/pangomm-2.48
+  - /lib/gtkmm-4.0
+
+modules:
+  - name: libsigc++
+    buildsystem: meson
+    config-opts:
+      - -Dbuild-documentation=false
+      - -Dbuild-examples=false
+      - -Dbuild-tests=false
+    sources:
+      - type: archive
+        url: https://download.gnome.org/sources/libsigc++/3.6/libsigc++-3.6.0.tar.xz
+        sha256: c3d23b37dfd6e39f2e09f091b77b1541fbfa17c4f0b6bf5c89baef7229080e17
+
+  - name: glibmm
+    buildsystem: meson
+    config-opts:
+      - -Dbuild-documentation=false
+      - -Dbuild-examples=false
+    sources:
+      - type: archive
+        url: https://download.gnome.org/sources/glibmm/2.84/glibmm-2.84.0.tar.xz
+        sha256: 56ee5f51c8acfc0afdf46959316e4c8554cb50ed2b6bc5ce389d979cbb642509
+
+  - name: cairomm
+    buildsystem: meson
+    config-opts:
+      - -Dbuild-documentation=false
+      - -Dbuild-examples=false
+      - -Dbuild-tests=false
+    sources:
+      - type: archive
+        url: https://www.cairographics.org/releases/cairomm-1.18.0.tar.xz
+        sha256: b81255394e3ea8e8aa887276d22afa8985fc8daef60692eb2407d23049f03cfb
+
+  - name: pangomm
+    buildsystem: meson
+    config-opts:
+      - -Dbuild-documentation=false
+    sources:
+      - type: archive
+        url: https://download.gnome.org/sources/pangomm/2.56/pangomm-2.56.1.tar.xz
+        sha256: 539f5aa60e9bdc6b955bb448e2a62cc14562744df690258040fbb74bf885755d
+
+  - name: gtkmm
+    buildsystem: meson
+    config-opts:
+      - -Dbuild-documentation=false
+      - -Dbuild-demos=false
+      - -Dbuild-tests=false
+    sources:
+      - type: archive
+        url: https://download.gnome.org/sources/gtkmm/4.20/gtkmm-4.20.0.tar.xz
+        sha256: daad9bf9b70f90975f91781fc7a656c923a91374261f576c883cd3aebd59c833
+
+  - name: glm
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DGLM_BUILD_TESTS=OFF
+      - -DGLM_BUILD_INSTALL=ON
+      - -DCMAKE_BUILD_TYPE=Release
+    sources:
+      - type: archive
+        url: https://github.com/g-truc/glm/archive/refs/tags/1.0.1.tar.gz
+        sha256: 9f3174561fd26904b23f0db5e560971cbf9b3cbda0b280f04d5c379d03bf234c
+
+  - name: end-editor
+    buildsystem: simple
+    build-commands:
+      - |
+        cmake -S Editor/linux -B build-flatpak -G Ninja \
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+          -DCMAKE_INSTALL_PREFIX=/app \
+          -DEND_EDITOR_LINUX_TESTS=OFF \
+          -DEND_EDITOR_BUILD_CLI=OFF \
+          -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
+          -DFETCHCONTENT_SOURCE_DIR_END_SQLITE_AMALGAMATION=/run/build/end-editor/sqlite-amalgamation-src \
+          -DFETCHCONTENT_SOURCE_DIR_SQLITE_ORM=/run/build/end-editor/sqlite-orm-src \
+          -DFETCHCONTENT_SOURCE_DIR_LIBHV=/run/build/end-editor/libhv-src \
+          -DEND_NLOHMANN_JSON_SOURCE_DIR=/run/build/end-editor/nlohmann-json-src
+      - cmake --build build-flatpak --target end-editor -j "${FLATPAK_BUILDER_N_JOBS:-4}"
+      - install -Dm755 build-flatpak/end-editor /app/bin/end-editor
+      - install -Dm755 flatpak/end-editor-launcher.sh /app/bin/end-editor-launcher.sh
+      - install -Dm755 flatpak/end-editor-play.sh /app/bin/end-editor-play.sh
+      - install -Dm644 flatpak/studio.fnc.END.Editor.desktop /app/share/applications/studio.fnc.END.Editor.desktop
+      - install -Dm644 flatpak/studio.fnc.END.Editor.metainfo.xml /app/share/metainfo/studio.fnc.END.Editor.metainfo.xml
+      - install -Dm644 flatpak/generalsx-zh_icon_512.png /app/share/icons/hicolor/512x512/apps/studio.fnc.END.Editor.png
+    sources:
+      - type: dir
+        path: ..
+      # The pinned SQLite, sqlite_orm, nlohmann/json and libhv of cmake/sqlite.cmake, cmake/sqlite_orm.cmake,
+      # cmake/nlohmann_json.cmake and Editor/core/CMakeLists.txt (the build has no network, so FetchContent takes them
+      # from here). Keep the URLs and hashes the same as there.
+      - type: archive
+        url: https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip
+        sha256: 0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9
+        dest: sqlite-amalgamation-src
+        strip-components: 1
+      - type: archive
+        url: https://github.com/fnc12/sqlite_orm/archive/a202bd11574abab0b8e720e5c4e5ae942bd7cd0c.tar.gz
+        sha256: 97a8518abb45446844d7a93654af86a0807d3faaee9ef595535e56afd3b27c1f
+        dest: sqlite-orm-src
+        strip-components: 1
+      - type: archive
+        url: https://github.com/ithewei/libhv/archive/refs/tags/v1.3.4.tar.gz
+        sha256: f0a9a197f90da55cc3ff104f9c7a27cc927f117b6c18613c3292726068588e10
+        dest: libhv-src
+        strip-components: 1
+      - type: file
+        url: https://github.com/nlohmann/json/releases/download/v3.12.0/json.hpp
+        sha256: aaf127c04cb31c406e5b04a63f1ae89369fccde6d8fa7cdda1ed4f32dfc5de63
+        dest: nlohmann-json-src
+      - type: file
+        url: https://github.com/nlohmann/json/releases/download/v3.12.0/json_fwd.hpp
+        sha256: fb6aa70cbece087f37ab4685c182b287c53be54f785f981b9db9d30d2d028b37
+        dest: nlohmann-json-src
