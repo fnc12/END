@@ -83,6 +83,8 @@ add_library(end_editor_client STATIC
     src/views/texture_swatch.cpp
     src/views/ui_check.cpp
     src/views/trigger_name_dialog.cpp
+    src/views/trigger_section_icon.cpp
+    src/views/trigger_text_highlighter.cpp
     src/views/triggers_panel.cpp
     src/views/variables_dialog.cpp
     src/views/window_screenshot.cpp
@@ -118,6 +120,7 @@ if(END_EDITOR_LINUX_TESTS)
         tests/editor_model_tests.cpp
         tests/new_map_sizes_tests.cpp
         tests/triggers_model_tests.cpp
+        tests/trigger_tokens_tests.cpp
         tests/preview_tests.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/tests/temporary_folder.cpp
     )

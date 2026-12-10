@@ -2,6 +2,8 @@
 
 #include <end_editor/editor_core_c.h>
 
+#include <algorithm>
+
 namespace end_editor::client {
 
     bool CoreLibrary::initialize(std::string_view databasePath) {
@@ -36,5 +38,22 @@ namespace end_editor::client {
 
     std::string_view CoreLibrary::sqliteVersion() const {
         return end_editor_sqlite_version();
+    }
+
+    std::vector<EndEditorTriggerToken> CoreLibrary::triggerTokens(std::string_view text) const {
+        std::vector<EndEditorTriggerToken> tokens(64);
+        for (;;) {
+            const int count =
+                end_editor_trigger_tokens(text.data(), int(text.size()), tokens.data(), int(tokens.size()));
+            if (count <= int(tokens.size())) {
+                tokens.resize(std::size_t(std::max(count, 0)));
+                return tokens;
+            }
+            tokens.resize(std::size_t(count));
+        }
+    }
+
+    std::string_view CoreLibrary::triggerTokenKindName(std::uint32_t kind) const {
+        return end_editor_trigger_token_kind_name(int(kind));
     }
 }

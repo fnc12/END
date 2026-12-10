@@ -8,6 +8,6 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
         build-essential g++-14 cmake ninja-build pkg-config git ca-certificates python3 \
         libgtkmm-4.0-dev libepoxy-dev libglm-dev zlib1g-dev \
         xvfb xauth x11-utils x11-apps imagemagick libgl1-mesa-dri libegl1 libegl-mesa0 \
-        gsettings-desktop-schemas adwaita-icon-theme fonts-cantarell fonts-dejavu-core dbus-x11 \
+        gsettings-desktop-schemas adwaita-icon-theme fonts-cantarell fonts-dejavu-core fonts-noto-color-emoji dbus-x11 \
     && rm -rf /var/lib/apt/lists/*
 ENV CC=gcc-14 CXX=g++-14

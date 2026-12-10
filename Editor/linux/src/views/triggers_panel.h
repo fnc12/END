@@ -1,5 +1,7 @@
 #pragma once
 
+#include "views/trigger_text_highlighter.h"
+
 #include "model/change_set.h"
 #include "model/editor_model.h"
 #include "model/map_trigger_line.h"
@@ -87,6 +89,8 @@ namespace end_editor::client {
         std::string draftMap;
         std::int64_t appliedSerial = -1;
         Gtk::TextView* textView = nullptr;
+        // Colors the text view by the core's tokens.
+        std::optional<TriggerTextHighlighter> highlighter;
         // The line a click on a test play error (or on the line) chose: marked.
         std::string focusedLine;
         bool filling = false;

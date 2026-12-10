@@ -1,7 +1,11 @@
 #pragma once
 
+#include <end_editor/editor_core_c.h>
+
+#include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace end_editor::client {
 
@@ -29,5 +33,12 @@ namespace end_editor::client {
 
         // The pinned SQLite release the core is built with ("3.54.1").
         std::string_view sqliteVersion() const;
+
+        // The tokens of a trigger's text form, as the core's own parser reads it (end_editor_trigger_tokens): what the
+        // text view colors. A pure function of the core, any thread, no initialize needed.
+        std::vector<EndEditorTriggerToken> triggerTokens(std::string_view text) const;
+
+        // A token kind's name ("keyword", "event", "comment"...), "" for none.
+        std::string_view triggerTokenKindName(std::uint32_t kind) const;
     };
 }

@@ -1,5 +1,8 @@
 #include "views/triggers_panel.h"
 
+#include "views/trigger_section_icon.h"
+#include <gtkmm/settings.h>
+
 #include "core/command_text.h"
 #include "views/choice_drop_down.h"
 #include "views/commit_entry.h"
@@ -313,6 +316,7 @@ namespace end_editor::client {
             this->detail.remove(*child);
         }
         this->textView = nullptr;
+        this->highlighter.reset();
         const auto* found = this->selected();
         if (found == nullptr) {
             auto& none = label(this->editorModel.mapTriggers.triggers.empty()
@@ -482,6 +486,10 @@ namespace end_editor::client {
         frame->add_controller(drop);
         if (line.isHeader()) {
             auto* header = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 6);
+            if (row.kind == "section" && !triggerSectionIcon(row.section).empty()) {
+                auto& icon = label(std::string(triggerSectionIcon(row.section)), {"title-4"});
+                header->append(icon);
+            }
             auto& title = label(row.phrase, {"heading"});
             if (row.kind == "section") {
                 title.add_css_class("title-4");
@@ -645,8 +653,15 @@ namespace end_editor::client {
         text->set_monospace(true);
         text->set_name("trigger.text");
         text->get_buffer()->set_text(this->draft);
+        const auto settings = Gtk::Settings::get_default();
+        this->highlighter.emplace(text->get_buffer(),
+                                  settings && settings->property_gtk_application_prefer_dark_theme());
+        this->highlighter->highlight();
         text->get_buffer()->signal_changed().connect([this, text] {
             this->draft = text->get_buffer()->get_text();
+            if (this->highlighter) {
+                this->highlighter->highlight();
+            }
         });
         text->set_top_margin(6);
         text->set_left_margin(6);
