@@ -171,6 +171,16 @@ class BuiltSiteTest(unittest.TestCase):
                 self.assertTrue(source.startswith("/") and not source.startswith("//"), "%s: %s" % (page, source))
                 self.assertTrue(os.path.isfile(os.path.join(self.out, source.lstrip("/"))), "%s: %s" % (page, source))
 
+    def test_every_page_shows_the_shield_icon(self):
+        # Browsers, Google and YouTube's link cards take the icon from these links; the files must be on the site.
+        for page, text in self.pages.items():
+            links = [attributes for tag, attributes in Tags(text).tags
+                     if tag == "link" and attributes.get("rel") in ("icon", "apple-touch-icon")]
+            self.assertEqual(sorted(link["href"] for link in links),
+                             ["/apple-touch-icon.png", "/favicon-96.png", "/favicon.ico"], page)
+            for link in links:
+                self.assertTrue(os.path.isfile(os.path.join(self.out, link["href"].lstrip("/"))), "%s: %s" % (page, link))
+
     def test_every_zoomable_screenshot_links_to_its_picture(self):
         # Without the script the link itself opens the picture.
         zoomable = 0
