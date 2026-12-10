@@ -1,7 +1,7 @@
 # END Editor
 
 The editor of "Empires Never Die" (see `docs/WORKDIR/planning/PLAN-023_MOD_IDEAS_ASSESSMENT.md`,
-idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
+idea 13). Native clients of one C++ core: macOS (SwiftUI), Windows (WPF, C#) and Linux (gtkmm-4). No Qt.
 
 ## Layout
 
@@ -70,6 +70,11 @@ idea 13). macOS first; Windows (C#) and Linux (gtkmm) clients later. No Qt.
   core's suite (`core/tests/end_triggers_*_tests.cpp`). The editor's trigger tables, commands and the
   Triggers pane: step 11.
 - `macos/` — SwiftUI client. Links the core's static library and the same static pinned SQLite.
+- `linux/` - gtkmm-4 client (C++20): links the core's static library and calls its C ABI from a core thread of its own
+  (`src/core/core_queue.cpp`), reads the store with its own read-only connection through sqlite_orm and the core's
+  `storage.h` row types on the pinned SQLite (`src/core/store_reader.cpp`), and draws with OpenGL 3.3 in a GtkGLArea
+  (`src/render/`: the Metal and HLSL shaders ported to GLSL; the labels and the rubber band with Cairo over it). Like
+  the other clients it decides nothing: input becomes the same commands. "Step 20" below.
 - `windows/` — WPF client (.NET 8, C#): `EndEditor/`. Calls the core's DLL (`end_editor_core_c.dll`,
   the same C ABI) through P/Invoke, reads the store with Microsoft.Data.Sqlite.Core (read-only) on
   the pinned SQLite (`end_sqlite3.dll`) and draws
@@ -101,6 +106,19 @@ build/editor-core/end-editor-cli --end-map in.map triggers.etg out.endmap [raw-r
 
 # macOS app -> build/editor-macos/END Editor.app
 Editor/macos/build.sh
+```
+
+Linux (gtkmm-4, libepoxy, glm, GCC 14 or later; `Editor/linux/Dockerfile` is the Ubuntu 24.04 environment):
+
+```bash
+# the core (and its CLI), the client build/editor-linux/end-editor and its tests
+cmake -S Editor/linux -B build/editor-linux -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build/editor-linux
+ctest --test-dir build/editor-linux --output-on-failure
+# the UI check and the light and dark screenshots on the Hormuz map, headless (Xvfb)
+Editor/linux/run-ui-checks.sh build/editor-linux ~/GeneralsX/GeneralsZH ~/GeneralsX/Generals /tmp/shots
+# the Flatpak studio.fnc.END.Editor (GNOME 51 runtime)
+scripts/build/linux/build-editor-flatpak.sh build/linux-x86_64-END-Editor.flatpak
 ```
 
 Windows (Visual Studio 2022 or its Build Tools with the C++ x64 tools, CMake, the .NET 8 SDK or later):
@@ -1833,6 +1851,67 @@ Checked (05/12/2026):
 Not done: a 3D look at the stretched cliff textures next to WorldBuilder's (the coordinates are checked by numbers only);
 WorldBuilder's slope-angle view of impassable areas (the overlay shows the stored bits, decision 4).
 
+## What works (step 20: the Linux client; 10/12/2026)
+
+`Editor/linux/`, a native gtkmm-4 client, the third next to the macOS and Windows ones, with their structure: the same C
+ABI commands, the same store read, the same views.
+
+- **The core**: `CoreLibrary` (the C ABI), `CoreQueue` (the core's own thread: every send, update and store read
+  there, update after update while the core has work, a read at most every 100 ms meanwhile, the agent server's 20 ms
+  ticks), `StoreReader` (read-only sqlite_orm storage of the core's `storage.h`), `StoreChanges` (only what changed
+  goes to the UI thread, through a `Glib::Dispatcher`), `EditorModel` (what the store says, `changed` with a
+  `ChangeSet`). The client checks at start that its SQLite is the core's pinned one.
+- **The window**: a header bar (the menu with File, Edit and Map and the other clients' shortcuts with Ctrl for ⌘, the
+  Objects/Maps mode, the status, Play and Play Settings), the Maps mode (the map list with search; the map, Triggers and
+  Legacy scripts panes; the placement bar; the display switches; the inspector or the polygon trigger panel) and the
+  Objects mode (sides, the searchable and sortable objects table, the model preview with its animations, the map's own
+  objects panel with every mapobj.* edit).
+- **The map view** (`src/render/map_renderer.cpp`, OpenGL 3.3 core): terrain with its three blended textures and the
+  playable area, the passability overlay, water, instanced models with the owner's color and ColorTint, markers,
+  links, selection boxes, the tools' brush and ramp, polygon triggers; uploads only what changed (chunks built again,
+  a new terrain texture, the models that loaded). The view is opaque to GTK's compositor (alpha writes masked): GTK
+  composites a GL area with its alpha, and see-through parts showed the window behind them (pale shrubs).
+- **Input** (`src/views/map_view.cpp`): the other clients' commands: `map.press`/`drag`/`release` with the ground
+  point, the objects under the cursor, the pick radius and the modifiers (Ctrl sent as `cmd`), `map.click_right`, the
+  rubber band's objects, the camera moved by the core's gesture, the wheel zooming at the cursor, Delete, Esc, Enter,
+  `[ ] { }`. The middle button turns the camera like Alt-drag (window managers often take Alt-drag).
+- **Every tool**: Object (the picker), Waypoint, Road, Bridge, Polygon Trigger, Water, Heights (Raise, Lower, Plateau,
+  Smooth, Ramp), Textures (Paint, Fill, Eyedropper, Blend, Cliff texture, Passability) with the texture palette and the
+  terrain texture's use; every engine term with the core's "?".
+- **Triggers** (the WPF pane's set): the tree with the run order, the flags, comments, the Lines view (phrases with
+  argument links, the function picker, drag to move, turn off, delete; section icons), the Text view colored by the
+  core's tokens (`end_editor_trigger_tokens`) with Apply and the errors at their line and column, variables, the last
+  test play's errors. **Legacy scripts** (read-only), **Map Properties** (mapName, WorldInfo, map.str), **New Map**,
+  **Save** / **Save As** (the user Maps folder, Replace, Other Location), **Open Map File**, **Play** and its settings.
+- **Light and dark** follow the system: the XDG desktop portal's `org.freedesktop.appearance color-scheme` (GNOME, KDE,
+  the Flatpak sandbox), else GNOME's `org.gnome.desktop.interface color-scheme`, live (`src/theme/`).
+- **Folders**: the game data from the last folder, `~/GeneralsX/GeneralsZH` or Steam's libraries (native, Flatpak and
+  snap Steam, `libraryfolders.vdf`); the user Maps folder where the Linux game looks (`$XDG_DATA_HOME/GeneralsX/
+  GeneralsZH/Maps`; inside the editor's Flatpak the END Flatpak's data folder).
+- **Shipping**: a Flatpak of its own, `studio.fnc.END.Editor` (`flatpak/studio.fnc.END.Editor.yml`, the GNOME 51
+  runtime with the gtkmm bindings built in), as the macOS and Windows editors are apps next to the game; its Play
+  starts the END Flatpak on the host (`flatpak/end-editor-play.sh`, `flatpak-spawn --host`).
+- **Checks**: `end_editor_linux_tests` (Catch2, no display: commands and numbers, the scene and the camera, the game
+  folders, and the model against the real core with the core tests' fixtures: a game, a map, placements, undo,
+  heights, polygon triggers, triggers, scripts, properties, objects and the preview); `end-editor --ui-check <zh>
+  <base> <map> <out.txt>` drives the real window (src/views/ui_check.cpp, 32 checks); `--screenshot <zh> <base> <map>
+  <out.png> [--size WxH] [--look x y distance yaw pitch] [--pane ...] [--trigger ...] [--script ...] [--dialog ...]
+  [--object ...]` draws the whole window into a PNG. CI: `.github/workflows/editor-linux.yml` (casablanca, the Ubuntu
+  24.04 container: build, tests, the UI check and the light and dark screenshots on Hormuz as the run's artifact; the
+  Flatpak on dispatch).
+
+Checked (10/12/2026, casablanca, Ubuntu 24.04 container, GCC 14, Xvfb with Mesa's llvmpipe): the client's tests pass;
+`--ui-check` on Straight to Hormuz 32 ok, 0 FAIL (it found Save As sending a mangled `map.save_as`, fixed); the window
+on Hormuz in the light and the dark theme looks like the macOS and Windows clients' (978 objects, 79 models, the four
+start labels, the strait's water); the Triggers, Legacy scripts and Objects panes, Map Properties and New Map shot and
+looked at.
+
+Not done (compared with the other clients): the Linux UI check covers the map, the tools, the polygon layer, the
+picker, Save As and Play, not yet the triggers, scripts, map properties, new map and map objects scenarios the others
+have; no `--perf`; the model preview has no GIF export (macOS has); the trigger tree's categories do not collapse;
+uploads run on the UI thread (the Windows client uploads a new map's terrain off it); Play from the Flatpak is built,
+not run against the END Flatpak.
+
 ## Test coverage
 
 Every user-facing feature and what checks it. Keep this table when adding a feature.
@@ -1866,6 +1945,11 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 - **ui-newmap**: `END Editor --ui-check-new-map <zh> <base> <name> <out.txt>` (`macos/NewMapCheck.swift`) in the
   gui-sandbox VM, real input like **ui**; **Windows ui-newmap**: `END Editor.exe --ui-check-new-map` with the same
   arguments (`UICheck.cs`, `NewMapScenario`).
+- **linux**: `end_editor_linux_tests` (`Editor/linux/tests`) and `end-editor --ui-check` (`Editor/linux/src/views/
+  ui_check.cpp`, step 20) in the Ubuntu 24.04 container under Xvfb: the game, the pinned SQLite, the map with its
+  models and start labels, select and drag a waypoint, Edit > Undo, a Raise stroke and its undo, the texture palette,
+  the Passability brush and its overlay, the polygon trigger layer and panel, the object picker placing an object,
+  Save As, Play (the rows below name the macOS and Windows checks).
 - **ui**: `END Editor --ui-check` in the gui-sandbox VM: only real input (posted mouse and key events on
   the views, clicks and Accessibility presses on the real controls, menu items chosen the way AppKit
   does after a click); the step it checks is quoted.

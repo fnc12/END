@@ -31,7 +31,7 @@ parts:
      into typed values (`core/src/commands.h`). Work runs in slices in `end_editor_update()`.
    - `Editor/macos/`: SwiftUI client (links the core's static library).
    - `Editor/windows/EndEditor/`: WPF client (.NET 8, Direct3D 11), calls the core's DLL.
-   - Linux: a gtkmm client later. **Never Qt.**
+   - `Editor/linux/`: gtkmm-4 client (C++, links the core's static library, OpenGL 3.3 in a GtkGLArea). **Never Qt.**
    - Clients decide nothing: they turn input into commands and draw what the store says.
 
 ## Directories
@@ -106,6 +106,11 @@ build/editor-core/end-editor-cli <zh> --base <generals> --reencode-terrain      
 Editor/macos/build.sh                                        # build/editor-macos/END Editor.app
 ./scripts/qa/editor/run-play-smoke-macos.sh [GeneralsXZH.app]   # the game starts every saved map
 ```
+
+Linux: `cmake -S Editor/linux -B build/editor-linux -G Ninja && cmake --build build/editor-linux && ctest --test-dir
+build/editor-linux` (GCC 14+, gtkmm-4; `Editor/linux/Dockerfile` is the Ubuntu 24.04 environment), then
+`Editor/linux/run-ui-checks.sh build/editor-linux <zh> <generals> <out dir>` (the UI check and the light and dark
+screenshots under Xvfb).
 
 Windows: `powershell -ExecutionPolicy Bypass -File Editor\windows\build.ps1` (core DLL, tests,
 CLI, then the self-contained app in `build\editor-windows\`).
@@ -315,7 +320,7 @@ conventions" for how existing engine code moves towards them).
   `Editor/format.sh --check`. One clang-format version everywhere (Homebrew LLVM by default,
   or `CLANG_FORMAT`).
 - The core is not thread safe: each client calls it from one serial queue of its own, never the
-  UI thread (`macos/CoreQueue.swift`, `windows/EndEditor/Core/CoreQueue.cs`). Long work is done a
+  UI thread (`macos/CoreQueue.swift`, `windows/EndEditor/Core/CoreQueue.cs`, `linux/src/core/core_queue.cpp`). Long work is done a
   slice per `end_editor_update()`.
 - **Networking in the editor** (a server, any client connection): use **libhv**, asynchronous
   only, no extra thread; its event loop is advanced inside the core's tick
