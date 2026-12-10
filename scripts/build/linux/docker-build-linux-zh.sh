@@ -50,7 +50,10 @@ if [[ -n "$BUILD_REAL" && "$BUILD_REAL" != "$PROJECT_ROOT/build" && -d "$BUILD_R
     BUILD_MOUNT=(-v "$BUILD_REAL:$BUILD_REAL:z")
 fi
 
+# At most BUILD_JOBS (default 4) compilers in a container of at most 4 cores and BUILD_MEMORY (default 16g): the
+# Linux machines that build this run other services too.
 docker run --rm \
+    --memory="${BUILD_MEMORY:-16g}" --memory-swap="${BUILD_MEMORY:-16g}" --cpus=4 --cpu-shares=256 \
     --name "$CONTAINER_NAME" \
     --platform linux/amd64 \
     --user "${HOST_UID}:${HOST_GID}" \
@@ -65,10 +68,7 @@ docker run --rm \
         set -e
         mkdir -p \"\$HOME\" \"\$XDG_CACHE_HOME\"
 
-        PROC=1
-        if command -v nproc &> /dev/null; then
-            PROC=\$(( (\$(nproc) + 1) / 2 ))
-        fi
+        PROC=${BUILD_JOBS:-4}
         echo \"🛠  Using \$PROC parallel jobs for building...\"
 
         # GeneralsX @build Gabriel Petry 30/09/2026 Reuse or bootstrap the host-cached vcpkg executable.

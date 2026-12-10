@@ -92,7 +92,9 @@ mkdir -p "${FLATPAK_BUILD_DIR}" "${FLATPAK_REPO_DIR}" "${FLATPAK_STATE_DIR}"
 
 echo "[$(ts)] Running flatpak-builder (build inside SDK sandbox)..."
 FLATPAK_BUILDER_START=$(date +%s)
+# At most FLATPAK_JOBS (default 4) compilers at a time (flatpak-builder's default is every core), at nice 19 (below).
 BUILDER_ARGS=(
+    --jobs="${FLATPAK_JOBS:-4}"
     --verbose
     --user
     --force-clean
@@ -147,7 +149,7 @@ echo "Set GENERALSX_FLATPAK_PURGE_CACHE=1 for full purge."
 echo "Note: flatpak-builder can stay quiet for a while during finalization/export."
 echo "Do not interrupt after the last module command unless an explicit error is shown."
 
-flatpak-builder "${BUILDER_ARGS[@]}" \
+nice -n 19 flatpak-builder "${BUILDER_ARGS[@]}" \
     "${FLATPAK_BUILD_DIR}" \
     "${MANIFEST}"
 

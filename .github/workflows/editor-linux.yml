@@ -38,8 +38,11 @@ jobs:
     if: github.repository == 'fnc12/END'
     runs-on: [self-hosted, linux, X64, casablanca]
     timeout-minutes: 60
+    # casablanca also runs the owner's services: an END build there takes at most 4 cores and 16 GB, never the host's
+    # memory (docker's own limits: the container is not in the runner's cgroup), and the compilers run at nice 19.
     env:
       IMAGE: end/editor-linux:24.04
+      END_DOCKER_LIMITS: --memory=16g --memory-swap=16g --cpus=4 --cpu-shares=256
     steps:
       - uses: actions/checkout@v6
         with:
@@ -55,13 +58,13 @@ jobs:
 
       - name: Build and test
         run: |
-          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp/home -v "${GITHUB_WORKSPACE}:/work" -w /work "${IMAGE}" bash -c '
+          docker run --rm ${END_DOCKER_LIMITS} --user "$(id -u):$(id -g)" -e HOME=/tmp/home -v "${GITHUB_WORKSPACE}:/work" -w /work "${IMAGE}" bash -c '
             set -e
             mkdir -p "$HOME"
             cmake -S Editor/linux -B build/editor-linux -G Ninja -DCMAKE_BUILD_TYPE=Release \
               > /tmp/configure.log 2>&1 || { tail -50 /tmp/configure.log; exit 2; }
-            cmake --build build/editor-linux -j 12
-            ctest --test-dir build/editor-linux --output-on-failure'
+            nice -n 19 cmake --build build/editor-linux -j 4
+            nice -n 19 ctest --test-dir build/editor-linux --output-on-failure'
 
       - name: UI check and screenshots on the Hormuz map (light and dark)
         run: |
@@ -70,7 +73,7 @@ jobs:
           rm -rf build/editor-linux-shots && mkdir -p build/editor-linux-shots
           # The game data at paths of their own in the container (a deep host path under a folder only its owner may
           # read does not show to the container's user).
-          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp/home \
+          docker run --rm ${END_DOCKER_LIMITS} --user "$(id -u):$(id -g)" -e HOME=/tmp/home \
             -v "${GITHUB_WORKSPACE}:/work" -v "${zh}:/data/GeneralsZH:ro" -v "${generals}:/data/Generals:ro" -w /work "${IMAGE}" \
             ./Editor/linux/run-ui-checks.sh build/editor-linux /data/GeneralsZH /data/Generals build/editor-linux-shots
 

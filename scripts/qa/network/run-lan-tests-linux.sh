@@ -25,7 +25,7 @@ GEN_DATA="$(cd "${CNC_GENERALS_PATH:-${HOME}/GeneralsX/Generals}" && pwd -P)" ||
 MAPS="${PROJECT_ROOT}/build/lan-maps"
 rm -rf "${MAPS}" && mkdir -p "${MAPS}" "${PROJECT_ROOT}/logs/lan-test"
 
-docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "${PROJECT_ROOT}:${PROJECT_ROOT}" -v "${ZH_DATA}:${ZH_DATA}:ro" \
+docker run --rm --user "$(id -u):$(id -g)" --memory 8g --memory-swap 8g --cpus 4 -e HOME=/tmp -v "${PROJECT_ROOT}:${PROJECT_ROOT}" -v "${ZH_DATA}:${ZH_DATA}:ro" \
     -v "${GEN_DATA}:${GEN_DATA}:ro" -w "${PROJECT_ROOT}" "${IMAGE}" \
     python3 -I scripts/qa/maps/hormuz/build_hormuz_map.py "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAPS}" > "${PROJECT_ROOT}/logs/lan-test/build-map.log" 2>&1
 if ! ls "${MAPS}"/*/*.endmap > /dev/null 2>&1; then

@@ -28,7 +28,7 @@ if [[ -z "${SERVER}" ]]; then
     fi
     mkdir -p "${PROJECT_ROOT}/logs/online-test"
     if ! { cmake -S "${SOURCE}" -B "${PROJECT_ROOT}/build/end-server" -DCMAKE_BUILD_TYPE=Release -DEND_SERVER_BUILD_TESTS=OFF \
-            && cmake --build "${PROJECT_ROOT}/build/end-server" -j 4; } > "${PROJECT_ROOT}/logs/online-test/build-server.log" 2>&1; then
+            && nice -n 19 cmake --build "${PROJECT_ROOT}/build/end-server" -j 4; } > "${PROJECT_ROOT}/logs/online-test/build-server.log" 2>&1; then
         echo "FAIL  the END relay server did not build (logs/online-test/build-server.log)"
         tail -20 "${PROJECT_ROOT}/logs/online-test/build-server.log"
         exit 1
