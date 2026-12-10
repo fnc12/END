@@ -27,6 +27,9 @@ namespace end_editor::client {
         // `--look <x> <y> <distance> <yaw°> <pitch°>`: the camera looks at that ground point instead of framing the map.
         std::optional<std::array<float, 5>> look;
 
+        // `--object <name>`: the Objects mode with that object selected, its model in the preview.
+        std::string object;
+
         void start();
 
         int exitCode = 1;
@@ -41,6 +44,7 @@ namespace end_editor::client {
         std::string output;
         bool mapRequested = false;
         int framesAtReady = -1;
+        bool objectSelected = false;
         std::chrono::steady_clock::time_point started;
     };
 }

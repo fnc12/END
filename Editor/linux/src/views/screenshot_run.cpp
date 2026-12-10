@@ -54,8 +54,39 @@ namespace end_editor::client {
             view.glArea().queue_render();
             return true;
         }
-        // A few frames after everything is in: the last models are drawn.
-        if (this->framesAtReady < 0) {
+        if (!this->object.empty()) {
+            auto& objects = this->mainWindow.objectsScreen();
+            auto& preview = objects.preview();
+            if (!this->objectSelected) {
+                this->objectSelected = true;
+                this->mainWindow.setMode("Objects");
+                if (!objects.select(this->object)) {
+                    std::cerr << "screenshot: no object " << this->object << '\n';
+                    this->application->quit();
+                    return false;
+                }
+                return true;
+            }
+            if (this->editorModel.modelState == "loading" || preview.renderer().partCount() == 0) {
+                if (this->editorModel.modelState == "error") {
+                    std::cerr << "screenshot: model: " << this->editorModel.modelMessage << '\n';
+                    this->application->quit();
+                    return false;
+                }
+                preview.glArea().queue_render();
+                return true;
+            }
+            if (this->framesAtReady < 0) {
+                this->framesAtReady = preview.framesDrawn;
+                preview.glArea().queue_render();
+                return true;
+            }
+            if (preview.framesDrawn < this->framesAtReady + 3) {
+                preview.glArea().queue_render();
+                return true;
+            }
+        } else if (this->framesAtReady < 0) {
+            // A few frames after everything is in: the last models are drawn.
             if (this->look) {
                 auto& camera = view.renderer().mapCamera;
                 const auto& [x, y, distance, yaw, pitch] = *this->look;
@@ -68,7 +99,7 @@ namespace end_editor::client {
             view.glArea().queue_render();
             return true;
         }
-        if (view.framesDrawn < this->framesAtReady + 2) {
+        if (this->object.empty() && view.framesDrawn < this->framesAtReady + 2) {
             view.glArea().queue_render();
             return true;
         }

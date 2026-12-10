@@ -4,6 +4,7 @@
 //
 //   end-editor [--play-app <game>]
 //   end-editor --screenshot <zh> <base> <map path> <out.png> [--size <w>x<h>] [--look <x> <y> <distance> <yaw°> <pitch°>]
+//       [--object <name>]   (the Objects mode with that object and its model)
 
 #include "core/command_text.h"
 #include "model/editor_model.h"
@@ -34,6 +35,12 @@ namespace {
 .help-mark { min-width: 18px; min-height: 18px; padding: 0; font-size: 0.8em; font-weight: bold; }
 .help-mark > button { min-width: 18px; min-height: 18px; padding: 0; }
 .changed-in-session { color: #9E52F2; }
+.map-object-badge { background-color: #9E52F2; color: white; border-radius: 3px; padding: 1px 6px; font-size: 0.85em; }
+.command-slot { background: #2B2F36; color: white; }
+.command-slot-empty { background: transparent; }
+.command-slot-empty .command-slot-text { opacity: 0.5; }
+.command-slot-changed { background: #3A225A; box-shadow: inset 0 0 0 2px #9E52F2; }
+.command-slot-text { font-size: 0.75em; }
 )";
 }
 
@@ -43,6 +50,7 @@ int main(int argumentCount, char* arguments[]) {
     std::optional<std::vector<std::string>> screenshot;
     std::string playApp;
     std::optional<std::array<float, 5>> look;
+    std::string object;
     int width = 0;
     int height = 0;
     for (std::size_t at = 0; at < options.size(); ++at) {
@@ -61,6 +69,8 @@ int main(int argumentCount, char* arguments[]) {
             }
             look = values;
             at += 5;
+        } else if (options.at(at) == "--object" && at + 1 < options.size()) {
+            object = options.at(++at);
         } else if (options.at(at) == "--size" && at + 1 < options.size()) {
             const std::string size(options.at(++at));
             const auto cross = size.find('x');
@@ -111,6 +121,7 @@ int main(int argumentCount, char* arguments[]) {
             editorModel->start(screenshot->at(0), screenshot->at(1));
             screenshotRun.emplace(*editorModel, *mainWindow, application, screenshot->at(2), screenshot->at(3));
             screenshotRun->look = look;
+            screenshotRun->object = object;
             screenshotRun->start();
         } else {
             editorModel->start();

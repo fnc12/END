@@ -19,7 +19,7 @@ namespace end_editor::client {
                                              [this](std::string_view chosen) {
                                                  this->setMode(chosen);
                                              }),
-        playSettingsView(editorModel, *this), maps(editorModel, [this] {
+        playSettingsView(editorModel, *this), objects(editorModel, *this), maps(editorModel, [this] {
             this->saveMapAs();
         }) {
         this->set_title("END Editor");
@@ -91,8 +91,7 @@ namespace end_editor::client {
         this->header.pack_end(this->play);
         this->set_titlebar(this->header);
 
-        this->objectsPlaceholder.set_text("Objects");
-        this->content.add(this->objectsPlaceholder, "Objects");
+        this->content.add(this->objects, "Objects");
         this->content.add(this->maps, "Maps");
         this->content.set_transition_type(Gtk::StackTransitionType::NONE);
         this->set_child(this->content);
@@ -189,6 +188,10 @@ namespace end_editor::client {
         return this->maps;
     }
 
+    ObjectsScreen& MainWindow::objectsScreen() {
+        return this->objects;
+    }
+
     SaveMapDialog* MainWindow::saveDialog() {
         return this->saveSheet ? &*this->saveSheet : nullptr;
     }
@@ -217,6 +220,7 @@ namespace end_editor::client {
             this->status.set_tooltip_text(statusRow.gameDir);
         }
         this->play.set_sensitive(this->editorModel.canEditMap());
+        this->objects.refresh(changeSet);
         this->maps.refresh(changeSet);
         if (changeSet.any({Change::play, Change::objects}) && !this->playSettingsPopover.is_visible()) {
             this->playSettingsView.refresh();
