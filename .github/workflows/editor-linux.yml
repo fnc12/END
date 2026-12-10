@@ -1,7 +1,7 @@
 # GeneralsX @build fnc12 10/12/2026 The END Editor's Linux client (Editor/linux, gtkmm-4): built and tested in its
 # Ubuntu 24.04 container on casablanca (Editor/linux/Dockerfile), then opened headless (Xvfb) on the Hormuz map made
-# from nothing with the editor's own commands and this machine's game data, in the light and the dark theme: the two
-# window screenshots are the run's artifact. The editor's Flatpak (studio.fnc.END.Editor) is built on dispatch.
+# from nothing with the editor's own commands and this machine's game data: its UI check (--ui-check) and the window's
+# screenshots in the light and the dark theme are the run's artifact. The editor's Flatpak (studio.fnc.END.Editor) is built on dispatch.
 #
 # Self-hosted on a private machine that holds game data: push and manual dispatch only, never pull_request.
 name: Editor Linux
@@ -63,7 +63,7 @@ jobs:
             cmake --build build/editor-linux -j 12
             ctest --test-dir build/editor-linux --output-on-failure'
 
-      - name: Screenshots on the Hormuz map (light and dark)
+      - name: UI check and screenshots on the Hormuz map (light and dark)
         run: |
           zh="$(cd "${CNC_GENERALS_ZH_PATH}" && pwd -P)"
           generals="$(cd "${CNC_GENERALS_PATH}" && pwd -P)"
@@ -72,12 +72,13 @@ jobs:
           # read does not show to the container's user).
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp/home \
             -v "${GITHUB_WORKSPACE}:/work" -v "${zh}:/data/GeneralsZH:ro" -v "${generals}:/data/Generals:ro" -w /work "${IMAGE}" \
-            ./Editor/linux/run-screenshots.sh build/editor-linux /data/GeneralsZH /data/Generals build/editor-linux-shots
+            ./Editor/linux/run-ui-checks.sh build/editor-linux /data/GeneralsZH /data/Generals build/editor-linux-shots
 
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: editor-linux-screenshots
-          path: build/editor-linux-shots/*.png
+          path: build/editor-linux-shots/
           if-no-files-found: error
           retention-days: 14
 
@@ -94,7 +95,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends flatpak flatpak-builder elfutils libarchive-tools
           flatpak --user remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          flatpak --user install -y flathub org.gnome.Platform//49 org.gnome.Sdk//49
+          flatpak --user install -y flathub org.gnome.Platform//51 org.gnome.Sdk//51
 
       - name: Build the Flatpak
         run: ./scripts/build/linux/build-editor-flatpak.sh build/linux-x86_64-END-Editor.flatpak

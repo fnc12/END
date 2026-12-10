@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Screenshots of the Linux editor's window on the Hormuz map, light and dark, without a display or a desktop: a
-# headless X server (Xvfb) with Mesa's software OpenGL, the system's color scheme set through GNOME's setting (the
-# editor follows it like on a desktop). The map is made from nothing with the editor core's agent commands
-# (scripts/qa/maps/hormuz/build_hormuz_map.py) and this machine's game data; nothing of the game is written here.
+# The Linux editor's checks in its real window, without a display or a desktop (a headless X server, Xvfb, with Mesa's
+# software OpenGL), on the Hormuz map made from nothing with the editor core's agent commands
+# (scripts/qa/maps/hormuz/build_hormuz_map.py) and this machine's game data (nothing of the game is written here):
+# - `end-editor --ui-check`: the window driven as a user does (src/views/ui_check.cpp), into <out dir>/ui-check.txt;
+# - screenshots of the whole window, light and dark: the system's color scheme set through GNOME's setting (the
+#   editor follows it like on a desktop), <out dir>/linux-light.png and linux-dark.png.
 #
-#   Editor/linux/run-screenshots.sh <build dir> <Zero Hour data> <Generals data> <out dir>
+#   Editor/linux/run-ui-checks.sh <build dir> <Zero Hour data> <Generals data> <out dir>
 #
-# Writes <out dir>/linux-light.png and linux-dark.png (the whole window). Exit code 0 when both are written.
+# Exit code 0 when every UI check passed and both screenshots are written.
 set -euo pipefail
 
-BUILD="$(cd "${1:?usage: run-screenshots.sh <build dir> <zh> <generals> <out dir>}" && pwd)"
+BUILD="$(cd "${1:?usage: run-ui-checks.sh <build dir> <zh> <generals> <out dir>}" && pwd)"
 ZH="${2:?Zero Hour data}"
 GENERALS="${3:?Generals data}"
 OUT="${4:?out dir}"
@@ -40,8 +42,12 @@ done
 export DISPLAY=":${DISPLAY_NUMBER}" GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 NO_AT_BRIDGE=1
 export GSETTINGS_BACKEND=keyfile XDG_CONFIG_HOME="${WORK}/config" XDG_DATA_HOME="${WORK}/data" XDG_CACHE_HOME="${WORK}/cache"
 unset DBUS_SESSION_BUS_ADDRESS
+failed=0
+"${BUILD}/end-editor" --ui-check "${ZH}" "${GENERALS}" "${MAP}" "${OUT}/ui-check.txt" > "${WORK}/ui-check.log" 2>&1 || failed=$?
+cat "${OUT}/ui-check.txt"
 for scheme in light dark; do
     gsettings set org.gnome.desktop.interface color-scheme "prefer-${scheme}"
     "${BUILD}/end-editor" --screenshot "${ZH}" "${GENERALS}" "${MAP}" "${OUT}/linux-${scheme}.png" --size 1400x900
 done
 ls -l "${OUT}"/linux-light.png "${OUT}"/linux-dark.png
+exit "${failed}"
