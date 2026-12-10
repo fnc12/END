@@ -130,28 +130,51 @@ def make_zip(folder, name, archive):
 MACOS_NAMES = {11: "Big Sur", 12: "Monterey", 13: "Ventura", 14: "Sonoma", 15: "Sequoia", 26: "Tahoe"}
 
 
-def macos_minimum(app):
-    """The newest minimum macOS of the bundle's Mach-O files (Homebrew's dylibs are built for the build machine's
-    macOS): the app's real minimum."""
-    newest = (11, 0)
-    for directory, _, files in os.walk(app):
+# The oldest macOS END's macOS package runs on: every Mach-O in END.app must be built for it or older (the triplet
+# cmake/triplets/arm64-osx.cmake, CMAKE_OSX_DEPLOYMENT_TARGET in CMakePresets.json, DXVK in cmake/dx8.cmake).
+MACOS_DEPLOYMENT_TARGET = (14, 0)
+
+
+def macos_minimums(folder):
+    """{path: (major, minor)}: the minimum macOS (LC_BUILD_VERSION minos, or LC_VERSION_MIN_MACOSX) of every Mach-O
+    file under folder."""
+    minimums = {}
+    for directory, _, files in os.walk(folder):
         for entry in files:
             path = os.path.join(directory, entry)
             if os.path.islink(path):
                 continue
             with open(path, "rb") as stream:
                 magic = stream.read(4)
-            if magic not in (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"):
+            if magic not in (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe"):
                 continue
             output = subprocess.run(["otool", "-l", path], capture_output=True, text=True).stdout.split("\n")
+            newest = None
             for index, line in enumerate(output):
-                if line.strip() == "cmd LC_BUILD_VERSION":
-                    for following in output[index:index + 6]:
-                        parts = following.split()
-                        if len(parts) == 2 and parts[0] == "minos":
-                            numbers = tuple(int(part) for part in parts[1].split(".")[:2])
-                            newest = max(newest, numbers + (0,) * (2 - len(numbers)))
-    return newest
+                if line.strip() not in ("cmd LC_BUILD_VERSION", "cmd LC_VERSION_MIN_MACOSX"):
+                    continue
+                for following in output[index:index + 6]:
+                    parts = following.split()
+                    if len(parts) == 2 and parts[0] in ("minos", "version"):
+                        numbers = tuple(int(part) for part in parts[1].split(".")[:2])
+                        numbers = numbers + (0,) * (2 - len(numbers))
+                        newest = numbers if newest is None else max(newest, numbers)
+                        break
+            if newest is None:
+                newest = (99, 0)  # no minimum at all: nothing says it runs on the oldest macOS
+            minimums[path] = newest
+    return minimums
+
+
+def macos_minimum(app):
+    """The newest minimum macOS of the bundle's Mach-O files: the app's real minimum."""
+    return max([(11, 0)] + list(macos_minimums(app).values()))
+
+
+def macos_too_new(folder):
+    """The Mach-O files under folder that need a macOS newer than MACOS_DEPLOYMENT_TARGET, as "path (minos)" lines."""
+    return ["%s (%d.%d)" % ((os.path.relpath(path, folder),) + minimum)
+            for path, minimum in sorted(macos_minimums(folder).items()) if minimum > MACOS_DEPLOYMENT_TARGET]
 
 
 def package_windows(args):
@@ -210,6 +233,10 @@ def package_macos(args):
                 path = os.path.join(directory, entry)
                 if not os.path.islink(path):
                     os.chmod(path, os.stat(path).st_mode | stat.S_IWUSR)
+        too_new = macos_too_new(app)
+        if too_new:
+            sys.exit("%d Mach-O files of %s need a macOS newer than %d.%d:\n  %s" % (
+                (len(too_new), args.app) + MACOS_DEPLOYMENT_TARGET + ("\n  ".join(too_new),)))
         minimum = macos_minimum(app)
         minimum_text = "%d.%d" % minimum
         minimum_name = "macOS %d %s" % (minimum[0], MACOS_NAMES.get(minimum[0], "")) if minimum[1] == 0 else "macOS " + minimum_text
@@ -367,6 +394,10 @@ def check_package(archive):
         if "macos" in archive:
             if not any(name.startswith("END.app/Contents/MacOS/") for name in names):
                 problems.append("no END.app")
+            too_new = macos_too_new(unpacked)
+            if too_new:
+                problems.append("%d Mach-O files need a macOS newer than %d.%d: %s" % (
+                    (len(too_new),) + MACOS_DEPLOYMENT_TARGET + (", ".join(too_new),)))
         if "linux" in archive:
             if find("END-%s.flatpak" % version) is None or find("install.sh") is None:
                 problems.append("no END Flatpak or install.sh")

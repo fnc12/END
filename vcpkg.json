@@ -20,7 +20,11 @@
     },
     {
       "name": "gamenetworkingsockets",
-      "platform": "!(osx | emscripten | ios)"
+      "platform": "!(emscripten | ios)"
+    },
+    {
+      "name": "vulkan-loader",
+      "platform": "osx"
     },
     {
       "name": "ffmpeg",

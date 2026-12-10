@@ -8,7 +8,7 @@ keeps the packages as its run's artifacts, and where they go (a GitHub Release, 
 | OS | Download | Steps |
 |----|----------|-------|
 | Windows 10 1903+ / 11 | `END-<v>-windows-x86.zip` | unzip anywhere, double-click `END.exe` (SmartScreen: More info, Run anyway) |
-| macOS 15+, Apple Silicon | `END-<v>-macos-arm64.zip` | drag `END.app` to Applications, first start through System Settings, Privacy & Security, Open Anyway (or `xattr -dr com.apple.quarantine`) |
+| macOS 14+ (Sonoma), Apple Silicon | `END-<v>-macos-arm64.zip` | drag `END.app` to Applications, first start through System Settings, Privacy & Security, Open Anyway (or `xattr -dr com.apple.quarantine`) |
 | Linux x86_64 | `END-<v>-linux-x86_64.tar.gz` | unpack, `./install.sh` (a user Flatpak), start "END" |
 
 Each package has a `README.txt` for players (`scripts/release/readme/`), `VERSION.txt` and the license. No package

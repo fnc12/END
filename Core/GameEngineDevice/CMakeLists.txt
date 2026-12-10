@@ -342,6 +342,14 @@ endif()
 
 if(RTS_BUILD_OPTION_FFMPEG)
     find_package(PkgConfig REQUIRED)
+    # GeneralsX @build fnc12 10/12/2026 vcpkg's FFmpeg (the "ffmpeg" manifest feature: static, LGPL, built for the
+    # game's minimum macOS) before any other pkg-config path. On macOS the preset's PKG_CONFIG_PATH named Homebrew
+    # first, and Homebrew's FFmpeg with its ~60 codec dylibs, built for the build machine's macOS (26), went into the
+    # release. The environment change lasts for the rest of this configure, so Generals' own lookup sees it too.
+    if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET
+       AND EXISTS "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/lib/pkgconfig/libavcodec.pc")
+        set(ENV{PKG_CONFIG_PATH} "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/lib/pkgconfig:$ENV{PKG_CONFIG_PATH}")
+    endif()
     pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavcodec libavformat libavutil libswscale)
 
     if(FFMPEG_FOUND)

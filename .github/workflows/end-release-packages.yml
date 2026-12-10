@@ -8,7 +8,8 @@ name: END Release Packages
 # - maps (casablanca, it holds game data): END's official maps built from nothing with the END Editor
 #   (scripts/release/build-end-maps.sh) into EndMaps.big. Every package gets this one archive.
 # - windows (GitHub-hosted, MSVC x86): END-<v>-windows-x86.zip.
-# - macos (mac-laptop: GitHub's hosted macOS runners often never start): END-<v>-macos-arm64.zip, signed ad hoc.
+# - macos (mac-laptop: GitHub's hosted macOS runners often never start): END-<v>-macos-arm64.zip, signed ad hoc,
+#   for macOS 14 Sonoma and newer.
 # - linux (GitHub-hosted): END-<v>-linux-x86_64.tar.gz with the Flatpak (flatpak/studio.fnc.END.yml).
 # - sums: SHA256SUMS.txt over the three, and one artifact with everything.
 on:
@@ -166,11 +167,13 @@ jobs:
           name: end-maps
           path: release-input
       # Its own build folder: the replay tests' build/macos-vulkan keeps its settings. No update check against
-      # GeneralsX's releases in END's packages.
+      # GeneralsX's releases in END's packages. A fresh cache every time: no library found in an older configure
+      # (Homebrew's, built for this machine's macOS) stays in it. The package runs on macOS 14 and newer
+      # (package_release.py fails when a Mach-O in END.app needs a newer one).
       - name: Build
         run: |
           export VCPKG_ROOT="${GENERALSX_VCPKG_ROOT}" VULKAN_SDK="${GENERALSX_VULKAN_SDK}"
-          cmake --preset macos-vulkan -B build/release-macos -DSAGE_UPDATE_CHECK=OFF -DRTS_BUILD_GENERALS=OFF \
+          cmake --preset macos-vulkan -B build/release-macos --fresh -DSAGE_UPDATE_CHECK=OFF -DRTS_BUILD_GENERALS=OFF \
             -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF \
             > "${RUNNER_TEMP}/configure.log" 2>&1 || { tail -50 "${RUNNER_TEMP}/configure.log"; exit 2; }
           nice -n 10 cmake --build build/release-macos --target z_generals -j 4

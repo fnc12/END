@@ -21,7 +21,10 @@ if(SAGE_USE_NGMP)
 
     set(_PROTOBUF_BREW_PREFIX "")
     set(_ABSEIL_BREW_PREFIX "")
-    if(APPLE)
+    # GeneralsX @build fnc12 10/12/2026 On macOS GameNetworkingSockets comes from vcpkg too (vcpkg.json), static,
+    # with vcpkg's protobuf, abseil and OpenSSL built for the game's minimum macOS. Homebrew's are built for the build
+    # machine's macOS (26) and made the release need it; they (and /opt/homebrew/include) are only the fallback now.
+    if(APPLE AND NOT GameNetworkingSockets_FOUND)
         if(EXISTS "/opt/homebrew/opt/protobuf")
             set(_PROTOBUF_BREW_PREFIX "/opt/homebrew/opt/protobuf")
         elseif(EXISTS "/opt/homebrew/opt/protobuf@29")
@@ -59,7 +62,7 @@ if(SAGE_USE_NGMP)
     if(_ABSEIL_BREW_PREFIX)
         include_directories(BEFORE "${_ABSEIL_BREW_PREFIX}/include")
     endif()
-    if(EXISTS "/opt/homebrew/include")
+    if(EXISTS "/opt/homebrew/include" AND NOT GameNetworkingSockets_FOUND)
         include_directories(BEFORE "/opt/homebrew/include")
     endif()
 
@@ -144,7 +147,7 @@ if(SAGE_USE_NGMP)
     if(_ABSEIL_BREW_PREFIX)
         target_include_directories(core_config BEFORE INTERFACE "${_ABSEIL_BREW_PREFIX}/include")
     endif()
-    if(EXISTS "/opt/homebrew/include")
+    if(EXISTS "/opt/homebrew/include" AND NOT GameNetworkingSockets_FOUND)
         target_include_directories(core_config BEFORE INTERFACE "/opt/homebrew/include")
     endif()
     endif() # NOT EMSCRIPTEN
