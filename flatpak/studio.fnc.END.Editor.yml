@@ -118,10 +118,18 @@ modules:
 
   - name: end-editor
     buildsystem: simple
+    # No debug info: the store's sqlite_orm types make symbol names of megabytes, and with -g one compiler takes more
+    # than 10 GB (the machine's memory guard ended the build).
+    build-options:
+      no-debuginfo: true
+      cflags: -O2 -pipe
+      cflags-override: true
+      cxxflags: -O2 -pipe
+      cxxflags-override: true
     build-commands:
       - |
         cmake -S Editor/linux -B build-flatpak -G Ninja \
-          -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+          -DCMAKE_BUILD_TYPE=Release \
           -DCMAKE_INSTALL_PREFIX=/app \
           -DEND_EDITOR_LINUX_TESTS=OFF \
           -DEND_EDITOR_BUILD_CLI=OFF \
