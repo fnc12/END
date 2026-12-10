@@ -12,10 +12,11 @@ windows: --game is the Windows build's runtime folder (GeneralsXZH.exe, its DLLs
 build-windows.yml collects). The package is END-<version>-windows-x86.zip with one folder END-<version>/: END.exe
 (the game, renamed), the DLLs, fonts/, generalsx.big, EndMaps.big, README.txt, VERSION.txt, LICENSE.txt.
 macos: --app is the bundle of scripts/build/macos/bundle-macos-zh.sh (GX_BUNDLE_APP_OUTPUT). The package is
-END-<version>-macos-arm64.zip with END.app (named, versioned, EndMaps.big in its Resources), "Get Zero Hour
-data.command" and README.txt. With a Developer ID certificate in the keychain (see DEVELOPER_ID_TEAM) the app is signed
-with it (hardened runtime), notarized by Apple and stapled; without one, signed ad hoc so it runs on Apple Silicon,
-and the README tells the player how to allow it.
+END-<version>-macos-arm64.dmg, a disk image whose window shows END.app (named, versioned, EndMaps.big in its
+Resources), a link to /Applications to drag it onto, "Get Zero Hour data.command" and README.txt (make_dmg). With a
+Developer ID certificate in the keychain (see DEVELOPER_ID_TEAM) the app and the script are signed with it (the app
+with the hardened runtime), the app notarized and stapled, then the disk image signed, notarized and stapled; without
+one, the app is signed ad hoc so it runs on Apple Silicon, and the README tells the player how to allow it.
 macos-sign: signs and notarizes app bundles in place the same way (the END Editor's).
 linux: --flatpak is the bundle of scripts/build/linux/build-linux-flatpak.sh <preset> END (flatpak/studio.fnc.END.yml,
 EndMaps.big built in from release-input/). A Flatpak, because it brings its own runtime: a plain build needs the glibc
@@ -35,11 +36,13 @@ import os
 import plistlib
 import shutil
 import stat
+import struct
 import subprocess
 import sys
 import tarfile
 import tempfile
 import zipfile
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -201,8 +204,8 @@ EXECUTABLE_ENTITLEMENTS = {"com.apple.security.cs.allow-dyld-environment-variabl
 
 # The "FIRST START" part of README-macos.txt ({MACOS_FIRST_START}).
 MACOS_FIRST_START_SIGNED = """END is signed with its Developer ID and checked by Apple (notarized).
-Double-click END.app. The first time macOS asks whether to open an app
-downloaded from the internet: click Open."""
+Double-click END.app in Applications. The first time macOS asks whether to
+open an app downloaded from the internet: click Open."""
 MACOS_FIRST_START_ADHOC = """This build of END is not notarized by Apple, so macOS blocks
 the first start.
 - Double-click END.app. macOS says it cannot check it. Click Done.
@@ -318,6 +321,224 @@ def sign_and_notarize_app(app):
     subprocess.check_call(["spctl", "--assess", "--type", "execute", "-vv", app])
     return "notarized"
 
+# The macOS package is a disk image: a Finder window with END.app, a link to /Applications to drag it onto, "Get Zero
+# Hour data.command" and README.txt. dmgbuild (a pinned PyPI release, installed by hash into a virtual environment of
+# its own) writes the window's .DS_Store and the /Applications link itself: no Finder and no AppleScript are involved.
+DMGBUILD_REQUIREMENTS = """\
+dmgbuild==1.6.7 --hash=sha256:37ee5771c377beb3203d9164aae8046ffed8531c06edf9227f5788b3c599b1bf
+ds_store==1.3.3 --hash=sha256:b92a371efbf1b4ccce2a04d1ed13fceacc4736c81ba09cf5aefb74c088160a35
+mac_alias==2.2.3 --hash=sha256:7362b521d2132ef92f606a37abfed5fcd849ceb2f28b6f9743e014b02af92f0d
+"""
+# The window: 640 x 480 points with its title bar (which takes 28 to 32 of them, more on newer macOS), the
+# background as big, two rows of 112-point icons within the top 400 so no row ever needs a scroll bar. The arrow of the
+# background points from END.app to Applications; the helper script and the README sit below.
+DMG_WINDOW = (640, 480)
+DMG_ICON_SIZE = 112
+DMG_ICONS = {"END.app": (160, 130), "Applications": (480, 130),
+             "Get Zero Hour data.command": (160, 295), "README.txt": (480, 295)}
+DMG_BACKGROUND_COLOR = (247, 247, 249)
+DMG_ARROW_COLOR = (154, 163, 178)
+# dmgbuild's options are a dict of plain values; tuples where it unpacks them.
+DMGBUILD_RUNNER = """
+import json, sys
+from dmgbuild import build_dmg
+options = json.load(open(sys.argv[3]))
+options["window_rect"] = tuple(tuple(part) for part in options["window_rect"])
+options["icon_locations"] = {name: tuple(place) for name, place in options["icon_locations"].items()}
+build_dmg(sys.argv[1], sys.argv[2], settings=options)
+"""
+
+
+def dmgbuild_python():
+    """The Python of a virtual environment with dmgbuild, made once per dmgbuild version (END_TOOLS_CACHE, default
+    ~/Library/Caches/END/release-tools)."""
+    cache = os.environ.get("END_TOOLS_CACHE", os.path.expanduser("~/Library/Caches/END/release-tools"))
+    environment = os.path.join(cache, "dmgbuild-1.6.7")
+    python = os.path.join(environment, "bin", "python3")
+    if not os.path.isfile(os.path.join(environment, "ready")):
+        shutil.rmtree(environment, ignore_errors=True)
+        subprocess.check_call([sys.executable, "-m", "venv", environment])
+        requirements = os.path.join(environment, "requirements.txt")
+        write_text(requirements, DMGBUILD_REQUIREMENTS)
+        subprocess.check_call([python, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+                               "--require-hashes", "--no-deps", "--only-binary", ":all:", "-r", requirements])
+        write_text(os.path.join(environment, "ready"), "")
+    return python
+
+
+def write_png(path, width, height, pixel):
+    """An RGB PNG of pixel(x, y) -> (r, g, b) (zlib and struct, no imaging library)."""
+    rows = bytearray()
+    for y in range(height):
+        rows.append(0)
+        for x in range(width):
+            rows.extend(pixel(x, y))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    with open(path, "wb") as stream:
+        stream.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+                     + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b""))
+
+
+def write_dmg_background(folder):
+    """background.png and background@2x.png: a plain light window with a grey arrow from END.app to Applications."""
+    left, right = DMG_ICONS["END.app"][0] + 100, DMG_ICONS["Applications"][0] - 100
+    middle = DMG_ICONS["END.app"][1]
+    head_length, head_half, shaft_half = 34.0, 24.0, 7.0
+
+    def inside(x, y):
+        if left <= x <= right - head_length and abs(y - middle) <= shaft_half:
+            return True
+        return right - head_length <= x <= right and abs(y - middle) <= head_half * (right - x) / head_length
+
+    def blend(coverage):
+        return bytes(round(background + (arrow - background) * coverage)
+                     for background, arrow in zip(DMG_BACKGROUND_COLOR, DMG_ARROW_COLOR))
+    plain = bytes(DMG_BACKGROUND_COLOR)
+    paths = []
+    for scale, suffix in ((1, ""), (2, "@2x")):
+        def pixel(x, y):
+            if not (left - 1 <= x / scale <= right + 1 and abs(y / scale - middle) <= head_half + 1):
+                return plain
+            samples = 4
+            hits = sum(inside((x + (i + 0.5) / samples) / scale, (y + (j + 0.5) / samples) / scale)
+                       for i in range(samples) for j in range(samples))
+            return blend(hits / float(samples * samples)) if hits else plain
+        path = os.path.join(folder, "background%s.png" % suffix)
+        write_png(path, DMG_WINDOW[0] * scale, DMG_WINDOW[1] * scale, pixel)
+        paths.append(path)
+    return paths[0]
+
+
+# "Get Zero Hour data.command" in the macOS package is a small arm64 program that runs get-zero-hour-data.sh (built in)
+# with /bin/bash, not the script itself: Apple's notary service tickets Mach-O code only, so a script, even signed and
+# inside the notarized disk image, is blocked when the player double-clicks it ("Apple could not verify"). Terminal
+# runs a .command that is a program just as it runs a script.
+ZERO_HOUR_LAUNCHER_SOURCE = """\
+#include <stdio.h>
+#include <unistd.h>
+
+static const char script[] =
+%s;
+
+/* bash reads the script from a pipe (it is far smaller than a pipe's buffer), so the terminal stays its input and
+   the window's title says "bash /dev/fd/N", not the whole script. */
+int main(int argc, char **argv) {
+    int pipe_ends[2];
+    if (pipe(pipe_ends) != 0) {
+        perror("pipe");
+        return 127;
+    }
+    if (write(pipe_ends[1], script, sizeof(script) - 1) != (ssize_t)(sizeof(script) - 1)) {
+        perror("write");
+        return 127;
+    }
+    close(pipe_ends[1]);
+    char path[32];
+    snprintf(path, sizeof(path), "/dev/fd/%%d", pipe_ends[0]);
+    char *arguments[argc + 2];
+    arguments[0] = "bash";
+    arguments[1] = path;
+    for (int index = 1; index < argc; ++index) {
+        arguments[index + 1] = argv[index];
+    }
+    arguments[argc + 1] = NULL;
+    execv("/bin/bash", arguments);
+    perror("/bin/bash");
+    return 127;
+}
+"""
+
+
+def c_string_literal(text):
+    """text as C string literal lines, one per line of text (non-ASCII and control bytes as octal escapes)."""
+    lines = []
+    for line in text.encode("utf-8").splitlines(True):
+        escaped = ""
+        for byte in line:
+            character = chr(byte)
+            if character in "\\\"":
+                escaped += "\\" + character
+            elif character == "\n":
+                escaped += "\\n"
+            elif 32 <= byte < 127 and character != "?":
+                escaped += character
+            else:
+                escaped += "\\%03o" % byte
+        lines.append('    "%s"' % escaped)
+    return "\n".join(lines)
+
+
+def build_zero_hour_launcher(target):
+    """target: the arm64 program running get-zero-hour-data.sh, for MACOS_DEPLOYMENT_TARGET and newer."""
+    with open(os.path.join(HERE, "get-zero-hour-data.sh"), encoding="utf-8") as stream:
+        script = stream.read()
+    if len(script.encode("utf-8")) > 8192:
+        sys.exit("get-zero-hour-data.sh is bigger than the launcher's pipe can take at once (8 KiB)")
+    with tempfile.TemporaryDirectory() as work:
+        source = os.path.join(work, "launcher.c")
+        write_text(source, ZERO_HOUR_LAUNCHER_SOURCE % c_string_literal(script))
+        subprocess.check_call(["xcrun", "clang", "-O2", "-Wall", "-Werror", "-arch", "arm64",
+                               "-mmacosx-version-min=%d.%d" % MACOS_DEPLOYMENT_TARGET, source, "-o", target])
+    os.chmod(target, 0o755)
+
+
+def make_dmg(items, volume_name, image):
+    """A compressed (LZFSE) disk image of items (paths, laid out by DMG_ICONS) with the /Applications link."""
+    with tempfile.TemporaryDirectory() as work:
+        options = {
+            "format": "ULFO",
+            "filesystem": "HFS+",
+            "files": list(items),
+            "symlinks": {"Applications": "/Applications"},
+            "background": write_dmg_background(work),
+            "window_rect": [[200, 120], list(DMG_WINDOW)],
+            "icon_size": DMG_ICON_SIZE,
+            "text_size": 13,
+            "icon_locations": {name: list(DMG_ICONS[name]) for name in
+                               [os.path.basename(item) for item in items] + ["Applications"]},
+        }
+        settings = os.path.join(work, "settings.json")
+        write_text(settings, json.dumps(options))
+        runner = os.path.join(work, "runner.py")
+        write_text(runner, DMGBUILD_RUNNER)
+        if os.path.exists(image):
+            os.remove(image)
+        subprocess.check_call([dmgbuild_python(), "-I", runner, image, volume_name, settings])
+
+
+def sign_and_notarize_dmg(image, identity):
+    """The disk image signed with the Developer ID, notarized (which covers what is in it, the signed script too) and
+    stapled, so Gatekeeper accepts it offline."""
+    subprocess.check_call(["codesign", "--force", "--sign", identity, "--timestamp", image])
+    if os.environ.get("END_NOTARIZE", "1") == "0":
+        return "signed"
+    notarize(image, os.environ.get("END_NOTARY_PROFILE", NOTARY_PROFILE))
+    subprocess.check_call(["xcrun", "stapler", "staple", image])
+    subprocess.check_call(["xcrun", "stapler", "validate", image])
+    subprocess.check_call(["spctl", "--assess", "--type", "open", "--context", "context:primary-signature", "-vv",
+                           image])
+    return "notarized"
+
+
+class MountedImage:
+    """with MountedImage(image) as folder: the disk image attached read only, without Finder, detached at the end."""
+
+    def __init__(self, image):
+        self.image = image
+        self.folder = None
+
+    def __enter__(self):
+        self.folder = tempfile.mkdtemp()
+        subprocess.check_call(["hdiutil", "attach", "-quiet", "-nobrowse", "-readonly", "-noautoopen",
+                               "-mountpoint", self.folder, self.image])
+        return self.folder
+
+    def __exit__(self, *_):
+        subprocess.call(["hdiutil", "detach", "-quiet", "-force", self.folder])
+        shutil.rmtree(self.folder, ignore_errors=True)
+
 
 def sign_macos_app(args):
     """macos-sign: an app built elsewhere (the END Editor's bundle), signed and notarized in place like END.app."""
@@ -407,26 +628,22 @@ def package_macos(args):
         with open(plist_path, "wb") as stream:
             plistlib.dump(plist, stream)
         helper = os.path.join(stage, "Get Zero Hour data.command")
-        shutil.copy2(os.path.join(HERE, "get-zero-hour-data.sh"), helper)
-        os.chmod(helper, 0o755)
+        build_zero_hour_launcher(helper)
         # Developer ID, notarized and stapled when this Mac has the certificate; otherwise ad hoc, which Apple Silicon
-        # needs to run it at all.
-        # (The script next to it stays unsigned: Apple notarizes a loose script only inside a dmg or pkg, so a
-        # signature would not spare the player Gatekeeper's question; README-macos.txt says how to run it anyway.)
+        # needs to run it at all. The helper gets the Developer ID too: the notarized disk image's ticket covers it.
         signing = sign_and_notarize_app(app)
-        write_text(os.path.join(stage, "README.txt"), readme_text("macos", version, commit, {
+        identity = developer_id_identity() if signing != "adhoc" else None
+        if identity:
+            codesign(helper, identity)
+        readme = os.path.join(stage, "README.txt")
+        write_text(readme, readme_text("macos", version, commit, {
             "MACOS_MINIMUM": minimum_name.strip(),
             "MACOS_FIRST_START": MACOS_FIRST_START_SIGNED if signing == "notarized" else MACOS_FIRST_START_ADHOC}))
         os.makedirs(args.out, exist_ok=True)
-        archive = os.path.abspath(os.path.join(args.out, "%s-macos-arm64.zip" % name))
-        if os.path.exists(archive):
-            os.remove(archive)
-        # ditto keeps the bundle's signature, stapled ticket, links and modes as Finder's Archive Utility expects them.
-        listing = os.path.join(stage, "package")
-        os.makedirs(listing)
-        for entry in ("END.app", "Get Zero Hour data.command", "README.txt"):
-            shutil.move(os.path.join(stage, entry), os.path.join(listing, entry))
-        subprocess.check_call(["ditto", "-c", "-k", "--norsrc", listing, archive])
+        archive = os.path.abspath(os.path.join(args.out, "%s-macos-arm64.dmg" % name))
+        make_dmg([app, helper, readme], "END %s" % version, archive)
+        if identity:
+            print("disk image: %s" % sign_and_notarize_dmg(archive, identity))
     finally:
         shutil.rmtree(stage)
     check_package(archive)
@@ -494,67 +711,83 @@ def sums(args):
     sys.stdout.write("".join(lines))
 
 
+def check_unpacked(archive, unpacked, names, problems):
+    """check_package's checks of the unpacked (or mounted) package: names are its paths, relative, with "/"."""
+    def find(name):
+        for directory, _, files in os.walk(unpacked):
+            if name in files:
+                return os.path.join(directory, name)
+        return None
+
+    version = end_version()
+    version_file = find("VERSION.txt")
+    if version_file is None:
+        problems.append("no VERSION.txt")
+    else:
+        with open(version_file, encoding="utf-8") as stream:
+            text = stream.read()
+        if not text.startswith("END %s (" % version):
+            problems.append("VERSION.txt says %r" % text)
+    if find("README.txt") is None:
+        problems.append("no README.txt")
+    if "linux" not in archive:
+        # (In the Linux package both are inside the Flatpak: the workflow checks EndMaps.big before it builds.)
+        end_maps = find("EndMaps.big")
+        if end_maps is None or MAP_ENTRY not in big_entries(end_maps):
+            problems.append("no EndMaps.big with %s" % MAP_ENTRY)
+        if find("generalsx.big") is None:
+            problems.append("no generalsx.big")
+    if "windows" in archive:
+        exe = find("END.exe")
+        if exe is None:
+            problems.append("no END.exe")
+        else:
+            with open(exe, "rb") as stream:
+                binary = stream.read()
+            # The manifest (GeneralsMD/Code/Main/app.manifest) is a resource in the exe: the process code page
+            # must be UTF-8, or a Documents folder outside ASCII is another folder.
+            if b"activeCodePage" not in binary or b">UTF-8<" not in binary:
+                problems.append("END.exe has no UTF-8 activeCodePage manifest")
+        for banned in ("binkw32.dll", "mss32.dll"):
+            if find(banned) is not None:
+                problems.append("%s is EA's, it comes with the player's game" % banned)
+    if "macos" in archive:
+        if not any(name.startswith("END.app/Contents/MacOS/") for name in names):
+            problems.append("no END.app")
+        too_new = macos_too_new(unpacked)
+        if too_new:
+            problems.append("%d Mach-O files need a macOS newer than %d.%d: %s" % (
+                (len(too_new),) + MACOS_DEPLOYMENT_TARGET + (", ".join(too_new),)))
+    if "linux" in archive:
+        if find("END-%s.flatpak" % version) is None or find("install.sh") is None:
+            problems.append("no END Flatpak or install.sh")
+
+
 def check_package(archive):
     """What a player needs is in the package; exits with the problems found."""
     problems = []
-    with tempfile.TemporaryDirectory() as unpacked:
-        if archive.endswith(".zip"):
-            with zipfile.ZipFile(archive) as zip_file:
-                names = zip_file.namelist()
-                zip_file.extractall(unpacked, [name for name in names if not name.endswith("/")])
-        else:
-            with tarfile.open(archive) as tar_file:
-                names = tar_file.getnames()
-                tar_file.extractall(unpacked, filter="data")
-
-        def find(name):
+    if archive.endswith(".dmg"):
+        with MountedImage(archive) as unpacked:
+            names = []
             for directory, _, files in os.walk(unpacked):
-                if name in files:
-                    return os.path.join(directory, name)
-            return None
-
-        version = end_version()
-        version_file = find("VERSION.txt")
-        if version_file is None:
-            problems.append("no VERSION.txt")
-        else:
-            with open(version_file, encoding="utf-8") as stream:
-                text = stream.read()
-            if not text.startswith("END %s (" % version):
-                problems.append("VERSION.txt says %r" % text)
-        if find("README.txt") is None:
-            problems.append("no README.txt")
-        if "linux" not in archive:
-            # (In the Linux package both are inside the Flatpak: the workflow checks EndMaps.big before it builds.)
-            end_maps = find("EndMaps.big")
-            if end_maps is None or MAP_ENTRY not in big_entries(end_maps):
-                problems.append("no EndMaps.big with %s" % MAP_ENTRY)
-            if find("generalsx.big") is None:
-                problems.append("no generalsx.big")
-        if "windows" in archive:
-            exe = find("END.exe")
-            if exe is None:
-                problems.append("no END.exe")
+                names += [os.path.relpath(os.path.join(directory, entry), unpacked) for entry in files]
+            applications = os.path.join(unpacked, "Applications")
+            if not os.path.islink(applications) or os.readlink(applications) != "/Applications":
+                problems.append("no Applications link in the disk image")
+            if not os.access(os.path.join(unpacked, "Get Zero Hour data.command"), os.X_OK):
+                problems.append("no Get Zero Hour data.command")
+            check_unpacked(archive, unpacked, names, problems)
+    else:
+        with tempfile.TemporaryDirectory() as unpacked:
+            if archive.endswith(".zip"):
+                with zipfile.ZipFile(archive) as zip_file:
+                    names = zip_file.namelist()
+                    zip_file.extractall(unpacked, [name for name in names if not name.endswith("/")])
             else:
-                with open(exe, "rb") as stream:
-                    binary = stream.read()
-                # The manifest (GeneralsMD/Code/Main/app.manifest) is a resource in the exe: the process code page
-                # must be UTF-8, or a Documents folder outside ASCII is another folder.
-                if b"activeCodePage" not in binary or b">UTF-8<" not in binary:
-                    problems.append("END.exe has no UTF-8 activeCodePage manifest")
-            for banned in ("binkw32.dll", "mss32.dll"):
-                if find(banned) is not None:
-                    problems.append("%s is EA's, it comes with the player's game" % banned)
-        if "macos" in archive:
-            if not any(name.startswith("END.app/Contents/MacOS/") for name in names):
-                problems.append("no END.app")
-            too_new = macos_too_new(unpacked)
-            if too_new:
-                problems.append("%d Mach-O files need a macOS newer than %d.%d: %s" % (
-                    (len(too_new),) + MACOS_DEPLOYMENT_TARGET + (", ".join(too_new),)))
-        if "linux" in archive:
-            if find("END-%s.flatpak" % version) is None or find("install.sh") is None:
-                problems.append("no END Flatpak or install.sh")
+                with tarfile.open(archive) as tar_file:
+                    names = tar_file.getnames()
+                    tar_file.extractall(unpacked, filter="data")
+            check_unpacked(archive, unpacked, names, problems)
     if problems:
         sys.exit("%s: %s" % (archive, "; ".join(problems)))
     print("checked %s" % archive)

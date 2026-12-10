@@ -13,15 +13,16 @@ END looks for Zero Hour by itself in:
 - ~/GeneralsX/GeneralsZH
 - Steam for Windows inside CrossOver or Whisky (any Steam library there)
 - ~/Library/Application Support/Steam
-If you have none of these, double-click "Get Zero Hour data.command". It asks
+If you have none of these, double-click "Get Zero Hour data.command" in the
+END disk image (END-{VERSION}-macos-arm64.dmg). It asks
 for your Steam user name and downloads your copy with Valve's steamcmd tool
 into ~/GeneralsX/GeneralsZH. It needs steamcmd: brew install --cask steamcmd
 (see https://brew.sh for Homebrew).
-If macOS does not open the script, open Terminal, type bash and a space,
-drag "Get Zero Hour data.command" into the window and press Return.
+It opens in Terminal. If macOS asks whether to open it, click Open.
 
 2. INSTALL END
-Drag END.app to your Applications folder.
+Double-click END-{VERSION}-macos-arm64.dmg. In its window, drag END.app onto
+the Applications folder next to it. Then eject the END disk image.
 
 3. FIRST START
 {MACOS_FIRST_START}

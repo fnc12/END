@@ -8,7 +8,7 @@ keeps the packages as its run's artifacts, and where they go (a GitHub Release, 
 | OS | Download | Steps |
 |----|----------|-------|
 | Windows 10 1903+ / 11 | `END-<v>-windows-x86.zip` | unzip anywhere, double-click `END.exe` (SmartScreen: More info, Run anyway) |
-| macOS 14+ (Sonoma), Apple Silicon | `END-<v>-macos-arm64.zip` | drag `END.app` to Applications; it is signed with END's Developer ID and notarized, macOS asks once "Open?" |
+| macOS 14+ (Sonoma), Apple Silicon | `END-<v>-macos-arm64.dmg` | open the disk image, drag `END.app` onto Applications; signed with END's Developer ID and notarized, macOS asks once "Open?" |
 | Linux x86_64 | `END-<v>-linux-x86_64.tar.gz` | unpack, `./install.sh` (a user Flatpak), start "END" |
 
 Each package has a `README.txt` for players (`scripts/release/readme/`), `VERSION.txt` and the license. No package
@@ -87,7 +87,14 @@ only entitlement is `com.apple.security.cs.allow-dyld-environment-variables` on 
 libraries and SagePatch through `DYLD_*` variables. On a Mac without the certificate the app is signed ad hoc as
 before and its README says how to allow it (`END_SIGNING=adhoc` forces that, `END_NOTARIZE=0` signs without
 notarizing). `package_release.py macos-sign <app>` signs and notarizes another bundle (the END Editor) the same way.
-"Get Zero Hour data.command" stays unsigned: Apple notarizes a loose script only inside a dmg or pkg.
+The package is a disk image (`make_dmg`, with dmgbuild from PyPI, pinned by hash in a virtual environment under
+`~/Library/Caches/END/release-tools`): a Finder window of 640 x 480 with END.app, an arrow to a link to /Applications,
+"Get Zero Hour data.command" and README.txt. Its window layout (.DS_Store) and the arrow background are made without
+Finder. The disk image is signed with the Developer ID too, notarized and stapled; `package_release.py check` mounts it
+and checks it like the other packages (with the macOS 14 check over every Mach-O in it).
+"Get Zero Hour data.command" is a small arm64 program with `get-zero-hour-data.sh` built in, not the script: Apple's
+notary service tickets Mach-O code only, and Gatekeeper blocks a script on a downloaded disk image ("Apple could not
+verify") even when it is signed. Terminal runs it like a script.
 
 ## Not decided yet
 

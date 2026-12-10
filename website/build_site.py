@@ -4,7 +4,7 @@
     build_site.py --version 0.1.0 --out <dir> [--release <dist>] [--map <Straight to Hormuz.endmap>]... [--no-files]
 
 --release is the folder scripts/release/package_release.py wrote: END-<version>-windows-x86.zip,
-END-<version>-macos-arm64.zip, END-<version>-linux-x86_64.tar.gz and SHA256SUMS.txt. Each package found there is
+END-<version>-macos-arm64.dmg, END-<version>-linux-x86_64.tar.gz and SHA256SUMS.txt. Each package found there is
 checked against SHA256SUMS.txt (a package without a line, or with another sum, stops the build), copied to
 <out>/download/files/ and its download card gets the size and the SHA-256. A package that is not there yet keeps its
 card as "Coming soon". The same for --map. <out>/download/files/END-<version>-SHA256SUMS.txt lists every file
@@ -54,7 +54,7 @@ FILES_URL = "/" + FILES_PATH + "/"
 MAP_NAME = "Straight to Hormuz.endmap"
 PACKAGES = (
     ("windows", "END-%s-windows-x86.zip"),
-    ("macos", "END-%s-macos-arm64.zip"),
+    ("macos", "END-%s-macos-arm64.dmg"),
     ("linux", "END-%s-linux-x86_64.tar.gz"),
 )
 FIELD = re.compile(r"\{\{([a-z0-9_.]+)\}\}")
