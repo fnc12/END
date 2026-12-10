@@ -317,20 +317,19 @@ th { color: var(--muted); font-weight: 600; }
 }
 .flow p { margin: 0; color: var(--muted); font-size: 16px; }
 .flow strong { display: block; color: var(--text); font-size: 19px; line-height: 1.3; margin: 2px 0 6px; }
-/* The editor's Play button, drawn like the one in its toolbar. */
+/* The editor's Play button, drawn like the one in its toolbar: one SVG with the circle and the triangle, the
+   triangle's centroid at the circle's centre (an optical centre, not its box's). vertical-align: middle puts the
+   circle's middle at the middle of the text's x-height; the negative margins keep the line as tall as the text. */
 .play-key {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 1.75em;
-	height: 1.75em;
-	margin: -0.2em 0.1em;
+	display: inline-block;
+	width: 1.5em;
+	height: 1.5em;
+	margin: -0.25em 0.08em -0.2em;
 	vertical-align: middle;
-	border-radius: 50%;
-	border: 1px solid var(--line);
-	background: #232a33;
+	overflow: visible;
 }
-.play-key svg { width: 0.85em; height: 0.85em; fill: var(--text); margin-left: 0.08em; }
+.play-key circle { fill: #232a33; stroke: var(--line); stroke-width: 1.5; }
+.play-key path { fill: var(--text); stroke: var(--text); stroke-width: 1.6; stroke-linejoin: round; }
 
 .big-shot { margin: 8px 0 26px; }
 
@@ -500,7 +499,8 @@ html.lightbox-on { overflow: hidden; }
 .lightbox button:disabled { visibility: hidden; }
 .lightbox button:hover { border-color: var(--muted); }
 .lightbox button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
-.lightbox-close { top: 12px; right: 12px; font-size: 30px; line-height: 1; }
+.lightbox-close { top: 12px; right: 12px; }
+.lightbox-close svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .lightbox-arrow { top: 50%; margin-top: -22px; }
 .lightbox-previous { left: 12px; }
 .lightbox-next { right: 12px; }

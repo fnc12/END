@@ -165,7 +165,8 @@
 		svg.setAttribute("aria-hidden", "true");
 		svg.setAttribute("focusable", "false");
 		var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-		path.setAttribute("d", left ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7");
+		// The chevron's box is centred in the 24 x 24 view (x 8.5 to 15.5).
+		path.setAttribute("d", left ? "M15.5 5l-7 7 7 7" : "M8.5 5l7 7-7 7");
 		svg.appendChild(path);
 		return svg;
 	}
@@ -283,7 +284,15 @@
 		closeButton.type = "button";
 		closeButton.className = "lightbox-close";
 		closeButton.setAttribute("aria-label", words.close);
-		closeButton.textContent = "×";
+		// A drawn x, centred exactly (a font's multiplication sign sits wherever the font puts it).
+		var cross = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+		cross.setAttribute("viewBox", "0 0 24 24");
+		cross.setAttribute("aria-hidden", "true");
+		cross.setAttribute("focusable", "false");
+		var crossPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+		crossPath.setAttribute("d", "M6.5 6.5l11 11M17.5 6.5l-11 11");
+		cross.appendChild(crossPath);
+		closeButton.appendChild(cross);
 		previousButton = document.createElement("button");
 		previousButton.type = "button";
 		previousButton.className = "lightbox-arrow lightbox-previous";
