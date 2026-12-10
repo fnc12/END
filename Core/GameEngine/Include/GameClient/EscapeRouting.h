@@ -29,6 +29,8 @@
 // answers Esc and Enter (messageBoxButton): the box takes the keyboard focus but EA never handled a key on it, so the
 // MAP LINK box's single OK button (and every other OK-only box) could only be clicked. The engine side, which finds
 // the buttons of the modal box on top and presses the chosen one: GameClient/MessageBoxKeys.h.
+// GeneralsX @feature fnc12 10/12/2026 A close button counts as a Back button: the GeneralsX settings window, opened
+// over the Options menu, cancels with its ButtonClose (the window file is shared with the base game, so the name stays).
 // Standalone (no engine types): Tests/Catch2/escape_routing_tests.cpp.
 
 #pragma once
@@ -54,7 +56,8 @@ public:
 	// screen's own ButtonBack or ButtonCancel; otherwise the first one in the list.
 	std::optional<std::size_t> shellBackButton(const std::vector<ShellButton> &shellButtons) const;
 
-	// "Screen.wnd:ButtonBack", "Screen.wnd:ButtonMultiBack", "Screen.wnd:ButtonCancel", "Screen.wnd:ButtonLoadCancel".
+	// "Screen.wnd:ButtonBack", "Screen.wnd:ButtonMultiBack", "Screen.wnd:ButtonCancel", "Screen.wnd:ButtonLoadCancel",
+	// and a window's close button, "Window.wnd:ButtonClose" (GeneralsXMenu.wnd's CANCEL, PopupPlayerInfo.wnd's CLOSE).
 	bool isBackButtonName(std::string_view windowName) const;
 
 	// The index of the button `key` presses on a message box, none when the key leaves the box alone. Only the shown

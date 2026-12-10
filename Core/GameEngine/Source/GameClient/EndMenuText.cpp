@@ -35,6 +35,28 @@ std::wstring_view EndMenuText::lobbyTitle(bool online, std::wstring_view eaTitle
 	return russian ? std::wstring_view(L"\x041B\x041E\x0411\x0411\x0418 \x041B\x041E\x041A\x0410\x041B\x042C\x041D\x041E\x0419 \x0421\x0415\x0422\x0418") : eaTitle;
 }
 
+std::wstring_view EndMenuText::generalsXOptions(bool russian) const
+{
+	// "НАСТРОЙКИ GENERALSX" in Russian (EA's Options menu is "НАСТРОЙКИ").
+	if (russian)
+		return L"\x041D\x0410\x0421\x0422\x0420\x041E\x0419\x041A\x0418 GENERALSX";
+	return L"GENERALSX OPTIONS";
+}
+
+std::wstring_view EndMenuText::generalsXCredit(bool russian) const
+{
+	// From the git history: the menu and the macOS panning by Felipe Braz (fbraz3), the ultrawide options by dorinand,
+	// the replay archive checkbox by END. In Russian: "Из GeneralsX, форка Фелипе Браза (fbraz3) и участников
+	// (ультраширокие экраны: dorinand), плюс дополнения END".
+	if (russian)
+		return L"\x0418\x0437 GeneralsX, \x0444\x043E\x0440\x043A\x0430 \x0424\x0435\x043B\x0438\x043F\x0435 "
+			L"\x0411\x0440\x0430\x0437\x0430 (fbraz3) \x0438 \x0443\x0447\x0430\x0441\x0442\x043D\x0438\x043A\x043E\x0432 "
+			L"(\x0443\x043B\x044C\x0442\x0440\x0430\x0448\x0438\x0440\x043E\x043A\x0438\x0435 "
+			L"\x044D\x043A\x0440\x0430\x043D\x044B: dorinand), \x043F\x043B\x044E\x0441 "
+			L"\x0434\x043E\x043F\x043E\x043B\x043D\x0435\x043D\x0438\x044F END";
+	return L"From GeneralsX, a fork by Felipe Braz (fbraz3) and contributors (ultrawide: dorinand), plus END additions";
+}
+
 bool EndMenuText::isMenuCase(std::wstring_view text) const
 {
 	for (const wchar_t character : text)

@@ -39,6 +39,13 @@ public:
 	// "LOBBY OF THE LOCAL NETWORK" instead of EA's "ENTRANCE HALL OF THE LOCAL NETWORK", which the owner found absurd (09/12/2026).
 	std::wstring_view lobbyTitle(bool online, std::wstring_view eaTitle) const;
 
+	// GeneralsX @feature fnc12 10/12/2026 GUI:GeneralsXTitle, the Options menu's button to GeneralsX's own settings and
+	// the title of their window (the owner's decision of 10/12/2026: from Options, not from the main menu).
+	std::wstring_view generalsXOptions(bool russian) const;
+
+	// GUI:GeneralsXCredit, the small line at the bottom of that window: who made it.
+	std::wstring_view generalsXCredit(bool russian) const;
+
 	// The text has Cyrillic letters. EA's own text in Russian (a Russian CSF such as 00RussianZH.big over an English
 	// install, whose registry language stays "english") tells END's buttons to be in Russian too.
 	bool isRussianText(std::wstring_view text) const;

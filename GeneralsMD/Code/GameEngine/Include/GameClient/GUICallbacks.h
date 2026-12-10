@@ -165,6 +165,8 @@ extern WindowMsgHandledType DownloadMenuInput( GameWindow *window, UnsignedInt m
 
 // GeneralsX @feature fbraz3 14/10/2026 GeneralsX options menu window callbacks
 // GeneralsX Menu (GeneralsX Options) ----------------------------------------------------------------------------------
+// GeneralsX @feature fnc12 10/12/2026 Opens GeneralsX's settings over the Options menu (its GENERALSX OPTIONS button).
+extern void GeneralsXMenuOpen();
 extern void GeneralsXMenuInit( WindowLayout *layout, void *userData );
 extern void GeneralsXMenuUpdate( WindowLayout *layout, void *userData );
 extern void GeneralsXMenuShutdown( WindowLayout *layout, void *userData );

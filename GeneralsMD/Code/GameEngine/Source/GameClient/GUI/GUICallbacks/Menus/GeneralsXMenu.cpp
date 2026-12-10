@@ -18,6 +18,9 @@
 
 // FILE: GeneralsXMenu.cpp /////////////////////////////////////////////////////////////////////////
 // GeneralsX @feature fbraz3 14/10/2026 GeneralsX configuration options menu
+// GeneralsX @feature fnc12 10/12/2026 Opened from the Options menu's GENERALSX OPTIONS button (the owner's decision of
+// 10/12/2026), over that menu, which it hides until it closes: a layout of its own like the Options menu, no longer a
+// shell screen pushed from the main menu. A credit line at the bottom names who made it (GUI:GeneralsXCredit).
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "PreRTS.h"
@@ -40,6 +43,8 @@
 #include "GameClient/Shell.h"
 #include "GameClient/View.h"
 #include "GameClient/WindowLayout.h"
+
+static WindowLayout *generalsXMenuLayout = nullptr;
 
 static NameKeyType parentGeneralsXMenuID = NAMEKEY_INVALID;
 static GameWindow *parentGeneralsXMenu = nullptr;
@@ -80,13 +85,14 @@ static GameWindow *buttonClose = nullptr;
 static OptionPreferences *pref = nullptr;
 
 //-------------------------------------------------------------------------------------------------
+// GeneralsX @refactor fnc12 10/12/2026 Style: no abbreviated names in these three (ustr is the text, AGENTS.md).
 static void setStaticTextSafe(const char *windowName, const char *labelKey)
 {
 	GameWindow *w = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(windowName));
 	if (w)
 	{
-		UnicodeString ustr = TheGameText->fetch(labelKey);
-		GadgetStaticTextSetText(w, ustr);
+		UnicodeString text = TheGameText->fetch(labelKey);
+		GadgetStaticTextSetText(w, text);
 	}
 }
 
@@ -96,8 +102,8 @@ static void setButtonTextSafe(const char *windowName, const char *labelKey)
 	GameWindow *w = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(windowName));
 	if (w)
 	{
-		UnicodeString ustr = TheGameText->fetch(labelKey);
-		GadgetButtonSetText(w, ustr);
+		UnicodeString text = TheGameText->fetch(labelKey);
+		GadgetButtonSetText(w, text);
 	}
 }
 
@@ -107,8 +113,8 @@ static void setCheckBoxTextSafe(const char *windowName, const char *labelKey)
 	GameWindow *w = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(windowName));
 	if (w)
 	{
-		UnicodeString ustr = TheGameText->fetch(labelKey);
-		GadgetCheckBoxSetText(w, ustr);
+		UnicodeString text = TheGameText->fetch(labelKey);
+		GadgetCheckBoxSetText(w, text);
 	}
 }
 
@@ -267,6 +273,39 @@ static void setDefaults()
 }
 
 //-------------------------------------------------------------------------------------------------
+// GeneralsX @feature fnc12 10/12/2026 Over the Options menu (GENERALSX OPTIONS), which is hidden meanwhile.
+void GeneralsXMenuOpen()
+{
+	if (generalsXMenuLayout != nullptr)
+		return;
+	generalsXMenuLayout = TheWindowManager->winCreateLayout("Menus/GeneralsXMenu.wnd");
+	if (generalsXMenuLayout == nullptr)
+		return;
+	if (WindowLayout *optionsLayout = TheShell->getOptionsLayout(FALSE))
+		optionsLayout->hide(TRUE);
+	generalsXMenuLayout->runInit();
+	generalsXMenuLayout->bringForward();
+}
+
+//-------------------------------------------------------------------------------------------------
+// GeneralsX @feature fnc12 10/12/2026 ACCEPT, CANCEL and Esc: back to the Options menu as it was left.
+static void closeGeneralsXMenu()
+{
+	if (generalsXMenuLayout == nullptr)
+		return;
+	WindowLayout &layout = *generalsXMenuLayout;
+	generalsXMenuLayout = nullptr;
+	layout.runShutdown();
+	layout.destroyWindows();
+	deleteInstance(&layout);
+	if (WindowLayout *optionsLayout = TheShell->getOptionsLayout(FALSE))
+	{
+		optionsLayout->hide(FALSE);
+		optionsLayout->bringForward();
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
 void GeneralsXMenuInit(WindowLayout *layout, void *userData)
 {
 	parentGeneralsXMenuID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:GeneralsXMenuParent");
@@ -382,6 +421,7 @@ void GeneralsXMenuInit(WindowLayout *layout, void *userData)
 	setStaticTextSafe("GeneralsXMenu.wnd:LabelMaxCameraHeight", "GUI:MaxCameraHeight");
 	updateUltrawideMaxFOVLabel();
 	setStaticTextSafe("GeneralsXMenu.wnd:LabelGraphicsTitle", "GUI:EnhancedGraphics");
+	setStaticTextSafe("GeneralsXMenu.wnd:LabelCredit", "GUI:GeneralsXCredit");
 
 	setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckAdvancedShadows", "GUI:AdvancedShadows");
 	setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckAdvancedLighting", "GUI:AdvancedLighting");
@@ -410,7 +450,6 @@ void GeneralsXMenuUpdate(WindowLayout *layout, void *userData)
 void GeneralsXMenuShutdown(WindowLayout *layout, void *userData)
 {
 	layout->hide(TRUE);
-	TheShell->shutdownComplete(layout);
 
 	sliderDrawDistance = nullptr;
 	sliderMaxCameraHeight = nullptr;
@@ -472,13 +511,13 @@ WindowMsgHandledType GeneralsXMenuSystem(GameWindow *window, UnsignedInt msg,
 
 			if (controlID == buttonCloseID)
 			{
-				TheShell->pop();
+				closeGeneralsXMenu();
 				return MSG_HANDLED;
 			}
 			else if (controlID == buttonAcceptID)
 			{
 				saveOptions();
-				TheShell->pop();
+				closeGeneralsXMenu();
 				return MSG_HANDLED;
 			}
 			else if (controlID == buttonDefaultsID)
@@ -507,7 +546,7 @@ WindowMsgHandledType GeneralsXMenuInput(GameWindow *window, UnsignedInt msg,
 			UnsignedByte state = mData2;
 
 			if (key == KEY_ESC && BitIsSet(state, KEY_STATE_UP)) {
-				TheShell->pop();
+				closeGeneralsXMenu();
 				return MSG_HANDLED;
 			}
 			break;

@@ -55,12 +55,13 @@ bool EscapeRouting::isBackButtonName(std::string_view windowName) const
 	constexpr std::string_view button = "Button";
 	constexpr std::string_view back = "Back";
 	constexpr std::string_view cancel = "Cancel";
+	constexpr std::string_view close = "Close";
 	if (name.size() <= button.size() || name.substr(0, button.size()) != button)
 		return false;
 	const auto endsWith = [name](std::string_view ending) {
 		return name.size() >= ending.size() && name.substr(name.size() - ending.size()) == ending;
 	};
-	return endsWith(back) || endsWith(cancel);
+	return endsWith(back) || endsWith(cancel) || endsWith(close);
 }
 
 std::optional<std::size_t> EscapeRouting::messageBoxButton(MessageBoxKey key, const std::vector<ShellButton> &buttons) const

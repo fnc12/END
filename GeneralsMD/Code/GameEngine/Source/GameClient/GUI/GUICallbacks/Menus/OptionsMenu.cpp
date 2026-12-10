@@ -30,6 +30,8 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include <string>
+
 #if defined(SAGE_USE_GAMESPY)
 #include "gamespy/ghttp/ghttp.h"
 #endif
@@ -67,6 +69,8 @@
 #include "GameClient/ShellHooks.h"
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/GlobalLanguage.h"
+#include "GameClient/GadgetPushButton.h"
+#include "GameClient/OptionsMenuGeneralsXButton.h"
 #include "GameNetwork/FirewallHelper.h"
 #include "GameNetwork/IPEnumeration.h"
 #if defined(SAGE_USE_GAMESPY) || defined(SAGE_USE_NGMP)
@@ -898,6 +902,57 @@ static void saveOptions()
 	// MUST NEVER ADD ANOTHER OPTION HERE AT THE END !
 }
 
+// GeneralsX @feature fnc12 10/12/2026 GENERALSX OPTIONS: opens GeneralsX's own settings (GeneralsXMenu.wnd) over this
+// menu; the owner's decision of 10/12/2026 moved them here from a button of their own in the main menu. The button is
+// made here, not in OptionsMenu.wnd (EA's file, from the player's data): a copy of BACK in the title row
+// (GameClient/OptionsMenuGeneralsXButton.h).
+static NameKeyType buttonGeneralsXOptionsID = NAMEKEY_INVALID;
+static GameWindow *buttonGeneralsXOptions = nullptr;
+
+static GameWindow *createGeneralsXOptionsButton( GameWindow &buttonBack )
+{
+	GameWindow *parent = buttonBack.winGetParent();
+	if (parent == nullptr)
+		return nullptr;
+
+	const OptionsMenuGeneralsXButton optionsMenuGeneralsXButton;
+	WindowRectangle parentRectangle;
+	parent->winGetSize( &parentRectangle.width, &parentRectangle.height );
+	WindowRectangle backRectangle;
+	buttonBack.winGetPosition( &backRectangle.x, &backRectangle.y );
+	buttonBack.winGetSize( &backRectangle.width, &backRectangle.height );
+	const WindowRectangle buttonRectangle = optionsMenuGeneralsXButton.rectangle( parentRectangle, backRectangle );
+
+	WinInstanceData instanceData;
+	instanceData.init();
+	if (WinInstanceData *backInstanceData = buttonBack.winGetInstanceData())
+	{
+		instanceData = *backInstanceData;
+		instanceData.m_text = nullptr;
+		instanceData.m_tooltip = nullptr;
+		instanceData.m_videoBuffer = nullptr;
+	}
+	instanceData.m_id = buttonGeneralsXOptionsID;
+	instanceData.m_decoratedNameString = std::string( optionsMenuGeneralsXButton.windowName() ).c_str();
+	instanceData.m_textLabelString = "GUI:GeneralsXTitle";
+	instanceData.m_tooltipString.clear();
+
+	GameWindow *button = TheWindowManager->gogoGadgetPushButton(
+		parent,
+		buttonBack.winGetStatus() & ~WIN_STATUS_HIDDEN,
+		buttonRectangle.x, buttonRectangle.y,
+		buttonRectangle.width, buttonRectangle.height,
+		&instanceData,
+		nullptr,
+		FALSE );
+	if (button == nullptr)
+		return nullptr;
+	if (buttonBack.winGetFont())
+		button->winSetFont( buttonBack.winGetFont() );
+	GadgetButtonSetText( button, TheGameText->fetch( "GUI:GeneralsXTitle" ) );
+	return button;
+}
+
 static void DestroyOptionsLayout() {
 
 	SignalUIInteraction(SHELL_SCRIPT_HOOK_OPTIONS_CLOSED);
@@ -1401,6 +1456,16 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	// set the gamma slider
  	GadgetSliderSetPosition( sliderGamma, REAL_TO_INT(pref->getGammaValue()) );
 
+	// GeneralsX @feature fnc12 10/12/2026 GENERALSX OPTIONS (createGeneralsXOptionsButton), made once per layout.
+	{
+		const OptionsMenuGeneralsXButton optionsMenuGeneralsXButton;
+		buttonGeneralsXOptionsID = TheNameKeyGenerator->nameToKey( std::string( optionsMenuGeneralsXButton.windowName() ).c_str() );
+		buttonGeneralsXOptions = TheWindowManager->winGetWindowFromId( nullptr, buttonGeneralsXOptionsID );
+		GameWindow *buttonBack = TheWindowManager->winGetWindowFromId( nullptr, TheNameKeyGenerator->nameToKey( "OptionsMenu.wnd:ButtonBack" ) );
+		if (buttonGeneralsXOptions == nullptr && buttonBack != nullptr)
+			buttonGeneralsXOptions = createGeneralsXOptionsButton( *buttonBack );
+	}
+
 	// show menu
 	layout->hide( FALSE );
 
@@ -1437,6 +1502,11 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 
 		if (textEntryFirewallPortOverride)
 			textEntryFirewallPortOverride->winEnable(FALSE);
+
+		// GeneralsX @feature fnc12 10/12/2026 GeneralsX's settings are changed before a game, as they were from the
+		// main menu (the camera's height and the draw distance would change in the middle of a match).
+		if (buttonGeneralsXOptions)
+			buttonGeneralsXOptions->winEnable(FALSE);
 
 //		if (checkAudioSurround)
 //			checkAudioSurround->winEnable(FALSE);
@@ -1621,6 +1691,7 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 
 				comboBoxLANIP = nullptr;
 				comboBoxOnlineIP = nullptr;
+				buttonGeneralsXOptions = nullptr;
 
 #if defined(SAGE_USE_GAMESPY) || defined(SAGE_USE_NGMP)
 				if(GameSpyIsOverlayOpen(GSOVERLAY_OPTIONS))
@@ -1645,6 +1716,7 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 
 				comboBoxLANIP = nullptr;
 				comboBoxOnlineIP = nullptr;
+				buttonGeneralsXOptions = nullptr;
 
 				if(!TheGameLogic->isInGame() || TheGameLogic->isInShellGame())
 					destroyQuitMenu(); // if we're in a game, the change res then enter the same kind of game, we nee the quit menu to be gone.
@@ -1680,6 +1752,12 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 			else if ( controlID == buttonKeyboardOptionsMenu )
 			{
 				TheShell->push( "Menus/KeyboardOptionsMenu.wnd" );
+			}
+			// GeneralsX @feature fnc12 10/12/2026 GENERALSX OPTIONS: GeneralsX's settings over this menu, which they hide
+			// until they close (GeneralsXMenu.cpp).
+			else if ( controlID == buttonGeneralsXOptionsID )
+			{
+				GeneralsXMenuOpen();
 			}
 			else if(controlID == checkDrawAnchorID )
       {
@@ -1737,13 +1815,11 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 			{
 				// setting the behavior to unknown will force the firewall helper to detect the firewall behavior
 				// the next time we log into gamespy/WOL/whatever.
-				char num[16];
-				num[0] = 0;
+				// GeneralsX @refactor fnc12 10/12/2026 Style: formatted into an AsciiString, no C array (AGENTS.md).
 				TheWritableGlobalData->m_firewallBehavior = FirewallHelperClass::FIREWALL_TYPE_UNKNOWN;
-				itoa(TheGlobalData->m_firewallBehavior, num, 10);
-				AsciiString numstr;
-				numstr = num;
-				(*pref)["FirewallBehavior"] = numstr;
+				AsciiString firewallBehavior;
+				firewallBehavior.format("%d", (Int)TheGlobalData->m_firewallBehavior);
+				(*pref)["FirewallBehavior"] = firewallBehavior;
 			}
 			break;
 

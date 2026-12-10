@@ -101,6 +101,9 @@ add_executable(unit_tests
     # GeneralsX @bugfix fnc12 09/12/2026 END's main menu buttons in capitals (standalone: no engine types).
     end_menu_text_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/EndMenuText.cpp
+    # GeneralsX @feature fnc12 10/12/2026 The Options menu's GENERALSX OPTIONS button (standalone: no engine types).
+    options_menu_generalsx_button_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OptionsMenuGeneralsXButton.cpp
 )
 target_compile_definitions(unit_tests PRIVATE END_VERSION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../../end-version.txt")
 

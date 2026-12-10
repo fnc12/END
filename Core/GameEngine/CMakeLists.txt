@@ -240,6 +240,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/OnlineSignInTexts.h
     Include/GameClient/OnlineSignInWindow.h
     Include/GameClient/OnlineSignInWindows.h
+    Include/GameClient/OptionsMenuGeneralsXButton.h
     Include/GameClient/OnlineConnectOutcome.h
     Include/GameClient/GlobalLanguage.h
     Include/GameClient/GraphDraw.h
@@ -297,6 +298,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/Water.h
     Include/GameClient/WindowButtons.h
     Include/GameClient/WindowLayout.h
+    Include/GameClient/WindowRectangle.h
     Include/GameClient/WindowVideoManager.h
     Include/GameClient/WindowXlat.h
     Include/GameClient/WinInstanceData.h
@@ -859,6 +861,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/WindowButtons.cpp
     Source/GameClient/MapLinkTexts.cpp
     Source/GameClient/OnlineSignInWindows.cpp
+    Source/GameClient/OptionsMenuGeneralsXButton.cpp
     Source/GameClient/GUI/GameWindowTransitionsStyles.cpp
     Source/GameClient/GUI/GUICallbacks/ControlBarCallback.cpp
     Source/GameClient/GUI/GUICallbacks/ControlBarPopupDescription.cpp

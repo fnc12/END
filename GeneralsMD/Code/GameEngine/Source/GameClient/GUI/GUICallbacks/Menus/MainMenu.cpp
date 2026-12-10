@@ -138,8 +138,6 @@ static NameKeyType buttonCustomMissionID = NAMEKEY_INVALID;
 static NameKeyType onlineID = NAMEKEY_INVALID;
 static NameKeyType networkID = NAMEKEY_INVALID;
 static NameKeyType optionsID = NAMEKEY_INVALID;
-// GeneralsX @feature fbraz3 14/10/2026 GeneralsX options menu button
-static NameKeyType generalsxID = NAMEKEY_INVALID;
 // GeneralsX @feature fnc12 07/12/2026 END online: the Online button (the LAN lobby through the END relay server)
 static NameKeyType endOnlineID = NAMEKEY_INVALID;
 static GameWindow *buttonEndOnline = nullptr;
@@ -538,68 +536,6 @@ static void initLabelVersion()
 	}
 }
 
-// GeneralsX @bugfix fbraz3 20/11/2026 Dynamically inject ButtonGeneralsX instead of overriding MainMenu.wnd in generalsx.big
-static GameWindow *createGeneralsXMainMenuButton( GameWindow *buttonCredits, GameWindow *buttonExit, NameKeyType generalsxID )
-{
-	if (!buttonCredits || !buttonExit || !TheWindowManager)
-		return nullptr;
-
-	GameWindow *earthMap = buttonCredits->winGetParent();
-	if (!earthMap)
-		return nullptr;
-
-	ICoord2D credPos, credSize, exitPos;
-	buttonCredits->winGetPosition( &credPos.x, &credPos.y );
-	buttonCredits->winGetSize( &credSize.x, &credSize.y );
-	buttonExit->winGetPosition( &exitPos.x, &exitPos.y );
-
-	Int deltaY = exitPos.y - credPos.y;
-	if (deltaY <= 0)
-		deltaY = credSize.y + 4;
-
-	if (GameWindow *mapBorder = earthMap->winGetParent())
-	{
-		ICoord2D mapSize;
-		mapBorder->winGetSize( &mapSize.x, &mapSize.y );
-		mapBorder->winSetSize( mapSize.x, mapSize.y + deltaY );
-	}
-
-	ICoord2D earthSize;
-	earthMap->winGetSize( &earthSize.x, &earthSize.y );
-	earthMap->winSetSize( earthSize.x, earthSize.y + deltaY );
-
-	buttonCredits->winSetPosition( credPos.x, credPos.y + deltaY );
-	buttonExit->winSetPosition( exitPos.x, exitPos.y + deltaY );
-
-	WinInstanceData instData;
-	instData.init();
-	if (WinInstanceData *credInst = buttonCredits->winGetInstanceData())
-	{
-		instData = *credInst;
-		instData.m_text = nullptr;
-		instData.m_tooltip = nullptr;
-		instData.m_videoBuffer = nullptr;
-	}
-	instData.m_id = generalsxID;
-	instData.m_decoratedNameString = "MainMenu.wnd:ButtonGeneralsX";
-	instData.m_textLabelString = "GUI:GeneralsXOptions";
-	instData.m_tooltipString.clear();
-
-	GameWindow *btnGX = TheWindowManager->gogoGadgetPushButton(
-		earthMap,
-		buttonCredits->winGetStatus(),
-		credPos.x, credPos.y,
-		credSize.x, credSize.y,
-		&instData,
-		nullptr,
-		FALSE );
-
-	if (btnGX && buttonCredits->winGetFont())
-		btnGX->winSetFont( buttonCredits->winGetFont() );
-
-	return btnGX;
-}
-
 // GeneralsX @feature fnc12 07/12/2026 END online: our Online button takes the place of the dead Generals Online
 // one (it points at a server we do not run), which stays in the layout, hidden; its code is unchanged. The
 // new button copies the old one's look and place, and takes its place in the menu's transitions (they
@@ -713,8 +649,6 @@ void MainMenuInit( WindowLayout *layout, void *userData )
 	onlineID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonOnline" );
 	networkID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonNetwork" );
 	optionsID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonOptions" );
-	// GeneralsX @feature fbraz3 14/10/2026 GeneralsX options menu button
-	generalsxID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonGeneralsX" );
 	endOnlineID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonEndOnline" );
 	exitID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonExit" );
 	motdID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonMOTD" );
@@ -784,24 +718,8 @@ void MainMenuInit( WindowLayout *layout, void *userData )
 	buttonLoadReplay = TheWindowManager->winGetWindowFromId( parentMainMenu, buttonLoadReplayID );
 	buttonLoad = TheWindowManager->winGetWindowFromId( parentMainMenu, buttonLoadID );
 	buttonCredits = TheWindowManager->winGetWindowFromId( parentMainMenu, buttonCreditsID );
-	GameWindow *btnGX = TheWindowManager->winGetWindowFromId( parentMainMenu, generalsxID );
-	if (!btnGX)
-	{
-		btnGX = createGeneralsXMainMenuButton( buttonCredits, buttonExit, generalsxID );
-	}
-	if (btnGX)
-	{
-		UnicodeString ustr = TheGameText->fetch("GUI:GeneralsXOptions");
-		GadgetButtonSetText(btnGX, ustr);
-
-		// GeneralsX @feature fbraz3 14/10/2026 Register ButtonGeneralsX in main menu transitions
-		if (TheTransitionHandler)
-		{
-			TheTransitionHandler->addWindowToGroup("MainMenuDefaultMenu", "MainMenu.wnd:ButtonGeneralsX", BUTTON_TRANSITION_FLASH, 11);
-			TheTransitionHandler->addWindowToGroup("MainMenuDefaultMenuLogoFade", "MainMenu.wnd:ButtonGeneralsX", BUTTON_TRANSITION_FLASH, 11);
-			TheTransitionHandler->addWindowToGroup("MainMenuDefaultMenuBack", "MainMenu.wnd:ButtonGeneralsX", TRANSITION_FLASH, 0);
-		}
-	}
+	// GeneralsX @feature fnc12 10/12/2026 No GENERALSX button here any more: GeneralsX's settings open from OPTIONS
+	// (OptionsMenu.cpp, the owner's decision of 10/12/2026), and the menu keeps EA's own buttons and size.
 
 	buttonEasy = TheWindowManager->winGetWindowFromId( parentMainMenu, buttonEasyID );
 	buttonMedium = TheWindowManager->winGetWindowFromId( parentMainMenu, buttonMediumID );
@@ -1244,9 +1162,10 @@ void MainMenuUpdate( WindowLayout *layout, void *userData )
 				const char* tag = UpdateChecker::getLatestTag();
 				if (tag && tag[0] != '\0')
 				{
-					char buf[256];
-					snprintf(buf, sizeof(buf), "A newer version of GeneralsX (%s) is available. You must update before playing online.", tag);
-					msg = NGMP::UTF8ToUnicode(buf);
+					// GeneralsX @refactor fnc12 10/12/2026 Style: std::array instead of a C array (AGENTS.md).
+					std::array<char, 256> buffer;
+					snprintf(buffer.data(), buffer.size(), "A newer version of GeneralsX (%s) is available. You must update before playing online.", tag);
+					msg = NGMP::UTF8ToUnicode(buffer.data());
 				}
 				GSMessageBoxOk(UnicodeString(L"Update Required"), msg, []() {
 					const char* url = UpdateChecker::getReleasesUrl();
@@ -2053,16 +1972,6 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 				optLayout->runInit();
 				optLayout->hide(FALSE);
 				optLayout->bringForward();
-			}
-			// GeneralsX @feature fbraz3 14/10/2026 Open GeneralsX options menu
-			else if ( controlID == generalsxID )
-			{
-				if (dontAllowTransitions)
-					break;
-				dontAllowTransitions = TRUE;
-				TheShell->push( "Menus/GeneralsXMenu.wnd" );
-				dropDownWindows[DROPDOWN_MAIN]->winHide( FALSE );
-				TheTransitionHandler->reverse( "MainMenuDefaultMenu" );
 			}
 			else if( controlID == worldBuilderID )
 			{

@@ -210,6 +210,9 @@ class GameTextManager : public GameTextInterface
 		Bool						parseCSF(  const Char *filename, StringInfo *stringInfo, Int textCount, Int& maxLabelLen, FileInstance instance = 0 );
 		Bool						parseStringFile( const char *filename, StringInfo *outStringInfo = nullptr, Int *outTextCount = nullptr );
 		void						buildMapStringLookUp();
+		// GeneralsX @feature fnc12 10/12/2026 END's own menu texts are Russian (GameClient/EndMenuText.h): the registry
+		// language is, or EA's own menu text is (a Russian CSF over an English install: NETWORK in the main menu).
+		Bool						isEndMenuTextRussian();
 		Bool						readLine( char *buffer, Int max, File *file );
 		Char						readChar( File *file );
 };
@@ -1456,13 +1459,31 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 			return s_gxOptions;
 		}
 
+		// GeneralsX @feature fnc12 10/12/2026 Also the Options menu's button to this window, and in Russian when EA's
+		// own menu text is (GameClient/EndMenuText.h); the credit line at the bottom of the window.
 		if ( stricmp(label, "GUI:GeneralsXTitle") == 0 ||
 		     stricmp(label, "GeneralsX Title") == 0 )
 		{
 			if ( exists )
 				*exists = TRUE;
-			static UnicodeString s_gxTitle(L"GENERALSX OPTIONS");
-			return s_gxTitle;
+			const EndMenuText endMenuText;
+			static UnicodeString generalsXTitleRussian(std::wstring(endMenuText.generalsXOptions(true)).c_str());
+			static UnicodeString generalsXTitle(std::wstring(endMenuText.generalsXOptions(false)).c_str());
+			if (isEndMenuTextRussian())
+				return generalsXTitleRussian;
+			return generalsXTitle;
+		}
+
+		if ( stricmp(label, "GUI:GeneralsXCredit") == 0 )
+		{
+			if ( exists )
+				*exists = TRUE;
+			const EndMenuText endMenuText;
+			static UnicodeString generalsXCreditRussian(std::wstring(endMenuText.generalsXCredit(true)).c_str());
+			static UnicodeString generalsXCredit(std::wstring(endMenuText.generalsXCredit(false)).c_str());
+			if (isEndMenuTextRussian())
+				return generalsXCreditRussian;
+			return generalsXCredit;
 		}
 
 		// GeneralsX @feature fnc12 07/12/2026 END online: the main menu's button and its dialogs (owner's wording).
@@ -1472,12 +1493,9 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 			if ( exists )
 				*exists = TRUE;
 			const EndMenuText endMenuText;
-			// Russian also when EA's own menu text is (a Russian CSF over an English install): NETWORK next to it.
-			const bool russian = GetRegistryLanguage().compareNoCase("russian") == 0 ||
-				endMenuText.isRussianText(fetch("GUI:Network").str());
-			static UnicodeString s_endOnlineLobbyRussian(std::wstring(endMenuText.onlineLobby(true)).c_str());
-			static UnicodeString s_endOnlineLobby(std::wstring(endMenuText.onlineLobby(false)).c_str());
-			return russian ? s_endOnlineLobbyRussian : s_endOnlineLobby;
+			static UnicodeString endOnlineLobbyRussian(std::wstring(endMenuText.onlineLobby(true)).c_str());
+			static UnicodeString endOnlineLobby(std::wstring(endMenuText.onlineLobby(false)).c_str());
+			return isEndMenuTextRussian() ? endOnlineLobbyRussian : endOnlineLobby;
 		}
 
 		if ( stricmp(label, "GUI:SagePatchOptions") == 0 )
@@ -1610,6 +1628,16 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 	if( exists )
 		*exists = TRUE;
 	return lookUp->info->text;
+}
+
+//============================================================================
+// *GameTextManager::isEndMenuTextRussian
+//============================================================================
+
+Bool GameTextManager::isEndMenuTextRussian()
+{
+	const EndMenuText endMenuText;
+	return GetRegistryLanguage().compareNoCase("russian") == 0 || endMenuText.isRussianText(fetch("GUI:Network").str());
 }
 
 //============================================================================
