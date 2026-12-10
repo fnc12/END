@@ -376,32 +376,12 @@ UnicodeString Version::getUnicodeProductAuthor() const
 	return getUnicodeBuildUserOrGitCommitAuthorName();
 }
 
+// GeneralsX @bugfix fnc12 10/12/2026 The END version (EndVersionText: "END 0.1.0 (<commit>)"), not GeneralsX's product
+// string: that one named the author of the last commit ("GeneralsX ~3533 By <name>") in the Options menu's version line,
+// as it did in the title bar (GameEngine.cpp).
 UnicodeString Version::getUnicodeProductString() const
 {
-	UnicodeString str;
-	UnicodeString productTitle = TheGameText->FETCH_OR_SUBSTITUTE("Version:ProductTitle", getUnicodeProductTitle().str());
-
-	if (!productTitle.isEmpty())
-	{
-		UnicodeString productVersion = TheGameText->FETCH_OR_SUBSTITUTE("Version:ProductVersion", getUnicodeProductVersion().str());
-		UnicodeString productAuthor = TheGameText->FETCH_OR_SUBSTITUTE("Version:ProductAuthor", getUnicodeProductAuthor().str());
-
-		str.concat(productTitle);
-
-		if (!productVersion.isEmpty())
-		{
-			str.concat(L" ");
-			str.concat(productVersion);
-		}
-
-		if (!productAuthor.isEmpty())
-		{
-			str.concat(L" ");
-			str.concat(productAuthor);
-		}
-	}
-
-	return str;
+	return getUnicodeEndVersion();
 }
 
 UnicodeString Version::getUnicodeProductVersionHashString() const

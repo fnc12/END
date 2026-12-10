@@ -81,7 +81,7 @@ public:
 	UnicodeString getUnicodeProductTitle() const;
 	UnicodeString getUnicodeProductVersion() const;
 	UnicodeString getUnicodeProductAuthor() const; ///< Is decorated with localized string
-	UnicodeString getUnicodeProductString() const; ///< Returns a string that contains product title, version and other, if specified. Is decorated with localized string
+	UnicodeString getUnicodeProductString() const; ///< GeneralsX @bugfix fnc12 10/12/2026 The END version (getUnicodeEndVersion), no author name
 	UnicodeString getUnicodeProductVersionHashString() const; ///< Returns a string that contains the product string, game version and hashes. Is decorated with localized string
 	UnicodeString getUnicodeProjectWatermark() const; ///< Returns the project watermark: the END version (getUnicodeEndVersion)
 

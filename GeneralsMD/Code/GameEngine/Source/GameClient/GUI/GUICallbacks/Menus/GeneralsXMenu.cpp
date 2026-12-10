@@ -45,6 +45,9 @@
 #include "GameClient/WindowLayout.h"
 
 static WindowLayout *generalsXMenuLayout = nullptr;
+// GeneralsX @bugfix fnc12 10/12/2026 The shell screen under the Options menu (the main menu), hidden while this window
+// is open: its buttons and logo showed through the window's see-through panels and ran into its text.
+static WindowLayout *hiddenShellScreen = nullptr;
 
 static NameKeyType parentGeneralsXMenuID = NAMEKEY_INVALID;
 static GameWindow *parentGeneralsXMenu = nullptr;
@@ -273,7 +276,8 @@ static void setDefaults()
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 10/12/2026 Over the Options menu (GENERALSX OPTIONS), which is hidden meanwhile.
+// GeneralsX @feature fnc12 10/12/2026 Over the Options menu (GENERALSX OPTIONS), which is hidden meanwhile, as is the
+// shell screen under it (hiddenShellScreen): only the shell map shows through, as when this was a screen of its own.
 void GeneralsXMenuOpen()
 {
 	if (generalsXMenuLayout != nullptr)
@@ -283,6 +287,12 @@ void GeneralsXMenuOpen()
 		return;
 	if (WindowLayout *optionsLayout = TheShell->getOptionsLayout(FALSE))
 		optionsLayout->hide(TRUE);
+	WindowLayout *shellScreen = TheShell->top();
+	if (shellScreen != nullptr && !shellScreen->isHidden())
+	{
+		shellScreen->hide(TRUE);
+		hiddenShellScreen = shellScreen;
+	}
 	generalsXMenuLayout->runInit();
 	generalsXMenuLayout->bringForward();
 }
@@ -298,6 +308,11 @@ static void closeGeneralsXMenu()
 	layout.runShutdown();
 	layout.destroyWindows();
 	deleteInstance(&layout);
+	if (hiddenShellScreen != nullptr)
+	{
+		hiddenShellScreen->hide(FALSE);
+		hiddenShellScreen = nullptr;
+	}
 	if (WindowLayout *optionsLayout = TheShell->getOptionsLayout(FALSE))
 	{
 		optionsLayout->hide(FALSE);
