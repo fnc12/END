@@ -100,9 +100,17 @@
 		<ol>
 			<li>Установите Zero Hour из своего аккаунта Steam, например в Steam для Windows внутри CrossOver или Whisky. END ищет игру там, в <span class="path">~/Library/Application Support/Steam</span> и в <span class="path">~/GeneralsX/GeneralsZH</span>.
 			Если не нашёл, при запуске END спросит <strong>Где Zero Hour?</strong>: нажмите <strong>Выбрать папку...</strong> и укажите папку игры (ту, где лежит <code>INIZH.big</code>) или папку, в которой она лежит. END её запомнит.</li>
-			<li>Дважды щёлкните <strong>{{macos.file}}</strong>. В его окне перетащите <strong>END.app</strong> на папку «Программы» рядом, потом извлеките образ диска END.</li>
+{{if macos.dmg}}			<li>Дважды щёлкните <strong>{{macos.file}}</strong>. В его окне перетащите <strong>END.app</strong> на папку «Программы» рядом, потом извлеките образ диска END.</li>
 			<li>Запускайте END из «Программ» или Launchpad. END подписан своим Developer ID и проверен Apple (нотаризован): в первый раз macOS спросит, открыть ли приложение, загруженное из интернета. Нажмите <strong>Открыть</strong>.</li>
-		</ol>
+{{else}}			<li>Дважды щёлкните <strong>{{macos.file}}</strong>, чтобы распаковать его, и перетащите <strong>END.app</strong> в папку «Программы».</li>
+			<li>Этот END не подписан Apple Developer ID, поэтому macOS не даёт запустить его в первый раз:
+				<ul>
+					<li>macOS 15 и новее: откройте END.app, нажмите <strong>Готово</strong>, затем <strong>Системные настройки &gt; Конфиденциальность и безопасность</strong>, пролистайте вниз и нажмите <strong>Всё равно открыть</strong> рядом с END.</li>
+					<li>macOS 14 и старше: правый клик по END.app (или Control-клик), <strong>Открыть</strong>, и ещё раз <strong>Открыть</strong>.</li>
+					<li>Или один раз в Терминале: <code>xattr -dr com.apple.quarantine /Applications/END.app</code></li>
+				</ul>
+			После этого END запускается как обычное приложение.</li>
+{{end}}		</ol>
 
 		<h3 id="linux">Linux</h3>
 		<ol>

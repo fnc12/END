@@ -4,7 +4,10 @@
     build_site.py --version 0.1.0 --out <dir> [--release <dist>] [--map <Straight to Hormuz.endmap>]... [--no-files]
 
 --release is the folder scripts/release/package_release.py wrote: END-<version>-windows-x86.zip,
-END-<version>-macos-arm64.dmg, END-<version>-linux-x86_64.tar.gz and SHA256SUMS.txt. Each package found there is
+END-<version>-macos-arm64.dmg, END-<version>-linux-x86_64.tar.gz and SHA256SUMS.txt. The macOS package is the disk
+image; a release that has END-<version>-macos-arm64.zip instead (END 0.1.0 as first uploaded, signed ad hoc only)
+publishes that zip, and the flag macos.dmg ("yes" or "no") tells the download pages which install steps
+to show. Each package found there is
 checked against SHA256SUMS.txt (a package without a line, or with another sum, stops the build), copied to
 <out>/download/files/ and its download card gets the size and the SHA-256. A package that is not there yet keeps its
 card as "Coming soon". The same for --map. <out>/download/files/END-<version>-SHA256SUMS.txt lists every file
@@ -52,10 +55,12 @@ SOURCE = os.path.join(HERE, "src")
 FILES_PATH = "download/files"
 FILES_URL = "/" + FILES_PATH + "/"
 MAP_NAME = "Straight to Hormuz.endmap"
+# Each system's package names, the first the current form: a release folder may hold an older form (0.1.0 shipped the
+# macOS app as a zip, later releases as a disk image).
 PACKAGES = (
-    ("windows", "END-%s-windows-x86.zip"),
-    ("macos", "END-%s-macos-arm64.dmg"),
-    ("linux", "END-%s-linux-x86_64.tar.gz"),
+    ("windows", ("END-%s-windows-x86.zip",)),
+    ("macos", ("END-%s-macos-arm64.dmg", "END-%s-macos-arm64.zip")),
+    ("linux", ("END-%s-linux-x86_64.tar.gz",)),
 )
 FIELD = re.compile(r"\{\{([a-z0-9_.]+)\}\}")
 MAPS_SOURCE = os.path.join(HERE, "maps")
@@ -204,11 +209,15 @@ def collect(args):
                   if entry.startswith("END-") and not entry.startswith("END-%s-" % version)]
         if others:
             print("note: %s also holds other versions, not published: %s" % (args.release, ", ".join(sorted(others))))
-    for key, pattern in PACKAGES:
-        name = pattern % version
+    for key, patterns in PACKAGES:
+        names = [pattern % version for pattern in patterns]
+        present = [name for name in names if args.release and os.path.isfile(os.path.join(args.release, name))]
+        if len(present) > 1:
+            fail("%s holds both %s; a release has one %s package" % (args.release, " and ".join(present), key))
+        name = present[0] if present else names[0]
         fields[key + ".file"] = name
-        path = os.path.join(args.release, name) if args.release else None
-        if path and os.path.isfile(path):
+        path = os.path.join(args.release, name) if present else None
+        if path:
             digest = sha256_of(path)
             if name not in sums:
                 fail("%s is not in %s/SHA256SUMS.txt" % (name, args.release))
@@ -218,6 +227,7 @@ def collect(args):
             files.append((name, path, digest))
         else:
             soon(fields, key)
+    fields["macos.dmg"] = "yes" if fields["macos.file"].endswith(".dmg") else "no"
     fields["map.file"] = MAP_NAME
     download_map = args.map[0] if args.map else None
     if download_map:

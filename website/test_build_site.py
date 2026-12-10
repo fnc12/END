@@ -69,6 +69,76 @@ sys.path.insert(0, HERE)
 import build_site  # noqa: E402
 
 
+class BuildSiteReleaseTest(unittest.TestCase):
+    """The packages of a release folder on the download pages."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.release = os.path.join(self.folder.name, "dist")
+        os.makedirs(self.release)
+        self.out = os.path.join(self.folder.name, "site")
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def release_with(self, *names):
+        lines = []
+        for name in names:
+            path = os.path.join(self.release, name)
+            with open(path, "wb") as stream:
+                stream.write(name.encode() * 1000)
+            lines.append("%s  %s\n" % (build_site.sha256_of(path), name))
+        with open(os.path.join(self.release, "SHA256SUMS.txt"), "w", encoding="utf-8") as stream:
+            stream.writelines(lines)
+
+    def build(self):
+        return subprocess.run([sys.executable, "-I", BUILD_SITE, "--version", "0.1.0", "--out", self.out, "--no-avatars",
+                               "--release", self.release], capture_output=True, text=True)
+
+    def page(self, name):
+        with open(os.path.join(self.out, name), encoding="utf-8") as stream:
+            return stream.read()
+
+    def test_a_release_with_the_macos_zip_publishes_the_zip(self):
+        # 10/12/2026: END 0.1.0 shipped END-0.1.0-macos-arm64.zip; the site, built for the disk image only, showed
+        # macOS as "Coming soon" and publish.sh refused to publish over the zip already on the server.
+        self.release_with("END-0.1.0-windows-x86.zip", "END-0.1.0-macos-arm64.zip", "END-0.1.0-linux-x86_64.tar.gz")
+        result = self.build()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for line in ("windows  ready  END-0.1.0-windows-x86.zip", "macos    ready  END-0.1.0-macos-arm64.zip",
+                     "linux    ready  END-0.1.0-linux-x86_64.tar.gz"):
+            self.assertIn(line, result.stdout)
+        self.assertTrue(os.path.isfile(os.path.join(self.out, "download", "files", "END-0.1.0-macos-arm64.zip")))
+        self.assertIn("END-0.1.0-macos-arm64.zip", self.page(os.path.join("download", "files", "END-0.1.0-SHA256SUMS.txt")))
+        for page, unsigned in (("download/index.html", "not signed with an Apple Developer ID"),
+                               ("ru/download/index.html", "не подписан Apple Developer ID")):
+            text = self.page(page)
+            self.assertIn('href="/download/files/END-0.1.0-macos-arm64.zip"', text, page)
+            self.assertIn(unsigned, text, page)
+            self.assertNotIn(".dmg", text, page)
+
+    def test_a_release_with_the_macos_disk_image_publishes_the_disk_image(self):
+        self.release_with("END-0.1.0-macos-arm64.dmg")
+        result = self.build()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("macos    ready  END-0.1.0-macos-arm64.dmg", result.stdout)
+        self.assertIn("windows  soon", result.stdout)
+        for page, disk_image in (("download/index.html", "eject the END disk image"),
+                                 ("ru/download/index.html", "извлеките образ диска END")):
+            text = self.page(page)
+            self.assertIn('href="/download/files/END-0.1.0-macos-arm64.dmg"', text, page)
+            self.assertIn(disk_image, text, page)
+            self.assertNotIn("macos-arm64.zip", text, page)
+
+    def test_a_release_with_both_macos_packages_stops_the_build(self):
+        self.release_with("END-0.1.0-macos-arm64.dmg", "END-0.1.0-macos-arm64.zip")
+        result = self.build()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("a release has one macos package", result.stderr)
+
+
+
+
 class BuildSiteEditorShotsTest(unittest.TestCase):
     def test_if_blocks_take_the_part_their_flag_says(self):
         fields = {"editor.linux.ready": "yes", "editor.macos.ready": "no"}
