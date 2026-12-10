@@ -45,9 +45,13 @@ this computer; SIGN OUT next to your name in the lobby forgets it.
 LAN games (Multiplayer, NETWORK) need no sign-in.
 
 IF END CANNOT FIND THE GAME
-A message says so. Get the data (step 1), or name the game folder, the one
-with INIZH.big:
-    flatpak run --filesystem="/path/to/Zero Hour":ro --env=CNC_GENERALS_ZH_PATH="/path/to/Zero Hour" studio.fnc.END
+END asks "Where is Zero Hour?" when it starts: click "Choose folder..." and
+pick the Zero Hour folder (the one with INIZH.big) or the folder it is in.
+The Flatpak may then read that folder (your desktop's file chooser grants
+it), and END remembers it in ~/.var/app/studio.fnc.END/config/END/Settings.ini
+(kept when END is uninstalled, unless you uninstall with --delete-data).
+If you move or rename the game's folder later, END says it can't find the
+Zero Hour files there: show it the new folder.
 
 YOUR FILES
 Saves, replays, options and your own maps:
