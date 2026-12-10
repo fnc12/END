@@ -7,6 +7,7 @@
 #include "views/placement_bar.h"
 #include "views/polygon_trigger_panel.h"
 #include "views/segmented_choice.h"
+#include "views/triggers_panel.h"
 
 #include <gtkmm/box.h>
 #include <gtkmm/checkbutton.h>
@@ -48,6 +49,8 @@ namespace end_editor::client {
 
         PolygonTriggerPanel& polygonTriggerPanel();
 
+        TriggersPanel& triggersPanel();
+
       private:
         void fillList();
 
@@ -88,6 +91,8 @@ namespace end_editor::client {
         // The polygon triggers' list and the selected one, in the inspector's column while no object is selected and
         // the layer is shown (or one is selected, or the water tool shows the water areas).
         PolygonTriggerPanel polygons;
+        // The open map's END triggers: the "triggers" pane.
+        TriggersPanel triggers;
         std::string pane = "map";
         bool filling = false;
         bool showingToggles = false;
