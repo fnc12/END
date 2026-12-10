@@ -2,7 +2,9 @@
 
 #include "model/change_set.h"
 #include "model/editor_model.h"
+#include "views/map_properties_dialog.h"
 #include "views/map_screen.h"
+#include "views/new_map_dialog.h"
 #include "views/play_settings_view.h"
 #include "views/save_map_dialog.h"
 #include "views/segmented_choice.h"
@@ -52,6 +54,16 @@ namespace end_editor::client {
 
         SaveMapDialog* saveDialog();
 
+        // File > New Map… (Ctrl+N), once a game is open; the window shows the new map in the Maps mode.
+        void showNewMap();
+
+        // Map > Map Properties…: the map's name in the map list and its strings (not modal).
+        void showMapProperties();
+
+        NewMapDialog* newMapDialog();
+
+        MapPropertiesDialog* mapPropertiesDialog();
+
       private:
         void refresh(const ChangeSet& changeSet);
 
@@ -70,6 +82,8 @@ namespace end_editor::client {
         Gtk::Label objectsPlaceholder;
         MapScreen maps;
         std::optional<SaveMapDialog> saveSheet;
+        std::optional<NewMapDialog> newMapSheet;
+        std::optional<MapPropertiesDialog> propertiesSheet;
         std::string currentMode = "Maps";
     };
 }

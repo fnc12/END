@@ -236,6 +236,8 @@ namespace end_editor::client {
                 openedMap.mapScene = this->storeReader.mapScene();
                 openedMap.warnings = this->storeReader.mapWarnings();
                 openedMap.players = this->storeReader.mapPlayers();
+                openedMap.scripts = this->storeReader.mapScripts();
+                storeChanges.mapProperties = this->storeReader.mapProperties();
                 storeChanges.polygonTriggerTerms = this->storeReader.polygonTriggerTerms();
                 storeChanges.editorTerms = this->storeReader.editorTerms();
             }
@@ -267,6 +269,9 @@ namespace end_editor::client {
                 storeChanges.mapObjectsChange = MapObjectsChange{this->storeReader.mapObjects(),
                                                                  this->storeReader.mapLinks(),
                                                                  fresh.objectRevision};
+            }
+            if (ready && fresh.propertiesRevision != this->mapEditState.propertiesRevision) {
+                storeChanges.mapProperties = this->storeReader.mapProperties();
             }
             this->mapEditState = fresh;
             storeChanges.mapEditState = fresh;

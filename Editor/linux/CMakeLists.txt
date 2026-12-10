@@ -37,6 +37,8 @@ add_library(end_editor_client STATIC
     src/model/game_folders.cpp
     src/model/map_polygon_trigger.cpp
     src/model/map_scene.cpp
+    src/model/map_scripts.cpp
+    src/model/new_map_sizes.cpp
     src/model/settings.cpp
     src/model/tool_kinds.cpp
     src/render/gl_buffer.cpp
@@ -51,14 +53,17 @@ add_library(end_editor_client STATIC
     src/views/help_mark.cpp
     src/views/inspector.cpp
     src/views/main_window.cpp
+    src/views/map_properties_dialog.cpp
     src/views/map_screen.cpp
     src/views/map_view.cpp
+    src/views/new_map_dialog.cpp
     src/views/object_picker.cpp
     src/views/placement_bar.cpp
     src/views/play_settings_view.cpp
     src/views/polygon_trigger_panel.cpp
     src/views/save_map_dialog.cpp
     src/views/screenshot_run.cpp
+    src/views/scripts_panel.cpp
     src/views/segmented_choice.cpp
     src/views/texture_palette.cpp
     src/views/texture_swatch.cpp
@@ -94,6 +99,7 @@ if(END_EDITOR_LINUX_TESTS)
         tests/map_camera_tests.cpp
         tests/game_folders_tests.cpp
         tests/editor_model_tests.cpp
+        tests/new_map_sizes_tests.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/tests/temporary_folder.cpp
     )
     # The core tests' fixtures: small .big archives and maps made in memory, no game data.

@@ -8,6 +8,9 @@
 #include "model/game_folders.h"
 #include "model/map_edit_state.h"
 #include "model/map_model.h"
+#include "model/map_properties_data.h"
+#include "model/map_scripts.h"
+#include "model/script_detail.h"
 #include "model/map_scene.h"
 #include "model/settings.h"
 #include "storage.h"
@@ -55,6 +58,10 @@ namespace end_editor::client {
         int mapModelCount = 0;
         MapEditState mapEditState;
         std::vector<MapPlayerRow> mapPlayers;
+        // The open map's scripts (the tree; a script's lines are read when it is shown).
+        MapScripts mapScripts;
+        // The open map's name in the map list, WorldInfo and map.str.
+        MapPropertiesData mapProperties;
         std::vector<RoadTypeRow> roadTypes;
         MapEditorRow mapEditorRow;
         // The height and texture tools chosen last: what the Heights and Textures tools pick again.
@@ -144,6 +151,9 @@ namespace end_editor::client {
 
         // The object's properties as the map stores them (read on demand for the inspector).
         std::vector<MapPropertyRow> mapObjectProperties(std::int64_t objectId);
+
+        // A script's or group's lines and hints, read when it is shown.
+        ScriptDetail scriptDetail(std::int64_t scriptId);
 
         // The "?" help of an editor term ("subject/term" or term), nothing when the core has none.
         const EditorTermRow* editorTerm(std::string_view key) const;

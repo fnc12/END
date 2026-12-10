@@ -72,7 +72,31 @@ namespace end_editor::client {
             view.glArea().queue_render();
             return true;
         }
-        if (WindowScreenshot{}.save(this->mainWindow, this->output)) {
+        if (this->settleTicks == 0 && (this->pane != "map" || !this->dialog.empty())) {
+            auto& mapScreen = this->mainWindow.mapScreen();
+            mapScreen.setPane(this->pane);
+            if (!this->script.empty() && !mapScreen.scriptsPanel().selectScript(this->script)) {
+                std::cerr << "screenshot: no script named " << this->script << '\n';
+            }
+            if (this->dialog == "new-map") {
+                this->mainWindow.showNewMap();
+            } else if (this->dialog == "map-properties") {
+                this->mainWindow.showMapProperties();
+            }
+            this->settleTicks = 1;
+            return true;
+        }
+        if (this->settleTicks > 0 && this->settleTicks < 6) {
+            ++this->settleTicks;
+            return true;
+        }
+        Gtk::Widget* shown = &this->mainWindow;
+        if (this->dialog == "new-map" && this->mainWindow.newMapDialog()) {
+            shown = this->mainWindow.newMapDialog();
+        } else if (this->dialog == "map-properties" && this->mainWindow.mapPropertiesDialog()) {
+            shown = this->mainWindow.mapPropertiesDialog();
+        }
+        if (WindowScreenshot{}.save(*shown, this->output)) {
             std::cout << "screenshot: " << this->output << " (" << this->editorModel.mapScene.objects.size()
                       << " objects, " << this->editorModel.mapModelCount << " models)\n";
             this->exitCode = 0;
