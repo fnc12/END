@@ -69,6 +69,8 @@ add_executable(unit_tests
     # GeneralsX @feature fnc12 09/12/2026 Map links from the web: the link, map.json, the download's check, the
     # single-instance handoff (Core/Libraries/Source/EndLinks).
     end_links_tests.cpp
+    # GeneralsX @bugfix fnc12 10/12/2026 Map links: the command that opens them starts the game as the player does.
+    map_link_start_command_tests.cpp
     map_link_texts_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MapLinkTexts.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OnlineSignInWindows.cpp
