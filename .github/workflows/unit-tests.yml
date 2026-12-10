@@ -46,9 +46,9 @@ jobs:
       - name: Website build script
         if: runner.os == 'Linux'
         run: python3 -I website/test_build_site.py
-      - name: Website script
+      - name: Website scripts
         if: runner.os == 'Linux'
-        run: node --test website/tests/editor_os.test.js
+        run: node --test website/tests/editor_os.test.js website/tests/gallery.test.js
       # GeneralsX @feature fnc12 10/12/2026 The Windows editor client's logic without a window (its theme from the
       # Windows app mode, the dark palette's contrast): plain .NET, so on Linux.
       - name: Editor Windows client tests

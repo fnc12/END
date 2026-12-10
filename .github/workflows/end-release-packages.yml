@@ -7,17 +7,33 @@ name: END Release Packages
 #
 # - maps (casablanca, it holds game data): END's official maps built from nothing with the END Editor
 #   (scripts/release/build-end-maps.sh) into EndMaps.big. Every package gets this one archive.
-# - windows (GitHub-hosted, MSVC x86): END-<v>-windows-x86.zip.
-# - macos (mac-laptop: GitHub's hosted macOS runners often never start): END-<v>-macos-arm64.zip, signed ad hoc.
+# - windows-build (GitHub-hosted, MSVC x86): the game's runtime folder, unsigned, as the artifact windows-game-unsigned.
+# - windows-sign (GitHub-hosted): SignPath signs END.exe (GeneralsXZH.exe) in it with the SignPath Foundation
+#   certificate after an approver's manual approval in SignPath (docs/HOWTO/END-RELEASE.md, Windows signing). It runs
+#   only once the repository variable SIGNPATH_ORGANIZATION_ID and the secret SIGNPATH_API_TOKEN are set; without
+#   them the package is unsigned. SignPath signs open source builds only when every job before the signing request
+#   ran on a GitHub-hosted runner, so the self-hosted jobs (maps, macos) wait until it is done.
+# - windows (GitHub-hosted): END-<v>-windows-x86.zip from the signed (or unsigned) runtime.
+# - macos (mac-laptop: GitHub's hosted macOS runners often never start): END-<v>-macos-arm64.zip, signed with
+#   the Developer ID in mac-laptop's keychain, notarized and stapled (docs/HOWTO/END-RELEASE.md, Apple signing), for
+#   macOS 14 Sonoma and newer.
 # - linux (GitHub-hosted): END-<v>-linux-x86_64.tar.gz with the Flatpak (flatpak/studio.fnc.END.yml).
 # - sums: SHA256SUMS.txt over the three, and one artifact with everything.
+#
+# windows_unsigned_only: a build check of the Windows game alone (version, windows-build): no maps, no other platform,
+# no signing request, no package.
 on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Commit, branch or tag to package (empty: the branch the run was started on)"
+        description: "Commit, branch or tag to package (empty: the branch the run was started on; only then is the Windows game signed)"
         required: false
         default: ""
+      windows_unsigned_only:
+        description: "Only build the Windows game, unsigned (a build check: no maps, no other platform, no signing)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -51,8 +67,9 @@ jobs:
 
   maps:
     name: Official maps (EndMaps.big)
-    needs: version
-    if: github.repository == 'fnc12/END'
+    # After the Windows signing request (see the top): SignPath signs only runs in which no self-hosted job ran first.
+    needs: [version, windows-build, windows-sign]
+    if: ${{ !cancelled() && needs.version.result == 'success' && !inputs.windows_unsigned_only && github.repository == 'fnc12/END' }}
     runs-on: [self-hosted, linux, X64, casablanca]
     timeout-minutes: 60
     steps:
@@ -86,24 +103,23 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  windows:
-    name: Windows x86
-    needs: [version, maps]
+  windows-build:
+    name: Windows x86 (build)
+    needs: version
     runs-on: windows-2022
     timeout-minutes: 60
+    outputs:
+      unsigned-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ needs.version.outputs.sha }}
           fetch-depth: 0
-      - uses: actions/download-artifact@v7
-        with:
-          name: end-maps
-          path: release-input
       - name: Configure MSVC x86
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x86
+      # No cache anywhere in this job: SignPath's origin verification wants the binary built from the commit alone.
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
         with:
@@ -141,6 +157,92 @@ jobs:
             Select-Object -First 1
           if (-not $crt) { throw "no x86 CRT redistributable" }
           Get-ChildItem -Path (Join-Path $crt.FullName "*.dll") | ForEach-Object { Copy-Item $_.FullName game/ }
+      # SignPath's artifact configuration signs GeneralsXZH.exe only when its version resource says product "END",
+      # version end-version.txt (resources/endversion/endversion.rc.in).
+      - name: Check the version resource
+        shell: pwsh
+        run: |
+          $info = (Get-Item game/GeneralsXZH.exe).VersionInfo
+          Write-Output "ProductName '$($info.ProductName)', ProductVersion '$($info.ProductVersion)', FileDescription '$($info.FileDescription)'"
+          if ($info.ProductName -ne "END") { throw "GeneralsXZH.exe: ProductName is '$($info.ProductName)', not 'END'" }
+          if ($info.ProductVersion -ne "${{ needs.version.outputs.version }}") { throw "GeneralsXZH.exe: ProductVersion is '$($info.ProductVersion)', not '${{ needs.version.outputs.version }}'" }
+          Get-ChildItem game -Recurse -File | Sort-Object FullName | ForEach-Object { "{0,12}  {1}" -f $_.Length, $_.FullName.Substring((Resolve-Path game).Path.Length + 1) }
+      # The zip SignPath receives (.signpath/artifact-configuration.xml: the files at its root).
+      - name: Upload the unsigned runtime
+        id: upload-unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-game-unsigned
+          path: game/
+          if-no-files-found: error
+          retention-days: 7
+
+  windows-sign:
+    name: Windows x86 (SignPath signing)
+    needs: [version, windows-build]
+    # Signing is for builds of the commit the run started on (inputs.ref empty): SignPath verifies the run's commit.
+    if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && !inputs.windows_unsigned_only && inputs.ref == '' }}
+    runs-on: ubuntu-latest
+    # Waits for an approver to approve the signing request in SignPath (manual approval of every release).
+    timeout-minutes: 300
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Submit the signing request and wait for it
+        id: sign
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'END' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'windows-game' }}
+          github-artifact-id: ${{ needs.windows-build.outputs.unsigned-artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 17400
+          output-artifact-directory: game-signed
+          parameters: |
+            version: ${{ toJSON(needs.version.outputs.version) }}
+      - name: Summary
+        run: |
+          echo "Signed by SignPath: ${{ steps.sign.outputs.signing-request-web-url }}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-game-signed
+          path: game-signed/
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: Windows x86 (package)
+    needs: [version, windows-build, windows-sign, maps]
+    if: ${{ !cancelled() && needs.windows-build.result == 'success' && needs.maps.result == 'success' && needs.windows-sign.result != 'failure' && needs.windows-sign.result != 'cancelled' }}
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v7
+        with:
+          name: end-maps
+          path: release-input
+      - uses: actions/download-artifact@v7
+        with:
+          name: ${{ needs.windows-sign.result == 'success' && 'windows-game-signed' || 'windows-game-unsigned' }}
+          path: game
+      - name: Check the signature
+        shell: pwsh
+        run: |
+          $signature = Get-AuthenticodeSignature game/GeneralsXZH.exe
+          Write-Output "GeneralsXZH.exe: $($signature.Status) $($signature.SignerCertificate.Subject)"
+          if ("${{ needs.windows-sign.result }}" -eq "success") {
+            if ($signature.Status -ne "Valid") { throw "GeneralsXZH.exe is not validly signed: $($signature.Status) $($signature.StatusMessage)" }
+          } else {
+            Write-Output "::warning::END.exe is not signed (SignPath is not configured, or the run packages another commit than it started on)"
+          }
       - name: Package
         run: python -I scripts/release/package_release.py --commit ${{ needs.version.outputs.sha }} windows --game game --end-maps ${{ env.END_MAPS }} --out dist
       - uses: actions/upload-artifact@v7
@@ -153,7 +255,8 @@ jobs:
   macos:
     name: macOS arm64
     needs: [version, maps]
-    if: github.repository == 'fnc12/END'
+    # (Explicit results: the default would skip it whenever windows-sign, before maps, is skipped.)
+    if: ${{ !cancelled() && needs.maps.result == 'success' && github.repository == 'fnc12/END' }}
     runs-on: [self-hosted, macOS, ARM64, mac-laptop]
     timeout-minutes: 120
     steps:
@@ -166,11 +269,13 @@ jobs:
           name: end-maps
           path: release-input
       # Its own build folder: the replay tests' build/macos-vulkan keeps its settings. No update check against
-      # GeneralsX's releases in END's packages.
+      # GeneralsX's releases in END's packages. A fresh cache every time: no library found in an older configure
+      # (Homebrew's, built for this machine's macOS) stays in it. The package runs on macOS 14 and newer
+      # (package_release.py fails when a Mach-O in END.app needs a newer one).
       - name: Build
         run: |
           export VCPKG_ROOT="${GENERALSX_VCPKG_ROOT}" VULKAN_SDK="${GENERALSX_VULKAN_SDK}"
-          cmake --preset macos-vulkan -B build/release-macos -DSAGE_UPDATE_CHECK=OFF -DRTS_BUILD_GENERALS=OFF \
+          cmake --preset macos-vulkan -B build/release-macos --fresh -DSAGE_UPDATE_CHECK=OFF -DRTS_BUILD_GENERALS=OFF \
             -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF \
             > "${RUNNER_TEMP}/configure.log" 2>&1 || { tail -50 "${RUNNER_TEMP}/configure.log"; exit 2; }
           nice -n 10 cmake --build build/release-macos --target z_generals -j 4
@@ -187,6 +292,13 @@ jobs:
         run: |
           rm -rf "${RUNNER_TEMP}/check" && mkdir -p "${RUNNER_TEMP}/check"
           ditto -x -k dist/END-*-macos-arm64.zip "${RUNNER_TEMP}/check"
+          codesign --verify --deep --strict --verbose=2 "${RUNNER_TEMP}/check/END.app"
+          if codesign -dvv "${RUNNER_TEMP}/check/END.app" 2>&1 | grep -q "^Authority=Developer ID Application"; then
+            xcrun stapler validate "${RUNNER_TEMP}/check/END.app"
+            spctl --assess --type execute -vv "${RUNNER_TEMP}/check/END.app"
+          else
+            echo "::warning::END.app is signed ad hoc, not notarized (no Developer ID certificate on this runner)"
+          fi
           ./scripts/qa/release/run-release-check-macos.sh "${RUNNER_TEMP}/check/END.app"
       - uses: actions/upload-artifact@v7
         with:
@@ -198,6 +310,7 @@ jobs:
   linux:
     name: Linux x86_64 (Flatpak)
     needs: [version, maps]
+    if: ${{ !cancelled() && needs.maps.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -236,6 +349,7 @@ jobs:
   sums:
     name: SHA-256 sums
     needs: [version, windows, macos, linux]
+    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.macos.result == 'success' && needs.linux.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

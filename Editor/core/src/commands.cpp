@@ -15,6 +15,16 @@
 #include <charconv>
 #include <cmath>
 
+// libc++ before LLVM 20's runtime (macOS before 26; the editor runs on macOS 14) has no floating-point
+// std::from_chars: parseNumber reads with the C locale's strtod_l there.
+#if defined(_LIBCPP_VERSION) && !_LIBCPP_AVAILABILITY_HAS_FROM_CHARS_FLOATING_POINT
+#define END_EDITOR_NO_FLOATING_FROM_CHARS 1
+#include <cerrno>
+#include <cstdlib>
+#include <string>
+#include <xlocale.h>
+#endif
+
 namespace end_editor::commands {
 
     namespace {
@@ -622,14 +632,66 @@ namespace end_editor::commands {
         }
     }
 
+#if END_EDITOR_NO_FLOATING_FROM_CHARS
+    namespace {
+        // The form std::from_chars reads in its general format: an optional '-', digits with at most one '.' (one
+        // digit at least), an optional exponent. No spaces, no hexadecimal, no inf or nan.
+        bool isDecimalNumber(std::string_view text) {
+            std::size_t position = 0;
+            const auto digits = [&text, &position]() {
+                const auto start = position;
+                while (position < text.size() && text[position] >= '0' && text[position] <= '9') {
+                    ++position;
+                }
+                return position - start;
+            };
+            if (position < text.size() && text[position] == '-') {
+                ++position;
+            }
+            auto mantissaDigits = digits();
+            if (position < text.size() && text[position] == '.') {
+                ++position;
+                mantissaDigits += digits();
+            }
+            if (mantissaDigits == 0) {
+                return false;
+            }
+            if (position < text.size() && (text[position] == 'e' || text[position] == 'E')) {
+                ++position;
+                if (position < text.size() && (text[position] == '+' || text[position] == '-')) {
+                    ++position;
+                }
+                if (digits() == 0) {
+                    return false;
+                }
+            }
+            return position == text.size();
+        }
+    }
+#endif
+
     std::optional<double> parseNumber(std::string_view text) {
         text = withoutPlus(text);
+#if END_EDITOR_NO_FLOATING_FROM_CHARS
+        if (!isDecimalNumber(text)) {
+            return std::nullopt;
+        }
+        static const locale_t cLocale = newlocale(LC_ALL_MASK, "C", nullptr);
+        const std::string copy(text);
+        char* last = nullptr;
+        errno = 0;
+        const double value = strtod_l(copy.c_str(), &last, cLocale);
+        if (errno == ERANGE || last != copy.c_str() + copy.size() || !std::isfinite(value)) {
+            return std::nullopt;
+        }
+#else
         double value = 0;
         const auto end = text.data() + text.size();
         const auto [last, error] = std::from_chars(text.data(), end, value);
         if (text.empty() || error != std::errc() || last != end || !std::isfinite(value)) {
             return std::nullopt;
         }
+#endif
         return value;
     }
 

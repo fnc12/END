@@ -7,8 +7,8 @@ keeps the packages as its run's artifacts, and where they go (a GitHub Release, 
 
 | OS | Download | Steps |
 |----|----------|-------|
-| Windows 10 1903+ / 11 | `END-<v>-windows-x86.zip` | unzip anywhere, double-click `END.exe` (SmartScreen: More info, Run anyway) |
-| macOS 15+, Apple Silicon | `END-<v>-macos-arm64.zip` | drag `END.app` to Applications, first start through System Settings, Privacy & Security, Open Anyway (or `xattr -dr com.apple.quarantine`) |
+| Windows 10 1903+ / 11 | `END-<v>-windows-x86.zip` | unzip anywhere, double-click `END.exe` (until it is signed, SmartScreen: More info, Run anyway) |
+| macOS 14+ (Sonoma), Apple Silicon | `END-<v>-macos-arm64.zip` | drag `END.app` to Applications; it is signed with END's Developer ID and notarized, macOS asks once "Open?" |
 | Linux x86_64 | `END-<v>-linux-x86_64.tar.gz` | unpack, `./install.sh` (a user Flatpak), start "END" |
 
 Each package has a `README.txt` for players (`scripts/release/readme/`), `VERSION.txt` and the license. No package
@@ -56,11 +56,14 @@ GitHub Actions, workflow **END Release Packages** (`.github/workflows/end-releas
 with the commit to package. It builds:
 
 1. `EndMaps.big` on casablanca (game data, the replay tests' Docker image for the editor);
-2. Windows on GitHub's Windows runner (MSVC x86), macOS on mac-laptop, the Flatpak on GitHub's Ubuntu runner;
+2. Windows on GitHub's Windows runner (MSVC x86), signed by SignPath (below), macOS on mac-laptop, the Flatpak on
+   GitHub's Ubuntu runner;
 3. `SHA256SUMS.txt`, and one artifact `END-<v>-packages` with the three packages and the sums.
 
+The input "Only build the Windows game, unsigned" runs the Windows build alone, a check that it builds.
+
 `package_release.py check <package>` opens a package and checks it (the version, the map, the README; on Windows
-the UTF-8 code page manifest of `END.exe` and that no EA DLL is in it). On macOS
+the UTF-8 code page manifest of `END.exe`, its version resource and that no EA DLL is in it). On macOS
 `scripts/qa/release/run-release-check-macos.sh <END.app> [old app]` plays the packaged game headless as a player
 starts it: no data (exit 3), data in a CrossOver bottle, the version, Hormuz as an official map, a save with the
 version, and an old build's save loading with the same CRCs.
@@ -77,9 +80,51 @@ python3 scripts/release/package_release.py linux --flatpak build/linux-x86_64-EN
 python3 scripts/release/package_release.py sums dist
 ```
 
+## Apple signing
+
+`package_release.py macos` signs `END.app` with the Developer ID Application certificate of team `QDTPG5DB79`
+(hardened runtime, secure timestamp, every Mach-O inside first), sends it to Apple's notary service, staples the ticket
+and checks it with `spctl`. The certificate and its private key, and the notarytool profile `end-notary` (an App Store
+Connect API key), are in the login keychain of mac-laptop; nothing of them is in the repository or the workflow. The
+only entitlement is `com.apple.security.cs.allow-dyld-environment-variables` on `GeneralsXZH`: `run.sh` gives it its
+libraries and SagePatch through `DYLD_*` variables. On a Mac without the certificate the app is signed ad hoc as
+before and its README says how to allow it (`END_SIGNING=adhoc` forces that, `END_NOTARIZE=0` signs without
+notarizing). `package_release.py macos-sign <app>` signs and notarizes another bundle (the END Editor) the same way.
+"Get Zero Hour data.command" stays unsigned: Apple notarizes a loose script only inside a dmg or pkg.
+
+## Windows signing (SignPath)
+
+`END.exe` is signed with Authenticode by [SignPath Foundation](https://signpath.org) through
+[SignPath.io](https://about.signpath.io), free for open source projects (applied for in December 2026; the policy the
+players see is https://endrts.com/code-signing/). Their rules shape the workflow:
+
+- the exe is built from the commit on GitHub-hosted runners only, without caches; every job before the signing
+  request runs on a GitHub-hosted runner (`maps` on casablanca and `macos` on mac-laptop wait for it);
+- only END's own program is signed, `GeneralsXZH.exe`, and only when its version resource says ProductName `END`
+  and ProductVersion `end-version.txt` (`resources/endversion/endversion.rc.in`, checked by the workflow and by
+  `package_release.py check`). The third-party DLLs stay as their projects ship them;
+- every signing request is approved by hand in SignPath (approver: fnc12), for a run started on `master` or a tag
+  with an empty "ref" input (SignPath checks the run's own commit).
+
+Jobs: `windows-build` uploads the runtime folder as `windows-game-unsigned`; `windows-sign` sends it to SignPath with
+`signpath/github-action-submit-signing-request`, waits up to about 5 hours for the approval and uploads
+`windows-game-signed`; `windows` checks the signature (`Get-AuthenticodeSignature`) and packages it.
+`windows-sign` runs only when the repository variable `SIGNPATH_ORGANIZATION_ID` is set; until then the package is
+unsigned with a warning.
+
+Once SignPath accepts the project, in SignPath:
+
+1. project `END`, repository https://github.com/fnc12/END, trusted build system "GitHub.com" linked to it, and the
+   SignPath GitHub App installed on `fnc12/END`;
+2. artifact configuration `windows-game` from `.signpath/artifact-configuration.xml` (pasted; set as default);
+3. signing policy `release-signing` with the SignPath Foundation certificate, approver fnc12, origin verification on,
+   allowed branches `master` and tags;
+4. a CI user with submitter rights on that policy, its API token.
+
+And in GitHub (Settings, Secrets and variables, Actions): the secret `SIGNPATH_API_TOKEN`, the variable
+`SIGNPATH_ORGANIZATION_ID`, and only when the names differ from the above `SIGNPATH_PROJECT_SLUG`,
+`SIGNPATH_SIGNING_POLICY_SLUG`, `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG`.
+
 ## Not decided yet
 
-- Apple signing: the app is signed ad hoc (it runs on Apple Silicon), not with a Developer ID, and is not
-  notarized, so macOS asks once (README-macos.txt says how). A Developer ID costs a yearly fee.
-- Windows signing: `END.exe` is not signed, SmartScreen asks once.
 - Where the downloads are hosted.

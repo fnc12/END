@@ -1,0 +1,46 @@
+#pragma once
+
+#include "model/editor_model.h"
+#include "views/main_window.h"
+
+#include <glibmm/main.h>
+#include <gtkmm/application.h>
+
+#include <array>
+#include <chrono>
+#include <optional>
+#include <string>
+
+namespace end_editor::client {
+
+    // `--screenshot <zh> <base> <map path> <out.png>`: opens the game and the map in the real window, waits for the
+    // map, every model and a drawn frame, then writes the whole window into the PNG and quits (exit code 0, else 1).
+    // What the checks of a machine nobody watches use (the container's Xvfb).
+    class ScreenshotRun {
+      public:
+        ScreenshotRun(EditorModel& editorModel,
+                      MainWindow& mainWindow,
+                      Glib::RefPtr<Gtk::Application> application,
+                      std::string mapPath,
+                      std::string output);
+
+        // `--look <x> <y> <distance> <yaw°> <pitch°>`: the camera looks at that ground point instead of framing the map.
+        std::optional<std::array<float, 5>> look;
+
+        void start();
+
+        int exitCode = 1;
+
+      private:
+        bool tick();
+
+        EditorModel& editorModel;
+        MainWindow& mainWindow;
+        Glib::RefPtr<Gtk::Application> application;
+        std::string mapPath;
+        std::string output;
+        bool mapRequested = false;
+        int framesAtReady = -1;
+        std::chrono::steady_clock::time_point started;
+    };
+}

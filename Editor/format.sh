@@ -25,7 +25,7 @@ esac
 # The style file is named: the shared library lives outside Editor/, where clang-format would not
 # find it.
 # shellcheck disable=SC2086
-find core/src core/include core/cli core/tests core/tools macos ../Core/Libraries/Source/EndTriggers ../Core/Libraries/Source/EndMap ../Core/Libraries/Source/EndModel \
+find core/src core/include core/cli core/tests core/tools macos linux/src linux/tests ../Core/Libraries/Source/EndTriggers ../Core/Libraries/Source/EndMap ../Core/Libraries/Source/EndModel \
     ../Core/Libraries/Source/ReplayTraceStore \
     \( -name '*.c' -o -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) -print0 |
     xargs -0 "$CLANG_FORMAT" --style="file:$PWD/.clang-format" $mode

@@ -239,7 +239,7 @@ cat > "${CONTENTS_DIR}/Info.plist" <<'PLIST'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>LSMinimumSystemVersion</key>
-    <string>15.0</string>
+    <string>14.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>CFBundleURLTypes</key>
@@ -321,10 +321,23 @@ fi
 
 # Vulkan + MoltenVK
 if [[ -n "${VULKAN_SDK_ROOT}" ]]; then
-    echo "  + libvulkan + libMoltenVK (from ${VULKAN_SDK_ROOT})"
-    cp "${VULKAN_SDK_ROOT}/lib/libvulkan.dylib" "${LIB_DIR}/"
-    cp "${VULKAN_SDK_ROOT}/lib/libvulkan.1.dylib" "${LIB_DIR}/" 2>/dev/null || true
-    cp "${VULKAN_SDK_ROOT}/lib/libMoltenVK.dylib" "${LIB_DIR}/"
+    # GeneralsX @build fnc12 10/12/2026 The Vulkan loader the game linked: vcpkg's (vcpkg.json), built for the game's
+    # minimum macOS. The SDK's (a Homebrew build for the build machine's macOS) only when the build has none.
+    VCPKG_VULKAN_LIB="${BUILD_DIR}/vcpkg_installed/arm64-osx/lib/libvulkan.1.dylib"
+    if [[ -f "${VCPKG_VULKAN_LIB}" ]]; then
+        echo "  + libvulkan (from vcpkg) + libMoltenVK (from ${VULKAN_SDK_ROOT})"
+        # One file under its own name (the game links it by that name), the names DXVK opens as links to it.
+        VULKAN_LIB_NAME="$(basename "$(realpath "${VCPKG_VULKAN_LIB}")")"
+        rm -f "${LIB_DIR}/libvulkan.1.dylib" "${LIB_DIR}/libvulkan.dylib"
+        cp -L "${VCPKG_VULKAN_LIB}" "${LIB_DIR}/${VULKAN_LIB_NAME}"
+        [[ "${VULKAN_LIB_NAME}" == libvulkan.1.dylib ]] || ln -sf "${VULKAN_LIB_NAME}" "${LIB_DIR}/libvulkan.1.dylib"
+        ln -sf libvulkan.1.dylib "${LIB_DIR}/libvulkan.dylib"
+    else
+        echo "  + libvulkan + libMoltenVK (from ${VULKAN_SDK_ROOT})"
+        cp "${VULKAN_SDK_ROOT}/lib/libvulkan.dylib" "${LIB_DIR}/"
+        cp "${VULKAN_SDK_ROOT}/lib/libvulkan.1.dylib" "${LIB_DIR}/" 2>/dev/null || true
+    fi
+    cp -L "${VULKAN_SDK_ROOT}/lib/libMoltenVK.dylib" "${LIB_DIR}/"
     cat > "${RESOURCES_DIR}/MoltenVK_icd.json" <<'EOF'
 {
     "file_format_version": "1.0.0",

@@ -183,6 +183,10 @@ if(MSVC)
     )
 endif()
 
+# GeneralsX @build fnc12 10/12/2026 Product name "END" and version end-version.txt in the exe's version resource
+# (resources/CMakeLists.txt): the release packages ship it as END.exe, signed by SignPath (.signpath/).
+end_add_version_resource(z_generals "END - Empires Never Die" "END.exe")
+
 # Strip debug symbols to separate file for MinGW Release builds
 # This creates generalszh${RTS_BUILD_OUTPUT_SUFFIX}.exe.debug (similar to MSVC .pdb files)
 if(MINGW AND COMMAND add_debug_strip_target)

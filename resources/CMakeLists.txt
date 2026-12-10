@@ -16,6 +16,40 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${END_VERSION_FI
 configure_file(endversion/endversion.cpp.in "${CMAKE_CURRENT_BINARY_DIR}/endversion.cpp" @ONLY)
 message(STATUS "END version: ${END_VERSION}")
 
+# GeneralsX @build fnc12 10/12/2026 The Windows version resource (endversion/endversion.rc.in) for END's own programs:
+# ProductName "END", ProductVersion end-version.txt, as the code signing service requires of every file it signs.
+# end_add_version_resource(<target> <description> <original file name>) adds it to an executable or a DLL.
+string(REPLACE "." ";" END_VERSION_PARTS "${END_VERSION}")
+list(GET END_VERSION_PARTS 0 END_VERSION_MAJOR)
+list(GET END_VERSION_PARTS 1 END_VERSION_MINOR)
+list(GET END_VERSION_PARTS 2 END_VERSION_PATCH)
+set_property(GLOBAL PROPERTY END_VERSION "${END_VERSION}")
+set_property(GLOBAL PROPERTY END_VERSION_MAJOR "${END_VERSION_MAJOR}")
+set_property(GLOBAL PROPERTY END_VERSION_MINOR "${END_VERSION_MINOR}")
+set_property(GLOBAL PROPERTY END_VERSION_PATCH "${END_VERSION_PATCH}")
+set_property(GLOBAL PROPERTY END_VERSION_RC_TEMPLATE "${CMAKE_CURRENT_SOURCE_DIR}/endversion/endversion.rc.in")
+
+function(end_add_version_resource target description original_filename)
+    if(NOT MSVC)  # as RTS.RC: the MinGW builds go without resource files
+        return()
+    endif()
+    foreach(part END_VERSION END_VERSION_MAJOR END_VERSION_MINOR END_VERSION_PATCH END_VERSION_RC_TEMPLATE)
+        get_property(${part} GLOBAL PROPERTY ${part})
+    endforeach()
+    get_target_property(target_type ${target} TYPE)
+    if(target_type STREQUAL "SHARED_LIBRARY")
+        set(END_PROGRAM_FILETYPE "VFT_DLL")
+    else()
+        set(END_PROGRAM_FILETYPE "VFT_APP")
+    endif()
+    set(END_PROGRAM_DESCRIPTION "${description}")
+    set(END_PROGRAM_ORIGINAL_FILENAME "${original_filename}")
+    get_filename_component(END_PROGRAM_INTERNAL_NAME "${original_filename}" NAME_WE)
+    set(rc_file "${CMAKE_CURRENT_BINARY_DIR}/${target}_endversion.rc")
+    configure_file("${END_VERSION_RC_TEMPLATE}" "${rc_file}" @ONLY)
+    target_sources(${target} PRIVATE "${rc_file}")
+endfunction()
+
 # Create resources library
 add_library(resources STATIC)
 

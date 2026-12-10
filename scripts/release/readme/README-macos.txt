@@ -17,18 +17,14 @@ If you have none of these, double-click "Get Zero Hour data.command". It asks
 for your Steam user name and downloads your copy with Valve's steamcmd tool
 into ~/GeneralsX/GeneralsZH. It needs steamcmd: brew install --cask steamcmd
 (see https://brew.sh for Homebrew).
+If macOS does not open the script, open Terminal, type bash and a space,
+drag "Get Zero Hour data.command" into the window and press Return.
 
 2. INSTALL END
 Drag END.app to your Applications folder.
 
 3. FIRST START
-END is not signed with an Apple Developer ID, so macOS blocks the first start.
-- Double-click END.app. macOS says it cannot check it. Click Done.
-- Open System Settings > Privacy & Security, scroll down, click "Open Anyway"
-  next to END, and confirm.
-Or, in Terminal, remove the download quarantine once:
-    xattr -dr com.apple.quarantine /Applications/END.app
-After that END starts like any app.
+{MACOS_FIRST_START}
 
 PLAY THE NEW MAP
 In the main menu choose Skirmish (or Network for a LAN game). In the map list,

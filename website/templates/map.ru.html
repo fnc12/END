@@ -7,6 +7,7 @@
 <meta name="description" content="{{page.summary}}">
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/gallery.js" defer></script>
 <link rel="alternate" hreflang="en" href="https://endrts.com/map/{{page.owner}}/{{page.name}}/">
 <meta property="og:title" content="{{page.title}} - карта для END">
 <meta property="og:description" content="{{page.summary}}">
@@ -18,7 +19,7 @@
 		<a class="logo" href="/ru/">END</a>
 		<nav class="nav">
 			<a href="/ru/">Главная</a>
-			<a href="/editor/" hreflang="en">Редактор</a>
+			<a href="/ru/editor/">Редактор</a>
 			<a href="/ru/download/">Скачать</a>
 			<a href="https://github.com/fnc12/END">GitHub</a>
 			<a class="lang" href="/map/{{page.owner}}/{{page.name}}/" hreflang="en" lang="en">EN</a>
@@ -35,7 +36,7 @@
 
 	<div class="map-pictures">
 		<figure>
-			<img src="{{page.screenshot}}" width="{{page.screenshot_width}}" height="{{page.screenshot_height}}" alt="{{page.screenshot_alt}}">
+			<a href="{{page.screenshot}}" data-zoom><img src="{{page.screenshot}}" width="{{page.screenshot_width}}" height="{{page.screenshot_height}}" alt="{{page.screenshot_alt}}"></a>
 		</figure>
 		<figure class="minimap">
 			<img src="/map/{{page.owner}}/{{page.name}}/minimap.png" width="128" height="128" alt="Карта сверху, как в списке карт игры">
@@ -80,6 +81,7 @@
 	<div class="wrap">
 		<p>END - фанатский проект. Его не делает, не одобряет и не поддерживает Electronic Arts, он не связан с EA.
 		Command &amp; Conquer - товарный знак Electronic Arts. Нужна ваша собственная копия Zero Hour.</p>
+		<p><a href="/ru/code-signing/">Политика подписи кода (Code signing policy)</a></p>
 	</div>
 </footer>
 </body>

@@ -81,7 +81,7 @@ Zero Hour folder, the one with the game's `.big` files. Keep the game's own `bin
 
 ### macOS
 
-Apple Silicon, macOS 15 or later. Prerequisites (one time):
+Apple Silicon, macOS 14 or later. Prerequisites (one time):
 
 ```sh
 xcode-select --install

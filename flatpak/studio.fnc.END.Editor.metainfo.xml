@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>studio.fnc.END.Editor</id>
+  <name>END Editor</name>
+  <summary>The map and object editor of END for Generals Zero Hour</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <description>
+    <p>
+      The END Editor makes and edits maps for END (Empires Never Die), a free, open-source engine and mod for
+      Command &amp; Conquer Generals Zero Hour: terrain heights, textures, passability, water, objects, polygon
+      triggers, END triggers, the map's own objects, and Play to try the map in the game.
+    </p>
+    <p>
+      It does not include the game: it reads your own copy of Zero Hour (Steam app 2732960) from your Steam libraries
+      or from ~/GeneralsX/GeneralsZH.
+    </p>
+  </description>
+  <launchable type="desktop-id">studio.fnc.END.Editor.desktop</launchable>
+  <url type="homepage">https://github.com/fnc12/END</url>
+  <project_license>GPL-3.0-or-later</project_license>
+</component>
