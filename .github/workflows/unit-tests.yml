@@ -1,4 +1,7 @@
 # GeneralsX @build fnc12 22/11/2026 Unit tests (Tests/Catch2 and Editor/core, Catch2) on Linux, macOS and Windows.
+# GeneralsX @build fnc12 11/12/2026 Windows only now: Linux and macOS run them in END's own CI (Woodpecker, .woodpecker/),
+# and so do the scripts' tests that ran on the Linux job (the website, the release packaging, the editor's icons: the
+# "scripts" step of .woodpecker/macos.yaml); the Windows editor client's tests run here.
 # Tests/Catch2 builds as a project of its own (only Catch2 and the small engine libraries it tests),
 # so this needs no vcpkg, no game build and no game data, and takes a few minutes.
 name: Unit Tests
@@ -27,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [windows-latest]
     steps:
       - name: Checkout Code
         uses: actions/checkout@v6
@@ -36,41 +39,18 @@ jobs:
         run: cmake -S Tests/Catch2 -B build/unit-tests -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
-        run: cmake --build build/unit-tests --config Release --parallel
+        run: cmake --build build/unit-tests --config Release --parallel 4
 
       - name: Run
         run: ctest --test-dir build/unit-tests -C Release --output-on-failure
 
-      # GeneralsX @bugfix fnc12 10/12/2026 The site's build script (website/build_site.py): a --map named as no map
-      # page's source stops the build instead of emptying the map page.
-      # GeneralsX @bugfix fnc12 10/12/2026 Every *-dark.webp screenshot of the site must be dark and its light pair
-      # light (a light picture was published as windows-dark.webp); the test decodes them with dwebp.
-      - name: Website build script
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get install -y --no-install-recommends webp
-          python3 -I website/test_build_site.py
-      # GeneralsX @build fnc12 10/12/2026 The Windows package takes the build's END.exe as it is (no rename).
-      - name: Release packaging script
-        if: runner.os == 'Linux'
-        run: python3 -I scripts/release/test_package_release.py
-      - name: Website scripts
-        if: runner.os == 'Linux'
-        run: node --test website/tests/editor_os.test.js website/tests/gallery.test.js website/tests/shot_theme.test.js
       # GeneralsX @feature fnc12 10/12/2026 The Windows editor client's logic without a window (its theme from the
-      # Windows app mode, the dark palette's contrast): plain .NET, so on Linux.
+      # Windows app mode, the dark palette's contrast): plain .NET (it ran on the Linux job until 11/12/2026).
       - name: Editor Windows client tests
-        if: runner.os == 'Linux'
         run: dotnet test Editor/windows/EndEditor.Tests
-      # GeneralsX @feature fnc12 10/12/2026 The END Editor's icon (Editor/icons) in each client: the macOS bundle,
-      # the Windows .exe and window, the Linux Flatpak's hicolor icons and desktop file.
-      - name: Editor icon (every client)
-        if: runner.os == 'Linux'
-        run: python3 -I Editor/icons/test_editor_icons.py
       # The Windows client built (without the core, which only the full build.ps1 adds) and its .exe's own icon read
       # back: it must be Editor/icons/end-editor.ico, image for image. The icon read out is the artifact, to look at.
       - name: Editor Windows .exe icon
-        if: runner.os == 'Windows'
         shell: bash
         run: |
           dotnet build Editor/windows/EndEditor/EndEditor.csproj -c Release -o build/editor-windows-icon
@@ -78,7 +58,6 @@ jobs:
           python -I Editor/icons/test_editor_icons.py --exe "build/editor-windows-icon/END Editor.exe" \
             --extract build/editor-windows-icon-check/end-editor-from-exe.ico
       - uses: actions/upload-artifact@v7
-        if: runner.os == 'Windows'
         with:
           name: editor-windows-exe-icon
           path: build/editor-windows-icon-check/
@@ -92,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [windows-latest]
     steps:
       - name: Checkout Code
         uses: actions/checkout@v6
@@ -100,8 +79,11 @@ jobs:
       - name: Configure
         run: cmake -S Editor/core -B build/editor-core -DCMAKE_BUILD_TYPE=Release
 
+      # GeneralsX @bugfix fnc12 11/12/2026 4 jobs: a bare --parallel is make's -j with no limit on Linux (Unix
+      # Makefiles), 45 compilers in one second, and the hosted runner ran out of memory and shut down at 89% on every
+      # run ("The runner has received a shutdown signal"). The hosted runners have 4 cores.
       - name: Build
-        run: cmake --build build/editor-core --config Release --parallel
+        run: cmake --build build/editor-core --config Release --parallel 4
 
       - name: Run
         run: ctest --test-dir build/editor-core -C Release --output-on-failure

@@ -64,10 +64,14 @@ The game lists END map files of its archives among the official maps (`MapCache:
 GitHub Actions, workflow **END Release Packages** (`.github/workflows/end-release-packages.yml`), started by hand
 with the commit to package. It builds:
 
-1. `EndMaps.big` on casablanca (game data, the replay tests' Docker image for the editor);
-2. Windows on GitHub's Windows runner (MSVC x86), signed by SignPath (below), macOS on mac-laptop, the Flatpak on
-   GitHub's Ubuntu runner;
-3. `SHA256SUMS.txt`, and one artifact `END-<v>-packages` with the three packages and the sums.
+1. `EndMaps.big` on the gaming PC (game data; end-editor-cli x64);
+2. Windows on GitHub's Windows runner (MSVC x86), signed by SignPath (below);
+3. `SHA256SUMS.txt`, and one artifact `END-<v>-packages` with the package and the sums.
+
+Since 11/12/2026 GitHub Actions runs no Linux or macOS job, so this workflow makes the Windows package only. The macOS
+and Linux packages are made by hand with the commands below (on the Mac with the Developer ID, on Linux with
+flatpak-builder) until END's own CI (Woodpecker) gets a release pipeline; Woodpecker's macos workflow checks the macOS
+package on every push to master (`release-package-check`, signed ad hoc).
 
 The input "Only build the Windows game, unsigned" runs the Windows build alone, a check that it builds.
 

@@ -1,20 +1,25 @@
 # END's own CI: Woodpecker on ci.endrts.com
 
-Woodpecker builds and tests END on our own machines, next to the GitHub Actions workflows (which keep running as
-they are). Each platform is one workflow in `.woodpecker/`, and GitHub shows each one's result as a status check
+Woodpecker builds and tests END on our own machines. Since 11/12/2026 it is the only CI for Linux and macOS: GitHub
+Actions runs Windows jobs only (the owner's decision; later signed Windows builds), and every Linux and macOS check
+that existed only on GitHub moved here. Each platform is one workflow in `.woodpecker/`, and GitHub shows each one's result as a status check
 `ci/woodpecker/<event>/<workflow>` (`push` / `pull_request` / `manual`; `linux`, `macos`, `windows`).
 
 | Workflow | Machine | Agent | On every push to master and pull request | Push to master and manual runs only (game data) |
 |----------|---------|-------|------------------------------------------|------------------------------------------------|
-| `linux` | casablanca | docker backend, `platform=linux` | unit tests, editor core, Linux editor client (build + ctest), game build (`linux64-deploy`) | END test maps, replays, campaign smoke test, the Linux editor's UI check (Xvfb) |
-| `macos` | the owner's Mac | local backend, `platform=darwin` | unit tests, editor core, editor macOS client build, game build (`macos-vulkan`) + bundle | END test maps, replays, shipyard and Hormuz map tests, campaign smoke test |
+| `linux` | casablanca | docker backend, `platform=linux` | unit tests, editor core, Linux editor client (build + ctest), game build (`linux64-deploy`) | END test maps, replays, campaign smoke test, the Linux editor's UI check (Xvfb), handover (results + runtime copy) |
+| `linux-network` | casablanca | local backend, `platform=linux-host` | - | after `linux`: LAN games, online games through the END relay, campaign missions without stalls |
+| `compare` | casablanca | local backend, `platform=linux-host` | - | after `linux` and `macos`: the replays' and campaign missions' CRCs and name key tables equal on Linux, macOS and Windows |
+| `macos` | the owner's Mac | local backend, `platform=darwin` | unit tests, the scripts' tests (website, release packaging, editor icons), editor core, editor macOS client build, game build (`macos-vulkan`) + bundle | END test maps, replays, shipyard and Hormuz map tests, release package check, campaign smoke test, results to casablanca |
 | `windows` | gaming PC | local backend, `platform=windows` | unit tests, editor core (x64), game build (`win32-vcpkg`, x86) | END test maps, replays, campaign smoke test |
 
 The steps that read game data run only for pushes to master and manual runs, as the GitHub replay workflow (it
 has no pull request trigger for the same reason). Pull requests from forks also wait for the owner's approval in
 Woodpecker before anything runs (repository setting "require approval: forks"); approve only after reading the change,
-since an approved pull request runs on our machines. Not mirrored: the LAN and online games, the release package
-check and the cross-platform CRC comparison (they stay in GitHub's `replay-tests-crossplatform.yml`).
+since an approved pull request runs on our machines. The Windows leg of the comparison is the artifact
+`replay-results-windows-x86` of GitHub's Windows replay job for the same commit (`compare.yaml` waits up to an hour for
+it; the Woodpecker windows workflow cannot hand results to casablanca yet: its agent runs as SYSTEM on the PC without an
+SSH key). Without it, Linux and macOS are compared and the log says so.
 
 No clone step: every workflow keeps a checkout of its own on its machine (`git fetch` + `git checkout --force` +
 `git clean -ffd`, ignored files kept), so the build trees under `build/` are reused and builds are incremental.
@@ -46,6 +51,13 @@ Game data is never copied into the repository or out of the machine; logs stay o
   (`WOODPECKER_BACKEND_DOCKER_VOLUMES`), so pipelines need no "trusted" repository setting.
 - The first step waits (up to 30 minutes) until `MemAvailable` is at least 20 GB: casablanca also runs the owner's
   services. The steps run as root in the containers; the last step gives `/ci` back to uid 1000.
+- A second agent, the local backend (steps on the host as eugene, label `platform=linux-host`), for the tests that
+  start Docker containers and a relay server of their own (`linux-network.yaml`) and for `compare.yaml`:
+  `etc/agent-host.env` (+ the same `agent-secret.env`), `etc/agent-host.conf` (its id), systemd user unit
+  `woodpecker-agent-host` (Nice=19, idle I/O), `host-work/` (its checkout `END/`, `results/` from the Mac, `compare/`),
+  `host-tmp/`. The linux workflow's `handover` step leaves `work/results/<commit>/linux-x64` and a copy of the game
+  runtime and end-editor-cli in `work/snapshots/<pipeline>` (so the next pipeline's build cannot change them under the
+  running games); `linux-network` deletes its copy at the end, anything older than a week goes.
 - Images: `generalsx/linux-builder:latest` (`resources/dockerbuild/Dockerfile.linux`) and `end/editor-linux:24.04`
   (`Editor/linux/Dockerfile`), the machine's own (built by the GitHub jobs or by hand; not pulled).
 

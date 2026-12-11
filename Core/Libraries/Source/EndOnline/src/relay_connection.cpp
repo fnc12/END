@@ -171,6 +171,9 @@ namespace end_online {
             ++this->droppedCount;
             return false;
         }
+        if (!this->sendPacer.admit(payload.size(), this->isBroadcast(destinationAddress), Clock::now())) {
+            return false;
+        }
         this->queue(this->clientFrameWriter.datagram(sourcePort, destinationAddress, destinationPort, payload));
         ++this->sentCount;
         this->flushOutbox();
@@ -307,6 +310,7 @@ namespace end_online {
             if (this->connectionState == RelayConnectionState::waitingForWelcome) {
                 this->relayWelcome = std::move(*relayWelcomeMessage);
                 this->connectionState = RelayConnectionState::ready;
+                this->sendPacer.reset(Clock::now());
             }
         } else if (auto* relayRefusalMessage = std::get_if<RelayRefusal>(&*serverMessage)) {
             std::string text = relayRefusalMessage->text;
@@ -337,6 +341,11 @@ namespace end_online {
     void RelayConnection::queue(std::string frame) {
         this->outboxBytes += frame.size();
         this->outbox.push_back(std::move(frame));
+    }
+
+    bool RelayConnection::isBroadcast(std::uint32_t destinationAddress) const {
+        return destinationAddress == 0xFFFFFFFFu ||
+               destinationAddress == (this->relayWelcome.virtualAddress | ~this->relayWelcome.netmask);
     }
 
     void RelayConnection::fail(std::string text) {
