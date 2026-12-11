@@ -158,6 +158,12 @@ public:
 	WindowLayout *getOptionsLayout( Bool create );	///< return layout for options menu, create if necessary and we are allowed to.
 	void destroyOptionsLayout();							///< destroy the shell's options layout.
 
+	// GeneralsX @bugfix fnc12 11/12/2026 Work that may rebuild the shell's layouts (recreateWindowLayouts) and so must not
+	// run inside a layout's own update: called once per update, after the layouts' updates. The "keep this resolution?"
+	// dialog's countdown (MainMenu.cpp) reverts the resolution this way. Kept when the layouts are rebuilt.
+	using AfterLayoutsUpdate = void (*)();
+	void setAfterLayoutsUpdate( AfterLayoutsUpdate afterLayoutsUpdate );
+
 protected:
 
 	void construct();
@@ -173,7 +179,8 @@ protected:
 	// GeneralsX @bugfix fbraz3 02/11/2026 Allow suppressing runInit on uncovered layout (#328, #390)
 	void doPop( Bool impendingPush, Bool runNewTopInit = TRUE );	///< workhorse for pop action
 
-	enum { MAX_SHELL_STACK = 16 };													///< max simultaneous shell screens
+	// GeneralsX @refactor fnc12 11/12/2026 A constant, not an anonymous enum (style fix, no behaviour change).
+	static constexpr Int MAX_SHELL_STACK = 16;											///< max simultaneous shell screens
 	WindowLayout *m_screenStack[ MAX_SHELL_STACK ];					///< the screen layout stack
 	Int m_screenCount;																			///< # of screens in screen stack
 
@@ -187,6 +194,7 @@ protected:
 	Bool m_shellMapOn;																			///< TRUE when the shell map is on
 	AnimateWindowManager *m_animateWindowManager;						///< The animate Window Manager
 	ShellMenuSchemeManager *m_schemeManager;								///< The Shell Scheme Manager
+	AfterLayoutsUpdate afterLayoutsUpdate = nullptr;
 
 	//
 	// we keep a pointer to this layout so that we can simply just hide/unhide this

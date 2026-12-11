@@ -237,9 +237,18 @@ void Shell::update()
 
 	m_animateWindowManager->update();
 
+	// GeneralsX @bugfix fnc12 11/12/2026 After the layouts' updates: may rebuild them (Shell::setAfterLayoutsUpdate).
+	if (this->afterLayoutsUpdate != nullptr)
+		this->afterLayoutsUpdate();
+
 	// GeneralsX @feature fnc12 08/12/2026 -shellClicks: the menu buttons a check presses (GameClient/ShellClicks.h).
 	TheShellClicks.update();
 
+}
+
+void Shell::setAfterLayoutsUpdate( AfterLayoutsUpdate afterLayoutsUpdate )
+{
+	this->afterLayoutsUpdate = afterLayoutsUpdate;
 }
 
 //-------------------------------------------------------------------------------------------------
