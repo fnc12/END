@@ -1051,6 +1051,71 @@ bool DX8Wrapper::Create_Device()
 	return true;
 }
 
+// GeneralsX @bugfix fnc12 11/12/2026 A device reset fails (Windows' D3D8: D3DERR_DEVICELOST, the screen stays black)
+// while any D3DPOOL_DEFAULT resource is still alive, and a texture or buffer the device has bound, or that the
+// Textures[] cache holds, is alive however its owner released it. The owners release theirs before the reset (the
+// cleanup hooks, the dynamic buffers, the texture manager), but the bindings went through the caches only: a stage
+// the cache thought empty (code that calls the device directly, the post-processing and pillarbox passes) kept its
+// texture, and Set_Vertex_Buffer/Set_Index_Buffer(nullptr) only take effect at the next draw. So every binding is
+// dropped on the device itself here, each D3DPOOL_DEFAULT one named in the log.
+// height 0: a buffer of width bytes.
+static void Log_Default_Pool_Binding(const char *what, unsigned index, D3DPOOL pool, unsigned width, unsigned height)
+{
+	if (pool != D3DPOOL_DEFAULT)
+		return;
+	if (height == 0)
+		fprintf(stderr, "[END] Display: before the reset, %s %u still held a D3DPOOL_DEFAULT buffer (%u bytes)\n", what, index, width);
+	else
+		fprintf(stderr, "[END] Display: before the reset, %s %u still held a D3DPOOL_DEFAULT texture (%ux%u)\n", what, index, width, height);
+}
+
+void DX8Wrapper::Release_Bindings_For_Reset()
+{
+	for (unsigned stage = 0; stage < MAX_TEXTURE_STAGES; ++stage)
+	{
+		IDirect3DBaseTexture8 *boundTexture = nullptr;
+		if (SUCCEEDED(D3DDevice->GetTexture(stage, &boundTexture)) && boundTexture != nullptr)
+		{
+			if (boundTexture->GetType() == D3DRTYPE_TEXTURE)
+			{
+				D3DSURFACE_DESC surfaceDescription;
+				if (SUCCEEDED(static_cast<IDirect3DTexture8 *>(boundTexture)->GetLevelDesc(0, &surfaceDescription)))
+					Log_Default_Pool_Binding("texture stage", stage, surfaceDescription.Pool, surfaceDescription.Width, surfaceDescription.Height);
+			}
+			boundTexture->Release();
+		}
+		D3DDevice->SetTexture(stage, nullptr);
+		if (Textures[stage] != nullptr)
+		{
+			Textures[stage]->Release();
+			Textures[stage] = nullptr;
+		}
+	}
+	for (unsigned stream = 0; stream < MAX_VERTEX_STREAMS; ++stream)
+	{
+		IDirect3DVertexBuffer8 *boundVertexBuffer = nullptr;
+		UINT stride = 0;
+		if (SUCCEEDED(D3DDevice->GetStreamSource(stream, &boundVertexBuffer, &stride)) && boundVertexBuffer != nullptr)
+		{
+			D3DVERTEXBUFFER_DESC vertexBufferDescription;
+			if (SUCCEEDED(boundVertexBuffer->GetDesc(&vertexBufferDescription)))
+				Log_Default_Pool_Binding("vertex stream", stream, vertexBufferDescription.Pool, vertexBufferDescription.Size, 0);
+			boundVertexBuffer->Release();
+		}
+		D3DDevice->SetStreamSource(stream, nullptr, 0);
+	}
+	IDirect3DIndexBuffer8 *boundIndexBuffer = nullptr;
+	UINT baseVertexIndex = 0;
+	if (SUCCEEDED(D3DDevice->GetIndices(&boundIndexBuffer, &baseVertexIndex)) && boundIndexBuffer != nullptr)
+	{
+		D3DINDEXBUFFER_DESC indexBufferDescription;
+		if (SUCCEEDED(boundIndexBuffer->GetDesc(&indexBufferDescription)))
+			Log_Default_Pool_Binding("index buffer", 0, indexBufferDescription.Pool, indexBufferDescription.Size, 0);
+		boundIndexBuffer->Release();
+	}
+	D3DDevice->SetIndices(nullptr, 0);
+}
+
 bool DX8Wrapper::Reset_Device(bool reload_assets)
 {
 	WWDEBUG_SAY(("Resetting device."));
@@ -1086,6 +1151,9 @@ bool DX8Wrapper::Reset_Device(bool reload_assets)
 
 		memset(Vertex_Shader_Constants,0,sizeof(Vector4)*MAX_VERTEX_SHADER_CONSTANTS);
 		memset(Pixel_Shader_Constants,0,sizeof(Vector4)*MAX_PIXEL_SHADER_CONSTANTS);
+
+		// GeneralsX @bugfix fnc12 11/12/2026 Let go of every binding before the reset (Release_Bindings_For_Reset).
+		Release_Bindings_For_Reset();
 
 		HRESULT hr=_Get_D3D_Device8()->TestCooperativeLevel();
 		if (hr != D3DERR_DEVICELOST )
