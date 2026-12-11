@@ -414,10 +414,8 @@ void BaseHeightMapRenderObjClass::ReleaseResources()
 	REF_PTR_SET(pMap, m_map);
 	freeMapResources();
 	m_map = pMap; // ref_ptr_set has already incremented the ref count.
-	if (TheWaterRenderObj)
-		TheWaterRenderObj->ReleaseResources();
-	if (TheTerrainTracksRenderObjClassSystem)
-		TheTerrainTracksRenderObjClassSystem->ReleaseResources();
+	// GeneralsX @bugfix fnc12 11/12/2026 The water, tracks, smudges and snow are W3DTerrainVisual's to release and take
+	// again for a reset (W3DTerrainVisualResetHook), with or without terrain.
 	if (TheW3DShadowManager)
 		TheW3DShadowManager->ReleaseResources();
 	if (m_shroud)
@@ -425,14 +423,8 @@ void BaseHeightMapRenderObjClass::ReleaseResources()
 		m_shroud->ReleaseResources();
 	}
 
-	if (TheSmudgeManager)
-		TheSmudgeManager->ReleaseResources();
-
-	if (TheSnowManager)
-		((W3DSnowManager *)TheSnowManager)->ReleaseResources();
-
-	//Release any resources that may be used by custom pixel/vertex shaders
-	W3DShaderManager::shutdown();
+	// GeneralsX @bugfix fnc12 11/12/2026 The shader manager's resources are the display's to release and take again for a
+	// reset (W3DShaderManagerResetHook), with or without terrain; here they went only when there was terrain.
 #ifdef DO_ROADS
 	if (m_roadBuffer) {
 		m_roadBuffer->freeRoadBuffers();
@@ -447,14 +439,6 @@ void BaseHeightMapRenderObjClass::ReleaseResources()
 //=============================================================================
 void BaseHeightMapRenderObjClass::ReAcquireResources()
 {
-	W3DShaderManager::init();	//reaquire resources which may be needed by custom shaders
-
-	if (TheWaterRenderObj)
-		TheWaterRenderObj->ReAcquireResources();
-
-	if (TheTerrainTracksRenderObjClassSystem)
-		TheTerrainTracksRenderObjClassSystem->ReAcquireResources();
-
 	if (TheW3DShadowManager)
 		TheW3DShadowManager->ReAcquireResources();
 	if (m_shroud)
@@ -476,12 +460,6 @@ void BaseHeightMapRenderObjClass::ReAcquireResources()
 	if (m_bridgeBuffer) {
 		m_bridgeBuffer->allocateBridgeBuffers();
 	}
-
-	if (TheSmudgeManager)
-		TheSmudgeManager->ReAcquireResources();
-
-	if (TheSnowManager)
-		((W3DSnowManager *)TheSnowManager)->ReAcquireResources();
 
 	//Waypoint buffers are done dynamically. One line, one node (just rendered multiple times accessing other data).
 	//Internally creates it if needed.

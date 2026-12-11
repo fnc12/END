@@ -176,6 +176,8 @@ W3DTerrainVisual::W3DTerrainVisual()
 //-------------------------------------------------------------------------------------------------
 W3DTerrainVisual::~W3DTerrainVisual()
 {
+	DX8Wrapper::RemoveCleanupHook(&this->terrainVisualResetHook);
+
 	// release our render object
 	if (TheTerrainRenderObject == m_terrainRenderObject) {
 		TheTerrainRenderObject = nullptr;
@@ -215,6 +217,10 @@ void W3DTerrainVisual::init()
 
 	if (!TheGlobalData->m_headless)
 	{
+		// GeneralsX @bugfix fnc12 11/12/2026 The device resources of what is made below, across a reset
+		// (W3DTerrainVisualResetHook.h); the hook skips what does not exist yet.
+		DX8Wrapper::AddCleanupHook(&this->terrainVisualResetHook);
+
 		// initialize track drawing system
 		TheTerrainTracksRenderObjClassSystem = NEW TerrainTracksRenderObjClassSystem;
 		TheTerrainTracksRenderObjClassSystem->init(W3DDisplay::m_3DScene);

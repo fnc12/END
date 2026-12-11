@@ -23,11 +23,17 @@
 // fits the desktop, else the largest listed one that fits; with no desktop size known, the old default. The choice
 // is not written to Options.ini: the player's choice in OPTIONS is.
 //
+// GeneralsX @bugfix fnc12 11/12/2026 The same holds for an Options.ini resolution the device does not list (an old
+// Options.ini, or one shared with the retail game in Documents, from another monitor): the game no longer starts in
+// a mode the display does not have. chooseAtStart() keeps -xres/-yres always and Options.ini's resolution only when
+// the device lists it.
+//
 // Standalone (no engine types): unit tested in Tests/Catch2/default_resolution_choice_tests.cpp.
 
 #pragma once
 
 #include "Common/DisplayResolution.h"
+#include "Common/ResolutionSource.h"
 
 #include <vector>
 
@@ -36,6 +42,11 @@ class DefaultResolutionChoice
 public:
 	DisplayResolution choose(const DisplayResolution &desktopResolution, const std::vector<DisplayResolution> &supportedResolutions,
 		const DisplayResolution &fallbackResolution) const;
+
+	// The resolution a fullscreen game starts at: gameResolution (GlobalData's, from resolutionSource) when the player
+	// chose it and the device lists it (or lists nothing), else choose() with gameResolution as the fallback.
+	DisplayResolution chooseAtStart(ResolutionSource resolutionSource, const DisplayResolution &gameResolution,
+		const DisplayResolution &desktopResolution, const std::vector<DisplayResolution> &supportedResolutions) const;
 
 private:
 	bool fits(const DisplayResolution &displayResolution, const DisplayResolution &desktopResolution) const;

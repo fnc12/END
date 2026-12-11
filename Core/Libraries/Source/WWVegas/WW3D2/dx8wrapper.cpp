@@ -474,6 +474,8 @@ unsigned							DX8Wrapper::DrawPolygonLowBoundLimit=0;
 D3DADAPTER_IDENTIFIER8		DX8Wrapper::CurrentAdapterIdentifier;
 
 unsigned long DX8Wrapper::FrameCount = 0;
+unsigned long DX8Wrapper::PresentedFrameCount = 0;
+unsigned long DX8Wrapper::FailedPresentCount = 0;
 
 bool								_DX8SingleThreaded										= false;
 
@@ -1049,6 +1051,139 @@ bool DX8Wrapper::Create_Device()
 	return true;
 }
 
+// GeneralsX @bugfix fnc12 11/12/2026 A device reset fails (Windows' D3D8: D3DERR_DEVICELOST, the screen stays black)
+// while any D3DPOOL_DEFAULT resource is still alive, and a texture or buffer the device has bound, or that the
+// Textures[] cache holds, is alive however its owner released it. The owners release theirs before the reset (the
+// cleanup hooks, the dynamic buffers, the texture manager), but the bindings went through the caches only: a stage
+// the cache thought empty (code that calls the device directly, the post-processing and pillarbox passes) kept its
+// texture, and Set_Vertex_Buffer/Set_Index_Buffer(nullptr) only take effect at the next draw. So every binding is
+// dropped on the device itself here, each D3DPOOL_DEFAULT one named in the log.
+// height 0: a buffer of width bytes.
+static void Log_Default_Pool_Binding(const char *what, unsigned index, D3DPOOL pool, unsigned width, unsigned height)
+{
+	if (pool != D3DPOOL_DEFAULT)
+		return;
+	if (height == 0)
+		fprintf(stderr, "[END] Display: before the reset, %s %u still held a D3DPOOL_DEFAULT buffer (%u bytes)\n", what, index, width);
+	else
+		fprintf(stderr, "[END] Display: before the reset, %s %u still held a D3DPOOL_DEFAULT texture (%ux%u)\n", what, index, width, height);
+}
+
+// After a failed reset: how many references the back buffer and the depth buffer have (ours from the query included),
+// a hold on either one makes the reset fail.
+static void Log_Surface_References()
+{
+	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
+	IDirect3DSurface8 *backBuffer = nullptr;
+	if (SUCCEEDED(device->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &backBuffer)) && backBuffer != nullptr)
+	{
+		backBuffer->AddRef();
+		fprintf(stderr, "[END] Display: the back buffer has %lu references\n", (unsigned long)backBuffer->Release());
+		backBuffer->Release();
+	}
+	IDirect3DSurface8 *depthBuffer = nullptr;
+	if (SUCCEEDED(device->GetDepthStencilSurface(&depthBuffer)) && depthBuffer != nullptr)
+	{
+		depthBuffer->AddRef();
+		fprintf(stderr, "[END] Display: the depth buffer has %lu references\n", (unsigned long)depthBuffer->Release());
+		depthBuffer->Release();
+	}
+}
+
+void DX8Wrapper::Release_Bindings_For_Reset()
+{
+	for (unsigned stage = 0; stage < MAX_TEXTURE_STAGES; ++stage)
+	{
+		IDirect3DBaseTexture8 *boundTexture = nullptr;
+		bool defaultPool = false;
+		if (SUCCEEDED(D3DDevice->GetTexture(stage, &boundTexture)) && boundTexture != nullptr && boundTexture->GetType() == D3DRTYPE_TEXTURE)
+		{
+			D3DSURFACE_DESC surfaceDescription;
+			if (SUCCEEDED(static_cast<IDirect3DTexture8 *>(boundTexture)->GetLevelDesc(0, &surfaceDescription)))
+			{
+				Log_Default_Pool_Binding("texture stage", stage, surfaceDescription.Pool, surfaceDescription.Width, surfaceDescription.Height);
+				defaultPool = surfaceDescription.Pool == D3DPOOL_DEFAULT;
+			}
+		}
+		D3DDevice->SetTexture(stage, nullptr);
+		if (Textures[stage] != nullptr)
+		{
+			Textures[stage]->Release();
+			Textures[stage] = nullptr;
+		}
+		if (boundTexture != nullptr)
+		{
+			const ULONG otherReferences = boundTexture->Release();
+			if (defaultPool && otherReferences != 0)
+				fprintf(stderr, "[END] Display: that texture still has %lu other references\n", (unsigned long)otherReferences);
+		}
+	}
+	for (unsigned stream = 0; stream < MAX_VERTEX_STREAMS; ++stream)
+	{
+		IDirect3DVertexBuffer8 *boundVertexBuffer = nullptr;
+		UINT stride = 0;
+		bool defaultPool = false;
+		if (SUCCEEDED(D3DDevice->GetStreamSource(stream, &boundVertexBuffer, &stride)) && boundVertexBuffer != nullptr)
+		{
+			D3DVERTEXBUFFER_DESC vertexBufferDescription;
+			if (SUCCEEDED(boundVertexBuffer->GetDesc(&vertexBufferDescription)))
+			{
+				Log_Default_Pool_Binding("vertex stream", stream, vertexBufferDescription.Pool, vertexBufferDescription.Size, 0);
+				defaultPool = vertexBufferDescription.Pool == D3DPOOL_DEFAULT;
+			}
+		}
+		D3DDevice->SetStreamSource(stream, nullptr, 0);
+		if (boundVertexBuffer != nullptr)
+		{
+			const ULONG otherReferences = boundVertexBuffer->Release();
+			if (defaultPool && otherReferences != 0)
+				fprintf(stderr, "[END] Display: that buffer still has %lu other references\n", (unsigned long)otherReferences);
+		}
+	}
+	IDirect3DIndexBuffer8 *boundIndexBuffer = nullptr;
+	UINT baseVertexIndex = 0;
+	bool defaultPoolIndices = false;
+	if (SUCCEEDED(D3DDevice->GetIndices(&boundIndexBuffer, &baseVertexIndex)) && boundIndexBuffer != nullptr)
+	{
+		D3DINDEXBUFFER_DESC indexBufferDescription;
+		if (SUCCEEDED(boundIndexBuffer->GetDesc(&indexBufferDescription)))
+		{
+			Log_Default_Pool_Binding("index buffer", 0, indexBufferDescription.Pool, indexBufferDescription.Size, 0);
+			defaultPoolIndices = indexBufferDescription.Pool == D3DPOOL_DEFAULT;
+		}
+	}
+	D3DDevice->SetIndices(nullptr, 0);
+	if (boundIndexBuffer != nullptr)
+	{
+		const ULONG otherReferences = boundIndexBuffer->Release();
+		if (defaultPoolIndices && otherReferences != 0)
+			fprintf(stderr, "[END] Display: that buffer still has %lu other references\n", (unsigned long)otherReferences);
+	}
+
+	// No pixel shader of the code that deletes its shaders for the reset stays set.
+	D3DDevice->SetPixelShader(0);
+
+	// The render target and depth buffer: the swap chain's back buffer, no other surface held by the device.
+	IDirect3DSurface8 *backBuffer = nullptr;
+	IDirect3DSurface8 *renderTarget = nullptr;
+	if (SUCCEEDED(D3DDevice->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &backBuffer)) && SUCCEEDED(D3DDevice->GetRenderTarget(&renderTarget)) &&
+		backBuffer != nullptr && renderTarget != nullptr)
+	{
+		if (renderTarget != backBuffer)
+		{
+			D3DSURFACE_DESC renderTargetDescription;
+			renderTarget->GetDesc(&renderTargetDescription);
+			fprintf(stderr, "[END] Display: before the reset, the render target was a %ux%u surface, not the back buffer\n",
+				renderTargetDescription.Width, renderTargetDescription.Height);
+			D3DDevice->SetRenderTarget(backBuffer, nullptr);
+		}
+	}
+	if (renderTarget != nullptr)
+		renderTarget->Release();
+	if (backBuffer != nullptr)
+		backBuffer->Release();
+}
+
 bool DX8Wrapper::Reset_Device(bool reload_assets)
 {
 	WWDEBUG_SAY(("Resetting device."));
@@ -1085,23 +1220,38 @@ bool DX8Wrapper::Reset_Device(bool reload_assets)
 		memset(Vertex_Shader_Constants,0,sizeof(Vector4)*MAX_VERTEX_SHADER_CONSTANTS);
 		memset(Pixel_Shader_Constants,0,sizeof(Vector4)*MAX_PIXEL_SHADER_CONSTANTS);
 
+		// GeneralsX @bugfix fnc12 11/12/2026 Let go of every binding before the reset (Release_Bindings_For_Reset).
+		Release_Bindings_For_Reset();
+
 		HRESULT hr=_Get_D3D_Device8()->TestCooperativeLevel();
 		if (hr != D3DERR_DEVICELOST )
 		{	DX8CALL_HRES(Reset(&_PresentParameters),hr)
 			if (hr != D3D_OK)
+			{
+				// GeneralsX @bugfix fnc12 11/12/2026 Say why: a failed reset leaves the screen black.
+				fprintf(stderr, "[END] Display: device reset to %ux%u (windowed %d) failed: 0x%08lx\n",
+					_PresentParameters.BackBufferWidth, _PresentParameters.BackBufferHeight, _PresentParameters.Windowed ? 1 : 0,
+					(unsigned long)hr);
+				Log_Surface_References();
 				return false;	//reset failed.
+			}
 		}
 		else
+		{
+			fprintf(stderr, "[END] Display: device reset impossible, the device is lost\n");
 			return false;	//device is lost and can't be reset.
+		}
 
 		if (reload_assets)
 		{
 			DX8TextureManagerClass::Recreate_Textures();
-			if (m_pCleanupHook) {
-				m_pCleanupHook->ReAcquireResources();
-			}
+			// GeneralsX @bugfix fnc12 11/12/2026 The added hooks first (the display's shader manager: the terrain's custom
+			// shaders need it), then EA's terrain hook, as EA's terrain took the shader manager back first.
 			for (size_t i = 0; i < s_cleanupHooks.size(); ++i) {
 				if (s_cleanupHooks[i]) s_cleanupHooks[i]->ReAcquireResources();
+			}
+			if (m_pCleanupHook) {
+				m_pCleanupHook->ReAcquireResources();
 			}
 		}
 		Invalidate_Cached_Render_States();
@@ -2144,6 +2294,36 @@ const DX8FrameStatistics& DX8Wrapper::Get_Last_Frame_Statistics()
 
 unsigned long DX8Wrapper::Get_FrameCount() {return FrameCount;}
 
+unsigned long DX8Wrapper::Get_Presented_Frame_Count()
+{
+	return PresentedFrameCount;
+}
+
+unsigned long DX8Wrapper::Get_Failed_Present_Count()
+{
+	return FailedPresentCount;
+}
+
+bool DX8Wrapper::Present_Test_Frame()
+{
+	if (D3DDevice == nullptr)
+		return false;
+	if (FAILED(D3DDevice->BeginScene()))
+		return false;
+	D3DDevice->Clear(0, nullptr, D3DCLEAR_TARGET, 0x00000000, 1.0f, 0);
+	D3DDevice->EndScene();
+	const HRESULT presentResult = D3DDevice->Present(nullptr, nullptr, nullptr, nullptr);
+	if (FAILED(presentResult))
+	{
+		FailedPresentCount++;
+		WWDEBUG_SAY(("DX8Wrapper::Present_Test_Frame failed: 0x%08lx", (unsigned long)presentResult));
+		return false;
+	}
+	PresentedFrameCount++;
+	FrameCount++;
+	return true;
+}
+
 void DX8_Assert()
 {
 	WWASSERT(DX8Wrapper::_Get_D3D8());
@@ -2187,9 +2367,11 @@ void DX8Wrapper::End_Scene(bool flip_frames)
 #endif
 			IsDeviceLost=false;
 			FrameCount++;
+			PresentedFrameCount++;
 		}
 		else {
 			IsDeviceLost=true;
+			FailedPresentCount++;
 		}
 
 		// If the device was lost we need to check for cooperative level and possibly reset the device
@@ -3099,7 +3281,11 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_ZTexture
 
 	DX8_ErrorCode(ret);
 
-	texture->AddRef(); // don't release this texture
+	// GeneralsX @bugfix fnc12 11/12/2026 No extra AddRef ("don't release this texture"): the caller (ZTextureClass, its
+	// tracker) owns the one reference CreateTexture gives and releases it once, so the extra one kept every depth
+	// texture alive forever. EA never made one; the water's reflection render target (GeneralsX) makes a
+	// D3DPOOL_DEFAULT one at start, and on Windows every device reset failed while it lived (D3DERR_DEVICELOST): a
+	// resolution change from OPTIONS left the screen black.
 
 	// Just return the texture, no reduction
 	// allowed for render targets.

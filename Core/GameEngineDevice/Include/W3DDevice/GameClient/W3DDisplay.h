@@ -37,6 +37,7 @@
 #include "WW3D2/lightenvironment.h"
 #include "W3DDevice/GameClient/W3DProfilerFrameCapture.h"
 #include "W3DDevice/GameClient/W3DModelCameoTextures.h"
+#include "W3DDevice/GameClient/W3DShaderManagerResetHook.h"
 
 class VideoBuffer;
 class W3DDebugDisplay;
@@ -105,6 +106,8 @@ public:
 	virtual Bool getViewportRect( Int& x, Int& y, Int& width, Int& height ) const override;
 	virtual Bool setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt bitdepth, Bool windowed ) override;
 	virtual Int getDisplayModeCount() override;	///<return number of display modes/resolutions supported by video card.
+	UnsignedInt getPresentedFrameCount() const override;
+	UnsignedInt getFailedPresentCount() const override;
 	virtual void getDisplayModeDescription(Int modeIndex, Int *xres, Int *yres, Int *bitDepth) override;	///<return description of mode
  	virtual void setGamma(Real gamma, Real bright, Real contrast, Bool calibrate) override;
 	virtual void doSmartAssetPurgeAndPreload(std::string_view usageText) override;
@@ -241,6 +244,9 @@ protected:
 #ifdef PROFILER_ENABLED
 	W3DProfilerFrameCapture *m_profilerFrameCapture;
 #endif
+
+	// GeneralsX @bugfix fnc12 11/12/2026 The shader manager's resources across a device reset, with or without terrain.
+	W3DShaderManagerResetHook shaderManagerResetHook;
 
 	enum
 	{

@@ -146,6 +146,9 @@ set(GAMEENGINE_SRC
     Include/Common/TerrainTextureSize.h
     Include/Common/DisplayResolution.h
     Include/Common/DefaultResolutionChoice.h
+    Include/Common/DisplayMode.h
+    Include/Common/DisplayModeFilter.h
+    Include/Common/ResolutionSource.h
     Include/Common/EndVersionText.h
     Include/Common/GameDataLocation.h
     Include/Common/GameDataLocator.h
@@ -280,6 +283,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/ProcessAnimateWindow.h
     Include/GameClient/RadiusDecal.h
     Include/GameClient/RayEffect.h
+    Include/GameClient/ResolutionConfirmation.h
     Include/GameClient/SaveLoadFeedback.h
     Include/GameClient/SelectionInfo.h
     Include/GameClient/SelectionXlat.h
@@ -287,10 +291,15 @@ set(GAMEENGINE_SRC
     Include/GameClient/Shell.h
     Include/GameClient/ShellClick.h
     Include/GameClient/ShellButton.h
+    Include/GameClient/ShellButtonPress.h
     Include/GameClient/ShellClicks.h
+    Include/GameClient/ShellComboBoxSelection.h
+    Include/GameClient/ShellDisplayReport.h
     Include/GameClient/ShellEscape.h
     Include/GameClient/ShellHooks.h
     Include/GameClient/ShellMenuScheme.h
+    Include/GameClient/ShellQuit.h
+    Include/GameClient/ShellScreenshot.h
     Include/GameClient/Smudge.h
     Include/GameClient/Snow.h
     Include/GameClient/Statistics.h
@@ -708,6 +717,7 @@ set(GAMEENGINE_SRC
     Source/Common/CampaignTest.cpp
     Source/Common/TerrainTextureSize.cpp
     Source/Common/DefaultResolutionChoice.cpp
+    Source/Common/DisplayModeFilter.cpp
     Source/Common/EndVersionText.cpp
     Source/Common/GameDataLocator.cpp
     Source/Common/GameDataFolderCheck.cpp
@@ -867,6 +877,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/MapLinkTexts.cpp
     Source/GameClient/OnlineSignInWindows.cpp
     Source/GameClient/OptionsMenuGeneralsXButton.cpp
+    Source/GameClient/ResolutionConfirmation.cpp
     Source/GameClient/GUI/GameWindowTransitionsStyles.cpp
     Source/GameClient/GUI/GUICallbacks/ControlBarCallback.cpp
     Source/GameClient/GUI/GUICallbacks/ControlBarPopupDescription.cpp

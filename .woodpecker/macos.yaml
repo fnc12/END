@@ -1,7 +1,7 @@
 # GeneralsX @build fnc12 11/12/2026 END's own CI (Woodpecker, https://ci.endrts.com): macOS arm64 on the owner's Mac.
-# Unit tests, the editor core and the editor's macOS client build on every push to master and every pull request; with
-# the game data (push to master and manual runs only, as the GitHub replay workflow): the END test maps, the replays,
-# the shipyard and Hormuz map tests and the campaign smoke test. GitHub shows the result as "ci/woodpecker/<event>/macos".
+# Unit tests, the scripts' tests, the editor core and the editor's macOS client build on every push to master and every
+# pull request; with the game data (push to master and manual runs only): the END test maps, the replays, the shipyard
+# and Hormuz map tests, the release package check and the campaign smoke test. GitHub shows the result as "ci/woodpecker/<event>/macos".
 #
 # The owner works on this Mac: the agent (local backend, LaunchAgent studio.fnc.woodpecker-agent, see
 # docs/WORKDIR/support/WOODPECKER-CI.md) runs at nice 19 with low priority I/O, one workflow at a time, at most 4
@@ -80,6 +80,18 @@ steps:
       - cmake --build build/wp-editor-core --parallel 4
       - ctest --test-dir build/wp-editor-core --output-on-failure
 
+  # GeneralsX @build fnc12 11/12/2026 The scripts' own tests (they ran on GitHub's Linux job until GitHub stopped
+  # running Linux and macOS): the website's build script and scripts, the release packaging script, the editor's icons.
+  - name: scripts
+    image: bash
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - python3 -I website/test_build_site.py
+      - python3 -I scripts/release/test_package_release.py
+      - node --test website/tests/editor_os.test.js website/tests/gallery.test.js website/tests/shot_theme.test.js
+      - python3 -I Editor/icons/test_editor_icons.py
+      - python3 -I scripts/qa/replays/test_compare_platform_results.py
+
   # The SwiftUI client is built, not started: its UI checks drive a real window and never run on the owner's desktop.
   - name: editor-macos-client
     image: bash
@@ -133,6 +145,28 @@ steps:
       - event: [push, manual]
         status: [success, failure]
 
+  # GeneralsX @build fnc12 11/12/2026 The player package (docs/HOWTO/END-RELEASE.md), moved from GitHub's macOS replay
+  # job: EndMaps.big, END.app packaged as a player downloads it (package_release.py fails when a Mach-O in it needs a
+  # macOS newer than 14), and the packaged game played headless as a player starts it (no data, data in a CrossOver
+  # bottle, the version, Hormuz as an official map, the save's END version). Signed ad hoc: the Developer ID and
+  # notarization are for releases only. The disk image is attached without Finder (-nobrowse) and detached again.
+  - name: release-package-check
+    image: bash
+    environment:
+      END_SIGNING: adhoc
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - if [ ! -d "$${END_CI_ROOT}/app/GeneralsXZH.app" ]; then echo 'no game build, skipped'; exit 0; fi
+      - release="$${END_CI_ROOT}/release" && rm -rf "$${release}" && mkdir -p "$${release}/check" "$${release}/mount"
+      - ./scripts/release/build-end-maps.sh build/editor-cli/end-editor-cli "$${release}/EndMaps.big"
+      - python3 -I scripts/release/package_release.py macos --app "$${END_CI_ROOT}/app/GeneralsXZH.app" --end-maps "$${release}/EndMaps.big" --out "$${release}/dist"
+      - hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$${release}/mount" "$$(ls "$${release}"/dist/END-*-macos-arm64.dmg)"
+      - status=0; ditto "$${release}/mount/END.app" "$${release}/check/END.app" || status=$$?; hdiutil detach -quiet "$${release}/mount"; [ "$${status}" = 0 ]
+      - ./scripts/qa/release/run-release-check-macos.sh "$${release}/check/END.app"
+    when:
+      - event: [push, manual]
+        status: [success, failure]
+
   # Every Zero Hour campaign played through, one process per campaign (scripts/qa/campaign/).
   - name: campaign
     image: bash
@@ -140,6 +174,20 @@ steps:
       - cd "$${END_CI_ROOT}/END"
       - if [ ! -d "$${END_CI_ROOT}/app/GeneralsXZH.app" ]; then echo 'no game build, skipped'; exit 0; fi
       - ./scripts/qa/campaign/run-campaign-tests.sh "$${END_CI_ROOT}/app/GeneralsXZH.app"
+    when:
+      - event: [push, manual]
+        status: [success, failure]
+
+  # GeneralsX @build fnc12 11/12/2026 This platform's compared results (CRCs and name key summaries only, never a game
+  # log) to casablanca, where compare.yaml compares them with Linux's and Windows'.
+  - name: results
+    image: bash
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - out="$${END_CI_ROOT}/results/macos-arm64" && ./scripts/qa/replays/collect-platform-results.sh "$${out}"
+      - remote="/mnt/data/ci/woodpecker/host-work/results/$${CI_COMMIT_SHA}"
+      - ssh -o BatchMode=yes casablanca "rm -rf '$${remote}/macos-arm64' && mkdir -p '$${remote}'"
+      - scp -o BatchMode=yes -rq "$${out}" "casablanca:$${remote}/"
     when:
       - event: [push, manual]
         status: [success, failure]

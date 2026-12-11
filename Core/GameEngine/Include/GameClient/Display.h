@@ -104,6 +104,10 @@ public:
 	virtual Bool setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt bitdepth, Bool windowed );	///<sets screen resolution/mode
 	virtual Int getDisplayModeCount() {return 0;}	///<return number of display modes/resolutions supported by video card.
 	virtual void getDisplayModeDescription(Int modeIndex, Int *xres, Int *yres, Int *bitDepth) {}	///<return description of mode
+	// GeneralsX @bugfix fnc12 11/12/2026 Frames the device presented and presents it refused since the start: how a
+	// check sees that the screen still shows frames after a resolution change (-shellClicks' @display).
+	virtual UnsignedInt getPresentedFrameCount() const;
+	virtual UnsignedInt getFailedPresentCount() const;
  	virtual void setGamma(Real gamma, Real bright, Real contrast, Bool calibrate) {};
 	virtual Bool testMinSpecRequirements(Bool *videoPassed, Bool *cpuPassed, Bool *memPassed,StaticGameLODLevel *idealVideoLevel=nullptr, Real *cpuTime=nullptr) {*videoPassed=*cpuPassed=*memPassed=true; return true;}
 	// GeneralsX @refactor fnc12 01/12/2026 Takes the asset usage list itself (the map's assetusage.txt
@@ -249,10 +253,11 @@ extern void StatDebugDisplay( DebugDisplayInterface *dd, void *, FILE *fp = null
 
 //Necessary for display resolution confirmation dialog box
 //Holds the previous and current display settings
-typedef struct _DisplaySettings
+// GeneralsX @refactor fnc12 11/12/2026 A struct, not a typedef of an anonymous one.
+struct DisplaySettings
 {
 	Int xRes;  //Resolution width
 	Int yRes;  //Resolution height
 	Int bitDepth; //Color Depth
 	Bool windowed; //Window mode TRUE: we're windowed, FALSE: we're not windowed
-} DisplaySettings;
+};

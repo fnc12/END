@@ -540,13 +540,13 @@ Int parseUserDataDirectory(char *args[], int num)
 }
 
 // GeneralsX @bugfix fnc12 10/12/2026 A resolution on the command line is the player's choice
-// (m_resolutionChosen): the display does not replace it with the desktop's.
+// (m_resolutionSource): the display does not replace it with the desktop's.
 Int parseXRes(char *args[], int num)
 {
 	if (num > 1)
 	{
 		TheWritableGlobalData->m_xResolution = atoi(args[1]);
-		TheWritableGlobalData->m_resolutionChosen = TRUE;
+		TheWritableGlobalData->m_resolutionSource = ResolutionSource::CommandLine;
 		return 2;
 	}
 	return 1;
@@ -557,7 +557,7 @@ Int parseYRes(char *args[], int num)
 	if (num > 1)
 	{
 		TheWritableGlobalData->m_yResolution = atoi(args[1]);
-		TheWritableGlobalData->m_resolutionChosen = TRUE;
+		TheWritableGlobalData->m_resolutionSource = ResolutionSource::CommandLine;
 		return 2;
 	}
 	return 1;

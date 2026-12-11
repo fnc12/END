@@ -32,15 +32,18 @@ class W3DPostProcess : public SubsystemInterface, public DX8_CleanupHook
 {
 public:
 	W3DPostProcess();
-	virtual ~W3DPostProcess();
+	~W3DPostProcess() override;
 
 	virtual void init() override;
 	virtual void reset() override;
 	virtual void update() override;
 
 	// DX8_CleanupHook interface
-	virtual void ReleaseResources() override { releaseResources(); }
-	virtual void ReAcquireResources() override {}
+	// GeneralsX @bugfix fnc12 11/12/2026 A device reset also takes the pixel shaders, as EA's own systems do (the water,
+	// the trees, W3DShaderManager): with them alive the reset of a resolution change failed on Windows. The targets come
+	// back at the next beginScene, the shaders at once.
+	void ReleaseResources() override;
+	void ReAcquireResources() override;
 
 	void releaseResources();
 	bool reacquireResources();
@@ -55,6 +58,7 @@ public:
 
 private:
 	bool initShaders();
+	void deleteShaders();
 	void renderQuad(IDirect3DTexture8 *tex0, DWORD pixelShader, int width, int height,
 	                IDirect3DTexture8 *tex1 = nullptr);
 	void renderQuad4Tap(IDirect3DTexture8 *tex, DWORD pixelShader, int width, int height,

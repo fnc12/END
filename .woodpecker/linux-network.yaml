@@ -1,0 +1,94 @@
+# GeneralsX @build fnc12 11/12/2026 END's own CI: the network games on casablanca, moved from GitHub's Linux replay job
+# (GitHub Actions runs no Linux or macOS job any more). These tests start Docker containers of their own (one game
+# instance each, on networks of their own) and an END relay server on the host, so they run on casablanca's second
+# agent, the local backend (steps on the host as the CI user, label platform=linux-host; docs/WORKDIR/support/
+# WOODPECKER-CI.md), with the game runtime and end-editor-cli the linux workflow built for this commit (its "handover"
+# step copies them to /mnt/data/ci/woodpecker/work/snapshots/<pipeline>):
+#   - LAN games on the Hormuz map (scripts/qa/network/run-lan-tests-linux.sh): 2 and 4 humans, an observer, the map
+#     transfer to the joiners, every instance's CRCs equal
+#   - online games through the END relay (scripts/qa/online/run-online-tests-linux.sh; the relay server is built from
+#     its private checkout in /mnt/data/ci/end-server): 2 players, 4 players with 150 ms between them (run-ahead and
+#     frame rate checked), 3 players on a bad network with a stranger sending malformed packets
+#   - the first mission of each campaign without frame stalls (scripts/qa/smoke/run-campaign-hitch-test-linux.sh)
+# Push to master and manual runs only (game data). Each test container has its own CPU and memory limits (2-4 CPUs).
+
+when:
+  - event: push
+    branch: master
+  - event: manual
+
+labels:
+  platform: linux-host
+
+depends_on:
+  - linux
+
+# Also after a failed linux workflow: its tests may have failed with a good game build.
+runs_on: [success, failure]
+
+skip_clone: true
+
+steps:
+  # casablanca also runs the owner's services: start only with at least 20 GB of memory available (waits up to 30 min).
+  - name: memory
+    image: bash
+    commands:
+      - |
+        for i in $(seq 1 30); do
+          available=$(awk '/^MemAvailable:/ { print int($$2 / 1048576) }' /proc/meminfo)
+          echo "available memory: $${available} GB"
+          [ "$${available}" -ge 20 ] && exit 0
+          sleep 60
+        done
+        echo "less than 20 GB available for 30 minutes" >&2
+        exit 1
+
+  - name: checkout
+    image: bash
+    commands:
+      - mkdir -p "$${END_CI_ROOT}/END" "$${END_CI_ROOT}/tmp" && cd "$${END_CI_ROOT}/END"
+      - |
+        if [ ! -d .git ]; then
+          git init -q
+          git remote add origin "$${CI_REPO_CLONE_URL}"
+        fi
+      - git fetch -q --tags origin "+$${CI_COMMIT_REF}:refs/remotes/ci/head"
+      - git checkout -q --force "$${CI_COMMIT_SHA}"
+      - git clean -ffdq
+      - git log -1 --format='%H %s'
+      # This commit's game runtime and end-editor-cli from the linux workflow.
+      - snapshot="$${END_CI_SHARED}/snapshots/$${CI_PIPELINE_NUMBER}"
+      - if [ ! -x "$${snapshot}/linux64-deploy/GeneralsMD/END" ]; then echo "no game runtime in $${snapshot} (the linux workflow's build failed)" >&2; exit 1; fi
+      - rm -rf build/linux64-deploy build/editor-cli && mkdir -p build && cp -a "$${snapshot}/." build/
+
+  - name: lan
+    image: bash
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - LAN_DOCKER_IMAGE="$${GENERALSX_DOCKER_IMAGE}" WORK_DIR="$${END_CI_ROOT}/tmp" ./scripts/qa/network/run-lan-tests-linux.sh build/linux64-deploy/GeneralsMD/END build/editor-cli/end-editor-cli
+
+  # Uses the Hormuz map the LAN step made (build/lan-maps).
+  - name: online
+    image: bash
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - LAN_DOCKER_IMAGE="$${GENERALSX_DOCKER_IMAGE}" WORK_DIR="$${END_CI_ROOT}/tmp" ./scripts/qa/online/run-online-tests-linux.sh build/linux64-deploy/GeneralsMD/END build/lan-maps
+    when:
+      - status: [success, failure]
+
+  - name: campaign-hitches
+    image: bash
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - python3 -I scripts/qa/smoke/test_check_frame_hitches.py
+      - HITCH_DOCKER_IMAGE="$${GENERALSX_DOCKER_IMAGE}" WORK_DIR="$${END_CI_ROOT}/tmp" ./scripts/qa/smoke/run-campaign-hitch-test-linux.sh build/linux64-deploy/GeneralsMD/END
+    when:
+      - status: [success, failure]
+
+  # The runtime copy of this pipeline is used up.
+  - name: cleanup
+    image: bash
+    commands:
+      - rm -rf "$${END_CI_SHARED}/snapshots/$${CI_PIPELINE_NUMBER}"
+    when:
+      - status: [success, failure]

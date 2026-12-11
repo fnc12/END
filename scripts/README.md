@@ -115,6 +115,16 @@ Utilities for large-scale code refactoring and fixes:
   still; it waits for the app-context refactor (the `The*` globals, and the logic reads model bones from the
   client).
 
+#### `qa/display/` - Resolution Change
+- `run-resolution-change-windows-vm.sh <out dir under ~> <start "W H"> <target "W x H"> [timeout|ok] [windowed|fullscreen]`
+  - Changes the resolution through OPTIONS in the Windows game of the Parallels VM "Windows 11 (2)" (installed by
+  `qa/windows-vm/install-game.sh`), with `-shellClicks` (the same menu path a player clicks), and checks: the new
+  mode presents frames, the "keep this resolution?" dialog counts down, without an answer the old mode and
+  Options.ini's value come back, with OK the new one stays. Captures the VM's screen from outside (`prlctl
+  capture`) in the new mode and after the answer, and copies the game's own screenshots. `GAME_ARGS`,
+  `GAME_OPTIONS` (Options.ini lines, `;` between them) and `GAME_ENV` (`NAME=value;...`) are passed on. It takes the VM's screen: only in the VM,
+  never on someone's desktop, so no CI runs it. Exit code: failed checks.
+
 #### `qa/smoke/` - Smoke Tests
 - `docker-smoke-test-zh.sh` - Quick startup validation (expects crash, checks init output)
 - `run-bundled-game.sh` - Test bundled binary after deployment

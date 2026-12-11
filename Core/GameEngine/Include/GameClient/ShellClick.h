@@ -16,15 +16,22 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 One menu button -shellClicks presses (GameClient/ShellClicks.h): the button's
-// window name ("MainMenu.wnd:ButtonSkirmish") and how long after the click before it (or the shell's start).
+// GeneralsX @feature fnc12 08/12/2026 One step of -shellClicks (GameClient/ShellClicks.h) and how long after the step
+// before it (or the shell's start) it comes.
 
 #pragma once
 
-#include <string>
+#include <variant>
+
+#include "GameClient/ShellButtonPress.h"
+#include "GameClient/ShellComboBoxSelection.h"
+#include "GameClient/ShellDisplayReport.h"
+#include "GameClient/ShellQuit.h"
+#include "GameClient/ShellScreenshot.h"
 
 struct ShellClick
 {
-	std::string windowName;
+	std::variant<ShellButtonPress, ShellComboBoxSelection, ShellScreenshot, ShellDisplayReport, ShellQuit> action;
+
 	double seconds = 0.0;
 };

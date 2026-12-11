@@ -22,6 +22,11 @@
 // uses, without moving its mouse: the player release's check of the skirmish map list
 // (docs/HOWTO/END-RELEASE.md). Each press prints "SHELL_CLICK window=<name> found=yes|no". Only buttons that exist
 // and are shown are pressed; a missing one is skipped. Called from Shell::update; it never touches the game logic.
+//
+// GeneralsX @feature fnc12 11/12/2026 More steps, for the check of a resolution change through OPTIONS
+// (scripts/qa/display/): "<window>=<entry text>,<seconds>" selects a combo box's entry by its text
+// ("SHELL_CLICK window=<name> entry='<text>' found=yes|no"), "@screenshot", "@display" (the display's mode and the
+// frames it presented: GameClient/ShellDisplayReport.h) and "@quit".
 
 #pragma once
 
@@ -41,10 +46,22 @@ public:
 	void update();
 
 private:
+	void perform(const ShellButtonPress &shellButtonPress);
+
+	void perform(const ShellComboBoxSelection &shellComboBoxSelection);
+
+	void perform(const ShellScreenshot &shellScreenshot);
+
+	void perform(const ShellDisplayReport &shellDisplayReport);
+
+	void perform(const ShellQuit &shellQuit);
+
 	std::vector<ShellClick> clicks;
 	size_t next = 0;
 	bool started = false;
 	std::chrono::steady_clock::time_point lastTime;
+	unsigned int reportedPresentedFrames = 0;
+	unsigned int reportedFailedPresents = 0;
 };
 
 extern ShellClicks TheShellClicks;

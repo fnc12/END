@@ -692,7 +692,7 @@ GlobalData::GlobalData()
 	m_windowed = 0;
 	m_xResolution = DEFAULT_DISPLAY_WIDTH;
 	m_yResolution = DEFAULT_DISPLAY_HEIGHT;
-	m_resolutionChosen = FALSE;
+	m_resolutionSource = ResolutionSource::GameData;
 	m_maxShellScreens = 0;
 	m_useCloudMap = FALSE;
 	m_use3WayTerrainBlends = 1;
@@ -1384,8 +1384,9 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_xResolution = xres;
 	TheWritableGlobalData->m_yResolution = yres;
 	// GeneralsX @bugfix fnc12 10/12/2026 Options.ini's resolution is the player's; a fresh install has none.
-	if (optionPref.find("Resolution") != optionPref.end())
-		TheWritableGlobalData->m_resolutionChosen = TRUE;
+	// GeneralsX @bugfix fnc12 11/12/2026 Whichever is read first, -xres/-yres stay the command line's.
+	if (optionPref.find("Resolution") != optionPref.end() && TheWritableGlobalData->m_resolutionSource != ResolutionSource::CommandLine)
+		TheWritableGlobalData->m_resolutionSource = ResolutionSource::OptionsFile;
 }
 
 void GlobalData::parseCustomDefinition()

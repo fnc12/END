@@ -29,6 +29,8 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+// GeneralsX @bugfix fnc12 11/12/2026 <chrono> before the engine headers that define min/max macros (GCC).
+#include "GameClient/ResolutionConfirmation.h"
 
 #if defined(SAGE_USE_GAMESPY)
 #include "gamespy/ghttp/ghttp.h"
@@ -268,13 +270,16 @@ void MainMenuReturnToSinglePlayerMenu()
 	returnToSinglePlayerMenu = TRUE;
 }
 
-const Int /*TIME_OUT = 15,*/ CORNER = 10;
+const Int CORNER = 10;
 void AcceptResolution();
 void DeclineResolution();
 GameWindow *resAcceptMenu = nullptr;
 extern DisplaySettings oldDispSettings, newDispSettings;
 extern Bool dispChanged;
-//static time_t timeStarted = 0, currentTime = 0;
+// GeneralsX @bugfix fnc12 11/12/2026 EA's 15 s countdown of the resolution dialog, on again
+// (GameClient/ResolutionConfirmation.h): without an answer the old resolution comes back by itself.
+static ResolutionConfirmation resolutionConfirmation(std::chrono::seconds(15));
+static Int resolutionDialogSecondsShown = 0;
 
 void diffReverseSide();
 void HandleCanceledDownload( Bool resetDropDown )
@@ -963,6 +968,8 @@ void AcceptResolution()
 {
 	//Keep new settings and bail with setting the display changed flag
 	//set to off
+	resolutionConfirmation.stop();
+	resAcceptMenu = nullptr;
 	oldDispSettings = newDispSettings;
 	dispChanged = FALSE;
 }
@@ -974,6 +981,8 @@ void DeclineResolution()
 {
 	//Revert back to old resolution and reset all necessary
 	//parts of the shell
+	resolutionConfirmation.stop();
+	resAcceptMenu = nullptr;
 
 	if (TheDisplay->setDisplayMode(oldDispSettings.xRes, oldDispSettings.yRes,
 										oldDispSettings.bitDepth, oldDispSettings.windowed))
@@ -1000,56 +1009,61 @@ void DeclineResolution()
 	}
 }
 
+// GeneralsX @bugfix fnc12 11/12/2026 The dialog's words: the new resolution and the seconds left before the old one
+// comes back.
+static UnicodeString resolutionDialogText(Int secondsLeft)
+{
+	UnicodeString text = TheGameText->fetch("GUI:Resolution");
+	UnicodeString line;
+	line.format(L": %dx%d\n", newDispSettings.xRes, newDispSettings.yRes);
+	text.concat(line);
+	line.format(L"Back to %dx%d in %d seconds", oldDispSettings.xRes, oldDispSettings.yRes, secondsLeft);
+	text.concat(line);
+	return text;
+}
+
+// GeneralsX @bugfix fnc12 11/12/2026 The countdown, once per shell update after the layouts' updates
+// (Shell::setAfterLayoutsUpdate: the revert rebuilds the layouts). No answer in time is Cancel: the old resolution.
+static void ResolutionDialogUpdate()
+{
+	if (!resolutionConfirmation.running())
+		return;
+	const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+	if (resolutionConfirmation.expired(now))
+	{
+		GameWindow *resolutionDialog = resAcceptMenu;
+		fprintf(stderr, "[END] Display: no answer in time, back to %dx%d\n", oldDispSettings.xRes, oldDispSettings.yRes);
+		DeclineResolution();
+		if (resolutionDialog != nullptr)
+			TheWindowManager->winDestroy(resolutionDialog);
+		return;
+	}
+	const Int secondsLeft = resolutionConfirmation.secondsLeft(now);
+	if (secondsLeft == resolutionDialogSecondsShown || resAcceptMenu == nullptr)
+		return;
+	resolutionDialogSecondsShown = secondsLeft;
+	static const NameKeyType messageId = TheNameKeyGenerator->nameToKey("MessageBox.wnd:StaticTextMessage");
+	GameWindow *message = TheWindowManager->winGetWindowFromId(resAcceptMenu, messageId);
+	if (message != nullptr)
+		GadgetStaticTextSetText(message, resolutionDialogText(secondsLeft));
+}
+
 //-------------------------------------------------------------------------------------------------
 // Accept/Decline Resolution dialog method
 //-------------------------------------------------------------------------------------------------
 void DoResolutionDialog()
 {
 	//Bring up a dialog to accept the resolution chosen in the options menu
-	UnicodeString resolutionNew;
-
-	UnicodeString resTimerString = TheGameText->fetch("GUI:Resolution");
-
-	resolutionNew.format(L": %dx%d\n", newDispSettings.xRes , newDispSettings.yRes);
-
-	resTimerString.concat(resolutionNew);
-
+	const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+	resolutionConfirmation.start(now);
+	resolutionDialogSecondsShown = resolutionConfirmation.secondsLeft(now);
+	TheShell->setAfterLayoutsUpdate(ResolutionDialogUpdate);
 
 	resAcceptMenu = TheWindowManager->gogoMessageBox( CORNER, CORNER, -1, -1,MSG_BOX_OK | MSG_BOX_CANCEL ,
 																									 TheGameText->fetch("GUI:Resolution"),
-																									 resTimerString, nullptr, nullptr, AcceptResolution,
-																									 DeclineResolution);
+																									 resolutionDialogText(resolutionDialogSecondsShown), nullptr, nullptr,
+																									 AcceptResolution, DeclineResolution);
 }
-
-/* This function is not being currently used because we do not need a timer on the
-// dialog box.
-//-------------------------------------------------------------------------------------------------
-//ResolutionDialogUpdate() - if resolution dialog box is shown, this must count 10 seconds for
-//	accepting resolution changes otherwise we go back to previous display settings
-//-------------------------------------------------------------------------------------------------
-void ResolutionDialogUpdate()
-{
-	if (timeStarted == 0 && currentTime == 0)
-	{
-		timeStarted = currentTime = time(nullptr);
-	}
-	else
-	{
-		currentTime = time(nullptr);
-	}
-
-	if ( ( currentTime - timeStarted ) >= TIME_OUT)
-	{
-		currentTime = timeStarted = 0;
-		DeclineResolution();
-	}
-	//------------------------------------------------------------------------------------------------------
-	// Used for debugging purposes
-	//------------------------------------------------------------------------------------------------------
-	DEBUG_LOG(("Resolution Timer :  started at %d,  current time at %d, frameTicker is %d", timeStarted,
-							time(nullptr) , currentTime));
-}
-*/
 
 //-------------------------------------------------------------------------------------------------
 /** Main menu update method */
@@ -1208,14 +1222,6 @@ void MainMenuUpdate( WindowLayout *layout, void *userData )
 		TheDownloadManager->update();
 		DownloadMenuUpdate(layout, userData);
 	}
-
-	/* This is also commented for the same reason as the top
-	if (dispChanged)
-	{
-		ResolutionDialogUpdate();
-		return;
-	}
-	*/
 
 	if(justEntered)
 	{

@@ -143,6 +143,17 @@ void Display::draw()
 
 }
 
+// GeneralsX @bugfix fnc12 11/12/2026 A display that presents nothing itself (W3DDisplay counts its device's presents).
+UnsignedInt Display::getPresentedFrameCount() const
+{
+	return 0;
+}
+
+UnsignedInt Display::getFailedPresentCount() const
+{
+	return 0;
+}
+
 /** Sets screen resolution/mode*/
 Bool Display::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt bitdepth, Bool windowed )
 {
