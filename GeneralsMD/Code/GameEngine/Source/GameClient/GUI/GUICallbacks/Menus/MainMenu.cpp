@@ -29,6 +29,8 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+// GeneralsX @bugfix fnc12 11/12/2026 <chrono> before the engine headers that define min/max macros (GCC).
+#include "GameClient/ResolutionConfirmation.h"
 
 #if defined(SAGE_USE_GAMESPY)
 #include "gamespy/ghttp/ghttp.h"
@@ -57,7 +59,6 @@
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GadgetStaticText.h"
 #include "GameClient/GadgetPushButton.h"
-#include "GameClient/ResolutionConfirmation.h"
 #include "GameClient/Mouse.h"
 #include "GameClient/WindowVideoManager.h"
 #include "GameClient/CampaignManager.h"
