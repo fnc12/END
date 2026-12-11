@@ -34,6 +34,14 @@ variables:
     NINJA: C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja/ninja.exe
 
 steps:
+  # Light use: never start while the owner plays (the watchdog stops the agent then anyway), and wait (up to 90 min)
+  # while another build runs here (the GitHub runner's job, a build of the owner's).
+  - name: quiet
+    image: powershell
+    commands:
+      - $$game = Get-Process END, GeneralsXZH, generals -ErrorAction SilentlyContinue | Where-Object { -not $$_.Path -or -not $$_.Path.StartsWith('D:\ci\', 'OrdinalIgnoreCase') }; if ($$game) { Write-Host "the owner's game runs: $$($$game.Name)"; exit 1 }
+      - for ($$i = 0; $$i -lt 90; $$i++) { if (-not (Get-Process Runner.Worker, cl, ninja, MSBuild -ErrorAction SilentlyContinue)) { exit 0 }; Write-Host 'another build is running, waiting'; Start-Sleep 60 }; Write-Host 'another build ran for 90 minutes'; exit 1
+
   - name: checkout
     image: powershell
     commands:
