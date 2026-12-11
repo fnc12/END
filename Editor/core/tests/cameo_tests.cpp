@@ -109,11 +109,12 @@ TEST_CASE("The cameo cache keeps a picture until a file it was drawn from change
     makeCameoFolder(gameFolder.path());
     std::vector<std::string> warnings;
     std::string error;
-    GameFiles files;
-    REQUIRE(files.mount({gameFolder.path()}, warnings, error));
-    const end_model::CameoRenderer cameoRenderer(files);
     const auto cameoRequest = topView("TBox");
+    // The first mount is closed before its archive is replaced: Windows does not delete a file that is still open.
     {
+        GameFiles files;
+        REQUIRE(files.mount({gameFolder.path()}, warnings, error));
+        const end_model::CameoRenderer cameoRenderer(files);
         const end_model::CameoCache cameoCache(cacheFolder.path() / "cameos", files);
         CHECK(!cameoCache.find(cameoRequest, cameoRenderer));
         const auto drawn = cameoRenderer.render(cameoRequest);
