@@ -51,6 +51,7 @@ static void drawFramerateBar();
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
 #include "Common/DefaultResolutionChoice.h"
+#include "Common/DisplayModeFilter.h"
 #include "Common/FramePacer.h"
 #include "Common/ThingFactory.h"
 #include "Common/GlobalData.h"
@@ -529,14 +530,6 @@ W3DDisplay::~W3DDisplay()
 
 }
 
-// TheSuperHackers @tweak valeronm 20/03/2025 No longer filters resolutions by a 4:3 aspect ratio.
-inline Bool isResolutionSupported(const ResolutionDescClass &res)
-{
-	static const Int minBitDepth = 24;
-
-	return res.Width >= DEFAULT_DISPLAY_WIDTH && res.BitDepth >= minBitDepth;
-}
-
 // SDL3 display size providers for DX8Wrapper pillarbox (registered at init)
 #ifdef SAGE_USE_SDL3
 static bool SDL3_GetNativeDisplaySize(int& outW, int& outH, float& outDensity)
@@ -630,6 +623,14 @@ static void SDL3_ApplyWindowModeForRenderConfig(Bool windowed, Int renderWidth, 
 	return;
 #endif
 
+	// GeneralsX @bugfix fnc12 11/12/2026 A fullscreen game that changes its resolution stays a desktop-sized fullscreen
+	// window: the game draws pillarboxed into an image of the new size, and the back buffer keeps the window's size. Leaving
+	// fullscreen and entering it again (macOS animates both, Spaces) only blanked the screen and resized the back buffer
+	// twice under the menu.
+	if (!windowed && (SDL_GetWindowFlags(TheSDL3Window) & SDL_WINDOW_FULLSCREEN) != 0) {
+		return;
+	}
+
 	if (!windowed) {
 		if (!SDL_SetWindowFullscreen(TheSDL3Window, false)) {
 			fprintf(stderr, "WARNING: SDL_SetWindowFullscreen(false) failed: %s\n", SDL_GetError());
@@ -688,53 +689,48 @@ static void SDL3_ApplyWindowModeForRenderConfig(Bool windowed, Int renderWidth, 
 }
 #endif
 
-// Filtered resolution cache — built once, clamps widths to 4:3..16:9 and deduplicates.
-struct FilteredRes { Int w, h, bits; };
-static std::vector<FilteredRes> s_filteredResolutions;
-static bool s_filteredDirty = true;
+// GeneralsX @bugfix fnc12 11/12/2026 The Options menu's resolutions, built once (Common/DisplayModeFilter.h): on Windows
+// only modes the monitor has; the SDL builds draw pillarboxed onto a back buffer of the window's size and clamp the
+// shape into 4:3..16:9 as before. TheSuperHackers' rule stays: no 4:3-only filter, at least 800 wide, 24 bits.
+static std::vector<DisplayMode> s_displayModes;
+static bool s_displayModesDirty = true;
 
-static void buildFilteredResolutions()
+static void buildDisplayModes()
 {
-	s_filteredResolutions.clear();
-	const RenderDeviceDescClass &devDesc = WW3D::Get_Render_Device_Desc(0);
-	const DynamicVectorClass<ResolutionDescClass> &resolutions = devDesc.Enumerate_Resolutions();
-
-	int nativeW = 0, nativeH = 0;
-	float density = 1.0f;
-	DX8Wrapper::GetNativeDisplaySize(nativeW, nativeH, density);
-
-	for (int i = 0; i < resolutions.Count(); i++) {
-		if (!isResolutionSupported(resolutions[i])) continue;
-		Int w = resolutions[i].Width;
-		Int h = resolutions[i].Height;
-		Int bits = resolutions[i].BitDepth;
-		if (nativeH > 0 && h > nativeH) continue;
-		Int minW = h * 4 / 3;
-		Int maxW = h * 16 / 9;
-		if (w < minW) w = minW;
-		if (w > maxW) w = maxW;
-		bool duplicate = false;
-		for (const auto& e : s_filteredResolutions) {
-			if (e.w == w && e.h == h && e.bits == bits) { duplicate = true; break; }
-		}
-		if (!duplicate) s_filteredResolutions.push_back({w, h, bits});
+	const RenderDeviceDescClass &renderDeviceDescription = WW3D::Get_Render_Device_Desc(0);
+	const DynamicVectorClass<ResolutionDescClass> &resolutions = renderDeviceDescription.Enumerate_Resolutions();
+	std::vector<DisplayMode> deviceModes;
+	deviceModes.reserve(resolutions.Count());
+	for (int resolutionIndex = 0; resolutionIndex < resolutions.Count(); ++resolutionIndex)
+	{
+		const ResolutionDescClass &resolution = resolutions[resolutionIndex];
+		deviceModes.push_back(DisplayMode{ DisplayResolution{ resolution.Width, resolution.Height }, resolution.BitDepth });
 	}
-	s_filteredDirty = false;
+	int nativeWidth = 0;
+	int nativeHeight = 0;
+	float density = 1.0f;
+	const bool pillarboxed = DX8Wrapper::GetNativeDisplaySize(nativeWidth, nativeHeight, density);
+	s_displayModes = DisplayModeFilter().filter(deviceModes, pillarboxed ? nativeHeight : 0, pillarboxed);
+	s_displayModesDirty = false;
 }
 
 Int W3DDisplay::getDisplayModeCount()
 {
-	if (s_filteredDirty) buildFilteredResolutions();
-	return (Int)s_filteredResolutions.size();
+	if (s_displayModesDirty)
+		buildDisplayModes();
+	return static_cast<Int>(s_displayModes.size());
 }
 
 void W3DDisplay::getDisplayModeDescription(Int modeIndex, Int *xres, Int *yres, Int *bitDepth)
 {
-	if (s_filteredDirty) buildFilteredResolutions();
-	if (modeIndex >= 0 && modeIndex < (Int)s_filteredResolutions.size()) {
-		*xres = s_filteredResolutions[modeIndex].w;
-		*yres = s_filteredResolutions[modeIndex].h;
-		*bitDepth = s_filteredResolutions[modeIndex].bits;
+	if (s_displayModesDirty)
+		buildDisplayModes();
+	if (modeIndex >= 0 && modeIndex < static_cast<Int>(s_displayModes.size()))
+	{
+		const DisplayMode &displayMode = s_displayModes.at(modeIndex);
+		*xres = displayMode.displayResolution.width;
+		*yres = displayMode.displayResolution.height;
+		*bitDepth = displayMode.bitDepth;
 	}
 }
 
@@ -761,12 +757,14 @@ static DisplayResolution currentDesktopResolution()
 // no -xres/-yres: a fresh install) takes the desktop's instead of GameData.ini's 800x600, which showed 4:3 with black
 // bars on a wide monitor (Common/DefaultResolutionChoice.h). A windowed game keeps its size: a desktop-sized window
 // would not fit under its title bar.
+// GeneralsX @bugfix fnc12 11/12/2026 So does an Options.ini resolution the device does not list.
 static void chooseDesktopResolution(W3DDisplay &w3dDisplay)
 {
-	if (TheGlobalData->m_resolutionChosen || TheGlobalData->m_windowed)
+	if (TheGlobalData->m_windowed)
 		return;
 	std::vector<DisplayResolution> supportedResolutions;
 	const Int displayModeCount = w3dDisplay.getDisplayModeCount();
+	supportedResolutions.reserve(displayModeCount);
 	for (Int displayModeIndex = 0; displayModeIndex < displayModeCount; ++displayModeIndex)
 	{
 		Int width = 0;
@@ -775,11 +773,18 @@ static void chooseDesktopResolution(W3DDisplay &w3dDisplay)
 		w3dDisplay.getDisplayModeDescription(displayModeIndex, &width, &height, &bitDepth);
 		supportedResolutions.push_back(DisplayResolution{ width, height });
 	}
-	const DisplayResolution fallbackResolution{ TheGlobalData->m_xResolution, TheGlobalData->m_yResolution };
+	const DisplayResolution gameResolution{ TheGlobalData->m_xResolution, TheGlobalData->m_yResolution };
 	const DisplayResolution desktopResolution = currentDesktopResolution();
-	const DisplayResolution chosenResolution = DefaultResolutionChoice().choose(desktopResolution, supportedResolutions, fallbackResolution);
-	fprintf(stderr, "[END] Display: no resolution chosen by the player: %dx%d (the desktop is %dx%d)\n", chosenResolution.width,
-		chosenResolution.height, desktopResolution.width, desktopResolution.height);
+	const DisplayResolution chosenResolution = DefaultResolutionChoice().chooseAtStart(TheGlobalData->m_resolutionSource, gameResolution,
+		desktopResolution, supportedResolutions);
+	if (chosenResolution == gameResolution)
+		return;
+	if (TheGlobalData->m_resolutionSource == ResolutionSource::OptionsFile)
+		fprintf(stderr, "[END] Display: Options.ini's %dx%d is not a mode of this display: %dx%d (the desktop is %dx%d)\n", gameResolution.width,
+			gameResolution.height, chosenResolution.width, chosenResolution.height, desktopResolution.width, desktopResolution.height);
+	else
+		fprintf(stderr, "[END] Display: no resolution chosen by the player: %dx%d (the desktop is %dx%d)\n", chosenResolution.width,
+			chosenResolution.height, desktopResolution.width, desktopResolution.height);
 	TheWritableGlobalData->m_xResolution = chosenResolution.width;
 	TheWritableGlobalData->m_yResolution = chosenResolution.height;
 }
@@ -794,6 +799,9 @@ void W3DDisplay::setGamma(Real gamma, Real bright, Real contrast, Bool calibrate
 
 /** Set resolution of display */
 //=============================================================================
+// GeneralsX @bugfix fnc12 11/12/2026 A change that the device takes but cannot show (its reset fails, or the first frame
+// in the new mode is refused) goes back to the old mode at once, instead of leaving the screen black with the menu
+// music playing; the menu then shows no "keep this resolution?" dialog, as for any refused mode.
 Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt bitdepth, Bool windowed )
 {
 	const UnsignedInt oldWidth = getWidth();
@@ -801,7 +809,7 @@ Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt
 	const UnsignedInt oldBitDepth = getBitDepth();
 	const Bool oldWindowed = getWindowed();
 
-	if (WW3D_ERROR_OK == WW3D::Set_Device_Resolution(xres,yres,bitdepth,windowed,true))
+	if (WW3D_ERROR_OK == WW3D::Set_Device_Resolution(xres,yres,bitdepth,windowed,true) && DX8Wrapper::Present_Test_Frame())
 	{
 		#ifdef SAGE_USE_SDL3
 		SDL3_ApplyWindowModeForRenderConfig(windowed, xres, yres);
@@ -814,11 +822,16 @@ Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt
 		// with a clean slate.
 		WW3DAssetManager::Get_Instance()->Free_All_FontChars_Glyph_Caches();
 
+		fprintf(stderr, "[END] Display: %ux%u -> %ux%u\n", oldWidth, oldHeight, xres, yres);
 		return TRUE;
 	}
 
 	//set back to the original mode.
-	WW3D::Set_Device_Resolution(oldWidth, oldHeight, oldBitDepth, oldWindowed, true);
+	fprintf(stderr, "[END] Display: %ux%u could not be shown, back to %ux%u\n", xres, yres, oldWidth, oldHeight);
+	const bool restored = WW3D_ERROR_OK == WW3D::Set_Device_Resolution(oldWidth, oldHeight, oldBitDepth, oldWindowed, true) &&
+		DX8Wrapper::Present_Test_Frame();
+	if (!restored)
+		fprintf(stderr, "[END] Display: %ux%u could not be restored either\n", oldWidth, oldHeight);
 	Render2DClass::Set_Screen_Resolution(RectClass(0, 0, oldWidth, oldHeight));
 	Display::setDisplayMode(oldWidth, oldHeight, oldBitDepth, oldWindowed);
 	return FALSE;	//did not change to a new mode.
