@@ -20,6 +20,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <optional>
+#include <string_view>
 #include <thread>
 
 #ifdef _WIN32
@@ -64,7 +65,7 @@ namespace {
         int status = 0;
         std::string head;
         std::string body;
-        bool has(const std::string& text) const {
+        bool has(std::string_view text) const {
             return this->body.find(text) != std::string::npos;
         }
     };
@@ -415,7 +416,10 @@ TEST_CASE("Agent server: real requests over loopback, answered by updates only, 
     client.request("GET", "/map/triggers/Oil%20income");
     response = client.await(core);
     CHECK(response.status == 200);
-    CHECK(response.has(R"("text":"trigger \"Oil income\" category \"Oil\" {\n  events {\n    time.every(5)\n)"));
+    // Raw strings holding \" stay out of the CHECK macro: the preprocessor of older MSVC (14.42) breaks them there.
+    const std::string_view oilIncomeEveryFiveSeconds =
+        R"("text":"trigger \"Oil income\" category \"Oil\" {\n  events {\n    time.every(5)\n)";
+    CHECK(response.has(oilIncomeEveryFiveSeconds));
     CHECK(response.has(R"("phrase":"Every 5 seconds of game time")"));
     CHECK(response.has(R"({"text":"5","path":"events/0/argument/0","type":"integer",)"));
     client.request("GET", "/map/triggers/100%25%20%2B%20more");  // "%" and "+" in a name
@@ -429,7 +433,9 @@ TEST_CASE("Agent server: real requests over loopback, answered by updates only, 
     client.request("GET", "/map/triggers.etg");
     response = client.await(core);
     CHECK(response.status == 200);
-    CHECK(response.has(R"({"ok":true,"text":"etg 1\n\ncategory \"Oil\"\n\nvariable integer Tension = 0\n)"));
+    const std::string_view wholeFileStart =
+        R"({"ok":true,"text":"etg 1\n\ncategory \"Oil\"\n\nvariable integer Tension = 0\n)";
+    CHECK(response.has(wholeFileStart));
     // A whole trigger in one request: its line breaks written \n in the one command line, and a
     // name with a backslash written \\. A line break as it is stays refused.
     client.request("POST",
@@ -441,8 +447,10 @@ TEST_CASE("Agent server: real requests over loopback, answered by updates only, 
     CHECK(response.status == 200);
     client.request("GET", "/map/triggers/Oil%20income");
     response = client.await(core);
-    CHECK(response.has(R"("text":"trigger \"Oil income\" category \"Oil\" {\n  events {\n    time.every(7)\n  }\n  )"
-                       R"(actions {\n    set Tension = Tension + 2\n    // two lines\n  }\n}\n")"));
+    const std::string_view oilIncomeEverySevenSeconds =
+        R"("text":"trigger \"Oil income\" category \"Oil\" {\n  events {\n    time.every(7)\n  }\n  )"
+        R"(actions {\n    set Tension = Tension + 2\n    // two lines\n  }\n}\n")";
+    CHECK(response.has(oilIncomeEverySevenSeconds));
     client.request("POST",
                    "/command",
                    "triggers.add\tOil\t"
