@@ -217,6 +217,10 @@ void W3DTerrainVisual::init()
 
 	if (!TheGlobalData->m_headless)
 	{
+		// GeneralsX @bugfix fnc12 11/12/2026 The device resources of what is made below, across a reset
+		// (W3DTerrainVisualResetHook.h); the hook skips what does not exist yet.
+		DX8Wrapper::AddCleanupHook(&this->terrainVisualResetHook);
+
 		// initialize track drawing system
 		TheTerrainTracksRenderObjClassSystem = NEW TerrainTracksRenderObjClassSystem;
 		TheTerrainTracksRenderObjClassSystem->init(W3DDisplay::m_3DScene);
@@ -233,8 +237,6 @@ void W3DTerrainVisual::init()
 		// create smudge rendering system.
 		TheSmudgeManager = NEW(W3DSmudgeManager);
 		TheSmudgeManager->init();
-		// GeneralsX @bugfix fnc12 11/12/2026 Their device resources across a reset (W3DTerrainVisualResetHook.h).
-		DX8Wrapper::AddCleanupHook(&this->terrainVisualResetHook);
 
 #ifdef DO_UNIT_TIMINGS
 #pragma MESSAGE("********************* WARNING- Doing UNIT TIMINGS. ")
