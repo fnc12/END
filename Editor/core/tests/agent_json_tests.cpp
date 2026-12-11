@@ -19,6 +19,7 @@
 
 #include <limits>
 #include <string>
+#include <string_view>
 
 using namespace end_editor::agent;
 
@@ -274,8 +275,8 @@ TEST_CASE("Agent JSON: the END triggers and the function table") {
     triggerOverview.triggerRunErrors = {
         TriggerRunError{"Oil income", "Oil income", "actions/0", 4, 9, 22, 300, "overflow", "Trigger failed"},
         TriggerRunError{"", "Tension", "variables/0", 1, 26, 10, 0, "overflow", "The start values failed"}};
-    CHECK(
-        shapeOf(triggerOverview) ==
+    // Raw strings holding \" stay out of the CHECK macro: the preprocessor of older MSVC (14.42) breaks them there.
+    const std::string_view expectedTriggerOverview =
         R"({"categories":[{"name":"Oil","triggers":1,"purple":true}],"triggers":[{"name":"Oil income",)"
         R"("category":"Oil","enabled":true,"initially_on":true,"comment":"","events":1,"conditions":0,)"
         R"("actions":2,"errors":1,"purple":true,"failed":true,"run_order":3}],"variables":[{"name":"Tension","type":"integer",)"
@@ -285,7 +286,8 @@ TEST_CASE("Agent JSON: the END triggers and the function table") {
         R"("column":20,"message":"not an integer"}],"run_errors":[{"trigger":"Oil income","subject":"Oil income",)"
         R"("line_path":"actions/0","line":4,"column":9,"length":22,"frame":300,"kind":"overflow",)"
         R"("message":"Trigger failed"},{"trigger":"","subject":"Tension","line_path":"variables/0","line":1,)"
-        R"("column":26,"length":10,"frame":0,"kind":"overflow","message":"The start values failed"}]})");
+        R"("column":26,"length":10,"frame":0,"kind":"overflow","message":"The start values failed"}]})";
+    CHECK(shapeOf(triggerOverview) == expectedTriggerOverview);
 
     // A part: plain text, or a piece of the argument at its path.
     CHECK(shapeOf(TriggerPart{"Every ", "", "", "", ""}) == R"({"text":"Every "})");
@@ -310,15 +312,16 @@ TEST_CASE("Agent JSON: the END triggers and the function table") {
     triggerDetail.failed = true;
     triggerDetail.triggerRunErrors = {
         TriggerRunError{"Oil income", "Oil income", "events/0", 2, 3, 4, 90, "out_of_range", "out"}};
-    CHECK(shapeOf(triggerDetail) ==
-          R"({"name":"Oil income","category":"Oil","enabled":true,"initially_on":true,"comment":"",)"
-          R"("text":"trigger \"Oil income\" {\n}\n","errors":0,"lines":[{"kind":"event","section":"events",)"
-          R"j("path":"events/0","depth":1,"enabled":true,"text":"time.every(5)",)j"
-          R"("phrase":"Every 5 seconds of game time","error":"","run_error":"integer overflow",)"
-          R"("parts":[{"text":"Every "}]}],)"
-          R"("error_list":[{"line_path":"events/0","line":2,"column":3,"length":4,"message":"bad"}],"failed":true,)"
-          R"("run_errors":[{"trigger":"Oil income","subject":"Oil income","line_path":"events/0","line":2,)"
-          R"("column":3,"length":4,"frame":90,"kind":"out_of_range","message":"out"}]})");
+    const std::string_view expectedTriggerDetail =
+        R"({"name":"Oil income","category":"Oil","enabled":true,"initially_on":true,"comment":"",)"
+        R"("text":"trigger \"Oil income\" {\n}\n","errors":0,"lines":[{"kind":"event","section":"events",)"
+        R"j("path":"events/0","depth":1,"enabled":true,"text":"time.every(5)",)j"
+        R"("phrase":"Every 5 seconds of game time","error":"","run_error":"integer overflow",)"
+        R"("parts":[{"text":"Every "}]}],)"
+        R"("error_list":[{"line_path":"events/0","line":2,"column":3,"length":4,"message":"bad"}],"failed":true,)"
+        R"("run_errors":[{"trigger":"Oil income","subject":"Oil income","line_path":"events/0","line":2,)"
+        R"("column":3,"length":4,"frame":90,"kind":"out_of_range","message":"out"}]})";
+    CHECK(shapeOf(triggerDetail) == expectedTriggerDetail);
 
     CHECK(
         shapeOf(TriggerFunction{"time.every",
