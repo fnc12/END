@@ -3281,7 +3281,11 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_ZTexture
 
 	DX8_ErrorCode(ret);
 
-	texture->AddRef(); // don't release this texture
+	// GeneralsX @bugfix fnc12 11/12/2026 No extra AddRef ("don't release this texture"): the caller (ZTextureClass, its
+	// tracker) owns the one reference CreateTexture gives and releases it once, so the extra one kept every depth
+	// texture alive forever. EA never made one; the water's reflection render target (GeneralsX) makes a
+	// D3DPOOL_DEFAULT one at start, and on Windows every device reset failed while it lived (D3DERR_DEVICELOST): a
+	// resolution change from OPTIONS left the screen black.
 
 	// Just return the texture, no reduction
 	// allowed for render targets.
