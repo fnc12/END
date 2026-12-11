@@ -34,7 +34,11 @@ Bool PartitionFilterReachableTarget::appliesTo() const
 	const AIUpdateInterface* ai = this->hunter.getAI();
 	if (ai == nullptr)
 		return false;
-	return ai->getLocomotorSet().getValidSurfaces() == LOCOMOTORSURFACE_GROUND;
+	// GeneralsX @bugfix fnc12 11/12/2026 Ground-bound is "on the ground, neither on water nor in the air": infantry walks
+	// on GROUND and RUBBLE (and some units also on CLIFF), and the exact GROUND test left every foot soldier out, so the
+	// computer's infantry still walked to the shore across the water from its enemy (the owner's playtest of 11/12/2026).
+	const LocomotorSurfaceTypeMask surfaces = ai->getLocomotorSet().getValidSurfaces();
+	return (surfaces & LOCOMOTORSURFACE_GROUND) != 0 && (surfaces & (LOCOMOTORSURFACE_WATER | LOCOMOTORSURFACE_AIR)) == 0;
 }
 
 Bool PartitionFilterReachableTarget::allow(Object* other)

@@ -36,7 +36,8 @@ public:
 	const char* debugGetName() override;
 #endif
 
-	// Whether a hunter needs this filter: its locomotors move it on the ground only (not water, not air).
+	// Whether a hunter needs this filter: its locomotors move it on the ground (with rubble and cliffs), never on water
+	// or in the air.
 	Bool appliesTo() const;
 
 private:
