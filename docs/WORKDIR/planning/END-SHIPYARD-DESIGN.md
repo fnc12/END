@@ -604,6 +604,9 @@ replay (23:10, a win) plays back on macOS with every one of its 417 CRC compares
    clicked again and again). The ships now carry **`EndBattleshipGun`** (map.ini): the same gun with the same damage
    per minute, one shot every 8.5 s and no clip (3 shots per 25.5 s as before; the owner finds the ship too strong and
    wants it dearer, not weaker). Placeholder cadence. The battleship's turrets are linked: both fire together.
+   (11/12/2026, the owner's decision after his first let's play: each shot is a volley of three missiles, one from each
+   barrel of the turret, 250 ms apart, the shot's damage split over them, still one volley every 8.5 s: a clip of 3 with
+   8 s of reload. The missile is a copy of the Tomahawk's at the game's size, with 8 s of fuel; diary of 11/12/2026.)
 3. **Battleship cost 3000** (the owner's decision; 2000 before).
 4. **The transport showed nothing in the owner's colour.** Its roof's two dark-blue stripes are the model's house colour
    part (`AVAMPHIB`'s `HOUSECOLOR01`); EA's civilian transport does not allow its colour to change
