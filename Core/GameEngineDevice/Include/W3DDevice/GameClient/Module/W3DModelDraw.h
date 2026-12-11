@@ -178,6 +178,9 @@ struct ModelConditionInfo
 		Int							m_fxBone;											///< the FX bone for this barrel (zero == no bone)
 		Int							m_muzzleFlashBone;						///< the muzzle-flash subobj bone for this barrel (zero == none)
 		Matrix3D				m_projectileOffsetMtx;				///< where the projectile fires from
+		// GeneralsX @bugfix fnc12 11/12/2026 Whether m_projectileOffsetMtx is a launch bone of the model (WeaponLaunchBone
+		// found), not the identity of a barrel without one: a launch bone sits on its turret and turns about it.
+		Bool						m_hasProjectileLaunchBone;
 #if defined(RTS_DEBUG) || defined(DEBUG_CRASHING)
 		AsciiString			m_muzzleFlashBoneName;
 #endif
@@ -193,6 +196,7 @@ struct ModelConditionInfo
 			m_fxBone = 0;
 			m_muzzleFlashBone = 0;
 			m_projectileOffsetMtx.Make_Identity();
+			m_hasProjectileLaunchBone = false;
 #if defined(RTS_DEBUG) || defined(DEBUG_CRASHING)
 			m_muzzleFlashBoneName.clear();
 #endif
@@ -200,7 +204,7 @@ struct ModelConditionInfo
 
 		void setMuzzleFlashHidden(RenderObjClass *fullObject, Bool hide) const;
 	};
-	typedef std::vector<WeaponBarrelInfo>	WeaponBarrelInfoVec;
+	using WeaponBarrelInfoVec = std::vector<WeaponBarrelInfo>; // GeneralsX @refactor fnc12 11/12/2026 using, not typedef
 
 #if defined(RTS_DEBUG) || defined(DEBUG_CRASHING)
 	AsciiString												m_description;

@@ -72,6 +72,7 @@
 #include "WW3D2/meshmdl.h"
 #include "Common/BitFlagsIO.h"
 
+#include <array>
 
 //-------------------------------------------------------------------------------------------------
 static inline Bool isValidTimeToCalcLogicStuff()
@@ -760,7 +761,8 @@ void ModelConditionInfo::validateWeaponBarrelInfo() const
 		if (fxBoneName.isNotEmpty() || recoilBoneName.isNotEmpty() || mfName.isNotEmpty() || plbName.isNotEmpty())
 		{
 			Int prevFxBone = 0;
-			char buffer[256];
+			// GeneralsX @refactor fnc12 11/12/2026 std::array, not a C array.
+			std::array<char, 256> buffer;
 			for (Int i = 1; i <= 99; ++i)
 			{
 				WeaponBarrelInfo info;
@@ -768,22 +770,22 @@ void ModelConditionInfo::validateWeaponBarrelInfo() const
 
 				if (!recoilBoneName.isEmpty())
 				{
-					snprintf(buffer, ARRAY_SIZE(buffer), "%s%02d", recoilBoneName.str(), i);
-					findPristineBone(NAMEKEY(buffer), &info.m_recoilBone);
+					snprintf(buffer.data(), buffer.size(), "%s%02d", recoilBoneName.str(), i);
+					findPristineBone(NAMEKEY(buffer.data()), &info.m_recoilBone);
 				}
 				if (!mfName.isEmpty())
 				{
-					snprintf(buffer, ARRAY_SIZE(buffer), "%s%02d", mfName.str(), i);
-					findPristineBone(NAMEKEY(buffer), &info.m_muzzleFlashBone);
+					snprintf(buffer.data(), buffer.size(), "%s%02d", mfName.str(), i);
+					findPristineBone(NAMEKEY(buffer.data()), &info.m_muzzleFlashBone);
 #if defined(RTS_DEBUG) || defined(DEBUG_CRASHING)
 					if (info.m_muzzleFlashBone)
-						info.m_muzzleFlashBoneName = buffer;
+						info.m_muzzleFlashBoneName = buffer.data();
 #endif
 				}
 				if (!fxBoneName.isEmpty())
 				{
-					snprintf(buffer, ARRAY_SIZE(buffer), "%s%02d", fxBoneName.str(), i);
-					findPristineBone(NAMEKEY(buffer), &info.m_fxBone);
+					snprintf(buffer.data(), buffer.size(), "%s%02d", fxBoneName.str(), i);
+					findPristineBone(NAMEKEY(buffer.data()), &info.m_fxBone);
 					// special case: if we have multiple muzzleflashes, but only one fxbone, use that fxbone for everything.
 					if (info.m_fxBone == 0 && info.m_muzzleFlashBone != 0)
 						info.m_fxBone = prevFxBone;
@@ -792,10 +794,13 @@ void ModelConditionInfo::validateWeaponBarrelInfo() const
 				Int plbBoneIndex = 0;
 				if (!plbName.isEmpty())
 				{
-					snprintf(buffer, ARRAY_SIZE(buffer), "%s%02d", plbName.str(), i);
-					const Matrix3D* mtx = findPristineBone(NAMEKEY(buffer), &plbBoneIndex);
+					snprintf(buffer.data(), buffer.size(), "%s%02d", plbName.str(), i);
+					const Matrix3D* mtx = findPristineBone(NAMEKEY(buffer.data()), &plbBoneIndex);
 					if (mtx != nullptr)
+					{
 						info.m_projectileOffsetMtx = *mtx;
+						info.m_hasProjectileLaunchBone = true;
+					}
 				}
 
 				if (info.m_fxBone == 0 && info.m_recoilBone == 0 && info.m_muzzleFlashBone == 0 && plbBoneIndex == 0)
@@ -830,7 +835,10 @@ void ModelConditionInfo::validateWeaponBarrelInfo() const
 
 				const Matrix3D* plbMtx = plbName.isEmpty() ? nullptr : findPristineBone(NAMEKEY(plbName), nullptr);
 				if (plbMtx != nullptr)
+				{
 					info.m_projectileOffsetMtx = *plbMtx;
+					info.m_hasProjectileLaunchBone = true;
+				}
 				else
 					info.m_projectileOffsetMtx.Make_Identity();
 
@@ -3827,8 +3835,40 @@ Bool W3DModelDraw::getProjectileLaunchOffset(
 
 			if (tur != TURRET_INVALID)
 			{
-				launchPos->Pre_Rotate_Z(stateToUse->m_turrets[tur].m_turretArtAngle);
-				launchPos->Pre_Rotate_Y(-stateToUse->m_turrets[tur].m_turretArtPitch);
+				const ModelConditionInfo::TurretInfo& artTurret = stateToUse->m_turrets[tur];
+				// GeneralsX @bugfix fnc12 11/12/2026 A launch bone on a turret whose art points elsewhere (TurretArtAngle,
+				// TurretArtPitch) is turned to the turret's logical rest about the turret's own pivot, as the drawn turret
+				// turns (handleClientTurretPositioning): turned about the model's origin, the far turret of a long model
+				// launched from outside it (END's battleship: the after turret's missiles started past the bow and flew
+				// backwards). A barrel without a launch bone (the identity: the object's origin) is turned as before; no
+				// EA unit has both a launch bone and an art angle, so their shots do not change.
+				Coord3D artPivot;
+				if (wbvec[specificBarrelToUse].m_hasProjectileLaunchBone && artTurret.m_turretAngleNameKey != NAMEKEY_INVALID &&
+						stateToUse->findPristineBonePos(artTurret.m_turretAngleNameKey, artPivot))
+				{
+					Matrix3D artAdjustment(true);
+					artAdjustment.Translate(artPivot.x, artPivot.y, artPivot.z);
+					artAdjustment.In_Place_Pre_Rotate_Z(artTurret.m_turretArtAngle);
+					artAdjustment.Translate(-artPivot.x, -artPivot.y, -artPivot.z);
+					Coord3D pitchPivot;
+					if (artTurret.m_turretArtPitch != 0.0f && artTurret.m_turretPitchNameKey != NAMEKEY_INVALID &&
+							stateToUse->findPristineBonePos(artTurret.m_turretPitchNameKey, pitchPivot))
+					{
+						Matrix3D pitchAdjustment(true);
+						pitchAdjustment.Translate(pitchPivot.x, pitchPivot.y, pitchPivot.z);
+						pitchAdjustment.In_Place_Pre_Rotate_Y(-artTurret.m_turretArtPitch);
+						pitchAdjustment.Translate(-pitchPivot.x, -pitchPivot.y, -pitchPivot.z);
+						const Matrix3D turned = artAdjustment;
+						artAdjustment.mul(turned, pitchAdjustment);
+					}
+					const Matrix3D bone = *launchPos;
+					launchPos->mul(artAdjustment, bone);
+				}
+				else
+				{
+					launchPos->Pre_Rotate_Z(artTurret.m_turretArtAngle);
+					launchPos->Pre_Rotate_Y(-artTurret.m_turretArtPitch);
+				}
 			}
 #ifdef CACHE_ATTACH_BONE
 #else
