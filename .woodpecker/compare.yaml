@@ -45,8 +45,8 @@ steps:
     commands:
       - cd "$${END_CI_ROOT}/END"
       - results="$${END_CI_ROOT}/compare/$${CI_COMMIT_SHA}" && rm -rf "$${results}" && mkdir -p "$${results}"
-      - cp -a "$${END_CI_SHARED}/results/$${CI_COMMIT_SHA}/linux-x64" "$${results}/" || echo "linux-x64: no results"
-      - cp -a "$${END_CI_ROOT}/results/$${CI_COMMIT_SHA}/macos-arm64" "$${results}/" || echo "macos-arm64: no results"
+      - cp -a "$${END_CI_SHARED}/results/$${CI_COMMIT_SHA}/linux-x64" "$${results}/" || echo "no linux-x64 results"
+      - cp -a "$${END_CI_ROOT}/results/$${CI_COMMIT_SHA}/macos-arm64" "$${results}/" || echo "no macos-arm64 results"
       - |
         # The Windows results from GitHub (gh is signed in for the CI user).
         rm -rf "$${results}/windows-x86"
