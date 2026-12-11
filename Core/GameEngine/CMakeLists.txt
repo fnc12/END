@@ -291,10 +291,15 @@ set(GAMEENGINE_SRC
     Include/GameClient/Shell.h
     Include/GameClient/ShellClick.h
     Include/GameClient/ShellButton.h
+    Include/GameClient/ShellButtonPress.h
     Include/GameClient/ShellClicks.h
+    Include/GameClient/ShellComboBoxSelection.h
+    Include/GameClient/ShellDisplayReport.h
     Include/GameClient/ShellEscape.h
     Include/GameClient/ShellHooks.h
     Include/GameClient/ShellMenuScheme.h
+    Include/GameClient/ShellQuit.h
+    Include/GameClient/ShellScreenshot.h
     Include/GameClient/Smudge.h
     Include/GameClient/Snow.h
     Include/GameClient/Statistics.h

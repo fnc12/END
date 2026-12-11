@@ -26,7 +26,11 @@
 #include <cstdlib>
 #include <string>
 
+#include "Common/GameEngine.h"
 #include "Common/NameKeyGenerator.h"
+#include "GameClient/Display.h"
+#include "GameClient/GadgetComboBox.h"
+#include "GameClient/GadgetStaticText.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GadgetPushButton.h"
@@ -46,8 +50,8 @@ bool ShellClicks::parse(std::string_view clicksText)
 			continue;
 		}
 		const size_t comma = entry.rfind(',');
+		const std::string_view step = entry.substr(0, comma);
 		ShellClick shellClick;
-		shellClick.windowName = std::string(entry.substr(0, comma));
 		if (comma != std::string_view::npos)
 		{
 			const std::string seconds(entry.substr(comma + 1));
@@ -58,9 +62,34 @@ bool ShellClicks::parse(std::string_view clicksText)
 				return false;
 			}
 		}
-		if (shellClick.windowName.empty())
+		const size_t equals = step.find('=');
+		if (step == "@screenshot")
+		{
+			shellClick.action = ShellScreenshot{};
+		}
+		else if (step == "@display")
+		{
+			shellClick.action = ShellDisplayReport{};
+		}
+		else if (step == "@quit")
+		{
+			shellClick.action = ShellQuit{};
+		}
+		else if (step.empty() || step.front() == '@')
 		{
 			return false;
+		}
+		else if (equals != std::string_view::npos)
+		{
+			if (equals == 0)
+			{
+				return false;
+			}
+			shellClick.action = ShellComboBoxSelection{ std::string(step.substr(0, equals)), std::string(step.substr(equals + 1)) };
+		}
+		else
+		{
+			shellClick.action = ShellButtonPress{ std::string(step) };
 		}
 		this->clicks.push_back(std::move(shellClick));
 	}
@@ -86,14 +115,94 @@ void ShellClicks::update()
 	}
 	++this->next;
 	this->lastTime = now;
-	const NameKeyType windowId = TheNameKeyGenerator->nameToKey(shellClick.windowName.c_str());
+	std::visit([this](const auto &action) { this->perform(action); }, shellClick.action);
+	std::fflush(stderr);
+}
+
+void ShellClicks::perform(const ShellButtonPress &shellButtonPress)
+{
+	const NameKeyType windowId = TheNameKeyGenerator->nameToKey(shellButtonPress.windowName.c_str());
 	GameWindow *window = TheWindowManager->winGetWindowFromId(nullptr, windowId);
 	const bool found = window != nullptr && !window->winIsHidden() && window->winGetInstanceData() != nullptr;
-	std::fprintf(stderr, "SHELL_CLICK window=%s found=%s\n", shellClick.windowName.c_str(), found ? "yes" : "no");
-	std::fflush(stderr);
+	std::fprintf(stderr, "SHELL_CLICK window=%s found=%s\n", shellButtonPress.windowName.c_str(), found ? "yes" : "no");
 	if (!found)
 	{
 		return;
 	}
 	TheWindowManager->winSendSystemMsg(window->winGetInstanceData()->getOwner(), GBM_SELECTED, (WindowMsgData)window, windowId);
+}
+
+void ShellClicks::perform(const ShellComboBoxSelection &shellComboBoxSelection)
+{
+	const NameKeyType windowId = TheNameKeyGenerator->nameToKey(shellComboBoxSelection.windowName.c_str());
+	GameWindow *window = TheWindowManager->winGetWindowFromId(nullptr, windowId);
+	bool found = false;
+	if (window != nullptr && !window->winIsHidden() && window->winGetEnabled())
+	{
+		Int selectedIndex = -1;
+		GadgetComboBoxGetSelectedPos(window, &selectedIndex);
+		const Int length = GadgetComboBoxGetLength(window);
+		for (Int index = 0; index < length && !found; ++index)
+		{
+			GadgetComboBoxSetSelectedPos(window, index, TRUE);
+			AsciiString entryText;
+			entryText.translate(GadgetComboBoxGetText(window));
+			found = shellComboBoxSelection.entryText == entryText.str();
+		}
+		if (!found)
+		{
+			GadgetComboBoxSetSelectedPos(window, selectedIndex, TRUE);
+		}
+	}
+	std::fprintf(stderr, "SHELL_CLICK window=%s entry='%s' found=%s\n", shellComboBoxSelection.windowName.c_str(),
+		shellComboBoxSelection.entryText.c_str(), found ? "yes" : "no");
+}
+
+void ShellClicks::perform(const ShellScreenshot &)
+{
+	if (TheDisplay == nullptr)
+	{
+		return;
+	}
+	TheDisplay->takeScreenShot(SCREENSHOT_PNG);
+	std::fprintf(stderr, "SHELL_SCREENSHOT\n");
+}
+
+void ShellClicks::perform(const ShellDisplayReport &)
+{
+	if (TheDisplay == nullptr)
+	{
+		return;
+	}
+	const unsigned int presentedFrames = TheDisplay->getPresentedFrameCount();
+	const unsigned int failedPresents = TheDisplay->getFailedPresentCount();
+	AsciiString message;
+	const NameKeyType messageId = TheNameKeyGenerator->nameToKey("MessageBox.wnd:StaticTextMessage");
+	GameWindow *messageWindow = TheWindowManager->winGetWindowFromId(nullptr, messageId);
+	if (messageWindow != nullptr && !messageWindow->winIsHidden())
+	{
+		message.translate(GadgetStaticTextGetText(messageWindow));
+	}
+	std::string oneLineMessage = message.str();
+	for (char &character : oneLineMessage)
+	{
+		if (character == '\n' || character == '\r')
+		{
+			character = ' ';
+		}
+	}
+	std::fprintf(stderr, "SHELL_DISPLAY width=%u height=%u windowed=%d presented=%u failed=%u message='%s'\n", TheDisplay->getWidth(),
+		TheDisplay->getHeight(), TheDisplay->getWindowed() ? 1 : 0, presentedFrames - this->reportedPresentedFrames,
+		failedPresents - this->reportedFailedPresents, oneLineMessage.c_str());
+	this->reportedPresentedFrames = presentedFrames;
+	this->reportedFailedPresents = failedPresents;
+}
+
+void ShellClicks::perform(const ShellQuit &)
+{
+	std::fprintf(stderr, "SHELL_QUIT\n");
+	if (TheGameEngine != nullptr)
+	{
+		TheGameEngine->setQuitting(TRUE);
+	}
 }

@@ -824,6 +824,17 @@ Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt
 	return FALSE;	//did not change to a new mode.
 }
 
+// GeneralsX @bugfix fnc12 11/12/2026 The device's presents since the start (Display::getPresentedFrameCount).
+UnsignedInt W3DDisplay::getPresentedFrameCount() const
+{
+	return static_cast<UnsignedInt>(DX8Wrapper::Get_Presented_Frame_Count());
+}
+
+UnsignedInt W3DDisplay::getFailedPresentCount() const
+{
+	return static_cast<UnsignedInt>(DX8Wrapper::Get_Failed_Present_Count());
+}
+
 Bool W3DDisplay::getViewportRect( Int& x, Int& y, Int& width, Int& height ) const
 {
 	return DX8Wrapper::Pillarbox_Get_Rect(x, y, width, height) ? TRUE : FALSE;

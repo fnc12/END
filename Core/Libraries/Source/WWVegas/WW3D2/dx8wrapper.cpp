@@ -474,6 +474,8 @@ unsigned							DX8Wrapper::DrawPolygonLowBoundLimit=0;
 D3DADAPTER_IDENTIFIER8		DX8Wrapper::CurrentAdapterIdentifier;
 
 unsigned long DX8Wrapper::FrameCount = 0;
+unsigned long DX8Wrapper::PresentedFrameCount = 0;
+unsigned long DX8Wrapper::FailedPresentCount = 0;
 
 bool								_DX8SingleThreaded										= false;
 
@@ -1089,10 +1091,19 @@ bool DX8Wrapper::Reset_Device(bool reload_assets)
 		if (hr != D3DERR_DEVICELOST )
 		{	DX8CALL_HRES(Reset(&_PresentParameters),hr)
 			if (hr != D3D_OK)
+			{
+				// GeneralsX @bugfix fnc12 11/12/2026 Say why: a failed reset leaves the screen black.
+				fprintf(stderr, "[END] Display: device reset to %ux%u (windowed %d) failed: 0x%08lx\n",
+					_PresentParameters.BackBufferWidth, _PresentParameters.BackBufferHeight, _PresentParameters.Windowed ? 1 : 0,
+					(unsigned long)hr);
 				return false;	//reset failed.
+			}
 		}
 		else
+		{
+			fprintf(stderr, "[END] Display: device reset impossible, the device is lost\n");
 			return false;	//device is lost and can't be reset.
+		}
 
 		if (reload_assets)
 		{
@@ -2144,6 +2155,36 @@ const DX8FrameStatistics& DX8Wrapper::Get_Last_Frame_Statistics()
 
 unsigned long DX8Wrapper::Get_FrameCount() {return FrameCount;}
 
+unsigned long DX8Wrapper::Get_Presented_Frame_Count()
+{
+	return PresentedFrameCount;
+}
+
+unsigned long DX8Wrapper::Get_Failed_Present_Count()
+{
+	return FailedPresentCount;
+}
+
+bool DX8Wrapper::Present_Test_Frame()
+{
+	if (D3DDevice == nullptr)
+		return false;
+	if (FAILED(D3DDevice->BeginScene()))
+		return false;
+	D3DDevice->Clear(0, nullptr, D3DCLEAR_TARGET, 0x00000000, 1.0f, 0);
+	D3DDevice->EndScene();
+	const HRESULT presentResult = D3DDevice->Present(nullptr, nullptr, nullptr, nullptr);
+	if (FAILED(presentResult))
+	{
+		FailedPresentCount++;
+		WWDEBUG_SAY(("DX8Wrapper::Present_Test_Frame failed: 0x%08lx", (unsigned long)presentResult));
+		return false;
+	}
+	PresentedFrameCount++;
+	FrameCount++;
+	return true;
+}
+
 void DX8_Assert()
 {
 	WWASSERT(DX8Wrapper::_Get_D3D8());
@@ -2187,9 +2228,11 @@ void DX8Wrapper::End_Scene(bool flip_frames)
 #endif
 			IsDeviceLost=false;
 			FrameCount++;
+			PresentedFrameCount++;
 		}
 		else {
 			IsDeviceLost=true;
+			FailedPresentCount++;
 		}
 
 		// If the device was lost we need to check for cooperative level and possibly reset the device
