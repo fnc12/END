@@ -176,6 +176,8 @@ W3DTerrainVisual::W3DTerrainVisual()
 //-------------------------------------------------------------------------------------------------
 W3DTerrainVisual::~W3DTerrainVisual()
 {
+	DX8Wrapper::RemoveCleanupHook(&this->terrainVisualResetHook);
+
 	// release our render object
 	if (TheTerrainRenderObject == m_terrainRenderObject) {
 		TheTerrainRenderObject = nullptr;
@@ -231,6 +233,8 @@ void W3DTerrainVisual::init()
 		// create smudge rendering system.
 		TheSmudgeManager = NEW(W3DSmudgeManager);
 		TheSmudgeManager->init();
+		// GeneralsX @bugfix fnc12 11/12/2026 Their device resources across a reset (W3DTerrainVisualResetHook.h).
+		DX8Wrapper::AddCleanupHook(&this->terrainVisualResetHook);
 
 #ifdef DO_UNIT_TIMINGS
 #pragma MESSAGE("********************* WARNING- Doing UNIT TIMINGS. ")

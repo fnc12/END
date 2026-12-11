@@ -29,6 +29,7 @@
 
 #pragma once
 
+#include "W3DDevice/GameClient/W3DTerrainVisualResetHook.h"
 #include "GameClient/TerrainVisual.h"
 #include "W3DDevice/GameClient/W3DWater.h"
 
@@ -179,4 +180,7 @@ protected:
   AsciiString	m_currentSkyboxTexNames[NumSkyboxTextures];	///<store current texture names applied to skybox.
 	AsciiString m_initialSkyboxTexNames[NumSkyboxTextures];	///<store starting texture/default skybox textures.
 
+
+	// GeneralsX @bugfix fnc12 11/12/2026 The water, tracks, smudges and snow across a device reset, with or without terrain.
+	W3DTerrainVisualResetHook terrainVisualResetHook;
 };
