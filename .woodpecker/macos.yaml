@@ -124,6 +124,8 @@ steps:
     image: bash
     commands:
       - cd "$${END_CI_ROOT}/END"
+      # After a failed build there is no game to play (the build step already failed the workflow).
+      - if [ ! -d "$${END_CI_ROOT}/app/GeneralsXZH.app" ]; then echo 'no game build, skipped'; exit 0; fi
       - shipyard=0; ./scripts/qa/maps/run-shipyard-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || shipyard=$$?
       - hormuz=0; ./scripts/qa/maps/run-hormuz-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || hormuz=$$?
       - exit $$((shipyard + hormuz))
@@ -136,6 +138,7 @@ steps:
     image: bash
     commands:
       - cd "$${END_CI_ROOT}/END"
+      - if [ ! -d "$${END_CI_ROOT}/app/GeneralsXZH.app" ]; then echo 'no game build, skipped'; exit 0; fi
       - ./scripts/qa/campaign/run-campaign-tests.sh "$${END_CI_ROOT}/app/GeneralsXZH.app"
     when:
       - event: [push, manual]

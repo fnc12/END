@@ -119,6 +119,8 @@ steps:
     image: powershell
     commands:
       - Set-Location "$$env:END_CI_ROOT\END"
+      # After a failed build there is no game to play (the build step already failed the workflow).
+      - if (-not (Test-Path "$$env:END_CI_BUILD_DIR\GeneralsMD\Release\END.exe")) { Write-Host 'no game build, skipped'; exit 0 }
       - '& powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa\campaign\run-campaign-tests-windows.ps1 -Game "$$env:END_CI_BUILD_DIR\GeneralsMD\Release\END.exe" -WorkDir "$$env:END_CI_ROOT\tmp"; exit $$LASTEXITCODE'
     when:
       - event: [push, manual]

@@ -148,6 +148,8 @@ steps:
       WORK_DIR: /ci/tmp
     commands:
       - cd /ci/END
+      # After a failed build there is no game to play (the build step already failed the workflow).
+      - if [ ! -x build/linux64-deploy/GeneralsMD/END ]; then echo 'no game build, skipped'; exit 0; fi
       - nice -n 19 ./scripts/qa/campaign/run-campaign-tests.sh build/linux64-deploy/GeneralsMD/END
     when:
       - event: [push, manual]
