@@ -88,6 +88,13 @@ class Team;
 //                                  game (with -frameHitchLog, the campaign stall test) (GeneralsX @feature fnc12 07/12/2026)
 //   -testMapShots <template;...>   every shot an object of these templates fires: "TEST_MAP shot frame=... object=... slot=..."
 //                                  (the frame its weapon's last shot changed; read only) (GeneralsX @feature fnc12 07/12/2026)
+//   -testMapProjectiles <template;...>  every object of these templates (projectiles), after each logic frame:
+//                                  "TEST_MAP projectile frame=... id=... template=... launcher=... x= y= z= victim=...
+//                                  target=x,y,z" (the producer that fired it, the object it flies at and where that is,
+//                                  or the ground it was fired at); when it is gone, "TEST_MAP projectile_end ..." with
+//                                  the same fields as last seen and the distance from there to the target's edge, for
+//                                  a test of whether each one reached its target. Read only (GeneralsX @feature fnc12
+//                                  11/12/2026, the battleship's missiles)
 //   -testMapCrcLog <first>-<last>  with -headless: after each logic frame in that range the logic CRC and its parts,
 //                                  "TEST_MAP frame_crc frame=... crc=... objects=... seed=... partition=... players=...
 //                                  ai=...", and each object's own CRC, "TEST_MAP object_crc frame=... id=... template=...
@@ -98,8 +105,8 @@ class Team;
 //                                  Training01 desync on Windows). Both are read only.
 // -testMapListObjects takes "*" for every object (GeneralsX @feature fnc12 07/12/2026).
 // Each listed object's line also has team= (the team it is on), and for each weapon that fires a projectile a
-// "TEST_MAP launch ..." line: the projectile's template and scale and where the shot starts relative to the object
-// (Weapon::calcProjectileLaunchPosition; GeneralsX @feature fnc12 11/12/2026, the battleship's shells).
+// "TEST_MAP launch ..." line per barrel: the projectile's template and scale and where the shot starts relative to the
+// object (Weapon::calcProjectileLaunchPosition; GeneralsX @feature fnc12 11/12/2026, the battleship's shells and missiles).
 // A map with two or more start positions is started as a skirmish (the local player and the AI
 // opponents at start positions, the default starting cash); any other map as a single player
 // mission, like -file does. No intro, shell map or main menu is shown before it. In -headless mode
@@ -140,6 +147,7 @@ public:
 		AsciiString attack; // -testMapAttack: "name,target,frame;..."
 		AsciiString attackGround; // -testMapAttackGround: "name,x,y,frame;..."
 		AsciiString shots; // -testMapShots: "template;template"
+		AsciiString projectiles; // -testMapProjectiles: "template;template"
 		Bool realTime; // -testMapRealTime: headless frames at the game's speed
 		AsciiString crcLog; // -testMapCrcLog: "first-last" frames whose CRCs are printed
 		Int crcTraceFrame; // -testMapCrcTrace: the frame whose CRC is traced (0: none)
@@ -200,6 +208,8 @@ private:
 	// -testMapShots: the shots fired since the last frame.
 	static void sendAttackOrders(UnsignedInt frame);
 	static void printShots(UnsignedInt frame);
+	// GeneralsX @feature fnc12 11/12/2026 -testMapProjectiles: where each listed projectile is, and where it ended.
+	static void printProjectiles(UnsignedInt frame);
 	static UnsignedInt s_ordersFrame; // the logic frame whose orders were sent (one pass per frame)
 
 public:

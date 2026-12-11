@@ -120,6 +120,7 @@ set(GAMEENGINE_SRC
     Include/Common/LanTestRole.h
     Include/Common/LanTestSettings.h
     Include/Common/TestMap.h
+    Include/Common/TestMapProjectileSighting.h
     Include/Common/GameModelFiles.h
 #    Include/Common/ResourceGatheringManager.h
 #    Include/Common/Science.h

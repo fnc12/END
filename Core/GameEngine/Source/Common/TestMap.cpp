@@ -21,6 +21,7 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/TestMap.h"
+#include "Common/TestMapProjectileSighting.h"
 
 #include "Common/AudioEventRTS.h"
 #include "Common/BuildAssistant.h"
@@ -60,6 +61,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
+#include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/ProductionUpdate.h"
@@ -739,7 +741,7 @@ static void printListedObject(Object &object)
 		team != nullptr ? team->getName().str() : "-");
 	// GeneralsX @feature fnc12 11/12/2026 For each weapon that fires a projectile: the projectile's template and its
 	// scale, and where the shot starts (Weapon::calcProjectileLaunchPosition, the logic's own computation from the
-	// model's launch bone: barrel 0, the turrets as they stand), relative to the object: "TEST_MAP launch ...". Read
+	// model's launch bone, the turrets as they stand), relative to the object: "TEST_MAP launch ...". Read
 	// only. For the battleship's shells, which started inside the hull at the waterline (no launch bone).
 	for (Int slot = PRIMARY_WEAPON; slot < WEAPONSLOT_COUNT; ++slot)
 	{
@@ -748,14 +750,21 @@ static void printListedObject(Object &object)
 		if (weapon == nullptr || weapon->getTemplate()->getProjectileTemplate() == nullptr)
 			continue;
 		const ThingTemplate &projectile = *weapon->getTemplate()->getProjectileTemplate();
-		Matrix3D launchTransform(true);
-		Coord3D launchPosition;
-		Weapon::calcProjectileLaunchPosition(&object, weaponSlot, 0, launchTransform, launchPosition);
-		fprintf(stderr, "TEST_MAP launch object=%u template=%s slot=%d weapon=%s projectile=%s projectile_scale=%.3f"
-			" offset=%.1f,%.1f,%.1f\n",
-			UnsignedInt(object.getID()), object.getTemplate()->getName().str(), slot + 1, weapon->getName().str(),
-			projectile.getName().str(), projectile.getAssetScale(), launchPosition.x - position.x,
-			launchPosition.y - position.y, launchPosition.z - position.z);
+		// GeneralsX @feature fnc12 11/12/2026 One line per barrel (barrel= of barrels=, the model's numbered launch
+		// bones that Weapon::privateFireWeapon steps through), for the battleship's volley of a missile per barrel.
+		const Drawable *drawable = object.getDrawable();
+		const Int barrels = std::max(1, drawable != nullptr ? drawable->getBarrelCount(weaponSlot) : 0);
+		for (Int barrel = 0; barrel < barrels; ++barrel)
+		{
+			Matrix3D launchTransform(true);
+			Coord3D launchPosition;
+			Weapon::calcProjectileLaunchPosition(&object, weaponSlot, barrel, launchTransform, launchPosition);
+			fprintf(stderr, "TEST_MAP launch object=%u template=%s slot=%d weapon=%s projectile=%s projectile_scale=%.3f"
+				" barrel=%d barrels=%d offset=%.1f,%.1f,%.1f\n",
+				UnsignedInt(object.getID()), object.getTemplate()->getName().str(), slot + 1, weapon->getName().str(),
+				projectile.getName().str(), projectile.getAssetScale(), barrel + 1, barrels, launchPosition.x - position.x,
+				launchPosition.y - position.y, launchPosition.z - position.z);
+		}
 	}
 	// GeneralsX @feature fnc12 07/12/2026 The production queue as the control bar shows it: each entry's unit, its
 	// price and build time for the owner and its picture (ControlBar::populateBuildQueue shows the unit's button image).
@@ -1151,17 +1160,18 @@ static std::vector<std::vector<std::string>> orderList(const AsciiString &settin
 {
 	std::vector<std::vector<std::string>> orders(1);
 	orders.back().emplace_back();
-	for (const char *c = setting.str(); *c; ++c)
+	// GeneralsX @refactor fnc12 11/12/2026 A string_view's characters, not a const char* walked by hand.
+	for (const char character : std::string_view(setting.str()))
 	{
-		if (*c == ';')
+		if (character == ';')
 		{
 			orders.emplace_back();
 			orders.back().emplace_back();
 		}
-		else if (*c == ',')
+		else if (character == ',')
 			orders.back().emplace_back();
 		else
-			orders.back().back().push_back(*c);
+			orders.back().back().push_back(character);
 	}
 	return orders;
 }
@@ -1434,6 +1444,55 @@ void TestMap::printShots(UnsignedInt frame)
 	fflush(stderr);
 }
 
+// The listed projectiles seen at the previous logic frame, by object id.
+static std::map<UnsignedInt, TestMapProjectileSighting> s_projectileSightings;
+
+void TestMap::printProjectiles(UnsignedInt frame)
+{
+	const std::vector<std::string> names = listItems(s_settings.projectiles.str());
+	std::map<UnsignedInt, TestMapProjectileSighting> sightings;
+	for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+	{
+		if (std::find(names.begin(), names.end(), std::string(object->getTemplate()->getName().str())) == names.end())
+			continue;
+		TestMapProjectileSighting sighting;
+		sighting.frame = frame;
+		sighting.templateName = object->getTemplate()->getName().str();
+		sighting.launcher = UnsignedInt(object->getProducerID());
+		sighting.position = *object->getPosition();
+		const AIUpdateInterface *ai = object->getAIUpdateInterface();
+		const Object *victim = ai != nullptr ? ai->getCurrentVictim() : nullptr;
+		if (victim != nullptr)
+		{
+			sighting.victim = UnsignedInt(victim->getID());
+			sighting.target = *victim->getPosition();
+			sighting.targetRadius = victim->getGeometryInfo().getBoundingCircleRadius();
+		}
+		else if (ai != nullptr && ai->getGoalPosition() != nullptr)
+			sighting.target = *ai->getGoalPosition();
+		fprintf(stderr, "TEST_MAP projectile frame=%u id=%u template=%s launcher=%u x=%.1f y=%.1f z=%.1f victim=%u"
+			" target=%.1f,%.1f,%.1f\n", frame, UnsignedInt(object->getID()), sighting.templateName.c_str(), sighting.launcher,
+			sighting.position.x, sighting.position.y, sighting.position.z, sighting.victim, sighting.target.x,
+			sighting.target.y, sighting.target.z);
+		sightings[UnsignedInt(object->getID())] = sighting;
+	}
+	for (const auto &[id, sighting] : s_projectileSightings)
+	{
+		if (sightings.count(id) != 0)
+			continue;
+		const Real dx = sighting.position.x - sighting.target.x;
+		const Real dy = sighting.position.y - sighting.target.y;
+		const Real distance = sqrtf(dx * dx + dy * dy) - sighting.targetRadius;
+		fprintf(stderr, "TEST_MAP projectile_end frame=%u id=%u template=%s launcher=%u x=%.1f y=%.1f z=%.1f victim=%u"
+			" target=%.1f,%.1f,%.1f target_radius=%.1f distance_to_target=%.1f\n", sighting.frame, id,
+			sighting.templateName.c_str(), sighting.launcher, sighting.position.x, sighting.position.y, sighting.position.z,
+			sighting.victim, sighting.target.x, sighting.target.y, sighting.target.z, sighting.targetRadius,
+			distance < 0.0f ? 0.0f : distance);
+	}
+	s_projectileSightings = std::move(sightings);
+	fflush(stderr);
+}
+
 void TestMap::updateOrders()
 {
 	if (!s_testPlay || TheGameLogic == nullptr || !TheGameLogic->isInGame() || TheGameLogic->isInShellGame())
@@ -1450,6 +1509,8 @@ void TestMap::updateOrders()
 		sendAttackOrders(frame);
 	if (s_settings.shots.isNotEmpty())
 		printShots(frame);
+	if (s_settings.projectiles.isNotEmpty())
+		printProjectiles(frame);
 }
 
 void TestMap::printRallyPoint()
