@@ -70,8 +70,9 @@ Installed 11/12/2026 from `scripts/ci/woodpecker/windows/`:
   (game data and vcpkg paths from the GitHub runner's `.env`, `CMAKE_BUILD_PARALLEL_LEVEL=2`, the build tree in the
   short path `D:\ci\wpb`) and registers the scheduled task "END Woodpecker agent" (at boot, as SYSTEM).
 - `agent-watchdog.ps1` (what the task runs) starts the agent at idle CPU, very low I/O and memory priority (the
-  jobs inherit it), and stops it with all its jobs as soon as `END.exe`, `GeneralsXZH.exe` or `generals.exe` runs
-  from outside `D:\ci\` (the owner's game); it starts the agent again 2 minutes after the last game closed.
+  jobs inherit it) and starts it again if it dies. It does not stop the agent while the owner plays (his decision,
+  11/12/2026: CI matters more than a game in progress); priority and 2 build jobs keep CI out of his way. The CI's test
+  games run headless from the build tree under `D:\ci\`, never from his game folder.
 
 Install or update (the SSH session is not elevated, so the installer runs once as a SYSTEM task; running it again
 stops the watchdog and the agent first):
@@ -86,6 +87,6 @@ ssh gaming-pc 'schtasks /run /tn EndWoodpeckerInstall'
 ssh gaming-pc 'type D:\ci\woodpecker\install.log & schtasks /delete /tn EndWoodpeckerInstall /f'
 ```
 
-Then the queued `windows` workflows start. The workflow's first step also refuses to start while the owner's game
-runs and waits while the GitHub runner's job or another build runs. Check `D:\ci\woodpecker\logs\watchdog.log` and `agent.log`, and that
+Then the queued `windows` workflows start. The workflow's first step waits while the GitHub runner's job or another
+build runs. Check `D:\ci\woodpecker\logs\watchdog.log` and `agent.log`, and that
 the agent shows up in the server's agent list with `platform=windows`.
