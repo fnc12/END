@@ -1139,6 +1139,9 @@ void DX8Wrapper::Release_Bindings_For_Reset()
 			fprintf(stderr, "[END] Display: that buffer still has %lu other references\n", (unsigned long)otherReferences);
 	}
 
+	// No pixel shader of the code that deletes its shaders for the reset stays set.
+	D3DDevice->SetPixelShader(0);
+
 	// The render target and depth buffer: the swap chain's back buffer, no other surface held by the device.
 	IDirect3DSurface8 *backBuffer = nullptr;
 	IDirect3DSurface8 *renderTarget = nullptr;

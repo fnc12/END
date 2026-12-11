@@ -84,7 +84,11 @@ W3DPostProcess::~W3DPostProcess()
 {
 	DX8Wrapper::RemoveCleanupHook(this);
 	releaseResources();
+	deleteShaders();
+}
 
+void W3DPostProcess::deleteShaders()
+{
 	LPDIRECT3DDEVICE8 pDev = DX8Wrapper::_Get_D3D_Device8();
 	if (pDev)
 	{
@@ -104,6 +108,18 @@ W3DPostProcess::~W3DPostProcess()
 	m_psBloomCompositeHDR = 0;
 	m_psToneMapOnly = 0;
 	m_psFXAA = 0;
+}
+
+void W3DPostProcess::ReleaseResources()
+{
+	releaseResources();
+	deleteShaders();
+}
+
+void W3DPostProcess::ReAcquireResources()
+{
+	if (m_initialized)
+		initShaders();
 }
 
 void W3DPostProcess::init()
