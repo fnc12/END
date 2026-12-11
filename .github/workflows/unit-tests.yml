@@ -36,7 +36,7 @@ jobs:
         run: cmake -S Tests/Catch2 -B build/unit-tests -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
-        run: cmake --build build/unit-tests --config Release --parallel
+        run: cmake --build build/unit-tests --config Release --parallel 4
 
       - name: Run
         run: ctest --test-dir build/unit-tests -C Release --output-on-failure
@@ -100,8 +100,11 @@ jobs:
       - name: Configure
         run: cmake -S Editor/core -B build/editor-core -DCMAKE_BUILD_TYPE=Release
 
+      # GeneralsX @bugfix fnc12 11/12/2026 4 jobs: a bare --parallel is make's -j with no limit on Linux (Unix
+      # Makefiles), 45 compilers in one second, and the hosted runner ran out of memory and shut down at 89% on every
+      # run ("The runner has received a shutdown signal"). The hosted runners have 4 cores.
       - name: Build
-        run: cmake --build build/editor-core --config Release --parallel
+        run: cmake --build build/editor-core --config Release --parallel 4
 
       - name: Run
         run: ctest --test-dir build/editor-core -C Release --output-on-failure
