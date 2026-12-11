@@ -36,9 +36,15 @@ add_library(end_triggers STATIC
     src/runtime_error_kind.cpp
     src/runtime_error_printer.cpp
     src/byte_writer.cpp
+    src/byte_reader.cpp
     src/program_encoder.cpp
     src/program_writer.cpp
     src/process_mapper.cpp
+    src/save_refusal.cpp
+    src/saved_records_codec.cpp
+    src/saved_record_reader.cpp
+    src/saved_process_records.cpp
+    src/saved_process_migrator.cpp
     src/trigger_rows_reader.cpp
 )
 target_include_directories(end_triggers PUBLIC include)

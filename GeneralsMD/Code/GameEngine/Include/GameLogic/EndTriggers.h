@@ -32,6 +32,7 @@
 #include "end_triggers/program.h"
 #include "end_triggers/runtime_error_kind.h"
 #include "end_triggers/runtime_error_printer.h"
+#include "end_triggers/save_refusal.h"
 #include "end_triggers/saved_process.h"
 #include "end_triggers/trigger_failure.h"
 #include "end_triggers/virtual_machine.h"
@@ -120,10 +121,11 @@ public:
 	// The logic CRC: the process and the live deposit table (only called when active).
 	void crc(Xfer *xfer) override;
 
-	// Save games: whether there are triggers, then the process keyed by names (etg::SavedProcess) with the
-	// hash of the program that ran it. A load restores it into the program compiled now from the save's own
-	// trigger set, by name when this build compiled another program; a state that does not map is refused
-	// (the reason in the log, SaveLoadFailureReason for the player).
+	// Save games: whether there are triggers, then the process as records of named fields (etg::SavedRecord)
+	// with the hash of the program that ran it. A load of any older version runs its migrations
+	// (etg::SavedProcessMigrator), then restores the state by name into the program compiled now from the
+	// save's own trigger set, over the new game's process; what does not load is refused (the reason in the
+	// log, SaveLoadFailureReason for the player).
 	void xfer(Xfer *xfer) override;
 
 	void loadPostProcess() override;
@@ -133,15 +135,15 @@ private:
 	// GeneralsX @feature fnc12 08/12/2026 The process by place: the logic CRC and the save layout of version 2.
 	void xferProcess(Xfer &xfer, etg::Process &process) const;
 
-	// The saved form of the process (save version 3).
-	void xferSavedProcess(Xfer &xfer, etg::SavedProcess &savedProcess) const;
+	// A load of the fixed layout of save version 3 (by names, the enumerations as numbers).
+	void readVersion3Process(Xfer &xfer, etg::SavedProcess &savedProcess) const;
 
 	// A text of any length: its byte count, then its bytes.
 	void xferText(Xfer &xfer, std::string &text) const;
 
-	// A save whose trigger state does not map to the program compiled now: the reason on stderr, the
-	// player's message (SaveLoadFailureReason), and the load fails.
-	[[noreturn]] void refuseSave(std::string_view reason) const;
+	// A save whose trigger state cannot be loaded: the reason on stderr, the player's message
+	// (SaveLoadFailureReason), and the load fails.
+	[[noreturn]] void refuseSave(const etg::SaveRefusal &saveRefusal) const;
 
 	// Sanity limits of what a save may hold (a broken file must not allocate gigabytes).
 	static constexpr UnsignedInt maximumSavedCount = 1u << 20;

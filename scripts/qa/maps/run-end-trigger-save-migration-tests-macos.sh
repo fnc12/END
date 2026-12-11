@@ -19,9 +19,16 @@
 #      (-testMapLoadFile) and goes on to frame 450: the save loads with the same logic CRC, the log says the program
 #      was recompiled, and at frame 450 the logic CRC, TensionPoints, TensionLevel and every trigger's state are the
 #      old build's.
-#   3. NewSave: the new build saves at frame 120 itself (END triggers save version 3, by name) and loads it: same CRC.
+#   3. NewSave: the new build saves at frame 120 itself (its own END triggers save version) and loads it: same CRC.
 #   4. Unmapped: that save with the variable TensionPoints renamed in its END triggers chunk: the load is refused with
 #      the player's message and the reason in the log.
+#   5. Unknown: that save with a field this build does not know (the variable's "type" renamed "tone"; END triggers
+#      save version 4): refused with the player's message about unknown END trigger data, the field named in the log.
+#   6. Newer: that save with its END triggers chunk's version raised above this build's: refused with the player's
+#      message that a newer END made it (not the generic load error).
+# When the old commit's trigger virtual machine is this build's, the old save's program is the same one and the check
+# that the log says "compiled by another build" is skipped (an old build of the same virtual machine, such as the
+# installed END.app: its save is only an older save version).
 # Logs: logs/end-trigger-save-migration/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
@@ -110,8 +117,10 @@ old_saved_crc="$(grep -a -E -o "^TEST_MAP save_load frame=${SAVE_FRAME} loaded_f
 old_crc="$(grep -a -E -o "^TEST_MAP logic_crc frame=${FRAMES} crc=[0-9A-F]{8}" "${OLD_LOG}" | sed 's/.*crc=//')"
 check "OldBuild: the old build saved at frame ${SAVE_FRAME} (CRC ${old_saved_crc:-none}) and went on to frame ${FRAMES} (CRC ${old_crc:-none})" \
     "$([[ -n "${old_saved_crc}" && -n "${old_crc}" && -f "$(save_folder "${OLD_HOME}")/TestMapSaveLoad.sav" ]]; echo $?)"
-check "OldBuild: the map has the old trigger set (6 triggers, no \"First shot\")" \
-    "$(has "${OLD_LOG}" '^TEST_MAP end_triggers active=yes triggers=6 '; echo $?)"
+if [[ "${OLD_COMMIT}" == 46bf5c1bb ]]; then
+    check "OldBuild: the map has the old trigger set (6 triggers, no \"First shot\")" \
+        "$(has "${OLD_LOG}" '^TEST_MAP end_triggers active=yes triggers=6 '; echo $?)"
+fi
 check "OldBuild: the shore deaths raised the tension (level 1) and it stays up at frame ${FRAMES}" \
     "$(has "${OLD_LOG}" '^TEST_MAP trigger_variable name=TensionLevel value=1$'; echo $?)"
 
@@ -122,15 +131,22 @@ play Migrated "${APP}" "${NEW_HOME}" -testMapLoadFile OldBuild.sav
 NEW_LOG="${LOG_DIR}/Migrated.log"
 check "Migrated: the old save loads, with the old build's logic CRC (${old_saved_crc:-none})" \
     "$(has "${NEW_LOG}" "^TEST_MAP save_load frame=${SAVE_FRAME} loaded_frame=${SAVE_FRAME} crc_before=${old_saved_crc:-none} crc_after=${old_saved_crc:-none} file='OldBuild.sav'"; echo $?)"
-check "Migrated: the log says the trigger set was compiled again and its state restored by name" \
-    "$(has "${NEW_LOG}" "^\[EndTriggers\] the save game's END trigger program [0-9a-f]{64} was compiled by another build; .* \(END triggers save version 2\)$"; echo $?)"
+vm_version() {  # a commit ("" for the working tree): its trigger virtual machine version
+    local header="Core/Libraries/Source/EndTriggers/include/end_triggers/virtual_machine_version.h"
+    if [[ -n "$1" ]]; then git -C "${PROJECT_ROOT}" show "$1:${header}"; else cat "${PROJECT_ROOT}/${header}"; fi \
+        | grep -E -o 'virtualMachineVersion = [0-9]+' | grep -E -o '[0-9]+$'
+}
+if [[ "$(vm_version "${OLD_COMMIT}")" != "$(vm_version "")" ]]; then
+    check "Migrated: the log says the trigger set was compiled again and its state restored by name" \
+        "$(has "${NEW_LOG}" "^\[EndTriggers\] the save game's END trigger program [0-9a-f]{64} was compiled by another build; .* \(END triggers save version [0-9]+\)$"; echo $?)"
+fi
 check "Migrated: the game goes on to frame ${FRAMES} as the old build's did (CRC ${old_crc:-none})" \
     "$(has "${NEW_LOG}" "^TEST_MAP logic_crc frame=${FRAMES} crc=${old_crc:-none}$"; echo $?)"
 check "Migrated: TensionPoints, TensionLevel and every trigger's state at frame ${FRAMES} are the old build's" \
     "$([[ -n "$(final_state "${OLD_LOG}")" && "$(final_state "${OLD_LOG}")" == "$(final_state "${NEW_LOG}")" ]]; echo $?)"
 final_state "${NEW_LOG}" | sed 's/^/  Migrated final: /'
 
-# 3. The new build's own save (save version 3, by name) loads with the same CRC.
+# 3. The new build's own save loads with the same CRC.
 SAVE_HOME="$(profile newsave)"
 play NewSave "${APP}" "${SAVE_HOME}"
 SAVE_LOG="${LOG_DIR}/NewSave.log"
@@ -154,9 +170,46 @@ EOF
 play Unmapped "${APP}" "${UNMAPPED_HOME}" -testMapLoadFile Unmapped.sav
 UNMAPPED_LOG="${LOG_DIR}/Unmapped.log"
 check "Unmapped: the load is refused with the player's message" \
-    "$(has "${UNMAPPED_LOG}" "^TEST_MAP error: loading the save of frame ${SAVE_FRAME} failed \(code [0-9]+\) reason='This save was made with an older END trigger program and cannot be continued\.'$"; echo $?)"
+    "$(has "${UNMAPPED_LOG}" "^TEST_MAP error: loading the save of frame ${SAVE_FRAME} failed \(code [0-9]+\) reason='This save.s END trigger state does not fit its map.s triggers, so it cannot be loaded\.'$"; echo $?)"
 check "Unmapped: the log says why" \
-    "$(has "${UNMAPPED_LOG}" '^\[EndTriggers\] ERROR the save game.s END trigger state cannot be continued: the save.s variable "TensionPointz" is not in its trigger set compiled now$'; echo $?)"
+    "$(has "${UNMAPPED_LOG}" '^\[EndTriggers\] ERROR the save game.s END trigger state cannot be loaded: the save.s variable "TensionPointz" is not in its trigger set compiled now$'; echo $?)"
+
+# 5. A field this build does not know (as a newer build would add): the variable's "type" field renamed "tone".
+UNKNOWN_HOME="$(profile unknown)"
+python3 -I - "$(save_folder "${SAVE_HOME}")/TestMapSaveLoad.sav" "$(save_folder "${UNKNOWN_HOME}")/Unknown.sav" <<'EOF'
+import sys
+data = bytearray(open(sys.argv[1], "rb").read())
+chunk = data.find(b"CHUNK_EndTriggers")
+field = b"\x04\x00\x00\x00type"
+at = data.find(field, chunk) if chunk >= 0 else -1
+if at < 0:
+    sys.exit("no field \"type\" in the END triggers chunk (not save version 4?)")
+data[at:at + len(field)] = b"\x04\x00\x00\x00tone"
+open(sys.argv[2], "wb").write(data)
+EOF
+play Unknown "${APP}" "${UNKNOWN_HOME}" -testMapLoadFile Unknown.sav
+UNKNOWN_LOG="${LOG_DIR}/Unknown.log"
+check "Unknown: the load is refused with the player's message" \
+    "$(has "${UNKNOWN_LOG}" "^TEST_MAP error: loading the save of frame ${SAVE_FRAME} failed \(code [0-9]+\) reason='This save holds END trigger data this version of END does not know, so it cannot be loaded\.'$"; echo $?)"
+check "Unknown: the log names the field" \
+    "$(has "${UNKNOWN_LOG}" '^\[EndTriggers\] ERROR the save game.s END trigger state cannot be loaded: the record "variable" has the field "tone", which this build does not know$'; echo $?)"
+
+# 6. A newer save version: the version byte of the END triggers chunk (after its name and its 4 byte size) raised.
+NEWER_HOME="$(profile newer)"
+python3 -I - "$(save_folder "${SAVE_HOME}")/TestMapSaveLoad.sav" "$(save_folder "${NEWER_HOME}")/Newer.sav" <<'EOF'
+import sys
+data = bytearray(open(sys.argv[1], "rb").read())
+name = b"CHUNK_EndTriggers"
+chunk = data.find(name)
+if chunk < 0:
+    sys.exit("no END triggers chunk")
+data[chunk + len(name) + 4] = 200
+open(sys.argv[2], "wb").write(data)
+EOF
+play Newer "${APP}" "${NEWER_HOME}" -testMapLoadFile Newer.sav
+NEWER_LOG="${LOG_DIR}/Newer.log"
+check "Newer: the load is refused with the player's message" \
+    "$(has "${NEWER_LOG}" "^TEST_MAP error: loading the save of frame ${SAVE_FRAME} failed \(code [0-9]+\) reason='This save was made by a newer version of END and cannot be loaded by this one\.'$"; echo $?)"
 
 echo "Failed checks: ${fail}"
 exit "${fail}"

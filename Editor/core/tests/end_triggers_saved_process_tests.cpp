@@ -85,22 +85,43 @@ namespace {
         return process;
     }
 
-    Process restored(const Program& program, std::string_view programHash, const SavedProcess& savedProcess) {
-        std::variant<Process, std::string> result = ProcessMapper().restore(program, programHash, savedProcess);
+    // The process a new game of the program starts with, as far as the save cares: every variable 0, every trigger
+    // on as the set says (VirtualMachine::start before the initialization code).
+    Process newGame(const Program& program) {
+        Process process;
+        process.variableValues.assign(program.programVariables.size(), 0);
+        for (const ProgramTrigger& programTrigger: program.programTriggers) {
+            process.triggerStates.push_back(TriggerState{programTrigger.initiallyOn, std::nullopt});
+        }
+        return process;
+    }
+
+    RestoredProcess
+    restoredWithNewGameValues(const Program& program, std::string_view programHash, const SavedProcess& savedProcess) {
+        std::variant<RestoredProcess, std::string> result =
+            ProcessMapper().restore(program, programHash, savedProcess, newGame(program));
         if (const std::string* problem = std::get_if<std::string>(&result)) {
             FAIL(*problem);
         }
-        return std::get<Process>(result);
+        return std::get<RestoredProcess>(result);
+    }
+
+    Process restored(const Program& program, std::string_view programHash, const SavedProcess& savedProcess) {
+        const RestoredProcess restoredProcess = restoredWithNewGameValues(program, programHash, savedProcess);
+        CHECK(restoredProcess.newGameValues.empty());
+        return restoredProcess.process;
     }
 
     std::string refusal(const Program& program, std::string_view programHash, const SavedProcess& savedProcess) {
-        std::variant<Process, std::string> result = ProcessMapper().restore(program, programHash, savedProcess);
+        std::variant<RestoredProcess, std::string> result =
+            ProcessMapper().restore(program, programHash, savedProcess, newGame(program));
         REQUIRE(std::holds_alternative<std::string>(result));
         return std::get<std::string>(result);
     }
 }
 
-TEST_CASE("EndTriggers saved process: the Hormuz set's state is saved by name and comes back the same", "[end_triggers][save]") {
+TEST_CASE("EndTriggers saved process: the Hormuz set's state is saved by name and comes back the same",
+          "[end_triggers][save]") {
     const Program program = compiledSet(hormuzTension());
     const std::string hash = ProgramWriter().hash(program);
     const Process process = playedHormuz(program);
@@ -114,7 +135,7 @@ TEST_CASE("EndTriggers saved process: the Hormuz set's state is saved by name an
     CHECK(savedProcess.variables.at(1).value == 1);
     const SavedTrigger& calm = savedProcess.triggers.at(triggerIndex(program, "Calm"));
     CHECK(calm.name == "Calm");
-    CHECK_FALSE(calm.on);
+    CHECK(calm.on == false);
     const SavedTrigger& crisis = savedProcess.triggers.at(triggerIndex(program, "Crisis"));
     REQUIRE(crisis.failure);
     CHECK(crisis.failure->linePath.rfind("actions/", 0) == 0);
@@ -139,45 +160,8 @@ TEST_CASE("EndTriggers saved process: a program another build compiled from the 
     CHECK(restored(program, hash, savedProcess) == process);
 }
 
-TEST_CASE("EndTriggers saved process: a save of the layout by place (save version 2) is named by the program's places",
+TEST_CASE("EndTriggers saved process: a state the program does not have is refused with the reason",
           "[end_triggers][save]") {
-    const Program program = compiledSet(hormuzTension());
-    const std::string hash = ProgramWriter().hash(program);
-    const Process process = playedHormuz(program);
-    const ProcessMapper processMapper;
-
-    SECTION("the same program: everything as saved") {
-        std::variant<SavedProcess, std::string> named = processMapper.fromPlaces(program, hash, process);
-        REQUIRE(std::holds_alternative<SavedProcess>(named));
-        CHECK(restored(program, hash, std::get<SavedProcess>(named)) == process);
-    }
-    SECTION("another build's program: the values and states by place, the failed mark at its trigger's first instruction") {
-        std::variant<SavedProcess, std::string> named = processMapper.fromPlaces(program, "another", process);
-        REQUIRE(std::holds_alternative<SavedProcess>(named));
-        const Process back = restored(program, hash, std::get<SavedProcess>(named));
-        CHECK(back.variableValues == process.variableValues);
-        CHECK(back.mapInitialized);
-        CHECK_FALSE(back.triggerStates.at(triggerIndex(program, "Calm")).on);
-        const std::uint32_t crisis = triggerIndex(program, "Crisis");
-        REQUIRE(back.triggerStates.at(crisis).failure);
-        const RuntimeError& failure = *back.triggerStates.at(crisis).failure;
-        CHECK(failure.runtimeErrorKind == RuntimeErrorKind::overflow);
-        CHECK(failure.frame == 3600);
-        CHECK(failure.firstOperand == 7);
-        CHECK(failure.secondOperand == -2);
-        const InstructionSource& source = program.instructionSources.at(program.instructions.at(failure.instructionIndex).sourceIndex);
-        CHECK(source.triggerIndex == crisis);
-    }
-    SECTION("other counts: refused with the reason") {
-        Process shorter = process;
-        shorter.variableValues.pop_back();
-        std::variant<SavedProcess, std::string> named = processMapper.fromPlaces(program, "another", shorter);
-        REQUIRE(std::holds_alternative<std::string>(named));
-        CHECK(std::get<std::string>(named) == "the save has 1 variables, its trigger set compiled now has 2");
-    }
-}
-
-TEST_CASE("EndTriggers saved process: a state that does not map is refused with the reason", "[end_triggers][save]") {
     const Program program = compiledSet(hormuzTension());
     const std::string hash = ProgramWriter().hash(program);
     const SavedProcess savedProcess = ProcessMapper().save(program, hash, playedHormuz(program));
@@ -185,13 +169,8 @@ TEST_CASE("EndTriggers saved process: a state that does not map is refused with 
     SECTION("a variable the program does not have") {
         SavedProcess renamed = savedProcess;
         renamed.variables.at(0).name = "Tension";
-        CHECK(refusal(program, "another", renamed) == "the save's variable \"Tension\" is not in its trigger set compiled now");
-    }
-    SECTION("a variable of the program the save does not have") {
-        SavedProcess fewer = savedProcess;
-        fewer.variables.pop_back();
-        CHECK(refusal(program, "another", fewer) ==
-              "the variable \"TensionLevel\" of its trigger set compiled now is not in the save");
+        CHECK(refusal(program, "another", renamed) ==
+              "the save's variable \"Tension\" is not in its trigger set compiled now");
     }
     SECTION("a variable of another type") {
         SavedProcess retyped = savedProcess;
@@ -202,12 +181,14 @@ TEST_CASE("EndTriggers saved process: a state that does not map is refused with 
     SECTION("a trigger the program does not have") {
         SavedProcess renamed = savedProcess;
         renamed.triggers.at(triggerIndex(program, "Calm")).name = "Quiet";
-        CHECK(refusal(program, "another", renamed) == "the save's trigger \"Quiet\" is not in its trigger set compiled now");
+        CHECK(refusal(program, "another", renamed) ==
+              "the save's trigger \"Quiet\" is not in its trigger set compiled now");
     }
     SECTION("a trigger twice") {
         SavedProcess twice = savedProcess;
         twice.triggers.push_back(twice.triggers.front());
-        CHECK(refusal(program, "another", twice) == "the save has the trigger \"" + twice.triggers.front().name + "\" twice");
+        CHECK(refusal(program, "another", twice) ==
+              "the save has the trigger \"" + twice.triggers.front().name + "\" twice");
     }
     SECTION("the same program with a failed mark outside it") {
         SavedProcess broken = savedProcess;

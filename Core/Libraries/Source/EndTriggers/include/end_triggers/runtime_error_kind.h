@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 namespace etg {
@@ -18,4 +19,7 @@ namespace etg {
     // The name of the kind in machine-readable lines: overflow, division_by_zero, out_of_range,
     // no_such_entry, instruction_budget, event_depth.
     std::string_view runtimeErrorKindName(RuntimeErrorKind runtimeErrorKind);
+
+    // The kind a name of runtimeErrorKindName() stands for; none when it names no kind.
+    std::optional<RuntimeErrorKind> runtimeErrorKindFromName(std::string_view name);
 }

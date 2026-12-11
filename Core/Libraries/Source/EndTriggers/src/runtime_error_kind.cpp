@@ -19,4 +19,18 @@ namespace etg {
         }
         return "unknown";
     }
+
+    std::optional<RuntimeErrorKind> runtimeErrorKindFromName(std::string_view name) {
+        for (RuntimeErrorKind runtimeErrorKind: {RuntimeErrorKind::overflow,
+                                                 RuntimeErrorKind::divisionByZero,
+                                                 RuntimeErrorKind::outOfRange,
+                                                 RuntimeErrorKind::noSuchEntry,
+                                                 RuntimeErrorKind::instructionBudget,
+                                                 RuntimeErrorKind::eventDepth}) {
+            if (runtimeErrorKindName(runtimeErrorKind) == name) {
+                return runtimeErrorKind;
+            }
+        }
+        return std::nullopt;
+    }
 }

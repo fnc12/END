@@ -24,6 +24,13 @@ namespace etg {
         this->writeUnsigned(static_cast<std::uint32_t>(value));
     }
 
+    void ByteWriter::writeSigned64(std::int64_t value) {
+        const auto bits = static_cast<std::uint64_t>(value);
+        for (int shift = 0; shift < 64; shift += 8) {
+            this->writeByte(static_cast<std::uint8_t>((bits >> shift) & 0xFFu));
+        }
+    }
+
     void ByteWriter::writeText(std::string_view text) {
         this->writeUnsigned(static_cast<std::uint32_t>(text.size()));
         this->written.append(text);

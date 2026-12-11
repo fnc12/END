@@ -5,7 +5,8 @@
 
 namespace etg {
 
-    SavedProcess ProcessMapper::save(const Program& program, std::string_view programHash, const Process& process) const {
+    SavedProcess
+    ProcessMapper::save(const Program& program, std::string_view programHash, const Process& process) const {
         SavedProcess savedProcess;
         savedProcess.programHash = std::string(programHash);
         savedProcess.mapInitialized = process.mapInitialized;
@@ -40,34 +41,19 @@ namespace etg {
         return savedProcess;
     }
 
-    std::variant<SavedProcess, std::string> ProcessMapper::fromPlaces(const Program& program, std::string_view programHash,
-                                                                      const Process& placedProcess) const {
-        if (placedProcess.variableValues.size() != program.programVariables.size()) {
-            return "the save has " + std::to_string(placedProcess.variableValues.size()) + " variables, its trigger set compiled now has " +
-                   std::to_string(program.programVariables.size());
+    std::variant<RestoredProcess, std::string> ProcessMapper::restore(const Program& program,
+                                                                      std::string_view programHash,
+                                                                      const SavedProcess& savedProcess,
+                                                                      const Process& newGameProcess) const {
+        if (newGameProcess.variableValues.size() != program.programVariables.size() ||
+            newGameProcess.triggerStates.size() != program.programTriggers.size()) {
+            return "the new game's process is not of this program";
         }
-        if (placedProcess.triggerStates.size() != program.programTriggers.size()) {
-            return "the save has " + std::to_string(placedProcess.triggerStates.size()) + " trigger states, its trigger set compiled now has " +
-                   std::to_string(program.programTriggers.size()) + " triggers";
-        }
-        // The same trigger set compiled again keeps its variables and triggers in file order.
-        SavedProcess savedProcess = this->save(program, programHash, placedProcess);
-        // The saved layout kept no line path: a failed mark keeps only its instruction.
-        for (SavedTrigger& savedTrigger: savedProcess.triggers) {
-            if (savedTrigger.failure) {
-                savedTrigger.failure->linePath.clear();
-            }
-        }
-        return savedProcess;
-    }
-
-    std::variant<Process, std::string> ProcessMapper::restore(const Program& program, std::string_view programHash,
-                                                              const SavedProcess& savedProcess) const {
         const bool sameProgram = savedProcess.programHash == programHash;
-        Process process;
+        RestoredProcess restoredProcess;
+        Process& process = restoredProcess.process;
+        process = newGameProcess;
         process.mapInitialized = savedProcess.mapInitialized;
-        process.variableValues.assign(program.programVariables.size(), 0);
-        process.triggerStates.assign(program.programTriggers.size(), TriggerState{});
 
         std::set<std::uint32_t> restoredVariables;
         for (const SavedVariable& savedVariable: savedProcess.variables) {
@@ -79,15 +65,21 @@ namespace etg {
                 return "the save has the variable \"" + savedVariable.name + "\" twice";
             }
             const ProgramVariable& programVariable = program.programVariables.at(*index);
-            if (programVariable.valueType != savedVariable.valueType) {
-                return "the variable \"" + savedVariable.name + "\" is " + std::string(valueTypeName(savedVariable.valueType)) +
-                       " in the save and " + std::string(valueTypeName(programVariable.valueType)) + " in its trigger set compiled now";
+            if (savedVariable.valueType && programVariable.valueType != *savedVariable.valueType) {
+                return "the variable \"" + savedVariable.name + "\" is " +
+                       std::string(valueTypeName(*savedVariable.valueType)) + " in the save and " +
+                       std::string(valueTypeName(programVariable.valueType)) + " in its trigger set compiled now";
             }
-            process.variableValues.at(*index) = savedVariable.value;
+            if (savedVariable.value) {
+                process.variableValues.at(*index) = *savedVariable.value;
+            } else {
+                restoredProcess.newGameValues.push_back("the value of the variable \"" + savedVariable.name + "\"");
+            }
         }
         for (std::size_t index = 0; index < program.programVariables.size(); ++index) {
             if (restoredVariables.count(static_cast<std::uint32_t>(index)) == 0) {
-                return "the variable \"" + program.programVariables.at(index).name + "\" of its trigger set compiled now is not in the save";
+                restoredProcess.newGameValues.push_back("the variable \"" + program.programVariables.at(index).name +
+                                                        "\"");
             }
         }
 
@@ -101,7 +93,13 @@ namespace etg {
                 return "the save has the trigger \"" + savedTrigger.name + "\" twice";
             }
             TriggerState& triggerState = process.triggerStates.at(*index);
-            triggerState.on = savedTrigger.on;
+            if (savedTrigger.on) {
+                triggerState.on = *savedTrigger.on;
+            } else {
+                restoredProcess.newGameValues.push_back("the on/off state of the trigger \"" + savedTrigger.name +
+                                                        "\"");
+            }
+            triggerState.failure.reset();
             if (const std::optional<SavedFailure>& savedFailure = savedTrigger.failure) {
                 std::uint32_t instructionIndex = 0;
                 if (sameProgram) {
@@ -114,16 +112,20 @@ namespace etg {
                 } else {
                     instructionIndex = this->failureInstruction(program, *index, savedFailure->linePath);
                 }
-                triggerState.failure = RuntimeError{savedFailure->runtimeErrorKind, savedFailure->frame, instructionIndex,
-                                                    savedFailure->firstOperand, savedFailure->secondOperand};
+                triggerState.failure = RuntimeError{savedFailure->runtimeErrorKind,
+                                                    savedFailure->frame,
+                                                    instructionIndex,
+                                                    savedFailure->firstOperand,
+                                                    savedFailure->secondOperand};
             }
         }
         for (std::size_t index = 0; index < program.programTriggers.size(); ++index) {
             if (restoredTriggers.count(static_cast<std::uint32_t>(index)) == 0) {
-                return "the trigger \"" + program.programTriggers.at(index).name + "\" of its trigger set compiled now is not in the save";
+                restoredProcess.newGameValues.push_back("the trigger \"" + program.programTriggers.at(index).name +
+                                                        "\"");
             }
         }
-        return process;
+        return restoredProcess;
     }
 
     std::optional<std::uint32_t> ProcessMapper::findVariable(const Program& program, std::string_view name) const {
@@ -144,10 +146,13 @@ namespace etg {
         return std::nullopt;
     }
 
-    std::uint32_t ProcessMapper::failureInstruction(const Program& program, std::uint32_t triggerIndex, std::string_view linePath) const {
+    std::uint32_t ProcessMapper::failureInstruction(const Program& program,
+                                                    std::uint32_t triggerIndex,
+                                                    std::string_view linePath) const {
         std::optional<std::uint32_t> firstOfTrigger;
         for (std::size_t index = 0; index < program.instructions.size(); ++index) {
-            const InstructionSource& instructionSource = program.instructionSources.at(program.instructions.at(index).sourceIndex);
+            const InstructionSource& instructionSource =
+                program.instructionSources.at(program.instructions.at(index).sourceIndex);
             if (instructionSource.triggerIndex != triggerIndex) {
                 continue;
             }

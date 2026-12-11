@@ -17,6 +17,8 @@ namespace etg {
 
         void writeSigned(std::int32_t value);
 
+        void writeSigned64(std::int64_t value);
+
         void writeText(std::string_view text);
 
         const std::string& bytes() const;
