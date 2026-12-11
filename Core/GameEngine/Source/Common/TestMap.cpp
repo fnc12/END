@@ -697,10 +697,10 @@ static void printTemplateTexts(UnsignedInt objectId, const ThingTemplate &thingT
 // position is then its container's), for the test of the computer's invasion by sea.
 static void printListedObject(Object &object)
 {
-	const Coord3D *position = object.getPosition();
+	const Coord3D &position = *object.getPosition(); // never null (GeneralsX @refactor fnc12 11/12/2026: a reference, not a pointer)
 	Real waterZ = 0.0f;
 	Real groundZ = 0.0f;
-	const Bool overWater = TheTerrainLogic != nullptr && TheTerrainLogic->isUnderwater(position->x, position->y, &waterZ, &groundZ);
+	const Bool overWater = TheTerrainLogic != nullptr && TheTerrainLogic->isUnderwater(position.x, position.y, &waterZ, &groundZ);
 	Player *player = object.getControllingPlayer();
 	AsciiString playerName = "-";
 	Int playerIndex = -1;
@@ -724,14 +724,39 @@ static void printListedObject(Object &object)
 	// GeneralsX @feature fnc12 07/12/2026 radius=: its geometry's bounding circle radius, where a weapon's range is measured
 	// from (Weapon::isWithinAttackRange, FROM_BOUNDINGSPHERE_2D).
 	const BodyModuleInterface *body = object.getBodyModule();
+	// GeneralsX @feature fnc12 11/12/2026 team=: the team the object is on (a computer player's script team, e.g. the
+	// ship invasion of scripts/qa/maps/shipyard/ai_additions.py, or the player's own team).
+	const Team *team = object.getTeam();
 	fprintf(stderr, "TEST_MAP list_object id=%u template=%s name='%s' player=%d player_name='%s' x=%.1f y=%.1f z=%.1f"
-		" over_water=%s disabled=%s underpowered=%s contained=%s shroud=%s radar=%s health=%.1f max_health=%.1f radius=%.3f crc=%08X exact=%.9g,%.9g,%.9g,%.9g velocity=%.9g,%.9g,%.9g\n",
+		" over_water=%s disabled=%s underpowered=%s contained=%s shroud=%s radar=%s health=%.1f max_health=%.1f radius=%.3f crc=%08X exact=%.9g,%.9g,%.9g,%.9g velocity=%.9g,%.9g,%.9g"
+		" team='%s'\n",
 		UnsignedInt(object.getID()), object.getTemplate()->getName().str(), object.getName().str(), playerIndex,
-		playerName.str(), position->x, position->y, position->z, overWater ? "yes" : "no",
+		playerName.str(), position.x, position.y, position.z, overWater ? "yes" : "no",
 		object.isDisabled() ? "yes" : "no", object.isDisabledByType(DISABLED_UNDERPOWERED) ? "yes" : "no",
 		object.getContainedBy() != nullptr ? "yes" : "no", shroudName(object).data(),
 		Radar::isPriorityVisible(object.getRadarPriority()) ? "yes" : "no", body != nullptr ? body->getHealth() : 0.0f,
-		body != nullptr ? body->getMaxHealth() : 0.0f, object.getGeometryInfo().getBoundingCircleRadius(), xferCRC.getCRC(), position->x, position->y, position->z, object.getOrientation(), velocity.x, velocity.y, velocity.z);
+		body != nullptr ? body->getMaxHealth() : 0.0f, object.getGeometryInfo().getBoundingCircleRadius(), xferCRC.getCRC(), position.x, position.y, position.z, object.getOrientation(), velocity.x, velocity.y, velocity.z,
+		team != nullptr ? team->getName().str() : "-");
+	// GeneralsX @feature fnc12 11/12/2026 For each weapon that fires a projectile: the projectile's template and its
+	// scale, and where the shot starts (Weapon::calcProjectileLaunchPosition, the logic's own computation from the
+	// model's launch bone: barrel 0, the turrets as they stand), relative to the object: "TEST_MAP launch ...". Read
+	// only. For the battleship's shells, which started inside the hull at the waterline (no launch bone).
+	for (Int slot = PRIMARY_WEAPON; slot < WEAPONSLOT_COUNT; ++slot)
+	{
+		const WeaponSlotType weaponSlot = static_cast<WeaponSlotType>(slot);
+		const Weapon *weapon = object.getWeaponInWeaponSlot(weaponSlot);
+		if (weapon == nullptr || weapon->getTemplate()->getProjectileTemplate() == nullptr)
+			continue;
+		const ThingTemplate &projectile = *weapon->getTemplate()->getProjectileTemplate();
+		Matrix3D launchTransform(true);
+		Coord3D launchPosition;
+		Weapon::calcProjectileLaunchPosition(&object, weaponSlot, 0, launchTransform, launchPosition);
+		fprintf(stderr, "TEST_MAP launch object=%u template=%s slot=%d weapon=%s projectile=%s projectile_scale=%.3f"
+			" offset=%.1f,%.1f,%.1f\n",
+			UnsignedInt(object.getID()), object.getTemplate()->getName().str(), slot + 1, weapon->getName().str(),
+			projectile.getName().str(), projectile.getAssetScale(), launchPosition.x - position.x,
+			launchPosition.y - position.y, launchPosition.z - position.z);
+	}
 	// GeneralsX @feature fnc12 07/12/2026 The production queue as the control bar shows it: each entry's unit, its
 	// price and build time for the owner and its picture (ControlBar::populateBuildQueue shows the unit's button image).
 	// GeneralsX @feature fnc12 07/12/2026 The template's draw scale (the size it is drawn at, times its models' bounds),

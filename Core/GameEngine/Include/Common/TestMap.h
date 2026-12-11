@@ -97,6 +97,9 @@ class Team;
 //                                  two platforms' runs down to the field (GeneralsX @feature fnc12 07/12/2026, the
 //                                  Training01 desync on Windows). Both are read only.
 // -testMapListObjects takes "*" for every object (GeneralsX @feature fnc12 07/12/2026).
+// Each listed object's line also has team= (the team it is on), and for each weapon that fires a projectile a
+// "TEST_MAP launch ..." line: the projectile's template and scale and where the shot starts relative to the object
+// (Weapon::calcProjectileLaunchPosition; GeneralsX @feature fnc12 11/12/2026, the battleship's shells).
 // A map with two or more start positions is started as a skirmish (the local player and the AI
 // opponents at start positions, the default starting cash); any other map as a single player
 // mission, like -file does. No intro, shell map or main menu is shown before it. In -headless mode
