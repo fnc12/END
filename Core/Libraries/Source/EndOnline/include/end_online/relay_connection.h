@@ -5,6 +5,7 @@
 #include "end_online/relay_connection_state.h"
 #include "end_online/relay_datagram.h"
 #include "end_online/relay_refusal.h"
+#include "end_online/relay_send_pacer.h"
 #include "end_online/relay_welcome.h"
 #include "end_online/server_message_parser.h"
 
@@ -65,7 +66,8 @@ namespace end_online {
 
         void unbindPort(std::uint16_t port);
 
-        // False when the datagram cannot be queued (not ready, the outbox is full, too big).
+        // False when the datagram cannot be queued (not ready, the outbox is full, too big) or cannot go yet (over
+        // the relay's rate limits, RelaySendPacer: the caller tries again later, as with a full UDP send buffer).
         bool sendDatagram(std::uint16_t sourcePort, std::uint32_t destinationAddress, std::uint16_t destinationPort,
                           std::string_view payload);
 
@@ -96,6 +98,9 @@ namespace end_online {
 
         void fail(std::string text);
 
+        // The datagram goes to every player of the room (the room's broadcast address, or 255.255.255.255).
+        bool isBroadcast(std::uint32_t destinationAddress) const;
+
         void releaseHandles();
 
         // libcurl's easy and multi handles (C handles: CURL* and CURLM*).
@@ -122,6 +127,7 @@ namespace end_online {
         std::uint64_t sentCount = 0;
         std::uint64_t receivedCount = 0;
         std::uint64_t droppedCount = 0;
+        RelaySendPacer sendPacer;
     };
 
 }
