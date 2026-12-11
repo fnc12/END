@@ -2743,6 +2743,17 @@ void GameLogic::loadMapINI( std::string_view mapName )
 		ini.loadText( sourceName, std::string_view(mapIniRow.text.data(), mapIniRow.text.size()), INI_LOAD_CREATE_OVERRIDES, nullptr );
 	}
 
+	// GeneralsX @bugfix fnc12 11/12/2026 A weapon the map's INI defines finds its projectile object only here: the game
+	// resolves each weapon's ProjectileObject name to its template once, after the game's own INI files
+	// (WeaponStore::postProcessLoad at engine start), so a map's new weapon kept none and fired no projectile at all: its
+	// damage arrived after the flight time with nothing in the air (the owner's playtest of 11/12/2026: "I can see a
+	// beautiful effect but I cannot see the missiles", Straight to Hormuz's battleship, EndBattleshipGun). After the
+	// map's INI, the names are resolved again, the map's own objects included (a weapon of the game resolves as before).
+	if (!mapContent.mapIni.empty())
+	{
+		TheWeaponStore->postProcessLoad();
+	}
+
 	// No error here. There could've just *not* been a map.ini file.
 
 	// we want to do this before doing the actual map load!
@@ -5901,7 +5912,7 @@ void GameLogic::writeCRCBuffersToDisk(UnsignedInt frame) const
 	AsciiString headerStr;
 #ifdef _WIN32
 	SYSTEM_INFO sysInfo;
-	typedef VOID (WINAPI *PFN_GetNativeSystemInfo)(LPSYSTEM_INFO);
+	using PFN_GetNativeSystemInfo = VOID (WINAPI *)(LPSYSTEM_INFO); // GeneralsX @refactor fnc12 11/12/2026 using, not typedef
 	HMODULE kernel32 = GetModuleHandleA("kernel32.dll");
 	PFN_GetNativeSystemInfo pGetNativeSystemInfo = kernel32 ? (PFN_GetNativeSystemInfo)GetProcAddress(kernel32, "GetNativeSystemInfo") : nullptr;
 	if (pGetNativeSystemInfo)
