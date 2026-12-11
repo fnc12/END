@@ -37,6 +37,7 @@
 #include "WW3D2/lightenvironment.h"
 #include "W3DDevice/GameClient/W3DProfilerFrameCapture.h"
 #include "W3DDevice/GameClient/W3DModelCameoTextures.h"
+#include "W3DDevice/GameClient/W3DShaderManagerResetHook.h"
 
 class VideoBuffer;
 class W3DDebugDisplay;
@@ -243,6 +244,9 @@ protected:
 #ifdef PROFILER_ENABLED
 	W3DProfilerFrameCapture *m_profilerFrameCapture;
 #endif
+
+	// GeneralsX @bugfix fnc12 11/12/2026 The shader manager's resources across a device reset, with or without terrain.
+	W3DShaderManagerResetHook shaderManagerResetHook;
 
 	enum
 	{

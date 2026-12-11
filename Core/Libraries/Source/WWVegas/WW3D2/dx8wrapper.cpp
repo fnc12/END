@@ -1245,11 +1245,13 @@ bool DX8Wrapper::Reset_Device(bool reload_assets)
 		if (reload_assets)
 		{
 			DX8TextureManagerClass::Recreate_Textures();
-			if (m_pCleanupHook) {
-				m_pCleanupHook->ReAcquireResources();
-			}
+			// GeneralsX @bugfix fnc12 11/12/2026 The added hooks first (the display's shader manager: the terrain's custom
+			// shaders need it), then EA's terrain hook, as EA's terrain took the shader manager back first.
 			for (size_t i = 0; i < s_cleanupHooks.size(); ++i) {
 				if (s_cleanupHooks[i]) s_cleanupHooks[i]->ReAcquireResources();
+			}
+			if (m_pCleanupHook) {
+				m_pCleanupHook->ReAcquireResources();
 			}
 		}
 		Invalidate_Cached_Render_States();

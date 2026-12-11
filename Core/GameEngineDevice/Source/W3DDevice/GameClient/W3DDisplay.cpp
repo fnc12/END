@@ -518,6 +518,7 @@ W3DDisplay::~W3DDisplay()
 			delete TheW3DPostProcess;
 			TheW3DPostProcess = nullptr;
 		}
+		DX8Wrapper::RemoveCleanupHook(&this->shaderManagerResetHook);
 		W3DShaderManager::shutdown();
 	}
 	m_assetManager->Free_Assets();
@@ -1287,6 +1288,7 @@ void W3DDisplay::init()
 		init2DScene();
 		init3DScene();
 		W3DShaderManager::init();
+		DX8Wrapper::AddCleanupHook(&this->shaderManagerResetHook);
 
 		TheW3DPostProcess = NEW W3DPostProcess;
 		TheW3DPostProcess->init();

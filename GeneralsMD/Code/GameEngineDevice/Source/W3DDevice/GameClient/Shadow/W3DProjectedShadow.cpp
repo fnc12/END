@@ -260,6 +260,11 @@ Bool W3DProjectedShadowManager::init()
 
 Bool W3DProjectedShadowManager::ReAcquireResources()
 {
+	// GeneralsX @bugfix fnc12 11/12/2026 Taken twice for one reset (the shadow manager's own cleanup hook and the
+	// terrain's), the second call made a new render target and index buffer over the first ones, which then lived on in
+	// D3DPOOL_DEFAULT and made the next reset fail: let go of what is there first, as the volumetric shadows do.
+	ReleaseResources();
+
 	//grab assets which don't survive a device reset and need
 	//to be present for duration of game.
 

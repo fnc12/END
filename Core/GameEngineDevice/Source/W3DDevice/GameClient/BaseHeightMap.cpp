@@ -431,8 +431,8 @@ void BaseHeightMapRenderObjClass::ReleaseResources()
 	if (TheSnowManager)
 		((W3DSnowManager *)TheSnowManager)->ReleaseResources();
 
-	//Release any resources that may be used by custom pixel/vertex shaders
-	W3DShaderManager::shutdown();
+	// GeneralsX @bugfix fnc12 11/12/2026 The shader manager's resources are the display's to release and take again for a
+	// reset (W3DShaderManagerResetHook), with or without terrain; here they went only when there was terrain.
 #ifdef DO_ROADS
 	if (m_roadBuffer) {
 		m_roadBuffer->freeRoadBuffers();
@@ -447,8 +447,6 @@ void BaseHeightMapRenderObjClass::ReleaseResources()
 //=============================================================================
 void BaseHeightMapRenderObjClass::ReAcquireResources()
 {
-	W3DShaderManager::init();	//reaquire resources which may be needed by custom shaders
-
 	if (TheWaterRenderObj)
 		TheWaterRenderObj->ReAcquireResources();
 
