@@ -1069,6 +1069,27 @@ static void Log_Default_Pool_Binding(const char *what, unsigned index, D3DPOOL p
 		fprintf(stderr, "[END] Display: before the reset, %s %u still held a D3DPOOL_DEFAULT texture (%ux%u)\n", what, index, width, height);
 }
 
+// After a failed reset: how many references the back buffer and the depth buffer have (ours from the query included),
+// a hold on either one makes the reset fail.
+static void Log_Surface_References()
+{
+	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
+	IDirect3DSurface8 *backBuffer = nullptr;
+	if (SUCCEEDED(device->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &backBuffer)) && backBuffer != nullptr)
+	{
+		backBuffer->AddRef();
+		fprintf(stderr, "[END] Display: the back buffer has %lu references\n", (unsigned long)backBuffer->Release());
+		backBuffer->Release();
+	}
+	IDirect3DSurface8 *depthBuffer = nullptr;
+	if (SUCCEEDED(device->GetDepthStencilSurface(&depthBuffer)) && depthBuffer != nullptr)
+	{
+		depthBuffer->AddRef();
+		fprintf(stderr, "[END] Display: the depth buffer has %lu references\n", (unsigned long)depthBuffer->Release());
+		depthBuffer->Release();
+	}
+}
+
 void DX8Wrapper::Release_Bindings_For_Reset()
 {
 	for (unsigned stage = 0; stage < MAX_TEXTURE_STAGES; ++stage)
@@ -1145,7 +1166,8 @@ void DX8Wrapper::Release_Bindings_For_Reset()
 	// The render target and depth buffer: the swap chain's back buffer, no other surface held by the device.
 	IDirect3DSurface8 *backBuffer = nullptr;
 	IDirect3DSurface8 *renderTarget = nullptr;
-	if (SUCCEEDED(D3DDevice->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &backBuffer)) && SUCCEEDED(D3DDevice->GetRenderTarget(&renderTarget)))
+	if (SUCCEEDED(D3DDevice->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &backBuffer)) && SUCCEEDED(D3DDevice->GetRenderTarget(&renderTarget)) &&
+		backBuffer != nullptr && renderTarget != nullptr)
 	{
 		if (renderTarget != backBuffer)
 		{
@@ -1210,6 +1232,7 @@ bool DX8Wrapper::Reset_Device(bool reload_assets)
 				fprintf(stderr, "[END] Display: device reset to %ux%u (windowed %d) failed: 0x%08lx\n",
 					_PresentParameters.BackBufferWidth, _PresentParameters.BackBufferHeight, _PresentParameters.Windowed ? 1 : 0,
 					(unsigned long)hr);
+				Log_Surface_References();
 				return false;	//reset failed.
 			}
 		}
