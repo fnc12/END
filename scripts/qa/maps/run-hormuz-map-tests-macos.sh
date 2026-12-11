@@ -419,6 +419,17 @@ play HormuzSupW 9000 1 1 -testMapStart 3 -testMapAIFaction FactionAmericaSuperWe
     -testMapListObjects 'EndTechShipyard;SupW_AmericaBarracks'
 expect HormuzSupW "the Superweapon General computer built a Barracks and took a shipyard on its shore (south)" \
     'len(of("SupW_AmericaBarracks", "player1")) >= 1 and any(o["y"] < 1750 for o in of("EndTechShipyard", "player1"))'
+# The battleship's health and armor (the owner's decision of 11/12/2026 after his first let's play: 900, TankArmor; it was
+# 120 and TruckArmor, one Red Guard sank it with 12 shots). A test copy: a computer's Red Guard shoots the local player's
+# battleship from the shore for 9 s; every hit (TEST_MAP object_event object.did_take_damage of the ship by the Red
+# Guard) takes 3.75 (15 x TankArmor's 25 % against SMALL_ARMS).
+first_shot_map HormuzBattleshipArmor battleship-armor-test.json
+PLAY_MAP="${USER_MAPS}/HormuzBattleshipArmor/HormuzBattleshipArmor.endmap" play HormuzBattleshipArmor 300 1 1 \
+    -testMapListObjects 'EndShipBattleship;ChinaInfantryRedguard'
+expect HormuzBattleshipArmor "the battleship has 900 health" \
+    '[o["max_health"] for o in objects if o["name"] == "ArmorBattleship"] == ["900.0"]'
+expect HormuzBattleshipArmor "each Red Guard hit takes 3.75 off it (TankArmor: SMALL_ARMS 25 %), 5 hits or more" \
+    '(lambda ship, guard: (lambda hits: hits >= 5 and abs(900.0 - float(ship["health"]) - 3.75 * hits) < 0.01)(len([l for l in lines if l.startswith("TEST_MAP object_event event=object.did_take_damage ") and " id=" + ship["id"] + " " in l and " attacker=" + guard["id"] + " " in l])))([o for o in objects if o["name"] == "ArmorBattleship"][0], [o for o in objects if o["name"] == "ArmorRedguard"][0])'
 # The owner's playtest of 11/12/2026 (replay playtest1.rep: Easy China Nuke General computer at the south-west start, he
 # at the north-east one): the computer's Red Guards walked to the shore and stood there, across the water from him.
 # Two causes, a test each. 1. A hunt: AIHuntState's PartitionFilterReachableTarget (06/12/2026) left out every unit whose

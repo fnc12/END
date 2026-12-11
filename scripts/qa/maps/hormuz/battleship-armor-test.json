@@ -1,0 +1,14 @@
+[
+  {"name": "Setup", "comment": "Test only (run-hormuz-map-tests-macos.sh, HormuzBattleshipArmor; the owner's decision of 11/12/2026 after his first let's play, where one Red Guard sank the battleship with 12 shots: 900 health and TankArmor). A battleship of the local player on the strait off the south-west shore and a Red Guard on the shore next to it, given to the computer player1 (made on the local player's team: a script cannot spawn on the computer's, teamplayer1) and indestructible, so the ship's answer does not end the test; at 1 s the Red Guard attacks the ship. Each hit takes 15 x 25 % (TankArmor against SMALL_ARMS) = 3.75 off the ship's 900, not 15 x 50 % = 7.5 (TruckArmor).",
+   "oneShot": true, "conditions": [[{"type": "CONDITION_TRUE"}]],
+   "actions": [
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "ArmorBattleship"], ["OBJECT_TYPE", "EndShipBattleship"], ["TEAM", "teamplayer0"], ["COORD3D", [1000, 1330, 0]], ["ANGLE", 0.0]]},
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "ArmorRedguard"], ["OBJECT_TYPE", "ChinaInfantryRedguard"], ["TEAM", "teamplayer0"], ["COORD3D", [1000, 1190, 30]], ["ANGLE", 0.0]]},
+     {"type": "NAMED_TRANSFER_OWNERSHIP_PLAYER", "params": [["UNIT", "ArmorRedguard"], ["SIDE", "player1"]]},
+     {"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [["UNIT", "ArmorRedguard"], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]},
+     {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "Shoot"], ["REAL", 1.0]]}
+   ]},
+  {"name": "Shoot", "oneShot": true,
+   "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "Shoot"]]}]],
+   "actions": [{"type": "NAMED_ATTACK_NAMED", "params": [["UNIT", "ArmorRedguard"], ["UNIT", "ArmorBattleship"]]}]}
+]
