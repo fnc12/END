@@ -1610,11 +1610,64 @@ compiles the trigger rows of that copy, never the map on disk. Only the program 
   other counts in a version 2 save) is refused: the reason in an
   `[EndTriggers] ERROR the save game's END trigger state cannot be continued: ...` line, and the player sees
   "This save was made with an older END trigger program and cannot be continued." (`SaveLoadFailureReason`,
-  shown by the load menu instead of the generic error). A version 1 save is refused the same way.
+  shown by the load menu instead of the generic error). A version 1 save is refused the same way. (Since 11/12/2026
+  the messages are 9.13's, and a variable or trigger only the program has takes the new game's value.)
 - **Tests**: `end_triggers_saved_process_tests.cpp` (the editor core's suite) and
   `scripts/qa/maps/run-end-trigger-save-migration-tests-macos.sh <new END.app> <old END.app>` (a save made by
   a build of 46bf5c1bb, version 3, goes on in the new build with the old build's CRCs and trigger state; a
   state that does not map gives the message).
+
+### 9.13 Saves outlive new kinds of triggers and new fields (settled 11/12/2026)
+
+The owner, 11/12/2026: when the set of END triggers changed, his old saves broke; a new kind of trigger or an
+added field must never make an old save unloadable, and this must hold before release 0.1.1. 9.12 already
+restored a save's state by name when only the compiler changed; what was still fragile in `CHUNK_EndTriggers`
+version 3: its fixed layout (a field added means a new layout and a hand-written reader), the value type and the
+runtime error kind saved as their enumerators' numbers (an enumerator inserted in the middle would silently
+change an old save's meaning), a variable or trigger of the program the save had no state for refused the whole
+save, and a save of a newer version gave only the generic load error (`xferVersion` throws).
+
+- **`CHUNK_EndTriggers` version 4**: the same "has triggers" flag, then one text holding records of named fields
+  (`etg::SavedRecord`: a kind and fields; `etg::SavedRecordsCodec`: the record count, each record's kind and
+  field count, each field's name, a tag byte `i` (8 byte integer), `b` (boolean) or `t` (text) and the value;
+  little endian). The records (`etg::SavedProcessRecords`): `process` (program_hash, map_initialized),
+  `variable` (name, type, value), `trigger` (name, on, and when it failed failure_kind, failure_frame,
+  failure_instruction, failure_line_path, failure_first_operand, failure_second_operand). Types and runtime error
+  kinds by their text names. Nothing depends on the place of a record or a field.
+- **Missing means the new game's value**: a variable or a trigger of the program the save holds nothing of, a value
+  or an on/off a record lacks, take what the process a new game of the save's trigger set starts with (the process
+  the map's load started, before the save is applied: the initial values, each trigger on as the set says); a
+  missing type is not checked; missing failure details are 0 or empty. The log lists each: `[EndTriggers] the save
+  game does not hold the variable "Bonus": it takes the new game's`. Only `process.map_initialized` and the names
+  are required.
+- **Unknown means refused, with words**: a record kind, a field, a type name or a runtime error kind this build
+  does not know, a version above this build's, damaged bytes, a state the program does not have (a variable or a
+  trigger only in the save, a variable of another type) are refused (`etg::SaveRefusal`): the reason in an
+  `[EndTriggers] ERROR the save game's END trigger state cannot be loaded: ...` line, and the player sees one
+  sentence per kind (`SaveRefusal::playerMessage`, through `SaveLoadFailureReason`): "This save was made by a newer
+  version of END and cannot be loaded by this one.", "This save holds END trigger data this version of END does
+  not know, so it cannot be loaded.", "This save's END trigger data is damaged, so it cannot be loaded.", "This
+  save's END trigger state does not fit its map's triggers, so it cannot be loaded.", "This save was made by an
+  early test build of END and cannot be loaded." (version 1). No crash, no partial state.
+- **One migration per version, run as a chain** (`etg::SavedProcessMigrator`, `etg::savedProcessVersion`): a load
+  reads its version's layout into records as that version meant them, then runs the steps from its version up:
+  step 2 (by place: the program's names for the places, the counts must match), step 3 (the enumerators' numbers
+  of version 3 named by the enumerations as version 3 had them, frozen in the step). A future version N + 1 that
+  changes the meaning of something adds step N; adding a kind or a field needs no new version at all.
+- **Determinism**: the logic CRC keeps the process by place as before; only the save file's bytes changed. A save
+  loads into the same process as before, so a game continued from a save matches the original.
+- **What a save embeds**: the whole END map file (`GameStateMap::xfer`, `embedEndMap`: the `.endmap` bytes, with
+  its INI layer of custom objects and weapons, strings, side files and trigger rows), not only the classic map. A
+  load extracts that copy and plays it, never the map on disk, so a save keeps working after its map gets a new
+  version. The embedded file is read by the END map reader of the build that loads it, which today accepts only
+  format version 1 with exactly its schema (7.2): the first change of the END map format must come with a
+  migration of older files too, or every save (and map) of the older format will be refused at load.
+- **Tests**: `Editor/core/tests/end_triggers_save_migration_tests.cpp` (a save made before the trigger set gained a
+  variable and a trigger loads with the new game's values for them; a golden version 4 chunk; a field added later;
+  unknown kinds, fields, types, runtime errors, a newer version, damaged bytes refused with the message; the chains
+  3 to 4 and 2 to 3 to 4) and `scripts/qa/maps/run-end-trigger-save-migration-tests-macos.sh` (an older build's
+  save goes on with its CRCs in the new build; a save with an unknown field and one of a newer version give the
+  player's message).
 
 ## 10. Errors: format, type, runtime
 
