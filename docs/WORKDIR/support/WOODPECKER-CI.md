@@ -1,0 +1,89 @@
+# END's own CI: Woodpecker on ci.endrts.com
+
+Woodpecker builds and tests END on our own machines, next to the GitHub Actions workflows (which keep running as
+they are). Each platform is one workflow in `.woodpecker/`, and GitHub shows each one's result as a status check
+`ci/woodpecker/<event>/<workflow>` (`push` / `pull_request` / `manual`; `linux`, `macos`, `windows`).
+
+| Workflow | Machine | Agent | On every push to master and pull request | Push to master and manual runs only (game data) |
+|----------|---------|-------|------------------------------------------|------------------------------------------------|
+| `linux` | casablanca | docker backend, `platform=linux` | unit tests, editor core, Linux editor client (build + ctest), game build (`linux64-deploy`) | END test maps, replays, campaign smoke test, the Linux editor's UI check (Xvfb) |
+| `macos` | the owner's Mac | local backend, `platform=darwin` | unit tests, editor core, editor macOS client build, game build (`macos-vulkan`) + bundle | END test maps, replays, shipyard and Hormuz map tests, campaign smoke test |
+| `windows` | gaming PC | local backend, `platform=windows` | unit tests, editor core (x64), game build (`win32-vcpkg`, x86) | END test maps, replays, campaign smoke test |
+
+The steps that read game data run only for pushes to master and manual runs, as the GitHub replay workflow (it
+has no pull request trigger for the same reason). Pull requests from forks also wait for the owner's approval in
+Woodpecker before anything runs (repository setting "require approval: forks"); approve only after reading the change,
+since an approved pull request runs on our machines. Not mirrored: the LAN and online games, the release package
+check and the cross-platform CRC comparison (they stay in GitHub's `replay-tests-crossplatform.yml`).
+
+No clone step: every workflow keeps a checkout of its own on its machine (`git fetch` + `git checkout --force` +
+`git clean -ffd`, ignored files kept), so the build trees under `build/` are reused and builds are incremental.
+`GeneralsReplays/` (fbraz3/GeneralsXReplays at the ref the GitHub workflow pins) is cloned inside that checkout.
+Game data is never copied into the repository or out of the machine; logs stay on the machine.
+
+## Server (VPS, `ssh generals`, user fnc)
+
+- Woodpecker v3.20.1, systemd user unit `woodpecker-server`, config `~/woodpecker/server.env` (mode 600: it holds
+  the agent secret and the gRPC secret; never print it), SQLite database in `~/woodpecker/data/`.
+- Caddy (`/etc/caddy/Caddyfile`, block `ci.endrts.com`): HTTP to 127.0.0.1:8000, gRPC (`Content-Type
+  application/grpc*`) to h2c 127.0.0.1:9000. Agents connect to `ci.endrts.com:443` with `WOODPECKER_GRPC_SECURE=true`.
+- `WOODPECKER_MAX_PIPELINE_TIMEOUT=300`; the repository's timeout is 240 minutes.
+- Agents authenticate with the shared `WOODPECKER_AGENT_SECRET`. It moves to a machine only through a pipe into a
+  mode 600 file, never on a command line or in chat:
+  ```bash
+  ssh generals 'grep "^WOODPECKER_AGENT_SECRET=" ~/woodpecker/server.env' | ssh <machine> 'umask 077; cat > <file>'
+  ```
+
+## casablanca (Linux, always on)
+
+- Everything in `/mnt/data/ci/woodpecker/` (root `/` is full): `bin/woodpecker-agent` (v3.20.1, checked against the
+  release's `checksums.txt`), `etc/agent.env`, `etc/agent-secret.env` (600), `work/` (mounted into every step as
+  `/ci`: the checkout `END/`, Woodpecker's own `vcpkg/`, `vcpkg-cache/`, `vcpkg-downloads/`, `tmp/`).
+- systemd user unit `woodpecker-agent` (linger on), Nice=19, idle I/O. `systemctl --user status|restart woodpecker-agent`,
+  `journalctl --user -u woodpecker-agent`.
+- Docker limits for every step container: `WOODPECKER_BACKEND_DOCKER_LIMIT_MEM` / `_MEM_SWAP` 16 GB, `_CPU_QUOTA`
+  400000 (4 CPUs), `_CPU_SHARES` 256. The game data is mounted read-only at `/data/GeneralsZH` and `/data/Generals`
+  (`WOODPECKER_BACKEND_DOCKER_VOLUMES`), so pipelines need no "trusted" repository setting.
+- The first step waits (up to 30 minutes) until `MemAvailable` is at least 20 GB: casablanca also runs the owner's
+  services. The steps run as root in the containers; the last step gives `/ci` back to uid 1000.
+- Images: `generalsx/linux-builder:latest` (`resources/dockerbuild/Dockerfile.linux`) and `end/editor-linux:24.04`
+  (`Editor/linux/Dockerfile`), the machine's own (built by the GitHub jobs or by hand; not pulled).
+
+## The owner's Mac (macOS arm64, online when the laptop is on)
+
+- Everything in `~/woodpecker-agent/`: `bin/woodpecker-agent`, `bin/run-agent.sh` (loads `etc/agent.env` and
+  `etc/agent-secret.env`, then `exec nice -n 19 woodpecker-agent`), `work/` (the checkout `END/` and the bundled
+  `app/`), `tmp/`, `logs/agent.log`.
+- LaunchAgent `~/Library/LaunchAgents/studio.fnc.woodpecker-agent.plist` (Nice 19, LowPriorityIO, KeepAlive).
+  Stop: `launchctl bootout gui/$(id -u)/studio.fnc.woodpecker-agent`; start: `launchctl bootstrap gui/$(id -u)
+  ~/Library/LaunchAgents/studio.fnc.woodpecker-agent.plist`.
+- Quiet: one workflow at a time, `CMAKE_BUILD_PARALLEL_LEVEL=4`, the first step waits while another build (ninja,
+  xcodebuild, `cmake --build`) runs, the game only headless with `-noaudio`, the editor's UI checks never run here,
+  and the last step kills any process left from the run. Game data is read in place from `~/GeneralsX` (never written).
+- vcpkg: the same root and binary cache as the GitHub runner (`GENERALSX_VCPKG_ROOT`, `~/.cache/vcpkg/archives`).
+
+## Gaming PC (Windows, online when the owner turns it on)
+
+Ready in `scripts/ci/woodpecker/windows/`, not installed yet:
+
+- `install-agent.ps1` puts the agent (v3.20.1, checksum checked) in `D:\ci\woodpecker\`, writes `etc\agent.env`
+  (game data and vcpkg paths from the GitHub runner's `.env`, `CMAKE_BUILD_PARALLEL_LEVEL=2`, the build tree in the
+  short path `D:\ci\wpb`) and registers the scheduled task "END Woodpecker agent" (at boot, as SYSTEM).
+- `agent-watchdog.ps1` (what the task runs) starts the agent at idle CPU, very low I/O and memory priority (the
+  jobs inherit it), and stops it with all its jobs as soon as `END.exe`, `GeneralsXZH.exe` or `generals.exe` runs
+  from outside `D:\ci\` (the owner's game); it starts the agent again 2 minutes after the last game closed.
+
+Install (the SSH session is not elevated, so the installer runs once as a SYSTEM task):
+
+```bash
+ssh gaming-pc 'powershell -NoProfile -Command "New-Item -ItemType Directory -Force D:\ci\woodpecker\etc | Out-Null"'
+ssh generals 'grep "^WOODPECKER_AGENT_SECRET=" ~/woodpecker/server.env' \
+  | ssh gaming-pc 'powershell -NoProfile -Command "$input | Set-Content -Encoding ASCII D:\ci\woodpecker\etc\agent-secret.env"'
+# a checkout of END on the PC (any up-to-date one, e.g. D:\ci\woodpecker\setup\END), then, elevated:
+ssh gaming-pc 'schtasks /create /tn EndWoodpeckerInstall /sc once /st 00:00 /ru SYSTEM /rl HIGHEST /f /tr "powershell -NoProfile -ExecutionPolicy Bypass -Command \"& D:\ci\woodpecker\setup\END\scripts\ci\woodpecker\windows\install-agent.ps1 *> D:\ci\woodpecker\install.log\""'
+ssh gaming-pc 'schtasks /run /tn EndWoodpeckerInstall'
+ssh gaming-pc 'type D:\ci\woodpecker\install.log & schtasks /delete /tn EndWoodpeckerInstall /f'
+```
+
+Then the queued `windows` workflows start. Check `D:\ci\woodpecker\logs\watchdog.log` and `agent.log`, and that
+the agent shows up in the server's agent list with `platform=windows`.

@@ -1,0 +1,115 @@
+# GeneralsX @build fnc12 11/12/2026 END's own CI (Woodpecker, https://ci.endrts.com): Windows on the owner's gaming PC.
+# Unit tests and the editor core (x64) on every push to master and every pull request; the game (MSVC x86, the flags of
+# the GitHub replay workflow) and, with the game data (push to master and manual runs only), the END test maps, the
+# replays and the campaign smoke test. GitHub shows the result as "ci/woodpecker/<event>/windows". Until the PC's agent
+# is installed (scripts/ci/woodpecker/windows/), this workflow waits in the queue.
+#
+# The owner plays on this PC: the agent runs at idle priority, takes one workflow at a time, builds with 2 jobs
+# (CMAKE_BUILD_PARALLEL_LEVEL), and its watchdog stops it while his game runs. The agent's environment (etc\agent.env)
+# gives END_CI_ROOT (persistent checkout), END_CI_BUILD_DIR (a short path for the game's build tree), the game data
+# paths and GENERALSX_VCPKG_ROOT / _BINARY_CACHE / _DOWNLOADS. No clone step: the checkout is kept between runs.
+
+when:
+  - event: push
+    branch: master
+  - event: pull_request
+    branch: master
+  - event: manual
+
+labels:
+  platform: windows
+
+skip_clone: true
+
+variables:
+  - &game_data_events
+    event: [push, manual]
+  - &vs_env
+    # vcpkg runs git in its root, which may belong to another account on this machine.
+    GIT_CONFIG_COUNT: "1"
+    GIT_CONFIG_KEY_0: safe.directory
+    GIT_CONFIG_VALUE_0: "*"
+    VCVARSALL: C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat
+    # The ninja of depot_tools on this machine is broken: use the Visual Studio one.
+    NINJA: C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja/ninja.exe
+
+steps:
+  - name: checkout
+    image: powershell
+    commands:
+      - New-Item -ItemType Directory -Force "$$env:END_CI_ROOT\END", "$$env:END_CI_ROOT\tmp" | Out-Null
+      - Set-Location "$$env:END_CI_ROOT\END"
+      # The replay maps' checkout lives inside the tree (scripts expect GeneralsReplays\) and is never cleaned.
+      - if (-not (Test-Path .git)) { git init -q; git remote add origin "$$env:CI_REPO_CLONE_URL"; Add-Content .git\info\exclude 'GeneralsReplays' }
+      - git fetch -q --tags origin "+$$($$env:CI_COMMIT_REF):refs/remotes/ci/head"; if ($$LASTEXITCODE) { exit $$LASTEXITCODE }
+      - git checkout -q --force "$$env:CI_COMMIT_SHA"; if ($$LASTEXITCODE) { exit $$LASTEXITCODE }
+      # Untracked files go, ignored ones (build\, logs\) stay for the incremental build.
+      - git clean -ffdq; git log -1 --format='%H %s'
+      # fbraz3/GeneralsXReplays: the custom maps the test replays need (MIT), at the ref the GitHub workflow pins.
+      - if (-not (Test-Path GeneralsReplays\.git)) { git clone -q https://github.com/fbraz3/GeneralsXReplays.git GeneralsReplays }
+      - git -C GeneralsReplays fetch -q origin; git -C GeneralsReplays checkout -q --force 113cabc289426459a5fa5da810131cac498c8e5a; if ($$LASTEXITCODE) { exit $$LASTEXITCODE }
+
+  - name: unit-tests
+    image: cmd
+    environment: *vs_env
+    commands:
+      - cd /d "%END_CI_ROOT%\END"
+      - call "%VCVARSALL%" x64 >nul
+      - cmake -S Tests\Catch2 -B build\wp-unit-tests -G Ninja -DCMAKE_MAKE_PROGRAM="%NINJA%" -DCMAKE_BUILD_TYPE=Release
+      - cmake --build build\wp-unit-tests --parallel 2
+      - ctest --test-dir build\wp-unit-tests --output-on-failure
+
+  - name: editor-core
+    image: cmd
+    environment: *vs_env
+    commands:
+      - cd /d "%END_CI_ROOT%\END"
+      - call "%VCVARSALL%" x64 >nul
+      - cmake -S Editor\core -B build\wp-editor-core -G Ninja -DCMAKE_MAKE_PROGRAM="%NINJA%" -DCMAKE_BUILD_TYPE=Release
+      - cmake --build build\wp-editor-core --parallel 2
+      - ctest --test-dir build\wp-editor-core --output-on-failure
+
+  # The game as the GitHub workflow builds it (win32-vcpkg, MSVC x86, DirectX 8), its tree in a short path.
+  - name: build
+    image: cmd
+    environment: *vs_env
+    commands:
+      - cd /d "%END_CI_ROOT%\END"
+      - call "%VCVARSALL%" x86 >nul
+      - set "VCPKG_ROOT=%GENERALSX_VCPKG_ROOT%"
+      - set "VCPKG_DOWNLOADS=%GENERALSX_VCPKG_DOWNLOADS%"
+      - set "VCPKG_BINARY_SOURCES=clear;files,%GENERALSX_VCPKG_BINARY_CACHE%,readwrite"
+      - cmake --preset win32-vcpkg -B "%END_CI_BUILD_DIR%" -DCMAKE_MAKE_PROGRAM="%NINJA%" -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_ZEROHOUR=ON -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF -DRTS_BUILD_OPTION_SAGE_PATCH=OFF -DSAGE_USE_DX8=ON > "%END_CI_ROOT%\tmp\configure.log" 2>&1 || (powershell -NoProfile -Command "Get-Content $$env:END_CI_ROOT\tmp\configure.log -Tail 50" & exit /b 2)
+      - cmake --build "%END_CI_BUILD_DIR%" --config Release --target z_generals --parallel 2
+
+  # The END test maps some replays play on, made from the game's own maps (never committed).
+  - name: test-maps
+    image: cmd
+    environment: *vs_env
+    commands:
+      - cd /d "%END_CI_ROOT%\END"
+      - call "%VCVARSALL%" x64 >nul
+      - cmake -S Editor\core -B "%END_CI_BUILD_DIR%-editor-cli" -G Ninja -DCMAKE_MAKE_PROGRAM="%NINJA%" -DCMAKE_BUILD_TYPE=Release -DEND_EDITOR_BUILD_TESTS=OFF
+      - cmake --build "%END_CI_BUILD_DIR%-editor-cli" --target end-editor-cli --parallel 2
+      - if exist build\replay-maps rmdir /s /q build\replay-maps
+      - python -I scripts\qa\maps\make_test_maps.py "%CNC_GENERALS_ZH_PATH%" "%END_CI_BUILD_DIR%-editor-cli\end-editor-cli.exe" build\replay-maps
+    when: *game_data_events
+
+  - name: replays
+    image: powershell
+    environment:
+      GENERALSX_NAMEKEY_DUMP: "1"
+    commands:
+      - Set-Location "$$env:END_CI_ROOT\END"; Remove-Item logs\replay-tests -Recurse -Force -ErrorAction SilentlyContinue
+      - '& powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa\replays\run-replay-tests-windows.ps1 -Game "$$env:END_CI_BUILD_DIR\GeneralsMD\Release\END.exe" -ReplayDir Tests\replays\macos -WorkDir "$$env:END_CI_ROOT\tmp"; exit $$LASTEXITCODE'
+    when: *game_data_events
+
+  # Every Zero Hour campaign played through, one process per campaign (scripts/qa/campaign/).
+  - name: campaign
+    image: powershell
+    commands:
+      - Set-Location "$$env:END_CI_ROOT\END"
+      - '& powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa\campaign\run-campaign-tests-windows.ps1 -Game "$$env:END_CI_BUILD_DIR\GeneralsMD\Release\END.exe" -WorkDir "$$env:END_CI_ROOT\tmp"; exit $$LASTEXITCODE'
+    when:
+      - event: [push, manual]
+        status: [success, failure]
