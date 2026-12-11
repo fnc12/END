@@ -20,6 +20,7 @@
 
 #include "Common/DefaultResolutionChoice.h"
 
+#include <algorithm>
 #include <optional>
 
 DisplayResolution DefaultResolutionChoice::choose(const DisplayResolution &desktopResolution,
@@ -49,6 +50,26 @@ DisplayResolution DefaultResolutionChoice::choose(const DisplayResolution &deskt
 	if (sameShapeResolution.has_value())
 		return *sameShapeResolution;
 	return fittingResolution.value_or(fallbackResolution);
+}
+
+DisplayResolution DefaultResolutionChoice::chooseAtStart(ResolutionSource resolutionSource, const DisplayResolution &gameResolution,
+	const DisplayResolution &desktopResolution, const std::vector<DisplayResolution> &supportedResolutions) const
+{
+	switch (resolutionSource)
+	{
+	case ResolutionSource::CommandLine:
+		return gameResolution;
+	case ResolutionSource::OptionsFile:
+		if (supportedResolutions.empty() ||
+			std::find(supportedResolutions.begin(), supportedResolutions.end(), gameResolution) != supportedResolutions.end())
+		{
+			return gameResolution;
+		}
+		break;
+	case ResolutionSource::GameData:
+		break;
+	}
+	return this->choose(desktopResolution, supportedResolutions, gameResolution);
 }
 
 bool DefaultResolutionChoice::fits(const DisplayResolution &displayResolution, const DisplayResolution &desktopResolution) const

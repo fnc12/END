@@ -77,6 +77,12 @@ add_executable(unit_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/MapLinkStartFlow.cpp
     default_resolution_choice_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/DefaultResolutionChoice.cpp
+    # GeneralsX @bugfix fnc12 11/12/2026 Changing the resolution: the menu's modes and the dialog's countdown
+    # (standalone: no engine types).
+    display_mode_filter_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/DisplayModeFilter.cpp
+    resolution_confirmation_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/ResolutionConfirmation.cpp
     map_link_texts_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MapLinkTexts.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OnlineSignInWindows.cpp
