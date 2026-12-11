@@ -13,6 +13,7 @@
 #include "replay_trace/object_type_row.h"
 #include "replay_trace/object_type_kind_of_row.h"
 #include "replay_trace/object_row.h"
+#include "replay_trace/damage_row.h"
 #include "replay_trace/death_row.h"
 #include "replay_trace/death_area_row.h"
 #include "replay_trace/removal_row.h"
@@ -74,6 +75,8 @@ namespace replay_trace {
         void add(const ObjectTypeKindOfRow& objectTypeKindOfRow);
 
         void add(const ObjectRow& objectRow);
+
+        void add(const DamageRow& damageRow);
 
         void add(const DeathRow& deathRow);
 

@@ -97,6 +97,11 @@ namespace replay_trace {
         this->traceStorage->storage.replace(objectRow);
     }
 
+    void TraceWriter::add(const DamageRow& damageRow) {
+        this->beginTransactionIfNone();
+        this->traceStorage->storage.replace(damageRow);
+    }
+
     void TraceWriter::add(const DeathRow& deathRow) {
         this->beginTransactionIfNone();
         this->traceStorage->storage.replace(deathRow);

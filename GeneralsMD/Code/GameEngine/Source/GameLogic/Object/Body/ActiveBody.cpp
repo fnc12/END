@@ -51,6 +51,7 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/PartitionManager.h"
+#include "GameLogic/ReplayTrace.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/Module/AIUpdate.h"
@@ -370,6 +371,7 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 	Bool alreadyHandled = FALSE;
 	Bool allowModifier = TRUE;
 	Real amount = m_curArmor.adjustDamage(damageInfo->in.m_damageType, damageInfo->in.m_amount);
+	const Real armorAdjustedAmount = amount;
 
 	switch( damageInfo->in.m_damageType )
 	{
@@ -567,6 +569,9 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 		// record the actual damage done from this, and when it happened
 		damageInfo->out.m_actualDamageDealt = amount;
 		damageInfo->out.m_actualDamageClipped = m_prevHealth - m_currentHealth;
+		// GeneralsX @feature fnc12 11/12/2026 The replay trace's "damages" (read only).
+		if (TheReplayTrace->isOn())
+			TheReplayTrace->objectDamaged(*obj, *damageInfo, armorAdjustedAmount, m_currentHealth);
 
 		// then copy the whole DamageInfo struct for easy lookup
 		// (object pointer loses scope as soon as atteptdamage's caller ends)

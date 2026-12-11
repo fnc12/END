@@ -12,6 +12,7 @@
 #include "replay_trace/object_type_row.h"
 #include "replay_trace/object_type_kind_of_row.h"
 #include "replay_trace/object_row.h"
+#include "replay_trace/damage_row.h"
 #include "replay_trace/death_row.h"
 #include "replay_trace/death_area_row.h"
 #include "replay_trace/removal_row.h"
@@ -50,6 +51,7 @@ namespace replay_trace {
             make_index("objects_player_index", &ObjectRow::playerIndex),
             make_index("objects_frame", &ObjectRow::frame),
             make_index("deaths_frame", &DeathRow::frame),
+            make_index("damages_object_id", &DamageRow::objectID),
             make_index("deaths_player_index", &DeathRow::playerIndex),
             make_index("deaths_killer_player_index", &DeathRow::killerPlayerIndex),
             make_index("death_areas_area_id", &DeathAreaRow::areaID),
@@ -119,6 +121,18 @@ namespace replay_trace {
                        make_column("container_id", &ObjectRow::containerID),
                        make_column("under_construction", &ObjectRow::underConstruction),
                        primary_key(&ObjectRow::objectID)),
+            make_table("damages",
+                       make_column("sequence", &DamageRow::sequence),
+                       make_column("frame", &DamageRow::frame),
+                       make_column("object_id", &DamageRow::objectID),
+                       make_column("attacker_object_id", &DamageRow::attackerObjectID),
+                       make_column("attacker_player_index", &DamageRow::attackerPlayerIndex),
+                       make_column("damage_type", &DamageRow::damageType),
+                       make_column("amount", &DamageRow::amount),
+                       make_column("armor_adjusted_amount", &DamageRow::armorAdjustedAmount),
+                       make_column("dealt_amount", &DamageRow::dealtAmount),
+                       make_column("health_after", &DamageRow::healthAfter),
+                       primary_key(&DamageRow::sequence)),
             make_table("deaths",
                        make_column("object_id", &DeathRow::objectID),
                        make_column("sequence", &DeathRow::sequence),

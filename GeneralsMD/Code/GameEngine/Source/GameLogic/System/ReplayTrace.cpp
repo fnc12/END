@@ -403,6 +403,34 @@ std::optional<std::int64_t> ReplayTrace::playerIndexOf(const Player *player) con
 	return player->getPlayerIndex();
 }
 
+void ReplayTrace::objectDamaged(const Object &object, const DamageInfo &damageInfo, Real armorAdjustedAmount, Real healthAfter)
+{
+	const ReplayTraceObjectState state = stateOf(object.getID());
+	if (state == ReplayTraceObjectState::skipped || state == ReplayTraceObjectState::dead)
+		return;
+	replay_trace::DamageRow damageRow;
+	damageRow.objectID = nameObject(object).value_or(static_cast<std::int64_t>(object.getID()));
+	const ObjectID sourceID = damageInfo.in.m_sourceID;
+	const Object *attacker = sourceID != INVALID_ID ? TheGameLogic->findObjectByID(sourceID) : nullptr;
+	if (attacker != nullptr)
+	{
+		damageRow.attackerObjectID = nameObject(*attacker);
+		damageRow.attackerPlayerIndex = playerIndexOf(attacker->getControllingPlayer());
+	}
+	else if (damageInfo.in.m_sourcePlayerMask != 0)
+		damageRow.attackerPlayerIndex = playerIndexOf(ThePlayerList->getPlayerFromMask(damageInfo.in.m_sourcePlayerMask));
+	const Int damageType = static_cast<Int>(damageInfo.in.m_damageType);
+	if (damageType >= 0 && damageType < DAMAGE_NUM_TYPES)
+		damageRow.damageType = DamageTypeFlags::getNameFromSingleBit(damageType);
+	damageRow.amount = damageInfo.in.m_amount;
+	damageRow.armorAdjustedAmount = armorAdjustedAmount;
+	damageRow.dealtAmount = damageInfo.out.m_actualDamageClipped;
+	damageRow.healthAfter = healthAfter;
+	damageRow.frame = currentFrame();
+	damageRow.sequence = nextSequence();
+	this->traceWriter.add(damageRow);
+}
+
 void ReplayTrace::objectDied(const Object &object, const DamageInfo &damageInfo)
 {
 	const ReplayTraceObjectState state = stateOf(object.getID());

@@ -89,6 +89,11 @@ public:
 
 	void objectCreated(const Object &object);
 
+	// GeneralsX @feature fnc12 11/12/2026 ActiveBody::attemptDamage, after the damage was applied: the attacker, the
+	// damage type, the amount, what the victim's armor made of it (armorAdjustedAmount), what came off the health and
+	// the health left ("damages"; the owner's playtest of 11/12/2026: how fast his ships died, hit by hit).
+	void objectDamaged(const Object &object, const DamageInfo &damageInfo, Real armorAdjustedAmount, Real healthAfter);
+
 	// Object::onDie: the victim, the killer (object and player), the death type, where, which areas.
 	void objectDied(const Object &object, const DamageInfo &damageInfo);
 
