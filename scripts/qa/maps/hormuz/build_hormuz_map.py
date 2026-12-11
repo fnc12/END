@@ -7,7 +7,8 @@ Starts `end-editor-cli --serve` on a free port with a throwaway store and sends 
 "Agent server"), the way an AI connected to the editor builds a map. The map is written as
 <user Maps folder>/Straight to Hormuz/Straight to Hormuz.endmap (map.new names it and puts it in the game's map list as
 "Straight to Hormuz (4)"). With <test scripts.json> (a list of scripts in add_map_scripts.py's form) a test copy is made: those
-scripts are imported for the civilian player (the side whose scripts run as they are in a skirmish). Nothing of the game is written into the repository:
+scripts are imported for the civilian player (the side whose scripts run as they are in a skirmish). A <test scripts>.ini next to it, when
+present, is added to the map's INI (11/12/2026: a test copy that changes an object). Nothing of the game is written into the repository:
 the map is made from the player's own game data. Exit code 0 when saved.
 
 What the owner decided (docs/WORKDIR/planning/END-TERRAIN-EDITOR-DESIGN.md, "Hormuz" row, and END-MAP-IDEAS.md): a
@@ -941,7 +942,14 @@ def build(agent, user_maps, work, test_scripts=None):
 
     # 5. The map's own objects (the shipyard and its ships) and strings.
     with open(os.path.join(SHIPYARD, "map.ini"), encoding="utf-8") as source:
-        agent.command("map.ini.set", source.read())
+        map_ini = source.read()
+    # (11/12/2026) A test copy may change objects for its test: <test scripts>.ini next to the scripts' file is added after
+    # the map's INI (an Object block of the same name changes that object, AddModule adds to it).
+    test_ini = os.path.splitext(test_scripts)[0] + ".ini" if test_scripts else None
+    if test_ini and os.path.exists(test_ini):
+        with open(test_ini, encoding="utf-8") as source:
+            map_ini += "\n" + source.read()
+    agent.command("map.ini.set", map_ini)
     for label, text in strings(os.path.join(SHIPYARD, "map.str")) + strings(os.path.join(HERE, "map.str")):
         agent.command("map.str.set", label, text)
 

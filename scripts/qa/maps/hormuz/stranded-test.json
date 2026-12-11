@@ -1,0 +1,10 @@
+[
+  {"name": "Setup", "comment": "Test only (run-hormuz-map-tests-macos.sh, HormuzStranded; the owner's playtest of 11/12/2026, replay playtest1.rep: an Easy China Nuke General computer at the south-west start, the local player at the north-east one; his ships sank the computer's transports before they sailed and its Red Guards were left walking to the shore and standing there). stranded-test.ini gives every transport a life of 30 s (LifetimeUpdate): each transport of the computer's invasion dies on its own shore, before its infantry crosses. The shipyards are indestructible here, so the computer keeps the ones it captures and builds invasion after invasion.",
+   "oneShot": true, "conditions": [[{"type": "CONDITION_TRUE"}]],
+   "actions": [
+     {"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [["UNIT", "ShipyardSW"], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]},
+     {"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [["UNIT", "ShipyardSE"], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]},
+     {"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [["UNIT", "ShipyardNW"], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]},
+     {"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [["UNIT", "ShipyardNE"], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]}
+   ]}
+]

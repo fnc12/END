@@ -358,6 +358,17 @@ expect HormuzTown "an attack on the town's tunnel and a force attack on its squa
     'len([l for l in lines if (l.startswith("TEST_MAP attack ") or l.startswith("TEST_MAP attack_ground ")) and l.endswith("can_attack=invalid_shot")]) == 2'
 expect HormuzTown "the second battleship fired no shot at the town, its tunnel unharmed" \
     'not [l for l in lines if l.startswith("TEST_MAP shot ") and " object=" + named_id("Shelling2") + " " in l] and [float(o["health"]) == float(o["max_health"]) for o in objects if o["name"] == "TownTunnel"] == [True]'
+# The owner's playtest of 11/12/2026: "I can see a beautiful effect but I cannot see the missiles". A weapon the map's INI
+# defines (EndBattleshipGun) never found its projectile object (the game resolved the names once, before any map), so the
+# battleship fired nothing that flew: GameLogic::loadMapINI resolves them after the map's INI now. The same test copy, a
+# short run: 11 frames after the first shot (frame 69) its shell is in the air, high on its arc; each gun's shot starts at
+# its turret's muzzle above the deck (a launch bone; EA's battleship had none, the shot started at the waterline).
+PLAY_MAP="${USER_MAPS}/HormuzTown/HormuzTown.endmap" play HormuzShell 80 1 1 -testMapAttack "Shelling,ShoreTunnel,60,force" \
+    -testMapListObjects "EndShipBattleship;EndBattleshipShell"
+expect HormuzShell "the battleship's shell is in the air after the shot (EndBattleshipShell, 50 or more above the ground)" \
+    'any(o["template"] == "EndBattleshipShell" and o["z"] > 50 for o in objects)'
+expect HormuzShell "each gun fires EndBattleshipShell from its muzzle, above the deck (TEST_MAP launch: z offset 10 or more)" \
+    '(lambda launches: len(launches) == 4 and all(" projectile=EndBattleshipShell " in l and float(l.rsplit("offset=", 1)[1].split(",")[2]) >= 10 for l in launches))([l for l in lines if l.startswith("TEST_MAP launch ") and " template=EndShipBattleship " in l])'
 # The tension counts deaths at the shore, not only on the water (a test copy: the local player's ships, shipyard, a Patriot
 # next to it and a Humvee in its base are killed by script at 2 and 3 s; the run ends at 4 s, before Calm first lowers it).
 python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${PROFILE}/tension-maps" "${HERE}/tension-test.json" \
@@ -408,6 +419,29 @@ play HormuzSupW 9000 1 1 -testMapStart 3 -testMapAIFaction FactionAmericaSuperWe
     -testMapListObjects 'EndTechShipyard;SupW_AmericaBarracks'
 expect HormuzSupW "the Superweapon General computer built a Barracks and took a shipyard on its shore (south)" \
     'len(of("SupW_AmericaBarracks", "player1")) >= 1 and any(o["y"] < 1750 for o in of("EndTechShipyard", "player1"))'
+# The owner's playtest of 11/12/2026 (replay playtest1.rep: Easy China Nuke General computer at the south-west start, he
+# at the north-east one): the computer's Red Guards walked to the shore and stood there, across the water from him.
+# Two causes, a test each. 1. A hunt: AIHuntState's PartitionFilterReachableTarget (06/12/2026) left out every unit whose
+# locomotors are not exactly GROUND, so infantry (GROUND RUBBLE) still hunted across the water (a test copy: four Red
+# Guards of a USA computer in the north-west base, whose own scripts never take Red Guards into a team, are told to hunt;
+# the local player is only at the south-west start).
+first_shot_map HormuzHunt hunt-test.json
+PLAY_MAP="${USER_MAPS}/HormuzHunt/HormuzHunt.endmap" play HormuzHunt 1500 1 1 -testMapAIStart 2 -testMapAIFaction FactionAmerica \
+    -testMapListObjects ChinaInfantryRedguard
+expect HormuzHunt "Red Guards told to hunt with nothing they can reach stay in their base (they walked to the north shore)" \
+    'len([o for o in objects if o["name"].startswith("HuntRedguard")]) == 4 and all(o["y"] > 2700 for o in objects if o["name"].startswith("HuntRedguard"))'
+# 2. The invasion (shipyard/ai_additions.py) whose transport is lost before it lands: its idle script sent the infantry
+# left on its own shore to the enemy's Command Center, i.e. to the nearest shore. A test copy (stranded-test.ini: every
+# transport dies 30 s after it is made) with the playtest's setup; the computer's infantry must stay away from the water.
+first_shot_map HormuzStranded stranded-test.json
+PLAY_MAP="${USER_MAPS}/HormuzStranded/HormuzStranded.endmap" play HormuzStranded 12000 1 1 -testMapStart 3 \
+    -testMapFaction FactionAmericaAirForceGeneral -testMapAIStart 1 -testMapAIFaction FactionChinaNukeGeneral \
+    -testMapAIDifficulty easy -testMapListObjects 'Nuke_ChinaInfantryRedguard;EndShipTransport'
+expect HormuzStranded "the computer's invasions lost their transports on its own shore (2 or more died)" \
+    'len([l for l in lines if l.startswith("TEST_MAP object_event event=object.did_die ") and " type=EndShipTransport " in l]) >= 2'
+# The south coast (build_hormuz_map.py's SOUTH_COAST): no Red Guard of the computer within 100 units of it, on land.
+expect HormuzStranded "no Red Guard of the computer stands at the water (all 100 or more inland of the south coast)" \
+    '(lambda coast: [o for o in objects if o["player_name"] == "player1" and o["template"] == "Nuke_ChinaInfantryRedguard"] and all(o["y"] < min(y0 + (y1 - y0) * (o["x"] - x0) / (x1 - x0) for (x0, y0), (x1, y1) in zip(coast, coast[1:]) if x0 <= o["x"] <= x1) - 100 for o in objects if o["player_name"] == "player1" and o["template"] == "Nuke_ChinaInfantryRedguard" and o["contained"] == "no"))([(-400, 1160), (0, 1160), (400, 1150), (800, 1190), (1150, 1250), (1450, 1360), (1750, 1420), (2050, 1360), (2350, 1250), (2700, 1190), (3100, 1150), (3500, 1160), (3900, 1160)])'
 play HormuzFour 3600 3 1 -testMapListObjects 'EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship'
 
 # Every countdown shown in any run is of a power with a public timer, and its label is found (not MISSING).

@@ -29,6 +29,12 @@ with the map's InnerPerimeter / OuterPerimeter areas); the engine lets a capture
     4. the transport in [Skirmish]EnemyInnerPerimeter (a generic script; the outer perimeter takes in the beach and
        some water, too early to unload): the team unloads (TEAM_EXIT_ALL) and hunts (TEAM_HUNT); idle again, it heads
        for a command center again (step 3).
+    5. (11/12/2026, the owner's playtest: Red Guards walked to the shore and stood there) the transport lost before the
+       team landed (a generic script: Gathering, Loading or Sailing, and the player owns no transport): the infantry
+       left on its own shore cannot cross, yet step 3 sent it to the enemy's command center, and the pathfinder walked
+       it to the nearest shore, again each time it went idle. Now it hunts (only what it can reach: AIHuntState's
+       PartitionFilterReachableTarget) and joins the player's own team (TEAM_MERGE_INTO_TEAM into team<side>), out of
+       the invasion team and its idle script; the empty team lets the next invasion be built.
 Every count and priority is a placeholder for the playtest: the production numbers are those of the stock team
 "USA Tech Capture Big OFF" (priority 50, -20 on a failure, one at a time), the sizes our own first guess.
 """
@@ -212,6 +218,7 @@ def side_spec(side, infantry):
     load = "%s END Invasion Load" % side
     sail = "%s END Invasion Sail" % side
     land = "%s END Invasion Land" % side
+    stranded = "%s END Invasion Stranded" % side
     no_shipyard = "%s END Owns No Shipyard" % side
     capture = "%s END Shipyard Capture Orders" % side
     teams = [
@@ -219,7 +226,7 @@ def side_spec(side, infantry):
         team(side, "END Ship Gunboats", [("EndShipGunboat", GUNBOATS)], hunt, owns_one),
         team(side, "END Ship Battleship", [("EndShipBattleship", BATTLESHIPS)], hunt, owns_one),
         team(side, "END Ship Invasion", [("EndShipTransport", 1), (infantry, INVASION_INFANTRY)], gather, owns_one,
-             hooks=[load, land], on_idle=sail),
+             hooks=[load, land, stranded], on_idle=sail),
     ]
     scripts = [
         {"name": owns_one, "comment": "The teams' production condition: the player owns a tech shipyard.", "subroutine": True,
@@ -309,6 +316,16 @@ def side_spec(side, infantry):
          "actions": [action("TEAM_SET_STATE", ("TEAM", THIS_TEAM), ("TEAM_STATE", "Landed")),
                      action("TEAM_EXIT_ALL", ("TEAM", THIS_TEAM)),
                      action("TEAM_HUNT", ("TEAM", THIS_TEAM))]},
+        {"name": stranded, "comment": "The transport is lost before the team landed (the player owns none: the invasion "
+                                      "team is its only maker of transports, one at a time): the infantry cannot "
+                                      "cross. It hunts what it can reach and joins the player's own team, out of the "
+                                      "invasion's idle script (which sailed it to the nearest shore and left it there).",
+         "oneShot": True, "subroutine": True,
+         "conditions": [[state_is(state), owns("EndShipTransport", EQUAL, 0)]
+                        for state in ("Gathering", "Loading", "Sailing")],
+         "actions": [action("TEAM_SET_STATE", ("TEAM", THIS_TEAM), ("TEAM_STATE", "Stranded")),
+                     action("TEAM_HUNT", ("TEAM", THIS_TEAM)),
+                     action("TEAM_MERGE_INTO_TEAM", ("TEAM", THIS_TEAM), ("TEAM", "team" + side))]},
     ]
     return teams, [{"side": side, "group": GROUP, "subroutine": False, "scripts": scripts}]
 

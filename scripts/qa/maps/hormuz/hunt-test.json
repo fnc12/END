@@ -1,0 +1,21 @@
+[
+  {"name": "Setup", "comment": "Test only (run-hormuz-map-tests-macos.sh, HormuzHunt; the owner's playtest of 11/12/2026: the computer's Red Guards walked to the shore and stood there, across the water from his base). Four Red Guards of the computer player1 in the north-west base (made on the local player's team, as a script cannot spawn on the computer's, then given to player1); the local player is at the south-west start, across the strait, with nothing on the north shore. At 1 s each Red Guard is told to hunt. Infantry walks on GROUND and RUBBLE: a hunter that cannot reach anything has nothing to hunt and stays; before the fix it walked to the north shore, the nearest point to the local player's base.",
+   "oneShot": true, "conditions": [[{"type": "CONDITION_TRUE"}]],
+   "actions": [
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "HuntRedguard1"], ["OBJECT_TYPE", "ChinaInfantryRedguard"], ["TEAM", "teamplayer0"], ["COORD3D", [1000, 2950, 30]], ["ANGLE", 0.0]]},
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "HuntRedguard2"], ["OBJECT_TYPE", "ChinaInfantryRedguard"], ["TEAM", "teamplayer0"], ["COORD3D", [1030, 2950, 30]], ["ANGLE", 0.0]]},
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "HuntRedguard3"], ["OBJECT_TYPE", "ChinaInfantryRedguard"], ["TEAM", "teamplayer0"], ["COORD3D", [1000, 2980, 30]], ["ANGLE", 0.0]]},
+     {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [["UNIT", "HuntRedguard4"], ["OBJECT_TYPE", "ChinaInfantryRedguard"], ["TEAM", "teamplayer0"], ["COORD3D", [1030, 2980, 30]], ["ANGLE", 0.0]]},
+     {"type": "NAMED_TRANSFER_OWNERSHIP_PLAYER", "params": [["UNIT", "HuntRedguard1"], ["SIDE", "player1"]]},
+     {"type": "NAMED_TRANSFER_OWNERSHIP_PLAYER", "params": [["UNIT", "HuntRedguard2"], ["SIDE", "player1"]]},
+     {"type": "NAMED_TRANSFER_OWNERSHIP_PLAYER", "params": [["UNIT", "HuntRedguard3"], ["SIDE", "player1"]]},
+     {"type": "NAMED_TRANSFER_OWNERSHIP_PLAYER", "params": [["UNIT", "HuntRedguard4"], ["SIDE", "player1"]]},
+     {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "Hunt"], ["REAL", 1.0]]}
+   ]},
+  {"name": "Hunt", "oneShot": true,
+   "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "Hunt"]]}]],
+   "actions": [{"type": "NAMED_HUNT", "params": [["UNIT", "HuntRedguard1"]]},
+               {"type": "NAMED_HUNT", "params": [["UNIT", "HuntRedguard2"]]},
+               {"type": "NAMED_HUNT", "params": [["UNIT", "HuntRedguard3"]]},
+               {"type": "NAMED_HUNT", "params": [["UNIT", "HuntRedguard4"]]}]}
+]
