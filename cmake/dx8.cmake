@@ -179,17 +179,19 @@ elseif(APPLE AND SAGE_USE_MOLTENVK)
     set(DXVK_MESON_MACHINE_ARGS --native-file ${CMAKE_SOURCE_DIR}/cmake/meson-arm64-native.ini)
     # GeneralsX @build fnc12 10/12/2026 DXVK's dylibs get the game's minimum macOS (CMAKE_OSX_DEPLOYMENT_TARGET,
     # 14.0 in the presets): without it clang stamped them with its own default (16.0 and newer) and the release
-    # needed that macOS. A second native file; its [built-in options] win over the CFLAGS/LDFLAGS below, so they
-    # carry the arch and CPU flags too. Meson re-reads it on --reconfigure, an existing build folder follows.
+    # needed that macOS.
+    # GeneralsX @bugfix fnc12 11/12/2026 As meson -D options, not a second native file: meson reads machine files
+    # only when a build folder is first set up and keeps those on --reconfigure (meson-private/cmd_line.txt), so the
+    # CI's long-lived build folder never saw the native file and kept shipping DXVK for macOS 26. -D options are
+    # applied on --reconfigure too, and they win over the CFLAGS/LDFLAGS below, so they carry the arch and CPU flags.
     if(CMAKE_OSX_DEPLOYMENT_TARGET)
-      set(_DXVK_MACOS_ARGS "'-arch', '${DXVK_HOST_ARCH}', '-mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET}'")
-      file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/meson-macos-deployment.ini CONTENT "[built-in options]
-c_args = [${_DXVK_MACOS_ARGS}, '-mcpu=apple-m1']
-cpp_args = [${_DXVK_MACOS_ARGS}, '-mcpu=apple-m1']
-c_link_args = [${_DXVK_MACOS_ARGS}]
-cpp_link_args = [${_DXVK_MACOS_ARGS}]
-")
-      list(APPEND DXVK_MESON_MACHINE_ARGS --native-file ${CMAKE_BINARY_DIR}/meson-macos-deployment.ini)
+      # Meson splits these values at spaces (as a shell would), one argument each.
+      set(_DXVK_MACOS_ARGS "-arch ${DXVK_HOST_ARCH} -mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET}")
+      list(APPEND DXVK_MESON_MACHINE_ARGS
+        "-Dc_args=${_DXVK_MACOS_ARGS} -mcpu=apple-m1"
+        "-Dcpp_args=${_DXVK_MACOS_ARGS} -mcpu=apple-m1"
+        "-Dc_link_args=${_DXVK_MACOS_ARGS}"
+        "-Dcpp_link_args=${_DXVK_MACOS_ARGS}")
     endif()
   endif()
 

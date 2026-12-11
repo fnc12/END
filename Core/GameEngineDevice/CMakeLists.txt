@@ -350,6 +350,18 @@ if(RTS_BUILD_OPTION_FFMPEG)
        AND EXISTS "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/lib/pkgconfig/libavcodec.pc")
         set(ENV{PKG_CONFIG_PATH} "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/lib/pkgconfig:$ENV{PKG_CONFIG_PATH}")
     endif()
+    # GeneralsX @bugfix fnc12 11/12/2026 Ask pkg-config on every configure. pkg_check_modules keeps its first answer
+    # in the cache while its arguments stay the same, whatever PKG_CONFIG_PATH says now: the CI's long-lived build
+    # folder kept linking Homebrew's FFmpeg (and shipping its ~50 dylibs for macOS 15/26) after vcpkg's was found
+    # first. The libraries it found are cached as well (find_library's pkgcfg_lib_FFMPEG_<name>): they go too.
+    # Generals' lookup below uses the same prefix and so gets this fresh answer.
+    unset(__pkg_config_checked_FFMPEG CACHE)
+    get_property(_ffmpeg_cache_variables DIRECTORY PROPERTY CACHE_VARIABLES)
+    foreach(_ffmpeg_cache_variable IN LISTS _ffmpeg_cache_variables)
+        if(_ffmpeg_cache_variable MATCHES "^pkgcfg_lib_FFMPEG_")
+            unset(${_ffmpeg_cache_variable} CACHE)
+        endif()
+    endforeach()
     pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavcodec libavformat libavutil libswscale)
 
     if(FFMPEG_FOUND)
