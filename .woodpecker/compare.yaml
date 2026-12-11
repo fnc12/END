@@ -1,0 +1,66 @@
+# GeneralsX @build fnc12 11/12/2026 END's own CI: the cross-platform comparison of the replay and campaign tests (until
+# 11/12/2026 the "Compare CRCs across platforms" job of GitHub's replay-tests-crossplatform.yml): every platform must
+# compute the same logic CRCs for every replay, the same name key table and the same CRC for every campaign mission
+# (scripts/qa/replays/compare-platform-results.sh). Runs on casablanca's host agent (label platform=linux-host) after
+# the linux and macos workflows of this pipeline, which leave their results (collect-platform-results.sh: CRCs and name
+# key summaries only, never a game log): the linux workflow in /mnt/data/ci/woodpecker/work/results/<commit>/linux-x64,
+# the macOS one over SSH from the Mac in /mnt/data/ci/woodpecker/host-work/results/<commit>/macos-arm64. Windows: the replay-results-windows-x86 artifact of GitHub's Windows
+# replay job for the same commit (the gaming PC; the Woodpecker windows workflow has no way to hand its results over
+# yet), waited for up to an hour; without it the comparison covers Linux and macOS and says so.
+# Push to master and manual runs only (game data).
+
+when:
+  - event: push
+    branch: master
+  - event: manual
+
+labels:
+  platform: linux-host
+
+depends_on:
+  - linux
+  - macos
+
+# Also after a failed workflow: its results are still compared.
+runs_on: [success, failure]
+
+skip_clone: true
+
+steps:
+  - name: checkout
+    image: bash
+    commands:
+      - mkdir -p "$${END_CI_ROOT}/END" && cd "$${END_CI_ROOT}/END"
+      - |
+        if [ ! -d .git ]; then
+          git init -q
+          git remote add origin "$${CI_REPO_CLONE_URL}"
+        fi
+      - git fetch -q --tags origin "+$${CI_COMMIT_REF}:refs/remotes/ci/head"
+      - git checkout -q --force "$${CI_COMMIT_SHA}"
+      - git clean -ffdq
+
+  - name: compare
+    image: bash
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - results="$${END_CI_ROOT}/compare/$${CI_COMMIT_SHA}" && rm -rf "$${results}" && mkdir -p "$${results}"
+      - cp -a "$${END_CI_SHARED}/results/$${CI_COMMIT_SHA}/linux-x64" "$${results}/" || echo "linux-x64: no results"
+      - cp -a "$${END_CI_ROOT}/results/$${CI_COMMIT_SHA}/macos-arm64" "$${results}/" || echo "macos-arm64: no results"
+      - |
+        # The Windows results from GitHub (gh is signed in for the CI user).
+        rm -rf "$${results}/windows-x86"
+        for i in $(seq 1 60); do
+          run=$(gh run list -R fnc12/END -w "Cross-platform Replay Tests" --commit "$${CI_COMMIT_SHA}" --json databaseId,status -q '.[0] | "\(.databaseId) \(.status)"' 2>/dev/null || true)
+          if [ -z "$${run}" ]; then echo "windows: GitHub has no replay run for this commit"; break; fi
+          if [ "$${run#* }" = completed ]; then
+            gh run download "$${run%% *}" -R fnc12/END -n replay-results-windows-x86 -D "$${results}/windows-x86" || echo "windows: the run has no results"
+            break
+          fi
+          echo "windows: GitHub run $${run% *} is $${run#* }, waiting"
+          sleep 60
+        done
+        [ -d "$${results}/windows-x86" ] || echo "NOTE  windows-x86 not compared (no finished GitHub Windows replay run for this commit)"
+      # Older results go.
+      - find "$${END_CI_ROOT}/results" "$${END_CI_ROOT}/compare" -mindepth 1 -maxdepth 1 -mtime +7 -exec rm -rf {} + 2>/dev/null || true
+      - ./scripts/qa/replays/compare-platform-results.sh "$${results}"

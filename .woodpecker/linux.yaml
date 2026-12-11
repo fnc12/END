@@ -1,7 +1,7 @@
 # GeneralsX @build fnc12 11/12/2026 END's own CI (Woodpecker, https://ci.endrts.com): Linux x86_64 on casablanca.
 # Unit tests, the editor core and the Linux editor client on every push to master and every pull request; with the
-# game data (push to master and manual runs only, as the GitHub replay workflow): the END test maps, the replays and
-# the campaign smoke test. GitHub shows this workflow's result as the check "ci/woodpecker/<event>/linux".
+# game data (push to master and manual runs only): the END test maps, the replays and the campaign smoke test; then
+# the handover to linux-network.yaml (the LAN and online games) and compare.yaml (the cross-platform comparison). GitHub shows this workflow's result as the check "ci/woodpecker/<event>/linux".
 #
 # The agent (docker backend, docs/WORKDIR/support/WOODPECKER-CI.md) gives every step container at most 16 GB and 4 CPUs
 # and mounts /ci (persistent: the checkout, its build trees, vcpkg) and the game data read-only at /data. No clone
@@ -166,10 +166,30 @@ steps:
       - event: [push, manual]
         status: [success, failure]
 
+  # GeneralsX @build fnc12 11/12/2026 For the workflows after this one (they run on casablanca's host agent):
+  # this platform's compared results (compare.yaml) and the game runtime and end-editor-cli of this commit
+  # (linux-network.yaml plays its LAN and online games with them). A copy per pipeline, so the next pipeline's build
+  # in /ci/END cannot change them under the running games.
+  - name: handover
+    image: *builder
+    commands:
+      - cd /ci/END
+      - ./scripts/qa/replays/collect-platform-results.sh "/ci/results/$${CI_COMMIT_SHA}/linux-x64"
+      - if [ ! -x build/linux64-deploy/GeneralsMD/END ]; then echo 'no game build, no runtime for the network tests'; exit 0; fi
+      - snapshot="/ci/snapshots/$${CI_PIPELINE_NUMBER}" && rm -rf "$${snapshot}" && mkdir -p "$${snapshot}"
+      - cd build && find linux64-deploy/GeneralsMD/END linux64-deploy/CMakeCache.txt linux64-deploy/generalsx.big linux64-deploy/libgamespy.so linux64-deploy/_deps/sdl3-build linux64-deploy/_deps/sdl3_image-build linux64-deploy/_deps/dxvk-src/lib editor-cli/end-editor-cli -maxdepth 1 \( -type f -o -type l \) -print | tar -cf - -T - | tar -C "$${snapshot}" -xf -
+      - ls -la "$${snapshot}/linux64-deploy/GeneralsMD"
+      # Results and runtimes older than a week go.
+      - find /ci/results /ci/snapshots -mindepth 1 -maxdepth 1 -mtime +7 -exec rm -rf {} +
+    when:
+      - event: [push, manual]
+        status: [success, failure]
+
   # The steps run as root: hand the tree back to the host's CI user (uid 1000), whatever happened before.
   - name: ownership
     image: *builder
     commands:
-      - chown -R 1000:1000 /ci/END /ci/vcpkg /ci/vcpkg-cache /ci/vcpkg-downloads /ci/tmp
+      - mkdir -p /ci/results /ci/snapshots
+      - chown -R 1000:1000 /ci/END /ci/vcpkg /ci/vcpkg-cache /ci/vcpkg-downloads /ci/tmp /ci/results /ci/snapshots
     when:
       - status: [success, failure]

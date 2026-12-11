@@ -5,24 +5,23 @@ name: END Release Packages
 # (docs/HOWTO/END-RELEASE.md). Manual only. It publishes nothing: no release, no tag, no upload anywhere else; the
 # owner decides when and where the packages go.
 #
-# - maps (casablanca, it holds game data): END's official maps built from nothing with the END Editor
+# GeneralsX @build fnc12 11/12/2026 Windows only now (the owner's decision: GitHub Actions runs no Linux or macOS job).
+# The macOS (.dmg, Developer ID, notarized) and Linux (Flatpak) packages are not made here any more; their package
+# check runs in END's own CI (.woodpecker/macos.yaml, "release-package-check"). The maps are built on the gaming PC.
+#
+# - maps (the gaming PC, it holds game data): END's official maps built from nothing with the END Editor
 #   (scripts/release/build-end-maps.sh) into EndMaps.big. Every package gets this one archive.
 # - windows-build (GitHub-hosted, MSVC x86): the game's runtime folder, unsigned, as the artifact windows-game-unsigned.
 # - windows-sign (GitHub-hosted): SignPath signs END.exe in it with the SignPath Foundation
 #   certificate after an approver's manual approval in SignPath (docs/HOWTO/END-RELEASE.md, Windows signing). It runs
 #   only once the repository variable SIGNPATH_ORGANIZATION_ID and the secret SIGNPATH_API_TOKEN are set; without
 #   them the package is unsigned. SignPath signs open source builds only when every job before the signing request
-#   ran on a GitHub-hosted runner, so the self-hosted jobs (maps, macos) wait until it is done.
+#   ran on a GitHub-hosted runner, so the self-hosted job (maps) waits until it is done.
 # - windows (GitHub-hosted): END-<v>-windows-x86.zip from the signed (or unsigned) runtime.
-# - macos (mac-laptop: GitHub's hosted macOS runners often never start): END-<v>-macos-arm64.dmg (drag END.app
-#   to Applications), the app and the disk image signed with the Developer ID in mac-laptop's keychain, notarized and
-#   stapled (docs/HOWTO/END-RELEASE.md, Apple signing), for
-#   macOS 14 Sonoma and newer.
-# - linux (GitHub-hosted): END-<v>-linux-x86_64.tar.gz with the Flatpak (flatpak/studio.fnc.END.yml).
-# - sums: SHA256SUMS.txt over the three, and one artifact with everything.
+# - sums: SHA256SUMS.txt over the packages, and one artifact with everything.
 #
-# windows_unsigned_only: a build check of the Windows game alone (version, windows-build): no maps, no other platform,
-# no signing request, no package.
+# windows_unsigned_only: a build check of the Windows game alone (version, windows-build): no maps, no signing
+# request, no package.
 on:
   workflow_dispatch:
     inputs:
@@ -49,7 +48,10 @@ env:
 jobs:
   version:
     name: Version
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
     outputs:
       version: ${{ steps.version.outputs.version }}
       sha: ${{ steps.version.outputs.sha }}
@@ -71,36 +73,39 @@ jobs:
     # After the Windows signing request (see the top): SignPath signs only runs in which no self-hosted job ran first.
     needs: [version, windows-build, windows-sign]
     if: ${{ !cancelled() && needs.version.result == 'success' && !inputs.windows_unsigned_only && github.repository == 'fnc12/END' }}
-    runs-on: [self-hosted, linux, X64, casablanca]
+    # The game data is on the gaming PC (its runner's .env: CNC_GENERALS_ZH_PATH, CNC_GENERALS_PATH).
+    runs-on: [self-hosted, windows, gaming-pc]
     timeout-minutes: 60
-    # casablanca also runs the owner's services: an END build there takes at most 4 cores and 16 GB, never the host's
-    # memory (docker's own limits: the container is not in the runner's cgroup), and the compilers run at nice 19.
-    env:
-      END_DOCKER_LIMITS: --memory=16g --memory-swap=16g --cpus=4 --cpu-shares=256
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ needs.version.outputs.sha }}
           clean: false
-      # The host (Ubuntu 22.04) cannot build the editor; the Docker image of the replay tests can.
-      - name: Build end-editor-cli and the maps (in Docker)
+      # The owner plays on this PC: idle priority for the job's processes (as the replay job).
+      - name: Run this job at low priority
+        shell: powershell
         run: |
-          image="${GENERALSX_DOCKER_IMAGE:-generalsx/linux-builder:latest}"
-          docker image inspect "${image}" > /dev/null 2>&1 || ./scripts/env/docker/docker-build-images.sh linux
-          zh="$(cd "${CNC_GENERALS_ZH_PATH}" && pwd -P)"
-          generals="$(cd "${CNC_GENERALS_PATH}" && pwd -P)"
-          rm -f "${END_MAPS}"
-          docker run --rm ${END_DOCKER_LIMITS} --user "$(id -u):$(id -g)" \
-            -e HOME=/tmp/home -e XDG_CACHE_HOME=/tmp/cache \
-            -e CNC_GENERALS_ZH_PATH="${zh}" -e CNC_GENERALS_PATH="${generals}" \
-            -v "${GITHUB_WORKSPACE}:/work" -v "${zh}:${zh}:ro" -v "${generals}:${generals}:ro" \
-            -w /work "${image}" bash -c '
-              set -e
-              mkdir -p "$HOME" "$XDG_CACHE_HOME"
-              cmake -S Editor/core -B build/editor-cli -G Ninja -DCMAKE_BUILD_TYPE=Release -DEND_EDITOR_BUILD_TESTS=OFF \
-                > /tmp/editor-configure.log 2>&1 || { tail -50 /tmp/editor-configure.log; exit 2; }
-              nice -n 19 cmake --build build/editor-cli --target end-editor-cli -j 4
-              ./scripts/release/build-end-maps.sh build/editor-cli/end-editor-cli "$0"' "${END_MAPS}"
+          . scripts\qa\windows-low-priority.ps1
+          Set-LowPriority -Id $PID -Parent
+      # scripts/release/build-end-maps.sh's steps, in cmd: end-editor-cli (x64), the maps made from nothing with it,
+      # packed into EndMaps.big.
+      - name: Build end-editor-cli and the maps
+        shell: cmd
+        run: |
+          if not defined GENERALSX_BUILD_DIR set "GENERALSX_BUILD_DIR=%CD%\build\win32-vcpkg"
+          set "PATH=C:\Python312;C:\Python312\Scripts;%PATH%"
+          call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat" x64 >nul || exit /b 1
+          set "NINJA=C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja/ninja.exe"
+          cmake -S Editor\core -B "%GENERALSX_BUILD_DIR%-editor-cli" -G Ninja -DCMAKE_MAKE_PROGRAM="%NINJA%" -DCMAKE_BUILD_TYPE=Release -DEND_EDITOR_BUILD_TESTS=OFF || exit /b 2
+          cmake --build "%GENERALSX_BUILD_DIR%-editor-cli" --target end-editor-cli --parallel 2 || exit /b 3
+          if exist "%RUNNER_TEMP%\end-maps" rmdir /s /q "%RUNNER_TEMP%\end-maps"
+          python -I scripts\qa\maps\hormuz\build_hormuz_map.py "%GENERALSX_BUILD_DIR%-editor-cli\end-editor-cli.exe" "%CNC_GENERALS_ZH_PATH%" "%CNC_GENERALS_PATH%" "%RUNNER_TEMP%\end-maps\maps" || exit /b 4
+          if not exist "%RUNNER_TEMP%\end-maps\maps\Straight to Hormuz\Straight to Hormuz.endmap" (echo the map was not written & exit /b 5)
+          mkdir "%RUNNER_TEMP%\end-maps\archive\Maps\Straight to Hormuz"
+          copy "%RUNNER_TEMP%\end-maps\maps\Straight to Hormuz\Straight to Hormuz.endmap" "%RUNNER_TEMP%\end-maps\archive\Maps\Straight to Hormuz\" || exit /b 6
+          if exist release-input\EndMaps.big del release-input\EndMaps.big
+          python -I scripts\tooling\build_big.py pack "%RUNNER_TEMP%\end-maps\archive" release-input\EndMaps.big || exit /b 7
+          certutil -hashfile "%RUNNER_TEMP%\end-maps\archive\Maps\Straight to Hormuz\Straight to Hormuz.endmap" SHA256
       - uses: actions/upload-artifact@v7
         with:
           name: end-maps
@@ -190,7 +195,7 @@ jobs:
     needs: [version, windows-build]
     # Signing is for builds of the commit the run started on (inputs.ref empty): SignPath verifies the run's commit.
     if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && !inputs.windows_unsigned_only && inputs.ref == '' }}
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     # Waits for an approver to approve the signing request in SignPath (manual approval of every release).
     timeout-minutes: 300
     permissions:
@@ -213,6 +218,7 @@ jobs:
           parameters: |
             version: ${{ toJSON(needs.version.outputs.version) }}
       - name: Summary
+        shell: bash
         run: |
           echo "Signed by SignPath: ${{ steps.sign.outputs.signing-request-web-url }}" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
@@ -260,110 +266,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  macos:
-    name: macOS arm64
-    needs: [version, maps]
-    # (Explicit results: the default would skip it whenever windows-sign, before maps, is skipped.)
-    if: ${{ !cancelled() && needs.maps.result == 'success' && github.repository == 'fnc12/END' }}
-    runs-on: [self-hosted, macOS, ARM64, mac-laptop]
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ needs.version.outputs.sha }}
-          clean: false
-      - uses: actions/download-artifact@v7
-        with:
-          name: end-maps
-          path: release-input
-      # Its own build folder: the replay tests' build/macos-vulkan keeps its settings. No update check against
-      # GeneralsX's releases in END's packages. A fresh cache every time: no library found in an older configure
-      # (Homebrew's, built for this machine's macOS) stays in it. The package runs on macOS 14 and newer
-      # (package_release.py fails when a Mach-O in END.app needs a newer one).
-      - name: Build
-        run: |
-          export VCPKG_ROOT="${GENERALSX_VCPKG_ROOT}" VULKAN_SDK="${GENERALSX_VULKAN_SDK}"
-          cmake --preset macos-vulkan -B build/release-macos --fresh -DSAGE_UPDATE_CHECK=OFF -DRTS_BUILD_GENERALS=OFF \
-            -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF \
-            > "${RUNNER_TEMP}/configure.log" 2>&1 || { tail -50 "${RUNNER_TEMP}/configure.log"; exit 2; }
-          nice -n 10 cmake --build build/release-macos --target z_generals -j 4
-      - name: Bundle and package
-        run: |
-          export VULKAN_SDK="${GENERALSX_VULKAN_SDK}"
-          rm -rf "${RUNNER_TEMP}/app" dist
-          GX_BUNDLE_BUILD_DIR="${GITHUB_WORKSPACE}/build/release-macos" GX_BUNDLE_APP_OUTPUT="${RUNNER_TEMP}/app/GeneralsXZH.app" \
-            ./scripts/build/macos/bundle-macos-zh.sh > "${RUNNER_TEMP}/bundle.log" 2>&1 || { tail -30 "${RUNNER_TEMP}/bundle.log"; exit 1; }
-          python3 -I scripts/release/package_release.py --commit ${{ needs.version.outputs.sha }} macos \
-            --app "${RUNNER_TEMP}/app/GeneralsXZH.app" --end-maps "${END_MAPS}" --out dist
-      # The package's game, headless, with this machine's data: the version, the official map, a save that names it.
-      - name: Check the packaged game
-        run: |
-          rm -rf "${RUNNER_TEMP}/check" "${RUNNER_TEMP}/mount" && mkdir -p "${RUNNER_TEMP}/check" "${RUNNER_TEMP}/mount"
-          image="$(ls dist/END-*-macos-arm64.dmg)"
-          hdiutil attach -quiet -nobrowse -readonly -mountpoint "${RUNNER_TEMP}/mount" "${image}"
-          ditto "${RUNNER_TEMP}/mount/END.app" "${RUNNER_TEMP}/check/END.app"
-          hdiutil detach -quiet "${RUNNER_TEMP}/mount"
-          codesign --verify --deep --strict --verbose=2 "${RUNNER_TEMP}/check/END.app"
-          if codesign -dvv "${image}" 2>&1 | grep -q "^Authority=Developer ID Application"; then
-            xcrun stapler validate "${image}"
-            spctl --assess --type open --context context:primary-signature -vv "${image}"
-            xcrun stapler validate "${RUNNER_TEMP}/check/END.app"
-            spctl --assess --type execute -vv "${RUNNER_TEMP}/check/END.app"
-          else
-            echo "::warning::the disk image and END.app are not notarized (no Developer ID certificate on this runner)"
-          fi
-          ./scripts/qa/release/run-release-check-macos.sh "${RUNNER_TEMP}/check/END.app"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: package-macos
-          path: dist/
-          if-no-files-found: error
-          retention-days: 30
-
-  linux:
-    name: Linux x86_64 (Flatpak)
-    needs: [version, maps]
-    if: ${{ !cancelled() && needs.maps.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 150
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ needs.version.outputs.sha }}
-          fetch-depth: 0
-      - uses: actions/download-artifact@v7
-        with:
-          name: end-maps
-          path: release-input
-      - name: Install Flatpak tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends flatpak flatpak-builder elfutils libarchive-tools python3
-          flatpak --user remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          flatpak --user install -y flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
-      - name: Build the Flatpak
-        env:
-          GENERALS_GIT_OVERRIDE_TSTAMP: "1"
-          GENERALS_GIT_OVERRIDE_SHA1: ${{ needs.version.outputs.sha }}
-        run: |
-          set -o pipefail
-          export GENERALS_GIT_OVERRIDE_TSTAMP="$(git log -1 --format=%ct)"
-          mkdir -p logs
-          bash ./scripts/build/linux/build-linux-flatpak.sh linux64-deploy END 2>&1 | tee logs/build_flatpak_end.log
-      - name: Package
-        run: python3 -I scripts/release/package_release.py --commit ${{ needs.version.outputs.sha }} linux --flatpak build/linux-x86_64-END.flatpak --out dist
-      - uses: actions/upload-artifact@v7
-        with:
-          name: package-linux
-          path: dist/
-          if-no-files-found: error
-          retention-days: 30
-
   sums:
     name: SHA-256 sums
-    needs: [version, windows, macos, linux]
-    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.macos.result == 'success' && needs.linux.result == 'success' }}
-    runs-on: ubuntu-latest
+    needs: [version, windows]
+    if: ${{ !cancelled() && needs.windows.result == 'success' }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
         with:
@@ -374,8 +281,9 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Sums
+        shell: bash
         run: |
-          python3 -I scripts/release/package_release.py sums dist | tee -a "$GITHUB_STEP_SUMMARY"
+          python -I scripts/release/package_release.py sums dist | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: END-${{ needs.version.outputs.version }}-packages
