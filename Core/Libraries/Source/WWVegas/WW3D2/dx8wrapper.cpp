@@ -1074,15 +1074,15 @@ void DX8Wrapper::Release_Bindings_For_Reset()
 	for (unsigned stage = 0; stage < MAX_TEXTURE_STAGES; ++stage)
 	{
 		IDirect3DBaseTexture8 *boundTexture = nullptr;
-		if (SUCCEEDED(D3DDevice->GetTexture(stage, &boundTexture)) && boundTexture != nullptr)
+		bool defaultPool = false;
+		if (SUCCEEDED(D3DDevice->GetTexture(stage, &boundTexture)) && boundTexture != nullptr && boundTexture->GetType() == D3DRTYPE_TEXTURE)
 		{
-			if (boundTexture->GetType() == D3DRTYPE_TEXTURE)
+			D3DSURFACE_DESC surfaceDescription;
+			if (SUCCEEDED(static_cast<IDirect3DTexture8 *>(boundTexture)->GetLevelDesc(0, &surfaceDescription)))
 			{
-				D3DSURFACE_DESC surfaceDescription;
-				if (SUCCEEDED(static_cast<IDirect3DTexture8 *>(boundTexture)->GetLevelDesc(0, &surfaceDescription)))
-					Log_Default_Pool_Binding("texture stage", stage, surfaceDescription.Pool, surfaceDescription.Width, surfaceDescription.Height);
+				Log_Default_Pool_Binding("texture stage", stage, surfaceDescription.Pool, surfaceDescription.Width, surfaceDescription.Height);
+				defaultPool = surfaceDescription.Pool == D3DPOOL_DEFAULT;
 			}
-			boundTexture->Release();
 		}
 		D3DDevice->SetTexture(stage, nullptr);
 		if (Textures[stage] != nullptr)
@@ -1090,30 +1090,73 @@ void DX8Wrapper::Release_Bindings_For_Reset()
 			Textures[stage]->Release();
 			Textures[stage] = nullptr;
 		}
+		if (boundTexture != nullptr)
+		{
+			const ULONG otherReferences = boundTexture->Release();
+			if (defaultPool && otherReferences != 0)
+				fprintf(stderr, "[END] Display: that texture still has %lu other references\n", (unsigned long)otherReferences);
+		}
 	}
 	for (unsigned stream = 0; stream < MAX_VERTEX_STREAMS; ++stream)
 	{
 		IDirect3DVertexBuffer8 *boundVertexBuffer = nullptr;
 		UINT stride = 0;
+		bool defaultPool = false;
 		if (SUCCEEDED(D3DDevice->GetStreamSource(stream, &boundVertexBuffer, &stride)) && boundVertexBuffer != nullptr)
 		{
 			D3DVERTEXBUFFER_DESC vertexBufferDescription;
 			if (SUCCEEDED(boundVertexBuffer->GetDesc(&vertexBufferDescription)))
+			{
 				Log_Default_Pool_Binding("vertex stream", stream, vertexBufferDescription.Pool, vertexBufferDescription.Size, 0);
-			boundVertexBuffer->Release();
+				defaultPool = vertexBufferDescription.Pool == D3DPOOL_DEFAULT;
+			}
 		}
 		D3DDevice->SetStreamSource(stream, nullptr, 0);
+		if (boundVertexBuffer != nullptr)
+		{
+			const ULONG otherReferences = boundVertexBuffer->Release();
+			if (defaultPool && otherReferences != 0)
+				fprintf(stderr, "[END] Display: that buffer still has %lu other references\n", (unsigned long)otherReferences);
+		}
 	}
 	IDirect3DIndexBuffer8 *boundIndexBuffer = nullptr;
 	UINT baseVertexIndex = 0;
+	bool defaultPoolIndices = false;
 	if (SUCCEEDED(D3DDevice->GetIndices(&boundIndexBuffer, &baseVertexIndex)) && boundIndexBuffer != nullptr)
 	{
 		D3DINDEXBUFFER_DESC indexBufferDescription;
 		if (SUCCEEDED(boundIndexBuffer->GetDesc(&indexBufferDescription)))
+		{
 			Log_Default_Pool_Binding("index buffer", 0, indexBufferDescription.Pool, indexBufferDescription.Size, 0);
-		boundIndexBuffer->Release();
+			defaultPoolIndices = indexBufferDescription.Pool == D3DPOOL_DEFAULT;
+		}
 	}
 	D3DDevice->SetIndices(nullptr, 0);
+	if (boundIndexBuffer != nullptr)
+	{
+		const ULONG otherReferences = boundIndexBuffer->Release();
+		if (defaultPoolIndices && otherReferences != 0)
+			fprintf(stderr, "[END] Display: that buffer still has %lu other references\n", (unsigned long)otherReferences);
+	}
+
+	// The render target and depth buffer: the swap chain's back buffer, no other surface held by the device.
+	IDirect3DSurface8 *backBuffer = nullptr;
+	IDirect3DSurface8 *renderTarget = nullptr;
+	if (SUCCEEDED(D3DDevice->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &backBuffer)) && SUCCEEDED(D3DDevice->GetRenderTarget(&renderTarget)))
+	{
+		if (renderTarget != backBuffer)
+		{
+			D3DSURFACE_DESC renderTargetDescription;
+			renderTarget->GetDesc(&renderTargetDescription);
+			fprintf(stderr, "[END] Display: before the reset, the render target was a %ux%u surface, not the back buffer\n",
+				renderTargetDescription.Width, renderTargetDescription.Height);
+			D3DDevice->SetRenderTarget(backBuffer, nullptr);
+		}
+	}
+	if (renderTarget != nullptr)
+		renderTarget->Release();
+	if (backBuffer != nullptr)
+		backBuffer->Release();
 }
 
 bool DX8Wrapper::Reset_Device(bool reload_assets)

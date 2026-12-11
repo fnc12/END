@@ -44,6 +44,7 @@
 #include "WWLib/thread.h"
 #include "WWDebug/wwmemlog.h"
 #include <d3dx8core.h>
+#include <cstdio>
 
 // GeneralsX @performance Olcay Seygan / Ilyas Akin 08/10/2026 Expand shared dynamic vertex buffer to 65535.
 // The shared dynamic buffer is made at the most a 16-bit vertex count can name, once. Every time
@@ -756,6 +757,9 @@ DynamicVBAccessClass::~DynamicVBAccessClass()
 void DynamicVBAccessClass::_Deinit()
 {
 	WWASSERT ((_DynamicDX8VertexBuffer == nullptr) || (_DynamicDX8VertexBuffer->Num_Refs() == 1));
+	// GeneralsX @bugfix fnc12 11/12/2026 Another holder keeps the D3DPOOL_DEFAULT buffer alive and a device reset fails.
+	if (_DynamicDX8VertexBuffer != nullptr && _DynamicDX8VertexBuffer->Num_Refs() != 1)
+		fprintf(stderr, "[END] Display: the dynamic vertex buffer has %d holders at the reset\n", _DynamicDX8VertexBuffer->Num_Refs());
 	REF_PTR_RELEASE(_DynamicDX8VertexBuffer);
 	_DynamicDX8VertexBufferInUse=false;
 	_DynamicDX8VertexBufferSize=DEFAULT_VB_SIZE;

@@ -42,6 +42,7 @@
 #include "WWMath/sphere.h"
 #include "WWLib/thread.h"
 #include "WWDebug/wwmemlog.h"
+#include <cstdio>
 
 // GeneralsX @performance Olcay Seygan / Ilyas Akin 08/10/2026 Expand shared dynamic index buffer to 65535.
 // Made full size once, fully utilizing the 16-bit index space and preventing frequent DISCARD calls.
@@ -406,6 +407,9 @@ DynamicIBAccessClass::~DynamicIBAccessClass()
 void DynamicIBAccessClass::_Deinit()
 {
 	WWASSERT ((_DynamicDX8IndexBuffer == nullptr) || (_DynamicDX8IndexBuffer->Num_Refs() == 1));
+	// GeneralsX @bugfix fnc12 11/12/2026 Another holder keeps the D3DPOOL_DEFAULT buffer alive and a device reset fails.
+	if (_DynamicDX8IndexBuffer != nullptr && _DynamicDX8IndexBuffer->Num_Refs() != 1)
+		fprintf(stderr, "[END] Display: the dynamic index buffer has %d holders at the reset\n", _DynamicDX8IndexBuffer->Num_Refs());
 	REF_PTR_RELEASE(_DynamicDX8IndexBuffer);
 	_DynamicDX8IndexBufferInUse=false;
 	_DynamicDX8IndexBufferSize=DEFAULT_IB_SIZE;
