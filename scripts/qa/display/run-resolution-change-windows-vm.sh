@@ -23,7 +23,7 @@ prlctl list -o status "${VM}" | grep -q running || prlctl resume "${VM}" || prlc
 
 # The VM's screen: in the new mode (accept at ~30 s after the shell starts) and after the answer.
 ( sleep 45; prlctl capture "${VM}" --file "${OUT}/vm-1-new-mode.png" >/dev/null 2>&1
-  sleep 25; prlctl capture "${VM}" --file "${OUT}/vm-2-after-answer.png" >/dev/null 2>&1 ) &
+  sleep 10; prlctl capture "${VM}" --file "${OUT}/vm-2-after-answer.png" >/dev/null 2>&1 ) &
 capturer=$!
 windowed=""
 [[ "${MODE}" == windowed ]] && windowed="-Windowed"
