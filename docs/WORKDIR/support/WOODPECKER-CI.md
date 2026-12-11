@@ -64,7 +64,7 @@ Game data is never copied into the repository or out of the machine; logs stay o
 
 ## Gaming PC (Windows, online when the owner turns it on)
 
-Ready in `scripts/ci/woodpecker/windows/`, not installed yet:
+Installed 11/12/2026 from `scripts/ci/woodpecker/windows/`:
 
 - `install-agent.ps1` puts the agent (v3.20.1, checksum checked) in `D:\ci\woodpecker\`, writes `etc\agent.env`
   (game data and vcpkg paths from the GitHub runner's `.env`, `CMAKE_BUILD_PARALLEL_LEVEL=2`, the build tree in the
@@ -73,7 +73,8 @@ Ready in `scripts/ci/woodpecker/windows/`, not installed yet:
   jobs inherit it), and stops it with all its jobs as soon as `END.exe`, `GeneralsXZH.exe` or `generals.exe` runs
   from outside `D:\ci\` (the owner's game); it starts the agent again 2 minutes after the last game closed.
 
-Install (the SSH session is not elevated, so the installer runs once as a SYSTEM task):
+Install or update (the SSH session is not elevated, so the installer runs once as a SYSTEM task; running it again
+stops the watchdog and the agent first):
 
 ```bash
 ssh gaming-pc 'powershell -NoProfile -Command "New-Item -ItemType Directory -Force D:\ci\woodpecker\etc | Out-Null"'
@@ -85,5 +86,6 @@ ssh gaming-pc 'schtasks /run /tn EndWoodpeckerInstall'
 ssh gaming-pc 'type D:\ci\woodpecker\install.log & schtasks /delete /tn EndWoodpeckerInstall /f'
 ```
 
-Then the queued `windows` workflows start. Check `D:\ci\woodpecker\logs\watchdog.log` and `agent.log`, and that
+Then the queued `windows` workflows start. The workflow's first step also refuses to start while the owner's game
+runs and waits while the GitHub runner's job or another build runs. Check `D:\ci\woodpecker\logs\watchdog.log` and `agent.log`, and that
 the agent shows up in the server's agent list with `platform=windows`.

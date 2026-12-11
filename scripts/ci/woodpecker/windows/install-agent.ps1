@@ -21,6 +21,8 @@ param(
     [string]$PythonDir = 'C:\Python312'
 )
 $ErrorActionPreference = 'Stop'
+# Invoke-WebRequest's progress bar makes Windows PowerShell 5 download very slowly.
+$ProgressPreference = 'SilentlyContinue'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repo = (Resolve-Path (Join-Path $here '..\..\..\..')).Path
 $taskName = 'END Woodpecker agent'
@@ -44,6 +46,10 @@ $expected = (Select-String -LiteralPath (Join-Path $download 'checksums.txt') -P
 $actual = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
 if ($expected -ne $actual) { throw "checksum mismatch: expected $expected, got $actual" }
 Expand-Archive -Force $zip (Join-Path $download 'x')
+# Installing again: the running watchdog and agent hold the files.
+if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) { Stop-ScheduledTask -TaskName $taskName }
+Get-Process -Name 'woodpecker-agent' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $Root 'bin\woodpecker-agent.exe') } |
+    ForEach-Object { & taskkill.exe /PID $_.Id /T /F | Out-Null }
 Copy-Item -Force (Join-Path $download 'x\woodpecker-agent.exe') (Join-Path $Root 'bin\woodpecker-agent.exe')
 Copy-Item -Force (Join-Path $here 'agent-watchdog.ps1') (Join-Path $Root 'bin\agent-watchdog.ps1')
 Copy-Item -Force (Join-Path $repo 'scripts\qa\windows-low-priority.ps1') (Join-Path $Root 'bin\windows-low-priority.ps1')
