@@ -1,0 +1,151 @@
+# GeneralsX @build fnc12 11/12/2026 END's own CI (Woodpecker, https://ci.endrts.com): macOS arm64 on the owner's Mac.
+# Unit tests, the editor core and the editor's macOS client build on every push to master and every pull request; with
+# the game data (push to master and manual runs only, as the GitHub replay workflow): the END test maps, the replays,
+# the shipyard and Hormuz map tests and the campaign smoke test. GitHub shows the result as "ci/woodpecker/<event>/macos".
+#
+# The owner works on this Mac: the agent (local backend, LaunchAgent studio.fnc.woodpecker-agent, see
+# docs/WORKDIR/support/WOODPECKER-CI.md) runs at nice 19 with low priority I/O, one workflow at a time, at most 4
+# compiler jobs (CMAKE_BUILD_PARALLEL_LEVEL); the game always runs headless with -noaudio; nothing opens a window.
+# The agent's environment gives END_CI_ROOT (the persistent checkout and build trees), the game data paths (read in
+# place, never written), GENERALSX_VCPKG_ROOT and GENERALSX_VULKAN_SDK. No clone step: the checkout in
+# $END_CI_ROOT/END is kept between runs, so builds are incremental.
+
+when:
+  - event: push
+    branch: master
+  - event: pull_request
+    branch: master
+  - event: manual
+
+labels:
+  platform: darwin
+
+skip_clone: true
+
+variables:
+  - &game_data_events
+    event: [push, manual]
+
+steps:
+  # One heavy build at a time on this Mac: wait (up to 90 min) while another build runs (the owner's, the GitHub
+  # runner's, the END.app updater's).
+  - name: quiet
+    image: bash
+    commands:
+      - |
+        for i in $(seq 1 90); do
+          if ! pgrep -qx ninja && ! pgrep -qx xcodebuild && ! pgrep -qf 'cmake [-]-build'; then exit 0; fi
+          echo "another build is running, waiting"
+          sleep 60
+        done
+        echo "another build ran for 90 minutes" >&2
+        exit 1
+
+  - name: checkout
+    image: bash
+    commands:
+      - mkdir -p "$${END_CI_ROOT}/END" "$${END_CI_ROOT}/tmp" && cd "$${END_CI_ROOT}/END"
+      - |
+        if [ ! -d .git ]; then
+          git init -q
+          git remote add origin "$${CI_REPO_CLONE_URL}"
+          # The replay maps' checkout lives inside the tree (scripts expect GeneralsReplays/) and is never cleaned.
+          echo GeneralsReplays >> .git/info/exclude
+        fi
+      - git fetch -q --tags origin "+$${CI_COMMIT_REF}:refs/remotes/ci/head"
+      - git checkout -q --force "$${CI_COMMIT_SHA}"
+      # Untracked files go, ignored ones (build/, logs/) stay for the incremental build.
+      - git clean -ffdq
+      - git log -1 --format='%H %s'
+      # fbraz3/GeneralsXReplays: the custom maps the test replays need (MIT), at the ref the GitHub workflow pins.
+      - |
+        ref=113cabc289426459a5fa5da810131cac498c8e5a
+        [ -d GeneralsReplays/.git ] || git clone -q https://github.com/fbraz3/GeneralsXReplays.git GeneralsReplays
+        git -C GeneralsReplays cat-file -e "$${ref}^{commit}" 2>/dev/null || git -C GeneralsReplays fetch -q origin
+        git -C GeneralsReplays checkout -q --force "$${ref}"
+
+  - name: unit-tests
+    image: bash
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - cmake -S Tests/Catch2 -B build/wp-unit-tests -G Ninja -DCMAKE_BUILD_TYPE=Release > "$${END_CI_ROOT}/tmp/unit-configure.log" 2>&1 || { tail -50 "$${END_CI_ROOT}/tmp/unit-configure.log"; exit 2; }
+      - cmake --build build/wp-unit-tests --parallel 4
+      - ctest --test-dir build/wp-unit-tests --output-on-failure
+
+  - name: editor-core
+    image: bash
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - cmake -S Editor/core -B build/wp-editor-core -G Ninja -DCMAKE_BUILD_TYPE=Release > "$${END_CI_ROOT}/tmp/editor-configure.log" 2>&1 || { tail -50 "$${END_CI_ROOT}/tmp/editor-configure.log"; exit 2; }
+      - cmake --build build/wp-editor-core --parallel 4
+      - ctest --test-dir build/wp-editor-core --output-on-failure
+
+  # The SwiftUI client is built, not started: its UI checks drive a real window and never run on the owner's desktop.
+  - name: editor-macos-client
+    image: bash
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - ./Editor/macos/build.sh
+
+  - name: build
+    image: bash
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - export VCPKG_ROOT="$${GENERALSX_VCPKG_ROOT}" VULKAN_SDK="$${GENERALSX_VULKAN_SDK}"
+      - cmake --preset macos-vulkan -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF > "$${END_CI_ROOT}/tmp/configure.log" 2>&1 || { tail -50 "$${END_CI_ROOT}/tmp/configure.log"; exit 2; }
+      - cmake --build build/macos-vulkan --target z_generals --parallel 4
+      - VULKAN_SDK="$${GENERALSX_VULKAN_SDK}" ./scripts/build/macos/bundle-macos-zh.sh > "$${END_CI_ROOT}/tmp/bundle.log" 2>&1 || { tail -30 "$${END_CI_ROOT}/tmp/bundle.log"; exit 1; }
+      - rm -rf "$${END_CI_ROOT}/app" && mkdir -p "$${END_CI_ROOT}/app"
+      - unzip -q macos-arm64-GeneralsXZH.zip -d "$${END_CI_ROOT}/app" && rm -f macos-arm64-GeneralsXZH.zip
+
+  # The END test maps some replays play on, made from the game's own maps (never committed).
+  - name: test-maps
+    image: bash
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - cmake -S Editor/core -B build/editor-cli -G Ninja -DCMAKE_BUILD_TYPE=Release -DEND_EDITOR_BUILD_TESTS=OFF > "$${END_CI_ROOT}/tmp/cli-configure.log" 2>&1 || { tail -50 "$${END_CI_ROOT}/tmp/cli-configure.log"; exit 2; }
+      - cmake --build build/editor-cli --target end-editor-cli --parallel 4
+      - rm -rf build/replay-maps
+      - python3 -I scripts/qa/maps/make_test_maps.py "$${CNC_GENERALS_ZH_PATH}" build/editor-cli/end-editor-cli build/replay-maps
+    when: *game_data_events
+
+  - name: replays
+    image: bash
+    environment:
+      GENERALSX_NAMEKEY_DUMP: "1"
+      EXTRA_ARGS: -noaudio
+    commands:
+      - cd "$${END_CI_ROOT}/END" && rm -rf logs/replay-tests
+      - ./scripts/qa/replays/run-replay-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" Tests/replays/macos
+    when: *game_data_events
+
+  # The tech shipyard and "Straight to Hormuz": every bug of the owner's playtests has a check there.
+  - name: shipyard-and-hormuz
+    image: bash
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - shipyard=0; ./scripts/qa/maps/run-shipyard-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || shipyard=$$?
+      - hormuz=0; ./scripts/qa/maps/run-hormuz-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || hormuz=$$?
+      - exit $$((shipyard + hormuz))
+    when:
+      - event: [push, manual]
+        status: [success, failure]
+
+  # Every Zero Hour campaign played through, one process per campaign (scripts/qa/campaign/).
+  - name: campaign
+    image: bash
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - ./scripts/qa/campaign/run-campaign-tests.sh "$${END_CI_ROOT}/app/GeneralsXZH.app"
+    when:
+      - event: [push, manual]
+        status: [success, failure]
+
+  # No game or test process outlives the run.
+  - name: leftovers
+    image: bash
+    commands:
+      - pkill -f "$${END_CI_ROOT}/app/" || true
+      - pkill -f "$${END_CI_ROOT}/END/build/" || true
+    when:
+      - status: [success, failure]

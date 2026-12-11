@@ -9,6 +9,7 @@
 !.gitmodules
 !.coderabbit.yaml
 !.signpath
+!.woodpecker
 
 *.user
 *.ncb

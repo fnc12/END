@@ -1,0 +1,173 @@
+# GeneralsX @build fnc12 11/12/2026 END's own CI (Woodpecker, https://ci.endrts.com): Linux x86_64 on casablanca.
+# Unit tests, the editor core and the Linux editor client on every push to master and every pull request; with the
+# game data (push to master and manual runs only, as the GitHub replay workflow): the END test maps, the replays and
+# the campaign smoke test. GitHub shows this workflow's result as the check "ci/woodpecker/<event>/linux".
+#
+# The agent (docker backend, docs/WORKDIR/support/WOODPECKER-CI.md) gives every step container at most 16 GB and 4 CPUs
+# and mounts /ci (persistent: the checkout, its build trees, vcpkg) and the game data read-only at /data. No clone
+# step: the checkout in /ci/END is kept between runs, so builds are incremental (like the runners' clean: false).
+# The images are the machine's own (generalsx/linux-builder: resources/dockerbuild/Dockerfile.linux; end/editor-linux:
+# Editor/linux/Dockerfile). No EA asset leaves the machine: the logs stay in /ci/END/logs.
+
+when:
+  - event: push
+    branch: master
+  - event: pull_request
+    branch: master
+  - event: manual
+
+labels:
+  platform: linux
+
+skip_clone: true
+
+variables:
+  - &builder generalsx/linux-builder:latest
+  - &git_env
+    # /ci belongs to the host's CI user, the steps run as root.
+    GIT_CONFIG_COUNT: "1"
+    GIT_CONFIG_KEY_0: safe.directory
+    GIT_CONFIG_VALUE_0: "*"
+  - &build_env
+    GIT_CONFIG_COUNT: "1"
+    GIT_CONFIG_KEY_0: safe.directory
+    GIT_CONFIG_VALUE_0: "*"
+    VCPKG_ROOT: /ci/vcpkg
+    VCPKG_DOWNLOADS: /ci/vcpkg-downloads
+    VCPKG_BINARY_SOURCES: clear;files,/ci/vcpkg-cache,readwrite
+    CMAKE_BUILD_PARALLEL_LEVEL: "4"
+    CNC_GENERALS_ZH_PATH: /data/GeneralsZH
+    CNC_GENERALS_PATH: /data/Generals
+    TMPDIR: /ci/tmp
+  - &game_data_events
+    event: [push, manual]
+
+steps:
+  # casablanca also runs the owner's services: start only with at least 20 GB of memory available (waits up to 30 min).
+  - name: memory
+    image: *builder
+    commands:
+      - |
+        for i in $(seq 1 30); do
+          available=$(awk '/^MemAvailable:/ { print int($$2 / 1048576) }' /proc/meminfo)
+          echo "available memory: $${available} GB"
+          [ "$${available}" -ge 20 ] && exit 0
+          sleep 60
+        done
+        echo "less than 20 GB available for 30 minutes" >&2
+        exit 1
+
+  - name: checkout
+    image: *builder
+    environment: *git_env
+    commands:
+      - mkdir -p /ci/END /ci/tmp && cd /ci/END
+      - |
+        if [ ! -d .git ]; then
+          git init -q
+          git remote add origin "$${CI_REPO_CLONE_URL}"
+          # The replay maps' checkout lives inside the tree (scripts expect GeneralsReplays/) and is never cleaned.
+          echo GeneralsReplays >> .git/info/exclude
+        fi
+      - git fetch -q --tags origin "+$${CI_COMMIT_REF}:refs/remotes/ci/head"
+      - git checkout -q --force "$${CI_COMMIT_SHA}"
+      # Untracked files go, ignored ones (build/, logs/) stay for the incremental build.
+      - git clean -ffdq
+      - git log -1 --format='%H %s'
+      # fbraz3/GeneralsXReplays: the custom maps the test replays need (MIT), at the ref the GitHub workflow pins.
+      - |
+        ref=113cabc289426459a5fa5da810131cac498c8e5a
+        [ -d GeneralsReplays/.git ] || git clone -q https://github.com/fbraz3/GeneralsXReplays.git GeneralsReplays
+        git -C GeneralsReplays cat-file -e "$${ref}^{commit}" 2>/dev/null || git -C GeneralsReplays fetch -q origin
+        git -C GeneralsReplays checkout -q --force "$${ref}"
+
+  - name: unit-tests
+    image: *builder
+    environment: *build_env
+    commands:
+      - cd /ci/END
+      - cmake -S Tests/Catch2 -B build/wp-unit-tests -G Ninja -DCMAKE_BUILD_TYPE=Release > /ci/tmp/unit-configure.log 2>&1 || { tail -50 /ci/tmp/unit-configure.log; exit 2; }
+      - nice -n 19 cmake --build build/wp-unit-tests -j 4
+      - nice -n 19 ctest --test-dir build/wp-unit-tests --output-on-failure
+
+  - name: editor-core
+    image: *builder
+    environment: *build_env
+    commands:
+      - cd /ci/END
+      - cmake -S Editor/core -B build/wp-editor-core -G Ninja -DCMAKE_BUILD_TYPE=Release > /ci/tmp/editor-configure.log 2>&1 || { tail -50 /ci/tmp/editor-configure.log; exit 2; }
+      - nice -n 19 cmake --build build/wp-editor-core -j 4
+      - nice -n 19 ctest --test-dir build/wp-editor-core --output-on-failure
+
+  - name: editor-linux-client
+    image: end/editor-linux:24.04
+    environment: *build_env
+    commands:
+      - cd /ci/END
+      - cmake -S Editor/linux -B build/wp-editor-linux -G Ninja -DCMAKE_BUILD_TYPE=Release > /ci/tmp/editor-linux-configure.log 2>&1 || { tail -50 /ci/tmp/editor-linux-configure.log; exit 2; }
+      - nice -n 19 cmake --build build/wp-editor-linux -j 4
+      - nice -n 19 ctest --test-dir build/wp-editor-linux --output-on-failure
+
+  # The host's GCC cannot build linux64-deploy; the builder image (Ubuntu 26.04) can.
+  - name: build
+    image: *builder
+    environment: *build_env
+    commands:
+      - cd /ci/END
+      - cmake --preset linux64-deploy -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF > /ci/tmp/configure.log 2>&1 || { tail -50 /ci/tmp/configure.log; exit 2; }
+      - nice -n 19 cmake --build build/linux64-deploy --target z_generals -j 4
+
+  # The END test maps some replays play on, made from the game's own maps (never committed).
+  - name: test-maps
+    image: *builder
+    environment: *build_env
+    commands:
+      - cd /ci/END
+      - cmake -S Editor/core -B build/editor-cli -G Ninja -DCMAKE_BUILD_TYPE=Release -DEND_EDITOR_BUILD_TESTS=OFF > /ci/tmp/cli-configure.log 2>&1 || { tail -50 /ci/tmp/cli-configure.log; exit 2; }
+      - nice -n 19 cmake --build build/editor-cli --target end-editor-cli -j 4
+      - rm -rf build/replay-maps
+      - python3 -I scripts/qa/maps/make_test_maps.py "$${CNC_GENERALS_ZH_PATH}" build/editor-cli/end-editor-cli build/replay-maps
+    when: *game_data_events
+
+  - name: replays
+    image: *builder
+    environment:
+      <<: *build_env
+      GENERALSX_NAMEKEY_DUMP: "1"
+      WORK_DIR: /ci/tmp
+    commands:
+      - cd /ci/END && rm -rf logs/replay-tests
+      - nice -n 19 ./scripts/qa/replays/run-replay-tests-linux.sh build/linux64-deploy/GeneralsMD/END Tests/replays/macos
+    when: *game_data_events
+
+  # Every Zero Hour campaign played through, one process per campaign (scripts/qa/campaign/).
+  - name: campaign
+    image: *builder
+    environment:
+      <<: *build_env
+      WORK_DIR: /ci/tmp
+    commands:
+      - cd /ci/END
+      - nice -n 19 ./scripts/qa/campaign/run-campaign-tests.sh build/linux64-deploy/GeneralsMD/END
+    when:
+      - event: [push, manual]
+        status: [success, failure]
+
+  # The Linux editor in its real window on a headless X server (Xvfb), on the Hormuz map made with its own commands.
+  - name: editor-linux-ui-check
+    image: end/editor-linux:24.04
+    environment: *build_env
+    commands:
+      - cd /ci/END && rm -rf build/wp-editor-linux-shots && mkdir -p build/wp-editor-linux-shots
+      - ./Editor/linux/run-ui-checks.sh build/wp-editor-linux /data/GeneralsZH /data/Generals build/wp-editor-linux-shots
+    when:
+      - event: [push, manual]
+        status: [success, failure]
+
+  # The steps run as root: hand the tree back to the host's CI user (uid 1000), whatever happened before.
+  - name: ownership
+    image: *builder
+    commands:
+      - chown -R 1000:1000 /ci/END /ci/vcpkg /ci/vcpkg-cache /ci/vcpkg-downloads /ci/tmp
+    when:
+      - status: [success, failure]
