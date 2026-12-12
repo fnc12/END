@@ -57,6 +57,14 @@ and the facts a future online lobby or relay will build on.
   (direct join), 2 humans + an observer + a computer.
 - Across machines: start one instance per machine with `-lanTestLocalIP <the LAN address>`; compare the
   `LAN_TEST crc` lines.
+- **The bot host** (`-lanTestSignIn`, same header): a headless host in the real online lobby that people play
+  against. It signs in with the refresh token in `<user data>/EndOnlineSignIn.json` (the game's own sign-in file,
+  rotated on every use; one user data folder per bot process), hosts as "[BOT] <map> <difficulty>", fills a computer
+  slot, watches as an observer, waits for the humans (`-lanTestTimeout 0`: for ever) and plays until one side has won
+  (`-lanTestFrames 0`, `LAN_TEST game_over ...`). `-lanTestSignIn telegram|apple|google` signs in once without a
+  window: it prints the login's links and polls until somebody confirms. The bot must be the same build as the
+  players (the relay's rooms are per build). `scripts/qa/online/run-bot-host-test-macos.sh` checks it against a local
+  development END server (the human surrenders; the human vanishes; no stored token).
 
 ## Results of 07/12/2026
 
