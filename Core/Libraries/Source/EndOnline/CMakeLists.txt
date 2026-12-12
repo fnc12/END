@@ -8,7 +8,8 @@
 # - end_online: RelayConnection, the WebSocket through libcurl (vcpkg's, with WebSocket support), and
 #   the sign-in's HTTP requests and flow (SignInFlow, SignOut); the engine's OnlineRelay and
 #   OnlineConnectDialog use it. The bot sign-in's links, answers and poll timing are in
-#   end_online_protocol (tested without a network).
+#   end_online_protocol (tested without a network), so is the headless sign-in's plan (HeadlessSignInPlan, the
+#   bot host's -lanTestSignIn).
 include(${CMAKE_CURRENT_LIST_DIR}/../../../../cmake/end_map_sha256.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../../cmake/nlohmann_json.cmake)
 add_library(end_online_protocol STATIC
@@ -31,6 +32,7 @@ add_library(end_online_protocol STATIC
     src/poll_schedule.cpp
     src/rate_bucket.cpp
     src/relay_send_pacer.cpp
+    src/headless_sign_in_plan.cpp
 )
 target_include_directories(end_online_protocol PUBLIC include PRIVATE src)
 target_include_directories(end_online_protocol BEFORE PUBLIC ${END_NLOHMANN_JSON_INCLUDE_DIR})
