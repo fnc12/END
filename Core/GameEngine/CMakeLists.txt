@@ -151,6 +151,7 @@ set(GAMEENGINE_SRC
     Include/Common/DisplayModeFilter.h
     Include/Common/ResolutionSource.h
     Include/Common/EndVersionText.h
+    Include/Common/BotRoomName.h
     Include/Common/GameDataLocation.h
     Include/Common/GameDataLocator.h
     Include/Common/GameDataPlatform.h
@@ -720,6 +721,7 @@ set(GAMEENGINE_SRC
     Source/Common/DefaultResolutionChoice.cpp
     Source/Common/DisplayModeFilter.cpp
     Source/Common/EndVersionText.cpp
+    Source/Common/BotRoomName.cpp
     Source/Common/GameDataLocator.cpp
     Source/Common/GameDataFolderCheck.cpp
     Source/Common/GameDataPathText.cpp

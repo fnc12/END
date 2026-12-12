@@ -68,6 +68,11 @@ add_executable(unit_tests
     # Esc through EscapeRouting); standalone, no engine types.
     end_online_bot_sign_in_tests.cpp
     online_sign_in_windows_tests.cpp
+    # GeneralsX @feature fnc12 12/12/2026 END online: the bot host's headless sign-in (HeadlessSignInPlan) and its lobby
+    # name (BotRoomName, standalone: no engine types).
+    end_online_headless_sign_in_tests.cpp
+    bot_room_name_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/BotRoomName.cpp
     # GeneralsX @feature fnc12 09/12/2026 Map links from the web: the link, map.json, the download's check, the
     # single-instance handoff (Core/Libraries/Source/EndLinks).
     end_links_tests.cpp
