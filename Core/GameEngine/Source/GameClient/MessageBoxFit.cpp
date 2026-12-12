@@ -29,7 +29,7 @@ int MessageBoxFit::boxWidth(const MessageBoxFitInput &input) const
 	int width = input.boxWidth;
 	width = std::max(width, input.messageTextWidth + staticTextWrapInset + slack + 2 * input.margin);
 	width = std::max(width, input.titleTextWidth + 2 * input.titleLeft);
-	width = std::max(width, this->buttonRowWidth(input) + 2 * input.margin);
+	width = std::max(width, (input.stackButtons ? this->stackedButtonWidth(input) : this->buttonRowWidth(input)) + 2 * input.margin);
 	return std::min(width, input.screenWidth * 9 / 10);
 }
 
@@ -48,12 +48,31 @@ MessageBoxLayout MessageBoxFit::layout(const MessageBoxFitInput &input, int mess
 	layout.message.width = width - 2 * input.margin;
 	layout.message.height = messageTextHeight;
 	const int buttonsTop = layout.message.y + layout.message.height + input.margin;
+	const int count = static_cast<int>(input.buttonTextWidths.size());
+	// GeneralsX @feature fnc12 12/12/2026 Stacked buttons: a column in the middle, half a margin apart.
+	const int stackGap = input.margin / 2;
+	const int buttonsHeight = input.stackButtons && count > 0 ? count * input.buttonHeight + (count - 1) * stackGap : input.buttonHeight;
 	layout.box.width = width;
-	layout.box.height = buttonsTop + input.buttonHeight + input.bottomMargin;
+	layout.box.height = buttonsTop + buttonsHeight + input.bottomMargin;
 	layout.box.x = (input.screenWidth - layout.box.width) / 2;
 	layout.box.y = std::max(0, (input.screenHeight - layout.box.height) / 2);
+	if (input.stackButtons)
+	{
+		const int columnWidth = std::min(this->stackedButtonWidth(input), width - 2 * input.margin);
+		int top = buttonsTop;
+		for (int index = 0; index < count; ++index)
+		{
+			MessageBoxRectangle button;
+			button.width = columnWidth;
+			button.height = input.buttonHeight;
+			button.x = (width - columnWidth) / 2;
+			button.y = top;
+			layout.buttons.push_back(button);
+			top += input.buttonHeight + stackGap;
+		}
+		return layout;
+	}
 	// The row in the middle, as wide as its buttons; a row wider than the box shares the box.
-	const int count = static_cast<int>(input.buttonTextWidths.size());
 	const int rowWidth = this->buttonRowWidth(input);
 	const int roomForRow = width - 2 * input.margin;
 	int left = rowWidth <= roomForRow ? (width - rowWidth) / 2 : input.margin;
@@ -84,5 +103,13 @@ int MessageBoxFit::buttonRowWidth(const MessageBoxFitInput &input) const
 	const int count = static_cast<int>(input.buttonTextWidths.size());
 	if (count > 1)
 		width += input.margin * (count - 1);
+	return width;
+}
+
+int MessageBoxFit::stackedButtonWidth(const MessageBoxFitInput &input) const
+{
+	int width = 0;
+	for (const int textWidth : input.buttonTextWidths)
+		width = std::max(width, this->buttonWidth(input, textWidth));
 	return width;
 }

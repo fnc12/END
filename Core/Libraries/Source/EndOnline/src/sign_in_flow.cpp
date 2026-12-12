@@ -4,6 +4,7 @@
 #include "end_online/bot_sign_in_answers.h"
 #include "end_online/pkce_generator.h"
 #include "end_online/secure_random_source.h"
+#include "end_online/sign_in_provider_answers.h"
 #include "end_online/telegram_bot_links.h"
 #include "end_online/token_response_parser.h"
 
@@ -24,7 +25,7 @@ namespace end_online {
         this->store.emplace(std::move(storePath));
         const auto refreshToken = this->store->refreshToken(this->endpoints->origin());
         if (!refreshToken) {
-            this->signInState = SignInState::choosingProvider;
+            this->listProviders();
             return;
         }
         this->signInState = SignInState::refreshing;
@@ -48,14 +49,49 @@ namespace end_online {
         }
         this->botSignInStart = BotSignInStart();
         this->polling = false;
+        this->chosenProvider = "telegram";
         this->signInState = SignInState::startingTelegram;
         this->httpJsonRequest.cancel();
         this->httpJsonRequest.start(this->endpoints->telegramStartUrl(), body.dump());
     }
 
+    void SignInFlow::startBrowser(std::string_view provider) {
+        if (this->signInState != SignInState::choosingProvider || (provider != "apple" && provider != "google")) {
+            return;
+        }
+        this->pkcePair = PkceGenerator().make();
+        // The browser's login ends in the poll: no loopback, no state.
+        this->loopbackListener.close();
+        this->expectedState.clear();
+        this->botSignInStart = BotSignInStart();
+        this->polling = false;
+        this->chosenProvider = std::string(provider);
+        this->signInState = SignInState::startingBrowser;
+        this->httpJsonRequest.cancel();
+        this->httpJsonRequest.start(
+            this->endpoints->startUrl(provider),
+            nlohmann::json({{"code_challenge", this->pkcePair.challenge}, {"code_challenge_method", "S256"}}).dump());
+    }
+
+    const std::vector<std::string>& SignInFlow::availableProviders() const {
+        return this->providers;
+    }
+
+    const std::string& SignInFlow::provider() const {
+        return this->chosenProvider;
+    }
+
+    void SignInFlow::listProviders() {
+        this->signInState = SignInState::listingProviders;
+        this->httpJsonRequest.cancel();
+        this->httpJsonRequest.start(this->endpoints->providersUrl(), "{}");
+    }
+
     void SignInFlow::update() {
         switch (this->signInState) {
             case SignInState::refreshing:
+            case SignInState::listingProviders:
+            case SignInState::startingBrowser:
             case SignInState::startingTelegram:
             case SignInState::exchanging:
                 this->httpJsonRequest.update();
@@ -98,7 +134,8 @@ namespace end_online {
                 if (!this->polling && this->pollSchedule.due(now)) {
                     this->pollSchedule.asked(now);
                     this->polling = true;
-                    this->httpJsonRequest.start(this->endpoints->telegramPollUrl(),
+                    this->httpJsonRequest.start(this->chosenProvider == "telegram" ? this->endpoints->telegramPollUrl()
+                                                                                   : this->endpoints->pollUrl(),
                                                 nlohmann::json({{"nonce", this->botSignInStart.nonce},
                                                                 {"code_verifier", this->pkcePair.verifier}})
                                                     .dump());
@@ -144,7 +181,9 @@ namespace end_online {
     }
 
     std::string SignInFlow::browserLink() const {
-        if (this->botSignInStart.nonce.empty() || this->expectedState.empty() || !this->endpoints) {
+        // Telegram's browser login needs the loopback (it ends there); Apple's and Google's end in the poll.
+        if (this->botSignInStart.nonce.empty() || !this->endpoints ||
+            (this->chosenProvider == "telegram" && this->expectedState.empty())) {
             return {};
         }
         return this->endpoints->shortLoginUrl(this->botSignInStart.nonce);
@@ -153,8 +192,16 @@ namespace end_online {
     void SignInFlow::finishRequest() {
         const long status = this->httpJsonRequest.status();
         const std::string body = this->httpJsonRequest.responseBody();
+        if (this->signInState == SignInState::listingProviders) {
+            this->finishProviders();
+            return;
+        }
         if (this->signInState == SignInState::startingTelegram && status == 200) {
             this->finishTelegramStart();
+            return;
+        }
+        if (this->signInState == SignInState::startingBrowser && status == 200) {
+            this->finishBrowserStart();
             return;
         }
         if (status == 200) {
@@ -164,7 +211,7 @@ namespace end_online {
         if (this->signInState == SignInState::refreshing && (status == 400 || status == 401)) {
             // Expired, signed out or replaced: the player signs in again.
             this->store->forget(this->endpoints->origin());
-            this->signInState = SignInState::choosingProvider;
+            this->listProviders();
             return;
         }
         if (status == 0) {
@@ -182,6 +229,36 @@ namespace end_online {
             return;
         }
         this->botSignInStart = *botSignInStartAnswer;
+        this->pollSchedule.start(PollSchedule::Clock::now(),
+                                 std::chrono::seconds(this->botSignInStart.pollInterval),
+                                 std::chrono::seconds(this->botSignInStart.expiresIn));
+        this->signInState = SignInState::waitingForConfirmation;
+    }
+
+    void SignInFlow::finishProviders() {
+        const long status = this->httpJsonRequest.status();
+        if (status == 0) {
+            this->fail("Cannot reach the sign-in server: " + this->httpJsonRequest.failureText());
+            return;
+        }
+        // A server from before Apple and Google has no list: it signs in with Telegram.
+        const auto names = status == 200 ? SignInProviderAnswers().providers(this->httpJsonRequest.responseBody())
+                                         : std::nullopt;
+        this->providers = names ? *names : std::vector<std::string>{"telegram"};
+        if (this->providers.empty()) {
+            this->fail("The server offers no way to sign in.");
+            return;
+        }
+        this->signInState = SignInState::choosingProvider;
+    }
+
+    void SignInFlow::finishBrowserStart() {
+        const auto browserStart = SignInProviderAnswers().browserStart(this->httpJsonRequest.responseBody());
+        if (!browserStart) {
+            this->fail("The server's answer to the sign-in was not understood.");
+            return;
+        }
+        this->botSignInStart = *browserStart;
         this->pollSchedule.start(PollSchedule::Clock::now(),
                                  std::chrono::seconds(this->botSignInStart.pollInterval),
                                  std::chrono::seconds(this->botSignInStart.expiresIn));

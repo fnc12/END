@@ -28,6 +28,7 @@
 #include "PlatformClipboard.h"
 
 #include <algorithm>
+#include <iterator>
 #include <cstdio>
 #include <vector>
 
@@ -52,6 +53,8 @@ namespace
 		cancel,
 		yes,
 		no,
+		// GeneralsX @feature fnc12 12/12/2026 The third provider's button (EA's OK button, shown beside YES and NO).
+		ok,
 	};
 
 	PlayerAction playerAction = PlayerAction::none;
@@ -69,6 +72,12 @@ namespace
 	void pressNo()
 	{
 		playerAction = PlayerAction::no;
+		boxClosedItself = TRUE;
+	}
+
+	void pressOk()
+	{
+		playerAction = PlayerAction::ok;
 		boxClosedItself = TRUE;
 	}
 
@@ -161,9 +170,50 @@ namespace
 		return storePath;
 	}
 
+	// GeneralsX @feature fnc12 12/12/2026 The providers' buttons in the Providers window: YES, NO, then EA's OK (hidden in
+	// a message box with YES; showBox shows it), one provider each.
+	const PlayerAction providerActions[] = { PlayerAction::yes, PlayerAction::no, PlayerAction::ok };
+
+	OnlineSignInTextKey providerButton(OnlineSignInProvider provider)
+	{
+		switch (provider)
+		{
+			case OnlineSignInProvider::Apple:
+				return OnlineSignInTextKey::SignInWithAppleButton;
+			case OnlineSignInProvider::Google:
+				return OnlineSignInTextKey::SignInWithGoogleButton;
+			case OnlineSignInProvider::Telegram:
+				break;
+		}
+		return OnlineSignInTextKey::SignInWithTelegramButton;
+	}
+
 #if END_ONLINE_RELAY
 	end_online::SignInFlow signInFlow;
 	end_online::SignOut signOutRequest;
+
+	// GeneralsX @feature fnc12 12/12/2026 The server's providers as the windows' buttons: Telegram, Apple, Google in
+	// this order, whatever order the server lists them in.
+	std::vector<OnlineSignInProvider> offeredProviders()
+	{
+		std::vector<OnlineSignInProvider> providers;
+		const std::vector<std::string> &names = signInFlow.availableProviders();
+		const struct
+		{
+			const char *name;
+			OnlineSignInProvider provider;
+		} known[] = {
+			{ "telegram", OnlineSignInProvider::Telegram },
+			{ "apple", OnlineSignInProvider::Apple },
+			{ "google", OnlineSignInProvider::Google },
+		};
+		for (const auto &entry : known)
+		{
+			if (std::find(names.begin(), names.end(), entry.name) != names.end())
+				providers.push_back(entry.provider);
+		}
+		return providers;
+	}
 #endif
 }
 
@@ -283,11 +333,16 @@ void OnlineConnectDialog::followSignIn()
 	{
 		case end_online::SignInState::choosingProvider:
 			if (signInWindows.window() == OnlineSignInWindow::Progress)
-				signInWindows.showProviders({ OnlineSignInProvider::Telegram });
+				signInWindows.showProviders(offeredProviders());
 			break;
 		case end_online::SignInState::waitingForConfirmation:
 			if (signInWindows.window() == OnlineSignInWindow::Progress)
-				signInWindows.showTelegramWays();
+			{
+				if (signInFlow.provider() == "telegram")
+					signInWindows.showTelegramWays();
+				else
+					signInWindows.showBrowserWays();
+			}
 			break;
 		default:
 			break;
@@ -308,6 +363,8 @@ void OnlineConnectDialog::handleAction()
 			case EscapeTarget::OnlineSignInProviders:
 			case EscapeTarget::OnlineTelegramWays:
 			case EscapeTarget::OnlineTelegramWaiting:
+			case EscapeTarget::OnlineBrowserWays:
+			case EscapeTarget::OnlineBrowserWaiting:
 				playerAction = PlayerAction::cancel;
 				break;
 			default:
@@ -325,19 +382,31 @@ void OnlineConnectDialog::handleAction()
 			return;
 		case PlayerAction::yes:
 		case PlayerAction::no:
+		case PlayerAction::ok:
 			break;
 	}
 #if END_ONLINE_RELAY
 	switch (signInWindows.window())
 	{
 		case OnlineSignInWindow::Providers:
-			if (action == PlayerAction::yes)
+		{
+			// The button's place says the provider (showWindow gave YES, NO, OK to them in order).
+			const std::vector<OnlineSignInProvider> providers = signInWindows.providers();
+			for (size_t index = 0; index < providers.size() && index < std::size(providerActions); ++index)
 			{
-				signInWindows.chooseProvider(OnlineSignInProvider::Telegram);
+				if (action != providerActions[index])
+					continue;
+				const OnlineSignInProvider provider = providers.at(index);
+				signInWindows.chooseProvider(provider);
 				progressText = signInText(OnlineSignInTextKey::SigningInBody);
-				signInFlow.startTelegram();
+				if (provider == OnlineSignInProvider::Telegram)
+					signInFlow.startTelegram();
+				else
+					signInFlow.startBrowser(provider == OnlineSignInProvider::Apple ? "apple" : "google");
+				break;
 			}
 			break;
+		}
 		case OnlineSignInWindow::TelegramWays:
 			if (action == PlayerAction::yes)
 			{
@@ -353,6 +422,17 @@ void OnlineConnectDialog::handleAction()
 				signInWindows.copyLink(!link.empty() && Platform::SetClipboardText(link.c_str()));
 			}
 			break;
+		case OnlineSignInWindow::BrowserWays:
+		case OnlineSignInWindow::BrowserWaiting:
+		{
+			// GeneralsX @feature fnc12 12/12/2026 Apple, Google: OPEN BROWSER (YES) or COPY LINK (NO).
+			const std::string link = signInFlow.browserLink();
+			if (action == PlayerAction::yes && signInWindows.window() == OnlineSignInWindow::BrowserWays)
+				signInWindows.openBrowser(!link.empty() && Platform::OpenBrowserURL(link.c_str()));
+			else if (action == PlayerAction::no)
+				signInWindows.copyLink(!link.empty() && Platform::SetClipboardText(link.c_str()));
+			break;
+		}
 		default:
 			break;
 	}
@@ -374,10 +454,22 @@ void OnlineConnectDialog::showWindow()
 			showBox(TheGameText->fetch("GUI:EndOnlineLobby"), progressText, MSG_BOX_CANCEL, UnicodeString(), UnicodeString());
 			break;
 		case OnlineSignInWindow::Providers:
-			// One button per provider: Telegram now (Yes); Apple and Google later.
+		{
+			// One button per provider the server has, in order on YES, NO and OK (GeneralsX @feature fnc12 12/12/2026: Apple
+			// and Google); with more than one they stand one under another, CANCEL last.
+			const std::vector<OnlineSignInProvider> &providers = signInWindows.providers();
+			UnsignedShort flags = MSG_BOX_CANCEL;
+			UnicodeString labels[3];
+			for (size_t index = 0; index < providers.size() && index < 3; ++index)
+				labels[index] = texts.text(providerButton(providers.at(index)));
+			if (providers.size() > 0)
+				flags |= MSG_BOX_YES;
+			if (providers.size() > 1)
+				flags |= MSG_BOX_NO;
 			showBox(UnicodeString(texts.text(OnlineSignInTextKey::SignInTitle)), UnicodeString(texts.text(OnlineSignInTextKey::ProvidersBody)),
-				MSG_BOX_YES | MSG_BOX_CANCEL, UnicodeString(texts.text(OnlineSignInTextKey::SignInWithTelegramButton)), UnicodeString());
+				flags, labels[0], labels[1], labels[2], providers.size() > 1);
 			break;
+		}
 		case OnlineSignInWindow::TelegramWays:
 		{
 #if END_ONLINE_RELAY
@@ -407,6 +499,29 @@ void OnlineConnectDialog::showWindow()
 			showBox(UnicodeString(texts.text(OnlineSignInTextKey::TelegramTitle)), UnicodeString(texts.text(OnlineSignInTextKey::WaitingBody)),
 				MSG_BOX_CANCEL, UnicodeString(), UnicodeString());
 			break;
+		case OnlineSignInWindow::BrowserWays:
+		case OnlineSignInWindow::BrowserWaiting:
+		{
+#if END_ONLINE_RELAY
+			// GeneralsX @feature fnc12 12/12/2026 Apple, Google: the link is always shown, so it can be typed by hand too.
+			const Bool waiting = signInWindows.window() == OnlineSignInWindow::BrowserWaiting;
+			UnicodeString text;
+			if (signInWindows.linkCopied())
+				text = texts.text(OnlineSignInTextKey::LinkCopiedNote);
+			else if (signInWindows.copyFailed())
+				text = texts.text(OnlineSignInTextKey::CopyFailedNote);
+			else if (signInWindows.browserNotOpened())
+				text = texts.text(OnlineSignInTextKey::BrowserNotOpenedNote);
+			else
+				text = texts.text(waiting ? OnlineSignInTextKey::BrowserWaitingBody : OnlineSignInTextKey::BrowserWaysBody);
+			text.concat(TheOnlineRelay.toUnicode(signInFlow.browserLink()));
+			const Bool apple = signInWindows.chosenProvider() == OnlineSignInProvider::Apple;
+			showBox(UnicodeString(texts.text(apple ? OnlineSignInTextKey::AppleTitle : OnlineSignInTextKey::GoogleTitle)), text,
+				waiting ? MSG_BOX_NO | MSG_BOX_CANCEL : MSG_BOX_YES | MSG_BOX_NO | MSG_BOX_CANCEL,
+				UnicodeString(texts.text(OnlineSignInTextKey::OpenBrowserButton)), UnicodeString(texts.text(OnlineSignInTextKey::CopyLinkButton)));
+#endif
+			break;
+		}
 	}
 }
 
@@ -418,15 +533,24 @@ void OnlineConnectDialog::showProgress(const UnicodeString &text)
 }
 
 void OnlineConnectDialog::showBox(const UnicodeString &title, const UnicodeString &text, UnsignedShort buttonFlags,
-	const UnicodeString &yesLabel, const UnicodeString &noLabel)
+	const UnicodeString &yesLabel, const UnicodeString &noLabel, const UnicodeString &okLabel, Bool stacked)
 {
 	closeBox();
 	box = TheWindowManager->gogoMessageBox(-1, -1, -1, -1, buttonFlags, title, text,
 		BitIsSet(buttonFlags, MSG_BOX_YES) ? pressYes : nullptr,
 		BitIsSet(buttonFlags, MSG_BOX_NO) ? pressNo : nullptr,
-		nullptr, pressCancel);
+		okLabel.isEmpty() ? nullptr : pressOk, pressCancel);
 	if (box == nullptr)
 		return;
+	stackButtons = stacked;
+	// GeneralsX @feature fnc12 12/12/2026 A third choice beside YES and NO: EA's OK button, which gogoMessageBox keeps hidden
+	// when YES is shown (both sit in the first place); fitBox gives every shown button a place of its own.
+	if (!okLabel.isEmpty())
+	{
+		GameWindow *okButton = TheWindowManager->winGetWindowFromId(box, TheNameKeyGenerator->nameToKey("MessageBox.wnd:ButtonOk"));
+		if (okButton != nullptr)
+			okButton->winHide(FALSE);
+	}
 	// The buttons say what they do, in capitals like EA's.
 	const OnlineSignInTexts texts = signInTexts();
 	const struct
@@ -436,6 +560,7 @@ void OnlineConnectDialog::showBox(const UnicodeString &title, const UnicodeStrin
 	} buttons[] = {
 		{ "MessageBox.wnd:ButtonYes", yesLabel },
 		{ "MessageBox.wnd:ButtonNo", noLabel },
+		{ "MessageBox.wnd:ButtonOk", okLabel },
 		{ "MessageBox.wnd:ButtonCancel", UnicodeString(texts.text(OnlineSignInTextKey::CancelButton)) },
 	};
 	for (const auto &button : buttons)
@@ -509,6 +634,20 @@ void OnlineConnectDialog::fitBox()
 	std::sort(shownButtons.begin(), shownButtons.end(), [](GameWindow *left, GameWindow *right) {
 		return WindowRectangle(left).position.x < WindowRectangle(right).position.x;
 	});
+	// GeneralsX @feature fnc12 12/12/2026 Stacked (the providers): YES, NO, OK, CANCEL from the top, whatever EA's places.
+	input.stackButtons = stackButtons;
+	if (stackButtons)
+	{
+		const char *order[] = { "MessageBox.wnd:ButtonYes", "MessageBox.wnd:ButtonNo", "MessageBox.wnd:ButtonOk", "MessageBox.wnd:ButtonCancel" };
+		std::vector<GameWindow *> ordered;
+		for (const char *name : order)
+		{
+			GameWindow *button = TheWindowManager->winGetWindowFromId(box, TheNameKeyGenerator->nameToKey(name));
+			if (std::find(shownButtons.begin(), shownButtons.end(), button) != shownButtons.end())
+				ordered.push_back(button);
+		}
+		shownButtons = ordered;
+	}
 	for (GameWindow *button : shownButtons)
 		input.buttonTextWidths.push_back(measureText(button->winGetFont(), button->winGetText(), 0).x);
 

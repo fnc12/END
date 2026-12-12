@@ -50,8 +50,11 @@ private:
 	void showProgress(const UnicodeString &text);
 
 	// `buttonFlags`: MSG_BOX_YES, MSG_BOX_NO, MSG_BOX_CANCEL; labels for Yes and No (empty: not shown).
+	// GeneralsX @feature fnc12 12/12/2026 `okLabel`: a third choice on EA's OK button (empty: none); `stacked`: the
+	// buttons one under another (the providers).
 	void showBox(const UnicodeString &title, const UnicodeString &text, UnsignedShort buttonFlags,
-		const UnicodeString &yesLabel, const UnicodeString &noLabel);
+		const UnicodeString &yesLabel, const UnicodeString &noLabel, const UnicodeString &okLabel = UnicodeString(),
+		Bool stacked = FALSE);
 
 	// EA's message box sized to its words, the browser link and the longer buttons (GameClient/MessageBoxFit.h).
 	void fitBox();
@@ -68,4 +71,5 @@ private:
 	OnlineSignInWindows signInWindows;
 	Int shownRevision = -1;
 	UnicodeString progressText;
+	Bool stackButtons = FALSE;
 };

@@ -106,3 +106,29 @@ TEST_CASE("message box fit: words wider than the screen keep the box on it")
 	REQUIRE(layout.buttons.size() == 3);
 	checkInsideTheBox(layout, input);
 }
+
+// GeneralsX @feature fnc12 12/12/2026 The providers' window: SIGN IN WITH TELEGRAM, APPLE, GOOGLE and CANCEL one under another.
+TEST_CASE("message box fit: stacked buttons, all as wide as the widest, one under another inside the box")
+{
+	MessageBoxFitInput input = eaBoxAt1024x640(90, 150, { 190, 170, 175, 70 });
+	input.stackButtons = true;
+	const MessageBoxFit fit;
+	const MessageBoxLayout layout = fit.layout(input, 16);
+	REQUIRE(layout.buttons.size() == 4);
+	CHECK(layout.box.width >= input.boxWidth);
+	CHECK(layout.box.y + layout.box.height <= input.screenHeight);
+	int previousBottom = layout.message.y + layout.message.height;
+	for (const MessageBoxRectangle &button : layout.buttons)
+	{
+		CHECK(button.width == layout.buttons.front().width);
+		CHECK(button.width >= 190 + input.buttonHeight);
+		CHECK(button.x == (layout.box.width - button.width) / 2);
+		CHECK(button.y >= previousBottom);
+		CHECK(button.y + button.height <= layout.box.height - input.bottomMargin);
+		previousBottom = button.y + button.height;
+	}
+	// Taller than the row of the same buttons by three buttons and their gaps.
+	MessageBoxFitInput row = input;
+	row.stackButtons = false;
+	CHECK(layout.box.height == fit.layout(row, 16).box.height + 3 * input.buttonHeight + 3 * (input.margin / 2));
+}

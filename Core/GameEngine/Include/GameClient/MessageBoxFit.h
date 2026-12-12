@@ -46,4 +46,7 @@ private:
 	int buttonWidth(const MessageBoxFitInput &input, int textWidth) const;
 
 	int buttonRowWidth(const MessageBoxFitInput &input) const;
+
+	// GeneralsX @feature fnc12 12/12/2026 The width of stacked buttons: the widest one's.
+	int stackedButtonWidth(const MessageBoxFitInput &input) const;
 };

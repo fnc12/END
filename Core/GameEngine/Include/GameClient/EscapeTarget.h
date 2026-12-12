@@ -28,7 +28,9 @@ enum class EscapeTarget
 	// GeneralsX @feature fnc12 09/12/2026 The online sign-in's windows over the main menu (GameClient/OnlineSignInWindows.h):
 	// Esc presses their Cancel, which ends the sign-in.
 	OnlineSignInProgress,   // "Signing in...", "Connecting..."
-	OnlineSignInProviders,  // how to sign in (Telegram; Apple and Google later)
+	OnlineSignInProviders,  // how to sign in (Telegram, Apple, Google)
 	OnlineTelegramWays,     // Open Telegram or copy the browser link
 	OnlineTelegramWaiting,  // waiting for the confirmation in Telegram
+	OnlineBrowserWays,      // GeneralsX @feature fnc12 12/12/2026 Apple, Google: open the browser or copy the link
+	OnlineBrowserWaiting,   // GeneralsX @feature fnc12 12/12/2026 waiting for the sign-in in the browser
 };

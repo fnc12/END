@@ -42,6 +42,9 @@ struct MessageBoxFitInput
 	int titleTextWidth = 0;
 	// The widest part of the message that cannot wrap: its longest word (the browser link).
 	int messageTextWidth = 0;
-	// The shown buttons, left to right.
+	// The shown buttons, left to right (top to bottom when stacked).
 	std::vector<int> buttonTextWidths;
+	// GeneralsX @feature fnc12 12/12/2026 One button under another, all as wide as the widest (the sign-in's providers:
+	// SIGN IN WITH TELEGRAM, APPLE, GOOGLE and CANCEL do not fit in one row).
+	bool stackButtons = false;
 };

@@ -4228,6 +4228,8 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 				case EscapeTarget::OnlineSignInProviders:
 				case EscapeTarget::OnlineTelegramWays:
 				case EscapeTarget::OnlineTelegramWaiting:
+				case EscapeTarget::OnlineBrowserWays:
+				case EscapeTarget::OnlineBrowserWaiting:
 					break;
 			}
 			disp = DESTROY_MESSAGE;

@@ -54,6 +54,22 @@ const wchar_t *OnlineSignInTexts::text(OnlineSignInTextKey key) const
 		case OnlineSignInTextKey::CopyLinkButton:
 			// "Copy", short enough for the button row; the link is right above it.
 			return this->russian ? L"\x0421\x041A\x041E\x041F\x0418\x0420\x041E\x0412\x0410\x0422\x042C" : L"COPY LINK";
+		case OnlineSignInTextKey::SignInWithAppleButton:
+			return this->russian ? L"\x0412\x041E\x0419\x0422\x0418 \x0427\x0415\x0420\x0415\x0417 APPLE" : L"SIGN IN WITH APPLE";
+		case OnlineSignInTextKey::SignInWithGoogleButton:
+			return this->russian ? L"\x0412\x041E\x0419\x0422\x0418 \x0427\x0415\x0420\x0415\x0417 GOOGLE" : L"SIGN IN WITH GOOGLE";
+		case OnlineSignInTextKey::AppleTitle:
+			return this->russian ? L"\x0412\x0425\x041E\x0414 \x0427\x0415\x0420\x0415\x0417 APPLE" : L"SIGN IN WITH APPLE";
+		case OnlineSignInTextKey::GoogleTitle:
+			return this->russian ? L"\x0412\x0425\x041E\x0414 \x0427\x0415\x0420\x0415\x0417 GOOGLE" : L"SIGN IN WITH GOOGLE";
+		case OnlineSignInTextKey::BrowserWaysBody:
+			return this->russian ? L"\x0412\x043E\x0439\x0434\x0438\x0442\x0435 \x0432 \x0431\x0440\x0430\x0443\x0437\x0435\x0440\x0435 \x0438 \x0432\x0435\x0440\x043D\x0438\x0442\x0435\x0441\x044C \x0432 \x0438\x0433\x0440\x0443.\n\n\"\x041E\x0442\x043A\x0440\x044B\x0442\x044C \x0431\x0440\x0430\x0443\x0437\x0435\x0440\" \x043E\x0442\x043A\x0440\x043E\x0435\x0442 \x044D\x0442\x0443 \x0441\x0441\x044B\x043B\x043A\x0443. \x0415\x0451 \x043C\x043E\x0436\x043D\x043E \x0438 \x0441\x043A\x043E\x043F\x0438\x0440\x043E\x0432\x0430\x0442\x044C \x0432 \x043B\x044E\x0431\x043E\x0439 \x0431\x0440\x0430\x0443\x0437\x0435\x0440, \x0434\x0430\x0436\x0435 \x043D\x0430 \x0442\x0435\x043B\x0435\x0444\x043E\x043D\x0435:\n" : L"Sign in in your browser, then come back to the game.\n\nOPEN BROWSER opens this link. You can also copy it into any browser, even on your phone:\n";
+		case OnlineSignInTextKey::BrowserNotOpenedNote:
+			return this->russian ? L"\x0411\x0440\x0430\x0443\x0437\x0435\x0440 \x043D\x0435 \x043E\x0442\x043A\x0440\x044B\x043B\x0441\x044F. \x0421\x043A\x043E\x043F\x0438\x0440\x0443\x0439\x0442\x0435 \x044D\x0442\x0443 \x0441\x0441\x044B\x043B\x043A\x0443 \x0432 \x0431\x0440\x0430\x0443\x0437\x0435\x0440:\n" : L"The browser did not open. Copy this link into your browser instead:\n";
+		case OnlineSignInTextKey::BrowserWaitingBody:
+			return this->russian ? L"\x0416\x0434\x0451\x043C \x0432\x0445\x043E\x0434\x0430 \x0432 \x0431\x0440\x0430\x0443\x0437\x0435\x0440\x0435...\n\n\x041A\x043E\x0433\x0434\x0430 \x0432\x044B \x0432\x043E\x0439\x0434\x0451\x0442\x0435, \x0438\x0433\x0440\x0430 \x043F\x0440\x043E\x0434\x043E\x043B\x0436\x0438\x0442 \x0441\x0430\x043C\x0430. \x0421\x0441\x044B\x043B\x043A\x0430 \x0435\x0449\x0451 \x0440\x0430\x0437:\n" : L"Waiting for you to sign in in the browser...\n\nOnce you are signed in, the game goes on by itself. The link again:\n";
+		case OnlineSignInTextKey::OpenBrowserButton:
+			return this->russian ? L"\x041E\x0422\x041A\x0420\x042B\x0422\x042C \x0411\x0420\x0410\x0423\x0417\x0415\x0420" : L"OPEN BROWSER";
 		case OnlineSignInTextKey::WaitingBody:
 			return this->russian ? L"\x0416\x0434\x0451\x043C \x043F\x043E\x0434\x0442\x0432\x0435\x0440\x0436\x0434\x0435\x043D\x0438\x044F \x0432 Telegram...\n\n\x041D\x0430\x0436\x043C\x0438\x0442\x0435 \"\x0417\x0430\x043F\x0443\x0441\x0442\x0438\x0442\x044C\" \x0432 \x0447\x0430\x0442\x0435 \x0441 \x0431\x043E\x0442\x043E\x043C END." : L"Waiting for confirmation in Telegram...\n\nPress Start in the chat with the END bot.";
 		case OnlineSignInTextKey::SigningInBody:

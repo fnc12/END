@@ -22,7 +22,9 @@ In this order:
 Signing in is a step of its own, in windows of its own:
 
 1. **Online Lobby** with a stored sign-in goes straight to the lobby. Without one, a window asks how to sign in:
-   **SIGN IN WITH TELEGRAM** or **CANCEL** (Apple and Google later, one more button each).
+   one button for each way the server offers (**SIGN IN WITH TELEGRAM**, **SIGN IN WITH APPLE**, **SIGN IN WITH
+   GOOGLE**; the game asks the server, `/auth/providers`) and **CANCEL**. With more than one, the buttons stand one
+   under another.
 2. **SIGN IN WITH TELEGRAM** opens a second window with two ways:
    - **OPEN TELEGRAM**: the Telegram app opens the chat with the END bot (`tg://resolve?domain=endrts_bot&start=...`;
      without the app, `https://t.me/endrts_bot?start=...`, Telegram Web or the page that offers the app). Press
@@ -31,12 +33,20 @@ Signing in is a step of its own, in windows of its own:
    - **COPY LINK**: the browser link (`https://lobby.endrts.com/login?n=...`, shown in the window) goes onto the
      clipboard, for when the default browser does not take the hand-off: paste it into any browser and sign in
      with Telegram's widget there.
-3. In the online lobby, **SIGN OUT** (next to your name) forgets the sign-in on this computer and ends that session
+3. **SIGN IN WITH APPLE** or **SIGN IN WITH GOOGLE** opens a window of its own with the link
+   (`https://lobby.endrts.com/login?n=...`) and two ways:
+   - **OPEN BROWSER**: the system browser opens the link; the server sends it on to Apple's or Google's sign-in page.
+     After you sign in there, the page says "You are signed in to END as <name>. Go back to the game." The game
+     shows "Waiting for you to sign in in the browser..." meanwhile (with COPY LINK still there) and opens the lobby
+     by itself.
+   - **COPY LINK**: the link goes onto the clipboard: paste it into any browser, also on another computer or a phone.
+4. In the online lobby, **SIGN OUT** (next to your name) forgets the sign-in on this computer and ends that session
    on the server; the next Online Lobby asks again. The online lobby is titled ONLINE LOBBY and has no DIRECT
    CONNECT (that joins an address on your own network). Names are shown whole up to 20 letters.
 
 CANCEL or Esc closes any of these windows and ends the sign-in. The game remembers the sign-in for 30 days after
-the last use. Your name in the online lobby is your Telegram name; it cannot be changed in the lobby (the LAN name
+the last use. Your name in the online lobby is your Telegram, Apple or Google name (Apple tells it only at the
+first sign-in; the account keeps it); it cannot be changed in the lobby (the LAN name
 stays as it was for LAN games).
 
 How it works (the server's `docs/sign-in.md` has the details): one login with one PKCE verifier. The game asks the
@@ -44,7 +54,10 @@ server for a bot login (`/auth/telegram/start`, with the PKCE challenge, a rando
 `127.0.0.1`); the server gives a nonce, the bot's start parameter. The Telegram way: the bot's webhook marks the
 nonce confirmed and the game, polling `/auth/telegram/poll` every 2 seconds with the verifier, gets the tokens. The
 browser way: the short link is the same login with Telegram's widget, which ends on
-`http://127.0.0.1:<port>/callback` with a one-time code the game exchanges with the verifier. Either way the game
+`http://127.0.0.1:<port>/callback` with a one-time code the game exchanges with the verifier. Apple and Google: the
+game asks for a login (`/auth/apple/start` or `/auth/google/start`, with the PKCE challenge, no loopback), the
+browser goes through the server to the provider and back to the server, which checks the provider's answer itself,
+and the game polls `/auth/poll` with the verifier. Every way the game
 gets an access token for the relay and a refresh token, kept in `EndOnlineSignIn.json` in the user data folder
 (readable by you only on macOS and Linux). The windows: `GameClient/OnlineSignInWindows.h`; the flow:
 `end_online::SignInFlow`.

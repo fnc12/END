@@ -31,6 +31,14 @@ namespace end_online {
 
         std::string telegramPollUrl() const;
 
+        // The providers the server offers: POST /auth/providers.
+        std::string providersUrl() const;
+
+        // The browser's sign-in (Apple, Google): POST /auth/<provider>/start, and the poll of any login.
+        std::string startUrl(std::string_view provider) const;
+
+        std::string pollUrl() const;
+
         // The same login in the browser, short enough to show and copy: <origin>/login?n=<nonce>.
         std::string shortLoginUrl(std::string_view nonce) const;
 

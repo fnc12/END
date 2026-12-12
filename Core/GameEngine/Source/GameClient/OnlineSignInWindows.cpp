@@ -65,12 +65,32 @@ void OnlineSignInWindows::openTelegram(bool opened)
 
 void OnlineSignInWindows::copyLink(bool copiedToClipboard)
 {
-	if (this->currentWindow != OnlineSignInWindow::TelegramWays)
+	// GeneralsX @feature fnc12 12/12/2026 The browser's windows have COPY LINK too (the waiting one keeps it).
+	if (this->currentWindow != OnlineSignInWindow::TelegramWays && this->currentWindow != OnlineSignInWindow::BrowserWays &&
+		this->currentWindow != OnlineSignInWindow::BrowserWaiting)
 		return;
 	this->copied = copiedToClipboard;
 	this->copyFailure = !copiedToClipboard;
 	this->notOpened = false;
-	this->show(OnlineSignInWindow::TelegramWays);
+	this->show(this->currentWindow);
+}
+
+void OnlineSignInWindows::showBrowserWays()
+{
+	this->copied = false;
+	this->copyFailure = false;
+	this->notOpened = false;
+	this->show(OnlineSignInWindow::BrowserWays);
+}
+
+void OnlineSignInWindows::openBrowser(bool opened)
+{
+	if (this->currentWindow != OnlineSignInWindow::BrowserWays)
+		return;
+	this->copied = false;
+	this->copyFailure = false;
+	this->notOpened = !opened;
+	this->show(opened ? OnlineSignInWindow::BrowserWaiting : OnlineSignInWindow::BrowserWays);
 }
 
 void OnlineSignInWindows::cancel()
@@ -113,7 +133,12 @@ bool OnlineSignInWindows::copyFailed() const
 
 bool OnlineSignInWindows::telegramNotOpened() const
 {
-	return this->notOpened;
+	return this->notOpened && this->currentWindow == OnlineSignInWindow::TelegramWays;
+}
+
+bool OnlineSignInWindows::browserNotOpened() const
+{
+	return this->notOpened && this->currentWindow == OnlineSignInWindow::BrowserWays;
 }
 
 bool OnlineSignInWindows::cancelled() const
@@ -130,6 +155,8 @@ EscapeTarget OnlineSignInWindows::escapeTarget() const
 {
 	// One sign-in window is open at a time; topmost first all the same, as EscapeRouting expects.
 	const std::vector<InGameOverlay> signInWindows = {
+		{ EscapeTarget::OnlineBrowserWaiting, this->currentWindow == OnlineSignInWindow::BrowserWaiting },
+		{ EscapeTarget::OnlineBrowserWays, this->currentWindow == OnlineSignInWindow::BrowserWays },
 		{ EscapeTarget::OnlineTelegramWaiting, this->currentWindow == OnlineSignInWindow::TelegramWaiting },
 		{ EscapeTarget::OnlineTelegramWays, this->currentWindow == OnlineSignInWindow::TelegramWays },
 		{ EscapeTarget::OnlineSignInProviders, this->currentWindow == OnlineSignInWindow::Providers },

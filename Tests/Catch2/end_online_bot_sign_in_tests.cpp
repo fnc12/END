@@ -6,6 +6,7 @@
 #include "end_online/pkce_generator.h"
 #include "end_online/poll_schedule.h"
 #include "end_online/sign_in_endpoints.h"
+#include "end_online/sign_in_provider_answers.h"
 #include "end_online/telegram_bot_links.h"
 
 #include <chrono>
@@ -115,4 +116,39 @@ TEST_CASE("the bot login's addresses on the server, and the short browser link")
 	CHECK(production.shortLoginUrl("Nn_-123") == "https://lobby.endrts.com/login?n=Nn_-123");
 	const SignInEndpoints test("ws://127.0.0.1:8791/relay");
 	CHECK(test.shortLoginUrl("abc") == "http://127.0.0.1:8791/login?n=abc");
+}
+
+// GeneralsX @feature fnc12 12/12/2026 Apple and Google: the server's provider list, the browser login's start, its addresses.
+TEST_CASE("the server's providers: known names in its order, unknown and repeated ones left out")
+{
+	const SignInProviderAnswers answers;
+	const auto providers = answers.providers(R"({"providers": ["apple", "google", "telegram", "facebook", "apple", 7]})");
+	REQUIRE(providers.has_value());
+	CHECK(*providers == std::vector<std::string>{ "apple", "google", "telegram" });
+	CHECK(answers.providers(R"({"providers": []})")->empty());
+	CHECK_FALSE(answers.providers(R"({"error": "Not found."})").has_value());
+	CHECK_FALSE(answers.providers("not json").has_value());
+}
+
+TEST_CASE("the browser login's start: a nonce fit for the link and the poll's timing, no bot name")
+{
+	const SignInProviderAnswers answers;
+	const auto start = answers.browserStart(R"({"nonce": "Nn_-1234567890abcdefABCDEF012345", "expires_in": 600, "poll_interval": 2})");
+	REQUIRE(start.has_value());
+	CHECK(start->nonce == "Nn_-1234567890abcdefABCDEF012345");
+	CHECK(start->botUsername.empty());
+	CHECK(start->expiresIn == 600);
+	CHECK(start->pollInterval == 2);
+	CHECK_FALSE(answers.browserStart(R"({"nonce": "has space", "expires_in": 600, "poll_interval": 2})").has_value());
+	CHECK_FALSE(answers.browserStart(R"({"nonce": "abc", "expires_in": 0, "poll_interval": 2})").has_value());
+	CHECK_FALSE(answers.browserStart(R"({"nonce": "abc", "expires_in": 600})").has_value());
+}
+
+TEST_CASE("the browser login's addresses on the server")
+{
+	const SignInEndpoints production("wss://lobby.endrts.com/relay");
+	CHECK(production.providersUrl() == "https://lobby.endrts.com/auth/providers");
+	CHECK(production.startUrl("apple") == "https://lobby.endrts.com/auth/apple/start");
+	CHECK(production.startUrl("google") == "https://lobby.endrts.com/auth/google/start");
+	CHECK(production.pollUrl() == "https://lobby.endrts.com/auth/poll");
 }

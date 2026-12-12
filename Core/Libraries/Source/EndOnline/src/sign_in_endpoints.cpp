@@ -60,6 +60,18 @@ namespace end_online {
         return this->originText + "/auth/telegram/poll";
     }
 
+    std::string SignInEndpoints::providersUrl() const {
+        return this->originText + "/auth/providers";
+    }
+
+    std::string SignInEndpoints::startUrl(std::string_view provider) const {
+        return this->originText + "/auth/" + UrlEncoder().encode(provider) + "/start";
+    }
+
+    std::string SignInEndpoints::pollUrl() const {
+        return this->originText + "/auth/poll";
+    }
+
     std::string SignInEndpoints::shortLoginUrl(std::string_view nonce) const {
         return this->originText + "/login?n=" + UrlEncoder().encode(nonce);
     }

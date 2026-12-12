@@ -27,6 +27,7 @@ add_library(end_online_protocol STATIC
     src/sign_in_store.cpp
     src/telegram_bot_links.cpp
     src/bot_sign_in_answers.cpp
+    src/sign_in_provider_answers.cpp
     src/poll_schedule.cpp
     src/rate_bucket.cpp
     src/relay_send_pacer.cpp
