@@ -21,7 +21,10 @@
 #include "Common/LanTestProgress.h"
 #include "Common/LanTestSettings.h"
 
+#include <string_view>
+
 class LANGameInfo;
+class MapMetaData;
 
 // GeneralsX @feature fnc12 07/12/2026 A LAN game without a window, for tests: several game instances (on one
 // network, each with its own address: containers, machines, VMs) meet in the stock LAN lobby (TheLAN, the
@@ -47,6 +50,26 @@ class LANGameInfo;
 // With -onlineServer <url> the game first joins the END relay ("LAN_TEST online ...") and plays over it.
 // Exit code 0 only when the game ran all frames and the network
 // saw no CRC mismatch.
+//
+// GeneralsX @feature fnc12 12/12/2026 The END bot host: a headless host in the real online lobby that people play
+// against (real network tests now, lobby fillers on the server later), for example
+//   -headless -noaudio -userDataDir ~/ENDBot -lanTest host -lanTestSignIn stored -lanTestAI hard
+//   -lanTestSlots Observer -lanTestPlayers 2 -lanTestFrames 0 -lanTestTimeout 0
+//   -lanTestSignIn <mode>             sign in to the relay as an account instead of the development login, from the
+//                                     refresh token in <user data>/EndOnlineSignIn.json (end_online::SignInFlow, the
+//                                     file the game's sign-in window keeps; it rotates on every use). "stored": only
+//                                     that token; "telegram", "apple", "google": without a usable token a new login,
+//                                     whose links are printed ("LAN_TEST sign_in open=...") for a person to confirm.
+//                                     A signed-in host without -lanTestName is named "[BOT] <map> <difficulty>"
+//                                     (Common/BotRoomName.h): the lobby lists a game under its host's name.
+//   -lanTestFrames 0                  play until the game is over (one side won: VictoryConditions' end frame,
+//                                     "LAN_TEST game_over ..."), not a fixed number of frames
+//   -lanTestTimeout 0                 wait in the lobby for ever (until -lanTestPlayers humans are in)
+//   -lanTestSlots Observer            the host watches (its own slot is set before anybody joins); an empty item
+//                                     ("Observer;;Random") leaves that slot as its player chose it
+//   -lanTestMap omitted               the Hormuz map when there is one, else the first map for all the players
+//   -lanTestSurrender                 (a test's human) after the last frame the player surrenders as the quit menu's
+//                                     Surrender does, so the others' game ends
 class LanTest
 {
 public:
@@ -65,6 +88,13 @@ public:
 private:
 	// -onlineServer: join the END relay before the lobby; FALSE (after an error line) when it fails.
 	Bool connectOnline();
+	// -lanTestSignIn: sign in as an account and start connecting with its access token; FALSE (after an error line)
+	// when the sign-in failed.
+	Bool signInOnline(std::string_view url);
+	// The host's map: the -lanTestMap one (see LanTestSettings::map); nullptr when there is none.
+	const MapMetaData *findHostedMap(AsciiString &mapKey) const;
+	// The player's name in the lobby: -lanTestName, the bot's name for a signed-in host, else "Host" or "Joiner".
+	UnicodeString lobbyName() const;
 	// The "LAN_TEST network" line.
 	void printNetwork() const;
 	// One pass of the headless lobby; TRUE once the game is starting (TheNetwork exists).
@@ -90,6 +120,8 @@ private:
 	void sendBotOrders(UnsignedInt frame);
 	void printPlayers() const;
 	void printCounts() const;
+	// -lanTestFrames 0: TRUE once one side has won; prints "LAN_TEST game_over ..." once.
+	Bool updateGameOver(UnsignedInt frame);
 
 	UnsignedInt lastRequestTime = 0;
 	UnsignedInt lastAcceptTime = 0;
@@ -115,6 +147,8 @@ private:
 	Bool hostSetUp = FALSE;
 	Bool gameStartPrinted = FALSE;
 	Bool windowedDone = FALSE;
+	Bool surrendered = FALSE;
+	Bool gameOver = FALSE;
 };
 
 extern LanTest TheLanTest;

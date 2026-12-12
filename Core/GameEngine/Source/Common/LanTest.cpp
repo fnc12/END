@@ -24,6 +24,7 @@
 
 #include "GameNetwork/OnlineRelay.h"
 
+#include "Common/BotRoomName.h"
 #include "Common/BuildAssistant.h"
 #include "Common/GameEngine.h"
 #include "Common/GlobalData.h"
@@ -42,6 +43,7 @@
 #include "GameClient/Shell.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/VictoryConditions.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameNetwork/IPEnumeration.h"
 #include "GameNetwork/LANAPI.h"
@@ -54,6 +56,18 @@
 #include <string_view>
 #include <vector>
 
+#if END_ONLINE_RELAY
+// The engine's min and max macros break <chrono> (see OnlineRelay.h).
+#pragma push_macro("min")
+#pragma push_macro("max")
+#undef min
+#undef max
+#include "end_online/headless_sign_in_plan.h"
+#include "end_online/sign_in_flow.h"
+#pragma pop_macro("max")
+#pragma pop_macro("min")
+#endif
+
 extern Bool LANbuttonPushed;
 extern void StartPressed();
 extern void lanUpdateSlotList();
@@ -63,6 +77,15 @@ LanTest TheLanTest;
 
 namespace
 {
+// GeneralsX @feature fnc12 12/12/2026 The bot host's map when -lanTestMap is not given (LanTestSettings::map).
+constexpr std::string_view defaultMap = "straight to hormuz";
+// The refresh token file of the sign-in, as the game's sign-in window keeps it (OnlineConnectDialog).
+constexpr std::string_view signInFileName = "EndOnlineSignIn.json";
+// Without a logic frame for this long the game is stuck: a fixed test fails sooner; a game played to its end
+// waits out the network's player timeout (60 seconds, NetworkPlayerTimeoutTime) of a human who vanished.
+constexpr UnsignedInt fixedGameStallMilliseconds = 60000;
+constexpr UnsignedInt untilOverStallMilliseconds = 180000;
+
 std::vector<std::string> splitList(std::string_view list, char separator)
 {
 	std::vector<std::string> items;
@@ -157,7 +180,8 @@ Int LanTest::runHeadless()
 	startTime = timeGetTime();
 	// GeneralsX @feature fnc12 07/12/2026 With -onlineServer the game joins the END relay first and plays the LAN
 	// game over it (GameNetwork/OnlineRelay.h): its only address is then the virtual one the server gives.
-	if (TheOnlineRelay.hasServerOverride() && !connectOnline())
+	// GeneralsX @feature fnc12 12/12/2026 -lanTestSignIn plays online too: on -onlineServer's server or the game's own.
+	if ((TheOnlineRelay.hasServerOverride() || settings.signIn.isNotEmpty()) && !connectOnline())
 		return 1;
 	if (TheLAN == nullptr)
 		TheLAN = NEW LANAPI();
@@ -169,7 +193,7 @@ Int LanTest::runHeadless()
 		fflush(stderr);
 		return 1;
 	}
-	const UnicodeString name = playerName(settings.name, settings.role);
+	const UnicodeString name = lobbyName();
 	const std::string nameText = toText(name);
 	TheLAN->RequestSetName(name);
 	TheLAN->RequestLocations();
@@ -181,7 +205,14 @@ Int LanTest::runHeadless()
 	{
 		if (TheGameEngine->getQuitting())
 			return 1;
-		if (timeGetTime() - startTime > static_cast<UnsignedInt>(settings.timeoutSeconds) * 1000u)
+		// GeneralsX @feature fnc12 12/12/2026 A bot host waits for ever (-lanTestTimeout 0), but not on a lost relay.
+		if (TheOnlineRelay.hasFailed())
+		{
+			fprintf(stderr, "LAN_TEST error: lost the relay in the lobby: %s\n", TheOnlineRelay.failureText().c_str());
+			fflush(stderr);
+			return 1;
+		}
+		if (settings.timeoutSeconds > 0 && timeGetTime() - startTime > static_cast<UnsignedInt>(settings.timeoutSeconds) * 1000u)
 		{
 			LANGameInfo *game = TheLAN->GetMyGame();
 			fprintf(stderr, "LAN_TEST error: the game did not start in %d seconds (in a game: %s, humans: %d)\n", settings.timeoutSeconds,
@@ -196,12 +227,21 @@ Int LanTest::runHeadless()
 
 Bool LanTest::connectOnline()
 {
-	const UnicodeString name = playerName(settings.name, settings.role);
 	const std::string url = TheOnlineRelay.serverUrl();
-	TheOnlineRelay.connect(url, name);
+	if (settings.signIn.isNotEmpty())
+	{
+		if (!signInOnline(url))
+			return FALSE;
+	}
+	else
+	{
+		TheOnlineRelay.connect(url, lobbyName());
+	}
+	const UnsignedInt connectStartTime = timeGetTime();
 	while (TheOnlineRelay.isConnecting())
 	{
-		if (timeGetTime() - startTime > static_cast<UnsignedInt>(settings.timeoutSeconds) * 1000u)
+		// The time a person took to confirm a new sign-in does not count.
+		if (settings.timeoutSeconds > 0 && timeGetTime() - connectStartTime > static_cast<UnsignedInt>(settings.timeoutSeconds) * 1000u)
 			break;
 		TheOnlineRelay.update();
 		Sleep(10);
@@ -212,10 +252,143 @@ Bool LanTest::connectOnline()
 		fflush(stderr);
 		return FALSE;
 	}
-	fprintf(stderr, "LAN_TEST online server=%s address=%d.%d.%d.%d version=%s\n", url.c_str(),
-		PRINTF_IP_AS_4_INTS(TheOnlineRelay.virtualAddress()), TheOnlineRelay.gameVersion().c_str());
+	fprintf(stderr, "LAN_TEST online server=%s address=%d.%d.%d.%d version=%s account=%s\n", url.c_str(),
+		PRINTF_IP_AS_4_INTS(TheOnlineRelay.virtualAddress()), TheOnlineRelay.gameVersion().c_str(),
+		settings.signIn.isNotEmpty() ? toText(TheOnlineRelay.accountName()).c_str() : "-");
 	fflush(stderr);
 	return TRUE;
+}
+
+// GeneralsX @feature fnc12 12/12/2026 The bot host's sign-in: the game's own SignInFlow on the refresh token file the
+// sign-in window keeps, driven without a window (end_online::HeadlessSignInPlan).
+Bool LanTest::signInOnline(std::string_view url)
+{
+#if END_ONLINE_RELAY
+	const end_online::HeadlessSignInPlan headlessSignInPlan(settings.signIn.str());
+	if (!headlessSignInPlan.valid())
+	{
+		fprintf(stderr, "LAN_TEST error: -lanTestSignIn takes stored, telegram, apple or google, not '%s'\n", settings.signIn.str());
+		fflush(stderr);
+		return FALSE;
+	}
+	std::string storePath = TheGlobalData->getPath_UserData().str();
+	storePath.append(signInFileName);
+	end_online::SignInFlow signInFlow;
+	signInFlow.start(url, storePath);
+	Bool linksShown = FALSE;
+	while (!TheGameEngine->getQuitting())
+	{
+		signInFlow.update();
+		switch (headlessSignInPlan.next(signInFlow.state(), signInFlow.availableProviders(), linksShown))
+		{
+			case end_online::HeadlessSignInAction::wait:
+				break;
+			case end_online::HeadlessSignInAction::startTelegram:
+				signInFlow.startTelegram();
+				break;
+			case end_online::HeadlessSignInAction::startBrowser:
+				signInFlow.startBrowser(headlessSignInPlan.provider());
+				break;
+			case end_online::HeadlessSignInAction::showLinks:
+			{
+				linksShown = TRUE;
+				fprintf(stderr, "LAN_TEST sign_in waiting provider=%s: open a link below and confirm; the bot polls the server\n",
+					signInFlow.provider().c_str());
+				if (signInFlow.provider() == "telegram")
+				{
+					fprintf(stderr, "LAN_TEST sign_in open=%s (Telegram, any device)\n", signInFlow.telegramWebLink().c_str());
+					fprintf(stderr, "LAN_TEST sign_in open=%s (the Telegram app on this machine)\n", signInFlow.telegramAppLink().c_str());
+				}
+				const std::string browserLink = signInFlow.browserLink();
+				if (!browserLink.empty())
+				{
+					fprintf(stderr, "LAN_TEST sign_in open=%s (a browser%s)\n", browserLink.c_str(),
+						signInFlow.provider() == "telegram" ? " on this machine" : ", any device");
+				}
+				fflush(stderr);
+				break;
+			}
+			case end_online::HeadlessSignInAction::connect:
+				fprintf(stderr, "LAN_TEST sign_in account=%s store=%s\n", signInFlow.displayName().c_str(), storePath.c_str());
+				fflush(stderr);
+				TheOnlineRelay.connectSignedIn(url, signInFlow.accessToken(), signInFlow.displayName());
+				return TRUE;
+			case end_online::HeadlessSignInAction::failNoStoredSignIn:
+				fprintf(stderr, "LAN_TEST error: no stored sign-in the server %.*s takes in %s; sign in once with -lanTestSignIn telegram "
+					"(or apple, google)\n", static_cast<int>(url.size()), url.data(), storePath.c_str());
+				fflush(stderr);
+				return FALSE;
+			case end_online::HeadlessSignInAction::failProviderNotOffered:
+				fprintf(stderr, "LAN_TEST error: the server %.*s does not offer the sign-in with %s\n", static_cast<int>(url.size()), url.data(),
+					headlessSignInPlan.provider().c_str());
+				fflush(stderr);
+				return FALSE;
+			case end_online::HeadlessSignInAction::failSignIn:
+				fprintf(stderr, "LAN_TEST error: the sign-in failed: %s\n", signInFlow.failureText().c_str());
+				fflush(stderr);
+				return FALSE;
+		}
+		Sleep(10);
+	}
+	return FALSE;
+#else
+	(void)url;
+	fprintf(stderr, "LAN_TEST error: this build cannot play online (no relay), so -lanTestSignIn cannot sign in\n");
+	fflush(stderr);
+	return FALSE;
+#endif
+}
+
+const MapMetaData *LanTest::findHostedMap(AsciiString &mapKey) const
+{
+	TheMapCache->updateCache();
+	// Without -lanTestMap: the Hormuz map, else the first map with a start position for every player but observers.
+	Int neededPlayers = settings.players + static_cast<Int>(splitList(settings.ai.str(), ';').size());
+	for (const std::string &item : splitList(settings.slots.str(), ';'))
+	{
+		if (AsciiString(item.c_str()).compareNoCase("Observer") == 0)
+			--neededPlayers;
+	}
+	AsciiString requested = settings.map;
+	requested.toLower();
+	std::vector<std::string_view> wantedTexts;
+	if (requested.isNotEmpty())
+	{
+		wantedTexts.push_back(requested.str());
+	}
+	else
+	{
+		wantedTexts.push_back(defaultMap);
+		wantedTexts.push_back(std::string_view());
+	}
+	for (const std::string_view wanted : wantedTexts)
+	{
+		for (MapCache::iterator it = TheMapCache->begin(); it != TheMapCache->end(); ++it)
+		{
+			AsciiString key = it->first;
+			key.toLower();
+			if (!it->second.m_isMultiplayer || std::string_view(key.str()).find(wanted) == std::string_view::npos)
+				continue;
+			if (wanted.empty() && it->second.m_numPlayers < neededPlayers)
+				continue;
+			mapKey = it->first;
+			return &it->second;
+		}
+	}
+	return nullptr;
+}
+
+UnicodeString LanTest::lobbyName() const
+{
+	if (settings.name.isEmpty() && settings.role == LanTestRole::host && settings.signIn.isNotEmpty())
+	{
+		AsciiString mapKey;
+		const MapMetaData *mapMetaData = findHostedMap(mapKey);
+		const std::string mapName = mapMetaData != nullptr ? toText(mapMetaData->m_displayName) : std::string();
+		const std::string botName = BotRoomName().make(mapName, settings.ai.str(), static_cast<std::size_t>(g_lanPlayerNameLength));
+		return playerName(AsciiString(botName.c_str()), settings.role);
+	}
+	return playerName(settings.name, settings.role);
 }
 
 Bool LanTest::updateLobby()
@@ -309,25 +482,12 @@ void LanTest::setUpHostedGame(LANGameInfo &game)
 	if (settings.seed != 0)
 		game.setSeed(settings.seed);
 
-	TheMapCache->updateCache();
-	AsciiString wanted = settings.map;
-	wanted.toLower();
 	AsciiString mapKey;
-	const MapMetaData *mapMetaData = nullptr;
-	for (MapCache::iterator it = TheMapCache->begin(); it != TheMapCache->end(); ++it)
-	{
-		AsciiString key = it->first;
-		key.toLower();
-		if (it->second.m_isMultiplayer && strstr(key.str(), wanted.str()) != nullptr)
-		{
-			mapKey = it->first;
-			mapMetaData = &it->second;
-			break;
-		}
-	}
+	const MapMetaData *mapMetaData = findHostedMap(mapKey);
 	if (mapMetaData == nullptr)
 	{
-		fprintf(stderr, "LAN_TEST error: no multiplayer map whose path contains '%s'\n", settings.map.str());
+		fprintf(stderr, "LAN_TEST error: no multiplayer map whose path contains '%s'\n",
+			settings.map.isNotEmpty() ? settings.map.str() : "(none: no Hormuz map and none for all the players)");
 		fflush(stderr);
 		TheGameEngine->setQuitting(TRUE);
 		return;
@@ -352,6 +512,10 @@ void LanTest::setUpHostedGame(LANGameInfo &game)
 		}
 		slot->setState(computerSlotState(computers.at(i)));
 	}
+	// GeneralsX @feature fnc12 12/12/2026 The host's own slot (an observing bot host) and the computers' are set
+	// before anybody joins, so a joiner's acceptance is not taken back for them later.
+	if (settings.slots.isNotEmpty())
+		applySlotSettings(game);
 	TheLAN->RequestGameOptions(GenerateGameOptionsString(), true);
 	TheLAN->RequestGameAnnounce();
 	fprintf(stderr, "LAN_TEST hosting map='%s' players=%d computers=%u map_crc=%08X map_size=%u contents_mask=%02X seed=%d\n", mapKey.str(),
@@ -378,7 +542,8 @@ void LanTest::applySlotSettings(LANGameInfo &game)
 	for (size_t i = 0; i < items.size() && i < MAX_SLOTS; ++i)
 	{
 		LANGameSlot *slot = game.getLANSlot(static_cast<Int>(i));
-		if (slot == nullptr || !slot->isOccupied())
+		// GeneralsX @feature fnc12 12/12/2026 An empty item leaves the slot as its player chose it.
+		if (slot == nullptr || !slot->isOccupied() || items.at(i).empty())
 			continue;
 		const std::vector<std::string> fields = splitList(items.at(i), ':');
 		const Int playerTemplate = fields.empty() ? PLAYERTEMPLATE_RANDOM : playerTemplateIndex(fields.at(0));
@@ -407,7 +572,7 @@ Bool LanTest::slotSettingsApplied(const LANGameInfo &game) const
 	for (size_t i = 0; i < items.size() && i < MAX_SLOTS; ++i)
 	{
 		const GameSlot *slot = game.getConstSlot(static_cast<Int>(i));
-		if (slot == nullptr || !slot->isOccupied())
+		if (slot == nullptr || !slot->isOccupied() || items.at(i).empty())
 			continue;
 		const std::vector<std::string> fields = splitList(items.at(i), ':');
 		const Int playerTemplate = fields.empty() ? PLAYERTEMPLATE_RANDOM : playerTemplateIndex(fields.at(0));
@@ -508,7 +673,9 @@ Bool LanTest::runGame()
 
 LanTestProgress LanTest::observeGame()
 {
-	const UnsignedInt frames = settings.frames > 0 ? static_cast<UnsignedInt>(settings.frames) : 900u;
+	// GeneralsX @feature fnc12 12/12/2026 -lanTestFrames 0: the game is played until one side has won.
+	const Bool untilGameOver = settings.frames <= 0;
+	const UnsignedInt frames = untilGameOver ? 0u : static_cast<UnsignedInt>(settings.frames);
 	const UnsignedInt interval = settings.crcInterval > 0 ? static_cast<UnsignedInt>(settings.crcInterval) : 100u;
 	const UnsignedInt now = timeGetTime();
 	const UnsignedInt frame = TheGameLogic->getFrame();
@@ -522,7 +689,7 @@ LanTestProgress LanTest::observeGame()
 			TheNetwork != nullptr ? TheNetwork->getFrameRate() : 0u);
 		fflush(stderr);
 	}
-	if (loaded && frame != printedFrame && frame <= frames && (frame % interval == 0 || frame == frames))
+	if (loaded && frame != printedFrame && (untilGameOver || frame <= frames) && (frame % interval == 0 || (!untilGameOver && frame == frames)))
 	{
 		printedFrame = frame;
 		fprintf(stderr, "LAN_TEST crc frame=%u crc=%08X\n", frame, TheGameLogic->getCRC(CRC_RECALC));
@@ -539,11 +706,21 @@ LanTestProgress LanTest::observeGame()
 	{
 		lastFrame = frame;
 		lastProgressTime = now;
-		if (loaded && settings.bot && frame < frames)
+		if (loaded && settings.bot && (untilGameOver || frame < frames))
 			sendBotOrders(frame);
 	}
-	if (loaded && frame >= frames && endTime == 0)
+	if (loaded && endTime == 0 && (untilGameOver ? updateGameOver(frame) : frame >= frames))
 		endTime = now;
+	// GeneralsX @feature fnc12 12/12/2026 -lanTestSurrender: as the quit menu's Surrender, once the frames are played;
+	// the network still runs a few seconds below, so the others get it.
+	if (settings.surrender && !surrendered && endTime != 0 && !untilGameOver)
+	{
+		surrendered = TRUE;
+		GameMessage *message = TheMessageStream->appendMessage(GameMessage::MSG_SELF_DESTRUCT);
+		message->appendBooleanArgument(TRUE);
+		fprintf(stderr, "LAN_TEST surrender frame=%u\n", frame);
+		fflush(stderr);
+	}
 	// After the last frame the network goes on a little, so the other players get this player's last commands.
 	if (endTime != 0 && now - endTime > 5000)
 		return LanTestProgress::finished;
@@ -553,14 +730,38 @@ LanTestProgress LanTest::observeGame()
 		fflush(stderr);
 		return LanTestProgress::failed;
 	}
-	if (now - lastProgressTime > 60000)
+	if (now - lastProgressTime > (untilGameOver ? untilOverStallMilliseconds : fixedGameStallMilliseconds))
 	{
-		fprintf(stderr, "LAN_TEST error: no logic frame for 60 seconds at frame %u (loaded: %s, stalling: %s)\n", frame, loaded ? "yes" : "no",
+		fprintf(stderr, "LAN_TEST error: no logic frame for %u seconds at frame %u (loaded: %s, stalling: %s)\n",
+			(untilGameOver ? untilOverStallMilliseconds : fixedGameStallMilliseconds) / 1000u, frame, loaded ? "yes" : "no",
 			TheNetwork != nullptr && TheNetwork->isStalling() ? "yes" : "no");
 		fflush(stderr);
 		return LanTestProgress::failed;
 	}
 	return LanTestProgress::running;
+}
+
+Bool LanTest::updateGameOver(UnsignedInt frame)
+{
+	if (gameOver)
+		return TRUE;
+	if (TheVictoryConditions == nullptr || ThePlayerList == nullptr || TheVictoryConditions->getEndFrame() == 0)
+		return FALSE;
+	gameOver = TRUE;
+	std::string winners;
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+	{
+		Player *player = ThePlayerList->getNthPlayer(i);
+		if (player == nullptr || player->getPlayerTemplate() == nullptr || player->isPlayerObserver() || !TheVictoryConditions->hasAchievedVictory(player))
+			continue;
+		if (!winners.empty())
+			winners.push_back(',');
+		winners.append(toText(player->getPlayerDisplayName()));
+	}
+	fprintf(stderr, "LAN_TEST game_over frame=%u end_frame=%u winners=%s\n", frame, TheVictoryConditions->getEndFrame(),
+		winners.empty() ? "-" : winners.c_str());
+	fflush(stderr);
+	return TRUE;
 }
 
 Int LanTest::printResult(Bool ranAllFrames) const
@@ -581,11 +782,10 @@ Int LanTest::printResult(Bool ranAllFrames) const
 void LanTest::printNetwork() const
 {
 	// From the first frame to the last of the test (the frames after it and the map load are not counted).
-	const UnsignedInt frames = settings.frames > 0 ? static_cast<UnsignedInt>(settings.frames) : 900u;
 	const UnsignedInt playedMilliseconds = loadedTime != 0 ? (endTime != 0 ? endTime : timeGetTime()) - loadedTime : 0u;
 	UnsignedInt frame = TheGameLogic->getFrame();
-	if (frame > frames)
-		frame = frames;
+	if (settings.frames > 0 && frame > static_cast<UnsignedInt>(settings.frames))
+		frame = static_cast<UnsignedInt>(settings.frames);
 	const Real framesPerSecond = playedMilliseconds > 0 ? frame * 1000.0f / playedMilliseconds : 0.0f;
 	const std::optional<std::chrono::milliseconds> roundTrip = TheOnlineRelay.roundTrip();
 	fprintf(stderr, "LAN_TEST network run_ahead=%u frame_rate=%u frames_per_second=%.1f stalled_milliseconds=%u latency_ms=%d relay_round_trip_ms=%d\n",

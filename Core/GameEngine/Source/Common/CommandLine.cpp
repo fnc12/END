@@ -1712,6 +1712,20 @@ Int parseLanTestQuit(char *args[], int num)
 	return 1;
 }
 
+// GeneralsX @feature fnc12 12/12/2026 -lanTestSignIn <stored|telegram|apple|google>: the END bot host signs in to the
+// relay as an account (Common/LanTest.h).
+Int parseLanTestSignIn(char *args[], int num)
+{
+	return parseTestMapSetting(args, num, TheLanTest.settings.signIn);
+}
+
+// GeneralsX @feature fnc12 12/12/2026 -lanTestSurrender: the player surrenders after its last frame (Common/LanTest.h).
+Int parseLanTestSurrender(char *args[], int num)
+{
+	TheLanTest.settings.surrender = TRUE;
+	return 1;
+}
+
 // GeneralsX @feature fnc12 07/12/2026 -campaignTest: a campaign's missions one after another (Common/CampaignTest.h).
 Int parseCampaignTest(char *args[], int num)
 {
@@ -1867,6 +1881,8 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>(
 	{ "-lanTestCount", parseLanTestCount },
 	{ "-lanTestQuit", parseLanTestQuit },
 	{ "-lanTestBot", parseLanTestBot },
+	{ "-lanTestSignIn", parseLanTestSignIn },
+	{ "-lanTestSurrender", parseLanTestSurrender },
 	// GeneralsX @feature fnc12 07/12/2026 A campaign's missions in one process, for tests (Common/CampaignTest.h)
 	{ "-campaignTest", parseCampaignTest },
 	{ "-campaignTestMission", parseCampaignTestMission },
@@ -2141,7 +2157,8 @@ static void parseCommandLine(const CommandLineParam* params, int numParams, Bool
 	{
 		parsedArgCount = 1;
 		// Skip when already parsed by another pass.
-		if (parsedArguments[arg])
+		// GeneralsX @refactor fnc12 12/12/2026 .at() instead of [] (the vector holds argc entries).
+		if (parsedArguments.at(arg))
 			continue;
 
 		// GeneralsX @bugfix Copilot 17/05/2026 Accept GNU-style "--flag" aliases for existing "-flag" command line options.
@@ -2158,7 +2175,7 @@ static void parseCommandLine(const CommandLineParam* params, int numParams, Bool
 
 			parsedArgCount = params[param].parser(argv + arg, argc - arg);
 			for (int i = 0; i < parsedArgCount && arg + i < argc; ++i)
-				parsedArguments[arg + i] = TRUE;
+				parsedArguments.at(arg + i) = TRUE;
 			break;
 		}
 	}
