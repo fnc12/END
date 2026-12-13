@@ -68,10 +68,11 @@ class PoolTest(unittest.TestCase):
             with open(os.path.join(folder, end_bot_pool.SIGN_IN_FILE), "w") as file:
                 file.write("{}")
 
-    def make_pool(self, rooms, max_games, clock=time.time):
+    def make_pool(self, rooms, max_games, clock=time.time, **more):
         settings = {"runtime": os.path.join(self.root, "current"), "zero_hour_data": self.root, "generals_data": self.root,
                     "accounts": self.accounts, "logs": os.path.join(self.root, "logs"), "rooms": rooms,
                     "max_games": max_games, "nice": 0}
+        settings.update(more)
         path = os.path.join(self.root, "pool.json")
         with open(path, "w") as file:
             json.dump(settings, file)
@@ -183,6 +184,48 @@ class PoolTest(unittest.TestCase):
         offset[0] = 7 * 3600.0
         self.run_until(pool, lambda status: [(p["account"], p["state"]) for p in status["processes"]] == [("bot02", "open")])
         self.assertEqual(first, "bot01")
+
+    def test_a_game_longer_than_game_max_hours_is_ended(self):
+        # The backstop: a game nobody ends (the fake game plays until "end", which never comes) is stopped by the
+        # pool after game_max_hours (default 3), and its slot counts free again.
+        self.add_accounts(3)
+        offset = [0.0]
+        pool = self.make_pool(["1v1-hard"], 1, clock=lambda: time.time() + offset[0])
+        self.assertEqual(pool.settings.game_max_hours, 3)
+        status = self.run_until(pool, lambda status: any(p["state"] == "open" for p in status["processes"]))
+        playing = status["processes"][0]["account"]
+        self.touch(playing, "start")
+        status = self.run_until(pool, lambda status: self.states(status) == [("1v1-hard", "game")])
+        self.assertTrue(status["at_cap"])
+        # The fake game read it; gone, so the room that opens later waits for a person.
+        os.remove(os.path.join(self.accounts, playing, "start"))
+        # Two hours in: still playing.
+        offset[0] = 2 * 3600.0
+        for _ in range(5):
+            status = pool.step()
+        self.assertEqual(self.states(status), [("1v1-hard", "game")])
+        self.assertEqual(status["games_ended_at_limit"], 0)
+        # Past three hours: the game is ended, a room opens again.
+        offset[0] = 3 * 3600.0 + 60
+        status = self.run_until(pool, lambda status: self.states(status) == [("1v1-hard", "open")])
+        self.assertEqual(status["games_ended_at_limit"], 1)
+        self.assertEqual(status["games_finished"], 1)
+        self.assertFalse(status["at_cap"])
+
+    def test_game_max_hours_zero_is_no_limit(self):
+        self.add_accounts(2)
+        offset = [0.0]
+        pool = self.make_pool(["1v1-hard"], 1, clock=lambda: time.time() + offset[0], game_max_hours=0)
+        status = self.run_until(pool, lambda status: any(p["state"] == "open" for p in status["processes"]))
+        playing = status["processes"][0]["account"]
+        self.touch(playing, "start")
+        self.run_until(pool, lambda status: self.states(status) == [("1v1-hard", "game")])
+        offset[0] = 100 * 3600.0
+        for _ in range(5):
+            status = pool.step()
+        self.assertEqual(self.states(status), [("1v1-hard", "game")])
+        self.assertEqual(status["games_ended_at_limit"], 0)
+        self.touch(playing, "end")
 
     def test_settings_refuse_unknown_rooms(self):
         self.add_accounts(1)
