@@ -189,6 +189,12 @@ computers on Hormuz, 3148 frames in 120 s):
   too.
 - **On the Mac:** the bot process of the bot-host test (arm64) used 210-490 MB of memory and one core at its peaks.
 
-With the default pool (5 open rooms, at most 6 games) that is about 5 x 175 MB + 6 x 450 MB, roughly 3.6 GB, and
-one to two cores in play. That fits the unit's `MemoryMax=5G` and `CPUQuota=300%` on the VPS's 4 cores and 7.9 GB.
+Since 13/12/2026 a headless game is slim (`GlobalData::isHeadlessSlim`): it skips the terrain's tile pixels (only
+drawing needs them), allocates the memory pools' blocks only when used and keeps 8 frames of deep CRC history
+instead of 64. Same measurement (Hormuz, 10 minutes of play): **a waiting room about 95 MB, a game about 176 MB**
+(PSS 165 MB; the old build 194 and 479 MB); on the Mac 101 MB in the room, 145-160 MB in a game. The simulation is the same: the LAN tests and
+the bot-host test put a full-data player (`-headlessFullData`) next to slim ones and require equal CRCs.
+
+With the default pool (5 open rooms, at most 6 games) that is about 5 x 95 MB + 6 x 175 MB, roughly 1.5 GB (it
+was 3.6 GB before the slim mode), and one to two cores in play. That fits the unit's `MemoryMax=5G` and `CPUQuota=300%` on the VPS's 4 cores and 7.9 GB.
 Lower `max_games` if end-server or Woodpecker need more.

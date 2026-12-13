@@ -51,10 +51,15 @@ and the facts a future online lobby or relay will build on.
   the game by broadcast or `-lanTestJoinIP`, accept), then the game on the real network code, and prints its logic
   CRC every n frames (`LAN_TEST crc frame=... crc=...`), whether the network saw a CRC mismatch, whether the map
   was transferred and the map identity it read. `-lanTestBot` makes the local player build units and attack-move
-  through the message stream, so human commands cross the network too.
+  through the message stream, so human commands cross the network too. It also prints its memory
+  (`LAN_TEST memory when=lobby|loaded|end slim=yes|no resident_mb=... peak_mb=...`).
+- **Slim headless games** (13/12/2026, `GlobalData::isHeadlessSlim`): `-headless` skips the data only drawing uses
+  (the terrain's tile pixels), keeps 8 frames of deep CRC history instead of 64, and `-headlessFullData` loads
+  everything as a windowed game does. A slim game simulates exactly as a full one: the tests below put full-data
+  players next to slim ones and require equal CRCs.
 - `scripts/qa/network/run-lan-tests-linux.sh` (CI, Linux job of the cross-platform workflow): Docker containers on
-  one bridge network, one per player; the Hormuz map with 2 humans + 2 computers (broadcast lobby), 4 humans
-  (direct join), 2 humans + an observer + a computer.
+  one bridge network, one per player; the Hormuz map with 2 humans + 2 computers (broadcast lobby; the joiner
+  loads the full data), 4 humans (direct join; the third loads the full data), 2 humans + an observer + a computer.
 - Across machines: start one instance per machine with `-lanTestLocalIP <the LAN address>`; compare the
   `LAN_TEST crc` lines.
 - **The bot host** (`-lanTestSignIn`, same header): a headless host in the real online lobby that people play
