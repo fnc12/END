@@ -1226,8 +1226,8 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 
 
 	// GeneralsX @feature fnc12 13/12/2026 The entries through GameOptionsReader: a key this game does not know is
-	// skipped (logged once per key), no longer the end of the whole options string, so a newer host's flags (a
-	// lightweight dedicated host) do not lock 0.1.1 clients out of its rooms.
+	// skipped (logged once per key), no longer the end of the whole options string, so a newer game's or host's
+	// keys do not lock 0.1.1 clients out of its rooms.
 	const GameOptionsReading reading = GameOptionsReader().read(options.str());
 	for (const std::string &skippedKey : reading.skippedKeys)
 	{
