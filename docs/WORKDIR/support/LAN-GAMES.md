@@ -66,10 +66,12 @@ and the facts a future online lobby or relay will build on.
   against. It signs in with the refresh token in `<user data>/EndOnlineSignIn.json` (the game's own sign-in file,
   rotated on every use; one user data folder per bot process), hosts as "[BOT] 1v1 Hard AI", fills a computer
   slot, watches as an observer, waits for the humans (`-lanTestTimeout 0`: for ever) and plays until one side has won
-  (`-lanTestFrames 0`, `LAN_TEST game_over ...`). `-lanTestSignIn telegram|apple|google` signs in once without a
+  (`-lanTestFrames 0`, `LAN_TEST game_over ...`) or no human player is left (all left, surrendered or were
+  dropped: `LAN_TEST game_end reason=no_humans ...`, 13/12/2026). `-lanTestSignIn telegram|apple|google` signs in once without a
   window: it prints the login's links and polls until somebody confirms. The bot must be the same build as the
   players (the relay's rooms are per build). `scripts/qa/online/run-bot-host-test-macos.sh` checks it against a local
-  development END server (the human surrenders; the human vanishes; the 2v2 and FFA rooms; no stored token).
+  development END server (the human surrenders; the human vanishes; the 2v2 and FFA rooms; no stored token; the
+  human leaves an FFA or 1v1 game early and the bot must end it within seconds).
 - **The bot pool's rooms** (`-botRoom <1v1|2v2|ffa>-<easy|medium|hard>`, 13/12/2026, `Common/BotRoomConfiguration.h`):
   one option for a whole room. The bot is a **dedicated host** (`GameInfo::hasDedicatedHost`, "DH=Y" in the game
   options): it is still a network peer that runs the lockstep simulation as an observer in slot 0, but no list of

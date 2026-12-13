@@ -19,11 +19,16 @@ The map is Straight to Hormuz unless the pool's `map` says otherwise.
 - **What players see:** every client hides the host's slot (in game options, the lobby's game info, the diplomacy
   window and the score screen). The lobby lists the room by the title built from its seats and map, not by the host's
   name. Slots the room does not need are closed. The person who joins gets the free slot, and in 2v2 is put on team 1.
-- **During the game:** the host still runs the simulation (lockstep: every machine does). It plays the game to its
-  end and exits. When the person leaves, the computers win and the game ends.
+- **During the game:** the host still runs the simulation (lockstep: every machine does) and is checked in the CRC
+  comparisons like any player. It plays until one side has won, or until no person is left in the game: once every
+  human player has left, surrendered (defeated) or been dropped by the network's disconnect manager, it prints
+  `LAN_TEST game_end reason=no_humans ...` and exits, and the pool counts the slot free. In 1v1 the computer wins at
+  once; in FFA and 2v2 the computers would otherwise fight on for nobody (before 13/12/2026 such a game ran for 1.5
+  hours on the VPS).
+- **The backstop:** the pool ends any game still running after `game_max_hours` (default 3).
 
 `scripts/qa/online/run-bot-host-test-macos.sh` plays all of this through a development server: 1v1, 2v2, FFA, the
-person vanishing, and a bot with no sign-in.
+person vanishing, the person leaving an FFA or 1v1 game early (surrendering, or killed), and a bot with no sign-in.
 
 ## The pool on the VPS (`ssh generals`)
 
@@ -31,7 +36,7 @@ person vanishing, and a bot with no sign-in.
 
 | File | What it is |
 |---|---|
-| `end_bot_pool.py` | The supervisor (Python 3 standard library). For every room in `pool.json` exactly one room is OPEN. When a person's game starts, a replacement room opens at once. Games in progress are capped (`max_games`, default 6): at the cap the open rooms close, and they reopen when a game ends. Each process runs at `nice 19` with `-headless -noaudio`, with its own account folder as `-userDataDir`. It writes `logs/status.json` and per-process logs (kept 7 days). |
+| `end_bot_pool.py` | The supervisor (Python 3 standard library). For every room in `pool.json` exactly one room is OPEN. When a person's game starts, a replacement room opens at once. Games in progress are capped (`max_games`, default 6): at the cap the open rooms close, and they reopen when a game ends. A game longer than `game_max_hours` (default 3, 0: no limit) is ended. Each process runs at `nice 19` with `-headless -noaudio`, with its own account folder as `-userDataDir`. It writes `logs/status.json` and per-process logs (kept 7 days). |
 | `end-bot-pool.service` | The systemd unit (`Restart=always`). It runs as the system user `endbot`, never as fnc, whose home holds the CI secrets. Limits: 300 % CPU, `MemoryMax=5G`, read-only system except `accounts/` and `logs/`. |
 | `pool.example.json` | The configuration: rooms `1v1-easy`, `1v1-medium`, `1v1-hard`, `2v2-medium`, `ffa-medium`, `max_games` 6. |
 | `make-bot-runtime-linux.sh` | Packs a Linux build into a runtime for `/srv/end-bots/runtime/current` (details below). |
