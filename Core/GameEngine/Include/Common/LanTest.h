@@ -70,6 +70,19 @@ class MapMetaData;
 //   -lanTestMap omitted               the Hormuz map when there is one, else the first map for all the players
 //   -lanTestSurrender                 (a test's human) after the last frame the player surrenders as the quit menu's
 //                                     Surrender does, so the others' game ends
+//
+// GeneralsX @feature fnc12 13/12/2026 The END bot pool's rooms (scripts/server/bot-pool/): one option for a whole room,
+//   -headless -noaudio -userDataDir <bot folder> -botRoom <1v1|2v2|ffa>-<easy|medium|hard> [-lanTestMap <text>]
+//   -botRoom <name>                   (Common/BotRoomConfiguration.h) a host signed in with its stored token
+//                                     (-lanTestSignIn stored unless given), -lanTestPlayers 2, the room's computers and
+//                                     slot settings, -lanTestFrames 0, -lanTestTimeout 0; options after it still apply.
+//                                     The host is a dedicated host (GameInfo::hasDedicatedHost): it observes, nobody
+//                                     sees it among the players, and the lobby lists the room by its title,
+//                                     "[BOT] vs Hard AI · 1v1 · Straight to Hormuz" (LANGameInfo::getListedName).
+//   -lanTestSlots "::1"               an empty field is not set by the host: the slot keeps its player's army, start
+//                                     or team (the 2v2 room puts the person on team 1 that way)
+// Output lines for it: "LAN_TEST lobby_game listed=..." (a joiner: the lobby's list entry of the game it joins),
+// "LAN_TEST room listed=... dedicated_host=yes|no" and "LAN_TEST slot ... shown=yes|no" at the start.
 class LanTest
 {
 public:
@@ -149,6 +162,7 @@ private:
 	Bool windowedDone = FALSE;
 	Bool surrendered = FALSE;
 	Bool gameOver = FALSE;
+	Bool lobbyGamePrinted = FALSE;
 };
 
 extern LanTest TheLanTest;

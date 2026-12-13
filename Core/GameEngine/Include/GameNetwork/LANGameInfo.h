@@ -138,6 +138,11 @@ public:
 		return m_LANSlot[who].getName();
 	}
 
+	// GeneralsX @feature fnc12 13/12/2026 The name the lobby lists the game by: its host's name, or for a dedicated host
+	// (GameInfo::hasDedicatedHost, the END bot host) the room's title, "[BOT] vs Hard AI · 1v1 · Straight to Hormuz"
+	// (Common/BotRoomName.h), made of the slots and the map.
+	UnicodeString getListedName() const;
+
 	/// Return the time the player was heard from last, or 0
 	UnsignedInt getPlayerLastHeard( int who )
 	{

@@ -18,84 +18,121 @@
 
 #include "Common/BotRoomName.h"
 
-#include <vector>
+#include <algorithm>
+#include <array>
+#include <map>
 
 namespace
 {
-constexpr std::string_view botMark = "[BOT] ";
+constexpr std::string_view botMark = "[BOT]";
+// U+00B7 MIDDLE DOT between the title's parts (every font of the game has it: Latin-1).
+constexpr std::string_view partSeparator = " \xC2\xB7 ";
+constexpr std::array<std::string_view, 3> difficultyOrder = {"easy", "medium", "hard"};
 }
 
-std::string BotRoomName::make(std::string_view mapName, std::string_view computerPlayers, std::size_t maximumCharacters) const
+std::string BotRoomName::title(const std::vector<BotRoomSeat> &seats, std::string_view mapName) const
 {
-	// The difficulties as "hard" or "easy+hard".
-	std::string difficulties;
-	while (!computerPlayers.empty())
+	std::string text(botMark);
+	text.push_back(' ');
+	const std::string computerText = computers(seats);
+	if (!computerText.empty())
 	{
-		const std::size_t separator = computerPlayers.find(';');
-		const std::string_view difficulty = computerPlayers.substr(0, separator);
-		if (!difficulty.empty())
-		{
-			if (!difficulties.empty())
-				difficulties.push_back('+');
-			difficulties.append(difficulty);
-		}
-		computerPlayers.remove_prefix(separator == std::string_view::npos ? computerPlayers.size() : separator + 1);
+		text.append("vs ");
+		text.append(computerText);
+		text.append(partSeparator);
 	}
+	text.append(mode(seats));
+	const std::string_view map = mapTitle(mapName);
+	if (!map.empty())
+	{
+		text.append(partSeparator);
+		text.append(map);
+	}
+	return text;
+}
 
-	std::vector<std::string_view> words;
-	while (!mapName.empty())
+std::string BotRoomName::hostName(const std::vector<BotRoomSeat> &seats, std::size_t maximumCharacters) const
+{
+	std::string text(botMark);
+	text.push_back(' ');
+	text.append(mode(seats));
+	const std::string computerText = computers(seats);
+	if (!computerText.empty())
 	{
-		const std::size_t space = mapName.find(' ');
-		const std::string_view word = mapName.substr(0, space);
-		if (!word.empty())
-			words.push_back(word);
-		mapName.remove_prefix(space == std::string_view::npos ? mapName.size() : space + 1);
+		text.push_back(' ');
+		text.append(computerText);
 	}
-	// The map list's player count after the name (MapCache::mapDisplayName: "Straight to Hormuz (4)") is not a part
-	// of the name.
-	if (words.size() > 1 && isPlayerCount(words.back()))
-		words.pop_back();
+	return std::string(firstCharacters(text, maximumCharacters));
+}
 
-	std::string name(botMark);
-	const std::size_t fixedCharacters = characterCount(name) + (difficulties.empty() ? 0 : characterCount(difficulties) + 1);
-	const std::size_t mapCharacters = maximumCharacters > fixedCharacters ? maximumCharacters - fixedCharacters : 0;
-	// The last words that fit, joined by single spaces.
-	std::size_t firstWord = words.size();
-	std::size_t usedCharacters = 0;
-	while (firstWord > 0)
+std::string BotRoomName::mode(const std::vector<BotRoomSeat> &seats) const
+{
+	// The size of every team; a seat without a team is a team of its own.
+	std::map<int, int> teamSizes;
+	std::vector<int> sizes;
+	for (const BotRoomSeat &seat : seats)
 	{
-		const std::size_t wordCharacters = characterCount(words.at(firstWord - 1)) + (usedCharacters > 0 ? 1 : 0);
-		if (usedCharacters + wordCharacters > mapCharacters)
-			break;
-		usedCharacters += wordCharacters;
-		--firstWord;
+		if (seat.team < 0)
+			sizes.push_back(1);
+		else
+			++teamSizes[seat.team];
 	}
-	// A cut name does not start with a joining word ("to Hormuz" of "Straight to Hormuz"): the kept part starts
-	// with a capital.
-	while (firstWord > 0 && firstWord + 1 < words.size() && words.at(firstWord).front() >= 'a' && words.at(firstWord).front() <= 'z')
-		++firstWord;
-	std::string map;
-	if (firstWord == words.size() && !words.empty())
+	for (const auto &[team, size] : teamSizes)
+		sizes.push_back(size);
+	if (sizes.size() > 2 && std::all_of(sizes.begin(), sizes.end(), [](int size) { return size == 1; }))
+		return "FFA";
+	std::sort(sizes.begin(), sizes.end(), [](int left, int right) { return left > right; });
+	std::string text;
+	for (const int size : sizes)
 	{
-		map = std::string(firstCharacters(words.back(), mapCharacters));
+		if (!text.empty())
+			text.push_back('v');
+		text.append(std::to_string(size));
 	}
-	else
+	return text;
+}
+
+std::string BotRoomName::computers(const std::vector<BotRoomSeat> &seats) const
+{
+	std::vector<std::string> difficulties;
+	for (const BotRoomSeat &seat : seats)
 	{
-		for (std::size_t index = firstWord; index < words.size(); ++index)
-		{
-			if (!map.empty())
-				map.push_back(' ');
-			map.append(words.at(index));
-		}
+		if (seat.kind == BotRoomSeat::Kind::computer && std::find(difficulties.begin(), difficulties.end(), seat.difficulty) == difficulties.end())
+			difficulties.push_back(seat.difficulty);
 	}
-	name.append(map);
-	if (!difficulties.empty())
+	if (difficulties.empty())
+		return std::string();
+	const auto rank = [](const std::string &difficulty) {
+		return static_cast<std::size_t>(std::find(difficultyOrder.begin(), difficultyOrder.end(), difficulty) - difficultyOrder.begin());
+	};
+	std::sort(difficulties.begin(), difficulties.end(), [&rank](const std::string &left, const std::string &right) { return rank(left) < rank(right); });
+	std::string text;
+	for (const std::string &difficulty : difficulties)
 	{
-		if (!map.empty())
-			name.push_back(' ');
-		name.append(difficulties);
+		if (!text.empty())
+			text.push_back('/');
+		// "hard": "Hard".
+		std::string word = difficulty.empty() ? std::string("Medium") : difficulty;
+		if (word.front() >= 'a' && word.front() <= 'z')
+			word.front() = static_cast<char>(word.front() - 'a' + 'A');
+		text.append(word);
 	}
-	return std::string(firstCharacters(name, maximumCharacters));
+	text.append(" AI");
+	return text;
+}
+
+std::string_view BotRoomName::mapTitle(std::string_view mapName) const
+{
+	while (!mapName.empty() && mapName.back() == ' ')
+		mapName.remove_suffix(1);
+	const std::size_t lastSpace = mapName.rfind(' ');
+	if (lastSpace != std::string_view::npos && isPlayerCount(mapName.substr(lastSpace + 1)))
+	{
+		mapName = mapName.substr(0, lastSpace);
+		while (!mapName.empty() && mapName.back() == ' ')
+			mapName.remove_suffix(1);
+	}
+	return mapName;
 }
 
 bool BotRoomName::isPlayerCount(std::string_view word) const

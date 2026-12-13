@@ -73,6 +73,13 @@ add_executable(unit_tests
     end_online_headless_sign_in_tests.cpp
     bot_room_name_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/BotRoomName.cpp
+    # GeneralsX @feature fnc12 13/12/2026 The bot pool's rooms (BotRoomConfiguration) and the host's slot settings
+    # (LanTestSlotSettingParser), standalone: no engine types.
+    bot_room_configuration_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/BotRoomConfiguration.cpp
+    lan_test_slot_setting_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/LanTestSlotSetting.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/LanTestSlotSettingParser.cpp
     # GeneralsX @feature fnc12 09/12/2026 Map links from the web: the link, map.json, the download's check, the
     # single-instance handoff (Core/Libraries/Source/EndLinks).
     end_links_tests.cpp

@@ -25,6 +25,7 @@
 #include "GameNetwork/OnlineRelay.h"
 
 #include "Common/BotRoomName.h"
+#include "Common/LanTestSlotSettingParser.h"
 #include "Common/BuildAssistant.h"
 #include "Common/GameEngine.h"
 #include "Common/GlobalData.h"
@@ -178,6 +179,14 @@ Bool LanTest::isRequested() const
 Int LanTest::runHeadless()
 {
 	startTime = timeGetTime();
+	// GeneralsX @feature fnc12 13/12/2026 -botRoom names one of the pool's rooms.
+	if (!settings.botRoomValid)
+	{
+		fprintf(stderr, "LAN_TEST error: -botRoom takes 1v1, 2v2 or ffa, a dash and easy, medium or hard (1v1-hard), not '%s'\n",
+			settings.botRoom.str());
+		fflush(stderr);
+		return 1;
+	}
 	// GeneralsX @feature fnc12 07/12/2026 With -onlineServer the game joins the END relay first and plays the LAN
 	// game over it (GameNetwork/OnlineRelay.h): its only address is then the virtual one the server gives.
 	// GeneralsX @feature fnc12 12/12/2026 -lanTestSignIn plays online too: on -onlineServer's server or the game's own.
@@ -343,12 +352,7 @@ const MapMetaData *LanTest::findHostedMap(AsciiString &mapKey) const
 {
 	TheMapCache->updateCache();
 	// Without -lanTestMap: the Hormuz map, else the first map with a start position for every player but observers.
-	Int neededPlayers = settings.players + static_cast<Int>(splitList(settings.ai.str(), ';').size());
-	for (const std::string &item : splitList(settings.slots.str(), ';'))
-	{
-		if (AsciiString(item.c_str()).compareNoCase("Observer") == 0)
-			--neededPlayers;
-	}
+	const Int neededPlayers = static_cast<Int>(LanTestSlotSettingParser().seats(settings.players, settings.ai.str(), settings.slots.str()).size());
 	AsciiString requested = settings.map;
 	requested.toLower();
 	std::vector<std::string_view> wantedTexts;
@@ -382,10 +386,10 @@ UnicodeString LanTest::lobbyName() const
 {
 	if (settings.name.isEmpty() && settings.role == LanTestRole::host && settings.signIn.isNotEmpty())
 	{
-		AsciiString mapKey;
-		const MapMetaData *mapMetaData = findHostedMap(mapKey);
-		const std::string mapName = mapMetaData != nullptr ? toText(mapMetaData->m_displayName) : std::string();
-		const std::string botName = BotRoomName().make(mapName, settings.ai.str(), static_cast<std::size_t>(g_lanPlayerNameLength));
+		// GeneralsX @feature fnc12 13/12/2026 "[BOT] 1v1 Hard AI": the lobby lists a dedicated host's room by its
+		// title (LANGameInfo::getListedName); the name shows where a player's name must.
+		const std::vector<BotRoomSeat> seats = LanTestSlotSettingParser().seats(settings.players, settings.ai.str(), settings.slots.str());
+		const std::string botName = BotRoomName().hostName(seats, static_cast<std::size_t>(g_lanPlayerNameLength));
 		return playerName(AsciiString(botName.c_str()), settings.role);
 	}
 	return playerName(settings.name, settings.role);
@@ -418,7 +422,17 @@ void LanTest::updateLobbyRequests()
 			TheLAN->RequestLocations();
 			LANGameInfo *found = TheLAN->LookupGameByListOffset(0);
 			if (found != nullptr)
+			{
+				// GeneralsX @feature fnc12 13/12/2026 What the lobby's game list shows for it (LANDisplayGameList).
+				if (!lobbyGamePrinted)
+				{
+					lobbyGamePrinted = TRUE;
+					fprintf(stderr, "LAN_TEST lobby_game listed=%s dedicated_host=%s\n", toText(found->getListedName()).c_str(),
+						found->hasDedicatedHost() ? "yes" : "no");
+					fflush(stderr);
+				}
 				TheLAN->RequestGameJoin(found);
+			}
 		}
 	}
 }
@@ -477,6 +491,16 @@ void LanTest::setUpHostedGame(LANGameInfo &game)
 	hostSlot->setColor(preferences.getPreferredColor());
 	hostSlot->setPlayerTemplate(preferences.getPreferredFaction());
 	hostSlot->setNATBehavior(FirewallHelperClass::FIREWALL_TYPE_SIMPLE);
+	// GeneralsX @feature fnc12 13/12/2026 A dedicated host observes and nobody sees it (GameInfo::hasDedicatedHost);
+	// set before the map, whose slots it does not count.
+	game.setDedicatedHost(settings.dedicatedHost);
+	if (settings.dedicatedHost)
+	{
+		hostSlot->setPlayerTemplate(PLAYERTEMPLATE_OBSERVER);
+		hostSlot->setColor(-1);
+		hostSlot->setStartPos(-1);
+		hostSlot->setTeamNumber(-1);
+	}
 	game.setStartingCash(preferences.getStartingCash());
 	game.setSuperweaponRestriction(preferences.getSuperweaponRestricted() ? 1 : 0);
 	if (settings.seed != 0)
@@ -538,26 +562,34 @@ Int LanTest::humanCount(const LANGameInfo &game) const
 
 void LanTest::applySlotSettings(LANGameInfo &game)
 {
-	const std::vector<std::string> items = splitList(settings.slots.str(), ';');
-	for (size_t i = 0; i < items.size() && i < MAX_SLOTS; ++i)
+	// GeneralsX @feature fnc12 13/12/2026 A field left empty is not set (LanTestSlotSetting): "::1" puts a human on
+	// team 1 and leaves the army, the color and the start to the human.
+	const std::vector<LanTestSlotSetting> slotSettings = LanTestSlotSettingParser().parseList(settings.slots.str());
+	for (size_t i = 0; i < slotSettings.size() && i < MAX_SLOTS; ++i)
 	{
 		LANGameSlot *slot = game.getLANSlot(static_cast<Int>(i));
-		// GeneralsX @feature fnc12 12/12/2026 An empty item leaves the slot as its player chose it.
-		if (slot == nullptr || !slot->isOccupied() || items.at(i).empty())
+		if (slot == nullptr || !slot->isOccupied())
 			continue;
-		const std::vector<std::string> fields = splitList(items.at(i), ':');
-		const Int playerTemplate = fields.empty() ? PLAYERTEMPLATE_RANDOM : playerTemplateIndex(fields.at(0));
-		slot->setPlayerTemplate(playerTemplate);
-		if (playerTemplate == PLAYERTEMPLATE_OBSERVER)
+		const LanTestSlotSetting &slotSetting = slotSettings.at(i);
+		if (slotSetting.isObserver())
 		{
+			slot->setPlayerTemplate(PLAYERTEMPLATE_OBSERVER);
 			slot->setColor(-1);
 			slot->setStartPos(-1);
 			slot->setTeamNumber(-1);
 			continue;
 		}
-		slot->setColor(static_cast<Int>(i));
-		slot->setStartPos(fields.size() > 1 ? atoi(fields.at(1).c_str()) - 1 : -1);
-		slot->setTeamNumber(fields.size() > 2 ? atoi(fields.at(2).c_str()) - 1 : -1);
+		if (slotSetting.faction.has_value())
+		{
+			slot->setPlayerTemplate(playerTemplateIndex(*slotSetting.faction));
+			slot->setColor(static_cast<Int>(i));
+			slot->setStartPos(-1);
+			slot->setTeamNumber(-1);
+		}
+		if (slotSetting.startPosition.has_value())
+			slot->setStartPos(*slotSetting.startPosition);
+		if (slotSetting.team.has_value())
+			slot->setTeamNumber(*slotSetting.team);
 	}
 	game.resetAccepted();
 	TheLAN->RequestGameOptions(GenerateGameOptionsString(), true);
@@ -568,17 +600,24 @@ Bool LanTest::slotSettingsApplied(const LANGameInfo &game) const
 {
 	if (!slotsApplied)
 		return settings.slots.isEmpty();
-	const std::vector<std::string> items = splitList(settings.slots.str(), ';');
-	for (size_t i = 0; i < items.size() && i < MAX_SLOTS; ++i)
+	const std::vector<LanTestSlotSetting> slotSettings = LanTestSlotSettingParser().parseList(settings.slots.str());
+	for (size_t i = 0; i < slotSettings.size() && i < MAX_SLOTS; ++i)
 	{
 		const GameSlot *slot = game.getConstSlot(static_cast<Int>(i));
-		if (slot == nullptr || !slot->isOccupied() || items.at(i).empty())
+		if (slot == nullptr || !slot->isOccupied())
 			continue;
-		const std::vector<std::string> fields = splitList(items.at(i), ':');
-		const Int playerTemplate = fields.empty() ? PLAYERTEMPLATE_RANDOM : playerTemplateIndex(fields.at(0));
-		if (slot->getPlayerTemplate() != playerTemplate)
+		const LanTestSlotSetting &slotSetting = slotSettings.at(i);
+		if (slotSetting.isObserver())
+		{
+			if (slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER)
+				return FALSE;
+			continue;
+		}
+		if (slotSetting.faction.has_value() && slot->getPlayerTemplate() != playerTemplateIndex(*slotSetting.faction))
 			return FALSE;
-		if (playerTemplate != PLAYERTEMPLATE_OBSERVER && fields.size() > 1 && slot->getStartPos() != atoi(fields.at(1).c_str()) - 1)
+		if (slotSetting.startPosition.has_value() && slot->getStartPos() != *slotSetting.startPosition)
+			return FALSE;
+		if (slotSetting.team.has_value() && slot->getTeamNumber() != *slotSetting.team)
 			return FALSE;
 	}
 	return TRUE;
@@ -639,11 +678,13 @@ void LanTest::printGameStart(const LANGameInfo &game)
 		const GameSlot *slot = game.getConstSlot(i);
 		if (slot == nullptr || !slot->isOccupied())
 			continue;
-		fprintf(stderr, "LAN_TEST slot index=%d kind=%s name=%s ip=%d.%d.%d.%d faction=%s start=%d team=%d color=%d has_map=%s local=%s\n", i,
+		// GeneralsX @feature fnc12 13/12/2026 shown=no: the slot of a dedicated host, left out of every list of players.
+		fprintf(stderr, "LAN_TEST slot index=%d kind=%s name=%s ip=%d.%d.%d.%d faction=%s start=%d team=%d color=%d has_map=%s local=%s shown=%s\n", i,
 			slot->isHuman() ? "human" : "computer", toText(slot->getName()).c_str(), PRINTF_IP_AS_4_INTS(slot->getIP()),
 			playerTemplateName(slot->getPlayerTemplate()).c_str(), slot->getStartPos() + 1, slot->getTeamNumber() + 1, slot->getColor(),
-			slot->hasMap() ? "yes" : "no", i == game.getLocalSlotNum() ? "yes" : "no");
+			slot->hasMap() ? "yes" : "no", i == game.getLocalSlotNum() ? "yes" : "no", game.isDedicatedHostSlot(i) ? "no" : "yes");
 	}
+	fprintf(stderr, "LAN_TEST room listed=%s dedicated_host=%s\n", toText(game.getListedName()).c_str(), game.hasDedicatedHost() ? "yes" : "no");
 	TheMapCache->updateCache();
 	const MapMetaData *mapMetaData = TheMapCache->findMap(game.getMap());
 	fprintf(stderr, "LAN_TEST map name='%s' file='%s' transferred=%s found=%s map_crc=%08X map_size=%u contents_mask=%02X seed=%d\n",

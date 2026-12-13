@@ -39,6 +39,7 @@
 #include "Common/LocalFileSystem.h"
 #include "Common/ReplaySimulation.h"
 #include "Common/LanNamesCheck.h"
+#include "Common/BotRoomConfiguration.h"
 #include "Common/LanTest.h"
 #include "Common/TestMap.h"
 #include "GameNetwork/OnlineRelay.h"
@@ -1726,6 +1727,31 @@ Int parseLanTestSurrender(char *args[], int num)
 	return 1;
 }
 
+// GeneralsX @feature fnc12 13/12/2026 -botRoom <1v1|2v2|ffa>-<easy|medium|hard>: an END bot pool room, a dedicated
+// headless host signed in with its stored token that waits for one person for ever and plays to the end
+// (Common/BotRoomConfiguration.h, Common/LanTest.h). Options after it still change its settings.
+Int parseBotRoom(char *args[], int num)
+{
+	if (num <= 1)
+		return 1;
+	LanTestSettings &settings = TheLanTest.settings;
+	settings.botRoom = args[1];
+	BotRoomConfiguration configuration;
+	settings.botRoomValid = configuration.parse(args[1]);
+	if (!settings.botRoomValid)
+		return 2;
+	settings.role = LanTestRole::host;
+	settings.players = configuration.humans();
+	settings.ai = configuration.computerPlayers().c_str();
+	settings.slots = configuration.slots().c_str();
+	settings.frames = 0;
+	settings.timeoutSeconds = 0;
+	settings.dedicatedHost = TRUE;
+	if (settings.signIn.isEmpty())
+		settings.signIn = "stored";
+	return 2;
+}
+
 // GeneralsX @feature fnc12 07/12/2026 -campaignTest: a campaign's missions one after another (Common/CampaignTest.h).
 Int parseCampaignTest(char *args[], int num)
 {
@@ -1880,6 +1906,7 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>(
 	{ "-lanTestTimeout", parseLanTestTimeout },
 	{ "-lanTestCount", parseLanTestCount },
 	{ "-lanTestQuit", parseLanTestQuit },
+	{ "-botRoom", parseBotRoom },
 	{ "-lanTestBot", parseLanTestBot },
 	{ "-lanTestSignIn", parseLanTestSignIn },
 	{ "-lanTestSurrender", parseLanTestSurrender },

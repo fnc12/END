@@ -43,4 +43,8 @@ struct LanTestSettings
 	// GeneralsX @feature fnc12 12/12/2026 The END bot host (Common/LanTest.h).
 	AsciiString signIn;          // -lanTestSignIn: stored|telegram|apple|google, the relay as an account, not the development login
 	Bool surrender = FALSE;      // -lanTestSurrender: after the last frame the player surrenders (the quit menu's Surrender)
+	// GeneralsX @feature fnc12 13/12/2026 The END bot pool's rooms (Common/BotRoomConfiguration.h).
+	AsciiString botRoom;         // -botRoom: "1v1-hard", ...; sets the host settings above for that room
+	Bool botRoomValid = TRUE;    // FALSE: -botRoom named no room (the game stops with an error line)
+	Bool dedicatedHost = FALSE;  // the host observes and is no player of the room (GameInfo::hasDedicatedHost)
 };

@@ -34,7 +34,10 @@
 #include "GameNetwork/LANGameInfo.h"
 #include "GameNetwork/LANInterfaceDevice.h"
 #include "GameNetwork/LANAPICallbacks.h"
+#include "Common/BotRoomName.h"
 #include "Common/MultiplayerSettings.h"
+#include "GameClient/MapUtil.h"
+#include "GameNetwork/GameSpy/ThreadUtils.h"
 #include "WWLib/strtok_r.h"
 /*
 #include "GameNetwork/LAN.h"
@@ -113,8 +116,8 @@ LANGameInfo::LANGameInfo()
 	m_next = nullptr;
 	m_isDirectConnect = false;
 	//
-	for (Int i = 0; i< MAX_SLOTS; ++i)
-		setSlotPointer(i, &m_LANSlot[i]);
+	for (Int slotIndex = 0; slotIndex < MAX_SLOTS; ++slotIndex)
+		setSlotPointer(slotIndex, &m_LANSlot[slotIndex]);
 
 	setLocalIP(TheLAN->GetLocalIP());
 }
@@ -201,6 +204,33 @@ void LANGameInfo::setSeed( Int seed )
 	GameInfo::setSeed(seed);
 }
 
+UnicodeString LANGameInfo::getListedName() const
+{
+	const LANGameSlot *hostSlot = getConstLANSlot(0);
+	if (!isDedicatedHostSlot(0))
+		return hostSlot != nullptr ? hostSlot->getName() : UnicodeString::TheEmptyString;
+	std::vector<BotRoomSeat> seats;
+	for (Int slotIndex = 1; slotIndex < MAX_SLOTS; ++slotIndex)
+	{
+		const GameSlot *slot = getConstSlot(slotIndex);
+		if (slot == nullptr || (!slot->isOpen() && !slot->isOccupied()) || slot->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER)
+			continue;
+		BotRoomSeat seat;
+		seat.team = slot->getTeamNumber();
+		if (slot->isAI())
+		{
+			seat.kind = BotRoomSeat::Kind::computer;
+			seat.difficulty = slot->getState() == SLOT_EASY_AI ? "easy" : (slot->getState() == SLOT_MED_AI ? "medium" : "hard");
+		}
+		seats.push_back(seat);
+	}
+	const MapMetaData *mapMetaData = TheMapCache != nullptr ? TheMapCache->findMap(getMap()) : nullptr;
+	const std::string mapName = mapMetaData != nullptr ? WideCharStringToMultiByte(mapMetaData->m_displayName.str()) : std::string();
+	UnicodeString name;
+	name.set(MultiByteToWideCharSingleLine(BotRoomName().title(seats, mapName).c_str()).c_str());
+	return name;
+}
+
 void LANGameInfo::resetAccepted()
 {
 	if (TheLAN)
@@ -241,7 +271,8 @@ void LANDisplayGameList( GameWindow *gameListbox, LANGameInfo *gameList )
 			{
 				txtGName.concat(L"[");
 			}
-			txtGName.concat(gameList->getPlayerName(0));
+			// GeneralsX @feature fnc12 13/12/2026 A bot's room by its title (LANGameInfo::getListedName).
+			txtGName.concat(gameList->getListedName());
 			if( gameList->isGameInProgress() )
 			{
 				txtGName.concat(L"]");
