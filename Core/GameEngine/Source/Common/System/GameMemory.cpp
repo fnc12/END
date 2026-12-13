@@ -54,6 +54,7 @@
 #include "Common/Errors.h"
 #include "Common/GlobalData.h"
 #include "Common/PerfTimer.h"
+#include "Common/PoolBlobFreeList.h"
 #ifdef MEMORYPOOL_DEBUG
 #include "GameClient/ClientRandomValue.h"
 #endif
@@ -488,7 +489,7 @@ private:
 	MemoryPool							*m_owningPool;				///< the pool that owns this blob
 	MemoryPoolBlob					*m_nextBlob;					///< next blob in this pool
 	MemoryPoolBlob					*m_prevBlob;					///< prev blob in this pool
-	MemoryPoolSingleBlock		*m_firstFreeBlock;		///< ptr to first available block in this blob
+	PoolBlobFreeList<MemoryPoolSingleBlock> m_freeList;	///< the available blocks in this blob (GeneralsX @tweak fnc12 13/12/2026 Common/PoolBlobFreeList.h: the never used ones stay untouched)
 	Int											m_usedBlocksInBlob;		///< total allocated blocks in this blob
 	Int											m_totalBlocksInBlob;	///< total blocks in this blob (allocated + available)
 	char										*m_blockData;					///< ptr to the blocks (really a MemoryPoolSingleBlock*)
@@ -725,7 +726,7 @@ inline void MemoryPoolSingleBlock::debugResetCheckpoint()
 /// accessor
 inline MemoryPoolBlob *MemoryPoolBlob::getNextInList() { return m_nextBlob; }
 /// accessor
-inline Bool MemoryPoolBlob::hasAnyFreeBlocks() { return m_firstFreeBlock != nullptr; }
+inline Bool MemoryPoolBlob::hasAnyFreeBlocks() { return m_freeList.hasFreeBlock(); }
 /// accessor
 inline MemoryPool *MemoryPoolBlob::getOwningPool() { return m_owningPool; }
 /// accessor
@@ -1170,7 +1171,6 @@ MemoryPoolBlob::MemoryPoolBlob() :
 	m_owningPool(nullptr),
 	m_nextBlob(nullptr),
 	m_prevBlob(nullptr),
-	m_firstFreeBlock(nullptr),
 	m_usedBlocksInBlob(0),
 	m_totalBlocksInBlob(0),
 	m_blockData(nullptr)
@@ -1202,24 +1202,19 @@ void MemoryPoolBlob::initBlob(MemoryPool *owningPool, Int allocationCount)
 	Int rawBlockSize = MemoryPoolSingleBlock::calcRawBlockSize(m_owningPool->getAllocationSize());
 	m_blockData = (char *)::sysAllocateDoNotZero(rawBlockSize * m_totalBlocksInBlob);	// throws on failure
 
-	// set up the list of free blocks in the blob (namely, all of 'em)
+	// GeneralsX @tweak fnc12 13/12/2026 All the blocks are free; a block's header is written when it is first handed
+	// out (allocateSingleBlock), so the pages of blocks never used are never touched (Common/PoolBlobFreeList.h).
+	m_freeList.reset(m_blockData, rawBlockSize, m_totalBlocksInBlob);
+#ifdef MEMORYPOOL_DEBUG
+	// The debug checks walk every block of the blob: their headers are written up front, as EA did.
 	MemoryPoolSingleBlock *block = (MemoryPoolSingleBlock *)m_blockData;
-	MemoryPoolSingleBlock *next;
 	for (Int i = m_totalBlocksInBlob-1; i >= 0; i--)
 	{
-		next = (MemoryPoolSingleBlock *)(((char *)block) + rawBlockSize);
-#ifdef MEMORYPOOL_DEBUG
 		block->initBlock(m_owningPool->getAllocationSize(), this, owningPool->getOwningFactory(), FREE_SINGLEBLOCK_TAG_STRING);
-#else
-		block->initBlock(m_owningPool->getAllocationSize(), this, owningPool->getOwningFactory());
-#endif
-		block->setNextFreeBlock((i > 0) ? next : nullptr);
-#ifdef MEMORYPOOL_DEBUG
 		block->debugMarkBlockAsFree();
-#endif
-		block = next;
+		block = (MemoryPoolSingleBlock *)(((char *)block) + rawBlockSize);
 	}
-	m_firstFreeBlock = (MemoryPoolSingleBlock *)m_blockData;
+#endif
 
 #ifdef MEMORYPOOL_INTENSE_VERIFY
 	debugMemoryVerifyBlob();
@@ -1268,11 +1263,15 @@ void MemoryPoolBlob::removeBlobFromList(MemoryPoolBlob **ppHead, MemoryPoolBlob 
 */
 MemoryPoolSingleBlock *MemoryPoolBlob::allocateSingleBlock(DECLARE_LITERALSTRING_ARG1)
 {
-	DEBUG_ASSERTCRASH(m_firstFreeBlock, ("no free blocks available in MemoryPoolBlob"));
+	DEBUG_ASSERTCRASH(m_freeList.hasFreeBlock(), ("no free blocks available in MemoryPoolBlob"));
 
-	MemoryPoolSingleBlock *block = m_firstFreeBlock;
-	m_firstFreeBlock = block->getNextFreeBlock();
+	bool firstUse = false;
+	MemoryPoolSingleBlock *block = m_freeList.take(firstUse);
 	++m_usedBlocksInBlob;
+#ifndef MEMORYPOOL_DEBUG
+	if (firstUse)
+		block->initBlock(m_owningPool->getAllocationSize(), this, m_owningPool->getOwningFactory());
+#endif
 
 #ifdef MEMORYPOOL_INTENSE_VERIFY
 	block->debugVerifyBlock();
@@ -1300,8 +1299,7 @@ void MemoryPoolBlob::freeSingleBlock(MemoryPoolSingleBlock *block)
 {
 	DEBUG_ASSERTCRASH(block->getOwningBlob() == this, ("block does not belong to this blob"));
 
-	block->setNextFreeBlock(m_firstFreeBlock);
-	m_firstFreeBlock = block;
+	m_freeList.give(block);
 	--m_usedBlocksInBlob;
 
 #ifdef MEMORYPOOL_INTENSE_VERIFY
