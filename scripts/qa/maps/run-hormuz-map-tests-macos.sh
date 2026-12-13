@@ -46,6 +46,10 @@
 #      public timer and its label is found; HormuzNoShipyard's computer superweapon shows one.
 #    - HormuzSupW (the owner's playtest of 07/12/2026: a USA Superweapon General computer, Medium, took no shipyard): the
 #      computer at the south-west start builds a Barracks and captures a shipyard on its shore.
+#    - HormuzHunt, HormuzStranded (the owner's let's play of 11/12/2026) and HormuzFreshHunt, HormuzFreshCapture,
+#      HormuzCaptureTeam (his online game of 13/12/2026): the computer's infantry does not walk to its shore and stand
+#      there: no hunt of what it cannot reach (also a structure built a moment ago across the water), no stranded
+#      invasion, a shipyard capture team that captures shipyards only.
 #    The logic CRC of each run is written to logs/hormuz-map/crc.txt (the other platforms' runs are compared with it).
 # Logs: logs/hormuz-map/. Exit code: number of failed checks.
 #
@@ -471,6 +475,46 @@ expect HormuzStranded "the computer's invasions lost their transports on its own
 # The south coast (build_hormuz_map.py's SOUTH_COAST): no Red Guard of the computer within 100 units of it, on land.
 expect HormuzStranded "no Red Guard of the computer stands at the water (all 100 or more inland of the south coast)" \
     '(lambda coast: [o for o in objects if o["player_name"] == "player1" and o["template"] == "Nuke_ChinaInfantryRedguard"] and all(o["y"] < min(y0 + (y1 - y0) * (o["x"] - x0) / (x1 - x0) for (x0, y0), (x1, y1) in zip(coast, coast[1:]) if x0 <= o["x"] <= x1) - 100 for o in objects if o["player_name"] == "player1" and o["template"] == "Nuke_ChinaInfantryRedguard" and o["contained"] == "no"))([(-400, 1160), (0, 1160), (400, 1150), (800, 1190), (1150, 1250), (1450, 1360), (1750, 1420), (2050, 1360), (2350, 1250), (2700, 1190), (3100, 1150), (3500, 1160), (3900, 1160)])'
+# The owner's online game of 13/12/2026 (against a Hard China Tank General computer through the bot host): two Red Guards
+# of the computer's shipyard capture team walked to its shore and stood there for the rest of the game. Two causes, a test
+# each. 1. A structure placed or finished a moment ago has no pathfinder zone yet (its cells get one at the next zone
+# calculation, up to ZONE_UPDATE_FREQUENCY = 300 frames later) and the reachable checks of a hunt and of a capture hunt
+# took it as reachable (the UI's quick check says yes then): the team's capture hunt chose his Power Plant, finished just
+# before across the water. Test copies: Red Guards of a USA computer in the north-west base (as HormuzHunt, spawned at
+# y 2950 and 2980) and a Power Plant the local player's Dozer builds on the south shore (-testMapBuild, as a click; a
+# structure a script makes is no obstacle of the pathfinder). HormuzFreshHunt: the Dozer ordered at 0.5 s, a hunt
+# (AIHuntState's PartitionFilterReachableTarget) at 1 s. HormuzFreshCapture: player1 researches the capture upgrade in a
+# Barracks, its team hunts with the capture (CommandButtonHuntUpdate, a priority set with the Power Plant only) from 1 s,
+# the capture is charged at about frame 2900 and the Dozer ordered at frame 3300. Before: the hunters 200 or more
+# towards the water, the capturers at the north shore (731,2264); after: where they were made.
+FRESH_STAY='(lambda guards, plants: len(plants) == 1 and len(guards) == GUARDS and all(o["y"] > 2900 for o in guards))([o for o in objects if o["name"].startswith("FreshRedguard")], [o for o in of("AmericaPowerPlant") if o["player_name"] != "player1" and o["y"] < 1000])'
+first_shot_map HormuzFreshHunt fresh-hunt-test.json
+PLAY_MAP="${USER_MAPS}/HormuzFreshHunt/HormuzFreshHunt.endmap" play HormuzFreshHunt 1500 1 1 -testMapAIStart 2 \
+    -testMapAIFaction FactionAmerica -testMapListObjects 'ChinaInfantryRedguard;AmericaPowerPlant' \
+    -testMapBuild 'FreshDozer,Command_ConstructAmericaPowerPlant,15,1000,500'
+expect HormuzFreshHunt "Red Guards told to hunt just after a Power Plant was placed across the water stay where they were (they walked towards the water)" \
+    "${FRESH_STAY/GUARDS/4}"
+first_shot_map HormuzFreshCapture fresh-capture-test.json
+PLAY_MAP="${USER_MAPS}/HormuzFreshCapture/HormuzFreshCapture.endmap" play HormuzFreshCapture 4800 1 1 -testMapAIStart 2 \
+    -testMapAIFaction FactionAmerica -testMapListObjects 'ChinaInfantryRedguard;AmericaPowerPlant' \
+    -testMapBuild 'FreshDozer,Command_ConstructAmericaPowerPlant,3300,1000,500'
+expect HormuzFreshCapture "Red Guards hunting with their capture when a Power Plant is finished across the water stay where they were (they walked to the north shore)" \
+    "${FRESH_STAY/GUARDS/2}"
+# 2. The shipyard capture team (shipyard/ai_additions.py) captures shipyards only: its priority set's default priority is 0
+# (it was 1, AttackPriorityInfo's: once both shipyards of its shore were its own, it went for his Power Plant). A test copy:
+# the game's setup (Hard China Tank General at the south-east start, the local player across the strait) and an
+# indestructible Power Plant of the local player on the computer's shore (1100,600). In 11500 frames (the computer's
+# invasion takes the idle local player's Command Center at about 12200) the team takes both shipyards of its shore and
+# stays at the last one; before, it was at the Power Plant (the stock tech capture team may take the Power Plant: EA's).
+first_shot_map HormuzCaptureTeam capture-team-test.json
+PLAY_MAP="${USER_MAPS}/HormuzCaptureTeam/HormuzCaptureTeam.endmap" play HormuzCaptureTeam 11500 1 1 -testMapStart 2 \
+    -testMapAIStart 4 -testMapAIFaction FactionChinaTankGeneral -testMapAIDifficulty hard \
+    -testMapListObjects 'Tank_ChinaInfantryRedguard;AmericaPowerPlant;EndTechShipyard'
+expect HormuzCaptureTeam "the computer's shipyard capture team took both shipyards of its shore" \
+    'sorted(o["name"] for o in of("EndTechShipyard", "player1")) == ["ShipyardSE", "ShipyardSW"]'
+expect HormuzCaptureTeam "the shipyard capture team stays by a shipyard, not by the local player's Power Plant on its shore (it went there)" \
+    '(lambda team, yards: team and all(min(((o["x"] - y["x"]) ** 2 + (o["y"] - y["y"]) ** 2) ** 0.5 for y in yards) < 250 for o in team))([o for o in objects if "END Shipyard Capture" in o["team"] and o["contained"] == "no"], of("EndTechShipyard"))'
+
 play HormuzFour 3600 3 1 -testMapListObjects 'EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship'
 
 # Every countdown shown in any run is of a power with a public timer, and its label is found (not MISSING).
