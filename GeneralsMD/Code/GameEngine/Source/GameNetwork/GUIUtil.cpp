@@ -378,7 +378,6 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 {
 	if(!AreSlotListUpdatesEnabled())
 		return;
-	//LANGameInfo *myGame = TheLAN->GetMyGame();
 
 	const MapMetaData *mapData = TheMapCache->findMap( myGame->getMap() );
 	Bool willTransfer = TRUE;
@@ -396,6 +395,21 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 		for( int i =0; i < MAX_SLOTS; i++ )
 		{
 			GameSlot * slot = myGame->getSlot(i);
+
+			// GeneralsX @feature fnc12 13/12/2026 The row of a dedicated host (the END bot host, GameInfo::hasDedicatedHost)
+			// is hidden: the host watches and is no player of the room. Shown again for any other game.
+			const Bool hiddenRow = myGame->isDedicatedHostSlot(i);
+			for (GameWindow *rowWindow : { comboPlayer[i], comboColor[i], comboPlayerTemplate[i], comboTeam[i] })
+			{
+				if (rowWindow != nullptr)
+					rowWindow->winHide(hiddenRow);
+			}
+			if (hiddenRow)
+			{
+				if (buttonAccept != nullptr && buttonAccept[i] != nullptr)
+					buttonAccept[i]->winHide(TRUE);
+				continue;
+			}
 
 			// if i'm host, enable the controls for AI
 			if(myGame->amIHost() && slot->isAI())

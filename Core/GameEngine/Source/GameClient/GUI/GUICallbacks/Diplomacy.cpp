@@ -479,10 +479,11 @@ void PopulateInGameDiplomacyPopup()
 		return;
 
 	Int rowNum = 0;
-	for (Int slotNum=0; slotNum<MAX_SLOTS; ++slotNum)
+	for (Int slotNum = 0; slotNum < MAX_SLOTS; ++slotNum)
 	{
 		const GameSlot *slot = TheGameInfo->getConstSlot(slotNum);
-		if (slot && slot->isOccupied())
+		// GeneralsX @feature fnc12 13/12/2026 A dedicated host (the END bot host) is no player: no row.
+		if (slot && slot->isOccupied() && !TheGameInfo->isDedicatedHostSlot(slotNum))
 		{
 			Bool isInGame = false;
 			// Note - for skirmish, TheNetwork == nullptr.  jba.

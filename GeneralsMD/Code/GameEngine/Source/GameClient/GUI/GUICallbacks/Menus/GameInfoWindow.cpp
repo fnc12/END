@@ -105,7 +105,9 @@ void RefreshGameInfoWindow(GameInfo *gameInfo, UnicodeString gameName)
 	parent->winBringToTop();
 
 	// Set the game name
-	GadgetStaticTextSetText(staticTextGameName, ((LANGameInfo *)gameInfo)->getPlayerName(0));
+	// GeneralsX @feature fnc12 13/12/2026 A bot's room by its title, its host left out of the players below
+	// (GameInfo::hasDedicatedHost).
+	GadgetStaticTextSetText(staticTextGameName, static_cast<LANGameInfo *>(gameInfo)->getListedName());
 	// set the map name
 	UnicodeString map;
 	AsciiString asciiMap = gameInfo->getMap();
@@ -135,7 +137,7 @@ void RefreshGameInfoWindow(GameInfo *gameInfo, UnicodeString gameName)
 		Int color = -1;
 		Int addedRow;
 		GameSlot *slot = gameInfo->getSlot(i);
-		if(!slot || (slot->isOccupied() == FALSE))
+		if(!slot || (slot->isOccupied() == FALSE) || gameInfo->isDedicatedHostSlot(i))
 			continue;
 		color = slot->getColor();
 		if(color > -1 && color < numColors)
