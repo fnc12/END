@@ -235,23 +235,6 @@ void LANAPI::OnGameStart()
 		TheNetwork->setLocalAddress(m_localIP, 8088);
 		TheNetwork->initTransport();
 
-		// GeneralsX @feature fnc12 13/12/2026 Online, the game port is open now: the match's game report for the
-		// server's statistics (the map without the map list's player count, the computer players).
-		if (TheOnlineRelay.isActive())
-		{
-			Int computerPlayers = 0;
-			for (Int slotIndex = 0; slotIndex < MAX_SLOTS; ++slotIndex)
-			{
-				const GameSlot *slot = m_currentGame->getConstSlot(slotIndex);
-				if (slot != nullptr && slot->isAI())
-					++computerPlayers;
-			}
-			const MapMetaData *mapMetaData = m_currentGame->findMapMetaData();
-			const std::string mapName = mapMetaData != nullptr ? WideCharStringToMultiByte(mapMetaData->m_displayName.str())
-				: std::string(getFileName(m_currentGame->getMap().str()));
-			TheOnlineRelay.reportGame(BotRoomName().mapTitle(mapName), m_currentGame->getMapCRC(), computerPlayers);
-		}
-
 		TheNetwork->parseUserList(m_currentGame);
 
 		if (TheGameLogic->isInGame())
@@ -278,6 +261,22 @@ void LANAPI::OnGameStart()
 
 			OnChat(UnicodeString::TheEmptyString, 0, TheGameText->fetch("GUI:CouldNotTransferMap"), LANCHAT_SYSTEM);
 			return;
+		}
+
+		// GeneralsX @feature fnc12 13/12/2026 Online, the game port is open and the map is here (transferred if need
+		// be): the match's game report for the server's statistics (the map without the map list's player count, the
+		// computer players).
+		if (TheOnlineRelay.isActive())
+		{
+			Int computerPlayers = 0;
+			for (Int slotIndex = 0; slotIndex < MAX_SLOTS; ++slotIndex)
+			{
+				const GameSlot *slot = m_currentGame->getConstSlot(slotIndex);
+				if (slot != nullptr && slot->isAI())
+					++computerPlayers;
+			}
+			const std::string mapName = WideCharStringToMultiByte(mapMeta->m_displayName.str());
+			TheOnlineRelay.reportGame(BotRoomName().mapTitle(mapName), m_currentGame->getMapCRC(), computerPlayers);
 		}
 
 		// GeneralsX @bugfix felipebraz 07/11/2026 Keep portable map identity in m_currentGame for protocol integrity, use verified local path for loader pendingFile.
