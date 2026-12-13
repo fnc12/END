@@ -1,6 +1,7 @@
 #pragma once
 
 #include "end_online/client_hello.h"
+#include "end_online/game_report.h"
 
 #include <cstdint>
 #include <string>
@@ -22,6 +23,9 @@ namespace end_online {
                              std::string_view payload) const;
 
         std::string ping(std::string_view token) const;
+
+        // GeneralsX @feature fnc12 13/12/2026 0x06, only to a server whose features take it (RelayFeatures).
+        std::string gameReport(const GameReport& gameReport) const;
     };
 
 }

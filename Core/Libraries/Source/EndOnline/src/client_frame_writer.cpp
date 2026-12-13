@@ -12,6 +12,7 @@ namespace end_online {
         constexpr std::uint8_t portUnbindingType = 0x03;
         constexpr std::uint8_t datagramType = 0x04;
         constexpr std::uint8_t pingType = 0x05;
+        constexpr std::uint8_t gameReportType = 0x06;
 
     }
 
@@ -48,6 +49,15 @@ namespace end_online {
 
     std::string ClientFrameWriter::ping(std::string_view token) const {
         return BigEndianWriter(1 + token.size()).writeUint8(pingType).writeBytes(token).take();
+    }
+
+    std::string ClientFrameWriter::gameReport(const GameReport& gameReport) const {
+        return BigEndianWriter(7 + gameReport.mapName.size())
+            .writeUint8(gameReportType)
+            .writeShortString(gameReport.mapName)
+            .writeUint32(gameReport.mapCrc)
+            .writeUint8(gameReport.computerPlayers)
+            .take();
     }
 
 }

@@ -61,6 +61,8 @@ add_executable(unit_tests
     lan_adapter_order_tests.cpp
     user_data_path_tests.cpp
     end_online_protocol_tests.cpp
+    # GeneralsX @feature fnc12 13/12/2026 END online: the game report (0x06) and the server's features (0x88).
+    end_online_game_report_tests.cpp
     # GeneralsX @bugfix fnc12 11/12/2026 END online: the datagrams keep within the relay's limits (RelaySendPacer).
     end_online_relay_pacing_tests.cpp
     end_online_sign_in_tests.cpp

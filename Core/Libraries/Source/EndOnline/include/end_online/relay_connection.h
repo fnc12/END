@@ -2,6 +2,8 @@
 
 #include "end_online/client_frame_writer.h"
 #include "end_online/client_hello.h"
+#include "end_online/game_report.h"
+#include "end_online/relay_features.h"
 #include "end_online/relay_connection_state.h"
 #include "end_online/relay_datagram.h"
 #include "end_online/relay_refusal.h"
@@ -71,6 +73,14 @@ namespace end_online {
         bool sendDatagram(std::uint16_t sourcePort, std::uint32_t destinationAddress, std::uint16_t destinationPort,
                           std::string_view payload);
 
+        // GeneralsX @feature fnc12 13/12/2026 The match's game report (0x06), queued only when the connection is ready
+        // and the server's features take reports (RelayFeatures); false otherwise (an older server: nothing is sent,
+        // since it would refuse an unknown message and close the connection).
+        bool sendGameReport(const GameReport& gameReport);
+
+        // What the server announced it takes (nothing before its features message).
+        const RelayFeatures& features() const;
+
         // The oldest datagram that arrived for `port`, if any.
         std::optional<RelayDatagram> receive(std::uint16_t port);
 
@@ -110,6 +120,7 @@ namespace end_online {
         ClientHello clientHello;
         RelayWelcome relayWelcome;
         std::optional<RelayRefusal> relayRefusal;
+        RelayFeatures relayFeatures;
         std::string failure;
         Clock::time_point welcomeDeadline;
         Clock::time_point nextPing;

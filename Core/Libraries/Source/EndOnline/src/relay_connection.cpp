@@ -115,6 +115,7 @@ namespace end_online {
         this->connectionState = RelayConnectionState::idle;
         this->relayWelcome = {};
         this->relayRefusal.reset();
+        this->relayFeatures = {};
         this->failure.clear();
         this->lastRoundTrip.reset();
         this->outbox.clear();
@@ -331,11 +332,25 @@ namespace end_online {
             this->inboxBytes += relayDatagram->payload.size();
             ++this->receivedCount;
             queue.push_back(std::move(*relayDatagram));
+        } else if (auto* relayFeaturesMessage = std::get_if<RelayFeatures>(&*serverMessage)) {
+            this->relayFeatures = *relayFeaturesMessage;
         } else if (auto* relayPong = std::get_if<RelayPong>(&*serverMessage)) {
             if (const auto sent = pingTime(relayPong->token)) {
                 this->lastRoundTrip = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - *sent);
             }
         }
+    }
+
+    bool RelayConnection::sendGameReport(const GameReport& gameReport) {
+        if (this->connectionState != RelayConnectionState::ready || !this->relayFeatures.takesGameReports()) {
+            return false;
+        }
+        this->queue(this->clientFrameWriter.gameReport(gameReport));
+        return true;
+    }
+
+    const RelayFeatures& RelayConnection::features() const {
+        return this->relayFeatures;
     }
 
     void RelayConnection::queue(std::string frame) {

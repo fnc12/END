@@ -11,6 +11,9 @@ namespace end_online {
         constexpr std::uint8_t refusalType = 0x82;
         constexpr std::uint8_t datagramType = 0x84;
         constexpr std::uint8_t pongType = 0x85;
+        // GeneralsX @feature fnc12 13/12/2026 The features after the welcome; member (0x86) and member left (0x87)
+        // stay unknown types, dropped (the room titles already mark a bot's room).
+        constexpr std::uint8_t featuresType = 0x88;
 
     }
 
@@ -59,6 +62,13 @@ namespace end_online {
             }
             case pongType:
                 return RelayPong{std::string(reader.rest())};
+            case featuresType: {
+                const auto bits = reader.readUint32();
+                if (!bits || reader.remaining() != 0) {
+                    return std::nullopt;
+                }
+                return RelayFeatures{*bits};
+            }
             default:
                 return std::nullopt;
         }

@@ -33,6 +33,7 @@ add_library(end_online_protocol STATIC
     src/rate_bucket.cpp
     src/relay_send_pacer.cpp
     src/headless_sign_in_plan.cpp
+    src/game_report_builder.cpp
 )
 target_include_directories(end_online_protocol PUBLIC include PRIVATE src)
 target_include_directories(end_online_protocol BEFORE PUBLIC ${END_NLOHMANN_JSON_INCLUDE_DIR})
