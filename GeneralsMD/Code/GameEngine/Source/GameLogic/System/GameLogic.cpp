@@ -303,12 +303,10 @@ GameLogic::GameLogic()
 #if DEEP_CRC_TO_MEMORY
 	m_crcBufferIndex = 0;
 
-	m_crcWriteBuffer.resize(1024 * 1024 * 8);
-
-	for (size_t i = 0; i < ARRAY_SIZE(m_crcBuffers); ++i)
-	{
-		m_crcBuffers[i].resize(1024 * 1024);
-	}
+	// GeneralsX @tweak fnc12 13/12/2026 The deep CRC buffers grow to what a frame's data needs: XferDeepCRC doubles
+	// the write buffer when it is full, storeCRCBuffer copies a frame into its history buffer. Their sizes up front
+	// (8 MB and 64 x 1 MB, all written as zeros) were 72 MB of every game process from its start, the lobby included.
+	m_crcWriteBuffer.resize(64 * 1024);
 #endif
 
 	m_startNewGame = FALSE;
@@ -5897,9 +5895,18 @@ std::vector<UnsignedByte>& GameLogic::getCRCBuffer()
 	return m_crcWriteBuffer;
 }
 
+// The deep CRC data of the last frames is only written out when the CRCs disagree, and the mismatched frame is among
+// the last few stored (a CRC every 100 frames, the mismatch found within the run-ahead). A slim headless game (a bot
+// host) keeps 8 frames, not 64: a frame of a Hormuz game was 0.6 MB after 6000 frames and grows with the game.
+size_t GameLogic::crcHistoryFrameCount() const
+{
+	constexpr size_t slimHeadlessFrameCount = 8;
+	return TheGlobalData != nullptr && TheGlobalData->isHeadlessSlim() ? slimHeadlessFrameCount : m_crcBuffers.size();
+}
+
 void GameLogic::storeCRCBuffer(size_t size)
 {
-	std::vector<UnsignedByte>& vec = m_crcBuffers[m_crcBufferIndex++ % ARRAY_SIZE(m_crcBuffers)];
+	std::vector<UnsignedByte>& vec = m_crcBuffers.at(m_crcBufferIndex++ % crcHistoryFrameCount());
 
 	vec.clear();
 	vec.insert(vec.begin(), m_crcWriteBuffer.begin(), m_crcWriteBuffer.begin() + size);
@@ -5980,11 +5987,12 @@ void GameLogic::writeCRCBuffersToDisk(UnsignedInt frame) const
 
 		// GeneralsX @tweak Meeseeks 28/08/2026 Count and report actual serialized non-empty frames written
 		size_t framesWritten = 0;
-		size_t oldest = (m_crcBufferIndex >= ARRAY_SIZE(m_crcBuffers)) ? m_crcBufferIndex % ARRAY_SIZE(m_crcBuffers) : 0;
-		for (size_t i = 0; i < ARRAY_SIZE(m_crcBuffers); ++i)
+		const size_t frameCount = crcHistoryFrameCount();
+		size_t oldest = (m_crcBufferIndex >= frameCount) ? m_crcBufferIndex % frameCount : 0;
+		for (size_t i = 0; i < frameCount; ++i)
 		{
-			size_t readIndex = (oldest + i) % ARRAY_SIZE(m_crcBuffers);
-			const std::vector<UnsignedByte>& vec = m_crcBuffers[readIndex];
+			size_t readIndex = (oldest + i) % frameCount;
+			const std::vector<UnsignedByte>& vec = m_crcBuffers.at(readIndex);
 
 			if (vec.size() > 0)
 			{

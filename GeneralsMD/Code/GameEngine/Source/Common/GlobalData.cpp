@@ -688,6 +688,7 @@ GlobalData::GlobalData()
 	m_skirmishTickRate = LOGICFRAMES_PER_SECOND;
 	m_chipSetType = 0;
 	m_headless = FALSE;
+	m_headlessFullData = FALSE;
 	m_checkForUpdates = TRUE;
 	m_windowed = 0;
 	m_xResolution = DEFAULT_DISPLAY_WIDTH;
@@ -1213,6 +1214,12 @@ GlobalData *GlobalData::newOverride()
 }
 
 //-------------------------------------------------------------------------------------------------
+// GeneralsX @feature fnc12 13/12/2026 See m_headlessFullData.
+Bool GlobalData::isHeadlessSlim() const
+{
+	return m_headless && !m_headlessFullData;
+}
+
 void GlobalData::init()
 {
 	m_exeCRC = generateExeCRC();

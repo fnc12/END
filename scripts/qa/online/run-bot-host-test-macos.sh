@@ -7,7 +7,10 @@
 #
 #   ./scripts/qa/online/run-bot-host-test-macos.sh <GeneralsXZH.app> <maps folder> [name]
 #
-# Cases (each a fresh server database and fresh profiles; headless, -noaudio, nice 19, one game pair at a time):
+# Cases (each a fresh server database and fresh profiles; headless, -noaudio, nice 19, one game pair at a time).
+# The bot is a slim headless game, as in the pool (GlobalData::isHeadlessSlim: no data only drawing uses); the human
+# loads the full data as a windowed game does (-headlessFullData), so equal CRCs also show that what the slim bot
+# skips does not change the simulation:
 #   play       -botRoom 1v1-hard; a headless human joins (development login), gives orders (-lanTestBot) and surrenders
 #              after BOT_HUMAN_FRAMES frames (-lanTestSurrender): the bot's game must end with the computer the winner,
 #              the bot's refresh token must have rotated (and the new one work), the CRCs must agree; the human's lobby
@@ -151,9 +154,8 @@ play_case() {
     # The human comes once the bot waits in the lobby, as a person would.
     wait_for "${bot_log}" "LAN_TEST hosting" 180
     check "${case}: the bot hosts in the lobby: $(grep -a -o "LAN_TEST hosting .*" "${bot_log}" | head -1)" $?
-    local human_args=(-lanTest join -lanTestName Human -lanTestFrames "${HUMAN_FRAMES}" -lanTestCRCInterval 100 -lanTestTimeout 300 -lanTestBot)
+    local human_args=(-lanTest join -lanTestName Human -lanTestFrames "${HUMAN_FRAMES}" -lanTestCRCInterval 100 -lanTestTimeout 300 -lanTestBot -headlessFullData)
     [[ "${vanish}" == 0 ]] && human_args+=(-lanTestSurrender)
-    [[ "${vanish}" == fixed ]] && human_args=(-lanTest join -lanTestName Human -lanTestFrames "${HUMAN_FRAMES}" -lanTestCRCInterval 100 -lanTestTimeout 300 -lanTestBot)
     # The 2v2 and FFA humans have the map already (as the released game has Hormuz in EndMaps.big): their lobby names
     # it. The 1v1 humans get it from the host when the game starts: until then their lobby cannot name it.
     if [[ "${vanish}" == fixed ]]; then
@@ -239,7 +241,10 @@ play_case() {
         check "${case}: the bot's and the human's logic CRCs agree ($(wc -l < "${WORK}/human.crc" | tr -d ' ') compared)" \
             "$([[ -s "${WORK}/human.crc" ]] && diff -q "${WORK}/bot.crc" "${WORK}/human.crc" > /dev/null; echo $?)"
     fi
-    grep -a -h "LAN_TEST \(game_over\|network\|loaded\)" "${bot_log}" | sed "s/^/      ${case} bot: /"
+    check "${case}: the bot is a slim headless game, the human loads the full data: $(grep -a -o "LAN_TEST memory when=loaded .*" "${bot_log}" | head -1)" \
+        "$(grep -a -q "LAN_TEST memory when=lobby slim=yes " "${bot_log}" && grep -a -q "LAN_TEST memory when=loaded slim=yes " "${bot_log}" \
+            && grep -a -q "LAN_TEST memory when=loaded slim=no " "${human_log}"; echo $?)"
+    grep -a -h "LAN_TEST \(game_over\|network\|loaded\|memory\)" "${bot_log}" | sed "s/^/      ${case} bot: /"
 }
 
 no_token_case() {

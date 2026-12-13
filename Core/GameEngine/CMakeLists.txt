@@ -153,6 +153,8 @@ set(GAMEENGINE_SRC
     Include/Common/EndVersionText.h
     Include/Common/BotRoomConfiguration.h
     Include/Common/BotRoomName.h
+    Include/Common/PoolBlobFreeList.h
+    Include/Common/ProcessMemory.h
     Include/Common/BotRoomSeat.h
     Include/Common/LanTestSlotSetting.h
     Include/Common/LanTestSlotSettingParser.h
@@ -730,6 +732,7 @@ set(GAMEENGINE_SRC
     Source/Common/EndVersionText.cpp
     Source/Common/BotRoomConfiguration.cpp
     Source/Common/BotRoomName.cpp
+    Source/Common/ProcessMemory.cpp
     Source/Common/LanTestSlotSetting.cpp
     Source/Common/LanTestSlotSettingParser.cpp
     Source/Common/GameDataLocator.cpp

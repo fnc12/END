@@ -93,11 +93,12 @@ struct CommandLineParam
 	ParameterParser parser;
 };
 
+// GeneralsX @refactor fnc12 13/12/2026 actualPath, not actualpath.
 static void ConvertShortMapPathToLongMapPath(AsciiString &mapName)
 {
 	AsciiString path = mapName;
 	AsciiString token;
-	AsciiString actualpath;
+	AsciiString actualPath;
 
 	if (getFirstPathSeparator(path.str()) == nullptr)
 	{
@@ -107,8 +108,8 @@ static void ConvertShortMapPathToLongMapPath(AsciiString &mapName)
 	path.nextToken(&token, "\\/");
 	while (!token.endsWithNoCase(".map") && (!token.isEmpty()))
 	{
-		actualpath.concat(token);
-		actualpath.concat('\\');
+		actualPath.concat(token);
+		actualPath.concat('\\');
 		path.nextToken(&token, "\\/");
 	}
 
@@ -120,12 +121,12 @@ static void ConvertShortMapPathToLongMapPath(AsciiString &mapName)
 	// remove the .map from the end.
 	token.truncateBy(4);
 
-	actualpath.concat(token);
-	actualpath.concat('\\');
-	actualpath.concat(token);
-	actualpath.concat(".map");
+	actualPath.concat(token);
+	actualPath.concat('\\');
+	actualPath.concat(token);
+	actualPath.concat(".map");
 
-	mapName = actualpath;
+	mapName = actualPath;
 }
 
 //=============================================================================
@@ -452,6 +453,13 @@ Int parseHeadless(char *args[], int num)
 	extern bool DX8Wrapper_IsWindowed;
 	DX8Wrapper_IsWindowed = false;
 
+	return 1;
+}
+
+// GeneralsX @feature fnc12 13/12/2026 Headless, but with the data only drawing uses loaded (GlobalData::isHeadlessSlim).
+Int parseHeadlessFullData(char *args[], int num)
+{
+	TheWritableGlobalData->m_headlessFullData = TRUE;
 	return 1;
 }
 
@@ -1825,6 +1833,7 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>(
 	// TheSuperHackers @feature helmutbuhler 11/04/2025
 	// This runs the game without a window, graphics, input and audio. You can combine this with -replay
 	{ "-headless", parseHeadless },
+	{ "-headlessFullData", parseHeadlessFullData },
 
 	// TheSuperHackers @feature helmutbuhler 13/04/2025
 	// Play back a replay. Pass the filename including .rep afterwards.

@@ -35,6 +35,7 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
+#include "Common/ProcessMemory.h"
 #include "Common/TestMap.h"
 #include "Common/ThingTemplate.h"
 #include "Common/UserPreferences.h"
@@ -559,6 +560,7 @@ void LanTest::setUpHostedGame(LANGameInfo &game)
 		mapMetaData->m_numPlayers, unsigned(computers.size()), mapMetaData->m_CRC, mapMetaData->m_filesize, game.getMapContentsMask(),
 		game.getSeed());
 	fflush(stderr);
+	printMemory("lobby");
 }
 
 Int LanTest::humanCount(const LANGameInfo &game) const
@@ -745,6 +747,7 @@ LanTestProgress LanTest::observeGame()
 			ThePlayerList != nullptr ? ThePlayerList->getPlayerCount() : 0, TheNetwork != nullptr ? TheNetwork->getRunAhead() : 0u,
 			TheNetwork != nullptr ? TheNetwork->getFrameRate() : 0u);
 		fflush(stderr);
+		printMemory("loaded");
 	}
 	if (loaded && frame != printedFrame && (untilGameOver || frame <= frames) && (frame % interval == 0 || (!untilGameOver && frame == frames)))
 	{
@@ -825,6 +828,7 @@ Int LanTest::printResult(Bool ranAllFrames) const
 {
 	const Bool ok = ranAllFrames && !sawCRCMismatch;
 	printNetwork();
+	printMemory("end");
 	printPlayers();
 	printCounts();
 	const UnsignedInt seconds = (timeGetTime() - startTime) / 1000u;
@@ -832,6 +836,15 @@ Int LanTest::printResult(Bool ranAllFrames) const
 		sawCRCMismatch ? "yes" : "no", mismatchFrame, seconds);
 	fflush(stderr);
 	return ok ? 0 : 1;
+}
+
+void LanTest::printMemory(std::string_view when) const
+{
+	const ProcessMemory processMemory;
+	fprintf(stderr, "LAN_TEST memory when=%.*s slim=%s resident_mb=%d peak_mb=%d\n", static_cast<int>(when.size()), when.data(),
+		TheGlobalData->isHeadlessSlim() ? "yes" : "no",
+		processMemory.residentMegabytes(), processMemory.peakResidentMegabytes());
+	fflush(stderr);
 }
 
 // GeneralsX @feature fnc12 07/12/2026 How the network coped: the run-ahead and frame rate it settled on, how long

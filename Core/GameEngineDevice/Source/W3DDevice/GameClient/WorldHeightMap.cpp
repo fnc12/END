@@ -1057,8 +1057,12 @@ Bool WorldHeightMap::ParseBlendTileDataChunk(DataChunkInput &file, DataChunkInfo
 /** Function to read in the tiles for a texture class. */
 void WorldHeightMap::readTexClass(TXTextureClass *texClass, TileData **tileData)
 {
-	char path[_MAX_PATH];
-	path[0] = 0;
+	// GeneralsX @feature fnc12 13/12/2026 The tiles' pixels only make the terrain's texture (and the radar's colors);
+	// a slim headless game draws neither and keeps no tiles (about 190 MB on Hormuz, whose tiles are 256 pixels).
+	if (TheGlobalData != nullptr && TheGlobalData->isHeadlessSlim())
+		return;
+
+	// GeneralsX @refactor fnc12 13/12/2026 Without the unused path buffer.
 	File *theFile = nullptr;
 
 	// get the file from the description in TheTerrainTypes
@@ -2680,6 +2684,9 @@ void WorldHeightMap::setupAlphaTiles()
 {
 	TBlendTileInfo blendInfo;
 	if (m_alphaTiles[0] != nullptr) return;
+	// GeneralsX @feature fnc12 13/12/2026 The blend masks are texture pixels too (see readTexClass).
+	if (TheGlobalData != nullptr && TheGlobalData->isHeadlessSlim())
+		return;
 	Int k;
 	for (k=0; k<NUM_ALPHA_TILES; k++) {
 		memset(&blendInfo, 0, sizeof(blendInfo));

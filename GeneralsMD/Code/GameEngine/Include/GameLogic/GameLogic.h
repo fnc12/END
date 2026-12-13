@@ -29,6 +29,8 @@
 
 #pragma once
 
+#include <array>
+
 #include "Common/GameCommon.h"	// ensure we get DUMP_PERF_STATS, or not
 #include "Common/GameType.h"
 #include "Common/RandomValue.h"
@@ -391,8 +393,10 @@ private:
 	Int m_shouldValidateCRCs;															///< Should we validate CRCs this frame?
 #if DEEP_CRC_TO_MEMORY
 	std::vector<UnsignedByte> m_crcWriteBuffer;
-	std::vector<UnsignedByte> m_crcBuffers[64];
+	std::array<std::vector<UnsignedByte>, 64> m_crcBuffers;
 	size_t m_crcBufferIndex;
+	// GeneralsX @tweak fnc12 13/12/2026 How many of m_crcBuffers keep frames: all 64, or 8 in a slim headless game.
+	size_t crcHistoryFrameCount() const;
 public:
 	std::vector<UnsignedByte>& getCRCBuffer();
 	void storeCRCBuffer(size_t size);
