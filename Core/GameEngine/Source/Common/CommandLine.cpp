@@ -455,6 +455,13 @@ Int parseHeadless(char *args[], int num)
 	return 1;
 }
 
+// GeneralsX @feature fnc12 13/12/2026 Headless, but with the data only drawing uses loaded (GlobalData::isHeadlessSlim).
+Int parseHeadlessFullData(char *args[], int num)
+{
+	TheWritableGlobalData->m_headlessFullData = TRUE;
+	return 1;
+}
+
 Int parseReplay(char *args[], int num)
 {
 	if (num > 1)
@@ -1825,6 +1832,7 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>(
 	// TheSuperHackers @feature helmutbuhler 11/04/2025
 	// This runs the game without a window, graphics, input and audio. You can combine this with -replay
 	{ "-headless", parseHeadless },
+	{ "-headlessFullData", parseHeadlessFullData },
 
 	// TheSuperHackers @feature helmutbuhler 13/04/2025
 	// Play back a replay. Pass the filename including .rep afterwards.

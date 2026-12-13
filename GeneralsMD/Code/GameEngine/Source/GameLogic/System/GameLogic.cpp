@@ -303,12 +303,10 @@ GameLogic::GameLogic()
 #if DEEP_CRC_TO_MEMORY
 	m_crcBufferIndex = 0;
 
-	m_crcWriteBuffer.resize(1024 * 1024 * 8);
-
-	for (size_t i = 0; i < ARRAY_SIZE(m_crcBuffers); ++i)
-	{
-		m_crcBuffers[i].resize(1024 * 1024);
-	}
+	// GeneralsX @tweak fnc12 13/12/2026 The deep CRC buffers grow to what a frame's data needs: XferDeepCRC doubles
+	// the write buffer when it is full, storeCRCBuffer copies a frame into its history buffer. Their sizes up front
+	// (8 MB and 64 x 1 MB, all written as zeros) were 72 MB of every game process from its start, the lobby included.
+	m_crcWriteBuffer.resize(64 * 1024);
 #endif
 
 	m_startNewGame = FALSE;
