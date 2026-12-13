@@ -111,8 +111,10 @@ CAPTURE_BUTTONS = {"SkirmishAmerica": "Command_AmericaRangerCaptureBuilding",
                    "SkirmishChina": "Command_ChinaInfantryRedGuardCaptureBuilding",
                    "SkirmishGLA": "Command_GLAInfantryRebelCaptureBuilding"}
 CAPTURE_UPGRADE = "Upgrade_InfantryCaptureBuilding"
-# The capture team's own attack priority set: shipyards only (an object of no priority is no target of a capture hunt,
-# CommandButtonHuntUpdate::scanClosestTarget), so it leaves the derricks to the stock team.
+# The capture team's own attack priority set: shipyards only, so it leaves the derricks to the stock team. A priority
+# of 0 is no target of a capture hunt (CommandButtonHuntUpdate::scanClosestTarget), yet a type the set does not name
+# has the set's default priority, 1 (AttackPriorityInfo): the set's default is 0 (13/12/2026: the owner's online game,
+# the team went on from the shipyards to his Power Plant).
 SHIPYARD_CAPTURE_PRIORITY_SET = "END Shipyard Capture Priority"
 SHIPYARD_CAPTURERS = 2
 
@@ -242,8 +244,11 @@ def side_spec(side, infantry):
                      action("TEAM_HUNT_WITH_COMMAND_BUTTON", ("TEAM", THIS_TEAM),
                             ("COMMANDBUTTON_ALL_ABILITIES", of_faction(side, CAPTURE_BUTTONS)))]},
         {"name": "%s END Shipyard Capture Priority Set" % side,
-         "comment": "Once: the capture team's priority set holds the shipyard only.", "oneShot": True,
-         "actions": [action("SET_ATTACK_PRIORITY_THING", ("ATTACK_PRIORITY_SET", SHIPYARD_CAPTURE_PRIORITY_SET),
+         "comment": "Once: the capture team's priority set holds the shipyard only (every other type 0: no target).",
+         "oneShot": True,
+         "actions": [action("SET_DEFAULT_ATTACK_PRIORITY", ("ATTACK_PRIORITY_SET", SHIPYARD_CAPTURE_PRIORITY_SET),
+                            ("INT", 0)),
+                     action("SET_ATTACK_PRIORITY_THING", ("ATTACK_PRIORITY_SET", SHIPYARD_CAPTURE_PRIORITY_SET),
                             ("OBJECT_TYPE", "EndTechShipyard"), ("INT", TECH_BUILDING_PRIORITY))]},
         {"name": "%s END Barracks For The Shipyards" % side,
          "comment": "Once: no Barracks of its own and no shipyard (the stock scripts of some generals never build one): "
