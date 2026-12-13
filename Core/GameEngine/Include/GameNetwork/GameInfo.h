@@ -233,6 +233,16 @@ public:
   inline Bool oldFactionsOnly() const;
   inline void setOldFactionsOnly( Bool oldFactionsOnly );
 
+	// GeneralsX @feature fnc12 13/12/2026 A dedicated host (the END bot host, Common/LanTest.h -botRoom): slot 0 holds the
+	// host, a network peer that runs the game as an observer (lockstep: every machine runs the simulation) but is no
+	// player of the room, like a dedicated server. The slot lists, the lobby's game info, the diplomacy window and the
+	// score screen leave it out, and the lobby lists the room by its title (LANGameInfo::getListedName). Sent in the
+	// game options as "DH=Y" (only when set, so other games' options and replays are unchanged).
+	inline Bool hasDedicatedHost() const;
+	inline void setDedicatedHost( Bool dedicatedHost );
+	// TRUE for the slot of a dedicated host (slot 0, an observing human slot): a slot nobody is shown.
+	Bool isDedicatedHostSlot( Int slotIndex ) const;
+
 protected:
 	Int m_preorderMask;
 	Int m_crcInterval;
@@ -254,6 +264,7 @@ protected:
   Money         m_startingCash;
   UnsignedShort m_superweaponRestriction;
   Bool m_oldFactionsOnly; // Only USA, China, GLA -- not USA Air Force General, GLA Toxic General, et al
+	Bool m_dedicatedHost;
 };
 
 extern GameInfo *TheGameInfo;
@@ -275,6 +286,8 @@ const Money&GameInfo::getStartingCash() const         { return m_startingCash; }
 UnsignedShort GameInfo::getSuperweaponRestriction() const { return m_superweaponRestriction; }
 Bool        GameInfo::oldFactionsOnly() const           { return m_oldFactionsOnly; }
 void        GameInfo::setOldFactionsOnly( Bool oldFactionsOnly ) { m_oldFactionsOnly = oldFactionsOnly; }
+Bool        GameInfo::hasDedicatedHost() const          { return m_dedicatedHost; }
+void        GameInfo::setDedicatedHost( Bool dedicatedHost ) { m_dedicatedHost = dedicatedHost; }
 
 AsciiString GameInfoToAsciiString( const GameInfo *game );
 Bool ParseAsciiStringToGameInfo( GameInfo *game, AsciiString options );

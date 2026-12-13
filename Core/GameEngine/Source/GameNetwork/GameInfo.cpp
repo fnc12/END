@@ -329,6 +329,7 @@ void GameInfo::reset()
 	m_useStats = TRUE;
 	m_surrendered = FALSE;
   m_oldFactionsOnly = FALSE;
+	m_dedicatedHost = FALSE;
 //	m_localIP = 0; // BGC - actually we don't want this to be reset since the m_localIP is
 										// set properly in the constructor of LANGameInfo which uses this as a base class.
 	m_mapCRC = 0;
@@ -779,13 +780,23 @@ void GameInfo::resetStartSpots()
 // adjust the slots in the game to open or closed
 // depending on the players in there now and the number of
 // players the map can hold.
+Bool GameInfo::isDedicatedHostSlot(Int slotIndex) const
+{
+	// Only an observing host: a host who plays is shown, whatever the options say.
+	if (!m_dedicatedHost || slotIndex != 0)
+		return FALSE;
+	const GameSlot *hostSlot = getConstSlot(0);
+	return hostSlot != nullptr && hostSlot->isHuman() && hostSlot->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER;
+}
+
 void GameInfo::adjustSlotsForMap()
 {
 	const MapMetaData *md = TheMapCache->findMap(m_mapName);
 	if (md != nullptr)
 	{
 		// get the number of players allowed from the map.
-		Int numPlayers = md->m_numPlayers;
+		// GeneralsX @feature fnc12 13/12/2026 A dedicated host takes no start position: one slot more.
+		const Int numPlayers = md->m_numPlayers + (m_dedicatedHost ? 1 : 0);
 		Int numPlayerSlots = 0;
 
 		// first get the number of occupied slots.
@@ -1017,6 +1028,9 @@ static AsciiString buildGameInfoAsciiString(const GameInfo& game, const AsciiStr
 		game.getMapCRC(), game.getMapSize(), game.getSeed(), game.getCRCInterval(), game.getSuperweaponRestriction(),
 		game.getStartingCash().countMoney(), game.oldFactionsOnly() ? 'Y' : 'N' );
 #endif
+	// GeneralsX @feature fnc12 13/12/2026 A dedicated host (GameInfo::hasDedicatedHost).
+	if (game.hasDedicatedHost())
+		optionsString.concat("DH=Y;");
 
 	//add player info for each slot
 	optionsString.concat(slotListID);
@@ -1192,6 +1206,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 	Int crc = 100;
 	Bool sawCRC = FALSE;
   Bool oldFactionsOnly = FALSE;
+	Bool dedicatedHost = FALSE;
 	Int useStats = TRUE;
   Money startingCash = TheGlobalData->m_defaultStartingCash;
   UnsignedShort restriction = 0; // Always the default
@@ -1338,6 +1353,10 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
       oldFactionsOnly = ( val.compareNoCase( "Y" ) == 0 );
       sawOldFactions = TRUE;
     }
+		else if (key.compare("DH") == 0)
+		{
+			dedicatedHost = (val.compareNoCase("Y") == 0);
+		}
 		else if (key.getLength() == 1 && *key.str() == slotListID)
 		{
 			sawSlotlist = true;
@@ -1721,6 +1740,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 		game->setSuperweaponRestriction(restriction);
 		game->setStartingCash(startingCash);
 		game->setOldFactionsOnly(oldFactionsOnly);
+		game->setDedicatedHost(dedicatedHost);
 
 		return true;
 	}
