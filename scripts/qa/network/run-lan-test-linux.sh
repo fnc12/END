@@ -16,6 +16,8 @@
 #   LAN_DIRECT=1 the joiners join the host by its address ("Direct Connect") instead of the broadcast lobby
 #   LAN_BOT=1    every human player builds units and attacks through the network (-lanTestBot)
 #   LAN_JOINERS_HAVE_MAP=1 the joiners have the map too (no transfer)
+#   LAN_FULL_DATA  the players (0 = the host) that load the data only drawing uses, as a windowed game does
+#                (-headlessFullData); the others are slim headless games (GlobalData::isHeadlessSlim)
 #   LAN_DOCKER_IMAGE (default generalsx/linux-builder:latest: the image the game was built in)
 #   LAN_TIMEOUT  seconds for the whole game (default 1800)
 #   LAN_WRAPPER  a command put before the game's (e.g. "gdb -batch -ex run -ex bt --args" in an image with gdb)
@@ -23,7 +25,7 @@
 # Logs: logs/lan-test/<name>/<player>.log, <player>.crc ("frame crc" lines).
 #
 # Checks (PASS/FAIL lines, exit code = number of failed checks): every instance started and ran all frames
-# ("LAN_TEST ok"), the network saw no CRC mismatch, every joiner without the map received it, every instance
+# ("LAN_TEST ok"), each was slim or loaded the full data as LAN_FULL_DATA says, the network saw no CRC mismatch, every joiner without the map received it, every instance
 # read the same map (the TEST_MAP end_map identity line), and the logic CRCs every LAN_CRC_INTERVAL frames are
 # the same on all instances.
 set -uo pipefail
@@ -78,6 +80,8 @@ start_player() {
     if [[ "${role}" == host || -n "${LAN_JOINERS_HAVE_MAP:-}" ]]; then
         cp -R "${MAPS}/." "${user}/Maps/"
     fi
+    local data_args=()
+    [[ " ${LAN_FULL_DATA:-} " == *" ${index} "* ]] && data_args+=(-headlessFullData)
     local container="${NETWORK}-${player}"
     containers+=("${container}")
     docker run -d --name "${container}" --network "${NETWORK}" \
@@ -88,7 +92,7 @@ start_player() {
         -e LD_LIBRARY_PATH="${GAME_LIBS}" -w "${cwd}" "${IMAGE}" \
         timeout -k 10 "${TIMEOUT}" ${LAN_WRAPPER:-} "${GAME}" -headless -noaudio -lanTest "${role}" -lanTestName "${player}" \
         -lanTestFrames "${FRAMES}" -lanTestCRCInterval "${INTERVAL}" -lanTestTimeout 240 \
-        -lanTestCount "EndShip;EndTechShipyard;EndTech" ${LAN_BOT:+-lanTestBot} "$@" > /dev/null
+        -lanTestCount "EndShip;EndTechShipyard;EndTech" ${LAN_BOT:+-lanTestBot} ${data_args[@]+"${data_args[@]}"} "$@" > /dev/null
 }
 
 host_args=(-lanTestMap "${LAN_MAP:-straight to hormuz.endmap}" -lanTestPlayers "${PLAYERS}" -lanTestSeed "${SEED}")
@@ -123,6 +127,10 @@ for i in "${!players[@]}"; do
     check "${p} played ${FRAMES} frames (exit ${codes[$i]}): $(grep -a "^LAN_TEST \(ok\|error\)" "${log}" | tail -1)" \
         "$([[ "${codes[$i]}" == 0 ]] && grep -a -q "^LAN_TEST ok" "${log}"; echo $?)"
     check "${p}: the network saw no CRC mismatch" "$(grep -a -q "LAN_TEST mismatch" "${log}"; [[ $? != 0 ]]; echo $?)"
+    slim=yes
+    [[ " ${LAN_FULL_DATA:-} " == *" ${i} "* ]] && slim=no
+    check "${p}: slim=${slim}: $(grep -a -o "LAN_TEST memory when=end .*" "${log}" | head -1)" \
+        "$(grep -a -q "LAN_TEST memory when=end slim=${slim} " "${log}"; echo $?)"
     if [[ "${i}" != 0 && -z "${LAN_JOINERS_HAVE_MAP:-}" ]]; then
         check "${p} received the map: $(grep -a -o "LAN_TEST map .*" "${log}" | head -1)" \
             "$(grep -a -q "LAN_TEST map .*transferred=yes found=yes" "${log}"; echo $?)"

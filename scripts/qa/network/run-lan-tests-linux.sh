@@ -3,8 +3,11 @@
 # (scripts/qa/maps/hormuz/build_hormuz_map.py), then run-lan-test-linux.sh plays it between headless game instances
 # in Docker containers on one bridge network:
 #   two      2 humans + 2 computer players, the lobby's broadcasts, the joiner gets the map from the host, both humans
-#            give orders through the network (-lanTestBot), 3000 frames
-#   four     4 humans, each joins the host by its address ("Direct Connect"), three get the map, 1500 frames
+#            give orders through the network (-lanTestBot), 3000 frames; the host is a slim headless game (as a bot
+#            host of the pool), the joiner loads the full data as a windowed game does (-headlessFullData): the
+#            data the slim game skips must not change the simulation (equal CRCs)
+#   four     4 humans, each joins the host by its address ("Direct Connect"), three get the map, 1500 frames; the
+#            third loads the full data
 #   observer 2 humans and an observer + 1 computer player, 1500 frames
 #
 #   ./scripts/qa/network/run-lan-tests-linux.sh <END binary> <end-editor-cli>
@@ -41,9 +44,9 @@ run() {  # name, settings...
     env "$@" "${PROJECT_ROOT}/scripts/qa/network/run-lan-test-linux.sh" "${GAME}" "${MAPS}" "${name}"
     fail=$((fail + $?))
 }
-run two LAN_PLAYERS=2 "LAN_AI=medium;medium" LAN_BOT=1 "LAN_SLOTS=FactionAmerica:1;FactionChina:3;FactionGLA:2;FactionAmerica:4" \
+run two LAN_PLAYERS=2 "LAN_AI=medium;medium" LAN_BOT=1 LAN_FULL_DATA=1 "LAN_SLOTS=FactionAmerica:1;FactionChina:3;FactionGLA:2;FactionAmerica:4" \
     LAN_FRAMES=$((3000 * SCALE))
-run four LAN_PLAYERS=4 LAN_AI= LAN_BOT=1 LAN_DIRECT=1 "LAN_SLOTS=FactionAmerica:1;FactionChina:2;FactionGLA:3;FactionAmerica:4" \
+run four LAN_PLAYERS=4 LAN_AI= LAN_BOT=1 LAN_DIRECT=1 LAN_FULL_DATA=2 "LAN_SLOTS=FactionAmerica:1;FactionChina:2;FactionGLA:3;FactionAmerica:4" \
     LAN_FRAMES=$((1500 * SCALE))
 run observer LAN_PLAYERS=3 LAN_AI=easy LAN_BOT=1 "LAN_SLOTS=FactionAmerica:1;Observer;FactionChina:3;FactionGLA:2" \
     LAN_FRAMES=$((1500 * SCALE))
