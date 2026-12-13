@@ -135,7 +135,7 @@ private:
 
 public:
 	Pathfinder();
-	~Pathfinder() ;
+	~Pathfinder();
 
 	void reset();														///< Reset system in preparation for new map
 
@@ -146,6 +146,11 @@ public:
 
 	Bool clientSafeQuickDoesPathExist( const LocomotorSet& locomotorSet, const Coord3D *from, const Coord3D *to );  ///< Can we build any path at all between the locations	(terrain & buildings check - fast)
 	Bool clientSafeQuickDoesPathExistForUI( const LocomotorSet& locomotorSet, const Coord3D *from, const Coord3D *to );  ///< Can we build any path at all between the locations	(terrain only - fast)
+	// GeneralsX @bugfix fnc12 13/12/2026 The quick check for the logic's choice of a target (a hunt, a capture): a path
+	// only when the zones show it. A cell without a zone yet (a structure placed or removed in the last
+	// ZONE_UPDATE_FREQUENCY frames: its cells lose their zone until the next calculation) shows nothing, and the UI's
+	// check says yes then, so a hunter chose a structure just built across the water and walked to the shore for good.
+	Bool quickDoesPathExistWithKnownZones( const LocomotorSet& locomotorSet, const Coord3D *from, const Coord3D *to );
 	Bool slowDoesPathExist( Object *obj, const Coord3D *from,
 		const Coord3D *to, ObjectID ignoreObject=INVALID_ID );  ///< Can we build any path at all between the locations	(terrain, buildings & units check - slower)
 

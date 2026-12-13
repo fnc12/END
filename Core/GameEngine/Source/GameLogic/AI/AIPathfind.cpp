@@ -4478,9 +4478,18 @@ Bool Pathfinder::clientSafeQuickDoesPathExistForUI( const LocomotorSet& locomoto
 
 }
 
+Bool Pathfinder::quickDoesPathExistWithKnownZones( const LocomotorSet& locomotorSet, const Coord3D *from, const Coord3D *to )
+{
+	const PathfindCell* fromCell = getClippedCell(TheTerrainLogic->getLayerForDestination(from), from);
+	const PathfindCell* toCell = getClippedCell(TheTerrainLogic->getLayerForDestination(to), to);
+	if (fromCell->getZone() == PathfindZoneManager::UNINITIALIZED_ZONE || toCell->getZone() == PathfindZoneManager::UNINITIALIZED_ZONE)
+		return false;
+	return clientSafeQuickDoesPathExistForUI(locomotorSet, from, to);
+}
+
 /**
  * Does any path exist from 'from' to 'to' given the locomotor set
- * This is the careful check, looks at whether the terrain, buindings and units are possible or
+ * This is the careful check, looks at whether the terrain, buildings and units are possible or
  * impossible to path over.  Takes other units into account.
  * False means it is impossible to path.
  * True means it is possible to path.

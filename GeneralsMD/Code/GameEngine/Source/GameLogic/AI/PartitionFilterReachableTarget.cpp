@@ -20,6 +20,8 @@
 
 #include "GameLogic/PartitionFilterReachableTarget.h"
 
+#include "GameLogic/AI.h"
+#include "GameLogic/AIPathfind.h"
 #include "GameLogic/LocomotorSet.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Object.h"
@@ -53,7 +55,10 @@ Bool PartitionFilterReachableTarget::allow(Object* other)
 			return true;
 	}
 	const AIUpdateInterface* ai = this->hunter.getAI();
-	return ai == nullptr || ai->isQuickPathAvailable(target.getPosition());
+	// GeneralsX @bugfix fnc12 13/12/2026 Only a path the zones already show: a structure placed a moment ago has none
+	// yet, and the UI's quick check said yes (the owner's online game of 13/12/2026).
+	return ai == nullptr || TheAI->pathfinder()->quickDoesPathExistWithKnownZones(ai->getLocomotorSet(),
+		this->hunter.getPosition(), target.getPosition());
 }
 
 #if defined(RTS_DEBUG)
