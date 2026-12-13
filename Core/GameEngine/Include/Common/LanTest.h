@@ -112,7 +112,7 @@ private:
 	void printNetwork() const;
 	// GeneralsX @feature fnc12 13/12/2026 The "LAN_TEST memory" line: when (lobby, loaded, end), whether the headless
 	// game is slim (GlobalData::isHeadlessSlim), its resident memory and the peak so far (Common/ProcessMemory.h).
-	void printMemory(const char *when) const;
+	void printMemory(std::string_view when) const;
 	// One pass of the headless lobby; TRUE once the game is starting (TheNetwork exists).
 	Bool updateLobby();
 	// Host, or look for a game and join it.

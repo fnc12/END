@@ -838,10 +838,11 @@ Int LanTest::printResult(Bool ranAllFrames) const
 	return ok ? 0 : 1;
 }
 
-void LanTest::printMemory(const char *when) const
+void LanTest::printMemory(std::string_view when) const
 {
 	const ProcessMemory processMemory;
-	fprintf(stderr, "LAN_TEST memory when=%s slim=%s resident_mb=%d peak_mb=%d\n", when, TheGlobalData->isHeadlessSlim() ? "yes" : "no",
+	fprintf(stderr, "LAN_TEST memory when=%.*s slim=%s resident_mb=%d peak_mb=%d\n", static_cast<int>(when.size()), when.data(),
+		TheGlobalData->isHeadlessSlim() ? "yes" : "no",
 		processMemory.residentMegabytes(), processMemory.peakResidentMegabytes());
 	fflush(stderr);
 }

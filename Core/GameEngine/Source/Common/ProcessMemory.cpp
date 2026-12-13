@@ -21,8 +21,9 @@
 #if defined(__APPLE__)
 #include <mach/mach.h>
 #elif defined(__linux__)
+#include <array>
 #include <cstdio>
-#include <cstring>
+#include <string_view>
 #endif
 
 namespace
@@ -31,19 +32,19 @@ constexpr long long bytesPerMegabyte = 1024 * 1024;
 
 #if defined(__linux__)
 // A "<name>: <n> kB" line of /proc/self/status (VmRSS, VmHWM), in megabytes.
-int statusMegabytes(const char *name)
+int statusMegabytes(std::string_view name)
 {
 	FILE *file = std::fopen("/proc/self/status", "r");
 	if (file == nullptr)
 		return -1;
-	const size_t nameLength = std::strlen(name);
-	char line[256];
+	std::array<char, 256> line;
 	long long kilobytes = -1;
-	while (std::fgets(line, sizeof(line), file) != nullptr)
+	while (std::fgets(line.data(), static_cast<int>(line.size()), file) != nullptr)
 	{
-		if (std::strncmp(line, name, nameLength) == 0 && line[nameLength] == ':')
+		const std::string_view text(line.data());
+		if (text.size() > name.size() && text.substr(0, name.size()) == name && text.at(name.size()) == ':')
 		{
-			std::sscanf(line + nameLength + 1, "%lld", &kilobytes);
+			std::sscanf(line.data() + name.size() + 1, "%lld", &kilobytes);
 			break;
 		}
 	}

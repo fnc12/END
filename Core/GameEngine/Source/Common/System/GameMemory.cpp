@@ -1265,8 +1265,8 @@ MemoryPoolSingleBlock *MemoryPoolBlob::allocateSingleBlock(DECLARE_LITERALSTRING
 {
 	DEBUG_ASSERTCRASH(m_freeList.hasFreeBlock(), ("no free blocks available in MemoryPoolBlob"));
 
-	bool firstUse = false;
-	MemoryPoolSingleBlock *block = m_freeList.take(firstUse);
+	const bool firstUse = !m_freeList.hasFreedBlock();
+	MemoryPoolSingleBlock *block = &m_freeList.take();
 	++m_usedBlocksInBlob;
 #ifndef MEMORYPOOL_DEBUG
 	if (firstUse)
@@ -1299,7 +1299,7 @@ void MemoryPoolBlob::freeSingleBlock(MemoryPoolSingleBlock *block)
 {
 	DEBUG_ASSERTCRASH(block->getOwningBlob() == this, ("block does not belong to this blob"));
 
-	m_freeList.give(block);
+	m_freeList.give(*block);
 	--m_usedBlocksInBlob;
 
 #ifdef MEMORYPOOL_INTENSE_VERIFY

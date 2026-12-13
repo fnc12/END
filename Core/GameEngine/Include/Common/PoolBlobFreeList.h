@@ -38,45 +38,48 @@ public:
 	// All blockCount blocks of rawBlockSize bytes from blockData are free and were never used.
 	void reset(char *blockData, int rawBlockSize, int blockCount)
 	{
-		m_firstFreeBlock = nullptr;
-		m_nextUntouchedBlock = blockData;
-		m_rawBlockSize = rawBlockSize;
-		m_untouchedBlockCount = blockCount;
+		this->firstFreedBlock = nullptr;
+		this->nextUntouchedBlock = blockData;
+		this->rawBlockSize = rawBlockSize;
+		this->untouchedBlockCount = blockCount;
 	}
 
 	bool hasFreeBlock() const
 	{
-		return m_firstFreeBlock != nullptr || m_untouchedBlockCount > 0;
+		return this->firstFreedBlock != nullptr || this->untouchedBlockCount > 0;
 	}
 
-	// The block to hand out (there must be one): the last freed block, else the next never used one, for which
-	// firstUse is set (its header was never written).
-	Block *take(bool &firstUse)
+	// true when take() gives a freed block; false when it gives a block never used, whose header was never written.
+	bool hasFreedBlock() const
 	{
-		if (m_firstFreeBlock != nullptr)
+		return this->firstFreedBlock != nullptr;
+	}
+
+	// The block to hand out (there must be one): the last freed block, else the next never used one.
+	Block &take()
+	{
+		if (this->firstFreedBlock != nullptr)
 		{
-			Block *block = m_firstFreeBlock;
-			m_firstFreeBlock = block->getNextFreeBlock();
-			firstUse = false;
+			Block &block = *this->firstFreedBlock;
+			this->firstFreedBlock = block.getNextFreeBlock();
 			return block;
 		}
-		Block *block = reinterpret_cast<Block *>(m_nextUntouchedBlock);
-		m_nextUntouchedBlock += m_rawBlockSize;
-		--m_untouchedBlockCount;
-		firstUse = true;
+		Block &block = *reinterpret_cast<Block *>(this->nextUntouchedBlock);
+		this->nextUntouchedBlock += this->rawBlockSize;
+		--this->untouchedBlockCount;
 		return block;
 	}
 
 	// A block handed out before is free again.
-	void give(Block *block)
+	void give(Block &block)
 	{
-		block->setNextFreeBlock(m_firstFreeBlock);
-		m_firstFreeBlock = block;
+		block.setNextFreeBlock(this->firstFreedBlock);
+		this->firstFreedBlock = &block;
 	}
 
 private:
-	Block *m_firstFreeBlock = nullptr;	///< the freed blocks, the last freed first
-	char *m_nextUntouchedBlock = nullptr;	///< the first block never handed out (they follow it in address order)
-	int m_rawBlockSize = 0;
-	int m_untouchedBlockCount = 0;
+	Block *firstFreedBlock = nullptr;	///< the freed blocks, the last freed first (linked through the blocks)
+	char *nextUntouchedBlock = nullptr;	///< the first block never handed out (the others follow it in address order)
+	int rawBlockSize = 0;
+	int untouchedBlockCount = 0;
 };
