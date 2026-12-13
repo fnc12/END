@@ -1282,11 +1282,19 @@ void TestMap::sendBuildOrders(UnsignedInt frame)
 {
 	for (const std::vector<std::string> &order : orderList(s_settings.build))
 	{
-		if (order.size() != 3 || static_cast<UnsignedInt>(atoi(order.at(2).c_str())) != frame)
+		if ((order.size() != 3 && order.size() != 5) || static_cast<UnsignedInt>(atoi(order.at(2).c_str())) != frame)
 			continue;
 		Object *object = TheScriptEngine ? TheScriptEngine->getUnitNamed(AsciiString(order.at(0).c_str())) : nullptr;
 		const CommandButton *button = TheControlBar ? TheControlBar->findCommandButton(AsciiString(order.at(1).c_str())) : nullptr;
 		const ThingTemplate *unit = button ? button->getThingTemplate() : nullptr;
+		// GeneralsX @feature fnc12 13/12/2026 "dozer,button,frame,x,y": a dozer's construct button and where the structure
+		// goes, sent as the click on the ground sends it (PlaceEventTranslator: MSG_DOZER_CONSTRUCT).
+		if (order.size() == 5)
+		{
+			sendConstructionOrder(frame, object, button, Coord2D{static_cast<Real>(atof(order.at(3).c_str())),
+				static_cast<Real>(atof(order.at(4).c_str()))});
+			continue;
+		}
 		ProductionUpdateInterface *production = object ? object->getProductionUpdateInterface() : nullptr;
 		if (unit == nullptr || production == nullptr)
 		{
@@ -1312,6 +1320,30 @@ void TestMap::sendBuildOrders(UnsignedInt frame)
 		message->appendIntegerArgument(production->requestUniqueUnitID());
 	}
 	fflush(stderr);
+}
+
+void TestMap::sendConstructionOrder(UnsignedInt frame, Object *dozer, const CommandButton *button, const Coord2D &where)
+{
+	const ThingTemplate *structure = button ? button->getThingTemplate() : nullptr;
+	if (dozer == nullptr || structure == nullptr || button->getCommandType() != GUI_COMMAND_DOZER_CONSTRUCT)
+	{
+		fprintf(stderr, "TEST_MAP error: -testMapBuild: no such dozer or construct button at frame %u\n", frame);
+		return;
+	}
+	const CanMakeType canMake = TheBuildAssistant->canMakeUnit(dozer, structure);
+	fprintf(stderr, "TEST_MAP build frame=%u object=%u button=%s builds=%s can_make=%s x=%.1f y=%.1f\n", frame,
+		UnsignedInt(dozer->getID()), button->getName().str(), structure->getName().str(), canMakeName(canMake).data(),
+		where.x, where.y);
+	if (canMake != CANMAKE_OK)
+		return;
+	Coord3D location{where.x, where.y, TheTerrainLogic ? TheTerrainLogic->getGroundHeight(where.x, where.y) : 0.0f};
+	GameMessage *selection = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP_NO_SOUND);
+	selection->appendBooleanArgument(TRUE);
+	selection->appendObjectIDArgument(dozer->getID());
+	GameMessage *message = TheMessageStream->appendMessage(GameMessage::MSG_DOZER_CONSTRUCT);
+	message->appendIntegerArgument(structure->getTemplateID());
+	message->appendLocationArgument(location);
+	message->appendRealArgument(0.0f);
 }
 
 void TestMap::lookAtObjects(UnsignedInt frame)

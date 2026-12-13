@@ -20,7 +20,10 @@
 
 #include "Common/AsciiString.h"
 
+class CommandButton;
+class Object;
 class Team;
+struct Coord2D;
 
 // GeneralsX @feature fnc12 27/11/2026 Start a map straight from the command line, like the
 // World Editor's "Test Map" (used by the END Editor's Play button):
@@ -66,6 +69,9 @@ class Team;
 //                                  object with its command button as a click does (the object selected, then
 //                                  MSG_QUEUE_UNIT_CREATE with the button's template id through the message stream,
 //                                  refused like the click when BuildAssistant::canMakeUnit says no): "TEST_MAP build ...".
+//                                  An order "dozer,button,frame,x,y" with a dozer's construct button: the dozer builds the
+//                                  structure at x,y as the click on the ground orders it (MSG_DOZER_CONSTRUCT, angle 0;
+//                                  GeneralsX @feature fnc12 13/12/2026).
 //                                  After the last frame each listed object's production queue is printed,
 //                                  "TEST_MAP list_production ...": what is built, its price and time for the owner and
 //                                  the picture the control bar's queue shows. In a windowed game the producer is also
@@ -203,6 +209,8 @@ private:
 
 	// GeneralsX @feature fnc12 07/12/2026 -testMapBuild: the orders of this frame, sent as a click on a build button.
 	static void sendBuildOrders(UnsignedInt frame);
+	// GeneralsX @feature fnc12 13/12/2026 -testMapBuild's "dozer,button,frame,x,y": a structure built where a click puts it.
+	static void sendConstructionOrder(UnsignedInt frame, Object *dozer, const CommandButton *button, const Coord2D &where);
 	static void lookAtObjects(UnsignedInt frame);
 	// GeneralsX @feature fnc12 07/12/2026 -testMapAttack, -testMapAttackGround: the orders of this frame, sent as a click;
 	// -testMapShots: the shots fired since the last frame.
