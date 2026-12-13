@@ -21,12 +21,9 @@ The map is Straight to Hormuz unless the pool's `map` says otherwise.
   name. Slots the room does not need are closed. The person who joins gets the free slot, and in 2v2 is put on team 1.
 - **During the game:** the host still runs the simulation (lockstep: every machine does). It plays the game to its
   end and exits. When the person leaves, the computers win and the game ends.
-- **A lighter host later:** from 0.1.1 the clients do not need the dedicated host's CRC (they still compare one it
-  sends) and skip game options keys they do not know, so a future host that does not simulate can serve 0.1.1
-  players (docs/WORKDIR/support/LAN-GAMES.md).
 
 `scripts/qa/online/run-bot-host-test-macos.sh` plays all of this through a development server: 1v1, 2v2, FFA, the
-person vanishing, a bot with no sign-in, and a bot that sends no CRC.
+person vanishing, and a bot with no sign-in.
 
 ## The pool on the VPS (`ssh generals`)
 

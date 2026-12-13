@@ -76,11 +76,6 @@ and the facts a future online lobby or relay will build on.
   open slot (slot 1, before the computers); in 2v2 the host puts the person on team 1 with a computer ally and the
   two other computers on team 2 (`-lanTestSlots "Observer;::1;Random:0:1;Random:0:2;Random:0:2"`: an empty field is
   left to the player). The pool on the VPS keeps one open room of each kind: `docs/HOWTO/END-BOT-POOL.md`.
-- **Ready for a host that does not simulate** (13/12/2026, from release 0.1.1): the players' CRC check does not ask a
-  dedicated host's slot for a CRC (`GameLogic/CRCQuorum.h`); a CRC the host sends is still compared, so today's
-  simulating bot host stays checked. `-lanTestHostNoCrc` makes a test's host send none (`LAN_TEST host_crc sent=no`;
-  the bot-host test's `no-crc` case). The game options parser skips keys it does not know (`GameOptionsReader`,
-  logged once per key) instead of dropping the whole game, so a newer host's flags do not hide its rooms from 0.1.1.
 
 ## Results of 07/12/2026
 
