@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# Headless test (macOS) of the 6-player skirmish map "Bay of Pigs" (scripts/qa/maps/bay_of_pigs/build_bay_of_pigs_map.py,
+# the owner's design of 13/12/2026 after Red Alert 2's map of that name; built the way "Straight to Hormuz" is).
+#
+# Usage:
+#   ./scripts/qa/maps/run-bay-of-pigs-map-tests-macos.sh [GeneralsXZH.app] [end-editor-cli]
+#
+# 1. build_bay_of_pigs_map.py makes the map with the END Editor's agent commands only, into a throwaway profile's user
+#    Maps folder (<Maps>/Bay of Pigs/Bay of Pigs.endmap). ../hormuz/check_base_areas.py reads it back: every start's base
+#    area (InnerPerimeter<n>) is buildable (nothing in it blocks a building, the ground flat enough). The map's strings
+#    have no literal \n, every MAP: label of its INI is one of its strings, every countdown has its label.
+# 2. The game plays it headless (seed 1, -noaudio); bay_of_pigs/check_map.py checks the TEST_MAP lines:
+#    - BayOfPigsLoad (900 frames, five computer players): six start positions, the trigger set (1 trigger) runs, the oil
+#      income is a fixed $200, 9 shipyards, 18 derricks, 2 Reinforcement Pads and 4 bunkers, all the neutral player's,
+#      the plateaus' buildings on their tops; the pathfinder's cells every 20 units: a ship (a channel 130 wide or more)
+#      sails from every shipyard's water to the water off every base, and on foot every start reaches every other, the
+#      city square and each plateau.
+#    - BayOfPigsCoast (the coast's cells at full resolution): an amphibious unit can land round every base and on every
+#      beach.
+#    - BayOfPigsSail (a test copy, check_map.py scripts sail): an indestructible battleship on each of the 9 shipyards'
+#      water sails out to the open sea and round the island (move orders to the waypoints "Sea <n>" off each base and
+#      "Sea <n>-<m>" off each bay's mouth, 32 s apart) to the sea off the base farthest from it, all nine at once (the
+#      real pathfinder and locomotor), and stays on the water. BayOfPigsSailDirect (the same ships ordered straight to
+#      the far base's sea) is only printed: the engine's findClosestPath gives up on a cell farther than twice the
+#      closest one found once it has looked at 2000 cells (AIPathfind.cpp), so a ship ordered across the island stops
+#      at the nearest coast (an open question, 13/12/2026).
+#    - BayOfPigsCapture (a test copy): the local player's Black Lotus captures a city shipyard.
+#    - BayOfPigsSix (five computer players and the idle local player, AI_FRAMES frames; the local player may be beaten by
+#      then): the game runs without a crash,
+#      the computers capture shipyards and build ships (../shipyard/ai_additions.py, as on Hormuz).
+#    The logic CRC of each run is written to logs/bay-of-pigs-map/crc.txt.
+# Logs: logs/bay-of-pigs-map/. Exit code: number of failed checks.
+#
+# Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
+# STRINGS_BIGS (more .big files with a generals.csf, space separated), PLAY_TIMEOUT seconds per run (default 900),
+# KEEP_MAPS=<folder> to keep the made map there, AI_FRAMES (default 18000: 10 minutes), SAIL_FRAMES (default 9000).
+set -uo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+APP="${1:-${HOME}/GeneralsX/Apps/GeneralsXZH.app}"
+CLI="${2:-${PROJECT_ROOT}/build/editor-core/end-editor-cli}"
+TIMEOUT_SECONDS="${PLAY_TIMEOUT:-900}"
+HERE="${PROJECT_ROOT}/scripts/qa/maps/bay_of_pigs"
+LOG_DIR="${PROJECT_ROOT}/logs/bay-of-pigs-map"
+AI_FRAMES="${AI_FRAMES:-18000}"
+SAIL_FRAMES="${SAIL_FRAMES:-9000}"
+NAME="Bay of Pigs"
+
+ZH_DATA="$(cd "${CNC_GENERALS_ZH_PATH:-${HOME}/GeneralsX/GeneralsZH}" && pwd -P)" || { echo "Zero Hour data not found" >&2; exit 100; }
+GEN_DATA="$(cd "${CNC_GENERALS_PATH:-${HOME}/GeneralsX/Generals}" && pwd -P)" || { echo "Generals data not found" >&2; exit 100; }
+[[ -x "${APP}/Contents/MacOS/run.sh" ]] || { echo "not a GeneralsXZH app: ${APP}" >&2; exit 100; }
+[[ -x "${CLI}" ]] || { echo "no end-editor-cli at ${CLI} (build Editor/core)" >&2; exit 100; }
+
+PROFILE="$(mktemp -d)"
+trap 'rm -rf "${PROFILE}"' EXIT
+USER_MAPS="${PROFILE}/Library/Application Support/GeneralsX/GeneralsZH/Maps"
+MAP="${USER_MAPS}/${NAME}/${NAME}.endmap"
+mkdir -p "${USER_MAPS}" "${LOG_DIR}"
+rm -f "${LOG_DIR}"/*.log "${LOG_DIR}/crc.txt"
+
+fail=0
+pass() { echo "PASS  $1"; }
+failed() { echo "FAIL  $1"; fail=$((fail + 1)); }
+check() {  # description, condition (0 = true)
+    if [[ "$2" == 0 ]]; then pass "$1"; else failed "$1"; fi
+}
+# The PASS / FAIL lines of check_map.py for a run's log.
+checks() {  # kind, run
+    local output
+    output="$(python3 -I "${HERE}/check_map.py" "$1" "${LOG_DIR}/$2.log" 2>&1)"
+    echo "${output}" | sed -E "s/^(PASS|FAIL)  /\1  $2: /" | cut -c1-600
+    fail=$((fail + $(echo "${output}" | grep -c '^FAIL') ))
+    echo "${output}" | grep -q -E '^(PASS|FAIL|INFO)' || failed "$2: check_map.py $1 printed no check"
+}
+
+python3 -I "${HERE}/build_bay_of_pigs_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${USER_MAPS}" > "${LOG_DIR}/build.log" 2>&1
+built=$?
+check "the map made with the editor's agent commands" "$([[ "${built}" == 0 && -f "${MAP}" ]]; echo $?)"
+[[ "${built}" == 0 && -f "${MAP}" ]] || { tail -20 "${LOG_DIR}/build.log"; exit "${fail}"; }
+python3 -I "${PROJECT_ROOT}/scripts/qa/maps/hormuz/check_base_areas.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAP}" \
+    > "${LOG_DIR}/base-areas.log" 2>&1
+check "every start's base area is buildable: nothing in it blocks a building, the ground flat enough (check_base_areas.py)" \
+    "$(grep -q '^-- 0 failed$' "${LOG_DIR}/base-areas.log"; echo $?)"
+grep -E "^(objects|FAIL)" "${LOG_DIR}/base-areas.log" | sed 's/^/  /'
+check "the map's strings have no literal \\n (the shipyard's tooltips)" "$(python3 -I -c '
+import sqlite3, sys
+rows = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True).execute("select label, text from map_strings").fetchall()
+bad = [label for label, text in rows if "\\n" in text]
+sys.exit(1 if bad or not rows else 0)' "${MAP}" 2>> "${LOG_DIR}/build.log"; echo $?)"
+check "every MAP: label of the map's INI is one of the map's strings" "$(python3 -I -c '
+import re, sqlite3, sys
+database = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True)
+strings = {label.lower() for (label,) in database.execute("select label from map_strings")}
+labels = set()
+for (text,) in database.execute("select text from map_ini"):
+    for line in bytes(text).decode("latin-1").splitlines():
+        labels.update(re.findall(r"=\s*(MAP:\S+)", line.split(";")[0], re.IGNORECASE))
+missing = sorted(label for label in labels if label.lower() not in strings)
+print("labels:", len(labels), "not in map_strings:", missing, file=sys.stderr)
+sys.exit(1 if missing or not labels else 0)' "${MAP}" 2>> "${LOG_DIR}/build.log"; echo $?)"
+check "every countdown a player can get (PublicTimer = Yes) has its label GUI:<power> in every language" \
+    "$(python3 -I "${PROJECT_ROOT}/scripts/qa/maps/check_countdown_labels.py" "${ZH_DATA}" "${MAP}" ${STRINGS_BIGS:-} \
+        > "${LOG_DIR}/countdown-labels.log" 2>&1; echo $?)"
+
+play() {  # name, frames, ai count, extra arguments...
+    local name="$1" frames="$2" ai="$3"
+    shift 3
+    ( cd "${APP}/Contents/MacOS" && \
+      CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
+      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio -testMap "${PLAY_MAP:-${MAP}}" \
+          -testMapFrames "${frames}" -testMapSeed 1 -testMapStart 1 -testMapAI "${ai}" "$@" ) > "${LOG_DIR}/${name}.log" 2>&1
+    echo "exit $?" >> "${LOG_DIR}/${name}.log"
+    grep -a -E "^TEST_MAP (ok|error|start|logic_crc)" "${LOG_DIR}/${name}.log" | sed "s/^/  ${name}: /" | cut -c1-300
+    echo "${name} $(grep -a -o -E '^TEST_MAP logic_crc frame=[0-9]+ crc=[0-9A-F]+' "${LOG_DIR}/${name}.log" | sed 's/^TEST_MAP logic_crc //')" >> "${LOG_DIR}/crc.txt"
+    if [[ -n "${LOCAL_MAY_LOSE:-}" ]]; then
+        # The idle local player may be beaten by then (TEST_MAP error ... local_objects=0): the game still ran its frames.
+        check "${name}: the map ran ${frames} frames as a skirmish (the idle local player may have lost)" \
+            "$(grep -a -q -E "^TEST_MAP (ok frames=${frames} mode=skirmish|error frames=${frames} mode=skirmish .* local_objects=0 )" "${LOG_DIR}/${name}.log"; echo $?)"
+    else
+        check "${name}: the map ran ${frames} frames as a skirmish" \
+            "$(grep -a -q -E "^TEST_MAP ok frames=${frames} mode=skirmish" "${LOG_DIR}/${name}.log"; echo $?)"
+    fi
+}
+
+# A test copy of the map with check_map.py's scripts of that kind, under a name of its own in the user Maps folder.
+test_copy() {  # kind, map name
+    python3 -I "${HERE}/check_map.py" scripts "$1" "${PROFILE}/$1-test.json"
+    python3 -I "${HERE}/build_bay_of_pigs_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${PROFILE}/$1-maps" \
+        "${PROFILE}/$1-test.json" > "${LOG_DIR}/build-$1.log" 2>&1
+    mkdir -p "${USER_MAPS}/$2"
+    cp "${PROFILE}/$1-maps/${NAME}/${NAME}.endmap" "${USER_MAPS}/$2/$2.endmap"
+}
+
+python3 -I "${HERE}/check_map.py" points "${PROFILE}/points.txt"
+python3 -I "${HERE}/check_map.py" coast-points "${PROFILE}/coast.txt"
+play BayOfPigsLoad 900 5 -testMapFaction FactionAmerica \
+    -testMapListObjects "EndTechShipyard;TechOilDerrick;TechReinforcementPad;CivilianBunker01;CivilianHighrise01;CivilianHighrise02;StanHotel01;StanSmallRetail01" \
+    -testMapCells "$(cat "${PROFILE}/points.txt")"
+checks load BayOfPigsLoad
+play BayOfPigsCoast 30 1 -testMapFaction FactionAmerica -testMapCells "$(cat "${PROFILE}/coast.txt")"
+checks coast BayOfPigsCoast
+
+test_copy sail BayOfPigsSail
+# The computer player Easy: the idle local player stays in the game until the ships are there.
+PLAY_MAP="${USER_MAPS}/BayOfPigsSail/BayOfPigsSail.endmap" play BayOfPigsSail "${SAIL_FRAMES}" 1 \
+    -testMapFaction FactionAmerica -testMapAIDifficulty easy -testMapListObjects EndShipBattleship
+checks sail BayOfPigsSail
+
+# The same ships ordered straight to the far base's sea: printed (INFO), not counted (the pathfinder's limit above).
+test_copy sail-direct BayOfPigsSailDirect
+PLAY_MAP="${USER_MAPS}/BayOfPigsSailDirect/BayOfPigsSailDirect.endmap" play BayOfPigsSailDirect 7200 1 \
+    -testMapFaction FactionAmerica -testMapAIDifficulty easy -testMapListObjects EndShipBattleship
+checks sail-direct BayOfPigsSailDirect
+
+test_copy capture BayOfPigsCapture
+PLAY_MAP="${USER_MAPS}/BayOfPigsCapture/BayOfPigsCapture.endmap" play BayOfPigsCapture 1800 1 \
+    -testMapFaction FactionChina -testMapListObjects "EndTechShipyard;ChinaInfantryBlackLotus"
+checks capture BayOfPigsCapture
+
+LOCAL_MAY_LOSE=1 play BayOfPigsSix "${AI_FRAMES}" 5 -testMapFaction FactionAmerica \
+    -testMapListObjects "EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship"
+checks six BayOfPigsSix
+
+# Every countdown shown in any run is of a power with a public timer, and its label is found (not MISSING).
+bad_timers="$(grep -a -h "^TEST_MAP superweapon_timer " "${LOG_DIR}"/*.log | grep -v -E " public_timer=yes .* found=yes$")"
+[[ -n "${bad_timers}" ]] && echo "${bad_timers}" | sed 's/^/  /'
+check "every countdown shown in the runs has a public timer and its label found" "$([[ -z "${bad_timers}" ]]; echo $?)"
+
+if [[ -n "${KEEP_MAPS:-}" ]]; then
+    mkdir -p "${KEEP_MAPS}"
+    cp "${MAP}" "${KEEP_MAPS}/"
+    echo "  map kept in ${KEEP_MAPS}"
+fi
+echo "  logic CRCs:"; sed 's/^/    /' "${LOG_DIR}/crc.txt"
+echo "-- ${fail} failed"
+exit "${fail}"

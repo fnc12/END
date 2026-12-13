@@ -131,7 +131,7 @@ steps:
       - ./scripts/qa/replays/run-replay-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" Tests/replays/macos
     when: *game_data_events
 
-  # The tech shipyard and "Straight to Hormuz": every bug of the owner's playtests has a check there.
+  # The tech shipyard, "Straight to Hormuz" and "Bay of Pigs": every bug of the owner's playtests has a check there.
   - name: shipyard-and-hormuz
     image: bash
     commands:
@@ -140,7 +140,8 @@ steps:
       - if [ ! -d "$${END_CI_ROOT}/app/GeneralsXZH.app" ]; then echo 'no game build, skipped'; exit 0; fi
       - shipyard=0; ./scripts/qa/maps/run-shipyard-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || shipyard=$$?
       - hormuz=0; ./scripts/qa/maps/run-hormuz-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || hormuz=$$?
-      - exit $$((shipyard + hormuz))
+      - bop=0; ./scripts/qa/maps/run-bay-of-pigs-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || bop=$$?
+      - exit $$((shipyard + hormuz + bop))
     when:
       - event: [push, manual]
         status: [success, failure]
