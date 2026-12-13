@@ -59,12 +59,23 @@ and the facts a future online lobby or relay will build on.
   `LAN_TEST crc` lines.
 - **The bot host** (`-lanTestSignIn`, same header): a headless host in the real online lobby that people play
   against. It signs in with the refresh token in `<user data>/EndOnlineSignIn.json` (the game's own sign-in file,
-  rotated on every use; one user data folder per bot process), hosts as "[BOT] <map> <difficulty>", fills a computer
+  rotated on every use; one user data folder per bot process), hosts as "[BOT] 1v1 Hard AI", fills a computer
   slot, watches as an observer, waits for the humans (`-lanTestTimeout 0`: for ever) and plays until one side has won
   (`-lanTestFrames 0`, `LAN_TEST game_over ...`). `-lanTestSignIn telegram|apple|google` signs in once without a
   window: it prints the login's links and polls until somebody confirms. The bot must be the same build as the
   players (the relay's rooms are per build). `scripts/qa/online/run-bot-host-test-macos.sh` checks it against a local
-  development END server (the human surrenders; the human vanishes; no stored token).
+  development END server (the human surrenders; the human vanishes; the 2v2 and FFA rooms; no stored token).
+- **The bot pool's rooms** (`-botRoom <1v1|2v2|ffa>-<easy|medium|hard>`, 13/12/2026, `Common/BotRoomConfiguration.h`):
+  one option for a whole room. The bot is a **dedicated host** (`GameInfo::hasDedicatedHost`, "DH=Y" in the game
+  options): it is still a network peer that runs the lockstep simulation as an observer in slot 0, but no list of
+  players shows it: the game options' slot rows, the lobby's game info, the diplomacy window and the score screen
+  leave it out, and a map gets one slot more for it (it takes no start position, so FFA has the person and three
+  computers on the 4-player Hormuz map). The lobby lists the room by its title made of the slots,
+  "[BOT] vs Hard AI · 1v1 · Straight to Hormuz" (`LANGameInfo::getListedName`, `Common/BotRoomName.h`); the host's
+  own player name, which the LAN protocol keeps to 20 characters, is "[BOT] 1v1 Hard AI". The person joins the first
+  open slot (slot 1, before the computers); in 2v2 the host puts the person on team 1 with a computer ally and the
+  two other computers on team 2 (`-lanTestSlots "Observer;::1;Random:0:1;Random:0:2;Random:0:2"`: an empty field is
+  left to the player). The pool on the VPS keeps one open room of each kind: `docs/HOWTO/END-BOT-POOL.md`.
 
 ## Results of 07/12/2026
 

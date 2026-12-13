@@ -19,6 +19,13 @@ repository has only the game's side. How to play and test: `docs/HOWTO/PLAYING_O
   game 8088) sends and receives through the relay and the LAN interface functions report the virtual address.
   The main menu's Online button replaces the dead Generals Online one (hidden, code kept). `-onlineServer`,
   `EndOnlineServer` in Options.ini, default `wss://lobby.endrts.com/relay`.
+- **Match statistics** (13/12/2026): after the welcome the server sends its features (0x88, bit 0: it takes game
+  reports). Once a match's game port is open, `LANAPI::OnGameStart` sends a game report (0x06) with the map's
+  display name, its CRC and the number of computer players (`OnlineRelay::reportGame`).
+  `end_online::GameReportBuilder` keeps the report within the server's limits: clean UTF-8, at most 64 bytes,
+  0..8 computers. Older servers get no report, because they would refuse an unknown message and close the
+  connection. The member messages (0x86 member, 0x87 member left, with a bot flag) are still ignored: the room
+  title already marks a bot's room.
 
 ## How the game copes with latency (what the code does)
 
