@@ -1,0 +1,374 @@
+#!/usr/bin/env python3
+"""The checks of run-bay-of-pigs-map-tests-macos.sh on the game's TEST_MAP lines (the geometry from the builder).
+
+    check_map.py points <out file>              the -testMapCells points: every 20 units over the playable map
+    check_map.py scripts <sail|sail-direct|capture> <out>   a test copy's scripts (add_map_scripts.py's form)
+    check_map.py coast-points <out file>        the -testMapCells points of every cell within 45 of a coast
+    check_map.py <load|coast|sail|sail-direct|capture|six> <log>  the checks of that run: PASS / FAIL lines (INFO
+                                                for sail-direct), exit code the failures
+
+The cell checks read the pathfinder's cells the map loaded with (TEST_MAP cell: Pathfinder::classifyMapCell, the
+buildings' footprints as obstacles) every 20 units, a flood fill over them:
+- the sea: a ship's cells are water cells with water SHIP_CLEARANCE samples (60 units) round them (a channel at least
+  130 wide, the battleship's length is 192); from every shipyard's water (its natural rally point) a ship reaches the
+  water off every base (three points round each lobe): the sea goes all round the island;
+- the land: from every start, ground units reach every other start, the city square and each plateau's top (the
+  causeways and the city's streets are open);
+- the coast at full resolution (the coast run): an amphibious unit can come ashore round every base and on every
+  beach.
+"""
+import json
+import math
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import build_bay_of_pigs_map as bay  # noqa: E402
+
+STRIDE = 20
+SHIP_CLEARANCE = 3
+ARRIVED = 250  # a ship this near its waypoint has arrived (the battleship is 192 long; a crowd stops round the point)
+SAIL_LEG_SECONDS = 32  # a leg (a base's sea to a bay's mouth) is about 1100 long, 28 s at the ship's 40
+COAST_BAND = 45
+
+failures = 0
+
+
+def report(ok, text):
+    global failures
+    print("%s  %s" % ("PASS" if ok else "FAIL", text))
+    failures += not ok
+
+
+def sample(x, y):
+    return int(x) // STRIDE, int(y) // STRIDE
+
+
+def points():
+    result = []
+    for row in range(bay.SIZE // STRIDE):
+        for column in range(bay.SIZE // STRIDE):
+            result.append("%d,%d" % (column * STRIDE + 5, row * STRIDE + 5))
+    return ";".join(result)
+
+
+def read(log):
+    objects, cells, lines = [], {}, []
+    for line in open(log, encoding="latin-1"):
+        if not line.startswith("TEST_MAP "):
+            continue
+        line = line.rstrip("\n")
+        lines.append(line)
+        if line.startswith("TEST_MAP list_object "):
+            fields = dict(re.findall(r"(\w+)=('[^']*'|\S+)", line[len("TEST_MAP list_object "):]))
+            fields = {k: v.strip("'") for k, v in fields.items()}
+            for key in ("x", "y", "z"):
+                fields[key] = float(fields[key])
+            objects.append(fields)
+        elif line.startswith("TEST_MAP cell ") and " cell=" in line:
+            x, y = (float(v) for v in re.search(r" x=(\S+) y=(\S+) ", line).groups())
+            cells[sample(x, y)] = (" ground_locomotor=yes " in line, line.endswith(" water_locomotor=yes"))
+    return objects, cells, lines
+
+
+def flood(start, passable):
+    todo, seen = [start], {start}
+    while todo:
+        x, y = todo.pop()
+        for neighbour in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if neighbour not in seen and neighbour in passable:
+                seen.add(neighbour)
+                todo.append(neighbour)
+    return seen
+
+
+def nearest(point, passable, reach=7):
+    sx, sy = sample(*point)
+    best = None
+    for radius in range(0, reach + 1):
+        for dx in range(-radius, radius + 1):
+            for dy in range(-radius, radius + 1):
+                if (sx + dx, sy + dy) in passable:
+                    distance = dx * dx + dy * dy
+                    if best is None or distance < best[0]:
+                        best = (distance, (sx + dx, sy + dy))
+        if best:
+            return best[1]
+    return None
+
+
+def of(objects, template, player=None):
+    return [o for o in objects if o["template"] == template and (player is None or o["player_name"] == player)]
+
+
+def check_load(log):
+    objects, cells, lines = read(log)
+    report(any(" mode=skirmish positions=6 " in l for l in lines) and
+           any(l.startswith("TEST_MAP map_name ") and "'Bay of Pigs (6)'" in l for l in lines),
+           "six start positions, \"Bay of Pigs (6)\" in the list")
+    report(any(l.startswith("TEST_MAP end_triggers active=yes triggers=1 ") and l.endswith("missing_functions=-")
+               for l in lines) and not [l for l in lines if l.startswith("TEST_MAP trigger ") and " failed=0 " not in l],
+           "the trigger set compiled and runs: 1 trigger, no missing function, none failed")
+    report(any(l.startswith("TEST_MAP oil_income_display type='TechOilDerrick'") and l.endswith("income=200")
+               for l in lines), "the oil income shown: a fixed $200 a deposit")
+    report(not [l for l in lines if l.startswith("TEST_MAP list_text ") and not l.endswith(" found=yes")],
+           "every listed object's name, buttons and tooltips found in the strings (not MISSING)")
+    counts = {t: len(of(objects, t)) for t in ("EndTechShipyard", "TechOilDerrick", "TechReinforcementPad",
+                                               "CivilianBunker01")}
+    expected = {"EndTechShipyard": len(bay.shipyards()), "TechOilDerrick": len(bay.derricks()),
+                "TechReinforcementPad": len(bay.PADS), "CivilianBunker01": len(bay.BUNKERS)}
+    gameplay = [o for o in objects if o["template"] in expected]
+    report(counts == expected and all(o["player"] == "0" for o in gameplay),
+           "%(EndTechShipyard)d shipyards, %(TechOilDerrick)d derricks, %(TechReinforcementPad)d Reinforcement Pads, "
+           "%(CivilianBunker01)d bunkers, all the neutral player's" % expected + " (on the map: %s)" % counts)
+    tops = []
+    for angle in bay.PLATEAU_ANGLES:
+        cx, cy = bay.plateau_centre(angle)
+        tops += [o for o in objects if math.hypot(o["x"] - cx, o["y"] - cy) < bay.PLATEAU_HALF + 10]
+    report(len(tops) == len(bay.PLATEAU_ANGLES) * (len(bay.PLATEAU_BUILDINGS) + len(bay.PLATEAU_DERRICKS)) and
+           all(o["z"] >= 50 for o in tops), "every plateau's buildings and derricks stand on its top (z 50 or more): %s"
+           % sorted({round(o["z"]) for o in tops}))
+    report(len(cells) >= (bay.SIZE // STRIDE) ** 2, "the pathfinder's cells read every %d units (%d)" % (STRIDE, len(cells)))
+
+    water = {cell for cell, (_, w) in cells.items() if w}
+    ground = {cell for cell, (g, _) in cells.items() if g}
+    ship = {(x, y) for x, y in water if all((x + dx, y + dy) in water for dx in range(-SHIP_CLEARANCE, SHIP_CLEARANCE + 1)
+                                           for dy in range(-SHIP_CLEARANCE, SHIP_CLEARANCE + 1))}
+    seas = {number: [nearest(p, ship, 1) for p in bay.sea_points(number)] for number in bay.BASE_ANGLES}
+    missing = []
+    for name, _, _, _ in bay.shipyards():
+        start = nearest(bay.shipyard_spawn(name), ship, 1)
+        reached = flood(start, ship) if start else set()
+        for number, targets in seas.items():
+            if not all(target is not None and target in reached for target in targets):
+                missing.append("%s->base %d" % (name, number))
+    report(not missing, "a ship (a channel 130 wide or more) sails from every shipyard's water to the water off every "
+           "base (3 points round each lobe): %s" % (missing or "all %d shipyards x 6 bases" % len(bay.shipyards())))
+
+    starts = bay.starts()
+    goals = {"start %d" % n: p for n, p in starts.items()}
+    goals["the city square"] = (bay.CENTER[0], bay.CENTER[1] - 160)
+    for index, angle in enumerate(bay.PLATEAU_ANGLES):
+        goals["plateau %d" % (index + 1)] = bay.plateau_centre(angle)
+    missing = []
+    for number, point in starts.items():
+        reached = flood(nearest(point, ground), ground)
+        for name, goal in goals.items():
+            if nearest(goal, ground) not in reached:
+                missing.append("start %d->%s" % (number, name))
+    report(not missing, "on foot from every start to every other start, the city square and each plateau's top: %s"
+           % (missing or "all reached"))
+
+
+
+def coast_points():
+    """Every cell centre (10 units) within COAST_BAND of a coast line: the cliffs and the beaches at full resolution."""
+    result = []
+    for row in range(bay.SIZE // 10):
+        y = row * 10 + 5
+        for column in range(bay.SIZE // 10):
+            x = column * 10 + 5
+            if abs(bay.island_sdf(x, y)) < COAST_BAND:
+                result.append("%d,%d" % (x, y))
+    return ";".join(result)
+
+
+def check_coast(log):
+    """Where an amphibious unit steps between water and land: a ground cell next to a water cell (8 neighbours, full
+    resolution). The land is 8 above the water, too little for the engine's cliff (a cell whose corners differ by more
+    than 9.8, PATHFIND_CLIFF_SLOPE_LIMIT_F, and none of them under water): the transport lands anywhere on a coast, as
+    in Red Alert 2 (and on Hormuz). Each base's coast has such places, and so has every beach."""
+    fine = {}
+    for line in open(log, encoding="latin-1"):
+        if line.startswith("TEST_MAP cell ") and " cell=" in line:
+            x, y = (float(v) for v in re.search(r" x=(\S+) y=(\S+) ", line).groups())
+            fine[(int(x) // 10, int(y) // 10)] = (" ground_locomotor=yes " in line, line.rstrip().endswith(" water_locomotor=yes"))
+    report(len(fine) > 10000, "the coast's cells read at full resolution (%d)" % len(fine))
+    crossings = [cell for cell, (g, _) in fine.items() if g and any(
+        fine.get((cell[0] + dx, cell[1] + dy), (False, False))[1] for dx in (-1, 0, 1) for dy in (-1, 0, 1))]
+
+    def beach_of(cell):
+        x, y = cell[0] * 10 + 5, cell[1] * 10 + 5
+        for index, ((bx, by), ((nx, ny), inland)) in enumerate(bay.beaches()):
+            if abs(-(x - bx) * ny + (y - by) * nx) <= bay.BEACH_HALF + 10 and -inland <= (x - bx) * nx + (y - by) * ny <= bay.BEACH_OUT:
+                return index
+        return None
+    lobes = []
+    for number, (cx, cy) in bay.starts().items():
+        lobes.append(len([c for c in crossings if math.hypot(c[0] * 10 + 5 - cx, c[1] * 10 + 5 - cy) < bay.LOBE_RADIUS + 40]))
+    report(all(count >= 100 for count in lobes), "every base can be landed on from the sea along its coast (cells where "
+           "an amphibious unit steps from the water onto the land round each lobe): %s" % lobes)
+    per_beach = [len([c for c in crossings if beach_of(c) == index]) for index in range(len(bay.beaches()))]
+    report(all(count >= 8 for count in per_beach), "every beach (6 bases, 3 in front of the plateaus) leads from the "
+           "water up onto the land, 8 or more cells wide: %s" % per_beach)
+
+
+def check_sail(log, strict=True):
+    """strict: the two-leg orders (out of the bay first) must all arrive; otherwise (the direct orders) INFO lines."""
+    objects, _, lines = read(log)
+    misses = []
+    for index, (name, first, target) in enumerate(sail_orders()):
+        ship = [o for o in objects if o["name"] == "Sail%d" % (index + 1)]
+        final = "Sea %d" % target if not strict else route_of(name, first, target)[-1]
+        tx, ty = waypoint_point(final)
+        if not ship or math.hypot(ship[0]["x"] - tx, ship[0]["y"] - ty) > ARRIVED:
+            misses.append("Sail%d (%s -> %s): %s" % (index + 1, name, final, "%.0f,%.0f%s" % (
+                ship[0]["x"], ship[0]["y"], "" if ship[0]["over_water"] == "yes" else " on land") if ship else "gone"))
+    if strict:
+        report(not misses, "a battleship from each of the 9 shipyards' water sailed out to the sea and round the island, "
+               "base by base, to the far base's sea (within %d of the waypoint, a little more than the ship's length): %s" % (
+                   ARRIVED, misses or "all arrived"))
+        report(all(o["over_water"] == "yes" for o in objects if o["name"].startswith("Sail")),
+               "every battleship on the water")
+    else:
+        print("INFO  ordered straight to the far base's sea from the shipyards' water (the pathfinder's limit: "
+              "findClosestPath stops at the nearest coast across the island): %d of 9 arrived; %s"
+              % (9 - len(misses), misses or "all arrived"))
+
+
+def check_capture(log):
+    objects, _, lines = read(log)
+    city = [o for o in of(objects, "EndTechShipyard") if o["name"] == "ShipyardCity2"]
+    report(city and city[0]["player_name"] == "player0",
+           "the local player's Black Lotus captured the city shipyard ShipyardCity2 (its owner: %s)"
+           % (city[0]["player_name"] if city else "-"))
+    report(all(o["player"] == "0" for o in of(objects, "EndTechShipyard") if o["name"] != "ShipyardCity2"),
+           "every other shipyard is still the neutral player's")
+
+
+def check_six(log):
+    objects, _, lines = read(log)
+    held = [o for o in of(objects, "EndTechShipyard") if o["player"] != "0" and o["player_name"] != "player0"]
+    ships = [o for o in objects if o["template"].startswith("EndShip") and o["player_name"] not in ("", "player0")]
+    report(len(held) >= 1, "the computer players captured shipyards: %s" % sorted(
+        "%s:%s" % (o["name"], o["player_name"]) for o in held))
+    report(len(ships) >= 1, "the computer players built ships: %d (%s)" % (
+        len(ships), sorted({o["template"] for o in ships})))
+
+
+def sail_orders():
+    """(shipyard, first base number, far base number): each shipyard's ship goes first to the sea off the base nearest
+    its water (out of its bay into the open sea), then to the sea off the base farthest from it."""
+    orders = []
+    for name, x, y, _ in bay.shipyards():
+        sx, sy = bay.shipyard_spawn(name)
+
+        def distance(number):
+            px, py = bay.sea_points(number)[1]
+            return math.hypot(px - sx, py - sy)
+        orders.append((name, min(bay.BASE_ANGLES, key=distance), max(bay.BASE_ANGLES, key=distance)))
+    return orders
+
+
+def sea_route(near, target):
+    """The waypoints a ship passes from the sea off base `near` to that off `target`, the shorter way round the ring
+    1..6: each base's sea and the bay mouth between two (short legs over open water; see BayOfPigsSailDirect)."""
+    forward = (target - near) % 6
+    step = 1 if forward <= 3 else -1
+    route = ["Sea %d" % near]
+    number = near
+    while number != target:
+        following = (number - 1 + step) % 6 + 1
+        first, second = (number, following) if step == 1 else (following, number)
+        route += ["Sea %d-%d" % (first, second), "Sea %d" % following]
+        number = following
+    return route
+
+
+def route_of(name, near, target):
+    """A ship's route; a city shipyard's ship goes on to the next bay's mouth past its far base, so that no two ships
+    end at the same waypoint (crowded there, one is pushed up the coast)."""
+    route = sea_route(near, target)
+    if name.startswith("ShipyardCity"):
+        previous = int(route[-3].split()[1]) if len(route) >= 3 else near
+        following = (target - 1 + (1 if (target - previous) % 6 == 1 else -1)) % 6 + 1
+        first, second = sorted((target, following)) if {target, following} != {1, 6} else (6, 1)
+        route.append("Sea %d-%d" % (first, second))
+    return route
+
+
+def waypoint_point(name):
+    numbers = [int(part) for part in name.split()[1].split("-")]
+    if len(numbers) == 1:
+        return bay.sea_points(numbers[0])[1]
+    return bay.bay_mouth(numbers[0])
+
+
+def scripts(kind):
+    if kind in ("sail", "sail-direct"):
+        # The ships cannot be sunk (the computer player's defences shoot at what sails by its base).
+        direct = kind == "sail-direct"
+        actions = []
+        legs = {}
+        for index, (name, near, target) in enumerate(sail_orders()):
+            x, y = bay.shipyard_spawn(name)
+            unit = "Sail%d" % (index + 1)
+            actions.append({"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
+                ["UNIT", unit], ["OBJECT_TYPE", "EndShipBattleship"], ["TEAM", "teamplayer0"],
+                ["COORD3D", [round(x), round(y), 0]], ["ANGLE", 0.0]]})
+            actions.append({"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [
+                ["UNIT", unit], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]})
+            route = ["Sea %d" % target] if direct else route_of(name, near, target)
+            for leg, waypoint in enumerate(route):
+                legs.setdefault(leg, []).append({"type": "MOVE_NAMED_UNIT_TO", "params": [
+                    ["UNIT", unit], ["WAYPOINT", waypoint]]})
+        result = [{"name": "Setup", "comment": "Test only (run-bay-of-pigs-map-tests-macos.sh, BayOfPigsSail%s): an "
+                   "indestructible battleship of the local player on each shipyard's water; %s" % (
+                       "Direct" if direct else "",
+                       "at 1 s each sails straight to the sea off the base farthest from it." if direct else
+                       "at 1 s each sails to the sea off the base nearest it (out of its bay), then every %d s on to the "
+                       "next bay's mouth and base's sea round the island, to the base farthest from it (a player's "
+                       "move orders over open water)." % SAIL_LEG_SECONDS),
+                   "oneShot": True, "conditions": [[{"type": "CONDITION_TRUE"}]], "actions": actions}]
+        for leg in sorted(legs):
+            counter = "Leg%d" % leg
+            actions.append({"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", counter],
+                                                                         ["REAL", 1.0 + SAIL_LEG_SECONDS * leg]]})
+            result.append({"name": counter, "oneShot": True, "conditions": [[{"type": "TIMER_EXPIRED", "params": [
+                ["COUNTER", counter]]}]], "actions": legs[leg]})
+        return result
+    if kind == "capture":
+        name, x, y, angle = [s for s in bay.shipyards() if s[0] == "ShipyardCity2"][0]
+        lx, ly = x + 110 * math.cos(angle) - 90 * math.sin(angle), y + 110 * math.sin(angle) + 90 * math.cos(angle)
+        return [
+            {"name": "Setup", "comment": "Test only (run-bay-of-pigs-map-tests-macos.sh, BayOfPigsCapture): a Black Lotus "
+             "of the local player behind the city shipyard ShipyardCity2; at 1 s it captures it (her capture needs no "
+             "upgrade).", "oneShot": True, "conditions": [[{"type": "CONDITION_TRUE"}]], "actions": [
+                {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
+                    ["UNIT", "Lotus"], ["OBJECT_TYPE", "ChinaInfantryBlackLotus"], ["TEAM", "teamplayer0"],
+                    ["COORD3D", [round(lx), round(ly), 0]], ["ANGLE", 0.0]]},
+                {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "Capture"], ["REAL", 1.0]]}]},
+            {"name": "Capture", "oneShot": True,
+             "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "Capture"]]}]], "actions": [
+                {"type": "NAMED_USE_COMMANDBUTTON_ABILITY_ON_NAMED", "params": [
+                    ["UNIT", "Lotus"], ["COMMANDBUTTON_ABILITY", "Command_ChinaInfantryBlackLotusCaptureHack"],
+                    ["UNIT", "ShipyardCity2"]]}]}]
+    raise SystemExit("no such test copy: %s" % kind)
+
+
+def main(argv):
+    if len(argv) == 3 and argv[1] == "points":
+        with open(argv[2], "w") as out:
+            out.write(points())
+        return 0
+    if len(argv) == 4 and argv[1] == "scripts":
+        with open(argv[3], "w") as out:
+            json.dump(scripts(argv[2]), out, indent=1)
+        return 0
+    if len(argv) == 3 and argv[1] == "coast-points":
+        with open(argv[2], "w") as out:
+            out.write(coast_points())
+        return 0
+    checks = {"load": check_load, "coast": check_coast, "sail": check_sail,
+              "sail-direct": lambda log: check_sail(log, strict=False), "capture": check_capture, "six": check_six}
+    if len(argv) != 3 or argv[1] not in checks:
+        sys.stderr.write(__doc__)
+        return 100
+    checks[argv[1]](argv[2])
+    return failures
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
