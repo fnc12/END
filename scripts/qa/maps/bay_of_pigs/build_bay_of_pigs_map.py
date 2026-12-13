@@ -8,36 +8,42 @@ with a throwaway store, agent commands only, the map written as <user Maps folde
 ("Bay of Pigs (6)" in the skirmish list). With <test scripts.json> a test copy is made (the scripts imported for the
 civilian player). Nothing of the game is written into the repository. Exit code 0 when saved.
 
-The owner's design (13/12/2026), after Red Alert 2 Yuri's Revenge's "Bay of Pigs" (its mechanics and feel, not its
-picture): one island in a sea that goes all around it; six bases, each on its own lobe at the end of a causeway, with
-a bay between every two neighbours, so a ship sails round the island and reaches every base from the sea; a contested
-city in the middle with raised urban plateaus, garrisonable civilian buildings, two Tech Reinforcement Pads (Zero
-Hour's nearest to RA2's tech airports: free reinforcements) and four neutral garrisonable bunkers (CivilianBunker01);
-oil at a FIXED $200 a deposit (bay_of_pigs.etg; no tension, no price change), Tech Oil Derricks near each base and on
-the plateaus; static capturable tech shipyards (../shipyard/map.ini: a Barracks needed, only the transport without a
-War Factory); the computer players use ships (../shipyard/ai_additions.py, as on Hormuz).
+Version 2 (the owner's feedback, 13/12/2026: "make the city really like the Bay of Pigs map"): the layout follows Red
+Alert 2 Yuri's Revenge's "Bay of Pigs" itself, traced by hand into the tables below (rectangles of RA2 cells, not the
+map's file): one island along a long central spine, two halves of three bases each (a base on a big lobe at each end
+of the spine and two on side lobes), joined through a narrow middle; six raised urban plateaus (a big one in each half
+on the spine, two smaller ones beside it), with water channels and inlets reaching deep into the island between the
+lobes and the plateaus; ramps up to the plateaus where RA2 has them; civilian buildings along the roads from each base
+to the middle; the middle strip with monuments, the two airports (Zero Hour has none: two Tech Reinforcement Pads, free
+reinforcements as RA2's paratroopers) and four bunkers (CivilianBunker01); oil derricks where RA2 has them. Adapted to
+Generals: a Generals base needs more room than an RA2 one (a building is about the size of RA2's, but the computer's base
+area is a disk of 450 or more round the start), so the base lobes are larger than RA2's (the side lobes 12 cells
+further out to sea, the end lobes 11); the middle (the neck) is wider, for a shipyard on each side; the plateau tops
+are dense city blocks with streets (RA2's are mostly empty). The tables describe one quarter (RA2's top-left: x 136 or
+less, y 142 or less) and are mirrored to the other three (RA2's map is close to symmetric both ways; ours is exactly).
 
-The layout (Hormuz's scale: its base areas, its land and sea heights, its shipyard and beach geometry):
-- 4800 x 4800 (Hormuz 3500 x 3500 for 4 players; here a sea 400 wide or more all round the island), border 30.
-- The island: a city disk (radius 800) in the middle, six causeways (360 wide) out to six round base lobes (radius
-  520, 1500 from the middle, start 1 south-west and then clockwise, every 60 degrees). The coasts are steep (22 down in
-  20 units, as Hormuz's); the land is only 8 above the water, too little for the engine's cliff, so an amphibious
-  transport comes ashore anywhere (as in RA2). Sand beaches (gentle ramps) mark the landing places: one on each base
-  lobe, opposite its shipyard, three on the city's coast (one in front of each plateau).
-- The city: three plateaus (56 high, 26 above the land: a battleship floats at 26 and cannot aim 10 above itself, so
-  the plateaus are safe from the sea; the low city near the bays is not) at 0, 120 and 240 degrees, each with two
-  derricks and three garrisonable buildings and a free middle (a tunnel's spot); low streets between them with blocks of
-  garrisonable buildings, avenues kept clear from each causeway to the central square; the square with the two
-  Reinforcement Pads and the four bunkers.
-- Tech shipyards: nine. One on each base lobe's own straight coast (its own: inside the base area, like Hormuz's two per
-  shore for two players), three in the city at the inner end of the bays at 60, 180 and 300 degrees (contested).
-- Derricks: 18 (each base 2 near its causeway, each plateau 2). RA2's map had 26; Zero Hour's derrick pays $200 every
-  12 s ($1000 a minute) and a $1000 capture bonus, so 18 is about $3000 a minute a player when shared evenly.
-- A supply dock in each base (the base's start money source; no contested supply: RA2's map had no ore, oil is the
-  economy).
-Every number above and below is a PLACEHOLDER to be checked by the owner's playtest (balance is a guess).
+The game's mechanics kept from version 1: oil at a FIXED $200 a deposit (bay_of_pigs.etg; no tension, no price
+change); static capturable tech shipyards (../shipyard/map.ini: a Barracks needed, only the transport without a War
+Factory); the computer players use ships (../shipyard/ai_additions.py, as on Hormuz); the sea all round the island, every
+base reachable from the sea.
 
-Coordinates are world units from the playable area's south-west corner, +y north (as map.place and the radar).
+Scale and placement (every number is a PLACEHOLDER to be checked by the owner's playtest; balance is a guess):
+- An RA2 cell is CELL (28) world units: a Command Center (140) is 5 cells, RA2's Construction Yard 4. The RA2 map is
+  turned 45 degrees (Generals' x is RA2's x - y, its y RA2's -(x + y)) so that the island lies as on RA2's screen: the
+  spine from the north-east to the south-west. The map is square, MARGIN of sea round the island's farthest points.
+- Heights: land 30, sea bed 8, water 22, the plateaus 56 (26 above the land: a battleship cannot aim 10 above itself,
+  so the plateau tops are safe from the sea), their sides cliffs except the ramps (26 over 70 or more: walkable).
+  The coasts are steep but only 8 above the water, too little for the engine's cliff: an amphibious unit lands anywhere
+  (as in RA2 and on Hormuz).
+- Derricks: 26, as RA2: three on each end lobe, two on each side lobe and one on the side plateau next to it, four on
+  each big plateau. At Zero Hour's $200 every 12 s and a $1000 capture bonus that is a lot of money (RA2's derricks
+  paid less); the owner's playtest decides whether to remove some.
+- Tech shipyards: eight. One on each base lobe's outer coast (inside its base area, like Hormuz's), two on the middle
+  neck, one on each side, facing the two big central bays (contested).
+- A supply dock in each base (the start money; RA2's map has no ore, oil is the economy).
+
+Coordinates: `layout` points are RA2 cells (x right, y down on RA2's grid, a cell's centre at +0.5); world points are
+units from the playable area's south-west corner, +y north (as map.place and the radar).
 """
 import json
 import math
@@ -58,190 +64,395 @@ sys.path.insert(0, HORMUZ)
 import build_hormuz_map as hormuz  # noqa: E402  (the agent client and the map.str reader)
 
 NAME = "Bay of Pigs"
-SIZE = 4800
+CELL = 28.0  # world units per RA2 cell
+HALF_DIAGONAL = CELL / math.sqrt(2)  # a cell step along RA2's x or y moves this far along the world's x and y
+AXIS_X = 136.5  # the mirror lines (layout): x' = 2 * AXIS_X - x, y' = 2 * AXIS_Y - y
+AXIS_Y = 143.0
+MARGIN = 420  # the sea beyond the island's farthest points
 BORDER_CELLS = 30
 LAND = 30.0
 SEA_BED = 8.0
 WATER = 22.0
 CLIFF = 20  # the coast's slope from the land down to the sea bed
-WATER_EDGE = 7  # the water meets the cliff this far out of the coast line (22 is 8/22 of the way down)
+WATER_EDGE = 7  # the water meets the coast this far out of the coast line (22 is 8/22 of the way down)
 HEIGHT_STEP = 0.625  # the map's height unit
-CENTER = (SIZE / 2, SIZE / 2)
-
-# The island.
-CITY_RADIUS = 800
-CITY_CHORD = 770  # the city's straight coast at each city shipyard
-BASE_DISTANCE = 1500  # from the middle to a base lobe's centre
-LOBE_RADIUS = 520
-LOBE_CHORD = 450  # the lobe's straight coast (its shipyard), from the lobe's centre
-CAUSEWAY_HALF = 180
-CAUSEWAY_FROM = 600  # the causeway's centre line starts inside the city disk
-FILLET = 110  # the smooth join of a causeway with the city and its lobe
-WOBBLE = 9  # the coasts' irregularity (none at shipyards and beaches)
-
-# Start positions (map.new's ring order: 1 south-west, then clockwise) and their directions from the middle.
-BASE_ANGLES = {1: 210, 2: 150, 3: 90, 4: 30, 5: 330, 6: 270}
-SHIPYARD_TURN = 50  # a base's shipyard stands this many degrees anticlockwise of its outward direction
-BEACH_TURN = -55  # its beach this many degrees clockwise
-CITY_SHIPYARD_ANGLES = [60, 180, 300]
-PLATEAU_ANGLES = [0, 120, 240]
-
-# Plateaus (raised city blocks): local frame u across, v outward from the middle.
-PLATEAU_DISTANCE = 460
-PLATEAU_HALF = 115  # the flat top's half size
-PLATEAU_SLOPE = 125  # 26 over 125: walkable
 PLATEAU_HEIGHT = LAND + 26
-
-# Beaches: a ramp from the sea bed BEACH_OUT out of the coast up to the land BEACH_IN in, BEACH_HALF to each side.
-BEACH_HALF = 80
-BEACH_OUT = 140
-BASE_BEACH_IN = 120
-CITY_BEACH_IN = 60  # in front of a plateau: the ramp meets the foot of its slope
+PLATEAU_CLIFF = 12  # a plateau's side: 26 down in 12 units, a cliff
 HANGAR_FROM_WATER = 112  # as on Hormuz (END-SHIPYARD-DESIGN.md 10.1)
 
-# The central square: the two Reinforcement Pads and the four bunkers around them.
-SQUARE_RADIUS = 200
-STREET_GAP = 34  # the least room between two city buildings (a tank passes)
-PADS = [(-90, 0), (90, 0)]
-BUNKERS = [(120, 120), (-120, 120), (-120, -120), (120, -120)]
-
-# City buildings: garrisonable stock buildings (GarrisonContain), by size (the larger of their geometry radii).
-LOW_CITY_BUILDINGS = [
-    ("StanApartment01", 50), ("StanApartment02", 26), ("StanHotel01", 37), ("StanSmallRetail01", 20),
-    ("StanSmallRetail02", 24), ("StanSmallRetail03", 20), ("StanConvenienceStore01", 15),
-    ("StanConvenienceStore02", 20), ("StanRestaurant01", 25), ("StanRestaurant02", 20), ("GreekHouse1", 55),
-    ("GreekHouse2", 50), ("GreekShop", 38), ("CivilianHighrise01", 29), ("CivilianHighrise02", 31),
-    ("EuroHighrise2", 21), ("ChinaRetail01", 32), ("ChinaRetail02", 25), ("MogadishuHouse05", 28),
-    ("AsianApartment01", 21), ("StanSovietOffice01", 79),
+# --- The layout: one quarter (RA2's top-left), inclusive cell rectangles (x0, y0, x1, y1). ---
+LAND_RECTS = [
+    (112, 39, 136, 60),   # the end lobe (RA2's top base), its outer part
+    (108, 61, 136, 74),   # its inner part; the shipyard on its west coast
+    (129, 75, 136, 84),   # its neck down to the city
+    (116, 85, 136, 103),  # the central block round the big plateau
+    (117, 104, 136, 133),
+    (62, 88, 95, 128),    # the side lobe (RA2's left-top base)
+    (96, 101, 106, 103),  # its wings and its neck to the central block
+    (96, 104, 116, 112),
+    (96, 113, 106, 115),
+    (103, 120, 116, 133),  # under the side plateau
+    (104, 134, 136, 135),  # the strip along the big central bay
+    (120, 136, 136, 142),  # the middle neck (on both mirror lines: its four quarters make one block)
 ]
-# Each plateau: template, local u, local v (v outward), the derricks at the side towards the middle.
-PLATEAU_BUILDINGS = [("CivilianHighrise02", -66, 62), ("StanHotel01", 68, 62), ("StanSmallRetail01", 0, 92)]
-PLATEAU_DERRICKS = [(-62, -60), (62, -60)]
-# Each base: its two derricks (degrees from its inward direction, distance from the start) and its supply dock.
-BASE_DERRICKS = [(-62, 330), (62, 330)]
-SUPPLY_DOCK = (-5, 300)  # degrees from the outward direction, distance
+PLATEAU_RECTS = [
+    (127, 97, 136, 119),  # the big plateau on the spine (mirrored: x 127-145)
+    (103, 120, 117, 133),  # the side plateau
+    (118, 130, 123, 133),
+]
+# Ramps (axis of the slope, the low end, the high end at the plateau's edge, the side range), continuous coordinates.
+RAMPS = [
+    ("x", 124.5, 127.0, 106.0, 111.0),  # the big plateau's west side
+    ("y", 95.0, 97.0, 134.0, 136.5),    # its north side (with its mirror: x 134-139)
+    ("x", 120.5, 118.0, 123.0, 127.0),  # the side plateau's east side
+]
+# The two kinds of base lobe; points are continuous layout coordinates of the quarter's lobe.
+END_LOBE = {
+    "start": (136.5, 57.5),
+    "dock": (136.5, 49.5),
+    "derricks": [(126.5, 43.5), (136.5, 42.5), (146.5, 43.5)],
+    "shipyard": ((108.0, 68.0), (-1, 0)),  # the coast point and the sea's direction
+    "seas": [(124.5, 30.0), (136.5, 30.0), (148.5, 30.0)],
+    "inner": [(113, 40), (160, 40), (160, 61), (164, 61), (164, 74), (109, 74), (109, 61), (113, 61)],
+    "outer": (99, 30, 174, 84),
+    "coast": (136.5, 38.8),  # a point on the outer coast's slope
+}
+SIDE_LOBE = {
+    "start": (79.5, 108.5),
+    "dock": (79.5, 97.5),
+    "derricks": [(66.5, 95.5), (66.5, 121.5)],
+    "shipyard": ((62.0, 108.5), (-1, 0)),
+    "seas": [(53.0, 96.5), (53.0, 108.5), (53.0, 120.5)],
+    "inner": [(63, 89), (95, 89), (95, 128), (63, 128)],
+    "outer": (53, 79, 105, 138),
+    "coast": (61.8, 100.0),
+}
+# The bases, clockwise in the world from the north: the kind of lobe and its mirror (x, y): 1 the north (RA2's
+# left-top), 2 the north-east end lobe, 3 the east, 4 the south, 5 the south-west end lobe, 6 the west.
+BASES = {1: (SIDE_LOBE, 1, 1), 2: (END_LOBE, 1, 1), 3: (SIDE_LOBE, -1, 1), 4: (SIDE_LOBE, -1, -1),
+         5: (END_LOBE, -1, -1), 6: (SIDE_LOBE, 1, -1)}
+# The open water off the mouth of the bay between base n and the next one clockwise (n, layout point).
+BAY_MOUTHS = {1: (90.0, 70.0), 2: (183.0, 70.0), 3: (221.0, 143.0), 4: (183.0, 216.0), 5: (90.0, 216.0),
+              6: (52.0, 143.0)}
+# The middle neck's shipyards (coast point, sea direction): on each side, facing a big central bay.
+CITY_SHIPYARDS = [("ShipyardCity1", (120.0, 143.0), (-1, 0)), ("ShipyardCity2", (153.0, 143.0), (1, 0))]
+PADS = [(129.0, 143.0), (144.0, 143.0)]  # RA2's two airports
+BUNKERS = [(131.5, 128.5), (141.5, 128.5), (131.5, 157.5), (141.5, 157.5)]
+# Derricks off the lobes (the quarter): the side plateau's, the big plateau's two (mirrored: four).
+PLATEAU_DERRICKS = [(115.5, 121.5), (131.5, 112.5), (131.5, 115.5)]
+# The middle's monuments (RA2's flags and statues) and water towers, the quarter.
+MONUMENTS = [("StatueRoman", 124.5, 123.5), ("StatueAngel", 130.5, 123.5), ("StatueLenin", 136.5, 123.5),
+             ("StatueAngel", 136.5, 131.5), ("StatueRoman", 136.5, 137.5), ("Fountain1", 136.5, 143.0)]
+WATER_TOWERS = [(132.5, 138.5)]
+# Civilian buildings in RA2's places (garrisonable stand-ins) and more along the roads, the quarter: template, x, y,
+# the direction its front faces (layout degrees: 0 +x, 90 +y).
+CIVILIAN_BUILDINGS = [
+    ("GreekShop", 99.5, 103.5, 90), ("GreekShop", 99.5, 111.5, 270),  # RA2's houses on the side lobe's neck
+    ("Shack", 110.5, 132.5, 0), ("MogadishuHouse05", 115.5, 129.5, 0), ("FarmHouse", 122.5, 131.5, 90),
+    ("CivilianHighrise02", 133.5, 92.5, 0), ("AsianOffice02", 136.5, 114.0, 270),  # RA2's tall city buildings
+    ("StanSmallRetail01", 131.5, 78.5, 0), ("StanConvenienceStore02", 131.5, 82.5, 0),  # along the end lobe's road
+    ("StanRestaurant01", 103.5, 105.0, 90), ("StanSmallRetail02", 110.5, 105.0, 90),  # along the side lobe's road
+    ("ChinaRetail02", 103.5, 112.0, 270), ("StanSmallRetail03", 110.5, 112.0, 270),
+    ("StanApartment02", 124.5, 101.5, 180), ("CivilianHighrise01", 124.5, 115.5, 180),  # by the west road
+]
+STREET_LAMPS = [(124.5, 86.5), (117.5, 87.5), (117.5, 94.5), (117.5, 101.5)]  # RA2's street lights
+# Roads (the quarter, polylines): the end lobe's down to the big plateau, the west road round the plateau, the side
+# lobe's, the strip, the boulevard through the middle (two lanes round the monuments).
+ROADS = [
+    [(136.5, 62.0), (136.5, 95.0)],
+    [(136.5, 88.5), (121.5, 88.5), (121.5, 126.0), (136.5, 126.0)],
+    [(84.0, 108.5), (124.5, 108.5)],
+    [(134.5, 126.0), (134.5, 143.0)],
+]
+ROAD_WIDTH = 40
+# The plateau tops' city blocks: lots PLATEAU_PITCH apart (cells), a lot PLATEAU_LOT wide, streets between.
+PLATEAU_PITCH = 3.2
+PLATEAU_LOT = 2.0
+PLATEAU_BUILDINGS = [  # garrisonable, (template, the larger of its geometry radii): a lot's size or less
+    ("CivilianHighrise01", 29), ("CivilianHighrise02", 31), ("EuroHighrise2", 21), ("AsianApartment01", 21),
+    ("AsianHotel01", 24), ("StanApartment02", 26), ("ChinaRetail02", 25), ("MogadishuHouse05", 28),
+    ("StanSmallRetail02", 24), ("StanRestaurant01", 25),
+]
 
-# The skirmish AI's base areas.
-INNER_RADIUS = 430
-INNER_CHORD = 400
-OUTER_RADIUS = 720
-
-# Textures (Terrain.ini types).
+# Textures (as Hormuz's and version 1's).
 DEEP = "SandMediumType9blue2"
 SHALLOW = "SandType3wet"
 CLIFF_TEXTURE = "CliffLargeType9"
-BEACH_SAND = "SandMediumType13b"
 GRASS = "GrassLargeType2"
 GRASS_PATCHES = ["GrassMediumType29", "SandMediumType13grassy", "GrassMediumType27olive", "DirtMediumType12"]
 CITY_GROUND = "ConcreteType1"
-AVENUE = "AsphaltType1"
-CAUSEWAY_ROAD = "DirtMediumType9"
-SQUARE = "Cobble02"
+ROAD = "AsphaltType1"
 PLATEAU_TOP = "ConcreteType3"
+PLATEAU_STREET = "AsphaltType1"
 DERRICK_PAD = "DirtMediumType8"
+CITY_RECTS = [(116, 85, 136, 103), (117, 104, 136, 133), (104, 134, 136, 135), (120, 136, 136, 142)]  # no trees
+PLAZA = (125, 136, 136, 142)  # the middle neck's paved square (the quarter), the low city otherwise grass as RA2's
 
 PALMS = ["TreePalm1", "TreePalm2", "TreePalm1short", "TreePalm2short", "TreePalm03", "TreePalm04"]
 SHRUBS = ["Bush01", "Bush02", "Bush03", "Bush04", "Bush05", "Bush06", "Bush07", "TreeDogwood1", "TreeDogwood4"]
 STREET_LAMP = "StreetLamp"
-CITY_CLUTTER = ["BusStop", "MailBox", "FireHydrantRed", "TrashCanA", "ParkBench", "PhoneBoothRed", "Dumpster"]
 
 
-def unit(degrees):
-    return math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+# --- Mirrors and the world. ---
+
+def mirror_point(point, sx, sy):
+    x, y = point
+    return (x if sx > 0 else 2 * AXIS_X - x), (y if sy > 0 else 2 * AXIS_Y - y)
 
 
-def add(point, direction, distance):
-    return point[0] + direction[0] * distance, point[1] + direction[1] * distance
+def mirrored_points(points):
+    """The quarter's points and their three mirrors, those on a mirror line once."""
+    result = []
+    for point in points:
+        for sx in (1, -1):
+            for sy in (1, -1):
+                mirrored = mirror_point(point, sx, sy)
+                if all(abs(mirrored[0] - p[0]) > 0.3 or abs(mirrored[1] - p[1]) > 0.3 for p in result):
+                    result.append(mirrored)
+    return result
 
 
-def lobe_centre(number):
-    return add(CENTER, unit(BASE_ANGLES[number]), BASE_DISTANCE)
+def continuous(rect):
+    x0, y0, x1, y1 = rect
+    return float(x0), float(y0), x1 + 1.0, y1 + 1.0
 
 
-def shipyard_direction(number):
-    return unit(BASE_ANGLES[number] + SHIPYARD_TURN)
+def mirror_rect(rect, sx, sy):
+    x0, y0, x1, y1 = rect
+    if sx < 0:
+        x0, x1 = 2 * AXIS_X - x1, 2 * AXIS_X - x0
+    if sy < 0:
+        y0, y1 = 2 * AXIS_Y - y1, 2 * AXIS_Y - y0
+    return x0, y0, x1, y1
 
 
-# Signed distances (negative on land).
+def mirrored_rects(rects):
+    result = []
+    for rect in rects:
+        for sx in (1, -1):
+            for sy in (1, -1):
+                mirrored = mirror_rect(continuous(rect), sx, sy)
+                if mirrored not in result:
+                    result.append(mirrored)
+    return result
 
-def smooth_min(a, b, k=FILLET):
-    h = max(k - abs(a - b), 0.0) / k
-    return min(a, b) - h * h * k / 4
+
+def mirror_ramp(ramp, sx, sy):
+    axis, low, high, side0, side1 = ramp
+    if axis == "x":
+        if sx < 0:
+            low, high = 2 * AXIS_X - low, 2 * AXIS_X - high
+        if sy < 0:
+            side0, side1 = 2 * AXIS_Y - side1, 2 * AXIS_Y - side0
+    else:
+        if sy < 0:
+            low, high = 2 * AXIS_Y - low, 2 * AXIS_Y - high
+        if sx < 0:
+            side0, side1 = 2 * AXIS_X - side1, 2 * AXIS_X - side0
+    return axis, low, high, side0, side1
 
 
-def disk_sdf(x, y):
-    dx, dy = x - CENTER[0], y - CENTER[1]
-    distance = math.hypot(dx, dy) - CITY_RADIUS
-    for angle in CITY_SHIPYARD_ANGLES:
-        ux, uy = unit(angle)
-        distance = max(distance, dx * ux + dy * uy - CITY_CHORD)
+ALL_LAND = mirrored_rects(LAND_RECTS)
+ALL_PLATEAUS = mirrored_rects(PLATEAU_RECTS)
+ALL_RAMPS = []
+for _ramp in RAMPS:
+    for _sx in (1, -1):
+        for _sy in (1, -1):
+            if mirror_ramp(_ramp, _sx, _sy) not in ALL_RAMPS:
+                ALL_RAMPS.append(mirror_ramp(_ramp, _sx, _sy))
+
+
+def _extent():
+    corners = [(x, y) for x0, y0, x1, y1 in ALL_LAND for x in (x0, x1) for y in (y0, y1)]
+    return max(abs((x - AXIS_X) - (y - AXIS_Y)) for x, y in corners) * HALF_DIAGONAL
+
+
+SIZE = int(math.ceil((2 * _extent() + 2 * MARGIN) / 100.0)) * 100
+CENTER = (SIZE / 2.0, SIZE / 2.0)
+
+
+def world(point):
+    """A layout point (RA2 cells) in world units."""
+    p, q = point[0] - AXIS_X, point[1] - AXIS_Y
+    return CENTER[0] + (p - q) * HALF_DIAGONAL, CENTER[1] - (p + q) * HALF_DIAGONAL
+
+
+def layout(x, y):
+    a = (x - CENTER[0]) / HALF_DIAGONAL
+    b = -(y - CENTER[1]) / HALF_DIAGONAL
+    return AXIS_X + (a + b) / 2, AXIS_Y + (b - a) / 2
+
+
+def world_direction(direction):
+    """A layout direction as a world unit vector."""
+    dx, dy = direction
+    wx, wy = dx - dy, -(dx + dy)
+    length = math.hypot(wx, wy)
+    return wx / length, wy / length
+
+
+def world_angle(layout_degrees):
+    """The world angle (radians) of a layout direction given in degrees (0 +x, 90 +y)."""
+    wx, wy = world_direction((math.cos(math.radians(layout_degrees)), math.sin(math.radians(layout_degrees))))
+    return math.atan2(wy, wx)
+
+
+def rect_polygon(rect, grow=0.0):
+    """A continuous layout rectangle, grown by `grow` cells, as world points."""
+    x0, y0, x1, y1 = rect
+    return [world(p) for p in ((x0 - grow, y0 - grow), (x1 + grow, y0 - grow), (x1 + grow, y1 + grow),
+                               (x0 - grow, y1 + grow))]
+
+
+# --- Signed distance to the coast (cells, negative on land): a chamfer transform of the land on a half-cell grid. ---
+
+GRID_STEP = 0.5
+GRID_X0, GRID_Y0, GRID_X1, GRID_Y1 = 40.0, 18.0, 233.0, 268.0
+_SDF = None
+
+
+def _chamfer(mask, width, height):
+    infinity = 1e9
+    root2 = math.sqrt(2)
+    distance = [0.0 if value else infinity for value in mask]
+    for y in range(height):
+        row = y * width
+        for x in range(width):
+            index = row + x
+            value = distance[index]
+            if value == 0.0:
+                continue
+            if x > 0 and distance[index - 1] + 1 < value:
+                value = distance[index - 1] + 1
+            if y > 0:
+                above = index - width
+                if distance[above] + 1 < value:
+                    value = distance[above] + 1
+                if x > 0 and distance[above - 1] + root2 < value:
+                    value = distance[above - 1] + root2
+                if x < width - 1 and distance[above + 1] + root2 < value:
+                    value = distance[above + 1] + root2
+            distance[index] = value
+    for y in range(height - 1, -1, -1):
+        row = y * width
+        for x in range(width - 1, -1, -1):
+            index = row + x
+            value = distance[index]
+            if value == 0.0:
+                continue
+            if x < width - 1 and distance[index + 1] + 1 < value:
+                value = distance[index + 1] + 1
+            if y < height - 1:
+                below = index + width
+                if distance[below] + 1 < value:
+                    value = distance[below] + 1
+                if x < width - 1 and distance[below + 1] + root2 < value:
+                    value = distance[below + 1] + root2
+                if x > 0 and distance[below - 1] + root2 < value:
+                    value = distance[below - 1] + root2
+            distance[index] = value
     return distance
 
 
-def lobe_sdf(number, x, y):
-    cx, cy = lobe_centre(number)
-    ux, uy = shipyard_direction(number)
-    return max(math.hypot(x - cx, y - cy) - LOBE_RADIUS, (x - cx) * ux + (y - cy) * uy - LOBE_CHORD)
+def _sdf_grid():
+    global _SDF
+    if _SDF is None:
+        width = int((GRID_X1 - GRID_X0) / GRID_STEP)
+        height = int((GRID_Y1 - GRID_Y0) / GRID_STEP)
+        land = [False] * (width * height)
+        for x0, y0, x1, y1 in ALL_LAND:
+            for gy in range(int(round((y0 - GRID_Y0) / GRID_STEP)), int(round((y1 - GRID_Y0) / GRID_STEP))):
+                for gx in range(int(round((x0 - GRID_X0) / GRID_STEP)), int(round((x1 - GRID_X0) / GRID_STEP))):
+                    land[gy * width + gx] = True
+        to_land = _chamfer(land, width, height)
+        to_water = _chamfer([not value for value in land], width, height)
+        values = [-(to_water[i] - 0.5) * GRID_STEP if land[i] else (to_land[i] - 0.5) * GRID_STEP
+                  for i in range(width * height)]
+        _SDF = (width, height, values)
+    return _SDF
 
 
-def causeway_sdf(number, x, y):
-    ux, uy = unit(BASE_ANGLES[number])
-    ax, ay = add(CENTER, (ux, uy), CAUSEWAY_FROM)
-    length = BASE_DISTANCE - CAUSEWAY_FROM
-    t = max(0.0, min(length, (x - ax) * ux + (y - ay) * uy))
-    return math.hypot(x - (ax + ux * t), y - (ay + uy * t)) - CAUSEWAY_HALF
+def land_sdf(cx, cy):
+    """The signed distance (cells) of a layout point to the coast, negative on land (bilinear between samples)."""
+    width, height, values = _sdf_grid()
+    fx = (cx - GRID_X0) / GRID_STEP - 0.5
+    fy = (cy - GRID_Y0) / GRID_STEP - 0.5
+    ix, iy = int(math.floor(fx)), int(math.floor(fy))
+    if ix < 0 or iy < 0 or ix >= width - 1 or iy >= height - 1:
+        return 6.0  # the open sea
+    tx, ty = fx - ix, fy - iy
+    index = iy * width + ix
+    return ((values[index] * (1 - tx) + values[index + 1] * tx) * (1 - ty) +
+            (values[index + width] * (1 - tx) + values[index + width + 1] * tx) * ty)
 
 
-def wobble(x, y):
-    """The coasts' irregularity, none near a shipyard or a beach (their coasts stay straight)."""
-    weight = 1.0
-    for (bx, by), _ in beaches() + [(spot[:2], None) for spot in shipyards_coast()]:
-        weight = min(weight, max(0.0, (math.hypot(x - bx, y - by) - 260) / 160))
-    if weight == 0:
-        return 0.0
-    return weight * WOBBLE * (math.sin(x / 97.0 + 0.3) * math.cos(y / 83.0) + 0.6 * math.sin((x + 2 * y) / 47.0))
+def island_sdf(x, y):
+    """The signed distance (world units) of a world point to the coast, negative on land."""
+    return land_sdf(*layout(x, y)) * CELL
 
 
-def island_sdf(x, y, with_wobble=True):
-    distance = disk_sdf(x, y)
-    for number in BASE_ANGLES:
-        distance = smooth_min(distance, causeway_sdf(number, x, y))
-    for number in BASE_ANGLES:
-        distance = smooth_min(distance, lobe_sdf(number, x, y))
-    if with_wobble and abs(distance) < 60:
-        distance += wobble(x, y)
-    return distance
+def is_land(cx, cy):
+    return any(x0 <= cx < x1 and y0 <= cy < y1 for x0, y0, x1, y1 in ALL_LAND)
 
 
-# Gameplay spots.
+def rect_distance(rect, cx, cy):
+    x0, y0, x1, y1 = rect
+    return math.hypot(max(x0 - cx, 0.0, cx - x1), max(y0 - cy, 0.0, cy - y1))
 
-_BEACHES = None
-_SHIPYARD_COASTS = None
+
+def plateau_distance(cx, cy):
+    """Cells from the nearest plateau top (0 on one)."""
+    return min(rect_distance(rect, cx, cy) for rect in ALL_PLATEAUS)
 
 
-def shipyards_coast():
-    """(x, y, outward unit vector, name): the point of each shipyard's straight coast, the sea's direction."""
-    global _SHIPYARD_COASTS
-    if _SHIPYARD_COASTS is None:
-        spots = []
-        for number in sorted(BASE_ANGLES):
-            direction = shipyard_direction(number)
-            point = add(lobe_centre(number), direction, LOBE_CHORD)
-            spots.append((point[0], point[1], direction, "ShipyardBase%d" % number))
-        for index, angle in enumerate(CITY_SHIPYARD_ANGLES):
-            direction = unit(angle)
-            point = add(CENTER, direction, CITY_CHORD)
-            spots.append((point[0], point[1], direction, "ShipyardCity%d" % (index + 1)))
-        _SHIPYARD_COASTS = spots
-    return _SHIPYARD_COASTS
+def on_plateau(x, y, inset=0.0):
+    """Whether a world point stands on a plateau's top, `inset` cells or more inside its edge."""
+    cx, cy = layout(x, y)
+    return any(x0 + inset <= cx <= x1 - inset and y0 + inset <= cy <= y1 - inset for x0, y0, x1, y1 in ALL_PLATEAUS)
+
+
+# --- Gameplay spots (world points). ---
+
+def base_point(number, point):
+    kind, sx, sy = BASES[number]
+    return world(mirror_point(point, sx, sy))
+
+
+def starts():
+    return {number: base_point(number, BASES[number][0]["start"]) for number in sorted(BASES)}
+
+
+def derricks():
+    spots = []
+    for number in sorted(BASES):
+        spots += [base_point(number, p) for p in BASES[number][0]["derricks"]]
+    spots += [world(p) for p in mirrored_points(PLATEAU_DERRICKS)]
+    return spots
+
+
+def supply_docks():
+    return [base_point(number, BASES[number][0]["dock"]) for number in sorted(BASES)]
+
+
+def _shipyard_coasts():
+    """(name, layout coast point, layout sea direction)."""
+    spots = []
+    for number in sorted(BASES):
+        kind, sx, sy = BASES[number]
+        (point, (dx, dy)) = kind["shipyard"]
+        spots.append(("ShipyardBase%d" % number, mirror_point(point, sx, sy), (dx * sx, dy * sy)))
+    spots += CITY_SHIPYARDS
+    return spots
 
 
 def shipyards():
     """(name, x, y, angle): the hangar HANGAR_FROM_WATER from the water's edge; the sea on its -x side."""
     result = []
-    for x, y, (ux, uy), name in shipyards_coast():
-        hx, hy = add((x, y), (ux, uy), WATER_EDGE - HANGAR_FROM_WATER)
-        result.append((name, hx, hy, math.atan2(-uy, -ux)))
+    for name, point, direction in _shipyard_coasts():
+        inland = (HANGAR_FROM_WATER - WATER_EDGE) / CELL
+        hangar = world((point[0] - direction[0] * inland, point[1] - direction[1] * inland))
+        wx, wy = world_direction(direction)
+        result.append((name, hangar[0], hangar[1], math.atan2(-wy, -wx)))
     return result
 
 
@@ -253,125 +464,87 @@ def shipyard_spawn(name, distance=330):
     raise KeyError(name)
 
 
-def beaches():
-    """((x, y) on the coast, (outward normal, inland length)) of each beach."""
-    global _BEACHES
-    if _BEACHES is None:
-        spots = []
-        for number in sorted(BASE_ANGLES):
-            direction = unit(BASE_ANGLES[number] + BEACH_TURN)
-            spots.append((add(lobe_centre(number), direction, LOBE_RADIUS), (direction, BASE_BEACH_IN)))
-        for angle in PLATEAU_ANGLES:
-            direction = unit(angle)
-            spots.append((add(CENTER, direction, CITY_RADIUS), (direction, CITY_BEACH_IN)))
-        _BEACHES = spots
-    return _BEACHES
-
-
-def plateau_centre(angle):
-    return add(CENTER, unit(angle), PLATEAU_DISTANCE)
-
-
-def plateau_point(angle, u, v):
-    """A plateau's local point (u across, v outward) in world units."""
-    ox, oy = unit(angle)
-    cx, cy = plateau_centre(angle)
-    return cx + v * ox - u * oy, cy + v * oy + u * ox
-
-
-def plateau_excess(angle, x, y):
-    """How far (x, y) lies outside the plateau's flat top (0 on it)."""
-    ox, oy = unit(angle)
-    cx, cy = plateau_centre(angle)
-    v = (x - cx) * ox + (y - cy) * oy
-    u = -(x - cx) * oy + (y - cy) * ox
-    return math.hypot(max(abs(u) - PLATEAU_HALF, 0.0), max(abs(v) - PLATEAU_HALF, 0.0))
-
-
-def starts():
-    return {number: lobe_centre(number) for number in BASE_ANGLES}
-
-
-def base_derricks(number):
-    inward = BASE_ANGLES[number] + 180
-    return [add(lobe_centre(number), unit(inward + turn), distance) for turn, distance in BASE_DERRICKS]
-
-
-def derricks():
-    spots = []
-    for number in sorted(BASE_ANGLES):
-        spots += base_derricks(number)
-    for angle in PLATEAU_ANGLES:
-        spots += [plateau_point(angle, u, v) for u, v in PLATEAU_DERRICKS]
-    return spots
-
-
-def supply_docks():
-    turn, distance = SUPPLY_DOCK
-    return [add(lobe_centre(number), unit(BASE_ANGLES[number] + turn), distance) for number in sorted(BASE_ANGLES)]
-
-
 def ring_next(number):
-    """The base clockwise next to `number` (1 south-west, then clockwise)."""
+    """The base clockwise next to `number`."""
     return number % 6 + 1
 
 
 def bay_mouth(number):
     """The open water off the mouth of the bay between base `number` and the next one clockwise."""
-    a, b = BASE_ANGLES[number], BASE_ANGLES[ring_next(number)]
-    middle = a + ((b - a + 180) % 360 - 180) / 2
-    return add(CENTER, unit(middle), BASE_DISTANCE + LOBE_RADIUS + 120)
+    return world(BAY_MOUTHS[number])
 
 
 def sea_points(number):
-    """Three water points off a base's lobe (outward, and 60 degrees to each side), 230 from its coast."""
-    angle = BASE_ANGLES[number]
-    return [add(lobe_centre(number), unit(angle + turn), LOBE_RADIUS + 230) for turn in (-60, 0, 60)]
+    """Three water points off a base's lobe, beyond its outer coast (the middle one: the waypoint "Sea <n>")."""
+    return [base_point(number, p) for p in BASES[number][0]["seas"]]
 
 
-# Heights.
+def in_base_region(number, x, y):
+    """Whether a world point lies in a base's outer area (its lobe and the water round it)."""
+    kind, sx, sy = BASES[number]
+    region = mirror_rect(kind["outer"], sx, sy)
+    cx, cy = layout(x, y)
+    return region[0] <= cx <= region[2] and region[1] <= cy <= region[3]
+
+
+def perimeters(number):
+    """InnerPerimeter<n>: the base lobe inside its coast; OuterPerimeter<n>: the lobe and the water round it (the
+    computer's stock scripts read them as [Skirmish]MyInnerPerimeter / ...Outer...)."""
+    kind, sx, sy = BASES[number]
+    inner = [base_point(number, p) for p in kind["inner"]]
+    x0, y0, x1, y1 = mirror_rect(kind["outer"], sx, sy)
+    outer = [world(p) for p in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+    return inner, outer
+
+
+def plateau_main_rects():
+    """The six plateaus' main tops (continuous layout rectangles): the two big ones on the spine (the quarter's half and
+    its mirror across the spine as one), the four side ones."""
+    x0, y0, x1, y1 = continuous(PLATEAU_RECTS[0])
+    big = (x0, y0, 2 * AXIS_X - x0, y1)
+    return [big, mirror_rect(big, 1, -1)] + [mirror_rect(continuous(PLATEAU_RECTS[1]), sx, sy)
+                                             for sx, sy in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
+
+
+def plateau_goals():
+    """A free point on each plateau's top, just above a ramp (for the walking checks)."""
+    goals = {}
+    for axis, low, high, side0, side1 in ALL_RAMPS:
+        inward = 1.5 if high > low else -1.5
+        point = (high + inward, (side0 + side1) / 2) if axis == "x" else ((side0 + side1) / 2, high + inward)
+        for rect in plateau_main_rects():
+            if rect not in goals and rect[0] <= point[0] <= rect[2] and rect[1] <= point[1] <= rect[3]:
+                goals[rect] = world(point)
+    return [goals[rect] for rect in plateau_main_rects()]
+
+
+def city_square():
+    return world((AXIS_X, AXIS_Y - 2.5))
+
+
+# --- Heights. ---
 
 def ground_height(x, y):
-    distance = island_sdf(x, y)
+    cx, cy = layout(x, y)
+    distance = land_sdf(cx, cy) * CELL
     if distance <= 0:
         height = LAND
     elif distance >= CLIFF:
         height = SEA_BED
     else:
         height = LAND - (LAND - SEA_BED) * distance / CLIFF
-    for (bx, by), ((nx, ny), inland) in beaches():
-        # Across the beach: within its half width the ramp, its sides a cliff down to it (as terrain.ramp makes it).
-        if abs(-(x - bx) * ny + (y - by) * nx) > BEACH_HALF:
-            continue
-        out = (x - bx) * nx + (y - by) * ny
-        if -inland <= out <= BEACH_OUT:
-            height = LAND - (LAND - SEA_BED) * (out + inland) / (inland + BEACH_OUT)
-    if distance < 0:
-        for angle in PLATEAU_ANGLES:
-            excess = plateau_excess(angle, x, y)
-            if excess < PLATEAU_SLOPE:
-                height = max(height, PLATEAU_HEIGHT - (PLATEAU_HEIGHT - LAND) * excess / PLATEAU_SLOPE)
-        height += roll(x, y)
+    if distance < CLIFF and 95 <= cx <= 178 and 90 <= cy <= 196:
+        above = plateau_distance(cx, cy) * CELL
+        if above < PLATEAU_CLIFF:
+            height = max(height, PLATEAU_HEIGHT - (PLATEAU_HEIGHT - LAND) * above / PLATEAU_CLIFF)
+        if distance <= 0:
+            for axis, low, high, side0, side1 in ALL_RAMPS:
+                along, side = (cx, cy) if axis == "x" else (cy, cx)
+                if side0 <= side <= side1:
+                    t = (along - low) / (high - low)
+                    if 0 <= t <= 1:
+                        height = LAND + (PLATEAU_HEIGHT - LAND) * t
     return round(height / HEIGHT_STEP) * HEIGHT_STEP
-
-
-def roll(x, y):
-    """A gentle roll of the lobes' and causeways' open ground (0..2), none in the city, near a start, a coast's beach
-    or shipyard, or a derrick (Hormuz's dressing rule: base areas stay buildable)."""
-    if math.hypot(x - CENTER[0], y - CENTER[1]) < CITY_RADIUS + 40:
-        return 0.0
-    weight = (-island_sdf(x, y, with_wobble=False) - 80) / 120
-    for sx, sy in list(starts().values()):
-        weight = min(weight, (math.hypot(x - sx, y - sy) - 260) / 150)
-    for sx, sy in derricks() + supply_docks():
-        weight = min(weight, (math.hypot(x - sx, y - sy) - 110) / 80)
-    for name, sx, sy, _ in shipyards():
-        weight = min(weight, (math.hypot(x - sx, y - sy) - 220) / 100)
-    weight = max(0.0, min(1.0, weight))
-    if weight == 0:
-        return 0.0
-    bump = 1.0 + 0.7 * math.sin(x / 83.0 + 1.1) * math.cos(y / 71.0 - 0.3) + 0.5 * math.sin((x - 2 * y) / 57.0)
-    return weight * max(0.0, bump)
 
 
 def height_grid():
@@ -385,192 +558,129 @@ def height_grid():
     return x0, y0, count, count, values
 
 
-# Outlines (for paint and areas): star-shaped from their centres.
+# --- The city. ---
 
-def lobe_outline(number, grow=0.0, count=64):
-    cx, cy = lobe_centre(number)
-    ux, uy = shipyard_direction(number)
+def _ramp_landings():
+    """Layout rectangles kept free at each ramp: its slope and 2.2 cells of the plateau's top beyond it."""
     result = []
-    for index in range(count):
-        angle = 2 * math.pi * index / count
-        dx, dy = math.cos(angle), math.sin(angle)
-        radius = LOBE_RADIUS + grow
-        facing = dx * ux + dy * uy
-        if facing > 0:
-            radius = min(radius, (LOBE_CHORD + grow) / facing)
-        result.append((cx + dx * radius, cy + dy * radius))
+    for axis, low, high, side0, side1 in ALL_RAMPS:
+        beyond = high + (2.2 if high > low else -2.2)
+        a, b = min(low, beyond), max(low, beyond)
+        result.append((a, side0 - 0.5, b, side1 + 0.5) if axis == "x" else (side0 - 0.5, a, side1 + 0.5, b))
     return result
 
 
-def disk_outline(grow=0.0, count=96, radius=CITY_RADIUS, chord=CITY_CHORD):
+def civilian_buildings():
+    """RA2's civilian buildings and those along the roads (template, x, y, angle)."""
     result = []
-    for index in range(count):
-        angle = 2 * math.pi * index / count
-        dx, dy = math.cos(angle), math.sin(angle)
-        r = radius + grow
-        for chord_angle in CITY_SHIPYARD_ANGLES:
-            ux, uy = unit(chord_angle)
-            facing = dx * ux + dy * uy
-            if facing > 0:
-                r = min(r, (chord + grow) / facing)
-        result.append((CENTER[0] + dx * r, CENTER[1] + dy * r))
+    for template, x, y, facing in CIVILIAN_BUILDINGS:
+        for sx in (1, -1):
+            for sy in (1, -1):
+                point = mirror_point((x, y), sx, sy)
+                if any(abs(point[0] - layout(*p[1:3])[0]) < 0.3 and abs(point[1] - layout(*p[1:3])[1]) < 0.3
+                       for p in result):
+                    continue
+                fx, fy = math.cos(math.radians(facing)) * sx, math.sin(math.radians(facing)) * sy
+                wx, wy = world(point)
+                result.append((template, wx, wy, world_angle(math.degrees(math.atan2(fy, fx)))))
     return result
-
-
-def causeway_outline(number, grow=0.0, start=CAUSEWAY_FROM, end=BASE_DISTANCE):
-    ux, uy = unit(BASE_ANGLES[number])
-    px, py = -uy, ux
-    half = CAUSEWAY_HALF + grow
-    a = add(CENTER, (ux, uy), start)
-    b = add(CENTER, (ux, uy), end)
-    return [(a[0] + px * half, a[1] + py * half), (b[0] + px * half, b[1] + py * half),
-            (b[0] - px * half, b[1] - py * half), (a[0] - px * half, a[1] - py * half)]
-
-
-def land_outlines(grow=0.0):
-    shapes = [disk_outline(grow)]
-    shapes += [causeway_outline(number, grow) for number in sorted(BASE_ANGLES)]
-    shapes += [lobe_outline(number, grow) for number in sorted(BASE_ANGLES)]
-    return shapes
-
-
-def plateau_outline(angle, half, count=None):
-    return [plateau_point(angle, u, v) for u, v in ((-half, -half), (half, -half), (half, half), (-half, half))]
-
-
-def beach_rect(spot, inland, out):
-    (bx, by), ((nx, ny), _) = spot
-    tx, ty = -ny, nx
-    half = BEACH_HALF + 10
-    return [(bx - tx * half - nx * inland, by - ty * half - ny * inland),
-            (bx + tx * half - nx * inland, by + ty * half - ny * inland),
-            (bx + tx * half + nx * out, by + ty * half + ny * out),
-            (bx - tx * half + nx * out, by - ty * half + ny * out)]
-
-
-def perimeters(number):
-    """InnerPerimeter<n>: the base (the lobe inside its coast); OuterPerimeter<n>: the lobe, the water round it and the
-    outer half of its causeway (the computer's stock scripts read them as [Skirmish]MyInnerPerimeter / ...Outer...)."""
-    cx, cy = lobe_centre(number)
-    ux, uy = shipyard_direction(number)
-    inner = []
-    for index in range(40):
-        angle = 2 * math.pi * index / 40
-        dx, dy = math.cos(angle), math.sin(angle)
-        radius = INNER_RADIUS
-        facing = dx * ux + dy * uy
-        if facing > 0:
-            radius = min(radius, INNER_CHORD / facing)
-        inner.append((cx + dx * radius, cy + dy * radius))
-    outer = [(cx + OUTER_RADIUS * math.cos(2 * math.pi * i / 40), cy + OUTER_RADIUS * math.sin(2 * math.pi * i / 40))
-             for i in range(40)]
-    return inner, outer
-
-
-# The city.
-
-def avenue_lines():
-    """The clear streets: from the square out along each causeway (to its lobe), and to each city shipyard."""
-    lines = []
-    for number in sorted(BASE_ANGLES):
-        ux, uy = unit(BASE_ANGLES[number])
-        lines.append((add(CENTER, (ux, uy), 0), add(CENTER, (ux, uy), BASE_DISTANCE - 300), 60))
-    for angle in CITY_SHIPYARD_ANGLES:
-        ux, uy = unit(angle)
-        lines.append((add(CENTER, (ux, uy), 0), add(CENTER, (ux, uy), CITY_CHORD - 230), 45))
-    return lines
-
-
-def segment_distance(x, y, a, b):
-    ax, ay = a
-    bx, by = b
-    length2 = (bx - ax) ** 2 + (by - ay) ** 2
-    t = max(0.0, min(1.0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / length2))
-    return math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay))
-
-
-def city_buildings():
-    """The low city's garrisonable buildings (template, x, y, angle): first rows along both sides of every avenue, each
-    facing it, then the blocks between filled; off the plateaus, the square, the shipyards' quays, the beaches and a
-    coast road; a street (STREET_GAP) between any two. Deterministic."""
-    chooser = random.Random(1961)
-    placed = []
-    lines = avenue_lines()
-    quays = [(x, y) for name, x, y, _ in shipyards() if name.startswith("ShipyardCity")]
-
-    def fits(x, y, size):
-        if disk_sdf(x, y) > -(size + 70):
-            return False
-        if math.hypot(x - CENTER[0], y - CENTER[1]) < SQUARE_RADIUS + size + 30:
-            return False
-        if any(plateau_excess(angle, x, y) < PLATEAU_SLOPE + size + 10 for angle in PLATEAU_ANGLES):
-            return False
-        if any(segment_distance(x, y, a, b) < half + 0.8 * size for a, b, half in lines):
-            return False
-        if any(math.hypot(x - qx, y - qy) < 190 + size for qx, qy in quays):
-            return False
-        if any(segment_distance(x, y, *beach_rect(spot, 200, 0)[0:2]) < 40 + size for spot in beaches()):
-            return False
-        return all(math.hypot(x - px, y - py) >= size + other + STREET_GAP for _, px, py, _, other in placed)
-
-    # 1. The street fronts: every 10 units along each side of each avenue, the next building that fits there.
-    for a, b, half in lines:
-        length = math.hypot(b[0] - a[0], b[1] - a[1])
-        ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
-        for side in (-1, 1):
-            step = SQUARE_RADIUS + 40
-            while step < min(length, CITY_RADIUS):
-                template, size = chooser.choice(LOW_CITY_BUILDINGS)
-                offset = half + 0.8 * size + 4
-                x = a[0] + ux * step - uy * side * offset
-                y = a[1] + uy * step + ux * side * offset
-                if fits(x, y, size):
-                    placed.append((template, x, y, math.atan2(uy * side, -ux * side), size))
-                    step += 2 * size + STREET_GAP
-                else:
-                    step += 10
-    # 2. The blocks between.
-    candidates = []
-    for gx in range(int(CENTER[0] - CITY_RADIUS), int(CENTER[0] + CITY_RADIUS), 20):
-        for gy in range(int(CENTER[1] - CITY_RADIUS), int(CENTER[1] + CITY_RADIUS), 20):
-            candidates.append((gx + chooser.uniform(-6, 6), gy + chooser.uniform(-6, 6)))
-    chooser.shuffle(candidates)
-    for x, y in candidates:
-        template, size = chooser.choice(LOW_CITY_BUILDINGS)
-        if fits(x, y, size):
-            # Facing the middle (its front on the street towards the square).
-            angle = math.atan2(CENTER[1] - y, CENTER[0] - x)
-            placed.append((template, x, y, round(angle / (math.pi / 6)) * (math.pi / 6), size))
-    return [(template, x, y, angle) for template, x, y, angle, _ in placed]
 
 
 def plateau_buildings():
+    """The plateau tops' city blocks: a garrisonable building on every lot of a grid round each plateau's middle, off
+    its edges, its ramps' landings, its derricks and the buildings in RA2's places. Deterministic."""
+    chooser = random.Random(1961)
+    reserved = [(layout(x, y), 1.5) for x, y in derricks()]
+    reserved += [(layout(x, y), 1.4 + (0.6 if t == "AsianOffice02" else 0.2)) for t, x, y, _ in civilian_buildings()]
+    landings = _ramp_landings()
     result = []
-    for angle in PLATEAU_ANGLES:
-        facing = math.radians(angle + 180)  # towards the middle
-        for template, u, v in PLATEAU_BUILDINGS:
-            x, y = plateau_point(angle, u, v)
-            result.append((template, x, y, facing))
+    lot = PLATEAU_LOT / 2
+    for rect in plateau_main_rects():
+        x0, y0, x1, y1 = rect
+        middle = ((x0 + x1) / 2, (y0 + y1) / 2)
+        rows = int((x1 - x0) / PLATEAU_PITCH) + 2
+        for i in range(-rows, rows + 1):
+            for j in range(-rows, rows + 1):
+                cx, cy = middle[0] + i * PLATEAU_PITCH, middle[1] + j * PLATEAU_PITCH
+                # On a top (this one, or its extension), 0.6 cells or more inside the edge.
+                if not any(r[0] + 0.6 + lot <= cx <= r[2] - 0.6 - lot and r[1] + 0.6 + lot <= cy <= r[3] - 0.6 - lot
+                           for r in ALL_PLATEAUS if rect_distance(r, *middle) < 12):
+                    continue
+                if not (x0 - 7 <= cx <= x1 + 7 and y0 - 7 <= cy <= y1 + 7):
+                    continue
+                if any(a - lot <= cx <= c + lot and b - lot <= cy <= d + lot for a, b, c, d in landings):
+                    continue
+                if any(math.hypot(cx - px, cy - py) < radius + lot for (px, py), radius in reserved):
+                    continue
+                if any(abs(cx - layout(*p[1:3])[0]) < 0.3 and abs(cy - layout(*p[1:3])[1]) < 0.3 for p in result):
+                    continue
+                template, _ = chooser.choice(PLATEAU_BUILDINGS)
+                x, y = world((cx, cy))
+                result.append((template, x, y, world_angle(chooser.choice((0, 90, 180, 270)))))
     return result
 
 
+def plateau_objects():
+    """Everything placed on a plateau's top (template, x, y): buildings and derricks."""
+    objects = [(t, x, y) for t, x, y, _ in plateau_buildings() + civilian_buildings() if on_plateau(x, y, 0.5)]
+    objects += [("TechOilDerrick", x, y) for x, y in derricks() if on_plateau(x, y, 0.5)]
+    return objects
+
+
+def _polyline_points(line, step):
+    for (ax, ay), (bx, by) in zip(line, line[1:]):
+        length = math.hypot(bx - ax, by - ay)
+        count = max(1, int(length / step))
+        for index in range(count + 1):
+            t = index / count
+            yield ax + (bx - ax) * t, ay + (by - ay) * t, (bx - ax) / length, (by - ay) / length
+
+
+def all_roads():
+    lines = []
+    for line in ROADS:
+        for sx in (1, -1):
+            for sy in (1, -1):
+                mirrored = [mirror_point(p, sx, sy) for p in line]
+                if mirrored not in lines:
+                    lines.append(mirrored)
+    return lines
+
+
+def _in_inner_perimeter(x, y):
+    for number in BASES:
+        kind, sx, sy = BASES[number]
+        points = [mirror_point(p, sx, sy) for p in kind["inner"]]
+        xs, ys = [p[0] for p in points], [p[1] for p in points]
+        cx, cy = layout(x, y)
+        if min(xs) - 1 <= cx <= max(xs) + 1 and min(ys) - 1 <= cy <= max(ys) + 1:
+            return True
+    return False
+
+
 def dressing():
-    """Palms along the coasts, shrub clumps on the lobes and causeways (only what a building clears: SHRUBBERY), street
-    lamps along the avenues, a little street clutter in the city. Deterministic."""
+    """Palms along the lobes' coasts, shrub clumps on the lobes (only what a building clears: SHRUBBERY), street lamps
+    along the roads (outside the base areas), RA2's street lights. Deterministic."""
     chooser = random.Random(1959)
     objects = []
     keep_clear = [(x, y, 170) for x, y in starts().values()]
-    keep_clear += [(x, y, 230) for _, x, y, _ in shipyards()]
+    keep_clear += [(x, y, 250) for _, x, y, _ in shipyards()]
     keep_clear += [(x, y, 90) for x, y in derricks() + supply_docks()]
-    keep_clear += [(bx, by, 200) for (bx, by), _ in beaches()]
-    keep_clear.append((CENTER[0], CENTER[1], CITY_RADIUS + 60))
+    road_points = [(world((px, py))) for line in all_roads() for px, py, _, _ in _polyline_points(line, 0.5)]
+
+    def city(x, y):
+        cx, cy = layout(x, y)
+        return any(x0 - 1 <= cx <= x1 + 1 and y0 - 1 <= cy <= y1 + 1 for x0, y0, x1, y1 in mirrored_rects(CITY_RECTS)) \
+            or plateau_distance(cx, cy) < 2
 
     def free(x, y, spacing):
-        if not (40 <= x <= SIZE - 40 and 40 <= y <= SIZE - 40):
+        if not (40 <= x <= SIZE - 40 and 40 <= y <= SIZE - 40) or city(x, y):
             return False
-        if island_sdf(x, y, with_wobble=False) > -35:
+        if island_sdf(x, y) > -35:
             return False
         if any(math.hypot(x - cx, y - cy) < radius for cx, cy, radius in keep_clear):
+            return False
+        if any(abs(x - rx) < 45 and abs(y - ry) < 45 for rx, ry in road_points):
             return False
         return all(math.hypot(x - ox, y - oy) >= spacing for _, ox, oy, _ in objects)
 
@@ -584,44 +694,49 @@ def dressing():
                 objects.append((chooser.choice(templates), x, y, chooser.uniform(0, 2 * math.pi)))
                 count -= 1
 
-    # Palms along every coast (a ring just inside each lobe's and causeway's coast).
-    for shape in [lobe_outline(number, -70, 90) for number in sorted(BASE_ANGLES)]:
-        for index, (x, y) in enumerate(shape):
-            if index % 3 == 0:
-                clump(PALMS, (x, y), chooser.randint(1, 3), 35, 28)
-    for number in sorted(BASE_ANGLES):
-        corners = causeway_outline(number, -45, CITY_RADIUS + 80, BASE_DISTANCE - LOBE_RADIUS)
-        for a, b in ((corners[0], corners[1]), (corners[3], corners[2])):
-            for t in (0.15, 0.5, 0.85):
-                clump(PALMS, (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), 2, 25, 28)
-    # Shrub clumps on each lobe, outside the start's surroundings.
-    for number in sorted(BASE_ANGLES):
-        cx, cy = lobe_centre(number)
-        for index in range(10):
-            angle = 2 * math.pi * index / 10 + chooser.uniform(-0.2, 0.2)
-            distance = chooser.uniform(200, 420)
-            clump(SHRUBS, (cx + distance * math.cos(angle), cy + distance * math.sin(angle)), chooser.randint(2, 4), 40)
-    # The city: lamps along both sides of each avenue, clutter by the square.
-    city = []
-    for a, b, half in avenue_lines():
-        length = math.hypot(b[0] - a[0], b[1] - a[1])
-        ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
-        for step in range(int(SQUARE_RADIUS + 40), int(min(length, CITY_RADIUS - 60)), 110):
+    # Palms just inside every coast (along each land rectangle's edges where it is the coast).
+    for x0, y0, x1, y1 in ALL_LAND:
+        edges = [((x0, y0), (x1, y0), (0, 1)), ((x1, y0), (x1, y1), (-1, 0)), ((x1, y1), (x0, y1), (0, -1)),
+                 ((x0, y1), (x0, y0), (1, 0))]
+        for (ax, ay), (bx, by), (nx, ny) in edges:
+            length = math.hypot(bx - ax, by - ay)
+            for index in range(int(length / 2.2)):
+                t = (index + 0.5) * 2.2 / length
+                px, py = ax + (bx - ax) * t + nx * 1.3, ay + (by - ay) * t + ny * 1.3
+                outside = (ax + (bx - ax) * t - nx * 0.4, ay + (by - ay) * t - ny * 0.4)
+                if not is_land(*outside) and chooser.random() < 0.6:
+                    clump(PALMS, world((px, py)), chooser.randint(1, 2), 30, 28)
+    # Shrub clumps on each lobe.
+    for number in sorted(BASES):
+        kind, sx, sy = BASES[number]
+        x0, y0, x1, y1 = mirror_rect(kind["outer"], sx, sy)
+        for _ in range(14):
+            point = (chooser.uniform(x0, x1), chooser.uniform(y0, y1))
+            if is_land(*point):
+                clump(SHRUBS, world(point), chooser.randint(2, 4), 40)
+    # Street lamps: RA2's, then both sides of every road every 5 cells (not in a base area, not on a building).
+    lamps = []
+    taken = [(x, y) for _, x, y, _ in civilian_buildings() + plateau_buildings()]
+    taken += [world(p) for p in mirrored_points([(m[1], m[2]) for m in MONUMENTS] + WATER_TOWERS + PADS[:1])]
+    taken += [world(p) for p in BUNKERS] + [(x, y) for _, x, y, _ in shipyards()]
+    for point in mirrored_points(STREET_LAMPS):
+        x, y = world(point)
+        lamps.append((STREET_LAMP, x, y, 0.0))
+    for line in all_roads():
+        for index, (px, py, ux, uy) in enumerate(_polyline_points(line, 5.0)):
             for side in (-1, 1):
-                x = a[0] + ux * step - uy * side * (half - 20)
-                y = a[1] + uy * step + ux * side * (half - 20)
-                if disk_sdf(x, y) < -40 and all(plateau_excess(angle, x, y) > PLATEAU_SLOPE + 10 for angle in PLATEAU_ANGLES):
-                    city.append((STREET_LAMP, x, y, math.atan2(uy, ux)))
-    for index in range(12):
-        angle = 2 * math.pi * index / 12 + 0.13
-        x, y = add(CENTER, (math.cos(angle), math.sin(angle)), SQUARE_RADIUS - 25)
-        if any(math.hypot(x - CENTER[0] - dx, y - CENTER[1] - dy) < 55 for dx, dy in BUNKERS):
-            continue
-        city.append((CITY_CLUTTER[index % len(CITY_CLUTTER)], x, y, angle + math.pi))
-    return objects, city
+                lx, ly = px - uy * side * 1.15, py + ux * side * 1.15
+                x, y = world((lx, ly))
+                if land_sdf(lx, ly) > -0.8 or plateau_distance(lx, ly) < 0.8 or _in_inner_perimeter(x, y):
+                    continue
+                if any(math.hypot(x - tx, y - ty) < 75 for tx, ty in taken) or \
+                        any(math.hypot(x - ox, y - oy) < 60 for _, ox, oy, _ in lamps):
+                    continue
+                lamps.append((STREET_LAMP, x, y, math.atan2(*world_direction((ux, uy))[::-1])))
+    return objects, lamps
 
 
-# The map.
+# --- The map. ---
 
 def trigger_text():
     with open(os.path.join(HERE, "bay_of_pigs.etg"), encoding="utf-8") as source:
@@ -637,7 +752,7 @@ def build(agent, user_maps, work, test_scripts=None):
     for number, (x, y) in starts().items():
         agent.command("map.start", str(number), "%d,%d" % (round(x), round(y)))
 
-    # 2. Every height sample (the island, its cliffs, the beaches, the plateaus, the roll).
+    # 2. Every height sample (the island, its coasts, the plateaus and their ramps).
     x0, y0, columns, rows, values = height_grid()
     # In bands of 61 rows, each sharing its first row with the last band's last (the agent server takes a body of about
     # 1 MB at most, a grid at least 2 x 2).
@@ -652,44 +767,55 @@ def build(agent, user_maps, work, test_scripts=None):
     sea = [(-edge, -edge), (SIZE + edge, -edge), (SIZE + edge, SIZE + edge), (-edge, SIZE + edge)]
     agent.command("water.area", "Bay", "%g" % WATER, "polygon:" + hormuz.points(sea))
 
-    # 4. Textures: the sea bed deep and shallow, the cliffs, the land, the beaches, the city.
-    agent.command("terrain.paint", "polygon:" + hormuz.points(sea), DEEP)
-    for shape in land_outlines(70):
-        agent.command("terrain.paint", "polygon:" + hormuz.points(shape), SHALLOW)
-    for shape in land_outlines(24):
-        agent.command("terrain.paint", "polygon:" + hormuz.points(shape), CLIFF_TEXTURE)
-    for shape in land_outlines(-8):
-        agent.command("terrain.paint", "polygon:" + hormuz.points(shape), GRASS)
+    # 4. Textures: the sea bed deep and shallow, the coasts, the land, the city, the plateaus, the roads.
+    paint = lambda shape, texture: agent.command("terrain.paint", "polygon:" + hormuz.points(shape), texture)  # noqa
+    paint(sea, DEEP)
+    for rect in ALL_LAND:
+        paint(rect_polygon(rect, 70 / CELL), SHALLOW)
+    for rect in ALL_LAND:
+        paint(rect_polygon(rect, 24 / CELL), CLIFF_TEXTURE)
+    for rect in ALL_LAND:
+        paint(rect_polygon(rect, -8 / CELL), GRASS)
     chooser = random.Random(1962)
-    for number in sorted(BASE_ANGLES):
-        cx, cy = lobe_centre(number)
-        for index in range(5):
-            angle = chooser.uniform(0, 2 * math.pi)
-            distance = chooser.uniform(150, 360)
-            spot = (cx + distance * math.cos(angle), cy + distance * math.sin(angle))
-            agent.command("terrain.paint", "polygon:" + hormuz.points(
-                hormuz.blob(chooser, spot, chooser.uniform(80, 150))), chooser.choice(GRASS_PATCHES))
-    agent.command("terrain.paint", "polygon:" + hormuz.points(disk_outline(-30)), CITY_GROUND)
-    for angle in PLATEAU_ANGLES:
-        agent.command("terrain.paint", "polygon:" + hormuz.points(plateau_outline(angle, PLATEAU_HALF + PLATEAU_SLOPE)),
-                      "GrassMediumType27olive")
-        agent.command("terrain.paint", "polygon:" + hormuz.points(plateau_outline(angle, PLATEAU_HALF + 10)), PLATEAU_TOP)
-    for a, b, half in avenue_lines():
-        end = add(a, ((b[0] - a[0]) / math.hypot(b[0] - a[0], b[1] - a[1]), (b[1] - a[1]) / math.hypot(b[0] - a[0], b[1] - a[1])),
-                  min(math.hypot(b[0] - a[0], b[1] - a[1]), CITY_RADIUS + 40))
-        agent.command("terrain.paint", "path:%d;%s" % (half + 10, hormuz.points([a, end])), AVENUE)
-    for number in sorted(BASE_ANGLES):  # a dirt road on each causeway into the base
-        ux, uy = unit(BASE_ANGLES[number])
-        agent.command("terrain.paint", "path:40;%s" % hormuz.points(
-            [add(CENTER, (ux, uy), CITY_RADIUS + 20), add(CENTER, (ux, uy), BASE_DISTANCE - 250)]), CAUSEWAY_ROAD)
-    agent.command("terrain.paint", "disc:%d,%d,%d" % (CENTER[0], CENTER[1], SQUARE_RADIUS), SQUARE)
-    for spot in beaches():
-        agent.command("terrain.paint", "polygon:" + hormuz.points(beach_rect(spot, spot[1][1] + 20, 30)), BEACH_SAND)
+    for number in sorted(BASES):
+        kind, sx, sy = BASES[number]
+        bx0, by0, bx1, by1 = mirror_rect(kind["outer"], sx, sy)
+        for _ in range(6):
+            point = (chooser.uniform(bx0 + 10, bx1 - 10), chooser.uniform(by0 + 10, by1 - 10))
+            if land_sdf(*point) < -3:
+                paint(hormuz.blob(chooser, world(point), chooser.uniform(80, 150)), chooser.choice(GRASS_PATCHES))
+    for rect in mirrored_rects([PLAZA]):
+        paint(rect_polygon(rect, -8 / CELL), CITY_GROUND)
+    for rect in ALL_PLATEAUS:
+        paint(rect_polygon(rect, 0.5), CLIFF_TEXTURE)
+    for rect in ALL_PLATEAUS:
+        paint(rect_polygon(rect, -0.1), PLATEAU_TOP)
+    for rect in plateau_main_rects():  # the plateau tops' streets, between the lots
+        x0r, y0r, x1r, y1r = rect
+        middle = ((x0r + x1r) / 2, (y0r + y1r) / 2)
+        for k in range(-4, 4):
+            sx_line = middle[0] + (k + 0.5) * PLATEAU_PITCH
+            sy_line = middle[1] + (k + 0.5) * PLATEAU_PITCH
+            if x0r + 0.5 < sx_line < x1r - 0.5:
+                agent.command("terrain.paint", "path:28;%s" % hormuz.points(
+                    [world((sx_line, y0r + 0.3)), world((sx_line, y1r - 0.3))]), PLATEAU_STREET)
+            if y0r + 0.5 < sy_line < y1r - 0.5:
+                agent.command("terrain.paint", "path:28;%s" % hormuz.points(
+                    [world((x0r + 0.3, sy_line)), world((x1r - 0.3, sy_line))]), PLATEAU_STREET)
+    for axis, low, high, side0, side1 in ALL_RAMPS:
+        a, b = min(low, high), max(low, high)
+        rect = (a, side0, b, side1) if axis == "x" else (side0, a, side1, b)
+        paint(rect_polygon(rect), ROAD)
+    for line in all_roads():
+        agent.command("terrain.paint", "path:%d;%s" % (ROAD_WIDTH, hormuz.points([world(p) for p in line])), ROAD)
     for x, y in derricks():
         agent.command("terrain.paint", "disc:%d,%d,55" % (x, y), DERRICK_PAD)
-    # The stretched cliff texture on the slopes: a click on the cliff of each lobe's far side and of the city's coast.
-    for number in sorted(BASE_ANGLES):
-        x, y = add(lobe_centre(number), unit(BASE_ANGLES[number]), LOBE_RADIUS + 8)
+    # The stretched cliff texture on the slopes: a click on each base lobe's outer coast and each plateau's side.
+    for number in sorted(BASES):
+        x, y = base_point(number, BASES[number][0]["coast"])
+        agent.command("terrain.cliff_texture", "%d,%d" % (x, y))
+    for x0r, y0r, x1r, y1r in plateau_main_rects():
+        x, y = world(((x0r + x1r) / 2, y1r + 0.2))
         agent.command("terrain.cliff_texture", "%d,%d" % (x, y))
 
     # 5. The map's own objects (the shipyard and its ships) and strings.
@@ -715,47 +841,57 @@ def build(agent, user_maps, work, test_scripts=None):
 
     for name, x, y, angle in shipyards():
         place("EndTechShipyard", x, y, angle, name)
-    for index, (x, y) in enumerate(derricks()):
-        place("TechOilDerrick", x, y, 0.0)
-    for number, (x, y) in zip(sorted(BASE_ANGLES), supply_docks()):
-        place("SupplyDock", x, y, math.radians(BASE_ANGLES[number]))
-    for index, (dx, dy) in enumerate(PADS):
-        place("TechReinforcementPad", CENTER[0] + dx, CENTER[1] + dy, math.pi / 2, "ReinforcementPad%d" % (index + 1))
-    for index, (dx, dy) in enumerate(BUNKERS):
-        place("CivilianBunker01", CENTER[0] + dx, CENTER[1] + dy, math.atan2(dy, dx), "Bunker%d" % (index + 1))
-    for template, x, y, angle in plateau_buildings() + city_buildings():
+    for x, y in derricks():
+        place("TechOilDerrick", x, y, world_angle(0))
+    for (x, y), (sx_, sy_) in zip(supply_docks(), starts().values()):
+        place("SupplyDock", x, y, math.atan2(sy_ - y, sx_ - x))
+    for index, point in enumerate(PADS):
+        x, y = world(point)
+        place("TechReinforcementPad", x, y, world_angle(90), "ReinforcementPad%d" % (index + 1))
+    for index, point in enumerate(BUNKERS):
+        x, y = world(point)
+        place("CivilianBunker01", x, y, world_angle(270 if point[1] < AXIS_Y else 90), "Bunker%d" % (index + 1))
+    for template, mx, my in MONUMENTS:
+        for point in mirrored_points([(mx, my)]):
+            x, y = world(point)
+            place(template, x, y, world_angle(270 if point[1] > AXIS_Y else 90))
+    for point in mirrored_points(WATER_TOWERS):
+        x, y = world(point)
+        place("WaterTower", x, y, world_angle(0))
+    for template, x, y, angle in civilian_buildings() + plateau_buildings():
         place(template, x, y, angle)
-    nature, city = dressing()
-    for template, x, y, angle in nature + city:
+    nature, lamps = dressing()
+    for template, x, y, angle in nature + lamps:
         place(template, x, y, angle)
     agent.command("selection.set", "")
     # Waypoints (for scripts and tests): "Sea <n>" on the water off each base, "Sea <n>-<m>" off the mouth of the bay
-    # between two neighbouring bases, "City Square" in the square.
+    # between two neighbouring bases, "City Square" in the middle.
     agent.command("placement.waypoint")
-    for number in sorted(BASE_ANGLES):
+    for number in sorted(BASES):
         x, y = sea_points(number)[1]
         agent.command("map.click_right", "%d" % x, "%d" % y, "")
         agent.command("selection.property", "waypointName", "string", "Sea %d" % number)
         agent.command("selection.set", "")
-    for number in sorted(BASE_ANGLES):
+    for number in sorted(BASES):
         x, y = bay_mouth(number)
         agent.command("map.click_right", "%d" % x, "%d" % y, "")
         agent.command("selection.property", "waypointName", "string", "Sea %d-%d" % (number, ring_next(number)))
         agent.command("selection.set", "")
-    agent.command("map.click_right", "%d" % CENTER[0], "%d" % (CENTER[1] - 60), "")
+    x, y = city_square()
+    agent.command("map.click_right", "%d" % x, "%d" % y, "")
     agent.command("selection.property", "waypointName", "string", "City Square")
     agent.command("selection.set", "")
     agent.command("placement.cancel")
     agent.command("placement.object")
 
     # 7. Areas: the skirmish AI's base areas, the city, the plateaus.
-    for number in sorted(BASE_ANGLES):
+    for number in sorted(BASES):
         inner, outer = perimeters(number)
         agent.command("polygon.create", "InnerPerimeter%d" % number, hormuz.points(inner))
         agent.command("polygon.create", "OuterPerimeter%d" % number, hormuz.points(outer))
-    agent.command("polygon.create", "City", hormuz.points(disk_outline(0, 48)))
-    for index, angle in enumerate(PLATEAU_ANGLES):
-        agent.command("polygon.create", "Plateau %d" % (index + 1), hormuz.points(plateau_outline(angle, PLATEAU_HALF)))
+    agent.command("polygon.create", "City", hormuz.points(rect_polygon((116.0, 85.0, 157.0, 201.0))))
+    for index, rect in enumerate(plateau_main_rects()):
+        agent.command("polygon.create", "Plateau %d" % (index + 1), hormuz.points(rect_polygon(rect)))
 
     # 8. The trigger set: the fixed oil price and its display.
     agent.command("triggers.set_all_text", trigger_text())
@@ -787,8 +923,8 @@ def build(agent, user_maps, work, test_scripts=None):
     owners = {row["owner"] for row in placed_shipyards + placed_derricks}
     if owners != {team}:
         raise SystemExit("owners: %s" % sorted(owners))
-    print("objects: %d city buildings, %d plateau buildings, %d props" % (
-        len(city_buildings()), len(plateau_buildings()), len(nature) + len(city)))
+    print("map %d x %d; objects: %d civilian buildings, %d plateau buildings, %d props" % (
+        SIZE, SIZE, len(civilian_buildings()), len(plateau_buildings()), len(nature) + len(lamps)))
     path = os.path.join(user_maps, NAME, NAME + ".endmap")
     agent.command("map.save", path)
     return path

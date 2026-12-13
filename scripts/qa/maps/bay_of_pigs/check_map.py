@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
 """The checks of run-bay-of-pigs-map-tests-macos.sh on the game's TEST_MAP lines (the geometry from the builder).
 
-    check_map.py points <out file>              the -testMapCells points: every 20 units over the playable map
+    check_map.py points <out file>              the -testMapCells points: every 25 units over the playable map
+    check_map.py load-objects                   the -testMapListObjects of the load run (the gameplay objects and the
+                                                plateaus' buildings)
     check_map.py scripts <sail|sail-direct|capture> <out>   a test copy's scripts (add_map_scripts.py's form)
     check_map.py coast-points <out file>        the -testMapCells points of every cell within 45 of a coast
     check_map.py <load|coast|sail|sail-direct|capture|six> <log>  the checks of that run: PASS / FAIL lines (INFO
                                                 for sail-direct), exit code the failures
 
 The cell checks read the pathfinder's cells the map loaded with (TEST_MAP cell: Pathfinder::classifyMapCell, the
-buildings' footprints as obstacles) every 20 units, a flood fill over them:
-- the sea: a ship's cells are water cells with water SHIP_CLEARANCE samples (60 units) round them (a channel at least
-  130 wide, the battleship's length is 192); from every shipyard's water (its natural rally point) a ship reaches the
-  water off every base (three points round each lobe): the sea goes all round the island;
-- the land: from every start, ground units reach every other start, the city square and each plateau's top (the
-  causeways and the city's streets are open);
-- the coast at full resolution (the coast run): an amphibious unit can come ashore round every base and on every
-  beach.
+buildings' footprints as obstacles) every 25 units, a flood fill over them:
+- the sea: a ship's cells are water cells with water SHIP_CLEARANCE samples (75 units) round them (a channel at least
+  175 wide, the battleship's length is 192); from every shipyard's water (its natural rally point) a ship reaches the
+  water off every base (three points off each lobe): the sea goes all round the island;
+- the land: from every start, ground units reach every other start, the city square and each plateau's top (up its
+  ramp);
+- the coast at full resolution (the coast run): an amphibious unit can come ashore round every base.
 """
 import json
 import math
@@ -27,10 +28,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import build_bay_of_pigs_map as bay  # noqa: E402
 
-STRIDE = 20
+STRIDE = 25  # (the map is 6000 wide: 240 x 240 points, the -testMapCells argument under the 1 MB ARG_MAX)
 SHIP_CLEARANCE = 3
 ARRIVED = 250  # a ship this near its waypoint has arrived (the battleship is 192 long; a crowd stops round the point)
-SAIL_LEG_SECONDS = 32  # a leg (a base's sea to a bay's mouth) is about 1100 long, 28 s at the ship's 40
+SAIL_LEG_SECONDS = 50  # a leg (a base's sea to a bay's mouth) is up to about 1800 long, 45 s at the ship's 40
 COAST_BAND = 45
 
 failures = 0
@@ -123,20 +124,17 @@ def check_load(log):
     report(counts == expected and all(o["player"] == "0" for o in gameplay),
            "%(EndTechShipyard)d shipyards, %(TechOilDerrick)d derricks, %(TechReinforcementPad)d Reinforcement Pads, "
            "%(CivilianBunker01)d bunkers, all the neutral player's" % expected + " (on the map: %s)" % counts)
-    tops = []
-    for angle in bay.PLATEAU_ANGLES:
-        cx, cy = bay.plateau_centre(angle)
-        tops += [o for o in objects if math.hypot(o["x"] - cx, o["y"] - cy) < bay.PLATEAU_HALF + 10]
-    report(len(tops) == len(bay.PLATEAU_ANGLES) * (len(bay.PLATEAU_BUILDINGS) + len(bay.PLATEAU_DERRICKS)) and
-           all(o["z"] >= 50 for o in tops), "every plateau's buildings and derricks stand on its top (z 50 or more): %s"
-           % sorted({round(o["z"]) for o in tops}))
+    tops = [o for o in objects if bay.on_plateau(o["x"], o["y"], 0.5)]
+    report(len(tops) == len(bay.plateau_objects()) and all(o["z"] >= 50 for o in tops),
+           "every plateau's buildings and derricks stand on its top (z 50 or more): %d of %d, heights %s"
+           % (len(tops), len(bay.plateau_objects()), sorted({round(o["z"]) for o in tops})))
     report(len(cells) >= (bay.SIZE // STRIDE) ** 2, "the pathfinder's cells read every %d units (%d)" % (STRIDE, len(cells)))
 
     water = {cell for cell, (_, w) in cells.items() if w}
     ground = {cell for cell, (g, _) in cells.items() if g}
     ship = {(x, y) for x, y in water if all((x + dx, y + dy) in water for dx in range(-SHIP_CLEARANCE, SHIP_CLEARANCE + 1)
                                            for dy in range(-SHIP_CLEARANCE, SHIP_CLEARANCE + 1))}
-    seas = {number: [nearest(p, ship, 1) for p in bay.sea_points(number)] for number in bay.BASE_ANGLES}
+    seas = {number: [nearest(p, ship, 1) for p in bay.sea_points(number)] for number in bay.BASES}
     missing = []
     for name, _, _, _ in bay.shipyards():
         start = nearest(bay.shipyard_spawn(name), ship, 1)
@@ -144,14 +142,14 @@ def check_load(log):
         for number, targets in seas.items():
             if not all(target is not None and target in reached for target in targets):
                 missing.append("%s->base %d" % (name, number))
-    report(not missing, "a ship (a channel 130 wide or more) sails from every shipyard's water to the water off every "
-           "base (3 points round each lobe): %s" % (missing or "all %d shipyards x 6 bases" % len(bay.shipyards())))
+    report(not missing, "a ship (a channel 175 wide or more) sails from every shipyard's water to the water off every "
+           "base (3 points off each lobe): %s" % (missing or "all %d shipyards x 6 bases" % len(bay.shipyards())))
 
     starts = bay.starts()
     goals = {"start %d" % n: p for n, p in starts.items()}
-    goals["the city square"] = (bay.CENTER[0], bay.CENTER[1] - 160)
-    for index, angle in enumerate(bay.PLATEAU_ANGLES):
-        goals["plateau %d" % (index + 1)] = bay.plateau_centre(angle)
+    goals["the city square"] = bay.city_square()
+    for index, point in enumerate(bay.plateau_goals()):
+        goals["plateau %d" % (index + 1)] = point
     missing = []
     for number, point in starts.items():
         reached = flood(nearest(point, ground), ground)
@@ -163,8 +161,14 @@ def check_load(log):
 
 
 
+def load_objects():
+    templates = ["EndTechShipyard", "TechOilDerrick", "TechReinforcementPad", "CivilianBunker01"]
+    templates += sorted({template for template, _, _ in bay.plateau_objects()} - set(templates))
+    return ";".join(templates)
+
+
 def coast_points():
-    """Every cell centre (10 units) within COAST_BAND of a coast line: the cliffs and the beaches at full resolution."""
+    """Every cell centre (10 units) within COAST_BAND of a coast line, at full resolution."""
     result = []
     for row in range(bay.SIZE // 10):
         y = row * 10 + 5
@@ -179,7 +183,7 @@ def check_coast(log):
     """Where an amphibious unit steps between water and land: a ground cell next to a water cell (8 neighbours, full
     resolution). The land is 8 above the water, too little for the engine's cliff (a cell whose corners differ by more
     than 9.8, PATHFIND_CLIFF_SLOPE_LIMIT_F, and none of them under water): the transport lands anywhere on a coast, as
-    in Red Alert 2 (and on Hormuz). Each base's coast has such places, and so has every beach."""
+    in Red Alert 2 (and on Hormuz). Each base's coast has such places."""
     fine = {}
     for line in open(log, encoding="latin-1"):
         if line.startswith("TEST_MAP cell ") and " cell=" in line:
@@ -189,20 +193,10 @@ def check_coast(log):
     crossings = [cell for cell, (g, _) in fine.items() if g and any(
         fine.get((cell[0] + dx, cell[1] + dy), (False, False))[1] for dx in (-1, 0, 1) for dy in (-1, 0, 1))]
 
-    def beach_of(cell):
-        x, y = cell[0] * 10 + 5, cell[1] * 10 + 5
-        for index, ((bx, by), ((nx, ny), inland)) in enumerate(bay.beaches()):
-            if abs(-(x - bx) * ny + (y - by) * nx) <= bay.BEACH_HALF + 10 and -inland <= (x - bx) * nx + (y - by) * ny <= bay.BEACH_OUT:
-                return index
-        return None
-    lobes = []
-    for number, (cx, cy) in bay.starts().items():
-        lobes.append(len([c for c in crossings if math.hypot(c[0] * 10 + 5 - cx, c[1] * 10 + 5 - cy) < bay.LOBE_RADIUS + 40]))
+    lobes = [len([c for c in crossings if bay.in_base_region(number, c[0] * 10 + 5, c[1] * 10 + 5)])
+             for number in sorted(bay.BASES)]
     report(all(count >= 100 for count in lobes), "every base can be landed on from the sea along its coast (cells where "
            "an amphibious unit steps from the water onto the land round each lobe): %s" % lobes)
-    per_beach = [len([c for c in crossings if beach_of(c) == index]) for index in range(len(bay.beaches()))]
-    report(all(count >= 8 for count in per_beach), "every beach (6 bases, 3 in front of the plateaus) leads from the "
-           "water up onto the land, 8 or more cells wide: %s" % per_beach)
 
 
 def check_sail(log, strict=True):
@@ -217,15 +211,15 @@ def check_sail(log, strict=True):
             misses.append("Sail%d (%s -> %s): %s" % (index + 1, name, final, "%.0f,%.0f%s" % (
                 ship[0]["x"], ship[0]["y"], "" if ship[0]["over_water"] == "yes" else " on land") if ship else "gone"))
     if strict:
-        report(not misses, "a battleship from each of the 9 shipyards' water sailed out to the sea and round the island, "
+        report(not misses, "a battleship from each of the %d shipyards' water sailed out to the sea and round the island, "
                "base by base, to the far base's sea (within %d of the waypoint, a little more than the ship's length): %s" % (
-                   ARRIVED, misses or "all arrived"))
+                   len(bay.shipyards()), ARRIVED, misses or "all arrived"))
         report(all(o["over_water"] == "yes" for o in objects if o["name"].startswith("Sail")),
                "every battleship on the water")
     else:
         print("INFO  ordered straight to the far base's sea from the shipyards' water (the pathfinder's limit: "
-              "findClosestPath stops at the nearest coast across the island): %d of 9 arrived; %s"
-              % (9 - len(misses), misses or "all arrived"))
+              "findClosestPath stops at the nearest coast across the island): %d of %d arrived; %s"
+              % (len(bay.shipyards()) - len(misses), len(bay.shipyards()), misses or "all arrived"))
 
 
 def check_capture(log):
@@ -258,7 +252,7 @@ def sail_orders():
         def distance(number):
             px, py = bay.sea_points(number)[1]
             return math.hypot(px - sx, py - sy)
-        orders.append((name, min(bay.BASE_ANGLES, key=distance), max(bay.BASE_ANGLES, key=distance)))
+        orders.append((name, min(bay.BASES, key=distance), max(bay.BASES, key=distance)))
     return orders
 
 
@@ -356,6 +350,9 @@ def main(argv):
     if len(argv) == 4 and argv[1] == "scripts":
         with open(argv[3], "w") as out:
             json.dump(scripts(argv[2]), out, indent=1)
+        return 0
+    if len(argv) == 2 and argv[1] == "load-objects":
+        print(load_objects())
         return 0
     if len(argv) == 3 and argv[1] == "coast-points":
         with open(argv[2], "w") as out:
