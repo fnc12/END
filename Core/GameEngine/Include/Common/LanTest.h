@@ -79,6 +79,9 @@ class MapMetaData;
 //                                     The host is a dedicated host (GameInfo::hasDedicatedHost): it observes, nobody
 //                                     sees it among the players, and the lobby lists the room by its title,
 //                                     "[BOT] vs Hard AI · 1v1 · Straight to Hormuz" (LANGameInfo::getListedName).
+//   -lanTestHostNoCrc                 (host) the host sends no CRC, as a lightweight dedicated host that does not
+//                                     simulate will: the clients do not ask a dedicated host's slot for one
+//                                     (GameLogic/CRCQuorum.h) and still compare one it sends
 //   -lanTestSlots "::1"               an empty field is not set by the host: the slot keeps its player's army, start
 //                                     or team (the 2v2 room puts the person on team 1 that way)
 // Output lines for it: "LAN_TEST lobby_game listed=..." (a joiner: the lobby's list entry of the game it joins),

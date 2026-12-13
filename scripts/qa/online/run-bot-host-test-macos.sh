@@ -19,10 +19,13 @@
 #   vanish     the same, but the human's process is killed mid-game (no surrender, no goodbye): the network's player
 #              timeout drops the human, the computer wins, the bot ends
 #   no-token   -lanTestSignIn stored without a stored token: the bot stops at once and says how to sign in
+#   no-crc     as play, but the bot sends no CRC (-lanTestHostNoCrc, as a lightweight host that does not simulate
+#              will): the human does not wait for the dedicated host's CRC (GameLogic/CRCQuorum.h) and plays its
+#              BOT_HUMAN_FRAMES frames, all CRC frames of them, without a mismatch
 # The maps folder holds the Hormuz map ("straight to hormuz", the bot's default; CI makes it with
 # scripts/qa/maps/hormuz/build_hormuz_map.py, a development Mac has it in its user data Maps folder).
 # Environment: END_SERVER_BINARY (default ~/Desktop/sources/end-server/build/end-server, the private fnc12/end-server),
-# BOT_HUMAN_FRAMES (default 900), BOT_CASES (default "play vanish 2v2 ffa no-token"), BOT_TIMEOUT (seconds per game, 900).
+# BOT_HUMAN_FRAMES (default 900), BOT_CASES (default "play vanish 2v2 ffa no-token no-crc"), BOT_TIMEOUT (seconds per game, 900).
 # Logs: logs/bot-host-test/<name>/<case>-{bot,human,server}.log. Exit code = failed checks.
 set -uo pipefail
 
@@ -34,7 +37,7 @@ NAME="${3:-bot-host}"
 SERVER="${END_SERVER_BINARY:-${HOME}/Desktop/sources/end-server/build/end-server}"
 [[ -x "${SERVER}" ]] || { echo "no END relay server at ${SERVER} (END_SERVER_BINARY)" >&2; exit 100; }
 HUMAN_FRAMES="${BOT_HUMAN_FRAMES:-900}"
-CASES="${BOT_CASES:-play vanish 2v2 ffa no-token}"
+CASES="${BOT_CASES:-play vanish 2v2 ffa no-token no-crc}"
 TIMEOUT="${BOT_TIMEOUT:-900}"
 ZH_DATA="$(cd "${CNC_GENERALS_ZH_PATH:-${HOME}/GeneralsX/GeneralsZH}" && pwd -P)" || { echo "Zero Hour data not found" >&2; exit 100; }
 GEN_DATA="$(cd "${CNC_GENERALS_PATH:-${HOME}/GeneralsX/Generals}" && pwd -P)" || { echo "Generals data not found" >&2; exit 100; }
@@ -135,6 +138,7 @@ play_case() {
     room="$(room_of "${case}")"
     local bot_args=(-botRoom "${room}" -lanTestSeed 7 -lanTestCRCInterval 100)
     [[ "${vanish}" == fixed ]] && bot_args+=(-lanTestFrames "${HUMAN_FRAMES}")
+    [[ "${case}" == no-crc ]] && bot_args+=(-lanTestHostNoCrc)
     start_server "${case}"
     local bot_data="${WORK}/${case}-bot-data"
     mkdir -p "${bot_data}/Maps"
@@ -239,6 +243,13 @@ play_case() {
         check "${case}: the bot's and the human's logic CRCs agree ($(wc -l < "${WORK}/human.crc" | tr -d ' ') compared)" \
             "$([[ -s "${WORK}/human.crc" ]] && diff -q "${WORK}/bot.crc" "${WORK}/human.crc" > /dev/null; echo $?)"
     fi
+    if [[ "${case}" == no-crc ]]; then
+        check "no-crc: the bot sent no CRC (-lanTestHostNoCrc)" "$(grep -a -q "LAN_TEST host_crc sent=no" "${bot_log}"; echo $?)"
+        local crc_frames
+        crc_frames="$(grep -a -c "LAN_TEST crc frame=" "${human_log}")"
+        check "no-crc: the human played ${crc_frames} CRC frames and saw no mismatch: $(grep -a "^LAN_TEST \(ok\|error\)" "${human_log}" | tail -1)" \
+            "$([[ "${crc_frames}" -ge 5 ]] && grep -a -q "^LAN_TEST ok .*mismatch=no" "${human_log}" && ! grep -a -q "mismatch=yes" "${human_log}"; echo $?)"
+    fi
     grep -a -h "LAN_TEST \(game_over\|network\|loaded\)" "${bot_log}" | sed "s/^/      ${case} bot: /"
 }
 
@@ -264,6 +275,7 @@ for case in ${CASES}; do
         2v2) play_case 2v2 fixed ;;
         ffa) play_case ffa fixed ;;
         no-token) no_token_case ;;
+        no-crc) play_case no-crc 0 ;;
         *) echo "unknown case ${case}" >&2; fail=$((fail + 1)) ;;
     esac
 done

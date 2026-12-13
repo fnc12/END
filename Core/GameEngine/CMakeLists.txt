@@ -325,6 +325,7 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/AIGuard.h
 #    Include/GameLogic/AIGuardRetaliate.h
     Include/GameLogic/AIPathfind.h
+    Include/GameLogic/CRCQuorum.h
 #    Include/GameLogic/AIPlayer.h
 #    Include/GameLogic/AISkirmishPlayer.h
 #    Include/GameLogic/AIStateMachine.h
@@ -1256,6 +1257,7 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/ScriptEngine/VictoryConditions.cpp
     Source/GameLogic/System/CaveSystem.cpp
     Source/GameLogic/System/CrateSystem.cpp
+    Source/GameLogic/System/CRCQuorum.cpp
     Source/GameLogic/System/Damage.cpp
 #    Source/GameLogic/System/GameLogic.cpp
     Source/GameLogic/System/GameLogicDispatch.cpp

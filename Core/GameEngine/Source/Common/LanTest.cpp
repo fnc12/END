@@ -697,6 +697,9 @@ void LanTest::printGameStart(const LANGameInfo &game)
 			playerTemplateName(slot->getPlayerTemplate()).c_str(), slot->getStartPos() + 1, slot->getTeamNumber() + 1, slot->getColor(),
 			slot->hasMap() ? "yes" : "no", i == game.getLocalSlotNum() ? "yes" : "no", game.isDedicatedHostSlot(i) ? "no" : "yes");
 	}
+	// GeneralsX @feature fnc12 13/12/2026 -lanTestHostNoCrc: this host sends the others no CRC (GameLogic/CRCQuorum.h).
+	if (settings.hostSendsNoCRC && settings.role == LanTestRole::host)
+		fprintf(stderr, "LAN_TEST host_crc sent=no\n");
 	fprintf(stderr, "LAN_TEST room listed=%s dedicated_host=%s\n", toText(game.getListedName()).c_str(), game.hasDedicatedHost() ? "yes" : "no");
 	// GeneralsX @feature fnc12 13/12/2026 The match's game report to the relay (OnlineRelay::reportGame).
 	if (!TheOnlineRelay.lastGameReport().empty())
