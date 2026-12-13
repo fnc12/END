@@ -220,7 +220,9 @@ LIB_DIR="${RESOURCES_DIR}/lib"
 mkdir -p "${MACOS_DIR}" "${BIN_DIR}" "${LIB_DIR}"
 
 # Info.plist
-cat > "${CONTENTS_DIR}/Info.plist" <<'PLIST'
+# GeneralsX @build fnc12 13/12/2026 The bundle's version is END's (end-version.txt), not a fixed text.
+END_VERSION="$(head -1 "${PROJECT_ROOT}/end-version.txt" | tr -d '[:space:]')"
+cat > "${CONTENTS_DIR}/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -232,9 +234,9 @@ cat > "${CONTENTS_DIR}/Info.plist" <<'PLIST'
     <key>CFBundleIdentifier</key>
     <string>com.generalsx.generalsxzh</string>
     <key>CFBundleVersion</key>
-    <string>0.1.0</string>
+    <string>${END_VERSION}</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
+    <string>${END_VERSION}</string>
     <key>CFBundleExecutable</key>
     <string>run.sh</string>
     <key>CFBundleIconFile</key>
