@@ -769,7 +769,7 @@ LanTestProgress LanTest::observeGame()
 		if (loaded && settings.bot && (untilGameOver || frame < frames))
 			sendBotOrders(frame);
 	}
-	if (loaded && endTime == 0 && (untilGameOver ? updateGameOver(frame) : frame >= frames))
+	if (loaded && endTime == 0 && (untilGameOver ? (updateGameOver(frame) || updateNoHumansLeft(frame)) : frame >= frames))
 		endTime = now;
 	// GeneralsX @feature fnc12 12/12/2026 -lanTestSurrender: as the quit menu's Surrender, once the frames are played;
 	// the network still runs a few seconds below, so the others get it.
@@ -820,6 +820,39 @@ Bool LanTest::updateGameOver(UnsignedInt frame)
 	}
 	fprintf(stderr, "LAN_TEST game_over frame=%u end_frame=%u winners=%s\n", frame, TheVictoryConditions->getEndFrame(),
 		winners.empty() ? "-" : winners.c_str());
+	fflush(stderr);
+	return TRUE;
+}
+
+Bool LanTest::updateNoHumansLeft(UnsignedInt frame)
+{
+	if (noHumansLeft)
+		return TRUE;
+	if (TheGameInfo == nullptr || TheNetwork == nullptr || ThePlayerList == nullptr || TheVictoryConditions == nullptr)
+		return FALSE;
+	Int humans = 0;
+	Int disconnected = 0;
+	Int defeated = 0;
+	for (Int slotIndex = 0; slotIndex < MAX_SLOTS; ++slotIndex)
+	{
+		const GameSlot *slot = TheGameInfo->getConstSlot(slotIndex);
+		if (slot == nullptr || !slot->isHuman() || TheGameInfo->isDedicatedHostSlot(slotIndex))
+			continue;
+		Player *player = ThePlayerList->getPlayerFromSlotIndex(slotIndex);
+		// An observer is nobody's player: watching keeps no game going.
+		if (player == nullptr || player->isPlayerObserver())
+			continue;
+		++humans;
+		if (!TheNetwork->isPlayerConnected(slotIndex))
+			++disconnected;
+		else if (TheVictoryConditions->hasSinglePlayerBeenDefeated(player))
+			++defeated;
+	}
+	if (humans == 0 || disconnected + defeated < humans)
+		return FALSE;
+	noHumansLeft = TRUE;
+	fprintf(stderr, "LAN_TEST game_end reason=no_humans frame=%u humans=%d disconnected=%d defeated=%d\n", frame, humans, disconnected,
+		defeated);
 	fflush(stderr);
 	return TRUE;
 }

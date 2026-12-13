@@ -22,10 +22,18 @@
 #   vanish     the same, but the human's process is killed mid-game (no surrender, no goodbye): the network's player
 #              timeout drops the human, the computer wins, the bot ends
 #   no-token   -lanTestSignIn stored without a stored token: the bot stops at once and says how to sign in
+#   ffa-leave  -botRoom ffa-medium played to its end, as in the pool: the human surrenders after BOT_LEAVE_FRAMES
+#              frames and its game ends; the three computers would fight on for nobody, so the bot must end the game
+#              itself ("LAN_TEST game_end reason=no_humans") and exit within BOT_LEAVE_SECONDS of the human's exit
+#   1v1-leave  the same in -botRoom 1v1-hard (the computer wins at once: game_over or game_end)
+#   ffa-vanish the ffa-leave game, but the human's process is killed: the disconnect manager drops the human after
+#              the network's player timeout (60 s), then the bot ends the game the same way
 # The maps folder holds the Hormuz map ("straight to hormuz", the bot's default; CI makes it with
 # scripts/qa/maps/hormuz/build_hormuz_map.py, a development Mac has it in its user data Maps folder).
 # Environment: END_SERVER_BINARY (default ~/Desktop/sources/end-server/build/end-server, the private fnc12/end-server),
-# BOT_HUMAN_FRAMES (default 900), BOT_CASES (default "play vanish 2v2 ffa no-token"), BOT_TIMEOUT (seconds per game, 900).
+# BOT_HUMAN_FRAMES (default 900), BOT_CASES (default "play vanish 2v2 ffa no-token ffa-leave 1v1-leave ffa-vanish"),
+# BOT_TIMEOUT (seconds per game, 900), BOT_LEAVE_FRAMES (default 300), BOT_LEAVE_SECONDS (default 30; the vanish case
+# adds the network's player timeout).
 # Logs: logs/bot-host-test/<name>/<case>-{bot,human,server}.log. Exit code = failed checks.
 set -uo pipefail
 
@@ -37,7 +45,9 @@ NAME="${3:-bot-host}"
 SERVER="${END_SERVER_BINARY:-${HOME}/Desktop/sources/end-server/build/end-server}"
 [[ -x "${SERVER}" ]] || { echo "no END relay server at ${SERVER} (END_SERVER_BINARY)" >&2; exit 100; }
 HUMAN_FRAMES="${BOT_HUMAN_FRAMES:-900}"
-CASES="${BOT_CASES:-play vanish 2v2 ffa no-token}"
+CASES="${BOT_CASES:-play vanish 2v2 ffa no-token ffa-leave 1v1-leave ffa-vanish}"
+LEAVE_FRAMES="${BOT_LEAVE_FRAMES:-300}"
+LEAVE_SECONDS="${BOT_LEAVE_SECONDS:-30}"
 TIMEOUT="${BOT_TIMEOUT:-900}"
 ZH_DATA="$(cd "${CNC_GENERALS_ZH_PATH:-${HOME}/GeneralsX/GeneralsZH}" && pwd -P)" || { echo "Zero Hour data not found" >&2; exit 100; }
 GEN_DATA="$(cd "${CNC_GENERALS_PATH:-${HOME}/GeneralsX/Generals}" && pwd -P)" || { echo "Generals data not found" >&2; exit 100; }
@@ -126,16 +136,25 @@ copy_maps() {
 room_of() {
     case "$1" in
         2v2) echo 2v2-easy ;;
-        ffa) echo ffa-medium ;;
+        ffa | ffa-leave | ffa-vanish) echo ffa-medium ;;
         *) echo 1v1-hard ;;
     esac
 }
 
-# play_case <case> <vanish 0|1|fixed>: fixed, both sides play BOT_HUMAN_FRAMES frames (no surrender, no game over)
+# play_case <case> <vanish 0|1|fixed|leave|leave-vanish>: fixed, both sides play BOT_HUMAN_FRAMES frames (no
+# surrender, no game over); leave, the bot plays until the game is over and the human surrenders after BOT_LEAVE_FRAMES;
+# leave-vanish, the same but the human's process is killed after half of them
 play_case() {
     local case="$1" vanish="$2"
     local room
     room="$(room_of "${case}")"
+    local human_frames="${HUMAN_FRAMES}" leaving=0 killed=0
+    [[ "${vanish}" == leave* ]] && { human_frames="${LEAVE_FRAMES}"; leaving=1; }
+    [[ "${vanish}" == 1 || "${vanish}" == leave-vanish ]] && killed=1
+    # The 2v2 and FFA humans have the map already (as the released game has Hormuz in EndMaps.big): their lobby names
+    # it. The 1v1 humans get it from the host when the game starts: until then their lobby cannot name it.
+    local human_has_map=0
+    [[ "${room}" == 1v1-* ]] || human_has_map=1
     local bot_args=(-botRoom "${room}" -lanTestSeed 7 -lanTestCRCInterval 100)
     [[ "${vanish}" == fixed ]] && bot_args+=(-lanTestFrames "${HUMAN_FRAMES}")
     start_server "${case}"
@@ -154,26 +173,49 @@ play_case() {
     # The human comes once the bot waits in the lobby, as a person would.
     wait_for "${bot_log}" "LAN_TEST hosting" 180
     check "${case}: the bot hosts in the lobby: $(grep -a -o "LAN_TEST hosting .*" "${bot_log}" | head -1)" $?
-    local human_args=(-lanTest join -lanTestName Human -lanTestFrames "${HUMAN_FRAMES}" -lanTestCRCInterval 100 -lanTestTimeout 300 -lanTestBot -headlessFullData)
-    [[ "${vanish}" == 0 ]] && human_args+=(-lanTestSurrender)
-    # The 2v2 and FFA humans have the map already (as the released game has Hormuz in EndMaps.big): their lobby names
-    # it. The 1v1 humans get it from the host when the game starts: until then their lobby cannot name it.
-    if [[ "${vanish}" == fixed ]]; then
+    local human_args=(-lanTest join -lanTestName Human -lanTestFrames "${human_frames}" -lanTestCRCInterval 100 -lanTestTimeout 300 -lanTestBot -headlessFullData)
+    [[ "${vanish}" == 0 || "${vanish}" == leave ]] && human_args+=(-lanTestSurrender)
+    if [[ "${human_has_map}" == 1 ]]; then
         mkdir -p "${WORK}/${case}-human-home/Library/Application Support/GeneralsX/GeneralsZH/Maps"
         copy_maps "${WORK}/${case}-human-home/Library/Application Support/GeneralsX/GeneralsZH/Maps"
     fi
     start_game "${human_log}" "${WORK}/${case}-human-home" "${human_args[@]}"
     local human_pid="${GAME_PID}"
-    if [[ "${vanish}" == 1 ]]; then
+    if [[ "${killed}" == 1 ]]; then
         # Killed in the middle of the game: no surrender, no goodbye.
-        wait_for "${human_log}" "LAN_TEST crc frame=$(( HUMAN_FRAMES / 2 / 100 * 100 ))" 600
+        wait_for "${human_log}" "LAN_TEST crc frame=$(( human_frames / 2 / 100 * 100 ))" 600
         pkill -9 -f -- "-onlineServer ${URL} -lanTest join" 2> /dev/null
         echo "      ${case}: killed the human at $(grep -a -o "LAN_TEST crc frame=[0-9]*" "${human_log}" | tail -1)"
     fi
-    wait "${bot_pid}"
-    local bot_code=$?
-    wait "${human_pid}" 2> /dev/null
-    local human_code=$?
+    local bot_code human_code
+    if [[ "${leaving}" == 1 ]]; then
+        # Nobody is left once the human is gone: the bot must end the game and exit soon, not play the computers'
+        # war to its end (it ran for hours in the pool before 13/12/2026).
+        wait "${human_pid}" 2> /dev/null
+        human_code=$?
+        local limit="${LEAVE_SECONDS}" waited=0
+        [[ "${killed}" == 1 ]] && limit=$(( LEAVE_SECONDS + 90 ))
+        while kill -0 "${bot_pid}" 2> /dev/null && [[ "${waited}" -lt "${limit}" ]]; do
+            sleep 1
+            waited=$((waited + 1))
+        done
+        local bot_ended=0
+        kill -0 "${bot_pid}" 2> /dev/null && bot_ended=1
+        check "${case}: the bot ended the game within ${limit} s of the human's exit (${waited} s): $(grep -a -o "LAN_TEST \(game_end\|game_over\) .*" "${bot_log}" | head -1)" \
+            "$([[ "${bot_ended}" == 0 ]] && grep -a -q "LAN_TEST game_end reason=no_humans .*humans=1 " "${bot_log}" \
+                || { [[ "${bot_ended}" == 0 && "${room}" == 1v1-* ]] && grep -a -q "LAN_TEST game_over .*" "${bot_log}"; }; echo $?)"
+        if [[ "${bot_ended}" == 1 ]]; then
+            echo "      ${case}: the bot still plays ${waited} s after the human left; stopped"
+            kill -9 "${bot_pid}" 2> /dev/null
+        fi
+        wait "${bot_pid}"
+        bot_code=$?
+    else
+        wait "${bot_pid}"
+        bot_code=$?
+        wait "${human_pid}" 2> /dev/null
+        human_code=$?
+    fi
     # The refresh token rotates on every use: the file holds a new one, and the new one works (on this server, whose
     # database holds the session).
     check "${case}: the bot stored the rotated refresh token" "$([[ "$(cat "${bot_data}/EndOnlineSignIn.json")" != "${stored_before}" ]]; echo $?)"
@@ -195,7 +237,7 @@ play_case() {
     check "${case}: the bot's player name: $(grep -a -o "LAN_TEST lobby role=host name=.* local_ip" "${bot_log}" | head -1)" \
         "$(grep -a -q "LAN_TEST lobby role=host name=${host_name} local_ip" "${bot_log}"; echo $?)"
     local lobby_title="${title}"
-    [[ "${vanish}" == fixed ]] || lobby_title="${title% · *}"
+    [[ "${human_has_map}" == 1 ]] || lobby_title="${title% · *}"
     check "${case}: the human's lobby lists the room by its title: $(grep -a -o "LAN_TEST lobby_game .*" "${human_log}" | head -1)" \
         "$(grep -a -q "LAN_TEST lobby_game listed=${lobby_title} dedicated_host=yes" "${human_log}"; echo $?)"
     check "${case}: the bot is a dedicated host, out of sight on both sides (an observer, shown=no)" \
@@ -218,8 +260,11 @@ play_case() {
             check "${case}: the human plays against a hard computer player" \
                 "$(grep -a -q "LAN_TEST slot index=1 kind=human name=Human .*local=no" "${bot_log}" \
                     && grep -a -q "LAN_TEST hosting .*computers=1" "${bot_log}" && grep -a -q "LAN_TEST slot index=2 kind=computer" "${bot_log}"; echo $?)"
-            check "${case}: the bot's game ended with the computer the winner: $(grep -a -o "LAN_TEST game_over .*" "${bot_log}" | head -1)" \
-                "$(grep -a "LAN_TEST game_over .*" "${bot_log}" | grep -a -q -v "winners=-\|winners=.*Human"; echo $?)" ;;
+            # A human dropped by the network may leave before the computer's victory registers: then the bot ends
+            # the game for nobody being left (game_end), as in the leave cases.
+            check "${case}: the bot's game ended with the computer the winner: $(grep -a -o "LAN_TEST \(game_over\|game_end\) .*" "${bot_log}" | head -1)" \
+                "$(grep -a "LAN_TEST game_over .*" "${bot_log}" | grep -a -q -v "winners=-\|winners=.*Human" \
+                    || { [[ "${vanish}" != 0 ]] && grep -a -q "LAN_TEST game_end reason=no_humans" "${bot_log}"; }; echo $?)" ;;
     esac
     local computers=1
     [[ "${room}" == 1v1-* ]] || computers=3
@@ -228,23 +273,23 @@ play_case() {
             && grep -a -q "LAN_TEST online_report map='Straight to Hormuz' crc=[0-9A-F]* computers=${computers} sent=yes" "${human_log}"; echo $?)"
     check "${case}: the bot finished well (exit ${bot_code}): $(grep -a "^LAN_TEST \(ok\|error\)" "${bot_log}" | tail -1)" \
         "$([[ "${bot_code}" == 0 ]] && grep -a -q "^LAN_TEST ok .*mismatch=no" "${bot_log}"; echo $?)"
-    if [[ "${vanish}" != 1 ]]; then
-        if [[ "${vanish}" == 0 ]]; then
+    if [[ "${killed}" == 0 ]]; then
+        if [[ "${vanish}" == 0 || "${vanish}" == leave ]]; then
             check "${case}: the human surrendered after its frames (exit ${human_code}): $(grep -a -o "LAN_TEST surrender .*" "${human_log}" | head -1)" \
                 "$([[ "${human_code}" == 0 ]] && grep -a -q "LAN_TEST surrender" "${human_log}"; echo $?)"
         else
             check "${case}: the human played its frames (exit ${human_code}): $(grep -a "^LAN_TEST \(ok\|error\)" "${human_log}" | tail -1)" \
                 "$([[ "${human_code}" == 0 ]] && grep -a -q "^LAN_TEST ok .*mismatch=no" "${human_log}"; echo $?)"
         fi
-        grep -a -o "LAN_TEST crc frame=[0-9]* crc=[0-9A-F]*" "${bot_log}" | head -$(( HUMAN_FRAMES / 100 )) > "${WORK}/bot.crc"
-        grep -a -o "LAN_TEST crc frame=[0-9]* crc=[0-9A-F]*" "${human_log}" | head -$(( HUMAN_FRAMES / 100 )) > "${WORK}/human.crc"
+        grep -a -o "LAN_TEST crc frame=[0-9]* crc=[0-9A-F]*" "${bot_log}" | head -$(( human_frames / 100 )) > "${WORK}/bot.crc"
+        grep -a -o "LAN_TEST crc frame=[0-9]* crc=[0-9A-F]*" "${human_log}" | head -$(( human_frames / 100 )) > "${WORK}/human.crc"
         check "${case}: the bot's and the human's logic CRCs agree ($(wc -l < "${WORK}/human.crc" | tr -d ' ') compared)" \
             "$([[ -s "${WORK}/human.crc" ]] && diff -q "${WORK}/bot.crc" "${WORK}/human.crc" > /dev/null; echo $?)"
     fi
     check "${case}: the bot is a slim headless game, the human loads the full data: $(grep -a -o "LAN_TEST memory when=loaded .*" "${bot_log}" | head -1)" \
         "$(grep -a -q "LAN_TEST memory when=lobby slim=yes " "${bot_log}" && grep -a -q "LAN_TEST memory when=loaded slim=yes " "${bot_log}" \
             && grep -a -q "LAN_TEST memory when=loaded slim=no " "${human_log}"; echo $?)"
-    grep -a -h "LAN_TEST \(game_over\|network\|loaded\|memory\)" "${bot_log}" | sed "s/^/      ${case} bot: /"
+    grep -a -h "LAN_TEST \(game_over\|game_end\|network\|loaded\|memory\)" "${bot_log}" | sed "s/^/      ${case} bot: /"
 }
 
 no_token_case() {
@@ -269,6 +314,9 @@ for case in ${CASES}; do
         2v2) play_case 2v2 fixed ;;
         ffa) play_case ffa fixed ;;
         no-token) no_token_case ;;
+        ffa-leave) play_case ffa-leave leave ;;
+        1v1-leave) play_case 1v1-leave leave ;;
+        ffa-vanish) play_case ffa-vanish leave-vanish ;;
         *) echo "unknown case ${case}" >&2; fail=$((fail + 1)) ;;
     esac
 done

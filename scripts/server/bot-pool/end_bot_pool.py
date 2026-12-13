@@ -3,8 +3,9 @@
 
 For every room of the configuration ("1v1-hard", "2v2-medium", "ffa-easy": the game's -botRoom, Common/LanTest.h)
 there is always exactly one OPEN room: a headless END process that hosts it as a dedicated host and waits for a
-person. When the person's game starts (the game's "LAN_TEST map name=" line), that process plays it to the end and
-the pool opens a new room of the same kind at once. Games in progress are capped (max_games): at the cap the open
+person. When the person's game starts (the game's "LAN_TEST map name=" line), that process plays it to the end (one
+side won, or no person is left in the game: the host ends it then) and the pool opens a new room of the same kind at
+once. A game still running after game_max_hours is ended by the pool, a backstop against a game that never ends. Games in progress are capped (max_games): at the cap the open
 rooms are closed, so nobody can start one more game, and they open again when a game ends.
 
 Every process signs in as a bot account of its own: a folder under accounts/ with the account's
@@ -34,6 +35,8 @@ pool.json (see pool.example.json):
   room_max_hours    an open room nobody joined is opened again after this long (default 6): a fresh sign-in keeps
                     the account's session alive (a session ends 30 days after its last refresh) and the relay's view
                     of the bot current
+  game_max_hours    a game in progress longer than this is ended (default 3; 0: no limit). The host itself ends a
+                    game once no person is left in it; this is the backstop if that ever fails
   extra_arguments   more game arguments (default: none)
 Standard library only (Python 3.8+).
 """
@@ -81,6 +84,7 @@ class PoolSettings:
         self.log_days = float(values.get("log_days", 7))
         self.extra_arguments = list(values.get("extra_arguments", []))
         self.room_max_hours = float(values.get("room_max_hours", 6))
+        self.game_max_hours = float(values.get("game_max_hours", 3))
         for room in self.rooms:
             if not self.is_valid_room(room):
                 raise ValueError("not a room: %r (1v1, 2v2 or ffa, a dash, easy, medium or hard)" % room)
@@ -88,6 +92,8 @@ class PoolSettings:
             raise ValueError("a room is named twice in rooms")
         if self.max_games < 0:
             raise ValueError("max_games must be 0 or more")
+        if self.game_max_hours < 0:
+            raise ValueError("game_max_hours must be 0 (no limit) or more")
 
     def is_valid_room(self, room):
         mode, _, difficulty = room.lower().partition("-")
@@ -111,6 +117,7 @@ class BotProcess:
         self.stopping = False
         self.stop_requested_at = 0.0
         self.counted = False  # its game is counted in games_started
+        self.game_started_at = None  # when the pool saw its game start
 
     def read_new_lines(self):
         """The state from the log's new lines."""
@@ -158,6 +165,7 @@ class BotPool:
         self.last_log_cleanup = 0.0
         self.games_started = 0
         self.games_finished = 0
+        self.games_ended_at_limit = 0
         self.no_account_logged = False
         self.started_processes = 0
 
@@ -298,8 +306,13 @@ class BotPool:
         for bot in self.processes:
             if bot.state == "game" and not bot.counted:
                 bot.counted = True
+                bot.game_started_at = now
                 self.games_started += 1
                 log("room %s: a game started (account %s); a new room opens" % (bot.room, bot.account))
+            elif (bot.state == "game" and not bot.stopping and self.settings.game_max_hours > 0
+                  and now - bot.game_started_at > self.settings.game_max_hours * 3600):
+                self.games_ended_at_limit += 1
+                self.stop(bot, "its game ran longer than %g hours (game_max_hours)" % self.settings.game_max_hours)
         self.kill_late_stops(now)
         games = sum(1 for bot in self.processes if bot.state == "game")
         at_cap = games >= self.settings.max_games
@@ -360,8 +373,10 @@ class BotPool:
             "at_cap": at_cap,
             "games_started": self.games_started,
             "games_finished": self.games_finished,
+            "games_ended_at_limit": self.games_ended_at_limit,
             "processes": [{"room": bot.room, "account": bot.account, "pid": bot.process.pid, "state": bot.state,
-                           "seconds": int(now - bot.started_at), "build": os.path.basename(bot.runtime), "log": bot.log_path}
+                           "seconds": int(now - bot.started_at),
+                           "game_seconds": int(now - bot.game_started_at) if bot.game_started_at is not None else 0, "build": os.path.basename(bot.runtime), "log": bot.log_path}
                           for bot in self.processes],
             "resting_accounts": sorted(account for account in self.rests if self.is_resting(account, now)),
         }

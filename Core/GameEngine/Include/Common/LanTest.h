@@ -63,7 +63,10 @@ class MapMetaData;
 //                                     A signed-in host without -lanTestName is named "[BOT] <map> <difficulty>"
 //                                     (Common/BotRoomName.h): the lobby lists a game under its host's name.
 //   -lanTestFrames 0                  play until the game is over (one side won: VictoryConditions' end frame,
-//                                     "LAN_TEST game_over ..."), not a fixed number of frames
+//                                     "LAN_TEST game_over ..."), not a fixed number of frames; or until no human
+//                                     player is left in it (each one disconnected: left the game, or dropped by the
+//                                     disconnect manager; or defeated: surrendered), "LAN_TEST game_end reason=no_humans
+//                                     ...": the computers would fight on for nobody (13/12/2026)
 //   -lanTestTimeout 0                 wait in the lobby for ever (until -lanTestPlayers humans are in)
 //   -lanTestSlots Observer            the host watches (its own slot is set before anybody joins); an empty item
 //                                     ("Observer;;Random") leaves that slot as its player chose it
@@ -138,6 +141,10 @@ private:
 	void printCounts() const;
 	// -lanTestFrames 0: TRUE once one side has won; prints "LAN_TEST game_over ..." once.
 	Bool updateGameOver(UnsignedInt frame);
+	// GeneralsX @bugfix fnc12 13/12/2026 -lanTestFrames 0: TRUE once no human player is left in the game (each one
+	// disconnected or defeated); prints "LAN_TEST game_end reason=no_humans ..." once. A bot room's host would
+	// otherwise simulate the computers' war for hours after the person left an FFA or 2v2 game.
+	Bool updateNoHumansLeft(UnsignedInt frame);
 
 	UnsignedInt lastRequestTime = 0;
 	UnsignedInt lastAcceptTime = 0;
@@ -165,6 +172,7 @@ private:
 	Bool windowedDone = FALSE;
 	Bool surrendered = FALSE;
 	Bool gameOver = FALSE;
+	Bool noHumansLeft = FALSE;
 	Bool lobbyGamePrinted = FALSE;
 };
 

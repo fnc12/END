@@ -10,5 +10,6 @@
     "server": "",
     "nice": 19,
     "room_max_hours": 6,
+    "game_max_hours": 3,
     "log_days": 7
 }
