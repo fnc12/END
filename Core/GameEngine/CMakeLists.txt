@@ -608,6 +608,9 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/FrameDataManager.h
     Include/GameNetwork/FrameMetrics.h
     Include/GameNetwork/GameInfo.h
+    Include/GameNetwork/GameOptionsEntry.h
+    Include/GameNetwork/GameOptionsReader.h
+    Include/GameNetwork/GameOptionsReading.h
     Include/GameNetwork/GameMessageParser.h
     Include/GameNetwork/GameSpy/BuddyDefs.h
     Include/GameNetwork/GameSpy/BuddyThread.h
@@ -1268,6 +1271,7 @@ set(GAMEENGINE_SRC
     Source/GameNetwork/FrameDataManager.cpp
     Source/GameNetwork/FrameMetrics.cpp
     Source/GameNetwork/GameInfo.cpp
+    Source/GameNetwork/GameOptionsReader.cpp
     Source/GameNetwork/GameMessageParser.cpp
     #Source/GameNetwork/GameSpyChat.cpp # unused
     #Source/GameNetwork/GameSpyGameInfo.cpp # unused

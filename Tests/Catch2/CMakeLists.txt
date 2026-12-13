@@ -82,6 +82,10 @@ add_executable(unit_tests
     lan_test_slot_setting_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/LanTestSlotSetting.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/LanTestSlotSettingParser.cpp
+    # GeneralsX @feature fnc12 13/12/2026 Clients ready for a lightweight dedicated host: unknown game options keys are
+    # skipped (GameOptionsReader); standalone, no engine types.
+    game_options_reader_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameNetwork/GameOptionsReader.cpp
     # GeneralsX @feature fnc12 09/12/2026 Map links from the web: the link, map.json, the download's check, the
     # single-instance handoff (Core/Libraries/Source/EndLinks).
     end_links_tests.cpp

@@ -39,6 +39,7 @@
 #include "Common/Xfer.h"
 #include "GameNetwork/FileTransfer.h"
 #include "GameNetwork/GameInfo.h"
+#include "GameNetwork/GameOptionsReader.h"
 #include "GameNetwork/MapContentsMask.h"
 #include "GameNetwork/GameSpy/ThreadUtils.h"
 #include "GameNetwork/GameSpy/StagingRoomGameInfo.h"
@@ -49,6 +50,8 @@
 #include "Lib/PathUtil.h"
 
 #include "end_map/format.h"
+
+#include <set>
 
 
 
@@ -1192,9 +1195,6 @@ static Int grabHexInt(const char *s)
 Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 {
 	// Parse game options
-	char *buf = strdup(options.str());
-	char *bufPtr = buf;
-	char *strPos, *keyValPair;
 	GameSlot newSlot[MAX_SLOTS];
 	Bool optionsOk = true;
 	AsciiString mapName;
@@ -1225,26 +1225,29 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 	DEBUG_LOG(("ParseAsciiStringToGameInfo - parsing [%s]", options.str()));
 
 
-	while ( (keyValPair = strtok_r(bufPtr, ";", &strPos)) != nullptr )
+	// GeneralsX @feature fnc12 13/12/2026 The entries through GameOptionsReader: a key this game does not know is
+	// skipped (logged once per key), no longer the end of the whole options string, so a newer host's flags (a
+	// lightweight dedicated host) do not lock 0.1.1 clients out of its rooms.
+	const GameOptionsReading reading = GameOptionsReader().read(options.str());
+	for (const std::string &skippedKey : reading.skippedKeys)
 	{
-		bufPtr = nullptr; // strtok within the same string
+		static std::set<std::string> loggedKeys;
+		if (loggedKeys.insert(skippedKey).second)
+			fprintf(stderr, "[END] Game options: unknown key '%s' skipped\n", skippedKey.c_str());
+		DEBUG_LOG(("ParseAsciiStringToGameInfo - skipped unknown key '%s'", skippedKey.c_str()));
+	}
+	if (!reading.ok)
+	{
+		optionsOk = false;
+		DEBUG_LOG(("ParseAsciiStringToGameInfo - saw empty value, quitting"));
+	}
 
-		AsciiString key, val;
-		char *pos = nullptr;
-		char *keyPtr, *valPtr;
-		keyPtr = (strtok_r(keyValPair, "=", &pos));
-		valPtr = (strtok_r(nullptr, "\n", &pos));
-		if (keyPtr)
-			key = keyPtr;
-		if (valPtr)
-			val = valPtr;
-
-		if (val.isEmpty())
-		{
-			optionsOk = false;
-			DEBUG_LOG(("ParseAsciiStringToGameInfo - saw empty value, quitting"));
+	for (const GameOptionsEntry &entry : reading.entries)
+	{
+		if (!optionsOk)
 			break;
-		}
+		const AsciiString key(entry.key.c_str());
+		const AsciiString val(entry.value.c_str());
 
 		if (key.compare("US") == 0)
 		{
@@ -1362,6 +1365,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 			sawSlotlist = true;
 			/// @TODO: Need to read in all the slot info... big mess right now.
 			char *rawSlotBuf = strdup(val.str());
+			char *pos = nullptr;
 			char *freeMe = nullptr;
 			AsciiString rawSlot;
 //			Bool slotsOk = true;	//flag that lets us know whether or not the slot list is good.
@@ -1688,12 +1692,11 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 		}
 		else
 		{
+			// GameOptionsReader::isKnownKey names a key no branch above reads.
 			optionsOk = false;
 			break;
 		}
 	}
-
-	free(buf);
 
 	// TheSuperHackers @tweak The following settings are no longer
 	// a strict requirement in the Zero Hour Replay file:
