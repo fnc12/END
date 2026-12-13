@@ -1,0 +1,14 @@
+{
+    "runtime": "/srv/end-bots/runtime/current",
+    "zero_hour_data": "/srv/end-bots/game-data/GeneralsZH",
+    "generals_data": "/srv/end-bots/game-data/Generals",
+    "accounts": "/srv/end-bots/accounts",
+    "logs": "/srv/end-bots/logs",
+    "rooms": ["1v1-easy", "1v1-medium", "1v1-hard", "2v2-medium", "ffa-medium"],
+    "max_games": 6,
+    "map": "",
+    "server": "",
+    "nice": 19,
+    "room_max_hours": 6,
+    "log_days": 7
+}
