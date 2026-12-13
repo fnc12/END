@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Headless test (macOS) of the 6-player skirmish map "Bay of Pigs" (scripts/qa/maps/bay_of_pigs/build_bay_of_pigs_map.py,
-# the owner's design of 13/12/2026 after Red Alert 2's map of that name; built the way "Straight to Hormuz" is).
+# the owner's design of 13/12/2026, version 2 traced from Red Alert 2's map of that name; built the way "Straight to
+# Hormuz" is).
 #
 # Usage:
 #   ./scripts/qa/maps/run-bay-of-pigs-map-tests-macos.sh [GeneralsXZH.app] [end-editor-cli]
@@ -11,15 +12,14 @@
 #    have no literal \n, every MAP: label of its INI is one of its strings, every countdown has its label.
 # 2. The game plays it headless (seed 1, -noaudio); bay_of_pigs/check_map.py checks the TEST_MAP lines:
 #    - BayOfPigsLoad (900 frames, five computer players): six start positions, the trigger set (1 trigger) runs, the oil
-#      income is a fixed $200, 9 shipyards, 18 derricks, 2 Reinforcement Pads and 4 bunkers, all the neutral player's,
-#      the plateaus' buildings on their tops; the pathfinder's cells every 20 units: a ship (a channel 130 wide or more)
-#      sails from every shipyard's water to the water off every base, and on foot every start reaches every other, the
-#      city square and each plateau.
-#    - BayOfPigsCoast (the coast's cells at full resolution): an amphibious unit can land round every base and on every
-#      beach.
-#    - BayOfPigsSail (a test copy, check_map.py scripts sail): an indestructible battleship on each of the 9 shipyards'
+#      income is a fixed $200, 8 shipyards, 26 derricks, 2 Reinforcement Pads and 4 bunkers, all the neutral player's,
+#      the plateaus' buildings and derricks on their tops; the pathfinder's cells every 25 units: a ship (a channel 175
+#      wide or more) sails from every shipyard's water to the water off every base, and on foot every start reaches
+#      every other, the city square and each plateau (up its ramp).
+#    - BayOfPigsCoast (the coast's cells at full resolution): an amphibious unit can land round every base.
+#    - BayOfPigsSail (a test copy, check_map.py scripts sail): an indestructible battleship on each of the 8 shipyards'
 #      water sails out to the open sea and round the island (move orders to the waypoints "Sea <n>" off each base and
-#      "Sea <n>-<m>" off each bay's mouth, 32 s apart) to the sea off the base farthest from it, all nine at once (the
+#      "Sea <n>-<m>" off each bay's mouth, 50 s apart) to the sea off the base farthest from it, all at once (the
 #      real pathfinder and locomotor), and stays on the water. BayOfPigsSailDirect (the same ships ordered straight to
 #      the far base's sea) is only printed: the engine's findClosestPath gives up on a cell farther than twice the
 #      closest one found once it has looked at 2000 cells (AIPathfind.cpp), so a ship ordered across the island stops
@@ -33,7 +33,7 @@
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
 # STRINGS_BIGS (more .big files with a generals.csf, space separated), PLAY_TIMEOUT seconds per run (default 900),
-# KEEP_MAPS=<folder> to keep the made map there, AI_FRAMES (default 18000: 10 minutes), SAIL_FRAMES (default 9000).
+# KEEP_MAPS=<folder> to keep the made map there, AI_FRAMES (default 18000: 10 minutes), SAIL_FRAMES (default 13500).
 set -uo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -43,7 +43,7 @@ TIMEOUT_SECONDS="${PLAY_TIMEOUT:-900}"
 HERE="${PROJECT_ROOT}/scripts/qa/maps/bay_of_pigs"
 LOG_DIR="${PROJECT_ROOT}/logs/bay-of-pigs-map"
 AI_FRAMES="${AI_FRAMES:-18000}"
-SAIL_FRAMES="${SAIL_FRAMES:-9000}"
+SAIL_FRAMES="${SAIL_FRAMES:-13500}"
 NAME="Bay of Pigs"
 
 ZH_DATA="$(cd "${CNC_GENERALS_ZH_PATH:-${HOME}/GeneralsX/GeneralsZH}" && pwd -P)" || { echo "Zero Hour data not found" >&2; exit 100; }
@@ -134,7 +134,7 @@ test_copy() {  # kind, map name
 python3 -I "${HERE}/check_map.py" points "${PROFILE}/points.txt"
 python3 -I "${HERE}/check_map.py" coast-points "${PROFILE}/coast.txt"
 play BayOfPigsLoad 900 5 -testMapFaction FactionAmerica \
-    -testMapListObjects "EndTechShipyard;TechOilDerrick;TechReinforcementPad;CivilianBunker01;CivilianHighrise01;CivilianHighrise02;StanHotel01;StanSmallRetail01" \
+    -testMapListObjects "$(python3 -I "${HERE}/check_map.py" load-objects)" \
     -testMapCells "$(cat "${PROFILE}/points.txt")"
 checks load BayOfPigsLoad
 play BayOfPigsCoast 30 1 -testMapFaction FactionAmerica -testMapCells "$(cat "${PROFILE}/coast.txt")"
