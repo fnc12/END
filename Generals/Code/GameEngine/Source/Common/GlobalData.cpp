@@ -1189,6 +1189,12 @@ GlobalData *GlobalData::newOverride()
 }
 
 //-------------------------------------------------------------------------------------------------
+// GeneralsX @feature fnc12 13/12/2026 See m_headlessFullData.
+Bool GlobalData::isHeadlessSlim() const
+{
+	return m_headless && !m_headlessFullData;
+}
+
 void GlobalData::init()
 {
 	m_exeCRC = generateExeCRC();
@@ -1468,7 +1474,8 @@ AsciiString GlobalData::BuildUserDataPathFromIni()
 	const DWORD KF_FLAG_DEFAULT = 0;
 #endif
 
-	typedef HRESULT(WINAPI* PFN_SHGetKnownFolderPath)(const GUID& rfid, DWORD dwFlags, HANDLE hToken, PWSTR* ppszPath);
+	// GeneralsX @refactor fnc12 13/12/2026 using, not typedef (as in Zero Hour's).
+	using PFN_SHGetKnownFolderPath = HRESULT(WINAPI*)(const GUID& rfid, DWORD dwFlags, HANDLE hToken, PWSTR* ppszPath);
 
 	AsciiString myDocumentsDirectory;
 	HMODULE shell32module = GetModuleHandleA("shell32.dll");

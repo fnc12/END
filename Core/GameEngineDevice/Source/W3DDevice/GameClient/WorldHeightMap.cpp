@@ -1062,8 +1062,7 @@ void WorldHeightMap::readTexClass(TXTextureClass *texClass, TileData **tileData)
 	if (TheGlobalData != nullptr && TheGlobalData->isHeadlessSlim())
 		return;
 
-	char path[_MAX_PATH];
-	path[0] = 0;
+	// GeneralsX @refactor fnc12 13/12/2026 Without the unused path buffer.
 	File *theFile = nullptr;
 
 	// get the file from the description in TheTerrainTypes

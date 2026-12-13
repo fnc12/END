@@ -202,7 +202,8 @@ static Bool theMainInitFlag = false;
 // PRIVATE PROTOTYPES
 // ----------------------------------------------------------------------------
 
-#define MEM_BOUND_ALIGNMENT 8
+// GeneralsX @refactor fnc12 13/12/2026 constexpr, not a macro.
+constexpr Int MEM_BOUND_ALIGNMENT = 8;
 static_assert((MEM_BOUND_ALIGNMENT & (MEM_BOUND_ALIGNMENT-1)) == 0, "MEM_BOUND_ALIGNMENT must be a power of two");
 #ifdef MEMORYPOOL_BOUNDINGWALL
 static_assert(WALLSIZE % MEM_BOUND_ALIGNMENT == 0, "WALLSIZE must keep user data aligned");

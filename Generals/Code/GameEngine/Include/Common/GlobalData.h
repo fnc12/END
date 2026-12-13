@@ -129,7 +129,7 @@ public:
 	// needs less memory; -headlessFullData loads it all as a windowed game does (the slim game's CRC test compares
 	// the two). The simulation is the same either way.
 	Bool m_headlessFullData;
-	Bool isHeadlessSlim() const { return m_headless && !m_headlessFullData; }
+	Bool isHeadlessSlim() const;
 
 	// GeneralsX @feature BenderAI 21/04/2026 Allow user to opt out of the in-game update checker
 	Bool m_checkForUpdates;

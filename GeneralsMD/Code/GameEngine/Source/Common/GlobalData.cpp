@@ -1214,6 +1214,12 @@ GlobalData *GlobalData::newOverride()
 }
 
 //-------------------------------------------------------------------------------------------------
+// GeneralsX @feature fnc12 13/12/2026 See m_headlessFullData.
+Bool GlobalData::isHeadlessSlim() const
+{
+	return m_headless && !m_headlessFullData;
+}
+
 void GlobalData::init()
 {
 	m_exeCRC = generateExeCRC();

@@ -93,11 +93,12 @@ struct CommandLineParam
 	ParameterParser parser;
 };
 
+// GeneralsX @refactor fnc12 13/12/2026 actualPath, not actualpath.
 static void ConvertShortMapPathToLongMapPath(AsciiString &mapName)
 {
 	AsciiString path = mapName;
 	AsciiString token;
-	AsciiString actualpath;
+	AsciiString actualPath;
 
 	if (getFirstPathSeparator(path.str()) == nullptr)
 	{
@@ -107,8 +108,8 @@ static void ConvertShortMapPathToLongMapPath(AsciiString &mapName)
 	path.nextToken(&token, "\\/");
 	while (!token.endsWithNoCase(".map") && (!token.isEmpty()))
 	{
-		actualpath.concat(token);
-		actualpath.concat('\\');
+		actualPath.concat(token);
+		actualPath.concat('\\');
 		path.nextToken(&token, "\\/");
 	}
 
@@ -120,12 +121,12 @@ static void ConvertShortMapPathToLongMapPath(AsciiString &mapName)
 	// remove the .map from the end.
 	token.truncateBy(4);
 
-	actualpath.concat(token);
-	actualpath.concat('\\');
-	actualpath.concat(token);
-	actualpath.concat(".map");
+	actualPath.concat(token);
+	actualPath.concat('\\');
+	actualPath.concat(token);
+	actualPath.concat(".map");
 
-	mapName = actualpath;
+	mapName = actualPath;
 }
 
 //=============================================================================
