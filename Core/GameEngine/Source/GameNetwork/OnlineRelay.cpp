@@ -254,6 +254,28 @@ UnsignedInt OnlineRelay::broadcastAddress() const
 #endif
 }
 
+Bool OnlineRelay::reportGame(std::string_view mapName, UnsignedInt mapCrc, Int computerPlayers)
+{
+#if END_ONLINE_RELAY
+	const end_online::GameReport gameReport = end_online::GameReportBuilder().make(mapName, mapCrc, computerPlayers);
+	const Bool sent = active && relayConnection.sendGameReport(gameReport);
+	std::array<char, 64> numbers{};
+	std::snprintf(numbers.data(), numbers.size(), "' crc=%08X computers=%u sent=", gameReport.mapCrc, unsigned(gameReport.computerPlayers));
+	gameReportText = "map='" + gameReport.mapName + numbers.data() + (sent ? "yes" : "no");
+	return sent;
+#else
+	(void)mapName;
+	(void)mapCrc;
+	(void)computerPlayers;
+	return FALSE;
+#endif
+}
+
+const std::string &OnlineRelay::lastGameReport() const
+{
+	return gameReportText;
+}
+
 std::optional<std::chrono::milliseconds> OnlineRelay::roundTrip() const
 {
 #if END_ONLINE_RELAY
@@ -345,14 +367,13 @@ Int OnlineRelay::localHostAddresses(UnsignedInt *addresses, Int maximum) const
 std::string OnlineRelay::utf8Nickname(const UnicodeString &nickname) const
 {
 	std::string text;
-	const WideChar *characters = nickname.str();
 	const Int length = nickname.getLength();
 	for (Int index = 0; index < length; ++index)
 	{
-		UnsignedInt codePoint = static_cast<UnsignedShort>(characters[index]);
+		UnsignedInt codePoint = static_cast<UnsignedShort>(nickname.getCharAt(index));
 		if (codePoint >= 0xD800 && codePoint <= 0xDBFF && index + 1 < length)
 		{
-			const UnsignedInt low = static_cast<UnsignedShort>(characters[index + 1]);
+			const UnsignedInt low = static_cast<UnsignedShort>(nickname.getCharAt(index + 1));
 			if (low >= 0xDC00 && low <= 0xDFFF)
 			{
 				codePoint = 0x10000 + ((codePoint - 0xD800) << 10) + (low - 0xDC00);

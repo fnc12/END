@@ -19,6 +19,7 @@ class UnicodeString;
 #include <string_view>
 
 #if END_ONLINE_RELAY
+#include "end_online/game_report_builder.h"
 #include "end_online/relay_connection.h"
 #endif
 #pragma pop_macro("max")
@@ -104,6 +105,15 @@ public:
 	// The last round trip to the relay server (nothing before the first one is measured).
 	std::optional<std::chrono::milliseconds> roundTrip() const;
 
+	// GeneralsX @feature fnc12 13/12/2026 The match's game report for the server's anonymous statistics (client message
+	// 0x06: the map's name and CRC, the computer players; end_online::GameReportBuilder keeps it within the server's
+	// limits). Sent only to a server that announced it takes reports; TRUE when sent. LANAPI::OnGameStart calls it
+	// once the game port is open.
+	Bool reportGame(std::string_view mapName, UnsignedInt mapCrc, Int computerPlayers);
+
+	// The last report as the LAN test prints it ("map='...' crc=... computers=... sent=yes|no"); empty before one.
+	const std::string &lastGameReport() const;
+
 	// The UDP class's side (all addresses and ports in host byte order).
 	void openPort(UnsignedShort port);
 
@@ -127,6 +137,7 @@ private:
 
 	std::string serverOverride;
 	std::string signedInName;
+	std::string gameReportText;
 	Bool active = FALSE;
 	std::map<UnsignedShort, Int> readsInRow;
 #if END_ONLINE_RELAY

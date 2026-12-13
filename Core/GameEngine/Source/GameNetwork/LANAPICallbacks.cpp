@@ -32,6 +32,7 @@
 #include <cstdint>
 #include "WWLib/strtok_r.h"
 #include "Lib/PathUtil.h"
+#include "Common/BotRoomName.h"
 #include "Common/FileSystem.h"
 #include "Common/GameEngine.h"
 #include "Common/GlobalData.h"
@@ -47,6 +48,8 @@
 #include "GameClient/MessageBox.h"
 #include "GameLogic/GameLogic.h"
 #include "GameNetwork/FileTransfer.h"
+#include "GameNetwork/GameSpy/ThreadUtils.h"
+#include "GameNetwork/OnlineRelay.h"
 #include "GameNetwork/LANAPICallbacks.h"
 #include "GameNetwork/networkutil.h"
 
@@ -220,8 +223,6 @@ void LANAPI::OnGameStart()
 
 		m_isInLANMenu = FALSE;
 
-		//m_currentGame->startGame(0);
-
 		// Set up the game network
 		DEBUG_ASSERTCRASH(TheNetwork == nullptr, ("For some reason TheNetwork isn't null at the start of this game.  Better look into that."));
 
@@ -233,6 +234,23 @@ void LANAPI::OnGameStart()
 		TheNetwork->init();
 		TheNetwork->setLocalAddress(m_localIP, 8088);
 		TheNetwork->initTransport();
+
+		// GeneralsX @feature fnc12 13/12/2026 Online, the game port is open now: the match's game report for the
+		// server's statistics (the map without the map list's player count, the computer players).
+		if (TheOnlineRelay.isActive())
+		{
+			Int computerPlayers = 0;
+			for (Int slotIndex = 0; slotIndex < MAX_SLOTS; ++slotIndex)
+			{
+				const GameSlot *slot = m_currentGame->getConstSlot(slotIndex);
+				if (slot != nullptr && slot->isAI())
+					++computerPlayers;
+			}
+			const MapMetaData *mapMetaData = m_currentGame->findMapMetaData();
+			const std::string mapName = mapMetaData != nullptr ? WideCharStringToMultiByte(mapMetaData->m_displayName.str())
+				: std::string(getFileName(m_currentGame->getMap().str()));
+			TheOnlineRelay.reportGame(BotRoomName().mapTitle(mapName), m_currentGame->getMapCRC(), computerPlayers);
+		}
 
 		TheNetwork->parseUserList(m_currentGame);
 

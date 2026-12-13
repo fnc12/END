@@ -698,6 +698,9 @@ void LanTest::printGameStart(const LANGameInfo &game)
 			slot->hasMap() ? "yes" : "no", i == game.getLocalSlotNum() ? "yes" : "no", game.isDedicatedHostSlot(i) ? "no" : "yes");
 	}
 	fprintf(stderr, "LAN_TEST room listed=%s dedicated_host=%s\n", toText(game.getListedName()).c_str(), game.hasDedicatedHost() ? "yes" : "no");
+	// GeneralsX @feature fnc12 13/12/2026 The match's game report to the relay (OnlineRelay::reportGame).
+	if (!TheOnlineRelay.lastGameReport().empty())
+		fprintf(stderr, "LAN_TEST online_report %s\n", TheOnlineRelay.lastGameReport().c_str());
 	TheMapCache->updateCache();
 	const MapMetaData *mapMetaData = TheMapCache->findMap(game.getMap());
 	fprintf(stderr, "LAN_TEST map name='%s' file='%s' transferred=%s found=%s map_crc=%08X map_size=%u contents_mask=%02X seed=%d\n",
