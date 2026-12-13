@@ -90,7 +90,6 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "Common/Xfer.h"
 #include "Common/XferCRC.h"
 #include "Common/XferDeepCRC.h"
-#include "Common/LanTest.h"
 
 #include "end_map/map_content.h"
 #include "end_map/map_file_names.h"
@@ -117,7 +116,6 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/CaveSystem.h"
 #include "GameLogic/CrateSystem.h"
-#include "GameLogic/CRCQuorum.h"
 #include "GameLogic/FPUControl.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Locomotor.h"
@@ -2890,18 +2888,7 @@ void GameLogic::processCommandList( CommandList *list )
 					++numPlayers;
 			}
 
-			// GeneralsX @feature fnc12 13/12/2026 A dedicated host (DH=Y, an observing slot 0) need not send a CRC: a
-			// lightweight host that does not simulate has none (GameLogic/CRCQuorum.h). One it sends is still compared.
-			const Bool dedicatedHostConnected = TheGameInfo != nullptr && TheGameInfo->isDedicatedHostSlot(0)
-				&& TheNetwork->isPlayerConnected(0);
-			Bool dedicatedHostSentCRC = FALSE;
-			for (CachedCRCMap::const_iterator it = m_cachedCRCs.begin(); it != m_cachedCRCs.end(); ++it)
-			{
-				if (ThePlayerList->getSlotIndex(it->first) == 0)
-					dedicatedHostSentCRC = TRUE;
-			}
-
-			if (!CRCQuorum().isMet(numPlayers, static_cast<Int>(m_cachedCRCs.size()), dedicatedHostConnected, dedicatedHostSentCRC))
+			if (m_cachedCRCs.size() < numPlayers)
 			{
 				DEBUG_CRASH(("Not enough CRCs!"));
 				// GeneralsX @build GitHubCopilot 12/04/2026 Surface CRC quorum failures for cross-platform mismatch diagnosis.
@@ -4131,25 +4118,18 @@ void GameLogic::update()
 		// parse newer replays because GameMessage::getArgument returns false for the missing playback argument.
 		const bool isPlayback = TheRecorder && TheRecorder->isPlaybackMode();
 		const GameMessage::Type msgType = isPlayback ? GameMessage::MSG_LOGIC_CRC_PLAYBACK : GameMessage::MSG_LOGIC_CRC;
-		// GeneralsX @feature fnc12 13/12/2026 -lanTestHostNoCrc: a LAN test's host keeps its CRC to itself, as a
-		// lightweight dedicated host that does not simulate would (GameLogic/CRCQuorum.h).
-		const Bool withholdCRC = !isPlayback && TheLanTest.settings.hostSendsNoCRC
-			&& TheLanTest.settings.role == LanTestRole::host;
-		if (!withholdCRC)
-		{
-			GameMessage *msg = newInstance(GameMessage)(msgType);
-			msg->appendIntegerArgument(m_CRC);
+		GameMessage *msg = newInstance(GameMessage)(msgType);
+		msg->appendIntegerArgument(m_CRC);
 
-			// TheSuperHackers @info helmutbuhler 13/04/2025
-			// During replay simulation, we bypass TheMessageStream and instead put the CRC message
-			// directly into TheCommandList because we don't update TheMessageStream during simulation.
-			GameMessageList *messageList = TheMessageStream;
-			if (TheRecorder && TheRecorder->getMode() == RECORDERMODETYPE_SIMULATION_PLAYBACK)
-				messageList = TheCommandList;
-			messageList->appendMessage(msg);
+		// TheSuperHackers @info helmutbuhler 13/04/2025
+		// During replay simulation, we bypass TheMessageStream and instead put the CRC message
+		// directly into TheCommandList because we don't update TheMessageStream during simulation.
+		GameMessageList *messageList = TheMessageStream;
+		if (TheRecorder && TheRecorder->getMode() == RECORDERMODETYPE_SIMULATION_PLAYBACK)
+			messageList = TheCommandList;
+		messageList->appendMessage(msg);
 
-			DEBUG_LOG(("Appended %sCRC on frame %d: %8.8X", isPlayback ? "Playback " : "", m_frame, m_CRC));
-		}
+		DEBUG_LOG(("Appended %sCRC on frame %d: %8.8X", isPlayback ? "Playback " : "", m_frame, m_CRC));
 	}
 
 	// collect stats

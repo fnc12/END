@@ -1727,13 +1727,6 @@ Int parseLanTestSurrender(char *args[], int num)
 	return 1;
 }
 
-// GeneralsX @feature fnc12 13/12/2026 -lanTestHostNoCrc: the host sends no CRC (Common/LanTest.h, GameLogic/CRCQuorum.h).
-Int parseLanTestHostNoCrc(char *args[], int num)
-{
-	TheLanTest.settings.hostSendsNoCRC = TRUE;
-	return 1;
-}
-
 // GeneralsX @feature fnc12 13/12/2026 -botRoom <1v1|2v2|ffa>-<easy|medium|hard>: an END bot pool room, a dedicated
 // headless host signed in with its stored token that waits for one person for ever and plays to the end
 // (Common/BotRoomConfiguration.h, Common/LanTest.h). Options after it still change its settings.
@@ -1917,7 +1910,6 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>(
 	{ "-lanTestBot", parseLanTestBot },
 	{ "-lanTestSignIn", parseLanTestSignIn },
 	{ "-lanTestSurrender", parseLanTestSurrender },
-	{ "-lanTestHostNoCrc", parseLanTestHostNoCrc },
 	// GeneralsX @feature fnc12 07/12/2026 A campaign's missions in one process, for tests (Common/CampaignTest.h)
 	{ "-campaignTest", parseCampaignTest },
 	{ "-campaignTestMission", parseCampaignTestMission },

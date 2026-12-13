@@ -47,6 +47,4 @@ struct LanTestSettings
 	AsciiString botRoom;         // -botRoom: "1v1-hard", ...; sets the host settings above for that room
 	Bool botRoomValid = TRUE;    // FALSE: -botRoom named no room (the game stops with an error line)
 	Bool dedicatedHost = FALSE;  // the host observes and is no player of the room (GameInfo::hasDedicatedHost)
-	// GeneralsX @feature fnc12 13/12/2026 A lightweight dedicated host's CRC rule (GameLogic/CRCQuorum.h).
-	Bool hostSendsNoCRC = FALSE; // -lanTestHostNoCrc (host): the host sends no CRC, as a host that does not simulate
 };
