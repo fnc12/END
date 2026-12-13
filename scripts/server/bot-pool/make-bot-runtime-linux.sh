@@ -60,8 +60,9 @@ for _ in 1 2 3; do  # the closure: libraries of the libraries
     while IFS= read -r dependency; do
         target="${STAGE}/lib/$(basename "${dependency}")"
         [[ -e "${target}" ]] || cp -L "${dependency}" "${target}"
+    # (ldd of several files heads each one's list with "<file>:", skipped)
     done < <(LD_LIBRARY_PATH="${STAGE}/lib:${build_path}" ldd "${STAGE}/bin/END" $(find "${STAGE}/lib" -name "*.so*" -type f) 2> /dev/null \
-                 | awk '{ for (i = 1; i <= NF; ++i) if ($i ~ /^\//) { print $i; break } }' | sort -u)
+                 | awk '/:$/ { next } { for (i = 1; i <= NF; ++i) if ($i ~ /^\//) { print $i; break } }' | sort -u)
 done
 loader="$(find "${STAGE}/lib" -name "ld-linux-x86-64.so.2" | head -1)"
 [[ -n "${loader}" ]] || { echo "the glibc loader was not found by ldd" >&2; exit 1; }
@@ -80,9 +81,10 @@ chmod 755 "${STAGE}/run-end-bot.sh"
 
 # The game starts with the runtime's own loader and libraries (the interpreter path is not there yet: run it
 # through the loader explicitly).
-if ! LD_LIBRARY_PATH="${STAGE}/lib" timeout 30 "${loader}" "${STAGE}/bin/END" -headless -noaudio -help > "${OUT}/${NAME}-check.log" 2>&1; then
-    # -help may exit non-zero; what must not happen is a loader error.
-    if grep -q "error while loading shared libraries\|not found\|version .GLIBC" "${OUT}/${NAME}-check.log"; then
+if ! timeout 30 "${loader}" --library-path "${STAGE}/lib" "${STAGE}/bin/END" -headless -noaudio -help > "${OUT}/${NAME}-check.log" 2>&1; then
+    # -help may exit non-zero (here without game data: "Zero Hour data not found"); what must not happen is a loader
+    # error.
+    if grep -q "error while loading shared libraries\|GLIBC_[0-9.]* not found" "${OUT}/${NAME}-check.log"; then
         cat "${OUT}/${NAME}-check.log" >&2
         exit 1
     fi

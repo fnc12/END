@@ -27,9 +27,11 @@ rm -rf "${NAME}"
 tar -xzf "${NAME}.tar.gz" && rm -f "${NAME}.tar.gz"
 grep -q "^install_path=${ROOT}/runtime/current$" "${NAME}/VERSION.txt" \
     || { echo "the runtime was made for another path: $(grep install_path "${NAME}/VERSION.txt")" >&2; exit 1; }
-# Its own loader and libraries work here (before it is current: through the loader explicitly).
-if LD_LIBRARY_PATH="${NAME}/lib" timeout 30 "${NAME}/lib/ld-linux-x86-64.so.2" "${NAME}/bin/END" -headless -noaudio -help 2>&1 \
-        | grep -q "error while loading shared libraries\|GLIBC_[0-9.]* not found"; then
+# Its own loader and libraries work here (before it is current: through the loader explicitly, with --library-path:
+# an LD_LIBRARY_PATH would reach timeout itself, whose system loader cannot take the runtime's newer libc). The game
+# prints its version first ("[END] END 0.1.0 (...)"), whatever comes after.
+if ! timeout 30 "${NAME}/lib/ld-linux-x86-64.so.2" --library-path "${NAME}/lib" "${NAME}/bin/END" -headless -noaudio -help 2>&1 \
+        | grep -q "^\[END\] END "; then
     echo "the runtime does not load on this machine" >&2; exit 1
 fi
 ln -sfn "${NAME}" current.new && mv -T current.new current
