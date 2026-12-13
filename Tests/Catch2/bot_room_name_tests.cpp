@@ -15,6 +15,13 @@ BotRoomSeat person(int team = -1)
 	return seat;
 }
 
+BotRoomSeat openSlot()
+{
+	BotRoomSeat seat;
+	seat.kind = BotRoomSeat::Kind::openSlot;
+	return seat;
+}
+
 BotRoomSeat computer(const char *difficulty, int team = -1)
 {
 	BotRoomSeat seat;
@@ -46,6 +53,17 @@ TEST_CASE("bot room name: the mode from the teams")
 	CHECK(botRoomName.mode({person(1), computer("hard", 1), computer("hard")}) == "2v1");
 	// Every seat on a team of its own is a free for all too.
 	CHECK(botRoomName.mode({person(0), computer("hard", 1), computer("hard", 2)}) == "FFA");
+}
+
+TEST_CASE("bot room name: an open slot nobody took yet joins the smallest team")
+{
+	// The lobby sees the room before the person joined: the 2v2 room's open slot has no team yet.
+	const BotRoomName botRoomName;
+	CHECK(botRoomName.mode({openSlot(), computer("hard", 1), computer("hard", 2), computer("hard", 2)}) == "2v2");
+	CHECK(botRoomName.mode({openSlot(), computer("hard")}) == "1v1");
+	CHECK(botRoomName.mode({openSlot(), computer("hard"), computer("hard"), computer("hard")}) == "FFA");
+	CHECK(botRoomName.title({openSlot(), computer("easy", 1), computer("easy", 2), computer("easy", 2)}, "Straight to Hormuz")
+		== "[BOT] vs Easy AI \xC2\xB7 2v2 \xC2\xB7 Straight to Hormuz");
 }
 
 TEST_CASE("bot room name: the computers' difficulties, easiest first")

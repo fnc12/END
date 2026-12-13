@@ -427,6 +427,8 @@ void LanTest::updateLobbyRequests()
 				if (!lobbyGamePrinted)
 				{
 					lobbyGamePrinted = TRUE;
+					// The real lobby's maps are known since the main menu (MainMenuInit updates the map cache).
+					TheMapCache->updateCache();
 					fprintf(stderr, "LAN_TEST lobby_game listed=%s dedicated_host=%s\n", toText(found->getListedName()).c_str(),
 						found->hasDedicatedHost() ? "yes" : "no");
 					fflush(stderr);
@@ -535,6 +537,17 @@ void LanTest::setUpHostedGame(LANGameInfo &game)
 			continue;
 		}
 		slot->setState(computerSlotState(computers.at(i)));
+	}
+	// GeneralsX @feature fnc12 13/12/2026 A dedicated host's room has exactly its seats: the slots the map leaves open
+	// beyond them are closed, so the lobby lists "1v1" and not a free-for-all of open slots, and nobody else joins.
+	if (settings.dedicatedHost)
+	{
+		for (Int slotIndex = settings.players + static_cast<Int>(computers.size()); slotIndex < MAX_SLOTS; ++slotIndex)
+		{
+			LANGameSlot *slot = game.getLANSlot(slotIndex);
+			if (slot != nullptr && slot->isOpen())
+				slot->setState(SLOT_CLOSED);
+		}
 	}
 	// GeneralsX @feature fnc12 12/12/2026 The host's own slot (an observing bot host) and the computers' are set
 	// before anybody joins, so a joiner's acceptance is not taken back for them later.

@@ -46,7 +46,8 @@ public:
 	std::string hostName(const std::vector<BotRoomSeat> &seats, std::size_t maximumCharacters) const;
 
 	// "1v1", "2v2", "FFA" (more than two seats, each on its own), "2v1" (teams of different sizes); seats without a
-	// team are teams of one.
+	// team are teams of one, but an open slot is counted in the smallest team when there are teams (the host puts
+	// the person who takes it on a team: the 2v2 room before anybody joined is "2v2", not "2v1v1").
 	std::string mode(const std::vector<BotRoomSeat> &seats) const;
 
 	// "Hard AI", "Easy/Hard AI" (the computers' difficulties, easiest first); empty without computers.

@@ -72,6 +72,7 @@ private:
   * LANGameInfo class - maintains information about the LAN game and
 	* the contents of its slot list hroughout the game.
 	*/
+class MapMetaData;
 class LANGameInfo : public GameInfo
 {
 private:
@@ -142,6 +143,10 @@ public:
 	// (GameInfo::hasDedicatedHost, the END bot host) the room's title, "[BOT] vs Hard AI · 1v1 · Straight to Hormuz"
 	// (Common/BotRoomName.h), made of the slots and the map.
 	UnicodeString getListedName() const;
+
+	// GeneralsX @feature fnc12 13/12/2026 The room's map in this machine's map cache: by its path, else by its
+	// identity (CRC and size), as the game finds a host's map whose path is not this machine's form of it.
+	const MapMetaData *findMapMetaData() const;
 
 	/// Return the time the player was heard from last, or 0
 	UnsignedInt getPlayerLastHeard( int who )

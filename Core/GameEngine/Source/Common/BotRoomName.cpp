@@ -70,15 +70,29 @@ std::string BotRoomName::mode(const std::vector<BotRoomSeat> &seats) const
 	// The size of every team; a seat without a team is a team of its own.
 	std::map<int, int> teamSizes;
 	std::vector<int> sizes;
+	int openSlots = 0;
 	for (const BotRoomSeat &seat : seats)
 	{
-		if (seat.team < 0)
+		if (seat.kind == BotRoomSeat::Kind::openSlot && seat.team < 0)
+			++openSlots;
+		else if (seat.team < 0)
 			sizes.push_back(1);
 		else
 			++teamSizes[seat.team];
 	}
 	for (const auto &[team, size] : teamSizes)
 		sizes.push_back(size);
+	for (; openSlots > 0; --openSlots)
+	{
+		if (teamSizes.empty())
+		{
+			sizes.push_back(1);
+			continue;
+		}
+		// The smallest team (the first of equal ones) gets the seat.
+		auto smallest = std::min_element(sizes.end() - static_cast<std::ptrdiff_t>(teamSizes.size()), sizes.end());
+		++*smallest;
+	}
 	if (sizes.size() > 2 && std::all_of(sizes.begin(), sizes.end(), [](int size) { return size == 1; }))
 		return "FFA";
 	std::sort(sizes.begin(), sizes.end(), [](int left, int right) { return left > right; });

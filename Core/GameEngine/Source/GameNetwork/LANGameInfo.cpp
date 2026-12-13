@@ -217,18 +217,28 @@ UnicodeString LANGameInfo::getListedName() const
 			continue;
 		BotRoomSeat seat;
 		seat.team = slot->getTeamNumber();
-		if (slot->isAI())
+		if (slot->isOpen())
+			seat.kind = BotRoomSeat::Kind::openSlot;
+		else if (slot->isAI())
 		{
 			seat.kind = BotRoomSeat::Kind::computer;
 			seat.difficulty = slot->getState() == SLOT_EASY_AI ? "easy" : (slot->getState() == SLOT_MED_AI ? "medium" : "hard");
 		}
 		seats.push_back(seat);
 	}
-	const MapMetaData *mapMetaData = TheMapCache != nullptr ? TheMapCache->findMap(getMap()) : nullptr;
+	const MapMetaData *mapMetaData = findMapMetaData();
 	const std::string mapName = mapMetaData != nullptr ? WideCharStringToMultiByte(mapMetaData->m_displayName.str()) : std::string();
 	UnicodeString name;
 	name.set(MultiByteToWideCharSingleLine(BotRoomName().title(seats, mapName).c_str()).c_str());
 	return name;
+}
+
+const MapMetaData *LANGameInfo::findMapMetaData() const
+{
+	if (TheMapCache == nullptr)
+		return nullptr;
+	const MapMetaData *byPath = TheMapCache->findMap(getMap());
+	return byPath != nullptr ? byPath : TheMapCache->findMapByIdentity(getMapCRC(), getMapSize());
 }
 
 void LANGameInfo::resetAccepted()
