@@ -4,9 +4,10 @@ root=true
 insert_final_newline = true
 trim_trailing_whitespace = true
 
-[{*.h,*.cpp,*.inl}]
-indent_style = unset
-indent_size = 2
+# C and C++: .clang-format decides; these only help editors match it.
+[{*.h,*.hpp,*.c,*.cpp,*.inl}]
+indent_style = space
+indent_size = 4
 
 [{CMakeLists.txt,*.cmake,*.py}]
 indent_style = spaces

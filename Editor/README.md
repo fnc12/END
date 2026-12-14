@@ -161,10 +161,11 @@ compressed), and the executables run with the UTF-8 code page (`core/src/utf8.ma
 Documents folder like OneDrive's `Документы` works.
 
 Code style: the C and C++ sources (`core/`, `macos/bridge.h`, and the shared
-`Core/Libraries/Source/EndTriggers/`) are formatted with clang-format and
-`Editor/.clang-format`, a copy of sqlite_orm's (v1.9.1). `Editor/format.sh` formats them in place;
+`Core/Libraries/Source/EndTriggers/`) are formatted with clang-format and the repository's
+`.clang-format`, a copy of sqlite_orm's (v1.9.1). `Editor/format.sh` formats them in place;
 `Editor/format.sh --check` changes nothing and fails when a file is not formatted (what CI can
 run). It uses Homebrew's LLVM clang-format (`brew install llvm`), or the one in `CLANG_FORMAT`.
+Outside these folders `scripts/format-changed.sh` formats the C++ files a change touches.
 The store is read and written only through sqlite_orm (`core/src/storage.h`), no SQL text.
 
 The tests make their own small archives, W3D files, textures and maps (plain and
