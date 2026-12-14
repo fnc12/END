@@ -1,3 +1,12 @@
+# END's C and C++ style: a copy of sqlite_orm's .clang-format (v1.9.1), for the whole repository.
+# Every C++ file a change touches is formatted entirely (scripts/format-changed.sh, checked in CI);
+# the rest of the code base gets there file by file. Use one clang-format version everywhere: LLVM 21
+# (Homebrew `llvm` on the Mac; CI downloads the same release).
+# Two settings guard EA's code and must stay as they are:
+#   SortIncludes: false   EA's headers depend on their include order.
+#   ReflowComments: false comments, ASCII tables and commented code keep their line breaks.
+# A block that must keep its hand layout (a table, a macro list) is wrapped in
+# // clang-format off ... // clang-format on. Vendored files are listed in .clang-format-ignore.
 ---
 Language:        Cpp
 AccessModifierOffset: -2

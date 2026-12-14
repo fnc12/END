@@ -49,9 +49,10 @@ CPackSourceConfig.cmake
 thumbs.db
 /CMakeUserPresets.json
 /.cache
+# One C and C++ style for the repository: the root .clang-format (sqlite_orm's) and its ignore list.
 .clang-format
-# The editor is formatted with sqlite_orm's style (Editor/format.sh).
-!/Editor/.clang-format
+!/.clang-format
+!/.clang-format-ignore
 /Dependencies/MaxSDK/maxsdk
 /tmp/
 

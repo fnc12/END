@@ -20,10 +20,31 @@
 #include "GameLogic/Pathfinder/PathfindCell.h"
 #include "GameLogic/Pathfinder/PathfindCellList.h"
 
-Bool PathfindCellList::canReverseSort(PathfindCell& currentCell) const
-{
-	if (m_head && m_tail)
-		return m_head->getTotalCostDifference(currentCell) > m_tail->getTotalCostDifference(currentCell);
+#if RETAIL_COMPATIBLE_PATHFINDING
+void PathfindCellList::reset(PathfindCell* newHead) {
+    m_head = newHead;
+    m_tail = nullptr;
+    this->costIndex.clear();
+    if (newHead && this->costIndex.isUsable()) {
+        newHead->addToCostIndex(this->costIndex);
+    }
+}
+#else
+void PathfindCellList::reset() {
+    m_head = nullptr;
+    m_tail = nullptr;
+    this->costIndex.clear();
+}
+#endif
 
-	return false;
+void PathfindCellList::enableCostIndex() {
+    this->costIndex.enable();
+}
+
+Bool PathfindCellList::canReverseSort(PathfindCell& currentCell) const {
+    if (m_head && m_tail) {
+        return m_head->getTotalCostDifference(currentCell) > m_tail->getTotalCostDifference(currentCell);
+    }
+
+    return false;
 }

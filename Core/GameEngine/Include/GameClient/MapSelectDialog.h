@@ -24,8 +24,9 @@
 // - its parent window covers the whole screen and is modal: the screen behind is dimmed with black at 50% and a click
 //   outside the dialog reaches nothing (GameWindowManager gives the mouse only to the modal window's children);
 // - a panel nearly as big as the screen (GameClient/MapSelectDialogLayout.h), with the tabs END MAPS (new, END's own
-//   maps), Official Maps and Unofficial Maps (EA's radio buttons) in a row at the top (GameClient/MapListTabs.h);
-// - Esc presses Cancel and Enter presses Accept (keyForButton), wherever the keyboard focus is in the dialog.
+//   maps), Official Maps and Unofficial Maps (EA's radio buttons) in a row at the top (GameClient/MapListTabs.h); it
+//   opens on the tab the player chose last, kept in Options.ini (lastChosenTab, rememberChosenTab);
+// - Esc presses Cancel and Enter presses Accept (buttonForKey), wherever the keyboard focus is in the dialog.
 // The menus keep their own callbacks; they call open() from their init and close() when the windows go.
 
 #pragma once
@@ -56,6 +57,10 @@ public:
 
 	// Shows that tab selected (without a message to the menu).
 	void selectTab(MapListTab tab);
+	// The tab the player chose last, from the user's settings (Options.ini's MapDialogTab), and writing a choice there:
+	// the dialog opens on it next time, also after the game is restarted.
+	std::optional<MapListTab> lastChosenTab() const;
+	void rememberChosenTab(MapListTab tab) const;
 
 	// The button a key presses: Esc Cancel, Enter Accept; nothing for other keys.
 	GameWindow *buttonForKey(unsigned char key) const;

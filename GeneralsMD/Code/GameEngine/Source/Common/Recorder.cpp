@@ -22,9 +22,10 @@
 //																																						//
 ////////////////////////////////////////////////////////////////////////////////
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/Recorder.h"
+#include "Common/LogicFrameProfiler.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/FramePacer.h"
@@ -78,7 +79,6 @@ class NGMPGame;
 extern NGMPGame* TheNGMPGame;
 #endif
 
-
 constexpr const char s_genrep[] = "GENREP";
 constexpr const UnsignedInt replayBufferBytes = 8192;
 
@@ -90,7 +90,8 @@ constexpr const UnsignedInt replayBufferBytes = 8192;
 // GeneralsX @bugfix fnc12 04/12/2026 Version 2: the save holds the logic random state (GameLogic::xfer version 12),
 // so the section no longer does. A retail compatible save does not hold it, so such a build writes version 1.
 constexpr std::string_view saveGameReplayTag = "GENSAV";
-static_assert(saveGameReplayTag.size() == sizeof(s_genrep) - 1, "Both replay tags have the same length, so the header offsets are the same");
+static_assert(saveGameReplayTag.size() == sizeof(s_genrep) - 1,
+              "Both replay tags have the same length, so the header offsets are the same");
 constexpr UnsignedInt replayStartSaveVersionWithRandomState = 1;
 constexpr UnsignedInt replayStartSaveVersionWithoutRandomState = 2;
 #if RETAIL_COMPATIBLE_XFER_SAVE
@@ -101,8 +102,9 @@ constexpr UnsignedInt replayStartSaveVersion = replayStartSaveVersionWithoutRand
 
 Int REPLAY_CRC_INTERVAL = 100;
 
-const char *replayExtention = ".rep";
-const char *lastReplayFileName = "00000000";	// a name the user is unlikely to ever type, but won't cause panic & confusion
+const char* replayExtention = ".rep";
+const char* lastReplayFileName =
+    "00000000";  // a name the user is unlikely to ever type, but won't cause panic & confusion
 
 // TheSuperHackers @tweak helmutbuhler 25/04/2025
 // The replay header contains two time fields; startTime and endTime of type time_t.
@@ -123,298 +125,261 @@ constexpr UnsignedInt desyncOffset = frameCountOffset + sizeof(UnsignedInt);
 constexpr UnsignedInt quitEarlyOffset = desyncOffset + sizeof(Bool);
 constexpr UnsignedInt disconOffset = quitEarlyOffset + sizeof(Bool);
 
-static void writeAtOffset(File* file, Int offset, const void* data, Int dataSize)
-{
-	UnsignedInt fileSize = file->size();
-	DEBUG_ASSERTCRASH((UnsignedInt)(offset + dataSize) <= fileSize, ("writeAtOffset would exceed file size!"));
-	if (file->seek(offset, File::seekMode::START) == offset)
-	{
-		file->write(data, dataSize);
-	}
-	MAYBE_UNUSED Int res = file->seek(fileSize, File::seekMode::START);
-	(void)res;
-	DEBUG_ASSERTCRASH(res == fileSize, ("Could not seek to end of file!"));
+static void writeAtOffset(File* file, Int offset, const void* data, Int dataSize) {
+    UnsignedInt fileSize = file->size();
+    DEBUG_ASSERTCRASH((UnsignedInt)(offset + dataSize) <= fileSize, ("writeAtOffset would exceed file size!"));
+    if (file->seek(offset, File::seekMode::START) == offset) {
+        file->write(data, dataSize);
+    }
+    MAYBE_UNUSED Int res = file->seek(fileSize, File::seekMode::START);
+    (void)res;
+    DEBUG_ASSERTCRASH(res == fileSize, ("Could not seek to end of file!"));
 }
 
 // GeneralsX @refactor fnc12 04/12/2026 The game modes a game is recorded in: a new game and a game continued
 // from a save alike. A save made while a replay played back is not a game of its own.
-static Bool isRecordedGameMode(GameMode gameMode)
-{
-	// Due to the massive amount of scripts that use <local player> in GC and single player, replays have been cut for them.
-	return gameMode != GAME_SHELL && gameMode != GAME_SINGLE_PLAYER && gameMode != GAME_NONE && gameMode != GAME_REPLAY;
+static Bool isRecordedGameMode(GameMode gameMode) {
+    // Due to the massive amount of scripts that use <local player> in GC and single player, replays have been cut for them.
+    return gameMode != GAME_SHELL && gameMode != GAME_SINGLE_PLAYER && gameMode != GAME_NONE && gameMode != GAME_REPLAY;
 }
 
 // GeneralsX @feature fnc12 04/12/2026 The bytes of a file (the save a replay starts from); false if it cannot be read.
-static Bool readWholeFile(std::string_view path, std::vector<char>& bytes)
-{
-	const std::string pathText(path);
-	File *file = TheFileSystem->openFile(pathText.c_str(), File::READ | File::BINARY);
-	if (file == nullptr)
-		return FALSE;
-	const Int size = file->size();
-	bytes.resize(size > 0 ? static_cast<size_t>(size) : 0);
-	const Bool complete = size > 0 && file->read(bytes.data(), size) == size;
-	file->close();
-	return complete;
+static Bool readWholeFile(std::string_view path, std::vector<char>& bytes) {
+    const std::string pathText(path);
+    File* file = TheFileSystem->openFile(pathText.c_str(), File::READ | File::BINARY);
+    if (file == nullptr)
+        return FALSE;
+    const Int size = file->size();
+    bytes.resize(size > 0 ? static_cast<size_t>(size) : 0);
+    const Bool complete = size > 0 && file->read(bytes.data(), size) == size;
+    file->close();
+    return complete;
 }
 
 #if defined(RTS_DEBUG)
-static FILE* openStatsLogFile()
-{
-	unsigned long bufSize = MAX_COMPUTERNAME_LENGTH + 1;
-	char computerName[MAX_COMPUTERNAME_LENGTH + 1];
-	if (!GetComputerName(computerName, &bufSize))
-	{
-		strcpy(computerName, "unknown");
-	}
-	AsciiString statsFile = TheGlobalData->m_baseStatsDir;
-	statsFile.concat(computerName);
-	statsFile.concat(".txt");
-	return fopen(statsFile.str(), "a+");
+static FILE* openStatsLogFile() {
+    unsigned long bufSize = MAX_COMPUTERNAME_LENGTH + 1;
+    char computerName[MAX_COMPUTERNAME_LENGTH + 1];
+    if (!GetComputerName(computerName, &bufSize)) {
+        strcpy(computerName, "unknown");
+    }
+    AsciiString statsFile = TheGlobalData->m_baseStatsDir;
+    statsFile.concat(computerName);
+    statsFile.concat(".txt");
+    return fopen(statsFile.str(), "a+");
 }
 #endif
 
-RecorderClass::CRCInfo::CRCInfo() :
-	m_sawCRCMismatch(FALSE),
-	m_localPlayer(0)
-{}
+RecorderClass::CRCInfo::CRCInfo() : m_sawCRCMismatch(FALSE), m_localPlayer(0) {}
 
-RecorderClass::CRCInfo::CRCInfo(UnsignedInt localPlayer)
-{
-	m_sawCRCMismatch = FALSE;
-	m_localPlayer = localPlayer;
+RecorderClass::CRCInfo::CRCInfo(UnsignedInt localPlayer) {
+    m_sawCRCMismatch = FALSE;
+    m_localPlayer = localPlayer;
 }
 
-void RecorderClass::CRCInfo::addCRC(UnsignedInt val)
-{
-	m_data.push_back(val);
-	//DEBUG_LOG(("CRCInfo::addCRC() - crc %8.8X pushes list to %d entries (full=%d)", val, m_data.size(), !m_data.empty()));
+void RecorderClass::CRCInfo::addCRC(UnsignedInt val) {
+    m_data.push_back(val);
+    //DEBUG_LOG(("CRCInfo::addCRC() - crc %8.8X pushes list to %d entries (full=%d)", val, m_data.size(), !m_data.empty()));
 }
 
-UnsignedInt RecorderClass::CRCInfo::readCRC()
-{
-	if (m_data.empty())
-	{
-		DEBUG_LOG(("CRCInfo::readCRC() - bailing, full=0, size=%d", m_data.size()));
-		return 0;
-	}
+UnsignedInt RecorderClass::CRCInfo::readCRC() {
+    if (m_data.empty()) {
+        DEBUG_LOG(("CRCInfo::readCRC() - bailing, full=0, size=%d", m_data.size()));
+        return 0;
+    }
 
-	UnsignedInt val = m_data.front();
-	m_data.pop_front();
-	//DEBUG_LOG(("CRCInfo::readCRC() - returning %8.8X, full=%d, size=%d", val, !m_data.empty(), m_data.size()));
-	return val;
+    UnsignedInt val = m_data.front();
+    m_data.pop_front();
+    //DEBUG_LOG(("CRCInfo::readCRC() - returning %8.8X, full=%d, size=%d", val, !m_data.empty(), m_data.size()));
+    return val;
 }
-void RecorderClass::logGameStart(AsciiString options)
-{
-	if (!m_file)
-		return;
+void RecorderClass::logGameStart(AsciiString options) {
+    if (!m_file)
+        return;
 
-	time(&startTime);
-	replay_time_t tmp = (replay_time_t)startTime;
-	writeAtOffset(m_file, startTimeOffset, &tmp, sizeof(tmp));
+    time(&startTime);
+    replay_time_t tmp = (replay_time_t)startTime;
+    writeAtOffset(m_file, startTimeOffset, &tmp, sizeof(tmp));
 
 #if defined(RTS_DEBUG)
-	if (TheNetwork && TheGlobalData->m_saveStats)
-	{
-		TheFileSystem->createDirectory(TheGlobalData->m_baseStatsDir);
-		FILE *logFP = openStatsLogFile();
-		if (!logFP)
-		{
-			TheWritableGlobalData->m_baseStatsDir = TheGlobalData->getPath_UserData();
-			logFP = openStatsLogFile();
-		}
-		if (logFP)
-		{
-			struct tm *t2 = localtime(&startTime);
-			fprintf(logFP, "\nGame start at %s\tOptions are %s\n", asctime(t2), options.str());
-			fclose(logFP);
-		}
-	}
+    if (TheNetwork && TheGlobalData->m_saveStats) {
+        TheFileSystem->createDirectory(TheGlobalData->m_baseStatsDir);
+        FILE* logFP = openStatsLogFile();
+        if (!logFP) {
+            TheWritableGlobalData->m_baseStatsDir = TheGlobalData->getPath_UserData();
+            logFP = openStatsLogFile();
+        }
+        if (logFP) {
+            struct tm* t2 = localtime(&startTime);
+            fprintf(logFP, "\nGame start at %s\tOptions are %s\n", asctime(t2), options.str());
+            fclose(logFP);
+        }
+    }
 #endif
 }
 
-void RecorderClass::logPlayerDisconnect(UnicodeString player, Int slot)
-{
-	if (!m_file)
-		return;
+void RecorderClass::logPlayerDisconnect(UnicodeString player, Int slot) {
+    if (!m_file)
+        return;
 
-	DEBUG_ASSERTCRASH((slot >= 0) && (slot < MAX_SLOTS), ("Attempting to disconnect an invalid slot number"));
-	if ((slot < 0) || (slot >= (MAX_SLOTS)))
-	{
-		return;
-	}
-	Bool flag = TRUE;
-	Int playerSlotDisconOffset = disconOffset + slot * sizeof(Bool);
-	writeAtOffset(m_file, playerSlotDisconOffset, &flag, sizeof(flag));
+    DEBUG_ASSERTCRASH((slot >= 0) && (slot < MAX_SLOTS), ("Attempting to disconnect an invalid slot number"));
+    if ((slot < 0) || (slot >= (MAX_SLOTS))) {
+        return;
+    }
+    Bool flag = TRUE;
+    Int playerSlotDisconOffset = disconOffset + slot * sizeof(Bool);
+    writeAtOffset(m_file, playerSlotDisconOffset, &flag, sizeof(flag));
 
 #if defined(RTS_DEBUG)
-	if (TheGlobalData->m_saveStats)
-	{
-		FILE *logFP = openStatsLogFile();
-		if (logFP)
-		{
-			time_t t;
-			time(&t);
-			struct tm *t2 = localtime(&t);
-			fprintf(logFP, "\tPlayer %ls dropped at %s", player.str(), asctime(t2));
-			fclose(logFP);
-		}
-	}
+    if (TheGlobalData->m_saveStats) {
+        FILE* logFP = openStatsLogFile();
+        if (logFP) {
+            time_t t;
+            time(&t);
+            struct tm* t2 = localtime(&t);
+            fprintf(logFP, "\tPlayer %ls dropped at %s", player.str(), asctime(t2));
+            fclose(logFP);
+        }
+    }
 #endif
 }
 
-void RecorderClass::logCRCMismatch()
-{
-	if (!m_file)
-		return;
+void RecorderClass::logCRCMismatch() {
+    if (!m_file)
+        return;
 
-	Bool flag = TRUE;
-	writeAtOffset(m_file, desyncOffset, &flag, sizeof(flag));
+    Bool flag = TRUE;
+    writeAtOffset(m_file, desyncOffset, &flag, sizeof(flag));
 
 #if defined(RTS_DEBUG)
-	if (TheGlobalData->m_saveStats)
-	{
-		m_wasDesync = TRUE;
-		FILE *logFP = openStatsLogFile();
-		if (logFP)
-		{
-			time_t t;
-			time(&t);
-			struct tm *t2 = localtime(&t);
-			fprintf(logFP, "\tCRC mismatch at %s", asctime(t2));
-			fclose(logFP);
-		}
-	}
+    if (TheGlobalData->m_saveStats) {
+        m_wasDesync = TRUE;
+        FILE* logFP = openStatsLogFile();
+        if (logFP) {
+            time_t t;
+            time(&t);
+            struct tm* t2 = localtime(&t);
+            fprintf(logFP, "\tCRC mismatch at %s", asctime(t2));
+            fclose(logFP);
+        }
+    }
 #endif
 }
 
-void RecorderClass::logGameEnd()
-{
-	if (!m_file)
-		return;
+void RecorderClass::logGameEnd() {
+    if (!m_file)
+        return;
 
-	time_t t;
-	time(&t);
-	UnsignedInt frameCount = TheGameLogic->getFrame();
-	replay_time_t tmp = (replay_time_t)t;
-	writeAtOffset(m_file, endTimeOffset, &tmp, sizeof(tmp));
-	writeAtOffset(m_file, frameCountOffset, &frameCount, sizeof(frameCount));
+    time_t t;
+    time(&t);
+    UnsignedInt frameCount = TheGameLogic->getFrame();
+    replay_time_t tmp = (replay_time_t)t;
+    writeAtOffset(m_file, endTimeOffset, &tmp, sizeof(tmp));
+    writeAtOffset(m_file, frameCountOffset, &frameCount, sizeof(frameCount));
 
 #if defined(RTS_DEBUG)
-	if (TheNetwork && TheGlobalData->m_saveStats)
-	{
-		FILE *logFP = openStatsLogFile();
-		if (logFP)
-		{
-			struct tm *t2 = localtime(&t);
-			time_t duration = t - startTime;
-			Int minutes = duration/60;
-			Int seconds = duration%60;
-			fprintf(logFP, "Game end at   %s(%d:%2.2d elapsed time)\n", asctime(t2), minutes, seconds);
-			fclose(logFP);
-		}
-	}
+    if (TheNetwork && TheGlobalData->m_saveStats) {
+        FILE* logFP = openStatsLogFile();
+        if (logFP) {
+            struct tm* t2 = localtime(&t);
+            time_t duration = t - startTime;
+            Int minutes = duration / 60;
+            Int seconds = duration % 60;
+            fprintf(logFP, "Game end at   %s(%d:%2.2d elapsed time)\n", asctime(t2), minutes, seconds);
+            fclose(logFP);
+        }
+    }
 #endif
 }
 
-void RecorderClass::cleanUpReplayFile()
-{
+void RecorderClass::cleanUpReplayFile() {
 #if defined(RTS_DEBUG)
-	if (TheGlobalData->m_saveStats)
-	{
-		char fname[_MAX_PATH+1];
-		strlcpy(fname, TheGlobalData->m_baseStatsDir.str(), ARRAY_SIZE(fname));
-		strlcat(fname, m_fileName.str(), ARRAY_SIZE(fname));
-		DEBUG_LOG(("Saving replay to %s", fname));
-		AsciiString oldFname;
-		oldFname.format("%s%s", getReplayDir().str(), m_fileName.str());
-		CopyFile(oldFname.str(), fname, TRUE);
+    if (TheGlobalData->m_saveStats) {
+        char fname[_MAX_PATH + 1];
+        strlcpy(fname, TheGlobalData->m_baseStatsDir.str(), ARRAY_SIZE(fname));
+        strlcat(fname, m_fileName.str(), ARRAY_SIZE(fname));
+        DEBUG_LOG(("Saving replay to %s", fname));
+        AsciiString oldFname;
+        oldFname.format("%s%s", getReplayDir().str(), m_fileName.str());
+        CopyFile(oldFname.str(), fname, TRUE);
 
 #ifdef DEBUG_LOGGING
-		const char* logFileName = DebugGetLogFileName();
-		if (logFileName[0] == '\0')
-			return;
+        const char* logFileName = DebugGetLogFileName();
+        if (logFileName[0] == '\0')
+            return;
 
-		AsciiString debugFname = fname;
-		debugFname.truncateBy(3);
-		debugFname.concat("txt");
-		UnsignedInt fileSize = 0;
-		FILE *fp = fopen(logFileName, "rb");
-		if (fp)
-		{
-			fseek(fp, 0, SEEK_END);
-			fileSize = ftell(fp);
-			fclose(fp);
-			fp = nullptr;
-			DEBUG_LOG(("Log file size was %d", fileSize));
-		}
+        AsciiString debugFname = fname;
+        debugFname.truncateBy(3);
+        debugFname.concat("txt");
+        UnsignedInt fileSize = 0;
+        FILE* fp = fopen(logFileName, "rb");
+        if (fp) {
+            fseek(fp, 0, SEEK_END);
+            fileSize = ftell(fp);
+            fclose(fp);
+            fp = nullptr;
+            DEBUG_LOG(("Log file size was %d", fileSize));
+        }
 
-		const int MAX_DEBUG_SIZE = 65536;
-		if (fileSize <= MAX_DEBUG_SIZE || TheGlobalData->m_saveAllStats)
-		{
-			DEBUG_LOG(("Using CopyFile to copy %s", logFileName));
-			CopyFile(logFileName, debugFname.str(), TRUE);
-		}
-		else
-		{
-			DEBUG_LOG(("manual copy of %s", logFileName));
-			FILE *ifp = fopen(logFileName, "rb");
-			FILE *ofp = fopen(debugFname.str(), "wb");
-			if (ifp && ofp)
-			{
-				fseek(ifp, fileSize-MAX_DEBUG_SIZE, SEEK_SET);
-				// GeneralsX @refactor fnc12 08/12/2026 std::array, not a C array.
-				std::array<char, 4096> buf;
-				Int len;
-				while ( (len=fread(buf.data(), 1, buf.size(), ifp)) > 0 )
-				{
-					fwrite(buf.data(), 1, len, ofp);
-				}
-				fclose(ofp);
-				fclose(ifp);
-				ifp = nullptr;
-				ofp = nullptr;
-			}
-			else
-			{
-				if (ifp) fclose(ifp);
-				if (ofp) fclose(ofp);
-				ifp = nullptr;
-				ofp = nullptr;
-			}
-		}
-#endif // DEBUG_LOGGING
-	}
+        const int MAX_DEBUG_SIZE = 65536;
+        if (fileSize <= MAX_DEBUG_SIZE || TheGlobalData->m_saveAllStats) {
+            DEBUG_LOG(("Using CopyFile to copy %s", logFileName));
+            CopyFile(logFileName, debugFname.str(), TRUE);
+        } else {
+            DEBUG_LOG(("manual copy of %s", logFileName));
+            FILE* ifp = fopen(logFileName, "rb");
+            FILE* ofp = fopen(debugFname.str(), "wb");
+            if (ifp && ofp) {
+                fseek(ifp, fileSize - MAX_DEBUG_SIZE, SEEK_SET);
+                // GeneralsX @refactor fnc12 08/12/2026 std::array, not a C array.
+                std::array<char, 4096> buf;
+                Int len;
+                while ((len = fread(buf.data(), 1, buf.size(), ifp)) > 0) {
+                    fwrite(buf.data(), 1, len, ofp);
+                }
+                fclose(ofp);
+                fclose(ifp);
+                ifp = nullptr;
+                ofp = nullptr;
+            } else {
+                if (ifp)
+                    fclose(ifp);
+                if (ofp)
+                    fclose(ofp);
+                ifp = nullptr;
+                ofp = nullptr;
+            }
+        }
+#endif  // DEBUG_LOGGING
+    }
 #endif
 }
 
 /**
  * The recorder object.
  */
-RecorderClass *TheRecorder = nullptr;
+RecorderClass* TheRecorder = nullptr;
 
 /**
  * Constructor
  */
-RecorderClass::RecorderClass()
-{
-	m_originalGameMode = GAME_NONE;
-	m_mode = RECORDERMODETYPE_RECORD;
-	m_file = nullptr;
-	m_fileName.clear();
-	m_currentFilePosition = 0;
-	m_doingAnalysis = FALSE;
-	m_archiveReplays = FALSE;
-	m_nextFrame = 0;
-	m_wasDesync = FALSE;
-	init(); // just for the heck of it.
+RecorderClass::RecorderClass() {
+    m_originalGameMode = GAME_NONE;
+    m_mode = RECORDERMODETYPE_RECORD;
+    m_file = nullptr;
+    m_fileName.clear();
+    m_currentFilePosition = 0;
+    m_doingAnalysis = FALSE;
+    m_archiveReplays = FALSE;
+    m_nextFrame = 0;
+    m_wasDesync = FALSE;
+    init();  // just for the heck of it.
 }
 
 /**
  * Destructor
  */
-RecorderClass::~RecorderClass() {
-}
+RecorderClass::~RecorderClass() {}
 
 /**
  * Initialization
@@ -424,38 +389,38 @@ RecorderClass::~RecorderClass() {
  * will set the recorder mode to RECORDERMODETYPE_PLAYBACK.
  */
 void RecorderClass::init() {
-	m_originalGameMode = GAME_NONE;
-	m_mode = RECORDERMODETYPE_NONE;
-	m_file = nullptr;
-	m_fileName.clear();
-	m_currentFilePosition = 0;
-	m_gameInfo.clearSlotList();
-	m_gameInfo.reset();
-	if (TheGlobalData->m_pendingFile.isEmpty())
-		m_gameInfo.setMap(TheGlobalData->m_mapName);
-	else
-		m_gameInfo.setMap(TheGlobalData->m_pendingFile);
-	m_gameInfo.setSeed(GetGameLogicRandomSeed());
-	m_wasDesync = FALSE;
-	m_doingAnalysis = FALSE;
-	m_playbackFrameCount = 0;
-	m_replayWideCharBytes = sizeof(replay_wide_char_t);
+    m_originalGameMode = GAME_NONE;
+    m_mode = RECORDERMODETYPE_NONE;
+    m_file = nullptr;
+    m_fileName.clear();
+    m_currentFilePosition = 0;
+    m_gameInfo.clearSlotList();
+    m_gameInfo.reset();
+    if (TheGlobalData->m_pendingFile.isEmpty())
+        m_gameInfo.setMap(TheGlobalData->m_mapName);
+    else
+        m_gameInfo.setMap(TheGlobalData->m_pendingFile);
+    m_gameInfo.setSeed(GetGameLogicRandomSeed());
+    m_wasDesync = FALSE;
+    m_doingAnalysis = FALSE;
+    m_playbackFrameCount = 0;
+    m_replayWideCharBytes = sizeof(replay_wide_char_t);
 
-	OptionPreferences optionPref;
-	m_archiveReplays = optionPref.getArchiveReplaysEnabled();
+    OptionPreferences optionPref;
+    m_archiveReplays = optionPref.getArchiveReplaysEnabled();
 }
 
 /**
  * Reset the recorder to the "initialized state."
  */
 void RecorderClass::reset() {
-	if (m_file != nullptr) {
-		m_file->close();
-		m_file = nullptr;
-	}
-	m_fileName.clear();
+    if (m_file != nullptr) {
+        m_file->close();
+        m_file = nullptr;
+    }
+    m_fileName.clear();
 
-	init();
+    init();
 }
 
 /**
@@ -463,11 +428,11 @@ void RecorderClass::reset() {
  * Do the update for this frame.
  */
 void RecorderClass::update() {
-	if (m_mode == RECORDERMODETYPE_RECORD || m_mode == RECORDERMODETYPE_NONE) {
-		updateRecord();
-	} else if (isPlaybackMode()) {
-		updatePlayback();
-	}
+    if (m_mode == RECORDERMODETYPE_RECORD || m_mode == RECORDERMODETYPE_NONE) {
+        updateRecord();
+    } else if (isPlaybackMode()) {
+        updatePlayback();
+    }
 }
 
 /**
@@ -475,38 +440,38 @@ void RecorderClass::update() {
  */
 void RecorderClass::updatePlayback() {
 
-	// Remove any bad commands that have been inserted by the local user that shouldn't be
-	// executed during playback.
-	CullBadCommandsResult result = cullBadCommands();
+    // Remove any bad commands that have been inserted by the local user that shouldn't be
+    // executed during playback.
+    CullBadCommandsResult result = cullBadCommands();
 
-	// GeneralsX @bugfix fbraz3 22/09/2026 Defer queuing frame 0 replay commands while MSG_NEW_GAME is pending (#315).
-	// When playback starts, MSG_NEW_GAME sits in TheCommandList. Appending frame 0 commands behind it causes
-	// them to execute in processCommandList before the map script engine updates, which corrupts initial AIGroup IDs.
-	// Also stop appending more commands if MSG_CLEAR_GAME_DATA is pending at match completion.
-	if (result.hasClearGameDataMessage || result.hasNewGameMessage) {
-		return;
-	}
+    // GeneralsX @bugfix fbraz3 22/09/2026 Defer queuing frame 0 replay commands while MSG_NEW_GAME is pending (#315).
+    // When playback starts, MSG_NEW_GAME sits in TheCommandList. Appending frame 0 commands behind it causes
+    // them to execute in processCommandList before the map script engine updates, which corrupts initial AIGroup IDs.
+    // Also stop appending more commands if MSG_CLEAR_GAME_DATA is pending at match completion.
+    if (result.hasClearGameDataMessage || result.hasNewGameMessage) {
+        return;
+    }
 
-	if (m_nextFrame == -1) {
-		// This is reached if there are no more commands to be executed.
-		return;
-	}
-	UnsignedInt curFrame = TheGameLogic->getFrame();
-	if (m_doingAnalysis)
-		curFrame = m_nextFrame;
+    if (m_nextFrame == -1) {
+        // This is reached if there are no more commands to be executed.
+        return;
+    }
+    UnsignedInt curFrame = TheGameLogic->getFrame();
+    if (m_doingAnalysis)
+        curFrame = m_nextFrame;
 
-	// While there are commands to be queued up for this frame, do it.
-	while (m_nextFrame == curFrame) {
-		// GeneralsX @bugfix fbraz 04/05/2026 Guard replay loop against invalidated file handle.
-		// Replay teardown paths can null m_file while this frame loop is still executing.
-		if (m_file == nullptr) {
-			m_nextFrame = -1;
-			stopPlayback();
-			return;
-		}
-		appendNextCommand();	// append the next command to TheCommandQueue
-		readNextFrame();	// Read and validate the next command's frame number for playback.
-	}
+    // While there are commands to be queued up for this frame, do it.
+    while (m_nextFrame == curFrame) {
+        // GeneralsX @bugfix fbraz 04/05/2026 Guard replay loop against invalidated file handle.
+        // Replay teardown paths can null m_file while this frame loop is still executing.
+        if (m_file == nullptr) {
+            m_nextFrame = -1;
+            stopPlayback();
+            return;
+        }
+        appendNextCommand();  // append the next command to TheCommandQueue
+        readNextFrame();  // Read and validate the next command's frame number for playback.
+    }
 }
 
 /**
@@ -514,217 +479,209 @@ void RecorderClass::updatePlayback() {
  * reaching the end of the playback file.
  */
 void RecorderClass::stopPlayback() {
-	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: the replay is over.
-	if (TheReplayTrace->isOn())
-		TheReplayTrace->finish();
+    // GeneralsX @feature fnc12 03/12/2026 -replayTrace: the replay is over.
+    if (TheReplayTrace->isOn()) {
+        TheReplayTrace->finish();
+    }
+    // GeneralsX @feature fnc12 14/12/2026 -logicProfile: the summary of the replay's frames.
+    TheLogicFrameProfiler.printSummary();
 
-	// GeneralsX @bugfix fbraz3 22/09/2026 Reset playback frame state and mode on termination (#315, #325)
-	m_nextFrame = -1;
-	m_mode = RECORDERMODETYPE_NONE;
-	if (m_file != nullptr) {
-		m_file->close();
-		m_file = nullptr;
-	}
-	m_fileName.clear();
+    // GeneralsX @bugfix fbraz3 22/09/2026 Reset playback frame state and mode on termination (#315, #325)
+    m_nextFrame = -1;
+    m_mode = RECORDERMODETYPE_NONE;
+    if (m_file != nullptr) {
+        m_file->close();
+        m_file = nullptr;
+    }
+    m_fileName.clear();
 
-	if (!m_doingAnalysis)
-	{
-		TheGameLogic->exitGame();
-	}
+    if (!m_doingAnalysis) {
+        TheGameLogic->exitGame();
+    }
 }
 
 /**
  * Update function for recording a game. Basically all the pertinent logic commands for this frame are written out
  * to a file.
  */
-void RecorderClass::updateRecord()
-{
-	Bool needFlush = FALSE;
-	static Int lastFrame = -1;
-	GameMessage *msg = TheCommandList->getFirstMessage();
-	while (msg != nullptr) {
-		if (msg->getType() == GameMessage::MSG_NEW_GAME &&
-			 isRecordedGameMode((GameMode)msg->getArgument(0)->integer))
-		{
-			const GameMode originalGameMode = (GameMode)msg->getArgument(0)->integer;
-			DEBUG_LOG(("RecorderClass::updateRecord() - original game is mode %d", originalGameMode));
-			lastFrame = 0;
-			GameDifficulty diff = DIFFICULTY_NORMAL;
-			if (msg->getArgumentCount() >= 2)
-				diff = (GameDifficulty)msg->getArgument(1)->integer;
-			Int rankPoints = 0;
-			if (msg->getArgumentCount() >= 3)
-				rankPoints = msg->getArgument(2)->integer;
-			Int maxFPS = 0;
-			if (msg->getArgumentCount() >= 4)
-				maxFPS = msg->getArgument(3)->integer;
+void RecorderClass::updateRecord() {
+    Bool needFlush = FALSE;
+    static Int lastFrame = -1;
+    GameMessage* msg = TheCommandList->getFirstMessage();
+    while (msg != nullptr) {
+        if (msg->getType() == GameMessage::MSG_NEW_GAME && isRecordedGameMode((GameMode)msg->getArgument(0)->integer)) {
+            const GameMode originalGameMode = (GameMode)msg->getArgument(0)->integer;
+            DEBUG_LOG(("RecorderClass::updateRecord() - original game is mode %d", originalGameMode));
+            lastFrame = 0;
+            GameDifficulty diff = DIFFICULTY_NORMAL;
+            if (msg->getArgumentCount() >= 2)
+                diff = (GameDifficulty)msg->getArgument(1)->integer;
+            Int rankPoints = 0;
+            if (msg->getArgumentCount() >= 3)
+                rankPoints = msg->getArgument(2)->integer;
+            Int maxFPS = 0;
+            if (msg->getArgumentCount() >= 4)
+                maxFPS = msg->getArgument(3)->integer;
 
-			startRecording(diff, originalGameMode, rankPoints, maxFPS, ReplayStart::NewGame, {});
-		} else if (msg->getType() == GameMessage::MSG_CLEAR_GAME_DATA) {
-			if (m_file != nullptr) {
-				lastFrame = -1;
-				writeToFile(msg);
-				stopRecording();
-				needFlush = FALSE;
-			}
-			m_fileName.clear();
-		} else {
-			if (m_file != nullptr) {
-				if ((msg->getType() > GameMessage::MSG_BEGIN_NETWORK_MESSAGES) &&
-						(msg->getType() < GameMessage::MSG_END_NETWORK_MESSAGES)) {
-					// Only write the important messages to the file.
-					writeToFile(msg);
-					needFlush = TRUE;
-				}
-			}
-		}
-		msg = msg->next();
-	}
+            startRecording(diff, originalGameMode, rankPoints, maxFPS, ReplayStart::NewGame, {});
+        } else if (msg->getType() == GameMessage::MSG_CLEAR_GAME_DATA) {
+            if (m_file != nullptr) {
+                lastFrame = -1;
+                writeToFile(msg);
+                stopRecording();
+                needFlush = FALSE;
+            }
+            m_fileName.clear();
+        } else {
+            if (m_file != nullptr) {
+                if ((msg->getType() > GameMessage::MSG_BEGIN_NETWORK_MESSAGES) &&
+                    (msg->getType() < GameMessage::MSG_END_NETWORK_MESSAGES)) {
+                    // Only write the important messages to the file.
+                    writeToFile(msg);
+                    needFlush = TRUE;
+                }
+            }
+        }
+        msg = msg->next();
+    }
 
-	if (needFlush) {
-		DEBUG_ASSERTCRASH(m_file != nullptr, ("RecorderClass::updateRecord() - unexpected call to fflush(m_file)"));
-		m_file->flush();
-	}
+    if (needFlush) {
+        DEBUG_ASSERTCRASH(m_file != nullptr, ("RecorderClass::updateRecord() - unexpected call to fflush(m_file)"));
+        m_file->flush();
+    }
 }
 
 /**
  * Start a new file for recording. This will always overwrite the "LastReplay.rep" file with the new one.
  * So don't call this unless you really mean it.
  */
-void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMode, Int rankPoints, Int maxFPS,
-	ReplayStart replayStart, std::span<const char> startSave) {
-	DEBUG_ASSERTCRASH(m_file == nullptr, ("Starting to record game while game is in progress."));
+void RecorderClass::startRecording(GameDifficulty diff,
+                                   GameMode originalGameMode,
+                                   Int rankPoints,
+                                   Int maxFPS,
+                                   ReplayStart replayStart,
+                                   std::span<const char> startSave) {
+    DEBUG_ASSERTCRASH(m_file == nullptr, ("Starting to record game while game is in progress."));
 
-	reset();
+    reset();
 
-	m_mode = RECORDERMODETYPE_RECORD;
-	m_originalGameMode = originalGameMode;
+    m_mode = RECORDERMODETYPE_RECORD;
+    m_originalGameMode = originalGameMode;
 
-	AsciiString filepath = getReplayDir();
+    AsciiString filepath = getReplayDir();
 
-	// We have to make sure the replay dir exists.
-	TheFileSystem->createDirectory(filepath);
+    // We have to make sure the replay dir exists.
+    TheFileSystem->createDirectory(filepath);
 
-	m_fileName = getLastReplayFileName();
-	m_fileName.concat(getReplayExtention());
-	filepath.concat(m_fileName);
-	m_file = TheFileSystem->openFile(filepath.str(), File::WRITE | File::BINARY);
-	if (m_file == nullptr) {
-		DEBUG_ASSERTCRASH(m_file != nullptr, ("Failed to create replay file"));
-		return;
-	}
-	// TheSuperHackers @info the null terminator needs to be ignored to maintain retail replay file layout
-	if (replayStart == ReplayStart::SaveGame)
-		m_file->write(saveGameReplayTag.data(), static_cast<Int>(saveGameReplayTag.size()));
-	else
-		m_file->writeFormat("%s", s_genrep);
+    m_fileName = getLastReplayFileName();
+    m_fileName.concat(getReplayExtention());
+    filepath.concat(m_fileName);
+    m_file = TheFileSystem->openFile(filepath.str(), File::WRITE | File::BINARY);
+    if (m_file == nullptr) {
+        DEBUG_ASSERTCRASH(m_file != nullptr, ("Failed to create replay file"));
+        return;
+    }
+    // TheSuperHackers @info the null terminator needs to be ignored to maintain retail replay file layout
+    if (replayStart == ReplayStart::SaveGame)
+        m_file->write(saveGameReplayTag.data(), static_cast<Int>(saveGameReplayTag.size()));
+    else
+        m_file->writeFormat("%s", s_genrep);
 
-	//
-	// save space for stats to be filled in.
-	//
-	// **** if this changes, change the LAN code above ****
-	//
-	replay_time_t time = 0;
-	m_file->write(&time, sizeof(time));	// reserve space for start time
-	m_file->write(&time, sizeof(time));	// reserve space for end time
+    //
+    // save space for stats to be filled in.
+    //
+    // **** if this changes, change the LAN code above ****
+    //
+    replay_time_t time = 0;
+    m_file->write(&time, sizeof(time));  // reserve space for start time
+    m_file->write(&time, sizeof(time));  // reserve space for end time
 
-	UnsignedInt frames = 0;
-	m_file->write(&frames, sizeof(frames));	// reserve space for duration in frames
+    UnsignedInt frames = 0;
+    m_file->write(&frames, sizeof(frames));  // reserve space for duration in frames
 
-	Bool flag = FALSE;
-	m_file->write(&flag, sizeof(flag));	// reserve space for flag (true if we desync)
-	m_file->write(&flag, sizeof(flag));	// reserve space for flag (true if we quit early)
-	for (Int i=0; i<MAX_SLOTS; ++i)
-	{
-		m_file->write(&flag, sizeof(flag));	// reserve space for flag (true if player i disconnects)
-	}
+    Bool flag = FALSE;
+    m_file->write(&flag, sizeof(flag));  // reserve space for flag (true if we desync)
+    m_file->write(&flag, sizeof(flag));  // reserve space for flag (true if we quit early)
+    for (Int i = 0; i < MAX_SLOTS; ++i) {
+        m_file->write(&flag, sizeof(flag));  // reserve space for flag (true if player i disconnects)
+    }
 
-	// Print out the name of the replay.
-	UnicodeString replayName;
-	replayName = TheGameText->fetch("GUI:LastReplay");
-	writeReplayUnicodeString(replayName);
+    // Print out the name of the replay.
+    UnicodeString replayName;
+    replayName = TheGameText->fetch("GUI:LastReplay");
+    writeReplayUnicodeString(replayName);
 
-	// Date and Time
-	SYSTEMTIME systemTime;
-	GetLocalTime( &systemTime );
-	m_file->write(&systemTime, sizeof(systemTime));
+    // Date and Time
+    SYSTEMTIME systemTime;
+    GetLocalTime(&systemTime);
+    m_file->write(&systemTime, sizeof(systemTime));
 
-	// write out version info
-	UnicodeString versionString = TheVersion->getUnicodeVersion();
-	// GeneralsX @feature fnc12 08/12/2026 The build time and the END version ("END 0.1.0 (<commit>)"): a replay names
-	// the END build that recorded it. The field is a free text in EA's header, so the format stays the same.
-	UnicodeString versionTimeString = TheVersion->getUnicodeReplayBuildString();
-	UnsignedInt versionNumber = TheVersion->getVersionNumber();
-	writeReplayUnicodeString(versionString);
-	writeReplayUnicodeString(versionTimeString);
-	m_file->write(&versionNumber, sizeof(versionNumber));
-	m_file->write(&(TheGlobalData->m_exeCRC), sizeof(TheGlobalData->m_exeCRC));
-	m_file->write(&(TheGlobalData->m_iniCRC), sizeof(TheGlobalData->m_iniCRC));
+    // write out version info
+    UnicodeString versionString = TheVersion->getUnicodeVersion();
+    // GeneralsX @feature fnc12 08/12/2026 The build time and the END version ("END 0.1.0 (<commit>)"): a replay names
+    // the END build that recorded it. The field is a free text in EA's header, so the format stays the same.
+    UnicodeString versionTimeString = TheVersion->getUnicodeReplayBuildString();
+    UnsignedInt versionNumber = TheVersion->getVersionNumber();
+    writeReplayUnicodeString(versionString);
+    writeReplayUnicodeString(versionTimeString);
+    m_file->write(&versionNumber, sizeof(versionNumber));
+    m_file->write(&(TheGlobalData->m_exeCRC), sizeof(TheGlobalData->m_exeCRC));
+    m_file->write(&(TheGlobalData->m_iniCRC), sizeof(TheGlobalData->m_iniCRC));
 
-	// Number of players
-	/*
+    // Number of players
+    /*
 	Int numPlayers = ThePlayerList->getPlayerCount();
 	fwrite(&numPlayers, sizeof(numPlayers), 1, m_file);
 	*/
 
-	// Write the slot list.
-	AsciiString theSlotList;
-	Int localIndex = -1;
-	if (TheNetwork)
-	{
-		if (TheLAN)
-		{
-			GameInfo *game = TheLAN->GetMyGame();
-			DEBUG_ASSERTCRASH(game, ("Starting a LAN game with no LANGameInfo object!"));
-			theSlotList = GameInfoToAsciiString(game);
+    // Write the slot list.
+    AsciiString theSlotList;
+    Int localIndex = -1;
+    if (TheNetwork) {
+        if (TheLAN) {
+            GameInfo* game = TheLAN->GetMyGame();
+            DEBUG_ASSERTCRASH(game, ("Starting a LAN game with no LANGameInfo object!"));
+            theSlotList = GameInfoToAsciiString(game);
 
-			for (Int i=0; i<MAX_SLOTS; ++i)
-			{
-				if (game->getLocalIP() == game->getSlot(i)->getIP())
-				{
-					localIndex = i;
-					break;
-				}
-			}
-		}
+            for (Int i = 0; i < MAX_SLOTS; ++i) {
+                if (game->getLocalIP() == game->getSlot(i)->getIP()) {
+                    localIndex = i;
+                    break;
+                }
+            }
+        }
 #if defined(SAGE_USE_GAMESPY)
-		else
-		{
-			theSlotList = GameInfoToAsciiString(TheGameSpyGame);
-			localIndex = TheGameSpyGame->getLocalSlotNum();
-		}
+        else {
+            theSlotList = GameInfoToAsciiString(TheGameSpyGame);
+            localIndex = TheGameSpyGame->getLocalSlotNum();
+        }
 #endif
-	}
-	else
-	{
-    if(TheSkirmishGameInfo)
-    {
-			TheSkirmishGameInfo->setCRCInterval(REPLAY_CRC_INTERVAL);
-      theSlotList = GameInfoToAsciiString(TheSkirmishGameInfo);
-      DEBUG_LOG(("GameInfo String: %s",theSlotList.str()));
-			localIndex = 0;
+    } else {
+        if (TheSkirmishGameInfo) {
+            TheSkirmishGameInfo->setCRCInterval(REPLAY_CRC_INTERVAL);
+            theSlotList = GameInfoToAsciiString(TheSkirmishGameInfo);
+            DEBUG_LOG(("GameInfo String: %s", theSlotList.str()));
+            localIndex = 0;
+        } else {
+            // single player.  format the generic (empty) slotlist
+            m_gameInfo.setCRCInterval(REPLAY_CRC_INTERVAL);
+            theSlotList = GameInfoToAsciiString(&m_gameInfo);
+        }
     }
-    else
-    {
-		  // single player.  format the generic (empty) slotlist
-			m_gameInfo.setCRCInterval(REPLAY_CRC_INTERVAL);
-		  theSlotList = GameInfoToAsciiString(&m_gameInfo);
-    }
-	}
-	logGameStart(theSlotList);
-	DEBUG_LOG(("RecorderClass::startRecording - theSlotList = %s", theSlotList.str()));
+    logGameStart(theSlotList);
+    DEBUG_LOG(("RecorderClass::startRecording - theSlotList = %s", theSlotList.str()));
 
-	// write slot list (starting spots, color, alliances, etc
-	m_file->writeFormat("%s", theSlotList.str());
-	m_file->writeChar("\0");
+    // write slot list (starting spots, color, alliances, etc
+    m_file->writeFormat("%s", theSlotList.str());
+    m_file->writeChar("\0");
 
-	m_file->writeFormat("%d", localIndex);
-	m_file->writeChar("\0");
+    m_file->writeFormat("%d", localIndex);
+    m_file->writeChar("\0");
 
-	if (replayStart == ReplayStart::SaveGame)
-		writeStartSave(startSave);
+    if (replayStart == ReplayStart::SaveGame)
+        writeStartSave(startSave);
 
-	/*
+    /*
 	/// @todo fix this to use starting spots and player alliances when those are put in the game.
 	for (Int i = 0; i < numPlayers; ++i) {
 		Player *player = ThePlayerList->getNthPlayer(i);
@@ -746,76 +703,77 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
 	}
 	*/
 
-	// Write the game difficulty.
-	m_file->write(&diff, sizeof(diff));
+    // Write the game difficulty.
+    m_file->write(&diff, sizeof(diff));
 
-	// Write original game mode
-	m_file->write(&originalGameMode, sizeof(originalGameMode));
+    // Write original game mode
+    m_file->write(&originalGameMode, sizeof(originalGameMode));
 
-	// Write rank points to add at game start
-	m_file->write(&rankPoints, sizeof(rankPoints));
+    // Write rank points to add at game start
+    m_file->write(&rankPoints, sizeof(rankPoints));
 
-	// Write maxFPS chosen
-	m_file->write(&maxFPS, sizeof(maxFPS));
+    // Write maxFPS chosen
+    m_file->write(&maxFPS, sizeof(maxFPS));
 
-	DEBUG_LOG(("RecorderClass::startRecording() - diff=%d, mode=%d, FPS=%d", diff, (Int)originalGameMode, maxFPS));
+    DEBUG_LOG(("RecorderClass::startRecording() - diff=%d, mode=%d, FPS=%d", diff, (Int)originalGameMode, maxFPS));
 
-	/*
+    /*
 	// Write the map name.
 	fprintf(m_file, "%s", (TheGlobalData->m_mapName).str());
 	fputc(0, m_file);
 	*/
 
-	/// @todo Need to write game options when there are some to be written.
+    /// @todo Need to write game options when there are some to be written.
 }
 
 // GeneralsX @feature fnc12 04/12/2026 A game continued from a save is recorded like a new game, its replay
 // holding the save (GameState::loadGame calls this when a player loads a save, from the menu or in a game).
-void RecorderClass::startRecordingFromSave(std::string_view saveFilePath)
-{
-	const GameMode gameMode = TheGameLogic->getGameMode();
-	if (!isRecordedGameMode(gameMode))
-		return;
+void RecorderClass::startRecordingFromSave(std::string_view saveFilePath) {
+    const GameMode gameMode = TheGameLogic->getGameMode();
+    if (!isRecordedGameMode(gameMode))
+        return;
 
-	std::vector<char> startSave;
-	if (!readWholeFile(saveFilePath, startSave))
-	{
-		DEBUG_LOG(("RecorderClass::startRecordingFromSave - the save '%.*s' cannot be read, the game is not recorded",
-			static_cast<int>(saveFilePath.size()), saveFilePath.data()));
-		return;
-	}
+    std::vector<char> startSave;
+    if (!readWholeFile(saveFilePath, startSave)) {
+        DEBUG_LOG(("RecorderClass::startRecordingFromSave - the save '%.*s' cannot be read, the game is not recorded",
+                   static_cast<int>(saveFilePath.size()),
+                   saveFilePath.data()));
+        return;
+    }
 
-	// The difficulty and rank points the save restored; the frame rate limit stays the one the player has.
-	startRecording(TheScriptEngine->getGlobalDifficulty(), gameMode, TheGameLogic->getRankPointsToAddAtGameStart(), 0,
-		ReplayStart::SaveGame, startSave);
+    // The difficulty and rank points the save restored; the frame rate limit stays the one the player has.
+    startRecording(TheScriptEngine->getGlobalDifficulty(),
+                   gameMode,
+                   TheGameLogic->getRankPointsToAddAtGameStart(),
+                   0,
+                   ReplayStart::SaveGame,
+                   startSave);
 }
 
 // GeneralsX @feature fnc12 04/12/2026 The start save section, written right after the save was loaded: the
 // logic frame (and in version 1 the logic random state) are the ones the first recorded frame starts from.
-void RecorderClass::writeStartSave(std::span<const char> startSave)
-{
-	const UnsignedInt version = replayStartSaveVersion;
-	m_file->write(&version, sizeof(version));
+void RecorderClass::writeStartSave(std::span<const char> startSave) {
+    const UnsignedInt version = replayStartSaveVersion;
+    m_file->write(&version, sizeof(version));
 
-	const UnsignedInt startFrame = TheGameLogic->getFrame();
-	m_file->write(&startFrame, sizeof(startFrame));
+    const UnsignedInt startFrame = TheGameLogic->getFrame();
+    m_file->write(&startFrame, sizeof(startFrame));
 
-	if (version == replayStartSaveVersionWithRandomState)
-	{
-		const RandomSeed logicRandomState = GetGameLogicRandomState();
-		m_file->write(logicRandomState.data(), sizeof(logicRandomState));
-	}
+    if (version == replayStartSaveVersionWithRandomState) {
+        const RandomSeed logicRandomState = GetGameLogicRandomState();
+        m_file->write(logicRandomState.data(), sizeof(logicRandomState));
+    }
 
-	const UnsignedInt saveSize = static_cast<UnsignedInt>(startSave.size());
-	m_file->write(&saveSize, sizeof(saveSize));
+    const UnsignedInt saveSize = static_cast<UnsignedInt>(startSave.size());
+    m_file->write(&saveSize, sizeof(saveSize));
 
-	// A damaged save is refused before it is loaded (the save loader does not survive every damaged file).
-	CRC saveCRC;
-	saveCRC.computeCRC(startSave.data(), static_cast<Int>(saveSize));
-	const UnsignedInt saveCRCValue = saveCRC.get();
-	m_file->write(&saveCRCValue, sizeof(saveCRCValue));
+    // A damaged save is refused before it is loaded (the save loader does not survive every damaged file).
+    CRC saveCRC;
+    saveCRC.computeCRC(startSave.data(), static_cast<Int>(saveSize));
+    const UnsignedInt saveCRCValue = saveCRC.get();
+    m_file->write(&saveCRCValue, sizeof(saveCRCValue));
 
-	m_file->write(startSave.data(), static_cast<Int>(saveSize));
+    m_file->write(startSave.data(), static_cast<Int>(saveSize));
 }
 
 /**
@@ -823,1406 +781,1335 @@ void RecorderClass::writeStartSave(std::span<const char> startSave)
  * every game.
  */
 void RecorderClass::stopRecording() {
-	logGameEnd();
-	if (TheNetwork)
-	{
-		//if (TheLAN)
-		{
-			if (m_wasDesync)
-				cleanUpReplayFile();
-			m_wasDesync = FALSE;
-		}
-	}
-	if (m_file != nullptr) {
-		m_file->close();
-		m_file = nullptr;
+    logGameEnd();
+    if (TheNetwork) {
+        //if (TheLAN)
+        {
+            if (m_wasDesync)
+                cleanUpReplayFile();
+            m_wasDesync = FALSE;
+        }
+    }
+    if (m_file != nullptr) {
+        m_file->close();
+        m_file = nullptr;
 
-		if (m_archiveReplays)
-			archiveReplay(m_fileName);
+        if (m_archiveReplays)
+            archiveReplay(m_fileName);
 
-		// GeneralsX @feature fbraz3 04/10/2026 Upload replay to NGMP storage on game end
+        // GeneralsX @feature fbraz3 04/10/2026 Upload replay to NGMP storage on game end
 #if defined(SAGE_USE_NGMP)
-		if (TheNGMPGame != nullptr)
-		{
-			AsciiString absoluteReplayPath = getReplayDir();
-			absoluteReplayPath.concat(m_fileName);
-			if (!absoluteReplayPath.endsWith(getReplayExtention())) {
-				absoluteReplayPath.concat(getReplayExtention());
-			}
+        if (TheNGMPGame != nullptr) {
+            AsciiString absoluteReplayPath = getReplayDir();
+            absoluteReplayPath.concat(m_fileName);
+            if (!absoluteReplayPath.endsWith(getReplayExtention())) {
+                absoluteReplayPath.concat(getReplayExtention());
+            }
 
-			NGMP_OnlineServicesManager::getInstance().commitReplay(absoluteReplayPath.str());
-		}
+            NGMP_OnlineServicesManager::getInstance().commitReplay(absoluteReplayPath.str());
+        }
 #endif
-	}
-	m_fileName.clear();
+    }
+    m_fileName.clear();
 }
 
 /**
  * TheSuperHackers @feature Stubbjax 17/10/2025 Copy the replay file to the archive directory and rename it using the current timestamp.
  */
-void RecorderClass::archiveReplay(AsciiString fileName)
-{
-	SYSTEMTIME st;
-	GetLocalTime(&st);
+void RecorderClass::archiveReplay(AsciiString fileName) {
+    SYSTEMTIME st;
+    GetLocalTime(&st);
 
-	AsciiString archiveFileName;
-	// Use a standard YYYYMMDD_HHMMSS format for simplicity and to avoid conflicts.
-	archiveFileName.format("%04d%02d%02d_%02d%02d%02d", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+    AsciiString archiveFileName;
+    // Use a standard YYYYMMDD_HHMMSS format for simplicity and to avoid conflicts.
+    archiveFileName.format("%04d%02d%02d_%02d%02d%02d", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
 
-	AsciiString extension = getReplayExtention();
-	AsciiString sourcePath = getReplayDir();
-	sourcePath.concat(fileName);
+    AsciiString extension = getReplayExtention();
+    AsciiString sourcePath = getReplayDir();
+    sourcePath.concat(fileName);
 
-	if (!sourcePath.endsWith(extension))
-		sourcePath.concat(extension);
+    if (!sourcePath.endsWith(extension))
+        sourcePath.concat(extension);
 
-	AsciiString destPath = getReplayArchiveDir();
-	TheFileSystem->createDirectory(destPath.str());
+    AsciiString destPath = getReplayArchiveDir();
+    TheFileSystem->createDirectory(destPath.str());
 
-	destPath.concat(archiveFileName);
-	destPath.concat(extension);
+    destPath.concat(archiveFileName);
+    destPath.concat(extension);
 
-	if (!CopyFile(sourcePath.str(), destPath.str(), FALSE))
-		DEBUG_LOG(("RecorderClass::archiveReplay: Failed to copy %s to %s", sourcePath.str(), destPath.str()));
+    if (!CopyFile(sourcePath.str(), destPath.str(), FALSE))
+        DEBUG_LOG(("RecorderClass::archiveReplay: Failed to copy %s to %s", sourcePath.str(), destPath.str()));
 }
 
 /**
  * Write this game message to the record file. This also writes the game message's execution frame.
  */
-void RecorderClass::writeToFile(GameMessage * msg) {
-	// Write the frame number for this command.
-	UnsignedInt frame = TheGameLogic->getFrame();
-	m_file->write(&frame, sizeof(frame));
+void RecorderClass::writeToFile(GameMessage* msg) {
+    // Write the frame number for this command.
+    UnsignedInt frame = TheGameLogic->getFrame();
+    m_file->write(&frame, sizeof(frame));
 
-	// Write the command type
-	GameMessage::Type type = msg->getType();
-	m_file->write(&type, sizeof(type));
+    // Write the command type
+    GameMessage::Type type = msg->getType();
+    m_file->write(&type, sizeof(type));
 
-	// Write the player index
-	Int playerIndex = msg->getPlayerIndex();
-	m_file->write(&playerIndex, sizeof(playerIndex));
+    // Write the player index
+    Int playerIndex = msg->getPlayerIndex();
+    m_file->write(&playerIndex, sizeof(playerIndex));
 
 #ifdef DEBUG_LOGGING
-	AsciiString commandName = msg->getCommandAsString();
-	if (type < GameMessage::MSG_BEGIN_NETWORK_MESSAGES || type > GameMessage::MSG_END_NETWORK_MESSAGES)
-	{
-		commandName.concat(" (Non-Network message!)");
-	}
-	else if (type == GameMessage::MSG_BEGIN_NETWORK_MESSAGES)
-	{
-		AsciiString tmp;
-		tmp.format(" (CRC 0x%8.8X)", msg->getArgument(0)->integer);
-		commandName.concat(tmp);
-	}
+    AsciiString commandName = msg->getCommandAsString();
+    if (type < GameMessage::MSG_BEGIN_NETWORK_MESSAGES || type > GameMessage::MSG_END_NETWORK_MESSAGES) {
+        commandName.concat(" (Non-Network message!)");
+    } else if (type == GameMessage::MSG_BEGIN_NETWORK_MESSAGES) {
+        AsciiString tmp;
+        tmp.format(" (CRC 0x%8.8X)", msg->getArgument(0)->integer);
+        commandName.concat(tmp);
+    }
 
-	//DEBUG_LOG(("RecorderClass::writeToFile - Adding %s command from player %d to TheCommandList on frame %d",
-		//commandName.str(), msg->getPlayerIndex(), TheGameLogic->getFrame()));
-#endif // DEBUG_LOGGING
+    //DEBUG_LOG(("RecorderClass::writeToFile - Adding %s command from player %d to TheCommandList on frame %d",
+    //commandName.str(), msg->getPlayerIndex(), TheGameLogic->getFrame()));
+#endif  // DEBUG_LOGGING
 
-	GameMessageParser *parser = newInstance(GameMessageParser)(msg);
-	UnsignedByte numTypes = parser->getNumTypes();
-	m_file->write(&numTypes, sizeof(numTypes));
+    GameMessageParser* parser = newInstance(GameMessageParser)(msg);
+    UnsignedByte numTypes = parser->getNumTypes();
+    m_file->write(&numTypes, sizeof(numTypes));
 
-	GameMessageParserArgumentType *argType = parser->getFirstArgumentType();
-	while (argType != nullptr) {
-		UnsignedByte type = (UnsignedByte)(argType->getType());
-		m_file->write(&type, sizeof(type));
+    GameMessageParserArgumentType* argType = parser->getFirstArgumentType();
+    while (argType != nullptr) {
+        UnsignedByte type = (UnsignedByte)(argType->getType());
+        m_file->write(&type, sizeof(type));
 
-		UnsignedByte argTypeCount = (UnsignedByte)(argType->getArgCount());
-		m_file->write(&argTypeCount, sizeof(argTypeCount));
+        UnsignedByte argTypeCount = (UnsignedByte)(argType->getArgCount());
+        m_file->write(&argTypeCount, sizeof(argTypeCount));
 
-		argType = argType->getNext();
-	}
+        argType = argType->getNext();
+    }
 
-	const size_t argsCount = msg->getArgumentCount();
+    const size_t argsCount = msg->getArgumentCount();
 
-	for (size_t i = 0; i < argsCount; ++i) {
-		GameMessageArgumentDataType argType = msg->getArgumentDataType(i);
-		const GameMessageArgumentType* arg = msg->getArgument(i);
-		writeArgument(argType, *arg);
-	}
+    for (size_t i = 0; i < argsCount; ++i) {
+        GameMessageArgumentDataType argType = msg->getArgumentDataType(i);
+        const GameMessageArgumentType* arg = msg->getArgument(i);
+        writeArgument(argType, *arg);
+    }
 
-	deleteInstance(parser);
-	parser = nullptr;
-
+    deleteInstance(parser);
+    parser = nullptr;
 }
 
 void RecorderClass::writeArgument(GameMessageArgumentDataType type, const GameMessageArgumentType arg) {
 
-	switch (type) {
+    switch (type) {
 
-		case ARGUMENTDATATYPE_INTEGER:
-			m_file->write( &(arg.integer), sizeof(arg.integer) );
-			break;
-		case ARGUMENTDATATYPE_REAL:
-			m_file->write( &(arg.real), sizeof(arg.real) );
-			break;
-		case ARGUMENTDATATYPE_BOOLEAN:
-			m_file->write( &(arg.boolean), sizeof(arg.boolean) );
-			break;
-		case ARGUMENTDATATYPE_OBJECTID:
-			m_file->write( &(arg.objectID), sizeof(arg.objectID) );
-			break;
-		case ARGUMENTDATATYPE_DRAWABLEID:
-			m_file->write( &(arg.drawableID), sizeof(arg.drawableID) );
-			break;
-		case ARGUMENTDATATYPE_TEAMID:
-			m_file->write( &(arg.teamID), sizeof(arg.teamID) );
-			break;
-		case ARGUMENTDATATYPE_LOCATION:
-			m_file->write( &(arg.location), sizeof(arg.location) );
-			break;
-		case ARGUMENTDATATYPE_PIXEL:
-			m_file->write( &(arg.pixel), sizeof(arg.pixel) );
-			break;
-		case ARGUMENTDATATYPE_PIXELREGION:
-			m_file->write( &(arg.pixelRegion), sizeof(arg.pixelRegion) );
-			break;
-		case ARGUMENTDATATYPE_TIMESTAMP:
-			m_file->write( &(arg.timestamp), sizeof(arg.timestamp) );
-			break;
-		case ARGUMENTDATATYPE_WIDECHAR:
-			writeReplayWideChar(arg.wChar);
-			break;
-		default:
-			DEBUG_LOG(("Unknown GameMessageArgumentDataType in RecorderClass::writeArgument"));
-			break;
-	}
+        case ARGUMENTDATATYPE_INTEGER:
+            m_file->write(&(arg.integer), sizeof(arg.integer));
+            break;
+        case ARGUMENTDATATYPE_REAL:
+            m_file->write(&(arg.real), sizeof(arg.real));
+            break;
+        case ARGUMENTDATATYPE_BOOLEAN:
+            m_file->write(&(arg.boolean), sizeof(arg.boolean));
+            break;
+        case ARGUMENTDATATYPE_OBJECTID:
+            m_file->write(&(arg.objectID), sizeof(arg.objectID));
+            break;
+        case ARGUMENTDATATYPE_DRAWABLEID:
+            m_file->write(&(arg.drawableID), sizeof(arg.drawableID));
+            break;
+        case ARGUMENTDATATYPE_TEAMID:
+            m_file->write(&(arg.teamID), sizeof(arg.teamID));
+            break;
+        case ARGUMENTDATATYPE_LOCATION:
+            m_file->write(&(arg.location), sizeof(arg.location));
+            break;
+        case ARGUMENTDATATYPE_PIXEL:
+            m_file->write(&(arg.pixel), sizeof(arg.pixel));
+            break;
+        case ARGUMENTDATATYPE_PIXELREGION:
+            m_file->write(&(arg.pixelRegion), sizeof(arg.pixelRegion));
+            break;
+        case ARGUMENTDATATYPE_TIMESTAMP:
+            m_file->write(&(arg.timestamp), sizeof(arg.timestamp));
+            break;
+        case ARGUMENTDATATYPE_WIDECHAR:
+            writeReplayWideChar(arg.wChar);
+            break;
+        default:
+            DEBUG_LOG(("Unknown GameMessageArgumentDataType in RecorderClass::writeArgument"));
+            break;
+    }
 }
 
 /**
  * Read in a replay header, for (1) populating a replay listbox or (2) starting playback.  In
  * case (2), set FILE *m_file.
  */
-Bool RecorderClass::readReplayHeader(ReplayHeader& header, const AsciiString& filename, Bool forPlayback)
-{
-	header.filename = getReplayPathForRead(filename);
+Bool RecorderClass::readReplayHeader(ReplayHeader& header, const AsciiString& filename, Bool forPlayback) {
+    header.filename = getReplayPathForRead(filename);
 
-	// TheSuperHackers @performance More buffered data reduces disk overhead and will improve fast forward playback
-	const UnsignedInt buffersize = forPlayback ? replayBufferBytes : File::BUFFERSIZE;
-	m_file = TheFileSystem->openFile(header.filename.str(), File::READ | File::BINARY, buffersize);
+    // TheSuperHackers @performance More buffered data reduces disk overhead and will improve fast forward playback
+    const UnsignedInt buffersize = forPlayback ? replayBufferBytes : File::BUFFERSIZE;
+    m_file = TheFileSystem->openFile(header.filename.str(), File::READ | File::BINARY, buffersize);
 
-	if (m_file == nullptr)
-	{
-		DEBUG_LOG(("Can't open %s (%s)", header.filename.str(), filename.str()));
-		return FALSE;
-	}
+    if (m_file == nullptr) {
+        DEBUG_LOG(("Can't open %s (%s)", header.filename.str(), filename.str()));
+        return FALSE;
+    }
 
-	// Read the GENREP header.
-	// GeneralsX @refactor fnc12 04/12/2026 The tag as a std::array, not a C array.
-	// GeneralsX @feature fnc12 04/12/2026 Or the GENSAV header of a replay that starts from a save.
-	std::array<char, sizeof(s_genrep) - 1> tag{};
-	m_file->read( tag.data(), static_cast<Int>(tag.size()) );
-	const std::string_view tagText(tag.data(), tag.size());
-	header.startFrame = 0;
-	header.startLogicRandomState.reset();
-	header.startSaveSize = 0;
-	header.startSaveCRC = 0;
-	header.startSaveOffset = 0;
-	if ( tagText == std::string_view(s_genrep, sizeof(s_genrep) - 1) ) {
-		header.replayStart = ReplayStart::NewGame;
-	} else if ( tagText == saveGameReplayTag ) {
-		header.replayStart = ReplayStart::SaveGame;
-	} else {
-		DEBUG_LOG(("RecorderClass::readReplayHeader - replay file did not have GENREP at the start."));
-		m_file->close();
-		m_file = nullptr;
-		return FALSE;
-	}
+    // Read the GENREP header.
+    // GeneralsX @refactor fnc12 04/12/2026 The tag as a std::array, not a C array.
+    // GeneralsX @feature fnc12 04/12/2026 Or the GENSAV header of a replay that starts from a save.
+    std::array<char, sizeof(s_genrep) - 1> tag{};
+    m_file->read(tag.data(), static_cast<Int>(tag.size()));
+    const std::string_view tagText(tag.data(), tag.size());
+    header.startFrame = 0;
+    header.startLogicRandomState.reset();
+    header.startSaveSize = 0;
+    header.startSaveCRC = 0;
+    header.startSaveOffset = 0;
+    if (tagText == std::string_view(s_genrep, sizeof(s_genrep) - 1)) {
+        header.replayStart = ReplayStart::NewGame;
+    } else if (tagText == saveGameReplayTag) {
+        header.replayStart = ReplayStart::SaveGame;
+    } else {
+        DEBUG_LOG(("RecorderClass::readReplayHeader - replay file did not have GENREP at the start."));
+        m_file->close();
+        m_file = nullptr;
+        return FALSE;
+    }
 
-	// read in some stats
-	replay_time_t tmp;
-	m_file->read(&tmp, sizeof(tmp));
-	header.startTime = tmp;
-	m_file->read(&tmp, sizeof(tmp));
-	header.endTime = tmp;
+    // read in some stats
+    replay_time_t tmp;
+    m_file->read(&tmp, sizeof(tmp));
+    header.startTime = tmp;
+    m_file->read(&tmp, sizeof(tmp));
+    header.endTime = tmp;
 
-	m_file->read(&header.frameCount, sizeof(header.frameCount));
+    m_file->read(&header.frameCount, sizeof(header.frameCount));
 
-	m_file->read(&header.desyncGame, sizeof(header.desyncGame));
-	m_file->read(&header.quitEarly, sizeof(header.quitEarly));
-	for (Int i=0; i<MAX_SLOTS; ++i)
-	{
-		m_file->read(&(header.playerDiscons[i]), sizeof(Bool));
-	}
+    m_file->read(&header.desyncGame, sizeof(header.desyncGame));
+    m_file->read(&header.quitEarly, sizeof(header.quitEarly));
+    for (Int i = 0; i < MAX_SLOTS; ++i) {
+        m_file->read(&(header.playerDiscons[i]), sizeof(Bool));
+    }
 
-	// GeneralsX @bugfix GitHubCopilot 16/08/2026 Read legacy Unix UTF-32 replays while using fixed UTF-16 for new cross-platform replays.
-	const Int wideCharOffset = m_file->seek(0, File::CURRENT);
-	uint32_t firstReplayCharacter = 0;
-	const Int probeBytes = m_file->read(&firstReplayCharacter, sizeof(firstReplayCharacter));
-	m_file->seek(wideCharOffset, File::START);
-	m_replayWideCharBytes = probeBytes == static_cast<Int>(sizeof(firstReplayCharacter)) && (firstReplayCharacter & 0xFFFF0000u) == 0
-		? sizeof(uint32_t)
-		: sizeof(replay_wide_char_t);
+    // GeneralsX @bugfix GitHubCopilot 16/08/2026 Read legacy Unix UTF-32 replays while using fixed UTF-16 for new cross-platform replays.
+    const Int wideCharOffset = m_file->seek(0, File::CURRENT);
+    uint32_t firstReplayCharacter = 0;
+    const Int probeBytes = m_file->read(&firstReplayCharacter, sizeof(firstReplayCharacter));
+    m_file->seek(wideCharOffset, File::START);
+    m_replayWideCharBytes =
+        probeBytes == static_cast<Int>(sizeof(firstReplayCharacter)) && (firstReplayCharacter & 0xFFFF0000u) == 0
+            ? sizeof(uint32_t)
+            : sizeof(replay_wide_char_t);
 
-	// Read the Replay Name.  We don't actually do anything with it.  Oh well.
-	header.replayName = readUnicodeString();
+    // Read the Replay Name.  We don't actually do anything with it.  Oh well.
+    header.replayName = readUnicodeString();
 
-	// Read the date and time.  We don't really do anything with this either. Oh well.
-	m_file->read(&header.timeVal, sizeof(header.timeVal));
+    // Read the date and time.  We don't really do anything with this either. Oh well.
+    m_file->read(&header.timeVal, sizeof(header.timeVal));
 
-	// Read in the Version info
-	header.versionString = readUnicodeString();
-	header.versionTimeString = readUnicodeString();
-	m_file->read(&header.versionNumber, sizeof(header.versionNumber));
-	m_file->read(&header.exeCRC, sizeof(header.exeCRC));
-	m_file->read(&header.iniCRC, sizeof(header.iniCRC));
+    // Read in the Version info
+    header.versionString = readUnicodeString();
+    header.versionTimeString = readUnicodeString();
+    m_file->read(&header.versionNumber, sizeof(header.versionNumber));
+    m_file->read(&header.exeCRC, sizeof(header.exeCRC));
+    m_file->read(&header.iniCRC, sizeof(header.iniCRC));
 
-	// Read in the GameInfo
-	header.gameOptions = readAsciiString();
-	m_gameInfo.reset();
-	m_gameInfo.enterGame();
-	DEBUG_LOG(("RecorderClass::readReplayHeader - GameInfo = %s", header.gameOptions.str()));
-	if (!ParseAsciiStringToGameInfo(&m_gameInfo, header.gameOptions))
-	{
-		DEBUG_LOG(("RecorderClass::readReplayHeader - replay file did not have a valid GameInfo string."));
-		m_file->close();
-		m_file = nullptr;
-		return FALSE;
-	}
-	m_gameInfo.startGame(0);
+    // Read in the GameInfo
+    header.gameOptions = readAsciiString();
+    m_gameInfo.reset();
+    m_gameInfo.enterGame();
+    DEBUG_LOG(("RecorderClass::readReplayHeader - GameInfo = %s", header.gameOptions.str()));
+    if (!ParseAsciiStringToGameInfo(&m_gameInfo, header.gameOptions)) {
+        DEBUG_LOG(("RecorderClass::readReplayHeader - replay file did not have a valid GameInfo string."));
+        m_file->close();
+        m_file = nullptr;
+        return FALSE;
+    }
+    m_gameInfo.startGame(0);
 
-	AsciiString playerIndex = readAsciiString();
-	header.localPlayerIndex = atoi(playerIndex.str());
-	if (header.localPlayerIndex < -1 || header.localPlayerIndex >= MAX_SLOTS)
-	{
-		DEBUG_LOG(("RecorderClass::readReplayHeader - invalid local slot number."));
-		m_gameInfo.endGame();
-		m_gameInfo.reset();
-		m_file->close();
-		m_file = nullptr;
-		return FALSE;
-	}
-	// TheSuperHackers @bugfix bobtista 17/09/2026 Preserve the recorded local slot, including -1 for no local player.
-	m_gameInfo.setLocalSlotNum(header.localPlayerIndex);
-	if (header.localPlayerIndex >= 0)
-	{
-		Int localIP = m_gameInfo.getSlot(header.localPlayerIndex)->getIP();
-		m_gameInfo.setLocalIP(localIP);
-	}
+    AsciiString playerIndex = readAsciiString();
+    header.localPlayerIndex = atoi(playerIndex.str());
+    if (header.localPlayerIndex < -1 || header.localPlayerIndex >= MAX_SLOTS) {
+        DEBUG_LOG(("RecorderClass::readReplayHeader - invalid local slot number."));
+        m_gameInfo.endGame();
+        m_gameInfo.reset();
+        m_file->close();
+        m_file = nullptr;
+        return FALSE;
+    }
+    // TheSuperHackers @bugfix bobtista 17/09/2026 Preserve the recorded local slot, including -1 for no local player.
+    m_gameInfo.setLocalSlotNum(header.localPlayerIndex);
+    if (header.localPlayerIndex >= 0) {
+        Int localIP = m_gameInfo.getSlot(header.localPlayerIndex)->getIP();
+        m_gameInfo.setLocalIP(localIP);
+    }
 
-	if (header.replayStart == ReplayStart::SaveGame && !readStartSave(header))
-	{
-		DEBUG_LOG(("RecorderClass::readReplayHeader - the start save section is invalid."));
-		m_gameInfo.endGame();
-		m_gameInfo.reset();
-		m_file->close();
-		m_file = nullptr;
-		return FALSE;
-	}
+    if (header.replayStart == ReplayStart::SaveGame && !readStartSave(header)) {
+        DEBUG_LOG(("RecorderClass::readReplayHeader - the start save section is invalid."));
+        m_gameInfo.endGame();
+        m_gameInfo.reset();
+        m_file->close();
+        m_file = nullptr;
+        return FALSE;
+    }
 
-	if (!forPlayback)
-	{
-		m_gameInfo.endGame();
-		m_gameInfo.reset();
-		m_file->close();
-		m_file = nullptr;
-	}
+    if (!forPlayback) {
+        m_gameInfo.endGame();
+        m_gameInfo.reset();
+        m_file->close();
+        m_file = nullptr;
+    }
 
-	return TRUE;
+    return TRUE;
 }
 
 // GeneralsX @feature fnc12 04/12/2026 The start save section of a GENSAV replay (see saveGameReplayTag).
-Bool RecorderClass::readStartSave(ReplayHeader& header)
-{
-	UnsignedInt version = 0;
-	if (m_file->read(&version, sizeof(version)) != sizeof(version) || version < replayStartSaveVersionWithRandomState || version > replayStartSaveVersionWithoutRandomState)
-		return FALSE;
-	if (m_file->read(&header.startFrame, sizeof(header.startFrame)) != sizeof(header.startFrame))
-		return FALSE;
-	if (version == replayStartSaveVersionWithRandomState)
-	{
-		RandomSeed logicRandomState;
-		if (m_file->read(logicRandomState.data(), sizeof(logicRandomState)) != sizeof(logicRandomState))
-			return FALSE;
-		header.startLogicRandomState = logicRandomState;
-	}
-	if (m_file->read(&header.startSaveSize, sizeof(header.startSaveSize)) != sizeof(header.startSaveSize))
-		return FALSE;
-	if (m_file->read(&header.startSaveCRC, sizeof(header.startSaveCRC)) != sizeof(header.startSaveCRC))
-		return FALSE;
-	header.startSaveOffset = m_file->seek(0, File::CURRENT);
-	const Int fileSize = m_file->size();
-	if (header.startSaveSize == 0 || header.startSaveOffset > fileSize || header.startSaveSize > static_cast<UnsignedInt>(fileSize - header.startSaveOffset))
-		return FALSE;
-	const Int afterSave = header.startSaveOffset + static_cast<Int>(header.startSaveSize);
-	return m_file->seek(afterSave, File::START) == afterSave;
+Bool RecorderClass::readStartSave(ReplayHeader& header) {
+    UnsignedInt version = 0;
+    if (m_file->read(&version, sizeof(version)) != sizeof(version) || version < replayStartSaveVersionWithRandomState ||
+        version > replayStartSaveVersionWithoutRandomState)
+        return FALSE;
+    if (m_file->read(&header.startFrame, sizeof(header.startFrame)) != sizeof(header.startFrame))
+        return FALSE;
+    if (version == replayStartSaveVersionWithRandomState) {
+        RandomSeed logicRandomState;
+        if (m_file->read(logicRandomState.data(), sizeof(logicRandomState)) != sizeof(logicRandomState))
+            return FALSE;
+        header.startLogicRandomState = logicRandomState;
+    }
+    if (m_file->read(&header.startSaveSize, sizeof(header.startSaveSize)) != sizeof(header.startSaveSize))
+        return FALSE;
+    if (m_file->read(&header.startSaveCRC, sizeof(header.startSaveCRC)) != sizeof(header.startSaveCRC))
+        return FALSE;
+    header.startSaveOffset = m_file->seek(0, File::CURRENT);
+    const Int fileSize = m_file->size();
+    if (header.startSaveSize == 0 || header.startSaveOffset > fileSize ||
+        header.startSaveSize > static_cast<UnsignedInt>(fileSize - header.startSaveOffset))
+        return FALSE;
+    const Int afterSave = header.startSaveOffset + static_cast<Int>(header.startSaveSize);
+    return m_file->seek(afterSave, File::START) == afterSave;
 }
 
-Bool RecorderClass::simulateReplay(AsciiString filename)
-{
-	Bool success = playbackFile(filename);
-	if (success)
-		m_mode = RECORDERMODETYPE_SIMULATION_PLAYBACK;
-	return success;
+Bool RecorderClass::simulateReplay(AsciiString filename) {
+    Bool success = playbackFile(filename);
+    if (success)
+        m_mode = RECORDERMODETYPE_SIMULATION_PLAYBACK;
+    return success;
 }
 
 #if defined(RTS_DEBUG)
-Bool RecorderClass::analyzeReplay( AsciiString filename )
-{
-	m_doingAnalysis = TRUE;
-	return playbackFile(filename);
+Bool RecorderClass::analyzeReplay(AsciiString filename) {
+    m_doingAnalysis = TRUE;
+    return playbackFile(filename);
 }
-
-
 
 #endif
 
-Bool RecorderClass::isPlaybackInProgress() const
-{
-	return isPlaybackMode() && m_nextFrame != -1;
+Bool RecorderClass::isPlaybackInProgress() const {
+    return isPlaybackMode() && m_nextFrame != -1;
 }
 
-AsciiString RecorderClass::getCurrentReplayFilename()
-{
-	if (isPlaybackMode())
-	{
-		return m_currentReplayFilename;
-	}
-	return AsciiString::TheEmptyString;
+AsciiString RecorderClass::getCurrentReplayFilename() {
+    if (isPlaybackMode()) {
+        return m_currentReplayFilename;
+    }
+    return AsciiString::TheEmptyString;
 }
 
-Bool RecorderClass::sawCRCMismatch() const
-{
-	return m_crcInfo.sawCRCMismatch();
+Bool RecorderClass::sawCRCMismatch() const {
+    return m_crcInfo.sawCRCMismatch();
 }
 
-void RecorderClass::handleCRCMessage(UnsignedInt newCRC, Int playerIndex, Bool fromPlayback)
-{
-	if (fromPlayback)
-	{
-		//DEBUG_LOG(("RecorderClass::handleCRCMessage() - Adding CRC of %X from %d to m_crcInfo", newCRC, playerIndex));
-		m_crcInfo.addCRC(newCRC);
-		return;
-	}
+void RecorderClass::handleCRCMessage(UnsignedInt newCRC, Int playerIndex, Bool fromPlayback) {
+    if (fromPlayback) {
+        //DEBUG_LOG(("RecorderClass::handleCRCMessage() - Adding CRC of %X from %d to m_crcInfo", newCRC, playerIndex));
+        m_crcInfo.addCRC(newCRC);
+        return;
+    }
 
-	Int localPlayerIndex = m_crcInfo.getLocalPlayer();
-	const Player *p = ThePlayerList->getNthPlayer(playerIndex);
-	const Bool isLocalPlayer = !p || ThePlayerList->getSlotIndex(playerIndex) == localPlayerIndex;
-	if (isLocalPlayer)
-	{
-		UnsignedInt playbackCRC = m_crcInfo.readCRC();
-		// TheSuperHackers @info helmutbuhler 03/04/2025
-		// Note: We subtract the queue size from the frame number. This way we calculate the correct frame
-		// the mismatch first happened in case the NetCRCInterval is set to 1 during the game.
-		const UnsignedInt mismatchFrame = (TheGameLogic->getFrame() > m_crcInfo.GetQueueSize())
-			? (TheGameLogic->getFrame() - m_crcInfo.GetQueueSize() - 1)
-			: 0;
+    Int localPlayerIndex = m_crcInfo.getLocalPlayer();
+    const Player* p = ThePlayerList->getNthPlayer(playerIndex);
+    const Bool isLocalPlayer = !p || ThePlayerList->getSlotIndex(playerIndex) == localPlayerIndex;
+    if (isLocalPlayer) {
+        UnsignedInt playbackCRC = m_crcInfo.readCRC();
+        // TheSuperHackers @info helmutbuhler 03/04/2025
+        // Note: We subtract the queue size from the frame number. This way we calculate the correct frame
+        // the mismatch first happened in case the NetCRCInterval is set to 1 during the game.
+        const UnsignedInt mismatchFrame = (TheGameLogic->getFrame() > m_crcInfo.GetQueueSize())
+                                              ? (TheGameLogic->getFrame() - m_crcInfo.GetQueueSize() - 1)
+                                              : 0;
 
-		// GeneralsX @tweak Meeseeks 19/11/2026 Emit Frame 100 CRC checkpoint in headless mode regardless of match/mismatch.
-		if (TheGlobalData && TheGlobalData->m_headless && mismatchFrame == 100)
-		{
-			fprintf(stderr, "[GeneralsX] REPLAY_CRC_CHECKPOINT frame=%u inGame=0x%08X replay=0x%08X\n",
-				mismatchFrame, playbackCRC, newCRC);
-			fflush(stderr);
-		}
+        // GeneralsX @tweak Meeseeks 19/11/2026 Emit Frame 100 CRC checkpoint in headless mode regardless of match/mismatch.
+        if (TheGlobalData && TheGlobalData->m_headless && mismatchFrame == 100) {
+            fprintf(stderr,
+                    "[GeneralsX] REPLAY_CRC_CHECKPOINT frame=%u inGame=0x%08X replay=0x%08X\n",
+                    mismatchFrame,
+                    playbackCRC,
+                    newCRC);
+            fflush(stderr);
+        }
 
-		// GeneralsX @tweak fnc12 26/11/2026 Log every compared CRC in headless mode, so replay tests can
-		// count the compares and the CRC sequences of two platforms can be diffed.
-		if (TheGlobalData && TheGlobalData->m_headless && mismatchFrame > 0)
-		{
-			fprintf(stderr, "[GeneralsX] REPLAY_CRC_COMPARE frame=%u inGame=0x%08X replay=0x%08X %s\n",
-				mismatchFrame, playbackCRC, newCRC, newCRC == playbackCRC ? "match" : "MISMATCH");
-			fflush(stderr);
-		}
+        // GeneralsX @tweak fnc12 26/11/2026 Log every compared CRC in headless mode, so replay tests can
+        // count the compares and the CRC sequences of two platforms can be diffed.
+        if (TheGlobalData && TheGlobalData->m_headless && mismatchFrame > 0) {
+            fprintf(stderr,
+                    "[GeneralsX] REPLAY_CRC_COMPARE frame=%u inGame=0x%08X replay=0x%08X %s\n",
+                    mismatchFrame,
+                    playbackCRC,
+                    newCRC,
+                    newCRC == playbackCRC ? "match" : "MISMATCH");
+            fflush(stderr);
+        }
 
-		// GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "crc" line.
-		if (TheReplayTrace->isOn() && mismatchFrame > 0)
-			TheReplayTrace->crcCompared(mismatchFrame, playbackCRC, newCRC);
+        // GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "crc" line.
+        if (TheReplayTrace->isOn() && mismatchFrame > 0)
+            TheReplayTrace->crcCompared(mismatchFrame, playbackCRC, newCRC);
 
-		// GeneralsX @bugfix fbraz3 22/09/2026 Require mismatchFrame > 0 to report desync (#315).
-		// Frame 0 CRC compares uninitialized pre-simulation state where subtle mode differences
-		// (e.g. GAME_SKIRMISH vs GAME_REPLAY AIGroup allocation order) cause false positive mismatches.
-		if (mismatchFrame > 0 && newCRC != playbackCRC && !m_crcInfo.sawCRCMismatch())
-		{
-			if (TheDebugIgnoreReplaySyncErrors)
-			{
-				DEBUG_LOG(("Replay CRC mismatch ignored\nInGame:%8.8X Replay:%8.8X\nFrame:%d",
-					playbackCRC, newCRC, mismatchFrame));
-				printf("CRC Mismatch in Frame %d (ignored) InGame:%8.8X Replay:%8.8X\n", mismatchFrame, playbackCRC, newCRC);
-				return;
-			}
+        // GeneralsX @bugfix fbraz3 22/09/2026 Require mismatchFrame > 0 to report desync (#315).
+        // Frame 0 CRC compares uninitialized pre-simulation state where subtle mode differences
+        // (e.g. GAME_SKIRMISH vs GAME_REPLAY AIGroup allocation order) cause false positive mismatches.
+        if (mismatchFrame > 0 && newCRC != playbackCRC && !m_crcInfo.sawCRCMismatch()) {
+            if (TheDebugIgnoreReplaySyncErrors) {
+                DEBUG_LOG(("Replay CRC mismatch ignored\nInGame:%8.8X Replay:%8.8X\nFrame:%d",
+                           playbackCRC,
+                           newCRC,
+                           mismatchFrame));
+                printf("CRC Mismatch in Frame %d (ignored) InGame:%8.8X Replay:%8.8X\n",
+                       mismatchFrame,
+                       playbackCRC,
+                       newCRC);
+                return;
+            }
 
-			//Kris: Patch 1.01 November 10, 2003 (integrated changes from Matt Campbell)
-			// Since we don't seem to have any *visible* desyncs when replaying games, but get this warning
-			// virtually every replay, the assumption is our CRC checking is faulty.  Since we're at the
-			// tail end of patch season, let's just disable the message, and hope the users believe the
-			// problem is fixed. -MDC 3/20/2003
-			//
-			// TheSuperHackers @tweak helmutbuhler 03/04/2025
-			// More than 20 years later, but finally fixed and re-enabled!
-			// GeneralsX @bugfix Copilot 20/09/2026 Replay CRC failures are not live multiplayer connection failures.
-			TheInGameUI->messageNoFormat(TheGameText->FETCH_OR_SUBSTITUTE(
-				"GUI:ReplayCRCMismatch",
-				L"This replay is out of sync with the recorded game. Playback may no longer match the original."));
+            //Kris: Patch 1.01 November 10, 2003 (integrated changes from Matt Campbell)
+            // Since we don't seem to have any *visible* desyncs when replaying games, but get this warning
+            // virtually every replay, the assumption is our CRC checking is faulty.  Since we're at the
+            // tail end of patch season, let's just disable the message, and hope the users believe the
+            // problem is fixed. -MDC 3/20/2003
+            //
+            // TheSuperHackers @tweak helmutbuhler 03/04/2025
+            // More than 20 years later, but finally fixed and re-enabled!
+            // GeneralsX @bugfix Copilot 20/09/2026 Replay CRC failures are not live multiplayer connection failures.
+            TheInGameUI->messageNoFormat(TheGameText->FETCH_OR_SUBSTITUTE(
+                "GUI:ReplayCRCMismatch",
+                L"This replay is out of sync with the recorded game. Playback may no longer match the original."));
 
-			// Now also prints a UI message for it.
-			const UnicodeString mismatchDetailsStr = TheGameText->FETCH_OR_SUBSTITUTE("GUI:CRCMismatchDetails", L"InGame:%8.8X Replay:%8.8X Frame:%d");
-			TheInGameUI->message(mismatchDetailsStr, playbackCRC, newCRC, mismatchFrame);
+            // Now also prints a UI message for it.
+            const UnicodeString mismatchDetailsStr =
+                TheGameText->FETCH_OR_SUBSTITUTE("GUI:CRCMismatchDetails", L"InGame:%8.8X Replay:%8.8X Frame:%d");
+            TheInGameUI->message(mismatchDetailsStr, playbackCRC, newCRC, mismatchFrame);
 
-			DEBUG_LOG(("Replay has gone out of sync!\nInGame:%8.8X Replay:%8.8X\nFrame:%d",
-				playbackCRC, newCRC, mismatchFrame));
+            DEBUG_LOG(("Replay has gone out of sync!\nInGame:%8.8X Replay:%8.8X\nFrame:%d",
+                       playbackCRC,
+                       newCRC,
+                       mismatchFrame));
 
-			// GeneralsX @bugfix fbraz 05/05/2026 Print detailed mismatch info for headless replay diagnostics; distinguishes game-state desync from map-not-found failures.
-			// Print Mismatch in case we are simulating replays from console.
-			printf("CRC Mismatch in Frame %d\n", mismatchFrame);
-			fprintf(stderr, "[GeneralsX] REPLAY_CRC_MISMATCH frame=%u inGame=0x%08X replay=0x%08X\n",
-				mismatchFrame, playbackCRC, newCRC);
-			fprintf(stderr, "[GeneralsX] This replay is incompatible with the current map/game-code state.\n");
-			fflush(stderr);
+            // GeneralsX @bugfix fbraz 05/05/2026 Print detailed mismatch info for headless replay diagnostics; distinguishes game-state desync from map-not-found failures.
+            // Print Mismatch in case we are simulating replays from console.
+            printf("CRC Mismatch in Frame %d\n", mismatchFrame);
+            fprintf(stderr,
+                    "[GeneralsX] REPLAY_CRC_MISMATCH frame=%u inGame=0x%08X replay=0x%08X\n",
+                    mismatchFrame,
+                    playbackCRC,
+                    newCRC);
+            fprintf(stderr, "[GeneralsX] This replay is incompatible with the current map/game-code state.\n");
+            fflush(stderr);
 #if DEEP_CRC_TO_MEMORY
-			TheGameLogic->writeCRCBuffersToDisk(mismatchFrame);
+            TheGameLogic->writeCRCBuffersToDisk(mismatchFrame);
 #endif
 
-			// TheSuperHackers @tweak Pause the game on mismatch.
-			// But not when a window with focus is opened, because that can make resuming difficult.
-			if (TheWindowManager->winGetFocus() == nullptr)
-			{
-				Bool pause = TRUE;
-				Bool pauseMusic = FALSE;
-				Bool pauseInput = FALSE;
-				TheGameLogic->setGamePaused(pause, pauseMusic, pauseInput);
+            // TheSuperHackers @tweak Pause the game on mismatch.
+            // But not when a window with focus is opened, because that can make resuming difficult.
+            if (TheWindowManager->winGetFocus() == nullptr) {
+                Bool pause = TRUE;
+                Bool pauseMusic = FALSE;
+                Bool pauseInput = FALSE;
+                TheGameLogic->setGamePaused(pause, pauseMusic, pauseInput);
 
-				// Mark this mismatch as seen when we had the chance to pause once.
-				m_crcInfo.setSawCRCMismatch();
-			}
-		}
-		return;
-	}
+                // Mark this mismatch as seen when we had the chance to pause once.
+                m_crcInfo.setSawCRCMismatch();
+            }
+        }
+        return;
+    }
 
-	//DEBUG_LOG(("RecorderClass::handleCRCMessage() - Skipping CRC of %8.8X from %d (our index is %d)", newCRC, playerIndex, localPlayerIndex));
+    //DEBUG_LOG(("RecorderClass::handleCRCMessage() - Skipping CRC of %8.8X from %d (our index is %d)", newCRC, playerIndex, localPlayerIndex));
 }
 
 /**
  * Returns true if this version of the file is the same as our version of the game
  */
-Bool RecorderClass::replayMatchesGameVersion(AsciiString filename)
-{
-	ReplayHeader header;
-	if ( readReplayHeader( header, filename, TRUE ) )
-	{
-		return replayMatchesGameVersion( header );
-	}
-	return FALSE;
+Bool RecorderClass::replayMatchesGameVersion(AsciiString filename) {
+    ReplayHeader header;
+    if (readReplayHeader(header, filename, TRUE)) {
+        return replayMatchesGameVersion(header);
+    }
+    return FALSE;
 }
 
-Bool RecorderClass::replayMatchesGameVersion(const ReplayHeader& header)
-{
-	// TheSuperHackers @fix No longer checks the build time here to prevent incorrect Replay playback incompatibility messages when the Replay playback would actually be technically compatible.
-	if (header.versionString != TheVersion->getUnicodeVersion())
-		return false;
-	if (header.versionNumber != TheVersion->getVersionNumber())
-		return false;
-	if (header.exeCRC != TheGlobalData->m_exeCRC)
-		return false;
-	if (header.iniCRC != TheGlobalData->m_iniCRC)
-		return false;
-	return true;
+Bool RecorderClass::replayMatchesGameVersion(const ReplayHeader& header) {
+    // TheSuperHackers @fix No longer checks the build time here to prevent incorrect Replay playback incompatibility messages when the Replay playback would actually be technically compatible.
+    if (header.versionString != TheVersion->getUnicodeVersion())
+        return false;
+    if (header.versionNumber != TheVersion->getVersionNumber())
+        return false;
+    if (header.exeCRC != TheGlobalData->m_exeCRC)
+        return false;
+    if (header.iniCRC != TheGlobalData->m_iniCRC)
+        return false;
+    return true;
 }
 
-static void showQueuedReplayLoadFailure()
-{
-	UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayLoadFailedTitle", L"REPLAY CANNOT BE LOADED");
-	UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayLoadFailed", L"The replay file could not be opened or is invalid.");
+static void showQueuedReplayLoadFailure() {
+    UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayLoadFailedTitle", L"REPLAY CANNOT BE LOADED");
+    UnicodeString body =
+        TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayLoadFailed", L"The replay file could not be opened or is invalid.");
 
-	MessageBoxOk(title, body, nullptr);
+    MessageBoxOk(title, body, nullptr);
 }
 
-static void showQueuedReplayMapNotFound()
-{
-	UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayMapNotFoundTitle", L"MAP NOT FOUND");
-	UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayMapNotFound", L"This replay cannot be loaded because the map was not found on this device.");
+static void showQueuedReplayMapNotFound() {
+    UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayMapNotFoundTitle", L"MAP NOT FOUND");
+    UnicodeString body =
+        TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayMapNotFound",
+                                         L"This replay cannot be loaded because the map was not found on this device.");
 
-	MessageBoxOk(title, body, nullptr);
+    MessageBoxOk(title, body, nullptr);
 }
 
 /**
  * Play the replay requested on startup, after the shell has been initialized
  */
-void RecorderClass::loadQueuedReplay()
-{
-	const AsciiString filename = TheGlobalData->m_loadReplayGame;
-	TheWritableGlobalData->m_loadReplayGame.clear();
+void RecorderClass::loadQueuedReplay() {
+    const AsciiString filename = TheGlobalData->m_loadReplayGame;
+    TheWritableGlobalData->m_loadReplayGame.clear();
 
-	ReplayHeader header;
-	if (!readReplayHeader(header, filename, FALSE))
-	{
-		DEBUG_LOG(("Replay '%s' could not be read", filename.str()));
-		showQueuedReplayLoadFailure();
-		return;
-	}
+    ReplayHeader header;
+    if (!readReplayHeader(header, filename, FALSE)) {
+        DEBUG_LOG(("Replay '%s' could not be read", filename.str()));
+        showQueuedReplayLoadFailure();
+        return;
+    }
 
-	// A replay whose map is missing starts a game that cannot load, so reject it here instead
-	ReplayGameInfo gameInfo;
-	if (!ParseAsciiStringToGameInfo(&gameInfo, header.gameOptions))
-	{
-		DEBUG_LOG(("Replay '%s' contains invalid game options", filename.str()));
-		showQueuedReplayLoadFailure();
-		return;
-	}
+    // A replay whose map is missing starts a game that cannot load, so reject it here instead
+    ReplayGameInfo gameInfo;
+    if (!ParseAsciiStringToGameInfo(&gameInfo, header.gameOptions)) {
+        DEBUG_LOG(("Replay '%s' contains invalid game options", filename.str()));
+        showQueuedReplayLoadFailure();
+        return;
+    }
 
-	// GeneralsX @feature fnc12 04/12/2026 A replay that starts from a save has its map in the save.
-	if (header.replayStart == ReplayStart::NewGame && (TheMapCache == nullptr || TheMapCache->findMap(gameInfo.getMap()) == nullptr))
-	{
-		DEBUG_LOG(("Replay '%s' requires unavailable map '%s'", filename.str(), gameInfo.getMap().str()));
-		showQueuedReplayMapNotFound();
-		return;
-	}
+    // GeneralsX @feature fnc12 04/12/2026 A replay that starts from a save has its map in the save.
+    if (header.replayStart == ReplayStart::NewGame &&
+        (TheMapCache == nullptr || TheMapCache->findMap(gameInfo.getMap()) == nullptr)) {
+        DEBUG_LOG(("Replay '%s' requires unavailable map '%s'", filename.str(), gameInfo.getMap().str()));
+        showQueuedReplayMapNotFound();
+        return;
+    }
 
-	if (!playbackFile(filename))
-	{
-		DEBUG_LOG(("Failed to play replay '%s'", filename.str()));
-		showQueuedReplayLoadFailure();
-	}
+    if (!playbackFile(filename)) {
+        DEBUG_LOG(("Failed to play replay '%s'", filename.str()));
+        showQueuedReplayLoadFailure();
+    }
 }
 
 /**
  * Start playback of the file. Return true or false depending on if the file is
  * a valid replay file or not.
  */
-Bool RecorderClass::playbackFile(AsciiString filename)
-{
-	if (!m_doingAnalysis)
-	{
-		if (TheGameLogic->isInGame())
-		{
-			TheGameLogic->clearGameData();
-		}
-	}
+Bool RecorderClass::playbackFile(AsciiString filename) {
+    if (!m_doingAnalysis) {
+        if (TheGameLogic->isInGame()) {
+            TheGameLogic->clearGameData();
+        }
+    }
 
-	ReplayHeader header;
-	Bool success = readReplayHeader( header, filename, TRUE );
-	if (!success)
-	{
-		return FALSE;
-	}
+    ReplayHeader header;
+    Bool success = readReplayHeader(header, filename, TRUE);
+    if (!success) {
+        return FALSE;
+    }
 
-	// GeneralsX @feature fnc12 04/12/2026 A replay that starts from a save: the save is loaded first, as a
-	// player loads it from the main menu; m_file is then open again after the save.
-	if (header.replayStart == ReplayStart::SaveGame && !m_doingAnalysis && !loadStartSave(header, filename))
-	{
-		return FALSE;
-	}
+    // GeneralsX @feature fnc12 04/12/2026 A replay that starts from a save: the save is loaded first, as a
+    // player loads it from the main menu; m_file is then open again after the save.
+    if (header.replayStart == ReplayStart::SaveGame && !m_doingAnalysis && !loadStartSave(header, filename)) {
+        return FALSE;
+    }
 
 #ifdef DEBUG_CRASHING
-	Bool versionStringDiff = header.versionString != TheVersion->getUnicodeVersion();
-	Bool versionTimeStringDiff = header.versionTimeString != TheVersion->getUnicodeReplayBuildString();
-	Bool versionNumberDiff = header.versionNumber != TheVersion->getVersionNumber();
-	Bool exeCRCDiff = header.exeCRC != TheGlobalData->m_exeCRC;
-	Bool exeDifferent = versionStringDiff || versionTimeStringDiff || versionNumberDiff || exeCRCDiff;
-	Bool iniDifferent = header.iniCRC != TheGlobalData->m_iniCRC;
+    Bool versionStringDiff = header.versionString != TheVersion->getUnicodeVersion();
+    Bool versionTimeStringDiff = header.versionTimeString != TheVersion->getUnicodeReplayBuildString();
+    Bool versionNumberDiff = header.versionNumber != TheVersion->getVersionNumber();
+    Bool exeCRCDiff = header.exeCRC != TheGlobalData->m_exeCRC;
+    Bool exeDifferent = versionStringDiff || versionTimeStringDiff || versionNumberDiff || exeCRCDiff;
+    Bool iniDifferent = header.iniCRC != TheGlobalData->m_iniCRC;
 
-	AsciiString debugString;
-	AsciiString tempStr;
-	if (exeDifferent)
-	{
-		// TheSuperHackers @fix helmutbuhler 05/05/2025 No longer attempts to print unicode as ascii
-		// via a call to AsciiString::format with %ls format. It does not work with non-ascii characters.
-		UnicodeString tempStrWide;
-		debugString = "EXE is different:\n";
-		if (versionStringDiff)
-		{
-			tempStrWide.format(L"   Version [%s] vs [%s]\n", TheVersion->getUnicodeVersion().str(), header.versionString.str());
-			tempStr.translate(tempStrWide);
-			debugString.concat(tempStr);
-		}
-		if (versionTimeStringDiff)
-		{
-			tempStrWide.format(L"   Build Time [%s] vs [%s]\n", TheVersion->getUnicodeReplayBuildString().str(), header.versionTimeString.str());
-			tempStr.translate(tempStrWide);
-			debugString.concat(tempStr);
-		}
-		if (versionNumberDiff)
-		{
-			tempStr.format("   Version Number %8.8X vs %8.8X\n", TheVersion->getVersionNumber(), header.versionNumber);
-			debugString.concat(tempStr);
-		}
-		if (exeCRCDiff)
-		{
-			tempStr.format("   CRC %8.8X vs %8.8X\n", TheGlobalData->m_exeCRC, header.exeCRC);
-			debugString.concat(tempStr);
-		}
-	}
-	if (iniDifferent)
-	{
-		debugString.concat("INIs are different:\n");
-		tempStr.format("   CRC %8.8X vs %8.8X\n", TheGlobalData->m_iniCRC, header.iniCRC);
-		debugString.concat(tempStr);
-	}
-	DEBUG_ASSERTCRASH(!exeDifferent && !iniDifferent, (debugString.str()));
+    AsciiString debugString;
+    AsciiString tempStr;
+    if (exeDifferent) {
+        // TheSuperHackers @fix helmutbuhler 05/05/2025 No longer attempts to print unicode as ascii
+        // via a call to AsciiString::format with %ls format. It does not work with non-ascii characters.
+        UnicodeString tempStrWide;
+        debugString = "EXE is different:\n";
+        if (versionStringDiff) {
+            tempStrWide.format(L"   Version [%s] vs [%s]\n",
+                               TheVersion->getUnicodeVersion().str(),
+                               header.versionString.str());
+            tempStr.translate(tempStrWide);
+            debugString.concat(tempStr);
+        }
+        if (versionTimeStringDiff) {
+            tempStrWide.format(L"   Build Time [%s] vs [%s]\n",
+                               TheVersion->getUnicodeReplayBuildString().str(),
+                               header.versionTimeString.str());
+            tempStr.translate(tempStrWide);
+            debugString.concat(tempStr);
+        }
+        if (versionNumberDiff) {
+            tempStr.format("   Version Number %8.8X vs %8.8X\n", TheVersion->getVersionNumber(), header.versionNumber);
+            debugString.concat(tempStr);
+        }
+        if (exeCRCDiff) {
+            tempStr.format("   CRC %8.8X vs %8.8X\n", TheGlobalData->m_exeCRC, header.exeCRC);
+            debugString.concat(tempStr);
+        }
+    }
+    if (iniDifferent) {
+        debugString.concat("INIs are different:\n");
+        tempStr.format("   CRC %8.8X vs %8.8X\n", TheGlobalData->m_iniCRC, header.iniCRC);
+        debugString.concat(tempStr);
+    }
+    DEBUG_ASSERTCRASH(!exeDifferent && !iniDifferent, (debugString.str()));
 #endif
 
 #ifdef DEBUG_LOGGING
-	if (header.localPlayerIndex >= 0)
-	{
-		DEBUG_LOG(("Local player is %ls (slot %d, IP %8.8X)",
-			m_gameInfo.getSlot(header.localPlayerIndex)->getName().str(), header.localPlayerIndex, m_gameInfo.getSlot(header.localPlayerIndex)->getIP()));
-	}
+    if (header.localPlayerIndex >= 0) {
+        DEBUG_LOG(("Local player is %ls (slot %d, IP %8.8X)",
+                   m_gameInfo.getSlot(header.localPlayerIndex)->getName().str(),
+                   header.localPlayerIndex,
+                   m_gameInfo.getSlot(header.localPlayerIndex)->getIP()));
+    }
 #endif
 
-	REPLAY_CRC_INTERVAL = m_gameInfo.getCRCInterval();
+    REPLAY_CRC_INTERVAL = m_gameInfo.getCRCInterval();
 
-	Int difficulty = 0;
-	m_file->read(&difficulty, sizeof(difficulty));
+    Int difficulty = 0;
+    m_file->read(&difficulty, sizeof(difficulty));
 
-	m_file->read(&m_originalGameMode, sizeof(m_originalGameMode));
+    m_file->read(&m_originalGameMode, sizeof(m_originalGameMode));
 
-	m_crcInfo = CRCInfo(header.localPlayerIndex);
-	DEBUG_LOG(("Player index is %d, replay CRC interval is %d", m_crcInfo.getLocalPlayer(), REPLAY_CRC_INTERVAL));
+    m_crcInfo = CRCInfo(header.localPlayerIndex);
+    DEBUG_LOG(("Player index is %d, replay CRC interval is %d", m_crcInfo.getLocalPlayer(), REPLAY_CRC_INTERVAL));
 
-	Int rankPoints = 0;
-	m_file->read(&rankPoints, sizeof(rankPoints));
+    Int rankPoints = 0;
+    m_file->read(&rankPoints, sizeof(rankPoints));
 
-	Int maxFPS = 0;
-	m_file->read(&maxFPS, sizeof(maxFPS));
+    Int maxFPS = 0;
+    m_file->read(&maxFPS, sizeof(maxFPS));
 
-	DEBUG_LOG(("RecorderClass::playbackFile() - original game was mode %d", m_originalGameMode));
+    DEBUG_LOG(("RecorderClass::playbackFile() - original game was mode %d", m_originalGameMode));
 
-	// TheSuperHackers @fix helmutbuhler 03/04/2025
-	// In case we restart a replay, we need to clear the command list.
-	// Otherwise a crc message remains and messes up the crc calculation on the restarted replay.
-	TheCommandList->reset();
+    // TheSuperHackers @fix helmutbuhler 03/04/2025
+    // In case we restart a replay, we need to clear the command list.
+    // Otherwise a crc message remains and messes up the crc calculation on the restarted replay.
+    TheCommandList->reset();
 
-	// GeneralsX @feature fnc12 04/12/2026 The commands of a replay that starts from a save begin at its start frame.
-	m_nextFrame = header.startFrame;
-	readNextFrame();
-	// readNextFrame() closes m_file via stopPlayback() if the first frame cannot be read.
-	if(m_file == nullptr)
-	{
-		return FALSE;
-	}
+    // GeneralsX @feature fnc12 04/12/2026 The commands of a replay that starts from a save begin at its start frame.
+    m_nextFrame = header.startFrame;
+    readNextFrame();
+    // readNextFrame() closes m_file via stopPlayback() if the first frame cannot be read.
+    if (m_file == nullptr) {
+        return FALSE;
+    }
 
-	if (header.replayStart == ReplayStart::NewGame)
-		TheWritableGlobalData->m_pendingFile = m_gameInfo.getMap();
+    if (header.replayStart == ReplayStart::NewGame)
+        TheWritableGlobalData->m_pendingFile = m_gameInfo.getMap();
 
-	// send a message to the logic for a new game
-	if (!m_doingAnalysis && header.replayStart == ReplayStart::NewGame)
-	{
-		// TheSuperHackers @info helmutbuhler 13/04/2025
-		// We send the New Game message here directly to the command list and bypass the TheMessageStream.
-		// That's ok because Multiplayer is disabled during replay playback and is actually required
-		// during replay simulation because we don't update TheMessageStream during simulation.
-		GameMessage *msg = newInstance(GameMessage)(GameMessage::MSG_NEW_GAME);
-		msg->appendIntegerArgument(GAME_REPLAY);
-		msg->appendIntegerArgument(difficulty);
-		msg->appendIntegerArgument(rankPoints);
-		if( maxFPS != 0 )
-			msg->appendIntegerArgument(maxFPS);
-		TheCommandList->appendMessage( msg );
-		InitRandom( m_gameInfo.getSeed() );
-	}
+    // send a message to the logic for a new game
+    if (!m_doingAnalysis && header.replayStart == ReplayStart::NewGame) {
+        // TheSuperHackers @info helmutbuhler 13/04/2025
+        // We send the New Game message here directly to the command list and bypass the TheMessageStream.
+        // That's ok because Multiplayer is disabled during replay playback and is actually required
+        // during replay simulation because we don't update TheMessageStream during simulation.
+        GameMessage* msg = newInstance(GameMessage)(GameMessage::MSG_NEW_GAME);
+        msg->appendIntegerArgument(GAME_REPLAY);
+        msg->appendIntegerArgument(difficulty);
+        msg->appendIntegerArgument(rankPoints);
+        if (maxFPS != 0)
+            msg->appendIntegerArgument(maxFPS);
+        TheCommandList->appendMessage(msg);
+        InitRandom(m_gameInfo.getSeed());
+    }
 
-	// TheSuperHackers @bugfix bobtista 25/07/2026 Enter playback mode only once the playback is ready.
-	// Previously a failed open left the recorder in playback mode with a NULL m_file, and the next
-	// update dereferenced it, for example when the replay is deleted during the version mismatch prompt.
-	m_mode = RECORDERMODETYPE_PLAYBACK;
+    // TheSuperHackers @bugfix bobtista 25/07/2026 Enter playback mode only once the playback is ready.
+    // Previously a failed open left the recorder in playback mode with a NULL m_file, and the next
+    // update dereferenced it, for example when the replay is deleted during the version mismatch prompt.
+    m_mode = RECORDERMODETYPE_PLAYBACK;
 
-	m_currentReplayFilename = filename;
-	m_playbackFrameCount = header.frameCount;
+    m_currentReplayFilename = filename;
+    m_playbackFrameCount = header.frameCount;
 
-	if (header.replayStart == ReplayStart::SaveGame && !m_doingAnalysis)
-		enterPlaybackOfLoadedGame(header);
-	return TRUE;
+    if (header.replayStart == ReplayStart::SaveGame && !m_doingAnalysis)
+        enterPlaybackOfLoadedGame(header);
+    return TRUE;
 }
 
 // GeneralsX @feature fnc12 04/12/2026 The save a replay starts from is written to a file of its own and loaded as
 // a player loads a save from the main menu (PopupSaveLoad.cpp doLoadGame), so the game is set up exactly as the
 // recorded one was. Loading resets the engine and with it this recorder, so the replay is read again after it.
-Bool RecorderClass::loadStartSave(const ReplayHeader& header, const AsciiString& filename)
-{
-	TheFileSystem->createDirectory(TheGameState->getSaveDirectory());
-	AsciiString saveFileName = getLastReplayFileName();
-	saveFileName.concat("_ReplayStart.tmp");
-	const AsciiString saveFilePath = TheGameState->getFilePathInSaveDirectory(saveFileName);
+Bool RecorderClass::loadStartSave(const ReplayHeader& header, const AsciiString& filename) {
+    TheFileSystem->createDirectory(TheGameState->getSaveDirectory());
+    AsciiString saveFileName = getLastReplayFileName();
+    saveFileName.concat("_ReplayStart.tmp");
+    const AsciiString saveFilePath = TheGameState->getFilePathInSaveDirectory(saveFileName);
 
-	const Bool extracted = extractStartSave(header, saveFilePath);
-	m_gameInfo.endGame();
-	m_gameInfo.reset();
-	m_file->close();
-	m_file = nullptr;
-	if (!extracted)
-	{
-		DeleteFile(saveFilePath.str());
-		return FALSE;
-	}
+    const Bool extracted = extractStartSave(header, saveFilePath);
+    m_gameInfo.endGame();
+    m_gameInfo.reset();
+    m_file->close();
+    m_file = nullptr;
+    if (!extracted) {
+        DeleteFile(saveFilePath.str());
+        return FALSE;
+    }
 
-	TheGameLogic->prepareNewGame(GAME_SINGLE_PLAYER, DIFFICULTY_NORMAL, 0);
+    TheGameLogic->prepareNewGame(GAME_SINGLE_PLAYER, DIFFICULTY_NORMAL, 0);
 
-	AvailableGameInfo availableGameInfo;
-	availableGameInfo.filename = saveFilePath;
-	availableGameInfo.saveGameInfo.saveFileType = SAVE_FILE_TYPE_NORMAL;
-	availableGameInfo.next = nullptr;
-	availableGameInfo.prev = nullptr;
-	const SaveCode saveCode = TheGameState->loadGame(availableGameInfo, LoadGamePurpose::ReplayPlayback);
-	DeleteFile(saveFilePath.str());
+    AvailableGameInfo availableGameInfo;
+    availableGameInfo.filename = saveFilePath;
+    availableGameInfo.saveGameInfo.saveFileType = SAVE_FILE_TYPE_NORMAL;
+    availableGameInfo.next = nullptr;
+    availableGameInfo.prev = nullptr;
+    const SaveCode saveCode = TheGameState->loadGame(availableGameInfo, LoadGamePurpose::ReplayPlayback);
+    DeleteFile(saveFilePath.str());
 
-	if (saveCode != SC_OK || !TheGameLogic->isInGame() || TheGameLogic->getFrame() != header.startFrame)
-	{
-		fprintf(stderr, "[GeneralsX] REPLAY_START_SAVE the save of replay '%s' did not load (code %d, frame %u, expected %u)\n",
-			filename.str(), static_cast<int>(saveCode), TheGameLogic->getFrame(), header.startFrame);
-		fflush(stderr);
-		abandonStartSaveLoad();
-		return FALSE;
-	}
+    if (saveCode != SC_OK || !TheGameLogic->isInGame() || TheGameLogic->getFrame() != header.startFrame) {
+        fprintf(stderr,
+                "[GeneralsX] REPLAY_START_SAVE the save of replay '%s' did not load (code %d, frame %u, expected %u)\n",
+                filename.str(),
+                static_cast<int>(saveCode),
+                TheGameLogic->getFrame(),
+                header.startFrame);
+        fflush(stderr);
+        abandonStartSaveLoad();
+        return FALSE;
+    }
 
-	ReplayHeader reopenedHeader;
-	if (!readReplayHeader(reopenedHeader, filename, TRUE) || reopenedHeader.replayStart != ReplayStart::SaveGame)
-	{
-		abandonStartSaveLoad();
-		return FALSE;
-	}
-	return TRUE;
+    ReplayHeader reopenedHeader;
+    if (!readReplayHeader(reopenedHeader, filename, TRUE) || reopenedHeader.replayStart != ReplayStart::SaveGame) {
+        abandonStartSaveLoad();
+        return FALSE;
+    }
+    return TRUE;
 }
 
-Bool RecorderClass::extractStartSave(const ReplayHeader& header, const AsciiString& saveFilePath)
-{
-	if (m_file->seek(header.startSaveOffset, File::START) != header.startSaveOffset)
-		return FALSE;
-	File *saveFile = TheFileSystem->openFile(saveFilePath.str(), File::WRITE | File::BINARY);
-	if (saveFile == nullptr)
-		return FALSE;
-	std::array<char, replayBufferBytes> buffer;
-	UnsignedInt bytesLeft = header.startSaveSize;
-	CRC saveCRC;
-	Bool complete = TRUE;
-	while (bytesLeft > 0 && complete)
-	{
-		const Int chunkBytes = static_cast<Int>(std::min<UnsignedInt>(bytesLeft, static_cast<UnsignedInt>(buffer.size())));
-		complete = m_file->read(buffer.data(), chunkBytes) == chunkBytes && saveFile->write(buffer.data(), chunkBytes) == chunkBytes;
-		saveCRC.computeCRC(buffer.data(), chunkBytes);
-		bytesLeft -= static_cast<UnsignedInt>(chunkBytes);
-	}
-	saveFile->close();
-	if (complete && saveCRC.get() != header.startSaveCRC)
-	{
-		fprintf(stderr, "[GeneralsX] REPLAY_START_SAVE the save in the replay is damaged (CRC %08X, expected %08X)\n",
-			saveCRC.get(), header.startSaveCRC);
-		fflush(stderr);
-		return FALSE;
-	}
-	return complete;
+Bool RecorderClass::extractStartSave(const ReplayHeader& header, const AsciiString& saveFilePath) {
+    if (m_file->seek(header.startSaveOffset, File::START) != header.startSaveOffset)
+        return FALSE;
+    File* saveFile = TheFileSystem->openFile(saveFilePath.str(), File::WRITE | File::BINARY);
+    if (saveFile == nullptr)
+        return FALSE;
+    std::array<char, replayBufferBytes> buffer;
+    UnsignedInt bytesLeft = header.startSaveSize;
+    CRC saveCRC;
+    Bool complete = TRUE;
+    while (bytesLeft > 0 && complete) {
+        const Int chunkBytes =
+            static_cast<Int>(std::min<UnsignedInt>(bytesLeft, static_cast<UnsignedInt>(buffer.size())));
+        complete = m_file->read(buffer.data(), chunkBytes) == chunkBytes &&
+                   saveFile->write(buffer.data(), chunkBytes) == chunkBytes;
+        saveCRC.computeCRC(buffer.data(), chunkBytes);
+        bytesLeft -= static_cast<UnsignedInt>(chunkBytes);
+    }
+    saveFile->close();
+    if (complete && saveCRC.get() != header.startSaveCRC) {
+        fprintf(stderr,
+                "[GeneralsX] REPLAY_START_SAVE the save in the replay is damaged (CRC %08X, expected %08X)\n",
+                saveCRC.get(),
+                header.startSaveCRC);
+        fflush(stderr);
+        return FALSE;
+    }
+    return complete;
 }
 
 // As PopupSaveLoad.cpp leaves a load that failed.
-void RecorderClass::abandonStartSaveLoad()
-{
-	if (TheGameLogic->isInGame())
-		TheGameLogic->clearGameData(FALSE);
-	TheGameEngine->reset();
-	if (!TheGlobalData->m_headless)
-		TheShell->showShell(TRUE);
+void RecorderClass::abandonStartSaveLoad() {
+    if (TheGameLogic->isInGame())
+        TheGameLogic->clearGameData(FALSE);
+    TheGameEngine->reset();
+    if (!TheGlobalData->m_headless)
+        TheShell->showShell(TRUE);
 }
 
 // The loaded game is the recorded skirmish; from here on it plays back as GameLogic::startNewGame starts a
 // replay: replay mode, the observer as the local player, the replay controls, the replay's logic speed.
-void RecorderClass::enterPlaybackOfLoadedGame(const ReplayHeader& header)
-{
-	// A save of version 1 of the start section did not hold the logic random state: the recorded game's is restored.
-	if (header.startLogicRandomState.has_value())
-		SetGameLogicRandomState(header.startLogicRandomState.value());
+void RecorderClass::enterPlaybackOfLoadedGame(const ReplayHeader& header) {
+    // A save of version 1 of the start section did not hold the logic random state: the recorded game's is restored.
+    if (header.startLogicRandomState.has_value())
+        SetGameLogicRandomState(header.startLogicRandomState.value());
 
-	TheGameLogic->setGameMode(GAME_REPLAY);
-	Player *observerPlayer = ThePlayerList->findPlayerWithNameKey(TheNameKeyGenerator->nameToKey("ReplayObserver"));
-	if (observerPlayer != nullptr)
-		rts::changeLocalPlayer(observerPlayer);
-	initControls();
+    TheGameLogic->setGameMode(GAME_REPLAY);
+    Player* observerPlayer = ThePlayerList->findPlayerWithNameKey(TheNameKeyGenerator->nameToKey("ReplayObserver"));
+    if (observerPlayer != nullptr)
+        rts::changeLocalPlayer(observerPlayer);
+    initControls();
 
-	TheFramePacer->setLogicTimeScaleFps(LOGICFRAMES_PER_SECOND);
-	TheFramePacer->enableLogicTimeScale(LOGICFRAMES_PER_SECOND < TheFramePacer->getFramesPerSecondLimit());
+    TheFramePacer->setLogicTimeScaleFps(LOGICFRAMES_PER_SECOND);
+    TheFramePacer->enableLogicTimeScale(LOGICFRAMES_PER_SECOND < TheFramePacer->getFramesPerSecondLimit());
 
-	// -replayTrace: the trace starts with the loaded game (GameLogic::startNewGame starts it for a new one).
-	if (TheGlobalData->m_replayTraceOptions.file.isNotEmpty())
-	{
-		TheReplayTrace->start();
-		TheReplayTrace->gameLoaded();
-	}
+    // -replayTrace: the trace starts with the loaded game (GameLogic::startNewGame starts it for a new one).
+    if (TheGlobalData->m_replayTraceOptions.file.isNotEmpty()) {
+        TheReplayTrace->start();
+        TheReplayTrace->gameLoaded();
+    }
 
-	if (TheInGameUI != nullptr && TheGameText != nullptr)
-		TheInGameUI->messageNoFormat(TheGameText->FETCH_OR_SUBSTITUTE("GUI:FastForwardInstructions", L"Press F to toggle Fast Forward"));
+    if (TheInGameUI != nullptr && TheGameText != nullptr)
+        TheInGameUI->messageNoFormat(
+            TheGameText->FETCH_OR_SUBSTITUTE("GUI:FastForwardInstructions", L"Press F to toggle Fast Forward"));
 }
 
 /**
  * Read a unicode string from the current file position. The string is assumed to be 0-terminated.
  */
 UnicodeString RecorderClass::readUnicodeString() {
-	WideChar str[1024] = L"";
-	Int index = 0;
+    WideChar str[1024] = L"";
+    Int index = 0;
 
-	while (index < static_cast<Int>(ARRAY_SIZE(str) - 1)) {
-		const Int c = readReplayWideChar();
-		if (c == EOF || c == 0) {
-			break;
-		}
-		str[index++] = static_cast<WideChar>(c);
-	}
-	str[index] = L'\0';
+    while (index < static_cast<Int>(ARRAY_SIZE(str) - 1)) {
+        const Int c = readReplayWideChar();
+        if (c == EOF || c == 0) {
+            break;
+        }
+        str[index++] = static_cast<WideChar>(c);
+    }
+    str[index] = L'\0';
 
-	UnicodeString retval(str);
-	return retval;
+    UnicodeString retval(str);
+    return retval;
 }
 
-Int RecorderClass::readReplayWideChar()
-{
-	uint32_t value = 0;
-	if (m_file->read(&value, m_replayWideCharBytes) != static_cast<Int>(m_replayWideCharBytes)) {
-		return EOF;
-	}
-	return static_cast<Int>(value);
+Int RecorderClass::readReplayWideChar() {
+    uint32_t value = 0;
+    if (m_file->read(&value, m_replayWideCharBytes) != static_cast<Int>(m_replayWideCharBytes)) {
+        return EOF;
+    }
+    return static_cast<Int>(value);
 }
 
-void RecorderClass::writeReplayUnicodeString(const UnicodeString& value)
-{
-	const WideChar* character = value.str();
-	while (*character != L'\0') {
-		writeReplayWideChar(*character++);
-	}
-	writeReplayWideChar(L'\0');
+void RecorderClass::writeReplayUnicodeString(const UnicodeString& value) {
+    const WideChar* character = value.str();
+    while (*character != L'\0') {
+        writeReplayWideChar(*character++);
+    }
+    writeReplayWideChar(L'\0');
 }
 
-void RecorderClass::writeReplayWideChar(WideChar value)
-{
-	const replay_wide_char_t character = static_cast<replay_wide_char_t>(value);
-	m_file->write(&character, sizeof(character));
+void RecorderClass::writeReplayWideChar(WideChar value) {
+    const replay_wide_char_t character = static_cast<replay_wide_char_t>(value);
+    m_file->write(&character, sizeof(character));
 }
 
 /**
  * Read an ascii string from the current file position. The string is assumed to be 0-terminated.
  */
 AsciiString RecorderClass::readAsciiString() {
-	char str[1024] = "";
-	Int index = 0;
+    char str[1024] = "";
+    Int index = 0;
 
-	Int c =	m_file->readChar();
-	if (c == EOF) {
-		str[index] = 0;
-	}
-	str[index] = c;
+    Int c = m_file->readChar();
+    if (c == EOF) {
+        str[index] = 0;
+    }
+    str[index] = c;
 
-	while (index < 1024 && str[index] != 0) {
-		++index;
-		Int c = m_file->readChar();
-		if (c == EOF) {
-			str[index] = 0;
-			break;
-		}
-		str[index] = c;
-	}
-	str[1023] = '\0';
+    while (index < 1024 && str[index] != 0) {
+        ++index;
+        Int c = m_file->readChar();
+        if (c == EOF) {
+            str[index] = 0;
+            break;
+        }
+        str[index] = c;
+    }
+    str[1023] = '\0';
 
-	AsciiString retval(str);
-	return retval;
+    AsciiString retval(str);
+    return retval;
 }
 
 /**
  * Read the frame number for the next command in the playback file. If the end of the file is reached, the playback
  * is stopped and the next frame is said to be -1.
  */
-void RecorderClass::readNextFrame()
-{
-	// GeneralsX @bugfix fbraz 04/05/2026 Prevent null dereference when playback file was closed asynchronously.
-	if (m_file == nullptr) {
-		m_nextFrame = -1;
-		stopPlayback();
-		return;
-	}
-	const UnsignedInt curFrame = m_nextFrame;
+void RecorderClass::readNextFrame() {
+    // GeneralsX @bugfix fbraz 04/05/2026 Prevent null dereference when playback file was closed asynchronously.
+    if (m_file == nullptr) {
+        m_nextFrame = -1;
+        stopPlayback();
+        return;
+    }
+    const UnsignedInt curFrame = m_nextFrame;
 
-	Int bytesRead = m_file->read(&m_nextFrame, sizeof(m_nextFrame));
-	if (bytesRead == sizeof(m_nextFrame))
-	{
-		// TheSuperHackers @bugfix Check whether the next frame value is within a reasonable range
-		// to avoid prolonging playback due to potentially corrupted data.
-		const bool isInValidRange = m_nextFrame >= curFrame && m_nextFrame < curFrame + 3600 * LOGICFRAMES_PER_SECOND;
-		if (!isInValidRange)
-		{
-			if (m_doingAnalysis)
-				return;
+    Int bytesRead = m_file->read(&m_nextFrame, sizeof(m_nextFrame));
+    if (bytesRead == sizeof(m_nextFrame)) {
+        // TheSuperHackers @bugfix Check whether the next frame value is within a reasonable range
+        // to avoid prolonging playback due to potentially corrupted data.
+        const bool isInValidRange = m_nextFrame >= curFrame && m_nextFrame < curFrame + 3600 * LOGICFRAMES_PER_SECOND;
+        if (!isInValidRange) {
+            if (m_doingAnalysis)
+                return;
 
-			DEBUG_LOG(("RecorderClass::readNextFrame - current frame %d, next frame %d is in unexpected distance",
-				TheGameLogic->getFrame(), m_nextFrame));
-			m_nextFrame = -1;
-			stopPlayback();
-		}
-	}
-	else
-	{
-		DEBUG_LOG(("RecorderClass::readNextFrame - read failed on frame %d", TheGameLogic->getFrame()));
-		m_nextFrame = -1;
-		stopPlayback();
-	}
+            DEBUG_LOG(("RecorderClass::readNextFrame - current frame %d, next frame %d is in unexpected distance",
+                       TheGameLogic->getFrame(),
+                       m_nextFrame));
+            m_nextFrame = -1;
+            stopPlayback();
+        }
+    } else {
+        DEBUG_LOG(("RecorderClass::readNextFrame - read failed on frame %d", TheGameLogic->getFrame()));
+        m_nextFrame = -1;
+        stopPlayback();
+    }
 }
 
 /**
  * This reads the next command from the replay file and appends it to TheCommandList.
  */
 void RecorderClass::appendNextCommand() {
-	// GeneralsX @bugfix fbraz 04/05/2026 Prevent null dereference when playback file was closed asynchronously.
-	if (m_file == nullptr) {
-		m_nextFrame = -1;
-		stopPlayback();
-		return;
-	}
+    // GeneralsX @bugfix fbraz 04/05/2026 Prevent null dereference when playback file was closed asynchronously.
+    if (m_file == nullptr) {
+        m_nextFrame = -1;
+        stopPlayback();
+        return;
+    }
 
-	GameMessage::Type type;
-	Int bytesRead = m_file->read(&type, sizeof(type));
-	if (bytesRead != sizeof(type)) {
-		DEBUG_LOG(("RecorderClass::appendNextCommand - read failed on frame %d", m_nextFrame/*TheGameLogic->getFrame()*/));
-		return;
-	}
+    GameMessage::Type type;
+    Int bytesRead = m_file->read(&type, sizeof(type));
+    if (bytesRead != sizeof(type)) {
+        DEBUG_LOG(
+            ("RecorderClass::appendNextCommand - read failed on frame %d", m_nextFrame /*TheGameLogic->getFrame()*/));
+        return;
+    }
 
-	GameMessage *msg = newInstance(GameMessage)(type);
+    GameMessage* msg = newInstance(GameMessage)(type);
 
 #ifdef DEBUG_LOGGING
-	AsciiString commandName = msg->getCommandAsString();
-	if (type < GameMessage::MSG_BEGIN_NETWORK_MESSAGES || type > GameMessage::MSG_END_NETWORK_MESSAGES)
-	{
-		commandName.concat(" (Non-Network message!)");
-	}
-	else if (type == GameMessage::MSG_BEGIN_NETWORK_MESSAGES)
-	{
-		commandName.concat(" (CRC message!)");
-	}
-#endif // DEBUG_LOGGING
+    AsciiString commandName = msg->getCommandAsString();
+    if (type < GameMessage::MSG_BEGIN_NETWORK_MESSAGES || type > GameMessage::MSG_END_NETWORK_MESSAGES) {
+        commandName.concat(" (Non-Network message!)");
+    } else if (type == GameMessage::MSG_BEGIN_NETWORK_MESSAGES) {
+        commandName.concat(" (CRC message!)");
+    }
+#endif  // DEBUG_LOGGING
 
-	Int playerIndex = -1;
-	m_file->read(&playerIndex, sizeof(playerIndex));
-	msg->friend_setPlayerIndex(playerIndex);
+    Int playerIndex = -1;
+    m_file->read(&playerIndex, sizeof(playerIndex));
+    msg->friend_setPlayerIndex(playerIndex);
 
-	// don't debug log this if we're debugging sync errors, as it will cause diff problems between a game and it's replay...
+    // don't debug log this if we're debugging sync errors, as it will cause diff problems between a game and it's replay...
 #ifdef DEBUG_LOGGING
-	Bool logCommand = true;
+    Bool logCommand = true;
 #ifdef DEBUG_CRC
-	if (!m_doingAnalysis)
-		logCommand = false;
+    if (!m_doingAnalysis)
+        logCommand = false;
 #endif
-	if (logCommand)
-	{
-		DEBUG_LOG(("RecorderClass::appendNextCommand - Adding %s command from player %d to TheCommandList on frame %d",
-			commandName.str(), (type == GameMessage::MSG_BEGIN_NETWORK_MESSAGES)?0:msg->getPlayerIndex(), m_nextFrame/*TheGameLogic->getFrame()*/));
-	}
+    if (logCommand) {
+        DEBUG_LOG(("RecorderClass::appendNextCommand - Adding %s command from player %d to TheCommandList on frame %d",
+                   commandName.str(),
+                   (type == GameMessage::MSG_BEGIN_NETWORK_MESSAGES) ? 0 : msg->getPlayerIndex(),
+                   m_nextFrame /*TheGameLogic->getFrame()*/));
+    }
 #endif
 
-	UnsignedByte numTypes = 0;
-	Int totalArgs = 0;
-	m_file->read(&numTypes, sizeof(numTypes));
+    UnsignedByte numTypes = 0;
+    Int totalArgs = 0;
+    m_file->read(&numTypes, sizeof(numTypes));
 
-	GameMessageParser *parser = newInstance(GameMessageParser)();
-	for (UnsignedByte i = 0; i < numTypes; ++i) {
-		UnsignedByte type = (UnsignedByte)ARGUMENTDATATYPE_UNKNOWN;
-		m_file->read(&type, sizeof(type));
-		UnsignedByte numArgs = 0;
-		m_file->read(&numArgs, sizeof(numArgs));
-		parser->addArgType((GameMessageArgumentDataType)type, numArgs);
-		totalArgs += numArgs;
-	}
+    GameMessageParser* parser = newInstance(GameMessageParser)();
+    for (UnsignedByte i = 0; i < numTypes; ++i) {
+        UnsignedByte type = (UnsignedByte)ARGUMENTDATATYPE_UNKNOWN;
+        m_file->read(&type, sizeof(type));
+        UnsignedByte numArgs = 0;
+        m_file->read(&numArgs, sizeof(numArgs));
+        parser->addArgType((GameMessageArgumentDataType)type, numArgs);
+        totalArgs += numArgs;
+    }
 
-	GameMessageParserArgumentType *parserArgType = parser->getFirstArgumentType();
-	GameMessageArgumentDataType lasttype = ARGUMENTDATATYPE_UNKNOWN;
-	Int argsLeftForType = 0;
-	if (parserArgType != nullptr) {
-		lasttype = parserArgType->getType();
-		argsLeftForType = parserArgType->getArgCount();
-	}
-	for (Int j = 0; j < totalArgs; ++j) {
-		readArgument(lasttype, msg);
+    GameMessageParserArgumentType* parserArgType = parser->getFirstArgumentType();
+    GameMessageArgumentDataType lasttype = ARGUMENTDATATYPE_UNKNOWN;
+    Int argsLeftForType = 0;
+    if (parserArgType != nullptr) {
+        lasttype = parserArgType->getType();
+        argsLeftForType = parserArgType->getArgCount();
+    }
+    for (Int j = 0; j < totalArgs; ++j) {
+        readArgument(lasttype, msg);
 
-		--argsLeftForType;
-		if (argsLeftForType == 0) {
-			DEBUG_ASSERTCRASH(parserArgType != nullptr, ("parserArgType was null when it shouldn't have been."));
-			if (parserArgType == nullptr) {
-				return;
-			}
+        --argsLeftForType;
+        if (argsLeftForType == 0) {
+            DEBUG_ASSERTCRASH(parserArgType != nullptr, ("parserArgType was null when it shouldn't have been."));
+            if (parserArgType == nullptr) {
+                return;
+            }
 
-			parserArgType = parserArgType->getNext();
-			// parserArgType is allowed to be null here, this is the case if there are no more arguments.
-			if (parserArgType != nullptr) {
-				argsLeftForType = parserArgType->getArgCount();
-				lasttype = parserArgType->getType();
-			}
-		}
-	}
+            parserArgType = parserArgType->getNext();
+            // parserArgType is allowed to be null here, this is the case if there are no more arguments.
+            if (parserArgType != nullptr) {
+                argsLeftForType = parserArgType->getArgCount();
+                lasttype = parserArgType->getType();
+            }
+        }
+    }
 
-	if (type != GameMessage::MSG_BEGIN_NETWORK_MESSAGES && type != GameMessage::MSG_CLEAR_GAME_DATA && !m_doingAnalysis)
-	{
-		TheCommandList->appendMessage(msg);
-	}
-	else
-	{
-		deleteInstance(msg);
-		msg = nullptr;
-	}
+    if (type != GameMessage::MSG_BEGIN_NETWORK_MESSAGES && type != GameMessage::MSG_CLEAR_GAME_DATA &&
+        !m_doingAnalysis) {
+        TheCommandList->appendMessage(msg);
+    } else {
+        deleteInstance(msg);
+        msg = nullptr;
+    }
 
-	deleteInstance(parser);
-	parser = nullptr;
+    deleteInstance(parser);
+    parser = nullptr;
 }
 
-void RecorderClass::readArgument(GameMessageArgumentDataType type, GameMessage *msg) {
-	switch (type) {
-		case ARGUMENTDATATYPE_INTEGER: {
-			Int theint;
-			m_file->read(&theint, sizeof(theint));
-			msg->appendIntegerArgument(theint);
+void RecorderClass::readArgument(GameMessageArgumentDataType type, GameMessage* msg) {
+    switch (type) {
+        case ARGUMENTDATATYPE_INTEGER: {
+            Int theint;
+            m_file->read(&theint, sizeof(theint));
+            msg->appendIntegerArgument(theint);
 #ifdef DEBUG_LOGGING
-			if (m_doingAnalysis)
-			{
-				DEBUG_LOG(("Integer argument: %d (%8.8X)", theint, theint));
-			}
+            if (m_doingAnalysis) {
+                DEBUG_LOG(("Integer argument: %d (%8.8X)", theint, theint));
+            }
 #endif
-			break;
-		}
-		case ARGUMENTDATATYPE_REAL: {
-			Real thereal;
-			m_file->read(&thereal, sizeof(thereal));
-			msg->appendRealArgument(thereal);
+            break;
+        }
+        case ARGUMENTDATATYPE_REAL: {
+            Real thereal;
+            m_file->read(&thereal, sizeof(thereal));
+            msg->appendRealArgument(thereal);
 #ifdef DEBUG_LOGGING
-			if (m_doingAnalysis)
-			{
-				DEBUG_LOG(("Real argument: %g (%8.8X)", thereal, std::bit_cast<int>(thereal)));
-			}
+            if (m_doingAnalysis) {
+                DEBUG_LOG(("Real argument: %g (%8.8X)", thereal, std::bit_cast<int>(thereal)));
+            }
 #endif
-			break;
-		}
-		case ARGUMENTDATATYPE_BOOLEAN: {
-			Bool thebool;
-			m_file->read(&thebool, sizeof(thebool));
-			msg->appendBooleanArgument(thebool);
+            break;
+        }
+        case ARGUMENTDATATYPE_BOOLEAN: {
+            Bool thebool;
+            m_file->read(&thebool, sizeof(thebool));
+            msg->appendBooleanArgument(thebool);
 #ifdef DEBUG_LOGGING
-			if (m_doingAnalysis)
-			{
-				DEBUG_LOG(("Bool argument: %d", thebool));
-			}
+            if (m_doingAnalysis) {
+                DEBUG_LOG(("Bool argument: %d", thebool));
+            }
 #endif
-			break;
-		}
-		case ARGUMENTDATATYPE_OBJECTID: {
-			ObjectID theid;
-			m_file->read(&theid, sizeof(theid));
-			msg->appendObjectIDArgument(theid);
+            break;
+        }
+        case ARGUMENTDATATYPE_OBJECTID: {
+            ObjectID theid;
+            m_file->read(&theid, sizeof(theid));
+            msg->appendObjectIDArgument(theid);
 #ifdef DEBUG_LOGGING
-			if (m_doingAnalysis)
-			{
-				DEBUG_LOG(("Object ID argument: %d", theid));
-			}
+            if (m_doingAnalysis) {
+                DEBUG_LOG(("Object ID argument: %d", theid));
+            }
 #endif
-			break;
-		}
-		case ARGUMENTDATATYPE_DRAWABLEID: {
-			DrawableID theid;
-			m_file->read(&theid, sizeof(theid));
-			msg->appendDrawableIDArgument(theid);
+            break;
+        }
+        case ARGUMENTDATATYPE_DRAWABLEID: {
+            DrawableID theid;
+            m_file->read(&theid, sizeof(theid));
+            msg->appendDrawableIDArgument(theid);
 #ifdef DEBUG_LOGGING
-			if (m_doingAnalysis)
-			{
-				DEBUG_LOG(("Drawable ID argument: %d", theid));
-			}
+            if (m_doingAnalysis) {
+                DEBUG_LOG(("Drawable ID argument: %d", theid));
+            }
 #endif
-			break;
-		}
-		case ARGUMENTDATATYPE_TEAMID: {
-			UnsignedInt theid;
-			m_file->read(&theid, sizeof(theid));
-			msg->appendTeamIDArgument(theid);
+            break;
+        }
+        case ARGUMENTDATATYPE_TEAMID: {
+            UnsignedInt theid;
+            m_file->read(&theid, sizeof(theid));
+            msg->appendTeamIDArgument(theid);
 #ifdef DEBUG_LOGGING
-			if (m_doingAnalysis)
-			{
-				DEBUG_LOG(("Team ID argument: %d", theid));
-			}
+            if (m_doingAnalysis) {
+                DEBUG_LOG(("Team ID argument: %d", theid));
+            }
 #endif
-			break;
-		}
-		case ARGUMENTDATATYPE_LOCATION: {
-			Coord3D loc;
-			m_file->read(&loc, sizeof(loc));
-			msg->appendLocationArgument(loc);
+            break;
+        }
+        case ARGUMENTDATATYPE_LOCATION: {
+            Coord3D loc;
+            m_file->read(&loc, sizeof(loc));
+            msg->appendLocationArgument(loc);
 #ifdef DEBUG_LOGGING
-			if (m_doingAnalysis)
-			{
-				DEBUG_LOG(("Coord3D argument: %g %g %g (%8.8X %8.8X %8.8X)", loc.x, loc.y, loc.z,
-					std::bit_cast<int>(loc.x), std::bit_cast<int>(loc.y), std::bit_cast<int>(loc.z)));
-			}
+            if (m_doingAnalysis) {
+                DEBUG_LOG(("Coord3D argument: %g %g %g (%8.8X %8.8X %8.8X)",
+                           loc.x,
+                           loc.y,
+                           loc.z,
+                           std::bit_cast<int>(loc.x),
+                           std::bit_cast<int>(loc.y),
+                           std::bit_cast<int>(loc.z)));
+            }
 #endif
-			break;
-		}
-		case ARGUMENTDATATYPE_PIXEL: {
-			ICoord2D pixel;
-			m_file->read(&pixel, sizeof(pixel));
-			msg->appendPixelArgument(pixel);
+            break;
+        }
+        case ARGUMENTDATATYPE_PIXEL: {
+            ICoord2D pixel;
+            m_file->read(&pixel, sizeof(pixel));
+            msg->appendPixelArgument(pixel);
 #ifdef DEBUG_LOGGING
-			if (m_doingAnalysis)
-			{
-				DEBUG_LOG(("Pixel argument: %d,%d", pixel.x, pixel.y));
-			}
+            if (m_doingAnalysis) {
+                DEBUG_LOG(("Pixel argument: %d,%d", pixel.x, pixel.y));
+            }
 #endif
-			break;
-		}
-		case ARGUMENTDATATYPE_PIXELREGION: {
-			IRegion2D reg;
-			m_file->read(&reg, sizeof(reg));
-			msg->appendPixelRegionArgument(reg);
+            break;
+        }
+        case ARGUMENTDATATYPE_PIXELREGION: {
+            IRegion2D reg;
+            m_file->read(&reg, sizeof(reg));
+            msg->appendPixelRegionArgument(reg);
 #ifdef DEBUG_LOGGING
-			if (m_doingAnalysis)
-			{
-				DEBUG_LOG(("Pixel Region argument: %d,%d -> %d,%d", reg.lo.x, reg.lo.y, reg.hi.x, reg.hi.y));
-			}
+            if (m_doingAnalysis) {
+                DEBUG_LOG(("Pixel Region argument: %d,%d -> %d,%d", reg.lo.x, reg.lo.y, reg.hi.x, reg.hi.y));
+            }
 #endif
-			break;
-		}
-		case ARGUMENTDATATYPE_TIMESTAMP: {
-			// Not to be confused with Terrance Stamp... Kneel before Zod!!!
-			UnsignedInt stamp;
-			m_file->read(&stamp, sizeof(stamp));
-			msg->appendTimestampArgument(stamp);
+            break;
+        }
+        case ARGUMENTDATATYPE_TIMESTAMP: {
+            // Not to be confused with Terrance Stamp... Kneel before Zod!!!
+            UnsignedInt stamp;
+            m_file->read(&stamp, sizeof(stamp));
+            msg->appendTimestampArgument(stamp);
 #ifdef DEBUG_LOGGING
-			if (m_doingAnalysis)
-			{
-				DEBUG_LOG(("Timestamp argument: %d", stamp));
-			}
+            if (m_doingAnalysis) {
+                DEBUG_LOG(("Timestamp argument: %d", stamp));
+            }
 #endif
-			break;
-		}
-		case ARGUMENTDATATYPE_WIDECHAR: {
-			WideChar theid = static_cast<WideChar>(readReplayWideChar());
-			msg->appendWideCharArgument(theid);
+            break;
+        }
+        case ARGUMENTDATATYPE_WIDECHAR: {
+            WideChar theid = static_cast<WideChar>(readReplayWideChar());
+            msg->appendWideCharArgument(theid);
 #ifdef DEBUG_LOGGING
-			if (m_doingAnalysis)
-			{
-				DEBUG_LOG(("WideChar argument: %d (%lc)", theid, theid));
-			}
+            if (m_doingAnalysis) {
+                DEBUG_LOG(("WideChar argument: %d (%lc)", theid, theid));
+            }
 #endif
-			break;
-		}
-		default:
-			break;
-	}
+            break;
+        }
+        default:
+            break;
+    }
 }
 
 /**
  * This needs to be called for every frame during playback. Basically it prevents the user from inserting.
  */
 RecorderClass::CullBadCommandsResult RecorderClass::cullBadCommands() {
-	CullBadCommandsResult result;
+    CullBadCommandsResult result;
 
-	if (m_doingAnalysis)
-		return result;
+    if (m_doingAnalysis)
+        return result;
 
-	GameMessage *msg = TheCommandList->getFirstMessage();
-	GameMessage *next = nullptr;
+    GameMessage* msg = TheCommandList->getFirstMessage();
+    GameMessage* next = nullptr;
 
-	while (msg != nullptr) {
-		next = msg->next();
-		if (msg->getType() > GameMessage::MSG_BEGIN_NETWORK_MESSAGES && msg->getType() < GameMessage::MSG_END_NETWORK_MESSAGES)
-		{
-			DEBUG_ASSERTCRASH(msg->getType() != GameMessage::MSG_LOGIC_CRC,
-				("Use MSG_LOGIC_CRC_PLAYBACK instead of MSG_LOGIC_CRC during replay playback"));
+    while (msg != nullptr) {
+        next = msg->next();
+        if (msg->getType() > GameMessage::MSG_BEGIN_NETWORK_MESSAGES &&
+            msg->getType() < GameMessage::MSG_END_NETWORK_MESSAGES) {
+            DEBUG_ASSERTCRASH(msg->getType() != GameMessage::MSG_LOGIC_CRC,
+                              ("Use MSG_LOGIC_CRC_PLAYBACK instead of MSG_LOGIC_CRC during replay playback"));
 
-			deleteInstance(msg);
-		}
-		else if (msg->getType() == GameMessage::MSG_CLEAR_GAME_DATA)
-		{
-			result.hasClearGameDataMessage = true;
-		}
-		// GeneralsX @bugfix fbraz3 22/09/2026 Track pending MSG_NEW_GAME to defer frame 0 replay commands (#315, #325)
-		else if (msg->getType() == GameMessage::MSG_NEW_GAME)
-		{
-			result.hasNewGameMessage = true;
-		}
+            deleteInstance(msg);
+        } else if (msg->getType() == GameMessage::MSG_CLEAR_GAME_DATA) {
+            result.hasClearGameDataMessage = true;
+        }
+        // GeneralsX @bugfix fbraz3 22/09/2026 Track pending MSG_NEW_GAME to defer frame 0 replay commands (#315, #325)
+        else if (msg->getType() == GameMessage::MSG_NEW_GAME) {
+            result.hasNewGameMessage = true;
+        }
 
-		msg = next;
-	}
+        msg = next;
+    }
 
-	return result;
+    return result;
 }
 
 /**
  * returns the directory that holds the replay files.
  */
-AsciiString RecorderClass::getReplayDir()
-{
-	AsciiString tmp = TheGlobalData->getPath_UserData();
-	// GeneralsX @bugfix copilot 12/03/2026 Use POSIX separator on non-Windows so replay files are stored in the actual Replays directory.
+AsciiString RecorderClass::getReplayDir() {
+    AsciiString tmp = TheGlobalData->getPath_UserData();
+    // GeneralsX @bugfix copilot 12/03/2026 Use POSIX separator on non-Windows so replay files are stored in the actual Replays directory.
 #ifdef _WIN32
-	tmp.concat("Replays\\");
+    tmp.concat("Replays\\");
 #else
-	tmp.concat("Replays/");
+    tmp.concat("Replays/");
 #endif
-	return tmp;
+    return tmp;
 }
 
 /**
  * returns the path to open for a replay filename in the replay directory or an absolute replay path.
  */
-AsciiString RecorderClass::getReplayPathForRead(const AsciiString& filenameOrPath)
-{
-	if (isAbsolutePath(filenameOrPath.str()))
-	{
-		return filenameOrPath;
-	}
+AsciiString RecorderClass::getReplayPathForRead(const AsciiString& filenameOrPath) {
+    if (isAbsolutePath(filenameOrPath.str())) {
+        return filenameOrPath;
+    }
 
-	// GeneralsX @bugfix BenderAI 20/02/2026 Distinguish between CWD-relative paths (with directories) and bare filenames
-	if (strchr(filenameOrPath.str(), '/') != nullptr || strchr(filenameOrPath.str(), '\\') != nullptr)
-	{
-		return filenameOrPath;
-	}
+    // GeneralsX @bugfix BenderAI 20/02/2026 Distinguish between CWD-relative paths (with directories) and bare filenames
+    if (strchr(filenameOrPath.str(), '/') != nullptr || strchr(filenameOrPath.str(), '\\') != nullptr) {
+        return filenameOrPath;
+    }
 
-	AsciiString tmp = getReplayDir();
-	tmp.concat(filenameOrPath);
-	return tmp;
+    AsciiString tmp = getReplayDir();
+    tmp.concat(filenameOrPath);
+    return tmp;
 }
 
 /**
  * returns the directory that holds the archived replay files.
  */
-AsciiString RecorderClass::getReplayArchiveDir()
-{
-	AsciiString tmp = TheGlobalData->getPath_UserData();
-	// GeneralsX @bugfix copilot 12/03/2026 Use POSIX separator on non-Windows so archived replays are stored in the actual directory.
+AsciiString RecorderClass::getReplayArchiveDir() {
+    AsciiString tmp = TheGlobalData->getPath_UserData();
+    // GeneralsX @bugfix copilot 12/03/2026 Use POSIX separator on non-Windows so archived replays are stored in the actual directory.
 #ifdef _WIN32
-	tmp.concat("ArchivedReplays\\");
+    tmp.concat("ArchivedReplays\\");
 #else
-	tmp.concat("ArchivedReplays/");
+    tmp.concat("ArchivedReplays/");
 #endif
-	return tmp;
+    return tmp;
 }
 
 /**
  * returns the file extension for the replay files.
  */
 AsciiString RecorderClass::getReplayExtention() {
-	return AsciiString(replayExtention);
+    return AsciiString(replayExtention);
 }
 
 /**
  * returns the file name used for the replay file that is recorded to.
  */
-AsciiString RecorderClass::getLastReplayFileName()
-{
+AsciiString RecorderClass::getLastReplayFileName() {
 #if defined(RTS_DEBUG)
-	if (TheNetwork && TheGlobalData->m_saveStats)
-	{
-		GameInfo *game = nullptr;
-		if (TheLAN)
-			game = TheLAN->GetMyGame();
+    if (TheNetwork && TheGlobalData->m_saveStats) {
+        GameInfo* game = nullptr;
+        if (TheLAN)
+            game = TheLAN->GetMyGame();
 #if defined(SAGE_USE_GAMESPY)
-		else if (TheGameSpyInfo)
-			game = TheGameSpyGame;
+        else if (TheGameSpyInfo)
+            game = TheGameSpyGame;
 #endif
-		if (game)
-		{
-			AsciiString players;
-			AsciiString full;
-			AsciiString fullPlusNum;
-			const AsciiString mapPath = game->getMap();
-			const char* mapName = getFileName(mapPath.str());
-			for (Int i=0; i<MAX_SLOTS; ++i)
-			{
-				GameSlot *slot = game->getSlot(i);
-				if (slot && slot->isHuman())
-				{
-					AsciiString player;
-					player.format("%ls_", slot->getName().str());
-					players.concat(player);
-				}
-			}
-			full.format("%s%s_%d_%d", players.str(), mapName, game->getSeed(), game->getLocalSlotNum());
-			AsciiString testString;
-			testString.format("%s%s%s", getReplayDir().str(), full.str(), replayExtention);
+        if (game) {
+            AsciiString players;
+            AsciiString full;
+            AsciiString fullPlusNum;
+            const AsciiString mapPath = game->getMap();
+            const char* mapName = getFileName(mapPath.str());
+            for (Int i = 0; i < MAX_SLOTS; ++i) {
+                GameSlot* slot = game->getSlot(i);
+                if (slot && slot->isHuman()) {
+                    AsciiString player;
+                    player.format("%ls_", slot->getName().str());
+                    players.concat(player);
+                }
+            }
+            full.format("%s%s_%d_%d", players.str(), mapName, game->getSeed(), game->getLocalSlotNum());
+            AsciiString testString;
+            testString.format("%s%s%s", getReplayDir().str(), full.str(), replayExtention);
 
-			FILE *fp;
-			fp = fopen(testString.str(), "rb");
-			if (fp)
-			{
-				fclose(fp);
-			}
-			else
-			{
-				return full;
-			}
-			Int test = 1;
-			while (test < 20)
-			{
-				fullPlusNum.format("%s_%d", full.str(), test);
-				testString.format("%s%s%s", getReplayDir().str(), fullPlusNum.str(), replayExtention);
-				fp = fopen(testString.str(), "rb");
-				if (fp)
-				{
-					fclose(fp);
-					++test;
-				}
-				else
-				{
-					return fullPlusNum;
-				}
-			}
-			return fullPlusNum;
-		}
-	}
+            FILE* fp;
+            fp = fopen(testString.str(), "rb");
+            if (fp) {
+                fclose(fp);
+            } else {
+                return full;
+            }
+            Int test = 1;
+            while (test < 20) {
+                fullPlusNum.format("%s_%d", full.str(), test);
+                testString.format("%s%s%s", getReplayDir().str(), fullPlusNum.str(), replayExtention);
+                fp = fopen(testString.str(), "rb");
+                if (fp) {
+                    fclose(fp);
+                    ++test;
+                } else {
+                    return fullPlusNum;
+                }
+            }
+            return fullPlusNum;
+        }
+    }
 #endif
 
-	AsciiString filename;
-	if (rts::ClientInstance::getInstanceId() > 1u)
-	{
-		filename.format("%s_Instance%.2u", lastReplayFileName, rts::ClientInstance::getInstanceId());
-	}
-	else
-	{
-		filename = lastReplayFileName;
-	}
-	return filename;
+    AsciiString filename;
+    if (rts::ClientInstance::getInstanceId() > 1u) {
+        filename.format("%s_Instance%.2u", lastReplayFileName, rts::ClientInstance::getInstanceId());
+    } else {
+        filename = lastReplayFileName;
+    }
+    return filename;
 }
 
 /**
  * return the current operating mode of TheRecorder.
  */
 RecorderModeType RecorderClass::getMode() {
-	return m_mode;
+    return m_mode;
 }
 
 Bool RecorderClass::isRecording() const {
-	return m_mode == RECORDERMODETYPE_RECORD && m_file != nullptr;
+    return m_mode == RECORDERMODETYPE_RECORD && m_file != nullptr;
 }
 
 ///< Show or Hide the Replay controls
-void RecorderClass::initControls()
-{
-	NameKeyType parentReplayControlID = TheNameKeyGenerator->nameToKey( "ReplayControl.wnd:ParentReplayControl" );
-	GameWindow *parentReplayControl = TheWindowManager->winGetWindowFromId( nullptr, parentReplayControlID );
+void RecorderClass::initControls() {
+    NameKeyType parentReplayControlID = TheNameKeyGenerator->nameToKey("ReplayControl.wnd:ParentReplayControl");
+    GameWindow* parentReplayControl = TheWindowManager->winGetWindowFromId(nullptr, parentReplayControlID);
 
-	Bool show = (getMode() != RECORDERMODETYPE_PLAYBACK);
-	if (parentReplayControl)
-	{
-		parentReplayControl->winHide(show);	// show the replay control window.
-	}
+    Bool show = (getMode() != RECORDERMODETYPE_PLAYBACK);
+    if (parentReplayControl) {
+        parentReplayControl->winHide(show);  // show the replay control window.
+    }
 }
 
 ///< is this a multiplayer game (record OR playback)?
-Bool RecorderClass::isMultiplayer()
-{
+Bool RecorderClass::isMultiplayer() {
 
-	if (isPlaybackMode())
-	{
-		GameSlot *slot;
-		for (int i=0; i<MAX_SLOTS; ++i)
-		{
-			slot = m_gameInfo.getSlot(i);
-			if (slot && slot->isOccupied())	///< slots default to closed for non-networked games
-				return true;
-		}
-	}
-	if (TheGameLogic->getGameMode()==GAME_SINGLE_PLAYER) {
-		return false; // single player isn't multiplayer.
-	}
-	if (TheGameLogic->getGameMode()==GAME_SHELL) {
-		return false; // shell isn't multiplayer.
-	}
-	if (TheNetwork || TheSkirmishGameInfo)
-		return true;
+    if (isPlaybackMode()) {
+        GameSlot* slot;
+        for (int i = 0; i < MAX_SLOTS; ++i) {
+            slot = m_gameInfo.getSlot(i);
+            if (slot && slot->isOccupied())  ///< slots default to closed for non-networked games
+                return true;
+        }
+    }
+    if (TheGameLogic->getGameMode() == GAME_SINGLE_PLAYER) {
+        return false;  // single player isn't multiplayer.
+    }
+    if (TheGameLogic->getGameMode() == GAME_SHELL) {
+        return false;  // shell isn't multiplayer.
+    }
+    if (TheNetwork || TheSkirmishGameInfo)
+        return true;
 
-	return false;
+    return false;
 }
 
 /**
  * Create a new recorder object.
  */
-RecorderClass * createRecorder() {
-	return NEW RecorderClass;
+RecorderClass* createRecorder() {
+    return NEW RecorderClass;
 }

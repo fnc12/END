@@ -23,10 +23,35 @@ TEST_CASE("Map list tabs: each map is in one tab") {
     CHECK(mapListTabs.tabOf(false, false) == MapListTab::UnofficialMaps);
 }
 
-TEST_CASE("Map list tabs: the dialog opens on the current map's tab, else END Maps") {
+TEST_CASE("Map list tabs: with no tab chosen yet the dialog opens on the current map's tab, else END Maps") {
     const MapListTabs mapListTabs;
-    CHECK(mapListTabs.openingTab(std::nullopt) == MapListTab::EndMaps);
-    CHECK(mapListTabs.openingTab(MapListTab::OfficialMaps) == MapListTab::OfficialMaps);
-    CHECK(mapListTabs.openingTab(MapListTab::UnofficialMaps) == MapListTab::UnofficialMaps);
-    CHECK(mapListTabs.openingTab(MapListTab::EndMaps) == MapListTab::EndMaps);
+    CHECK(mapListTabs.openingTab(std::nullopt, std::nullopt) == MapListTab::EndMaps);
+    CHECK(mapListTabs.openingTab(std::nullopt, MapListTab::OfficialMaps) == MapListTab::OfficialMaps);
+    CHECK(mapListTabs.openingTab(std::nullopt, MapListTab::UnofficialMaps) == MapListTab::UnofficialMaps);
+    CHECK(mapListTabs.openingTab(std::nullopt, MapListTab::EndMaps) == MapListTab::EndMaps);
+}
+
+TEST_CASE("Map list tabs: the tab chosen last wins, also when the current map is in another tab") {
+    const MapListTabs mapListTabs;
+    for (const MapListTab lastChosenTab : mapListTabs.order()) {
+        CHECK(mapListTabs.openingTab(lastChosenTab, std::nullopt) == lastChosenTab);
+        for (const MapListTab currentMapTab : mapListTabs.order()) {
+            CHECK(mapListTabs.openingTab(lastChosenTab, currentMapTab) == lastChosenTab);
+        }
+    }
+}
+
+TEST_CASE("Map list tabs: a tab's name in the settings file reads back as the same tab") {
+    const MapListTabs mapListTabs;
+    CHECK(mapListTabs.nameOf(MapListTab::EndMaps) == "END");
+    CHECK(mapListTabs.nameOf(MapListTab::OfficialMaps) == "Official");
+    CHECK(mapListTabs.nameOf(MapListTab::UnofficialMaps) == "Unofficial");
+    for (const MapListTab tab : mapListTabs.order()) {
+        CHECK(mapListTabs.tabNamed(mapListTabs.nameOf(tab)) == tab);
+    }
+    CHECK(mapListTabs.tabNamed("official") == MapListTab::OfficialMaps);
+    // A file edited by hand or written by a later version: no tab, the dialog falls back to the map's tab.
+    CHECK_FALSE(mapListTabs.tabNamed("").has_value());
+    CHECK_FALSE(mapListTabs.tabNamed("Bay of Pigs").has_value());
+    CHECK_FALSE(mapListTabs.tabNamed("Officia").has_value());
 }
