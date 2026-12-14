@@ -71,7 +71,7 @@ namespace end_editor::client {
         MapPropertiesDialog* mapPropertiesDialog();
 
       private:
-        void chooseGameFolder(const Glib::ustring& title);
+        void chooseGameFolderWithTitle(const Glib::ustring& title);
 
         void refresh(const ChangeSet& changeSet);
 

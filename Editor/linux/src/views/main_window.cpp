@@ -275,15 +275,15 @@ namespace end_editor::client {
     }
 
     void MainWindow::chooseGameFolder() {
-        this->chooseGameFolder("Choose the Zero Hour folder (the one with the .big files)");
+        this->chooseGameFolderWithTitle("Choose the Zero Hour folder (the one with the .big files)");
     }
 
     void MainWindow::askForGameFolder() {
         this->status.set_text("Where is Zero Hour? Choose its folder (File > Zero Hour Folder…)");
-        this->chooseGameFolder("Where is Zero Hour? Choose its folder (the one with INIZH.big)");
+        this->chooseGameFolderWithTitle("Where is Zero Hour? Choose its folder (the one with INIZH.big)");
     }
 
-    void MainWindow::chooseGameFolder(const Glib::ustring& title) {
+    void MainWindow::chooseGameFolderWithTitle(const Glib::ustring& title) {
         auto dialog = Gtk::FileDialog::create();
         dialog->set_title(title);
         dialog->select_folder(*this, [this, dialog](const Glib::RefPtr<Gio::AsyncResult>& result) {
