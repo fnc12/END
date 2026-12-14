@@ -281,22 +281,22 @@ jobs:
         with:
           ref: ${{ needs.version.outputs.sha }}
           fetch-depth: 0
-      # SDK 9 (as on the gaming PC's CI) builds the net8.0 app; with SDK 8 the WPF markup pass lost Program
-      # (CS1555 "Could not find 'EndEditor.Program'").
+      # SDK 9, as on the gaming PC's CI (it builds the net8.0 app).
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 9.0.x
       # The core (MSVC x64) and the client, published self-contained into one folder; the tests run in END's CI.
+      # Not into "editor": on Windows that is the Editor source folder (case-insensitive), CS1555 Program not found.
       - name: Build
         shell: pwsh
         run: |
-          & powershell -NoProfile -ExecutionPolicy Bypass -File Editor\windows\build.ps1 -SkipTests -Out "${{ github.workspace }}\editor"
+          & powershell -NoProfile -ExecutionPolicy Bypass -File Editor\windows\build.ps1 -SkipTests -Out "${{ github.workspace }}\editor-app"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $info = (Get-Item "editor\END Editor.exe").VersionInfo
+          $info = (Get-Item "editor-app\END Editor.exe").VersionInfo
           Write-Output "ProductVersion '$($info.ProductVersion)', FileVersion '$($info.FileVersion)'"
-          "{0:N1} MB in {1} files" -f ((Get-ChildItem editor -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), (Get-ChildItem editor -Recurse -File).Count
+          "{0:N1} MB in {1} files" -f ((Get-ChildItem editor-app -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), (Get-ChildItem editor-app -Recurse -File).Count
       - name: Package
-        run: python -I scripts/release/package_release.py --commit ${{ needs.version.outputs.sha }} editor-windows --editor editor --out dist
+        run: python -I scripts/release/package_release.py --commit ${{ needs.version.outputs.sha }} editor-windows --editor editor-app --out dist
       - uses: actions/upload-artifact@v7
         with:
           name: package-editor-windows

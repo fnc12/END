@@ -122,7 +122,7 @@ python3 scripts/release/package_release.py sums dist
 
 The Windows editor package comes from the workflow's `package-editor-windows` artifact (or by hand on Windows:
 `Editor\windows\build.ps1 -SkipTests -Out <folder>`, then `package_release.py editor-windows --editor <folder> --out
-dist`). Put every package of the version into one `dist` before `sums`: `website/publish.sh --release dist` puts the
+dist`; not a folder named `editor` in the checkout: Windows takes it for `Editor`, the sources). Put every package of the version into one `dist` before `sums`: `website/publish.sh --release dist` puts the
 editor's next to the game's in `download/files/` and the editor pages offer them.
 
 Checks of the editor packages beyond `package_release.py check` (each starts the packaged editor and opens a map):
