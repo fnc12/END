@@ -57,6 +57,12 @@ std::wstring_view EndMenuText::generalsXCredit(bool russian) const
 	return L"From GeneralsX, a fork by Felipe Braz (fbraz3) and contributors (ultrawide: dorinand), plus END additions";
 }
 
+std::wstring_view EndMenuText::endMaps(bool russian) const
+{
+	// "Карты END" in Russian.
+	return russian ? std::wstring_view(L"\x041A\x0430\x0440\x0442\x044B END") : std::wstring_view(L"END Maps");
+}
+
 bool EndMenuText::isMenuCase(std::wstring_view text) const
 {
 	for (const wchar_t character : text)

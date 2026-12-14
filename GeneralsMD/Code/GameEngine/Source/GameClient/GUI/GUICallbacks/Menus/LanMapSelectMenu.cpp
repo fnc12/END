@@ -43,6 +43,9 @@
 #include "GameNetwork/LANAPICallbacks.h"
 #include "GameClient/MapUtil.h"
 #include "GameNetwork/GUIUtil.h"
+#include "GameClient/KeyDefs.h"
+#include "GameClient/MapListTabs.h"
+#include "GameClient/MapSelectDialog.h"
 
 
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
@@ -53,8 +56,9 @@ static NameKeyType winMapPreviewID = NAMEKEY_INVALID;
 static GameWindow *parent = nullptr;
 static GameWindow *mapList = nullptr;
 static GameWindow *winMapPreview = nullptr;
-static NameKeyType radioButtonSystemMapsID = NAMEKEY_INVALID;
-static NameKeyType radioButtonUserMapsID = NAMEKEY_INVALID;
+// GeneralsX @feature fnc12 14/12/2026 The modal dialog with its tabs (GameClient/MapSelectDialog.h), also END online's
+// (its game setup is this LAN one); EA's two radio buttons are its Official Maps and Unofficial Maps tabs.
+static MapSelectDialog mapSelectDialog;
 
 static GameWindow *buttonMapStartPosition[MAX_SLOTS] = {0};
 static NameKeyType buttonMapStartPositionID[MAX_SLOTS] = { NAMEKEY_INVALID,NAMEKEY_INVALID,
@@ -65,41 +69,18 @@ static NameKeyType buttonMapStartPositionID[MAX_SLOTS] = { NAMEKEY_INVALID,NAMEK
 
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
 void positionStartSpots( AsciiString mapName, GameWindow *buttonMapStartPositions[], GameWindow *mapWindow);
-static const char *layoutFilename = "LanGameOptionsMenu.wnd";
-static const char *parentName = "LanGameOptionsMenuParent";
-static const char *gadgetsToHide[] =
-{
-	"MapWindow",
-	//"StaticTextTitle",
-	"StaticTextTeam",
-	"StaticTextFaction",
-	"StaticTextColor",
-	"TextEntryMapDisplay",
-	"ButtonSelectMap",
-	"ButtonStart",
-	"StaticTextMapPreview",
 
-	nullptr
-};
-static const char *perPlayerGadgetsToHide[] =
+// GeneralsX @feature fnc12 14/12/2026 One tab's maps in the list (GameClient/MapListTabs.h).
+static void populateLanMapList( MapListTab tab )
 {
-	"ComboBoxTeam",
-	"ComboBoxColor",
-	"ComboBoxPlayerTemplate",
-	nullptr
-};
-
-static void showLANGameOptionsUnderlyingGUIElements( Bool show )
-{
-	ShowUnderlyingGUIElements( show, layoutFilename, parentName, gadgetsToHide, perPlayerGadgetsToHide );
-	GameWindow *win	= TheWindowManager->winGetWindowFromId( nullptr, TheNameKeyGenerator->nameToKey("LanGameOptionsMenu.wnd:ButtonBack") );
-	if(win)
-		win->winEnable( show );
-
+	if (TheMapCache)
+		TheMapCache->updateCache();
+	populateMapListbox( mapList, tab, TRUE, TheLAN->GetMyGame()->getMap() );
 }
 
 static void NullifyControls()
 {
+	mapSelectDialog.close();
 	parent = nullptr;
 	mapList = nullptr;
 	if (winMapPreview)
@@ -118,38 +99,16 @@ static void NullifyControls()
 //-------------------------------------------------------------------------------------------------
 void LanMapSelectMenuInit( WindowLayout *layout, void *userData )
 {
-	showLANGameOptionsUnderlyingGUIElements(FALSE);
-
-	// set keyboard focus to main parent
 	NameKeyType parentID = TheNameKeyGenerator->nameToKey( "LanMapSelectMenu.wnd:LanMapSelectMenuParent" );
 	parent = TheWindowManager->winGetWindowFromId( nullptr, parentID );
-
-	TheWindowManager->winSetFocus( parent );
-
-	LANPreferences pref;
-	Bool usesSystemMapDir = pref.usesSystemMapDir();
-
-	const MapMetaData *mmd = TheMapCache->findMap(TheLAN->GetMyGame()->getMap());
-	if (mmd)
-	{
-		usesSystemMapDir = mmd->m_isOfficial;
-	}
-
+	if (parent == nullptr)
+		return;
 
 	buttonBack = TheNameKeyGenerator->nameToKey( "LanMapSelectMenu.wnd:ButtonBack" );
 	buttonOK = TheNameKeyGenerator->nameToKey( "LanMapSelectMenu.wnd:ButtonOK" );
 	listboxMap = TheNameKeyGenerator->nameToKey( "LanMapSelectMenu.wnd:ListboxMap" );
 	winMapPreviewID = TheNameKeyGenerator->nameToKey( "LanMapSelectMenu.wnd:WinMapPreview" );
-
-	radioButtonSystemMapsID = TheNameKeyGenerator->nameToKey( "LanMapSelectMenu.wnd:RadioButtonSystemMaps" );
-	radioButtonUserMapsID = TheNameKeyGenerator->nameToKey( "LanMapSelectMenu.wnd:RadioButtonUserMaps" );
-	GameWindow *radioButtonSystemMaps = TheWindowManager->winGetWindowFromId( parent, radioButtonSystemMapsID );
-	GameWindow *radioButtonUserMaps = TheWindowManager->winGetWindowFromId( parent, radioButtonUserMapsID );
 	winMapPreview = TheWindowManager->winGetWindowFromId(parent, winMapPreviewID);
-	if (usesSystemMapDir)
-		GadgetRadioSetSelection( radioButtonSystemMaps, FALSE );
-	else
-		GadgetRadioSetSelection( radioButtonUserMaps, FALSE );
 
 	AsciiString tmpString;
 	for (Int i = 0; i < MAX_SLOTS; i++)
@@ -162,14 +121,21 @@ void LanMapSelectMenuInit( WindowLayout *layout, void *userData )
 		buttonMapStartPosition[i]->winEnable(FALSE);
 	}
 
+	// GeneralsX @feature fnc12 14/12/2026 A modal dialog over the dimmed screen (GameClient/MapSelectDialog.h): the
+	// setup screen's widgets are no longer hidden under it (EA's were shown again by any game options update while it was
+	// open), nothing behind it takes a click. It opens on the tab of the game's map, END Maps when the cache does not
+	// know it.
+	mapSelectDialog.open( *parent, "LanMapSelectMenu.wnd" );
+	const MapListTabs mapListTabs;
+	const MapListTab tab = mapListTabs.openingTab( TheMapCache ? TheMapCache->findMapTab(TheLAN->GetMyGame()->getMap()) : std::nullopt );
+	mapSelectDialog.selectTab( tab );
+
 	// get the listbox window
 	NameKeyType mapListID = TheNameKeyGenerator->nameToKey( "LanMapSelectMenu.wnd:ListboxMap" );
 	mapList = TheWindowManager->winGetWindowFromId( parent, mapListID );
 	if( mapList )
 	{
-		if (TheMapCache)
-			TheMapCache->updateCache();
-		populateMapListbox( mapList, usesSystemMapDir, TRUE, TheLAN->GetMyGame()->getMap() );
+		populateLanMapList( tab );
 	}
 }
 
@@ -216,20 +182,20 @@ WindowMsgHandledType LanMapSelectMenuInput( GameWindow *window, UnsignedInt msg,
 			{
 
 				// ----------------------------------------------------------------------------------------
+				// GeneralsX @feature fnc12 14/12/2026 Esc presses Cancel and Enter presses Accept (GameClient/MapSelectDialog.h).
 				case KEY_ESC:
+				case KEY_ENTER:
+				case KEY_KPENTER:
 				{
 
 					//
-					// send a simulated selected event to the parent window of the
-					// back/exit button
+					// send a simulated selected event to the parent window of the button
 					//
-					if( BitIsSet( state, KEY_STATE_UP ) )
+					GameWindow *button = mapSelectDialog.buttonForKey( key );
+					if( button != nullptr && BitIsSet( state, KEY_STATE_UP ) )
 					{
-						NameKeyType buttonID = TheNameKeyGenerator->nameToKey( "LanMapSelectMenu.wnd:ButtonBack" );
-						GameWindow *button = TheWindowManager->winGetWindowFromId( window, buttonID );
-
 						TheWindowManager->winSendSystemMsg( window, GBM_SELECTED,
-																								(WindowMsgData)button, buttonID );
+																								(WindowMsgData)button, button->winGetWindowId() );
 
 					}
 
@@ -299,7 +265,7 @@ WindowMsgHandledType LanMapSelectMenuSystem( GameWindow *window, UnsignedInt msg
 				Int controlID = control->winGetWindowId();
 				if( controlID == listboxMap )
 				{
-					int rowSelected = mData2;
+					const Int rowSelected = mData2;
 
 					if (rowSelected >= 0)
 					{
@@ -318,23 +284,17 @@ WindowMsgHandledType LanMapSelectMenuSystem( GameWindow *window, UnsignedInt msg
 			GameWindow *control = (GameWindow *)mData1;
 			Int controlID = control->winGetWindowId();
 
-			if ( controlID == radioButtonSystemMapsID )
+			if ( const std::optional<MapListTab> tab = mapSelectDialog.tabOfButton( controlID ) )
 			{
-				if (TheMapCache)
-					TheMapCache->updateCache();
-				populateMapListbox( mapList, TRUE, TRUE, TheLAN->GetMyGame()->getMap() );
-				LANPreferences pref;
-				pref["UseSystemMapDir"] = "yes";
-				pref.write();
-			}
-			else if ( controlID == radioButtonUserMapsID )
-			{
-				if (TheMapCache)
-					TheMapCache->updateCache();
-				populateMapListbox( mapList, FALSE, TRUE, TheLAN->GetMyGame()->getMap() );
-				LANPreferences pref;
-				pref["UseSystemMapDir"] = "no";
-				pref.write();
+				populateLanMapList( *tab );
+				mapSelectDialog.focusMapList();
+				// The choice between EA's two tabs is still written to the LAN preferences, as EA did.
+				if (*tab != MapListTab::EndMaps)
+				{
+					LANPreferences pref;
+					pref["UseSystemMapDir"] = *tab == MapListTab::OfficialMaps ? "yes" : "no";
+					pref.write();
+				}
 			}
 			else if ( controlID == buttonBack )
 			{
@@ -348,7 +308,6 @@ WindowMsgHandledType LanMapSelectMenuSystem( GameWindow *window, UnsignedInt msg
 
 				// set the controls to nullptr since they've been destroyed.
 				NullifyControls();
-				showLANGameOptionsUnderlyingGUIElements(TRUE);
 				PostToLanGameOptions( MAP_BACK );
 			}
 			else if ( controlID == buttonOK )
@@ -399,7 +358,6 @@ WindowMsgHandledType LanMapSelectMenuSystem( GameWindow *window, UnsignedInt msg
 					// set the controls to nullptr since they've been destroyed.
 					NullifyControls();
 
-					showLANGameOptionsUnderlyingGUIElements(TRUE);
 					PostToLanGameOptions(SEND_GAME_OPTS);
 
 				}

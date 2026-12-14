@@ -50,3 +50,12 @@ TEST_CASE("END menu text: the lobby's title online and on the LAN, in English an
         CHECK(endMenuText.lobbyTitle(online, russianTitle) != russianTitle);
     }
 }
+
+// GeneralsX @feature fnc12 14/12/2026 The map dialog's tab of END's maps, written like EA's tabs next to it.
+TEST_CASE("END menu text: the END Maps tab in English and Russian") {
+    const EndMenuText endMenuText;
+    CHECK(endMenuText.endMaps(false) == L"END Maps");
+    // "Карты END".
+    CHECK(endMenuText.endMaps(true) == std::wstring_view(L"\x041A\x0430\x0440\x0442\x044B END"));
+    CHECK(endMenuText.isRussianText(endMenuText.endMaps(true)));
+}
