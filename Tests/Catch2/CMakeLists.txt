@@ -140,6 +140,10 @@ add_executable(unit_tests
     # GeneralsX @feature fnc12 10/12/2026 The Options menu's GENERALSX OPTIONS button (standalone: no engine types).
     options_menu_generalsx_button_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OptionsMenuGeneralsXButton.cpp
+    # GeneralsX @performance fnc12 14/12/2026 The pathfinder's answers of checkForMovement within one search (standalone:
+    # only the engine's base types).
+    movement_check_cache_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameLogic/AI/Pathfinder/MovementCheckCache.cpp
 )
 target_compile_definitions(unit_tests PRIVATE END_VERSION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../../end-version.txt")
 

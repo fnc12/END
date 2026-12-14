@@ -34,6 +34,7 @@
 #include "Common/GameCommon.h"
 #include "Common/STLTypedefs.h"
 #include "Common/Snapshot.h"
+#include "GameLogic/LocomotorSurfaceTypeMask.h"
 
 class Locomotor;
 class LocomotorTemplate;
@@ -53,8 +54,6 @@ enum LocomotorSurfaceType CPP_11(: Int)
 
 	LOCOMOTOR_SURFACE_TYPE_END // keep after the last named flag
 };
-
-typedef Int LocomotorSurfaceTypeMask;
 
 const LocomotorSurfaceTypeMask NO_SURFACES = (LocomotorSurfaceTypeMask)0x0000;
 const LocomotorSurfaceTypeMask ALL_SURFACES = (LocomotorSurfaceTypeMask)0xffff;
