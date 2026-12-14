@@ -28,28 +28,27 @@
 <main>
 <div class="wrap hero">
 	<h1 class="page-title">Changelog</h1>
-	<p class="lead">What changed in each version of END, newest first: new maps and units, what the engine can do now
-	that it could not before, engine fixes, the online lobby and the END Editor.</p>
+	<p class="lead">What is new in each version of END, newest first: maps and units, what the engine can do now, fixes, the online lobby and the END Editor.</p>
 	<p>Your version is in the corner of the main menu. <a href="/download/">Download the latest version</a>.</p>
 </div>
 
-<section class="release" id="next">
+<section class="release" id="v0.1.3">
 	<div class="wrap">
-		<h2>Coming in the next version</h2>
-		<p class="release-note">Already in the source code, not in a download yet.</p>
+		<h2>END 0.1.3 <span class="release-date">December 2026</span></h2> <!-- TODO-DATE: the release day; and the commits link: master -> the 0.1.3 release commit -->
 
-		<h3>Engine</h3>
+		<h3>New</h3>
 		<ul>
-			<li>A ship ordered to a place across an island now sails round the island, instead of stopping at the nearest coast.</li>
-			<li>Ships find such long paths much faster. Land units move exactly as before.</li>
+			<li>A new map selection window: nearly full screen over the dimmed game screen, Esc cancels and Enter accepts, and END's own maps have a tab of their own, END Maps.</li>
+			<li>Straight to Hormuz: the battleship's volley is 3 missiles, 2 from the front turret and 1 from the rear, with the same damage as before.</li>
 		</ul>
 
-		<h3>In progress</h3>
+		<h3>Fixes</h3>
 		<ul>
-			<li>Bay of Pigs, a 6-player island map after Red Alert 2's map of the same name: six bases round one island, a city on raised plateaus in the middle, oil derricks and tech shipyards. Still being playtested.</li>
+			<li>A ship ordered to a place across an island now gets there: it sails round the island instead of stopping at the nearest coast.</li>
+			<li>Big battles no longer slow down and freeze near the end of a game: units find their paths much faster.</li>
 		</ul>
 
-		<p class="commits"><a href="https://github.com/fnc12/END/compare/65ba8a99b...master">Commits since 0.1.2</a></p>
+		<p class="commits"><a href="https://github.com/fnc12/END/compare/65ba8a99b...master">Commits of 0.1.3</a></p>
 	</div>
 </section>
 
@@ -59,12 +58,7 @@
 
 		<h3>Online</h3>
 		<ul>
-			<li>A game in a bot room ends by itself as soon as no human player is left, and the room opens again for the next player.</li>
-		</ul>
-
-		<h3>Engine</h3>
-		<ul>
-			<li>A game without a window (how the bot rooms run) loads only what the simulation needs: about 95 MB in a lobby room and 175 MB in a game, down from 194 MB and 478 MB. It still plays the whole game and takes part in every sync check.</li>
+			<li>A game in a bot room ends by itself once no human player is left, and the room opens again for the next player.</li>
 		</ul>
 
 		<p class="commits"><a href="https://github.com/fnc12/END/compare/1c72651f0...65ba8a99b">Commits of 0.1.2</a></p>
@@ -80,43 +74,38 @@
 			<li>If END cannot find Zero Hour, it asks "Where is Zero Hour?", lets you pick the folder and remembers it. An "Open Steam page" button helps if you do not have the game yet.</li>
 			<li>END has its own icon, a graphite shield, and the program is called END (END.exe on Windows) on every system.</li>
 			<li>A fresh install starts at your desktop's resolution.</li>
-			<li>A map link from endrts.com that starts the game goes straight to the Skirmish screen with that map, without the intro and the main menu.</li>
+			<li>A map link from endrts.com goes straight to the Skirmish screen with that map, without the intro and the main menu.</li>
 			<li>GeneralsX's settings now open from OPTIONS, and OPTIONS shows END's version.</li>
-			<li>Straight to Hormuz 1.1: the battleship fires a volley of three missiles, one from each barrel, and has 900 health with tank armor.</li>
+			<li>Straight to Hormuz 1.1: the battleship fires missiles you can see, from its turrets' barrels, and has 900 health with tank armor.</li>
 			<li>Message boxes answer Enter and Esc.</li>
 		</ul>
 
 		<h3>Online</h3>
 		<ul>
 			<li>Sign in with Apple and Sign in with Google, next to Telegram.</li>
-			<li>Bot rooms in the Online Lobby: 1v1, 2v2 and free-for-all against easy, medium or hard computer players, always open. The bot that hosts a room takes no player's place and is hidden in the game screens.</li>
+			<li>Bot rooms in the Online Lobby, always open: 1v1, 2v2 and free-for-all against easy, medium or hard computer players.</li>
 			<li>Online games of three or more players no longer lose the host while the map is sent to the others.</li>
-			<li>A game skips host options it does not know, so a newer host does not lock older versions out.</li>
 		</ul>
 
 		<h3>Engine</h3>
 		<ul>
 			<li>Missiles from rotated turrets now leave from the right barrel.</li>
 			<li>A weapon defined in a map's own INI now fires its projectile. Before, only its damage arrived and the shot was invisible.</li>
-			<li>Changing the resolution in OPTIONS works on Windows (it left a black screen). The "keep this resolution?" dialog counts down and goes back by itself, and the list shows only the modes your display has.</li>
-			<li>Saves survive new kinds of triggers and new trigger fields, and a save that cannot be loaded says why.</li>
-			<li>The computer's foot soldiers no longer walk to the shore to hunt enemies across the water.</li>
-			<li>A building placed a moment ago across the water is no longer a target for the computer's hunters and capture teams. The computer's shipyard team captures only shipyards.</li>
+			<li>Saves keep loading after an update that changes triggers, and a save that cannot be loaded says why.</li>
+			<li>The computer no longer sends its foot soldiers to the shore to hunt enemies across the water, and its shipyard team captures only shipyards.</li>
 		</ul>
 
 		<h3>Editor</h3>
 		<ul>
-			<li>The END Editor on Linux: a native window app (GTK 4) with the 3D map and its tools, the objects and their model preview, triggers, legacy scripts, Map Properties, New Map and Play. Also as a Flatpak.</li>
-			<li>Trigger text in colour and icons for the sections, on macOS, Windows and Linux.</li>
-			<li>On Windows the editor follows the system's light or dark mode.</li>
-			<li>A chain of "or" (or of "and") reads as one flat list in the Lines view.</li>
+			<li>The END Editor on Linux: a native window app (GTK 4) with the 3D map and its tools, the objects and their model preview, triggers, legacy scripts, Map Properties, New Map and Play.</li>
+			<li>Trigger text in colour and icons for the sections on macOS, Windows and Linux; on Windows the editor follows the system's light or dark mode.</li>
 		</ul>
 
 		<h3>Platforms</h3>
 		<ul>
 			<li>macOS: END is signed with END's Developer ID and checked by Apple (notarized), comes as a drag-to-install disk image and runs on macOS 14 Sonoma and newer.</li>
+			<li>Windows: changing the resolution in OPTIONS works (it left a black screen); the "keep this resolution?" dialog counts down and goes back by itself, and the list shows only the modes your display has.</li>
 			<li>Windows: an endrts:// link starts the game with your own folders and settings.</li>
-			<li>Windows: END.exe shows its name and version in its file properties.</li>
 		</ul>
 
 		<p class="commits"><a href="https://github.com/fnc12/END/compare/60eb95c4d...1c72651f0">Commits of 0.1.1</a></p>
@@ -126,53 +115,45 @@
 <section class="release" id="v0.1.0">
 	<div class="wrap">
 		<h2>END 0.1.0 <span class="release-date">10 December 2026</span></h2>
-		<p class="release-note">The first public release: what END adds on top of Zero Hour. END builds on GeneralsX (Zero Hour on
-		macOS and Linux) and on TheSuperHackers' engine fixes; their work is in every version of END.</p>
+		<p class="release-note">The first public release: what END adds on top of Zero Hour. END builds on GeneralsX (Zero Hour on macOS and Linux) and on TheSuperHackers' engine fixes; their work is in every version of END.</p>
 
 		<h3>New</h3>
 		<ul>
-			<li>Straight to Hormuz, the first END map: a strait between two shores for 4 players, the island Kharg, four tech shipyards and an oil price that rises with the fighting. It comes with END as an official map.</li>
+			<li>Straight to Hormuz, the first END map: a strait between two shores for 4 players, the island Kharg, four tech shipyards and an oil price that rises with the fighting; the income line flashes when it changes. It comes with END as an official map.</li>
 			<li>The tech shipyard: capture it and build a transport for 8 soldiers or vehicles, a gunboat, a tank boat and a battleship. Ships have their own pictures, show on the minimap, sink and wear their owner's colour.</li>
 			<li>Computer players use the sea: they capture shipyards, build ships and invade by sea. With no shipyard left, they build their superweapon.</li>
 			<li>Every game is kept as a replay (a checkbox turns it off), also a game continued from a save.</li>
 			<li>END's version in the corner of the main menu, in the window title, in saves and in replays.</li>
 			<li>A control group's key also selects the transport that carries a member of the group.</li>
-			<li>Esc closes the General's Powers window and the Tab player list before it opens the menu, and goes back in the submenus and in Options.</li>
-			<li>A Back button in Custom Mission returns to the Single Player menu.</li>
-			<li>The oil income line flashes when its value changes.</li>
+			<li>Esc closes the General's Powers window and the Tab player list before it opens the menu, and goes back in the submenus and in Options; Custom Mission has a Back button.</li>
 		</ul>
 
 		<h3>Online</h3>
 		<ul>
 			<li>END's own Online Lobby (Multiplayer, Online Lobby): play over the internet through END's server, Windows, macOS and Linux together.</li>
-			<li>Sign in with Telegram, in the browser or in the Telegram app, with Copy link and Sign out.</li>
+			<li>Sign in with Telegram, in the browser or in the Telegram app.</li>
 			<li>Map links: an endrts://map/... link on endrts.com downloads the map into the game, checks it and opens Skirmish.</li>
 			<li>A macOS or Linux host finishes sending the map to a joining player, chat works between all systems, and the LAN lobby uses the right network adapter.</li>
-			<li>Game packets are checked before they are read.</li>
 		</ul>
 
 		<h3>Engine</h3>
 		<ul>
-			<li>END triggers, a new trigger system: written as text or as lines in the editor, checked before the game starts and kept in saves.</li>
-			<li>Trigger events: the map starts, every few seconds, an object takes damage, will be destroyed, is destroyed or dies.</li>
-			<li>Trigger actions: a message to every player, a mark on the radar, a derrick type's oil income (set, show, hide), turning a trigger on or off.</li>
-			<li>One map, one file: an <code>.endmap</code> holds the whole map with its own units, rules and triggers. EA's maps are converted when the game starts and kept.</li>
+			<li>END triggers, a new trigger system for maps: written as text or as lines in the editor, checked before the game starts and kept in saves.</li>
+			<li>Trigger events: the map starts, every few seconds, an object takes damage, will be destroyed, is destroyed or dies. Actions: a message to every player, a mark on the radar, the oil income of a derrick type (set, show, hide), turning a trigger on or off.</li>
+			<li>One map, one file: an <code>.endmap</code> holds the whole map with its own units, rules and triggers. EA's maps are converted when the game starts.</li>
 			<li>A map's texts (map.str) are real UTF-8, so a map can use any language.</li>
 			<li>A map's own units: a reskinned unit stays the map's own, a unit defined twice is one unit, and the map's own buttons get their pictures.</li>
-			<li>New INI settings: ColorTint (tints an object), Offset of a model (moves the model inside its object), NeutralHouseColor (the colour while nobody owns it), PathfindCellRadiusLimit (big units such as ships keep more room in the pathfinder), PitchLimitsGroundTargets (a weapon's aim limits also hold when it fires at the ground).</li>
-			<li>Scripts set and show the income of oil derricks, one price per derrick type.</li>
+			<li>New INI settings: ColorTint (tints an object), Offset of a model (moves the model inside its object), NeutralHouseColor (the colour while nobody owns it), PathfindCellRadiusLimit (big units such as ships keep more room when they find their path), PitchLimitsGroundTargets (a weapon's aim limits also hold when it fires at the ground).</li>
 			<li>A shipyard's rally point can be on the water, and its ships sail to it.</li>
 			<li>A click on a building's shape selects it even where it misses the building's models.</li>
 			<li>A captured building that needs power takes its new owner's power state.</li>
 			<li>The HD terrain textures are sized to what your graphics card can afford.</li>
-			<li>For testers: -testMap starts a map at once, -replayTrace writes what happened in a replay to a database, and a log names every slow frame.</li>
 		</ul>
 
 		<h3>Fixes</h3>
 		<ul>
 			<li>Saving a game no longer changes the game, a loaded game goes on exactly as the saved one, and a save that fails to load no longer crashes.</li>
 			<li>Replays no longer go out of sync, and player names in replays are kept right.</li>
-			<li>Compressed game files are read right on Apple Silicon and Intel Macs.</li>
 			<li>Windows: user folders with letters outside English (for example a OneDrive "Документы" folder) work.</li>
 			<li>Windows: the campaign's second mission no longer crashes.</li>
 			<li>Windows: the game's math gives the same results as on macOS and Linux, so games between them stay in sync.</li>
@@ -180,12 +161,11 @@
 			<li>A movie without sound no longer crashes the game.</li>
 			<li>No more "MISSING" in the shipyard's and the ships' tooltips, in the Skirmish map list and on a power without a public countdown.</li>
 			<li>A file in the Maps folder that is not a map no longer stops the game at start.</li>
-			<li>An armor with an unknown damage type is skipped instead of breaking the armor.</li>
 		</ul>
 
 		<h3>Editor</h3>
 		<ul>
-			<li>The END Editor, END's own map editor, for macOS and Windows: it opens every Zero Hour map in 3D with its models. Built from source for now.</li>
+			<li>The END Editor, END's own map editor, for macOS and Windows: it opens every Zero Hour map in 3D with its models.</li>
 			<li>Place, move, turn and delete objects, with undo and redo; waypoints, roads and start positions.</li>
 			<li>Terrain: new maps up to 1024 x 1024, heights (raise, lower, plateau, smooth, ramp), textures (paint, fill, blend) with how full the terrain texture is, water, passability and cliffs.</li>
 			<li>A map's own objects and texts (map.ini, map.str), edited with the mouse.</li>
@@ -193,7 +173,6 @@
 			<li>EA's scripts shown read-only in plain words, as Legacy scripts.</li>
 			<li>Play starts the game on the map you are editing.</li>
 			<li>A model preview with animations; on macOS, export to a GIF.</li>
-			<li>AI tools can drive the running editor; Straight to Hormuz was built this way.</li>
 		</ul>
 
 		<h3>Platforms</h3>
@@ -203,7 +182,7 @@
 			<li>macOS: pan with two fingers and pinch to zoom about the cursor on the trackpad.</li>
 		</ul>
 
-		<p class="commits"><a href="https://github.com/fnc12/END/commits/60eb95c4d">Commits up to 0.1.0</a></p>
+		<p class="commits"><a href="https://github.com/fnc12/END/commits/60eb95c4d">Commits of 0.1.0</a></p>
 	</div>
 </section>
 </main>

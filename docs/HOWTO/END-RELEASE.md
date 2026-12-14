@@ -53,17 +53,18 @@ Raise the version in `end-version.txt` before a release; the packages' file name
 
 ## The changelog
 
-Before a release is published (`website/publish.sh`), its entry goes on the changelog page, in English and in Russian:
-`website/src/changelog/index.html` and `website/src/ru/changelog/index.html` (endrts.com/changelog/). The section
-"Coming in the next version" becomes `END <version>` with the release date, a new empty "Coming in the next version"
-goes on top, and the "Commits of <version>" link compares the previous release's commit with this one.
+Before a release is published (`website/publish.sh`), its entry goes on top of the changelog page, in English and in
+Russian: `website/src/changelog/index.html` and `website/src/ru/changelog/index.html` (endrts.com/changelog/), as
+`END <version>` with the release date and a "Commits of <version>" link that compares the previous release's commit
+with this one. These are release notes for players and mappers, not a list of commits.
 
 - Built from the commits since the previous release (`git log <previous>..<this>`, the merges and the diary), grouped
-  into New, Online, Engine (new engine abilities and engine fixes), Editor, Platforms and Fixes; CI, tests, docs and
-  refactors only when a player or a modder notices them.
+  into New, Online, Engine (new engine abilities and engine fixes), Editor, Platforms and Fixes. Only what a player,
+  or a mapper in the END Editor, sees or uses: no server-side or internal changes, tooling, tests, CI or refactors;
+  tiny items merged into one line.
 - One short line per item in plain words, the way a player or a modder sees it: no commit hashes, no internal names.
-- Only a short hyphen, never a long dash (`build_site.py` refuses a page with one); nothing about plans beyond the
-  next version; no private names or addresses.
+- Only a short hyphen, never a long dash (`build_site.py` refuses a page with one); nothing about future plans;
+  no private names or addresses.
 
 ## The official maps
 
