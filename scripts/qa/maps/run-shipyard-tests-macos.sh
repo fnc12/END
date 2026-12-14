@@ -309,8 +309,10 @@ expect ShipyardShips "two gunboats and two tank boats queued in a row: all five 
     'len(of("EndShipGunboat", "player0")) == 2 and len(of("EndShipTank", "player0")) == 2 and len(of("EndShipBattleship", "player0")) == 1'
 expect ShipyardShips "each ship paid its own price: 10000 - 3000 - 2 x 800 - 2 x 900 = 3600 left" \
     'money["player0"] == 3600'
-expect ShipyardShips "the ships gathered at the rally point on the water (within 150 of it)" \
-    'all(o["over_water"] == "yes" and ((o["x"] - 1000) ** 2 + (o["y"] - 450) ** 2) ** 0.5 < 150 for o in objects if o["template"] in '"${SHIPS}"')'
+# Within 200: the battleship (192 long since 07/12/2026) stops on the point and the four boats round it; since ships get
+# a hierarchical path (14/12/2026) they come by other lines and one gunboat stops 157 from it (was 110).
+expect ShipyardShips "the ships gathered at the rally point on the water (within 200 of it)" \
+    'all(o["over_water"] == "yes" and ((o["x"] - 1000) ** 2 + (o["y"] - 450) ** 2) ** 0.5 < 200 for o in objects if o["template"] in '"${SHIPS}"')'
 expect ShipyardShips "no two ships inside each other: at least 40 apart (the pathfinder keeps up to 5 x 5 cells free)" \
     'closest('"${SHIPS}"') >= 40'
 

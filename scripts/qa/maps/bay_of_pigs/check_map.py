@@ -6,8 +6,8 @@
                                                 plateaus' buildings)
     check_map.py scripts <sail|sail-direct|capture> <out>   a test copy's scripts (add_map_scripts.py's form)
     check_map.py coast-points <out file>        the -testMapCells points of every cell within 45 of a coast
-    check_map.py <load|coast|sail|sail-direct|capture|six> <log>  the checks of that run: PASS / FAIL lines (INFO
-                                                for sail-direct), exit code the failures
+    check_map.py <load|coast|sail|sail-direct|capture|six> <log>  the checks of that run: PASS / FAIL lines, exit
+                                                code the failures
 
 The cell checks read the pathfinder's cells the map loaded with (TEST_MAP cell: Pathfinder::classifyMapCell, the
 buildings' footprints as obstacles) every 25 units, a flood fill over them:
@@ -199,27 +199,31 @@ def check_coast(log):
            "an amphibious unit steps from the water onto the land round each lobe): %s" % lobes)
 
 
-def check_sail(log, strict=True):
-    """strict: the two-leg orders (out of the bay first) must all arrive; otherwise (the direct orders) INFO lines."""
+def check_sail(log, direct=False):
+    """Every ship must arrive at its route's last waypoint: round the island waypoint by waypoint, or (direct) ordered
+    there in one move order."""
     objects, _, lines = read(log)
     misses = []
     for index, (name, first, target) in enumerate(sail_orders()):
         ship = [o for o in objects if o["name"] == "Sail%d" % (index + 1)]
-        final = "Sea %d" % target if not strict else route_of(name, first, target)[-1]
+        final = route_of(name, first, target)[-1]
         tx, ty = waypoint_point(final)
         if not ship or math.hypot(ship[0]["x"] - tx, ship[0]["y"] - ty) > ARRIVED:
             misses.append("Sail%d (%s -> %s): %s" % (index + 1, name, final, "%.0f,%.0f%s" % (
                 ship[0]["x"], ship[0]["y"], "" if ship[0]["over_water"] == "yes" else " on land") if ship else "gone"))
-    if strict:
+    if direct:
+        # Before 14/12/2026 a ship got no hierarchical path (Pathfinder::processHierarchicalCell): its search across
+        # the island ran out of the pathfinder's cells and it stopped at the nearest coast, 1 of 8 arrived.
+        report(not misses, "a battleship from each of the %d shipyards' water, ordered once straight to the sea off the "
+               "base farthest from it (across the island), sailed round the island there (within %d of the waypoint): "
+               "%d of %d arrived; %s" % (len(bay.shipyards()), ARRIVED, len(bay.shipyards()) - len(misses),
+                                         len(bay.shipyards()), misses or "all arrived"))
+    else:
         report(not misses, "a battleship from each of the %d shipyards' water sailed out to the sea and round the island, "
                "base by base, to the far base's sea (within %d of the waypoint, a little more than the ship's length): %s" % (
                    len(bay.shipyards()), ARRIVED, misses or "all arrived"))
-        report(all(o["over_water"] == "yes" for o in objects if o["name"].startswith("Sail")),
-               "every battleship on the water")
-    else:
-        print("INFO  ordered straight to the far base's sea from the shipyards' water (the pathfinder's limit: "
-              "findClosestPath stops at the nearest coast across the island): %d of %d arrived; %s"
-              % (len(bay.shipyards()) - len(misses), len(bay.shipyards()), misses or "all arrived"))
+    report(all(o["over_water"] == "yes" for o in objects if o["name"].startswith("Sail")),
+           "every battleship on the water")
 
 
 def check_capture(log):
@@ -258,7 +262,7 @@ def sail_orders():
 
 def sea_route(near, target):
     """The waypoints a ship passes from the sea off base `near` to that off `target`, the shorter way round the ring
-    1..6: each base's sea and the bay mouth between two (short legs over open water; see BayOfPigsSailDirect)."""
+    1..6: each base's sea and the bay mouth between two (short legs over open water)."""
     forward = (target - near) % 6
     step = 1 if forward <= 3 else -1
     route = ["Sea %d" % near]
@@ -304,14 +308,17 @@ def scripts(kind):
                 ["COORD3D", [round(x), round(y), 0]], ["ANGLE", 0.0]]})
             actions.append({"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [
                 ["UNIT", unit], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]})
-            route = ["Sea %d" % target] if direct else route_of(name, near, target)
+            route = route_of(name, near, target)
+            if direct:
+                route = route[-1:]
             for leg, waypoint in enumerate(route):
                 legs.setdefault(leg, []).append({"type": "MOVE_NAMED_UNIT_TO", "params": [
                     ["UNIT", unit], ["WAYPOINT", waypoint]]})
         result = [{"name": "Setup", "comment": "Test only (run-bay-of-pigs-map-tests-macos.sh, BayOfPigsSail%s): an "
                    "indestructible battleship of the local player on each shipyard's water; %s" % (
                        "Direct" if direct else "",
-                       "at 1 s each sails straight to the sea off the base farthest from it." if direct else
+                       "at 1 s each is ordered straight to its route's last waypoint (the sea off the base farthest "
+                       "from it, a city shipyard's ship the bay's mouth past it), across the island." if direct else
                        "at 1 s each sails to the sea off the base nearest it (out of its bay), then every %d s on to the "
                        "next bay's mouth and base's sea round the island, to the base farthest from it (a player's "
                        "move orders over open water)." % SAIL_LEG_SECONDS),
@@ -359,7 +366,7 @@ def main(argv):
             out.write(coast_points())
         return 0
     checks = {"load": check_load, "coast": check_coast, "sail": check_sail,
-              "sail-direct": lambda log: check_sail(log, strict=False), "capture": check_capture, "six": check_six}
+              "sail-direct": lambda log: check_sail(log, direct=True), "capture": check_capture, "six": check_six}
     if len(argv) != 3 or argv[1] not in checks:
         sys.stderr.write(__doc__)
         return 100

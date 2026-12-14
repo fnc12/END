@@ -3625,10 +3625,17 @@ Path *Pathfinder::findGroundPath( const Coord3D *from,
  * Find a short, valid path between given locations.
  * Uses A* algorithm.
  */
+// GeneralsX @bugfix fnc12 14/12/2026 A ship (a unit that cannot move on the ground) gets a hierarchical path, as in
+// Generals. Zero Hour's code took the block zones of the ground whatever the unit's surfaces, and gave up on a block's
+// edge cell that had no pathfinding info yet (Generals allocates it), so its block search hardly ever got past the next
+// block: a long path was searched cell by cell over the whole map. A ship ordered round an island ran out of the
+// pathfinder's cells that way (about 2.5 s on Bay of Pigs) and stopped at the nearest coast (findClosestPath). A ship's
+// block zones are now those of its own surfaces and the edge cell's info is allocated; a unit that moves on the ground
+// keeps Zero Hour's search exactly (its paths, the replays).
 void Pathfinder::processHierarchicalCell( const ICoord2D &scanCell, const ICoord2D &delta, PathfindCell *parentCell,
 																				 PathfindCell *goalCell, zoneStorageType parentZone,
 																				 zoneStorageType *examinedZones, Int &numExZones,
-																				 Bool crusher, Int &cellCount)
+																				 LocomotorSurfaceTypeMask locomotorSurface, Bool crusher, Int &cellCount)
 {
 	if (scanCell.x<m_extent.lo.x || scanCell.x>m_extent.hi.x ||
 		scanCell.y<m_extent.lo.y || scanCell.y>m_extent.hi.y) {
@@ -3639,7 +3646,9 @@ void Pathfinder::processHierarchicalCell( const ICoord2D &scanCell, const ICoord
 		return;
 	}
 #endif
-	if (parentZone == m_zoneManager.getBlockZone(LOCOMOTORSURFACE_GROUND,
+	const Bool movesOnGround = (locomotorSurface & LOCOMOTORSURFACE_GROUND) != 0;
+	const LocomotorSurfaceTypeMask zoneSurfaces = movesOnGround ? LOCOMOTORSURFACE_GROUND : locomotorSurface;
+	if (parentZone == m_zoneManager.getBlockZone(zoneSurfaces,
 		crusher, scanCell.x, scanCell.y, m_map)) {
 		PathfindCell *newCell = getCell(LAYER_GROUND, scanCell.x, scanCell.y);
 #if RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING
@@ -3647,10 +3656,10 @@ void Pathfinder::processHierarchicalCell( const ICoord2D &scanCell, const ICoord
 #else
 		if( !newCell->hasInfo() )
 		{
- 			return;
+			if (movesOnGround)
+				return;
 		}
-
-		if( newCell->getOpen() || newCell->getClosed() )
+		else if( newCell->getOpen() || newCell->getClosed() )
 			return; // already looked at this one.
 #endif
 
@@ -3665,12 +3674,12 @@ void Pathfinder::processHierarchicalCell( const ICoord2D &scanCell, const ICoord
 		}
 		PathfindCell *adjNewCell = getCell(LAYER_GROUND, adjacentCell.x, adjacentCell.y);
 		if (adjNewCell->hasInfo() && (adjNewCell->getOpen() || adjNewCell->getClosed())) return; // already looked at this one.
-		zoneStorageType parentGlobalZone = m_zoneManager.getEffectiveZone(LOCOMOTORSURFACE_GROUND, crusher, parentZone);
+		zoneStorageType parentGlobalZone = m_zoneManager.getEffectiveZone(zoneSurfaces, crusher, parentZone);
 
 		/// @todo - somehow out of bounds or bogus newZone.
-		zoneStorageType newZone = m_zoneManager.getBlockZone(LOCOMOTORSURFACE_GROUND,
+		zoneStorageType newZone = m_zoneManager.getBlockZone(zoneSurfaces,
 							crusher, adjacentCell.x, adjacentCell.y, m_map);
-		zoneStorageType newGlobalZone = m_zoneManager.getEffectiveZone(LOCOMOTORSURFACE_GROUND, crusher, newZone);
+		zoneStorageType newGlobalZone = m_zoneManager.getEffectiveZone(zoneSurfaces, crusher, newZone);
 		if (newGlobalZone != parentGlobalZone) {
 			return; // can't step over. jba.
 		}
@@ -3690,6 +3699,9 @@ void Pathfinder::processHierarchicalCell( const ICoord2D &scanCell, const ICoord
 		// TheSuperHackers @bugfix Caball009 14/09/2026 Check newCell->m_info before accessing it to prevent a possible crash.
 		// The Zero Hour / non-retail compatible pathfinding code performs this check earlier in the function.
 		if (newCell->allocateInfo(scanCell) && !newCell->getOpen() && !newCell->getClosed())
+#else
+		if (!newCell->allocateInfo(scanCell)) // a ship's edge cell (see above); a ground unit's has its info already
+			return;
 #endif
 		{
 			newCell->putOnClosedList(m_closedList);
@@ -4136,7 +4148,7 @@ Path *Pathfinder::internal_findHierarchicalPath( Bool isHuman, const LocomotorSu
 					continue;
 
 				processHierarchicalCell(scanCell, delta, parentCell,
-					goalCell, parentZone, examinedZones, numExZones, crusher, cellCount);
+					goalCell, parentZone, examinedZones, numExZones, locomotorSurface, crusher, cellCount);
 			}
 		}
 		// Right side.
@@ -4168,7 +4180,7 @@ Path *Pathfinder::internal_findHierarchicalPath( Bool isHuman, const LocomotorSu
 					continue;
 
 				processHierarchicalCell(scanCell, delta, parentCell,
-					goalCell, parentZone, examinedZones, numExZones, crusher, cellCount);
+					goalCell, parentZone, examinedZones, numExZones, locomotorSurface, crusher, cellCount);
 			}
 		}
 		// Top side.
@@ -4199,7 +4211,7 @@ Path *Pathfinder::internal_findHierarchicalPath( Bool isHuman, const LocomotorSu
 					continue;
 
 				processHierarchicalCell(scanCell, delta, parentCell,
-					goalCell, parentZone, examinedZones, numExZones, crusher, cellCount);
+					goalCell, parentZone, examinedZones, numExZones, locomotorSurface, crusher, cellCount);
 			}
 		}
 		// Bottom side.
@@ -4231,7 +4243,7 @@ Path *Pathfinder::internal_findHierarchicalPath( Bool isHuman, const LocomotorSu
 					continue;
 
 				processHierarchicalCell(scanCell, delta, parentCell,
-					goalCell, parentZone, examinedZones, numExZones, crusher, cellCount);
+					goalCell, parentZone, examinedZones, numExZones, locomotorSurface, crusher, cellCount);
 			}
 		}
 	}
@@ -4995,7 +5007,7 @@ Path *Pathfinder::findClosestPath( Object *obj, const LocomotorSet& locomotorSet
 	}
 	parentCell->startPathfind(goalCell);
 
-	PathfindCell *closesetCell = nullptr;
+	PathfindCell *closestCell = nullptr;
 	Real closestDistanceSqr = FLT_MAX;
 	Real closestDistScreenSqr = FLT_MAX;
 
@@ -5033,7 +5045,7 @@ Path *Pathfinder::findClosestPath( Object *obj, const LocomotorSet& locomotorSet
 			// success - found a path to the goal
 			if (!goalOnObstacle) {
 				// See if the goal is a valid destination.  If not, accept closest cell.
-				if (closesetCell!=nullptr && !canPathThroughUnits && !checkDestination(obj, parentCell->getXIndex(), parentCell->getYIndex(), parentCell->getLayer(), radius, centerInCell)) {
+				if (closestCell!=nullptr && !canPathThroughUnits && !checkDestination(obj, parentCell->getXIndex(), parentCell->getYIndex(), parentCell->getLayer(), radius, centerInCell)) {
 #if RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING
 					break;
 #else
@@ -5096,7 +5108,7 @@ Path *Pathfinder::findClosestPath( Object *obj, const LocomotorSet& locomotorSet
 				}
 				distSqr += (parentCell->getCostSoFar()*(parentCell->getCostSoFar()*COST_TO_DISTANCE_FACTOR_SQR))*pathCostMultiplier;
 				if (distSqr < closestDistanceSqr) {
-					closesetCell = parentCell;
+					closestCell = parentCell;
 					closestDistanceSqr = distSqr;
 				}
 			}
@@ -5129,7 +5141,7 @@ Path *Pathfinder::findClosestPath( Object *obj, const LocomotorSet& locomotorSet
 		}
 	}
 
-	if (closesetCell) {
+	if (closestCell) {
 		// success - found a path to near the goal
 
 		Bool show = TheGlobalData->m_debugAI;
@@ -5156,10 +5168,10 @@ Path *Pathfinder::findClosestPath( Object *obj, const LocomotorSet& locomotorSet
 			debugShowSearch(true);
 
 		m_isTunneling = false;
-		rawTo->x = closesetCell->getXIndex()*PATHFIND_CELL_SIZE_F + PATHFIND_CELL_SIZE_F/2.0f;
-		rawTo->y = closesetCell->getYIndex()*PATHFIND_CELL_SIZE_F + PATHFIND_CELL_SIZE_F/2.0f;
+		rawTo->x = closestCell->getXIndex()*PATHFIND_CELL_SIZE_F + PATHFIND_CELL_SIZE_F/2.0f;
+		rawTo->y = closestCell->getYIndex()*PATHFIND_CELL_SIZE_F + PATHFIND_CELL_SIZE_F/2.0f;
 		// construct and return path
-		Path *path = buildActualPath( obj, locomotorSet.getValidSurfaces(), from, closesetCell, centerInCell, blocked );
+		Path *path = buildActualPath( obj, locomotorSet.getValidSurfaces(), from, closestCell, centerInCell, blocked );
 #if RETAIL_COMPATIBLE_PATHFINDING
 		if (!s_useFixedPathfinding) {
 			goalCell->releaseInfo();
