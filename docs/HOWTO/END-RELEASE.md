@@ -51,6 +51,20 @@ the commit>)`, with `~` before the commit when the build had uncommitted changes
 
 Raise the version in `end-version.txt` before a release; the packages' file names and README take it from there.
 
+## The changelog
+
+Before a release is published (`website/publish.sh`), its entry goes on the changelog page, in English and in Russian:
+`website/src/changelog/index.html` and `website/src/ru/changelog/index.html` (endrts.com/changelog/). The section
+"Coming in the next version" becomes `END <version>` with the release date, a new empty "Coming in the next version"
+goes on top, and the "Commits of <version>" link compares the previous release's commit with this one.
+
+- Built from the commits since the previous release (`git log <previous>..<this>`, the merges and the diary), grouped
+  into New, Online, Engine (new engine abilities and engine fixes), Editor, Platforms and Fixes; CI, tests, docs and
+  refactors only when a player or a modder notices them.
+- One short line per item in plain words, the way a player or a modder sees it: no commit hashes, no internal names.
+- Only a short hyphen, never a long dash (`build_site.py` refuses a page with one); nothing about plans beyond the
+  next version; no private names or addresses.
+
 ## The official maps
 
 `scripts/release/build-end-maps.sh <end-editor-cli> <EndMaps.big>` makes every official END map from nothing

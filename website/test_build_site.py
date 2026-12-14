@@ -438,7 +438,8 @@ class BuiltSiteTest(unittest.TestCase):
 
     def test_the_language_switcher_leads_to_the_same_page_in_the_other_language(self):
         twins = {"index.html": "ru/index.html", "editor/index.html": "ru/editor/index.html",
-                 "download/index.html": "ru/download/index.html"}
+                 "download/index.html": "ru/download/index.html",
+                 "changelog/index.html": "ru/changelog/index.html"}
         for english, russian in twins.items():
             english, russian = english.replace("/", os.sep), russian.replace("/", os.sep)
             self.assertIn(russian, self.pages)

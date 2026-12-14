@@ -624,3 +624,12 @@ a.credit:hover { border-color: var(--muted); color: var(--text); }
 	.credits.libs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 	.credits.libs strong { font-size: 13px; }
 }
+
+/* The changelog (changelog/index.html): one section per version, newest first. */
+.hero .whats-new { margin: -8px 0 22px; font-size: 16px; }
+.release h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.release-date { color: var(--muted); font-size: 16px; font-weight: 400; }
+.release .release-note { color: var(--muted); font-size: 16px; max-width: 44em; }
+.release h3 { margin-top: 20px; }
+.release ul { max-width: 46em; }
+.release .commits { font-size: 14px; margin-top: 18px; }
