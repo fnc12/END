@@ -23,6 +23,7 @@
 #include "GameClient/MapSelectDialog.h"
 
 #include "Common/NameKeyGenerator.h"
+#include "Common/OptionPreferences.h"
 #include "GameClient/Display.h"
 #include "GameClient/Gadget.h"
 #include "GameClient/GadgetRadioButton.h"
@@ -94,6 +95,19 @@ void MapSelectDialog::selectTab(MapListTab tab)
 {
 	if (GameWindow *button = this->tabButton(tab))
 		GadgetRadioSetSelection(button, FALSE);
+}
+
+std::optional<MapListTab> MapSelectDialog::lastChosenTab() const
+{
+	const OptionPreferences preferences;
+	return preferences.getMapDialogTab();
+}
+
+void MapSelectDialog::rememberChosenTab(MapListTab tab) const
+{
+	OptionPreferences preferences;
+	preferences.setMapDialogTab(tab);
+	preferences.write();
 }
 
 GameWindow *MapSelectDialog::buttonForKey(unsigned char key) const

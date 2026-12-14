@@ -188,7 +188,7 @@ void SkirmishMapSelectMenuInit( WindowLayout *layout, void *userData )
 	// game has now, END Maps when the cache does not know it.
 	mapSelectDialog.open( *parent, "SkirmishMapSelectMenu.wnd" );
 	const MapListTabs mapListTabs;
-	const MapListTab tab = mapListTabs.openingTab( TheMapCache ? TheMapCache->findMapTab(TheSkirmishGameInfo->getMap()) : std::nullopt );
+	const MapListTab tab = mapListTabs.openingTab( mapSelectDialog.lastChosenTab(), TheMapCache ? TheMapCache->findMapTab(TheSkirmishGameInfo->getMap()) : std::nullopt );
 	mapSelectDialog.selectTab( tab );
 
 	// get the listbox window
@@ -391,6 +391,7 @@ WindowMsgHandledType SkirmishMapSelectMenuSystem( GameWindow *window, UnsignedIn
 			{
 				populateSkirmishMapList( *tab );
 				mapSelectDialog.focusMapList();
+				mapSelectDialog.rememberChosenTab( *tab );
 			}
 			else if ( controlID == buttonBack )
 			{

@@ -131,7 +131,8 @@ Utilities for large-scale code refactoring and fixes:
   display must be as big) and copies its logs and screenshots back. The checks drive the real skirmish menus windowed
   with `-shellClicks` (clicks and keys through the input, `@state` reports): the "Select Map" dialog is modal (a click
   on an AI player's difficulty or a check box behind it changes nothing) and covers the screen, Esc is Cancel, END Maps
-  lists "Straight to Hormuz" and Official Maps does not, Enter accepts, START plays the chosen map. The game takes the
+  lists "Straight to Hormuz" and Official Maps does not, Enter accepts, START plays the chosen map; the last chosen
+  tab is written to Options.ini and the dialog opens on it after the game is started again. The game takes the
   screen: only in the VM, never on someone's desktop, so no CI runs it. Exit code: failed checks.
 
 #### `qa/smoke/` - Smoke Tests

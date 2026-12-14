@@ -127,7 +127,7 @@ void LanMapSelectMenuInit( WindowLayout *layout, void *userData )
 	// know it.
 	mapSelectDialog.open( *parent, "LanMapSelectMenu.wnd" );
 	const MapListTabs mapListTabs;
-	const MapListTab tab = mapListTabs.openingTab( TheMapCache ? TheMapCache->findMapTab(TheLAN->GetMyGame()->getMap()) : std::nullopt );
+	const MapListTab tab = mapListTabs.openingTab( mapSelectDialog.lastChosenTab(), TheMapCache ? TheMapCache->findMapTab(TheLAN->GetMyGame()->getMap()) : std::nullopt );
 	mapSelectDialog.selectTab( tab );
 
 	// get the listbox window
@@ -288,6 +288,7 @@ WindowMsgHandledType LanMapSelectMenuSystem( GameWindow *window, UnsignedInt msg
 			{
 				populateLanMapList( *tab );
 				mapSelectDialog.focusMapList();
+				mapSelectDialog.rememberChosenTab( *tab );
 				// The choice between EA's two tabs is still written to the LAN preferences, as EA did.
 				if (*tab != MapListTab::EndMaps)
 				{
