@@ -32,15 +32,17 @@ namespace end_editor::client {
                              std::filesystem::path dataHome,
                              bool flatpak,
                              std::filesystem::path configHome) :
-        home(std::move(home)),
-        dataHome(std::move(dataHome)), flatpak(flatpak), configHome(std::move(configHome)) {}
+        home(std::move(home)), dataHome(std::move(dataHome)), flatpak(flatpak), configHome(std::move(configHome)) {}
 
     GameFolders GameFolders::fromEnvironment() {
         const char* home = std::getenv("HOME");
         const char* dataHome = std::getenv("XDG_DATA_HOME");
         const char* flatpakId = std::getenv("FLATPAK_ID");
         const char* configHome = std::getenv("XDG_CONFIG_HOME");
-        return GameFolders(home ? home : "", dataHome ? dataHome : "", flatpakId != nullptr, configHome ? configHome : "");
+        return GameFolders(home ? home : "",
+                           dataHome ? dataHome : "",
+                           flatpakId != nullptr,
+                           configHome ? configHome : "");
     }
 
     std::vector<std::string> GameFolders::keyValues(std::string_view text, std::string_view key) const {
@@ -204,11 +206,10 @@ namespace end_editor::client {
 
     std::optional<std::filesystem::path> GameFolders::rememberedGameDirectory() const {
         // Inside the editor's Flatpak $XDG_CONFIG_HOME is the editor's own: the native game's is ~/.config.
-        const auto nativeConfig =
-            this->flatpak || this->configHome.empty() ? this->home / ".config" : this->configHome;
-        const std::filesystem::path settingsFiles[] = {
-            nativeConfig / "END" / "Settings.ini",
-            this->home / ".var" / "app" / "studio.fnc.END" / "config" / "END" / "Settings.ini"};
+        const auto nativeConfig = this->flatpak || this->configHome.empty() ? this->home / ".config" : this->configHome;
+        const std::filesystem::path settingsFiles[] = {nativeConfig / "END" / "Settings.ini",
+                                                       this->home / ".var" / "app" / "studio.fnc.END" / "config" /
+                                                           "END" / "Settings.ini"};
         for (const auto& settingsFile: settingsFiles) {
             std::error_code error;
             if (!std::filesystem::is_regular_file(settingsFile, error)) {
@@ -240,7 +241,8 @@ namespace end_editor::client {
                 continue;
             }
             const auto equals = line.find('=');
-            if (inGameData && equals != std::string_view::npos && lower(trimmed(line.substr(0, equals))) == "zerohourpath") {
+            if (inGameData && equals != std::string_view::npos &&
+                lower(trimmed(line.substr(0, equals))) == "zerohourpath") {
                 const auto value = trimmed(line.substr(equals + 1));
                 if (!value.empty()) {
                     return std::string(value);

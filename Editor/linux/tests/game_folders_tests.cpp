@@ -93,8 +93,8 @@ TEST_CASE("Steam's Zero Hour is found through its library folders", "[folders]")
 TEST_CASE("END's Settings.ini says where Zero Hour is", "[folders]") {
     const GameFolders gameFolders("/home/me", "", false);
     CHECK(gameFolders.zeroHourPathInSettings("[GameData]\nZeroHourPath=/games/Zero Hour\n") == "/games/Zero Hour");
-    CHECK(gameFolders.zeroHourPathInSettings("[Other]\nZeroHourPath=/x\r\n[ gamedata ]\r\n zerohourpath = /games/ZH \r\n") ==
-          "/games/ZH");
+    CHECK(gameFolders.zeroHourPathInSettings(
+              "[Other]\nZeroHourPath=/x\r\n[ gamedata ]\r\n zerohourpath = /games/ZH \r\n") == "/games/ZH");
     CHECK_FALSE(gameFolders.zeroHourPathInSettings("[Other]\nZeroHourPath=/x\n"));
     CHECK_FALSE(gameFolders.zeroHourPathInSettings("[GameData]\nZeroHourPath=\n"));
 }
@@ -105,7 +105,8 @@ TEST_CASE("the folder END remembers is opened first, the native game's or the EN
     scratch.file("GeneralsX/GeneralsZH/INIZH.big");
     const auto games = scratch.folder / "Games" / "Zero Hour";
     // The END Flatpak's settings, seen from the editor's Flatpak and from a native editor.
-    scratch.file(".var/app/studio.fnc.END/config/END/Settings.ini", "[GameData]\nZeroHourPath=" + games.string() + "\n");
+    scratch.file(".var/app/studio.fnc.END/config/END/Settings.ini",
+                 "[GameData]\nZeroHourPath=" + games.string() + "\n");
     CHECK(GameFolders(scratch.folder, "", true, scratch.folder / ".var/app/studio.fnc.END.Editor/config")
               .initialGameDirectory("") == games);
     CHECK(GameFolders(scratch.folder, "", false).initialGameDirectory("") == games);
@@ -113,7 +114,8 @@ TEST_CASE("the folder END remembers is opened first, the native game's or the EN
     CHECK(GameFolders(scratch.folder, "", false).initialGameDirectory(scratch.folder.string()) == scratch.folder);
     // A remembered folder without archives does not count.
     scratch.file(".var/app/studio.fnc.END/config/END/Settings.ini", "[GameData]\nZeroHourPath=/nowhere\n");
-    CHECK(GameFolders(scratch.folder, "", false).initialGameDirectory("") == scratch.folder / "GeneralsX" / "GeneralsZH");
+    CHECK(GameFolders(scratch.folder, "", false).initialGameDirectory("") ==
+          scratch.folder / "GeneralsX" / "GeneralsZH");
     // The native game's settings in $XDG_CONFIG_HOME.
     scratch.file("config/END/Settings.ini", "[GameData]\nZeroHourPath=" + games.string() + "\n");
     CHECK(GameFolders(scratch.folder, "", false, scratch.folder / "config").rememberedGameDirectory() == games);

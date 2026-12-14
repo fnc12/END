@@ -670,7 +670,9 @@ final class EditorModel {
     /// The first Zero Hour folder to open: the last one, else the one END remembers (rememberedGameDir), else
     /// ~/GeneralsX/GeneralsZH.
     static func initialGameDir() -> String? {
-        if let last = UserDefaults.standard.string(forKey: lastGameDirKey) { return last }
+        if let last = UserDefaults.standard.string(forKey: lastGameDirKey), FileManager.default.fileExists(atPath: last) {
+            return last
+        }
         if let remembered = rememberedGameDir(settingsFile: endSettingsFile) { return remembered }
         let guess = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("GeneralsX/GeneralsZH").path
         return FileManager.default.fileExists(atPath: guess) ? guess : nil
@@ -1433,8 +1435,9 @@ struct EndEditorApp: App {
         }
         // Before the model exists: the snapshot tools exit without a window, --perf sets defaults.
         Snapshot.runIfRequested()
-        // `END Editor --find-game`: the Zero Hour folder a start opens, as the editor finds it (exit 3: none).
-        if CommandLine.arguments.dropFirst().elementsEqual(["--find-game"]) {
+        // `END Editor --find-game`: the Zero Hour folder a start opens, as the editor finds it (exit 3: none). The
+        // arguments after it may set defaults for this run only (`-lastGameDir <folder>`).
+        if CommandLine.arguments.dropFirst().first == "--find-game" {
             let found = EditorModel.initialGameDir()
             print("game folder: \(found ?? "none")")
             exit(found == nil ? 3 : 0)
