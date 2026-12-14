@@ -11,6 +11,14 @@ keeps the packages as its run's artifacts, and where they go (a GitHub Release, 
 | macOS 14+ (Sonoma), Apple Silicon | `END-<v>-macos-arm64.dmg` | open the disk image, drag `END.app` onto Applications; signed with END's Developer ID and notarized, macOS asks once "Open?" |
 | Linux x86_64 | `END-<v>-linux-x86_64.tar.gz` | unpack, `./install.sh` (a user Flatpak), start "END" |
 
+And the map editor, the END Editor, next to the game (on endrts.com/editor/):
+
+| OS | Download | Steps |
+|----|----------|-------|
+| Windows 10 1903+ / 11, 64-bit | `END-Editor-<v>-windows-x64.zip` | unzip anywhere, double-click `END Editor.exe` (self-contained .NET 8: nothing to install; unsigned: SmartScreen, More info, Run anyway) |
+| macOS 14+, Apple Silicon | `END-Editor-<v>-macos-arm64.dmg` | open the disk image, drag `END Editor.app` onto Applications; Developer ID, notarized |
+| Linux x86_64 | `END-Editor-<v>-linux-x86_64.tar.gz` | unpack, `./install.sh` (a user Flatpak, `studio.fnc.END.Editor`, GNOME 51 runtime), start "END Editor" |
+
 Each package has a `README.txt` for players (`scripts/release/readme/`), `VERSION.txt` and the license. No package
 holds game data: the game finds the player's own Zero Hour (`Core/GameEngine/Include/Common/GameDataLocator.h`):
 
@@ -34,6 +42,15 @@ the dialog says "Can't find the Zero Hour files in <path>. Show where they are."
 `%APPDATA%\END\` or `$XDG_CONFIG_HOME/END/` (the Flatpak's `~/.var/app/studio.fnc.END/config/END/`), which outlive
 reinstalling END. Quit, and a headless run without data, exit with code 3. There is no separate helper for the
 data: the game is the one entry point on every system.
+
+The editor packages hold no game data either. A first start of the editor opens the folder it used last, else the
+one END remembers in its `Settings.ini` (above: a player who started END once needs nothing more; in the editor's
+Flatpak read only from the END Flatpak's and the native game's config folders), else Windows' installer registry
+key, `~/GeneralsX/GeneralsZH` or Steam's libraries (Windows and Linux); with none it asks "Where is Zero Hour?" and
+opens the folder picker. `--find-game` prints the folder a start would open (exit 3: none). The base game's archives
+(most models) are found inside Zero Hour (Steam's `ZH_Generals`, as the game takes them), next to it or in Steam, else chosen with Base Generals Folder. Play starts
+`/Applications/END.app` on macOS, the END Flatpak on Linux; on Windows the player picks `END.exe` once in Play
+Settings.
 
 END's own archives (`generalsx.big`, `EndMaps.big`) stay in END's folder (`Contents/Resources` in END.app); the
 engine mounts them over the game data. Nothing is written into the game's folder.
@@ -81,14 +98,19 @@ with the commit to package. It builds:
 
 1. `EndMaps.big` on the gaming PC (game data; end-editor-cli x64);
 2. Windows on GitHub's Windows runner (MSVC x86), signed by SignPath (below);
-3. `SHA256SUMS.txt`, and one artifact `END-<v>-packages` with the package and the sums.
+3. the END Editor for Windows on GitHub's Windows runner (`Editor/windows/build.ps1 -SkipTests`: the core with MSVC
+   x64, the WPF client published self-contained), `END-Editor-<v>-windows-x64.zip`, unsigned (SignPath signs END.exe
+   only; signing the editor too needs `END Editor.exe` in `.signpath/artifact-configuration.xml` and its own version
+   check);
+4. `SHA256SUMS.txt`, and one artifact `END-<v>-packages` with the packages and the sums.
 
 Since 11/12/2026 GitHub Actions runs no Linux or macOS job, so this workflow makes the Windows package only. The macOS
 and Linux packages are made by hand with the commands below (on the Mac with the Developer ID, on Linux with
 flatpak-builder) until END's own CI (Woodpecker) gets a release pipeline; Woodpecker's macos workflow checks the macOS
 package on every push to master (`release-package-check`, signed ad hoc).
 
-The input "Only build the Windows game, unsigned" runs the Windows build alone, a check that it builds.
+The input "Only build the Windows game and editor, unsigned" runs the two Windows builds alone (the editor's package
+is kept as the artifact `package-editor-windows`), a check that they build.
 
 `package_release.py check <package>` opens a package and checks it (the version, the map, the README; on Windows
 the UTF-8 code page manifest of `END.exe`, its version resource and that no EA DLL is in it). On macOS
@@ -105,8 +127,31 @@ python3 scripts/release/package_release.py macos --app /tmp/app/GeneralsXZH.app 
 python3 scripts/release/package_release.py windows --game <the Windows runtime folder> --end-maps release-input/EndMaps.big --out dist
 ./scripts/build/linux/build-linux-flatpak.sh linux64-deploy END     # with release-input/EndMaps.big in place
 python3 scripts/release/package_release.py linux --flatpak build/linux-x86_64-END.flatpak --out dist
+# the END Editor (macOS: on the Mac with the Developer ID; Linux: with flatpak-builder and the GNOME 51 SDK)
+CMAKE_BUILD_PARALLEL_LEVEL=4 ./Editor/macos/build.sh
+python3 scripts/release/package_release.py editor-macos --app "build/editor-macos/END Editor.app" --out dist
+FLATPAK_JOBS=4 ./scripts/build/linux/build-editor-flatpak.sh build/linux-x86_64-END-Editor.flatpak
+python3 scripts/release/package_release.py editor-linux --flatpak build/linux-x86_64-END-Editor.flatpak --out dist
 python3 scripts/release/package_release.py sums dist
 ```
+
+The Windows editor package comes from the workflow's `package-editor-windows` artifact (or by hand on Windows:
+`Editor\windows\build.ps1 -SkipTests -Out <folder>`, then `package_release.py editor-windows --editor <folder> --out
+dist`; not a folder named `editor` in the checkout: Windows takes it for `Editor`, the sources). Put every package of the version into one `dist` before `sums`: `website/publish.sh --release dist` puts the
+editor's next to the game's in `download/files/` and the editor pages offer them.
+
+Checks of the editor packages beyond `package_release.py check` (each starts the packaged editor and opens a map):
+
+- Windows: unzip, `"END Editor.exe" --find-game`, then `"END Editor.exe" --map-snapshot <zh> <base> <map> out.png`
+  (works in an SSH session: Direct3D falls back to WARP);
+- macOS (in the gui-sandbox VM, not on a desktop in use): the app copied out of the mounted disk image,
+  `spctl --assess --type execute`, `"END Editor.app/Contents/MacOS/END Editor" --find-game` and `--map-snapshot`;
+- Linux: install the bundle in a clean container, `flatpak run studio.fnc.END.Editor --find-game` with the data in a
+  Steam library or behind an END `Settings.ini`, and `--screenshot <zh> <base> <map> out.png` (or `--ui-check`) under
+  Xvfb.
+
+Woodpecker's macos workflow packages the editor of every push to master as well (`editor-package-check`, signed ad
+hoc, not started).
 
 ## Apple signing
 
@@ -117,7 +162,9 @@ Connect API key), are in the login keychain of mac-laptop; nothing of them is in
 only entitlement is `com.apple.security.cs.allow-dyld-environment-variables` on `END`: `run.sh` gives it its
 libraries and SagePatch through `DYLD_*` variables. On a Mac without the certificate the app is signed ad hoc as
 before and its README says how to allow it (`END_SIGNING=adhoc` forces that, `END_NOTARIZE=0` signs without
-notarizing). `package_release.py macos-sign <app>` signs and notarizes another bundle (the END Editor) the same way.
+notarizing). `package_release.py editor-macos` signs `END Editor.app` the same way but without any entitlement (the
+editor loads nothing through `DYLD_*`), then its disk image; `package_release.py macos-sign <app>` signs and
+notarizes another bundle in place.
 The package is a disk image (`make_dmg`, with dmgbuild from PyPI, pinned by hash in a virtual environment under
 `~/Library/Caches/END/release-tools`): a Finder window of 640 x 480 with END.app, an arrow to a link to /Applications
 and README.txt. Its window layout (.DS_Store) and the arrow background are made without

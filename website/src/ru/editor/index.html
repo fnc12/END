@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>END Editor</title>
-<meta name="description" content="END Editor: редактор карт END для C&amp;C Generals Zero Hour. Рельеф, объекты, свои юниты карты, триггеры, один файл .endmap.">
+<meta name="description" content="END Editor: редактор карт END для C&amp;C Generals Zero Hour. Рельеф, объекты, свои юниты карты, триггеры, один файл .endmap. Скачать для Windows, macOS и Linux.">
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96">
@@ -39,6 +39,62 @@
 	</figure>
 </div>
 
+<section id="download">
+	<div class="wrap">
+		<h2>Скачать END Editor {{version}}</h2>
+		<p>Бесплатно и с открытым кодом, как END. Игры в редакторе нет: он читает вашу собственную
+		Command &amp; Conquer Generals Zero Hour, которая должна быть установлена, например из <a href="https://store.steampowered.com/app/2732960/">Steam</a>.
+		Чтобы играть на своих картах, скачайте и <a href="/ru/download/">END</a>.</p>
+		<div class="downloads">
+			<div class="card {{editor_windows.state}}">
+				<h3>Windows</h3>
+				<p class="meta">Windows 10 (1903+) или 11, 64 бита<span class="size"> &middot; {{editor_windows.size}} МБ</span></p>
+				<a class="btn" href="{{editor_windows.url}}">Скачать для Windows</a>
+				<span class="soon-note">Скоро</span>
+				<p class="sha">{{editor_windows.file}}<br>SHA-256 <code>{{editor_windows.sha256}}</code></p>
+			</div>
+			<div class="card {{editor_macos.state}}">
+				<h3>macOS</h3>
+				<p class="meta">Apple Silicon (M1 и новее)<span class="size"> &middot; {{editor_macos.size}} МБ</span></p>
+				<a class="btn" href="{{editor_macos.url}}">Скачать для macOS</a>
+				<span class="soon-note">Скоро</span>
+				<p class="sha">{{editor_macos.file}}<br>SHA-256 <code>{{editor_macos.sha256}}</code></p>
+			</div>
+			<div class="card {{editor_linux.state}}">
+				<h3>Linux</h3>
+				<p class="meta">x86_64, Flatpak, OpenGL 3.3<span class="size"> &middot; {{editor_linux.size}} МБ</span></p>
+				<a class="btn" href="{{editor_linux.url}}">Скачать для Linux</a>
+				<span class="soon-note">Скоро</span>
+				<p class="sha">{{editor_linux.file}}<br>SHA-256 <code>{{editor_linux.sha256}}</code></p>
+			</div>
+		</div>
+		<p class="muted sums-note">{{if editor.packages}}Все контрольные суммы одним файлом, вместе с суммами END: <a href="{{sums.url}}">{{sums.file}}</a>.
+		{{else}}Пока файлов нет, редактор можно <a href="https://github.com/fnc12/END/blob/master/docs/EDITOR.md#build-the-editor" hreflang="en">собрать из исходников</a>.
+		{{end}}Как проверить файл: <a href="/ru/download/#verify">Проверка файла</a>.</p>
+
+		<h3>Системные требования</h3>
+		<div class="table-scroll">
+		<table>
+			<tr><th>Windows</th><td>Windows 10 (версия 1903 или новее) или 11, 64 бита, видеокарта с Direct3D 11. Больше ничего ставить не нужно: .NET уже внутри архива.</td></tr>
+			<tr><th>macOS</th><td>macOS 14 Sonoma или новее, Mac на Apple Silicon (M1 и новее).</td></tr>
+			<tr><th>Linux</th><td>x86_64 с Flatpak и OpenGL 3.3 (Mesa или NVIDIA), любой дистрибутив.</td></tr>
+			<tr><th>Везде</th><td>Установленная Zero Hour: редактор читает её карты, объекты и модели. Большая часть моделей лежит в архивах базовой игры, Command &amp; Conquer Generals: редактор находит её внутри Zero Hour (папка ZH_Generals в Steam), рядом с ней или в Steam.</td></tr>
+		</table>
+		</div>
+
+		<h3>Установка</h3>
+		<ul>
+			<li><strong>Windows</strong>: распакуйте архив куда угодно (не в папку игры) и дважды щёлкните <strong>END Editor.exe</strong>. Редактор пока не подписан, поэтому Windows может написать «Система Windows защитила ваш компьютер»: нажмите <strong>Подробнее</strong>, затем <strong>Выполнить в любом случае</strong>.</li>
+			<li><strong>macOS</strong>: откройте образ диска и перетащите <strong>END Editor.app</strong> в «Программы». Он подписан Developer ID END и заверен Apple (нотаризация): при первом запуске macOS спросит, открыть ли его. Нажмите <strong>Открыть</strong>.</li>
+			<li><strong>Linux</strong>: <code>tar -xzf {{editor_linux.file}}</code>, затем <code>./install.sh</code> в его папке (Flatpak для вашего пользователя). Запускайте <strong>END Editor</strong> из меню приложений.</li>
+		</ul>
+		<p>Редактор сам находит Zero Hour: папку, которую запомнила END (запустите END один раз, и редактор откроет
+		ту же папку), папку из установщика игры, Steam. Если не нашёл, он спросит <strong>Where is Zero Hour?</strong>:
+		выберите папку игры, ту, где лежит <code>INIZH.big</code>. Кнопка Play запускает END на карте, которую вы правите:
+		в Windows один раз выберите END.exe в Play Settings. В каждом архиве есть README.txt с этими шагами (на английском).</p>
+	</div>
+</section>
+
 <section>
 	<div class="wrap">
 		<h2>Платформы</h2>
@@ -46,11 +102,11 @@
 		<table>
 			<tr><th>macOS</th><td>Полный редактор: родное приложение с видом на Metal.</td></tr>
 			<tr><th>Windows</th><td>Полный редактор: родное приложение на .NET 8 с видом на Direct3D 11. Те же возможности, что в macOS, кроме Export GIF и жестов трекпада.</td></tr>
-			<tr><th>Linux</th><td>Ядро редактора и его командная строка, <code>end-editor-cli</code>. Оконное приложение в планах.</td></tr>
+			<tr><th>Linux</th><td>Полный редактор: родное приложение на GTK 4 с видом на OpenGL 3.3, во Flatpak. Те же возможности, что в Windows.</td></tr>
 		</table>
 		</div>
-		<p class="after-table">Вся логика правки - в одном общем ядре на C++, поэтому оба оконных приложения ведут себя одинаково.
-		Готовых сборок редактора в END {{version}} пока нет: сейчас его <a href="https://github.com/fnc12/END/blob/master/docs/EDITOR.md#build-the-editor" hreflang="en">собирают из исходников</a>.</p>
+		<p class="after-table">Вся логика правки - в одном общем ядре на C++, поэтому все три оконных приложения ведут себя одинаково.
+		<a href="#download">Скачайте его</a> или <a href="https://github.com/fnc12/END/blob/master/docs/EDITOR.md#build-the-editor" hreflang="en">соберите из исходников</a>.</p>
 	</div>
 </section>
 

@@ -25,6 +25,10 @@ finish-args:
   - --filesystem=/mnt:ro
   - --filesystem=/media:ro
   - --filesystem=/run/media:ro
+  # Where the game remembers the Zero Hour folder (END's Settings.ini): the END Flatpak's and the native game's, read
+  # only, so a player who started END once finds the same folder in the editor.
+  - --filesystem=~/.var/app/studio.fnc.END/config/END:ro
+  - --filesystem=xdg-config/END:ro
   # The game's user Maps folders, where Save As writes so the game lists the map: the END Flatpak's and the native
   # build's.
   - --filesystem=~/.var/app/studio.fnc.END/data/GeneralsX:create

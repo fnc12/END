@@ -168,6 +168,24 @@ steps:
       - event: [push, manual]
         status: [success, failure]
 
+  # GeneralsX @build fnc12 14/12/2026 The END Editor's player package (docs/HOWTO/END-RELEASE.md): the app the step
+  # editor-macos-client built, versioned, signed ad hoc (the Developer ID and notarization are for releases only) in its
+  # disk image, and the image checked (the editor, its icon, its version, no Mach-O newer than macOS 14). The app is
+  # not started here (no window on this Mac); its launch checks run in a VM (docs/HOWTO/END-RELEASE.md).
+  - name: editor-package-check
+    image: bash
+    environment:
+      END_SIGNING: adhoc
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - if [ ! -d "build/editor-macos/END Editor.app" ]; then echo 'no editor build, skipped'; exit 0; fi
+      - release="$${END_CI_ROOT}/editor-release" && rm -rf "$${release}" && mkdir -p "$${release}"
+      - python3 -I scripts/release/package_release.py editor-macos --app "build/editor-macos/END Editor.app" --out "$${release}/dist"
+      - ls -l "$${release}/dist"
+    when:
+      - event: [push, manual]
+        status: [success, failure]
+
   # Every Zero Hour campaign played through, one process per campaign (scripts/qa/campaign/).
   - name: campaign
     image: bash
