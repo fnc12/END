@@ -16,11 +16,14 @@ The developer documentation, with every command, table and check, is [Editor/REA
 |---|---|
 | macOS | The full editor (a native SwiftUI app, Metal view). |
 | Windows | The full editor (a native WPF app on .NET 8, Direct3D 11 view). The same features as on macOS, except Export GIF and trackpad gestures. |
-| Linux | The editor core and its command line (`end-editor-cli`), including the agent server below. A Linux window app (gtkmm) is **planned**. |
+| Linux | The full editor (a native gtkmm-4 app, OpenGL 3.3 view, in a Flatpak). The same features as on Windows. The editor core's command line (`end-editor-cli`) with the agent server below runs there too. |
 
-Both window apps are thin: all editing logic is in one shared C++ core, so the two apps behave the
-same. Ready-made builds of the editor come with END's first release; until then it is built from
-source (below).
+The window apps are thin: all editing logic is in one shared C++ core, so the three apps behave the
+same. Ready-made builds come with END's releases, next to the game (https://endrts.com/editor/):
+`END-Editor-<version>-windows-x64.zip` (self-contained, nothing else to install),
+`END-Editor-<version>-macos-arm64.dmg` (signed and notarized) and `END-Editor-<version>-linux-x86_64.tar.gz`
+(a Flatpak with `install.sh`); [docs/HOWTO/END-RELEASE.md](HOWTO/END-RELEASE.md) says how they are made.
+They need Zero Hour installed: a first start opens the folder END remembers, or asks "Where is Zero Hour?".
 
 ## Opening maps
 
@@ -191,12 +194,13 @@ the base game's archives too.
 - Windows (Visual Studio 2022 with the C++ x64 tools, CMake, the .NET 8 SDK):
   `powershell -ExecutionPolicy Bypass -File Editor\windows\build.ps1` makes
   `build\editor-windows\END Editor\END Editor.exe`.
-- Linux and the command line on any platform:
+- Linux (gtkmm-4, GCC 14): `cmake -S Editor/linux -B build/editor-linux -G Ninja && cmake --build build/editor-linux`
+  makes `build/editor-linux/end-editor`; `scripts/build/linux/build-editor-flatpak.sh` its Flatpak.
+- The command line on any platform:
   `cmake -S Editor/core -B build/editor-core && cmake --build build/editor-core`.
 
 ## Planned
 
-- A Linux window app.
 - Rivers, wave water, resizing a map.
 - More object fields, modules and prerequisites in the map's own objects.
 - Buttons for what only the agent interface does now: replacing the whole `map.ini`, importing EA
