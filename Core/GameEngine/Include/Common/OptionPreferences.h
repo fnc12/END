@@ -34,6 +34,9 @@
 #include "WW3D2/texturefilter.h"
 
 #include "Common/UserPreferences.h"
+#include "GameClient/MapListTab.h"
+
+#include <optional>
 
 using CursorCaptureMode = UnsignedInt;
 using ScreenEdgeScrollMode = UnsignedInt;
@@ -83,10 +86,13 @@ public:
 	Bool getUltrawideUIEnabled() const;
 	void setUltrawideUIEnabled(Bool val);
 	Bool getRetaliationModeEnabled();
-	Bool getDoubleClickAttackMoveEnabled();
+	Bool getDoubleClickAttackMoveEnabled() const; // GeneralsX @refactor fnc12 14/12/2026 const: it only reads.
 	Int getJpegQuality() const;
 	// GeneralsX @feature fnc12 07/12/2026 FrameHitchLogMs: frames longer than this go to FrameHitches.log (0: off).
 	UnsignedInt getFrameHitchLogMilliseconds() const;
+	// GeneralsX @feature fnc12 14/12/2026 MapDialogTab: the map dialog's tab the player chose last (GameClient/MapListTabs.h).
+	std::optional<MapListTab> getMapDialogTab() const;
+	void setMapDialogTab(MapListTab tab);
 	Real getScrollFactor() const; // GeneralsX @refactor fnc12 07/12/2026 const: it only reads.
 	Bool getDrawScrollAnchor();
 	Bool getMoveScrollAnchor();

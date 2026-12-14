@@ -1,0 +1,10 @@
+# Files clang-format leaves alone (also skipped by scripts/format-changed.sh): vendored code and build output.
+# Patterns are relative to this directory; ** matches across folders.
+GeneralsMD/Code/GameEngine/Include/GameNetwork/GeneralsOnline/json.hpp
+references/**
+GeneralsReplays/**
+build/**
+**/build/**
+**/_deps/**
+**/vcpkg/**
+**/vcpkg_installed/**

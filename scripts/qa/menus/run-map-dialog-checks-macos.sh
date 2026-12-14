@@ -9,6 +9,9 @@
 # 2. Esc closes it as Cancel: the map stays.
 # 3. END Maps: its own tab lists "Straight to Hormuz", Official Maps does not; Enter accepts the selected map and START
 #    plays it.
+# 4. The last chosen tab is remembered (Options.ini's MapDialogTab): Official Maps clicked and the dialog cancelled,
+#    the game quit; started again with the same user data, the dialog opens on Official Maps, though the game's map
+#    (Straight to Hormuz) is in END Maps.
 # Screenshots of the open dialog (the game's own, from its user data folder) go to <out dir>. The game runs windowed at
 # the given size (default 1920 1080): it takes the screen, so only on a machine nobody uses (the gui-sandbox VM:
 # run-map-dialog-checks-gui-sandbox.sh), never on someone's desktop and never in the CI. Game data:
@@ -33,10 +36,11 @@ SCREEN="SkirmishGameOptionsMenu.wnd"
 # From the main menu to the open dialog.
 OPEN="MainMenu.wnd:ButtonSinglePlayer,6;MainMenu.wnd:ButtonSkirmish,2;${SCREEN}:ButtonSelectMap,4"
 
-play() {  # play <name> <clicks>: the game windowed with a fresh user data folder; its log is <out>/<name>.log
-    local name="$1" clicks="$2" user="${WORK}/$1"
+play() {  # play <name> <clicks> [user data]: the game windowed with a fresh user data folder (or that of an earlier
+          # run, the game started again); its log is <out>/<name>.log
+    local name="$1" clicks="$2" user="${WORK}/${3:-$1}"
     mkdir -p "${user}"
-    printf 'Resolution = %s %s\n' "${WIDTH}" "${HEIGHT}" > "${user}/Options.ini"
+    [[ -f "${user}/Options.ini" ]] || printf 'Resolution = %s %s\n' "${WIDTH}" "${HEIGHT}" > "${user}/Options.ini"
     CNC_GENERALS_ZH_PATH="${ZH_DATA}" GENERALSX_USER_DATA_DIR="${user}" \
         perl -e 'alarm shift; exec @ARGV' "${TIMEOUT_SECONDS}" "${APP}/Contents/MacOS/run.sh" -win -noaudio \
         -shellClicks "${clicks}" > "${OUT}/$1.log" 2>&1
@@ -44,7 +48,7 @@ play() {  # play <name> <clicks>: the game windowed with a fresh user data folde
     local index=0
     while IFS= read -r shot; do
         index=$((index + 1))
-        cp "${shot}" "${OUT}/map-dialog-${name}-${WIDTH}x${HEIGHT}-${index}.png"
+        mv "${shot}" "${OUT}/map-dialog-${name}-${WIDTH}x${HEIGHT}-${index}.png"
     done < <(find "${user}" -name '*sshot_*.png' | sort)
 }
 
@@ -118,6 +122,16 @@ game="$(grep -a '^SHELL_GAME' "${log}" | head -1)"
 # The map's path with either separator, in any case.
 started_map="$(field "${game}" map | tr '\\' '/' | tr '[:upper:]' '[:lower:]')"
 expect "START plays Straight to Hormuz" "$(field "${game}" inGame) ${started_map}" "1 maps/straight to hormuz/straight to hormuz.endmap"
+
+# 4. The last chosen tab, also after the game is started again.
+play remember-1 "${OPEN};@state:${DIALOG}:RadioButtonEndMaps,0;@click:${DIALOG}:RadioButtonSystemMaps,0.5;@key:escape,0.5;@quit,2" remember
+log="${OUT}/remember-1.log"
+expect "with no tab chosen yet it opens on END Maps (the game's map)" "$(field "$(state "${log}" "${DIALOG}:RadioButtonEndMaps")" selected)" "1"
+expect "the chosen tab is written to Options.ini" "$(grep -a -c '^MapDialogTab = Official' "${WORK}/remember/Options.ini")" "1"
+play remember-2 "${OPEN};@state:${DIALOG}:RadioButtonSystemMaps,0;@state:${DIALOG}:RadioButtonEndMaps,0;@state:${DIALOG}:ListboxMap,0;@screenshot,0.5;@quit,2" remember
+log="${OUT}/remember-2.log"
+expect "started again, it opens on the tab chosen last (Official Maps)" "$(field "$(state "${log}" "${DIALOG}:RadioButtonSystemMaps")" selected)/$(field "$(state "${log}" "${DIALOG}:RadioButtonEndMaps")" selected)" "1/0"
+contains "and lists EA's maps" "$(field "$(state "${log}" "${DIALOG}:ListboxMap")" items)" "Tournament Desert (2)"
 
 echo "Failed checks: ${fail}"
 exit "${fail}"

@@ -36,6 +36,7 @@
 #include "Common/GameLOD.h"
 #include "Common/GlobalData.h"
 #include "Common/OptionPreferences.h"
+#include "GameClient/MapListTabs.h"
 
 #include "GameClient/ClientInstance.h"
 #include "GameClient/Display.h"
@@ -341,7 +342,8 @@ Bool OptionPreferences::getRetaliationModeEnabled()
 	return FALSE;
 }
 
-Bool OptionPreferences::getDoubleClickAttackMoveEnabled()
+// GeneralsX @refactor fnc12 14/12/2026 const: it only reads.
+Bool OptionPreferences::getDoubleClickAttackMoveEnabled() const
 {
 	OptionPreferences::const_iterator it = find("UseDoubleClickAttackMove");
 	if( it == end() )
@@ -374,6 +376,20 @@ UnsignedInt OptionPreferences::getFrameHitchLogMilliseconds() const
 
 	const Int milliseconds = atoi(it->second.str());
 	return milliseconds > 0 ? static_cast<UnsignedInt>(milliseconds) : 0;
+}
+
+// GeneralsX @feature fnc12 14/12/2026 The map dialog's last chosen tab; missing or unknown: none.
+std::optional<MapListTab> OptionPreferences::getMapDialogTab() const
+{
+	OptionPreferences::const_iterator it = find("MapDialogTab");
+	if (it == end())
+		return std::nullopt;
+	return MapListTabs().tabNamed(it->second.str());
+}
+
+void OptionPreferences::setMapDialogTab(MapListTab tab)
+{
+	(*this)["MapDialogTab"] = AsciiString(std::string(MapListTabs().nameOf(tab)).c_str());
 }
 
 Real OptionPreferences::getScrollFactor() const
