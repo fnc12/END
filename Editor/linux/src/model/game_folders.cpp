@@ -142,6 +142,10 @@ namespace end_editor::client {
         if (!chosen.empty() && std::filesystem::is_directory(std::filesystem::path(chosen), error)) {
             return std::filesystem::path(chosen);
         }
+        // Steam's Zero Hour brings the base game inside it (the game takes it from there too).
+        if (this->hasArchives(gameDirectory / "ZH_Generals")) {
+            return gameDirectory / "ZH_Generals";
+        }
         auto trimmed = gameDirectory;
         if (!trimmed.has_filename()) {
             trimmed = trimmed.parent_path();

@@ -27,8 +27,9 @@ The editor opens the Zero Hour folder it used last, else the one END remembers
 finds the same folder), else ~/GeneralsX/GeneralsZH. If it finds none, it asks
 "Where is Zero Hour?": pick the Zero Hour folder (the one with INIZH.big).
 File > Zero Hour Folder... changes it any time. Most models are in the base
-game's archives: the editor finds Command & Conquer Generals next to Zero Hour;
-else choose it with File > Base Generals Folder...
+game's archives: the editor finds Command & Conquer Generals inside Zero Hour
+(Steam's ZH_Generals) or next to it; else choose it with
+File > Base Generals Folder...
 
 YOUR MAPS
 Save As puts a map into the game's Maps folder, where END lists it:

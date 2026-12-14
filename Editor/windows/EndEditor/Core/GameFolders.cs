@@ -80,11 +80,14 @@ public static class GameFolders
     private static bool HasArchives(string folder) =>
         Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.big").Any();
 
-    /// The base Generals folder: chosen by the user, next to the Zero Hour folder (GeneralsX and
-    /// Steam layouts), or Steam's Generals.
+    /// The base Generals folder: chosen by the user, inside the Zero Hour folder (Steam's Zero Hour brings it as
+    /// ZH_Generals, where the game takes it from too), next to the Zero Hour folder (GeneralsX and older Steam
+    /// layouts), or Steam's Generals.
     public static string? BaseGameDir(string gameDir, string? chosen)
     {
         if (!string.IsNullOrEmpty(chosen) && Directory.Exists(chosen)) return chosen;
+        var inside = Path.Combine(gameDir, "ZH_Generals");
+        if (HasArchives(inside)) return inside;
         var parent = Path.GetDirectoryName(gameDir.TrimEnd('\\', '/'));
         if (parent != null)
         {

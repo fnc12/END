@@ -41,4 +41,23 @@ public class GameFoldersTests
             Directory.Delete(folder, true);
         }
     }
+
+    [Fact]
+    public void SteamsZeroHourBringsTheBaseGameInsideIt()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "end-editor-tests-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var inside = Path.Combine(folder, "Zero Hour", "ZH_Generals");
+            Directory.CreateDirectory(inside);
+            File.WriteAllText(Path.Combine(inside, "INI.big"), "");
+            Directory.CreateDirectory(Path.Combine(folder, "Generals"));
+            File.WriteAllText(Path.Combine(folder, "Generals", "INI.big"), "");
+            Assert.Equal(inside, GameFolders.BaseGameDir(Path.Combine(folder, "Zero Hour"), null));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
 }

@@ -640,13 +640,14 @@ final class EditorModel {
     }
 
     /// The base Generals folder: most models and textures live in its archives. Chosen by the
-    /// user, or found next to the Zero Hour folder (GeneralsX and Steam layouts).
+    /// user, or found inside the Zero Hour folder (Steam's Zero Hour brings it as ZH_Generals, where the
+    /// game takes it from too) or next to it (GeneralsX and older Steam layouts).
     private func baseGameDir(for gameDir: String) -> String? {
         if let chosen = UserDefaults.standard.string(forKey: Self.baseGameDirKey),
            FileManager.default.fileExists(atPath: chosen) { return chosen }
-        let parent = URL(fileURLWithPath: gameDir).deletingLastPathComponent()
-        for name in ["Generals", "Command and Conquer Generals"] {
-            let sibling = parent.appendingPathComponent(name)
+        let game = URL(fileURLWithPath: gameDir)
+        for sibling in [game.appendingPathComponent("ZH_Generals")]
+            + ["Generals", "Command and Conquer Generals"].map({ game.deletingLastPathComponent().appendingPathComponent($0) }) {
             let hasArchives = (try? FileManager.default.contentsOfDirectory(atPath: sibling.path))?
                 .contains { $0.lowercased().hasSuffix(".big") } ?? false
             if hasArchives { return sibling.path }

@@ -28,7 +28,8 @@ folder), else the folder the installer wrote in the registry, else Steam's.
 If it finds none, it asks "Where is Zero Hour?": pick the Zero Hour folder
 (the one with INIZH.big). File > Zero Hour Folder... changes it any time.
 Most models are in the base game's archives: the editor finds Command &
-Conquer Generals next to Zero Hour or in Steam; else choose it with
+Conquer Generals inside Zero Hour (Steam's ZH_Generals), next to it or in
+Steam; else choose it with
 File > Base Generals Folder...
 
 PLAY

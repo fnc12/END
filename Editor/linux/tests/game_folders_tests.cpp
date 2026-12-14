@@ -120,3 +120,13 @@ TEST_CASE("the folder END remembers is opened first, the native game's or the EN
     scratch.file("config/END/Settings.ini", "[GameData]\nZeroHourPath=" + games.string() + "\n");
     CHECK(GameFolders(scratch.folder, "", false, scratch.folder / "config").rememberedGameDirectory() == games);
 }
+
+TEST_CASE("Steam's Zero Hour brings the base game inside it", "[folders]") {
+    const Scratch scratch;
+    scratch.file("Zero Hour/INIZH.big");
+    scratch.file("Zero Hour/ZH_Generals/INI.big");
+    scratch.file("Generals/INI.big");
+    const GameFolders gameFolders(scratch.folder, "", false);
+    CHECK(gameFolders.baseGameDirectory(scratch.folder / "Zero Hour", "") ==
+          scratch.folder / "Zero Hour" / "ZH_Generals");
+}

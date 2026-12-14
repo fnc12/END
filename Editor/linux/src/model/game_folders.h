@@ -29,8 +29,8 @@ namespace end_editor::client {
         // The install folder of a Steam app (its appmanifest's installdir), if installed.
         std::optional<std::filesystem::path> steamApp(std::string_view appId) const;
 
-        // The base Generals folder: the one chosen, next to the Zero Hour folder ("Generals" or Steam's "Command
-        // and Conquer Generals"), or Steam's Generals.
+        // The base Generals folder: the one chosen, inside the Zero Hour folder (Steam's "ZH_Generals"), next to the
+        // Zero Hour folder ("Generals" or "Command and Conquer Generals"), or Steam's Generals.
         std::optional<std::filesystem::path> baseGameDirectory(const std::filesystem::path& gameDirectory,
                                                                std::string_view chosen) const;
 

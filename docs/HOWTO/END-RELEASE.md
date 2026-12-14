@@ -48,7 +48,7 @@ one END remembers in its `Settings.ini` (above: a player who started END once ne
 Flatpak read only from the END Flatpak's and the native game's config folders), else Windows' installer registry
 key, `~/GeneralsX/GeneralsZH` or Steam's libraries (Windows and Linux); with none it asks "Where is Zero Hour?" and
 opens the folder picker. `--find-game` prints the folder a start would open (exit 3: none). The base game's archives
-(most models) are found next to Zero Hour or in Steam, else chosen with Base Generals Folder. Play starts
+(most models) are found inside Zero Hour (Steam's `ZH_Generals`, as the game takes them), next to it or in Steam, else chosen with Base Generals Folder. Play starts
 `/Applications/END.app` on macOS, the END Flatpak on Linux; on Windows the player picks `END.exe` once in Play
 Settings.
 
