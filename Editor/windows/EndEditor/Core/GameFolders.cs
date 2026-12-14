@@ -124,10 +124,69 @@ public static class GameFolders
     /// finds maps saved there; listed with the game's maps.
     public static string UserMapsFolder(string gameDir) => Path.Combine(UserDataFolder(IsZeroHour(gameDir)), "Maps");
 
-    /// The first Zero Hour folder to open: the last one, else Steam's Zero Hour.
+    /// The first Zero Hour folder to open: the last one, else the one END remembers (RememberedGameDir), else the
+    /// one the game's installers name in the registry, else Steam's Zero Hour.
     public static string? InitialGameDir(Settings settings)
     {
         if (!string.IsNullOrEmpty(settings.LastGameDir) && Directory.Exists(settings.LastGameDir)) return settings.LastGameDir;
-        return SteamApp(ZeroHourSteamApp);
+        return RememberedGameDir(EndSettingsFile) ?? InstalledGameDir() ?? SteamApp(ZeroHourSteamApp);
+    }
+
+    /// END's own Settings.ini (%APPDATA%\END\Settings.ini), where the game remembers the Zero Hour folder it found or
+    /// the player showed it (Core/GameEngine/Include/Common/GameDataSettings.h).
+    public static string EndSettingsFile =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "END", "Settings.ini");
+
+    /// The Zero Hour folder in END's Settings.ini, when it still has the game's archives; null otherwise.
+    public static string? RememberedGameDir(string settingsFile)
+    {
+        try
+        {
+            if (!File.Exists(settingsFile)) return null;
+            var path = ZeroHourPathInSettings(File.ReadAllText(settingsFile));
+            return path != null && HasArchives(path) ? path : null;
+        }
+        catch (Exception)
+        {
+            return null;  // unreadable: as if there were none
+        }
+    }
+
+    /// ZeroHourPath of the [GameData] section of a Settings.ini text (section and key in any case), or null.
+    public static string? ZeroHourPathInSettings(string text)
+    {
+        var inGameData = false;
+        foreach (var raw in text.Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.Length >= 2 && line[0] == '[' && line[^1] == ']')
+            {
+                inGameData = line[1..^1].Trim().Equals("GameData", StringComparison.OrdinalIgnoreCase);
+                continue;
+            }
+            var equals = line.IndexOf('=');
+            if (inGameData && equals > 0 && line[..equals].Trim().Equals("ZeroHourPath", StringComparison.OrdinalIgnoreCase))
+            {
+                var value = line[(equals + 1)..].Trim();
+                if (value.Length > 0) return value;
+            }
+        }
+        return null;
+    }
+
+    /// The folder the game's installers write into the registry (retail, The First Decade, Origin, the EA app, Steam's
+    /// install script), when it has the game's archives.
+    public static string? InstalledGameDir()
+    {
+        foreach (var key in new[]
+                 {
+                     @"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Electronic Arts\EA Games\Command and Conquer Generals Zero Hour",
+                     @"HKEY_LOCAL_MACHINE\SOFTWARE\Electronic Arts\EA Games\Command and Conquer Generals Zero Hour",
+                 })
+        {
+            if (Registry.GetValue(key, "InstallPath", null) is string path && path.Length > 0 && HasArchives(path.TrimEnd('\\')))
+                return path.TrimEnd('\\');
+        }
+        return null;
     }
 }

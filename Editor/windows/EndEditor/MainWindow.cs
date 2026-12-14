@@ -201,9 +201,22 @@ public sealed class MainWindow : Window
 
     // MARK: Game folders and files
 
-    public void ChooseGameFolder()
+    public void ChooseGameFolder() => ChooseGameFolder("Choose the Zero Hour folder (the one with the .big files)");
+
+    /// A first start without the game found: asks where Zero Hour is, then the same folder picker.
+    public void AskForGameFolder()
     {
-        var dialog = new OpenFolderDialog { Title = "Choose the Zero Hour folder (the one with the .big files)" };
+        status.Text = "Where is Zero Hour? Choose its folder (File > Zero Hour Folder…)";
+        var answer = MessageBox.Show(this,
+            "The editor reads the maps, objects and models of your own Zero Hour.\n\n" +
+            "Choose the Zero Hour folder (the one with INIZH.big). Once END has found the game, the editor finds it too.",
+            "Where is Zero Hour?", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+        if (answer == MessageBoxResult.OK) ChooseGameFolder("Where is Zero Hour? Choose its folder (the one with INIZH.big)");
+    }
+
+    private void ChooseGameFolder(string title)
+    {
+        var dialog = new OpenFolderDialog { Title = title };
         if (dialog.ShowDialog(this) == true) Editor.OpenGame(dialog.FolderName);
     }
 

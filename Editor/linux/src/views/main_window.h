@@ -44,6 +44,9 @@ namespace end_editor::client {
 
         void chooseGameFolder();
 
+        // A first start without the game found: the same folder picker, asking where Zero Hour is.
+        void askForGameFolder();
+
         void chooseBaseGameFolder();
 
         void chooseMapFile();
@@ -68,6 +71,8 @@ namespace end_editor::client {
         MapPropertiesDialog* mapPropertiesDialog();
 
       private:
+        void chooseGameFolder(const Glib::ustring& title);
+
         void refresh(const ChangeSet& changeSet);
 
         void addActions();

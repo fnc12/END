@@ -3,6 +3,7 @@
 // the core's SQLite store with the client's own read-only connection (sqlite_orm, the pinned SQLite).
 //
 //   end-editor [--play-app <game>]
+//   end-editor --find-game   (prints the Zero Hour folder a start opens, as the editor finds it, and exits; 3: none)
 //   end-editor --ui-check <zh> <base> <map path> <out.txt>
 //   end-editor --play-check <zh> <base> <map path> <out.txt>
 //   end-editor --screenshot <zh> <base> <map path> <out.png> [--size <w>x<h>] [--look <x> <y> <distance> <yaw°> <pitch°>]
@@ -59,6 +60,13 @@ namespace {
 int main(int argumentCount, char* arguments[]) {
     using namespace end_editor::client;
     const std::vector<std::string_view> options(arguments + 1, arguments + argumentCount);
+    if (options.size() == 1 && options.at(0) == "--find-game") {
+        Settings settings(Settings::defaultFile());
+        settings.load();
+        const auto found = GameFolders::fromEnvironment().initialGameDirectory(settings.lastGameDirectory);
+        std::cout << "game folder: " << (found ? found->string() : std::string("none")) << std::endl;
+        return found ? 0 : 3;
+    }
     std::optional<std::vector<std::string>> screenshot;
     std::optional<std::vector<std::string>> uiCheck;
     std::optional<std::vector<std::string>> playCheck;
@@ -179,7 +187,9 @@ int main(int argumentCount, char* arguments[]) {
             uiCheckRun.emplace(*editorModel, *mainWindow, application, uiCheck->at(2), uiCheck->at(3));
             uiCheckRun->start();
         } else {
-            editorModel->start();
+            if (!editorModel->start()) {
+                mainWindow->askForGameFolder();
+            }
             if (!playApp.empty()) {
                 editorModel->send(CommandText("play.app").argument(playApp).text());
             }

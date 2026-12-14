@@ -144,11 +144,15 @@ public sealed class EditorModel
     public static string DefaultDbPath() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "END Editor", "editor.sqlite");
 
-    public void Start(string? gameDir = null, string? baseDir = null)
+    /// Opens the game folder (the one given, else the last one or the one found) and starts the ticks; false when
+    /// there was no folder to open (a first start without the game found: the window asks for it).
+    public bool Start(string? gameDir = null, string? baseDir = null)
     {
         timer.Start();
         gameDir ??= GameFolders.InitialGameDir(Settings);
-        if (gameDir != null) OpenGame(gameDir, baseDir);
+        if (gameDir == null) return false;
+        OpenGame(gameDir, baseDir);
+        return true;
     }
 
     public void Shutdown()

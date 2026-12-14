@@ -618,11 +618,11 @@ final class EditorModel {
             DispatchQueue.main.async { self?.core?.poll() }
         }
         core?.startAgentTicks()
-        if let last = UserDefaults.standard.string(forKey: Self.lastGameDirKey) {
-            openGame(at: last)
-        } else {
-            let guess = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("GeneralsX/GeneralsZH").path
-            if FileManager.default.fileExists(atPath: guess) { openGame(at: guess) }
+        if let found = Self.initialGameDir() {
+            openGame(at: found)
+        } else if !Self.isAutomated {
+            // A first start without the game found: ask where it is, once the window is up.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.askForGameFolder() }
         }
         PerfHarness.run(self)
         UICheck.run(self)
@@ -665,6 +665,63 @@ final class EditorModel {
                 self?.coreError = "game.open: \(result)"
             }
         }
+    }
+
+    /// The first Zero Hour folder to open: the last one, else the one END remembers (rememberedGameDir), else
+    /// ~/GeneralsX/GeneralsZH.
+    static func initialGameDir() -> String? {
+        if let last = UserDefaults.standard.string(forKey: lastGameDirKey) { return last }
+        if let remembered = rememberedGameDir(settingsFile: endSettingsFile) { return remembered }
+        let guess = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("GeneralsX/GeneralsZH").path
+        return FileManager.default.fileExists(atPath: guess) ? guess : nil
+    }
+
+    /// END's own Settings.ini, where the game remembers the Zero Hour folder it found or the player showed it
+    /// (Core/GameEngine/Include/Common/GameDataSettings.h): a player who started END once has the same folder here.
+    static var endSettingsFile: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/END/Settings.ini")
+    }
+
+    /// The Zero Hour folder in END's Settings.ini, when it still has the game's archives.
+    static func rememberedGameDir(settingsFile: URL) -> String? {
+        guard let text = try? String(contentsOf: settingsFile, encoding: .utf8),
+              let path = zeroHourPath(inSettings: text) else { return nil }
+        let archives = (try? FileManager.default.contentsOfDirectory(atPath: path))?.contains { $0.lowercased().hasSuffix(".big") }
+        return archives == true ? path : nil
+    }
+
+    /// ZeroHourPath of the [GameData] section of a Settings.ini text (section and key in any case).
+    static func zeroHourPath(inSettings text: String) -> String? {
+        var inGameData = false
+        for raw in text.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "\n" || $0 == "\r\n" }) {
+            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if line.count >= 2, line.hasPrefix("["), line.hasSuffix("]") {
+                inGameData = line.dropFirst().dropLast().trimmingCharacters(in: .whitespaces).lowercased() == "gamedata"
+                continue
+            }
+            guard inGameData, let equals = line.firstIndex(of: "="),
+                  line[..<equals].trimmingCharacters(in: .whitespaces).lowercased() == "zerohourpath" else { continue }
+            let value = line[line.index(after: equals)...].trimmingCharacters(in: .whitespaces)
+            if !value.isEmpty { return value }
+        }
+        return nil
+    }
+
+    /// Started by a check, a snapshot or a program (the agent server): nothing may wait for the user.
+    static var isAutomated: Bool {
+        CommandLine.arguments.dropFirst().contains { $0.hasPrefix("--") }
+            || ProcessInfo.processInfo.environment["END_EDITOR_AGENT"] == "1"
+    }
+
+    /// A first start without the game found: asks where Zero Hour is, then the folder picker.
+    func askForGameFolder() {
+        let alert = NSAlert()
+        alert.messageText = "Where is Zero Hour?"
+        alert.informativeText = "The editor reads the maps, objects and models of your own Zero Hour. "
+            + "Choose the Zero Hour folder (the one with INIZH.big). Once END has found the game, the editor finds it too."
+        alert.addButton(withTitle: "Choose Folder…")
+        alert.addButton(withTitle: "Later")
+        if alert.runModal() == .alertFirstButtonReturn { chooseGameFolder() }
     }
 
     func chooseGameFolder() {
@@ -1376,6 +1433,12 @@ struct EndEditorApp: App {
         }
         // Before the model exists: the snapshot tools exit without a window, --perf sets defaults.
         Snapshot.runIfRequested()
+        // `END Editor --find-game`: the Zero Hour folder a start opens, as the editor finds it (exit 3: none).
+        if CommandLine.arguments.dropFirst().elementsEqual(["--find-game"]) {
+            let found = EditorModel.initialGameDir()
+            print("game folder: \(found ?? "none")")
+            exit(found == nil ? 3 : 0)
+        }
         PerfHarness.parseArguments()
         UICheck.parseArguments()
         MapObjectsCheck.parseArguments()
