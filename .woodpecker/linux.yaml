@@ -186,9 +186,10 @@ steps:
         status: [success, failure]
 
   # GeneralsX @build fnc12 14/12/2026 Every C and C++ file this push or pull request changed is formatted entirely
-  # with .clang-format (AGENTS.md, "Formatting"); only those files, never the rest of the history. Base: a pull
-  # request's target branch; a push's previous pipeline commit on the branch (else the first parent). Runs after the
-  # builds, whatever they did, so a formatting slip fails the workflow without hiding the tests' results.
+  # with .clang-format (AGENTS.md, "Formatting"); only those files, never the rest of the history. Base
+  # (scripts/ci/woodpecker/format_base.py): a pull request's target branch; for a push the commit of the last pipeline
+  # whose format step passed, so a cancelled pipeline's files are checked by the next one. Runs after the builds,
+  # whatever they did, so a formatting slip fails the workflow without hiding the tests' results.
   # clang-format 21.1.8 (the Mac's Homebrew release) from its PyPI wheel, checksum checked, cached in /ci/tools.
   - name: format
     image: *builder
@@ -204,14 +205,10 @@ steps:
           unzip -o -j -q /ci/tmp/clang-format.whl clang_format/data/bin/clang-format -d "$${tool}"
           rm -f /ci/tmp/clang-format.whl
         fi
-        base=""
         if [ "$${CI_PIPELINE_EVENT}" = pull_request ]; then
-          git fetch -q origin "+refs/heads/$${CI_COMMIT_TARGET_BRANCH}:refs/remotes/ci/base" && base=refs/remotes/ci/base
-        elif [ "$${CI_PIPELINE_EVENT}" = push ] && [ -n "$${CI_PREV_COMMIT_SHA:-}" ]; then
-          git cat-file -e "$${CI_PREV_COMMIT_SHA}^{commit}" 2>/dev/null || git fetch -q origin "$${CI_PREV_COMMIT_SHA}" || true
-          git cat-file -e "$${CI_PREV_COMMIT_SHA}^{commit}" 2>/dev/null && base="$${CI_PREV_COMMIT_SHA}"
+          git fetch -q origin "+refs/heads/$${CI_COMMIT_TARGET_BRANCH}:refs/remotes/ci/base"
         fi
-        [ -n "$${base}" ] || base=HEAD^
+        base="$(python3 -I scripts/ci/woodpecker/format_base.py)"
         CLANG_FORMAT="$${tool}/clang-format" ./scripts/format-changed.sh --check "$${base}"
     when:
       - status: [success, failure]
