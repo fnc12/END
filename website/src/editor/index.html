@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>END Editor</title>
-<meta name="description" content="The END Editor: the map editor of END for C&amp;C Generals Zero Hour. Terrain, objects, a map's own units, triggers, one .endmap file.">
+<meta name="description" content="The END Editor: the map editor of END for C&amp;C Generals Zero Hour. Terrain, objects, a map's own units, triggers, one .endmap file. Download for Windows, macOS and Linux.">
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96">
@@ -39,6 +39,62 @@
 	</figure>
 </div>
 
+<section id="download">
+	<div class="wrap">
+		<h2>Download the END Editor {{version}}</h2>
+		<p>Free and open source, like END. The editor does not include the game: it reads your own
+		Command &amp; Conquer Generals Zero Hour, which must be installed, for example from <a href="https://store.steampowered.com/app/2732960/">Steam</a>.
+		To play the maps you make, get <a href="/download/">END</a> too.</p>
+		<div class="downloads">
+			<div class="card {{editor_windows.state}}">
+				<h3>Windows</h3>
+				<p class="meta">Windows 10 (1903+) or 11, 64-bit<span class="size"> &middot; {{editor_windows.size}} MB</span></p>
+				<a class="btn" href="{{editor_windows.url}}">Download for Windows</a>
+				<span class="soon-note">Coming soon</span>
+				<p class="sha">{{editor_windows.file}}<br>SHA-256 <code>{{editor_windows.sha256}}</code></p>
+			</div>
+			<div class="card {{editor_macos.state}}">
+				<h3>macOS</h3>
+				<p class="meta">Apple Silicon (M1 or newer)<span class="size"> &middot; {{editor_macos.size}} MB</span></p>
+				<a class="btn" href="{{editor_macos.url}}">Download for macOS</a>
+				<span class="soon-note">Coming soon</span>
+				<p class="sha">{{editor_macos.file}}<br>SHA-256 <code>{{editor_macos.sha256}}</code></p>
+			</div>
+			<div class="card {{editor_linux.state}}">
+				<h3>Linux</h3>
+				<p class="meta">x86_64, Flatpak, OpenGL 3.3<span class="size"> &middot; {{editor_linux.size}} MB</span></p>
+				<a class="btn" href="{{editor_linux.url}}">Download for Linux</a>
+				<span class="soon-note">Coming soon</span>
+				<p class="sha">{{editor_linux.file}}<br>SHA-256 <code>{{editor_linux.sha256}}</code></p>
+			</div>
+		</div>
+		<p class="muted sums-note">{{if editor.packages}}All checksums in one file, with END's: <a href="{{sums.url}}">{{sums.file}}</a>.
+		{{else}}Until the packages are here, you can <a href="https://github.com/fnc12/END/blob/master/docs/EDITOR.md#build-the-editor">build the editor from source</a>.
+		{{end}}How to check a download: <a href="/download/#verify">Check a download</a>.</p>
+
+		<h3>System requirements</h3>
+		<div class="table-scroll">
+		<table>
+			<tr><th>Windows</th><td>Windows 10 (version 1903 or newer) or 11, 64-bit, a Direct3D 11 graphics card. Nothing else to install: .NET is inside the download.</td></tr>
+			<tr><th>macOS</th><td>macOS 14 Sonoma or newer, a Mac with Apple Silicon (M1 or newer).</td></tr>
+			<tr><th>Linux</th><td>x86_64 with Flatpak and OpenGL 3.3 (Mesa or NVIDIA), any distribution.</td></tr>
+			<tr><th>Every system</th><td>Zero Hour installed: the editor reads its maps, objects and models. Most models are in the base game's archives, Command &amp; Conquer Generals: the editor finds it next to Zero Hour or in Steam.</td></tr>
+		</table>
+		</div>
+
+		<h3>Install</h3>
+		<ul>
+			<li><strong>Windows</strong>: unzip the download anywhere (not inside the game's folder) and double-click <strong>END Editor.exe</strong>. The editor is not signed yet, so Windows may say "Windows protected your PC": click <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+			<li><strong>macOS</strong>: open the disk image and drag <strong>END Editor.app</strong> onto Applications. It is signed with END's Developer ID and notarized by Apple: the first time, macOS asks whether to open it. Click <strong>Open</strong>.</li>
+			<li><strong>Linux</strong>: <code>tar -xzf {{editor_linux.file}}</code>, then <code>./install.sh</code> in its folder (a Flatpak for your user). Start <strong>END Editor</strong> from your applications menu.</li>
+		</ul>
+		<p>The editor finds Zero Hour by itself: the folder END remembers (start END once and the editor opens the same
+		folder), the game's installer, Steam. If it finds none, it asks <strong>Where is Zero Hour?</strong>: pick the
+		game folder, the one with <code>INIZH.big</code>. The Play button starts END on the map you are editing: on
+		Windows, choose END.exe once in Play Settings. Every download has a README.txt with these steps.</p>
+	</div>
+</section>
+
 <section>
 	<div class="wrap">
 		<h2>Platforms</h2>
@@ -46,11 +102,11 @@
 		<table>
 			<tr><th>macOS</th><td>The full editor: a native app with a Metal view.</td></tr>
 			<tr><th>Windows</th><td>The full editor: a native app on .NET 8 with a Direct3D 11 view. The same features as on macOS, except Export GIF and trackpad gestures.</td></tr>
-			<tr><th>Linux</th><td>The editor core and its command line, <code>end-editor-cli</code>. A window app is planned.</td></tr>
+			<tr><th>Linux</th><td>The full editor: a native GTK 4 app with an OpenGL 3.3 view, in a Flatpak. The same features as on Windows.</td></tr>
 		</table>
 		</div>
-		<p class="after-table">All editing logic is in one shared C++ core, so both window apps behave the same.
-		Ready builds of the editor are not in END {{version}} yet: today you <a href="https://github.com/fnc12/END/blob/master/docs/EDITOR.md#build-the-editor">build it from source</a>.</p>
+		<p class="after-table">All editing logic is in one shared C++ core, so the three window apps behave the same.
+		<a href="#download">Download it</a> or <a href="https://github.com/fnc12/END/blob/master/docs/EDITOR.md#build-the-editor">build it from source</a>.</p>
 	</div>
 </section>
 

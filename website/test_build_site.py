@@ -130,6 +130,36 @@ class BuildSiteReleaseTest(unittest.TestCase):
             self.assertIn(disk_image, text, page)
             self.assertNotIn("macos-arm64.zip", text, page)
 
+    def test_the_editor_packages_are_on_the_editor_pages_and_in_the_sums(self):
+        editor = ("END-Editor-0.1.0-windows-x64.zip", "END-Editor-0.1.0-macos-arm64.dmg",
+                  "END-Editor-0.1.0-linux-x86_64.tar.gz")
+        self.release_with("END-0.1.0-windows-x86.zip", *editor)
+        result = self.build()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("other versions", result.stdout)
+        for key, name in zip(("editor_windows", "editor_macos", "editor_linux"), editor):
+            self.assertIn("%-8s ready  %s" % (key, name), result.stdout)
+            self.assertTrue(os.path.isfile(os.path.join(self.out, "download", "files", name)))
+            self.assertIn(name, self.page(os.path.join("download", "files", "END-0.1.0-SHA256SUMS.txt")))
+        for page in ("editor/index.html", "ru/editor/index.html"):
+            text = self.page(page)
+            for name in editor:
+                self.assertIn('href="/download/files/%s"' % name, text, page)
+            self.assertIn('href="/download/files/END-0.1.0-SHA256SUMS.txt"', text, page)
+            self.assertNotIn("build-the-editor\">build the editor from source", text, page)
+
+    def test_without_editor_packages_the_editor_pages_say_coming_soon_and_how_to_build(self):
+        self.release_with("END-0.1.0-windows-x86.zip")
+        result = self.build()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("editor_windows soon", result.stdout)
+        for page, build in (("editor/index.html", "build the editor from source"),
+                            ("ru/editor/index.html", "собрать из исходников")):
+            text = self.page(page)
+            self.assertIn('class="card soon"', text, page)
+            self.assertNotIn('class="card ready"', text, page)
+            self.assertIn(build, text, page)
+
     def test_a_release_with_both_macos_packages_stops_the_build(self):
         self.release_with("END-0.1.0-macos-arm64.dmg", "END-0.1.0-macos-arm64.zip")
         result = self.build()
