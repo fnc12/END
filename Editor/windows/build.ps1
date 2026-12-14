@@ -33,8 +33,9 @@ $generator = if (Test-Path $ninja) { @('-G', 'Ninja', "-DCMAKE_MAKE_PROGRAM=$nin
 $tests = if ($SkipTests) { 'OFF' } else { 'ON' }
 & cmake -S (Join-Path $editor 'core') -B $coreBuild @generator -DCMAKE_BUILD_TYPE=Release "-DEND_EDITOR_BUILD_TESTS=$tests"
 if ($LASTEXITCODE -ne 0) { throw "cmake configure failed" }
-$parallel = if ($Jobs -gt 0) { @('--parallel', "$Jobs") } else { @('--parallel') }
-& cmake --build $coreBuild @parallel
+# A number always: Windows PowerShell 5.1 splats a lone '--parallel' as '-' (cmake: "Unknown argument -").
+$parallel = if ($Jobs -gt 0) { $Jobs } else { [Environment]::ProcessorCount }
+& cmake --build $coreBuild --parallel $parallel
 if ($LASTEXITCODE -ne 0) { throw "core build failed" }
 if (-not $SkipTests) {
     & (Join-Path $coreBuild 'end_editor_tests.exe')
