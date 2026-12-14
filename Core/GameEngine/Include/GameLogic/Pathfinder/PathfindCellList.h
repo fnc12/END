@@ -21,26 +21,35 @@
 class PathfindCell;
 
 // TheSuperHackers @info The PathfindCellList class acts as a new management class for the pathfindcell open and closed lists
-class PathfindCellList
-{
-	friend class PathfindCell;
+class PathfindCellList {
+    friend class PathfindCell;
 
-public:
-	PathfindCellList() : m_head(nullptr), m_tail(nullptr) {}
+  public:
+    PathfindCellList() : m_head(nullptr), m_tail(nullptr) {}
 
 #if RETAIL_COMPATIBLE_PATHFINDING
-	void reset(PathfindCell* newHead = nullptr) { m_head = newHead; m_tail = nullptr; }
+    void reset(PathfindCell* newHead = nullptr) {
+        m_head = newHead;
+        m_tail = nullptr;
+    }
 #else
-	void reset() { m_head = nullptr; m_tail = nullptr; }
+    void reset() {
+        m_head = nullptr;
+        m_tail = nullptr;
+    }
 #endif
 
-	PathfindCell* getHead() const { return m_head; }
+    PathfindCell* getHead() const {
+        return m_head;
+    }
 
-	Bool empty() const { return m_head == nullptr; }
+    Bool empty() const {
+        return m_head == nullptr;
+    }
 
-	Bool canReverseSort(PathfindCell& currentCell) const;
+    Bool canReverseSort(PathfindCell& currentCell) const;
 
-private:
-	PathfindCell* m_head;
-	PathfindCell* m_tail;
+  private:
+    PathfindCell* m_head;
+    PathfindCell* m_tail;
 };
