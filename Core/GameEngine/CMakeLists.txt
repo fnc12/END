@@ -304,10 +304,14 @@ set(GAMEENGINE_SRC
     Include/GameClient/ShellComboBoxSelection.h
     Include/GameClient/ShellDisplayReport.h
     Include/GameClient/ShellEscape.h
+    Include/GameClient/ShellGameReport.h
     Include/GameClient/ShellHooks.h
+    Include/GameClient/ShellKeyPress.h
     Include/GameClient/ShellMenuScheme.h
+    Include/GameClient/ShellMouseClick.h
     Include/GameClient/ShellQuit.h
     Include/GameClient/ShellScreenshot.h
+    Include/GameClient/ShellWindowReport.h
     Include/GameClient/Smudge.h
     Include/GameClient/Snow.h
     Include/GameClient/Statistics.h
