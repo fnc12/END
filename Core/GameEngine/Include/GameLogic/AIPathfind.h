@@ -177,7 +177,8 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
     Bool clientSafeQuickDoesPathExist(
         const LocomotorSet& locomotorSet,
         const Coord3D* from,
-        const Coord3D* to);  ///< Can we build any path at all between the locations	(terrain & buildings check - fast)
+        const Coord3D*
+            to);  ///< Can we build any path at all between the locations	(terrain & buildings check - fast)
     Bool clientSafeQuickDoesPathExistForUI(
         const LocomotorSet& locomotorSet,
         const Coord3D* from,
