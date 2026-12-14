@@ -25,6 +25,7 @@
 
 #include <array>
 #include <optional>
+#include <string_view>
 
 #include "GameClient/MapListTab.h"
 
@@ -38,7 +39,12 @@ public:
 	// of END's maps, any other official map is EA's, every map of the user data folder is unofficial.
 	MapListTab tabOf(bool isOfficial, bool isEndMapFile) const;
 
-	// The tab the dialog opens on: the one of the map the game has now, so it is shown selected, or END MAPS when the
-	// game has no map the cache knows.
-	MapListTab openingTab(std::optional<MapListTab> currentMapTab) const;
+	// The tab the dialog opens on: the one the player chose last (Options.ini's MapDialogTab), also when the game's map
+	// is in another tab (it is then just not shown selected); with no choice yet, the tab of the game's map, so it is
+	// shown selected; END Maps when the cache does not know that map either.
+	MapListTab openingTab(std::optional<MapListTab> lastChosenTab, std::optional<MapListTab> currentMapTab) const;
+	// A tab's name in the user's settings file ("END", "Official", "Unofficial").
+	std::string_view nameOf(MapListTab tab) const;
+	// The tab of a name nameOf gives (in any case); nothing for any other text.
+	std::optional<MapListTab> tabNamed(std::string_view name) const;
 };
