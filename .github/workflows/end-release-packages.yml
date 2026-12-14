@@ -281,9 +281,11 @@ jobs:
         with:
           ref: ${{ needs.version.outputs.sha }}
           fetch-depth: 0
+      # SDK 9 (as on the gaming PC's CI) builds the net8.0 app; with SDK 8 the WPF markup pass lost Program
+      # (CS1555 "Could not find 'EndEditor.Program'").
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 9.0.x
       # The core (MSVC x64) and the client, published self-contained into one folder; the tests run in END's CI.
       - name: Build
         shell: pwsh
