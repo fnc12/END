@@ -20,10 +20,11 @@
 #    - BayOfPigsSail (a test copy, check_map.py scripts sail): an indestructible battleship on each of the 8 shipyards'
 #      water sails out to the open sea and round the island (move orders to the waypoints "Sea <n>" off each base and
 #      "Sea <n>-<m>" off each bay's mouth, 50 s apart) to the sea off the base farthest from it, all at once (the
-#      real pathfinder and locomotor), and stays on the water. BayOfPigsSailDirect (the same ships ordered straight to
-#      the far base's sea) is only printed: the engine's findClosestPath gives up on a cell farther than twice the
-#      closest one found once it has looked at 2000 cells (AIPathfind.cpp), so a ship ordered across the island stops
-#      at the nearest coast (an open question, 13/12/2026).
+#      real pathfinder and locomotor), and stays on the water.
+#    - BayOfPigsSailDirect (a test copy, check_map.py scripts sail-direct): the same ships, each ordered once straight
+#      to its route's last waypoint across the island (a player's single click), all arrive. Before 14/12/2026 a ship
+#      got no hierarchical path (Pathfinder::processHierarchicalCell took the ground's zones), its cell by cell search
+#      round the island ran out of the pathfinder's cells and it stopped at the nearest coast: 1 of 8 arrived.
 #    - BayOfPigsCapture (a test copy): the local player's Black Lotus captures a city shipyard.
 #    - BayOfPigsSix (five computer players and the idle local player, AI_FRAMES frames; the local player may be beaten by
 #      then): the game runs without a crash,
@@ -146,7 +147,7 @@ PLAY_MAP="${USER_MAPS}/BayOfPigsSail/BayOfPigsSail.endmap" play BayOfPigsSail "$
     -testMapFaction FactionAmerica -testMapAIDifficulty easy -testMapListObjects EndShipBattleship
 checks sail BayOfPigsSail
 
-# The same ships ordered straight to the far base's sea: printed (INFO), not counted (the pathfinder's limit above).
+# The same ships, each ordered once straight to its route's end across the island.
 test_copy sail-direct BayOfPigsSailDirect
 PLAY_MAP="${USER_MAPS}/BayOfPigsSailDirect/BayOfPigsSailDirect.endmap" play BayOfPigsSailDirect 7200 1 \
     -testMapFaction FactionAmerica -testMapAIDifficulty easy -testMapListObjects EndShipBattleship
