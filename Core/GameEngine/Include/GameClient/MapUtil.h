@@ -33,6 +33,9 @@
 #include "Common/UnicodeString.h"
 
 #include "Common/STLTypedefs.h"
+#include "GameClient/MapListTab.h"
+
+#include <optional>
 
 class GameWindow;
 class AsciiString;
@@ -44,7 +47,7 @@ struct DataChunkInfo;
 // This matches the windows timestamp.
 enum { SUPPLY_TECH_SIZE = 15};
 // GeneralsX @refactor fnc12 08/12/2026 using, not typedef.
-using ICoord2DList = std::list <ICoord2D>;
+using ICoord2DList = std::list<ICoord2D>;
 
 class TechAndSupplyImages
 {
@@ -138,6 +141,10 @@ public:
 	// GeneralsX @feature fnc12 01/12/2026 Whether a map path names an END map file (.endmap).
 	static Bool isEndMapPath(const AsciiString &mapPath);
 
+	// GeneralsX @feature fnc12 14/12/2026 The map dialog's tab that lists this map (GameClient/MapListTabs.h); nothing for
+	// a map the cache does not know.
+	std::optional<MapListTab> findMapTab(const AsciiString &mapName);
+
 	// allow us to create a set of shippable maps to be in mapcache.ini.  For use with -buildMapCache.
 	void addShippingMap(AsciiString mapName) { mapName.toLower(); m_allowedMaps.insert(mapName); }
 
@@ -173,6 +180,10 @@ extern TechAndSupplyImages TheSupplyAndTechImageLocations;
 
 Int populateMapListbox( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect = AsciiString::TheEmptyString );		/// Read a list of maps from the run directory and fill in the listbox.  Return the selected index
 Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect = AsciiString::TheEmptyString );		/// Read a list of maps from the run directory and fill in the listbox.  Return the selected index
+// GeneralsX @feature fnc12 14/12/2026 The maps of one tab of the map dialog (GameClient/MapListTabs.h): END's own maps,
+// EA's official maps without END's, or the user data folder's maps. Return the selected index.
+Int populateMapListbox( GameWindow *listbox, MapListTab tab, Bool isMultiplayer, AsciiString mapToSelect = AsciiString::TheEmptyString );
+Int populateMapListboxNoReset( GameWindow *listbox, MapListTab tab, Bool isMultiplayer, AsciiString mapToSelect = AsciiString::TheEmptyString );
 Bool isValidMap( AsciiString mapName, Bool isMultiplayer );						/// Validate a map
 Image *getMapPreviewImage( AsciiString mapName );
 AsciiString getDefaultMap( Bool isMultiplayer );											/// Find a valid map

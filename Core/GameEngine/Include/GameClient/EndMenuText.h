@@ -46,6 +46,10 @@ public:
 	// GUI:GeneralsXCredit, the small line at the bottom of that window: who made it.
 	std::wstring_view generalsXCredit(bool russian) const;
 
+	// GeneralsX @feature fnc12 14/12/2026 GUI:EndMaps, the map dialog's tab of END's own maps (GameClient/MapListTabs.h),
+	// next to EA's "Official Maps" and "Unofficial Maps" tabs and written like them (the owner's wording "END Maps").
+	std::wstring_view endMaps(bool russian) const;
+
 	// The text has Cyrillic letters. EA's own text in Russian (a Russian CSF such as 00RussianZH.big over an English
 	// install, whose registry language stays "english") tells END's buttons to be in Russian too.
 	bool isRussianText(std::wstring_view text) const;
