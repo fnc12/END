@@ -679,12 +679,13 @@ TerrainType* W3DTerrainVisual::getTerrainTile(Real x, Real y) {
 
 #ifdef DO_SEISMIC_SIMULATIONS
     if (m_clientHeightMap) {
-        AsciiString tileName = m_clientHeightMap->getTerrainNameAt(x, y);
+        const AsciiString& tileName = m_clientHeightMap->getTerrainNameAt(x, y);
         tile = TheTerrainTypes->findTerrain(tileName);
     }
 #else
     if (m_logicHeightMap) {
-        AsciiString tileName = m_logicHeightMap->getTerrainNameAt(x, y);
+        // GeneralsX @performance fnc12 14/12/2026 No copies of the name (findTerrain takes it by reference).
+        const AsciiString& tileName = m_logicHeightMap->getTerrainNameAt(x, y);
         tile = TheTerrainTypes->findTerrain(tileName);
     }
 #endif

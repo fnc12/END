@@ -30,6 +30,7 @@
 #include "WWMath/wwmath.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Pathfinder/TCheckMovementInfo.h"
+#include "Common/LogicFrameProfiler.h"
 #include "GameLogic/Pathfinder/PathfindConstants.h"
 
 #include "Common/PerfTimer.h"
@@ -130,10 +131,99 @@ void Pathfinder::forceCleanCells() {
 }
 #endif
 
+// GeneralsX @performance fnc12 14/12/2026 iterateCellsAlongLine for any callable (a lambda can be inlined):
+// visitor(from, to, x, y) returns 0 to go on.
+template<typename CellVisitor>
+Int Pathfinder::visitCellsAlongLine(const ICoord2D& start,
+                                    const ICoord2D& end,
+                                    PathfindLayerEnum layer,
+                                    CellVisitor&& visitor) {
+    Int delta_x = abs(end.x - start.x);  // The difference between the x's
+    Int delta_y = abs(end.y - start.y);  // The difference between the y's
+    Int x = start.x;  // Start x off at the first pixel
+    Int y = start.y;  // Start y off at the first pixel
+
+    Int xinc1, xinc2;
+    if (end.x >= start.x)  // The x-values are increasing
+    {
+        xinc1 = 1;
+        xinc2 = 1;
+    } else  // The x-values are decreasing
+    {
+        xinc1 = -1;
+        xinc2 = -1;
+    }
+
+    Int yinc1, yinc2;
+    if (end.y >= start.y)  // The y-values are increasing
+    {
+        yinc1 = 1;
+        yinc2 = 1;
+    } else  // The y-values are decreasing
+    {
+        yinc1 = -1;
+        yinc2 = -1;
+    }
+
+    Bool checkY = true;
+    Int den, num, numadd, numpixels;
+    if (delta_x >= delta_y)  // There is at least one x-value for every y-value
+    {
+        xinc1 = 0;  // Don't change the x when numerator >= denominator
+        yinc2 = 0;  // Don't change the y for every iteration
+        den = delta_x;
+        num = delta_x / 2;
+        numadd = delta_y;
+        numpixels = delta_x;  // There are more x-values than y-values
+    } else  // There is at least one y-value for every x-value
+    {
+        checkY = false;
+        xinc2 = 0;  // Don't change the x for every iteration
+        yinc1 = 0;  // Don't change the y when numerator >= denominator
+        den = delta_y;
+        num = delta_y / 2;
+        numadd = delta_x;
+        numpixels = delta_y;  // There are more y-values than x-values
+    }
+
+    PathfindCell* from = nullptr;
+    for (Int curpixel = 0; curpixel <= numpixels; curpixel++) {
+        PathfindCell* to = getCell(layer, x, y);
+        if (to == nullptr)
+            return 0;
+
+        Int ret = visitor(from, to, x, y);
+        if (ret != 0)
+            return ret;
+
+        num += numadd;  // Increase the numerator by the top of the fraction
+        if (num >= den)  // Check if numerator >= denominator
+        {
+            num -= den;  // Calculate the new numerator value
+            x += xinc1;  // Change the x as appropriate
+            y += yinc1;  // Change the y as appropriate
+            from = to;
+            to = getCell(layer, x, y);
+            if (to == nullptr)
+                return 0;
+            Int ret = visitor(from, to, x, y);
+            if (ret != 0)
+                return ret;
+        }
+        x += xinc2;  // Change the x as appropriate
+        y += yinc2;  // Change the y as appropriate
+
+        from = to;
+    }
+
+    return 0;
+}
+
 //----------------------- Pathfinder ---------------------------------------
 
 Pathfinder::Pathfinder() : m_map(nullptr) {
     debugPath = nullptr;
+    m_openList.enableCostIndex();
     PathfindCellInfo::allocateCellInfos();
     reset();
 }
@@ -204,6 +294,8 @@ void Pathfinder::reset() {
     }
     m_zoneManager.reset();
     this->movementCheckCache.reset();
+    this->lineWalkCellCache.reset();
+    this->footprintCellCounts.reset();
 
 #if RETAIL_COMPATIBLE_PATHFINDING
     s_useFixedPathfinding = false;
@@ -1048,6 +1140,8 @@ Bool Pathfinder::validMovementTerrain(PathfindLayerEnum layer, const Locomotor* 
 //
 void Pathfinder::cleanOpenAndClosedLists() {
     this->movementCheckCache.endSearch();
+    this->lineWalkCellCache.endSearch();
+    this->footprintCellCounts.endSearch();
     Int count = 0;
     if (!m_openList.empty()) {
         count += PathfindCell::releaseOpenList(m_openList);
@@ -1336,9 +1430,116 @@ Bool Pathfinder::checkForMovementInSearch(const Object* obj, TCheckMovementInfo&
     if (this->movementCheckCache.lookUp(object.getID(), ignoredObstacleID, info, canMove)) {
         return canMove;
     }
+    // GeneralsX @performance fnc12 14/12/2026 No units under the footprint: checkForMovement skips every cell and says so.
+    const Int numCellsAbove = info.centerInCell ? info.radius + 1 : info.radius;
+    if (this->isFootprintClearInSearch(object,
+                                       ignoredObstacleID,
+                                       info.layer,
+                                       info.cell.x - info.radius,
+                                       info.cell.y - info.radius,
+                                       info.cell.x + numCellsAbove - 1,
+                                       info.cell.y + numCellsAbove - 1,
+                                       false)) {
+        info.allyFixedCount = 0;
+        info.allyMoving = false;
+        info.allyGoal = false;
+        info.enemyFixed = false;
+        this->movementCheckCache.remember(object.getID(), ignoredObstacleID, info, true);
+        return true;
+    }
     canMove = checkForMovement(obj, info);
     this->movementCheckCache.remember(object.getID(), ignoredObstacleID, info, canMove);
     return canMove;
+}
+
+void Pathfinder::beginSearchCaches() {
+    this->movementCheckCache.beginSearch(m_extent);
+    this->lineWalkCellCache.beginSearch(m_extent);
+    this->footprintCellCounts.beginSearch();
+}
+
+Bool Pathfinder::isFootprintClearInSearch(const Object& object,
+                                          ObjectID ignoredObstacleID,
+                                          PathfindLayerEnum layer,
+                                          Int loX,
+                                          Int loY,
+                                          Int hiX,
+                                          Int hiY,
+                                          Bool forDestination) {
+    if (layer != LAYER_GROUND) {
+        return false;
+    }
+    const ObjectID objectID = object.getID();
+    const Int cellsInExtent = (m_extent.hi.x - m_extent.lo.x + 1) * (m_extent.hi.y - m_extent.lo.y + 1);
+    if (this->footprintCellCounts.shouldMake(cellsInExtent, (hiX - loX + 1) * (hiY - loY + 1))) {
+        this->footprintCellCounts
+            .make(m_extent, objectID, ignoredObstacleID, [this, objectID, ignoredObstacleID](Int x, Int y) {
+                const PathfindCell& cell = m_map[x][y];
+                const PathfindCell::CellFlags flags = cell.getFlags();
+                UnsignedInt bits = 0;
+                // checkForMovement skips a cell without units, and one whose unit is the object or the obstacle it ignores
+                // (unless a unit's goal is there: that marks allyGoal).
+                if (flags != PathfindCell::NO_UNITS) {
+                    const Bool goalHere =
+                        flags == PathfindCell::UNIT_GOAL || flags == PathfindCell::UNIT_GOAL_OTHER_MOVING;
+                    const ObjectID posUnit = cell.getPosUnit();
+                    if (goalHere || (posUnit != objectID && posUnit != ignoredObstacleID)) {
+                        bits |= FootprintCellCounts::cellMattersToMovement;
+                    }
+                }
+                // checkDestination skips an obstacle it ignores, and a passable cell without units or whose goal is the
+                // object's, the ignored obstacle's or nobody's.
+                if (cell.getType() == PathfindCell::CELL_OBSTACLE) {
+                    if (!cell.isObstaclePresent(ignoredObstacleID)) {
+                        bits |= FootprintCellCounts::cellMattersToDestination;
+                    }
+                }
+#if !(RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING)
+                else if (IS_IMPASSABLE(cell.getType())) {
+                    bits |= FootprintCellCounts::cellMattersToDestination;
+                }
+#endif
+                else if (flags != PathfindCell::NO_UNITS) {
+                    const ObjectID goalUnit = cell.getGoalUnit();
+                    if (goalUnit != objectID && goalUnit != ignoredObstacleID && goalUnit != INVALID_ID) {
+                        bits |= FootprintCellCounts::cellMattersToDestination;
+                    }
+                }
+                return bits;
+            });
+    }
+    if (!this->footprintCellCounts.covers(objectID, ignoredObstacleID, loX, loY, hiX, hiY)) {
+        return false;
+    }
+    if (forDestination) {
+        return this->footprintCellCounts.countCellsMatteringToDestination(loX, loY, hiX, hiY) == 0;
+    }
+    return this->footprintCellCounts.countCellsMatteringToMovement(loX, loY, hiX, hiY) == 0;
+}
+
+// GeneralsX @performance fnc12 14/12/2026 checkDestination's answer for a footprint whose cells it all skips is true (see
+// isFootprintClearInSearch); aircraft that adjust their destination check other things, and get the full check.
+Bool Pathfinder::checkDestinationInSearch(const Object* obj,
+                                          Int cellX,
+                                          Int cellY,
+                                          PathfindLayerEnum layer,
+                                          Int iRadius,
+                                          Bool centerInCell) {
+    const AIUpdateInterface* aiUpdate = obj ? obj->getAIUpdateInterface() : nullptr;
+    if (aiUpdate != nullptr && !obj->getAI()->isAircraftThatAdjustsDestination()) {
+        const Int numCellsAbove = centerInCell ? iRadius + 1 : iRadius;
+        if (this->isFootprintClearInSearch(*obj,
+                                           aiUpdate->getIgnoredObstacleID(),
+                                           layer,
+                                           cellX - iRadius,
+                                           cellY - iRadius,
+                                           cellX + numCellsAbove - 1,
+                                           cellY + numCellsAbove - 1,
+                                           true)) {
+            return true;
+        }
+    }
+    return checkDestination(obj, cellX, cellY, layer, iRadius, centerInCell);
 }
 
 /**
@@ -2172,7 +2373,35 @@ void Pathfinder::processPathfindQueue() {
         if (obj) {
             AIUpdateInterface* ai = obj->getAIUpdateInterface();
             if (ai) {
-                ai->doPathfind(this);
+                // GeneralsX @feature fnc12 14/12/2026 -logicProfile: which requests a slow frame's path queue served.
+                if (TheLogicFrameProfiler.isOn()) {
+                    const std::chrono::steady_clock::time_point requestStart = TheLogicFrameProfiler.now();
+                    const Int cellsBefore = m_cumulativeCellsAllocated;
+                    LogicFramePathRequest pathRequest;
+                    pathRequest.fromX = obj->getPosition()->x;
+                    pathRequest.fromY = obj->getPosition()->y;
+                    ai->doPathfind(this);
+                    if (const Coord3D* goal = ai->getGoalPosition()) {
+                        pathRequest.goalX = goal->x;
+                        pathRequest.goalY = goal->y;
+                    }
+                    if (Path* path = ai->getPath()) {
+                        if (const PathNode* lastNode = path->getLastNode()) {
+                            pathRequest.foundPath = true;
+                            pathRequest.pathEndX = lastNode->getPosition()->x;
+                            pathRequest.pathEndY = lastNode->getPosition()->y;
+                        }
+                    }
+                    pathRequest.objectName = obj->getTemplate()->getName().str();
+                    pathRequest.objectID = static_cast<unsigned int>(obj->getID());
+                    pathRequest.playerIndex =
+                        obj->getControllingPlayer() ? obj->getControllingPlayer()->getPlayerIndex() : -1;
+                    pathRequest.milliseconds = TheLogicFrameProfiler.millisecondsSince(requestStart);
+                    pathRequest.cells = m_cumulativeCellsAllocated - cellsBefore;
+                    TheLogicFrameProfiler.addPathRequest(std::move(pathRequest));
+                } else {
+                    ai->doPathfind(this);
+                }
                 pathsFound++;
             }
         }
@@ -2262,51 +2491,21 @@ struct ExamineCellsStruct {
     if (d->thePathfinder->m_isTunneling)
         return 1;  // abort.
     if (from && to) {
-        if (!d->thePathfinder->validMovementPosition(d->isCrusher, d->theLoco->getValidSurfaces(), to, from)) {
-            return 1;
+        // GeneralsX @performance fnc12 14/12/2026 The checks that stop the walk do not change during a search: a ground
+        // cell's verdict is kept in lineWalkCellCache (see LineWalkCellCache.h).
+        Bool mayEnter = false;
+        LineWalkCellCache& lineWalkCellCache = d->thePathfinder->lineWalkCellCache;
+        const Bool cacheable = from->getLayer() == LAYER_GROUND && to->getLayer() == LAYER_GROUND;
+        if (!cacheable || !lineWalkCellCache.lookUp(to_x, to_y, mayEnter)) {
+            mayEnter = mayLineWalkEnter(*d, from, to, to_x, to_y);
+            if (cacheable)
+                lineWalkCellCache.remember(to_x, to_y, mayEnter);
         }
-        if ((to->getLayer() == LAYER_GROUND) && !d->thePathfinder->m_zoneManager.isPassable(to_x, to_y)) {
-            return 1;
-        }
-
-        if (to->getPinched()) {
+        if (!mayEnter) {
             return 1;  // abort.
-        }
-        if (d->isHuman) {
-            // check if new cell is in logical map.	(computer can move off logical map)
-            if (to_x < d->thePathfinder->m_logicalExtent.lo.x)
-                return 1;  // abort
-            if (to_y < d->thePathfinder->m_logicalExtent.lo.y)
-                return 1;  // abort
-            if (to_x > d->thePathfinder->m_logicalExtent.hi.x)
-                return 1;  // abort
-            if (to_y > d->thePathfinder->m_logicalExtent.hi.y)
-                return 1;  // abort
-        }
-        TCheckMovementInfo info;
-        info.cell.x = to_x;
-        info.cell.y = to_y;
-        info.layer = from->getLayer();
-        info.centerInCell = d->centerInCell;
-        info.radius = d->radius;
-        info.considerTransient = false;
-        info.acceptableSurfaces = d->theLoco->getValidSurfaces();
-        if (!d->thePathfinder->checkForMovementInSearch(d->obj, info)) {
-            return 1;  //abort.
-        }
-
-        if (info.enemyFixed) {
-            return 1;  //abort.
-        }
-
-        if (info.allyFixedCount) {
-            return 1;  //abort.
         }
 
         UnsignedInt newCostSoFar = from->getCostSoFar() + 0.5f * COST_ORTHOGONAL;
-        if (to->getType() == PathfindCell::CELL_CLIFF) {
-            return 1;
-        }
 
         ICoord2D newCellCoord;
         newCellCoord.x = to_x;
@@ -2317,8 +2516,6 @@ struct ExamineCellsStruct {
             return 1;
         }
         to->setBlockedByAlly(false);
-        Int costRemaining = 0;
-        costRemaining = to->costToGoal(d->goalCell);
 
         // check if this neighbor cell is already on the open (waiting to be tried)
         // or closed (already tried) lists
@@ -2329,6 +2526,9 @@ struct ExamineCellsStruct {
                 return 0;  // keep going.
         }
 
+        // GeneralsX @performance fnc12 14/12/2026 The cost to the goal (no side effects) only once the cell is taken.
+        Int costRemaining = 0;
+        costRemaining = to->costToGoal(d->goalCell);
         to->setCostSoFar(newCostSoFar);
         // keep track of path we're building - point back to cell we moved here from
         to->setParentCell(from);
@@ -2347,6 +2547,165 @@ struct ExamineCellsStruct {
     }
 
     return 0;  // keep going
+}
+
+// GeneralsX @performance fnc12 14/12/2026 iterateCellsAlongLine(start, end, layer, examineCellsCallback, &examine),
+// a million steps in a search for a goal that cannot be reached, nearly all of them onto listed cells the step leaves as
+// they are: a ground step onto a cell whose cost so far lineWalkCellCache knows, and which is not above what the step
+// would give it (the previous cell's cost + 0.5 * COST_ORTHOGONAL, see examineCellsCallback), changes nothing and goes on,
+// without reading the cell. Every other step is examineCellsCallback's, which then tells the cache the cell's cost.
+void Pathfinder::walkTowardGoal(const ICoord2D& start,
+                                const ICoord2D& end,
+                                PathfindLayerEnum layer,
+                                ExamineCellsStruct& examine) {
+    const LineWalkCellCache& cache = this->lineWalkCellCache;
+    const IRegion2D& cacheExtent = cache.getExtent();
+    const Bool cacheCoversMap = cache.getKnownCosts() != nullptr && cacheExtent.lo.x == m_extent.lo.x &&
+                                cacheExtent.lo.y == m_extent.lo.y && cacheExtent.hi.x == m_extent.hi.x &&
+                                cacheExtent.hi.y == m_extent.hi.y;
+    if (layer != LAYER_GROUND || !cacheCoversMap) {
+        visitCellsAlongLine(start,
+                            end,
+                            layer,
+                            [this, &examine](PathfindCell* from, PathfindCell* to, Int toX, Int toY) {
+                                return examineCellsCallback(this, from, to, toX, toY, &examine);
+                            });
+        return;
+    }
+    // The cells of visitCellsAlongLine, in its order; a ground cell is &m_map[x][y] (getCell) while (x, y) is in m_extent.
+    const UnsignedInt stepCost = static_cast<UnsignedInt>(0.5f * COST_ORTHOGONAL);
+    const UnsignedInt* const knownCosts = cache.getKnownCosts();
+    const UnsignedInt costTag = cache.getCostTag();
+    const Int columnHeight = cache.getColumnHeight();
+    const Int loX = m_extent.lo.x;
+    const Int loY = m_extent.lo.y;
+    const Int hiX = m_extent.hi.x;
+    const Int hiY = m_extent.hi.y;
+    Bool hasPrevious = false;
+    Int previousX = 0;
+    Int previousY = 0;
+    UnsignedInt previousCostSoFar = 0;
+    // A step onto a cell whose cost is known and not above what the step would give: nothing to do but go on.
+    auto skipStep = [&](Int x, Int y) -> Bool {
+        const UnsignedInt known = knownCosts[(x - loX) * columnHeight + (y - loY)];
+        const UnsignedInt knownCostSoFar = known & 0xFFFFu;
+        if ((known >> 16) != costTag || knownCostSoFar > previousCostSoFar + stepCost) {
+            return false;
+        }
+        previousX = x;
+        previousY = y;
+        previousCostSoFar = knownCostSoFar;
+        return true;
+    };
+    // Any other step: examineCellsCallback's. 0: go on; otherwise the walk ends.
+    auto examineStep = [&](Int x, Int y) -> Int {
+        PathfindCell* from = hasPrevious ? &m_map[previousX][previousY] : nullptr;
+        PathfindCell* to = &m_map[x][y];
+        const Int result = examineCellsCallback(this, from, to, x, y, &examine);
+        if (result == 0 && to->hasInfo()) {
+            previousCostSoFar = to->getCostSoFar();
+            if (from != nullptr && from->getLayer() == LAYER_GROUND && to->getLayer() == LAYER_GROUND &&
+                (to->getOpen() || to->getClosed())) {
+                this->lineWalkCellCache.rememberCost(x, y, previousCostSoFar);
+            }
+        }
+        hasPrevious = true;
+        previousX = x;
+        previousY = y;
+        return result;
+    };
+    Int deltaX = abs(end.x - start.x);
+    Int deltaY = abs(end.y - start.y);
+    Int x = start.x;
+    Int y = start.y;
+    const Int stepX = end.x >= start.x ? 1 : -1;
+    const Int stepY = end.y >= start.y ? 1 : -1;
+    // As in visitCellsAlongLine: the major axis moves every step, the minor one (its own step) when the numerator wraps.
+    Int xinc1 = stepX, xinc2 = stepX, yinc1 = stepY, yinc2 = stepY;
+    Int den, num, numadd, numpixels;
+    if (deltaX >= deltaY) {
+        xinc1 = 0;
+        yinc2 = 0;
+        den = deltaX;
+        num = deltaX / 2;
+        numadd = deltaY;
+        numpixels = deltaX;
+    } else {
+        xinc2 = 0;
+        yinc1 = 0;
+        den = deltaY;
+        num = deltaY / 2;
+        numadd = deltaX;
+        numpixels = deltaY;
+    }
+    // One loop pass per cell, in visitCellsAlongLine's order: its pixel's cell, then (when the numerator wraps) the
+    // minor step's cell. One place that looks at a cell, so the step onto a known cell stays in the loop.
+    Int pixel = 0;
+    Bool onMinorStep = false;
+    for (;;) {
+        if (x < loX || x > hiX || y < loY || y > hiY) {
+            return;  // off the map: getCell's null ends the walk
+        }
+        if (!(hasPrevious && skipStep(x, y)) && examineStep(x, y) != 0) {
+            return;
+        }
+        if (!onMinorStep) {
+            num += numadd;
+            if (num >= den) {
+                num -= den;
+                x += xinc1;
+                y += yinc1;
+                onMinorStep = true;
+                continue;
+            }
+        }
+        onMinorStep = false;
+        x += xinc2;
+        y += yinc2;
+        if (++pixel > numpixels) {
+            return;
+        }
+    }
+}
+
+/*static*/ Bool Pathfinder::mayLineWalkEnter(const ExamineCellsStruct& examine,
+                                             PathfindCell* from,
+                                             PathfindCell* to,
+                                             Int toX,
+                                             Int toY) {
+    Pathfinder& pathfinder = *examine.thePathfinder;
+    if (!pathfinder.validMovementPosition(examine.isCrusher, examine.theLoco->getValidSurfaces(), to, from)) {
+        return false;
+    }
+    if (to->getLayer() == LAYER_GROUND && !pathfinder.m_zoneManager.isPassable(toX, toY)) {
+        return false;
+    }
+    if (to->getPinched()) {
+        return false;
+    }
+    if (examine.isHuman) {
+        // check if new cell is in logical map.	(computer can move off logical map)
+        const IRegion2D& logicalExtent = pathfinder.m_logicalExtent;
+        if (toX < logicalExtent.lo.x || toY < logicalExtent.lo.y || toX > logicalExtent.hi.x ||
+            toY > logicalExtent.hi.y) {
+            return false;
+        }
+    }
+    TCheckMovementInfo info;
+    info.cell.x = toX;
+    info.cell.y = toY;
+    info.layer = from->getLayer();
+    info.centerInCell = examine.centerInCell;
+    info.radius = examine.radius;
+    info.considerTransient = false;
+    info.acceptableSurfaces = examine.theLoco->getValidSurfaces();
+    if (!pathfinder.checkForMovementInSearch(examine.obj, info)) {
+        return false;
+    }
+    if (info.enemyFixed || info.allyFixedCount) {
+        return false;
+    }
+    return to->getType() != PathfindCell::CELL_CLIFF;
 }
 
 Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
@@ -2373,12 +2732,25 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
         info.isHuman = isHuman;
         info.isCrusher = isCrusher;
         info.goalCell = goalCell;
+        // GeneralsX @performance fnc12 14/12/2026 What this walk checks cells for (LineWalkCellCache).
+        LineWalkCellKey lineWalkKey;
+        lineWalkKey.objectID = obj ? obj->getID() : INVALID_ID;
+        lineWalkKey.ignoredObstacleID =
+            obj && obj->getAIUpdateInterface() ? obj->getAIUpdateInterface()->getIgnoredObstacleID() : INVALID_ID;
+        lineWalkKey.pathfinderIgnoredObstacleID = m_ignoreObstacleID;
+        lineWalkKey.acceptableSurfaces = locomotorSet.getValidSurfaces();
+        lineWalkKey.radius = radius;
+        lineWalkKey.centerInCell = centerInCell;
+        lineWalkKey.isCrusher = isCrusher;
+        lineWalkKey.isHuman = isHuman;
+        this->lineWalkCellCache.useKey(lineWalkKey);
         ICoord2D start, end;
         start.x = parentCell->getXIndex();
         start.y = parentCell->getYIndex();
         end.x = goalCell->getXIndex();
         end.y = goalCell->getYIndex();
-        iterateCellsAlongLine(start, end, parentCell->getLayer(), examineCellsCallback, &info);
+        // GeneralsX @performance fnc12 14/12/2026 The same walk as iterateCellsAlongLine with examineCellsCallback.
+        walkTowardGoal(start, end, parentCell->getLayer(), info);
     }
 
     Int cellCount = 0;
@@ -2396,7 +2768,16 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
     Coord3D fromPos;
     fromPos.x = parentCell->getXIndex() * PATHFIND_CELL_SIZE_F;
     fromPos.y = parentCell->getYIndex() * PATHFIND_CELL_SIZE_F;
-    fromPos.z = TheTerrainLogic->getGroundHeight(fromPos.x, fromPos.y);
+    // GeneralsX @performance fnc12 14/12/2026 The parent's ground height only when a neighbor needs it (downhill
+    // locomotors, cliffs): every expanded cell asked the terrain for it, the same value either way.
+    Bool hasFromHeight = false;
+    auto fromHeight = [&fromPos, &hasFromHeight]() {
+        if (!hasFromHeight) {
+            fromPos.z = TheTerrainLogic->getGroundHeight(fromPos.x, fromPos.y);
+            hasFromHeight = true;
+        }
+        return fromPos.z;
+    };
 
     for (int i = 0; i < numNeighbors; i++) {
         neighborFlags[i] = false;
@@ -2410,11 +2791,6 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
         // check if cell is on the map
         if (!newCell)
             continue;
-
-        Bool notZonePassable = false;
-        if ((newCell->getLayer() == LAYER_GROUND) && !m_zoneManager.isPassable(newCellCoord.x, newCellCoord.y)) {
-            notZonePassable = true;
-        }
 
         // check if new cell is in logical map.	(computer can move off logical map)
         if (isHuman && checkCellOutsideExtents(newCellCoord))
@@ -2439,7 +2815,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
             toPos.y = newCellCoord.y * PATHFIND_CELL_SIZE_F;
             toPos.z = TheTerrainLogic->getGroundHeight(toPos.x, toPos.y);
 
-            if (fromPos.z < toPos.z)
+            if (fromHeight() < toPos.z)
                 continue;
         }
 
@@ -2508,7 +2884,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
             toPos.y = newCellCoord.y * PATHFIND_CELL_SIZE_F;
             toPos.z = TheTerrainLogic->getGroundHeight(toPos.x, toPos.y);
 
-            if (WWMath::Fabs(fromPos.z - toPos.z) < PATHFIND_CELL_SIZE_F) {
+            if (WWMath::Fabs(fromHeight() - toPos.z) < PATHFIND_CELL_SIZE_F) {
                 newCostSoFar += 7 * COST_DIAGONAL;
             }
         } else if (newCell->getPinched()) {
@@ -2548,6 +2924,9 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
             }
         }
 
+        // GeneralsX @performance fnc12 14/12/2026 Asked here, where it is used, not for every neighbor (most are listed).
+        const Bool notZonePassable =
+            newCell->getLayer() == LAYER_GROUND && !m_zoneManager.isPassable(newCellCoord.x, newCellCoord.y);
         if (notZonePassable) {
             newCostSoFar += 100 * COST_ORTHOGONAL;
         }
@@ -2752,7 +3131,7 @@ Path* Pathfinder::internalFindPath(Object* obj,
         m_isTunneling = true;
     }
 
-    this->movementCheckCache.beginSearch(m_extent);
+    this->beginSearchCaches();
     parentCell->startPathfind(goalCell);
 
     // initialize "open" list to contain start cell
@@ -3332,7 +3711,7 @@ Path* Pathfinder::findGroundPath(const Coord3D* from, const Coord3D* rawTo, Int 
         parentCell->releaseInfo();
         return nullptr;
     }
-    this->movementCheckCache.beginSearch(m_extent);
+    this->beginSearchCaches();
     parentCell->startPathfind(goalCell);
 
     // initialize "open" list to contain start cell
@@ -3808,7 +4187,7 @@ Path* Pathfinder::internal_findHierarchicalPath(Bool isHuman,
         return nullptr;
     }
 
-    this->movementCheckCache.beginSearch(m_extent);
+    this->beginSearchCaches();
     parentCell->startPathfind(goalCell);
 
     // "closed" list is initially empty
@@ -4686,7 +5065,7 @@ Int Pathfinder::checkPathCost(Object* obj,
         return MAX_COST;
     }
 
-    this->movementCheckCache.beginSearch(m_extent);
+    this->beginSearchCaches();
     parentCell->startPathfind(goalCell);
 
     // initialize "open" list to contain start cell
@@ -5013,7 +5392,7 @@ Path* Pathfinder::findClosestPath(Object* obj,
             return nullptr;
         }
     }
-    this->movementCheckCache.beginSearch(m_extent);
+    this->beginSearchCaches();
     parentCell->startPathfind(goalCell);
 
     PathfindCell* closestCell = nullptr;
@@ -5052,12 +5431,12 @@ Path* Pathfinder::findClosestPath(Object* obj,
             if (!goalOnObstacle) {
                 // See if the goal is a valid destination.  If not, accept closest cell.
                 if (closestCell != nullptr && !canPathThroughUnits &&
-                    !checkDestination(obj,
-                                      parentCell->getXIndex(),
-                                      parentCell->getYIndex(),
-                                      parentCell->getLayer(),
-                                      radius,
-                                      centerInCell)) {
+                    !checkDestinationInSearch(obj,
+                                              parentCell->getXIndex(),
+                                              parentCell->getYIndex(),
+                                              parentCell->getLayer(),
+                                              radius,
+                                              centerInCell)) {
 #if RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING
                     break;
 #else
@@ -5108,12 +5487,12 @@ Path* Pathfinder::findClosestPath(Object* obj,
         }
         // put parent cell onto closed list - its evaluation is finished
         parentCell->putOnClosedList(m_closedList);
-        if (!m_isTunneling && checkDestination(obj,
-                                               parentCell->getXIndex(),
-                                               parentCell->getYIndex(),
-                                               parentCell->getLayer(),
-                                               radius,
-                                               centerInCell)) {
+        if (!m_isTunneling && checkDestinationInSearch(obj,
+                                                       parentCell->getXIndex(),
+                                                       parentCell->getYIndex(),
+                                                       parentCell->getLayer(),
+                                                       radius,
+                                                       centerInCell)) {
             if (!startedStuck || validMovementPosition(isCrusher, locomotorSet.getValidSurfaces(), parentCell)) {
                 dx = IABS(goalCell->getXIndex() - parentCell->getXIndex());
                 dy = IABS(goalCell->getYIndex() - parentCell->getYIndex());
@@ -5436,85 +5815,12 @@ Int Pathfinder::iterateCellsAlongLine(const ICoord2D& start,
                                       PathfindLayerEnum layer,
                                       CellAlongLineProc proc,
                                       void* userData) {
-    Int delta_x = abs(end.x - start.x);  // The difference between the x's
-    Int delta_y = abs(end.y - start.y);  // The difference between the y's
-    Int x = start.x;  // Start x off at the first pixel
-    Int y = start.y;  // Start y off at the first pixel
-
-    Int xinc1, xinc2;
-    if (end.x >= start.x)  // The x-values are increasing
-    {
-        xinc1 = 1;
-        xinc2 = 1;
-    } else  // The x-values are decreasing
-    {
-        xinc1 = -1;
-        xinc2 = -1;
-    }
-
-    Int yinc1, yinc2;
-    if (end.y >= start.y)  // The y-values are increasing
-    {
-        yinc1 = 1;
-        yinc2 = 1;
-    } else  // The y-values are decreasing
-    {
-        yinc1 = -1;
-        yinc2 = -1;
-    }
-
-    Bool checkY = true;
-    Int den, num, numadd, numpixels;
-    if (delta_x >= delta_y)  // There is at least one x-value for every y-value
-    {
-        xinc1 = 0;  // Don't change the x when numerator >= denominator
-        yinc2 = 0;  // Don't change the y for every iteration
-        den = delta_x;
-        num = delta_x / 2;
-        numadd = delta_y;
-        numpixels = delta_x;  // There are more x-values than y-values
-    } else  // There is at least one y-value for every x-value
-    {
-        checkY = false;
-        xinc2 = 0;  // Don't change the x for every iteration
-        yinc1 = 0;  // Don't change the y when numerator >= denominator
-        den = delta_y;
-        num = delta_y / 2;
-        numadd = delta_x;
-        numpixels = delta_y;  // There are more y-values than x-values
-    }
-
-    PathfindCell* from = nullptr;
-    for (Int curpixel = 0; curpixel <= numpixels; curpixel++) {
-        PathfindCell* to = getCell(layer, x, y);
-        if (to == nullptr)
-            return 0;
-
-        Int ret = (*proc)(this, from, to, x, y, userData);
-        if (ret != 0)
-            return ret;
-
-        num += numadd;  // Increase the numerator by the top of the fraction
-        if (num >= den)  // Check if numerator >= denominator
-        {
-            num -= den;  // Calculate the new numerator value
-            x += xinc1;  // Change the x as appropriate
-            y += yinc1;  // Change the y as appropriate
-            from = to;
-            to = getCell(layer, x, y);
-            if (to == nullptr)
-                return 0;
-            Int ret = (*proc)(this, from, to, x, y, userData);
-            if (ret != 0)
-                return ret;
-        }
-        x += xinc2;  // Change the x as appropriate
-        y += yinc2;  // Change the y as appropriate
-
-        from = to;
-    }
-
-    return 0;
+    return visitCellsAlongLine(start,
+                               end,
+                               layer,
+                               [this, proc, userData](PathfindCell* from, PathfindCell* to, Int x, Int y) {
+                                   return (*proc)(this, from, to, x, y, userData);
+                               });
 }
 
 //-----------------------------------------------------------------------------
@@ -6614,7 +6920,7 @@ Path* Pathfinder::getMoveAwayFromPath(Object* obj,
     if (!parentCell->allocateInfo(startCellNdx)) {
         return nullptr;
     }
-    this->movementCheckCache.beginSearch(m_extent);
+    this->beginSearchCaches();
     parentCell->startPathfind(nullptr);
 
     // initialize "open" list to contain start cell
@@ -6691,12 +6997,12 @@ Path* Pathfinder::getMoveAwayFromPath(Object* obj,
             }
         }
         ///@todo - Adjust cost intersecting path - closer to front is more expensive. jba.
-        if (!overlap && checkDestination(obj,
-                                         parentCell->getXIndex(),
-                                         parentCell->getYIndex(),
-                                         parentCell->getLayer(),
-                                         radius,
-                                         centerInCell)) {
+        if (!overlap && checkDestinationInSearch(obj,
+                                                 parentCell->getXIndex(),
+                                                 parentCell->getYIndex(),
+                                                 parentCell->getLayer(),
+                                                 radius,
+                                                 centerInCell)) {
             // success - found a path to the goal
             if (false && TheGlobalData->m_debugAI)
                 debugShowSearch(true);
@@ -6804,7 +7110,7 @@ Path* Pathfinder::patchPath(const Object* obj, const LocomotorSet& locomotorSet,
     if (!parentCell->allocateInfo(startCellNdx)) {
         return nullptr;
     }
-    this->movementCheckCache.beginSearch(m_extent);
+    this->beginSearchCaches();
     parentCell->startPathfind(nullptr);
 
     // initialize "open" list to contain start cell
@@ -7096,7 +7402,7 @@ Path* Pathfinder::findAttackPath(const Object* obj,
         return nullptr;
 
     const PathfindCell* startCell = parentCell;
-    this->movementCheckCache.beginSearch(m_extent);
+    this->beginSearchCaches();
     parentCell->startPathfind(nullptr);
 
     // determine start cell
@@ -7155,12 +7461,12 @@ Path* Pathfinder::findAttackPath(const Object* obj,
 
         ///@todo - Adjust cost intersecting path - closer to front is more expensive. jba.
         if (weapon->isGoalPosWithinAttackRange(obj, &cellCenter, victim, victimPos) &&
-            checkDestination(obj,
-                             parentCell->getXIndex(),
-                             parentCell->getYIndex(),
-                             parentCell->getLayer(),
-                             radius,
-                             centerInCell)) {
+            checkDestinationInSearch(obj,
+                                     parentCell->getXIndex(),
+                                     parentCell->getYIndex(),
+                                     parentCell->getLayer(),
+                                     radius,
+                                     centerInCell)) {
             // check line of sight.
             Bool viewBlocked = false;
             if (checkLOS) {
@@ -7300,12 +7606,12 @@ Path* Pathfinder::findAttackPath(const Object* obj,
                 return path;
             }
         }
-        if (checkDestination(obj,
-                             parentCell->getXIndex(),
-                             parentCell->getYIndex(),
-                             parentCell->getLayer(),
-                             radius,
-                             centerInCell)) {
+        if (checkDestinationInSearch(obj,
+                                     parentCell->getXIndex(),
+                                     parentCell->getYIndex(),
+                                     parentCell->getLayer(),
+                                     radius,
+                                     centerInCell)) {
             if (validMovementPosition(isCrusher, locomotorSet.getValidSurfaces(), parentCell)) {
                 Real dx = IABS(victimCellNdx.x - parentCell->getXIndex());
                 Real dy = IABS(victimCellNdx.y - parentCell->getYIndex());
@@ -7419,7 +7725,7 @@ Path* Pathfinder::findSafePath(const Object* obj,
     if (!parentCell->allocateInfo(startCellNdx)) {
         return nullptr;
     }
-    this->movementCheckCache.beginSearch(m_extent);
+    this->beginSearchCaches();
     parentCell->startPathfind(nullptr);
 
     // initialize "open" list to contain start cell
@@ -7483,12 +7789,12 @@ Path* Pathfinder::findSafePath(const Object* obj,
                 ok = true;  // Already a big search, just take this one.
             }
         }
-        if (ok && checkDestination(obj,
-                                   parentCell->getXIndex(),
-                                   parentCell->getYIndex(),
-                                   parentCell->getLayer(),
-                                   radius,
-                                   centerInCell)) {
+        if (ok && checkDestinationInSearch(obj,
+                                           parentCell->getXIndex(),
+                                           parentCell->getYIndex(),
+                                           parentCell->getLayer(),
+                                           radius,
+                                           centerInCell)) {
             // success - found a path to the goal
             Bool show = TheGlobalData->m_debugAI;
 #ifdef INTENSE_DEBUG

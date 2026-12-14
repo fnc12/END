@@ -18,6 +18,8 @@
 
 #pragma once
 
+#include "GameLogic/Pathfinder/OpenListCostIndex.h"
+
 class PathfindCell;
 
 // TheSuperHackers @info The PathfindCellList class acts as a new management class for the pathfindcell open and closed lists
@@ -28,16 +30,13 @@ class PathfindCellList {
     PathfindCellList() : m_head(nullptr), m_tail(nullptr) {}
 
 #if RETAIL_COMPATIBLE_PATHFINDING
-    void reset(PathfindCell* newHead = nullptr) {
-        m_head = newHead;
-        m_tail = nullptr;
-    }
+    void reset(PathfindCell* newHead = nullptr);
 #else
-    void reset() {
-        m_head = nullptr;
-        m_tail = nullptr;
-    }
+    void reset();
 #endif
+
+    /// GeneralsX @performance fnc12 14/12/2026 The open list keeps an OpenListCostIndex (where a new cell goes).
+    void enableCostIndex();
 
     PathfindCell* getHead() const {
         return m_head;
@@ -52,4 +51,6 @@ class PathfindCellList {
   private:
     PathfindCell* m_head;
     PathfindCell* m_tail;
+
+    OpenListCostIndex costIndex;
 };

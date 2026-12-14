@@ -21,6 +21,7 @@
 #include "PathfindCellInfo.h"
 
 class Object;
+class OpenListCostIndex;
 class PathfindCellList;
 
 typedef UnsignedShort zoneStorageType;
@@ -104,7 +105,8 @@ class PathfindCell {
 
 #if RETAIL_COMPATIBLE_PATHFINDING
     // Forward insertion sort that is 100% retail compatible
-    void forwardInsertionSortRetailCompatible(PathfindCellList& list);
+    Bool forwardInsertionSortRetailCompatible(PathfindCellList& list);
+    void insertByCostIndex(PathfindCellList& list);
 #endif
 
     // Forward insertion sort, in ascending cost order
@@ -115,6 +117,8 @@ class PathfindCell {
 
     /// put self on "open" list in ascending cost order
     void putOnSortedOpenList(PathfindCellList& list);
+    void
+    addToCostIndex(OpenListCostIndex& costIndex);  ///< GeneralsX: file this listed cell in the open list's cost index
 
     /// remove self from "open" list
     void removeFromOpenList(PathfindCellList& list);

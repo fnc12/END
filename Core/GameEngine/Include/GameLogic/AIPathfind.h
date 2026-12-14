@@ -33,6 +33,8 @@
 //#include "GameLogic/Locomotor.h"	// no, do not include this, unless you like long recompiles
 #include "GameLogic/LocomotorSet.h"
 
+#include "Pathfinder/FootprintCellCounts.h"
+#include "Pathfinder/LineWalkCellCache.h"
 #include "Pathfinder/MovementCheckCache.h"
 #include "Pathfinder/Path.h"
 #include "Pathfinder/PathfindCell.h"
@@ -120,6 +122,8 @@ class PathfindServicesInterface {
 /**
  * The Pathfinding engine itself.
  */
+struct ExamineCellsStruct;
+
 class Pathfinder : PathfindServicesInterface, public Snapshot {
     // The following routines are private, but available through the doPathfind callback to aiInterface. jba.
   private:
@@ -417,6 +421,29 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
     Bool checkForMovement(const Object* obj, TCheckMovementInfo& info);
     /// checkForMovement inside a path search's loop: a repeated question gets the answer kept in movementCheckCache.
     Bool checkForMovementInSearch(const Object* obj, TCheckMovementInfo& info);
+
+    /// GeneralsX @performance fnc12 14/12/2026 A new path search: the caches of the old one are forgotten.
+    void beginSearchCaches();
+
+    /// GeneralsX @performance fnc12 14/12/2026 checkDestination inside a path search's loop: a footprint with no units
+    /// and nothing in the way is answered from footprintCellCounts.
+    Bool checkDestinationInSearch(const Object* obj,
+                                  Int cellX,
+                                  Int cellY,
+                                  PathfindLayerEnum layer,
+                                  Int iRadius,
+                                  Bool centerInCell);
+
+    /// True if the search's footprintCellCounts say checkForMovement (or, forDestination, checkDestination) skips every
+    /// ground cell of the rectangle for this object and the obstacle it ignores; false if they do not know.
+    Bool isFootprintClearInSearch(const Object& object,
+                                  ObjectID ignoredObstacleID,
+                                  PathfindLayerEnum layer,
+                                  Int loX,
+                                  Int loY,
+                                  Int hiX,
+                                  Int hiY,
+                                  Bool forDestination);
     Bool segmentIntersectsTallBuilding(
         const PathNode* curNode,
         PathNode* nextNode,
@@ -501,12 +528,24 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
                                                Int to_x,
                                                Int to_y,
                                                void* userData);
+    template<typename CellVisitor>
+    Int visitCellsAlongLine(const ICoord2D& start,
+                            const ICoord2D& end,
+                            PathfindLayerEnum layer,
+                            CellVisitor&& visitor);  ///< GeneralsX: iterateCellsAlongLine for a callable
     static Int examineCellsCallback(Pathfinder* pathfinder,
                                     PathfindCell* from,
                                     PathfindCell* to,
                                     Int to_x,
                                     Int to_y,
                                     void* userData);
+    /// GeneralsX @performance fnc12 14/12/2026 Whether examineCellsCallback's line walk may enter the cell (its checks, cached).
+    void walkTowardGoal(const ICoord2D& start,
+                        const ICoord2D& end,
+                        PathfindLayerEnum layer,
+                        ExamineCellsStruct& examine);  ///< GeneralsX: examineCellsCallback's walk
+    static Bool
+    mayLineWalkEnter(const ExamineCellsStruct& examine, PathfindCell* from, PathfindCell* to, Int toX, Int toY);
     static Int groundCellsCallback(Pathfinder* pathfinder,
                                    PathfindCell* from,
                                    PathfindCell* to,
@@ -604,6 +643,8 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
     PathfindZoneManager m_zoneManager;  ///< Handles the pathfind zones.
 
     MovementCheckCache movementCheckCache;  ///< The answers of checkForMovement in the current search.
+    LineWalkCellCache lineWalkCellCache;  ///< GeneralsX: which cells the current search's line walks may enter.
+    FootprintCellCounts footprintCellCounts;  ///< GeneralsX: the current search's cells with units, by rectangle.
 
     PathfindLayer m_layers[LAYER_LAST + 1];
 

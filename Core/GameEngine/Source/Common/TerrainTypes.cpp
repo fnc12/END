@@ -99,10 +99,10 @@ TerrainTypeCollection::~TerrainTypeCollection() {
 //-------------------------------------------------------------------------------------------------
 /** Find a terrain type given the name */
 //-------------------------------------------------------------------------------------------------
-TerrainType* TerrainTypeCollection::findTerrain(AsciiString name) {
-    TerrainType* terrain;
-
-    for (terrain = m_terrainList; terrain; terrain = terrain->friend_getNext()) {
+// GeneralsX @performance fnc12 14/12/2026 The name by reference: the AI asks for the terrain of every sample point of
+// every place it tries to build on (BuildAssistant::isLocationLegalToBuild), up to 30 ms in one frame of a big game.
+TerrainType* TerrainTypeCollection::findTerrain(const AsciiString& name) {
+    for (TerrainType* terrain = m_terrainList; terrain; terrain = terrain->friend_getNext()) {
 
         if (terrain->getName() == name)
             return terrain;

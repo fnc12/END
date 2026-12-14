@@ -146,7 +146,8 @@ class TerrainType : public MemoryPoolObject {
     // destructor prototype defined by memory pool glue
 
     /// get the name for this terrain
-    AsciiString getName() {
+    // GeneralsX @performance fnc12 14/12/2026 By reference: findTerrain compares it with every terrain's name.
+    const AsciiString& getName() const {
         return m_name;
     }
 
@@ -235,7 +236,7 @@ class TerrainTypeCollection : public SubsystemInterface {
     virtual void reset() override {}
     virtual void update() override {}
 
-    TerrainType* findTerrain(AsciiString name);  ///< find terrain by name
+    TerrainType* findTerrain(const AsciiString& name);  ///< find terrain by name
     TerrainType* newTerrain(AsciiString name);  ///< allocate a new terrain
 
     /// get first terrain in list

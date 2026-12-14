@@ -25,6 +25,7 @@
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/Recorder.h"
+#include "Common/LogicFrameProfiler.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/FramePacer.h"
@@ -479,8 +480,11 @@ void RecorderClass::updatePlayback() {
  */
 void RecorderClass::stopPlayback() {
     // GeneralsX @feature fnc12 03/12/2026 -replayTrace: the replay is over.
-    if (TheReplayTrace->isOn())
+    if (TheReplayTrace->isOn()) {
         TheReplayTrace->finish();
+    }
+    // GeneralsX @feature fnc12 14/12/2026 -logicProfile: the summary of the replay's frames.
+    TheLogicFrameProfiler.printSummary();
 
     // GeneralsX @bugfix fbraz3 22/09/2026 Reset playback frame state and mode on termination (#315, #325)
     m_nextFrame = -1;

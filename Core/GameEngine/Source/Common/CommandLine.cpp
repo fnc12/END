@@ -49,6 +49,8 @@
 #include "GameClient/GameText.h"
 #include "GameNetwork/NetworkDefs.h"
 
+#include "Common/LogicFrameProfiler.h"
+
 #include <array>
 #include <cstdlib>
 #include <string_view>
@@ -1209,10 +1211,21 @@ Int parseReplayTraceTerrain(char* args[], int num) {
 }
 
 Int parseReplayTraceAll(char* args[], int) {
-    TheWritableGlobalData->m_replayTraceOptions.allObjects = TRUE;
+    TheWritableGlobalData->m_replayTraceOptions.allObjects = true;
     return 1;
 }
 #endif
+
+// GeneralsX @feature fnc12 14/12/2026 -logicProfile <milliseconds>: print logic frames slower than that, with what they
+// were spent on, and a summary at the end (Common/LogicFrameProfiler.h).
+Int parseLogicProfile(char* args[], int num) {
+    if (num > 1 && args[1][0] >= '0' && args[1][0] <= '9') {
+        TheLogicFrameProfiler.start(atof(args[1]));
+        return 2;
+    }
+    TheLogicFrameProfiler.start(16.0);  // no number: 16 ms, one frame at 60 fps
+    return 1;
+}
 
 // GeneralsX @feature fnc12 04/12/2026 -testMapCells <x,y;x,y;...> (Common/TestMap.h)
 Int parseTestMapCells(char* args[], int num) {
@@ -1570,6 +1583,8 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>({
     // You can also include wildcards. The file must be in the replay folder or in a subfolder.
     {"-replay", parseReplay},
     {"-replaySaveFrame", parseReplaySaveFrame},
+    // GeneralsX @feature fnc12 14/12/2026 Time every logic frame and print the slow ones (Common/LogicFrameProfiler.h).
+    {"-logicProfile", parseLogicProfile},
 #if RTS_ZEROHOUR
     // GeneralsX @feature fnc12 03/12/2026 Write what happens in the replay to a text file (GameLogic/ReplayTrace.h).
     {"-replayTrace", parseReplayTrace},

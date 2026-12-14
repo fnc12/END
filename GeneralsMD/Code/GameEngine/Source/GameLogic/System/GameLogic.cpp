@@ -48,6 +48,8 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "Common/AudioAffect.h"
 #include "Common/AudioHandleSpecialValues.h"
 #include "Common/BuildAssistant.h"
+#include "Common/LogicFramePartTimer.h"
+#include "Common/LogicFrameProfiler.h"
 #include "Common/CRCDebug.h"
 #include "Common/FramePacer.h"
 #include "Common/GameAudio.h"
@@ -457,6 +459,8 @@ void GameLogic::init() {
 /** Reset the game logic systems */
 //-------------------------------------------------------------------------------------------------
 void GameLogic::reset() {
+    // GeneralsX @feature fnc12 14/12/2026 -logicProfile: the summary of the game's frames.
+    TheLogicFrameProfiler.printSummary();
     // GeneralsX @feature fnc12 01/12/2026 The game's map is done with.
     TheEndMap->close();
     // GeneralsX @feature fnc12 02/12/2026 And its live deposit table and END triggers.
@@ -3772,20 +3776,26 @@ void GameLogic::update() {
 
     PROFILER_PLOT("LogicFrame", static_cast<int64_t>(now));
 
+    // GeneralsX @feature fnc12 14/12/2026 -logicProfile: the wall time of this frame and its parts (Common/LogicFrameProfiler.h).
+    TheLogicFrameProfiler.beginFrame(now);
+
     // update (execute) scripts
     {
+        LogicFramePartTimer partTimer(TheLogicFrameProfiler, LogicFramePart::Scripts);
         TheScriptEngine->UPDATE();
     }
 
     // TheSuperHackers @info Updates the frozen time status because it may have changed after the script engine update.
     TheFramePacer->setTimeFrozen(TheGameEngine->isTimeFrozen());
 
-    if (TheFramePacer->isTimeFrozen())
+    if (TheFramePacer->isTimeFrozen()) {
         return;
+    }
 
     // Note - TerrainLogic update needs to happen after ScriptEngine update, but before object updates.  jba.
     // This way changes in bridges are noted in the script engine before being cleared in TerrainLogic->update
     {
+        LogicFramePartTimer partTimer(TheLogicFrameProfiler, LogicFramePart::Terrain);
         TheTerrainLogic->UPDATE();
     }
 
@@ -3812,6 +3822,7 @@ void GameLogic::update() {
 #endif  // DEBUG_CRC
 
     if (generateForSolo || generateForMP) {
+        LogicFramePartTimer partTimer(TheLogicFrameProfiler, LogicFramePart::Crc);
         m_CRC = getCRC(CRC_RECALC);
 
         // TheSuperHackers @tweak Caball009 30/09/2026 Playback CRC is now separate from regular CRC,
@@ -3840,11 +3851,13 @@ void GameLogic::update() {
 
     // Update the Recorder
     {
+        LogicFramePartTimer partTimer(TheLogicFrameProfiler, LogicFramePart::Recorder);
         TheRecorder->UPDATE();
     }
 
     // process client commands
     {
+        LogicFramePartTimer partTimer(TheLogicFrameProfiler, LogicFramePart::Commands);
         processCommandList(TheCommandList);
     }
 
@@ -3882,6 +3895,8 @@ void GameLogic::update() {
 #endif
 
     {
+        LogicFramePartTimer partTimer(TheLogicFrameProfiler, LogicFramePart::ObjectUpdates);
+        const Bool profileObjects = TheLogicFrameProfiler.isOn();
         while (!m_sleepyUpdates.empty()) {
             UpdateModulePtr u = peekSleepyUpdate();
 
@@ -3914,7 +3929,14 @@ void GameLogic::update() {
                 //DEBUG_LOG(("calling update %08lx (%d %d)...",u,u->friend_getNextCallFrame(),u->friend_getNextCallPhase()));
                 m_curUpdateModule = u;
 
-                sleepLen = u->update();
+                if (profileObjects) {
+                    const std::chrono::steady_clock::time_point updateStart = TheLogicFrameProfiler.now();
+                    sleepLen = u->update();
+                    TheLogicFrameProfiler.addObjectUpdate(u->friend_getObject()->getTemplate()->getName().str(),
+                                                          TheLogicFrameProfiler.millisecondsSince(updateStart));
+                } else {
+                    sleepLen = u->update();
+                }
                 DEBUG_ASSERTCRASH(sleepLen > 0, ("you may not return 0 from update"));
                 if (sleepLen < 1)
                     sleepLen = UPDATE_SLEEP_NONE;
@@ -3937,11 +3959,13 @@ void GameLogic::update() {
 
     // production updates
     {
+        LogicFramePartTimer partTimer(TheLogicFrameProfiler, LogicFramePart::Production);
         TheBuildAssistant->UPDATE();
     }
 
     // update partition info
     {
+        LogicFramePartTimer partTimer(TheLogicFrameProfiler, LogicFramePart::Partition);
         ThePartitionManager->UPDATE();
     }
 
@@ -3950,16 +3974,23 @@ void GameLogic::update() {
     //
 
     // destroy all pending objects
-    processDestroyList();
+    {
+        LogicFramePartTimer partTimer(TheLogicFrameProfiler, LogicFramePart::DestroyList);
+        processDestroyList();
+    }
 
     // reset the command list, destroying all messages
     TheCommandList->reset();
 
-    TheWeaponStore->UPDATE();
-    TheLocomotorStore->UPDATE();
-    TheVictoryConditions->UPDATE();
+    {
+        LogicFramePartTimer partTimer(TheLogicFrameProfiler, LogicFramePart::Stores);
+        TheWeaponStore->UPDATE();
+        TheLocomotorStore->UPDATE();
+        TheVictoryConditions->UPDATE();
+    }
 
     {
+        LogicFramePartTimer partTimer(TheLogicFrameProfiler, LogicFramePart::DisabledObjects);
         //Handle disabled statii (and re-enable objects once frame matches)
         for (Object* obj = m_objList; obj; obj = obj->getNextObject()) {
             if (obj->isDisabled()) {
@@ -3971,6 +4002,8 @@ void GameLogic::update() {
     // GeneralsX @feature fnc12 03/12/2026 -replayTrace: the end of the logic frame.
     if (TheReplayTrace->isOn())
         TheReplayTrace->frameEnded(m_frame);
+
+    TheLogicFrameProfiler.endFrame();
 
     // increment world time
     if (!m_startNewGame) {

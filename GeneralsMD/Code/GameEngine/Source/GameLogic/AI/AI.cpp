@@ -28,6 +28,8 @@
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/CRCDebug.h"
+#include "Common/LogicFramePartTimer.h"
+#include "Common/LogicFrameProfiler.h"
 #include "Common/GameState.h"
 #include "Common/PerfTimer.h"
 #include "Common/Player.h"
@@ -321,10 +323,15 @@ void AI::reset() {
  */
 void AI::update() {
     // Do pathfinding.
-    m_pathfinder->processPathfindQueue();
+    {
+        // GeneralsX @feature fnc12 14/12/2026 -logicProfile parts (Common/LogicFrameProfiler.h).
+        LogicFramePartTimer partTimer(TheLogicFrameProfiler, LogicFramePart::PathQueue);
+        m_pathfinder->processPathfindQueue();
+    }
 
     // run player updates
     {
+        LogicFramePartTimer partTimer(TheLogicFrameProfiler, LogicFramePart::Players);
         ThePlayerList->UPDATE();
     }
 }
@@ -337,9 +344,9 @@ AI::~AI() {
     m_pathfinder = nullptr;
 
     while (m_aiData) {
-        TAiData* cur = m_aiData;
+        TAiData* current = m_aiData;
         m_aiData = m_aiData->m_next;
-        delete cur;
+        delete current;
     }
 }
 

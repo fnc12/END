@@ -126,8 +126,9 @@ void PathfindCell::setBlockedByAlly(Bool blocked) {
  * Returns UINT_MAX if used with an uninitialised cell, so will be sorted as maximally dissimilar.
  */
 UnsignedInt PathfindCell::getTotalCostDifference(PathfindCell& other) const {
-    if (m_info && other.m_info)
-        return abs((Int)m_info->m_totalCost - (Int)other.m_info->m_totalCost);
+    if (m_info && other.m_info) {
+        return abs(static_cast<Int>(m_info->m_totalCost) - static_cast<Int>(other.m_info->m_totalCost));
+    }
 
     return UINT_MAX;
 }
@@ -462,7 +463,9 @@ Bool PathfindCell::removeObstacle(Object* obstacle) {
 
 #if RETAIL_COMPATIBLE_PATHFINDING
 // Retail compatible insertion sort
-void PathfindCell::forwardInsertionSortRetailCompatible(PathfindCellList& list) {
+// GeneralsX @performance fnc12 14/12/2026 Returns false if the walk put the cell out of cost order (it stopped after
+// PATHFIND_CELLS_PER_FRAME cells) or cut a dangling link: the list's OpenListCostIndex can no longer answer for it.
+Bool PathfindCell::forwardInsertionSortRetailCompatible(PathfindCellList& list) {
     DEBUG_ASSERTCRASH(m_info, ("Has to have info."));
     DEBUG_ASSERTCRASH(m_info->m_closed == FALSE && m_info->m_open == FALSE, ("Serious error - Invalid flags. jba"));
 
@@ -474,19 +477,21 @@ void PathfindCell::forwardInsertionSortRetailCompatible(PathfindCellList& list) 
         list.m_head = this;
         m_info->m_prevOpen = nullptr;
         m_info->m_nextOpen = nullptr;
-        return;
+        return true;
     }
 
     // insertion sort
     PathfindCell* currentCell = list.m_head;
     PathfindCell* previousCell = nullptr;
     UnsignedInt cellCount = 0;
+    Bool keptOrder = true;
     while (currentCell && cellCount < PATHFIND_CELLS_PER_FRAME &&
            currentCell->m_info->m_totalCost <= m_info->m_totalCost) {
         // Prevent a retail crash where a pathfindCell has an m_info with a dangling nextOpen pointer
         if (currentCell->m_info->m_nextOpen && !currentCell->m_info->m_nextOpen->m_cell->m_info) {
             currentCell->m_info->m_nextOpen->m_cell = nullptr;
             currentCell->m_info->m_nextOpen = nullptr;
+            keptOrder = false;
         }
 
         cellCount++;
@@ -495,6 +500,9 @@ void PathfindCell::forwardInsertionSortRetailCompatible(PathfindCellList& list) 
     }
 
     if (currentCell) {
+        if (currentCell->m_info->m_totalCost <= m_info->m_totalCost)
+            keptOrder = false;  // the walk stopped early: the cell goes before a cheaper one
+
         // insert just before "currentCell"
         if (currentCell->m_info->m_prevOpen)
             currentCell->m_info->m_prevOpen->m_nextOpen = this->m_info;
@@ -512,8 +520,44 @@ void PathfindCell::forwardInsertionSortRetailCompatible(PathfindCellList& list) 
         m_info->m_prevOpen = previousCell->m_info;
         m_info->m_nextOpen = nullptr;
     }
+    return keptOrder;
+}
+
+// GeneralsX @performance fnc12 14/12/2026 The retail insertion sort's place for this cell, found by the list's
+// OpenListCostIndex instead of a walk: right after the last cell whose total cost is not above this one's (first if
+// there is none), where the walk puts it while the list is in cost order and not longer than the walk goes.
+void PathfindCell::insertByCostIndex(PathfindCellList& list) {
+    DEBUG_ASSERTCRASH(m_info, ("Has to have info."));
+    DEBUG_ASSERTCRASH(m_info->m_closed == FALSE && m_info->m_open == FALSE, ("Serious error - Invalid flags. jba"));
+
+    m_info->m_open = true;
+    m_info->m_closed = false;
+
+    PathfindCell* previousCell = list.costIndex.findLastCellNotAbove(m_info->m_totalCost);
+    if (previousCell) {
+        PathfindCellInfo* nextInfo = previousCell->m_info->m_nextOpen;
+        m_info->m_prevOpen = previousCell->m_info;
+        m_info->m_nextOpen = nextInfo;
+        previousCell->m_info->m_nextOpen = this->m_info;
+        if (nextInfo)
+            nextInfo->m_prevOpen = this->m_info;
+    } else {
+        PathfindCell* headCell = list.m_head;
+        m_info->m_prevOpen = nullptr;
+        m_info->m_nextOpen = headCell ? headCell->m_info : nullptr;
+        if (headCell)
+            headCell->m_info->m_prevOpen = this->m_info;
+        list.m_head = this;
+    }
+    addToCostIndex(list.costIndex);
 }
 #endif
+
+// GeneralsX @performance fnc12 14/12/2026 Files this listed cell in the open list's cost index under its total cost now.
+void PathfindCell::addToCostIndex(OpenListCostIndex& costIndex) {
+    m_info->openListCost = m_info->m_totalCost;
+    costIndex.add(*this, m_info->openListCost);
+}
 
 // Forward insertion sort, returns early if the list is being initialized or we are prepending the list
 void PathfindCell::forwardInsertionSort(PathfindCellList& list) {
@@ -607,9 +651,27 @@ void PathfindCell::reverseInsertionSort(PathfindCellList& list) {
 void PathfindCell::putOnSortedOpenList(PathfindCellList& list) {
 #if RETAIL_COMPATIBLE_PATHFINDING
     if (!s_useFixedPathfinding) {
-        forwardInsertionSortRetailCompatible(list);
+        // GeneralsX @performance fnc12 14/12/2026 The same place as the walk, from the cost index while it can tell.
+        OpenListCostIndex& costIndex = list.costIndex;
+        if (m_info->m_open || m_info->m_closed) {
+            // Retail puts a cell on the open list again while it is still linked (the hierarchical search's start
+            // cell): only the walk knows where that leaves the list.
+            costIndex.stopUsing();
+        }
+        if (costIndex.isUsable() && costIndex.getCellCount() <= PATHFIND_CELLS_PER_FRAME) {
+            insertByCostIndex(list);
+            return;
+        }
+        const Bool keptOrder = forwardInsertionSortRetailCompatible(list);
+        if (costIndex.isUsable()) {
+            if (keptOrder)
+                addToCostIndex(costIndex);
+            else
+                costIndex.stopUsing();
+        }
         return;
     }
+    list.costIndex.stopUsing();
 #endif
 
     // TheSuperHackers @performance Mauller 20/03/2026 Implement reverse insertion sorting.
@@ -626,6 +688,8 @@ void PathfindCell::putOnSortedOpenList(PathfindCellList& list) {
 void PathfindCell::removeFromOpenList(PathfindCellList& list) {
     DEBUG_ASSERTCRASH(m_info, ("Has to have info."));
     DEBUG_ASSERTCRASH(m_info->m_closed == FALSE && m_info->m_open == TRUE, ("Serious error - Invalid flags. jba"));
+    if (list.costIndex.isUsable())
+        list.costIndex.remove(*this, m_info->openListCost, getPrevOpen(), getNextOpen());
     if (m_info->m_nextOpen)
         m_info->m_nextOpen->m_prevOpen = m_info->m_prevOpen;
     else {
