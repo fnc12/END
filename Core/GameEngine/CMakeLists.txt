@@ -581,6 +581,9 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/ObjectIter.h
 #    Include/GameLogic/ObjectScriptStatusBits.h
 #    Include/GameLogic/ObjectTypes.h
+     Include/GameLogic/LocomotorSurfaceTypeMask.h
+     Include/GameLogic/Pathfinder/MovementCheckCache.h
+     Include/GameLogic/Pathfinder/MovementCheckCacheEntry.h
      Include/GameLogic/Pathfinder/Path.h
      Include/GameLogic/Pathfinder/PathfindCell.h
      Include/GameLogic/Pathfinder/PathfindCellInfo.h
@@ -589,6 +592,7 @@ set(GAMEENGINE_SRC
      Include/GameLogic/Pathfinder/PathfindLayer.h
      Include/GameLogic/Pathfinder/PathfindZoneManager.h
      Include/GameLogic/Pathfinder/PathNode.h
+     Include/GameLogic/Pathfinder/TCheckMovementInfo.h
      Include/GameLogic/Pathfinder/ZoneBlock.h
 #    Include/GameLogic/PartitionManager.h
     Include/GameLogic/PolygonTrigger.h
@@ -1017,6 +1021,7 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/AI/AISkirmishPlayer.cpp
 #    Source/GameLogic/AI/AIStates.cpp
 #    Source/GameLogic/AI/AITNGuard.cpp
+    Source/GameLogic/AI/Pathfinder/MovementCheckCache.cpp
     Source/GameLogic/AI/Pathfinder/Path.cpp
     Source/GameLogic/AI/Pathfinder/PathfindCell.cpp
     Source/GameLogic/AI/Pathfinder/PathfindCellInfo.cpp

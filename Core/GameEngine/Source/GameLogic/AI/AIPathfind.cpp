@@ -29,6 +29,7 @@
 
 #include "WWMath/wwmath.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/Pathfinder/TCheckMovementInfo.h"
 #include "GameLogic/Pathfinder/PathfindConstants.h"
 
 #include "Common/PerfTimer.h"
@@ -92,21 +93,6 @@ static inline Bool IS_IMPASSABLE(PathfindCell::CellType type) {
 }
 
 
-struct TCheckMovementInfo
-{
-	// Input
-	ICoord2D					cell;
-	PathfindLayerEnum layer;
-	Int								radius;
-	Bool							centerInCell;
-	Bool							considerTransient;
-	LocomotorSurfaceTypeMask acceptableSurfaces;
-	// Output
-	Int								allyFixedCount;
-	Bool							enemyFixed;
-	Bool							allyMoving;
-	Bool							allyGoal;
-};
 
 //-----------------------------------------------------------------------------------
 static Int frameToShowObstacles;
@@ -224,6 +210,7 @@ void Pathfinder::reset()
 		m_wallHeight = 0.0f;
 	}
 	m_zoneManager.reset();
+	this->movementCheckCache.reset();
 
 #if RETAIL_COMPATIBLE_PATHFINDING
 	s_useFixedPathfinding = false;
@@ -1108,6 +1095,7 @@ Bool Pathfinder::validMovementTerrain( PathfindLayerEnum layer, const Locomotor*
 // Releases the cells on the open & closed lists.
 //
 void Pathfinder::cleanOpenAndClosedLists() {
+	this->movementCheckCache.endSearch();
 	Int count = 0;
 	if (!m_openList.empty()) {
 		count += PathfindCell::releaseOpenList(m_openList);
@@ -1374,6 +1362,26 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 		}
 	}
 	return true;
+}
+
+// GeneralsX @performance fnc12 14/12/2026 checkForMovement asked from a search's loop (examineNeighboringCells,
+// examineCellsCallback): the same question in the same search is answered from movementCheckCache, with the answer
+// checkForMovement gave the first time (see MovementCheckCache.h).
+Bool Pathfinder::checkForMovementInSearch(const Object *obj, TCheckMovementInfo &info)
+{
+	if (obj == nullptr) {
+		return checkForMovement(obj, info);
+	}
+	const Object& object = *obj;
+	const AIUpdateInterface *aiUpdate = object.getAIUpdateInterface();
+	const ObjectID ignoredObstacleID = aiUpdate ? aiUpdate->getIgnoredObstacleID() : INVALID_ID;
+	Bool canMove = false;
+	if (this->movementCheckCache.lookUp(object.getID(), ignoredObstacleID, info, canMove)) {
+		return canMove;
+	}
+	canMove = checkForMovement(obj, info);
+	this->movementCheckCache.remember(object.getID(), ignoredObstacleID, info, canMove);
+	return canMove;
 }
 
 /**
@@ -2316,7 +2324,7 @@ struct ExamineCellsStruct
 			info.radius = d->radius;
 			info.considerTransient = false;
 			info.acceptableSurfaces = d->theLoco->getValidSurfaces();
-			if (!d->thePathfinder->checkForMovement(d->obj, info)) {
+			if (!d->thePathfinder->checkForMovementInSearch(d->obj, info)) {
 				return 1; //abort.
 			}
 
@@ -2507,7 +2515,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 			if (dy<0) dy = -dy;
 			if (dx>1+radius) info.considerTransient = false;
 			if (dy>1+radius) info.considerTransient = false;
-			if (!checkForMovement(obj, info) || info.enemyFixed) {
+			if (!checkForMovementInSearch(obj, info) || info.enemyFixed) {
 				if (!m_isTunneling) {
 					continue;
 				}
@@ -2784,6 +2792,7 @@ Path *Pathfinder::internalFindPath( Object *obj, const LocomotorSet& locomotorSe
 		m_isTunneling = true;
 	}
 
+	this->movementCheckCache.beginSearch(m_extent);
 	parentCell->startPathfind(goalCell);
 
 	// initialize "open" list to contain start cell
@@ -3345,6 +3354,7 @@ Path *Pathfinder::findGroundPath( const Coord3D *from,
 		parentCell->releaseInfo();
 		return nullptr;
 	}
+	this->movementCheckCache.beginSearch(m_extent);
 	parentCell->startPathfind(goalCell);
 
 	// initialize "open" list to contain start cell
@@ -3824,6 +3834,7 @@ Path *Pathfinder::internal_findHierarchicalPath( Bool isHuman, const LocomotorSu
 		return nullptr;
 	}
 
+	this->movementCheckCache.beginSearch(m_extent);
 	parentCell->startPathfind(goalCell);
 
 	// "closed" list is initially empty
@@ -4665,6 +4676,7 @@ Int Pathfinder::checkPathCost(Object *obj, const LocomotorSet& locomotorSet, con
 		return MAX_COST;
 	}
 
+	this->movementCheckCache.beginSearch(m_extent);
 	parentCell->startPathfind(goalCell);
 
 	// initialize "open" list to contain start cell
@@ -5005,6 +5017,7 @@ Path *Pathfinder::findClosestPath( Object *obj, const LocomotorSet& locomotorSet
 			return nullptr;
 		}
 	}
+	this->movementCheckCache.beginSearch(m_extent);
 	parentCell->startPathfind(goalCell);
 
 	PathfindCell *closestCell = nullptr;
@@ -6589,6 +6602,7 @@ Path *Pathfinder::getMoveAwayFromPath(Object* obj, Object *otherObj,
 	if (!parentCell->allocateInfo(startCellNdx)) {
 		return nullptr;
 	}
+	this->movementCheckCache.beginSearch(m_extent);
 	parentCell->startPathfind(nullptr);
 
 	// initialize "open" list to contain start cell
@@ -6761,6 +6775,7 @@ Path *Pathfinder::patchPath( const Object *obj, const LocomotorSet& locomotorSet
 	if (!parentCell->allocateInfo(startCellNdx)) {
 		return nullptr;
 	}
+	this->movementCheckCache.beginSearch(m_extent);
 	parentCell->startPathfind( nullptr);
 
 	// initialize "open" list to contain start cell
@@ -7042,6 +7057,7 @@ Path *Pathfinder::findAttackPath( const Object *obj, const LocomotorSet& locomot
 		return nullptr;
 
 	const PathfindCell *startCell = parentCell;
+	this->movementCheckCache.beginSearch(m_extent);
 	parentCell->startPathfind(nullptr);
 
 	// determine start cell
@@ -7340,6 +7356,7 @@ Path *Pathfinder::findSafePath( const Object *obj, const LocomotorSet& locomotor
 	if (!parentCell->allocateInfo(startCellNdx)) {
 		return nullptr;
 	}
+	this->movementCheckCache.beginSearch(m_extent);
 	parentCell->startPathfind( nullptr);
 
 	// initialize "open" list to contain start cell
