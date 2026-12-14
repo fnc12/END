@@ -316,9 +316,9 @@ conventions" for how existing engine code moves towards them).
   (`compareNodes`), written once in a class that walks the children.
 - Commands are **parsed once at the C ABI boundary** into typed values; a malformed command is
   refused with its error before anything runs, and the rest of the core sees only typed values.
-- Format with clang-format and the editor's config: `Editor/format.sh` (in place) or
-  `Editor/format.sh --check`. One clang-format version everywhere (Homebrew LLVM by default,
-  or `CLANG_FORMAT`).
+- Format with clang-format and the repository's `.clang-format`: `Editor/format.sh` (in place) or
+  `Editor/format.sh --check` for the editor's folders, `scripts/format-changed.sh` for any
+  change (see "Formatting" below).
 - The core is not thread safe: each client calls it from one serial queue of its own, never the
   UI thread (`macos/CoreQueue.swift`, `windows/EndEditor/Core/CoreQueue.cs`, `linux/src/core/core_queue.cpp`). Long work is done a
   slice per `end_editor_update()`.
@@ -326,17 +326,40 @@ conventions" for how existing engine code moves towards them).
   only, no extra thread; its event loop is advanced inside the core's tick
   (`end_editor_update()`). No synchronous requests.
 
+### Formatting
+
+- **Every C or C++ file you touch (`.h .hpp .c .cpp .inl`) is formatted entirely** with the
+  repository's `.clang-format` (sqlite_orm's style, v1.9.1), whatever folder it is in and however
+  small the change. The code base reaches one format this way, file by file; never format files
+  the change does not touch (an unreviewable diff).
+- **Commit the pure formatting first, as its own commit, before the meaningful change**
+  (`style: format <files> with .clang-format`), so the review of the change itself stays readable.
+  Flow: `scripts/format-changed.sh` on the files you are about to edit (or on the finished change,
+  then split), commit that, then make and commit the change.
+- `scripts/format-changed.sh` formats every C or C++ file changed since the merge base with
+  `fork/master` (or a given base: `scripts/format-changed.sh <base>`), in the working tree, untracked
+  files included; `--check` changes nothing and fails on unformatted files. Linux CI
+  (`.woodpecker/linux.yaml`, step `format`) runs `--check` on the files each push or pull request
+  changed.
+- One clang-format version everywhere: LLVM 21 (Homebrew `llvm` on the Mac; CI pins 21.1.8). The
+  script refuses another major version.
+- `SortIncludes` and `ReflowComments` stay `false`: EA's headers depend on their include order and
+  their comments on their line breaks. A block that must keep its hand layout (a table, a macro
+  list) goes between `// clang-format off` and `// clang-format on`. Vendored files are listed in
+  `.clang-format-ignore`.
+
 ### Engine code conventions
 
 - **Leave each engine file a little better, one step at a time.** When a task makes you edit an
-  engine file (a first-tier file: one the task itself needs changed), also make at least one
-  style fix from the rules above in that file, when possible: the cheapest one (an `enum` to
-  `enum class`, an enum moved to its own header, a free function moved into a class, a
-  `const char*` parameter to `std::string_view`, ...). Files you only touch because that fix
-  ripples into them (second tier) get only the change the ripple needs, no style fixes of their
-  own. Not more than that: new features come first, the rewrite of EA's code is aesthetic and
-  must not slow them down. A style fix must not change behaviour (replays stay in sync); keep
-  it in its own commit or clearly named in the message.
+  engine file (a first-tier file: one the task itself needs changed), format it entirely
+  (see "Formatting") and also make at least one style fix from the rules above in that file, when
+  possible: the cheapest one (an `enum` to `enum class`, an enum moved to its own header, a free
+  function moved into a class, a `const char*` parameter to `std::string_view`, ...). Files you
+  only touch because that fix ripples into them (second tier) get only the change the ripple needs
+  plus their formatting, no style fixes of their own. Not more than that: new features come first,
+  the rewrite of EA's code is aesthetic and must not slow them down. A style fix must not change
+  behaviour (replays stay in sync); keep it in its own commit or clearly named in the message,
+  after the formatting commit.
 - Annotate engine changes: `// GeneralsX @keyword author DD/MM/YYYY Description`, with
   `@bugfix`, `@feature`, `@performance`, `@refactor`, `@tweak` or `@build`. Code taken from an
   upstream PR names the PR.
