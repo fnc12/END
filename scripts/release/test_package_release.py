@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Tests of package_release.py's Windows package, END's icon and the macOS apps it signs:
+"""Tests of package_release.py's Windows package, the END Editor's Windows and Linux packages, END's icon and the macOS
+apps it signs:
 python3 -I scripts/release/test_package_release.py"""
 
 import contextlib
@@ -10,6 +11,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -224,6 +226,109 @@ class WindowsPackageTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as raised, contextlib.redirect_stdout(io.StringIO()):
             package_release.check_package(archive)
         self.assertIn("programs besides END.exe", str(raised.exception.code))
+
+
+def fake_editor_exe(version=None, icon=None):
+    """Enough of END Editor.exe (.NET's apphost) for the package check: the editor's icon and the version resource
+    (.NET writes ProductVersion as <version>+<commit>)."""
+    if icon is None:
+        with open(package_release.EDITOR_ICON_WINDOWS, "rb") as stream:
+            icon = stream.read()
+    binary = portable_executable(icon_resources(icon))
+    binary += b"\0" * ((4 - len(binary) % 4) % 4)
+    return binary + version_string("ProductVersion", (version or package_release.end_version()) + "+0123456789abcdef")
+
+
+class EditorPackageTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.folder = self.temporary.name
+        self.editor = os.path.join(self.folder, "END Editor")
+        os.makedirs(os.path.join(self.editor, "runtimes"))
+        for name, data in (("END Editor.exe", fake_editor_exe()), ("END Editor.dll", b"x"), ("END Editor.pdb", b"x"),
+                           ("end_editor_core_c.dll", b"x"), ("end_sqlite3.dll", b"x"), ("coreclr.dll", b"x"),
+                           ("runtimes/x.dll", b"x")):
+            with open(os.path.join(self.editor, name), "wb") as stream:
+                stream.write(data)
+        self.out = os.path.join(self.folder, "dist")
+        self.name = "END-Editor-%s" % package_release.end_version()
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def run_script(self, *arguments):
+        return subprocess.run([sys.executable, "-I", os.path.join(package_release.HERE, "package_release.py"), "--commit",
+                               "0123456789abcdef"] + list(arguments), capture_output=True, text=True)
+
+    def windows_package(self):
+        return os.path.join(self.out, "%s-windows-x64.zip" % self.name)
+
+    def test_the_windows_package_has_the_published_editor_and_its_texts(self):
+        result = self.run_script("editor-windows", "--editor", self.editor, "--out", self.out)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        with zipfile.ZipFile(self.windows_package()) as archive:
+            names = set(archive.namelist())
+            version = archive.read("%s/VERSION.txt" % self.name).decode()
+            readme = archive.read("%s/README.txt" % self.name).decode()
+        for entry in ("END Editor.exe", "END Editor.dll", "end_editor_core_c.dll", "end_sqlite3.dll", "coreclr.dll",
+                      "runtimes/x.dll", "README.txt", "VERSION.txt", "LICENSE.txt"):
+            self.assertIn("%s/%s" % (self.name, entry), names)
+        self.assertNotIn("%s/END Editor.pdb" % self.name, names)
+        self.assertEqual(version, "END Editor %s (012345678)\r\n" % package_release.end_version())
+        self.assertIn("END Editor %s (012345678) for Windows" % package_release.end_version(), readme)
+        self.assertNotIn("{", readme)
+
+    def test_the_windows_package_needs_the_core(self):
+        os.remove(os.path.join(self.editor, "end_editor_core_c.dll"))
+        result = self.run_script("editor-windows", "--editor", self.editor, "--out", self.out)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("end_editor_core_c.dll", result.stderr)
+
+    def check_windows(self, replace):
+        """The check's problems with the package's entries changed by replace({name: data})."""
+        self.assertEqual(self.run_script("editor-windows", "--editor", self.editor, "--out", self.out).returncode, 0)
+        with zipfile.ZipFile(self.windows_package()) as stream:
+            entries = {entry: stream.read(entry) for entry in stream.namelist()}
+        replace(entries)
+        with zipfile.ZipFile(self.windows_package(), "w") as stream:
+            for entry, data in entries.items():
+                stream.writestr(entry, data)
+        with self.assertRaises(SystemExit) as raised, contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()):
+            package_release.check_package(self.windows_package())
+        return str(raised.exception.code)
+
+    def test_the_check_refuses_another_version_icon_game_data_and_a_framework_dependent_editor(self):
+        exe = "%s/END Editor.exe" % self.name
+        self.assertIn("ProductVersion is '0.0.1+0123456789abcdef'",
+                      self.check_windows(lambda entries: entries.update({exe: fake_editor_exe(version="0.0.1")})))
+        self.assertIn("icon is not the editor's",
+                      self.check_windows(lambda entries: entries.update({exe: fake_editor_exe(icon=end_icon())})))
+        self.assertIn("INIZH.big is game data",
+                      self.check_windows(lambda entries: entries.update({"%s/INIZH.big" % self.name: b"x"})))
+        self.assertIn("not self-contained",
+                      self.check_windows(lambda entries: entries.pop("%s/coreclr.dll" % self.name)))
+        self.assertIn("e_sqlite3",
+                      self.check_windows(lambda entries: entries.update({"%s/e_sqlite3.dll" % self.name: b"x"})))
+
+    def test_the_linux_package_has_the_flatpak_and_install_sh(self):
+        flatpak = os.path.join(self.folder, "linux-x86_64-END-Editor.flatpak")
+        with open(flatpak, "wb") as stream:
+            stream.write(b"flatpak")
+        result = self.run_script("editor-linux", "--flatpak", flatpak, "--out", self.out)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        with tarfile.open(os.path.join(self.out, "%s-linux-x86_64.tar.gz" % self.name)) as archive:
+            names = set(archive.getnames())
+            install = archive.extractfile("%s/install.sh" % self.name).read().decode()
+            mode = archive.getmember("%s/install.sh" % self.name).mode
+        for entry in ("%s.flatpak" % self.name, "install.sh", "README.txt", "VERSION.txt", "LICENSE.txt"):
+            self.assertIn("%s/%s" % (self.name, entry), names)
+        self.assertIn('flatpak --user install -y "${HERE}/%s.flatpak"' % self.name, install)
+        self.assertTrue(mode & 0o100)
+
+    def test_the_site_and_the_sums_take_editor_names(self):
+        self.assertTrue(package_release.is_editor_package("dist/END-Editor-0.1.3-windows-x64.zip"))
+        self.assertFalse(package_release.is_editor_package("dist/END-0.1.3-windows-x86.zip"))
 
 
 class WindowsIconTest(unittest.TestCase):

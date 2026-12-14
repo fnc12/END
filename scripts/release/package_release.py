@@ -5,6 +5,9 @@
     package_release.py macos   --app <game .app> --end-maps <EndMaps.big> --out <dist>
     package_release.py linux   --flatpak <END.flatpak> --out <dist>
     package_release.py macos-sign <app> [<app> ...]
+    package_release.py editor-windows --editor <folder> --out <dist>
+    package_release.py editor-macos   --app <END Editor.app> --out <dist>
+    package_release.py editor-linux   --flatpak <END-Editor.flatpak> --out <dist>
     package_release.py sums    <dist>
     package_release.py check   <package archive>
 
@@ -23,7 +26,19 @@ linux: --flatpak is the bundle of scripts/build/linux/build-linux-flatpak.sh <pr
 EndMaps.big built in from release-input/). A Flatpak, because it brings its own runtime: a plain build needs the glibc
 of the Ubuntu it was built on. The package is END-<version>-linux-x86_64.tar.gz with one folder END-<version>/:
 END-<version>.flatpak, install.sh, README.txt. The game asks where Zero Hour is when it finds none.
-sums: SHA256SUMS.txt over the packages in <dist>.
+editor-windows: --editor is the folder Editor/windows/build.ps1 publishes (END Editor.exe, self-contained .NET 8,
+the core's end_editor_core_c.dll and the pinned end_sqlite3.dll). The package is END-Editor-<version>-windows-x64.zip
+with one folder END-Editor-<version>/: the editor, README.txt, VERSION.txt, LICENSE.txt. Not signed yet (SignPath
+signs END.exe only).
+editor-macos: --app is the bundle of Editor/macos/build.sh. The package is END-Editor-<version>-macos-arm64.dmg, like
+the game's: "END Editor.app" (versioned), a link to /Applications and README.txt; signed with the Developer ID,
+notarized and stapled like END.app (ad hoc without the certificate).
+editor-linux: --flatpak is the bundle of scripts/build/linux/build-editor-flatpak.sh (studio.fnc.END.Editor). The
+package is END-Editor-<version>-linux-x86_64.tar.gz with one folder END-Editor-<version>/:
+END-Editor-<version>.flatpak, install.sh, README.txt, VERSION.txt, LICENSE.txt.
+The editor packages hold no game data either: the editor opens the folder it used last, else the one END remembers in
+its Settings.ini, else the ones it finds, else it asks where Zero Hour is.
+sums: SHA256SUMS.txt over the packages in <dist> (the game's and the editor's).
 check: opens a package and checks what a player needs is in it (the game, END's archives with the map, the
 README, the version), and for Windows that END.exe carries the UTF-8 code page manifest, the version resource with
 ProductName "END" and ProductVersion end-version.txt (what SignPath's signing requires, .signpath/), END's icon
@@ -59,6 +74,16 @@ BUNDLE_ID = "studio.fnc.end"
 # (GeneralsMD/Code/Main/RTS.RC), END.app carries GAME_ICON_MACOS (scripts/build/macos/bundle-macos-zh.sh).
 GAME_ICON_WINDOWS = os.path.join(ROOT, "GeneralsMD", "Code", "Main", "end-game.ico")
 GAME_ICON_MACOS = os.path.join(ROOT, "assets", "end-game", "end-game.icns")
+# GeneralsX @feature fnc12 14/12/2026 The END Editor's packages next to the game's (docs/HOWTO/END-RELEASE.md).
+EDITOR_NAME = "END Editor"
+EDITOR_APP = "END Editor.app"
+EDITOR_EXE = "END Editor.exe"
+EDITOR_BUNDLE_ID = "studio.fnc.end-editor"
+EDITOR_FLATPAK_ID = "studio.fnc.END.Editor"
+EDITOR_ICON_WINDOWS = os.path.join(ROOT, "Editor", "icons", "end-editor.ico")
+EDITOR_ICON_MACOS = os.path.join(ROOT, "Editor", "icons", "end-editor.icns")
+# The Windows editor's own files besides .NET's: the core and the pinned SQLite (Editor/windows/build.ps1).
+EDITOR_WINDOWS_FILES = (EDITOR_EXE, "end_editor_core_c.dll", "end_sqlite3.dll")
 
 
 def end_version():
@@ -75,14 +100,19 @@ def commit_of(args):
     return commit[:9]
 
 
-def version_text(version, commit):
-    return "END %s (%s)" % (version, commit)
+def version_text(version, commit, product="END"):
+    return "%s %s (%s)" % (product, version, commit)
 
 
-def readme_text(platform, version, commit, extra=None):
+def is_editor_package(archive):
+    return os.path.basename(archive).startswith("END-Editor-")
+
+
+def readme_text(platform, version, commit, extra=None, product="END"):
+    """README-<platform>.txt filled in; platform "editor-windows" and so on for the editor's."""
     with open(os.path.join(README_DIR, "README-%s.txt" % platform), encoding="utf-8") as stream:
         text = stream.read()
-    text = text.replace("{VERSION}", version).replace("{VERSION_TEXT}", version_text(version, commit))
+    text = text.replace("{VERSION}", version).replace("{VERSION_TEXT}", version_text(version, commit, product))
     for key, value in (extra or {}).items():
         text = text.replace("{%s}" % key, value)
     for dash in ("—", "–"):
@@ -267,13 +297,16 @@ def codesign(path, identity, entitlements=None):
     subprocess.check_call(command + [path])
 
 
-def sign_app_developer_id(app, identity):
+def sign_app_developer_id(app, identity, executable_entitlements=EXECUTABLE_ENTITLEMENTS):
     """Every Mach-O inside the bundle first (the deepest first), then the bundle: hardened runtime, a secure timestamp,
-    the entitlements only on main programs. No --deep: it would sign the nested code without its entitlements."""
+    the entitlements only on main programs (none when executable_entitlements is empty: the END Editor needs none). No
+    --deep: it would sign the nested code without its entitlements."""
     with tempfile.TemporaryDirectory() as work:
-        entitlements = os.path.join(work, "entitlements.plist")
-        with open(entitlements, "wb") as stream:
-            plistlib.dump(EXECUTABLE_ENTITLEMENTS, stream)
+        entitlements = None
+        if executable_entitlements:
+            entitlements = os.path.join(work, "entitlements.plist")
+            with open(entitlements, "wb") as stream:
+                plistlib.dump(executable_entitlements, stream)
         nested = []
         for directory, _, files in os.walk(app):
             nested += [os.path.join(directory, entry) for entry in files if is_mach_o(os.path.join(directory, entry))]
@@ -305,7 +338,7 @@ def notarize(path, profile):
         sys.exit("notarization of %s: %s" % (path, answer.get("status") or answer.get("message") or result.stderr))
 
 
-def sign_and_notarize_app(app):
+def sign_and_notarize_app(app, executable_entitlements=EXECUTABLE_ENTITLEMENTS):
     """Signs app with the Developer ID and notarizes and staples it, or signs it ad hoc when this Mac has no Developer
     ID. Returns "notarized", "signed" (Developer ID, END_NOTARIZE=0) or "adhoc"."""
     identity = developer_id_identity()
@@ -316,7 +349,7 @@ def sign_and_notarize_app(app):
         subprocess.check_call(["codesign", "--verify", "--deep", "--strict", app])
         return "adhoc"
     print("signing %s with %s" % (os.path.basename(app), identity))
-    sign_app_developer_id(app, identity)
+    sign_app_developer_id(app, identity, executable_entitlements)
     if os.environ.get("END_NOTARIZE", "1") == "0":
         print("END_NOTARIZE=0: %s is signed, not notarized" % os.path.basename(app))
         return "signed"
@@ -343,7 +376,9 @@ mac_alias==2.2.3 --hash=sha256:7362b521d2132ef92f606a37abfed5fcd849ceb2f28b6f974
 # background points from END.app to Applications; the README sits below, in the middle.
 DMG_WINDOW = (640, 480)
 DMG_ICON_SIZE = 112
-DMG_ICONS = {"END.app": (160, 130), "Applications": (480, 130), "README.txt": (320, 295)}
+DMG_APP_PLACE = (160, 130)
+DMG_APPLICATIONS_PLACE = (480, 130)
+DMG_README_PLACE = (320, 295)
 DMG_BACKGROUND_COLOR = (247, 247, 249)
 DMG_ARROW_COLOR = (154, 163, 178)
 # dmgbuild's options are a dict of plain values; tuples where it unpacks them.
@@ -391,8 +426,8 @@ def write_png(path, width, height, pixel):
 
 def write_dmg_background(folder):
     """background.png and background@2x.png: a plain light window with a grey arrow from END.app to Applications."""
-    left, right = DMG_ICONS["END.app"][0] + 100, DMG_ICONS["Applications"][0] - 100
-    middle = DMG_ICONS["END.app"][1]
+    left, right = DMG_APP_PLACE[0] + 100, DMG_APPLICATIONS_PLACE[0] - 100
+    middle = DMG_APP_PLACE[1]
     head_length, head_half, shaft_half = 34.0, 24.0, 7.0
 
     def inside(x, y):
@@ -419,20 +454,20 @@ def write_dmg_background(folder):
     return paths[0]
 
 
-def make_dmg(items, volume_name, image):
-    """A compressed (LZFSE) disk image of items (paths, laid out by DMG_ICONS) with the /Applications link."""
+def make_dmg(app, readme, volume_name, image):
+    """A compressed (LZFSE) disk image of the app and the README with the /Applications link (DMG_*_PLACE)."""
     with tempfile.TemporaryDirectory() as work:
         options = {
             "format": "ULFO",
             "filesystem": "HFS+",
-            "files": list(items),
+            "files": [app, readme],
             "symlinks": {"Applications": "/Applications"},
             "background": write_dmg_background(work),
             "window_rect": [[200, 120], list(DMG_WINDOW)],
             "icon_size": DMG_ICON_SIZE,
             "text_size": 13,
-            "icon_locations": {name: list(DMG_ICONS[name]) for name in
-                               [os.path.basename(item) for item in items] + ["Applications"]},
+            "icon_locations": {os.path.basename(app): list(DMG_APP_PLACE), "Applications": list(DMG_APPLICATIONS_PLACE),
+                               os.path.basename(readme): list(DMG_README_PLACE)},
         }
         settings = os.path.join(work, "settings.json")
         write_text(settings, json.dumps(options))
@@ -602,7 +637,7 @@ def package_macos(args):
             "MACOS_FIRST_START": MACOS_FIRST_START_SIGNED if signing == "notarized" else MACOS_FIRST_START_ADHOC}))
         os.makedirs(args.out, exist_ok=True)
         archive = os.path.abspath(os.path.join(args.out, "%s-macos-arm64.dmg" % name))
-        make_dmg([app, readme], "END %s" % version, archive)
+        make_dmg(app, readme, "END %s" % version, archive)
         if identity:
             print("disk image: %s" % sign_and_notarize_dmg(archive, identity))
     finally:
@@ -644,6 +679,166 @@ def package_linux(args):
         write_text(os.path.join(folder, "README.txt"), readme_text("linux", version, commit))
         write_text(os.path.join(folder, "VERSION.txt"), version_text(version, commit) + "\n")
         shutil.copy2(os.path.join(ROOT, "LICENSE.md"), os.path.join(folder, "LICENSE.txt"))
+        os.makedirs(args.out, exist_ok=True)
+        archive = os.path.join(args.out, "%s-linux-x86_64.tar.gz" % name)
+        with tarfile.open(archive, "w:gz") as tar_file:
+            tar_file.add(folder, arcname=name)
+    finally:
+        shutil.rmtree(stage)
+    check_package(archive)
+    print(archive)
+
+
+# The "FIRST START" part of README-editor-macos.txt ({MACOS_FIRST_START}).
+EDITOR_MACOS_FIRST_START_SIGNED = """The editor is signed with END's Developer ID and checked by Apple (notarized).
+Double-click "END Editor" in Applications. The first time macOS asks whether
+to open an app downloaded from the internet: click Open."""
+EDITOR_MACOS_FIRST_START_ADHOC = """This build of the editor is not notarized by Apple, so macOS blocks the
+first start.
+- Double-click "END Editor". macOS says it cannot check it. Click Done.
+- Open System Settings > Privacy & Security, scroll down, click "Open Anyway"
+  next to END Editor, and confirm.
+Or, in Terminal, remove the download quarantine once:
+    xattr -dr com.apple.quarantine "/Applications/END Editor.app"
+After that the editor starts like any app."""
+
+
+def editor_files(folder, version, commit, platform, newline="\n"):
+    """README.txt, VERSION.txt and LICENSE.txt of an editor package in folder."""
+    write_text(os.path.join(folder, "README.txt"), readme_text("editor-" + platform, version, commit, product=EDITOR_NAME),
+               newline)
+    write_text(os.path.join(folder, "VERSION.txt"), version_text(version, commit, EDITOR_NAME) + "\n", newline)
+    shutil.copy2(os.path.join(ROOT, "LICENSE.md"), os.path.join(folder, "LICENSE.txt"))
+
+
+def package_editor_windows(args):
+    """editor-windows: the published editor folder as END-Editor-<version>-windows-x64.zip."""
+    version = end_version()
+    commit = commit_of(args)
+    for entry in EDITOR_WINDOWS_FILES:
+        if not os.path.isfile(os.path.join(args.editor, entry)):
+            sys.exit("no %s in %s (Editor/windows/build.ps1 publishes the editor)" % (entry, args.editor))
+    name = "END-Editor-%s" % version
+    stage = tempfile.mkdtemp()
+    try:
+        folder = os.path.join(stage, name)
+        os.makedirs(folder)
+        for entry in sorted(os.listdir(args.editor)):
+            source = os.path.join(args.editor, entry)
+            if entry.lower().endswith(".pdb"):
+                continue  # the debug symbols stay with the CI
+            if os.path.isdir(source):
+                copy_tree(source, os.path.join(folder, entry))
+            else:
+                shutil.copy2(source, os.path.join(folder, entry))
+        editor_files(folder, version, commit, "windows", "\r\n")
+        os.makedirs(args.out, exist_ok=True)
+        archive = os.path.join(args.out, "%s-windows-x64.zip" % name)
+        if os.path.exists(archive):
+            os.remove(archive)
+        make_zip(stage, name, archive)
+    finally:
+        shutil.rmtree(stage)
+    check_package(archive)
+    print(archive)
+
+
+def package_editor_macos(args):
+    """editor-macos: END Editor.app (Editor/macos/build.sh) versioned, signed and notarized in a disk image."""
+    version = end_version()
+    commit = commit_of(args)
+    if not os.path.isfile(os.path.join(args.app, "Contents", "MacOS", EDITOR_NAME)):
+        sys.exit("%s is not the bundle of Editor/macos/build.sh (no Contents/MacOS/%s)" % (args.app, EDITOR_NAME))
+    name = "END-Editor-%s" % version
+    stage = tempfile.mkdtemp()
+    try:
+        app = os.path.join(stage, EDITOR_APP)
+        subprocess.check_call(["ditto", args.app, app])
+        for directory, _, files in os.walk(app):
+            for entry in files + [directory]:
+                path = os.path.join(directory, entry)
+                if not os.path.islink(path):
+                    os.chmod(path, os.stat(path).st_mode | stat.S_IWUSR)
+        too_new = macos_too_new(app)
+        if too_new:
+            sys.exit("%d Mach-O files of %s need a macOS newer than %d.%d:\n  %s" % (
+                (len(too_new), args.app) + MACOS_DEPLOYMENT_TARGET + ("\n  ".join(too_new),)))
+        minimum = macos_minimum(app)
+        minimum_text = "%d.%d" % minimum
+        minimum_name = "macOS %d %s" % (minimum[0], MACOS_NAMES.get(minimum[0], "")) if minimum[1] == 0 else "macOS " + minimum_text
+        resources = os.path.join(app, "Contents", "Resources")
+        write_text(os.path.join(resources, "VERSION.txt"), version_text(version, commit, EDITOR_NAME) + "\n")
+        plist_path = os.path.join(app, "Contents", "Info.plist")
+        with open(plist_path, "rb") as stream:
+            plist = plistlib.load(stream)
+        plist.update({
+            "CFBundleName": EDITOR_NAME,
+            "CFBundleDisplayName": EDITOR_NAME,
+            "CFBundleIdentifier": EDITOR_BUNDLE_ID,
+            "CFBundleShortVersionString": version,
+            "CFBundleVersion": version,
+            "CFBundleGetInfoString": version_text(version, commit, EDITOR_NAME),
+            "ENDCommit": commit,
+            "LSMinimumSystemVersion": minimum_text,
+        })
+        with open(plist_path, "wb") as stream:
+            plistlib.dump(plist, stream)
+        icon_problem = editor_macos_icon_problem(app)
+        if icon_problem:
+            sys.exit("%s: %s" % (args.app, icon_problem))
+        # The editor's program needs no entitlement: it loads no library through DYLD_* variables.
+        signing = sign_and_notarize_app(app, executable_entitlements={})
+        identity = developer_id_identity() if signing != "adhoc" else None
+        readme = os.path.join(stage, "README.txt")
+        write_text(readme, readme_text("editor-macos", version, commit, {
+            "MACOS_MINIMUM": minimum_name.strip(),
+            "MACOS_FIRST_START": EDITOR_MACOS_FIRST_START_SIGNED if signing == "notarized" else EDITOR_MACOS_FIRST_START_ADHOC},
+            product=EDITOR_NAME))
+        os.makedirs(args.out, exist_ok=True)
+        archive = os.path.abspath(os.path.join(args.out, "%s-macos-arm64.dmg" % name))
+        make_dmg(app, readme, "END Editor %s" % version, archive)
+        if identity:
+            print("disk image: %s" % sign_and_notarize_dmg(archive, identity))
+    finally:
+        shutil.rmtree(stage)
+    check_package(archive)
+    print(archive)
+
+
+EDITOR_LINUX_INSTALL = """#!/usr/bin/env bash
+# Install the END Editor ({VERSION_TEXT}) for this user, from the .flatpak next to this script. Flatpak fetches the
+# runtime it needs (org.gnome.Platform 51) from Flathub. Start it from your applications menu, or:
+# flatpak run studio.fnc.END.Editor
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+if ! command -v flatpak >/dev/null 2>&1; then
+    echo "Flatpak is not installed. Ubuntu/Debian: sudo apt install flatpak   Fedora: it is installed already."
+    exit 1
+fi
+flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak --user install -y "${HERE}/{FLATPAK}"
+echo "Installed. Start the END Editor from your applications menu, or: flatpak run studio.fnc.END.Editor"
+"""
+
+
+def package_editor_linux(args):
+    """editor-linux: the editor's Flatpak with install.sh as END-Editor-<version>-linux-x86_64.tar.gz."""
+    version = end_version()
+    commit = commit_of(args)
+    if not os.path.isfile(args.flatpak):
+        sys.exit("no Flatpak bundle at %s" % args.flatpak)
+    name = "END-Editor-%s" % version
+    flatpak_name = "%s.flatpak" % name
+    stage = tempfile.mkdtemp()
+    try:
+        folder = os.path.join(stage, name)
+        os.makedirs(folder)
+        shutil.copy2(args.flatpak, os.path.join(folder, flatpak_name))
+        install = os.path.join(folder, "install.sh")
+        write_text(install, EDITOR_LINUX_INSTALL.replace("{VERSION_TEXT}", version_text(version, commit, EDITOR_NAME))
+                   .replace("{FLATPAK}", flatpak_name))
+        os.chmod(install, 0o755)
+        editor_files(folder, version, commit, "linux")
         os.makedirs(args.out, exist_ok=True)
         archive = os.path.join(args.out, "%s-linux-x86_64.tar.gz" % name)
         with tarfile.open(archive, "w:gz") as tar_file:
@@ -801,6 +996,85 @@ def macos_icon_problem(app):
     return None
 
 
+def editor_macos_icon_problem(app):
+    """None when the editor app's Info.plist names the editor's icon (EDITOR_ICON_MACOS) and Resources holds it."""
+    with open(os.path.join(app, "Contents", "Info.plist"), "rb") as stream:
+        icon = plistlib.load(stream).get("CFBundleIconFile", "")
+    if not icon:
+        return "%s's Info.plist names no icon" % EDITOR_APP
+    if not os.path.splitext(icon)[1]:
+        icon += ".icns"
+    path = os.path.join(app, "Contents", "Resources", icon)
+    if not os.path.isfile(path):
+        return "%s has no %s" % (EDITOR_APP, icon)
+    with open(path, "rb") as stream, open(EDITOR_ICON_MACOS, "rb") as expected:
+        if stream.read() != expected.read():
+            return "%s's icon %s is not the editor's (%s)" % (EDITOR_APP, icon, os.path.relpath(EDITOR_ICON_MACOS, ROOT))
+    return None
+
+
+def check_editor_unpacked(archive, unpacked, names, problems):
+    """check_package's checks of an editor package: the editor, its version, the README, no game data, nothing of
+    EA's, and for Windows the program's icon and version, for macOS the app's icon and the macOS minimum."""
+    def find(name):
+        for directory, _, files in os.walk(unpacked):
+            if name in files:
+                return os.path.join(directory, name)
+        return None
+
+    version = end_version()
+    version_file = find("VERSION.txt")
+    if version_file is None:
+        problems.append("no VERSION.txt")
+    else:
+        with open(version_file, encoding="utf-8") as stream:
+            text = stream.read()
+        if not text.startswith("%s %s (" % (EDITOR_NAME, version)):
+            problems.append("VERSION.txt says %r" % text)
+    if find("README.txt") is None:
+        problems.append("no README.txt")
+    for name in names:
+        lower = name.lower()
+        if lower.endswith(".big") or lower.endswith(".map") or os.path.basename(lower) in ("binkw32.dll", "mss32.dll"):
+            problems.append("%s is game data, the player's own game has it" % name)
+    if "windows" in archive:
+        exe = find(EDITOR_EXE)
+        for entry in EDITOR_WINDOWS_FILES:
+            if find(entry) is None:
+                problems.append("no %s" % entry)
+        if any(os.path.basename(name).lower().startswith("e_sqlite3") for name in names):
+            problems.append("a NuGet e_sqlite3 is in it: the editor reads its store with the pinned end_sqlite3.dll")
+        if exe is not None:
+            with open(exe, "rb") as stream:
+                binary = stream.read()
+            found = windows_version_string(binary, "ProductVersion") or ""
+            if found.split("+")[0] != version:
+                problems.append("%s's ProductVersion is %r, not %r" % (EDITOR_EXE, found, version))
+            with open(EDITOR_ICON_WINDOWS, "rb") as stream:
+                expected_icon = ico_images(stream.read())
+            images = windows_icon_images(binary)
+            if not images:
+                problems.append("%s has no icon" % EDITOR_EXE)
+            elif images != expected_icon:
+                problems.append("%s's icon is not the editor's (%s)" % (EDITOR_EXE, os.path.relpath(EDITOR_ICON_WINDOWS, ROOT)))
+        if not any(name.endswith("/" + "coreclr.dll") for name in names):
+            problems.append("no coreclr.dll: the editor is not self-contained (players would need .NET 8)")
+    if "macos" in archive:
+        if not any(name.startswith(EDITOR_APP + "/Contents/MacOS/") for name in names):
+            problems.append("no %s" % EDITOR_APP)
+        else:
+            icon_problem = editor_macos_icon_problem(os.path.join(unpacked, EDITOR_APP))
+            if icon_problem:
+                problems.append(icon_problem)
+        too_new = macos_too_new(unpacked)
+        if too_new:
+            problems.append("%d Mach-O files need a macOS newer than %d.%d: %s" % (
+                (len(too_new),) + MACOS_DEPLOYMENT_TARGET + (", ".join(too_new),)))
+    if "linux" in archive:
+        if find("END-Editor-%s.flatpak" % version) is None or find("install.sh") is None:
+            problems.append("no END Editor Flatpak or install.sh")
+
+
 def check_unpacked(archive, unpacked, names, problems):
     """check_package's checks of the unpacked (or mounted) package: names are its paths, relative, with "/"."""
     def find(name):
@@ -883,7 +1157,7 @@ def check_package(archive):
             # GeneralsX @feature fnc12 10/12/2026 The game itself asks where Zero Hour is: no helper in the image.
             if os.path.exists(os.path.join(unpacked, "Get Zero Hour data.command")):
                 problems.append("Get Zero Hour data.command is back in the disk image")
-            check_unpacked(archive, unpacked, names, problems)
+            (check_editor_unpacked if is_editor_package(archive) else check_unpacked)(archive, unpacked, names, problems)
     else:
         with tempfile.TemporaryDirectory() as unpacked:
             if archive.endswith(".zip"):
@@ -894,7 +1168,7 @@ def check_package(archive):
                 with tarfile.open(archive) as tar_file:
                     names = tar_file.getnames()
                     tar_file.extractall(unpacked, filter="data")
-            check_unpacked(archive, unpacked, names, problems)
+            (check_editor_unpacked if is_editor_package(archive) else check_unpacked)(archive, unpacked, names, problems)
     if problems:
         sys.exit("%s: %s" % (archive, "; ".join(problems)))
     print("checked %s" % archive)
@@ -925,6 +1199,14 @@ def main():
         command.add_argument("--end-maps", required=True)
     for command in (windows, macos, linux):
         command.add_argument("--out", required=True)
+    editor_windows = commands.add_parser("editor-windows")
+    editor_windows.add_argument("--editor", required=True)
+    editor_macos = commands.add_parser("editor-macos")
+    editor_macos.add_argument("--app", required=True)
+    editor_linux = commands.add_parser("editor-linux")
+    editor_linux.add_argument("--flatpak", required=True)
+    for command in (editor_windows, editor_macos, editor_linux):
+        command.add_argument("--out", required=True)
     macos_sign = commands.add_parser("macos-sign")
     macos_sign.add_argument("app", nargs="+")
     sums_command = commands.add_parser("sums")
@@ -940,6 +1222,12 @@ def main():
         package_macos(args)
     elif args.command == "linux":
         package_linux(args)
+    elif args.command == "editor-windows":
+        package_editor_windows(args)
+    elif args.command == "editor-macos":
+        package_editor_macos(args)
+    elif args.command == "editor-linux":
+        package_editor_linux(args)
     elif args.command == "macos-sign":
         sign_macos_app(args)
     elif args.command == "sums":

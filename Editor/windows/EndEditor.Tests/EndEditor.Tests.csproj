@@ -10,10 +10,13 @@
     <LangVersion>latest</LangVersion>
     <IsPackable>false</IsPackable>
     <RootNamespace>EndEditor.Tests</RootNamespace>
+    <!-- GameFolders.cs reads the registry on Windows only; its tests here read files. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\EndEditor\Themes\ThemeChoice.cs" Link="Themes\ThemeChoice.cs" />
     <Compile Include="..\EndEditor\Themes\Palette.cs" Link="Themes\Palette.cs" />
+    <Compile Include="..\EndEditor\Core\GameFolders.cs" Link="Core\GameFolders.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />

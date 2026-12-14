@@ -119,8 +119,9 @@ namespace end_editor::client {
         // The user's store: $XDG_CACHE_HOME/END Editor/editor.sqlite.
         static std::string defaultDatabasePath();
 
-        // Opens the game folder (the one given, else the last one or the one found) and starts the ticks.
-        void start(std::string_view gameDirectory = {}, std::string_view baseDirectory = {});
+        // Opens the game folder (the one given, else the last one or the one found) and starts the ticks; false when
+        // there was no folder to open (a first start without the game found: the window asks for it).
+        bool start(std::string_view gameDirectory = {}, std::string_view baseDirectory = {});
 
         // Ends the ticks, the core's thread and the core.
         void shutdown();

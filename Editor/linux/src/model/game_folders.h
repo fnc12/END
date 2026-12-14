@@ -14,8 +14,11 @@ namespace end_editor::client {
     class GameFolders {
       public:
         // `home`: the user's home folder; `dataHome`: $XDG_DATA_HOME ("" unset); `flatpak`: the editor runs in its
-        // Flatpak.
-        GameFolders(std::filesystem::path home, std::filesystem::path dataHome, bool flatpak);
+        // Flatpak; `configHome`: $XDG_CONFIG_HOME ("" unset; inside the editor's Flatpak it is the editor's own).
+        GameFolders(std::filesystem::path home,
+                    std::filesystem::path dataHome,
+                    bool flatpak,
+                    std::filesystem::path configHome = {});
 
         // The folders of this process's environment.
         static GameFolders fromEnvironment();
@@ -26,8 +29,8 @@ namespace end_editor::client {
         // The install folder of a Steam app (its appmanifest's installdir), if installed.
         std::optional<std::filesystem::path> steamApp(std::string_view appId) const;
 
-        // The base Generals folder: the one chosen, next to the Zero Hour folder ("Generals" or Steam's "Command
-        // and Conquer Generals"), or Steam's Generals.
+        // The base Generals folder: the one chosen, inside the Zero Hour folder (Steam's "ZH_Generals"), next to the
+        // Zero Hour folder ("Generals" or "Command and Conquer Generals"), or Steam's Generals.
         std::optional<std::filesystem::path> baseGameDirectory(const std::filesystem::path& gameDirectory,
                                                                std::string_view chosen) const;
 
@@ -37,8 +40,18 @@ namespace end_editor::client {
         // The game's user Maps folder: where the game finds maps saved there.
         std::filesystem::path userMapsFolder(const std::filesystem::path& gameDirectory) const;
 
-        // The first Zero Hour folder to open: the last one, else ~/GeneralsX/GeneralsZH, else Steam's Zero Hour.
+        // The first Zero Hour folder to open: the last one, else the one END remembers (rememberedGameDirectory),
+        // else ~/GeneralsX/GeneralsZH, else Steam's Zero Hour.
         std::optional<std::filesystem::path> initialGameDirectory(std::string_view lastGameDirectory) const;
+
+        // The Zero Hour folder the game itself found or was shown and remembers in END's Settings.ini ([GameData]
+        // ZeroHourPath=, Core/GameEngine/Include/Common/GameDataSettings.h): the native game's
+        // ($XDG_CONFIG_HOME or ~/.config)/END/Settings.ini, the END Flatpak's ~/.var/app/studio.fnc.END/config/END/.
+        // Only a folder that still has archives counts.
+        std::optional<std::filesystem::path> rememberedGameDirectory() const;
+
+        // ZeroHourPath of the [GameData] section of a Settings.ini text (section and key in any case), if any.
+        std::optional<std::string> zeroHourPathInSettings(std::string_view settingsText) const;
 
         // A text file's "key" "value" pairs of Valve's KeyValues format: every value of that key.
         std::vector<std::string> keyValues(std::string_view text, std::string_view key) const;
@@ -49,5 +62,6 @@ namespace end_editor::client {
         std::filesystem::path home;
         std::filesystem::path dataHome;
         bool flatpak = false;
+        std::filesystem::path configHome;
     };
 }

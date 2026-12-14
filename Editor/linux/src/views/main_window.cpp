@@ -13,6 +13,11 @@
 
 namespace end_editor::client {
 
+    namespace {
+        // No Zero Hour folder open (a first start without one found): where to choose it.
+        constexpr const char* noGameFolderText = "Where is Zero Hour? Choose its folder (menu > Zero Hour Folder…)";
+    }
+
     MainWindow::MainWindow(EditorModel& editorModel) :
         editorModel(editorModel), modeChoice({{"Objects", "Objects"}, {"Maps", "Maps"}},
                                              editorModel.settings.mode,
@@ -70,7 +75,7 @@ namespace end_editor::client {
         this->header.pack_start(this->menu);
         this->modeChoice.set_name("toolbar.mode");
         this->header.pack_start(this->modeChoice);
-        this->status.set_text("No game folder open");
+        this->status.set_text(noGameFolderText);
         this->status.set_name("toolbar.status");
         this->status.add_css_class("dim-label");
         this->status.set_ellipsize(Pango::EllipsizeMode::END);
@@ -257,7 +262,7 @@ namespace end_editor::client {
             } else if (statusRow.state == "ready" || statusRow.state == "error") {
                 this->status.set_text(statusRow.message);
             } else {
-                this->status.set_text("No game folder open");
+                this->status.set_text(noGameFolderText);
             }
             if (statusRow.state == "error") {
                 this->status.add_css_class("error");
@@ -275,8 +280,17 @@ namespace end_editor::client {
     }
 
     void MainWindow::chooseGameFolder() {
+        this->chooseGameFolderWithTitle("Choose the Zero Hour folder (the one with the .big files)");
+    }
+
+    void MainWindow::askForGameFolder() {
+        this->status.set_text(noGameFolderText);
+        this->chooseGameFolderWithTitle("Where is Zero Hour? Choose its folder (the one with INIZH.big)");
+    }
+
+    void MainWindow::chooseGameFolderWithTitle(const Glib::ustring& title) {
         auto dialog = Gtk::FileDialog::create();
-        dialog->set_title("Choose the Zero Hour folder (the one with the .big files)");
+        dialog->set_title(title);
         dialog->select_folder(*this, [this, dialog](const Glib::RefPtr<Gio::AsyncResult>& result) {
             try {
                 if (const auto folder = dialog->select_folder_finish(result)) {

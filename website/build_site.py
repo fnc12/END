@@ -4,7 +4,10 @@
     build_site.py --version 0.1.0 --out <dir> [--release <dist>] [--map <Straight to Hormuz.endmap>]... [--no-files]
 
 --release is the folder scripts/release/package_release.py wrote: END-<version>-windows-x86.zip,
-END-<version>-macos-arm64.dmg, END-<version>-linux-x86_64.tar.gz and SHA256SUMS.txt. The macOS package is the disk
+END-<version>-macos-arm64.dmg, END-<version>-linux-x86_64.tar.gz, the END Editor's END-Editor-<version>-windows-x64.zip,
+END-Editor-<version>-macos-arm64.dmg and END-Editor-<version>-linux-x86_64.tar.gz (the editor pages' downloads: fields
+editor_windows.*, editor_macos.*, editor_linux.*; the flag editor.packages is "yes" when at least one is there), and
+SHA256SUMS.txt. The macOS package is the disk
 image; a release that has END-<version>-macos-arm64.zip instead (END 0.1.0 as first uploaded, signed ad hoc only)
 publishes that zip, and the flag macos.dmg ("yes" or "no") tells the download pages which install steps
 to show. Each package found there is
@@ -61,7 +64,12 @@ PACKAGES = (
     ("windows", ("END-%s-windows-x86.zip",)),
     ("macos", ("END-%s-macos-arm64.dmg", "END-%s-macos-arm64.zip")),
     ("linux", ("END-%s-linux-x86_64.tar.gz",)),
+    # GeneralsX @feature fnc12 14/12/2026 The END Editor's packages, on the editor pages.
+    ("editor_windows", ("END-Editor-%s-windows-x64.zip",)),
+    ("editor_macos", ("END-Editor-%s-macos-arm64.dmg",)),
+    ("editor_linux", ("END-Editor-%s-linux-x86_64.tar.gz",)),
 )
+EDITOR_PACKAGE_KEYS = ("editor_windows", "editor_macos", "editor_linux")
 FIELD = re.compile(r"\{\{([a-z0-9_.]+)\}\}")
 MAPS_SOURCE = os.path.join(HERE, "maps")
 TEMPLATES = os.path.join(HERE, "templates")
@@ -206,7 +214,8 @@ def collect(args):
             fail("%s has no SHA256SUMS.txt (scripts/release/package_release.py sums writes it)" % args.release)
         sums = read_sums(sums_path)
         others = [entry for entry in os.listdir(args.release)
-                  if entry.startswith("END-") and not entry.startswith("END-%s-" % version)]
+                  if entry.startswith("END-") and not entry.startswith("END-%s-" % version)
+                  and not entry.startswith("END-Editor-%s-" % version)]
         if others:
             print("note: %s also holds other versions, not published: %s" % (args.release, ", ".join(sorted(others))))
     for key, patterns in PACKAGES:
@@ -228,6 +237,7 @@ def collect(args):
         else:
             soon(fields, key)
     fields["macos.dmg"] = "yes" if fields["macos.file"].endswith(".dmg") else "no"
+    fields["editor.packages"] = "yes" if any(fields[key + ".state"] == "ready" for key in EDITOR_PACKAGE_KEYS) else "no"
     fields["map.file"] = MAP_NAME
     download_map = args.map[0] if args.map else None
     if download_map:
@@ -524,7 +534,7 @@ def build(args):
                 stream.write("%s  %s\n" % (digest, name))
     build_map_pages(args, fields, out)
     version_assets(out)
-    for key in ("windows", "macos", "linux", "map"):
+    for key in ("windows", "macos", "linux", "map") + EDITOR_PACKAGE_KEYS:
         print("%-8s %-6s %s" % (key, fields[key + ".state"], fields[key + ".file"]))
     print("editor   %s" % ", ".join("%s %s" % (system, "ready" if fields["editor.%s.ready" % system] == "yes" else "soon")
                                     for system in EDITOR_SYSTEMS))

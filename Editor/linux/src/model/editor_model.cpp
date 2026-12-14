@@ -65,7 +65,7 @@ namespace end_editor::client {
         return (std::filesystem::path(Glib::get_user_cache_dir()) / "END Editor" / "editor.sqlite").string();
     }
 
-    void EditorModel::start(std::string_view gameDirectory, std::string_view baseDirectory) {
+    bool EditorModel::start(std::string_view gameDirectory, std::string_view baseDirectory) {
         if (this->background) {
             this->timer = Glib::signal_timeout().connect(
                 [this] {
@@ -82,9 +82,11 @@ namespace end_editor::client {
                 game = found->string();
             }
         }
-        if (!game.empty()) {
-            this->openGame(game, baseDirectory);
+        if (game.empty()) {
+            return false;
         }
+        this->openGame(game, baseDirectory);
+        return true;
     }
 
     void EditorModel::shutdown() {
