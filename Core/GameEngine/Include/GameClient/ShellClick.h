@@ -26,12 +26,17 @@
 #include "GameClient/ShellButtonPress.h"
 #include "GameClient/ShellComboBoxSelection.h"
 #include "GameClient/ShellDisplayReport.h"
+#include "GameClient/ShellGameReport.h"
+#include "GameClient/ShellKeyPress.h"
+#include "GameClient/ShellMouseClick.h"
 #include "GameClient/ShellQuit.h"
 #include "GameClient/ShellScreenshot.h"
+#include "GameClient/ShellWindowReport.h"
 
 struct ShellClick
 {
-	std::variant<ShellButtonPress, ShellComboBoxSelection, ShellScreenshot, ShellDisplayReport, ShellQuit> action;
+	std::variant<ShellButtonPress, ShellComboBoxSelection, ShellScreenshot, ShellDisplayReport, ShellQuit, ShellMouseClick,
+		ShellKeyPress, ShellWindowReport, ShellGameReport> action;
 
 	double seconds = 0.0;
 };

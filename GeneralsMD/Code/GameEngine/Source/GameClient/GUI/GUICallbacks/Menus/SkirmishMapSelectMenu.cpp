@@ -43,6 +43,9 @@
 #include "GameClient/GadgetRadioButton.h"
 #include "GameClient/GadgetStaticText.h"
 #include "GameNetwork/LANAPICallbacks.h"
+#include "GameClient/KeyDefs.h"
+#include "GameClient/MapListTabs.h"
+#include "GameClient/MapSelectDialog.h"
 #include "GameClient/MapUtil.h"
 
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
@@ -52,8 +55,9 @@ static NameKeyType listboxMap = NAMEKEY_INVALID;
 static GameWindow *parent = nullptr;
 static GameWindow *mapList = nullptr;
 
-static NameKeyType radioButtonSystemMapsID = NAMEKEY_INVALID;
-static NameKeyType radioButtonUserMapsID = NAMEKEY_INVALID;
+// GeneralsX @feature fnc12 14/12/2026 The modal dialog with its tabs (GameClient/MapSelectDialog.h); EA's two radio
+// buttons are its Official Maps and Unofficial Maps tabs.
+static MapSelectDialog mapSelectDialog;
 
 static GameWindow *buttonMapStartPosition[MAX_SLOTS] = {0};
 static NameKeyType buttonMapStartPositionID[MAX_SLOTS] = { NAMEKEY_INVALID,NAMEKEY_INVALID,
@@ -66,6 +70,7 @@ static NameKeyType winMapPreviewID = NAMEKEY_INVALID;
 
 static void NullifyControls()
 {
+	mapSelectDialog.close();
 	parent = nullptr;
 	mapList = nullptr;
 	if (winMapPreview)
@@ -127,120 +132,23 @@ static void mapListTooltipFunc(GameWindow *window,
 void positionStartSpots( AsciiString mapName, GameWindow *buttonMapStartPositions[], GameWindow *mapWindow);
 void skirmishPositionStartSpots();
 void skirmishUpdateSlotList();
-void showSkirmishGameOptionsUnderlyingGUIElements( Bool show )
+void updateSkirmishGameOptions();
+
+// GeneralsX @feature fnc12 14/12/2026 One tab's maps in the list (GameClient/MapListTabs.h). Unofficial Maps lists the
+// user's solo maps too, then the multiplayer ones, as EA's User Maps did.
+static void populateSkirmishMapList( MapListTab tab )
 {
-	NameKeyType parentID = TheNameKeyGenerator->nameToKey( "SkirmishGameOptionsMenu.wnd:SkirmishGameOptionsMenuParent" );
-	GameWindow *parent = TheWindowManager->winGetWindowFromId( nullptr, parentID );
-	if (!parent)
-		return;
-
-	// hide some GUI elements of the screen underneath
-	GameWindow *win;
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:MapWindow") );
-	win->winHide( !show );
-
-	//win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:StaticTextTitle") );
-	//win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:StaticTextTeam") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:StaticTextFaction") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:StaticTextColor") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxTeam0") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxTeam1") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxTeam2") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxTeam3") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxTeam4") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxTeam5") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxTeam6") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxTeam7") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxColor0") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxColor1") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxColor2") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxColor3") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxColor4") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxColor5") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxColor6") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxColor7") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxPlayerTemplate0") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxPlayerTemplate1") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxPlayerTemplate2") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxPlayerTemplate3") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxPlayerTemplate4") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxPlayerTemplate5") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxPlayerTemplate6") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ComboBoxPlayerTemplate7") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:TextEntryMapDisplay") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ButtonSelectMap") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ButtonStart") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:StaticTextMapPreview") );
-	win->winHide( !show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ButtonReset") );
-	win->winEnable( show );
-
-	win	= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("SkirmishGameOptionsMenu.wnd:ButtonBack") );
-	win->winEnable( show );
+	if (TheMapCache)
+		TheMapCache->updateCache();
+	if (tab == MapListTab::UnofficialMaps)
+	{
+		populateMapListbox( mapList, tab, FALSE, TheSkirmishGameInfo->getMap() );
+		populateMapListboxNoReset( mapList, tab, TRUE, TheSkirmishGameInfo->getMap() );
+	}
+	else
+	{
+		populateMapListbox( mapList, tab, TRUE, TheSkirmishGameInfo->getMap() );
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -249,20 +157,12 @@ void showSkirmishGameOptionsUnderlyingGUIElements( Bool show )
 void SkirmishMapSelectMenuInit( WindowLayout *layout, void *userData )
 {
 
-	// set keyboard focus to main parent
-	NameKeyType parentID = TheNameKeyGenerator->nameToKey( "SkirmishMapSelectMenu.wnd:SkrimishMapSelectMenuParent" );
+	// GeneralsX @bugfix fnc12 14/12/2026 The layout's name of the parent; EA's code had "Skrimish", found no parent and
+	// gave the dialog no keyboard focus, so Esc only reached it after a click in its list.
+	NameKeyType parentID = TheNameKeyGenerator->nameToKey( "SkirmishMapSelectMenu.wnd:SkirmishMapSelectMenuParent" );
 	parent = TheWindowManager->winGetWindowFromId( nullptr, parentID );
-
-	TheWindowManager->winSetFocus( parent );
-
-	LANPreferences pref;
-	Bool usesSystemMapDir = pref.usesSystemMapDir();
-
-	const MapMetaData *mmd = TheMapCache->findMap(TheSkirmishGameInfo->getMap());
-	if (mmd)
-	{
-		usesSystemMapDir = mmd->m_isOfficial;
-	}
+	if (parent == nullptr)
+		return;
 
 	winMapPreviewID = TheNameKeyGenerator->nameToKey( "SkirmishMapSelectMenu.wnd:WinMapPreview" );
 	winMapPreview = TheWindowManager->winGetWindowFromId(parent, winMapPreviewID);
@@ -271,15 +171,6 @@ void SkirmishMapSelectMenuInit( WindowLayout *layout, void *userData )
 	buttonBack = TheNameKeyGenerator->nameToKey( "SkirmishMapSelectMenu.wnd:ButtonBack" );
 	buttonOK = TheNameKeyGenerator->nameToKey( "SkirmishMapSelectMenu.wnd:ButtonOK" );
 	listboxMap = TheNameKeyGenerator->nameToKey( "SkirmishMapSelectMenu.wnd:ListboxMap" );
-
-	radioButtonSystemMapsID = TheNameKeyGenerator->nameToKey( "SkirmishMapSelectMenu.wnd:RadioButtonSystemMaps" );
-	radioButtonUserMapsID = TheNameKeyGenerator->nameToKey( "SkirmishMapSelectMenu.wnd:RadioButtonUserMaps" );
-	GameWindow *radioButtonSystemMaps = TheWindowManager->winGetWindowFromId( parent, radioButtonSystemMapsID );
-	GameWindow *radioButtonUserMaps = TheWindowManager->winGetWindowFromId( parent, radioButtonUserMapsID );
-	if (usesSystemMapDir)
-		GadgetRadioSetSelection( radioButtonSystemMaps, FALSE );
-	else
-		GadgetRadioSetSelection( radioButtonUserMaps, FALSE );
 
 	AsciiString tmpString;
 	for (Int i = 0; i < MAX_SLOTS; i++)
@@ -292,24 +183,20 @@ void SkirmishMapSelectMenuInit( WindowLayout *layout, void *userData )
 		buttonMapStartPosition[i]->winEnable(FALSE);
 	}
 
-	showSkirmishGameOptionsUnderlyingGUIElements(FALSE);
+	// GeneralsX @feature fnc12 14/12/2026 A modal dialog over the dimmed screen (GameClient/MapSelectDialog.h): the
+	// screen's widgets are no longer hidden under it, nothing behind it takes a click. It opens on the tab of the map the
+	// game has now, END Maps when the cache does not know it.
+	mapSelectDialog.open( *parent, "SkirmishMapSelectMenu.wnd" );
+	const MapListTabs mapListTabs;
+	const MapListTab tab = mapListTabs.openingTab( TheMapCache ? TheMapCache->findMapTab(TheSkirmishGameInfo->getMap()) : std::nullopt );
+	mapSelectDialog.selectTab( tab );
 
 	// get the listbox window
 	NameKeyType mapListID = TheNameKeyGenerator->nameToKey( "SkirmishMapSelectMenu.wnd:ListboxMap" );
 	mapList = TheWindowManager->winGetWindowFromId( parent, mapListID );
 	if( mapList )
 	{
-		if (TheMapCache)
-			TheMapCache->updateCache();
-		if (usesSystemMapDir)
-		{
-			populateMapListbox( mapList, TRUE, TRUE, TheSkirmishGameInfo->getMap() );
-		}
-		else
-		{
-			populateMapListbox( mapList, FALSE, FALSE, TheSkirmishGameInfo->getMap() );
-			populateMapListboxNoReset( mapList, FALSE, TRUE, TheSkirmishGameInfo->getMap() );
-		}
+		populateSkirmishMapList( tab );
 		mapList->winSetTooltipFunc(mapListTooltipFunc);
 	}
 
@@ -359,20 +246,20 @@ WindowMsgHandledType SkirmishMapSelectMenuInput( GameWindow *window, UnsignedInt
 			{
 
 				// ----------------------------------------------------------------------------------------
+				// GeneralsX @feature fnc12 14/12/2026 Esc presses Cancel and Enter presses Accept (GameClient/MapSelectDialog.h).
 				case KEY_ESC:
+				case KEY_ENTER:
+				case KEY_KPENTER:
 				{
 
 					//
-					// send a simulated selected event to the parent window of the
-					// back/exit button
+					// send a simulated selected event to the parent window of the button
 					//
-					if( BitIsSet( state, KEY_STATE_UP ) )
+					GameWindow *button = mapSelectDialog.buttonForKey( key );
+					if( button != nullptr && BitIsSet( state, KEY_STATE_UP ) )
 					{
-						NameKeyType buttonID = TheNameKeyGenerator->nameToKey( "SkirmishMapSelectMenu.wnd:ButtonBack" );
-						GameWindow *button = TheWindowManager->winGetWindowFromId( window, buttonID );
-
 						TheWindowManager->winSendSystemMsg( window, GBM_SELECTED,
-																								(WindowMsgData)button, buttonID );
+																								(WindowMsgData)button, button->winGetWindowId() );
 
 					}
 
@@ -435,7 +322,7 @@ WindowMsgHandledType SkirmishMapSelectMenuSystem( GameWindow *window, UnsignedIn
 				Int controlID = control->winGetWindowId();
 				if( controlID == listboxMap )
 				{
-					int rowSelected = mData2;
+					const Int rowSelected = mData2;
 
 					if (rowSelected >= 0)
 					{
@@ -500,29 +387,13 @@ WindowMsgHandledType SkirmishMapSelectMenuSystem( GameWindow *window, UnsignedIn
 			GameWindow *control = (GameWindow *)mData1;
 			Int controlID = control->winGetWindowId();
 
-			if ( controlID == radioButtonSystemMapsID )
+			if ( const std::optional<MapListTab> tab = mapSelectDialog.tabOfButton( controlID ) )
 			{
-				if (TheMapCache)
-					TheMapCache->updateCache();
-				populateMapListbox( mapList, TRUE, TRUE, TheSkirmishGameInfo->getMap() );
-				//LANPreferences pref;
-				//pref["UseSystemMapDir"] = "yes";
-				//pref.write();
-			}
-			else if ( controlID == radioButtonUserMapsID )
-			{
-				if (TheMapCache)
-					TheMapCache->updateCache();
-				populateMapListbox( mapList, FALSE, FALSE, TheSkirmishGameInfo->getMap() );
-				populateMapListboxNoReset( mapList, FALSE, TRUE, TheSkirmishGameInfo->getMap() );
-				//LANPreferences pref;
-				//pref["UseSystemMapDir"] = "no";
-				//pref.write();
+				populateSkirmishMapList( *tab );
+				mapSelectDialog.focusMapList();
 			}
 			else if ( controlID == buttonBack )
 			{
-				showSkirmishGameOptionsUnderlyingGUIElements(TRUE);
-
 				if (skirmishMapSelectLayout)
 				{
 					skirmishMapSelectLayout->destroyWindows();
@@ -538,7 +409,7 @@ WindowMsgHandledType SkirmishMapSelectMenuSystem( GameWindow *window, UnsignedIn
 			else if ( controlID == buttonOK )
 			{
 
-				Int selected;
+				Int selected = -1;
 				UnicodeString map;
 				GameWindow *mapWindow = TheWindowManager->winGetWindowFromId( parent, listboxMap );
 
@@ -585,7 +456,9 @@ WindowMsgHandledType SkirmishMapSelectMenuSystem( GameWindow *window, UnsignedIn
 					//if (mapFname)
 						//setupGameStart(mapFname);
 
-				showSkirmishGameOptionsUnderlyingGUIElements(TRUE);
+				// GeneralsX @feature fnc12 14/12/2026 The screen shows or hides its widgets for the new map (a solo map has no
+				// teams); the dialog no longer hides them.
+				updateSkirmishGameOptions();
 				skirmishPositionStartSpots();
 				skirmishUpdateSlotList();
 

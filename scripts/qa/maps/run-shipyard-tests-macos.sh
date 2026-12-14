@@ -32,7 +32,7 @@
 #    - ShipyardBattleship: one click orders the battleship to attack player1's shipyard (-testMapAttack): it keeps
 #      firing until the shipyard is destroyed, never more than 10 s between two shots (-testMapShots) (owner, 07/12/2026:
 #      it fired once per order); every missile of its volleys comes down at the shipyard (-testMapProjectiles; owner,
-#      11/12/2026: three missiles a shot, half of the Tomahawks missed).
+#      11/12/2026: three missiles a shot, half of the Tomahawks missed; 14/12/2026: three a volley for the whole ship).
 #    - ShipyardBattleshipRange: the battleship's gun reaches 1.5 times the stock Tomahawk's range (owner, 07/12/2026; it
 #      reached the whole map): two ships held in place force-attack the shore's ground 10 inside and 10 beyond that
 #      reach (measured from the edge of the ship's bounding circle, as the engine does); the first fires, the second not.
@@ -337,8 +337,10 @@ expect ShipyardBattleship "until the target is destroyed (the shipyard's rubble)
 # The owner's decision of 11/12/2026: three missiles a shot, every one of them hitting (a copy of the Tomahawk with its
 # 4 s of fuel fell short at this range, one without its locomotor fell into the strait, and a volley's first blast shot
 # down its other missiles): each missile of the run came down within 20 of the point it was fired at (the shipyard).
-expect ShipyardBattleship "every missile hit: 30 or more, each came down within 20 of its aim point (-testMapProjectiles)" \
-    'len(projectile_ends) >= 30 and all(float(end["distance_to_target"]) <= 20 for end in projectile_ends)'
+# His decision of 14/12/2026 ("6 missiles is too many, 3"): a volley of the whole ship is 3 missiles, not 3 per turret,
+# with the same damage, so the shipyard falls after as many volleys as before and half as many missiles (36 before).
+expect ShipyardBattleship "every missile hit: 15 or more, each came down within 20 of its aim point (-testMapProjectiles)" \
+    'len(projectile_ends) >= 15 and all(float(end["distance_to_target"]) <= 20 for end in projectile_ends)'
 
 # The owner's decision of 07/12/2026: the battleship's gun reached the whole map (the campaign gun's 20000); it reaches 1.5
 # times the stock Tomahawk's range now. Two battleships held in place force-attack the shore's ground, one 10 inside its

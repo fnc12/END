@@ -245,6 +245,11 @@ set(GAMEENGINE_SRC
     Include/GameClient/MapLinkDialog.h
     Include/GameClient/MapLinkFailure.h
     Include/GameClient/MapLinkTexts.h
+    Include/GameClient/MapListTab.h
+    Include/GameClient/MapListTabs.h
+    Include/GameClient/MapSelectDialog.h
+    Include/GameClient/MapSelectDialogLayout.h
+    Include/GameClient/MapSelectDialogPlaces.h
     Include/GameClient/MessageBoxFit.h
     Include/GameClient/MessageBoxFitInput.h
     Include/GameClient/MessageBoxLayout.h
@@ -304,10 +309,14 @@ set(GAMEENGINE_SRC
     Include/GameClient/ShellComboBoxSelection.h
     Include/GameClient/ShellDisplayReport.h
     Include/GameClient/ShellEscape.h
+    Include/GameClient/ShellGameReport.h
     Include/GameClient/ShellHooks.h
+    Include/GameClient/ShellKeyPress.h
     Include/GameClient/ShellMenuScheme.h
+    Include/GameClient/ShellMouseClick.h
     Include/GameClient/ShellQuit.h
     Include/GameClient/ShellScreenshot.h
+    Include/GameClient/ShellWindowReport.h
     Include/GameClient/Smudge.h
     Include/GameClient/Snow.h
     Include/GameClient/Statistics.h
@@ -892,9 +901,12 @@ set(GAMEENGINE_SRC
     Source/GameClient/MessageBoxFit.cpp
     Source/GameClient/OnlineSignInTexts.cpp
     Source/GameClient/GUI/MapLinkDialog.cpp
+    Source/GameClient/GUI/MapSelectDialog.cpp
     Source/GameClient/GUI/MessageBoxKeys.cpp
     Source/GameClient/GUI/WindowButtons.cpp
     Source/GameClient/MapLinkTexts.cpp
+    Source/GameClient/MapListTabs.cpp
+    Source/GameClient/MapSelectDialogLayout.cpp
     Source/GameClient/OnlineSignInWindows.cpp
     Source/GameClient/OptionsMenuGeneralsXButton.cpp
     Source/GameClient/ResolutionConfirmation.cpp

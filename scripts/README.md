@@ -125,6 +125,15 @@ Utilities for large-scale code refactoring and fixes:
   `GAME_OPTIONS` (Options.ini lines, `;` between them) and `GAME_ENV` (`NAME=value;...`) are passed on. It takes the VM's screen: only in the VM,
   never on someone's desktop, so no CI runs it. Exit code: failed checks.
 
+#### `qa/menus/` - Menu Checks
+- `run-map-dialog-checks-gui-sandbox.sh <END.app or GeneralsXZH.app with EndMaps.big> <out dir> ["W H" ...]` - runs
+  `run-map-dialog-checks-macos.sh` in the gui-sandbox Tart VM at each size (default 1920 1080 and 2560 1440; the VM's
+  display must be as big) and copies its logs and screenshots back. The checks drive the real skirmish menus windowed
+  with `-shellClicks` (clicks and keys through the input, `@state` reports): the "Select Map" dialog is modal (a click
+  on an AI player's difficulty or a check box behind it changes nothing) and covers the screen, Esc is Cancel, END Maps
+  lists "Straight to Hormuz" and Official Maps does not, Enter accepts, START plays the chosen map. The game takes the
+  screen: only in the VM, never on someone's desktop, so no CI runs it. Exit code: failed checks.
+
 #### `qa/smoke/` - Smoke Tests
 - `docker-smoke-test-zh.sh` - Quick startup validation (expects crash, checks init output)
 - `run-bundled-game.sh` - Test bundled binary after deployment

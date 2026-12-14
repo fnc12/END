@@ -607,6 +607,9 @@ replay (23:10, a win) plays back on macOS with every one of its 417 CRC compares
    (11/12/2026, the owner's decision after his first let's play: each shot is a volley of three missiles, one from each
    barrel of the turret, 250 ms apart, the shot's damage split over them, still one volley every 8.5 s: a clip of 3 with
    8 s of reload. The missile is a copy of the Tomahawk's at the game's size, with 8 s of fuel; diary of 11/12/2026.)
+   (14/12/2026, the owner's decision: "6 missiles is too many, 3": a volley of the whole ship is three missiles, two
+   from the forward turret (`EndBattleshipGun`, a clip of 2) and one from the after turret (`EndBattleshipAfterGun`, a
+   clip of 1), 133.333 each, the volley's 400 unchanged, still one every 8.5 s; both turrets keep firing.)
 3. **Battleship cost 3000** (the owner's decision; 2000 before).
 4. **The transport showed nothing in the owner's colour.** Its roof's two dark-blue stripes are the model's house colour
    part (`AVAMPHIB`'s `HOUSECOLOR01`); EA's civilian transport does not allow its colour to change

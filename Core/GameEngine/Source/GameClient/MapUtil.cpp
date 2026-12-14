@@ -56,6 +56,7 @@
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GadgetListBox.h"
 #include "GameClient/MapUtil.h"
+#include "GameClient/MapListTabs.h"
 #include "GameLogic/GameLogic.h"
 #include "Common/EndMapSource.h"
 #include "end_map/content_digester.h"
@@ -827,6 +828,9 @@ struct MapListBoxData
 	{
 	}
 
+	// GeneralsX @feature fnc12 14/12/2026 Only the maps of this tab of the map dialog, when there is one.
+	std::optional<MapListTab> tab;
+
 	GameWindow *listbox;
 	Int numLength;
 	Int numColumns;
@@ -850,7 +854,9 @@ static Bool addMapToMapListbox(
 	const AsciiString& mapName,
 	const MapMetaData& mapMetaData)
 {
-	const Bool mapOk = mapName.startsWithNoCase(mapDir.str()) && lbData.isMultiplayer == mapMetaData.m_isMultiplayer && !mapMetaData.m_displayName.isEmpty();
+	const MapListTabs mapListTabs;
+	const Bool inTab = !lbData.tab || mapListTabs.tabOf(mapMetaData.m_isOfficial, MapCache::isEndMapPath(mapName)) == *lbData.tab;
+	const Bool mapOk = inTab && mapName.startsWithNoCase(mapDir.str()) && lbData.isMultiplayer == mapMetaData.m_isMultiplayer && !mapMetaData.m_displayName.isEmpty();
 
 	if (mapOk)
 	{
@@ -970,13 +976,12 @@ static Bool addMapCollectionToMapListbox(
 
 //-------------------------------------------------------------------------------------------------
 /** Load the listbox with all the map files available to play */
+// GeneralsX @feature fnc12 14/12/2026 Only one tab's maps when a tab is given (populateMapListbox with a MapListTab).
 //-------------------------------------------------------------------------------------------------
-Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect )
+static Int populateMapListboxFromCache( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, const AsciiString &mapToSelect,
+	std::optional<MapListTab> tab )
 {
-	if(!TheMapCache)
-		return -1;
-
-	if (!listbox)
+	if (TheMapCache == nullptr || listbox == nullptr)
 		return -1;
 
 	MapListBoxData lbData;
@@ -985,6 +990,7 @@ Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isM
 	lbData.numColumns = GadgetListBoxGetNumColumns( listbox );
 	lbData.mapToSelect = mapToSelect;
 	lbData.isMultiplayer = isMultiplayer;
+	lbData.tab = tab;
 
 	if (lbData.numColumns > 1)
 	{
@@ -1053,6 +1059,14 @@ Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isM
 //-------------------------------------------------------------------------------------------------
 /** Load the listbox with all the map files available to play */
 //-------------------------------------------------------------------------------------------------
+Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect )
+{
+	return populateMapListboxFromCache( listbox, useSystemMaps, isMultiplayer, mapToSelect, std::nullopt );
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Load the listbox with all the map files available to play */
+//-------------------------------------------------------------------------------------------------
 Int populateMapListbox( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect )
 {
 	if(!TheMapCache)
@@ -1065,6 +1079,20 @@ Int populateMapListbox( GameWindow *listbox, Bool useSystemMaps, Bool isMultipla
 	GadgetListBoxReset( listbox );
 
 	return populateMapListboxNoReset( listbox, useSystemMaps, isMultiplayer, mapToSelect );
+}
+
+Int populateMapListboxNoReset( GameWindow *listbox, MapListTab tab, Bool isMultiplayer, AsciiString mapToSelect )
+{
+	const Bool useSystemMaps = tab != MapListTab::UnofficialMaps;
+	return populateMapListboxFromCache( listbox, useSystemMaps, isMultiplayer, mapToSelect, tab );
+}
+
+Int populateMapListbox( GameWindow *listbox, MapListTab tab, Bool isMultiplayer, AsciiString mapToSelect )
+{
+	if (TheMapCache == nullptr || listbox == nullptr)
+		return -1;
+	GadgetListBoxReset( listbox );
+	return populateMapListboxNoReset( listbox, tab, isMultiplayer, mapToSelect );
 }
 
 
@@ -1178,6 +1206,15 @@ void MapCache::computeEndIdentity(MapMetaData &mapMetaData)
 	mapMetaData.m_filesize = UnsignedInt(contentDigest.size);
 	DEBUG_LOG(("MapCache::computeEndIdentity - '%s': CRC %X, size %u (legacy CRC %X, size %u)", mapMetaData.m_fileName.str(),
 		mapMetaData.m_CRC, mapMetaData.m_filesize, mapMetaData.legacyCRC, mapMetaData.legacySize));
+}
+
+std::optional<MapListTab> MapCache::findMapTab(const AsciiString &mapName)
+{
+	const MapMetaData *mapMetaData = findMap(mapName);
+	if (mapMetaData == nullptr)
+		return std::nullopt;
+	const MapListTabs mapListTabs;
+	return mapListTabs.tabOf(mapMetaData->m_isOfficial, isEndMapPath(mapMetaData->m_fileName));
 }
 
 Bool MapCache::isEndMapPath(const AsciiString &mapPath)

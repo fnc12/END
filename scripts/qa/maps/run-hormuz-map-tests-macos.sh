@@ -27,9 +27,9 @@
 #    - HormuzTown (a test copy whose script puts two battleships on the strait and a Tunnel Network in the north town's
 #      square and one on the shore): the battleship shells the shore tunnel, but neither an attack on the town's tunnel
 #      nor a force attack on the square's ground is possible, and it fires no shot at the town.
-#    - HormuzShell (the same copy, 10 s): each of the battleship's guns fires a volley of three missiles (the Tomahawk's,
-#      at the game's size), one from each muzzle of its turret above the deck, and every missile comes down where it was
-#      fired; the shore's tunnel takes the shot's damage split over them.
+#    - HormuzShell (the same copy, 10 s): the battleship fires a volley of three missiles (the Tomahawk's, at the game's
+#      size), two from the forward turret and one from the after turret, each from a muzzle of its turret above the deck,
+#      and every missile comes down where it was fired; the shore's tunnel takes the volley's damage split over them.
 #    - HormuzTension (a test copy, hormuz/tension-test.json; the owner's playtest of 08/12/2026: ships fought off his shore
 #      all game, the oil price stayed at 100): four ships killed on the strait off the south-west shore, the shipyard
 #      there (the local player's) and a Patriot next to it on the shore: the tension rises by 4 x 10 + 2 x 50 = 140; a
@@ -375,21 +375,26 @@ expect HormuzTown "the second battleship fired no shot at the town, its tunnel u
 # turret's art points backwards, and its bones were turned about the model's origin, so its missiles started past the
 # bow), and every missile comes down where it was fired: the copy of the Tomahawk had its fuel for 4 s and no motor
 # (the AI module's locomotor was lost with the module), and a volley's first blast shot down its other missiles.
+# The owner's decision of 14/12/2026: "6 missiles is too many, 3". The ship's volley is 3 missiles now, two from the
+# forward gun (SECONDARY, slot 2) and one from the after gun (PRIMARY, slot 1), both turrets firing together, with the
+# volley's damage unchanged (3 x 133.333 = 400, 6 x 66.667 before). Each gun fires once its own turret is on the target
+# (TurretAI): here the tunnel lies astern, the after turret's natural angle, so its missile leaves at once and the
+# forward turret's two about 1.6 s later, when it has turned round (seen: frames 69, then 118 and 126).
 PLAY_MAP="${USER_MAPS}/HormuzTown/HormuzTown.endmap" play HormuzShell 300 1 1 -testMapAttack "Shelling,ShoreTunnel,60,force" \
     -testMapShots EndShipBattleship -testMapProjectiles EndBattleshipMissile -testMapListObjects "EndShipBattleship;GLATunnelNetwork"
-expect HormuzShell "each gun fires a volley of 3 shots, 250 ms (7 or 8 frames) apart (TEST_MAP shot)" \
-    '(lambda frames: all(len(f) == 3 and all(7 <= b - a <= 8 for a, b in zip(f, f[1:])) for f in frames))([[int(l.split("frame=")[1].split()[0]) for l in lines if l.startswith("TEST_MAP shot ") and " object=" + named_id("Shelling") + " " in l and " slot=%d " % slot in l] for slot in (1, 2)])'
+expect HormuzShell "one volley of 3 shots: the forward gun 2, 250 ms (7 or 8 frames) apart, the after gun 1 (TEST_MAP shot)" \
+    '(lambda after, forward: len(after) == 1 and len(forward) == 2 and 7 <= forward[1] - forward[0] <= 8)(*[[int(l.split("frame=")[1].split()[0]) for l in lines if l.startswith("TEST_MAP shot ") and " object=" + named_id("Shelling") + " " in l and " slot=%d " % slot in l] for slot in (1, 2)])'
 expect HormuzShell "each gun has 3 barrels, each with its own muzzle above the deck (TEST_MAP launch: 3 points 2 to 8 apart, 10 or more up)" \
     '(lambda launches: len(launches) == 6 and all(len([l for l in launches if " slot=%d " % slot in l and " barrels=3 " in l]) == 3 for slot in (1, 2)) and all(float(l.rsplit("offset=", 1)[1].split(",")[2]) >= 10 for l in launches) and all(2 <= ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 <= 8 for slot in (1, 2) for a in [[float(v) for v in l.rsplit("offset=", 1)[1].split(",")] for l in launches if " slot=%d " % slot in l] for b in [[float(v) for v in l.rsplit("offset=", 1)[1].split(",")] for l in launches if " slot=%d " % slot in l] if a != b))([l for l in lines if l.startswith("TEST_MAP launch ") and " object=" + named_id("Shelling") + " " in l])'
 expect HormuzShell "each gun's muzzles are on its own turret: on the hull (96 along, 13 across), the after gun's behind the middle, the forward gun's ahead" \
     '(lambda ship: (lambda angle, points: len(points) == 6 and all(abs(a) <= 96 and abs(c) <= 13 for slot, a, c in points) and all(a < 0 for slot, a, c in points if slot == 1) and all(a > 0 for slot, a, c in points if slot == 2))(float(ship["exact"].split(",")[3]), [(int(l.split(" slot=")[1].split()[0]), float(o[0]) * __import__("math").cos(float(ship["exact"].split(",")[3])) + float(o[1]) * __import__("math").sin(float(ship["exact"].split(",")[3])), -float(o[0]) * __import__("math").sin(float(ship["exact"].split(",")[3])) + float(o[1]) * __import__("math").cos(float(ship["exact"].split(",")[3]))) for l in lines if l.startswith("TEST_MAP launch ") and " object=" + ship["id"] + " " in l for o in [l.rsplit("offset=", 1)[1].split(",")]]))([o for o in objects if o["name"] == "Shelling"][0])'
 expect HormuzShell "its missiles are EndBattleshipMissile at the game's size (Scale 1, the Tomahawk's), not the 4 x shell" \
     'all(" projectile=EndBattleshipMissile projectile_scale=1.000 " in l for l in lines if l.startswith("TEST_MAP launch ") and " template=EndShipBattleship " in l)'
-expect HormuzShell "6 missiles, each started at another muzzle of its gun (within 3 of a barrel's launch point)" \
-    '(lambda ship, launches, firsts: len(firsts) == 6 and sorted(min(launches, key=lambda b: (b[1] - p[0]) ** 2 + (b[2] - p[1]) ** 2 + (b[3] - p[2]) ** 2)[0] for p in firsts.values()) == sorted(b[0] for b in launches) and all(min(((b[1] - p[0]) ** 2 + (b[2] - p[1]) ** 2 + (b[3] - p[2]) ** 2) ** 0.5 for b in launches) <= 3 for p in firsts.values()))([o for o in objects if o["name"] == "Shelling"][0], [(l.split(" slot=")[1].split()[0] + "/" + l.split(" barrel=")[1].split()[0], float(o["x"]) + float(l.rsplit("offset=", 1)[1].split(",")[0]), float(o["y"]) + float(l.rsplit("offset=", 1)[1].split(",")[1]), float(o["z"]) + float(l.rsplit("offset=", 1)[1].split(",")[2])) for o in objects if o["name"] == "Shelling" for l in lines if l.startswith("TEST_MAP launch ") and " object=" + o["id"] + " " in l], dict(reversed([(l.split(" id=")[1].split()[0], tuple(float(l.split(" %s=" % c)[1].split()[0]) for c in "xyz")) for l in lines if l.startswith("TEST_MAP projectile ") and " launcher=" + named_id("Shelling") + " " in l])))'
+expect HormuzShell "3 missiles, each started at another muzzle (within 3 of a barrel's launch point): 2 of the forward gun's, 1 of the after gun's" \
+    '(lambda ship, launches, firsts: len(firsts) == 3 and (lambda nearest: len(set(nearest)) == 3 and sorted(n.split("/")[0] for n in nearest) == ["1", "2", "2"])([min(launches, key=lambda b: (b[1] - p[0]) ** 2 + (b[2] - p[1]) ** 2 + (b[3] - p[2]) ** 2)[0] for p in firsts.values()]) and all(min(((b[1] - p[0]) ** 2 + (b[2] - p[1]) ** 2 + (b[3] - p[2]) ** 2) ** 0.5 for b in launches) <= 3 for p in firsts.values()))([o for o in objects if o["name"] == "Shelling"][0], [(l.split(" slot=")[1].split()[0] + "/" + l.split(" barrel=")[1].split()[0], float(o["x"]) + float(l.rsplit("offset=", 1)[1].split(",")[0]), float(o["y"]) + float(l.rsplit("offset=", 1)[1].split(",")[1]), float(o["z"]) + float(l.rsplit("offset=", 1)[1].split(",")[2])) for o in objects if o["name"] == "Shelling" for l in lines if l.startswith("TEST_MAP launch ") and " object=" + o["id"] + " " in l], dict(reversed([(l.split(" id=")[1].split()[0], tuple(float(l.split(" %s=" % c)[1].split()[0]) for c in "xyz")) for l in lines if l.startswith("TEST_MAP projectile ") and " launcher=" + named_id("Shelling") + " " in l])))'
 expect HormuzShell "every missile came down where it was fired (within 20 of its aim point), none fell short or was shot down" \
-    '(lambda ends: len(ends) == 6 and all(float(l.split("distance_to_target=")[1]) <= 20 for l in ends))([l for l in lines if l.startswith("TEST_MAP projectile_end ") and " launcher=" + named_id("Shelling") + " " in l])'
-expect HormuzShell "the shore's tunnel took the two volleys' damage: 6 x 66.667 = 400 of its 1000 (a shot's 200, split over 3 missiles)" \
+    '(lambda ends: len(ends) == 3 and all(float(l.split("distance_to_target=")[1]) <= 20 for l in ends))([l for l in lines if l.startswith("TEST_MAP projectile_end ") and " launcher=" + named_id("Shelling") + " " in l])'
+expect HormuzShell "the shore's tunnel took the volley's damage: 3 x 133.333 = 400 of its 1000 (as the 6 x 66.667 before)" \
     'abs(float([o for o in objects if o["name"] == "ShoreTunnel"][0]["health"]) - 600.0) < 0.1'
 # The tension counts deaths at the shore, not only on the water (a test copy: the local player's ships, shipyard, a Patriot
 # next to it and a Humvee in its base are killed by script at 2 and 3 s; the run ends at 4 s, before Calm first lowers it).

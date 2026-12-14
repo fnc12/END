@@ -1432,7 +1432,7 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 
 	if ( lookUp == nullptr )
 	{
-		lookUp = (StringLookUp *) bsearch( &key, (void*) m_stringLUT, m_textCount, sizeof(StringLookUp), compareLUT );
+		lookUp = static_cast<StringLookUp *>( bsearch( &key, m_stringLUT, m_textCount, sizeof(StringLookUp), compareLUT ) );
 	}
 
 	if ( lookUp == nullptr && !m_mapStringLUT.empty() )
@@ -1496,6 +1496,17 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 			static UnicodeString endOnlineLobbyRussian(std::wstring(endMenuText.onlineLobby(true)).c_str());
 			static UnicodeString endOnlineLobby(std::wstring(endMenuText.onlineLobby(false)).c_str());
 			return isEndMenuTextRussian() ? endOnlineLobbyRussian : endOnlineLobby;
+		}
+
+		// GeneralsX @feature fnc12 14/12/2026 The map dialog's tab of END's own maps (GameClient/MapListTabs.h).
+		if ( stricmp(label, "GUI:EndMaps") == 0 )
+		{
+			if ( exists )
+				*exists = TRUE;
+			const EndMenuText endMenuText;
+			static UnicodeString endMapsRussian(std::wstring(endMenuText.endMaps(true)).c_str());
+			static UnicodeString endMaps(std::wstring(endMenuText.endMaps(false)).c_str());
+			return isEndMenuTextRussian() ? endMapsRussian : endMaps;
 		}
 
 		if ( stricmp(label, "GUI:SagePatchOptions") == 0 )
