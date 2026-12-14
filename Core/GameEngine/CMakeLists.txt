@@ -71,6 +71,10 @@ set(GAMEENGINE_SRC
 #    Include/Common/List.h
     Include/Common/LocalFile.h
     Include/Common/LocalFileSystem.h
+    Include/Common/LogicFramePart.h
+    Include/Common/LogicFramePartTimer.h
+    Include/Common/LogicFramePathRequest.h
+    Include/Common/LogicFrameProfiler.h
     Include/Common/MapObject.h
     Include/Common/MapReaderWriterInfo.h
     Include/Common/CachedFileInputStream.h
@@ -582,8 +586,13 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/ObjectScriptStatusBits.h
 #    Include/GameLogic/ObjectTypes.h
      Include/GameLogic/LocomotorSurfaceTypeMask.h
+     Include/GameLogic/Pathfinder/FootprintCellCounts.h
+     Include/GameLogic/Pathfinder/LineWalkCellCache.h
+     Include/GameLogic/Pathfinder/LineWalkCellKey.h
      Include/GameLogic/Pathfinder/MovementCheckCache.h
      Include/GameLogic/Pathfinder/MovementCheckCacheEntry.h
+     Include/GameLogic/Pathfinder/OpenListCostBucket.h
+     Include/GameLogic/Pathfinder/OpenListCostIndex.h
      Include/GameLogic/Pathfinder/Path.h
      Include/GameLogic/Pathfinder/PathfindCell.h
      Include/GameLogic/Pathfinder/PathfindCellInfo.h
@@ -728,6 +737,8 @@ set(GAMEENGINE_SRC
     Source/Common/INI/INIWater.cpp
     Source/Common/INI/INIWeapon.cpp
     Source/Common/Language.cpp
+    Source/Common/LogicFramePartTimer.cpp
+    Source/Common/LogicFrameProfiler.cpp
     Source/Common/MessageStream.cpp
     Source/Common/MiniLog.cpp
 #    Source/Common/MultiplayerSettings.cpp
@@ -1021,7 +1032,10 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/AI/AISkirmishPlayer.cpp
 #    Source/GameLogic/AI/AIStates.cpp
 #    Source/GameLogic/AI/AITNGuard.cpp
+    Source/GameLogic/AI/Pathfinder/FootprintCellCounts.cpp
+    Source/GameLogic/AI/Pathfinder/LineWalkCellCache.cpp
     Source/GameLogic/AI/Pathfinder/MovementCheckCache.cpp
+    Source/GameLogic/AI/Pathfinder/OpenListCostIndex.cpp
     Source/GameLogic/AI/Pathfinder/Path.cpp
     Source/GameLogic/AI/Pathfinder/PathfindCell.cpp
     Source/GameLogic/AI/Pathfinder/PathfindCellInfo.cpp

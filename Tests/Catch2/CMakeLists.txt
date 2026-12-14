@@ -149,6 +149,14 @@ add_executable(unit_tests
     # only the engine's base types).
     movement_check_cache_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameLogic/AI/Pathfinder/MovementCheckCache.cpp
+    # GeneralsX @performance fnc12 14/12/2026 The open list's cost index, the line walks' cell cache and the footprint
+    # cell counts of a path search (standalone: only the engine's base types).
+    open_list_cost_index_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameLogic/AI/Pathfinder/OpenListCostIndex.cpp
+    line_walk_cell_cache_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameLogic/AI/Pathfinder/LineWalkCellCache.cpp
+    footprint_cell_counts_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameLogic/AI/Pathfinder/FootprintCellCounts.cpp
 )
 target_compile_definitions(unit_tests PRIVATE END_VERSION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../../end-version.txt")
 
