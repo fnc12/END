@@ -285,8 +285,10 @@ void ShellClicks::perform(const ShellMouseClick &shellMouseClick)
 
 void ShellClicks::perform(const ShellKeyPress &shellKeyPress)
 {
-	if (TheMessageStream == nullptr)
+	// Headless the keyboard has no key table: the hot key translator would read past it.
+	if (TheMessageStream == nullptr || TheGlobalData == nullptr || TheGlobalData->m_headless)
 	{
+		std::fprintf(stderr, "SHELL_KEY key=%s skipped=headless\n", shellKeyPress.keyName.c_str());
 		return;
 	}
 	GameMessage *down = TheMessageStream->appendMessage(GameMessage::MSG_RAW_KEY_DOWN);

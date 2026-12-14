@@ -18,7 +18,8 @@
 
 // GeneralsX @feature fnc12 14/12/2026 "@key:escape" or "@key:enter" in -shellClicks (GameClient/ShellClicks.h): the key
 // pressed and released as the keyboard does (the raw key messages go through the message stream: the focused window
-// first, then the fallbacks of WindowTranslator). Prints "SHELL_KEY key=<name>".
+// first, then the fallbacks of WindowTranslator). Prints "SHELL_KEY key=<name>"; headless (no key table) it sends nothing
+// and prints "SHELL_KEY key=<name> skipped=headless".
 
 #pragma once
 
