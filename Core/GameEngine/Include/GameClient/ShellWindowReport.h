@@ -25,7 +25,6 @@
 
 #include <string>
 
-struct ShellWindowReport
-{
-	std::string windowName;
+struct ShellWindowReport {
+    std::string windowName;
 };
