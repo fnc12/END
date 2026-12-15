@@ -61,8 +61,9 @@ Bool PartitionFilterReachableTarget::appliesTo() const {
 
 Bool PartitionFilterReachableTarget::isGroundBound() const {
     const AIUpdateInterface* ai = this->hunter.getAI();
-    if (ai == nullptr)
+    if (ai == nullptr) {
         return false;
+    }
     // GeneralsX @bugfix fnc12 11/12/2026 Ground-bound is "on the ground, neither on water nor in the air": infantry walks
     // on GROUND and RUBBLE (and some units also on CLIFF), and the exact GROUND test left every foot soldier out, so the
     // computer's infantry still walked to the shore across the water from its enemy (the owner's playtest of 11/12/2026).
@@ -73,8 +74,9 @@ Bool PartitionFilterReachableTarget::isGroundBound() const {
 
 Bool PartitionFilterReachableTarget::isWaterBound() const {
     const AIUpdateInterface* ai = this->hunter.getAI();
-    if (ai == nullptr)
+    if (ai == nullptr) {
         return false;
+    }
     const LocomotorSurfaceTypeMask surfaces = ai->getLocomotorSet().getValidSurfaces();
     return (surfaces & LOCOMOTORSURFACE_WATER) != 0 &&
            (surfaces & (LOCOMOTORSURFACE_GROUND | LOCOMOTORSURFACE_AIR)) == 0;
@@ -83,8 +85,9 @@ Bool PartitionFilterReachableTarget::isWaterBound() const {
 Bool PartitionFilterReachableTarget::canShootFromReachableWater(const Object& target,
                                                                 const LocomotorSet& locomotorSet) const {
     // An aircraft moves: a ship's hunt may wait for it as before.
-    if (target.isAirborneTarget())
+    if (target.isAirborneTarget()) {
         return true;
+    }
     Real reach = 0.0f;
     for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot) {
         const Weapon* weapon = this->hunter.getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
@@ -94,33 +97,40 @@ Bool PartitionFilterReachableTarget::canShootFromReachableWater(const Object& ta
         if (distance > reach)
             reach = distance;
     }
-    if (reach <= 0.0f)
+    if (reach <= 0.0f) {
         return false;
+    }
     const Coord3D& targetPosition = *target.getPosition();
     for (const Real part: shootingDistances) {
         for (const std::array<Real, 2>& direction: shootingDirections) {
             Coord3D point = targetPosition;
             point.x += direction.at(0) * reach * part;
             point.y += direction.at(1) * reach * part;
-            if (TheAI->pathfinder()->quickDoesPathExistWithKnownZones(locomotorSet, this->hunter.getPosition(), &point))
+            if (TheAI->pathfinder()->quickDoesPathExistWithKnownZones(locomotorSet,
+                                                                      this->hunter.getPosition(),
+                                                                      &point)) {
                 return true;
+            }
         }
     }
     return false;
 }
 
 Bool PartitionFilterReachableTarget::allow(Object* other) {
-    if (other == nullptr)
+    if (other == nullptr) {
         return false;
+    }
     const Object& target = *other;
     for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot) {
         const Weapon* weapon = this->hunter.getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
-        if (weapon != nullptr && weapon->isWithinAttackRange(&this->hunter, &target))
+        if (weapon != nullptr && weapon->isWithinAttackRange(&this->hunter, &target)) {
             return true;
+        }
     }
     const AIUpdateInterface* ai = this->hunter.getAI();
-    if (ai == nullptr)
+    if (ai == nullptr) {
         return true;
+    }
     // GeneralsX @bugfix fnc12 13/12/2026 Only a path the zones already show: a structure placed a moment ago has none
     // yet, and the UI's quick check said yes (the owner's online game of 13/12/2026).
     if (TheAI->pathfinder()->quickDoesPathExistWithKnownZones(ai->getLocomotorSet(),
