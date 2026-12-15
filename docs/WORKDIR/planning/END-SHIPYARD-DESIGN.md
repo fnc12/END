@@ -230,8 +230,9 @@ into the repository. Three small engine pieces were needed (below); the editor f
 - **One object, one footprint, look A.** The hangar `CBHANGR03` (with its damaged, rubble and night models) is the
   object's first Draw module; the other models are further `W3DModelDraw` modules moved by **`Offset = X: Y: Z:`**, an END
   field of `W3DModelDraw` (below): the two docks `CBMilitDckStr` at (-120, ±50, -6) (`CBMilitDckStrDk` when really damaged
-  or rubble), the crane `PMCrane` at (-90, 0, 0) (`PMCrane_D` damaged), the guard tower `CBTower2` at (-50, -110, 0) (its
-  damaged, rubble and night models), the searchlight at (-70, 100, 0) (the beam and its animation at night, as
+  or rubble), the crane `PMCrane` at (-90, 0, 0) (`PMCrane_D` damaged), no guard tower (**owner, 15/12/2026**: the `CBTower2`
+  that stood at (-50, -110, 0), outside the footprint, was built over and taken for a separate building to garrison), the
+  searchlight at (-70, 100, 0) (the beam and its animation at night, as
   `SearchLight`), the capture flag (**owner, 06/12/2026**: the usual flag of a tech building, on the shipyard
   itself, besides the marker on the water; and "where is the flagpole?"): the game's flag on a pole `ZBFlag` (`ZBFlag_E`
   when really damaged, none as rubble; a model of the game data that no object uses; the oil derrick's own flag
