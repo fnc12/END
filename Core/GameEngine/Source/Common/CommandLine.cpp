@@ -38,6 +38,7 @@
 #include "Common/LocalFileSystem.h"
 #include "Common/ReplaySimulation.h"
 #include "Common/LanNamesCheck.h"
+#include "Common/MapListReport.h"
 #include "Common/BotRoomConfiguration.h"
 #include "Common/LanTest.h"
 #include "Common/TestMap.h"
@@ -1409,6 +1410,17 @@ Int parseFrameHitchLog(char* args[], int num) {
 }
 
 // GeneralsX @bugfix fnc12 09/12/2026 -lanNamesCheck: 8 long Cyrillic names through the game options (Common/LanNamesCheck.h).
+// GeneralsX @feature fnc12 15/12/2026 -listMaps: print the map dialog's lists and exit (Common/MapListReport.h). Headless
+// and a second instance: it may run while the player's game runs and leaves it alone.
+Int parseListMaps(char* args[], int num) {
+    MapListReport::request();
+    parseHeadless(args, num);
+    TheWritableGlobalData->m_shellMapOn = FALSE;
+    rts::ClientInstance::setMultiInstance(TRUE);
+    rts::ClientInstance::skipPrimaryInstance();
+    return 1;
+}
+
 Int parseLanNamesCheck(char* args[], int num) {
     TheLanNamesCheck.requested = TRUE;
     TheWritableGlobalData->m_shellMapOn = FALSE;
@@ -1676,6 +1688,8 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     // GeneralsX @feature fnc12 07/12/2026 A LAN game without a window, for tests (Common/LanTest.h)
     {"-lanTest", parseLanTest},
     {"-lanNamesCheck", parseLanNamesCheck},
+    // GeneralsX @feature fnc12 15/12/2026 The map dialog's lists, printed (Common/MapListReport.h)
+    {"-listMaps", parseListMaps},
     {"-lanTestName", parseLanTestName},
     {"-lanTestMap", parseLanTestMap},
     {"-lanTestPlayers", parseLanTestPlayers},

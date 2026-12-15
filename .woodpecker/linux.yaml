@@ -140,6 +140,15 @@ steps:
       - nice -n 19 ./scripts/qa/replays/run-replay-tests-linux.sh build/linux64-deploy/GeneralsMD/END Tests/replays/macos
     when: *game_data_events
 
+  # -listMaps (docs/HOWTO/LIST_MAPS.md): a user folder with one END map lists it under Unofficial.
+  - name: list-maps
+    image: *builder
+    environment: *build_env
+    commands:
+      - cd /ci/END
+      - python3 -I scripts/qa/maps/check_list_maps.py build/linux64-deploy/GeneralsMD/END build/replay-maps/HormuzTest/HormuzTest.endmap /ci/tmp
+    when: *game_data_events
+
   # Every Zero Hour campaign played through, one process per campaign (scripts/qa/campaign/).
   - name: campaign
     image: *builder

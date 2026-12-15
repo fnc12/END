@@ -131,6 +131,16 @@ steps:
       - ./scripts/qa/replays/run-replay-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" Tests/replays/macos
     when: *game_data_events
 
+  # -listMaps (docs/HOWTO/LIST_MAPS.md): a user folder with one END map lists it under Unofficial, a misplaced copy and a
+  # broken file are rejected with their reasons, nothing is written.
+  - name: list-maps
+    image: bash
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - if [ ! -d "$${END_CI_ROOT}/app/GeneralsXZH.app" ]; then echo 'no game build, skipped'; exit 0; fi
+      - python3 -I scripts/qa/maps/check_list_maps.py "$${END_CI_ROOT}/app/GeneralsXZH.app" build/replay-maps/HormuzTest/HormuzTest.endmap "$${END_CI_ROOT}/tmp"
+    when: *game_data_events
+
   # The tech shipyard, "Straight to Hormuz" and "Bay of Pigs": every bug of the owner's playtests has a check there.
   - name: shipyard-and-hormuz
     image: bash
