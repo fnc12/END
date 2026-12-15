@@ -1211,8 +1211,6 @@ target_link_libraries(z_gameengine PRIVATE
     replay_trace_store
 )
 
-# UpdateChecker is now in Core/GameEngine (shared between Generals and GeneralsMD).
-
 target_link_libraries(z_gameengine PUBLIC
     corei_gameengine_public
     z_wwvegas

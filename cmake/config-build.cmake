@@ -22,13 +22,6 @@ if(SAGE_USE_WEBGPU AND NOT EMSCRIPTEN)
     message(FATAL_ERROR "SAGE_USE_WEBGPU requires the Emscripten toolchain")
 endif()
 
-# GeneralsX @feature BenderAI 21/04/2026 In-game update checker via GitHub Releases API (SDL3+libcurl builds only)
-# Default ON when SDL3 is enabled, but only if the user has not explicitly set SAGE_UPDATE_CHECK.
-# An explicit -DSAGE_UPDATE_CHECK=OFF on the cmake command line is always respected.
-if(NOT DEFINED CACHE{SAGE_UPDATE_CHECK})
-    set(SAGE_UPDATE_CHECK "${SAGE_USE_SDL3}" CACHE BOOL "Enable in-game update check via GitHub Releases API")
-endif()
-
 # macOS port option (Phase 5)
 option(SAGE_USE_MOLTENVK "Use MoltenVK for Vulkan on macOS (Phase 5 macOS port)" OFF)
 
@@ -59,7 +52,6 @@ add_feature_info(OpenALAudio SAGE_USE_OPENAL "Using OpenAL for audio (Legacy/Dep
 add_feature_info(MiniAudioAudio SAGE_USE_MINIAUDIO "Using MiniAudio for audio (Linux/macOS - Primary)")
 add_feature_info(GameSpySupport SAGE_USE_GAMESPY "Using legacy GameSpy networking")
 add_feature_info(WebGPURenderer SAGE_USE_WEBGPU "Using WebGPU renderer through Emscripten")
-add_feature_info(UpdateCheck SAGE_UPDATE_CHECK "In-game update check via GitHub Releases API")
 add_feature_info(SagePatch RTS_BUILD_OPTION_SAGE_PATCH "Build SagePatch QoL extras (macOS)")
 add_feature_info(Tests RTS_BUILD_OPTION_TESTS "Building the unit tests")
 add_feature_info(Benchmarks RTS_BUILD_OPTION_BENCHMARKS "Building the benchmarks")
@@ -145,12 +137,6 @@ endif()
 if(SAGE_USE_MINIAUDIO)
     target_compile_definitions(core_config INTERFACE SAGE_USE_MINIAUDIO)
     message(STATUS "MiniAudio audio backend enabled")
-endif()
-
-# GeneralsX @feature BenderAI 21/04/2026 Update check compile definition
-if(SAGE_UPDATE_CHECK)
-    target_compile_definitions(core_config INTERFACE SAGE_UPDATE_CHECK)
-    message(STATUS "In-game update checker enabled")
 endif()
 
 # GeneralsX @feature GeneralsOnline NGMP protocol option

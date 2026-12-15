@@ -58,7 +58,6 @@
 #include "GameClient/GameWindowTransitions.h"
 
 #include "GameNetwork/GameSpy/GSConfig.h"
-#include "Common/UpdateChecker.h"
 #include "GameNetwork/GeneralsOnline/NGMP_Helpers.h"
 #include "GameNetwork/GameSpy/PeerDefs.h"
 #include "GameNetwork/GameSpy/PeerThread.h"
@@ -104,9 +103,10 @@ class GameSpyLoginPreferences : public UserPreferences {
     AsciiStringList getEmails();
 
   private:
-    typedef std::map<AsciiString, AsciiString> PassMap;
-    typedef std::map<AsciiString, AsciiString> DateMap;
-    typedef std::map<AsciiString, AsciiStringList> NickMap;
+    // GeneralsX @refactor fnc12 15/12/2026 Style: using, not typedef (AGENTS.md).
+    using PassMap = std::map<AsciiString, AsciiString>;
+    using DateMap = std::map<AsciiString, AsciiString>;
+    using NickMap = std::map<AsciiString, AsciiStringList>;
     PassMap m_emailPasswordMap;
     NickMap m_emailNickMap;
     DateMap m_emailDateMap;
@@ -760,16 +760,7 @@ void WOLLoginMenuUpdate(WindowLayout* layout, void* userData) {
             if (ev.payload == "UpdateRequired") {
                 UnicodeString msg(L"A newer version of GeneralsX is available. You must update before playing online.");
                 ClearGSMessageBoxes();
-#ifdef SAGE_UPDATE_CHECK
-                GSMessageBoxOk(UnicodeString(L"Update Required"), msg, []() {
-                    const char* url = UpdateChecker::getReleasesUrl();
-                    if (url) {
-                        NGMP::OpenURL(url);
-                    }
-                });
-#else
                 GSMessageBoxOk(UnicodeString(L"Update Required"), msg);
-#endif
             } else {
                 GSMessageBoxOk(TheGameText->fetch("GUI:ConnectionErrorTitle"),
                                TheGameText->fetch("GUI:ConnectionError"));
