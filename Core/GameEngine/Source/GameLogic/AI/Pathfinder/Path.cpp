@@ -674,9 +674,9 @@ void Path::computePointOnPath(const Object* obj,
         // directly towards the nearest point on the path, and not the next path node.
         const Real maxPathError = 3.0f * PATHFIND_CELL_SIZE_F;
         const Real maxPathErrorInv = 1.0f / maxPathError;
-        Real k = offsetDist * maxPathErrorInv;
-        if (k > 1.0f)
-            k = 1.0f;
+        Real offPathFraction = offsetDist * maxPathErrorInv;
+        if (offPathFraction > 1.0f)
+            offPathFraction = 1.0f;
 
         Bool gotPos = false;
         CRCDEBUG_LOG(("Path::computePointOnPath() calling isLinePassable() 1"));
@@ -728,7 +728,7 @@ void Path::computePointOnPath(const Object* obj,
                     }
                 }
             }
-        } else if (k > 0.5f) {
+        } else if (offPathFraction > 0.5f) {
             Real tryDist = alongPathDist + (0.5) * (segmentLength - alongPathDist);
 
             // projected point is on this segment, compute it
@@ -744,14 +744,14 @@ void Path::computePointOnPath(const Object* obj,
                                                     out.posOnPath,
                                                     false,
                                                     true)) {
-                k = 0.5f;
+                offPathFraction = 0.5f;
                 gotPos = true;
             }
         }
 
-        // if we are on the path (k == 0), then alongPathDist == segmentLength
-        // if we are way off the path (k == 1), then alongPathDist is unchanged, and it projection of actual pos
-        alongPathDist += (1.0f - k) * (segmentLength - alongPathDist);
+        // if we are on the path (offPathFraction == 0), then alongPathDist == segmentLength
+        // if we are way off the path (offPathFraction == 1), then alongPathDist is unchanged, and it projection of actual pos
+        alongPathDist += (1.0f - offPathFraction) * (segmentLength - alongPathDist);
 
         if (!gotPos) {
             if (alongPathDist > segmentLength) {
