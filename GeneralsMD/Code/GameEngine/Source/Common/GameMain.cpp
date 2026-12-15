@@ -34,6 +34,7 @@
 #include "Common/ReplaySimulation.h"
 #include "Common/CampaignTest.h"
 #include "Common/LanNamesCheck.h"
+#include "Common/MapListReport.h"
 #include "Common/LanTest.h"
 #include "Common/TestMap.h"
 
@@ -43,6 +44,17 @@
 Int GameMain() {
     // GeneralsX @refactor fnc12 07/12/2026 The engine's Int, a name without an abbreviation.
     Int exitCode = 0;
+    // GeneralsX @feature fnc12 15/12/2026 -listMaps: the map dialog's lists from an engine that makes only the file
+    // systems and the game's strings (Common/MapListReport.h).
+    if (MapListReport::isRequested()) {
+        TheGameEngine = CreateGameEngine();
+        TheGameEngine->initForMapLists();
+        const MapListReport mapListReport;
+        exitCode = mapListReport.run();
+        delete TheGameEngine;
+        TheGameEngine = nullptr;
+        return exitCode;
+    }
     // initialize the game engine using factory function
     TheFramePacer = new FramePacer();
     TheFramePacer->enableFramesPerSecondLimit(TRUE);

@@ -59,6 +59,11 @@ class GameEngine : public SubsystemInterface {
     virtual ~GameEngine() override;
 
     virtual void init() override;  ///< Init engine by creating client and logic
+    // GeneralsX @feature fnc12 15/12/2026 Instead of init(), only what the map lists need (-listMaps,
+    // Common/MapListReport.h): the file systems with the game's archives and the mods, the name keys and the game's
+    // strings, made as init() makes them. No window, graphics, audio, INI data, logic, client or map cache. An engine
+    // made so is destroyed without reset(), which needs the client.
+    void initForMapLists();
     virtual void reset() override;  ///< reset system to starting state
     virtual void update() override;  ///< per frame update
 
@@ -118,6 +123,7 @@ class GameEngine : public SubsystemInterface {
 
     Bool m_quitting;  ///< true when we need to quit the game
     Bool m_isActive;  ///< app has OS focus.
+    Bool isInitializedForMapListsOnly = FALSE;
 };
 
 // GeneralsX @bugfix fbraz3 12/03/2026 Restore inline definitions lost during upstream merge conflict resolution

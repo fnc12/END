@@ -56,6 +56,7 @@
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GadgetListBox.h"
 #include "GameClient/MapUtil.h"
+#include "GameClient/MapCatalog.h"
 #include "GameClient/MapListTabs.h"
 #include "GameLogic/GameLogic.h"
 #include "Common/EndMapSource.h"
@@ -129,7 +130,11 @@ static Bool ParseObjectDataChunk(DataChunkInput& file, DataChunkInfo* info, void
     MapObject* pThisOne;
 
     // create the map object
-    pThisOne = newInstance(MapObject)(loc, name, angle, flags, &d, TheThingFactory->findTemplate(name, FALSE));
+    // GeneralsX @feature fnc12 15/12/2026 Without the object templates (-listMaps loads none: Common/MapListReport.h)
+    // the waypoints are still read; the tech and supply positions (only the preview draws them) are not.
+    const ThingTemplate* thingTemplate =
+        TheThingFactory != nullptr ? TheThingFactory->findTemplate(name, FALSE) : nullptr;
+    pThisOne = newInstance(MapObject)(loc, name, angle, flags, &d, thingTemplate);
 
     //DEBUG_LOG(("obj %s owner %s",name.str(),d.getAsciiString(TheKey_originalOwner).str()));
 
@@ -316,6 +321,8 @@ AsciiString MapCache::getCachePath(const AsciiString& mapDir) {
 }
 
 void MapCache::writeCacheINI(const AsciiString& mapDir) {
+    if (!writesCacheFiles)
+        return;
     AsciiString filepath = getCachePath(mapDir);
 
     TheFileSystem->createDirectory(mapDir);
@@ -445,6 +452,7 @@ void MapCache::updateCache() {
 }
 
 void MapCache::loadEndMapsFromArchives(const AsciiString& mapDir) {
+    forgetRejectedFiles(mapDir);
     AsciiString toplevelPattern;
     toplevelPattern.format("%s%c", mapDir.str(), getNativePathSeparator());
     AsciiString filenamePattern;
@@ -463,6 +471,12 @@ void MapCache::loadEndMapsFromArchives(const AsciiString& mapDir) {
         }
         addMap(mapDir, filepath, filepathLower, fileInfo, TRUE);
     }
+}
+
+void MapCache::forgetRejectedFiles(const AsciiString& mapDir) {
+    std::erase_if(rejectedFileList, [&mapDir](const MapCatalogRejection& rejection) {
+        return rejection.fileName.startsWithNoCase(mapDir.str());
+    });
 }
 
 void MapCache::prepareUnseenMaps(const AsciiString& mapDir) {
@@ -509,6 +523,8 @@ void MapCache::loadMapsFromMapCacheINI(const AsciiString& mapDir) {
 
 Bool MapCache::loadMapsFromDisk(const AsciiString& mapDir, Bool isOfficial, Bool filterByAllowedMaps) {
     prepareUnseenMaps(mapDir);
+    // GeneralsX @feature fnc12 15/12/2026 This read finds the folder's left out files again.
+    forgetRejectedFiles(mapDir);
 
     FilenameList filepathList;
     FilenameListIter filepathIt;
@@ -540,10 +556,12 @@ Bool MapCache::loadMapsFromDisk(const AsciiString& mapDir, Bool isOfficial, Bool
         AsciiString filenameLower = szFilenameLower + 1;
         // GeneralsX @feature fnc12 01/12/2026 The extension's length: .map or .endmap.
         const char* extensionLower = getExtension(filenameLower.str());
+        const AsciiString extension = extensionLower != nullptr ? extensionLower : "";
         filenameLower.truncateBy(extensionLower != nullptr ? strlen(extensionLower) : 0);
 
         if (filterByAllowedMaps && m_allowedMaps.find(filenameLower) == m_allowedMaps.end()) {
             DEBUG_CRASH(("Map '%s' has been filtered out", filenameLower.str()));
+            rejectedFileList.push_back(MapCatalogRejection{filepathLower, "not one of the maps -buildMapCache keeps"});
             continue;
         }
 
@@ -553,11 +571,18 @@ Bool MapCache::loadMapsFromDisk(const AsciiString& mapDir, Bool isOfficial, Bool
 
         if (strcmp(lastMapFolderLower, filenameLower.str()) != 0) {
             DEBUG_CRASH(("Found map '%s' in wrong spot (%s)", filenameLower.str(), filepathLower.str()));
+            AsciiString reason;
+            reason.format("not in a folder of its own name: a map is <Maps>%c<name>%c<name>%s",
+                          getNativePathSeparator(),
+                          getNativePathSeparator(),
+                          extension.str());
+            rejectedFileList.push_back(MapCatalogRejection{filepathLower, reason});
             continue;
         }
 
         if (!TheFileSystem->getFileInfo(*filepathIt, &fileInfo)) {
             DEBUG_CRASH(("Could not get file info for map %s", filepathIt->str()));
+            rejectedFileList.push_back(MapCatalogRejection{filepathLower, "its size and time could not be read"});
             continue;
         }
 
@@ -651,6 +676,8 @@ Bool MapCache::addMap(const AsciiString& mapDir,
     if (!loadMap(fname))  // Just load for querying the data, since we aren't playing this map.
     {
         DEBUG_LOG(("MapCache::addMap(): '%s' is not a map that can be read, left out", fname.str()));
+        rejectedFileList.push_back(
+            MapCatalogRejection{lowerFname, "not a map the game can read (damaged or another kind of file)"});
         resetMap();
         return FALSE;
     }
@@ -718,34 +745,12 @@ Bool WouldMapTransfer(const AsciiString& mapName) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @refactor fnc12 07/12/2026 using, not typedef.
-using MapNameList = std::set<UnicodeString, rts::less_than_nocase<UnicodeString>>;
-using MapDisplayToFileNameList = std::map<UnicodeString, AsciiString>;
-
-static void
-buildMapListForNumPlayers(MapNameList& outMapNames, MapDisplayToFileNameList& outFileNames, Int numPlayers) {
-    MapCache::iterator it = TheMapCache->begin();
-
-    for (; it != TheMapCache->end(); ++it) {
-        const MapMetaData& mapData = it->second;
-        if (mapData.m_numPlayers == numPlayers) {
-            outMapNames.insert(it->second.m_displayName);
-            outFileNames[it->second.m_displayName] = it->first;
-        }
-    }
-}
-
-//-------------------------------------------------------------------------------------------------
 struct MapListBoxData {
     MapListBoxData() :
         listbox(nullptr), numLength(0), numColumns(0), w(10), h(10), color(GameMakeColor(255, 255, 255, 255)),
         battleHonors(nullptr), easyImage(nullptr), mediumImage(nullptr), brutalImage(nullptr), maxBrutalImage(nullptr),
         mapToSelect(), selectionIndex(0)  // always select *something*
-        ,
-        isMultiplayer(false) {}
-
-    // GeneralsX @feature fnc12 14/12/2026 Only the maps of this tab of the map dialog, when there is one.
-    std::optional<MapListTab> tab;
+    {}
 
     GameWindow* listbox;
     Int numLength;
@@ -760,140 +765,76 @@ struct MapListBoxData {
     const Image* maxBrutalImage;
     AsciiString mapToSelect;
     Int selectionIndex;
-    Bool isMultiplayer;
 };
 
 //-------------------------------------------------------------------------------------------------
-static Bool addMapToMapListbox(MapListBoxData& lbData,
-                               const AsciiString& mapDir,
-                               const AsciiString& mapName,
-                               const MapMetaData& mapMetaData) {
-    const MapListTabs mapListTabs;
-    const Bool inTab =
-        !lbData.tab || mapListTabs.tabOf(mapMetaData.m_isOfficial, MapCache::isEndMapPath(mapName)) == *lbData.tab;
-    const Bool mapOk = inTab && mapName.startsWithNoCase(mapDir.str()) &&
-                       lbData.isMultiplayer == mapMetaData.m_isMultiplayer && !mapMetaData.m_displayName.isEmpty();
+// GeneralsX @refactor fnc12 15/12/2026 The map list (MapCatalog) decides which maps a list shows; this adds one.
+static Bool addMapToMapListbox(MapListBoxData& lbData, const AsciiString& mapName, const MapMetaData& mapMetaData) {
+    UnicodeString mapDisplayName;
+    /// @todo: mapDisplayName = TheGameText->fetch(mapMetaData.m_displayName.str());
+    mapDisplayName = mapMetaData.m_displayName;
 
-    if (mapOk) {
-        UnicodeString mapDisplayName;
-        /// @todo: mapDisplayName = TheGameText->fetch(mapMetaData.m_displayName.str());
-        mapDisplayName = mapMetaData.m_displayName;
-
-        Int index = -1;
-        Int imageItemData = -1;
-        if (lbData.numColumns > 1 && mapMetaData.m_isMultiplayer) {
-            const Int numEasy = lbData.battleHonors->getEnduranceMedal(mapName.str(), SLOT_EASY_AI);
-            const Int numMedium = lbData.battleHonors->getEnduranceMedal(mapName.str(), SLOT_MED_AI);
-            const Int numBrutal = lbData.battleHonors->getEnduranceMedal(mapName.str(), SLOT_BRUTAL_AI);
-            if (numBrutal) {
-                const Int maxBrutalSlots = mapMetaData.m_numPlayers - 1;
-                if (lbData.maxBrutalImage != nullptr && numBrutal == maxBrutalSlots) {
-                    index = GadgetListBoxAddEntryImage(lbData.listbox,
-                                                       lbData.maxBrutalImage,
-                                                       index,
-                                                       0,
-                                                       lbData.w,
-                                                       lbData.h,
-                                                       TRUE);
-                    imageItemData = 4;
-                } else {
-                    index = GadgetListBoxAddEntryImage(lbData.listbox,
-                                                       lbData.brutalImage,
-                                                       index,
-                                                       0,
-                                                       lbData.w,
-                                                       lbData.h,
-                                                       TRUE);
-                    imageItemData = 3;
-                }
-            } else if (numMedium) {
-                imageItemData = 2;
-                index =
-                    GadgetListBoxAddEntryImage(lbData.listbox, lbData.mediumImage, index, 0, lbData.w, lbData.h, TRUE);
-            } else if (numEasy) {
-                imageItemData = 1;
-                index =
-                    GadgetListBoxAddEntryImage(lbData.listbox, lbData.easyImage, index, 0, lbData.w, lbData.h, TRUE);
+    Int index = -1;
+    Int imageItemData = -1;
+    if (lbData.numColumns > 1 && mapMetaData.m_isMultiplayer) {
+        const Int numEasy = lbData.battleHonors->getEnduranceMedal(mapName.str(), SLOT_EASY_AI);
+        const Int numMedium = lbData.battleHonors->getEnduranceMedal(mapName.str(), SLOT_MED_AI);
+        const Int numBrutal = lbData.battleHonors->getEnduranceMedal(mapName.str(), SLOT_BRUTAL_AI);
+        if (numBrutal) {
+            const Int maxBrutalSlots = mapMetaData.m_numPlayers - 1;
+            if (lbData.maxBrutalImage != nullptr && numBrutal == maxBrutalSlots) {
+                index = GadgetListBoxAddEntryImage(lbData.listbox,
+                                                   lbData.maxBrutalImage,
+                                                   index,
+                                                   0,
+                                                   lbData.w,
+                                                   lbData.h,
+                                                   TRUE);
+                imageItemData = 4;
             } else {
-                imageItemData = 0;
-                index = GadgetListBoxAddEntryImage(lbData.listbox, nullptr, index, 0, lbData.w, lbData.h, TRUE);
+                index =
+                    GadgetListBoxAddEntryImage(lbData.listbox, lbData.brutalImage, index, 0, lbData.w, lbData.h, TRUE);
+                imageItemData = 3;
             }
+        } else if (numMedium) {
+            imageItemData = 2;
+            index = GadgetListBoxAddEntryImage(lbData.listbox, lbData.mediumImage, index, 0, lbData.w, lbData.h, TRUE);
+        } else if (numEasy) {
+            imageItemData = 1;
+            index = GadgetListBoxAddEntryImage(lbData.listbox, lbData.easyImage, index, 0, lbData.w, lbData.h, TRUE);
+        } else {
+            imageItemData = 0;
+            index = GadgetListBoxAddEntryImage(lbData.listbox, nullptr, index, 0, lbData.w, lbData.h, TRUE);
         }
+    }
 
-        index = GadgetListBoxAddEntryText(lbData.listbox, mapDisplayName, lbData.color, index, lbData.numColumns - 1);
-        DEBUG_ASSERTCRASH(index >= 0, ("Expects valid index"));
+    index = GadgetListBoxAddEntryText(lbData.listbox, mapDisplayName, lbData.color, index, lbData.numColumns - 1);
+    DEBUG_ASSERTCRASH(index >= 0, ("Expects valid index"));
 
-        if (mapName == lbData.mapToSelect) {
-            lbData.selectionIndex = index;
-        }
+    if (mapName == lbData.mapToSelect) {
+        lbData.selectionIndex = index;
+    }
 
-        // now set the char* as the item data.  this works because the map cache isn't being
-        // modified while a map listbox is up.
-        GadgetListBoxSetItemData(lbData.listbox, (void*)(mapName.str()), index);
+    // now set the char* as the item data.  this works because the map cache isn't being
+    // modified while a map listbox is up.
+    GadgetListBoxSetItemData(lbData.listbox, (void*)(mapName.str()), index);
 
-        if (lbData.numColumns > 1) {
-            GadgetListBoxSetItemData(lbData.listbox, (void*)imageItemData, index, 1);
-        }
+    if (lbData.numColumns > 1) {
+        GadgetListBoxSetItemData(lbData.listbox, (void*)imageItemData, index, 1);
+    }
 
-        // TheSuperHackers @performance Now stops processing when the list is full.
-        if (index == lbData.numLength - 1) {
-            return false;
-        }
+    // TheSuperHackers @performance Now stops processing when the list is full.
+    if (index == lbData.numLength - 1) {
+        return false;
     }
 
     return true;
 }
 
 //-------------------------------------------------------------------------------------------------
-static Bool addMapCollectionToMapListbox(MapListBoxData& lbData,
-                                         const AsciiString& mapDir,
-                                         const MapNameList& mapNames,
-                                         const MapDisplayToFileNameList& fileNames) {
-    MapNameList::const_iterator mapNameIt = mapNames.begin();
-
-    for (; mapNameIt != mapNames.end(); ++mapNameIt) {
-        MapDisplayToFileNameList::const_iterator fileNameIt = fileNames.find(*mapNameIt);
-        DEBUG_ASSERTCRASH(fileNameIt != fileNames.end(), ("Map '%s' not found in file names map", mapNameIt->str()));
-
-        const AsciiString& asciiMapName = fileNameIt->second;
-
-#if RTS_ZEROHOUR
-        //Patch 1.03 -- Purposely filter out these broken maps that exist in Generals.
-        if (!asciiMapName.compare("maps\\armored fury\\armored fury.map") ||
-            !asciiMapName.compare("maps\\scorched earth\\scorched earth.map")) {
-            continue;
-        }
-#endif
-
-        MapCache::iterator mapCacheIt = TheMapCache->find(asciiMapName);
-        DEBUG_ASSERTCRASH(mapCacheIt != TheMapCache->end(), ("Map '%s' not found in map cache.", mapNameIt->str()));
-        /*
-		if (it != TheMapCache->end())
-		{
-			DEBUG_LOG(("populateMapListbox(): looking at %s (displayName = %ls), mp = %d (== %d?) mapDir=%s (ok=%d)",
-				it->first.str(), it->second.m_displayName.str(), it->second.m_isMultiplayer, isMultiplayer,
-				mapDir.str(), it->first.startsWith(mapDir.str())));
-		}
-		*/
-
-        const Bool ok = addMapToMapListbox(lbData, mapDir, mapCacheIt->first, mapCacheIt->second);
-
-        if (!ok)
-            return false;
-    }
-
-    return true;
-}
-
-//-------------------------------------------------------------------------------------------------
-/** Load the listbox with all the map files available to play */
-// GeneralsX @feature fnc12 14/12/2026 Only one tab's maps when a tab is given (populateMapListbox with a MapListTab).
-//-------------------------------------------------------------------------------------------------
-static Int populateMapListboxFromCache(GameWindow* listbox,
-                                       Bool useSystemMaps,
-                                       Bool isMultiplayer,
-                                       const AsciiString& mapToSelect,
-                                       std::optional<MapListTab> tab) {
+// GeneralsX @refactor fnc12 15/12/2026 The list box shows a map list of MapCatalog.
+static Int
+fillMapListbox(GameWindow* listbox, const std::vector<MapCatalogEntry>& entries, const AsciiString& mapToSelect) {
     if (TheMapCache == nullptr || listbox == nullptr)
         return -1;
 
@@ -902,8 +843,6 @@ static Int populateMapListboxFromCache(GameWindow* listbox,
     lbData.numLength = GadgetListBoxGetListLength(listbox);
     lbData.numColumns = GadgetListBoxGetNumColumns(listbox);
     lbData.mapToSelect = mapToSelect;
-    lbData.isMultiplayer = isMultiplayer;
-    lbData.tab = tab;
 
     if (lbData.numColumns > 1) {
         lbData.easyImage = TheMappedImageCollection->findImageByName("Star-Bronze");
@@ -917,28 +856,8 @@ static Int populateMapListboxFromCache(GameWindow* listbox,
         lbData.h = lbData.w;
     }
 
-    AsciiString mapDir;
-    if (useSystemMaps) {
-        mapDir = TheMapCache->getMapDir();
-    } else {
-        mapDir = TheGlobalData->getPath_UserData();
-        mapDir.concat(TheMapCache->getMapDir());
-    }
-    mapDir.toLower();
-
-    MapNameList mapNames;
-    MapDisplayToFileNameList fileNames;
-    Int curNumPlayersInMap = 1;
-
-    for (; curNumPlayersInMap <= MAX_SLOTS; ++curNumPlayersInMap) {
-        buildMapListForNumPlayers(mapNames, fileNames, curNumPlayersInMap);
-
-        const Bool ok = addMapCollectionToMapListbox(lbData, mapDir, mapNames, fileNames);
-
-        mapNames.clear();
-        fileNames.clear();
-
-        if (!ok)
+    for (const MapCatalogEntry& entry: entries) {
+        if (!addMapToMapListbox(lbData, entry.fileName, *entry.metaData))
             break;
     }
 
@@ -966,7 +885,10 @@ static Int populateMapListboxFromCache(GameWindow* listbox,
 /** Load the listbox with all the map files available to play */
 //-------------------------------------------------------------------------------------------------
 Int populateMapListboxNoReset(GameWindow* listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect) {
-    return populateMapListboxFromCache(listbox, useSystemMaps, isMultiplayer, mapToSelect, std::nullopt);
+    if (TheMapCache == nullptr)
+        return -1;
+    const MapCatalog mapCatalog(*TheMapCache);
+    return fillMapListbox(listbox, mapCatalog.list(std::nullopt, useSystemMaps, isMultiplayer), mapToSelect);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -986,8 +908,11 @@ Int populateMapListbox(GameWindow* listbox, Bool useSystemMaps, Bool isMultiplay
 }
 
 Int populateMapListboxNoReset(GameWindow* listbox, MapListTab tab, Bool isMultiplayer, AsciiString mapToSelect) {
+    if (TheMapCache == nullptr)
+        return -1;
     const Bool useSystemMaps = tab != MapListTab::UnofficialMaps;
-    return populateMapListboxFromCache(listbox, useSystemMaps, isMultiplayer, mapToSelect, tab);
+    const MapCatalog mapCatalog(*TheMapCache);
+    return fillMapListbox(listbox, mapCatalog.list(tab, useSystemMaps, isMultiplayer), mapToSelect);
 }
 
 Int populateMapListbox(GameWindow* listbox, MapListTab tab, Bool isMultiplayer, AsciiString mapToSelect) {
@@ -995,6 +920,14 @@ Int populateMapListbox(GameWindow* listbox, MapListTab tab, Bool isMultiplayer, 
         return -1;
     GadgetListBoxReset(listbox);
     return populateMapListboxNoReset(listbox, tab, isMultiplayer, mapToSelect);
+}
+
+Int populateSkirmishMapListbox(GameWindow* listbox, MapListTab tab, AsciiString mapToSelect) {
+    if (TheMapCache == nullptr || listbox == nullptr)
+        return -1;
+    GadgetListBoxReset(listbox);
+    const MapCatalog mapCatalog(*TheMapCache);
+    return fillMapListbox(listbox, mapCatalog.skirmishList(tab), mapToSelect);
 }
 
 //-------------------------------------------------------------------------------------------------

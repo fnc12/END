@@ -135,12 +135,8 @@ void updateSkirmishGameOptions();
 static void populateSkirmishMapList(MapListTab tab) {
     if (TheMapCache)
         TheMapCache->updateCache();
-    if (tab == MapListTab::UnofficialMaps) {
-        populateMapListbox(mapList, tab, FALSE, TheSkirmishGameInfo->getMap());
-        populateMapListboxNoReset(mapList, tab, TRUE, TheSkirmishGameInfo->getMap());
-    } else {
-        populateMapListbox(mapList, tab, TRUE, TheSkirmishGameInfo->getMap());
-    }
+    // GeneralsX @refactor fnc12 15/12/2026 The list MapCatalog::skirmishList builds, which -listMaps prints.
+    populateSkirmishMapListbox(mapList, tab, TheSkirmishGameInfo->getMap());
 }
 
 //-------------------------------------------------------------------------------------------------

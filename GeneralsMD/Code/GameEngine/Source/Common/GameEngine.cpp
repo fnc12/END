@@ -262,6 +262,17 @@ GameEngine::GameEngine() {
 
 //-------------------------------------------------------------------------------------------------
 GameEngine::~GameEngine() {
+    if (isInitializedForMapListsOnly) {
+        TheSubsystemList->shutdownAll();
+        delete TheSubsystemList;
+        TheSubsystemList = nullptr;
+        delete TheNameKeyGenerator;
+        TheNameKeyGenerator = nullptr;
+        delete TheFileSystem;
+        TheFileSystem = nullptr;
+        return;
+    }
+
     //extern std::vector<std::string>	preloadTextureNamesGlobalHack;
     //preloadTextureNamesGlobalHack.clear();
 
@@ -350,6 +361,19 @@ Bool GameEngine::isGameHalted() {
 /** -----------------------------------------------------------------------------------------------
  * Initialize the game engine by initializing the GameLogic and GameClient.
  */
+void GameEngine::initForMapLists() {
+    isInitializedForMapListsOnly = TRUE;
+    TheSubsystemList = MSGNEW("GameEngineSubsystem") SubsystemInterfaceList;
+    TheFileSystem = createFileSystem();
+    TheNameKeyGenerator = MSGNEW("GameEngineSubsystem") NameKeyGenerator;
+    TheNameKeyGenerator->init();
+    initSubsystem(TheLocalFileSystem, "TheLocalFileSystem", createLocalFileSystem(), nullptr);
+    initSubsystem(TheArchiveFileSystem, "TheArchiveFileSystem", createArchiveFileSystem(), nullptr);
+    CommandLine::parseCommandLineForModInit();
+    TheArchiveFileSystem->loadMods();
+    initSubsystem(TheGameText, "TheGameText", CreateGameTextInterface(), nullptr);
+}
+
 void GameEngine::init() {
     try {
         //create an INI object to use for loading stuff

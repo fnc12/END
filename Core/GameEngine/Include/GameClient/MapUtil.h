@@ -33,9 +33,11 @@
 #include "Common/UnicodeString.h"
 
 #include "Common/STLTypedefs.h"
+#include "GameClient/MapCatalogRejection.h"
 #include "GameClient/MapListTab.h"
 
 #include <optional>
+#include <vector>
 
 class GameWindow;
 class AsciiString;
@@ -137,6 +139,18 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
     std::optional<MapListTab> findMapTab(const AsciiString& mapName);
 
     // allow us to create a set of shippable maps to be in mapcache.ini.  For use with -buildMapCache.
+    // GeneralsX @feature fnc12 15/12/2026 The map files the last read of each folder found and left out, with the reason
+    // (wrong folder, not a map the game can read): what the map lists (GameClient/MapCatalog.h) report as rejected.
+    const std::vector<MapCatalogRejection>& rejectedFiles() const {
+        return rejectedFileList;
+    }
+
+    // GeneralsX @feature fnc12 15/12/2026 FALSE: updateCache writes no MapCache.ini. -listMaps (Common/MapListReport.h)
+    // reads the player's folders and changes nothing in them, also while the game runs.
+    void setWritesCacheFiles(Bool writes) {
+        writesCacheFiles = writes;
+    }
+
     void addShippingMap(AsciiString mapName) {
         mapName.toLower();
         m_allowedMaps.insert(mapName);
@@ -144,6 +158,8 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
 
   private:
     static AsciiString getCachePath(const AsciiString& mapDir);
+    // GeneralsX @feature fnc12 15/12/2026 Drops the rejected files of a folder before it is read again.
+    void forgetRejectedFiles(const AsciiString& mapDir);
     void prepareUnseenMaps(const AsciiString& mapDir);
     Bool clearUnseenMaps(const AsciiString& mapDir);
     void loadMapsFromMapCacheINI(const AsciiString& mapDir);
@@ -173,6 +189,8 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
     Bool m_doCreateStandardMapCacheINI;
     Bool m_doLoadStandardMapCacheINI;
     Bool m_doLoadUserMapCacheINI;
+    std::vector<MapCatalogRejection> rejectedFileList;
+    Bool writesCacheFiles = TRUE;
 };
 
 extern MapCache* TheMapCache;
@@ -203,6 +221,11 @@ Int populateMapListboxNoReset(GameWindow* listbox,
                               MapListTab tab,
                               Bool isMultiplayer,
                               AsciiString mapToSelect = AsciiString::TheEmptyString);
+// GeneralsX @feature fnc12 15/12/2026 The Skirmish map dialog's list of a tab (MapCatalog::skirmishList). Return the
+// selected index.
+Int populateSkirmishMapListbox(GameWindow* listbox,
+                               MapListTab tab,
+                               AsciiString mapToSelect = AsciiString::TheEmptyString);
 Bool isValidMap(AsciiString mapName, Bool isMultiplayer);  /// Validate a map
 Image* getMapPreviewImage(AsciiString mapName);
 AsciiString getDefaultMap(Bool isMultiplayer);  /// Find a valid map
