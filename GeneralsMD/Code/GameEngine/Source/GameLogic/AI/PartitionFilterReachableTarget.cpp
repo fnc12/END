@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "GameLogic/PartitionFilterReachableTarget.h"
 
@@ -27,43 +27,39 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/Weapon.h"
 
-PartitionFilterReachableTarget::PartitionFilterReachableTarget(const Object& hunter) : hunter(hunter)
-{
+PartitionFilterReachableTarget::PartitionFilterReachableTarget(const Object& hunter) : hunter(hunter) {}
+
+Bool PartitionFilterReachableTarget::appliesTo() const {
+    const AIUpdateInterface* ai = this->hunter.getAI();
+    if (ai == nullptr)
+        return false;
+    // GeneralsX @bugfix fnc12 11/12/2026 Ground-bound is "on the ground, neither on water nor in the air": infantry walks
+    // on GROUND and RUBBLE (and some units also on CLIFF), and the exact GROUND test left every foot soldier out, so the
+    // computer's infantry still walked to the shore across the water from its enemy (the owner's playtest of 11/12/2026).
+    const LocomotorSurfaceTypeMask surfaces = ai->getLocomotorSet().getValidSurfaces();
+    return (surfaces & LOCOMOTORSURFACE_GROUND) != 0 &&
+           (surfaces & (LOCOMOTORSURFACE_WATER | LOCOMOTORSURFACE_AIR)) == 0;
 }
 
-Bool PartitionFilterReachableTarget::appliesTo() const
-{
-	const AIUpdateInterface* ai = this->hunter.getAI();
-	if (ai == nullptr)
-		return false;
-	// GeneralsX @bugfix fnc12 11/12/2026 Ground-bound is "on the ground, neither on water nor in the air": infantry walks
-	// on GROUND and RUBBLE (and some units also on CLIFF), and the exact GROUND test left every foot soldier out, so the
-	// computer's infantry still walked to the shore across the water from its enemy (the owner's playtest of 11/12/2026).
-	const LocomotorSurfaceTypeMask surfaces = ai->getLocomotorSet().getValidSurfaces();
-	return (surfaces & LOCOMOTORSURFACE_GROUND) != 0 && (surfaces & (LOCOMOTORSURFACE_WATER | LOCOMOTORSURFACE_AIR)) == 0;
-}
-
-Bool PartitionFilterReachableTarget::allow(Object* other)
-{
-	if (other == nullptr)
-		return false;
-	const Object& target = *other;
-	for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot)
-	{
-		const Weapon* weapon = this->hunter.getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
-		if (weapon != nullptr && weapon->isWithinAttackRange(&this->hunter, &target))
-			return true;
-	}
-	const AIUpdateInterface* ai = this->hunter.getAI();
-	// GeneralsX @bugfix fnc12 13/12/2026 Only a path the zones already show: a structure placed a moment ago has none
-	// yet, and the UI's quick check said yes (the owner's online game of 13/12/2026).
-	return ai == nullptr || TheAI->pathfinder()->quickDoesPathExistWithKnownZones(ai->getLocomotorSet(),
-		this->hunter.getPosition(), target.getPosition());
+Bool PartitionFilterReachableTarget::allow(Object* other) {
+    if (other == nullptr)
+        return false;
+    const Object& target = *other;
+    for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot) {
+        const Weapon* weapon = this->hunter.getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
+        if (weapon != nullptr && weapon->isWithinAttackRange(&this->hunter, &target))
+            return true;
+    }
+    const AIUpdateInterface* ai = this->hunter.getAI();
+    // GeneralsX @bugfix fnc12 13/12/2026 Only a path the zones already show: a structure placed a moment ago has none
+    // yet, and the UI's quick check said yes (the owner's online game of 13/12/2026).
+    return ai == nullptr || TheAI->pathfinder()->quickDoesPathExistWithKnownZones(ai->getLocomotorSet(),
+                                                                                  this->hunter.getPosition(),
+                                                                                  target.getPosition());
 }
 
 #if defined(RTS_DEBUG)
-const char* PartitionFilterReachableTarget::debugGetName()
-{
-	return "PartitionFilterReachableTarget";
+const char* PartitionFilterReachableTarget::debugGetName() {
+    return "PartitionFilterReachableTarget";
 }
 #endif

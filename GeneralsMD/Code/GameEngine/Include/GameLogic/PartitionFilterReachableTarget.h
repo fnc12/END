@@ -25,21 +25,20 @@ class Object;
 // GeneralsX @bugfix fnc12 06/12/2026 (tentative) Only targets a ground-bound hunter can get to on its own locomotors
 // (the pathfinder's terrain zones, AIUpdateInterface::isQuickPathAvailable), or that its weapons reach from where it
 // stands. A hunt over water (the other shore, an island) would otherwise walk to the nearest shore and stand there.
-class PartitionFilterReachableTarget : public PartitionFilter
-{
-public:
-	explicit PartitionFilterReachableTarget(const Object& hunter);
+class PartitionFilterReachableTarget : public PartitionFilter {
+  public:
+    explicit PartitionFilterReachableTarget(const Object& hunter);
 
-	Bool allow(Object* other) override;
+    Bool allow(Object* other) override;
 
 #if defined(RTS_DEBUG)
-	const char* debugGetName() override;
+    const char* debugGetName() override;
 #endif
 
-	// Whether a hunter needs this filter: its locomotors move it on the ground (with rubble and cliffs), never on water
-	// or in the air.
-	Bool appliesTo() const;
+    // Whether a hunter needs this filter: its locomotors move it on the ground (with rubble and cliffs), never on water
+    // or in the air.
+    Bool appliesTo() const;
 
-private:
-	const Object& hunter;
+  private:
+    const Object& hunter;
 };
