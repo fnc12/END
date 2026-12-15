@@ -27,6 +27,11 @@ own preview from inside the .endmap). A page without its file says "Coming soon"
 whose name is no page's "source" stops the build (a renamed copy would otherwise empty the map page on the site).
 Owner and map names are those the game accepts in a link (end_links::MapNameRules): 1..64 of a-z, 0-9, '-' and '_'.
 
+The changelog, GitHub Releases style: each <section class="release" id="v<version>"> of changelog/index.html and
+ru/changelog/index.html (both must list the same versions) also becomes a page of its own, changelog/<version>/ and
+ru/changelog/<version>/, with only that release, links to all releases and to the previous and next one, and the download
+button when it is the --version being built; on the list each release's title links to its page (ChangelogPages).
+
 Trigger code in a page, <pre class="etg"><code>...</code></pre> (HTML-escaped as any text), is colored at build time
 like the END Editor's text view: the same tokens as etg::Highlighter, read with the keywords, type names and function
 table of Core/Libraries/Source/EndTriggers, each a <span class="etg-<kind>"> that style.css colors.
@@ -292,6 +297,163 @@ def highlight_trigger_code(text, highlighter):
     return TRIGGER_CODE.sub(
         lambda match: '<pre class="etg"><code>%s</code></pre>' % highlighter.markup(html.unescape(match.group(1))),
         text)
+
+
+SITE_URL = "https://endrts.com"
+
+
+class Release:
+    """One version's section of the changelog page: its version, date and the HTML of its changes."""
+
+    def __init__(self, version, date, changes):
+        self.version = version
+        self.date = date
+        self.changes = changes
+
+
+class ChangelogPages:
+    """A page per release, GitHub Releases style: changelog/<version>/ and ru/changelog/<version>/, made at build time
+    from the sections of changelog/index.html (the only place the release notes are written). On the list each
+    release's title links to its page; a page shows that release only, with links to all releases, the previous
+    (older) and next (newer) release, and the download page for the version the site is built for."""
+
+    SECTION = re.compile(r'<section class="release" id="v([^"]+)">\n\t<div class="wrap">\n'
+                         r'\t\t<h2>END ([^ <]+) <span class="release-date">([^<]+)</span></h2>\n'
+                         r'(.*?)\n\t</div>\n</section>\n', re.S)
+    LANGUAGES = {
+        "en": {"prefix": "", "other": "ru", "list": "Changelog", "all": "All releases",
+               "previous": "Previous release", "next": "Next release", "download": "Download END %s",
+               "description": "What is new in END %s, released on %s: the changes for players and mappers."},
+        "ru": {"prefix": "/ru", "other": "en", "list": "Что нового", "all": "Все версии",
+               "previous": "Предыдущая версия", "next": "Следующая версия", "download": "Скачать END %s",
+               "description": "Что нового в END %s, вышла %s: изменения для игроков и картоделов."},
+    }
+
+    def __init__(self, out, version):
+        self.out = out
+        self.version = version
+
+    @staticmethod
+    def list_url(language):
+        return ChangelogPages.LANGUAGES[language]["prefix"] + "/changelog/"
+
+    @staticmethod
+    def page_url(language, version):
+        return ChangelogPages.list_url(language) + version + "/"
+
+    def list_path(self, language):
+        return os.path.join(self.out, self.list_url(language).strip("/"), "index.html")
+
+    @staticmethod
+    def replace_once(text, old, new, where):
+        if text.count(old) != 1:
+            fail("%s: expected %r once, found it %d times" % (where, old, text.count(old)))
+        return text.replace(old, new)
+
+    def releases_of(self, text, where):
+        releases = []
+        for match in self.SECTION.finditer(text):
+            anchor, version, date, changes = match.groups()
+            if anchor != version:
+                fail("%s: the section v%s is titled END %s" % (where, anchor, version))
+            if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+                fail("%s: END %s is not a version like 0.1.0" % (where, version))
+            releases.append(Release(version, date, changes))
+        if len(releases) != text.count('<section class="release"'):
+            fail("%s: a release section is not like the others (<section class=\"release\" id=\"v<version>\">, "
+                 "<div class=\"wrap\">, <h2>END <version> <span class=\"release-date\">...)" % where)
+        if not releases:
+            fail("%s: no release sections" % where)
+        versions = [release.version for release in releases]
+        if len(set(versions)) != len(versions):
+            fail("%s: a version is there twice: %s" % (where, ", ".join(versions)))
+        return releases
+
+    def link_titles(self, text, language):
+        """The list page with each release's title a link to its page."""
+        return self.SECTION.sub(lambda match: match.group(0).replace(
+            "<h2>END %s " % match.group(2),
+            '<h2><a href="%s">END %s</a> ' % (self.page_url(language, match.group(2)), match.group(2)), 1), text)
+
+    def head_of(self, text, language, release, where):
+        words = self.LANGUAGES[language]
+        other = words["other"]
+        head = text[:text.index("<main>\n")]
+        head = re.sub(r"<title>[^<]*</title>", "<title>END %s - %s</title>" % (release.version, words["list"]), head, 1)
+        head = re.sub(r'<meta name="description" content="[^"]*">',
+                      '<meta name="description" content="%s">' % (words["description"] % (release.version, release.date)),
+                      head, 1)
+        head = self.replace_once(head, '<link rel="alternate" hreflang="%s" href="%s%s">' % (other, SITE_URL, self.list_url(other)),
+                                 '<link rel="alternate" hreflang="%s" href="%s%s">' % (other, SITE_URL, self.page_url(other, release.version)), where)
+        head = self.replace_once(head, '<a class="lang" href="%s"' % self.list_url(other),
+                                 '<a class="lang" href="%s"' % self.page_url(other, release.version), where)
+        return head
+
+    @staticmethod
+    def with_canonical(head, url):
+        return head.replace("</head>", '<link rel="canonical" href="%s%s">\n</head>' % (SITE_URL, url), 1)
+
+    def release_page(self, text, language, releases, index, where):
+        words = self.LANGUAGES[language]
+        release = releases[index]
+        url = self.page_url(language, release.version)
+        head = self.with_canonical(self.head_of(text, language, release, where), url)
+        download = ""
+        if release.version == self.version:
+            download = ('\t<div class="buttons">\n\t\t<a class="btn" href="%s/download/">%s</a>\n\t</div>\n'
+                        % (words["prefix"], words["download"] % release.version))
+        links = []
+        if index + 1 < len(releases):
+            older = releases[index + 1].version
+            links.append('\t\t\t<a class="release-previous" href="%s">%s: END %s</a>'
+                         % (self.page_url(language, older), words["previous"], older))
+        if index > 0:
+            newer = releases[index - 1].version
+            links.append('\t\t\t<a class="release-next" href="%s">%s: END %s</a>'
+                         % (self.page_url(language, newer), words["next"], newer))
+        navigation = ""
+        if links:
+            navigation = '\n\n\t\t<nav class="release-nav">\n%s\n\t\t</nav>' % "\n".join(links)
+        main = ('<main>\n'
+                '<div class="wrap hero release-hero">\n'
+                '\t<p class="release-back"><a href="%s">&larr; %s</a></p>\n'
+                '\t<h1 class="page-title">END %s</h1>\n'
+                '\t<p class="release-date">%s</p>\n'
+                '%s'
+                '</div>\n\n'
+                '<section class="release" id="v%s">\n'
+                '\t<div class="wrap">\n'
+                '%s%s\n'
+                '\t</div>\n'
+                '</section>\n'
+                % (self.list_url(language), words["all"], release.version, release.date, download,
+                   release.version, release.changes.strip("\n"), navigation))
+        return head + main + text[text.index("</main>"):]
+
+    def build(self):
+        texts = {}
+        versions = {}
+        for language in self.LANGUAGES:
+            path = self.list_path(language)
+            where = os.path.relpath(path, self.out)
+            with open(path, encoding="utf-8") as stream:
+                texts[language] = stream.read()
+            versions[language] = [release.version for release in self.releases_of(texts[language], where)]
+        if versions["en"] != versions["ru"]:
+            fail("changelog/index.html has %s, ru/changelog/index.html %s: both list the same releases"
+                 % (", ".join(versions["en"]), ", ".join(versions["ru"])))
+        for language, text in texts.items():
+            where = os.path.relpath(self.list_path(language), self.out)
+            releases = self.releases_of(text, where)
+            for index, release in enumerate(releases):
+                folder = os.path.join(self.out, self.page_url(language, release.version).strip("/"))
+                os.makedirs(folder, exist_ok=True)
+                with open(os.path.join(folder, "index.html"), "w", encoding="utf-8") as stream:
+                    stream.write(self.release_page(text, language, releases, index, where))
+            listed = self.with_canonical(self.link_titles(text, language), self.list_url(language))
+            with open(self.list_path(language), "w", encoding="utf-8") as stream:
+                stream.write(listed)
+        print("changelog %d release pages: %s" % (len(versions["en"]), ", ".join(versions["en"])))
 
 
 def fail(message):
@@ -739,6 +901,7 @@ def build(args):
         with open(os.path.join(files_directory, sums_name), "w", encoding="utf-8") as stream:
             for name, _, digest in files:
                 stream.write("%s  %s\n" % (digest, name))
+    ChangelogPages(out, args.version).build()
     build_map_pages(args, fields, out)
     version_assets(out)
     for key in ("windows", "macos", "linux", "map") + EDITOR_PACKAGE_KEYS:

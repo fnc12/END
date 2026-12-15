@@ -74,6 +74,8 @@ Before a release is published (`website/publish.sh`), its entry goes on top of t
 Russian: `website/src/changelog/index.html` and `website/src/ru/changelog/index.html` (endrts.com/changelog/), as
 `END <version>` with the release date and a "Commits of <version>" link that compares the previous release's commit
 with this one. These are release notes for players and mappers, not a list of commits.
+Each release also gets a page of its own, endrts.com/changelog/<version>/ (and /ru/changelog/<version>/), which
+`build_site.py` makes from the same section: write the entry once, on the list.
 
 - Built from the commits since the previous release (`git log <previous>..<this>`, the merges and the diary), grouped
   into New, Online, Engine (new engine abilities and engine fixes), Editor, Platforms and Fixes. Only what a player,
