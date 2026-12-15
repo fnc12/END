@@ -172,6 +172,20 @@ feature and what checks it. Update that table when you add a feature.
 - `ci.yml` and the `build-*.yml` / `release.yml` workflows are inherited from GeneralsX; some of
   their jobs only run in `fbraz3/GeneralsX`.
 
+### CI pipelines
+
+- Woodpecker (https://ci.endrts.com) has **auto-cancel off on purpose**: every push is checked,
+  and the runners (one Windows, one macOS) queue the rest.
+- When you push a commit that makes your own earlier pipeline pointless (a newer commit on the
+  same branch, an intermediate merge followed at once by another push), cancel the old one with
+  `scripts/ci/cancel_pipelines.py`: no arguments lists running/pending pipelines, `--cancel N...`
+  cancels by number, `--superseded-on BRANCH` (or `pull/N`) cancels all but the newest on it;
+  `--github` does the same for GitHub Actions runs (run ids, per workflow); `--dry-run` shows first.
+  The Woodpecker token stays on the server (the script goes through `ssh generals`); never print it.
+- Do not cancel other agents' pipelines unless they are clearly superseded on the same branch.
+- Master's newest commit is always fully checked: the script never cancels its pipelines, and an
+  older master pipeline only with `--force-master` when a newer master pipeline exists.
+
 ## Rules
 
 ### Git
