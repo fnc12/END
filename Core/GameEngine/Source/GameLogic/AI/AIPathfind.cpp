@@ -1137,28 +1137,33 @@ Pathfinder::chooseBestLocomotorForPosition(PathfindLayerEnum layer, LocomotorSet
 //
 // Return true if we can move onto this position
 //
-Bool Pathfinder::isTooNearShore(LocomotorSurfaceTypeMask acceptableSurfaces,
+Int Pathfinder::shoreClearance(const Object* obj, Int radius) {
+    // A ship sails along a coast, not at it: its side is what comes near the shore, so a long hull (a box) keeps its
+    // half width and a cell more, not its footprint (a battleship's 6 cells, its length, left it no room in the
+    // shipyards' bays and slowed every departure).
+    if (obj != nullptr && obj->getGeometryInfo().getGeomType() == GEOMETRY_BOX) {
+        const Int sideCells = REAL_TO_INT_CEIL(obj->getGeometryInfo().getMinorRadius() / PATHFIND_CELL_SIZE_F) + 1;
+        if (sideCells < radius) {
+            return sideCells;
+        }
+    }
+    return radius;
+}
+
+Bool Pathfinder::isTooNearShore(const Object* obj,
+                                LocomotorSurfaceTypeMask acceptableSurfaces,
                                 Int radius,
                                 const PathfindCell& cell,
                                 Int cellX,
                                 Int cellY) const {
-    return shoreCrowding(acceptableSurfaces, radius, cell, cellX, cellY) > 0;
-}
-
-Int Pathfinder::shoreCrowding(LocomotorSurfaceTypeMask acceptableSurfaces,
-                              Int radius,
-                              const PathfindCell& cell,
-                              Int cellX,
-                              Int cellY) const {
     if (radius <= 0 || (acceptableSurfaces & LOCOMOTORSURFACE_WATER) == 0 ||
         (acceptableSurfaces & (LOCOMOTORSURFACE_GROUND | LOCOMOTORSURFACE_AIR)) != 0) {
-        return 0;
+        return false;
     }
     if (cell.getLayer() != LAYER_GROUND || cell.getType() != PathfindCell::CELL_WATER) {
-        return 0;
+        return false;
     }
-    const Int distance = this->shoreDistances.distance(cellX, cellY);
-    return distance <= radius ? radius + 1 - distance : 0;
+    return this->shoreDistances.distance(cellX, cellY) <= shoreClearance(obj, radius);
 }
 
 Bool Pathfinder::validMovementTerrain(PathfindLayerEnum layer, const Locomotor* locomotor, const Coord3D* pos) {
@@ -2734,7 +2739,7 @@ void Pathfinder::walkTowardGoal(const ICoord2D& start,
         return false;
     }
     // GeneralsX @bugfix fnc12 15/12/2026 Nor a ship's cell too near the shore (isTooNearShore), as a pinched one.
-    if (pathfinder.isTooNearShore(examine.theLoco->getValidSurfaces(), examine.radius, *to, toX, toY)) {
+    if (pathfinder.isTooNearShore(examine.obj, examine.theLoco->getValidSurfaces(), examine.radius, *to, toX, toY)) {
         return false;
     }
     if (examine.isHuman) {
@@ -2943,13 +2948,17 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
             }
         } else if (newCell->getPinched()) {
             newCostSoFar += COST_ORTHOGONAL;
-        } else {
-            // GeneralsX @bugfix fnc12 15/12/2026 A ship's step with land within its footprint costs more, the more the
-            // nearer the shore (two straight steps for each cell of it over the shore): where the sea has room the path
-            // keeps off the coast and wide of its corners (it sailed along the beach before).
-            newCostSoFar +=
-                2 * COST_ORTHOGONAL *
-                shoreCrowding(locomotorSet.getValidSurfaces(), radius, *newCell, newCellCoord.x, newCellCoord.y);
+        } else if (isTooNearShore(obj,
+                                  locomotorSet.getValidSurfaces(),
+                                  radius,
+                                  *newCell,
+                                  newCellCoord.x,
+                                  newCellCoord.y)) {
+            // GeneralsX @bugfix fnc12 15/12/2026 A ship's step with land within its footprint costs one straight step
+            // more, as a pinched cell does: where the sea has room the path keeps off the coast (it sailed along the
+            // beach before). Not more: a cost the distance heuristic does not see widens every search along a coast,
+            // and a battleship's long path round the island (its footprint 6 cells) ran out of cells.
+            newCostSoFar += COST_ORTHOGONAL;
         }
 
         newCell->setBlockedByAlly(false);
@@ -6290,7 +6299,7 @@ struct LinePassableStruct {
 
     // GeneralsX @bugfix fnc12 15/12/2026 A ship's straight line does not cut along the shore (isTooNearShore): the path
     // optimizer kept the A* path off the coast only to join its corners again along the beach.
-    if (!d->allowPinched && pathfinder->isTooNearShore(d->acceptableSurfaces, d->radius, *to, to_x, to_y)) {
+    if (!d->allowPinched && pathfinder->isTooNearShore(d->obj, d->acceptableSurfaces, d->radius, *to, to_x, to_y)) {
         return 1;  // bail out.
     }
 
@@ -6360,6 +6369,7 @@ Bool Pathfinder::isLinePassable(const Object* obj,
 
 namespace {
     struct ShoreLineStruct {
+        const Object* obj;
         LocomotorSurfaceTypeMask acceptableSurfaces;
         Int radius;
     };
@@ -6373,7 +6383,10 @@ namespace {
         const ShoreLineStruct* shoreLine = static_cast<const ShoreLineStruct*>(userData);
         if (to == nullptr)
             return 1;
-        return pathfinder->isTooNearShore(shoreLine->acceptableSurfaces, shoreLine->radius, *to, toX, toY) ? 1 : 0;
+        return pathfinder
+                       ->isTooNearShore(shoreLine->obj, shoreLine->acceptableSurfaces, shoreLine->radius, *to, toX, toY)
+                   ? 1
+                   : 0;
     }
 }
 
@@ -6387,6 +6400,7 @@ Bool Pathfinder::isLineClearOfShore(const Object* obj,
         return true;
     }
     ShoreLineStruct shoreLine;
+    shoreLine.obj = obj;
     shoreLine.acceptableSurfaces = acceptableSurfaces;
     Bool centerInCell;
     getRadiusAndCenter(obj, shoreLine.radius, centerInCell);

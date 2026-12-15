@@ -272,20 +272,18 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
                                const LocomotorSet& locomotorSet,
                                const Coord3D* pos);  ///< Return true if given position is a valid movement location
     /// GeneralsX @bugfix fnc12 15/12/2026 Whether a unit moving on these surfaces with this footprint radius (in cells,
-    /// getRadiusAndCenter) is nearer the shore here than its radius: only a ship (water, no ground, no air) is, on a
-    /// water cell of the ground layer with land within its footprint (ShoreDistances). The search makes such a cell
-    /// cost more (shoreCrowding) and keeps straight lines out of it, as it does with pinched cells next to cliffs.
-    Bool isTooNearShore(LocomotorSurfaceTypeMask acceptableSurfaces,
+    /// getRadiusAndCenter) is nearer the shore here than its clearance (shoreClearance): only a ship (water, no
+    /// ground, no air) is, on a water cell of the ground layer with land that near (ShoreDistances). The search makes
+    /// such a cell cost more and keeps straight lines out of it, as it does with pinched cells next to cliffs.
+    Bool isTooNearShore(const Object* obj,
+                        LocomotorSurfaceTypeMask acceptableSurfaces,
                         Int radius,
                         const PathfindCell& cell,
                         Int cellX,
                         Int cellY) const;
-    /// How many cells of such a ship's footprint here reach over the shore, plus one (0: not too near, isTooNearShore).
-    Int shoreCrowding(LocomotorSurfaceTypeMask acceptableSurfaces,
-                      Int radius,
-                      const PathfindCell& cell,
-                      Int cellX,
-                      Int cellY) const;
+    /// The cells a ship keeps between its centre and the shore: its footprint radius, but a box (a hull) its half
+    /// width and a cell more if that is less.
+    static Int shoreClearance(const Object* obj, Int radius);
     Bool validMovementTerrain(PathfindLayerEnum layer,
                               const Locomotor* locomotor,
                               const Coord3D* pos);  ///< Return true if given position is a valid movement location
