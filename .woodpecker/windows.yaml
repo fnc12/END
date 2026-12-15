@@ -113,6 +113,14 @@ steps:
       - '& powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa\replays\run-replay-tests-windows.ps1 -Game "$$env:END_CI_BUILD_DIR\GeneralsMD\Release\END.exe" -ReplayDir Tests\replays\macos -WorkDir "$$env:END_CI_ROOT\tmp"; exit $$LASTEXITCODE'
     when: *game_data_events
 
+  # -listMaps (docs/HOWTO/LIST_MAPS.md): a user folder with one END map lists it under Unofficial.
+  - name: list-maps
+    image: powershell
+    commands:
+      - Set-Location "$$env:END_CI_ROOT\END"
+      - '& python -I scripts\qa\maps\check_list_maps.py "$$env:END_CI_BUILD_DIR\GeneralsMD\Release\END.exe" build\replay-maps\HormuzTest\HormuzTest.endmap "$$env:END_CI_ROOT\tmp"; exit $$LASTEXITCODE'
+    when: *game_data_events
+
   # Every Zero Hour campaign played through, one process per campaign (scripts/qa/campaign/).
   - name: campaign
     image: powershell

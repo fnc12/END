@@ -119,6 +119,7 @@ set(GAMEENGINE_SRC
     Include/Common/FrameHitchLog.h
     Include/Common/FrameHitchScope.h
     Include/Common/LanNamesCheck.h
+    Include/Common/MapListReport.h
     Include/Common/LanTest.h
     Include/Common/LanTestProgress.h
     Include/Common/LanTestRole.h
@@ -249,6 +250,9 @@ set(GAMEENGINE_SRC
     Include/GameClient/MapLinkDialog.h
     Include/GameClient/MapLinkFailure.h
     Include/GameClient/MapLinkTexts.h
+    Include/GameClient/MapCatalog.h
+    Include/GameClient/MapCatalogEntry.h
+    Include/GameClient/MapCatalogRejection.h
     Include/GameClient/MapListTab.h
     Include/GameClient/MapListTabs.h
     Include/GameClient/MapSelectDialog.h
@@ -294,6 +298,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/Module/BeaconClientUpdate.h
     Include/GameClient/Module/SwayClientUpdate.h
     Include/GameClient/Mouse.h
+    Include/GameClient/MouseSideButton.h
     Include/GameClient/ParabolicEase.h
     Include/GameClient/ParticleSys.h
     Include/GameClient/PlaceEventTranslator.h
@@ -316,6 +321,8 @@ set(GAMEENGINE_SRC
     Include/GameClient/ShellGameReport.h
     Include/GameClient/ShellHooks.h
     Include/GameClient/ShellKeyPress.h
+    Include/GameClient/ShellMouseSideButtonPress.h
+    Include/GameClient/ShellMouseSideButtons.h
     Include/GameClient/ShellMenuScheme.h
     Include/GameClient/ShellMouseClick.h
     Include/GameClient/ShellQuit.h
@@ -770,6 +777,7 @@ set(GAMEENGINE_SRC
     Source/Common/FrameHitchLog.cpp
     Source/Common/FrameHitchScope.cpp
     Source/Common/LanNamesCheck.cpp
+    Source/Common/MapListReport.cpp
     Source/Common/LanTest.cpp
     Source/Common/TestMap.cpp
     Source/Common/System/GameModelFiles.cpp
@@ -916,6 +924,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/MessageBoxKeys.cpp
     Source/GameClient/GUI/WindowButtons.cpp
     Source/GameClient/MapLinkTexts.cpp
+    Source/GameClient/MapCatalog.cpp
     Source/GameClient/MapListTabs.cpp
     Source/GameClient/MapSelectDialogLayout.cpp
     Source/GameClient/OnlineSignInWindows.cpp
@@ -982,6 +991,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/Shell/Shell.cpp
     Source/GameClient/GUI/Shell/ShellClicks.cpp
     Source/GameClient/GUI/Shell/ShellEscape.cpp
+    Source/GameClient/GUI/Shell/ShellMouseSideButtons.cpp
     Source/GameClient/GUI/Shell/ShellMenuScheme.cpp
     Source/GameClient/GUI/WindowLayout.cpp
     Source/GameClient/GUI/WindowVideoManager.cpp

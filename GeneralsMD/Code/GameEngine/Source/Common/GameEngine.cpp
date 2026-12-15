@@ -26,7 +26,7 @@
 // Implementation of the Game Engine singleton
 // Author: Michael S. Booth, April 2001
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/ActionManager.h"
 #include "Common/AudioAffect.h"
@@ -75,7 +75,7 @@
 #include "Common/XferCRC.h"
 #include "Common/GameLOD.h"
 #include "Common/Registry.h"
-#include "Common/GameCommon.h"	// FOR THE ALLOW_DEBUG_CHEATS_IN_RELEASE #define
+#include "Common/GameCommon.h"  // FOR THE ALLOW_DEBUG_CHEATS_IN_RELEASE #define
 
 #include "GameLogic/Armor.h"
 #include "GameLogic/AI.h"
@@ -121,63 +121,60 @@
 
 #include <string>
 
-
 //-------------------------------------------------------------------------------------------------
 
 #ifdef DEBUG_CRC
-class DeepCRCSanityCheck : public SubsystemInterface
-{
-public:
-	DeepCRCSanityCheck() {}
-	virtual ~DeepCRCSanityCheck() {}
+class DeepCRCSanityCheck : public SubsystemInterface {
+  public:
+    DeepCRCSanityCheck() {}
+    virtual ~DeepCRCSanityCheck() {}
 
-	virtual void init() {}
-	virtual void reset();
-	virtual void update() {}
+    virtual void init() {}
+    virtual void reset();
+    virtual void update() {}
 
-protected:
+  protected:
 };
 
-DeepCRCSanityCheck *TheDeepCRCSanityCheck = nullptr;
+DeepCRCSanityCheck* TheDeepCRCSanityCheck = nullptr;
 
-void DeepCRCSanityCheck::reset()
-{
-	static Int timesThrough = 0;
-	static UnsignedInt lastCRC = 0;
+void DeepCRCSanityCheck::reset() {
+    static Int timesThrough = 0;
+    static UnsignedInt lastCRC = 0;
 
-	AsciiString fname;
-	fname.format("%sCRCAfter%dMaps.dat", TheGlobalData->getPath_UserData().str(), timesThrough);
-	UnsignedInt thisCRC = TheGameLogic->getCRC( CRC_RECALC, fname );
+    AsciiString fname;
+    fname.format("%sCRCAfter%dMaps.dat", TheGlobalData->getPath_UserData().str(), timesThrough);
+    UnsignedInt thisCRC = TheGameLogic->getCRC(CRC_RECALC, fname);
 
-	DEBUG_LOG(("DeepCRCSanityCheck: CRC is %X", thisCRC));
-	DEBUG_ASSERTCRASH(timesThrough == 0 || thisCRC == lastCRC,
-		("CRC after reset did not match beginning CRC!\nNetwork games won't work after this.\nOld: 0x%8.8X, New: 0x%8.8X",
-		lastCRC, thisCRC));
-	lastCRC = thisCRC;
+    DEBUG_LOG(("DeepCRCSanityCheck: CRC is %X", thisCRC));
+    DEBUG_ASSERTCRASH(timesThrough == 0 || thisCRC == lastCRC,
+                      ("CRC after reset did not match beginning CRC!\nNetwork games won't work after this.\nOld: "
+                       "0x%8.8X, New: 0x%8.8X",
+                       lastCRC,
+                       thisCRC));
+    lastCRC = thisCRC;
 
-	timesThrough++;
+    timesThrough++;
 }
-#endif // DEBUG_CRC
+#endif  // DEBUG_CRC
 
 //-------------------------------------------------------------------------------------------------
 /// The GameEngine singleton instance
-GameEngine *TheGameEngine = nullptr;
+GameEngine* TheGameEngine = nullptr;
 
 //-------------------------------------------------------------------------------------------------
 SubsystemInterfaceList* TheSubsystemList = nullptr;
 
 //-------------------------------------------------------------------------------------------------
 template<class SUBSYSTEM>
-void initSubsystem(
-	SUBSYSTEM*& subsystemReference,
-	AsciiString name,
-	SUBSYSTEM* subsystem,
-	Xfer *xfer,
-	const char* path1 = nullptr,
-	const char* path2 = nullptr)
-{
-	subsystemReference = subsystem;
-	TheSubsystemList->initSubsystem(subsystem, path1, path2, xfer, name);
+void initSubsystem(SUBSYSTEM*& subsystemReference,
+                   AsciiString name,
+                   SUBSYSTEM* subsystem,
+                   Xfer* xfer,
+                   const char* path1 = nullptr,
+                   const char* path2 = nullptr) {
+    subsystemReference = subsystem;
+    TheSubsystemList->initSubsystem(subsystem, path1, path2, xfer, name);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -187,856 +184,949 @@ extern HINSTANCE ApplicationHInstance;  ///< our application instance
 static void updateTGAtoDDS();
 
 //-------------------------------------------------------------------------------------------------
-static void updateWindowTitle()
-{
-	// TheSuperHackers @tweak Now prints product and version information in the Window title.
+static void updateWindowTitle() {
+    // TheSuperHackers @tweak Now prints product and version information in the Window title.
 
-	DEBUG_ASSERTCRASH(TheVersion != nullptr, ("TheVersion is null"));
-	DEBUG_ASSERTCRASH(TheGameText != nullptr, ("TheGameText is null"));
+    DEBUG_ASSERTCRASH(TheVersion != nullptr, ("TheVersion is null"));
+    DEBUG_ASSERTCRASH(TheGameText != nullptr, ("TheGameText is null"));
 
-	UnicodeString title;
+    UnicodeString title;
 
-	if (rts::ClientInstance::getInstanceId() > 1u)
-	{
-		UnicodeString str;
-		str.format(L"Instance:%.2u", rts::ClientInstance::getInstanceId());
-		title.concat(str);
-	}
+    if (rts::ClientInstance::getInstanceId() > 1u) {
+        UnicodeString str;
+        str.format(L"Instance:%.2u", rts::ClientInstance::getInstanceId());
+        title.concat(str);
+    }
 
-	// GeneralsX @feature fnc12 08/12/2026 The END version, not GeneralsX's product string: that one named the author of
-	// the last commit ("GeneralsX ~3384 By <name>") in every player's title bar.
-	UnicodeString productString = TheVersion->getUnicodeEndVersion();
+    // GeneralsX @feature fnc12 08/12/2026 The END version, not GeneralsX's product string: that one named the author of
+    // the last commit ("GeneralsX ~3384 By <name>") in every player's title bar.
+    UnicodeString productString = TheVersion->getUnicodeEndVersion();
 
-	if (!productString.isEmpty())
-	{
-		if (!title.isEmpty())
-			title.concat(L" ");
-		title.concat(productString);
-	}
+    if (!productString.isEmpty()) {
+        if (!title.isEmpty())
+            title.concat(L" ");
+        title.concat(productString);
+    }
 
 #if RTS_GENERALS
-	UnicodeString gameTitle = TheGameText->FETCH_OR_SUBSTITUTE("GUI:Command&ConquerGenerals", L"Command and Conquer Generals");
+    UnicodeString gameTitle =
+        TheGameText->FETCH_OR_SUBSTITUTE("GUI:Command&ConquerGenerals", L"Command and Conquer Generals");
 #elif RTS_ZEROHOUR
-	UnicodeString gameTitle = TheGameText->FETCH_OR_SUBSTITUTE("GUI:Command&ConquerGenerals", L"Command and Conquer Generals Zero Hour");
+    UnicodeString gameTitle =
+        TheGameText->FETCH_OR_SUBSTITUTE("GUI:Command&ConquerGenerals", L"Command and Conquer Generals Zero Hour");
 #endif
 
-	if (!gameTitle.isEmpty())
-	{
-		UnicodeString gameTitleFinal;
-		UnicodeString gameVersion = TheVersion->getUnicodeVersion();
+    if (!gameTitle.isEmpty()) {
+        UnicodeString gameTitleFinal;
+        UnicodeString gameVersion = TheVersion->getUnicodeVersion();
 
-		if (productString.isEmpty())
-		{
-			gameTitleFinal = gameTitle;
-		}
-		else
-		{
-			UnicodeString gameTitleFormat = TheGameText->FETCH_OR_SUBSTITUTE("Version:GameTitle", L"for %ls");
-			gameTitleFinal.format(gameTitleFormat.str(), gameTitle.str());
-		}
+        if (productString.isEmpty()) {
+            gameTitleFinal = gameTitle;
+        } else {
+            UnicodeString gameTitleFormat = TheGameText->FETCH_OR_SUBSTITUTE("Version:GameTitle", L"for %ls");
+            gameTitleFinal.format(gameTitleFormat.str(), gameTitle.str());
+        }
 
-		if (!title.isEmpty())
-			title.concat(L" ");
-		title.concat(gameTitleFinal.str());
-		title.concat(L" ");
-		title.concat(gameVersion.str());
-	}
+        if (!title.isEmpty())
+            title.concat(L" ");
+        title.concat(gameTitleFinal.str());
+        title.concat(L" ");
+        title.concat(gameVersion.str());
+    }
 
-	if (!title.isEmpty())
-	{
-		AsciiString titleA;
-		titleA.translate(title);	//get ASCII version for Win 9x
+    if (!title.isEmpty()) {
+        AsciiString titleA;
+        titleA.translate(title);  //get ASCII version for Win 9x
 
-		extern HWND ApplicationHWnd;  ///< our application window handle
-		if (ApplicationHWnd) {
+        extern HWND ApplicationHWnd;  ///< our application window handle
+        if (ApplicationHWnd) {
 // TheSuperHackers @build fighter19 11/02/2026 SetWindowText is Windows-only
 #ifdef _WIN32
-			//Set it twice because Win 9x does not support SetWindowTextW.
-			::SetWindowText(ApplicationHWnd, titleA.str());
-			::SetWindowTextW(ApplicationHWnd, title.str());
+            //Set it twice because Win 9x does not support SetWindowTextW.
+            ::SetWindowText(ApplicationHWnd, titleA.str());
+            ::SetWindowTextW(ApplicationHWnd, title.str());
 #else
-			// Linux: SDL3 handles window title (set via SDL_SetWindowTitle if needed)
+            // Linux: SDL3 handles window title (set via SDL_SetWindowTitle if needed)
 #endif
-		}
-	}
+        }
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
-GameEngine::GameEngine()
-{
-	// initialize to non garbage values
-	m_logicTimeAccumulator = 0.0f;
-	m_quitting = FALSE;
-	m_isActive = FALSE;
+GameEngine::GameEngine() {
+    // initialize to non garbage values
+    m_logicTimeAccumulator = 0.0f;
+    m_quitting = FALSE;
+    m_isActive = FALSE;
 }
 
 //-------------------------------------------------------------------------------------------------
-GameEngine::~GameEngine()
-{
-	//extern std::vector<std::string>	preloadTextureNamesGlobalHack;
-	//preloadTextureNamesGlobalHack.clear();
+GameEngine::~GameEngine() {
+    if (isInitializedForMapListsOnly) {
+        TheSubsystemList->shutdownAll();
+        delete TheSubsystemList;
+        TheSubsystemList = nullptr;
+        delete TheNameKeyGenerator;
+        TheNameKeyGenerator = nullptr;
+        delete TheFileSystem;
+        TheFileSystem = nullptr;
+        return;
+    }
 
-	delete TheMapCache;
-	TheMapCache = nullptr;
+    //extern std::vector<std::string>	preloadTextureNamesGlobalHack;
+    //preloadTextureNamesGlobalHack.clear();
 
-//	delete TheShell;
-//	TheShell = nullptr;
+    delete TheMapCache;
+    TheMapCache = nullptr;
+
+    //	delete TheShell;
+    //	TheShell = nullptr;
 
 #if defined(SAGE_USE_GAMESPY)
-	TheGameResultsQueue->endThreads();
+    TheGameResultsQueue->endThreads();
 #endif
 
 #ifdef SAGE_USE_NGMP
-	NGMP_OnlineServicesManager::getInstance().shutdown();
+    NGMP_OnlineServicesManager::getInstance().shutdown();
 #endif
 
-	// TheSuperHackers @fix helmutbuhler 03/06/2025
-	// Reset all subsystems before deletion to prevent crashing due to cross dependencies.
-	reset();
+    // TheSuperHackers @fix helmutbuhler 03/06/2025
+    // Reset all subsystems before deletion to prevent crashing due to cross dependencies.
+    reset();
 
-	TheSubsystemList->shutdownAll();
-	delete TheSubsystemList;
-	TheSubsystemList = nullptr;
+    TheSubsystemList->shutdownAll();
+    delete TheSubsystemList;
+    TheSubsystemList = nullptr;
 
-	delete TheSkirmishGameInfo;
-	TheSkirmishGameInfo = nullptr;
+    delete TheSkirmishGameInfo;
+    TheSkirmishGameInfo = nullptr;
 
-	delete TheChallengeGameInfo;
-	TheChallengeGameInfo = nullptr;
+    delete TheChallengeGameInfo;
+    TheChallengeGameInfo = nullptr;
 
-	delete TheNetwork;
-	TheNetwork = nullptr;
+    delete TheNetwork;
+    TheNetwork = nullptr;
 
-	delete TheCommandList;
-	TheCommandList = nullptr;
+    delete TheCommandList;
+    TheCommandList = nullptr;
 
-	delete TheNameKeyGenerator;
-	TheNameKeyGenerator = nullptr;
+    delete TheNameKeyGenerator;
+    TheNameKeyGenerator = nullptr;
 
-	delete TheFileSystem;
-	TheFileSystem = nullptr;
+    delete TheFileSystem;
+    TheFileSystem = nullptr;
 
-	delete TheGameLODManager;
-	TheGameLODManager = nullptr;
+    delete TheGameLODManager;
+    TheGameLODManager = nullptr;
 
-	Drawable::killStaticImages();
+    Drawable::killStaticImages();
 
 #ifdef PERF_TIMERS
-	PerfGather::termPerfDump();
+    PerfGather::termPerfDump();
 #endif
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool GameEngine::isTimeFrozen()
-{
-	// TheSuperHackers @fix The time can no longer be frozen in Network games. It would disconnect the player.
-	if (TheNetwork != nullptr)
-		return false;
+Bool GameEngine::isTimeFrozen() {
+    // TheSuperHackers @fix The time can no longer be frozen in Network games. It would disconnect the player.
+    if (TheNetwork != nullptr)
+        return false;
 
-	if (TheTacticalView != nullptr)
-	{
-		if (TheTacticalView->isTimeFrozen() && !TheTacticalView->isCameraMovementFinished())
-			return true;
-	}
+    if (TheTacticalView != nullptr) {
+        if (TheTacticalView->isTimeFrozen() && !TheTacticalView->isCameraMovementFinished())
+            return true;
+    }
 
-	if (TheScriptEngine != nullptr)
-	{
-		if (TheScriptEngine->isTimeFrozenDebug() || TheScriptEngine->isTimeFrozenScript())
-			return true;
-	}
+    if (TheScriptEngine != nullptr) {
+        if (TheScriptEngine->isTimeFrozenDebug() || TheScriptEngine->isTimeFrozenScript())
+            return true;
+    }
 
-	return false;
+    return false;
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool GameEngine::isGameHalted()
-{
-	if (TheNetwork != nullptr)
-	{
-		if (TheNetwork->isStalling())
-			return true;
-	}
-	else
-	{
-		if (TheGameLogic != nullptr && TheGameLogic->isGamePaused())
-			return true;
-	}
+Bool GameEngine::isGameHalted() {
+    if (TheNetwork != nullptr) {
+        if (TheNetwork->isStalling())
+            return true;
+    } else {
+        if (TheGameLogic != nullptr && TheGameLogic->isGamePaused())
+            return true;
+    }
 
-	return false;
+    return false;
 }
 
 /** -----------------------------------------------------------------------------------------------
  * Initialize the game engine by initializing the GameLogic and GameClient.
  */
-void GameEngine::init()
-{
-	try {
-		//create an INI object to use for loading stuff
-		INI ini;
+void GameEngine::initForMapLists() {
+    isInitializedForMapListsOnly = TRUE;
+    TheSubsystemList = MSGNEW("GameEngineSubsystem") SubsystemInterfaceList;
+    TheFileSystem = createFileSystem();
+    TheNameKeyGenerator = MSGNEW("GameEngineSubsystem") NameKeyGenerator;
+    TheNameKeyGenerator->init();
+    initSubsystem(TheLocalFileSystem, "TheLocalFileSystem", createLocalFileSystem(), nullptr);
+    initSubsystem(TheArchiveFileSystem, "TheArchiveFileSystem", createArchiveFileSystem(), nullptr);
+    CommandLine::parseCommandLineForModInit();
+    TheArchiveFileSystem->loadMods();
+    initSubsystem(TheGameText, "TheGameText", CreateGameTextInterface(), nullptr);
+}
+
+void GameEngine::init() {
+    try {
+        //create an INI object to use for loading stuff
+        INI ini;
 
 #ifdef DEBUG_LOGGING
-		if (TheVersion)
-		{
-			DEBUG_LOG(("================================================================================"));
-			DEBUG_LOG(("Generals version %s", TheVersion->getAsciiVersion().str()));
-			DEBUG_LOG(("Build date: %s", TheVersion->getAsciiBuildTime().str()));
-			DEBUG_LOG(("Build location: %s", TheVersion->getAsciiBuildLocation().str()));
-			DEBUG_LOG(("Build user: %s", TheVersion->getAsciiBuildUser().str()));
-			DEBUG_LOG(("Build git revision: %s", TheVersion->getAsciiGitCommitCount().str()));
-			DEBUG_LOG(("Build git version: %s", TheVersion->getAsciiGitTagOrHash().str()));
-			DEBUG_LOG(("Build git commit time: %s", TheVersion->getAsciiGitCommitTime().str()));
-			DEBUG_LOG(("Build git commit author: %s", Version::getGitCommitAuthorName()));
-			DEBUG_LOG(("================================================================================"));
-		}
+        if (TheVersion) {
+            DEBUG_LOG(("================================================================================"));
+            DEBUG_LOG(("Generals version %s", TheVersion->getAsciiVersion().str()));
+            DEBUG_LOG(("Build date: %s", TheVersion->getAsciiBuildTime().str()));
+            DEBUG_LOG(("Build location: %s", TheVersion->getAsciiBuildLocation().str()));
+            DEBUG_LOG(("Build user: %s", TheVersion->getAsciiBuildUser().str()));
+            DEBUG_LOG(("Build git revision: %s", TheVersion->getAsciiGitCommitCount().str()));
+            DEBUG_LOG(("Build git version: %s", TheVersion->getAsciiGitTagOrHash().str()));
+            DEBUG_LOG(("Build git commit time: %s", TheVersion->getAsciiGitCommitTime().str()));
+            DEBUG_LOG(("Build git commit author: %s", Version::getGitCommitAuthorName()));
+            DEBUG_LOG(("================================================================================"));
+        }
 #endif
 
-	#if defined(PERF_TIMERS) || defined(DUMP_PERF_STATS)
-		DEBUG_LOG(("Calculating CPU frequency for performance timers."));
-		InitPrecisionTimer();
-	#endif
-	#ifdef PERF_TIMERS
-		PerfGather::initPerfDump("AAAPerfStats", PerfGather::PERF_NETTIME);
-	#endif
-
-
-
-
-	#ifdef DUMP_PERF_STATS////////////////////////////////////////////////////////////
-	__int64 startTime64;//////////////////////////////////////////////////////////////
-	__int64 endTime64,freq64;///////////////////////////////////////////////////////////
-	GetPrecisionTimerTicksPerSec(&freq64);///////////////////////////////////////////////
-	GetPrecisionTimer(&startTime64);////////////////////////////////////////////////////
-	#endif//////////////////////////////////////////////////////////////////////////////
-
-
-		TheSubsystemList = MSGNEW("GameEngineSubsystem") SubsystemInterfaceList;
-
-		TheSubsystemList->addSubsystem(this);
-
-		// initialize the random number system
-		InitRandom();
-
-		// Create the low-level file system interface
-		TheFileSystem = createFileSystem();
-
-		// not part of the subsystem list, because it should normally never be reset!
-		TheNameKeyGenerator = MSGNEW("GameEngineSubsystem") NameKeyGenerator;
-		TheNameKeyGenerator->init();
-
-
-    	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
-	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
-	DEBUG_LOG(("----------------------------------------------------------------------------After TheNameKeyGenerator  = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64))));////////////////////////////////////////////////////////////////////////////
-  startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
-	#endif/////////////////////////////////////////////////////////////////////////////////////////////
-
-
-		// not part of the subsystem list, because it should normally never be reset!
-		TheCommandList = MSGNEW("GameEngineSubsystem") CommandList;
-		TheCommandList->init();
-
-    	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
-	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
-	DEBUG_LOG(("----------------------------------------------------------------------------After TheCommandList  = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64))));////////////////////////////////////////////////////////////////////////////
-  startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
-	#endif/////////////////////////////////////////////////////////////////////////////////////////////
-
-
-		XferCRC xferCRC;
-		xferCRC.open("lightCRC");
-
-
-		initSubsystem(TheLocalFileSystem, "TheLocalFileSystem", createLocalFileSystem(), nullptr);
-
-
-    	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
-	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
-	DEBUG_LOG(("----------------------------------------------------------------------------After TheLocalFileSystem  = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64))));////////////////////////////////////////////////////////////////////////////
-  startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
-	#endif/////////////////////////////////////////////////////////////////////////////////////////////
-
-
-		initSubsystem(TheArchiveFileSystem, "TheArchiveFileSystem", createArchiveFileSystem(), nullptr); // this MUST come after TheLocalFileSystem creation
-
-    	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
-	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
-	DEBUG_LOG(("----------------------------------------------------------------------------After TheArchiveFileSystem  = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64))));////////////////////////////////////////////////////////////////////////////
-  startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
-	#endif/////////////////////////////////////////////////////////////////////////////////////////////
-
-
-		// Mods must be mounted before GameData.ini is loaded, or the mod's GameData.ini is ignored.
-		CommandLine::parseCommandLineForModInit();
-		TheArchiveFileSystem->loadMods();
-
-		DEBUG_ASSERTCRASH(TheWritableGlobalData,("TheWritableGlobalData expected to be created"));
-	initSubsystem(TheWritableGlobalData, "TheWritableGlobalData", TheWritableGlobalData, &xferCRC, "Data\\INI\\Default\\GameData", "Data\\INI\\GameData");
-	TheWritableGlobalData->parseCustomDefinition();
-
-	// GeneralsX @feature felipebraz 08/06/2026 Auto-create SagePatch.ini in user data dir with defaults.
-	// This replaces the run.sh copy approach with engine-managed defaults.
-	{
-		static const char *const USER_GAME_DATA_INI_PATH = "Data\\INI\\GameData.ini";
-
-		AsciiString sagePatchPath = TheWritableGlobalData->getPath_UserData();
-		sagePatchPath.concat("SagePatch.ini");
-
-		// GeneralsX @refactor fnc12 09/12/2026 Style: no one-letter names (AGENTS.md).
-		if (!TheLocalFileSystem->doesFileExist(sagePatchPath.str()))
-		{
-			FILE *sagePatchFile = fopen(sagePatchPath.str(), "w");
-			if (sagePatchFile)
-			{
-				fprintf(sagePatchFile,
-				"; -----------------------------------------------------------------------------\n"
-				"; SagePatch - Casual QoL overrides for GeneralsX\n"
-				";\n"
-				"; Loaded by the engine after the BIG-archived Data/INI/GameData.ini, so values here\n"
-				"; override (not append to) the originals. A loose Data/INI/GameData.ini that you author\n"
-				"; yourself is applied after this file and therefore still wins over it.\n"
-				"; -----------------------------------------------------------------------------\n"
-				"\n"
-				"GameData\n"
-				"  ; Slightly higher than vanilla (310); further out without seeing past the map border.\n"
-				"  MaxCameraHeight = 350.0\n"
-				"  ; Slightly lower than vanilla (120) so casual zoom-in feels useful.\n"
-				"  MinCameraHeight = 100.0\n"
-					"  ; Still soft-disabled so the user can push past max without a hard clamp.\n"
-					"  EnforceMaxCameraHeight = No\n"
-					"  ; Keyboard scroll - vanilla 0.5 is sluggish, double it.\n"
-					"  KeyboardScrollSpeedFactor = 1.0\n"
-					"  ; ~5%% more terrain drawn at max zoom to fix terrain pop-in.\n"
-					"  TerrainDrawDistanceScale = 1.05\n"
-					// GeneralsX @tweak felipebraz 20/06/2026 Default render FPS limit to 60 FPS in SagePatch.ini
-					"  UseFPSLimit = Yes\n"
-					"  FramesPerSecondLimit = 60\n"
-					"End\n"
-				);
-				fclose(sagePatchFile);
-			}
-		}
-
-		if (TheLocalFileSystem->doesFileExist(sagePatchPath.str()))
-		{
-			// Check and migrate existing SagePatch.ini for 60 FPS
-			FILE *f = fopen(sagePatchPath.str(), "rb");
-			if (f)
-			{
-				fseek(f, 0, SEEK_END);
-				long size = ftell(f);
-				fseek(f, 0, SEEK_SET);
-				// GeneralsX @refactor fnc12 07/12/2026 A std::string, not new[] / delete[].
-				std::string buffer(size > 0 ? static_cast<size_t>(size) : 0u, '\0');
-				buffer.resize(fread(buffer.data(), 1, buffer.size(), f));
-				fclose(f);
-
-				if (buffer.find("FramesPerSecondLimit") == std::string::npos)
-				{
-					const size_t endPos = buffer.find("End");
-					if (endPos != std::string::npos)
-					{
-						buffer.resize(endPos);
-						FILE *fw = fopen(sagePatchPath.str(), "wb");
-						if (fw)
-						{
-							fprintf(fw, "%s  ; Migrated 60 FPS defaults\n  UseFPSLimit = Yes\n  FramesPerSecondLimit = 60\nEnd\n", buffer.c_str());
-							fclose(fw);
-						}
-					}
-				}
-			}
-
-			ini.load(sagePatchPath, INI_LOAD_OVERWRITE, nullptr);
-
-			// GeneralsX @bugfix kumait 13/08/2026 SagePatch defaults must not clobber a user-authored
-			// Data/INI/GameData.ini. That loose file shadows the BIG-archived one when the engine loads
-			// GameData above, so replaying it here restores user precedence over SagePatch. Installs
-			// without a loose GameData.ini are unaffected, and the archived original is never reloaded.
-			if (TheLocalFileSystem->doesFileExist(USER_GAME_DATA_INI_PATH))
-			{
-				ini.load(USER_GAME_DATA_INI_PATH, INI_LOAD_OVERWRITE, nullptr);
-			}
-		}
-	}
-
-	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
-	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
-	DEBUG_LOG(("----------------------------------------------------------------------------After  TheWritableGlobalData = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64))));////////////////////////////////////////////////////////////////////////////
-  startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
-	#endif/////////////////////////////////////////////////////////////////////////////////////////////
-
-
-
-	#if defined(RTS_DEBUG)
-		// If we're in Debug, load the Debug settings as well.
-		ini.loadFileDirectory( "Data\\INI\\GameDataDebug", INI_LOAD_OVERWRITE, nullptr );
-	#endif
-
-		// special-case: parse command-line parameters after loading global data
-		CommandLine::parseCommandLineForEngineInit();
-
-		// doesn't require resets so just create a single instance here.
-		TheGameLODManager = MSGNEW("GameEngineSubsystem") GameLODManager;
-		TheGameLODManager->init();
-
-		// after parsing the command line, we may want to perform dds stuff. Do that here.
-		if (TheGlobalData->m_shouldUpdateTGAToDDS) {
-			// update any out of date targas here.
-			updateTGAtoDDS();
-		}
-
-		// read the water settings from INI (must do prior to initing GameClient, apparently)
-		ini.loadFileDirectory( "Data\\INI\\Default\\Water", INI_LOAD_OVERWRITE, &xferCRC );
-		ini.loadFileDirectory( "Data\\INI\\Water", INI_LOAD_OVERWRITE, &xferCRC );
-		ini.loadFileDirectory( "Data\\INI\\Default\\Weather", INI_LOAD_OVERWRITE, &xferCRC );
-		ini.loadFileDirectory( "Data\\INI\\Weather", INI_LOAD_OVERWRITE, &xferCRC );
-
-
-
-	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
-	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
-	DEBUG_LOG(("----------------------------------------------------------------------------After water INI's = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64))));////////////////////////////////////////////////////////////////////////////
-  startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
-	#endif/////////////////////////////////////////////////////////////////////////////////////////////
-
-
-#ifdef DEBUG_CRC
-		initSubsystem(TheDeepCRCSanityCheck, "TheDeepCRCSanityCheck", MSGNEW("GameEngineSubystem") DeepCRCSanityCheck, nullptr);
-#endif // DEBUG_CRC
-		initSubsystem(TheGameText, "TheGameText", CreateGameTextInterface(), nullptr);
-		updateWindowTitle();
-
-	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
-	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
-	DEBUG_LOG(("----------------------------------------------------------------------------After TheGameText = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64))));////////////////////////////////////////////////////////////////////////////
-  startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
-	#endif/////////////////////////////////////////////////////////////////////////////////////////////
-
-
-#if RETAIL_COMPATIBLE_CRC
-		if (xferCRC.getCRC() == 0xA1E7F8E6)
-			TheNameKeyGenerator->verifyNameKeyID(1);
+#if defined(PERF_TIMERS) || defined(DUMP_PERF_STATS)
+        DEBUG_LOG(("Calculating CPU frequency for performance timers."));
+        InitPrecisionTimer();
+#endif
+#ifdef PERF_TIMERS
+        PerfGather::initPerfDump("AAAPerfStats", PerfGather::PERF_NETTIME);
 #endif
 
-		initSubsystem(TheScienceStore,"TheScienceStore", MSGNEW("GameEngineSubsystem") ScienceStore(), &xferCRC, "Data\\INI\\Default\\Science", "Data\\INI\\Science");
-		initSubsystem(TheMultiplayerSettings,"TheMultiplayerSettings", MSGNEW("GameEngineSubsystem") MultiplayerSettings(), &xferCRC, "Data\\INI\\Default\\Multiplayer", "Data\\INI\\Multiplayer");
-		initSubsystem(TheTerrainTypes,"TheTerrainTypes", MSGNEW("GameEngineSubsystem") TerrainTypeCollection(), &xferCRC, "Data\\INI\\Default\\Terrain", "Data\\INI\\Terrain");
-		initSubsystem(TheTerrainRoads,"TheTerrainRoads", MSGNEW("GameEngineSubsystem") TerrainRoadCollection(), &xferCRC, "Data\\INI\\Default\\Roads", "Data\\INI\\Roads");
-		initSubsystem(TheGlobalLanguageData,"TheGlobalLanguageData",MSGNEW("GameEngineSubsystem") GlobalLanguage, nullptr); // must be before the game text
-		TheGlobalLanguageData->parseCustomDefinition();
-	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
-	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
-	DEBUG_LOG(("----------------------------------------------------------------------------After TheGlobalLanguageData = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64))));////////////////////////////////////////////////////////////////////////////
-  startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
-	#endif/////////////////////////////////////////////////////////////////////////////////////////////
-		initSubsystem(TheAudio,"TheAudio", createAudioManager(TheGlobalData->m_headless), nullptr);
-		if (!TheAudio->isMusicAlreadyLoaded())
-			setQuitting(TRUE);
+#ifdef DUMP_PERF_STATS  ////////////////////////////////////////////////////////////
+        __int64 startTime64;  //////////////////////////////////////////////////////////////
+        __int64 endTime64, freq64;  ///////////////////////////////////////////////////////////
+        GetPrecisionTimerTicksPerSec(&freq64);  ///////////////////////////////////////////////
+        GetPrecisionTimer(&startTime64);  ////////////////////////////////////////////////////
+#endif  //////////////////////////////////////////////////////////////////////////////
 
-#if RTS_ZEROHOUR && RETAIL_COMPATIBLE_CRC
-		TheNameKeyGenerator->syncNameKeyID();
-#endif
+        TheSubsystemList = MSGNEW("GameEngineSubsystem") SubsystemInterfaceList;
 
-	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
-	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
-	DEBUG_LOG(("----------------------------------------------------------------------------After TheAudio = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64))));////////////////////////////////////////////////////////////////////////////
-  startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
-	#endif/////////////////////////////////////////////////////////////////////////////////////////////
+        TheSubsystemList->addSubsystem(this);
 
+        // initialize the random number system
+        InitRandom();
 
-		initSubsystem(TheFunctionLexicon,"TheFunctionLexicon", createFunctionLexicon(), nullptr);
-		initSubsystem(TheModuleFactory,"TheModuleFactory", createModuleFactory(), nullptr);
-		initSubsystem(TheMessageStream,"TheMessageStream", createMessageStream(), nullptr);
-		initSubsystem(TheSidesList,"TheSidesList", MSGNEW("GameEngineSubsystem") SidesList(), nullptr);
-		initSubsystem(TheCaveSystem,"TheCaveSystem", MSGNEW("GameEngineSubsystem") CaveSystem(), nullptr);
-		initSubsystem(TheRankInfoStore,"TheRankInfoStore", MSGNEW("GameEngineSubsystem") RankInfoStore(), &xferCRC, nullptr, "Data\\INI\\Rank");
-		initSubsystem(ThePlayerTemplateStore,"ThePlayerTemplateStore", MSGNEW("GameEngineSubsystem") PlayerTemplateStore(), &xferCRC, "Data\\INI\\Default\\PlayerTemplate", "Data\\INI\\PlayerTemplate");
-		initSubsystem(TheParticleSystemManager,"TheParticleSystemManager", createParticleSystemManager(TheGlobalData->m_headless), nullptr);
+        // Create the low-level file system interface
+        TheFileSystem = createFileSystem();
 
-	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
-	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
-	DEBUG_LOG(("----------------------------------------------------------------------------After TheParticleSystemManager = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64))));////////////////////////////////////////////////////////////////////////////
-  startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
-	#endif/////////////////////////////////////////////////////////////////////////////////////////////
+        // not part of the subsystem list, because it should normally never be reset!
+        TheNameKeyGenerator = MSGNEW("GameEngineSubsystem") NameKeyGenerator;
+        TheNameKeyGenerator->init();
 
+#ifdef DUMP_PERF_STATS  ///////////////////////////////////////////////////////////////////////////
+        GetPrecisionTimer(&endTime64);  //////////////////////////////////////////////////////////////////
+        DEBUG_LOG(("----------------------------------------------------------------------------After "
+                   "TheNameKeyGenerator  = %f seconds",
+                   ((double)(endTime64 - startTime64) /
+                    (double)(freq64))));  ////////////////////////////////////////////////////////////////////////////
+        startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
+#endif  /////////////////////////////////////////////////////////////////////////////////////////////
 
-		initSubsystem(TheFXListStore,"TheFXListStore", MSGNEW("GameEngineSubsystem") FXListStore(), &xferCRC, "Data\\INI\\Default\\FXList", "Data\\INI\\FXList");
-		// GeneralsX @feature fbraz3 08/10/2026 Load dynamic light pulses for explosions & superweapons without altering multiplayer CRC
-		if (TheFileSystem && TheFileSystem->doesFileExist("Data\\INI\\FXListGeneralsX.ini"))
-		{
-			try
-			{
-				INI iniGeneralsX;
-				iniGeneralsX.load(AsciiString("Data\\INI\\FXListGeneralsX.ini"), INI_LOAD_OVERWRITE, nullptr);
-			}
-			catch (const INIException& ex)
-			{
-				fprintf(stderr, "[INI] WARNING: Failed to load Data\\INI\\FXListGeneralsX.ini: %s\n", ex.mFailureMessage ? ex.mFailureMessage : "");
-				fflush(stderr);
-			}
-			catch (...)
-			{
-				fprintf(stderr, "[INI] WARNING: Unexpected exception loading Data\\INI\\FXListGeneralsX.ini\n");
-				fflush(stderr);
-			}
-		}
-		initSubsystem(TheWeaponStore,"TheWeaponStore", MSGNEW("GameEngineSubsystem") WeaponStore(), &xferCRC, nullptr, "Data\\INI\\Weapon");
-		initSubsystem(TheObjectCreationListStore,"TheObjectCreationListStore", MSGNEW("GameEngineSubsystem") ObjectCreationListStore(), &xferCRC, "Data\\INI\\Default\\ObjectCreationList", "Data\\INI\\ObjectCreationList");
-		initSubsystem(TheLocomotorStore,"TheLocomotorStore", MSGNEW("GameEngineSubsystem") LocomotorStore(), &xferCRC, nullptr, "Data\\INI\\Locomotor");
-		initSubsystem(TheSpecialPowerStore,"TheSpecialPowerStore", MSGNEW("GameEngineSubsystem") SpecialPowerStore(), &xferCRC, "Data\\INI\\Default\\SpecialPower", "Data\\INI\\SpecialPower");
-		initSubsystem(TheDamageFXStore,"TheDamageFXStore", MSGNEW("GameEngineSubsystem") DamageFXStore(), &xferCRC, nullptr, "Data\\INI\\DamageFX");
-		initSubsystem(TheArmorStore,"TheArmorStore", MSGNEW("GameEngineSubsystem") ArmorStore(), &xferCRC, nullptr, "Data\\INI\\Armor");
-		initSubsystem(TheBuildAssistant,"TheBuildAssistant", MSGNEW("GameEngineSubsystem") BuildAssistant, nullptr);
+        // not part of the subsystem list, because it should normally never be reset!
+        TheCommandList = MSGNEW("GameEngineSubsystem") CommandList;
+        TheCommandList->init();
 
+#ifdef DUMP_PERF_STATS  ///////////////////////////////////////////////////////////////////////////
+        GetPrecisionTimer(&endTime64);  //////////////////////////////////////////////////////////////////
+        DEBUG_LOG(("----------------------------------------------------------------------------After TheCommandList  "
+                   "= %f seconds",
+                   ((double)(endTime64 - startTime64) /
+                    (double)(freq64))));  ////////////////////////////////////////////////////////////////////////////
+        startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
+#endif  /////////////////////////////////////////////////////////////////////////////////////////////
 
-	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
-	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
-	DEBUG_LOG(("----------------------------------------------------------------------------After TheBuildAssistant = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64))));////////////////////////////////////////////////////////////////////////////
-  startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
-	#endif/////////////////////////////////////////////////////////////////////////////////////////////
+        XferCRC xferCRC;
+        xferCRC.open("lightCRC");
 
+        initSubsystem(TheLocalFileSystem, "TheLocalFileSystem", createLocalFileSystem(), nullptr);
 
+#ifdef DUMP_PERF_STATS  ///////////////////////////////////////////////////////////////////////////
+        GetPrecisionTimer(&endTime64);  //////////////////////////////////////////////////////////////////
+        DEBUG_LOG(("----------------------------------------------------------------------------After "
+                   "TheLocalFileSystem  = %f seconds",
+                   ((double)(endTime64 - startTime64) /
+                    (double)(freq64))));  ////////////////////////////////////////////////////////////////////////////
+        startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
+#endif  /////////////////////////////////////////////////////////////////////////////////////////////
 
-		initSubsystem(TheThingFactory,"TheThingFactory", createThingFactory(), &xferCRC, "Data\\INI\\Default\\Object", "Data\\INI\\Object");
+        initSubsystem(TheArchiveFileSystem,
+                      "TheArchiveFileSystem",
+                      createArchiveFileSystem(),
+                      nullptr);  // this MUST come after TheLocalFileSystem creation
 
-	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
-	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
-	DEBUG_LOG(("----------------------------------------------------------------------------After TheThingFactory = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64))));////////////////////////////////////////////////////////////////////////////
-  startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
-	#endif/////////////////////////////////////////////////////////////////////////////////////////////
+#ifdef DUMP_PERF_STATS  ///////////////////////////////////////////////////////////////////////////
+        GetPrecisionTimer(&endTime64);  //////////////////////////////////////////////////////////////////
+        DEBUG_LOG(("----------------------------------------------------------------------------After "
+                   "TheArchiveFileSystem  = %f seconds",
+                   ((double)(endTime64 - startTime64) /
+                    (double)(freq64))));  ////////////////////////////////////////////////////////////////////////////
+        startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
+#endif  /////////////////////////////////////////////////////////////////////////////////////////////
 
+        // Mods must be mounted before GameData.ini is loaded, or the mod's GameData.ini is ignored.
+        CommandLine::parseCommandLineForModInit();
+        TheArchiveFileSystem->loadMods();
 
-#if RETAIL_COMPATIBLE_CRC
-		if (xferCRC.getCRC() == 0x6209AF6E)
-			TheNameKeyGenerator->verifyNameKeyID(2265);
-#endif
+        DEBUG_ASSERTCRASH(TheWritableGlobalData, ("TheWritableGlobalData expected to be created"));
+        initSubsystem(TheWritableGlobalData,
+                      "TheWritableGlobalData",
+                      TheWritableGlobalData,
+                      &xferCRC,
+                      "Data\\INI\\Default\\GameData",
+                      "Data\\INI\\GameData");
+        TheWritableGlobalData->parseCustomDefinition();
 
-		initSubsystem(TheUpgradeCenter,"TheUpgradeCenter", MSGNEW("GameEngineSubsystem") UpgradeCenter, &xferCRC, "Data\\INI\\Default\\Upgrade", "Data\\INI\\Upgrade");
-		initSubsystem(TheGameClient,"TheGameClient", createGameClient(), nullptr);
+        // GeneralsX @feature felipebraz 08/06/2026 Auto-create SagePatch.ini in user data dir with defaults.
+        // This replaces the run.sh copy approach with engine-managed defaults.
+        {
+            static const char* const USER_GAME_DATA_INI_PATH = "Data\\INI\\GameData.ini";
 
-#ifdef SAGE_USE_NGMP
-		if (!TheGlobalData->m_headless)
-		{
-			NGMP_OnlineServicesManager::getInstance().init();
-		}
-#endif
+            AsciiString sagePatchPath = TheWritableGlobalData->getPath_UserData();
+            sagePatchPath.concat("SagePatch.ini");
 
+            // GeneralsX @refactor fnc12 09/12/2026 Style: no one-letter names (AGENTS.md).
+            if (!TheLocalFileSystem->doesFileExist(sagePatchPath.str())) {
+                FILE* sagePatchFile = fopen(sagePatchPath.str(), "w");
+                if (sagePatchFile) {
+                    fprintf(
+                        sagePatchFile,
+                        "; -----------------------------------------------------------------------------\n"
+                        "; SagePatch - Casual QoL overrides for GeneralsX\n"
+                        ";\n"
+                        "; Loaded by the engine after the BIG-archived Data/INI/GameData.ini, so values here\n"
+                        "; override (not append to) the originals. A loose Data/INI/GameData.ini that you author\n"
+                        "; yourself is applied after this file and therefore still wins over it.\n"
+                        "; -----------------------------------------------------------------------------\n"
+                        "\n"
+                        "GameData\n"
+                        "  ; Slightly higher than vanilla (310); further out without seeing past the map border.\n"
+                        "  MaxCameraHeight = 350.0\n"
+                        "  ; Slightly lower than vanilla (120) so casual zoom-in feels useful.\n"
+                        "  MinCameraHeight = 100.0\n"
+                        "  ; Still soft-disabled so the user can push past max without a hard clamp.\n"
+                        "  EnforceMaxCameraHeight = No\n"
+                        "  ; Keyboard scroll - vanilla 0.5 is sluggish, double it.\n"
+                        "  KeyboardScrollSpeedFactor = 1.0\n"
+                        "  ; ~5%% more terrain drawn at max zoom to fix terrain pop-in.\n"
+                        "  TerrainDrawDistanceScale = 1.05\n"
+                        // GeneralsX @tweak felipebraz 20/06/2026 Default render FPS limit to 60 FPS in SagePatch.ini
+                        "  UseFPSLimit = Yes\n"
+                        "  FramesPerSecondLimit = 60\n"
+                        "End\n");
+                    fclose(sagePatchFile);
+                }
+            }
 
-	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
-	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
-	DEBUG_LOG(("----------------------------------------------------------------------------After TheGameClient = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64))));////////////////////////////////////////////////////////////////////////////
-  startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
-	#endif/////////////////////////////////////////////////////////////////////////////////////////////
+            if (TheLocalFileSystem->doesFileExist(sagePatchPath.str())) {
+                // Check and migrate existing SagePatch.ini for 60 FPS
+                FILE* f = fopen(sagePatchPath.str(), "rb");
+                if (f) {
+                    fseek(f, 0, SEEK_END);
+                    long size = ftell(f);
+                    fseek(f, 0, SEEK_SET);
+                    // GeneralsX @refactor fnc12 07/12/2026 A std::string, not new[] / delete[].
+                    std::string buffer(size > 0 ? static_cast<size_t>(size) : 0u, '\0');
+                    buffer.resize(fread(buffer.data(), 1, buffer.size(), f));
+                    fclose(f);
 
+                    if (buffer.find("FramesPerSecondLimit") == std::string::npos) {
+                        const size_t endPos = buffer.find("End");
+                        if (endPos != std::string::npos) {
+                            buffer.resize(endPos);
+                            FILE* fw = fopen(sagePatchPath.str(), "wb");
+                            if (fw) {
+                                fprintf(fw,
+                                        "%s  ; Migrated 60 FPS defaults\n  UseFPSLimit = Yes\n  FramesPerSecondLimit = "
+                                        "60\nEnd\n",
+                                        buffer.c_str());
+                                fclose(fw);
+                            }
+                        }
+                    }
+                }
 
-		initSubsystem(TheAI,"TheAI", MSGNEW("GameEngineSubsystem") AI(), &xferCRC,  "Data\\INI\\Default\\AIData", "Data\\INI\\AIData");
-		initSubsystem(TheGameLogic,"TheGameLogic", createGameLogic(), nullptr);
-		initSubsystem(TheTeamFactory,"TheTeamFactory", MSGNEW("GameEngineSubsystem") TeamFactory(), nullptr);
-		initSubsystem(TheCrateSystem,"TheCrateSystem", MSGNEW("GameEngineSubsystem") CrateSystem(), &xferCRC, "Data\\INI\\Default\\Crate", "Data\\INI\\Crate");
-		initSubsystem(ThePlayerList,"ThePlayerList", MSGNEW("GameEngineSubsystem") PlayerList(), nullptr);
-		initSubsystem(TheRecorder,"TheRecorder", createRecorder(), nullptr);
-		initSubsystem(TheRadar,"TheRadar", createRadar(TheGlobalData->m_headless), nullptr);
-		initSubsystem(TheVictoryConditions,"TheVictoryConditions", createVictoryConditions(), nullptr);
+                ini.load(sagePatchPath, INI_LOAD_OVERWRITE, nullptr);
 
+                // GeneralsX @bugfix kumait 13/08/2026 SagePatch defaults must not clobber a user-authored
+                // Data/INI/GameData.ini. That loose file shadows the BIG-archived one when the engine loads
+                // GameData above, so replaying it here restores user precedence over SagePatch. Installs
+                // without a loose GameData.ini are unaffected, and the archived original is never reloaded.
+                if (TheLocalFileSystem->doesFileExist(USER_GAME_DATA_INI_PATH)) {
+                    ini.load(USER_GAME_DATA_INI_PATH, INI_LOAD_OVERWRITE, nullptr);
+                }
+            }
+        }
 
-
-	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
-	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
-	DEBUG_LOG(("----------------------------------------------------------------------------After TheVictoryConditions = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64))));////////////////////////////////////////////////////////////////////////////
-  startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
-	#endif/////////////////////////////////////////////////////////////////////////////////////////////
-
-
-		AsciiString fname;
-		fname.format("Data\\%s\\CommandMap", GetRegistryLanguage().str());
-		initSubsystem(TheMetaMap,"TheMetaMap", MSGNEW("GameEngineSubsystem") MetaMap(), nullptr, fname.str(), "Data\\INI\\CommandMap");
+#ifdef DUMP_PERF_STATS  ///////////////////////////////////////////////////////////////////////////
+        GetPrecisionTimer(&endTime64);  //////////////////////////////////////////////////////////////////
+        DEBUG_LOG(("----------------------------------------------------------------------------After  "
+                   "TheWritableGlobalData = %f seconds",
+                   ((double)(endTime64 - startTime64) /
+                    (double)(freq64))));  ////////////////////////////////////////////////////////////////////////////
+        startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
+#endif  /////////////////////////////////////////////////////////////////////////////////////////////
 
 #if defined(RTS_DEBUG)
-		ini.loadFileDirectory("Data\\INI\\CommandMapDebug", INI_LOAD_MULTIFILE, nullptr);
+        // If we're in Debug, load the Debug settings as well.
+        ini.loadFileDirectory("Data\\INI\\GameDataDebug", INI_LOAD_OVERWRITE, nullptr);
+#endif
+
+        // special-case: parse command-line parameters after loading global data
+        CommandLine::parseCommandLineForEngineInit();
+
+        // doesn't require resets so just create a single instance here.
+        TheGameLODManager = MSGNEW("GameEngineSubsystem") GameLODManager;
+        TheGameLODManager->init();
+
+        // after parsing the command line, we may want to perform dds stuff. Do that here.
+        if (TheGlobalData->m_shouldUpdateTGAToDDS) {
+            // update any out of date targas here.
+            updateTGAtoDDS();
+        }
+
+        // read the water settings from INI (must do prior to initing GameClient, apparently)
+        ini.loadFileDirectory("Data\\INI\\Default\\Water", INI_LOAD_OVERWRITE, &xferCRC);
+        ini.loadFileDirectory("Data\\INI\\Water", INI_LOAD_OVERWRITE, &xferCRC);
+        ini.loadFileDirectory("Data\\INI\\Default\\Weather", INI_LOAD_OVERWRITE, &xferCRC);
+        ini.loadFileDirectory("Data\\INI\\Weather", INI_LOAD_OVERWRITE, &xferCRC);
+
+#ifdef DUMP_PERF_STATS  ///////////////////////////////////////////////////////////////////////////
+        GetPrecisionTimer(&endTime64);  //////////////////////////////////////////////////////////////////
+        DEBUG_LOG(("----------------------------------------------------------------------------After water INI's = %f "
+                   "seconds",
+                   ((double)(endTime64 - startTime64) /
+                    (double)(freq64))));  ////////////////////////////////////////////////////////////////////////////
+        startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
+#endif  /////////////////////////////////////////////////////////////////////////////////////////////
+
+#ifdef DEBUG_CRC
+        initSubsystem(TheDeepCRCSanityCheck,
+                      "TheDeepCRCSanityCheck",
+                      MSGNEW("GameEngineSubystem") DeepCRCSanityCheck,
+                      nullptr);
+#endif  // DEBUG_CRC
+        initSubsystem(TheGameText, "TheGameText", CreateGameTextInterface(), nullptr);
+        updateWindowTitle();
+
+#ifdef DUMP_PERF_STATS  ///////////////////////////////////////////////////////////////////////////
+        GetPrecisionTimer(&endTime64);  //////////////////////////////////////////////////////////////////
+        DEBUG_LOG(("----------------------------------------------------------------------------After TheGameText = %f "
+                   "seconds",
+                   ((double)(endTime64 - startTime64) /
+                    (double)(freq64))));  ////////////////////////////////////////////////////////////////////////////
+        startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
+#endif  /////////////////////////////////////////////////////////////////////////////////////////////
+
+#if RETAIL_COMPATIBLE_CRC
+        if (xferCRC.getCRC() == 0xA1E7F8E6)
+            TheNameKeyGenerator->verifyNameKeyID(1);
+#endif
+
+        initSubsystem(TheScienceStore,
+                      "TheScienceStore",
+                      MSGNEW("GameEngineSubsystem") ScienceStore(),
+                      &xferCRC,
+                      "Data\\INI\\Default\\Science",
+                      "Data\\INI\\Science");
+        initSubsystem(TheMultiplayerSettings,
+                      "TheMultiplayerSettings",
+                      MSGNEW("GameEngineSubsystem") MultiplayerSettings(),
+                      &xferCRC,
+                      "Data\\INI\\Default\\Multiplayer",
+                      "Data\\INI\\Multiplayer");
+        initSubsystem(TheTerrainTypes,
+                      "TheTerrainTypes",
+                      MSGNEW("GameEngineSubsystem") TerrainTypeCollection(),
+                      &xferCRC,
+                      "Data\\INI\\Default\\Terrain",
+                      "Data\\INI\\Terrain");
+        initSubsystem(TheTerrainRoads,
+                      "TheTerrainRoads",
+                      MSGNEW("GameEngineSubsystem") TerrainRoadCollection(),
+                      &xferCRC,
+                      "Data\\INI\\Default\\Roads",
+                      "Data\\INI\\Roads");
+        initSubsystem(TheGlobalLanguageData,
+                      "TheGlobalLanguageData",
+                      MSGNEW("GameEngineSubsystem") GlobalLanguage,
+                      nullptr);  // must be before the game text
+        TheGlobalLanguageData->parseCustomDefinition();
+#ifdef DUMP_PERF_STATS  ///////////////////////////////////////////////////////////////////////////
+        GetPrecisionTimer(&endTime64);  //////////////////////////////////////////////////////////////////
+        DEBUG_LOG(("----------------------------------------------------------------------------After "
+                   "TheGlobalLanguageData = %f seconds",
+                   ((double)(endTime64 - startTime64) /
+                    (double)(freq64))));  ////////////////////////////////////////////////////////////////////////////
+        startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
+#endif  /////////////////////////////////////////////////////////////////////////////////////////////
+        initSubsystem(TheAudio, "TheAudio", createAudioManager(TheGlobalData->m_headless), nullptr);
+        if (!TheAudio->isMusicAlreadyLoaded())
+            setQuitting(TRUE);
+
+#if RTS_ZEROHOUR && RETAIL_COMPATIBLE_CRC
+        TheNameKeyGenerator->syncNameKeyID();
+#endif
+
+#ifdef DUMP_PERF_STATS  ///////////////////////////////////////////////////////////////////////////
+        GetPrecisionTimer(&endTime64);  //////////////////////////////////////////////////////////////////
+        DEBUG_LOG(
+            ("----------------------------------------------------------------------------After TheAudio = %f seconds",
+             ((double)(endTime64 - startTime64) /
+              (double)(freq64))));  ////////////////////////////////////////////////////////////////////////////
+        startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
+#endif  /////////////////////////////////////////////////////////////////////////////////////////////
+
+        initSubsystem(TheFunctionLexicon, "TheFunctionLexicon", createFunctionLexicon(), nullptr);
+        initSubsystem(TheModuleFactory, "TheModuleFactory", createModuleFactory(), nullptr);
+        initSubsystem(TheMessageStream, "TheMessageStream", createMessageStream(), nullptr);
+        initSubsystem(TheSidesList, "TheSidesList", MSGNEW("GameEngineSubsystem") SidesList(), nullptr);
+        initSubsystem(TheCaveSystem, "TheCaveSystem", MSGNEW("GameEngineSubsystem") CaveSystem(), nullptr);
+        initSubsystem(TheRankInfoStore,
+                      "TheRankInfoStore",
+                      MSGNEW("GameEngineSubsystem") RankInfoStore(),
+                      &xferCRC,
+                      nullptr,
+                      "Data\\INI\\Rank");
+        initSubsystem(ThePlayerTemplateStore,
+                      "ThePlayerTemplateStore",
+                      MSGNEW("GameEngineSubsystem") PlayerTemplateStore(),
+                      &xferCRC,
+                      "Data\\INI\\Default\\PlayerTemplate",
+                      "Data\\INI\\PlayerTemplate");
+        initSubsystem(TheParticleSystemManager,
+                      "TheParticleSystemManager",
+                      createParticleSystemManager(TheGlobalData->m_headless),
+                      nullptr);
+
+#ifdef DUMP_PERF_STATS  ///////////////////////////////////////////////////////////////////////////
+        GetPrecisionTimer(&endTime64);  //////////////////////////////////////////////////////////////////
+        DEBUG_LOG(("----------------------------------------------------------------------------After "
+                   "TheParticleSystemManager = %f seconds",
+                   ((double)(endTime64 - startTime64) /
+                    (double)(freq64))));  ////////////////////////////////////////////////////////////////////////////
+        startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
+#endif  /////////////////////////////////////////////////////////////////////////////////////////////
+
+        initSubsystem(TheFXListStore,
+                      "TheFXListStore",
+                      MSGNEW("GameEngineSubsystem") FXListStore(),
+                      &xferCRC,
+                      "Data\\INI\\Default\\FXList",
+                      "Data\\INI\\FXList");
+        // GeneralsX @feature fbraz3 08/10/2026 Load dynamic light pulses for explosions & superweapons without altering multiplayer CRC
+        if (TheFileSystem && TheFileSystem->doesFileExist("Data\\INI\\FXListGeneralsX.ini")) {
+            try {
+                INI iniGeneralsX;
+                iniGeneralsX.load(AsciiString("Data\\INI\\FXListGeneralsX.ini"), INI_LOAD_OVERWRITE, nullptr);
+            } catch (const INIException& ex) {
+                fprintf(stderr,
+                        "[INI] WARNING: Failed to load Data\\INI\\FXListGeneralsX.ini: %s\n",
+                        ex.mFailureMessage ? ex.mFailureMessage : "");
+                fflush(stderr);
+            } catch (...) {
+                fprintf(stderr, "[INI] WARNING: Unexpected exception loading Data\\INI\\FXListGeneralsX.ini\n");
+                fflush(stderr);
+            }
+        }
+        initSubsystem(TheWeaponStore,
+                      "TheWeaponStore",
+                      MSGNEW("GameEngineSubsystem") WeaponStore(),
+                      &xferCRC,
+                      nullptr,
+                      "Data\\INI\\Weapon");
+        initSubsystem(TheObjectCreationListStore,
+                      "TheObjectCreationListStore",
+                      MSGNEW("GameEngineSubsystem") ObjectCreationListStore(),
+                      &xferCRC,
+                      "Data\\INI\\Default\\ObjectCreationList",
+                      "Data\\INI\\ObjectCreationList");
+        initSubsystem(TheLocomotorStore,
+                      "TheLocomotorStore",
+                      MSGNEW("GameEngineSubsystem") LocomotorStore(),
+                      &xferCRC,
+                      nullptr,
+                      "Data\\INI\\Locomotor");
+        initSubsystem(TheSpecialPowerStore,
+                      "TheSpecialPowerStore",
+                      MSGNEW("GameEngineSubsystem") SpecialPowerStore(),
+                      &xferCRC,
+                      "Data\\INI\\Default\\SpecialPower",
+                      "Data\\INI\\SpecialPower");
+        initSubsystem(TheDamageFXStore,
+                      "TheDamageFXStore",
+                      MSGNEW("GameEngineSubsystem") DamageFXStore(),
+                      &xferCRC,
+                      nullptr,
+                      "Data\\INI\\DamageFX");
+        initSubsystem(TheArmorStore,
+                      "TheArmorStore",
+                      MSGNEW("GameEngineSubsystem") ArmorStore(),
+                      &xferCRC,
+                      nullptr,
+                      "Data\\INI\\Armor");
+        initSubsystem(TheBuildAssistant, "TheBuildAssistant", MSGNEW("GameEngineSubsystem") BuildAssistant, nullptr);
+
+#ifdef DUMP_PERF_STATS  ///////////////////////////////////////////////////////////////////////////
+        GetPrecisionTimer(&endTime64);  //////////////////////////////////////////////////////////////////
+        DEBUG_LOG(("----------------------------------------------------------------------------After "
+                   "TheBuildAssistant = %f seconds",
+                   ((double)(endTime64 - startTime64) /
+                    (double)(freq64))));  ////////////////////////////////////////////////////////////////////////////
+        startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
+#endif  /////////////////////////////////////////////////////////////////////////////////////////////
+
+        initSubsystem(TheThingFactory,
+                      "TheThingFactory",
+                      createThingFactory(),
+                      &xferCRC,
+                      "Data\\INI\\Default\\Object",
+                      "Data\\INI\\Object");
+
+#ifdef DUMP_PERF_STATS  ///////////////////////////////////////////////////////////////////////////
+        GetPrecisionTimer(&endTime64);  //////////////////////////////////////////////////////////////////
+        DEBUG_LOG(("----------------------------------------------------------------------------After TheThingFactory "
+                   "= %f seconds",
+                   ((double)(endTime64 - startTime64) /
+                    (double)(freq64))));  ////////////////////////////////////////////////////////////////////////////
+        startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
+#endif  /////////////////////////////////////////////////////////////////////////////////////////////
+
+#if RETAIL_COMPATIBLE_CRC
+        if (xferCRC.getCRC() == 0x6209AF6E)
+            TheNameKeyGenerator->verifyNameKeyID(2265);
+#endif
+
+        initSubsystem(TheUpgradeCenter,
+                      "TheUpgradeCenter",
+                      MSGNEW("GameEngineSubsystem") UpgradeCenter,
+                      &xferCRC,
+                      "Data\\INI\\Default\\Upgrade",
+                      "Data\\INI\\Upgrade");
+        initSubsystem(TheGameClient, "TheGameClient", createGameClient(), nullptr);
+
+#ifdef SAGE_USE_NGMP
+        if (!TheGlobalData->m_headless) {
+            NGMP_OnlineServicesManager::getInstance().init();
+        }
+#endif
+
+#ifdef DUMP_PERF_STATS  ///////////////////////////////////////////////////////////////////////////
+        GetPrecisionTimer(&endTime64);  //////////////////////////////////////////////////////////////////
+        DEBUG_LOG(("----------------------------------------------------------------------------After TheGameClient = "
+                   "%f seconds",
+                   ((double)(endTime64 - startTime64) /
+                    (double)(freq64))));  ////////////////////////////////////////////////////////////////////////////
+        startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
+#endif  /////////////////////////////////////////////////////////////////////////////////////////////
+
+        initSubsystem(TheAI,
+                      "TheAI",
+                      MSGNEW("GameEngineSubsystem") AI(),
+                      &xferCRC,
+                      "Data\\INI\\Default\\AIData",
+                      "Data\\INI\\AIData");
+        initSubsystem(TheGameLogic, "TheGameLogic", createGameLogic(), nullptr);
+        initSubsystem(TheTeamFactory, "TheTeamFactory", MSGNEW("GameEngineSubsystem") TeamFactory(), nullptr);
+        initSubsystem(TheCrateSystem,
+                      "TheCrateSystem",
+                      MSGNEW("GameEngineSubsystem") CrateSystem(),
+                      &xferCRC,
+                      "Data\\INI\\Default\\Crate",
+                      "Data\\INI\\Crate");
+        initSubsystem(ThePlayerList, "ThePlayerList", MSGNEW("GameEngineSubsystem") PlayerList(), nullptr);
+        initSubsystem(TheRecorder, "TheRecorder", createRecorder(), nullptr);
+        initSubsystem(TheRadar, "TheRadar", createRadar(TheGlobalData->m_headless), nullptr);
+        initSubsystem(TheVictoryConditions, "TheVictoryConditions", createVictoryConditions(), nullptr);
+
+#ifdef DUMP_PERF_STATS  ///////////////////////////////////////////////////////////////////////////
+        GetPrecisionTimer(&endTime64);  //////////////////////////////////////////////////////////////////
+        DEBUG_LOG(("----------------------------------------------------------------------------After "
+                   "TheVictoryConditions = %f seconds",
+                   ((double)(endTime64 - startTime64) /
+                    (double)(freq64))));  ////////////////////////////////////////////////////////////////////////////
+        startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
+#endif  /////////////////////////////////////////////////////////////////////////////////////////////
+
+        AsciiString fname;
+        fname.format("Data\\%s\\CommandMap", GetRegistryLanguage().str());
+        initSubsystem(TheMetaMap,
+                      "TheMetaMap",
+                      MSGNEW("GameEngineSubsystem") MetaMap(),
+                      nullptr,
+                      fname.str(),
+                      "Data\\INI\\CommandMap");
+
+#if defined(RTS_DEBUG)
+        ini.loadFileDirectory("Data\\INI\\CommandMapDebug", INI_LOAD_MULTIFILE, nullptr);
 #endif
 
 #if defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
-		ini.loadFileDirectory("Data\\INI\\CommandMapDemo", INI_LOAD_MULTIFILE, nullptr, INI::LoadFlags_SearchSubDirs); // Added in Zero Hour
+        ini.loadFileDirectory("Data\\INI\\CommandMapDemo",
+                              INI_LOAD_MULTIFILE,
+                              nullptr,
+                              INI::LoadFlags_SearchSubDirs);  // Added in Zero Hour
 #endif
 
-		TheMetaMap->generateMetaMap();
-		TheMetaMap->verifyMetaMap();
+        TheMetaMap->generateMetaMap();
+        TheMetaMap->verifyMetaMap();
 
-
-		initSubsystem(TheActionManager,"TheActionManager", MSGNEW("GameEngineSubsystem") ActionManager(), nullptr);
-		initSubsystem(TheGameStateMap,"TheGameStateMap", MSGNEW("GameEngineSubsystem") GameStateMap, nullptr );
-		initSubsystem(TheGameState,"TheGameState", MSGNEW("GameEngineSubsystem") GameState, nullptr );
+        initSubsystem(TheActionManager, "TheActionManager", MSGNEW("GameEngineSubsystem") ActionManager(), nullptr);
+        initSubsystem(TheGameStateMap, "TheGameStateMap", MSGNEW("GameEngineSubsystem") GameStateMap, nullptr);
+        initSubsystem(TheGameState, "TheGameState", MSGNEW("GameEngineSubsystem") GameState, nullptr);
 
 #if defined(SAGE_USE_GAMESPY)
-		// Create the interface for sending game results
-		initSubsystem(TheGameResultsQueue,"TheGameResultsQueue", GameResultsInterface::createNewGameResultsInterface(), nullptr);
+        // Create the interface for sending game results
+        initSubsystem(TheGameResultsQueue,
+                      "TheGameResultsQueue",
+                      GameResultsInterface::createNewGameResultsInterface(),
+                      nullptr);
 #endif
 
+#ifdef DUMP_PERF_STATS  ///////////////////////////////////////////////////////////////////////////
+        GetPrecisionTimer(&endTime64);  //////////////////////////////////////////////////////////////////
+        DEBUG_LOG(("----------------------------------------------------------------------------After "
+                   "TheGameResultsQueue = %f seconds",
+                   ((double)(endTime64 - startTime64) /
+                    (double)(freq64))));  ////////////////////////////////////////////////////////////////////////////
+        startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
+#endif  /////////////////////////////////////////////////////////////////////////////////////////////
 
-	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
-	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
-	DEBUG_LOG(("----------------------------------------------------------------------------After TheGameResultsQueue = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64))));////////////////////////////////////////////////////////////////////////////
-  startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
-	#endif/////////////////////////////////////////////////////////////////////////////////////////////
+        xferCRC.close();
+        TheWritableGlobalData->m_iniCRC = xferCRC.getCRC();
+        DEBUG_LOG(("INI CRC is 0x%8.8X", TheGlobalData->m_iniCRC));
 
+        TheSubsystemList->postProcessLoadAll();
 
-		xferCRC.close();
-		TheWritableGlobalData->m_iniCRC = xferCRC.getCRC();
-		DEBUG_LOG(("INI CRC is 0x%8.8X", TheGlobalData->m_iniCRC));
+        // GeneralsX @bugfix Claude 22/11/2026 Name keys of GeneralsX-only callbacks come after all
+        // game data, so the game data keys stay the same as in the original game (see FunctionLexicon.cpp).
+        TheFunctionLexicon->loadLateTables();
+        TheNameKeyGenerator->reportNameKeys("init");
 
-		TheSubsystemList->postProcessLoadAll();
+        // GeneralsX @bugfix Copilot 11/05/2026 Prevent uncapped render when FPS limiter is enabled but no valid limit value was loaded.
+        if (TheGlobalData->m_useFpsLimit && TheGlobalData->m_framesPerSecondLimit <= 0) {
+            TheWritableGlobalData->m_framesPerSecondLimit = BaseFps;
+        }
 
-		// GeneralsX @bugfix Claude 22/11/2026 Name keys of GeneralsX-only callbacks come after all
-		// game data, so the game data keys stay the same as in the original game (see FunctionLexicon.cpp).
-		TheFunctionLexicon->loadLateTables();
-		TheNameKeyGenerator->reportNameKeys("init");
+        TheFramePacer->setFramesPerSecondLimit(TheGlobalData->m_framesPerSecondLimit);
 
-		// GeneralsX @bugfix Copilot 11/05/2026 Prevent uncapped render when FPS limiter is enabled but no valid limit value was loaded.
-		if (TheGlobalData->m_useFpsLimit && TheGlobalData->m_framesPerSecondLimit <= 0)
-		{
-			TheWritableGlobalData->m_framesPerSecondLimit = BaseFps;
-		}
+        TheAudio->setOn(TheGlobalData->m_audioOn && TheGlobalData->m_musicOn, AudioAffect_Music);
+        TheAudio->setOn(TheGlobalData->m_audioOn && TheGlobalData->m_soundsOn, AudioAffect_Sound);
+        TheAudio->setOn(TheGlobalData->m_audioOn && TheGlobalData->m_sounds3DOn, AudioAffect_Sound3D);
+        TheAudio->setOn(TheGlobalData->m_audioOn && TheGlobalData->m_speechOn, AudioAffect_Speech);
 
-		TheFramePacer->setFramesPerSecondLimit(TheGlobalData->m_framesPerSecondLimit);
+        // We're not in a network game yet, so set the network singleton to nullptr.
+        TheNetwork = nullptr;
 
-		TheAudio->setOn(TheGlobalData->m_audioOn && TheGlobalData->m_musicOn, AudioAffect_Music);
-		TheAudio->setOn(TheGlobalData->m_audioOn && TheGlobalData->m_soundsOn, AudioAffect_Sound);
-		TheAudio->setOn(TheGlobalData->m_audioOn && TheGlobalData->m_sounds3DOn, AudioAffect_Sound3D);
-		TheAudio->setOn(TheGlobalData->m_audioOn && TheGlobalData->m_speechOn, AudioAffect_Speech);
+        //Create a default ini file for options if it doesn't already exist.
+        //OptionPreferences prefs( TRUE );
 
-		// We're not in a network game yet, so set the network singleton to nullptr.
-		TheNetwork = nullptr;
+        // If we turn m_quitting to FALSE here, then we throw away any requests to quit that
+        // took place during loading. :-\ - jkmcd
+        // If this really needs to take place, please make sure that pressing cancel on the audio
+        // load music dialog will still cause the game to quit.
+        // m_quitting = FALSE;
 
-		//Create a default ini file for options if it doesn't already exist.
-		//OptionPreferences prefs( TRUE );
+        // initialize the MapCache
+        TheMapCache = MSGNEW("GameEngineSubsystem") MapCache;
+        TheMapCache->updateCache();
 
-		// If we turn m_quitting to FALSE here, then we throw away any requests to quit that
-		// took place during loading. :-\ - jkmcd
-		// If this really needs to take place, please make sure that pressing cancel on the audio
-		// load music dialog will still cause the game to quit.
-		// m_quitting = FALSE;
+#ifdef DUMP_PERF_STATS  ///////////////////////////////////////////////////////////////////////////
+        GetPrecisionTimer(&endTime64);  //////////////////////////////////////////////////////////////////
+        DEBUG_LOG(("----------------------------------------------------------------------------After "
+                   "TheMapCache->updateCache = %f seconds",
+                   ((double)(endTime64 - startTime64) /
+                    (double)(freq64))));  ////////////////////////////////////////////////////////////////////////////
+        startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
+#endif  /////////////////////////////////////////////////////////////////////////////////////////////
 
-		// initialize the MapCache
-		TheMapCache = MSGNEW("GameEngineSubsystem") MapCache;
-		TheMapCache->updateCache();
+        if (TheGlobalData->m_buildMapCache) {
+            // just quit, since the map cache has already updated
+            //populateMapListbox(nullptr, true, true);
+            m_quitting = TRUE;
+        }
 
+        // GeneralsX @bugfix elmeriniemela 17/10/2026 Do not start the shell map during the intro.
+        // The main menu is not pushed here, as in the original code. MainMenuInit() calls
+        // showShellMap(TRUE), which would start the shell map (and its music and sounds)
+        // while the intro movies are still playing. GameClient::update() starts the shell map
+        // when the intro is done, and GameLogic::startNewGame() pushes the main menu once the
+        // shell map has loaded (or Shell::showShell() does it when the shell map is off).
 
-	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
-	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
-	DEBUG_LOG(("----------------------------------------------------------------------------After TheMapCache->updateCache = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64))));////////////////////////////////////////////////////////////////////////////
-  startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
-	#endif/////////////////////////////////////////////////////////////////////////////////////////////
+        // This allows us to run a map from the command line
+        if (TheGlobalData->m_initialFile.isEmpty() == FALSE) {
+            AsciiString fname = TheGlobalData->m_initialFile;
+            fname.toLower();
 
+            if (fname.endsWithNoCase(".map")) {
+                TheWritableGlobalData->m_shellMapOn = FALSE;
+                TheWritableGlobalData->m_playIntro = FALSE;
+                TheWritableGlobalData->m_pendingFile = TheGlobalData->m_initialFile;
 
-		if (TheGlobalData->m_buildMapCache)
-		{
-			// just quit, since the map cache has already updated
-			//populateMapListbox(nullptr, true, true);
-			m_quitting = TRUE;
-		}
+                // shutdown the top, but do not pop it off the stack
+                //			TheShell->hideShell();
 
-		// GeneralsX @bugfix elmeriniemela 17/10/2026 Do not start the shell map during the intro.
-		// The main menu is not pushed here, as in the original code. MainMenuInit() calls
-		// showShellMap(TRUE), which would start the shell map (and its music and sounds)
-		// while the intro movies are still playing. GameClient::update() starts the shell map
-		// when the intro is done, and GameLogic::startNewGame() pushes the main menu once the
-		// shell map has loaded (or Shell::showShell() does it when the shell map is off).
+                // send a message to the logic for a new game
+                GameMessage* msg = TheMessageStream->appendMessage(GameMessage::MSG_NEW_GAME);
+                msg->appendIntegerArgument(GAME_SINGLE_PLAYER);
+                msg->appendIntegerArgument(DIFFICULTY_NORMAL);
+                msg->appendIntegerArgument(0);
+                InitRandom(0);
+            }
+        }
 
-		// This allows us to run a map from the command line
-		if (TheGlobalData->m_initialFile.isEmpty() == FALSE)
-		{
-			AsciiString fname = TheGlobalData->m_initialFile;
-			fname.toLower();
+        // GeneralsX @feature fnc12 27/11/2026 -testMap starts its map once the client runs: no shell map.
+        // GeneralsX @feature fnc12 07/12/2026 So does -campaignTest (Common/CampaignTest.h).
+        if (TestMap::isRequested() || TheCampaignTest.isRequested()) {
+            TheWritableGlobalData->m_shellMapOn = FALSE;
+        }
 
-			if (fname.endsWithNoCase(".map"))
-			{
-				TheWritableGlobalData->m_shellMapOn = FALSE;
-				TheWritableGlobalData->m_playIntro = FALSE;
-				TheWritableGlobalData->m_pendingFile = TheGlobalData->m_initialFile;
+        //
+        if (TheMapCache && TheGlobalData->m_shellMapOn) {
+            // GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
+            const MapMetaData* shellMapData = TheMapCache->findMap(TheGlobalData->m_shellMapName);
+            if (shellMapData == nullptr) {
+                TheWritableGlobalData->m_shellMapOn = FALSE;
+            } else {
+                // GeneralsX @bugfix felipebraz 07/11/2026 Ensure shell map name aligns with the resolved local file path.
+                TheWritableGlobalData->m_shellMapName = shellMapData->m_fileName;
+            }
+        }
 
-				// shutdown the top, but do not pop it off the stack
-	//			TheShell->hideShell();
+    } catch (ErrorCode ec) {
+        if (ec == ERROR_INVALID_D3D) {
+            RELEASE_CRASHLOCALIZED("ERROR:D3DFailurePrompt", "ERROR:D3DFailureMessage");
+        }
+    } catch (INIException e) {
+        if (e.mFailureMessage)
+            RELEASE_CRASH((e.mFailureMessage));
+        else
+            RELEASE_CRASH(("Uncaught Exception during initialization."));
 
-				// send a message to the logic for a new game
-				GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_NEW_GAME );
-				msg->appendIntegerArgument(GAME_SINGLE_PLAYER);
-				msg->appendIntegerArgument(DIFFICULTY_NORMAL);
-				msg->appendIntegerArgument(0);
-				InitRandom(0);
-			}
-		}
+    } catch (...) {
+        RELEASE_CRASH(("Uncaught Exception during initialization."));
+    }
 
-		// GeneralsX @feature fnc12 27/11/2026 -testMap starts its map once the client runs: no shell map.
-		// GeneralsX @feature fnc12 07/12/2026 So does -campaignTest (Common/CampaignTest.h).
-		if (TestMap::isRequested() || TheCampaignTest.isRequested())
-		{
-			TheWritableGlobalData->m_shellMapOn = FALSE;
-		}
+    resetSubsystems();
 
-		//
-		if (TheMapCache && TheGlobalData->m_shellMapOn)
-		{
-			// GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
-			const MapMetaData *shellMapData = TheMapCache->findMap(TheGlobalData->m_shellMapName);
-			if (shellMapData == nullptr)
-			{
-				TheWritableGlobalData->m_shellMapOn = FALSE;
-			}
-			else
-			{
-				// GeneralsX @bugfix felipebraz 07/11/2026 Ensure shell map name aligns with the resolved local file path.
-				TheWritableGlobalData->m_shellMapName = shellMapData->m_fileName;
-			}
-		}
-
-	}
-	catch (ErrorCode ec)
-	{
-		if (ec == ERROR_INVALID_D3D)
-		{
-			RELEASE_CRASHLOCALIZED("ERROR:D3DFailurePrompt", "ERROR:D3DFailureMessage");
-		}
-	}
-	catch (INIException e)
-	{
-		if (e.mFailureMessage)
-			RELEASE_CRASH((e.mFailureMessage));
-		else
-			RELEASE_CRASH(("Uncaught Exception during initialization."));
-
-	}
-	catch (...)
-	{
-		RELEASE_CRASH(("Uncaught Exception during initialization."));
-	}
-
-	resetSubsystems();
-
-	HideControlBar();
+    HideControlBar();
 }
 
 /** -----------------------------------------------------------------------------------------------
 	* Reset all necessary parts of the game engine to be ready to accept new game data
 	*/
-void GameEngine::reset()
-{
+void GameEngine::reset() {
 
-	WindowLayout *background = TheWindowManager->winCreateLayout("Menus/BlankWindow.wnd");
-	DEBUG_ASSERTCRASH(background,("We Couldn't Load Menus/BlankWindow.wnd"));
-	background->hide(FALSE);
-	background->bringForward();
-	background->getFirstWindow()->winClearStatus(WIN_STATUS_IMAGE);
-	Bool deleteNetwork = false;
-	if (TheGameLogic->isInMultiplayerGame())
-		deleteNetwork = true;
+    WindowLayout* background = TheWindowManager->winCreateLayout("Menus/BlankWindow.wnd");
+    DEBUG_ASSERTCRASH(background, ("We Couldn't Load Menus/BlankWindow.wnd"));
+    background->hide(FALSE);
+    background->bringForward();
+    background->getFirstWindow()->winClearStatus(WIN_STATUS_IMAGE);
+    Bool deleteNetwork = false;
+    if (TheGameLogic->isInMultiplayerGame())
+        deleteNetwork = true;
 
-	// GeneralsX @bugfix fnc12 03/12/2026 A game can end without the recorder seeing MSG_CLEAR_GAME_DATA:
-	// a save loaded during the match, or the window closed (Cmd+Q, SDL quit) while it runs. Finish the
-	// recording here, while the logic frame is still the game's, so the replay gets its end time and
-	// frame count and is archived like any other; resetting the recorder alone would only close the file.
-	if (TheRecorder && TheRecorder->isRecording())
-		TheRecorder->stopRecording();
+    // GeneralsX @bugfix fnc12 03/12/2026 A game can end without the recorder seeing MSG_CLEAR_GAME_DATA:
+    // a save loaded during the match, or the window closed (Cmd+Q, SDL quit) while it runs. Finish the
+    // recording here, while the logic frame is still the game's, so the replay gets its end time and
+    // frame count and is archived like any other; resetting the recorder alone would only close the file.
+    if (TheRecorder && TheRecorder->isRecording())
+        TheRecorder->stopRecording();
 
-	resetSubsystems();
+    resetSubsystems();
 
-	if (deleteNetwork)
-	{
-		DEBUG_ASSERTCRASH(TheNetwork, ("Deleting null TheNetwork!"));
-		delete TheNetwork;
-		TheNetwork = nullptr;
-	}
-	if(background)
-	{
-		background->destroyWindows();
-		deleteInstance(background);
-		background = nullptr;
-	}
+    if (deleteNetwork) {
+        DEBUG_ASSERTCRASH(TheNetwork, ("Deleting null TheNetwork!"));
+        delete TheNetwork;
+        TheNetwork = nullptr;
+    }
+    if (background) {
+        background->destroyWindows();
+        deleteInstance(background);
+        background = nullptr;
+    }
 }
 
 /// -----------------------------------------------------------------------------------------------
-void GameEngine::resetSubsystems()
-{
-	// TheSuperHackers @fix xezon 09/06/2025 Reset GameLogic first to purge all world objects early.
-	// This avoids potentially catastrophic issues when objects and subsystems have cross dependencies.
-	TheGameLogic->reset();
+void GameEngine::resetSubsystems() {
+    // TheSuperHackers @fix xezon 09/06/2025 Reset GameLogic first to purge all world objects early.
+    // This avoids potentially catastrophic issues when objects and subsystems have cross dependencies.
+    TheGameLogic->reset();
 
-	TheSubsystemList->resetAll();
+    TheSubsystemList->resetAll();
 }
 
 /// -----------------------------------------------------------------------------------------------
-Bool GameEngine::canUpdateGameLogic(UnsignedInt logicTimeQueryFlags)
-{
-	// This updates the paused game status of the game logic.
-	TheGameLogic->preUpdate();
+Bool GameEngine::canUpdateGameLogic(UnsignedInt logicTimeQueryFlags) {
+    // This updates the paused game status of the game logic.
+    TheGameLogic->preUpdate();
 
-	TheFramePacer->setTimeFrozen(isTimeFrozen());
-	TheFramePacer->setGameHalted(isGameHalted());
+    TheFramePacer->setTimeFrozen(isTimeFrozen());
+    TheFramePacer->setGameHalted(isGameHalted());
 
-	if (TheNetwork != nullptr)
-	{
-		return canUpdateNetworkGameLogic();
-	}
-	else
-	{
-		return canUpdateRegularGameLogic(logicTimeQueryFlags);
-	}
+    if (TheNetwork != nullptr) {
+        return canUpdateNetworkGameLogic();
+    } else {
+        return canUpdateRegularGameLogic(logicTimeQueryFlags);
+    }
 }
 
 /// -----------------------------------------------------------------------------------------------
-Bool GameEngine::canUpdateNetworkGameLogic()
-{
-	DEBUG_ASSERTCRASH(TheNetwork != nullptr, ("TheNetwork is null"));
+Bool GameEngine::canUpdateNetworkGameLogic() {
+    DEBUG_ASSERTCRASH(TheNetwork != nullptr, ("TheNetwork is null"));
 
-	if (TheNetwork->isFrameDataReady())
-	{
-		// Important: The Network is definitely no longer stalling.
-		TheFramePacer->setGameHalted(false);
+    if (TheNetwork->isFrameDataReady()) {
+        // Important: The Network is definitely no longer stalling.
+        TheFramePacer->setGameHalted(false);
 
-		return true;
-	}
+        return true;
+    }
 
-	return false;
+    return false;
 }
 
 /// -----------------------------------------------------------------------------------------------
-Bool GameEngine::canUpdateRegularGameLogic(UnsignedInt logicTimeQueryFlags)
-{
-	const Int logicTimeScaleFps = TheFramePacer->getActualLogicTimeScaleFps(logicTimeQueryFlags);
+Bool GameEngine::canUpdateRegularGameLogic(UnsignedInt logicTimeQueryFlags) {
+    const Int logicTimeScaleFps = TheFramePacer->getActualLogicTimeScaleFps(logicTimeQueryFlags);
 
-	if (logicTimeScaleFps <= 0)
-	{
-		return false;
-	}
+    if (logicTimeScaleFps <= 0) {
+        return false;
+    }
 
-	const Bool enabled = TheFramePacer->isLogicTimeScaleEnabled();
-	const Int maxRenderFps = TheFramePacer->getActualFramesPerSecondLimit();
+    const Bool enabled = TheFramePacer->isLogicTimeScaleEnabled();
+    const Int maxRenderFps = TheFramePacer->getActualFramesPerSecondLimit();
 
 #if defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
-	const Bool useFastMode = TheGlobalData->m_TiVOFastMode;
-#else	//always allow this cheat key if we're in a replay game.
-	const Bool useFastMode = TheGlobalData->m_TiVOFastMode && TheGameLogic->isInReplayGame();
+    const Bool useFastMode = TheGlobalData->m_TiVOFastMode;
+#else  //always allow this cheat key if we're in a replay game.
+    const Bool useFastMode = TheGlobalData->m_TiVOFastMode && TheGameLogic->isInReplayGame();
 #endif
 
-	if (useFastMode || !enabled || logicTimeScaleFps >= maxRenderFps)
-	{
-		// Logic time scale is uncapped or larger equal Render FPS. Update straight away.
-		return true;
-	}
-	else
-	{
-		// TheSuperHackers @tweak xezon 06/08/2025
-		// The logic time step is now decoupled from the render update.
-		const Real targetFrameTime = 1.0f / logicTimeScaleFps;
-		m_logicTimeAccumulator += min(TheFramePacer->getUpdateTime(), targetFrameTime);
+    if (useFastMode || !enabled || logicTimeScaleFps >= maxRenderFps) {
+        // Logic time scale is uncapped or larger equal Render FPS. Update straight away.
+        return true;
+    } else {
+        // TheSuperHackers @tweak xezon 06/08/2025
+        // The logic time step is now decoupled from the render update.
+        const Real targetFrameTime = 1.0f / logicTimeScaleFps;
+        m_logicTimeAccumulator += min(TheFramePacer->getUpdateTime(), targetFrameTime);
 
-		if (m_logicTimeAccumulator >= targetFrameTime)
-		{
-			m_logicTimeAccumulator -= targetFrameTime;
-			return true;
-		}
-	}
+        if (m_logicTimeAccumulator >= targetFrameTime) {
+            m_logicTimeAccumulator -= targetFrameTime;
+            return true;
+        }
+    }
 
-	return false;
+    return false;
 }
 
 /// -----------------------------------------------------------------------------------------------
@@ -1045,74 +1135,67 @@ DECLARE_PERF_TIMER(GameEngine_update)
 /** -----------------------------------------------------------------------------------------------
  * Update the game engine by updating the GameClient and GameLogic singletons.
  */
-void GameEngine::update()
-{
-	USE_PERF_TIMER(GameEngine_update)
-	{
-		{
-			// VERIFY CRC needs to be in this code block.  Please to not pull TheGameLogic->update() inside this block.
-			VERIFY_CRC
+void GameEngine::update() {
+    USE_PERF_TIMER(GameEngine_update) {
+        {
+            // VERIFY CRC needs to be in this code block.  Please to not pull TheGameLogic->update() inside this block.
+            VERIFY_CRC
 
-			TheRadar->UPDATE();
+            TheRadar->UPDATE();
 
-			/// @todo Move audio init, update, etc, into GameClient update
+            /// @todo Move audio init, update, etc, into GameClient update
 
-			TheAudio->UPDATE();
-			// GeneralsX @feature fnc12 07/12/2026 A windowed -testMap game's orders and camera of this frame (TestMap.h).
-			TestMap::updateOrders();
-			// GeneralsX @feature fnc12 07/12/2026 A windowed -lanTest game: the lobby clicks and the game's output (LanTest.h).
-			TheLanTest.updateWindowed();
-			// GeneralsX @feature fnc12 07/12/2026 A windowed -campaignTest: the end of a mission, the next one (CampaignTest.h).
-			TheCampaignTest.updateWindowed();
-			// GeneralsX @feature fnc12 09/12/2026 Map links from later starts of the game; a note in a battle (MapLinkInbox.h).
-			TheMapLinkInbox.update();
-			TheGameClient->UPDATE();
-			{
-				FrameHitchScope frameHitchScope(TheFrameHitchLog, "MessageStream");
-				TheMessageStream->propagateMessages();
-			}
+            TheAudio->UPDATE();
+            // GeneralsX @feature fnc12 07/12/2026 A windowed -testMap game's orders and camera of this frame (TestMap.h).
+            TestMap::updateOrders();
+            // GeneralsX @feature fnc12 07/12/2026 A windowed -lanTest game: the lobby clicks and the game's output (LanTest.h).
+            TheLanTest.updateWindowed();
+            // GeneralsX @feature fnc12 07/12/2026 A windowed -campaignTest: the end of a mission, the next one (CampaignTest.h).
+            TheCampaignTest.updateWindowed();
+            // GeneralsX @feature fnc12 09/12/2026 Map links from later starts of the game; a note in a battle (MapLinkInbox.h).
+            TheMapLinkInbox.update();
+            TheGameClient->UPDATE();
+            {
+                FrameHitchScope frameHitchScope(TheFrameHitchLog, "MessageStream");
+                TheMessageStream->propagateMessages();
+            }
 
-			if (TheNetwork != nullptr)
-			{
-				TheNetwork->UPDATE();
-			}
+            if (TheNetwork != nullptr) {
+                TheNetwork->UPDATE();
+            }
 
 #ifdef SAGE_USE_NGMP
-			if (!TheGlobalData->m_headless)
-			{
-				FrameHitchScope frameHitchScope(TheFrameHitchLog, "OnlineServices");
-				NGMP_OnlineServicesManager::getInstance().update();
-			}
+            if (!TheGlobalData->m_headless) {
+                FrameHitchScope frameHitchScope(TheFrameHitchLog, "OnlineServices");
+                NGMP_OnlineServicesManager::getInstance().update();
+            }
 #endif
-		}
+        }
 
-		// TheSuperHackers @info Ignores frozen time because the script engine needs updating in the logic update regardless.
-		if (canUpdateGameLogic(FramePacer::IgnoreFrozenTime))
-		{
-			TheGameLogic->UPDATE();
+        // TheSuperHackers @info Ignores frozen time because the script engine needs updating in the logic update regardless.
+        if (canUpdateGameLogic(FramePacer::IgnoreFrozenTime)) {
+            TheGameLogic->UPDATE();
 
-			if (!TheFramePacer->isTimeFrozen())
-			{
-				FrameHitchScope frameHitchScope(TheFrameHitchLog, "GameClientStep");
-				TheGameClient->step();
-			}
-		}
-	}
+            if (!TheFramePacer->isTimeFrozen()) {
+                FrameHitchScope frameHitchScope(TheFrameHitchLog, "GameClientStep");
+                TheGameClient->step();
+            }
+        }
+    }
 }
 
 // GeneralsX @feature fnc12 07/12/2026 A headless network game (-lanTest): the client is not drawn (as in the
 // headless replay and -testMap runs), the messages go to the network and the logic runs when the network
 // has the next frame's commands of every player.
-Bool GameEngine::updateHeadlessNetworkGame()
-{
-	TheGameClient->updateHeadless();
-	TheMessageStream->propagateMessages();
-	if (TheNetwork != nullptr)
-		TheNetwork->UPDATE();
-	if (!canUpdateGameLogic(FramePacer::IgnoreFrozenTime))
-		return FALSE;
-	TheGameLogic->UPDATE();
-	return TRUE;
+Bool GameEngine::updateHeadlessNetworkGame() {
+    TheGameClient->updateHeadless();
+    TheMessageStream->propagateMessages();
+    if (TheNetwork != nullptr)
+        TheNetwork->UPDATE();
+    if (!canUpdateGameLogic(FramePacer::IgnoreFrozenTime))
+        return FALSE;
+    TheGameLogic->UPDATE();
+    return TRUE;
 }
 
 // Horrible reference, but we really, really need to know if we are windowed.
@@ -1122,204 +1205,183 @@ extern HWND ApplicationHWnd;
 /** -----------------------------------------------------------------------------------------------
  * The "main loop" of the game engine. It will not return until the game exits.
  */
-void GameEngine::executeFrame()
-{
+void GameEngine::executeFrame() {
 #if defined(RTS_DEBUG)
-	static const DWORD startTime = timeGetTime() / 1000;
+    static const DWORD startTime = timeGetTime() / 1000;
 #endif
 
-	//if (TheGlobalData->m_vTune)
-	{
+    //if (TheGlobalData->m_vTune)
+    {
 #ifdef PERF_TIMERS
-		PerfGather::resetAll();
+        PerfGather::resetAll();
 #endif
-	}
+    }
 
-	{
+    {
 
 #if defined(RTS_DEBUG)
-		{
-			// enter only if in benchmark mode
-			if (TheGlobalData->m_benchmarkTimer > 0)
-			{
-				DWORD currentTime = timeGetTime() / 1000;
-				if (TheGlobalData->m_benchmarkTimer < currentTime - startTime)
-				{
-					if (TheGameLogic->isInGame())
-					{
-						if (TheRecorder->getMode() == RECORDERMODETYPE_RECORD)
-						{
-							TheRecorder->stopRecording();
-						}
-						TheGameLogic->clearGameData();
-					}
-					TheGameEngine->setQuitting(TRUE);
-				}
-			}
-		}
+        {
+            // enter only if in benchmark mode
+            if (TheGlobalData->m_benchmarkTimer > 0) {
+                DWORD currentTime = timeGetTime() / 1000;
+                if (TheGlobalData->m_benchmarkTimer < currentTime - startTime) {
+                    if (TheGameLogic->isInGame()) {
+                        if (TheRecorder->getMode() == RECORDERMODETYPE_RECORD) {
+                            TheRecorder->stopRecording();
+                        }
+                        TheGameLogic->clearGameData();
+                    }
+                    TheGameEngine->setQuitting(TRUE);
+                }
+            }
+        }
 #endif
 
-		// GeneralsX @feature fnc12 07/12/2026 The frame hitch log times the frame (Common/FrameHitchLog.h).
-		TheFrameHitchLog.beginFrame();
+        // GeneralsX @feature fnc12 07/12/2026 The frame hitch log times the frame (Common/FrameHitchLog.h).
+        TheFrameHitchLog.beginFrame();
 
-		{
-			try
-			{
-				// compute a frame
-				update();
-			}
-			// GeneralsX @refactor fnc12 07/12/2026 Caught by reference, not copied.
-			catch (const INIException& e)
-			{
-				// Release CRASH doesn't return, so don't worry about executing additional code.
-				if (e.mFailureMessage)
-					RELEASE_CRASH((e.mFailureMessage));
-				else
-					RELEASE_CRASH(("Uncaught Exception in GameEngine::update"));
-			}
-			catch (...)
-			{
-				// try to save info off
-				try
-				{
-					if (TheRecorder && TheRecorder->getMode() == RECORDERMODETYPE_RECORD && TheRecorder->isMultiplayer())
-						TheRecorder->cleanUpReplayFile();
-				}
-				catch (...)
-				{
-				}
-				RELEASE_CRASH(("Uncaught Exception in GameEngine::update"));
-			}
-		}
+        {
+            try {
+                // compute a frame
+                update();
+            }
+            // GeneralsX @refactor fnc12 07/12/2026 Caught by reference, not copied.
+            catch (const INIException& e) {
+                // Release CRASH doesn't return, so don't worry about executing additional code.
+                if (e.mFailureMessage)
+                    RELEASE_CRASH((e.mFailureMessage));
+                else
+                    RELEASE_CRASH(("Uncaught Exception in GameEngine::update"));
+            } catch (...) {
+                // try to save info off
+                try {
+                    if (TheRecorder && TheRecorder->getMode() == RECORDERMODETYPE_RECORD &&
+                        TheRecorder->isMultiplayer())
+                        TheRecorder->cleanUpReplayFile();
+                } catch (...) {
+                }
+                RELEASE_CRASH(("Uncaught Exception in GameEngine::update"));
+            }
+        }
 
-		// TheFramePacer->update() sleeps here to hold the render FPS cap (RenderFpsPreset /
-		// GlobalData::m_framesPerSecondLimit). Because input is serviced once per iteration of
-		// this loop (SDL poll + GameClient::UPDATE message processing, above), this pacing wait
-		// also throttles the input sampling rate. A low FPS cap therefore makes the mouse feel
-		// laggy (hard to click moving units) even though the fixed 30 Hz simulation is unchanged.
-		// See RenderFpsPreset::s_fpsValues in FrameRateLimit.cpp for the full explanation.
-		{
-			FrameHitchScope frameHitchScope(TheFrameHitchLog, "FramePacer");
-			TheFramePacer->update();
-		}
+        // TheFramePacer->update() sleeps here to hold the render FPS cap (RenderFpsPreset /
+        // GlobalData::m_framesPerSecondLimit). Because input is serviced once per iteration of
+        // this loop (SDL poll + GameClient::UPDATE message processing, above), this pacing wait
+        // also throttles the input sampling rate. A low FPS cap therefore makes the mouse feel
+        // laggy (hard to click moving units) even though the fixed 30 Hz simulation is unchanged.
+        // See RenderFpsPreset::s_fpsValues in FrameRateLimit.cpp for the full explanation.
+        {
+            FrameHitchScope frameHitchScope(TheFrameHitchLog, "FramePacer");
+            TheFramePacer->update();
+        }
 
-		// NOTE: TheDisplay->draw() is called via TheGameClient->UPDATE() above.
-		// GameClient::update() dispatches TheDisplay->DRAW() each frame.
-		// Do NOT add an extra draw() call here - it would double-present per frame.
+        // NOTE: TheDisplay->draw() is called via TheGameClient->UPDATE() above.
+        // GameClient::update() dispatches TheDisplay->DRAW() each frame.
+        // Do NOT add an extra draw() call here - it would double-present per frame.
 
-		TheFrameHitchLog.endFrame(TheGameLogic->getFrame(), TheGameLogic->isInGame() && !TheGameLogic->isInShellGame());
-	}
+        TheFrameHitchLog.endFrame(TheGameLogic->getFrame(), TheGameLogic->isInGame() && !TheGameLogic->isInShellGame());
+    }
 
 #ifdef PERF_TIMERS
-	if (!m_quitting && TheGameLogic->isInGame() && !TheGameLogic->isInShellGame() && !TheGameLogic->isGamePaused())
-	{
-		PerfGather::dumpAll(TheGameLogic->getFrame());
-		PerfGather::displayGraph(TheGameLogic->getFrame());
-		PerfGather::resetAll();
-	}
+    if (!m_quitting && TheGameLogic->isInGame() && !TheGameLogic->isInShellGame() && !TheGameLogic->isGamePaused()) {
+        PerfGather::dumpAll(TheGameLogic->getFrame());
+        PerfGather::displayGraph(TheGameLogic->getFrame());
+        PerfGather::resetAll();
+    }
 #endif
 }
 
-void GameEngine::execute()
-{
-	// pretty basic for now
-	while( !m_quitting )
-	{
-		executeFrame();
-	}
+void GameEngine::execute() {
+    // pretty basic for now
+    while (!m_quitting) {
+        executeFrame();
+    }
 }
 
 /** -----------------------------------------------------------------------------------------------
 	* Factory for the message stream
 	*/
-MessageStream *GameEngine::createMessageStream()
-{
-	// if you change this update the tools that use the engine systems
-	// like GUIEdit, it creates a message stream to run in "test" mode
-	return MSGNEW("GameEngineSubsystem") MessageStream;
+MessageStream* GameEngine::createMessageStream() {
+    // if you change this update the tools that use the engine systems
+    // like GUIEdit, it creates a message stream to run in "test" mode
+    return MSGNEW("GameEngineSubsystem") MessageStream;
 }
 
 //-------------------------------------------------------------------------------------------------
-FileSystem *GameEngine::createFileSystem()
-{
-	return MSGNEW("GameEngineSubsystem") FileSystem;
+FileSystem* GameEngine::createFileSystem() {
+    return MSGNEW("GameEngineSubsystem") FileSystem;
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool GameEngine::isMultiplayerSession()
-{
-	return TheRecorder->isMultiplayer();
+Bool GameEngine::isMultiplayerSession() {
+    return TheRecorder->isMultiplayer();
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-#define CONVERT_EXEC1	"..\\Build\\nvdxt -list buildDDS.txt -dxt5 -full -outdir Art\\Textures > buildDDS.out"
+#define CONVERT_EXEC1 "..\\Build\\nvdxt -list buildDDS.txt -dxt5 -full -outdir Art\\Textures > buildDDS.out"
 
-void updateTGAtoDDS()
-{
-	// Here's the scoop. We're going to traverse through all of the files in the Art\Textures folder
-	// and determine if there are any .tga files that are newer than associated .dds files. If there
-	// are, then we will re-run the compression tool on them.
+void updateTGAtoDDS() {
+    // Here's the scoop. We're going to traverse through all of the files in the Art\Textures folder
+    // and determine if there are any .tga files that are newer than associated .dds files. If there
+    // are, then we will re-run the compression tool on them.
 
-	File *fp = TheLocalFileSystem->openFile("buildDDS.txt", File::WRITE | File::CREATE | File::TRUNCATE | File::TEXT);
-	if (!fp) {
-		return;
-	}
+    File* fp = TheLocalFileSystem->openFile("buildDDS.txt", File::WRITE | File::CREATE | File::TRUNCATE | File::TEXT);
+    if (!fp) {
+        return;
+    }
 
-	FilenameList files;
-	TheLocalFileSystem->getFileListInDirectory("Art\\Textures\\", "", "*.tga", files, TRUE);
-	FilenameList::iterator it;
-	for (it = files.begin(); it != files.end(); ++it) {
-		AsciiString filenameTGA = *it;
-		AsciiString filenameDDS = *it;
-		FileInfo infoTGA;
-		TheLocalFileSystem->getFileInfo(filenameTGA, &infoTGA);
+    FilenameList files;
+    TheLocalFileSystem->getFileListInDirectory("Art\\Textures\\", "", "*.tga", files, TRUE);
+    FilenameList::iterator it;
+    for (it = files.begin(); it != files.end(); ++it) {
+        AsciiString filenameTGA = *it;
+        AsciiString filenameDDS = *it;
+        FileInfo infoTGA;
+        TheLocalFileSystem->getFileInfo(filenameTGA, &infoTGA);
 
-		// skip the water textures, since they need to be NOT compressed
-		filenameTGA.toLower();
-		if (strstr(filenameTGA.str(), "caust"))
-		{
-			continue;
-		}
-		// and the recolored stuff.
-		if (strstr(filenameTGA.str(), "zhca"))
-		{
-			continue;
-		}
+        // skip the water textures, since they need to be NOT compressed
+        filenameTGA.toLower();
+        if (strstr(filenameTGA.str(), "caust")) {
+            continue;
+        }
+        // and the recolored stuff.
+        if (strstr(filenameTGA.str(), "zhca")) {
+            continue;
+        }
 
-		// replace tga with dds
-		filenameDDS.truncateBy(3); // tga
-		filenameDDS.concat("dds");
+        // replace tga with dds
+        filenameDDS.truncateBy(3);  // tga
+        filenameDDS.concat("dds");
 
-		Bool needsToBeUpdated = FALSE;
-		FileInfo infoDDS;
-		if (TheFileSystem->doesFileExist(filenameDDS.str())) {
-			TheFileSystem->getFileInfo(filenameDDS, &infoDDS);
-			if (infoTGA.timestampHigh > infoDDS.timestampHigh ||
-					(infoTGA.timestampHigh == infoDDS.timestampHigh &&
-					 infoTGA.timestampLow > infoDDS.timestampLow)) {
-				needsToBeUpdated = TRUE;
-			}
-		} else {
-			needsToBeUpdated = TRUE;
-		}
+        Bool needsToBeUpdated = FALSE;
+        FileInfo infoDDS;
+        if (TheFileSystem->doesFileExist(filenameDDS.str())) {
+            TheFileSystem->getFileInfo(filenameDDS, &infoDDS);
+            if (infoTGA.timestampHigh > infoDDS.timestampHigh ||
+                (infoTGA.timestampHigh == infoDDS.timestampHigh && infoTGA.timestampLow > infoDDS.timestampLow)) {
+                needsToBeUpdated = TRUE;
+            }
+        } else {
+            needsToBeUpdated = TRUE;
+        }
 
-		if (!needsToBeUpdated) {
-			continue;
-		}
+        if (!needsToBeUpdated) {
+            continue;
+        }
 
-		filenameTGA.concat("\n");
-		fp->write(filenameTGA.str(), filenameTGA.getLength());
-	}
+        filenameTGA.concat("\n");
+        fp->write(filenameTGA.str(), filenameTGA.getLength());
+    }
 
-	fp->close();
+    fp->close();
 
 // TheSuperHackers @build fighter19 11/02/2026 Windows-only texture conversion
 #ifdef _WIN32
-	system(CONVERT_EXEC1);
+    system(CONVERT_EXEC1);
 #else
-	// Linux: TGA to DDS conversion not needed (or handle differently)
+    // Linux: TGA to DDS conversion not needed (or handle differently)
 #endif
 }
 
@@ -1331,7 +1393,7 @@ void updateTGAtoDDS()
 // but pending a better one, this'll have to do.
 // TheSuperHackers @build fighter19 11/02/2026 MessageBox detection (Windows-only)
 #ifdef _WIN32
-extern const Bool TheSystemIsUnicode = (((void*) (::MessageBox)) == ((void*) (::MessageBoxW)));
+extern const Bool TheSystemIsUnicode = (((void*)(::MessageBox)) == ((void*)(::MessageBoxW)));
 #else
 extern const Bool TheSystemIsUnicode = true;  // Linux: Always Unicode (UTF-8)
 #endif

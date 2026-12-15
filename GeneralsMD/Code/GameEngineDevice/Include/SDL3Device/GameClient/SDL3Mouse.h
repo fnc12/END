@@ -43,92 +43,93 @@ struct AnimatedCursor;
 // SDL3Mouse ------------------------------------------------------------------
 /** Mouse interface using SDL3 APIs for Linux */
 //-----------------------------------------------------------------------------
-class SDL3Mouse : public Mouse
-{
-public:
-	SDL3Mouse(SDL_Window* window);
-	virtual ~SDL3Mouse(void);
+class SDL3Mouse : public Mouse {
+  public:
+    SDL3Mouse(SDL_Window* window);
+    ~SDL3Mouse() override;
 
-	// SubsystemInterface
-	virtual void init(void);
-	virtual void reset(void);
-	virtual void update(void);
-	virtual void draw() override;
-	virtual void initCursorResources(void);
+    // SubsystemInterface
+    void init() override;
+    void reset() override;
+    void update() override;
+    void draw() override;
+    void initCursorResources() override;
 
-	// Mouse interface
-	virtual void setCursor(MouseCursor cursor);
-	virtual void setVisibility(Bool visible);
-	virtual void loseFocus();
-	virtual void regainFocus();
+    // Mouse interface
+    void setCursor(MouseCursor cursor) override;
+    void setVisibility(Bool visible) override;
+    void loseFocus() override;
+    void regainFocus() override;
+    Bool simulateSideButtonClick(MouseSideButton mouseSideButton) override;
 
-	// SDL3-specific methods
-	// Fighter19 pattern: addSDLEvent() accepts raw SDL_Event directly
-	// GeneralsX @refactor felipebraz 16/02/2026 Switch to fighter19 event model
-	void addSDLEvent(SDL_Event *event);
-	
-	// Legacy methods (kept for compatibility, will be removed after validation)
-	void addSDL3MouseMotionEvent(const SDL_MouseMotionEvent& event);
-	void addSDL3MouseButtonEvent(const SDL_MouseButtonEvent& event);
-	void addSDL3MouseWheelEvent(const SDL_MouseWheelEvent& event);
+    // SDL3-specific methods
+    // Fighter19 pattern: addSDLEvent() accepts raw SDL_Event directly
+    // GeneralsX @refactor felipebraz 16/02/2026 Switch to fighter19 event model
+    void addSDLEvent(SDL_Event* event);
 
-protected:
-	virtual void capture(void);
-	virtual void releaseCapture(void);
-	virtual UnsignedByte getMouseEvent(MouseIO *result, Bool flush);
+    // Legacy methods (kept for compatibility, will be removed after validation)
+    void addSDL3MouseMotionEvent(const SDL_MouseMotionEvent& event);
+    void addSDL3MouseButtonEvent(const SDL_MouseButtonEvent& event);
+    void addSDL3MouseWheelEvent(const SDL_MouseWheelEvent& event);
 
-private:
-	// Event translation from SDL_Event (raw format)
-	// GeneralsX @refactor felipebraz 16/02/2026 Unified translation method
-	void translateEvent(UnsignedInt eventIndex, MouseIO *result);
+  protected:
+    void capture() override;
+    void releaseCapture() override;
+    UnsignedByte getMouseEvent(MouseIO* result, Bool flush) override;
 
-	// Scale raw SDL window coordinates to game internal resolution
-	// GeneralsX @bugfix felipebraz 20/02/2026 Port fighter19 coordinate scaling fix
-	static void scaleMouseCoordinates(float rawX, float rawY, Uint32 windowID, int& scaledX, int& scaledY);
-	// GeneralsX @feature fnc12 27/11/2026 Game pixels per window point (trackpad pan deltas)
-	static void gamePixelsPerPoint(Uint32 windowID, float& scaleX, float& scaleY);
-	// GeneralsX @feature fnc12 27/11/2026 Trackpad pan (macOS monitor event) and pinch (SDL_EVENT_PINCH_UPDATE)
-	static bool translateTrackpadEvent(const SDL_Event& event, MouseIO *result, float& rawX, float& rawY, Uint32& windowID);
+  private:
+    // Event translation from SDL_Event (raw format)
+    // GeneralsX @refactor felipebraz 16/02/2026 Unified translation method
+    void translateEvent(UnsignedInt eventIndex, MouseIO* result);
 
-	// Load cursor from ANI file (fighter19 pattern)
-	// GeneralsX @bugfix BenderAI 22/02/2026 Port fighter19 cursor loading
-	AnimatedCursor* loadCursorFromFile(const char* filepath);
+    // Scale raw SDL window coordinates to game internal resolution
+    // GeneralsX @bugfix felipebraz 20/02/2026 Port fighter19 coordinate scaling fix
+    static void scaleMouseCoordinates(float rawX, float rawY, Uint32 windowID, int& scaledX, int& scaledY);
+    // GeneralsX @feature fnc12 27/11/2026 Game pixels per window point (trackpad pan deltas)
+    static void gamePixelsPerPoint(Uint32 windowID, float& scaleX, float& scaleY);
+    // GeneralsX @feature fnc12 27/11/2026 Trackpad pan (macOS monitor event) and pinch (SDL_EVENT_PINCH_UPDATE)
+    static bool
+    translateTrackpadEvent(const SDL_Event& event, MouseIO* result, float& rawX, float& rawY, Uint32& windowID);
 
-	// Legacy translation methods (kept for compatibility)
-	void translateMotionEvent(const SDL_MouseMotionEvent& event, MouseIO *result);
-	void translateButtonEvent(const SDL_MouseButtonEvent& event, MouseIO *result);
-	void translateWheelEvent(const SDL_MouseWheelEvent& event, MouseIO *result);
+    // Load cursor from ANI file (fighter19 pattern)
+    // GeneralsX @bugfix BenderAI 22/02/2026 Port fighter19 cursor loading
+    AnimatedCursor* loadCursorFromFile(const char* filepath);
 
-	// SDL3 event buffer - Fighter19 pattern: raw SDL_Event array with sentinels
-	// GeneralsX @refactor felipebraz 16/02/2026 Use raw SDL_Event buffer like fighter19
-	// GeneralsX @bugfix felipebraz 18/02/2026 Increase to 256 to match Mouse::NUM_MOUSE_EVENTS
-	static const UnsignedInt MAX_SDL3_MOUSE_EVENTS = 256;
-	
-	SDL_Event m_eventBuffer[MAX_SDL3_MOUSE_EVENTS];
-	UnsignedInt m_nextFreeIndex;  // Write position (insert new events here)
-	UnsignedInt m_nextGetIndex;   // Read position (retrieve events from here)
+    // Legacy translation methods (kept for compatibility)
+    void translateMotionEvent(const SDL_MouseMotionEvent& event, MouseIO* result);
+    void translateButtonEvent(const SDL_MouseButtonEvent& event, MouseIO* result);
+    void translateWheelEvent(const SDL_MouseWheelEvent& event, MouseIO* result);
 
-	SDL_Window* m_Window;
-	Bool m_IsCaptured;
-	Bool m_IsVisible;
-	Bool m_LostFocus;             // GeneralsX @bugfix felipebraz 18/02/2026 Track window focus state
-	
-	// Track button states for click detection
-	Uint32 m_LeftButtonDownTime;
-	Uint32 m_RightButtonDownTime;
-	Uint32 m_MiddleButtonDownTime;
-	UnsignedInt m_LastFrameNumber;       // GeneralsX @bugfix felipebraz 18/02/2026 Frame tracking for determinism
-	
-	ICoord2D m_LeftButtonDownPos;
-	ICoord2D m_RightButtonDownPos;
-	ICoord2D m_MiddleButtonDownPos;
-	
-	// GeneralsX @bugfix BenderAI 22/02/2026 Add cursor animation tracking
-	Int m_directionFrame;         ///< current frame of directional cursor (from 0 points up)
+    // SDL3 event buffer - Fighter19 pattern: raw SDL_Event array with sentinels
+    // GeneralsX @refactor felipebraz 16/02/2026 Use raw SDL_Event buffer like fighter19
+    // GeneralsX @bugfix felipebraz 18/02/2026 Increase to 256 to match Mouse::NUM_MOUSE_EVENTS
+    static const UnsignedInt MAX_SDL3_MOUSE_EVENTS = 256;
 
-	void setCursorDirection(MouseCursor cursor);
-	MouseCursor m_lastSetCursor;
-	Int m_lastSetDirectionFrame;
+    SDL_Event m_eventBuffer[MAX_SDL3_MOUSE_EVENTS];
+    UnsignedInt m_nextFreeIndex;  // Write position (insert new events here)
+    UnsignedInt m_nextGetIndex;  // Read position (retrieve events from here)
+
+    SDL_Window* m_Window;
+    Bool m_IsCaptured;
+    Bool m_IsVisible;
+    Bool m_LostFocus;  // GeneralsX @bugfix felipebraz 18/02/2026 Track window focus state
+
+    // Track button states for click detection
+    Uint32 m_LeftButtonDownTime;
+    Uint32 m_RightButtonDownTime;
+    Uint32 m_MiddleButtonDownTime;
+    UnsignedInt m_LastFrameNumber;  // GeneralsX @bugfix felipebraz 18/02/2026 Frame tracking for determinism
+
+    ICoord2D m_LeftButtonDownPos;
+    ICoord2D m_RightButtonDownPos;
+    ICoord2D m_MiddleButtonDownPos;
+
+    // GeneralsX @bugfix BenderAI 22/02/2026 Add cursor animation tracking
+    Int m_directionFrame;  ///< current frame of directional cursor (from 0 points up)
+
+    void setCursorDirection(MouseCursor cursor);
+    MouseCursor m_lastSetCursor;
+    Int m_lastSetDirectionFrame;
 };
 
-#endif // !_WIN32
+#endif  // !_WIN32
