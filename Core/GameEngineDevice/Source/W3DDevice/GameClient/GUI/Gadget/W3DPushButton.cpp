@@ -74,44 +74,45 @@ void W3DGadgetPushButtonImageDrawOne(GameWindow* window, WinInstanceData* instDa
 // drawButtonText =============================================================
 /** Draw button text to the screen */
 //=============================================================================
-static void drawButtonText(GameWindow* window, WinInstanceData* instData) {
+// GeneralsX @refactor fnc12 15/12/2026 References: the window and its data are never null here.
+static void drawButtonText(GameWindow& window, WinInstanceData& instData) {
     ICoord2D origin, size, textPos;
     Int width, height;
     Color textColor, dropColor;
-    DisplayString* text = instData->getTextDisplayString();
+    DisplayString* text = instData.getTextDisplayString();
 
     // sanity
     if (text == nullptr || text->getTextLength() == 0)
         return;
 
     // get window position and size
-    window->winGetScreenPosition(&origin.x, &origin.y);
-    window->winGetSize(&size.x, &size.y);
+    window.winGetScreenPosition(&origin.x, &origin.y);
+    window.winGetSize(&size.x, &size.y);
 
     // set whether or not we center the wrapped text
-    text->setWordWrapCentered(BitIsSet(instData->getStatus(), WIN_STATUS_WRAP_CENTERED));
+    text->setWordWrapCentered(BitIsSet(instData.getStatus(), WIN_STATUS_WRAP_CENTERED));
     text->setWordWrap(size.x);
     // get the right text color
-    if (BitIsSet(window->winGetStatus(), WIN_STATUS_ENABLED) == FALSE) {
-        textColor = window->winGetDisabledTextColor();
-        dropColor = window->winGetDisabledTextBorderColor();
-    } else if (BitIsSet(instData->getState(), WIN_STATE_HILITED)) {
-        textColor = window->winGetHiliteTextColor();
-        dropColor = window->winGetHiliteTextBorderColor();
+    if (BitIsSet(window.winGetStatus(), WIN_STATUS_ENABLED) == FALSE) {
+        textColor = window.winGetDisabledTextColor();
+        dropColor = window.winGetDisabledTextBorderColor();
+    } else if (BitIsSet(instData.getState(), WIN_STATE_HILITED)) {
+        textColor = window.winGetHiliteTextColor();
+        dropColor = window.winGetHiliteTextBorderColor();
     } else {
-        textColor = window->winGetEnabledTextColor();
-        dropColor = window->winGetEnabledTextBorderColor();
+        textColor = window.winGetEnabledTextColor();
+        dropColor = window.winGetEnabledTextBorderColor();
     }
 
     // set our font to that of our parent if not the same
-    if (text->getFont() != window->winGetFont())
-        text->setFont(window->winGetFont());
+    if (text->getFont() != window.winGetFont())
+        text->setFont(window.winGetFont());
 
     // get text size
     text->getSize(&width, &height);
 
     // where to draw
-    if (BitIsSet(window->winGetStatus(), WIN_STATUS_SHORTCUT_BUTTON)) {
+    if (BitIsSet(window.winGetStatus(), WIN_STATUS_SHORTCUT_BUTTON)) {
         // Oh god... this is a total hack for shortcut buttons to handle rendering text top left corner...
         textPos.x = origin.x + 2;
         textPos.y = origin.y + 0;
@@ -198,7 +199,7 @@ void W3DGadgetPushButtonDraw(GameWindow* window, WinInstanceData* instData) {
 
     // draw the button text
     if (instData->getTextLength())
-        drawButtonText(window, instData);
+        drawButtonText(*window, *instData);
 
     // if we have a video buffer, draw the video buffer
     if (instData->m_videoBuffer) {
@@ -332,10 +333,6 @@ void W3DGadgetPushButtonImageDrawOne(GameWindow* window, WinInstanceData* instDa
         TheDisplay->drawImage(image, start.x, start.y, end.x, end.y, colorMultiplier, drawMode);
     }
 
-    // draw the button text
-    if (instData->getTextLength())
-        drawButtonText(window, instData);
-
     // get window position
     window->winGetScreenPosition(&start.x, &start.y);
     window->winGetSize(&size.x, &size.y);
@@ -368,6 +365,12 @@ void W3DGadgetPushButtonImageDrawOne(GameWindow* window, WinInstanceData* instDa
             TheDisplay->drawOpenRect(start.x - 1, start.y - 1, size.x + 2, size.y + 2, 1, pData->colorBorder);
         }
     }
+
+    // draw the button text
+    // GeneralsX @feature fnc12 15/12/2026 After the clock, not under it: the count of a stacked build queue button (and
+    // a special power shortcut's count) stays readable while its first entry is built (ControlBarCommand.cpp).
+    if (instData->getTextLength())
+        drawButtonText(*window, *instData);
 
     //Now render overlays that pertain to the correct state.
 
@@ -542,7 +545,7 @@ void W3DGadgetPushButtonImageDrawThree(GameWindow* window, WinInstanceData* inst
 
     // draw the button text
     if (instData->getTextLength())
-        drawButtonText(window, instData);
+        drawButtonText(*window, *instData);
 
     // get window position
     window->winGetScreenPosition(&start.x, &start.y);
