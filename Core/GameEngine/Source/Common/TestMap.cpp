@@ -63,6 +63,7 @@
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/UpdateModule.h"
@@ -116,7 +117,7 @@ void TestMap::noteStartPositionObject(const Team* team) {
 
 TestMap::Settings::Settings() :
     faction("FactionAmerica"), aiCount(1), aiDifficulty(1), startPosition(1), color(-1), frames(300), seed(0),
-    saveFrame(0), realTime(FALSE), crcTraceFrame(0) {}
+    saveFrame(0), realTime(FALSE), crcTraceFrame(0), trackObjectsFrames(0) {}
 
 Bool TestMap::isRequested() {
     return s_settings.map.isNotEmpty();
@@ -1651,6 +1652,37 @@ void TestMap::updateOrders() {
         printShots(frame);
     if (s_settings.projectiles.isNotEmpty())
         printProjectiles(frame);
+    if (s_settings.trackObjectsFrames > 0 && s_settings.listObjects.isNotEmpty() &&
+        frame % UnsignedInt(s_settings.trackObjectsFrames) == 0)
+        printTrackedObjects(frame);
+}
+
+void TestMap::printTrackedObjects(UnsignedInt frame) {
+    const std::vector<std::string> names = listItems(s_settings.listObjects.str());
+    for (Object* object = TheGameLogic->getFirstObject(); object != nullptr; object = object->getNextObject()) {
+        if (std::find(names.begin(), names.end(), object->getTemplate()->getName().str()) == names.end())
+            continue;
+        const Coord3D& position = *object->getPosition();
+        const Bool overWater =
+            TheTerrainLogic != nullptr && TheTerrainLogic->isUnderwater(position.x, position.y, nullptr, nullptr);
+        const Player* player = object->getControllingPlayer();
+        const ContainModuleInterface* contain = object->getContain();
+        const Team* team = object->getTeam();
+        fprintf(stderr,
+                "TEST_MAP track_object frame=%u id=%u template=%s player_name='%s' x=%.1f y=%.1f over_water=%s "
+                "contained=%s passengers=%u team='%s'\n",
+                frame,
+                UnsignedInt(object->getID()),
+                object->getTemplate()->getName().str(),
+                player != nullptr ? TheNameKeyGenerator->keyToName(player->getPlayerNameKey()).str() : "-",
+                position.x,
+                position.y,
+                overWater ? "yes" : "no",
+                object->getContainedBy() != nullptr ? "yes" : "no",
+                contain != nullptr ? UnsignedInt(contain->getContainCount()) : 0u,
+                team != nullptr ? team->getName().str() : "-");
+    }
+    fflush(stderr);
 }
 
 void TestMap::printRallyPoint() {

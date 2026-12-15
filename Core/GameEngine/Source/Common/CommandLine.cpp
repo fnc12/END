@@ -1317,6 +1317,15 @@ Int parseTestMapProjectiles(char* args[], int num) {
     return parseTestMapSetting(args, num, TestMap::s_settings.projectiles);
 }
 
+// GeneralsX @feature fnc12 15/12/2026 -testMapTrackObjects <frames> (Common/TestMap.h).
+Int parseTestMapTrackObjects(char* args[], int num) {
+    if (num > 1) {
+        TestMap::s_settings.trackObjectsFrames = atoi(args[1]);
+        return 2;
+    }
+    return 1;
+}
+
 // GeneralsX @feature fnc12 07/12/2026 -testMapCrcLog <first>-<last> and -testMapCrcTrace <frame> (Common/TestMap.h).
 Int parseTestMapCrcLog(char* args[], int num) {
     return parseTestMapSetting(args, num, TestMap::s_settings.crcLog);
@@ -1638,6 +1647,7 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>({
     {"-testMapAttackGround", parseTestMapAttackGround},
     {"-testMapShots", parseTestMapShots},
     {"-testMapProjectiles", parseTestMapProjectiles},
+    {"-testMapTrackObjects", parseTestMapTrackObjects},
     {"-testMapRealTime", parseTestMapRealTime},
     {"-testMapCrcLog", parseTestMapCrcLog},
     {"-testMapCrcTrace", parseTestMapCrcTrace},

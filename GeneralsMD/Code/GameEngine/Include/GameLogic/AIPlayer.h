@@ -264,6 +264,11 @@ class AIPlayer : public MemoryPoolObject, public Snapshot {
     void checkForSupplyCenter(BuildListInfo* info, Object* bldg);
     void queueSupplyTruck();
     void updateBridgeRepair();
+    // GeneralsX @feature fnc12 15/12/2026 EA's team option "Transports Return" for a skirmish computer: an empty transport
+    // of such a team goes home (AIPlayer.cpp).
+    void sendEmptyTransportsHome();
+    void sendTransportHome(Object& transport);
+    Bool findTransportHome(const Object& transport, Coord3D& home) const;
     Bool dozerInQueue();
     Object* findSupplyCenter(Int minSupplies);
     static void getPlayerStructureBounds(Region2D* bounds, Int playerNdx, Bool conservative = FALSE);

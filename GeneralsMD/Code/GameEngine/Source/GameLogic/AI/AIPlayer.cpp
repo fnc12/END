@@ -61,10 +61,14 @@
 #include "GameLogic/Module/SupplyTruckAIUpdate.h"
 #include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/PartitionManager.h"
+#include "GameLogic/Module/ContainModule.h"
 
 #define SUPPLY_CENTER_CLOSE_DIST (20 * PATHFIND_CELL_SIZE_F)
 
 #define USE_DOZER 1
+
+// GeneralsX @feature fnc12 15/12/2026 How often a skirmish computer looks for empty transports to send home (twice a second).
+constexpr UnsignedInt TRANSPORT_RETURN_CHECK_FRAMES = LOGICFRAMES_PER_SECOND / 2;
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
@@ -3051,6 +3055,82 @@ void AIPlayer::update() {
     doUpgradesAndSkills();  // See if it's time to build an upgrade or buy a skill.
 
     updateBridgeRepair();  // Handle any bridge repairs.
+
+    sendEmptyTransportsHome();  // Send the transports that have unloaded back home.
+}
+
+// GeneralsX @feature fnc12 15/12/2026 EA's team option "Transports Return" (TeamTemplateInfo::m_transportsReturn,
+// WorldBuilder's Team Behavior page: "transports return to base after unloading") was read from every map and never
+// acted on. A skirmish computer's transport on such a team, once it is empty, leaves the team for the player's own team
+// and goes home: to the player's building that can make it nearest the centre of its base (END's naval transport: a
+// shipyard the player holds), else to the centre of its base; with neither it stays where it is. In the player's own team the next
+// team that needs a transport takes it again (Team::tryToRecruit always may recruit from it) and brings it to the base.
+// END's ship invasion (scripts/qa/maps/shipyard/ai_additions.py) moves its landed troops into a team with this option:
+// its transport idled in the enemy's base after unloading (the owner's playtest on Bay of Pigs, 15/12/2026). No team of
+// EA's skirmish scripts has the option, and the campaign's computers (not skirmish) are left as they were.
+void AIPlayer::sendEmptyTransportsHome() {
+    if (!isSkirmishAI() || TheGameLogic->getFrame() % TRANSPORT_RETURN_CHECK_FRAMES != 0)
+        return;
+    for (TeamPrototype* teamPrototype: *m_player->getPlayerTeams()) {
+        if (!teamPrototype->getTemplateInfo()->m_transportsReturn)
+            continue;
+        for (DLINK_ITERATOR<Team> teamIterator = teamPrototype->iterate_TeamInstanceList(); !teamIterator.done();
+             teamIterator.advance()) {
+            // Collected first: a transport sent home leaves the team, and so the list being walked.
+            std::vector<Object*> emptyTransports;
+            for (DLINK_ITERATOR<Object> memberIterator = teamIterator.cur()->iterate_TeamMemberList();
+                 !memberIterator.done();
+                 memberIterator.advance()) {
+                Object* member = memberIterator.cur();
+                if (member == nullptr || !member->isKindOf(KINDOF_TRANSPORT) || member->isEffectivelyDead())
+                    continue;
+                const ContainModuleInterface* contain = member->getContain();
+                if (contain != nullptr && contain->getContainCount() == 0 && member->getAIUpdateInterface() != nullptr)
+                    emptyTransports.push_back(member);
+            }
+            for (Object* transport: emptyTransports)
+                sendTransportHome(*transport);
+        }
+    }
+}
+
+void AIPlayer::sendTransportHome(Object& transport) {
+    transport.setTeam(m_player->getDefaultTeam());
+    Coord3D home;
+    if (findTransportHome(transport, home))
+        transport.getAIUpdateInterface()->aiMoveToPosition(&home, CMD_FROM_AI);
+}
+
+// The building of the player that can make the transport nearest the centre of its base (not one it holds by the
+// enemy's base), else the centre of its base; with no base, the building nearest the transport.
+Bool AIPlayer::findTransportHome(const Object& transport, Coord3D& home) const {
+    Coord3D baseCenter;
+    const Bool hasBase = getBaseCenter(&baseCenter);
+    const Coord3D& position = hasBase ? baseCenter : *transport.getPosition();
+    const Object* nearestFactory = nullptr;
+    Real nearestDistanceSquared = 0.0f;
+    for (Object* object = TheGameLogic->getFirstObject(); object != nullptr; object = object->getNextObject()) {
+        if (object->getControllingPlayer() != m_player || object->getProductionUpdateInterface() == nullptr)
+            continue;
+        if (object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || object->testStatus(OBJECT_STATUS_SOLD) ||
+            object->isEffectivelyDead())
+            continue;
+        if (!TheBuildAssistant->isPossibleToMakeUnit(object, transport.getTemplate()))
+            continue;
+        const Real dx = object->getPosition()->x - position.x;
+        const Real dy = object->getPosition()->y - position.y;
+        const Real distanceSquared = dx * dx + dy * dy;
+        if (nearestFactory == nullptr || distanceSquared < nearestDistanceSquared) {
+            nearestFactory = object;
+            nearestDistanceSquared = distanceSquared;
+        }
+    }
+    if (nearestFactory != nullptr) {
+        home = *nearestFactory->getPosition();
+        return TRUE;
+    }
+    home = baseCenter;
+    return hasBase;
 }
 
 //----------------------------------------------------------------------------------------------------------

@@ -109,6 +109,10 @@ struct Coord2D;
 //                                  "TEST_MAP crc_trace n=... section=... snapshot=... size=... bytes=...", for a diff of
 //                                  two platforms' runs down to the field (GeneralsX @feature fnc12 07/12/2026, the
 //                                  Training01 desync on Windows). Both are read only.
+//   -testMapTrackObjects <frames>  with -testMapListObjects: every that many logic frames, each object of its templates
+//                                  in one short line, "TEST_MAP track_object frame=... id=... template=... player_name=...
+//                                  x= y= over_water= contained= passengers= team=...", where it went during the game
+//                                  (GeneralsX @feature fnc12 15/12/2026, a computer's transport after it unloaded). Read only
 // -testMapListObjects takes "*" for every object (GeneralsX @feature fnc12 07/12/2026).
 // Each listed object's line also has team= (the team it is on), and for each weapon that fires a projectile a
 // "TEST_MAP launch ..." line per barrel: the projectile's template and scale and where the shot starts relative to the
@@ -155,6 +159,7 @@ class TestMap {
         Bool realTime;  // -testMapRealTime: headless frames at the game's speed
         AsciiString crcLog;  // -testMapCrcLog: "first-last" frames whose CRCs are printed
         Int crcTraceFrame;  // -testMapCrcTrace: the frame whose CRC is traced (0: none)
+        Int trackObjectsFrames;  // -testMapTrackObjects: every that many frames the listed objects' track lines (0: none)
     };
 
     static Settings s_settings;
@@ -217,6 +222,8 @@ class TestMap {
     static void printShots(UnsignedInt frame);
     // GeneralsX @feature fnc12 11/12/2026 -testMapProjectiles: where each listed projectile is, and where it ended.
     static void printProjectiles(UnsignedInt frame);
+    // GeneralsX @feature fnc12 15/12/2026 -testMapTrackObjects: where each listed object is at this frame.
+    static void printTrackedObjects(UnsignedInt frame);
     static UnsignedInt s_ordersFrame;  // the logic frame whose orders were sent (one pass per frame)
 
   public:
