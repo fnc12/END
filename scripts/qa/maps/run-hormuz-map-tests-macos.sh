@@ -18,7 +18,9 @@
 #      shore (a flood fill over the cells a ground locomotor may enter): nobody reaches the other shore on foot.
 #    - HormuzAI (one computer player across the strait from the local player, who does nothing): the computer captures
 #      a shipyard on its shore, builds ships, and its invasion lands on the local player's shore (its transport and
-#      infantry there came by sea, there is no land path).
+#      infantry there came by sea, there is no land path). After it unloads, the transport sails home to a shipyard and
+#      brings the next wave (../shipyard/check_ferry.py on -testMapTrackObjects lines; the owner's playtest of
+#      15/12/2026: it stayed in the enemy's base).
 #    - HormuzNoShipyard (a test copy whose script destroys the shipyards at 8 minutes): the computer builds its
 #      superweapon.
 #    - HormuzFour (three computer players): a whole game's start with every slot taken, for the logic CRC.
@@ -192,7 +194,7 @@ expect() {  # run, description, expression
     local result
     result="$(python3 -I -c '
 import re, sys
-objects, cells, lines = [], {}, []
+objects, cells, lines, tracks = [], {}, [], []
 named = {}
 for line in open(sys.argv[3]):
     name, x, y = line.split()
@@ -207,6 +209,12 @@ for line in open(sys.argv[1], encoding="latin-1"):
         for key in ("x", "y", "z"):
             fields[key] = float(fields[key])
         objects.append(fields)
+    elif line.startswith("TEST_MAP track_object "):
+        fields = dict(re.findall(r"(\w+)=(\x27[^\x27]*\x27|\S+)", line[len("TEST_MAP track_object "):]))
+        fields = {k: v.strip("\x27") for k, v in fields.items()}
+        for key in ("x", "y"):
+            fields[key] = float(fields[key])
+        tracks.append(fields)
     elif line.startswith("TEST_MAP cell "):
         fields = dict(re.findall(r"(\w+)=(\x27[^\x27]*\x27|\S+)", line[len("TEST_MAP cell "):]))
         key = "%.1f,%.1f" % (float(fields["x"]), float(fields["y"]))
@@ -225,6 +233,17 @@ infantry = sys.argv[4].split(";")
 print("yes" if eval(sys.argv[2]) else "no")
  ' "${LOG_DIR}/$1.log" "$3" "${PROFILE}/named-cells.txt" "${INFANTRY:-}" 2>&1)"
     check "$1: $2" "$([[ "${result}" == yes ]]; echo $?)"
+}
+
+# The PASS / FAIL lines of shipyard/check_ferry.py for a run (the computer player1's transport after it landed).
+ferry() {  # run, extra arguments...
+    local output run="$1"
+    shift
+    output="$(python3 -I "${PROJECT_ROOT}/scripts/qa/maps/shipyard/check_ferry.py" "${LOG_DIR}/${run}.log" player1 \
+        AmericaCommandCenter "$@" 2>&1)"
+    echo "${output}" | sed -E "s/^(PASS|FAIL|INFO)  /\1  ${run}: /" | cut -c1-600
+    fail=$((fail + $(echo "${output}" | grep -c '^FAIL')))
+    echo "${output}" | grep -q -E '^(PASS|FAIL)' || failed "${run}: check_ferry.py printed no check"
 }
 
 TOWN_BUILDINGS="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import build_hormuz_map as h; print(";".join(sorted({t for t, _, _ in h.TOWN_BUILDINGS})))' "${HERE}")"
@@ -319,8 +338,8 @@ check "HormuzLoad: each town's square is reached on foot from its shore (a flood
     "$([[ "${result}" == "north:reached south:reached" ]]; echo $?)"
 
 INFANTRY="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ai_additions; print(";".join(sorted(set(ai_additions.SIDES.values()))))' "${PROJECT_ROOT}/scripts/qa/maps/shipyard")"
-play HormuzAI "${AI_FRAMES}" 1 "${AI_SEED}" \
-    -testMapListObjects "EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship;${INFANTRY}"
+play HormuzAI "${AI_FRAMES}" 1 "${AI_SEED}" -testMapTrackObjects 150 \
+    -testMapListObjects "EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship;AmericaCommandCenter;${INFANTRY}"
 # The second start with this profile finds the map in the user MapCache.ini: the skirmish list's entry (printed before
 # the test reads the map again) has the map's own name. It was "MISSING: 'MAP:StraitOfHormuz'" (07/12/2026, the owner's
 # Windows PC): a cached map's label was looked up in the game's strings only, not in the END map file's.
@@ -331,7 +350,12 @@ expect HormuzAI "the ships' names (their hover tooltips) found in the strings, n
 expect HormuzAI "the computer player captured shipyards on its own shore only, and built ships" \
     'held and len(set(held)) == 1 and any(o["template"].startswith("EndShip") and o["player_name"] == "player1" for o in objects)'
 expect HormuzAI "its transport crossed the strait: on the other shore's land" \
-    'any(other_shore(o) and o["over_water"] == "no" for o in of("EndShipTransport", "player1"))'
+    'any(other_shore(o) and o["over_water"] == "no" for o in tracks if o["template"] == "EndShipTransport" and o["player_name"] == "player1")'
+# The owner's playtest of 15/12/2026 on Bay of Pigs: the computer's transport unloaded in his base and stayed there for
+# the rest of the game. Here too (fork/master at aa884f303: it landed at frame 8250 and was still at (934,1000), empty,
+# in its invasion team, at frame 18000). Now it sails home after it unloads and brings the next wave (check_ferry.py;
+# with the fix it lands at frames 8250 and 11700).
+ferry HormuzAI --waves 2
 expect HormuzAI "its infantry got out on the other shore (no land path: they came by sea)" \
     'held and len([o for o in objects if o["player_name"] == "player1" and other_shore(o) and o["contained"] == "no" and o["template"] in infantry]) >= 1'
 # The computer that loses its shipyards (a test copy of the map whose script destroys the four at 8 minutes, built
