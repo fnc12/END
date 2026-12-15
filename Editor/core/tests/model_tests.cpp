@@ -79,6 +79,18 @@ TEST_CASE("W3D: a reflection pass under the real texture is skipped") {
     CHECK(mesh.shaders[1] == W3dBlend::opaque);  // nothing left to blend onto
 }
 
+TEST_CASE("W3D: an opaque textured pass over an untextured one is drawn") {
+    // The base game's CBEuroCnd2 (EuroHighrise2): the preview drew the untextured first pass, a grey building.
+    const auto file = parseW3d(untexturedThenTexturedSquareMesh("TOWNHOUSENEW01", "CBEUROCND2", "CBEuroCnd2.tga"));
+    REQUIRE(file.meshes.size() == 1);
+    const auto& mesh = file.meshes[0];
+    CHECK(mesh.textures == std::vector<std::string>{"CBEuroCnd2.tga"});
+    CHECK(mesh.triangleTextures == std::vector<std::uint32_t>{0, 0});
+    CHECK(mesh.uvs == std::vector<float>{0, 0, 1, 0, 1, 1, 0, 1});
+    CHECK(mesh.triangleShaders == std::vector<std::uint32_t>{1, 1});
+    CHECK(mesh.shaders[1] == W3dBlend::opaque);
+}
+
 TEST_CASE("W3D shaders become blend modes") {
     CHECK(blendOfShader(shader(1, 0, false)) == W3dBlend::opaque);
     CHECK(blendOfShader(shader(1, 0, true)) == W3dBlend::alphaTest);

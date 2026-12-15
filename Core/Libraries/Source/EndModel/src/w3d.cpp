@@ -240,6 +240,21 @@ namespace end_model {
             if (drawn == passes.size()) {
                 drawn = 0;  // reflections only: keep the first, as before
             }
+            // A later opaque textured pass (SrcBlend ONE, DestBlend ZERO, every triangle) is drawn over
+            // the earlier ones and replaces them on screen: draw that one. The base game's CBEuroCnd2
+            // (EuroHighrise2) is a lit untextured pass and an unlit opaque textured pass over it; the
+            // first pass alone showed the building grey.
+            const auto coversEarlierPasses = [&](const Pass& pass) {
+                return pass.hasStage && !pass.textureIds.empty() && !pass.shaderIds.empty() &&
+                       std::all_of(pass.shaderIds.begin(), pass.shaderIds.end(), [&](std::uint32_t id) {
+                           return id < mesh.shaders.size() && mesh.shaders.at(id) == W3dBlend::opaque;
+                       });
+            };
+            for (std::size_t later = drawn + 1; later < passes.size(); ++later) {
+                if (coversEarlierPasses(passes.at(later))) {
+                    drawn = later;
+                }
+            }
             if (drawn < passes.size()) {
                 auto& pass = passes[drawn];
                 mesh.triangleShaders = std::move(pass.shaderIds);
