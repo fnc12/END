@@ -32,7 +32,8 @@
 #    - ShipyardBattleship: one click orders the battleship to attack player1's shipyard (-testMapAttack): it keeps
 #      firing until the shipyard is destroyed, never more than 10 s between two shots (-testMapShots) (owner, 07/12/2026:
 #      it fired once per order); every missile of its volleys comes down at the shipyard (-testMapProjectiles; owner,
-#      11/12/2026: three missiles a shot, half of the Tomahawks missed; 14/12/2026: three a volley for the whole ship).
+#      11/12/2026: three missiles a shot, half of the Tomahawks missed; 14/12/2026: three a volley for the whole ship);
+#      the destroyed shipyard's crane breaks apart, pieces flung from its place (owner, 15/12/2026: it hung over the rubble).
 #    - ShipyardBattleshipRange: the battleship's gun reaches 1.5 times the stock Tomahawk's range (owner, 07/12/2026; it
 #      reached the whole map): two ships held in place force-attack the shore's ground 10 inside and 10 beyond that
 #      reach (measured from the edge of the ship's bounding circle, as the engine does); the first fires, the second not.
@@ -48,7 +49,8 @@
 #      between the shores: infantry of player1 in the west came by sea).
 #    - before the runs: every model the shipyard draws on its land side lies inside its footprint, and its picture shows
 #      only models it draws (owner, 15/12/2026: a guard tower outside the footprint was built over and taken for a
-#      separate building to garrison).
+#      separate building to garrison); as rubble nothing stands over the hangar's rubble (owner, 15/12/2026: the whole
+#      crane hung above it).
 #    The logic CRC of each run is written to logs/shipyard/crc.txt (the other platforms' runs are compared with it).
 # Logs: logs/shipyard/. Exit code: number of failed checks.
 #
@@ -162,6 +164,44 @@ PYTHON
 footprint=$?
 sed "s/^/  footprint: /" "${LOG_DIR}/footprint.log"
 check "every shipyard model on the land side lies inside its footprint, the picture shows only what it draws" "${footprint}"
+
+# Destroyed, the shipyard looks like EA's buildings: its rubble and nothing standing over it (owner, 15/12/2026: the
+# hangar's rubble lay flat while the whole crane hung above it). For each Draw module, the model the RUBBLE state shows
+# (its ConditionState = RUBBLE, else the default one, as the game picks the closest state), read with the END Editor's
+# model reader and raised by the module's Offset: its top no higher than the hangar's rubble (EA's CBHANGR03_R) and
+# RUBBLE_MARGIN; no model or None passes.
+python3 -I - "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${HERE}/map.ini" "${PROFILE}/rubble.sqlite" > "${LOG_DIR}/rubble.log" 2>&1 <<'PYTHON'
+import re, subprocess, sys
+cli, zh, base, ini, db = sys.argv[1:]
+RUBBLE_MARGIN = 5.0
+text = open(ini, encoding="utf-8").read()
+body = text.split("\nObject EndTechShipyard\n", 1)[1].split("\nEnd\n", 1)[0]
+def top(model):
+    out = subprocess.run([cli, zh, "--base", base, "--db", db, "--model", model], capture_output=True, text=True).stdout
+    return float(out.split("-- model\n", 1)[1].splitlines()[0].split(" | ")[13])
+shown = {}
+for module in re.split(r"\n  AddModule\n", body)[1:]:
+    if "Draw = W3DModelDraw" not in module:
+        continue
+    tag = re.search(r"Draw = W3DModelDraw (\w+)", module).group(1)
+    offset = re.search(r"Offset = X:\S+ Y:\S+ Z:(\S+)", module)
+    states = re.findall(r"^\s+(DefaultConditionState|ConditionState = ([A-Z ]+?))\s*(?:;.*)?\n\s+Model = (\w+)", module, re.M)
+    rubble = [model for _, flags, model in states if flags.split() == ["RUBBLE"]]
+    default = [model for whole, flags, model in states if whole == "DefaultConditionState" or flags.split() == ["NONE"]]
+    shown[tag] = ((rubble or default or ["None"])[0], float(offset.group(1)) if offset else 0.0)
+limit = top("CBHANGR03_R") + RUBBLE_MARGIN
+bad = []
+for tag, (model, z) in shown.items():
+    height = None if model.lower() == "none" else top(model) + z
+    print("%s as rubble: %s, top %s" % (tag, model, "-" if height is None else "%.1f" % height))
+    if height is not None and height > limit:
+        bad.append("%s %s (top %.1f)" % (tag, model, height))
+print("standing over the rubble (higher than %.1f):" % limit, bad if bad else "none")
+sys.exit(1 if bad else 0)
+PYTHON
+rubble=$?
+sed "s/^/  rubble: /" "${LOG_DIR}/rubble.log"
+check "the destroyed shipyard is rubble with nothing standing over it (no crane, searchlight, flag or spawn marker)" "${rubble}"
 
 # The lines of one run: name, faction, frames[, spec of add_map_scripts.py (default: the run's scripts in runs.json)
 # [, more templates to list[, more game arguments]]].
@@ -300,6 +340,17 @@ def track(template, x, y, frame=None):  # the track lines of the object of the t
     first = [l for l in tracks if l["template"] == template and abs(l["x"] - x) < 30 and abs(l["y"] - y) < 30]
     lines = [l for l in tracks if first and l["id"] == first[0]["id"]]
     return [l for l in lines if l["frame"] == frame] if frame is not None else lines
+def crane_pieces(name):  # the wreck pieces (GenericDebris) first seen within 30 of the crane of the named shipyard (its
+    # Draw module ModuleTag_Crane, X:-90 in the space of the shipyard): flung from where the crane stood
+    import math
+    yard = named(name)
+    angle = float(yard["exact"].split(",")[3])
+    cx, cy = yard["x"] - 90 * math.cos(angle), yard["y"] - 90 * math.sin(angle)
+    first = {}
+    for l in tracks:
+        if l["template"] == "GenericDebris" and l["id"] not in first:
+            first[l["id"]] = l
+    return {i for i, l in first.items() if abs(l["x"] - cx) < 30 and abs(l["y"] - cy) < 30}
 def pieces(x, y, first, last):  # the wreck pieces (GenericDebris) seen within 60 of x, y from frame first to last
     return {l["id"] for l in tracks if l["template"] == "GenericDebris" and first <= l["frame"] <= last and abs(l["x"] - x) < 60 and abs(l["y"] - y) < 60}
 print("yes" if eval(sys.argv[2]) else "no")
@@ -402,13 +453,17 @@ expect ShipyardClick "each entry of the queue has its picture (the button image)
 
 # The owner's playtest of 07/12/2026: one click on a target and the battleship fired once (its clip of 3 at once, then 25 s
 # of reload). Ordered once, it keeps firing at the target, never pausing more than 10 s, as artillery does.
-play ShipyardBattleship FactionAmerica 1860 "" "" "-testMapAttack Gun,ShipyardE1,60 -testMapShots EndShipBattleship -testMapProjectiles EndBattleshipMissile"
+play ShipyardBattleship FactionAmerica 1860 "" "GenericDebris" "-testMapAttack Gun,ShipyardE1,60 -testMapShots EndShipBattleship -testMapProjectiles EndBattleshipMissile -testMapTrackObjects 6"
 expect ShipyardBattleship "one click on player1's shipyard: the attack is possible (what the cursor shows)" \
     'len(attacks) == 1 and attacks[0]["can_attack"].startswith("possible")'
 expect ShipyardBattleship "it keeps firing after the one order: 6 shots or more, never more than 10 s between two" \
     'len(shot_frames("Gun")) >= 6 and longest_pause(shot_frames("Gun")) <= 300'
 expect ShipyardBattleship "until the target is destroyed (the shipyard's rubble)" \
     'float(named("ShipyardE1")["health"]) == 0.0'
+# The owner's playtest of 15/12/2026: the destroyed shipyard's crane hung whole over the rubble. It breaks apart now, as
+# EA's own crane does when it dies: pieces flung from where it stood (OCL_EndShipyardCraneCollapse; before: none there).
+expect ShipyardBattleship "the destroyed shipyard's crane breaks apart: 6 or more pieces flung from where it stood" \
+    'len(crane_pieces("ShipyardE1")) >= 6'
 # The owner's decision of 11/12/2026: three missiles a shot, every one of them hitting (a copy of the Tomahawk with its
 # 4 s of fuel fell short at this range, one without its locomotor fell into the strait, and a volley's first blast shot
 # down its other missiles): each missile of the run came down within 20 of the point it was fired at (the shipyard).
