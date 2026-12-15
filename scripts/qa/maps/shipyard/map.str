@@ -35,18 +35,18 @@ MAP:ConstructEndShipBattleship
 END
 
 MAP:ToolTipBuildEndShipTransport
-"Carries 8 infantry or vehicles over water and onto land.\nNeeds a Barracks."
+"Transport. Carries 8 infantry or vehicles over water and onto land \n Needs a Barracks \n \n Weak vs. tanks, aircraft, ships"
 END
 
 MAP:ToolTipBuildEndShipGunboat
-"Fires at air and ground.\nNeeds a War Factory (GLA: Arms Dealer)."
+"Fires at air and ground \n Needs a War Factory (GLA: Arms Dealer) \n \n Strong vs. infantry, aircraft \n Weak vs. tank boats, battleships, tanks"
 END
 
 MAP:ToolTipBuildEndShipTank
-"A gun that fires forward.\nNeeds a War Factory (GLA: Arms Dealer)."
+"A tank gun that fires forward \n Needs a War Factory (GLA: Arms Dealer) \n \n Strong vs. ships, vehicles \n Weak vs. aircraft, infantry"
 END
 
 MAP:ToolTipBuildEndShipBattleship
-"Long range guns.\nNeeds a War Factory (GLA: Arms Dealer) and a Strategy Center, Propaganda Center or Palace."
+"Long range missile artillery \n Needs a War Factory (GLA: Arms Dealer) and a Strategy Center, Propaganda Center or Palace \n \n Strong vs. buildings, base defenses \n Weak vs. aircraft, tank boats, targets close by"
 END
 

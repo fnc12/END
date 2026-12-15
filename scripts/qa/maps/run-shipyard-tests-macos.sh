@@ -50,7 +50,7 @@
 #    - before the runs: every model the shipyard draws on its land side lies inside its footprint, and its picture shows
 #      only models it draws (owner, 15/12/2026: a guard tower outside the footprint was built over and taken for a
 #      separate building to garrison); as rubble nothing stands over the hangar's rubble (owner, 15/12/2026: the whole
-#      crane hung above it).
+#      crane hung above it); every ship's build tooltip has EA's "Strong vs." / "Weak vs." lines (owner, 15/12/2026).
 #    The logic CRC of each run is written to logs/shipyard/crc.txt (the other platforms' runs are compared with it).
 # Logs: logs/shipyard/. Exit code: number of failed checks.
 #
@@ -202,6 +202,37 @@ PYTHON
 rubble=$?
 sed "s/^/  rubble: /" "${LOG_DIR}/rubble.log"
 check "the destroyed shipyard is rubble with nothing standing over it (no crane, searchlight, flag or spawn marker)" "${rubble}"
+
+# Every ship's build tooltip says what it is strong and weak against, in EA's form (owner, 15/12/2026: the gunboat's
+# lacked it): after its description a blank line, then "Strong vs. ..." (an armed ship) and "Weak vs. ..." lines, as
+# EA's own tooltips (CONTROLBAR:ToolTipChinaBuildGattlingTank "Strong vs. infantry, aircraft \n Weak vs. tanks"). The text
+# is map.str's as the game reads it (its escapes: \n a line break).
+python3 -I - "${HERE}/map.ini" "${HERE}/map.str" > "${LOG_DIR}/tooltips.log" 2>&1 <<'PYTHON'
+import re, sys
+ini, strings = sys.argv[1:]
+text = open(ini, encoding="utf-8").read()
+labels = dict(re.findall(r'^(MAP:\w+)\n"(.*)"\nEND', open(strings, encoding="utf-8").read(), re.M))
+command_set = text.split("\nCommandSet EndTechShipyardCommandSet\n", 1)[1].split("\nEnd\n", 1)[0]
+bad = []
+for button in re.findall(r"= (Command_ConstructEndShip\w+)", command_set):
+    block = text.split("\nCommandButton %s\n" % button, 1)[1].split("\nEnd\n", 1)[0]
+    unit = re.search(r"Object = (\w+)", block).group(1)
+    label = re.search(r"DescriptLabel = (\S+)", block).group(1)
+    lines = [line.strip() for line in labels.get(label, "").replace("\\n", "\n").split("\n")]
+    armed = "Weapon = " in text.split("\nObject %s\n" % unit, 1)[1].split("\nEnd\n\n", 1)[0]
+    blank = lines.index("") if "" in lines else len(lines)
+    after = lines[blank + 1:]
+    strong = [line for line in after if line.startswith("Strong vs. ")]
+    weak = [line for line in after if line.startswith("Weak vs. ")]
+    ok = bool(lines[0]) and len(weak) == 1 and len(strong) == (1 if armed else len(strong)) and (strong or not armed)
+    print("%s %s (%s): %s" % ("ok " if ok else "BAD", unit, "armed" if armed else "unarmed", lines))
+    if not ok:
+        bad.append(unit)
+sys.exit(1 if bad else 0)
+PYTHON
+tooltips=$?
+sed "s/^/  tooltips: /" "${LOG_DIR}/tooltips.log"
+check "every ship's build tooltip has EA's \"Strong vs.\" / \"Weak vs.\" lines (owner, 15/12/2026: the gunboat's had none)" "${tooltips}"
 
 # The lines of one run: name, faction, frames[, spec of add_map_scripts.py (default: the run's scripts in runs.json)
 # [, more templates to list[, more game arguments]]].
