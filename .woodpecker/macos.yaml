@@ -34,7 +34,9 @@ steps:
     commands:
       - |
         for i in $(seq 1 90); do
-          if ! pgrep -qx ninja && ! pgrep -qx xcodebuild && ! pgrep -qf 'cmake [-]-build'; then exit 0; fi
+          # Match process names only: a shell whose command line merely mentions "cmake --build" (an agent's
+          # wait loop) is not a build and must not hold the queue.
+          if ! pgrep -qx ninja && ! pgrep -qx xcodebuild && ! pgrep -qx cmake; then exit 0; fi
           echo "another build is running, waiting"
           sleep 60
         done
