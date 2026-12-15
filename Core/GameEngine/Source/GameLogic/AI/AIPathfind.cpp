@@ -849,8 +849,8 @@ void Pathfinder::internal_classifyObjectFootprint(Object* obj, Bool insert) {
 // the shore distances too.
 /// GeneralsX @bugfix fnc12 15/12/2026 Whether every corner of the cell is under water: no part of it is the shore.
 static Bool isOpenWaterByTerrain(Int i, Int j) {
-    const Real left = (Real)i * PATHFIND_CELL_SIZE_F;
-    const Real bottom = (Real)j * PATHFIND_CELL_SIZE_F;
+    const Real left = static_cast<Real>(i) * PATHFIND_CELL_SIZE_F;
+    const Real bottom = static_cast<Real>(j) * PATHFIND_CELL_SIZE_F;
     const Real right = left + PATHFIND_CELL_SIZE_F;
     const Real top = bottom + PATHFIND_CELL_SIZE_F;
     return TheTerrainLogic->isUnderwater(left, bottom) && TheTerrainLogic->isUnderwater(left, top) &&
@@ -858,8 +858,8 @@ static Bool isOpenWaterByTerrain(Int i, Int j) {
 }
 
 static Bool isWaterByTerrain(Int i, Int j) {
-    const Real left = (Real)i * PATHFIND_CELL_SIZE_F;
-    const Real bottom = (Real)j * PATHFIND_CELL_SIZE_F;
+    const Real left = static_cast<Real>(i) * PATHFIND_CELL_SIZE_F;
+    const Real bottom = static_cast<Real>(j) * PATHFIND_CELL_SIZE_F;
     const Real right = left + PATHFIND_CELL_SIZE_F;
     const Real top = bottom + PATHFIND_CELL_SIZE_F;
     return TheTerrainLogic->isUnderwater(left, bottom) || TheTerrainLogic->isUnderwater(left, top) ||
@@ -877,8 +877,8 @@ void Pathfinder::classifyMapCell(Int i, Int j, PathfindCell* cell) {
 
     Bool hasObstacle = (cell->getType() == PathfindCell::CELL_OBSTACLE);
 
-    topLeftCorner.y = (Real)j * PATHFIND_CELL_SIZE_F;
-    topLeftCorner.x = (Real)i * PATHFIND_CELL_SIZE_F;
+    topLeftCorner.y = static_cast<Real>(j) * PATHFIND_CELL_SIZE_F;
+    topLeftCorner.x = static_cast<Real>(i) * PATHFIND_CELL_SIZE_F;
 
     cell->setPinched(false);
 
