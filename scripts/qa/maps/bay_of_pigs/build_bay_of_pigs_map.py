@@ -23,7 +23,7 @@ are dense city blocks with streets (RA2's are mostly empty). The tables describe
 less, y 142 or less) and are mirrored to the other three (RA2's map is close to symmetric both ways; ours is exactly).
 
 The game's mechanics kept from version 1: oil at a FIXED $200 a deposit (bay_of_pigs.etg; no tension, no price
-change); static capturable tech shipyards (../shipyard/map.ini: a Barracks needed, only the transport without a War
+change, so no income display on screen); static capturable tech shipyards (../shipyard/map.ini: a Barracks needed, only the transport without a War
 Factory); the computer players use ships (../shipyard/ai_additions.py, as on Hormuz); the sea all round the island, every
 base reachable from the sea.
 
@@ -826,7 +826,8 @@ def build(agent, user_maps, work, test_scripts=None):
         with open(test_ini, encoding="utf-8") as source:
             map_ini += "\n" + source.read()
     agent.command("map.ini.set", map_ini)
-    for label, text in hormuz.strings(os.path.join(SHIPYARD, "map.str")) + hormuz.strings(os.path.join(HERE, "map.str")):
+    # (The map has no strings of its own: the fixed oil price is not shown on screen.)
+    for label, text in hormuz.strings(os.path.join(SHIPYARD, "map.str")):
         agent.command("map.str.set", label, text)
 
     # 6. Objects, all the neutral player's.
@@ -893,7 +894,7 @@ def build(agent, user_maps, work, test_scripts=None):
     for index, rect in enumerate(plateau_main_rects()):
         agent.command("polygon.create", "Plateau %d" % (index + 1), hormuz.points(rect_polygon(rect)))
 
-    # 8. The trigger set: the fixed oil price and its display.
+    # 8. The trigger set: the fixed oil price (not shown on screen: it never changes).
     agent.command("triggers.set_all_text", trigger_text())
     errors = agent.get("/map/triggers")["errors"]
     if errors:

@@ -646,3 +646,12 @@ a.credit:hover { border-color: var(--muted); color: var(--text); }
 .release h3 { margin-top: 20px; }
 .release ul { max-width: 46em; }
 .release .commits { font-size: 14px; margin-top: 18px; }
+.release h2 a { color: var(--text); text-decoration: none; }
+.release h2 a:hover { color: var(--link); text-decoration: underline; }
+/* A release's own page (changelog/<version>/, build_site.py ChangelogPages). */
+.release-hero .release-back { font-size: 15px; margin: 0 0 18px; }
+.release-hero .release-back a { text-decoration: none; }
+.release-hero .release-date { margin: 0 0 22px; }
+.release-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px;
+	margin-top: 32px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 15px; }
+.release-nav .release-next { margin-left: auto; }

@@ -504,10 +504,57 @@ class BuiltSiteTest(unittest.TestCase):
             for kind, _ in kinds:
                 self.assertIn(".etg-%s" % kind, css, kind)
 
+    def releases_listed(self, language):
+        """The versions on a changelog list page, newest first, as (version, href of its title's link)."""
+        page = os.path.join(*([] if language == "en" else ["ru"]) + ["changelog", "index.html"])
+        return re.findall(r'<section class="release" id="v([0-9.]+)">\n\t<div class="wrap">\n'
+                          r'\t\t<h2><a href="([^"]+)">END \1</a> ', self.pages[page])
+
+    def test_every_release_on_the_changelog_has_its_own_page(self):
+        # The owner, 15/12/2026: like GitHub Releases, each release's title on the changelog links to a page of
+        # that release only.
+        english = self.releases_listed("en")
+        self.assertGreaterEqual(len(english), 5)
+        self.assertEqual([version for version, _ in english], [version for version, _ in self.releases_listed("ru")])
+        for language, prefix in (("en", ""), ("ru", "/ru")):
+            listed = self.releases_listed(language)
+            list_text = self.pages[os.path.join(*([] if language == "en" else ["ru"]) + ["changelog", "index.html"])]
+            self.assertEqual(list_text.count('<section class="release"'), len(listed), language)
+            self.assertIn('<link rel="canonical" href="https://endrts.com%s/changelog/">' % prefix, list_text)
+            for index, (version, href) in enumerate(listed):
+                self.assertEqual(href, "%s/changelog/%s/" % (prefix, version))
+                page = os.path.join(href.strip("/"), "index.html").replace("/", os.sep)
+                self.assertIn(page, self.pages)
+                text = self.pages[page]
+                # Only this release: its own section, its title, its changes as on the list.
+                self.assertEqual(re.findall(r'<section class="release" id="v([0-9.]+)">', text), [version], page)
+                self.assertIn('<h1 class="page-title">END %s</h1>' % version, text, page)
+                self.assertRegex(text, r"<title>END %s - [^<]+</title>" % re.escape(version))
+                self.assertIn('<link rel="canonical" href="https://endrts.com%s">' % href, text, page)
+                changes = re.search(r'id="v%s">\n\t<div class="wrap">\n\t\t<h2>.*?</h2>\n(.*?)\n\t</div>\n</section>'
+                                    % re.escape(version), list_text, re.S).group(1).strip("\n")
+                self.assertIn(changes, text, page)
+                self.assertIn("Commits" if language == "en" else "Коммиты", changes, page)
+                anchors = Tags(text).all("a")
+                links = {anchor.get("class"): anchor["href"] for anchor in anchors if anchor.get("class")}
+                self.assertIn({"href": "%s/changelog/" % prefix}, anchors, page)
+                older = listed[index + 1][1] if index + 1 < len(listed) else None
+                newer = listed[index - 1][1] if index > 0 else None
+                self.assertEqual(links.get("release-previous"), older, page)
+                self.assertEqual(links.get("release-next"), newer, page)
+                # The site is built as 0.1.0 here: only that release's page leads to the download page.
+                downloads = [anchor for anchor in anchors if anchor.get("href") == "%s/download/" % prefix
+                             and anchor.get("class") == "btn"]
+                self.assertEqual(len(downloads), 1 if version == "0.1.0" else 0, page)
+                # Nothing of another release below it.
+                self.assertNotIn('<section class="release" id="v%s"' % (older and older.split("/")[-2]), text, page)
+
     def test_the_language_switcher_leads_to_the_same_page_in_the_other_language(self):
         twins = {"index.html": "ru/index.html", "editor/index.html": "ru/editor/index.html",
                  "download/index.html": "ru/download/index.html",
                  "changelog/index.html": "ru/changelog/index.html"}
+        for version, _ in self.releases_listed("en"):
+            twins["changelog/%s/index.html" % version] = "ru/changelog/%s/index.html" % version
         for english, russian in twins.items():
             english, russian = english.replace("/", os.sep), russian.replace("/", os.sep)
             self.assertIn(russian, self.pages)

@@ -39,7 +39,7 @@
 class AudioManager;
 class GameLogic;
 class GameClient;
-class MessageStream;															///< @todo Create a MessageStreamInterface abstract class
+class MessageStream;  ///< @todo Create a MessageStreamInterface abstract class
 class FileSystem;
 class Keyboard;
 class LocalFileSystem;
@@ -53,77 +53,92 @@ class FunctionLexicon;
 class Radar;
 class ParticleSystemManager;
 
-class GameEngine : public SubsystemInterface
-{
-public:
+class GameEngine : public SubsystemInterface {
+  public:
+    GameEngine();
+    virtual ~GameEngine() override;
 
-	GameEngine();
-	virtual ~GameEngine() override;
+    virtual void init() override;  ///< Init engine by creating client and logic
+    // GeneralsX @feature fnc12 15/12/2026 Instead of init(), only what the map lists need (-listMaps,
+    // Common/MapListReport.h): the file systems with the game's archives and the mods, the name keys and the game's
+    // strings, made as init() makes them. No window, graphics, audio, INI data, logic, client or map cache. An engine
+    // made so is destroyed without reset(), which needs the client.
+    void initForMapLists();
+    virtual void reset() override;  ///< reset system to starting state
+    virtual void update() override;  ///< per frame update
 
-	virtual void init() override;								///< Init engine by creating client and logic
-	virtual void reset() override;								///< reset system to starting state
-	virtual void update() override;							///< per frame update
+    // GeneralsX @feature fnc12 07/12/2026 One update of a network game without a window (-lanTest, Common/LanTest.h):
+    // what update() does for the logic and the network, without drawing. TRUE when a logic frame ran.
+    Bool updateHeadlessNetworkGame();
 
-	// GeneralsX @feature fnc12 07/12/2026 One update of a network game without a window (-lanTest, Common/LanTest.h):
-	// what update() does for the logic and the network, without drawing. TRUE when a logic frame ran.
-	Bool updateHeadlessNetworkGame();
-
-	virtual void execute();											/**< The "main loop" of the game engine.
+    virtual void execute(); /**< The "main loop" of the game engine.
 																								 It will not return until the game exits. */
 
-	static Bool isTimeFrozen(); ///< Returns true if a script has frozen time.
-	static Bool isGameHalted(); ///< Returns true if the game is paused or the network is stalling.
+    static Bool isTimeFrozen();  ///< Returns true if a script has frozen time.
+    static Bool isGameHalted();  ///< Returns true if the game is paused or the network is stalling.
 
-	virtual void setQuitting( Bool quitting );				///< set quitting status
-	virtual Bool getQuitting();						///< is app getting ready to quit.
+    virtual void setQuitting(Bool quitting);  ///< set quitting status
+    virtual Bool getQuitting();  ///< is app getting ready to quit.
 
-	virtual Bool isMultiplayerSession();
-	virtual void serviceWindowsOS() {};		///< service the native OS
-	virtual void setBusyState(Bool busyDisplay, Bool busySystem) {}	///< tell the OS to keep the display and/or system awake
-	// Display a warning box to the user with the specified localized prompt, message, and
-	// buttons. (Feel free to add buttons as appropriate to the OSDisplayButtonType enum).
-	// This function will return the button pressed to close the dialog.
-	virtual OSDisplayButtonType displayWarningBox(AsciiString p, AsciiString m, UnsignedInt buttonFlags, UnsignedInt otherFlags) { return OSDBT_ERROR; }
-	virtual Bool isActive() {return m_isActive;}	///< returns whether app has OS focus.
-	virtual void setIsActive(Bool isActive) { m_isActive = isActive; };
+    virtual Bool isMultiplayerSession();
+    virtual void serviceWindowsOS() {};  ///< service the native OS
+    virtual void setBusyState(Bool busyDisplay, Bool busySystem) {
+    }  ///< tell the OS to keep the display and/or system awake
+    // Display a warning box to the user with the specified localized prompt, message, and
+    // buttons. (Feel free to add buttons as appropriate to the OSDisplayButtonType enum).
+    // This function will return the button pressed to close the dialog.
+    virtual OSDisplayButtonType
+    displayWarningBox(AsciiString p, AsciiString m, UnsignedInt buttonFlags, UnsignedInt otherFlags) {
+        return OSDBT_ERROR;
+    }
+    virtual Bool isActive() {
+        return m_isActive;
+    }  ///< returns whether app has OS focus.
+    virtual void setIsActive(Bool isActive) {
+        m_isActive = isActive;
+    };
 
-protected:
+  protected:
+    void executeFrame();
+    virtual void resetSubsystems();
 
-	void executeFrame();
-	virtual void resetSubsystems();
+    Bool canUpdateGameLogic(UnsignedInt logicTimeQueryFlags = 0);
+    Bool canUpdateNetworkGameLogic();
+    Bool canUpdateRegularGameLogic(UnsignedInt logicTimeQueryFlags);
 
-	Bool canUpdateGameLogic(UnsignedInt logicTimeQueryFlags = 0);
-	Bool canUpdateNetworkGameLogic();
-	Bool canUpdateRegularGameLogic(UnsignedInt logicTimeQueryFlags);
+    virtual FileSystem* createFileSystem();  ///< Factory for FileSystem classes
+    virtual LocalFileSystem* createLocalFileSystem() = 0;  ///< Factory for LocalFileSystem classes
+    virtual ArchiveFileSystem* createArchiveFileSystem() = 0;  ///< Factory for ArchiveFileSystem classes
+    virtual GameLogic* createGameLogic() = 0;  ///< Factory for GameLogic classes.
+    virtual GameClient* createGameClient() = 0;  ///< Factory for GameClient classes.
+    virtual MessageStream* createMessageStream();  ///< Factory for the message stream
+    virtual ModuleFactory* createModuleFactory() = 0;  ///< Factory for modules
+    virtual ThingFactory* createThingFactory() = 0;  ///< Factory for the thing factory
+    virtual FunctionLexicon* createFunctionLexicon() = 0;  ///< Factory for Function Lexicon
+    virtual Radar* createRadar(Bool dummy) = 0;  ///< Factory for radar
+    virtual ParticleSystemManager* createParticleSystemManager(Bool dummy) = 0;
+    virtual AudioManager* createAudioManager(Bool dummy) = 0;  ///< Factory for Audio Manager
 
-	virtual FileSystem *createFileSystem();								///< Factory for FileSystem classes
-	virtual LocalFileSystem *createLocalFileSystem() = 0;	///< Factory for LocalFileSystem classes
-	virtual ArchiveFileSystem *createArchiveFileSystem() = 0;	///< Factory for ArchiveFileSystem classes
-	virtual GameLogic *createGameLogic() = 0;							///< Factory for GameLogic classes.
-	virtual GameClient *createGameClient() = 0;						///< Factory for GameClient classes.
-	virtual MessageStream *createMessageStream();					///< Factory for the message stream
-	virtual ModuleFactory *createModuleFactory() = 0;			///< Factory for modules
-	virtual ThingFactory *createThingFactory() = 0;				///< Factory for the thing factory
-	virtual FunctionLexicon *createFunctionLexicon() = 0;	///< Factory for Function Lexicon
-	virtual Radar *createRadar(Bool dummy) = 0;						///< Factory for radar
-	virtual ParticleSystemManager* createParticleSystemManager(Bool dummy) = 0;
-	virtual AudioManager *createAudioManager(Bool dummy) = 0;				///< Factory for Audio Manager
+    Real m_logicTimeAccumulator;  ///< Frame time accumulated towards submitting a new logic frame
 
-	Real m_logicTimeAccumulator; ///< Frame time accumulated towards submitting a new logic frame
-
-	Bool m_quitting; ///< true when we need to quit the game
-	Bool m_isActive; ///< app has OS focus.
+    Bool m_quitting;  ///< true when we need to quit the game
+    Bool m_isActive;  ///< app has OS focus.
+    Bool isInitializedForMapListsOnly = FALSE;
 };
 
 // GeneralsX @bugfix fbraz3 12/03/2026 Restore inline definitions lost during upstream merge conflict resolution
-inline void GameEngine::setQuitting( Bool quitting ) { m_quitting = quitting; }
-inline Bool GameEngine::getQuitting() { return m_quitting; }
+inline void GameEngine::setQuitting(Bool quitting) {
+    m_quitting = quitting;
+}
+inline Bool GameEngine::getQuitting() {
+    return m_quitting;
+}
 
-	// the game engine singleton
-extern GameEngine *TheGameEngine;
+// the game engine singleton
+extern GameEngine* TheGameEngine;
 
 /// This function creates a new game engine instance, and is device specific
-extern GameEngine *CreateGameEngine();
+extern GameEngine* CreateGameEngine();
 
 /// The entry point for the game system
 extern Int GameMain();

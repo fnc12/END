@@ -109,11 +109,13 @@ def check_load(log):
     report(any(" mode=skirmish positions=6 " in l for l in lines) and
            any(l.startswith("TEST_MAP map_name ") and "'Bay of Pigs (6)'" in l for l in lines),
            "six start positions, \"Bay of Pigs (6)\" in the list")
-    report(any(l.startswith("TEST_MAP end_triggers active=yes triggers=1 ") and l.endswith("missing_functions=-")
-               for l in lines) and not [l for l in lines if l.startswith("TEST_MAP trigger ") and " failed=0 " not in l],
-           "the trigger set compiled and runs: 1 trigger, no missing function, none failed")
-    report(any(l.startswith("TEST_MAP oil_income_display type='TechOilDerrick'") and l.endswith("income=200")
-               for l in lines), "the oil income shown: a fixed $200 a deposit")
+    report(any(l.startswith("TEST_MAP end_triggers active=yes triggers=0 ") and l.endswith("missing_functions=-")
+               for l in lines) and not [l for l in lines if l.startswith("TEST_MAP trigger ")],
+           "the trigger set compiled and runs: no trigger (only the fixed price), no missing function")
+    deposits = [l for l in lines if l.startswith("TEST_MAP deposit_amount type=TechOilDerrick ")]
+    report(deposits and all(" amount=200 " in l for l in deposits), "a derrick pays a fixed $200 a deposit: %s" % deposits)
+    displays = [l for l in lines if l.startswith("TEST_MAP oil_income_display ")]
+    report(not displays, "no oil income display on screen (the price is fixed): %s" % (displays or "none"))
     report(not [l for l in lines if l.startswith("TEST_MAP list_text ") and not l.endswith(" found=yes")],
            "every listed object's name, buttons and tooltips found in the strings (not MISSING)")
     counts = {t: len(of(objects, t)) for t in ("EndTechShipyard", "TechOilDerrick", "TechReinforcementPad",
