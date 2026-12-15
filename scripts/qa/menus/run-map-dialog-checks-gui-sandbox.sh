@@ -10,6 +10,8 @@
 # ~/GeneralsX/GeneralsZH. Exit code: the failed checks of all sizes.
 # MENU_CHECKS picks another check script of this folder with the same arguments (default run-map-dialog-checks-macos.sh;
 # run-mouse-side-button-checks-macos.sh: the side mouse buttons).
+# MENU_CHECKS_DATA=<folder> is copied into the VM too, and the check script finds it there in MENU_CHECKS_DATA (the build
+# queue checks' map: run-build-queue-checks-macos.sh).
 set -uo pipefail
 
 APP="${1:?usage: run-map-dialog-checks-gui-sandbox.sh <app> <out dir> [\"W H\" ...]}"
@@ -27,12 +29,18 @@ mkdir -p "${OUT}"
 "${SSH[@]}" "rm -rf ~/${REMOTE} && mkdir -p ~/${REMOTE}/app" || exit 100
 tar czf - -C "$(dirname "${APP}")" "$(basename "${APP}")" | "${SSH[@]}" "tar xzf - -C ~/${REMOTE}/app" || exit 100
 scp -q "$(dirname "${BASH_SOURCE[0]}")/${CHECKS}" "admin@${IP}:${REMOTE}/" || exit 100
+DATA_ENV=""
+if [[ -n "${MENU_CHECKS_DATA:-}" ]]; then
+    "${SSH[@]}" "mkdir -p ~/${REMOTE}/data" || exit 100
+    tar czf - -C "${MENU_CHECKS_DATA}" . | "${SSH[@]}" "tar xzf - -C ~/${REMOTE}/data" || exit 100
+    DATA_ENV="MENU_CHECKS_DATA=\${HOME}/${REMOTE}/data"
+fi
 
 fail=0
 for size in "${SIZES[@]}"; do
     read -r width height <<<"${size}"
     echo "== ${width}x${height}"
-    "${SSH[@]}" "cd ~/${REMOTE} && ./${CHECKS} ~/${REMOTE}/app/$(basename "${APP}") ~/${REMOTE}/out-${width}x${height} ${width} ${height}"
+    "${SSH[@]}" "cd ~/${REMOTE} && ${DATA_ENV} ./${CHECKS} ~/${REMOTE}/app/$(basename "${APP}") ~/${REMOTE}/out-${width}x${height} ${width} ${height}"
     fail=$((fail + $?))
     scp -q -r "admin@${IP}:${REMOTE}/out-${width}x${height}" "${OUT}/"
 done
