@@ -9,6 +9,8 @@
 #    folder (as <Maps>/Straight to Hormuz/Straight to Hormuz.endmap, the file the skirmish list shows).
 #    check_base_areas.py reads it back through the editor: every start's base area (InnerPerimeter<n>) still buildable
 #    after the map's dressing (09/12/2026): nothing in it that blocks a building, its ground flat enough.
+#    check_beaches.py: every beach (next to each shipyard, two on Kharg) slopes into the coast with no sheer sides and its
+#    light sand is no rectangle (the owner's playtest of 15/12/2026: light rectangles, the coast in steps).
 # 2. The game plays it headless (seed 1, -noaudio), three runs:
 #    - HormuzLoad (900 frames, three computer players): the map starts as a 4-player skirmish, the END trigger set
 #      compiles and runs (7 triggers, no missing function, no trigger failure), the oil income is shown at $100, the
@@ -100,6 +102,13 @@ python3 -I "${HERE}/check_base_areas.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${
 check "every start's base area is buildable: nothing in it blocks a building, the ground flat enough (check_base_areas.py)" \
     "$(grep -q '^-- 0 failed$' "${LOG_DIR}/base-areas.log"; echo $?)"
 grep -E "^(objects|FAIL)" "${LOG_DIR}/base-areas.log" | sed 's/^/  /'
+# The owner's playtest of 15/12/2026: a light rectangle with hard edges next to every shipyard, the coast in steps (each
+# beach was a straight ramp with sheer sides and a painted rectangle). Every beach: no sheer side along the ramp's edges,
+# its sand no rectangle (check_beaches.py, through the editor).
+python3 -I "${HERE}/check_beaches.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAP}" > "${LOG_DIR}/beaches.log" 2>&1
+check "every beach slopes into the coast (no sheer sides) and its sand is no rectangle (check_beaches.py)" \
+    "$(grep -q '^-- 0 failed$' "${LOG_DIR}/beaches.log"; echo $?)"
+grep -E "^(PASS|FAIL)" "${LOG_DIR}/beaches.log" | sed 's/^/  /'
 # The owner's playtest of 06/12/2026: a tooltip showed "\n" (the builder copied map.str's escapes into the map). The map's
 # strings hold real line breaks, never a backslash followed by n.
 check "the map's strings have no literal \\n (the shipyard's tooltips)" "$(python3 -I -c '

@@ -32,7 +32,8 @@
 #    - ShipyardBattleship: one click orders the battleship to attack player1's shipyard (-testMapAttack): it keeps
 #      firing until the shipyard is destroyed, never more than 10 s between two shots (-testMapShots) (owner, 07/12/2026:
 #      it fired once per order); every missile of its volleys comes down at the shipyard (-testMapProjectiles; owner,
-#      11/12/2026: three missiles a shot, half of the Tomahawks missed; 14/12/2026: three a volley for the whole ship).
+#      11/12/2026: three missiles a shot, half of the Tomahawks missed; 14/12/2026: three a volley for the whole ship);
+#      the destroyed shipyard's crane breaks apart, pieces flung from its place (owner, 15/12/2026: it hung over the rubble).
 #    - ShipyardBattleshipRange: the battleship's gun reaches 1.5 times the stock Tomahawk's range (owner, 07/12/2026; it
 #      reached the whole map): two ships held in place force-attack the shore's ground 10 inside and 10 beyond that
 #      reach (measured from the edge of the ship's bounding circle, as the engine does); the first fires, the second not.
@@ -44,6 +45,11 @@
 #      its shell at the deck's cannon (ShipyardUSA; owner, 15/12/2026: no shell seen).
 #    - ShipyardVeterancy: a gunboat, a battleship and a tank boat sink unarmed transports of player1 on their own: each
 #      becomes a veteran (owner, 15/12/2026: the ships never ranked up; the battleship's kills are its missiles').
+#    - SkirmishMusic: EA's skirmish music scripts as the map loaded them: after a faction's last track the music
+#      starts again from its first, the next track starts 3 s after one ends (owner, 15/12/2026: the music stopped for
+#      good at 25:18, with long silences before).
+#    - VoiceGroupMove: a move order as a click on the ground gives it, to two gunboats, a gunboat with a tank boat and
+#      three land units: one move message and one move voice each (owner, 15/12/2026: two voices at once).
 #    - LostUnitAnnounced: the supply drop's cargo plane, the A-10 strike and the carpet bomber are not announced as
 #      "Unit lost" when they die, the units the player commands are (owner, 15/12/2026).
 #    - ShipyardAI: the computer's ship teams of shipyard/ai_additions.py, no run scripts: the computer player (east)
@@ -52,7 +58,8 @@
 #      between the shores: infantry of player1 in the west came by sea).
 #    - before the runs: every model the shipyard draws on its land side lies inside its footprint, and its picture shows
 #      only models it draws (owner, 15/12/2026: a guard tower outside the footprint was built over and taken for a
-#      separate building to garrison).
+#      separate building to garrison); as rubble nothing stands over the hangar's rubble (owner, 15/12/2026: the whole
+#      crane hung above it); every ship's build tooltip has EA's "Strong vs." / "Weak vs." lines (owner, 15/12/2026).
 #    The logic CRC of each run is written to logs/shipyard/crc.txt (the other platforms' runs are compared with it).
 # Logs: logs/shipyard/. Exit code: number of failed checks.
 #
@@ -167,6 +174,75 @@ footprint=$?
 sed "s/^/  footprint: /" "${LOG_DIR}/footprint.log"
 check "every shipyard model on the land side lies inside its footprint, the picture shows only what it draws" "${footprint}"
 
+# Destroyed, the shipyard looks like EA's buildings: its rubble and nothing standing over it (owner, 15/12/2026: the
+# hangar's rubble lay flat while the whole crane hung above it). For each Draw module, the model the RUBBLE state shows
+# (its ConditionState = RUBBLE, else the default one, as the game picks the closest state), read with the END Editor's
+# model reader and raised by the module's Offset: its top no higher than the hangar's rubble (EA's CBHANGR03_R) and
+# RUBBLE_MARGIN; no model or None passes.
+python3 -I - "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${HERE}/map.ini" "${PROFILE}/rubble.sqlite" > "${LOG_DIR}/rubble.log" 2>&1 <<'PYTHON'
+import re, subprocess, sys
+cli, zh, base, ini, db = sys.argv[1:]
+RUBBLE_MARGIN = 5.0
+text = open(ini, encoding="utf-8").read()
+body = text.split("\nObject EndTechShipyard\n", 1)[1].split("\nEnd\n", 1)[0]
+def top(model):
+    out = subprocess.run([cli, zh, "--base", base, "--db", db, "--model", model], capture_output=True, text=True).stdout
+    return float(out.split("-- model\n", 1)[1].splitlines()[0].split(" | ")[13])
+shown = {}
+for module in re.split(r"\n  AddModule\n", body)[1:]:
+    if "Draw = W3DModelDraw" not in module:
+        continue
+    tag = re.search(r"Draw = W3DModelDraw (\w+)", module).group(1)
+    offset = re.search(r"Offset = X:\S+ Y:\S+ Z:(\S+)", module)
+    states = re.findall(r"^\s+(DefaultConditionState|ConditionState = ([A-Z ]+?))\s*(?:;.*)?\n\s+Model = (\w+)", module, re.M)
+    rubble = [model for _, flags, model in states if flags.split() == ["RUBBLE"]]
+    default = [model for whole, flags, model in states if whole == "DefaultConditionState" or flags.split() == ["NONE"]]
+    shown[tag] = ((rubble or default or ["None"])[0], float(offset.group(1)) if offset else 0.0)
+limit = top("CBHANGR03_R") + RUBBLE_MARGIN
+bad = []
+for tag, (model, z) in shown.items():
+    height = None if model.lower() == "none" else top(model) + z
+    print("%s as rubble: %s, top %s" % (tag, model, "-" if height is None else "%.1f" % height))
+    if height is not None and height > limit:
+        bad.append("%s %s (top %.1f)" % (tag, model, height))
+print("standing over the rubble (higher than %.1f):" % limit, bad if bad else "none")
+sys.exit(1 if bad else 0)
+PYTHON
+rubble=$?
+sed "s/^/  rubble: /" "${LOG_DIR}/rubble.log"
+check "the destroyed shipyard is rubble with nothing standing over it (no crane, searchlight, flag or spawn marker)" "${rubble}"
+
+# Every ship's build tooltip says what it is strong and weak against, in EA's form (owner, 15/12/2026: the gunboat's
+# lacked it): after its description a blank line, then "Strong vs. ..." (an armed ship) and "Weak vs. ..." lines, as
+# EA's own tooltips (CONTROLBAR:ToolTipChinaBuildGattlingTank "Strong vs. infantry, aircraft \n Weak vs. tanks"). The text
+# is map.str's as the game reads it (its escapes: \n a line break).
+python3 -I - "${HERE}/map.ini" "${HERE}/map.str" > "${LOG_DIR}/tooltips.log" 2>&1 <<'PYTHON'
+import re, sys
+ini, strings = sys.argv[1:]
+text = open(ini, encoding="utf-8").read()
+labels = dict(re.findall(r'^(MAP:\w+)\n"(.*)"\nEND', open(strings, encoding="utf-8").read(), re.M))
+command_set = text.split("\nCommandSet EndTechShipyardCommandSet\n", 1)[1].split("\nEnd\n", 1)[0]
+bad = []
+for button in re.findall(r"= (Command_ConstructEndShip\w+)", command_set):
+    block = text.split("\nCommandButton %s\n" % button, 1)[1].split("\nEnd\n", 1)[0]
+    unit = re.search(r"Object = (\w+)", block).group(1)
+    label = re.search(r"DescriptLabel = (\S+)", block).group(1)
+    lines = [line.strip() for line in labels.get(label, "").replace("\\n", "\n").split("\n")]
+    armed = "Weapon = " in text.split("\nObject %s\n" % unit, 1)[1].split("\nEnd\n\n", 1)[0]
+    blank = lines.index("") if "" in lines else len(lines)
+    after = lines[blank + 1:]
+    strong = [line for line in after if line.startswith("Strong vs. ")]
+    weak = [line for line in after if line.startswith("Weak vs. ")]
+    ok = bool(lines[0]) and len(weak) == 1 and len(strong) == (1 if armed else len(strong)) and (strong or not armed)
+    print("%s %s (%s): %s" % ("ok " if ok else "BAD", unit, "armed" if armed else "unarmed", lines))
+    if not ok:
+        bad.append(unit)
+sys.exit(1 if bad else 0)
+PYTHON
+tooltips=$?
+sed "s/^/  tooltips: /" "${LOG_DIR}/tooltips.log"
+check "every ship's build tooltip has EA's \"Strong vs.\" / \"Weak vs.\" lines (owner, 15/12/2026: the gunboat's had none)" "${tooltips}"
+
 # The lines of one run: name, faction, frames[, spec of add_map_scripts.py (default: the run's scripts in runs.json)
 # [, more templates to list[, more game arguments]]].
 play() {
@@ -209,6 +285,10 @@ cameos = {}  # image name -> the TEST_MAP model_cameo line
 texts = []  # the TEST_MAP list_text lines: each text the player reads about a listed object, found or not
 tracks = []  # the TEST_MAP track_object lines (-testMapTrackObjects): where each listed object was, frame by frame
 launches = []  # the TEST_MAP launch lines: where each weapon of a listed object starts its projectile, relative to it
+moves = []  # the TEST_MAP move lines (-testMapMove): each move order and the move messages it added to the stream
+voices = []  # the TEST_MAP audio lines of unit voices (-testMapAudioLog): each voice an order asked to play
+music_after_track = []  # the TEST_MAP music_after_track lines (-testMapMusicScripts): a music script run when a track ends
+music_on_timer = []  # the TEST_MAP music_on_timer lines: the counter value each restart clause of a track script waits for
 SHIPYARD = ("EndTechShipyard", "EndShipGunboat", "EndShipTransport", "EndShipBattleship", "EndShipTank")
 SHIPS = SHIPYARD[1:]
 BORROWED = {"SUbattlebus", "SNGatlingTank", "SACLeopard", "SABattleship", "SAcarrier"}  # the pictures of other units used before
@@ -248,6 +328,14 @@ for line in open(sys.argv[1], encoding="latin-1"):
             fields[key] = float(fields[key])
         fields["frame"] = int(fields["frame"])
         tracks.append(fields)
+    elif line.startswith("TEST_MAP move "):
+        moves.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP move "):])))
+    elif line.startswith("TEST_MAP audio ") and " voice=yes" in line:
+        voices.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP audio "):])))
+    elif line.startswith("TEST_MAP music_after_track "):
+        music_after_track.append(dict(re.findall(r"(\w+)=(\x27[^\x27]*\x27|\S+)", line[len("TEST_MAP music_after_track "):])))
+    elif line.startswith("TEST_MAP music_on_timer "):
+        music_on_timer.append(dict(re.findall(r"(\w+)=(\x27[^\x27]*\x27|\S+)", line[len("TEST_MAP music_on_timer "):])))
     elif line.startswith("TEST_MAP launch "):
         launches.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP launch "):])))
     elif line.startswith("TEST_MAP list_text "):
@@ -308,6 +396,17 @@ def track(template, x, y, frame=None):  # the track lines of the object of the t
     first = [l for l in tracks if l["template"] == template and abs(l["x"] - x) < 30 and abs(l["y"] - y) < 30]
     lines = [l for l in tracks if first and l["id"] == first[0]["id"]]
     return [l for l in lines if l["frame"] == frame] if frame is not None else lines
+def crane_pieces(name):  # the wreck pieces (GenericDebris) first seen within 30 of the crane of the named shipyard (its
+    # Draw module ModuleTag_Crane, X:-90 in the space of the shipyard): flung from where the crane stood
+    import math
+    yard = named(name)
+    angle = float(yard["exact"].split(",")[3])
+    cx, cy = yard["x"] - 90 * math.cos(angle), yard["y"] - 90 * math.sin(angle)
+    first = {}
+    for l in tracks:
+        if l["template"] == "GenericDebris" and l["id"] not in first:
+            first[l["id"]] = l
+    return {i for i, l in first.items() if abs(l["x"] - cx) < 30 and abs(l["y"] - cy) < 30}
 def pieces(x, y, first, last):  # the wreck pieces (GenericDebris) seen within 60 of x, y from frame first to last
     return {l["id"] for l in tracks if l["template"] == "GenericDebris" and first <= l["frame"] <= last and abs(l["x"] - x) < 60 and abs(l["y"] - y) < 60}
 print("yes" if eval(sys.argv[2]) else "no")
@@ -410,13 +509,17 @@ expect ShipyardClick "each entry of the queue has its picture (the button image)
 
 # The owner's playtest of 07/12/2026: one click on a target and the battleship fired once (its clip of 3 at once, then 25 s
 # of reload). Ordered once, it keeps firing at the target, never pausing more than 10 s, as artillery does.
-play ShipyardBattleship FactionAmerica 1860 "" "" "-testMapAttack Gun,ShipyardE1,60 -testMapShots EndShipBattleship -testMapProjectiles EndBattleshipMissile"
+play ShipyardBattleship FactionAmerica 1860 "" "GenericDebris" "-testMapAttack Gun,ShipyardE1,60 -testMapShots EndShipBattleship -testMapProjectiles EndBattleshipMissile -testMapTrackObjects 6"
 expect ShipyardBattleship "one click on player1's shipyard: the attack is possible (what the cursor shows)" \
     'len(attacks) == 1 and attacks[0]["can_attack"].startswith("possible")'
 expect ShipyardBattleship "it keeps firing after the one order: 6 shots or more, never more than 10 s between two" \
     'len(shot_frames("Gun")) >= 6 and longest_pause(shot_frames("Gun")) <= 300'
 expect ShipyardBattleship "until the target is destroyed (the shipyard's rubble)" \
     'float(named("ShipyardE1")["health"]) == 0.0'
+# The owner's playtest of 15/12/2026: the destroyed shipyard's crane hung whole over the rubble. It breaks apart now, as
+# EA's own crane does when it dies: pieces flung from where it stood (OCL_EndShipyardCraneCollapse; before: none there).
+expect ShipyardBattleship "the destroyed shipyard's crane breaks apart: 6 or more pieces flung from where it stood" \
+    'len(crane_pieces("ShipyardE1")) >= 6'
 # The owner's decision of 11/12/2026: three missiles a shot, every one of them hitting (a copy of the Tomahawk with its
 # 4 s of fuel fell short at this range, one without its locomotor fell into the strait, and a volley's first blast shot
 # down its other missiles): each missile of the run came down within 20 of the point it was fired at (the shipyard).
@@ -488,6 +591,24 @@ expect LostUnitAnnounced "the supply drop's cargo plane, the A-10 strike and the
     'all(announced.get(t) == "no" for t in ("AmericaJetCargoPlane", "AmericaJetA10Thunderbolt", "ChinaJetCarpetBomber"))'
 expect LostUnitAnnounced "a Humvee, a Ranger, an angry mob member and a gunboat: \"Unit lost\" as before" \
     'all(announced.get(t) == "yes" for t in ("AmericaVehicleHumvee", "AmericaInfantryRanger", "GLAInfantryAngryMobPistol01", "EndShipGunboat"))'
+
+# The owner's playtest of 15/12/2026: the music stopped for good at 25:18, after pauses of 20-40 s between the tracks.
+# EA's skirmish scripts (SkirmishScripts.scb) as the map loaded them (GameLogic/SkirmishMusicScripts.h): each faction's
+# first track starts again on the counter value its last track's silence script sets, and the next track starts 3 s
+# after one has ended.
+play SkirmishMusic FactionAmerica 15 "" "" "-testMapMusicScripts"
+expect SkirmishMusic "after the last track of each faction the music starts again from the first (the restart clause waits for the counter value the last track sets)" \
+    'len([t for t in music_on_timer if "Restart Cycle" in t["timer"]]) == 3 and all(any(a["counter"] == t["counter"] and a["value"] == t["value"] and t["timer"].strip("\x27") + "=" in a["timers"] for a in music_after_track) for t in music_on_timer if "Restart Cycle" in t["timer"])'
+expect SkirmishMusic "after each of the factions' tracks the next one starts in 3 s, not 20-40 s" \
+    'len([a for a in music_after_track if a["track"].startswith("\x27Game_")]) >= 30 and all(a["timers"] != "\x27\x27" and all(float(timer.rsplit("=", 1)[1]) <= 3.0 for timer in a["timers"].strip("\x27").split(";") if timer) for a in music_after_track if a["track"].startswith("\x27Game_"))'
+
+# The owner's playtest of 15/12/2026: a move order to a group gave its move voice twice at once. A merge of 03/08/2026
+# kept EA's whole evaluateContextCommand in front of the SuperHackers' split of it (#3008), so each click on the ground
+# (and on a target) gave its order and its voice twice. The orders as a click gives them, to two gunboats, a gunboat
+# with a tank boat, and a Crusader, a Humvee and a Ranger: one move message and one voice each.
+play VoiceGroupMove FactionAmerica 600 "" "" "-testMapAudioLog -testMapSelect VoiceGunboat1+VoiceGunboat2,30;VoiceGunboat1+VoiceTankBoat,200;VoiceCrusader+VoiceHumvee+VoiceRanger,400 -testMapMove 900,330,60;900,400,230;250,500,430"
+expect VoiceGroupMove "each of the three move orders: one move message, one move voice" \
+    'len(moves) == 3 and all(m["messages"] == "1" for m in moves) and all(len([v for v in voices if v["frame"] == m["frame"] and "VoiceMove" in v["event"]]) == 1 for m in moves)'
 
 python3 -I "${HERE}/ai_additions.py" "${PROFILE}/ai-spec.json" || exit 100
 INFANTRY="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ai_additions; print(";".join(sorted(set(ai_additions.SIDES.values()))))' "${HERE}")"

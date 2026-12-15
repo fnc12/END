@@ -80,6 +80,12 @@ HANGAR_FROM_WATER = 112
 # amphibious transport leaves the water and comes back.
 BEACH_X = {"ShipyardSW": 600, "ShipyardNW": 600, "ShipyardNE": 2900, "ShipyardSE": 2900}
 BEACH_WIDTH = 160
+# The beach's sides: from the ramp's edge the ground goes back to the coast's own over this many units (a smooth step),
+# so the beach is a cove with sloping sides. Until 15/12/2026 a beach was a straight ramp with sheer sides, painted as a
+# rectangle: a light rectangle with hard edges and a coast line in steps next to every shipyard (the owner's playtest).
+BEACH_SHOULDER = 120
+# The sample spacing of the terrain (world units): the beach's heights are written sample by sample.
+SAMPLE = 10
 
 # The land's gentle roll: a grid of heights every RELIEF_SPACING units (terrain.heights), flat near the coasts (the
 # shipyards and beaches want the shore at LAND) and around the bases.
@@ -778,6 +784,50 @@ def beach(x, shore):
     return (x, edge - direction * 140, SEA_BED), (x, edge + direction * 140, LAND)
 
 
+def smoothstep(value):
+    value = max(0.0, min(1.0, value))
+    return value * value * (3 - 2 * value)
+
+
+def natural_beach(agent, low, high):
+    """A beach from `low` (x, y, z: in the water) up to `high` (the same x, on the land): the ramp's slope over
+    BEACH_WIDTH, and on each side a shoulder BEACH_SHOULDER wide where the ground goes back to what the coast had there
+    (read sample by sample), so the beach has no sheer sides and the coast line bends into it. One terrain.heights call,
+    every value a multiple of the game's height step (0.625)."""
+    x, y0, z0 = low
+    _, y1, z1 = high
+    half = BEACH_WIDTH / 2
+    left = int(math.floor((x - half - BEACH_SHOULDER) / SAMPLE)) * SAMPLE
+    right = int(math.ceil((x + half + BEACH_SHOULDER) / SAMPLE)) * SAMPLE
+    bottom = int(math.floor(min(y0, y1) / SAMPLE)) * SAMPLE
+    top = int(math.ceil(max(y0, y1) / SAMPLE)) * SAMPLE
+    columns = (right - left) // SAMPLE + 1
+    rows = (top - bottom) // SAMPLE + 1
+    values = []
+    for row in range(rows):
+        y = bottom + row * SAMPLE
+        along_ramp = max(0.0, min(1.0, (y - y0) / (y1 - y0)))
+        ramp = z0 + (z1 - z0) * along_ramp
+        for column in range(columns):
+            px = left + column * SAMPLE
+            ground = agent.get("/map/terrain/at?x=%d&y=%d" % (px, y))["point"]["ground_height"]
+            weight = smoothstep((abs(px - x) - half) / BEACH_SHOULDER)
+            # The end rows keep the coast's ground (the ramp meets it there), so the edit has no edge of its own.
+            ends = min(along_ramp, 1.0 - along_ramp) * (abs(y1 - y0) / SAMPLE)
+            if ends < 1.0:
+                weight = max(weight, 1.0 - ends)
+            values.append(round((ramp * (1 - weight) + ground * weight) / 0.625) * 0.625)
+    agent.command("terrain.heights", "%d,%d" % (left, bottom), str(SAMPLE), str(columns), str(rows),
+                  ",".join("%g" % value for value in values))
+
+
+def beach_sand(x, edge, direction, depth=85, half_width=BEACH_WIDTH / 2 + BEACH_SHOULDER * 0.5):
+    """The beach's light sand: a rounded, slightly irregular patch over the ramp and its shoulders, from just off the
+    water's edge `edge` inland (`direction`) to the top of the ramp (not a rectangle: the game blends a texture's edge
+    cell by cell, so a rectangle stays one on screen)."""
+    return ellipse((x, edge + direction * (depth - 20)), (half_width, depth), count=20)
+
+
 def perimeters(start):
     """The skirmish AI's base areas of a start: InnerPerimeter<n> (the base) and OuterPerimeter<n> (up to the water's
     edge, with the shore's shipyard and beach), the polygon triggers its stock scripts read as [Skirmish]MyInnerPerimeter
@@ -876,10 +926,9 @@ def build(agent, user_maps, work, test_scripts=None):
         agent.command("terrain.height", "polygon:" + points(top), "set", "%g" % TOWN_HEIGHT, str(TOWN_FEATHER))
     # Beaches: a ramp next to each shipyard and two on Kharg.
     for name, _, shore in SHIPYARDS:
-        low, high = beach(BEACH_X[name], shore)
-        agent.command("terrain.ramp", "%d,%d,%g" % low, "%d,%d,%g" % high, str(BEACH_WIDTH))
+        natural_beach(agent, *beach(BEACH_X[name], shore))
     for low, high in kharg_beaches():
-        agent.command("terrain.ramp", "%d,%d,%g" % low, "%d,%d,%g" % high, str(BEACH_WIDTH))
+        natural_beach(agent, low, high)
 
     # 3. Water: the strait at 22 (its outline a little landwards of the coasts, over the slope). The trigger set's area
     # "Strait" is this water area (a polygon trigger like the others: area("Strait") finds it by its name); the trigger set
@@ -911,14 +960,13 @@ def build(agent, user_maps, work, test_scripts=None):
     for name, _, shore in SHIPYARDS:
         x = BEACH_X[name]
         edge = along(NORTH_COAST if shore == "north" else SOUTH_COAST, x)
-        inland = edge + (160 if shore == "north" else -160)
-        agent.command("terrain.paint", "rect:%d,%d,%d,%d" % (x - BEACH_WIDTH // 2 - 10, min(edge, inland),
-                                                             x + BEACH_WIDTH // 2 + 10, max(edge, inland)),
+        agent.command("terrain.paint", "polygon:" + points(beach_sand(x, edge, 1 if shore == "north" else -1)),
                       "SandMediumType13b")
+    # Kharg's: smaller (the island is 340 across), from where its ramps leave the water (190 from its centre).
     kx, ky = KHARG
-    for low_y, high_y in ((ky + 90, ky + 200), (ky - 200, ky - 90)):
-        agent.command("terrain.paint", "rect:%d,%d,%d,%d" % (kx - BEACH_WIDTH // 2 - 10, low_y, kx + BEACH_WIDTH // 2 + 10,
-                                                             high_y), "SandMediumType13b")
+    for edge, direction in ((ky + 190, -1), (ky - 190, 1)):
+        agent.command("terrain.paint", "polygon:" + points(beach_sand(kx, edge, direction, 55, BEACH_WIDTH / 2 + 40)),
+                      "SandMediumType13b")
     for x, y in DERRICKS:
         agent.command("terrain.paint", "disc:%d,%d,60" % (x, y), "Cobble02")
     # The towns: packed earth on the plateau, a main street, two cross streets, the square, and a road down the slope

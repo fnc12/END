@@ -169,6 +169,21 @@ class TestMap {
         AsciiString crcLog;  // -testMapCrcLog: "first-last" frames whose CRCs are printed
         Int crcTraceFrame;  // -testMapCrcTrace: the frame whose CRC is traced (0: none)
         Int trackObjectsFrames;  // -testMapTrackObjects: every that many frames the listed objects' track lines (0: none)
+        // GeneralsX @feature fnc12 15/12/2026 -testMapMusicScripts: after the run, a line for each music script that
+        // follows a finished track ("TEST_MAP music_after_track script=... track=... counter=... value=... timers=
+        // 'name=seconds;...'") and for each one that starts a track on a timer with a counter ("TEST_MAP music_on_timer
+        // script=... timer=... counter=... value=..."): the skirmish music as SkirmishMusicScripts.h leaves it.
+        Bool musicScripts;
+        // GeneralsX @feature fnc12 15/12/2026 -testMapSelect "name+name,frame;...": the player selects these objects as
+        // a drag selection does (MSG_CREATE_SELECTED_GROUP through the command translator: the selection voice).
+        AsciiString select;
+        // GeneralsX @feature fnc12 15/12/2026 -testMapMove "x,y,frame;...": the player orders the selection to move
+        // there as a right click on the ground does (MSG_DO_MOVETO and the group's voice, as
+        // CommandTranslator::issueMoveToLocationCommand).
+        AsciiString move;
+        // GeneralsX @feature fnc12 15/12/2026 -testMapAudioLog: each sound the game asks for is printed ("TEST_MAP
+        // audio frame=... event=... object=... voice=yes|no"), also with the sound off: which voices an action starts.
+        Bool audioLog;
     };
 
     static Settings s_settings;
@@ -228,6 +243,7 @@ class TestMap {
     // GeneralsX @feature fnc12 07/12/2026 -testMapAttack, -testMapAttackGround: the orders of this frame, sent as a click;
     // -testMapShots: the shots fired since the last frame.
     static void sendAttackOrders(UnsignedInt frame);
+    static void sendSelectAndMoveOrders(UnsignedInt frame);
     static void printShots(UnsignedInt frame);
     // GeneralsX @feature fnc12 11/12/2026 -testMapProjectiles: where each listed projectile is, and where it ended.
     static void printProjectiles(UnsignedInt frame);
