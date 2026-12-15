@@ -111,7 +111,8 @@ struct Coord2D;
 //                                  Training01 desync on Windows). Both are read only.
 //   -testMapTrackObjects <frames>  with -testMapListObjects: every that many logic frames, each object of its templates
 //                                  in one short line, "TEST_MAP track_object frame=... id=... template=... player_name=...
-//                                  x= y= over_water= contained= passengers= team=...", where it went during the game
+//                                  x= y= over_water= contained= passengers= team=... using_ability=", where it went
+//                                  during the game and whether it was using a special ability (a capture begun)
 //                                  (GeneralsX @feature fnc12 15/12/2026, a computer's transport after it unloaded). Read only
 // -testMapListObjects takes "*" for every object (GeneralsX @feature fnc12 07/12/2026).
 // Each listed object's line also has team= (the team it is on), and for each weapon that fires a projectile a

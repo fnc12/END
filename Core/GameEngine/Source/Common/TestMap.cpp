@@ -1662,9 +1662,11 @@ void TestMap::printTrackedObjects(UnsignedInt frame) {
         const Player* player = object->getControllingPlayer();
         const ContainModuleInterface* contain = object->getContain();
         const Team* team = object->getTeam();
+        // GeneralsX @feature fnc12 15/12/2026 using_ability=: the object is using a special ability
+        // (OBJECT_STATUS_IS_USING_ABILITY: SpecialAbilityUpdate::startPreparation set it, a capture has begun).
         fprintf(stderr,
                 "TEST_MAP track_object frame=%u id=%u template=%s player_name='%s' x=%.1f y=%.1f over_water=%s "
-                "contained=%s passengers=%u team='%s'\n",
+                "contained=%s passengers=%u team='%s' using_ability=%s\n",
                 frame,
                 UnsignedInt(object->getID()),
                 object->getTemplate()->getName().str(),
@@ -1674,7 +1676,8 @@ void TestMap::printTrackedObjects(UnsignedInt frame) {
                 overWater ? "yes" : "no",
                 object->getContainedBy() != nullptr ? "yes" : "no",
                 contain != nullptr ? UnsignedInt(contain->getContainCount()) : 0u,
-                team != nullptr ? team->getName().str() : "-");
+                team != nullptr ? team->getName().str() : "-",
+                object->testStatus(OBJECT_STATUS_IS_USING_ABILITY) ? "yes" : "no");
     }
     fflush(stderr);
 }
