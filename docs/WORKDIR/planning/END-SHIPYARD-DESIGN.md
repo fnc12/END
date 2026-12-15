@@ -468,6 +468,13 @@ what changed (the shipyard's data is shared, `scripts/qa/maps/shipyard/`, so bot
 9. **Ships vanished when killed.** They sink now: `SlowDeathBehavior` (a tank's death blast, then its fire; the hull goes
    under the water and is removed 8 s later); the cars' wreck pieces and instant `DestroyDie` are removed. Checked
    headless: 6 s after the kill the hull is under the water, 18 s after it is gone.
+   15/12/2026 (the owner's playtest: no explosion, a transport killed on a beach sank through the ground): every death has
+   a tank's death blast (`FX_GenericTankDeathExplosion`) and armour pieces (`OCL_QuadCannon_NormalExplosion`), the
+   battleship also the train wreck's blast. The die modules choose by where the ship dies (`Surfaces`, END's field of
+   every die module, `DieModule.h`): on the water a splash (`FX_TrainWreckSplash`) and the sinking as before; on land the
+   hull stays on the ground burning (`FX_CrusaderCatchFire`) and a second blast throws it apart 6 s later. The tank boat
+   fires from its model's `CANNON` bone (EA's tugboat names no bone: its shell started inside the hull) and shows the
+   tugboat's damaged models. Checked by ShipyardDeath and ShipyardUSA in `run-shipyard-tests-macos.sh`.
 10. **Silent ships.** Each has its analog's select, move and attack voices (the battleship keeps its own).
 11. **No sound when infantry enters the transport.** The transport plays the Battle Bus's (and Chinook's) `HumveeEnter`
    and `HumveeExit`.

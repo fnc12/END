@@ -1220,6 +1220,204 @@
       ]
     },
     {
+      "name": "ShipyardDeath",
+      "faction": "FactionAmerica",
+      "frames": 330,
+      "comment": "The owner's playtest of 15/12/2026: a ship only sank slowly, no explosion, and a transport killed on a beach sank through the ground. Four ships of player0 killed at 2 s (frame 60): a gunboat (800 down the strait), a transport and a tank boat on the water, a transport on the west shore's land (400, 600, ground at 30). Tracked every 6 frames with the wreck pieces (GenericDebris): each death flings pieces (the blast's OCL), the ships on the water sink, the transport on land stays on the ground, burning, and is blown apart 6 s later (frame 240) with pieces again.",
+      "scripts": [
+        {
+          "name": "Setup",
+          "oneShot": true,
+          "actions": [
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "DoomedBoat"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipGunboat"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    1000,
+                    800,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "DoomedFerry"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipTransport"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    1000,
+                    400,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "DoomedTank"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipTank"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    1000,
+                    1000,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "DoomedWreck"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipTransport"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    400,
+                    600,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "SET_MILLISECOND_TIMER",
+              "params": [
+                [
+                  "COUNTER",
+                  "Kill"
+                ],
+                [
+                  "REAL",
+                  2.0
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Kill",
+          "oneShot": true,
+          "conditions": [
+            [
+              {
+                "type": "TIMER_EXPIRED",
+                "params": [
+                  [
+                    "COUNTER",
+                    "Kill"
+                  ]
+                ]
+              }
+            ]
+          ],
+          "actions": [
+            {
+              "type": "NAMED_KILL",
+              "params": [
+                [
+                  "UNIT",
+                  "DoomedBoat"
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_KILL",
+              "params": [
+                [
+                  "UNIT",
+                  "DoomedFerry"
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_KILL",
+              "params": [
+                [
+                  "UNIT",
+                  "DoomedTank"
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_KILL",
+              "params": [
+                [
+                  "UNIT",
+                  "DoomedWreck"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "ShipyardClick",
       "faction": "FactionAmerica",
       "frames": 120,
