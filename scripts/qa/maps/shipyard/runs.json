@@ -1768,6 +1768,657 @@
           ]
         }
       ]
+    },
+    {
+      "name": "ShipyardVeterancy",
+      "faction": "FactionAmerica",
+      "frames": 2700,
+      "comment": "The owner's playtest of 15/12/2026: the ships never ranked up (\"the battleship killed a lot of units and doesn't have any ranking\"). A gunboat, a battleship and a tank boat of player0 on the strait, each with unarmed transports given to player1 (spawned held at 26, where a ship floats, so they stay; the skirmish computer player's team cannot be named by a map script, so they are spawned as player0's and given away, as ShipyardUSA gives a shipyard) in its sight: two for the gunboat (the Gattling Tank's 80 points to a veteran), four for the battleship (the Tomahawk's 200) and four for the tank boat (the Crusader's 200), each transport worth the Battle Bus's 50. The gunboat fires at its own on its own; the battleship and the tank boat, which do not acquire targets when idle, are ordered at each of theirs in turn (the run's -testMapAttack, as a click); the battleship's kills are its missiles'. After 90 s every transport is sunk and each ship is a veteran or more.",
+      "scripts": [
+        {
+          "name": "Setup",
+          "oneShot": true,
+          "actions": [
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "VetGunboat"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipGunboat"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    800,
+                    200,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "VetBattleship"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipBattleship"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    780,
+                    600,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "VetTank"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipTank"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    800,
+                    1000,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "GunboatTarget1"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipTransport"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    900,
+                    170,
+                    26
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "GunboatTarget2"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipTransport"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    900,
+                    240,
+                    26
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "BattleshipTarget1"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipTransport"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    930,
+                    560,
+                    26
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "BattleshipTarget2"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipTransport"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    930,
+                    640,
+                    26
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "BattleshipTarget3"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipTransport"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    960,
+                    560,
+                    26
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "BattleshipTarget4"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipTransport"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    960,
+                    640,
+                    26
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "TankTarget1"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipTransport"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    880,
+                    960,
+                    26
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "TankTarget2"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipTransport"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    880,
+                    1040,
+                    26
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "TankTarget3"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipTransport"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    920,
+                    960,
+                    26
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "TankTarget4"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipTransport"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    920,
+                    1040,
+                    26
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_SET_HELD",
+              "params": [
+                [
+                  "UNIT",
+                  "GunboatTarget1"
+                ],
+                [
+                  "BOOLEAN",
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_SET_HELD",
+              "params": [
+                [
+                  "UNIT",
+                  "GunboatTarget2"
+                ],
+                [
+                  "BOOLEAN",
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_SET_HELD",
+              "params": [
+                [
+                  "UNIT",
+                  "BattleshipTarget1"
+                ],
+                [
+                  "BOOLEAN",
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_SET_HELD",
+              "params": [
+                [
+                  "UNIT",
+                  "BattleshipTarget2"
+                ],
+                [
+                  "BOOLEAN",
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_SET_HELD",
+              "params": [
+                [
+                  "UNIT",
+                  "BattleshipTarget3"
+                ],
+                [
+                  "BOOLEAN",
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_SET_HELD",
+              "params": [
+                [
+                  "UNIT",
+                  "BattleshipTarget4"
+                ],
+                [
+                  "BOOLEAN",
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_SET_HELD",
+              "params": [
+                [
+                  "UNIT",
+                  "TankTarget1"
+                ],
+                [
+                  "BOOLEAN",
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_SET_HELD",
+              "params": [
+                [
+                  "UNIT",
+                  "TankTarget2"
+                ],
+                [
+                  "BOOLEAN",
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_SET_HELD",
+              "params": [
+                [
+                  "UNIT",
+                  "TankTarget3"
+                ],
+                [
+                  "BOOLEAN",
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_SET_HELD",
+              "params": [
+                [
+                  "UNIT",
+                  "TankTarget4"
+                ],
+                [
+                  "BOOLEAN",
+                  1
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "GunboatTarget1"
+                ],
+                [
+                  "SIDE",
+                  "player1"
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "GunboatTarget2"
+                ],
+                [
+                  "SIDE",
+                  "player1"
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "BattleshipTarget1"
+                ],
+                [
+                  "SIDE",
+                  "player1"
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "BattleshipTarget2"
+                ],
+                [
+                  "SIDE",
+                  "player1"
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "BattleshipTarget3"
+                ],
+                [
+                  "SIDE",
+                  "player1"
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "BattleshipTarget4"
+                ],
+                [
+                  "SIDE",
+                  "player1"
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "TankTarget1"
+                ],
+                [
+                  "SIDE",
+                  "player1"
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "TankTarget2"
+                ],
+                [
+                  "SIDE",
+                  "player1"
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "TankTarget3"
+                ],
+                [
+                  "SIDE",
+                  "player1"
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+              "params": [
+                [
+                  "UNIT",
+                  "TankTarget4"
+                ],
+                [
+                  "SIDE",
+                  "player1"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

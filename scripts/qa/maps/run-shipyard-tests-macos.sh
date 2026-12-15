@@ -42,6 +42,8 @@
 #      (the blast's OCL), the ones on the water sink, the transport on land stays on the ground, burning, until a second
 #      blast 6 s later (owner, 15/12/2026: no explosion, a transport sank through a beach). The tank boat's gun starts
 #      its shell at the deck's cannon (ShipyardUSA; owner, 15/12/2026: no shell seen).
+#    - ShipyardVeterancy: a gunboat, a battleship and a tank boat sink unarmed transports of player1 on their own: each
+#      becomes a veteran (owner, 15/12/2026: the ships never ranked up; the battleship's kills are its missiles').
 #    - ShipyardAI: the computer's ship teams of shipyard/ai_additions.py, no run scripts: the computer player (east)
 #      captures a shipyard on its shore, builds gunboats and an invasion team; the infantry boards the transport, it
 #      crosses the strait and drives up the west beach into player0's base, the infantry unloads there (no land path
@@ -456,6 +458,20 @@ expect ShipyardDeath "the wreck on land stays 5 s after its death (frame 210), a
     'track("EndShipTransport", 400, 600, 210) and not [l for l in track("EndShipTransport", 400, 600) if l["frame"] > 246]'
 expect ShipyardDeath "the second blast flings wreck pieces again (new ones, frames 234 to 270)" \
     'len(pieces(400, 600, 234, 270) - pieces(400, 600, 60, 228)) >= 4'
+
+# The owner's playtest of 15/12/2026: the ships never ranked up ("the battleship killed a lot of units and doesn't have any
+# ranking"). The copied boats had no experience at all: not trainable, and worth nothing to their killer. Each ship has its
+# land unit's experience now (map.ini); the battleship's kills are made by its missiles. The gunboat fires on its own;
+# the battleship and the tank boat are ordered at each target as a click does (-testMapAttack): neither acquires targets
+# when idle (the battleship like the Tomahawk; the tank boat keeps the tugboat's AI module, which has no
+# AutoAcquireEnemiesWhenIdle).
+play ShipyardVeterancy FactionAmerica 2700 "" "" "-testMapAttack VetBattleship,BattleshipTarget1,60;VetBattleship,BattleshipTarget2,360;VetBattleship,BattleshipTarget3,660;VetBattleship,BattleshipTarget4,960;VetTank,TankTarget1,60;VetTank,TankTarget2,600;VetTank,TankTarget3,1140;VetTank,TankTarget4,1680;VetTank,TankTarget3,2220"
+expect ShipyardVeterancy "every transport of player1 sunk by the three ships" \
+    'not of("EndShipTransport", "player1")'
+expect ShipyardVeterancy "the gunboat, the battleship and the tank boat can gain experience (IsTrainable)" \
+    'all(named(n)["trainable"] == "yes" for n in ("VetGunboat", "VetBattleship", "VetTank"))'
+expect ShipyardVeterancy "each of them is a veteran or more after its kills (before: regular, 0 experience)" \
+    'all(int(named(n)["veterancy"]) >= 1 for n in ("VetGunboat", "VetBattleship", "VetTank"))'
 
 python3 -I "${HERE}/ai_additions.py" "${PROFILE}/ai-spec.json" || exit 100
 INFANTRY="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ai_additions; print(";".join(sorted(set(ai_additions.SIDES.values()))))' "${HERE}")"
