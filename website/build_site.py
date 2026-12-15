@@ -32,6 +32,14 @@ ru/changelog/index.html (both must list the same versions) also becomes a page o
 ru/changelog/<version>/, with only that release, links to all releases and to the previous and next one, and the download
 button when it is the --version being built; on the list each release's title links to its page (ChangelogPages).
 
+The game's update check (the engine's Common/UpdateCheck.h) reads download/latest.json, written on every build:
+{"version": <--version>, "commit": <the release commit>, "url": "https://endrts.com/download/", "date": <YYYY-MM-DD>}.
+The commit and the date come from the version's section of changelog/index.html (its date, and the last commit of its
+"Commits of" link); a version without a section (a preview build) gets neither (LatestJson).
+
+Notes of the next release, written before it is out, wait in the changelog pages between "<!-- unreleased" and "-->"
+lines: the build leaves such blocks out of every page (after its checks, so a long dash there still stops it).
+
 Trigger code in a page, <pre class="etg"><code>...</code></pre> (HTML-escaped as any text), is colored at build time
 like the END Editor's text view: the same tokens as etg::Highlighter, read with the keywords, type names and function
 table of Core/Libraries/Source/EndTriggers, each a <span class="etg-<kind>"> that style.css colors.
@@ -50,6 +58,7 @@ fields editor.triggers.width and editor.triggers.height give; one missing stops 
 """
 
 import argparse
+import datetime
 import hashlib
 import html
 import json
@@ -454,6 +463,54 @@ class ChangelogPages:
             with open(self.list_path(language), "w", encoding="utf-8") as stream:
                 stream.write(listed)
         print("changelog %d release pages: %s" % (len(versions["en"]), ", ".join(versions["en"])))
+
+
+class LatestJson:
+    """download/latest.json, what the game's update check reads (the engine's Common/UpdateCheck.h,
+    end_online::LatestReleaseParser): the version the site is built for, its download page, and its release commit and
+    date from its changelog section."""
+
+    URL = SITE_URL + "/download/"
+    PATH = os.path.join("download", "latest.json")
+    COMMIT = re.compile(r'<p class="commits"><a href="https://github\.com/fnc12/END/compare/[0-9a-f]+\.\.\.([0-9a-f]+)">')
+
+    def __init__(self, out, version):
+        self.out = out
+        self.version = version
+
+    def release(self):
+        """This version's section of the English changelog source, or None."""
+        path = os.path.join(SOURCE, "changelog", "index.html")
+        with open(path, encoding="utf-8") as stream:
+            text = stream.read()
+        for release in ChangelogPages(self.out, self.version).releases_of(text, os.path.relpath(path, HERE)):
+            if release.version == self.version:
+                return release
+        return None
+
+    def fields(self):
+        fields = {"version": self.version, "url": self.URL}
+        release = self.release()
+        if release:
+            commit = self.COMMIT.search(release.changes)
+            if commit:
+                fields["commit"] = commit.group(1)
+            try:
+                fields["date"] = datetime.datetime.strptime(release.date, "%d %B %Y").date().isoformat()
+            except ValueError:
+                fail("changelog/index.html: END %s's date %r is not like 15 December 2026" % (self.version, release.date))
+        return fields
+
+    def build(self):
+        fields = self.fields()
+        with open(os.path.join(self.out, self.PATH), "w", encoding="utf-8") as stream:
+            json.dump(fields, stream, indent=2)
+            stream.write("\n")
+        print("latest   %s" % json.dumps(fields))
+
+
+# Notes of the next release in a changelog page, kept out of the built page.
+UNRELEASED = re.compile(r"[ \t]*<!-- unreleased\n.*?\n[ \t]*-->\n", re.S)
 
 
 def fail(message):
@@ -888,6 +945,7 @@ def build(args):
                 with open(source, encoding="utf-8") as stream:
                     text = render(stream.read(), fields, os.path.relpath(source, HERE))
                 text = highlight_trigger_code(text, trigger_highlighter)
+                text = UNRELEASED.sub("", text)
                 with open(target, "w", encoding="utf-8") as stream:
                     stream.write(text)
             else:
@@ -902,6 +960,7 @@ def build(args):
             for name, _, digest in files:
                 stream.write("%s  %s\n" % (digest, name))
     ChangelogPages(out, args.version).build()
+    LatestJson(out, args.version).build()
     build_map_pages(args, fields, out)
     version_assets(out)
     for key in ("windows", "macos", "linux", "map") + EDITOR_PACKAGE_KEYS:

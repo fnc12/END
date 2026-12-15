@@ -77,9 +77,14 @@
 		<h2>Privacy policy</h2>
 		<p>This program will not transfer any information to other networked systems unless specifically requested by
 		the user or the person installing or operating it.</p>
-		<p>END has no telemetry, no analytics, no automatic update check and no crash reporting. It goes online only
-		when you ask it to:</p>
+		<p>END has no telemetry, no analytics and no crash reporting. Besides one update check at start, it goes
+		online only when you ask it to:</p>
 		<ul>
+			<li><strong>Update check.</strong> When the main menu opens, the game downloads
+			<code>endrts.com/download/latest.json</code> (the number of the newest version) and, if it is newer, says so
+			in the corner of the menu. The request carries only the game's version and system (for example
+			<code>END/0.1.4 (macOS; arm64)</code>), nothing about you. <code>UpdateCheck = no</code> in
+			<code>Options.ini</code> or <code>-noUpdateCheck</code> turns it off.</li>
 			<li><strong>Online Lobby</strong> (<strong>Multiplayer &rarr; Online Lobby</strong>). You sign in with
 			Telegram, Apple or Google, in your browser or in the Telegram app. END's server (<code>lobby.endrts.com</code>)
 			keeps your END account with your user id at that service and your name, and shows your name to the other
