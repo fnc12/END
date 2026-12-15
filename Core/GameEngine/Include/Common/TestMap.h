@@ -119,6 +119,8 @@ struct Coord2D;
 // -testMapListObjects takes "*" for every object (GeneralsX @feature fnc12 07/12/2026).
 // Each listed object's line also has veterancy= (its rank, 0 regular to 3 heroic), experience= (its experience
 // points) and trainable= (IsTrainable: whether kills raise them) (GeneralsX @feature fnc12 15/12/2026).
+// Zero Hour: after it, "TEST_MAP lost_unit_announced id=... template=... yes|no": whether the object's death would be
+// announced to its player as "Unit lost" (Object::isAnnouncedAsLostUnit) (GeneralsX @feature fnc12 15/12/2026).
 // Each listed object's line also has team= (the team it is on), and for each weapon that fires a projectile a
 // "TEST_MAP launch ..." line per barrel: the projectile's template and scale and where the shot starts relative to the
 // object (Weapon::calcProjectileLaunchPosition; GeneralsX @feature fnc12 11/12/2026, the battleship's shells and missiles).

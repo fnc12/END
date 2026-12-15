@@ -2419,6 +2419,223 @@
           ]
         }
       ]
+    },
+    {
+      "name": "LostUnitAnnounced",
+      "faction": "FactionAmerica",
+      "frames": 15,
+      "comment": "The owner's playtest of 15/12/2026: \"Unit lost\" each time the supply drop's cargo planes were shot down after the drop (EA does the same). Objects of player0 spawned for one look at the rule (Object::isAnnouncedAsLostUnit, which Object::onDie asks before EVA's \"Unit lost\"): the cargo plane, the A-10 strike and the carpet bomber are not announced; a Humvee, a Ranger, an angry mob member (IGNORED_IN_GUI but selectable) and a gunboat are.",
+      "scripts": [
+        {
+          "name": "Setup",
+          "oneShot": true,
+          "actions": [
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "CargoPlane"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaJetCargoPlane"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    200,
+                    200,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "A10"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaJetA10Thunderbolt"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    250,
+                    200,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "CarpetBomber"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "ChinaJetCarpetBomber"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    300,
+                    200,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "Humvee"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaVehicleHumvee"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    200,
+                    300,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "Ranger"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaInfantryRanger"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    250,
+                    300,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "Mob"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "GLAInfantryAngryMobPistol01"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    300,
+                    300,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "Gunboat"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipGunboat"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    800,
+                    300,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

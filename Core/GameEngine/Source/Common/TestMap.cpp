@@ -787,6 +787,15 @@ static void printListedObject(Object& object) {
             static_cast<Int>(object.getVeterancyLevel()),
             experienceTracker != nullptr ? experienceTracker->getCurrentExperience() : 0,
             experienceTracker != nullptr && experienceTracker->isTrainable() ? "yes" : "no");
+#if RTS_ZEROHOUR
+    // GeneralsX @feature fnc12 15/12/2026 Whether its death is announced to its player as "Unit lost"
+    // (Object::isAnnouncedAsLostUnit; the owner's playtest of 15/12/2026: the supply drop's planes).
+    fprintf(stderr,
+            "TEST_MAP lost_unit_announced id=%u template=%s %s\n",
+            UnsignedInt(object.getID()),
+            object.getTemplate()->getName().str(),
+            object.isAnnouncedAsLostUnit() ? "yes" : "no");
+#endif
     // GeneralsX @feature fnc12 11/12/2026 For each weapon that fires a projectile: the projectile's template and its
     // scale, and where the shot starts (Weapon::calcProjectileLaunchPosition, the logic's own computation from the
     // model's launch bone, the turrets as they stand), relative to the object: "TEST_MAP launch ...". Read

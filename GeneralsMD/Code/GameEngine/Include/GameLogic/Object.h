@@ -443,6 +443,8 @@ class Object : public Thing, public Snapshot {
     // jba.
     void setSelectable(Bool selectable);
     Bool isSelectable() const;
+    // GeneralsX @bugfix fnc12 15/12/2026 Whether its death is announced to its player as "Unit lost".
+    Bool isAnnouncedAsLostUnit() const;
 
     Bool isMassSelectable() const;
 

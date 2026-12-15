@@ -44,6 +44,8 @@
 #      its shell at the deck's cannon (ShipyardUSA; owner, 15/12/2026: no shell seen).
 #    - ShipyardVeterancy: a gunboat, a battleship and a tank boat sink unarmed transports of player1 on their own: each
 #      becomes a veteran (owner, 15/12/2026: the ships never ranked up; the battleship's kills are its missiles').
+#    - LostUnitAnnounced: the supply drop's cargo plane, the A-10 strike and the carpet bomber are not announced as
+#      "Unit lost" when they die, the units the player commands are (owner, 15/12/2026).
 #    - ShipyardAI: the computer's ship teams of shipyard/ai_additions.py, no run scripts: the computer player (east)
 #      captures a shipyard on its shore, builds gunboats and an invasion team; the infantry boards the transport, it
 #      crosses the strait and drives up the west beach into player0's base, the infantry unloads there (no land path
@@ -201,6 +203,7 @@ objects, buttons, names, money, rally, templates, production, images = [], {}, {
 models = json.load(open(os.environ["MODELS"])) if os.environ.get("MODELS") else {}
 house_parts = json.load(open(os.environ["MODELS"].replace(".json", "-house.json"))) if os.environ.get("MODELS") else {}
 shots, attacks, ground_attacks = [], [], []
+announced = {}  # template -> "yes" or "no": the TEST_MAP lost_unit_announced lines (whether its death says "Unit lost")
 projectile_ends = []  # the TEST_MAP projectile_end lines (-testMapProjectiles): where each projectile came down
 cameos = {}  # image name -> the TEST_MAP model_cameo line
 texts = []  # the TEST_MAP list_text lines: each text the player reads about a listed object, found or not
@@ -227,6 +230,9 @@ for line in open(sys.argv[1], encoding="latin-1"):
         templates[fields["template"]] = fields
     elif line.startswith("TEST_MAP shot "):
         shots.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP shot "):])))
+    elif line.startswith("TEST_MAP lost_unit_announced "):
+        words = line.split()
+        announced[words[3].split("=", 1)[1]] = words[4]
     elif line.startswith("TEST_MAP projectile_end "):
         projectile_ends.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP projectile_end "):])))
     elif line.startswith("TEST_MAP attack "):
@@ -472,6 +478,16 @@ expect ShipyardVeterancy "the gunboat, the battleship and the tank boat can gain
     'all(named(n)["trainable"] == "yes" for n in ("VetGunboat", "VetBattleship", "VetTank"))'
 expect ShipyardVeterancy "each of them is a veteran or more after its kills (before: regular, 0 experience)" \
     'all(int(named(n)["veterancy"]) >= 1 for n in ("VetGunboat", "VetBattleship", "VetTank"))'
+
+# The owner's playtest of 15/12/2026: "Unit lost" each time the supply drop's planes were shot down after the drop (EA's
+# game does the same). The aircraft a special power sends, which the player never commands, are not announced now.
+SENT_BY_POWERS="AmericaJetCargoPlane;AmericaJetA10Thunderbolt;ChinaJetCarpetBomber"
+COMMANDED="AmericaVehicleHumvee;AmericaInfantryRanger;GLAInfantryAngryMobPistol01"
+play LostUnitAnnounced FactionAmerica 15 "" "${SENT_BY_POWERS};${COMMANDED}"
+expect LostUnitAnnounced "the supply drop's cargo plane, the A-10 strike and the carpet bomber: no \"Unit lost\" when shot down" \
+    'all(announced.get(t) == "no" for t in ("AmericaJetCargoPlane", "AmericaJetA10Thunderbolt", "ChinaJetCarpetBomber"))'
+expect LostUnitAnnounced "a Humvee, a Ranger, an angry mob member and a gunboat: \"Unit lost\" as before" \
+    'all(announced.get(t) == "yes" for t in ("AmericaVehicleHumvee", "AmericaInfantryRanger", "GLAInfantryAngryMobPistol01", "EndShipGunboat"))'
 
 python3 -I "${HERE}/ai_additions.py" "${PROFILE}/ai-spec.json" || exit 100
 INFANTRY="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ai_additions; print(";".join(sorted(set(ai_additions.SIDES.values()))))' "${HERE}")"

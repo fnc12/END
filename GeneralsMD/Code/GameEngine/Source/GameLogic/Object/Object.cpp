@@ -2732,14 +2732,20 @@ void Object::setSelectable(Bool selectable) {
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool Object::isSelectable() const {
-    //	return getTemplate()->isKindOf(KINDOF_ALWAYS_SELECTABLE)
-    //				|| (m_isSelectable
-    //						&& !testStatus(OBJECT_STATUS_UNSELECTABLE)
-    //						&& !isEffectivelyDead()
-    //						&& !getTemplate()->isKindOf(KINDOF_DRONE)//Most drones are unselectable from being slaved, but the SpyDrone needs help
-    //						);
+// GeneralsX @bugfix fnc12 15/12/2026 Whether the death of this object is announced to its player as "Unit lost"
+// (EVA_UnitLost and the radar event the space bar jumps to): any infantry or vehicle, as in EA's game, except the ones
+// the player never commands, the aircraft a special power sends (the supply drop's and paradrop's cargo planes, the A-10
+// strike, the bombers, the MiG napalm strike) and the artillery barrage's guns. EA marks those IGNORED_IN_GUI and not
+// SELECTABLE; the angry mob's members are IGNORED_IN_GUI but selectable and stay announced. The owner's playtest of
+// 15/12/2026: "Unit lost" each time the supply drop's planes were shot down on their way home.
+Bool Object::isAnnouncedAsLostUnit() const {
+    if (!isKindOf(KINDOF_INFANTRY) && !isKindOf(KINDOF_VEHICLE))
+        return FALSE;
+    return !isKindOf(KINDOF_IGNORED_IN_GUI) || isKindOf(KINDOF_SELECTABLE);
+}
 
+// GeneralsX @refactor fnc12 15/12/2026 EA's commented-out first version of the condition removed.
+Bool Object::isSelectable() const {
     if (getTemplate()->isKindOf(KINDOF_ALWAYS_SELECTABLE))
         return TRUE;
 
@@ -4320,7 +4326,7 @@ void Object::onDie(DamageInfo* damageInfo) {
     {
         if (isKindOf(KINDOF_STRUCTURE) && isKindOf(KINDOF_MP_COUNT_FOR_VICTORY)) {
             TheEva->setShouldPlay(EVA_BuldingLost);
-        } else if (isKindOf(KINDOF_INFANTRY) || isKindOf(KINDOF_VEHICLE)) {
+        } else if (isAnnouncedAsLostUnit()) {
             TheEva->setShouldPlay(EVA_UnitLost);
             //Create a fake radar event so the user can use the spacebar to quickly jump to this!
             TheRadar->tryEvent(RADAR_EVENT_FAKE, getPosition());
