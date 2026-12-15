@@ -44,6 +44,7 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "Common/GameAudio.h"
+#include "Common/TestMap.h"
 
 #include "Common/AudioAffect.h"
 #include "Common/AudioEventInfo.h"
@@ -328,7 +329,7 @@ void AudioManager::update()
 	microphonePos.set( cameraPivot );
 	microphonePos.add( groundToCameraVector );
 
-	//Viola! A properly placed microphone.
+	// Voila! A properly placed microphone.
 	setListenerPosition( &microphonePos, &lookTo );
 
 
@@ -399,6 +400,14 @@ AudioHandle AudioManager::addAudioEvent(const AudioEventRTS *eventToAdd)
 	}
 
 	const AudioType soundType = eventToAdd->getAudioEventInfo()->m_soundType;
+
+	// GeneralsX @feature fnc12 15/12/2026 -testMapAudioLog: every sound asked for, before the checks whether that kind
+	// of sound is on, so a headless run with the sound off sees which voices an action starts (Common/TestMap.h).
+	if (TestMap::s_settings.audioLog && TheGameLogic != nullptr) {
+		fprintf(stderr, "TEST_MAP audio frame=%u event=%s object=%u voice=%s\n", TheGameLogic->getFrame(),
+			eventToAdd->getEventName().str(), UnsignedInt(const_cast<AudioEventRTS*>(eventToAdd)->getObjectID()),
+			(eventToAdd->getAudioEventInfo()->m_type & ST_VOICE) ? "yes" : "no");
+	}
 
 	// Check if audio type is on
 	// TheSuperHackers @info Zero audio volume is not a fail condition, because music, speech and sounds

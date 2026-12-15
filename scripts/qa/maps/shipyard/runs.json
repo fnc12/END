@@ -2636,6 +2636,207 @@
           ]
         }
       ]
+    },
+    {
+      "name": "VoiceGroupMove",
+      "faction": "FactionAmerica",
+      "frames": 600,
+      "comment": "The owner's playtest of 15/12/2026: after selecting a group and waiting for its selection voice, a move order gave more than one move voice at once. Units of player0 for the run's -testMapSelect/-testMapMove orders: two gunboats, a gunboat with a tank boat, and land units of three types; -testMapAudioLog lists the voices each order asks for.",
+      "scripts": [
+        {
+          "name": "Setup",
+          "oneShot": true,
+          "actions": [
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "VoiceGunboat1"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipGunboat"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    800,
+                    300,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "VoiceGunboat2"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipGunboat"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    800,
+                    360,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "VoiceTankBoat"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "EndShipTank"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    800,
+                    440,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "VoiceCrusader"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaTankCrusader"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    200,
+                    300,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "VoiceHumvee"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaVehicleHumvee"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    250,
+                    300,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            },
+            {
+              "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+              "params": [
+                [
+                  "UNIT",
+                  "VoiceRanger"
+                ],
+                [
+                  "OBJECT_TYPE",
+                  "AmericaInfantryRanger"
+                ],
+                [
+                  "TEAM",
+                  "teamplayer0"
+                ],
+                [
+                  "COORD3D",
+                  [
+                    300,
+                    300,
+                    0
+                  ]
+                ],
+                [
+                  "ANGLE",
+                  0.0
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "SkirmishMusic",
+      "faction": "FactionAmerica",
+      "frames": 15,
+      "comment": "The owner's playtest of 15/12/2026: the music ended for good at 25:18, with long silences before. -testMapMusicScripts lists EA's skirmish music scripts as the map loaded them.",
+      "scripts": [
+        {
+          "name": "Nothing",
+          "oneShot": true,
+          "actions": []
+        }
+      ]
     }
   ]
 }
