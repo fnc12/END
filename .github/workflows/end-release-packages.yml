@@ -92,25 +92,13 @@ jobs:
         run: |
           . scripts\qa\windows-low-priority.ps1
           Set-LowPriority -Id $PID -Parent
-      # scripts/release/build-end-maps.sh's steps, in cmd: end-editor-cli (x64), the maps made from nothing with it,
-      # packed into EndMaps.big.
+      # scripts/release/build-end-maps.sh's steps, in cmd (scripts/release/build-end-maps-windows.cmd, also used by
+      # ci.yml): end-editor-cli (x64), the maps made from nothing with it, packed into EndMaps.big.
       - name: Build end-editor-cli and the maps
         shell: cmd
         run: |
           if not defined GENERALSX_BUILD_DIR set "GENERALSX_BUILD_DIR=%CD%\build\win32-vcpkg"
-          set "PATH=C:\Python312;C:\Python312\Scripts;%PATH%"
-          call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat" x64 >nul || exit /b 1
-          set "NINJA=C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja/ninja.exe"
-          cmake -S Editor\core -B "%GENERALSX_BUILD_DIR%-editor-cli" -G Ninja -DCMAKE_MAKE_PROGRAM="%NINJA%" -DCMAKE_BUILD_TYPE=Release -DEND_EDITOR_BUILD_TESTS=OFF || exit /b 2
-          cmake --build "%GENERALSX_BUILD_DIR%-editor-cli" --target end-editor-cli --parallel 2 || exit /b 3
-          if exist "%RUNNER_TEMP%\end-maps" rmdir /s /q "%RUNNER_TEMP%\end-maps"
-          python -I scripts\qa\maps\hormuz\build_hormuz_map.py "%GENERALSX_BUILD_DIR%-editor-cli\end-editor-cli.exe" "%CNC_GENERALS_ZH_PATH%" "%CNC_GENERALS_PATH%" "%RUNNER_TEMP%\end-maps\maps" || exit /b 4
-          if not exist "%RUNNER_TEMP%\end-maps\maps\Straight to Hormuz\Straight to Hormuz.endmap" (echo the map was not written & exit /b 5)
-          mkdir "%RUNNER_TEMP%\end-maps\archive\Maps\Straight to Hormuz"
-          copy "%RUNNER_TEMP%\end-maps\maps\Straight to Hormuz\Straight to Hormuz.endmap" "%RUNNER_TEMP%\end-maps\archive\Maps\Straight to Hormuz\" || exit /b 6
-          if exist release-input\EndMaps.big del release-input\EndMaps.big
-          python -I scripts\tooling\build_big.py pack "%RUNNER_TEMP%\end-maps\archive" release-input\EndMaps.big || exit /b 7
-          certutil -hashfile "%RUNNER_TEMP%\end-maps\archive\Maps\Straight to Hormuz\Straight to Hormuz.endmap" SHA256
+          call scripts\release\build-end-maps-windows.cmd "%GENERALSX_BUILD_DIR%-editor-cli" "%RUNNER_TEMP%\end-maps" release-input\EndMaps.big || exit /b 1
       - uses: actions/upload-artifact@v7
         with:
           name: end-maps

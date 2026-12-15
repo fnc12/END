@@ -6,7 +6,7 @@
 #   ./scripts/qa/menus/run-update-notice-checks-gui-sandbox.sh <END.app or GeneralsXZH.app with EndMaps.big> <out dir> ["W H" ...]
 #
 # Default sizes: "1920 1080" and "2560 1440"; the VM's display must be at least as big (tart set gui-sandbox --display
-# 2560x1440 while it is stopped). The VM must be running (tart run gui-sandbox --no-graphics) with Zero Hour's data in
+# 2560x1440 while it is stopped). The VM must be running (tart run gui-sandbox --no-graphics --no-audio) with Zero Hour's data in
 # ~/GeneralsX/GeneralsZH. Exit code: the failed checks of all sizes.
 set -uo pipefail
 

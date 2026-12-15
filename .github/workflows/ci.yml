@@ -48,6 +48,11 @@ jobs:
               - '.github/workflows/build-*.yml'
               - '.github/workflows/replay-tests*.yml'
               - '.github/workflows/ci.yml'
+              # The official maps the Windows game of a master build carries (job end-maps): their data and builder.
+              - 'scripts/qa/maps/**'
+              - 'scripts/release/build-end-maps*'
+              - 'scripts/tooling/build_big.py'
+              - 'Editor/core/**'
             base-should-build:
               - 'Generals/**'
               - 'Core/**'
@@ -65,6 +70,73 @@ jobs:
     if: needs.detect-changes.outputs.zh-should-build == 'true' || needs.detect-changes.outputs.base-should-build == 'true' || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/build-windows.yml
     secrets: inherit
+
+  # GeneralsX @build fnc12 15/12/2026 The Windows game of a master build carries END's official maps (EndMaps.big,
+  # "Straight to Hormuz") made from this commit, as a release does: before, it had none, and a game installed from it
+  # over a release kept the release's old Hormuz while Bay of Pigs (a user map) got the shared shipyard fixes. The maps
+  # are made from the game data, which only the gaming PC holds (self-hosted, so pushes only, never a pull request):
+  # end-maps builds EndMaps.big there (scripts/release/build-end-maps-windows.cmd, as end-release-packages.yml), and
+  # windows-game-maps puts it into the artifact windows-x86-GeneralsXZH.zip (the same name: what
+  # scripts/qa/windows-vm/install-game.sh and whoever installs a master build download). While the PC is off, end-maps
+  # waits in the queue and the artifact has no EndMaps.big yet.
+  end-maps:
+    name: Official maps (EndMaps.big)
+    needs: build-windows
+    if: needs.build-windows.result == 'success' && github.event_name != 'pull_request' && github.repository == 'fnc12/END'
+    runs-on: [self-hosted, windows, gaming-pc]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          clean: false
+      # The owner plays on this PC: idle priority for the job's processes (as the replay job).
+      - name: Run this job at low priority
+        shell: powershell
+        run: |
+          . scripts\qa\windows-low-priority.ps1
+          Set-LowPriority -Id $PID -Parent
+      - name: Build end-editor-cli and the maps
+        shell: cmd
+        run: |
+          if not defined GENERALSX_BUILD_DIR set "GENERALSX_BUILD_DIR=%CD%\build\win32-vcpkg"
+          call scripts\release\build-end-maps-windows.cmd "%GENERALSX_BUILD_DIR%-editor-cli" "%RUNNER_TEMP%\end-maps" "%RUNNER_TEMP%\end-maps-out\EndMaps.big" || exit /b 1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: EndMaps.big
+          path: ${{ runner.temp }}/end-maps-out/EndMaps.big
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+
+  windows-game-maps:
+    name: Windows x86 game with EndMaps.big
+    needs: [build-windows, end-maps]
+    if: needs.end-maps.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-x86-GeneralsXZH.zip
+          path: game
+      - uses: actions/download-artifact@v8
+        with:
+          name: EndMaps.big
+          path: maps
+      - name: Add EndMaps.big to the game
+        run: |
+          set -euo pipefail
+          ls -l game maps
+          cd maps && zip -q ../game/windows-x86-GeneralsXZH.zip EndMaps.big && cd ..
+          unzip -l game/windows-x86-GeneralsXZH.zip | grep -E ' (END\.exe|EndMaps\.big|generalsx\.big)$'
+          sha256sum maps/EndMaps.big game/windows-x86-GeneralsXZH.zip | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x86-GeneralsXZH.zip
+          path: game/windows-x86-GeneralsXZH.zip
+          archive: false
+          overwrite: true
+          retention-days: 7
 
   replay-test-windows:
     name: Replay Tests (windows)

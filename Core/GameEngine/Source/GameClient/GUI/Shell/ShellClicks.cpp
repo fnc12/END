@@ -39,6 +39,7 @@
 #include "GameClient/GadgetStaticText.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
+#include "GameClient/Image.h"
 #include "GameClient/KeyDefs.h"
 #include "GameClient/Mouse.h"
 #include "GameLogic/GameLogic.h"
@@ -329,7 +330,10 @@ void ShellClicks::perform(const ShellWindowReport& shellWindowReport) {
     } else if (BitIsSet(style, GWS_PUSH_BUTTON)) {
         AsciiString text;
         text.translate(window->winGetText());
-        details.format(" text='%s'", text.str());
+        // GeneralsX @feature fnc12 15/12/2026 image=: the button's enabled image ("-" for none), the unit a build queue
+        // button shows (the check of the stacked build queue, scripts/qa/menus/run-build-queue-checks-macos.sh).
+        const Image* image = GadgetButtonGetEnabledImage(window);
+        details.format(" text='%s' image=%s", text.str(), image != nullptr ? image->getName().str() : "-");
     }
     std::fprintf(stderr,
                  "SHELL_STATE window=%s found=yes hidden=%d enabled=%d modal=%d x=%d y=%d width=%d height=%d%s\n",
