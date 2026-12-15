@@ -52,6 +52,8 @@
 #include "GameClient/Drawable.h"
 #include "GameClient/GameText.h"
 
+#include <array>
+
 //-----------------------------------------------------------------------------
 ProductionPrerequisite::ProductionPrerequisite() {
     init();
@@ -89,14 +91,14 @@ void ProductionPrerequisite::resolveNames() {
 }
 
 //-----------------------------------------------------------------------------
-Int ProductionPrerequisite::calcNumPrereqUnitsOwned(const Player* player, Int counts[MAX_PREREQ]) const {
-    const ThingTemplate* tmpls[MAX_PREREQ];
+Int ProductionPrerequisite::calcNumPrereqUnitsOwned(const Player* player, std::array<Int, MAX_PREREQ>& counts) const {
+    std::array<const ThingTemplate*, MAX_PREREQ> tmpls;
     Int cnt = m_prereqUnits.size();
     if (cnt > MAX_PREREQ)
         cnt = MAX_PREREQ;
     for (int i = 0; i < cnt; i++)
         tmpls[i] = m_prereqUnits[i].unit;
-    player->countObjectsByThingTemplate(cnt, tmpls, false, counts);
+    player->countObjectsByThingTemplate(cnt, tmpls.data(), false, counts.data());
     return cnt;
 }
 
@@ -117,7 +119,7 @@ Int ProductionPrerequisite::getAllPossibleBuildFacilityTemplates(const ThingTemp
 const ThingTemplate* ProductionPrerequisite::getExistingBuildFacilityTemplate(const Player* player) const {
     DEBUG_ASSERTCRASH(player, ("player may not be null"));
     if (!m_prereqUnits.empty()) {
-        Int ownCount[MAX_PREREQ];
+        std::array<Int, MAX_PREREQ> ownCount;
         Int cnt = calcNumPrereqUnitsOwned(player, ownCount);
         for (int i = 0; i < cnt; i++) {
             if (i > 0 && !(m_prereqUnits[i].flags & UNIT_OR_WITH_PREV))
@@ -143,7 +145,7 @@ Bool ProductionPrerequisite::isSatisfied(const Player* player) const {
     }
 
     // the player must have at least one instance of each prereq unit.
-    Int ownCount[MAX_PREREQ];
+    std::array<Int, MAX_PREREQ> ownCount;
     Int cnt = calcNumPrereqUnitsOwned(player, ownCount);
 
     // fix up the "or" cases. (start at 1!)
@@ -204,7 +206,7 @@ UnicodeString ProductionPrerequisite::getRequiresList(const Player* player) cons
     UnicodeString requiresList = UnicodeString::TheEmptyString;
 
     // check the prerequired units
-    Int ownCount[MAX_PREREQ];
+    std::array<Int, MAX_PREREQ> ownCount;
     Int cnt = calcNumPrereqUnitsOwned(player, ownCount);
     Int i;
 
