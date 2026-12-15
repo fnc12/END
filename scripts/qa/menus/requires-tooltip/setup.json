@@ -1,0 +1,21 @@
+[
+  {
+    "name": "Setup",
+    "oneShot": true,
+    "actions": [
+      {
+        "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+        "params": [
+          [
+            "UNIT",
+            "ShipyardW1"
+          ],
+          [
+            "SIDE",
+            "player0"
+          ]
+        ]
+      }
+    ]
+  }
+]

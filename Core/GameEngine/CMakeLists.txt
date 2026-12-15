@@ -331,6 +331,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/ShellMouseSideButtons.h
     Include/GameClient/ShellMenuScheme.h
     Include/GameClient/ShellMouseClick.h
+    Include/GameClient/ShellMouseHover.h
     Include/GameClient/ShellQuit.h
     Include/GameClient/ShellScreenshot.h
     Include/GameClient/ShellWindowReport.h

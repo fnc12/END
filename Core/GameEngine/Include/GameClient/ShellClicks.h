@@ -36,13 +36,19 @@
 // GeneralsX @feature fnc12 15/12/2026 "@mouse:back" and "@mouse:forward": a side mouse button through the mouse device
 // (GameClient/ShellMouseSideButtonPress.h), for the check of the side buttons in the menus (scripts/qa/menus/).
 
+//
+// GeneralsX @feature fnc12 15/12/2026 "@hover:<window>": the mouse rests on a window, so its tooltip shows
+// (GameClient/ShellMouseHover.h), for the check of the build buttons' "Requires:" line (scripts/qa/menus/).
+
 #pragma once
 
 #include <chrono>
+#include <optional>
 #include <string_view>
 #include <vector>
 
 #include "GameClient/ShellClick.h"
+#include "Lib/ICoord2D.h"
 
 class ShellClicks {
   public:
@@ -72,6 +78,11 @@ class ShellClicks {
     void perform(const ShellGameReport& shellGameReport);
 
     void perform(const ShellMouseSideButtonPress& shellMouseSideButtonPress);
+
+    void perform(const ShellMouseHover& shellMouseHover);
+
+    // The middle of that window on the screen; none when it does not exist, is hidden or there is no message stream.
+    std::optional<ICoord2D> windowCenter(const std::string& windowName) const;
 
     // The side button of "back" or "forward"; None for any other name.
     MouseSideButton mouseSideButton(std::string_view buttonName) const;

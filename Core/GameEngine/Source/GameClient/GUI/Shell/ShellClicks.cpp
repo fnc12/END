@@ -77,6 +77,8 @@ bool ShellClicks::parse(std::string_view clicksText) {
             shellClick.action = ShellGameReport{};
         } else if (step.rfind("@click:", 0) == 0 && step.size() > 7) {
             shellClick.action = ShellMouseClick{std::string(step.substr(7))};
+        } else if (step.rfind("@hover:", 0) == 0 && step.size() > 7) {
+            shellClick.action = ShellMouseHover{std::string(step.substr(7))};
         } else if (step.rfind("@state:", 0) == 0 && step.size() > 7) {
             shellClick.action = ShellWindowReport{std::string(step.substr(7))};
         } else if (step.rfind("@key:", 0) == 0) {
@@ -230,17 +232,25 @@ void ShellClicks::perform(const ShellQuit&) {
     }
 }
 
-void ShellClicks::perform(const ShellMouseClick& shellMouseClick) {
-    const NameKeyType windowId = TheNameKeyGenerator->nameToKey(shellMouseClick.windowName.c_str());
+std::optional<ICoord2D> ShellClicks::windowCenter(const std::string& windowName) const {
+    const NameKeyType windowId = TheNameKeyGenerator->nameToKey(windowName.c_str());
     GameWindow* window = TheWindowManager->winGetWindowFromId(nullptr, windowId);
-    const bool found = window != nullptr && !window->winIsHidden() && TheMessageStream != nullptr;
+    if (window == nullptr || window->winIsHidden() || TheMessageStream == nullptr) {
+        return std::nullopt;
+    }
     ICoord2D position = {0, 0};
-    if (found) {
-        ICoord2D size = {0, 0};
-        window->winGetScreenPosition(&position.x, &position.y);
-        window->winGetSize(&size.x, &size.y);
-        position.x += size.x / 2;
-        position.y += size.y / 2;
+    ICoord2D size = {0, 0};
+    window->winGetScreenPosition(&position.x, &position.y);
+    window->winGetSize(&size.x, &size.y);
+    position.x += size.x / 2;
+    position.y += size.y / 2;
+    return position;
+}
+
+void ShellClicks::perform(const ShellMouseClick& shellMouseClick) {
+    const std::optional<ICoord2D> center = this->windowCenter(shellMouseClick.windowName);
+    ICoord2D position = center.value_or(ICoord2D{0, 0});
+    if (center.has_value()) {
         const UnsignedInt time = timeGetTime();
         GameMessage* move = TheMessageStream->appendMessage(GameMessage::MSG_RAW_MOUSE_POSITION);
         move->appendPixelArgument(position);
@@ -256,6 +266,23 @@ void ShellClicks::perform(const ShellMouseClick& shellMouseClick) {
     std::fprintf(stderr,
                  "SHELL_CLICK mouse window=%s x=%d y=%d found=%s\n",
                  shellMouseClick.windowName.c_str(),
+                 position.x,
+                 position.y,
+                 center.has_value() ? "yes" : "no");
+}
+
+void ShellClicks::perform(const ShellMouseHover& shellMouseHover) {
+    const std::optional<ICoord2D> center = this->windowCenter(shellMouseHover.windowName);
+    ICoord2D position = center.value_or(ICoord2D{0, 0});
+    // The mouse device's own position: it sends it every frame (Mouse::createStreamMessages), so one message of ours
+    // would be overwritten in the next frame. Nothing moves it again on a machine nobody uses.
+    const bool found = center.has_value() && TheMouse != nullptr;
+    if (found) {
+        TheMouse->setPosition(position.x, position.y);
+    }
+    std::fprintf(stderr,
+                 "SHELL_HOVER window=%s x=%d y=%d found=%s\n",
+                 shellMouseHover.windowName.c_str(),
                  position.x,
                  position.y,
                  found ? "yes" : "no");
