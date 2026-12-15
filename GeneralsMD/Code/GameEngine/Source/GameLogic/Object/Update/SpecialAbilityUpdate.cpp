@@ -918,8 +918,8 @@ void SpecialAbilityUpdate::startPreparation() {
             Object* target = TheGameLogic->findObjectByID(m_targetID);
             if (target) {
 
-                Relationship r = getObject()->getRelationship(target);
-                if (r == ALLIES)
+                Relationship relationship = getObject()->getRelationship(target);
+                if (relationship == ALLIES)
                     return;
 
                 //Specialized code that specifically creates and looks up a laser update.
@@ -1019,8 +1019,8 @@ Bool SpecialAbilityUpdate::continuePreparation() {
                 return false;
             }
 
-            Relationship r = getObject()->getRelationship(target);
-            if (r == ALLIES) {
+            Relationship relationship = getObject()->getRelationship(target);
+            if (relationship == ALLIES) {
                 //It's been captured by a colleague, so cancel!
                 return false;
             }
@@ -1049,8 +1049,8 @@ Bool SpecialAbilityUpdate::continuePreparation() {
                 return false;
             }
 
-            Relationship r = getObject()->getRelationship(target);
-            if (r == ALLIES) {
+            Relationship relationship = getObject()->getRelationship(target);
+            if (relationship == ALLIES) {
                 //It's been captured by a colleague, so cancel!
                 return false;
             }
@@ -1199,8 +1199,8 @@ void SpecialAbilityUpdate::triggerAbilityEffect() {
                 return;
             }
 
-            Relationship r = object->getRelationship(target);
-            if (r == ALLIES)
+            Relationship relationship = object->getRelationship(target);
+            if (relationship == ALLIES)
                 return;
 
             //Disable the target for a specified amount of time.
