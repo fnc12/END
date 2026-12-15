@@ -12,10 +12,14 @@
 #    have no literal \n, every MAP: label of its INI is one of its strings, every countdown has its label.
 # 2. The game plays it headless (seed 1, -noaudio); bay_of_pigs/check_map.py checks the TEST_MAP lines:
 #    - BayOfPigsLoad (900 frames, five computer players): six start positions, the trigger set (no trigger) runs, a derrick
-#      pays a fixed $200 and no oil income is shown on screen, 8 shipyards, 26 derricks, 2 Reinforcement Pads and 4 bunkers, all the neutral player's,
+#      pays a fixed $200 and no oil income is shown on screen, 8 shipyards, 26 derricks, 2 Reinforcement Pads, 16 bunkers
+#      and 2 Tech Hospitals, all the neutral player's; every bunker on flat ground and one at the foot of every ramp up a
+#      plateau with derricks; the hospitals (one on each big central plateau) and the pads point symmetric round the
+#      middle, facings too; no fountain and no EuroHighrise2 (the owner's playtest of 15/12/2026);
 #      the plateaus' buildings and derricks on their tops; the pathfinder's cells every 25 units: a ship (a channel 175
 #      wide or more) sails from every shipyard's water to the water off every base, and on foot every start reaches
-#      every other, the city square and each plateau (up its ramp).
+#      every other, the city square and each plateau (up its ramp). The builder itself refuses a map with a model whose
+#      largest part has no texture (as the editor reads it).
 #    - BayOfPigsCoast (the coast's cells at full resolution): an amphibious unit can land round every base.
 #    - BayOfPigsSail (a test copy, check_map.py scripts sail): an indestructible battleship on each of the 8 shipyards'
 #      water sails out to the open sea and round the island (move orders to the waypoints "Sea <n>" off each base and

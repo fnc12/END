@@ -33,6 +33,10 @@ SHIP_CLEARANCE = 3
 ARRIVED = 250  # a ship this near its waypoint has arrived (the battleship is 192 long; a crowd stops round the point)
 SAIL_LEG_SECONDS = 50  # a leg (a base's sea to a bay's mouth) is up to about 1800 long, 45 s at the ship's 40
 COAST_BAND = 45
+GAMEPLAY = ("EndTechShipyard", "TechOilDerrick", "TechReinforcementPad", "CivilianBunker01", "TechHospital")
+BANNED = {"Fountain1", "Fountain2", "EuroHighrise2"}
+BUNKER_FLAT = 2.5  # world units: the ground under a bunker varies by this much at most
+RAMP_GUARD = 160  # world units from a ramp's foot to its bunker
 
 failures = 0
 
@@ -118,14 +122,16 @@ def check_load(log):
     report(not displays, "no oil income display on screen (the price is fixed): %s" % (displays or "none"))
     report(not [l for l in lines if l.startswith("TEST_MAP list_text ") and not l.endswith(" found=yes")],
            "every listed object's name, buttons and tooltips found in the strings (not MISSING)")
-    counts = {t: len(of(objects, t)) for t in ("EndTechShipyard", "TechOilDerrick", "TechReinforcementPad",
-                                               "CivilianBunker01")}
+    counts = {t: len(of(objects, t)) for t in GAMEPLAY}
     expected = {"EndTechShipyard": len(bay.shipyards()), "TechOilDerrick": len(bay.derricks()),
-                "TechReinforcementPad": len(bay.PADS), "CivilianBunker01": len(bay.BUNKERS)}
+                "TechReinforcementPad": len(bay.PADS), "CivilianBunker01": len(bay.bunkers()),
+                "TechHospital": len(bay.HOSPITAL_SPOTS)}
     gameplay = [o for o in objects if o["template"] in expected]
     report(counts == expected and all(o["player"] == "0" for o in gameplay),
            "%(EndTechShipyard)d shipyards, %(TechOilDerrick)d derricks, %(TechReinforcementPad)d Reinforcement Pads, "
-           "%(CivilianBunker01)d bunkers, all the neutral player's" % expected + " (on the map: %s)" % counts)
+           "%(CivilianBunker01)d bunkers, %(TechHospital)d Tech Hospitals, all the neutral player's" % expected +
+           " (on the map: %s)" % counts)
+    check_layout(objects)
     tops = [o for o in objects if bay.on_plateau(o["x"], o["y"], 0.5)]
     report(len(tops) == len(bay.plateau_objects()) and all(o["z"] >= 50 for o in tops),
            "every plateau's buildings and derricks stand on its top (z 50 or more): %d of %d, heights %s"
@@ -163,8 +169,69 @@ def check_load(log):
 
 
 
+def point_mirror(x, y):
+    """A world point reflected through the map's middle."""
+    return 2 * bay.CENTER[0] - x, 2 * bay.CENTER[1] - y
+
+
+def angle_of(row):
+    return float(row["exact"].split(",")[3])
+
+
+def angle_difference(a, b):
+    return abs((a - b + math.pi) % (2 * math.pi) - math.pi)
+
+
+def check_layout(objects):
+    """The owner's playtest of 15/12/2026: bunkers on flat ground and at the foot of every derrick plateau's ramp, two
+    Tech Hospitals and the two Reinforcement Pads point symmetric (position and facing), no fountain in the middle, no
+    building whose model is drawn wrong."""
+    bunker_rows = of(objects, "CivilianBunker01")
+    uneven = []
+    for row in bunker_rows:
+        heights = [bay.ground_height(row["x"] + dx, row["y"] + dy) for dx in range(-40, 41, 10)
+                   for dy in range(-40, 41, 10)]
+        if max(heights) - min(heights) > BUNKER_FLAT or abs(row["z"] - bay.ground_height(row["x"], row["y"])) > 1.5:
+            uneven.append("%s at %.0f,%.0f: ground %.1f-%.1f, z %.1f" % (row["name"], row["x"], row["y"], min(heights),
+                                                                          max(heights), row["z"]))
+    report(bunker_rows and not uneven, "every bunker stands on flat ground (the ground under it, 80 x 80, varies by %g "
+           "or less; not on a ramp or a slope): %s" % (BUNKER_FLAT, uneven or "all %d" % len(bunker_rows)))
+    guarded = []
+    unguarded = []
+    for axis, low, high, side0, side1 in bay.ALL_RAMPS:
+        foot = bay.world((low, (side0 + side1) / 2) if axis == "x" else ((side0 + side1) / 2, low))
+        top = bay.world((high, (side0 + side1) / 2) if axis == "x" else ((side0 + side1) / 2, high))
+        has_derricks = any(math.hypot(dx - top[0], dy - top[1]) < 900 and bay.on_plateau(dx, dy, 0.5)
+                           for dx, dy in bay.derricks())
+        if not has_derricks:
+            continue
+        near = [row for row in bunker_rows if math.hypot(row["x"] - foot[0], row["y"] - foot[1]) < RAMP_GUARD]
+        (guarded if near else unguarded).append("%.0f,%.0f" % foot)
+    report(guarded and not unguarded, "a bunker at the foot of every ramp up a plateau with derricks (within %d): %d "
+           "ramps guarded, unguarded: %s" % (RAMP_GUARD, len(guarded), unguarded or "none"))
+    for template, count in (("TechHospital", 2), ("TechReinforcementPad", 2)):
+        rows = of(objects, template)
+        ok = len(rows) == count
+        if ok:
+            a, b = rows
+            mx, my = point_mirror(a["x"], a["y"])
+            ok = math.hypot(mx - b["x"], my - b["y"]) < 3 and \
+                abs(angle_difference(angle_of(a), angle_of(b)) - math.pi) < 0.01
+        report(ok, "%d %s, point symmetric round the middle (positions and facings): %s" % (
+            count, template, ["%.0f,%.0f %.2f" % (r["x"], r["y"], angle_of(r)) for r in rows]))
+    hospitals = of(objects, "TechHospital")
+    report(all(bay.on_plateau(r["x"], r["y"], 0.5) and r["z"] >= 50 for r in hospitals) and
+           len({bay.plateau_main_rects().index(rect) for r in hospitals for rect in bay.plateau_main_rects()[:2]
+                if rect[0] <= bay.layout(r["x"], r["y"])[0] <= rect[2] and
+                rect[1] <= bay.layout(r["x"], r["y"])[1] <= rect[3]}) == 2,
+           "one Tech Hospital on each of the two big central plateaus' tops")
+    banned = [o for o in objects if o["template"] in BANNED]
+    report(not banned, "no fountain in the middle and no EuroHighrise2 (its model, the base game's only, is drawn "
+           "unlit): %s" % (sorted({o["template"] for o in banned}) or "none"))
+
+
 def load_objects():
-    templates = ["EndTechShipyard", "TechOilDerrick", "TechReinforcementPad", "CivilianBunker01"]
+    templates = list(GAMEPLAY) + sorted(BANNED)
     templates += sorted({template for template, _, _ in bay.plateau_objects()} - set(templates))
     return ";".join(templates)
 
