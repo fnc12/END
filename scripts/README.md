@@ -63,6 +63,10 @@ version (Finder > Get Info, About) is `<commit date>-<short commit>`, the full c
   jobs (`END_APPS_JOBS`), then swaps the new bundle in with rename. While an app runs, its new
   bundle stays staged and the first run after it quits swaps it in. A failed build keeps the
   installed app and is retried only on a newer master. One run at a time (a lock in `state/`).
+- The game's bundle gets END's official maps made from its commit, as the release has them:
+  `Contents/Resources/EndMaps.big` ("Straight to Hormuz", `release/build-end-maps.sh` with an
+  `end-editor-cli` built in `build/editor-cli` of the clone, from the Mac's game data in `~/GeneralsX`).
+  So a change of the shared map data (`qa/maps/`, `Editor/core/`) rebuilds the game's bundle too.
 - Settings: `~/GeneralsX/var/end-apps-update.env` (sourced; `VCPKG_ROOT`, `VULKAN_SDK` for
   `build/macos/build-macos-zh.sh`).
 - Log: `~/GeneralsX/var/end-apps-update.log` (rotated at 2 MB), one build log per app and commit in
@@ -88,6 +92,15 @@ Utilities for large-scale code refactoring and fixes:
 - `unify_move_files.py` - Move files between Generals/GeneralsMD/Core with CMakeLists.txt updates
 
 ### `qa/` - Quality Assurance & Testing
+
+#### `qa/maps/deliver_maps.sh` - both naval maps into the owner's games (gaming PC and this Mac)
+Rebuilds "Straight to Hormuz" (`EndMaps.big`) and "Bay of Pigs" from the tree and installs them: on the
+gaming PC `EndMaps.big` over `D:\END\Game`'s own and Bay of Pigs into both user map folders
+(`qa/maps/deliver_maps_to_pc.ps1` there), on this Mac `EndMaps.big` into `/Applications/END.app` and
+Bay of Pigs into the user map folder; every copy checked by its SHA-256. A running game is never
+touched: the files wait in `D:\END\staging\` or `~/GeneralsX/var/end-maps-staged/` (exit code 3).
+`--check` plays both maps headless on the PC; `--pc-only`, `--mac-only`; `MAPS_FROM=<folder>`
+installs files built before. Run it after every change of map data the two maps share (AGENTS.md).
 
 #### `qa/replays/` - Replay Tests and Replay Traces
 - `run-replay-tests-macos.sh` / `run-replay-tests-linux.sh` / `run-replay-tests-windows.ps1` - Play the test
