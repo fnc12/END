@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Tests of build_site.py: python3 -I website/test_build_site.py"""
 
+import html
 import html.parser
+import importlib.util
 import json
 import os
 import sqlite3
@@ -9,6 +11,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import re
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -480,6 +483,27 @@ class BuiltSiteTest(unittest.TestCase):
         # The home pages, English and Russian: the systems' block and the trigger slideshow.
         self.assertEqual(blocks_seen, 4)
 
+    def test_the_editor_pages_show_the_trigger_code_colored_like_the_editor(self):
+        with open(os.path.join(self.out, "style.css"), encoding="utf-8") as stream:
+            css = stream.read()
+        for page in ("editor/index.html", "ru/editor/index.html"):
+            text = self.pages[page.replace("/", os.sep)]
+            blocks = re.findall(r'<pre class="etg"><code>(.*?)</code></pre>', text, re.S)
+            self.assertEqual(len(blocks), 1, page)
+            kinds = re.findall(r'<span class="etg-([a-z-]+)">([^<]*)</span>', blocks[0])
+            self.assertIn(("keyword", "trigger"), kinds, page)
+            self.assertIn(("event", "object.did_die"), kinds, page)
+            self.assertIn(("condition", "object.is_kind_of"), kinds, page)
+            self.assertIn(("function", "event.object"), kinds, page)
+            self.assertIn(("variable", "TensionPoints"), kinds, page)
+            self.assertIn(("text", '"Units lost"'), kinds, page)
+            self.assertIn(("number", "1000"), kinds, page)
+            self.assertNotIn("error", [kind for kind, _ in kinds], page)
+            # Only spans inside: the code reads the same as before the coloring.
+            self.assertNotIn("<", re.sub(r'</?span[^>]*>', "", blocks[0]))
+            for kind, _ in kinds:
+                self.assertIn(".etg-%s" % kind, css, kind)
+
     def test_the_language_switcher_leads_to_the_same_page_in_the_other_language(self):
         twins = {"index.html": "ru/index.html", "editor/index.html": "ru/editor/index.html",
                  "download/index.html": "ru/download/index.html",
@@ -500,6 +524,52 @@ class BuiltSiteTest(unittest.TestCase):
                                 if attributes.get("href", "").endswith("editor/") and "lang" not in attributes.get("class", "")]
                 self.assertTrue(editor_links, page)
                 self.assertTrue(all(href == "/ru/editor/" for href in editor_links), "%s: %s" % (page, editor_links))
+
+
+def load_build_site():
+    specification = importlib.util.spec_from_file_location("build_site", BUILD_SITE)
+    module = importlib.util.module_from_spec(specification)
+    specification.loader.exec_module(module)
+    return module
+
+
+class TriggerHighlighterTest(unittest.TestCase):
+    """build_site.TriggerHighlighter against the editor core's own expectations (end_triggers_highlight_tests.cpp)."""
+
+    CORE_TESTS = os.path.join(os.path.dirname(HERE), "Editor", "core", "tests", "end_triggers_highlight_tests.cpp")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.highlighter = load_build_site().TriggerHighlighter()
+
+    def described(self, text):
+        return ["%s:%s" % (piece, kind) for piece, kind in self.highlighter.tokens(text)]
+
+    def test_a_whole_trigger_has_the_kinds_the_core_test_expects(self):
+        with open(self.CORE_TESTS, encoding="utf-8") as stream:
+            source = stream.read()
+        case = source.split('TEST_CASE("Highlighter: a whole trigger, every kind of token"')[1].split("TEST_CASE(")[0]
+        text = re.search(r'R"\((.*?)\)"', case, re.S).group(1)
+        expected = re.search(r"Lines\{(.*?)\}\);", case, re.S).group(1)
+        lines = [json.loads(literal) for literal in re.findall(r'"(?:[^"\\]|\\.)*"', expected)]
+        self.assertGreater(len(lines), 50)
+        self.assertEqual(self.described(text), lines)
+
+    def test_names(self):
+        # The core test "Highlighter: names" and "a half-typed text is read to its end".
+        self.assertEqual(self.described('trigger("T") trigger'),
+                         ["trigger:function", "(:punctuation", '"T":text', "):punctuation", "trigger:keyword"])
+        self.assertEqual(self.described("variable boolean integer"), ["variable:keyword", "boolean:type", "integer:variable"])
+        self.assertEqual(self.described("x_1 _t DepositAmount"),
+                         ["x_1:variable", "_t:variable", "DepositAmount:predefined_variable"])
+        self.assertEqual(self.described("nothing(1)"), ["nothing:error", "(:punctuation", "1:number", "):punctuation"])
+        self.assertEqual(self.described("a.b."), ["a.b:error", ".:error"])
+        self.assertEqual(self.described("variable\nboolean"), ["variable:keyword", "boolean:variable"])
+
+    def test_the_markup_is_escaped(self):
+        markup = self.highlighter.markup('message.all("<b> & \\"x\\"") // a < b')
+        self.assertEqual(markup, '<span class="etg-action">message.all</span>(<span class="etg-text">'
+                                 '"&lt;b&gt; &amp; \\"x\\""</span>) <span class="etg-comment">// a &lt; b</span>')
 
 
 if __name__ == "__main__":

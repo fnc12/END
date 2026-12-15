@@ -27,6 +27,10 @@ own preview from inside the .endmap). A page without its file says "Coming soon"
 whose name is no page's "source" stops the build (a renamed copy would otherwise empty the map page on the site).
 Owner and map names are those the game accepts in a link (end_links::MapNameRules): 1..64 of a-z, 0-9, '-' and '_'.
 
+Trigger code in a page, <pre class="etg"><code>...</code></pre> (HTML-escaped as any text), is colored at build time
+like the END Editor's text view: the same tokens as etg::Highlighter, read with the keywords, type names and function
+table of Core/Libraries/Source/EndTriggers, each a <span class="etg-<kind>"> that style.css colors.
+
 The pages in src are HTML with {{name}} fields (version, windows.url, windows.size, windows.sha256, windows.file,
 windows.state, the same for macos, linux and map, and sums.url, sums.file) and {{if <flag>}}...{{else}}...{{end}}
 blocks (not nested; the else part may be left out). An unknown field or flag, a field left over or a long dash in a
@@ -87,6 +91,207 @@ EDITOR_THEMES = ("light", "dark")
 EDITOR_SHOT_SIZE = (1600, 1064)
 EDITOR_TRIGGER_VIEWS = ("triggers-lines", "triggers-code")
 EDITOR_TRIGGER_WIDTH = 1600
+
+
+# The END trigger language's text form in a page: <pre class="etg"><code>...</code></pre> is colored at build time
+# like the END Editor's text view, with the same tokens (TriggerHighlighter below) and the Visual Studio dark palette
+# of the Windows and Linux editors (style.css, .etg-*).
+REPOSITORY = os.path.dirname(HERE)
+END_TRIGGERS = os.path.join(REPOSITORY, "Core", "Libraries", "Source", "EndTriggers")
+TRIGGER_CODE = re.compile(r'<pre class="etg"><code>(.*?)</code></pre>', re.S)
+
+
+class TriggerHighlighter:
+    """etg::Highlighter (EndTriggers/src/highlighter.cpp) in Python: the lexer's tokens of each line, an unreadable
+    piece as an error and the reading going on after it, names told apart by the keywords, the type names and the
+    function table, all read from the C++ sources so the site colors what the editor colors."""
+
+    OPERATORS = ("==", "!=", "<=", ">=", "&+", "&-", "&*", "=", "<", ">", "+", "-", "*", "/", "%")
+    PUNCTUATION = "()[]{},;"
+    NAME_START = re.compile(r"[A-Za-z_]")
+    NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
+    NUMBER = re.compile(r"[0-9]+")
+    # A kind's look comes from its CSS class; operators and punctuation keep the text's color.
+    PLAIN = ("operator", "punctuation")
+
+    def __init__(self, sources=END_TRIGGERS):
+        self.keywords = set(self.strings_of(os.path.join(sources, "src", "keywords.cpp"), "keywords"))
+        self.type_names = set(self.strings_of(os.path.join(sources, "include", "end_triggers", "value_type.h"),
+                                              "valueTypeNames"))
+        self.functions, self.predefined_variables = self.function_table(
+            os.path.join(sources, "src", "function_table.cpp"))
+
+    @staticmethod
+    def read(path):
+        if not os.path.isfile(path):
+            fail("no %s: the trigger code on the pages is colored from it" % path)
+        with open(path, encoding="utf-8") as stream:
+            return stream.read()
+
+    @classmethod
+    def strings_of(cls, path, array):
+        """The string literals of `constexpr std::array<std::string_view, N> <array>{...}`, checked against N."""
+        match = re.search(r"std::array<std::string_view, (\d+)> %s\{(.*?)\};" % array, cls.read(path), re.S)
+        if not match:
+            fail("%s: no array %s" % (path, array))
+        strings = re.findall(r'"([^"]*)"', match.group(2))
+        if len(strings) != int(match.group(1)):
+            fail("%s: %s has %d names, not %s" % (path, array, len(strings), match.group(1)))
+        return strings
+
+    @staticmethod
+    def call_end(text, start):
+        """The end of the parenthesized arguments that open at text[start] (a '('), string literals skipped."""
+        depth = 0
+        position = start
+        while position < len(text):
+            character = text[position]
+            if character == '"':
+                position += 1
+                while text[position] != '"':
+                    position += 2 if text[position] == "\\" else 1
+            elif character == "(":
+                depth += 1
+            elif character == ")":
+                depth -= 1
+                if depth == 0:
+                    return position + 1
+            position += 1
+        fail("function_table.cpp: an unclosed call at %d" % start)
+
+    @classmethod
+    def function_table(cls, path):
+        """{function id: kind} (event, action, condition: a call that gives a boolean, function: any other call) and
+        the predefined variables' names, checked against the sizes of the table's arrays."""
+        text = cls.read(path)
+        functions = {}
+        for match in re.finditer(r'\b(event|action|call)\("([^"]+)"', text):
+            kind, name = match.groups()
+            if kind == "call":
+                arguments = text[match.end(1):cls.call_end(text, match.end(1))]
+                returned = re.findall(r"ValueType::(\w+)", arguments)
+                if not returned:
+                    fail("%s: the call %s has no return type" % (path, name))
+                kind = "condition" if returned[-1] == "boolean" else "function"
+            functions[name] = kind
+        size = re.search(r"std::array<FunctionEntry, (\d+)> functionEntries", text)
+        if not size or int(size.group(1)) != len(functions):
+            fail("%s: read %d functions, the table has %s" % (path, len(functions), size and size.group(1)))
+        predefined = re.findall(r'PredefinedVariableEntry\{\.name = "([^"]+)"', text)
+        size = re.search(r"std::array<PredefinedVariableEntry, (\d+)> predefinedVariableEntries", text)
+        if not size or int(size.group(1)) != len(predefined):
+            fail("%s: read %d predefined variables, the table has %s" % (path, len(predefined), size and size.group(1)))
+        return functions, set(predefined)
+
+    def tokens(self, text):
+        """[(text, kind)] of the whole text, in order; the kinds are highlightKindName's (highlight_kind.h)."""
+        lexemes = []
+        for line_number, line in enumerate(text.split("\n")):
+            if line.endswith("\r"):
+                line = line[:-1]
+            for start, end, kind in self.read_line(line):
+                lexemes.append((line_number, line[start:end], kind))
+        result = []
+        for index, (line_number, piece, kind) in enumerate(lexemes):
+            if kind == "name":
+                following = lexemes[index + 1] if index + 1 < len(lexemes) else None
+                previous = lexemes[index - 1] if index > 0 else None
+                before_parenthesis = following is not None and following[0] == line_number and following[1] == "("
+                after_variable = (previous is not None and previous[0] == line_number and previous[2] == "name"
+                                  and previous[1] == "variable")
+                kind = self.name_kind(piece, before_parenthesis, after_variable)
+            result.append((piece, kind))
+        return result
+
+    def read_line(self, line):
+        """(start, end, lexer kind) of a line's pieces: name, number, text, comment, operator, punctuation, error."""
+        position = 0
+        while True:
+            while position < len(line) and line[position] in " \t":
+                position += 1
+            if position >= len(line):
+                return
+            start = position
+            character = line[position]
+            if line.startswith("//", position):
+                kind, position = "comment", len(line)
+                if "\r" in line[start:]:
+                    kind = "error"
+            elif character == '"':
+                kind, position = self.read_text(line, position)
+            elif self.NAME_START.match(character):
+                kind, position = "name", self.NAME.match(line, position).end()
+            elif character.isascii() and character.isdigit():
+                kind, position = "number", self.NUMBER.match(line, position).end()
+            elif character in self.PUNCTUATION:
+                kind, position = "punctuation", position + 1
+            else:
+                operator = next((operator for operator in self.OPERATORS if line.startswith(operator, position)), None)
+                if operator:
+                    kind, position = "operator", position + len(operator)
+                else:
+                    kind, position = "error", position + 1
+            yield start, position, kind
+
+    @staticmethod
+    def read_text(line, start):
+        """A text to its closing quote; an unclosed one or a bad escape is an error to its closing quote (or the
+        line's end), as Highlighter::unreadableEnd reads it."""
+        position = start + 1
+        bad = False
+        while position < len(line):
+            character = line[position]
+            if character == '"':
+                return ("error" if bad else "text"), position + 1
+            if character == "\\":
+                if position + 1 >= len(line) or line[position + 1] not in '"\\':
+                    bad = True
+                position += 2
+                continue
+            if character == "\r":
+                bad = True
+            position += 1
+        return "error", len(line)
+
+    def name_kind(self, name, before_parenthesis, after_variable):
+        keyword = name in self.keywords
+        # A keyword is a call only when the table has a function of that name: trigger("T"), not (x).
+        if keyword and not before_parenthesis:
+            return "keyword"
+        if after_variable and not before_parenthesis and name in self.type_names:
+            return "type"
+        if name in self.functions:
+            return self.functions[name]
+        if keyword:
+            return "keyword"
+        if before_parenthesis or "." in name:
+            return "error"
+        if name in self.predefined_variables:
+            return "predefined_variable"
+        return "variable"
+
+    def markup(self, text):
+        """The text as HTML: each colored token a <span class="etg-<kind>">, everything escaped."""
+        pieces = []
+        position = 0
+        for piece, kind in self.tokens(text):
+            found = text.index(piece, position)
+            pieces.append(html.escape(text[position:found], quote=False))
+            escaped = html.escape(piece, quote=False)
+            if kind in self.PLAIN:
+                pieces.append(escaped)
+            else:
+                pieces.append('<span class="etg-%s">%s</span>' % (kind.replace("_", "-"), escaped))
+            position = found + len(piece)
+        pieces.append(html.escape(text[position:], quote=False))
+        return "".join(pieces)
+
+
+def highlight_trigger_code(text, highlighter):
+    """Every <pre class="etg"> block of a page colored; its source is the code HTML-escaped as usual."""
+    return TRIGGER_CODE.sub(
+        lambda match: '<pre class="etg"><code>%s</code></pre>' % highlighter.markup(html.unescape(match.group(1))),
+        text)
 
 
 def fail(message):
@@ -507,6 +712,7 @@ def build(args):
         fail("%s is not empty" % out)
     fetch_avatars(out, fields, args.no_avatars)
     editor_shots(fields)
+    trigger_highlighter = TriggerHighlighter()
     for directory, _, names in os.walk(SOURCE):
         relative = os.path.relpath(directory, SOURCE)
         target_directory = os.path.normpath(os.path.join(out, relative))
@@ -519,6 +725,7 @@ def build(args):
             if name.endswith(".html"):
                 with open(source, encoding="utf-8") as stream:
                     text = render(stream.read(), fields, os.path.relpath(source, HERE))
+                text = highlight_trigger_code(text, trigger_highlighter)
                 with open(target, "w", encoding="utf-8") as stream:
                     stream.write(text)
             else:

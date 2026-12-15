@@ -49,6 +49,19 @@ pre {
 	overflow-x: auto;
 }
 pre code { background: none; border: 0; padding: 0; overflow-wrap: normal; }
+/* Trigger code, colored by build_site.py with the END Editor's tokens and the Windows and Linux editors' palette
+   (Visual Studio dark, TriggerCodePalette); operators, punctuation and the rest keep the text color (the same as the editor's). */
+.etg-keyword { color: #569cd6; font-weight: 700; }
+.etg-type { color: #4ec9b0; }
+.etg-event { color: #d8a0df; }
+.etg-condition, .etg-function { color: #dcdcaa; }
+.etg-action { color: #4fc1ff; }
+.etg-predefined-variable { color: #beb7ff; }
+.etg-variable { color: #9cdcfe; }
+.etg-text { color: #d69d85; }
+.etg-number { color: #b5cea8; }
+.etg-comment { color: #57a64a; }
+.etg-error { color: #f44747; text-decoration: underline #f44747; }
 
 .wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
 
