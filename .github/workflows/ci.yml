@@ -115,10 +115,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # The zip itself (skip-decompress), not its files: the artifact is uploaded unarchived.
       - uses: actions/download-artifact@v8
         with:
           name: windows-x86-GeneralsXZH.zip
           path: game
+          skip-decompress: true
       - uses: actions/download-artifact@v8
         with:
           name: EndMaps.big
@@ -127,8 +129,13 @@ jobs:
         run: |
           set -euo pipefail
           ls -l game maps
-          cd maps && zip -q ../game/windows-x86-GeneralsXZH.zip EndMaps.big && cd ..
-          unzip -l game/windows-x86-GeneralsXZH.zip | grep -E ' (END\.exe|EndMaps\.big|generalsx\.big)$'
+          zip_file=game/windows-x86-GeneralsXZH.zip
+          # The game's zip must be there before the map goes in: never upload a zip without the game.
+          unzip -l "${zip_file}" | grep -E ' END\.exe$' > /dev/null || { echo "no END.exe in ${zip_file}"; exit 1; }
+          (cd maps && zip -q "../${zip_file}" EndMaps.big)
+          for name in END.exe generalsx.big EndMaps.big; do
+            unzip -l "${zip_file}" | grep -E " ${name//./\\.}$" || { echo "no ${name} in ${zip_file}"; exit 1; }
+          done
           sha256sum maps/EndMaps.big game/windows-x86-GeneralsXZH.zip | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
