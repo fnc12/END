@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "PreRTS.h" // This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "GameLogic/SkirmishMusicScripts.h"
 
@@ -25,39 +25,41 @@
 
 namespace {
 
-// The first condition of the given type in any of the script's OR clauses.
-Condition *findCondition(Script &script, Condition::ConditionType type) {
-    for (OrCondition *orCondition = script.getOrCondition(); orCondition != nullptr; orCondition = orCondition->getNextOrCondition()) {
-        for (Condition *condition = orCondition->getFirstAndCondition(); condition != nullptr; condition = condition->getNext()) {
-            if (condition->getConditionType() == type)
-                return condition;
+    // The first condition of the given type in any of the script's OR clauses.
+    Condition* findCondition(Script& script, Condition::ConditionType type) {
+        for (OrCondition* orCondition = script.getOrCondition(); orCondition != nullptr;
+             orCondition = orCondition->getNextOrCondition()) {
+            for (Condition* condition = orCondition->getFirstAndCondition(); condition != nullptr;
+                 condition = condition->getNext()) {
+                if (condition->getConditionType() == type)
+                    return condition;
+            }
         }
+        return nullptr;
     }
-    return nullptr;
-}
 
-ScriptAction *findAction(Script &script, ScriptAction::ScriptActionType type) {
-    for (ScriptAction *action = script.getAction(); action != nullptr; action = action->getNext()) {
-        if (action->getActionType() == type)
-            return action;
+    ScriptAction* findAction(Script& script, ScriptAction::ScriptActionType type) {
+        for (ScriptAction* action = script.getAction(); action != nullptr; action = action->getNext()) {
+            if (action->getActionType() == type)
+                return action;
+        }
+        return nullptr;
     }
-    return nullptr;
-}
 
-void appendAction(Script &script, ScriptAction *newAction) {
-    ScriptAction *last = script.getAction();
-    while (last->getNext() != nullptr)
-        last = last->getNext();
-    last->setNextAction(newAction);
-}
+    void appendAction(Script& script, ScriptAction* newAction) {
+        ScriptAction* last = script.getAction();
+        while (last->getNext() != nullptr)
+            last = last->getNext();
+        last->setNextAction(newAction);
+    }
 
-} // namespace
+}  // namespace
 
 //-------------------------------------------------------------------------------------------------
-Int SkirmishMusicScripts::fix(SidesList &sidesList) {
+Int SkirmishMusicScripts::fix(SidesList& sidesList) {
     scripts.clear();
     for (Int side = 0; side < sidesList.getNumSkirmishSides(); ++side) {
-        ScriptList *scriptList = sidesList.getSkirmishSideInfo(side)->getScriptList();
+        ScriptList* scriptList = sidesList.getSkirmishSideInfo(side)->getScriptList();
         if (scriptList != nullptr)
             collect(*scriptList);
     }
@@ -67,11 +69,12 @@ Int SkirmishMusicScripts::fix(SidesList &sidesList) {
 }
 
 //-------------------------------------------------------------------------------------------------
-void SkirmishMusicScripts::collect(ScriptList &scriptList) {
-    for (Script *script = scriptList.getScript(); script != nullptr; script = script->getNext())
+void SkirmishMusicScripts::collect(ScriptList& scriptList) {
+    for (Script* script = scriptList.getScript(); script != nullptr; script = script->getNext())
         scripts.push_back(script);
-    for (ScriptGroup *scriptGroup = scriptList.getScriptGroup(); scriptGroup != nullptr; scriptGroup = scriptGroup->getNext()) {
-        for (Script *script = scriptGroup->getScript(); script != nullptr; script = script->getNext())
+    for (ScriptGroup* scriptGroup = scriptList.getScriptGroup(); scriptGroup != nullptr;
+         scriptGroup = scriptGroup->getNext()) {
+        for (Script* script = scriptGroup->getScript(); script != nullptr; script = script->getNext())
             scripts.push_back(script);
     }
 }
@@ -79,13 +82,13 @@ void SkirmishMusicScripts::collect(ScriptList &scriptList) {
 //-------------------------------------------------------------------------------------------------
 Int SkirmishMusicScripts::shortenPauses() {
     Int changes = 0;
-    for (Script *script : scripts) {
-        Condition *completed = findCondition(*script, Condition::MUSIC_TRACK_HAS_COMPLETED);
+    for (Script* script: scripts) {
+        Condition* completed = findCondition(*script, Condition::MUSIC_TRACK_HAS_COMPLETED);
         if (completed == nullptr || findAction(*script, ScriptAction::MUSIC_SET_TRACK) == nullptr)
             continue;
         // Its own timers: the restart after the last track.
         Bool hasOwnTimer = FALSE;
-        for (ScriptAction *action = script->getAction(); action != nullptr; action = action->getNext()) {
+        for (ScriptAction* action = script->getAction(); action != nullptr; action = action->getNext()) {
             if (action->getActionType() != ScriptAction::SET_MILLISECOND_TIMER)
                 continue;
             hasOwnTimer = TRUE;
@@ -97,13 +100,13 @@ Int SkirmishMusicScripts::shortenPauses() {
         if (hasOwnTimer)
             continue;
         // Else the timer the completed track's script set when the track started: the next track's start.
-        const AsciiString &track = completed->getParameter(0)->getString();
-        for (Script *trackScript : scripts) {
-            ScriptAction *setTrack = findAction(*trackScript, ScriptAction::MUSIC_SET_TRACK);
-            ScriptAction *setTimer = findAction(*trackScript, ScriptAction::SET_MILLISECOND_TIMER);
+        const AsciiString& track = completed->getParameter(0)->getString();
+        for (Script* trackScript: scripts) {
+            ScriptAction* setTrack = findAction(*trackScript, ScriptAction::MUSIC_SET_TRACK);
+            ScriptAction* setTimer = findAction(*trackScript, ScriptAction::SET_MILLISECOND_TIMER);
             if (setTrack == nullptr || setTimer == nullptr || setTrack->getParameter(0)->getString() != track)
                 continue;
-            ScriptAction *pause = setTimer->duplicate();
+            ScriptAction* pause = setTimer->duplicate();
             pause->getParameter(1)->friend_setReal(PAUSE_SECONDS);
             appendAction(*script, pause);
             ++changes;
@@ -116,23 +119,28 @@ Int SkirmishMusicScripts::shortenPauses() {
 //-------------------------------------------------------------------------------------------------
 Int SkirmishMusicScripts::fixRestartCounters() {
     Int changes = 0;
-    for (Script *timerScript : scripts) {
-        ScriptAction *setTimer = findAction(*timerScript, ScriptAction::SET_MILLISECOND_TIMER);
-        Condition *required = findCondition(*timerScript, Condition::COUNTER);
-        if (setTimer == nullptr || required == nullptr || findCondition(*timerScript, Condition::MUSIC_TRACK_HAS_COMPLETED) == nullptr ||
+    for (Script* timerScript: scripts) {
+        ScriptAction* setTimer = findAction(*timerScript, ScriptAction::SET_MILLISECOND_TIMER);
+        Condition* required = findCondition(*timerScript, Condition::COUNTER);
+        if (setTimer == nullptr || required == nullptr ||
+            findCondition(*timerScript, Condition::MUSIC_TRACK_HAS_COMPLETED) == nullptr ||
             required->getParameter(1)->getInt() != Parameter::EQUAL)
             continue;
-        const AsciiString &timer = setTimer->getParameter(0)->getString();
-        const AsciiString &counter = required->getParameter(0)->getString();
+        const AsciiString& timer = setTimer->getParameter(0)->getString();
+        const AsciiString& counter = required->getParameter(0)->getString();
         const Int value = required->getParameter(2)->getInt();
-        for (Script *script : scripts) {
-            for (OrCondition *orCondition = script->getOrCondition(); orCondition != nullptr; orCondition = orCondition->getNextOrCondition()) {
-                Condition *expired = nullptr;
-                Condition *waits = nullptr;
-                for (Condition *condition = orCondition->getFirstAndCondition(); condition != nullptr; condition = condition->getNext()) {
-                    if (condition->getConditionType() == Condition::TIMER_EXPIRED && condition->getParameter(0)->getString() == timer)
+        for (Script* script: scripts) {
+            for (OrCondition* orCondition = script->getOrCondition(); orCondition != nullptr;
+                 orCondition = orCondition->getNextOrCondition()) {
+                Condition* expired = nullptr;
+                Condition* waits = nullptr;
+                for (Condition* condition = orCondition->getFirstAndCondition(); condition != nullptr;
+                     condition = condition->getNext()) {
+                    if (condition->getConditionType() == Condition::TIMER_EXPIRED &&
+                        condition->getParameter(0)->getString() == timer)
                         expired = condition;
-                    else if (condition->getConditionType() == Condition::COUNTER && condition->getParameter(0)->getString() == counter &&
+                    else if (condition->getConditionType() == Condition::COUNTER &&
+                             condition->getParameter(0)->getString() == counter &&
                              condition->getParameter(1)->getInt() == Parameter::EQUAL)
                         waits = condition;
                 }

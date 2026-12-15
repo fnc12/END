@@ -999,11 +999,12 @@ static void printMusicScriptsOf(ScriptList& scriptList) {
     std::vector<Script*> scripts;
     for (Script* script = scriptList.getScript(); script != nullptr; script = script->getNext())
         scripts.push_back(script);
-    for (ScriptGroup* scriptGroup = scriptList.getScriptGroup(); scriptGroup != nullptr; scriptGroup = scriptGroup->getNext()) {
+    for (ScriptGroup* scriptGroup = scriptList.getScriptGroup(); scriptGroup != nullptr;
+         scriptGroup = scriptGroup->getNext()) {
         for (Script* script = scriptGroup->getScript(); script != nullptr; script = script->getNext())
             scripts.push_back(script);
     }
-    for (Script* script : scripts) {
+    for (Script* script: scripts) {
         Bool setsMusic = FALSE;
         std::string timers;
         for (ScriptAction* action = script->getAction(); action != nullptr; action = action->getNext()) {
@@ -1011,17 +1012,24 @@ static void printMusicScriptsOf(ScriptList& scriptList) {
                 setsMusic = TRUE;
             else if (action->getActionType() == ScriptAction::SET_MILLISECOND_TIMER) {
                 char text[200];
-                snprintf(text, sizeof(text), "%s%s=%.1f", timers.empty() ? "" : ";", action->getParameter(0)->getString().str(), action->getParameter(1)->getReal());
+                snprintf(text,
+                         sizeof(text),
+                         "%s%s=%.1f",
+                         timers.empty() ? "" : ";",
+                         action->getParameter(0)->getString().str(),
+                         action->getParameter(1)->getReal());
                 timers += text;
             }
         }
         if (!setsMusic)
             continue;
-        for (OrCondition* orCondition = script->getOrCondition(); orCondition != nullptr; orCondition = orCondition->getNextOrCondition()) {
+        for (OrCondition* orCondition = script->getOrCondition(); orCondition != nullptr;
+             orCondition = orCondition->getNextOrCondition()) {
             Condition* expired = nullptr;
             Condition* counter = nullptr;
             Condition* completed = nullptr;
-            for (Condition* condition = orCondition->getFirstAndCondition(); condition != nullptr; condition = condition->getNext()) {
+            for (Condition* condition = orCondition->getFirstAndCondition(); condition != nullptr;
+                 condition = condition->getNext()) {
                 if (condition->getConditionType() == Condition::TIMER_EXPIRED)
                     expired = condition;
                 else if (condition->getConditionType() == Condition::COUNTER)

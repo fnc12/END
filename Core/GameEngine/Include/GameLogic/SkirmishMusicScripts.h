@@ -39,18 +39,17 @@ class SidesList;
 //  - a restart condition (TIMER_EXPIRED of a timer + COUNTER equal to a value) waits for the counter value the script
 //    that sets that timer requires.
 // Only music timers and counters change; the script engine is not part of the logic CRC.
-class SkirmishMusicScripts
-{
-public:
-	static constexpr Real PAUSE_SECONDS = 3.0f;
+class SkirmishMusicScripts {
+  public:
+    static constexpr Real PAUSE_SECONDS = 3.0f;
 
-	// Fixes the scripts of every skirmish side; returns the number of changes made.
-	Int fix(SidesList &sidesList);
+    // Fixes the scripts of every skirmish side; returns the number of changes made.
+    Int fix(SidesList& sidesList);
 
-private:
-	void collect(ScriptList &scriptList);
-	Int shortenPauses();
-	Int fixRestartCounters();
+  private:
+    void collect(ScriptList& scriptList);
+    Int shortenPauses();
+    Int fixRestartCounters();
 
-	std::vector<Script *> scripts;
+    std::vector<Script*> scripts;
 };
