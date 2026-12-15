@@ -59,7 +59,8 @@
 #    - before the runs: every model the shipyard draws on its land side lies inside its footprint, and its picture shows
 #      only models it draws (owner, 15/12/2026: a guard tower outside the footprint was built over and taken for a
 #      separate building to garrison); as rubble nothing stands over the hangar's rubble (owner, 15/12/2026: the whole
-#      crane hung above it); every ship's build tooltip has EA's "Strong vs." / "Weak vs." lines (owner, 15/12/2026).
+#      crane hung above it); every ship's build tooltip has EA's "Strong vs." / "Weak vs." lines and no "Needs a ..." line (owner,
+#      15/12/2026).
 #    The logic CRC of each run is written to logs/shipyard/crc.txt (the other platforms' runs are compared with it).
 # Logs: logs/shipyard/. Exit code: number of failed checks.
 #
@@ -215,7 +216,8 @@ check "the destroyed shipyard is rubble with nothing standing over it (no crane,
 # Every ship's build tooltip says what it is strong and weak against, in EA's form (owner, 15/12/2026: the gunboat's
 # lacked it): after its description a blank line, then "Strong vs. ..." (an armed ship) and "Weak vs. ..." lines, as
 # EA's own tooltips (CONTROLBAR:ToolTipChinaBuildGattlingTank "Strong vs. infantry, aircraft \n Weak vs. tanks"). The text
-# is map.str's as the game reads it (its escapes: \n a line break).
+# is map.str's as the game reads it (its escapes: \n a line break). No line says what the ship needs (owner, 15/12/2026:
+# "Needs a War Factory" repeated the game's own "Requires: War Factory or Arms Dealer" line under an unmet requirement).
 python3 -I - "${HERE}/map.ini" "${HERE}/map.str" > "${LOG_DIR}/tooltips.log" 2>&1 <<'PYTHON'
 import re, sys
 ini, strings = sys.argv[1:]
@@ -233,7 +235,9 @@ for button in re.findall(r"= (Command_ConstructEndShip\w+)", command_set):
     after = lines[blank + 1:]
     strong = [line for line in after if line.startswith("Strong vs. ")]
     weak = [line for line in after if line.startswith("Weak vs. ")]
-    ok = bool(lines[0]) and len(weak) == 1 and len(strong) == (1 if armed else len(strong)) and (strong or not armed)
+    needs = [line for line in lines if re.match(r"(Needs|Requires|Required)\b", line, re.I) or "Needs a" in line]
+    ok = bool(lines[0]) and len(weak) == 1 and len(strong) == (1 if armed else len(strong)) and (strong or not armed) \
+        and not needs
     print("%s %s (%s): %s" % ("ok " if ok else "BAD", unit, "armed" if armed else "unarmed", lines))
     if not ok:
         bad.append(unit)
@@ -241,7 +245,7 @@ sys.exit(1 if bad else 0)
 PYTHON
 tooltips=$?
 sed "s/^/  tooltips: /" "${LOG_DIR}/tooltips.log"
-check "every ship's build tooltip has EA's \"Strong vs.\" / \"Weak vs.\" lines (owner, 15/12/2026: the gunboat's had none)" "${tooltips}"
+check "every ship's build tooltip has EA's \"Strong vs.\" / \"Weak vs.\" lines and no \"Needs a ...\" line (owner, 15/12/2026: the gunboat's had none; the game says \"Requires:\")" "${tooltips}"
 
 # The lines of one run: name, faction, frames[, spec of add_map_scripts.py (default: the run's scripts in runs.json)
 # [, more templates to list[, more game arguments]]].
