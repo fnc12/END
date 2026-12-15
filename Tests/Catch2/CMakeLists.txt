@@ -159,6 +159,9 @@ add_executable(unit_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameLogic/AI/Pathfinder/LineWalkCellCache.cpp
     footprint_cell_counts_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameLogic/AI/Pathfinder/FootprintCellCounts.cpp
+    # GeneralsX @bugfix fnc12 15/12/2026 Each water cell's distance to the shore, the ships' clearance (standalone).
+    shore_distances_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameLogic/AI/Pathfinder/ShoreDistances.cpp
 )
 target_compile_definitions(unit_tests PRIVATE END_VERSION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../../end-version.txt")
 

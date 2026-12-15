@@ -295,6 +295,7 @@ void Pathfinder::reset() {
     m_zoneManager.reset();
     this->movementCheckCache.reset();
     this->lineWalkCellCache.reset();
+    this->shoreDistances.reset();
     this->footprintCellCounts.reset();
 
 #if RETAIL_COMPATIBLE_PATHFINDING
@@ -844,6 +845,27 @@ void Pathfinder::internal_classifyObjectFootprint(Object* obj, Bool insert) {
     }
 }
 
+// GeneralsX @bugfix fnc12 15/12/2026 classifyMapCell's water rule on its own (any corner of the cell under water), for
+// the shore distances too.
+/// GeneralsX @bugfix fnc12 15/12/2026 Whether every corner of the cell is under water: no part of it is the shore.
+static Bool isOpenWaterByTerrain(Int i, Int j) {
+    const Real left = (Real)i * PATHFIND_CELL_SIZE_F;
+    const Real bottom = (Real)j * PATHFIND_CELL_SIZE_F;
+    const Real right = left + PATHFIND_CELL_SIZE_F;
+    const Real top = bottom + PATHFIND_CELL_SIZE_F;
+    return TheTerrainLogic->isUnderwater(left, bottom) && TheTerrainLogic->isUnderwater(left, top) &&
+           TheTerrainLogic->isUnderwater(right, top) && TheTerrainLogic->isUnderwater(right, bottom);
+}
+
+static Bool isWaterByTerrain(Int i, Int j) {
+    const Real left = (Real)i * PATHFIND_CELL_SIZE_F;
+    const Real bottom = (Real)j * PATHFIND_CELL_SIZE_F;
+    const Real right = left + PATHFIND_CELL_SIZE_F;
+    const Real top = bottom + PATHFIND_CELL_SIZE_F;
+    return TheTerrainLogic->isUnderwater(left, bottom) || TheTerrainLogic->isUnderwater(left, top) ||
+           TheTerrainLogic->isUnderwater(right, top) || TheTerrainLogic->isUnderwater(right, bottom);
+}
+
 /**
  * Classify the given map cell as WATER, CLIFF, etc.
  * Note that this does NOT classify cells as OBSTACLES.
@@ -851,15 +873,12 @@ void Pathfinder::internal_classifyObjectFootprint(Object* obj, Bool insert) {
  * @todo optimize this - lots of redundant computation
  */
 void Pathfinder::classifyMapCell(Int i, Int j, PathfindCell* cell) {
-    Coord3D topLeftCorner, bottomRightCorner;
+    Coord3D topLeftCorner;
 
     Bool hasObstacle = (cell->getType() == PathfindCell::CELL_OBSTACLE);
 
     topLeftCorner.y = (Real)j * PATHFIND_CELL_SIZE_F;
-    bottomRightCorner.y = topLeftCorner.y + PATHFIND_CELL_SIZE_F;
-
     topLeftCorner.x = (Real)i * PATHFIND_CELL_SIZE_F;
-    bottomRightCorner.x = topLeftCorner.x + PATHFIND_CELL_SIZE_F;
 
     cell->setPinched(false);
 
@@ -871,13 +890,7 @@ void Pathfinder::classifyMapCell(Int i, Int j, PathfindCell* cell) {
     //
     // If any corners are underwater, this is a water cell
     //
-    if (TheTerrainLogic->isUnderwater(topLeftCorner.x, topLeftCorner.y))
-        type = PathfindCell::CELL_WATER;
-    if (TheTerrainLogic->isUnderwater(topLeftCorner.x, bottomRightCorner.y))
-        type = PathfindCell::CELL_WATER;
-    if (TheTerrainLogic->isUnderwater(bottomRightCorner.x, bottomRightCorner.y))
-        type = PathfindCell::CELL_WATER;
-    if (TheTerrainLogic->isUnderwater(bottomRightCorner.x, topLeftCorner.y))
+    if (isWaterByTerrain(i, j))
         type = PathfindCell::CELL_WATER;
 
     if (hasObstacle) {
@@ -951,6 +964,19 @@ void Pathfinder::classifyMap() {
         for (i = m_extent.lo.x; i <= m_extent.hi.x; i++) {
             classifyMapCell(i, j, &m_map[i][j]);
         }
+    }
+    // GeneralsX @bugfix fnc12 15/12/2026 Each water cell's distance to the shore, from the terrain alone (objects do not
+    // count), for the ships' clearance (isTooNearShore): the shore is every cell with a corner above the water, so a
+    // water cell on the beach (a corner under water is enough for that) is at distance 0.
+    {
+        std::vector<UnsignedByte> water;
+        water.reserve(static_cast<size_t>(m_extent.hi.x - m_extent.lo.x + 1) * (m_extent.hi.y - m_extent.lo.y + 1));
+        for (i = m_extent.lo.x; i <= m_extent.hi.x; i++) {
+            for (j = m_extent.lo.y; j <= m_extent.hi.y; j++) {
+                water.push_back(isOpenWaterByTerrain(i, j) ? 1 : 0);
+            }
+        }
+        this->shoreDistances.compute(m_extent, water);
     }
 #if 1
     // Expand all cliff cells one step (mark pinched)
@@ -1111,6 +1137,30 @@ Pathfinder::chooseBestLocomotorForPosition(PathfindLayerEnum layer, LocomotorSet
 //
 // Return true if we can move onto this position
 //
+Bool Pathfinder::isTooNearShore(LocomotorSurfaceTypeMask acceptableSurfaces,
+                                Int radius,
+                                const PathfindCell& cell,
+                                Int cellX,
+                                Int cellY) const {
+    return shoreCrowding(acceptableSurfaces, radius, cell, cellX, cellY) > 0;
+}
+
+Int Pathfinder::shoreCrowding(LocomotorSurfaceTypeMask acceptableSurfaces,
+                              Int radius,
+                              const PathfindCell& cell,
+                              Int cellX,
+                              Int cellY) const {
+    if (radius <= 0 || (acceptableSurfaces & LOCOMOTORSURFACE_WATER) == 0 ||
+        (acceptableSurfaces & (LOCOMOTORSURFACE_GROUND | LOCOMOTORSURFACE_AIR)) != 0) {
+        return 0;
+    }
+    if (cell.getLayer() != LAYER_GROUND || cell.getType() != PathfindCell::CELL_WATER) {
+        return 0;
+    }
+    const Int distance = this->shoreDistances.distance(cellX, cellY);
+    return distance <= radius ? radius + 1 - distance : 0;
+}
+
 Bool Pathfinder::validMovementTerrain(PathfindLayerEnum layer, const Locomotor* locomotor, const Coord3D* pos) {
     Int x = REAL_TO_INT_FLOOR(pos->x / PATHFIND_CELL_SIZE);
     Int y = REAL_TO_INT_FLOOR(pos->y / PATHFIND_CELL_SIZE);
@@ -2683,6 +2733,10 @@ void Pathfinder::walkTowardGoal(const ICoord2D& start,
     if (to->getPinched()) {
         return false;
     }
+    // GeneralsX @bugfix fnc12 15/12/2026 Nor a ship's cell too near the shore (isTooNearShore), as a pinched one.
+    if (pathfinder.isTooNearShore(examine.theLoco->getValidSurfaces(), examine.radius, *to, toX, toY)) {
+        return false;
+    }
     if (examine.isHuman) {
         // check if new cell is in logical map.	(computer can move off logical map)
         const IRegion2D& logicalExtent = pathfinder.m_logicalExtent;
@@ -2889,6 +2943,13 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
             }
         } else if (newCell->getPinched()) {
             newCostSoFar += COST_ORTHOGONAL;
+        } else {
+            // GeneralsX @bugfix fnc12 15/12/2026 A ship's step with land within its footprint costs more, the more the
+            // nearer the shore (two straight steps for each cell of it over the shore): where the sea has room the path
+            // keeps off the coast and wide of its corners (it sailed along the beach before).
+            newCostSoFar +=
+                2 * COST_ORTHOGONAL *
+                shoreCrowding(locomotorSet.getValidSurfaces(), radius, *newCell, newCellCoord.x, newCellCoord.y);
         }
 
         newCell->setBlockedByAlly(false);
@@ -6227,6 +6288,12 @@ struct LinePassableStruct {
         return 1;  // bail out.
     }
 
+    // GeneralsX @bugfix fnc12 15/12/2026 A ship's straight line does not cut along the shore (isTooNearShore): the path
+    // optimizer kept the A* path off the coast only to join its corners again along the beach.
+    if (!d->allowPinched && pathfinder->isTooNearShore(d->acceptableSurfaces, d->radius, *to, to_x, to_y)) {
+        return 1;  // bail out.
+    }
+
     if (from && to->getLayer() != LAYER_GROUND && from->getLayer() == to->getLayer()) {
         if (to->getType() == PathfindCell::CELL_CLEAR) {
             return 0;
@@ -6289,6 +6356,43 @@ Bool Pathfinder::isLinePassable(const Object* obj,
 
     Int ret = iterateCellsAlongLine(startWorld, endWorld, layer, linePassableCallback, (void*)&info);
     return ret == 0;
+}
+
+namespace {
+    struct ShoreLineStruct {
+        LocomotorSurfaceTypeMask acceptableSurfaces;
+        Int radius;
+    };
+
+    Int shoreLineCallback(Pathfinder* pathfinder,
+                          PathfindCell* /*from*/,
+                          PathfindCell* to,
+                          Int toX,
+                          Int toY,
+                          void* userData) {
+        const ShoreLineStruct* shoreLine = static_cast<const ShoreLineStruct*>(userData);
+        if (to == nullptr)
+            return 1;
+        return pathfinder->isTooNearShore(shoreLine->acceptableSurfaces, shoreLine->radius, *to, toX, toY) ? 1 : 0;
+    }
+}
+
+Bool Pathfinder::isLineClearOfShore(const Object* obj,
+                                    LocomotorSurfaceTypeMask acceptableSurfaces,
+                                    PathfindLayerEnum layer,
+                                    const Coord3D& startWorld,
+                                    const Coord3D& endWorld) {
+    if (layer != LAYER_GROUND || (acceptableSurfaces & LOCOMOTORSURFACE_WATER) == 0 ||
+        (acceptableSurfaces & (LOCOMOTORSURFACE_GROUND | LOCOMOTORSURFACE_AIR)) != 0) {
+        return true;
+    }
+    ShoreLineStruct shoreLine;
+    shoreLine.acceptableSurfaces = acceptableSurfaces;
+    Bool centerInCell;
+    getRadiusAndCenter(obj, shoreLine.radius, centerInCell);
+    if (shoreLine.radius <= 0)
+        return true;
+    return iterateCellsAlongLine(startWorld, endWorld, layer, shoreLineCallback, &shoreLine) == 0;
 }
 
 //-----------------------------------------------------------------------------

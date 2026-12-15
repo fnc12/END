@@ -709,13 +709,20 @@ void Path::computePointOnPath(const Object* obj,
                     tryPos.y = (nextNodePos->y + next->getPosition()->y) * 0.5;
                     tryPos.z = nextNodePos->z;
                     CRCDEBUG_LOG(("Path::computePointOnPath() calling isLinePassable() 2"));
-                    if (veryClose || TheAI->pathfinder()->isLinePassable(obj,
-                                                                         locomotorSet.getValidSurfaces(),
-                                                                         closeNext->getLayer(),
-                                                                         pos,
-                                                                         tryPos,
-                                                                         false,
-                                                                         true)) {
+                    // GeneralsX @bugfix fnc12 15/12/2026 A ship steers ahead to the next segment only on a line
+                    // clear of the shore: it cut the path's corners round a headland over the beach.
+                    if (veryClose || (TheAI->pathfinder()->isLinePassable(obj,
+                                                                          locomotorSet.getValidSurfaces(),
+                                                                          closeNext->getLayer(),
+                                                                          pos,
+                                                                          tryPos,
+                                                                          false,
+                                                                          true) &&
+                                      TheAI->pathfinder()->isLineClearOfShore(obj,
+                                                                              locomotorSet.getValidSurfaces(),
+                                                                              closeNext->getLayer(),
+                                                                              pos,
+                                                                              tryPos))) {
                         gotPos = true;
                         out.posOnPath = tryPos;
                     }
