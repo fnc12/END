@@ -27,8 +27,16 @@ with the map's InnerPerimeter / OuterPerimeter areas); the engine lets a capture
     3. boarded, the team goes idle (its idle script): to the enemy's command center (an object type list of every
        side's, in [Skirmish]EnemyOuterPerimeter), across the water and up a beach;
     4. the transport in [Skirmish]EnemyInnerPerimeter (a generic script; the outer perimeter takes in the beach and
-       some water, too early to unload): the team unloads (TEAM_EXIT_ALL) and hunts (TEAM_HUNT); idle again, it heads
-       for a command center again (step 3).
+       some water, too early to unload): the team unloads (TEAM_EXIT_ALL), hunts (TEAM_HUNT) and joins the side's
+       landed team (TEAM_MERGE_INTO_TEAM into "<side> END Ship Landed", never built itself, not recruitable). Before
+       15/12/2026 the transport stayed in the invasion team and so in the enemy's base, empty, for the rest of the game
+       (the owner's playtest on Bay of Pigs), and no other invasion was built while that team lived.
+    6. (15/12/2026) the landed team has EA's team option "Transports Return" (teamTransportsReturn): once its transport
+       is empty, the engine takes it into the player's own team and sends it home, to the nearest shipyard the player
+       holds, else to its base (AIPlayer::sendEmptyTransportsHome). The invasion team is gone with the merge, so the
+       next one is built (one at a time, as before); it takes the transport back from the player's own team instead of
+       building one (Team::tryToRecruit), the transport comes to the base, the new infantry boards and it sails again.
+       With no shipyard left the next invasion is not built and the transport waits at home.
     5. (11/12/2026, the owner's playtest: Red Guards walked to the shore and stood there) the transport lost before the
        team landed (a generic script: Gathering, Loading or Sailing, and the player owns no transport): the infantry
        left on its own shore cannot cross, yet step 3 sent it to the enemy's command center, and the pathfinder walked
@@ -128,6 +136,8 @@ ALL_SURFACES = 3  # SURFACES_ALLOWED: ground and air
 GREATER_EQUAL = 3  # Parameter COMPARISON (Scripts.h)
 
 THIS_TEAM = "<This Team>"
+# (15/12/2026) The team an invasion joins once landed: its infantry fights on there, its transport goes home.
+LANDED = "END Ship Landed"
 ENEMY_BASE = "[Skirmish]EnemyOuterPerimeter"
 ENEMY_INNER = "[Skirmish]EnemyInnerPerimeter"
 # (07/12/2026) The invasion gathers and boards in the inner perimeter, on land: the outer one takes in the beach and some
@@ -142,7 +152,7 @@ COMMAND_CENTERS = ["AmericaCommandCenter", "AirF_AmericaCommandCenter", "Lazr_Am
                    "Slth_GLACommandCenter"]
 
 
-def team(side, name, units, on_create, condition, hooks=(), on_idle=""):
+def team(side, name, units, on_create, condition, hooks=(), on_idle="", transports_return=False):
     values = {
         "teamName": "%s %s" % (side, name),
         "teamOwner": side,
@@ -160,6 +170,7 @@ def team(side, name, units, on_create, condition, hooks=(), on_idle=""):
         "teamOnIdleScript": on_idle,
         "teamIsAIRecruitable": False,
         "teamAutoReinforce": False,
+        "teamTransportsReturn": transports_return,
     }
     for index in range(7):
         unit_type, count = units[index] if index < len(units) else ("", 0)
@@ -229,6 +240,7 @@ def side_spec(side, infantry):
         team(side, "END Ship Battleship", [("EndShipBattleship", BATTLESHIPS)], hunt, owns_one),
         team(side, "END Ship Invasion", [("EndShipTransport", 1), (infantry, INVASION_INFANTRY)], gather, owns_one,
              hooks=[load, land, stranded], on_idle=sail),
+        team(side, LANDED, [], "", "", transports_return=True),
     ]
     scripts = [
         {"name": owns_one, "comment": "The teams' production condition: the player owns a tech shipyard.", "subroutine": True,
@@ -314,13 +326,15 @@ def side_spec(side, infantry):
                      action("TEAM_SET_STATE", ("TEAM", THIS_TEAM), ("TEAM_STATE", "Loading")),
                      action("TEAM_LOAD_TRANSPORTS", ("TEAM", THIS_TEAM))]},
         {"name": land, "comment": "The transport is in the enemy's base, on land (its outer perimeter takes in the "
-                                  "beach and some water): unload and hunt. Not once only: idle again, the "
-                                  "team heads for the command center and lands again.",
+                                  "beach and some water): unload, hunt and join the landed team, whose option "
+                                  "Transports Return sends the empty transport home (the next invasion takes it "
+                                  "again).",
          "subroutine": True,
          "conditions": [[state_is("Sailing"), inside_entirely(ENEMY_INNER)]],
          "actions": [action("TEAM_SET_STATE", ("TEAM", THIS_TEAM), ("TEAM_STATE", "Landed")),
                      action("TEAM_EXIT_ALL", ("TEAM", THIS_TEAM)),
-                     action("TEAM_HUNT", ("TEAM", THIS_TEAM))]},
+                     action("TEAM_HUNT", ("TEAM", THIS_TEAM)),
+                     action("TEAM_MERGE_INTO_TEAM", ("TEAM", THIS_TEAM), ("TEAM", "%s %s" % (side, LANDED)))]},
         {"name": stranded, "comment": "The transport is lost before the team landed (the player owns none: the invasion "
                                       "team is its only maker of transports, one at a time): the infantry cannot "
                                       "cross. It hunts what it can reach and joins the player's own team, out of the "
