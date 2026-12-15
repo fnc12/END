@@ -33,73 +33,78 @@
 #include "GameLogic/Damage.h"
 #include "GameLogic/Module/BehaviorModule.h"
 #include "Common/ObjectStatusTypes.h"
+#include "GameLogic/LocomotorSurfaceTypeMask.h"
 
 //-------------------------------------------------------------------------------------------------
 /** OBJECT DIE MODULE base class */
 //-------------------------------------------------------------------------------------------------
 
-
 //-------------------------------------------------------------------------------------------------
-class DieModuleInterface
-{
-public:
-	virtual void onDie( const DamageInfo *damageInfo ) = 0;
+class DieModuleInterface {
+  public:
+    virtual void onDie(const DamageInfo* damageInfo) = 0;
 };
 
 //-------------------------------------------------------------------------------------------------
-class DieMuxData	// does NOT inherit from ModuleData.
+class DieMuxData  // does NOT inherit from ModuleData.
 {
-public:
-	DeathTypeFlags				m_deathTypes;
-	VeterancyLevelFlags		m_veterancyLevels;
-	ObjectStatusMaskType	m_exemptStatus;						///< die module is ignored if any of these status bits are set
-	ObjectStatusMaskType	m_requiredStatus;					///< die module is ignored if any of these status bits are clear
+  public:
+    DeathTypeFlags m_deathTypes;
+    VeterancyLevelFlags m_veterancyLevels;
+    ObjectStatusMaskType m_exemptStatus;  ///< die module is ignored if any of these status bits are set
+    ObjectStatusMaskType m_requiredStatus;  ///< die module is ignored if any of these status bits are clear
+    // GeneralsX @feature fnc12 15/12/2026 Surfaces: where the object must die for the module to run, in the
+    // locomotors' names (Locomotor's Surfaces): WATER when the ground under it is under water
+    // (TerrainLogic::isUnderwater), GROUND elsewhere. All surfaces by default (EA's data never names it), so a ship's
+    // death can sink it on the water and leave a wreck on a beach.
+    LocomotorSurfaceTypeMask m_surfaces;
 
-	DieMuxData();
-	static const FieldParse* getFieldParse();
+    DieMuxData();
+    static const FieldParse* getFieldParse();
 
-	Bool isDieApplicable(const Object* obj, const DamageInfo *damageInfo) const;
+    Bool isDieApplicable(const Object* obj, const DamageInfo* damageInfo) const;
 };
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 
 //-------------------------------------------------------------------------------------------------
-class DieModuleData : public BehaviorModuleData
-{
-public:
-	DieMuxData			m_dieMuxData;
+class DieModuleData : public BehaviorModuleData {
+  public:
+    DieMuxData m_dieMuxData;
 
-	static void buildFieldParse(MultiIniFieldParse& p)
-	{
-		BehaviorModuleData::buildFieldParse(p);
-		p.add(DieMuxData::getFieldParse(), offsetof( DieModuleData, m_dieMuxData ));
-	}
+    // GeneralsX @refactor fnc12 15/12/2026 Defined in DieModule.cpp, not in the header (member bodies in the .cpp).
+    static void buildFieldParse(MultiIniFieldParse& p);
 
-	Bool isDieApplicable(const Object* obj, const DamageInfo *damageInfo) const { return m_dieMuxData.isDieApplicable(obj, damageInfo); }
+    Bool isDieApplicable(const Object* obj, const DamageInfo* damageInfo) const {
+        return m_dieMuxData.isDieApplicable(obj, damageInfo);
+    }
 };
 
 //-------------------------------------------------------------------------------------------------
-class DieModule : public BehaviorModule, public DieModuleInterface
-{
+class DieModule : public BehaviorModule, public DieModuleInterface {
 
-	MEMORY_POOL_GLUE_ABC( DieModule )
-	MAKE_STANDARD_MODULE_MACRO_ABC( DieModule )
-	MAKE_STANDARD_MODULE_DATA_MACRO_ABC(DieModule, DieModuleData)
+    MEMORY_POOL_GLUE_ABC(DieModule)
+    MAKE_STANDARD_MODULE_MACRO_ABC(DieModule)
+    MAKE_STANDARD_MODULE_DATA_MACRO_ABC(DieModule, DieModuleData)
 
-public:
+  public:
+    DieModule(Thing* thing, const ModuleData* moduleData);
+    // virtual destructor prototype defined by MemoryPoolObject
 
-	DieModule( Thing *thing, const ModuleData* moduleData );
-	// virtual destructor prototype defined by MemoryPoolObject
+    static Int getInterfaceMask() {
+        return MODULEINTERFACE_DIE;
+    }
 
-	static Int getInterfaceMask() { return MODULEINTERFACE_DIE; }
+    // BehaviorModule
+    virtual DieModuleInterface* getDie() override {
+        return this;
+    }
 
-	// BehaviorModule
-	virtual DieModuleInterface* getDie() override { return this; }
-
-protected:
-	Bool isDieApplicable(const DamageInfo *damageInfo) const { return getDieModuleData()->isDieApplicable(getObject(), damageInfo); }
-
+  protected:
+    Bool isDieApplicable(const DamageInfo* damageInfo) const {
+        return getDieModuleData()->isDieApplicable(getObject(), damageInfo);
+    }
 };
-inline DieModule::DieModule( Thing *thing, const ModuleData* moduleData ) : BehaviorModule( thing, moduleData ) { }
-inline DieModule::~DieModule() { }
+inline DieModule::DieModule(Thing* thing, const ModuleData* moduleData) : BehaviorModule(thing, moduleData) {}
+inline DieModule::~DieModule() {}

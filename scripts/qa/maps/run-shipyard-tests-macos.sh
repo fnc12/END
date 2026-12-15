@@ -38,10 +38,17 @@
 #      reach (measured from the edge of the ship's bounding circle, as the engine does); the first fires, the second not.
 #    - ShipyardSink / ShipyardSunk: a gunboat and a battleship killed on the water sink (below the surface 6 s later)
 #      and are gone 18 s after.
+#    - ShipyardDeath: four ships killed, three on the water and a transport on land: each death flings wreck pieces
+#      (the blast's OCL), the ones on the water sink, the transport on land stays on the ground, burning, until a second
+#      blast 6 s later (owner, 15/12/2026: no explosion, a transport sank through a beach). The tank boat's gun starts
+#      its shell at the deck's cannon (ShipyardUSA; owner, 15/12/2026: no shell seen).
 #    - ShipyardAI: the computer's ship teams of shipyard/ai_additions.py, no run scripts: the computer player (east)
 #      captures a shipyard on its shore, builds gunboats and an invasion team; the infantry boards the transport, it
 #      crosses the strait and drives up the west beach into player0's base, the infantry unloads there (no land path
 #      between the shores: infantry of player1 in the west came by sea).
+#    - before the runs: every model the shipyard draws on its land side lies inside its footprint, and its picture shows
+#      only models it draws (owner, 15/12/2026: a guard tower outside the footprint was built over and taken for a
+#      separate building to garrison).
 #    The logic CRC of each run is written to logs/shipyard/crc.txt (the other platforms' runs are compared with it).
 # Logs: logs/shipyard/. Exit code: number of failed checks.
 #
@@ -110,6 +117,52 @@ PYTHON
 check "the models' lengths read (the size checks)" "$([[ -s "${PROFILE}/models.json" ]]; echo $?)"
 export MODELS="${PROFILE}/models.json"
 
+# Every model the shipyard draws on its land side lies inside its footprint (owner, 15/12/2026: the guard tower CBTower2
+# at (-50, -110) stood outside it, players built over it and took it for a separate building to garrison). Each Draw
+# module's models (every condition state) are read with the END Editor's model reader and moved by the module's Offset;
+# a model whose box reaches past the footprint's sea edge (x > -GeometryMajorRadius) into the land must stay within the
+# footprint, give or take OVERHANG (the hangar's own roof overhangs the box by 4). Only the intact model of each module
+# (its first ConditionState, NONE or the default): the damaged and rubble models carry scattered debris wider than any
+# building, as EA's do. The picture (ModelCameo) shows the same models: none that the object does not draw.
+python3 -I - "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${HERE}/map.ini" "${PROFILE}/footprint.sqlite" > "${LOG_DIR}/footprint.log" 2>&1 <<'PYTHON'
+import re, subprocess, sys
+cli, zh, base, ini, db = sys.argv[1:]
+OVERHANG = 5.0
+text = open(ini, encoding="utf-8").read()
+body = text.split("\nObject EndTechShipyard\n", 1)[1].split("\nEnd\n", 1)[0]
+major = float(re.search(r"GeometryMajorRadius = ([\d.]+)", body).group(1))
+minor = float(re.search(r"GeometryMinorRadius = ([\d.]+)", body).group(1))
+drawn = set()
+bad = []
+for module in re.split(r"\n  AddModule\n", body)[1:]:
+    if "Draw = W3DModelDraw" not in module:
+        continue
+    tag = re.search(r"Draw = W3DModelDraw (\w+)", module).group(1)
+    offset = re.search(r"Offset = X:(\S+) Y:(\S+) Z:(\S+)", module)
+    dx, dy = (float(offset.group(1)), float(offset.group(2))) if offset else (0.0, 0.0)
+    models = re.findall(r"^\s+Model = (\w+)", module, re.M)
+    drawn.update((model, dx, dy) for model in models)
+    for model in models[:1]:
+        out = subprocess.run([cli, zh, "--base", base, "--db", db, "--model", model], capture_output=True, text=True).stdout
+        row = out.split("-- model\n", 1)[1].splitlines()[0].split(" | ")
+        x0, y0, x1, y1 = float(row[8]) + dx, float(row[9]) + dy, float(row[11]) + dx, float(row[12]) + dy
+        land = x1 > -major
+        inside = x0 >= -major - OVERHANG and x1 <= major + OVERHANG and y0 >= -minor - OVERHANG and y1 <= minor + OVERHANG
+        print("%s %s box x %.1f..%.1f y %.1f..%.1f land=%s inside=%s" % (tag, model, x0, x1, y0, y1, land, inside))
+        if land and not inside:
+            bad.append("%s %s" % (tag, model))
+for cameo in ("EndTechShipyardButton", "EndTechShipyardPortrait"):
+    block = text.split("\nModelCameo %s\n" % cameo, 1)[1].split("\nEnd\n", 1)[0]
+    for model, x, y in re.findall(r"^\s+Model = (\w+)(?: X:(\S+) Y:(\S+))?", block, re.M):
+        if (model, float(x or 0), float(y or 0)) not in drawn:
+            bad.append("%s shows %s at (%s, %s), which the shipyard does not draw there" % (cameo, model, x or 0, y or 0))
+print("outside the footprint on land:", bad if bad else "none")
+sys.exit(1 if bad else 0)
+PYTHON
+footprint=$?
+sed "s/^/  footprint: /" "${LOG_DIR}/footprint.log"
+check "every shipyard model on the land side lies inside its footprint, the picture shows only what it draws" "${footprint}"
+
 # The lines of one run: name, faction, frames[, spec of add_map_scripts.py (default: the run's scripts in runs.json)
 # [, more templates to list[, more game arguments]]].
 play() {
@@ -149,6 +202,8 @@ shots, attacks, ground_attacks = [], [], []
 projectile_ends = []  # the TEST_MAP projectile_end lines (-testMapProjectiles): where each projectile came down
 cameos = {}  # image name -> the TEST_MAP model_cameo line
 texts = []  # the TEST_MAP list_text lines: each text the player reads about a listed object, found or not
+tracks = []  # the TEST_MAP track_object lines (-testMapTrackObjects): where each listed object was, frame by frame
+launches = []  # the TEST_MAP launch lines: where each weapon of a listed object starts its projectile, relative to it
 SHIPYARD = ("EndTechShipyard", "EndShipGunboat", "EndShipTransport", "EndShipBattleship", "EndShipTank")
 SHIPS = SHIPYARD[1:]
 BORROWED = {"SUbattlebus", "SNGatlingTank", "SACLeopard", "SABattleship", "SAcarrier"}  # the pictures of other units used before
@@ -179,6 +234,14 @@ for line in open(sys.argv[1], encoding="latin-1"):
     elif line.startswith("TEST_MAP model_cameo "):
         fields = dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP model_cameo "):]))
         cameos[fields["image"]] = fields
+    elif line.startswith("TEST_MAP track_object "):
+        fields = dict(re.findall(r"(\w+)=(\x27[^\x27]*\x27|\S+)", line[len("TEST_MAP track_object "):]))
+        for key in ("x", "y", "z", "ground_z", "water_z"):
+            fields[key] = float(fields[key])
+        fields["frame"] = int(fields["frame"])
+        tracks.append(fields)
+    elif line.startswith("TEST_MAP launch "):
+        launches.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP launch "):])))
     elif line.startswith("TEST_MAP list_text "):
         texts.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP list_text "):])))
     elif line.startswith("TEST_MAP list_production "):
@@ -233,6 +296,12 @@ def ground_attack(name):  # what the cursor showed for the force attack on the g
 def closest(templates):  # the smallest distance between two objects of these templates
     ships = [o for o in objects if o["template"] in templates]
     return min(((a["x"] - b["x"]) ** 2 + (a["y"] - b["y"]) ** 2) ** 0.5 for i, a in enumerate(ships) for b in ships[i + 1:])
+def track(template, x, y, frame=None):  # the track lines of the object of the template first seen within 30 of x, y
+    first = [l for l in tracks if l["template"] == template and abs(l["x"] - x) < 30 and abs(l["y"] - y) < 30]
+    lines = [l for l in tracks if first and l["id"] == first[0]["id"]]
+    return [l for l in lines if l["frame"] == frame] if frame is not None else lines
+def pieces(x, y, first, last):  # the wreck pieces (GenericDebris) seen within 60 of x, y from frame first to last
+    return {l["id"] for l in tracks if l["template"] == "GenericDebris" and first <= l["frame"] <= last and abs(l["x"] - x) < 60 and abs(l["y"] - y) < 60}
 print("yes" if eval(sys.argv[2]) else "no")
  ' "${LOG_DIR}/$1.log" "$3" "${INFANTRY:-}" 2>&1)"
     check "$1: $2" "$([[ "${result}" == yes ]]; echo $?)"
@@ -282,6 +351,12 @@ expect ShipyardUSA "every ship carries the house colour flag and it takes its ow
     'house_parts["EndHouseFlag"] >= 2 and all(flagged(t) for t in SHIPS)'
 expect ShipyardUSA "every ship is drawn between 30 and 300 long, the battleship longer than the shipyard's hangar" \
     'all(30 <= length(t) <= 300 for t in ("EndShipGunboat", "EndShipTransport", "EndShipBattleship", "EndShipTank")) and length("EndShipBattleship") > length("EndTechShipyard")'
+
+# The owner's playtest of 15/12/2026, the tank boat: "it feels like there is no shell". EA's tugboat names no bone, so the
+# Crusader's gun fired from the ship's origin inside the hull at the waterline, its flash and shell hidden. Its launch
+# point is the model's CANNON bone now (the logic's own computation from the bone, Weapon::calcProjectileLaunchPosition).
+expect ShipyardUSA "the tank boat's gun starts its shell at the deck's cannon, above the hull (8 to 14 up; owner, 15/12/2026: no shell seen)" \
+    '(lambda lines: len(lines) == 1 and " projectile=GenericTankShell " in " %s " % " ".join("%s=%s" % kv for kv in lines[0].items()) and 8 <= float(lines[0]["offset"].split(",")[2]) <= 14)([l for l in launches if l["template"] == "EndShipTank"])'
 
 play ShipyardUSANoPower FactionAmerica 1200
 expect ShipyardUSANoPower "a later game reads the pictures from the cache, the same pictures (the same pixels)" \
@@ -364,6 +439,23 @@ expect ShipyardSink "a killed gunboat and battleship sink: 6 s later still there
 play ShipyardSunk FactionAmerica 600
 expect ShipyardSunk "18 s after the kill both are gone" \
     'not [o for o in objects if o["name"] in ("Doomed", "Doomed2")]'
+
+# The owner's playtest of 15/12/2026: a ship died without an explosion, only sinking slowly, and a transport killed on a
+# beach sank through the ground. Each ship's death now picks its die modules by where it dies (Surfaces, END's field of
+# the die modules, GameLogic/Module/DieModule.h): on the water a blast, a splash and the sinking; on land the blast, the
+# burning wreck that stays on the ground and a second blast 6 s later. The FX lists are drawn, not logic: what the logic
+# shows is the wreck pieces the blasts fling (OCL_QuadCannon_NormalExplosion, GenericDebris objects) and the heights.
+play ShipyardDeath FactionAmerica 330 "" "GenericDebris" "-testMapTrackObjects 6"
+expect ShipyardDeath "every killed ship flings wreck pieces at once (the blast's OCL, 4 or more within 1 s)" \
+    'all(len(pieces(x, y, 60, 90)) >= 4 for x, y in ((1000, 800), (1000, 400), (1000, 1000), (400, 600)))'
+expect ShipyardDeath "the gunboat, the tank boat and the transport killed on the water sink: 4 s later under the surface" \
+    'all(track(t, x, y, 186) and track(t, x, y, 186)[0]["z"] < track(t, x, y, 186)[0]["water_z"] - 4 and track(t, x, y, 186)[0]["over_water"] == "yes" for t, x, y in (("EndShipGunboat", 1000, 800), ("EndShipTransport", 1000, 400), ("EndShipTank", 1000, 1000)))'
+expect ShipyardDeath "the transport killed on land never goes into the ground (z never under the ground's height until it is gone; before: 26 under)" \
+    'len(track("EndShipTransport", 400, 600)) >= 30 and all(l["over_water"] == "no" and l["z"] >= l["ground_z"] - 0.5 for l in track("EndShipTransport", 400, 600))'
+expect ShipyardDeath "the wreck on land stays 5 s after its death (frame 210), and is gone after the second blast (6 s, frame 240)" \
+    'track("EndShipTransport", 400, 600, 210) and not [l for l in track("EndShipTransport", 400, 600) if l["frame"] > 246]'
+expect ShipyardDeath "the second blast flings wreck pieces again (new ones, frames 234 to 270)" \
+    'len(pieces(400, 600, 234, 270) - pieces(400, 600, 60, 228)) >= 4'
 
 python3 -I "${HERE}/ai_additions.py" "${PROFILE}/ai-spec.json" || exit 100
 INFANTRY="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ai_additions; print(";".join(sorted(set(ai_additions.SIDES.values()))))' "${HERE}")"

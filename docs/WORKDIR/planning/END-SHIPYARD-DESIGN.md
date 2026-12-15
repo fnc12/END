@@ -230,8 +230,9 @@ into the repository. Three small engine pieces were needed (below); the editor f
 - **One object, one footprint, look A.** The hangar `CBHANGR03` (with its damaged, rubble and night models) is the
   object's first Draw module; the other models are further `W3DModelDraw` modules moved by **`Offset = X: Y: Z:`**, an END
   field of `W3DModelDraw` (below): the two docks `CBMilitDckStr` at (-120, ±50, -6) (`CBMilitDckStrDk` when really damaged
-  or rubble), the crane `PMCrane` at (-90, 0, 0) (`PMCrane_D` damaged), the guard tower `CBTower2` at (-50, -110, 0) (its
-  damaged, rubble and night models), the searchlight at (-70, 100, 0) (the beam and its animation at night, as
+  or rubble), the crane `PMCrane` at (-90, 0, 0) (`PMCrane_D` damaged), no guard tower (**owner, 15/12/2026**: the `CBTower2`
+  that stood at (-50, -110, 0), outside the footprint, was built over and taken for a separate building to garrison), the
+  searchlight at (-70, 100, 0) (the beam and its animation at night, as
   `SearchLight`), the capture flag (**owner, 06/12/2026**: the usual flag of a tech building, on the shipyard
   itself, besides the marker on the water; and "where is the flagpole?"): the game's flag on a pole `ZBFlag` (`ZBFlag_E`
   when really damaged, none as rubble; a model of the game data that no object uses; the oil derrick's own flag
@@ -468,6 +469,13 @@ what changed (the shipyard's data is shared, `scripts/qa/maps/shipyard/`, so bot
 9. **Ships vanished when killed.** They sink now: `SlowDeathBehavior` (a tank's death blast, then its fire; the hull goes
    under the water and is removed 8 s later); the cars' wreck pieces and instant `DestroyDie` are removed. Checked
    headless: 6 s after the kill the hull is under the water, 18 s after it is gone.
+   15/12/2026 (the owner's playtest: no explosion, a transport killed on a beach sank through the ground): every death has
+   a tank's death blast (`FX_GenericTankDeathExplosion`) and armour pieces (`OCL_QuadCannon_NormalExplosion`), the
+   battleship also the train wreck's blast. The die modules choose by where the ship dies (`Surfaces`, END's field of
+   every die module, `DieModule.h`): on the water a splash (`FX_TrainWreckSplash`) and the sinking as before; on land the
+   hull stays on the ground burning (`FX_CrusaderCatchFire`) and a second blast throws it apart 6 s later. The tank boat
+   fires from its model's `CANNON` bone (EA's tugboat names no bone: its shell started inside the hull) and shows the
+   tugboat's damaged models. Checked by ShipyardDeath and ShipyardUSA in `run-shipyard-tests-macos.sh`.
 10. **Silent ships.** Each has its analog's select, move and attack voices (the battleship keeps its own).
 11. **No sound when infantry enters the transport.** The transport plays the Battle Bus's (and Chinook's) `HumveeEnter`
    and `HumveeExit`.
