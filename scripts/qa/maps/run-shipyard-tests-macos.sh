@@ -459,11 +459,14 @@ expect ShipyardDeath "the second blast flings wreck pieces again (new ones, fram
 
 python3 -I "${HERE}/ai_additions.py" "${PROFILE}/ai-spec.json" || exit 100
 INFANTRY="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ai_additions; print(";".join(sorted(set(ai_additions.SIDES.values()))))' "${HERE}")"
-play ShipyardAI FactionAmerica 13500 "${PROFILE}/ai-spec.json" "${INFANTRY}"
+# The transport is tracked: since it goes home after each landing (15/12/2026), where it is at the last frame depends on
+# the timing of its trips. With the ships' shore clearance of 15/12/2026 it landed in player0's base at about frame 9300
+# and again at 12450, and was home again at the end.
+play ShipyardAI FactionAmerica 13500 "${PROFILE}/ai-spec.json" "${INFANTRY}" "-testMapTrackObjects 150"
 expect ShipyardAI "player1 captured a shipyard on its shore (east) and built gunboats" \
     'any(o["player_name"] == "player1" and o["x"] > 1400 for o in of("EndTechShipyard")) and len(of("EndShipGunboat", "player1")) >= 1'
 expect ShipyardAI "player1's transport crossed the strait: on the west shore's land, in player0's base (x < 560)" \
-    'any(o["x"] < 560 and o["over_water"] == "no" for o in of("EndShipTransport", "player1"))'
+    'any(t["template"] == "EndShipTransport" and t["player_name"].strip("\x27") == "player1" and t["x"] < 560 and t["over_water"] == "no" for t in tracks)'
 expect ShipyardAI "the invasion's infantry (4) unloaded in player0's base" \
     'len([o for o in objects if o["player_name"] == "player1" and o["x"] < 560 and o["contained"] == "no" and o["template"] in sys.argv[3].split(";")]) >= 4'
 expect ShipyardAI "the west shipyards are not player1's (it only captures near its base)" \
