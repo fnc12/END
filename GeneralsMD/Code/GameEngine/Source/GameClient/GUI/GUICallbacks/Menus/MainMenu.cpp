@@ -75,6 +75,9 @@
 #include "Common/SkirmishPreferences.h"
 #include "GameClient/MapLinkDialog.h"
 #include "GameNetwork/OnlineRelay.h"
+#include "Common/UpdateCheck.h"
+#include "GameClient/MenuButtonRemover.h"
+#include "GameClient/UpdateNoticeLine.h"
 
 #include <array>
 #include "GameClient/ChallengeGenerals.h"
@@ -91,13 +94,6 @@
 #endif
 
 #include "GameClient/InGameUI.h"
-
-// GeneralsX @feature BenderAI 21/04/2026 In-game update checker for tagged release builds
-#ifdef SAGE_UPDATE_CHECK
-#include "Common/UpdateChecker.h"
-#include "GameClient/GadgetPushButton.h"
-#include <SDL3/SDL.h>
-#endif
 
 // GeneralsX @feature GeneralsOnline NGMP browser-based login
 #ifdef SAGE_USE_NGMP
@@ -133,8 +129,6 @@ void DoCompressTest();
 // window ids -------------------------------------------------------------------------------------
 static NameKeyType mainMenuID = NAMEKEY_INVALID;
 static NameKeyType skirmishID = NAMEKEY_INVALID;
-// GeneralsX @feature fbraz3 18/09/2026 Enable Steam Custom Mission button
-static NameKeyType buttonCustomMissionID = NAMEKEY_INVALID;
 static NameKeyType onlineID = NAMEKEY_INVALID;
 static NameKeyType networkID = NAMEKEY_INVALID;
 static NameKeyType optionsID = NAMEKEY_INVALID;
@@ -144,6 +138,8 @@ static GameWindow* buttonEndOnline = nullptr;
 static OnlineConnectDialog onlineConnectDialog;
 // GeneralsX @feature fnc12 09/12/2026 Map links from the web (Common/MapLinkInbox.h): the download box, then Skirmish.
 static MapLinkDialog mapLinkDialog;
+// GeneralsX @feature fnc12 15/12/2026 The line about a newer END over the version (GameClient/UpdateNoticeLine.h).
+static UpdateNoticeLine updateNoticeLine;
 static NameKeyType exitID = NAMEKEY_INVALID;
 static NameKeyType motdID = NAMEKEY_INVALID;
 static NameKeyType worldBuilderID = NAMEKEY_INVALID;
@@ -178,8 +174,6 @@ static GameWindow* parentMainMenu = nullptr;
 static GameWindow* buttonSinglePlayer = nullptr;
 static GameWindow* buttonMultiPlayer = nullptr;
 static GameWindow* buttonSkirmish = nullptr;
-// GeneralsX @feature fbraz3 18/09/2026 Enable Steam Custom Mission button
-static GameWindow* buttonCustomMission = nullptr;
 static GameWindow* buttonOnline = nullptr;
 static GameWindow* buttonNetwork = nullptr;
 static GameWindow* buttonOptions = nullptr;
@@ -188,19 +182,6 @@ static GameWindow* buttonMOTD = nullptr;
 static GameWindow* buttonWorldBuilder = nullptr;
 static GameWindow* mainMenuMovie = nullptr;
 static GameWindow* getUpdate = nullptr;
-#ifdef SAGE_UPDATE_CHECK
-static GameWindow* updateNotifyButton =
-    nullptr;  // GeneralsX @feature BenderAI 21/04/2026 Dynamically created update notification button
-static AsciiString s_updateLatestTag;  // Tag of available update
-#if defined(SAGE_USE_NGMP)
-// GeneralsX @feature fbraz3 07/10/2026 Online flow update check gating and cancellation handling
-static Bool s_waitingUpdateCheckBeforeOnline = FALSE;
-static void cancelUpdateCheckBeforeOnline() {
-    s_waitingUpdateCheckBeforeOnline = FALSE;
-    ClearGSMessageBoxes();
-}
-#endif
-#endif
 static GameWindow* buttonTRAINING = nullptr;
 static GameWindow* buttonChallenge = nullptr;
 static GameWindow* buttonUSA = nullptr;
@@ -257,7 +238,8 @@ void MainMenuReturnToSinglePlayerMenu() {
     returnToSinglePlayerMenu = TRUE;
 }
 
-const Int CORNER = 10;
+// GeneralsX @refactor fnc12 15/12/2026 A constexpr constant.
+constexpr Int CORNER = 10;
 void AcceptResolution();
 void DeclineResolution();
 GameWindow* resAcceptMenu = nullptr;
@@ -363,6 +345,7 @@ static void shutdownComplete(WindowLayout* layout) {
         TheWindowManager->winDestroy(fallbackCreditLabel);
         fallbackCreditLabel = nullptr;
     }
+    updateNoticeLine.destroy();
 
     // hide the layout
     layout->hide(TRUE);
@@ -627,8 +610,6 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
     // get ids for our windows
     mainMenuID = TheNameKeyGenerator->nameToKey("MainMenu.wnd:MainMenuParent");
     skirmishID = TheNameKeyGenerator->nameToKey("MainMenu.wnd:ButtonSkirmish");
-    // GeneralsX @feature fbraz3 18/09/2026 Enable Steam Custom Mission button
-    buttonCustomMissionID = TheNameKeyGenerator->nameToKey("MainMenu.wnd:ButtonCustomMission");
     onlineID = TheNameKeyGenerator->nameToKey("MainMenu.wnd:ButtonOnline");
     networkID = TheNameKeyGenerator->nameToKey("MainMenu.wnd:ButtonNetwork");
     optionsID = TheNameKeyGenerator->nameToKey("MainMenu.wnd:ButtonOptions");
@@ -669,8 +650,10 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
     buttonSinglePlayer = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonSinglePlayerID);
     buttonMultiPlayer = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonMultiPlayerID);
     buttonSkirmish = TheWindowManager->winGetWindowFromId(parentMainMenu, skirmishID);
-    // GeneralsX @feature fbraz3 18/09/2026 Enable Steam Custom Mission button
-    buttonCustomMission = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonCustomMissionID);
+    // GeneralsX @feature fnc12 15/12/2026 No CUSTOM MISSION in the Single Player menu (the owner's decision of 15/12/2026:
+    // END has no missions for it). Steam's MainMenu.wnd has the button; GameClient/MenuButtonRemover.h closes the gap.
+    if (parentMainMenu)
+        MenuButtonRemover().remove(*parentMainMenu, "MainMenu.wnd:ButtonCustomMission");
     buttonOnline = TheWindowManager->winGetWindowFromId(parentMainMenu, onlineID);
 #if !defined(SAGE_USE_GAMESPY) && !defined(SAGE_USE_NGMP)
     if (buttonOnline)
@@ -767,6 +750,10 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
 #endif
 
     initLabelVersion();
+    // GeneralsX @feature fnc12 15/12/2026 END's check for a newer version (Common/UpdateCheck.h): once per start of the
+    // game, in the background. The line's name is keyed whether or not a line comes (UpdateNoticeLine::keyName).
+    updateNoticeLine.keyName();
+    TheUpdateCheck.start();
 
     //TheShell->registerWithAnimateManager(buttonCampaign, WIN_ANIMATION_SLIDE_LEFT, TRUE, 800);
     //TheShell->registerWithAnimateManager(buttonSkirmish, WIN_ANIMATION_SLIDE_LEFT, TRUE, 600);
@@ -798,11 +785,6 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
 		//getUpdate->winEnable( FALSE );
 	}
 	/**/
-
-    // GeneralsX @feature BenderAI 21/04/2026 Start background GitHub release check for tagged builds
-#ifdef SAGE_UPDATE_CHECK
-    UpdateChecker::start();
-#endif
 
 #if defined(SAGE_USE_GAMESPY)
     if (TheGameSpyPeerMessageQueue && !TheGameSpyPeerMessageQueue->isConnected()) {
@@ -876,21 +858,7 @@ void MainMenuShutdown(WindowLayout* layout, void* userData) {
         TheWindowManager->winDestroy(fallbackCreditLabel);
         fallbackCreditLabel = nullptr;
     }
-
-#ifdef SAGE_UPDATE_CHECK
-    // GeneralsX @bugfix BenderAI 21/04/2026 Destroy the update notification button on
-    // shutdown so the pointer cannot dangle if the main menu is reopened in the same session.
-    if (updateNotifyButton) {
-        TheWindowManager->winDestroy(updateNotifyButton);
-        updateNotifyButton = nullptr;
-    }
-#if defined(SAGE_USE_NGMP)
-    if (s_waitingUpdateCheckBeforeOnline) {
-        s_waitingUpdateCheckBeforeOnline = FALSE;
-        ClearGSMessageBoxes();
-    }
-#endif
-#endif
+    updateNoticeLine.destroy();
 
 #if defined(SAGE_USE_GAMESPY)
     CancelPatchCheckCallback();
@@ -1048,6 +1016,11 @@ void MainMenuUpdate(WindowLayout* layout, void* userData) {
     if (TheGameLogic->isInGame() && !TheGameLogic->isInShellGame()) {
         return;
     }
+    // GeneralsX @feature fnc12 15/12/2026 The update check's download; once it found a newer END, its line over the
+    // version in the corner (GameClient/UpdateNoticeLine.h).
+    TheUpdateCheck.update();
+    if (parentMainMenu && fallbackCreditLabel)
+        updateNoticeLine.update(*parentMainMenu, *fallbackCreditLabel);
     if (DontShowMainMenu && justEntered)
         justEntered = FALSE;
 
@@ -1091,99 +1064,6 @@ void MainMenuUpdate(WindowLayout* layout, void* userData) {
             }
         }
     }
-#endif
-
-    // GeneralsX @feature BenderAI 21/04/2026 Poll background update check; create dynamic button when update found
-#ifdef SAGE_UPDATE_CHECK
-    if (updateNotifyButton == nullptr) {
-        const char* latestTag = nullptr;
-        if (UpdateChecker::poll(&latestTag) && latestTag != nullptr && TheDisplay && parentMainMenu) {
-            s_updateLatestTag = latestTag;
-
-            const Int btnW = 260;
-            const Int btnH = 26;
-            const Int margin = 8;
-            // GeneralsX @feature ClaudeCode 22/11/2026 Relative to the main menu parent, which spans the UI layout rect.
-            const Int x = TheDisplay->getUILayoutWidth() - btnW - margin;
-            const Int y = TheDisplay->getHeight() - btnH - margin;
-
-            WinInstanceData instData;
-            instData.init();
-            BitSet(instData.m_style, GWS_PUSH_BUTTON | GWS_MOUSE_TRACK);
-
-            UnicodeString btnText;
-            btnText.format(L"Update available: %hs - click to download", latestTag);
-            instData.setTooltipText(btnText);
-
-            AsciiString labelKey = "GeneralsXUpdateNotify";
-            instData.m_textLabelString = labelKey;
-
-            updateNotifyButton = TheWindowManager->gogoGadgetPushButton(parentMainMenu,
-                                                                        WIN_STATUS_ENABLED,
-                                                                        x,
-                                                                        y,
-                                                                        btnW,
-                                                                        btnH,
-                                                                        &instData,
-                                                                        nullptr,
-                                                                        TRUE);
-
-            if (updateNotifyButton) {
-                int baseSize = 10;
-                float scaleY = TheDisplay ? ((float)TheDisplay->getHeight() / 600.0f) : 1.0f;
-                int scaledSize = (scaleY > 1.0f) ? (int)(baseSize * scaleY * 0.70f) : baseSize;
-                if (scaledSize < baseSize)
-                    scaledSize = baseSize;
-                GameFont* font = TheWindowManager->winFindFont("Arial", scaledSize, FALSE);
-                if (font)
-                    updateNotifyButton->winSetFont(font);
-
-                UnicodeString displayText;
-                displayText.format(L"Update available: %hs", latestTag);
-                GadgetButtonSetText(updateNotifyButton, displayText);
-            }
-        }
-    }
-
-#if defined(SAGE_USE_NGMP)
-    // GeneralsX @feature fbraz3 07/10/2026 Poll pending update check before transitioning to Online
-    if (s_waitingUpdateCheckBeforeOnline) {
-        if (UpdateChecker::isDone()) {
-            s_waitingUpdateCheckBeforeOnline = FALSE;
-            ClearGSMessageBoxes();
-
-            if (UpdateChecker::hasUpdate()) {
-                UnicodeString msg(L"A newer version of GeneralsX is available. You must update before playing online.");
-                const char* tag = UpdateChecker::getLatestTag();
-                if (tag && tag[0] != '\0') {
-                    // GeneralsX @refactor fnc12 10/12/2026 Style: std::array instead of a C array (AGENTS.md).
-                    std::array<char, 256> buffer;
-                    snprintf(buffer.data(),
-                             buffer.size(),
-                             "A newer version of GeneralsX (%s) is available. You must update before playing online.",
-                             tag);
-                    msg = NGMP::UTF8ToUnicode(buffer.data());
-                }
-                GSMessageBoxOk(UnicodeString(L"Update Required"), msg, []() {
-                    const char* url = UpdateChecker::getReleasesUrl();
-                    if (url) {
-                        NGMP::OpenURL(url);
-                    }
-                });
-            } else {
-                dontAllowTransitions = TRUE;
-                buttonPushed = TRUE;
-                dropDownWindows[DROPDOWN_MULTIPLAYER]->winHide(FALSE);
-                TheTransitionHandler->reverse("MainMenuMultiPlayerMenuTransitionToNext");
-                NGMP_OnlineServicesManager::getInstance().init();
-                if (!NGMP_OnlineServicesManager::getInstance().isLoggedIn()) {
-                    NGMP_OnlineServicesManager::getInstance().beginLogin();
-                }
-                dropDown = DROPDOWN_NONE;
-            }
-        }
-    }
-#endif
 #endif
 
     if (TheDownloadManager && !TheDownloadManager->isDone()) {
@@ -1771,61 +1651,8 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
 #endif
                 TheShell->push("Menus/SkirmishGameOptionsMenu.wnd");
                 TheScriptEngine->signalUIInteract(TheShellHookNames[SHELL_SCRIPT_HOOK_MAIN_MENU_SKIRMISH_SELECTED]);
-            }
-            // GeneralsX @feature fbraz3 18/09/2026 Enable Steam Custom Mission button
-            else if (controlID == buttonCustomMissionID) {
-                if (campaignSelected || dontAllowTransitions)
-                    break;
-                buttonPushed = TRUE;
-                campaignSelected = TRUE;
-                if (dropDownWindows[DROPDOWN_SINGLE])
-                    dropDownWindows[DROPDOWN_SINGLE]->winHide(FALSE);
-                TheTransitionHandler->remove("MainMenuFactionSkirmish");
-
-                if (TheTransitionHandler && TheTransitionHandler->hasGroup("MainMenuSinglePlayerMenuBackCustomMission"))
-                    TheTransitionHandler->reverse("MainMenuSinglePlayerMenuBackCustomMission");
-                else if (TheTransitionHandler)
-                    TheTransitionHandler->reverse("MainMenuSinglePlayerMenuBackSkirmish");
-
-                TheShell->push("Menus/MapSelectMenu.wnd");
-            } else if (controlID == onlineID) {
                 if (dontAllowTransitions)
                     break;
-
-#if defined(SAGE_USE_NGMP) && defined(SAGE_UPDATE_CHECK)
-                // GeneralsX @feature fbraz3 07/10/2026 Require latest game version and gate Online button until update check finishes
-                if (!NGMP::IsDevelopment()) {
-                    if (UpdateChecker::hasUpdate()) {
-                        UnicodeString msg(
-                            L"A newer version of GeneralsX is available. You must update before playing online.");
-                        const char* tag = UpdateChecker::getLatestTag();
-                        if (tag && tag[0] != '\0') {
-                            char buf[256];
-                            snprintf(buf,
-                                     sizeof(buf),
-                                     "A newer version of GeneralsX (%s) is available. You must update before playing "
-                                     "online.",
-                                     tag);
-                            msg = NGMP::UTF8ToUnicode(buf);
-                        }
-                        ClearGSMessageBoxes();
-                        GSMessageBoxOk(UnicodeString(L"Update Required"), msg, []() {
-                            const char* url = UpdateChecker::getReleasesUrl();
-                            if (url) {
-                                NGMP::OpenURL(url);
-                            }
-                        });
-                        break;
-                    } else if (!UpdateChecker::isDone()) {
-                        s_waitingUpdateCheckBeforeOnline = TRUE;
-                        ClearGSMessageBoxes();
-                        GSMessageBoxCancel(TheGameText->fetch("GUI:CheckingForPatches"),
-                                           TheGameText->fetch("GUI:CheckingForPatches"),
-                                           cancelUpdateCheckBeforeOnline);
-                        break;
-                    }
-                }
-#endif
 
                 dontAllowTransitions = TRUE;
                 buttonPushed = TRUE;
@@ -1887,20 +1714,14 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                                  nullptr);
 #endif
             } else if (controlID == getUpdateID) {
-#ifdef SAGE_UPDATE_CHECK
-                // GeneralsX @feature BenderAI 21/04/2026 Open GitHub releases page instead of legacy GameSpy patch download
-                SDL_OpenURL("https://github.com/fbraz3/GeneralsX/releases");
-#elif defined(SAGE_USE_GAMESPY)
+#if defined(SAGE_USE_GAMESPY)
                 StartDownloadingPatches();
 #endif
             }
-#ifdef SAGE_UPDATE_CHECK
-            else if (updateNotifyButton != nullptr && control == updateNotifyButton) {
-                // GeneralsX @feature BenderAI 21/04/2026 Dynamic update button click -> open releases page
-                SDL_OpenURL("https://github.com/fbraz3/GeneralsX/releases");
-            }
-#endif
-            else if (controlID == exitID) {
+            // GeneralsX @feature fnc12 15/12/2026 The line about a newer END: its download page in the browser.
+            else if (updateNoticeLine.owns(control)) {
+                updateNoticeLine.openDownloadPage();
+            } else if (controlID == exitID) {
                 // If we ever want to add a dialog before we exit out of the game, uncomment this line and kill the quitCallback() line below.
                 //#if defined(RTS_DEBUG)
                 if (TheGlobalData->m_windowed) {

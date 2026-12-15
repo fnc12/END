@@ -82,6 +82,7 @@ set(GAMEENGINE_SRC
     Include/Common/SaveLoadFailureReason.h
     Include/Common/EndMapCache.h
     Include/Common/MapLinkInbox.h
+    Include/Common/UpdateCheck.h
     Include/Common/MapLinkStartFlow.h
     Include/Common/EndMapSource.h
     Include/Common/MessageStream.h
@@ -247,6 +248,8 @@ set(GAMEENGINE_SRC
     Include/GameClient/GameWindowTransitions.h
     Include/GameClient/OnlineConnectDialog.h
     Include/GameClient/MapLinkDialog.h
+    Include/GameClient/UpdateNoticeLine.h
+    Include/GameClient/MenuButtonRemover.h
     Include/GameClient/MapLinkFailure.h
     Include/GameClient/MapLinkTexts.h
     Include/GameClient/MapListTab.h
@@ -776,6 +779,7 @@ set(GAMEENGINE_SRC
     Source/Common/EndMap.cpp
     Source/Common/EndMapCache.cpp
     Source/Common/MapLinkInbox.cpp
+    Source/Common/UpdateCheck.cpp
     Source/Common/MapLinkStartFlow.cpp
     Source/Common/EndMapSource.cpp
     Source/Common/SaveLoadFailureReason.cpp
@@ -912,6 +916,8 @@ set(GAMEENGINE_SRC
     Source/GameClient/MessageBoxFit.cpp
     Source/GameClient/OnlineSignInTexts.cpp
     Source/GameClient/GUI/MapLinkDialog.cpp
+    Source/GameClient/GUI/UpdateNoticeLine.cpp
+    Source/GameClient/GUI/MenuButtonRemover.cpp
     Source/GameClient/GUI/MapSelectDialog.cpp
     Source/GameClient/GUI/MessageBoxKeys.cpp
     Source/GameClient/GUI/WindowButtons.cpp

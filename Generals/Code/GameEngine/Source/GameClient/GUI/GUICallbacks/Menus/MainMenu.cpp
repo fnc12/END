@@ -71,13 +71,7 @@
 #include "GameNetwork/GameSpy/MainMenuUtils.h"
 
 #include "GameClient/InGameUI.h"
-
-// GeneralsX @feature BenderAI 21/04/2026 In-game update checker
-#ifdef SAGE_UPDATE_CHECK
-#include "Common/UpdateChecker.h"
-#include "GameClient/GadgetPushButton.h"
-#include <SDL3/SDL.h>
-#endif
+#include "GameClient/MenuButtonRemover.h"
 
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
 
@@ -106,8 +100,6 @@ void DoCompressTest();
 // window ids -------------------------------------------------------------------------------------
 static NameKeyType mainMenuID = NAMEKEY_INVALID;
 static NameKeyType skirmishID = NAMEKEY_INVALID;
-// GeneralsX @feature fbraz3 18/09/2026 Enable Steam Custom Mission button
-static NameKeyType buttonCustomMissionID = NAMEKEY_INVALID;
 static NameKeyType onlineID = NAMEKEY_INVALID;
 static NameKeyType networkID = NAMEKEY_INVALID;
 static NameKeyType optionsID = NAMEKEY_INVALID;
@@ -146,8 +138,6 @@ static GameWindow* parentMainMenu = nullptr;
 static GameWindow* buttonSinglePlayer = nullptr;
 static GameWindow* buttonMultiPlayer = nullptr;
 static GameWindow* buttonSkirmish = nullptr;
-// GeneralsX @feature fbraz3 18/09/2026 Enable Steam Custom Mission button
-static GameWindow* buttonCustomMission = nullptr;
 static GameWindow* buttonOnline = nullptr;
 static GameWindow* buttonNetwork = nullptr;
 static GameWindow* buttonOptions = nullptr;
@@ -156,11 +146,6 @@ static GameWindow* buttonMOTD = nullptr;
 static GameWindow* buttonWorldBuilder = nullptr;
 static GameWindow* mainMenuMovie = nullptr;
 static GameWindow* getUpdate = nullptr;
-#ifdef SAGE_UPDATE_CHECK
-static GameWindow* updateNotifyButton =
-    nullptr;  // GeneralsX @feature BenderAI 21/04/2026 Dynamically created update notification button
-static AsciiString s_updateLatestTag;  // Tag of available update
-#endif
 static GameWindow* buttonTRAINING = nullptr;
 static GameWindow* buttonUSA = nullptr;
 static GameWindow* buttonGLA = nullptr;
@@ -204,7 +189,8 @@ static Bool justEntered = FALSE;
 
 static Bool dontAllowTransitions = FALSE;
 
-const Int /*TIME_OUT = 15,*/ CORNER = 10;
+// GeneralsX @refactor fnc12 15/12/2026 A constexpr constant, one per declaration.
+constexpr Int CORNER = 10;
 void AcceptResolution();
 void DeclineResolution();
 GameWindow* resAcceptMenu = nullptr;
@@ -531,8 +517,6 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
     mainMenuID = TheNameKeyGenerator->nameToKey("MainMenu.wnd:MainMenuParent");
     //	campaignID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonCampaign" );
     skirmishID = TheNameKeyGenerator->nameToKey("MainMenu.wnd:ButtonSkirmish");
-    // GeneralsX @feature fbraz3 18/09/2026 Enable Steam Custom Mission button
-    buttonCustomMissionID = TheNameKeyGenerator->nameToKey("MainMenu.wnd:ButtonCustomMission");
     onlineID = TheNameKeyGenerator->nameToKey("MainMenu.wnd:ButtonOnline");
     networkID = TheNameKeyGenerator->nameToKey("MainMenu.wnd:ButtonNetwork");
     optionsID = TheNameKeyGenerator->nameToKey("MainMenu.wnd:ButtonOptions");
@@ -573,8 +557,9 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
     buttonSinglePlayer = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonSinglePlayerID);
     buttonMultiPlayer = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonMultiPlayerID);
     buttonSkirmish = TheWindowManager->winGetWindowFromId(parentMainMenu, skirmishID);
-    // GeneralsX @feature fbraz3 18/09/2026 Enable Steam Custom Mission button
-    buttonCustomMission = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonCustomMissionID);
+    // GeneralsX @feature fnc12 15/12/2026 No CUSTOM MISSION in the Single Player menu (GameClient/MenuButtonRemover.h).
+    if (parentMainMenu)
+        MenuButtonRemover().remove(*parentMainMenu, "MainMenu.wnd:ButtonCustomMission");
     buttonOnline = TheWindowManager->winGetWindowFromId(parentMainMenu, onlineID);
     buttonNetwork = TheWindowManager->winGetWindowFromId(parentMainMenu, networkID);
     buttonOptions = TheWindowManager->winGetWindowFromId(parentMainMenu, optionsID);
@@ -641,11 +626,6 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
         dropDownWindows[i]->winHide(TRUE);
 
     initialHide();
-
-// GeneralsX @feature BenderAI 21/04/2026 Start background update check
-#ifdef SAGE_UPDATE_CHECK
-    UpdateChecker::start();
-#endif
 
     showSelectiveButtons(SHOW_NONE);
     // Set up the version number
@@ -767,15 +747,6 @@ void MainMenuShutdown(WindowLayout* layout, void* userData) {
         TheWindowManager->winDestroy(fallbackCreditLabel);
         fallbackCreditLabel = nullptr;
     }
-
-#ifdef SAGE_UPDATE_CHECK
-    // GeneralsX @bugfix BenderAI 21/04/2026 Destroy the update notification button on
-    // shutdown so the pointer cannot dangle if the main menu is reopened in the same session.
-    if (updateNotifyButton) {
-        TheWindowManager->winDestroy(updateNotifyButton);
-        updateNotifyButton = nullptr;
-    }
-#endif
 
     CancelPatchCheckCallback();
 
@@ -914,58 +885,6 @@ void ResolutionDialogUpdate()
 //-------------------------------------------------------------------------------------------------
 void DownloadMenuUpdate(WindowLayout* layout, void* userData);
 void MainMenuUpdate(WindowLayout* layout, void* userData) {
-// GeneralsX @feature BenderAI 21/04/2026 Poll background update check; create dynamic button when update found
-#ifdef SAGE_UPDATE_CHECK
-    if (updateNotifyButton == nullptr) {
-        const char* latestTag = nullptr;
-        if (UpdateChecker::poll(&latestTag) && latestTag != nullptr && TheDisplay && parentMainMenu) {
-            s_updateLatestTag = latestTag;
-
-            const Int btnW = 260;
-            const Int btnH = 26;
-            const Int margin = 8;
-            // GeneralsX @feature ClaudeCode 22/11/2026 Relative to the main menu parent, which spans the UI layout rect.
-            const Int x = TheDisplay->getUILayoutWidth() - btnW - margin;
-            const Int y = TheDisplay->getHeight() - btnH - margin;
-
-            WinInstanceData instData;
-            instData.init();
-            BitSet(instData.m_style, GWS_PUSH_BUTTON | GWS_MOUSE_TRACK);
-
-            UnicodeString btnText;
-            btnText.format(L"Update available: %hs - click to download", latestTag);
-            instData.setTooltipText(btnText);
-
-            AsciiString labelKey = "GeneralsXUpdateNotify";
-            instData.m_textLabelString = labelKey;
-
-            updateNotifyButton = TheWindowManager->gogoGadgetPushButton(parentMainMenu,
-                                                                        WIN_STATUS_ENABLED,
-                                                                        x,
-                                                                        y,
-                                                                        btnW,
-                                                                        btnH,
-                                                                        &instData,
-                                                                        nullptr,
-                                                                        TRUE);
-
-            if (updateNotifyButton) {
-                int baseSize = 10;
-                float scaleY = TheDisplay ? ((float)TheDisplay->getHeight() / 600.0f) : 1.0f;
-                int scaledSize = (scaleY > 1.0f) ? (int)(baseSize * scaleY * 0.70f) : baseSize;
-                if (scaledSize < baseSize)
-                    scaledSize = baseSize;
-                GameFont* font = TheWindowManager->winFindFont("Arial", scaledSize, FALSE);
-                if (font)
-                    updateNotifyButton->winSetFont(font);
-
-                UnicodeString displayText;
-                displayText.format(L"Update available: %hs", latestTag);
-                GadgetButtonSetText(updateNotifyButton, displayText);
-            }
-        }
-    }
-#endif
     if (TheGameLogic->isInGame() && !TheGameLogic->isInShellGame()) {
         return;
     }
@@ -1450,23 +1369,6 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                 TheTransitionHandler->reverse("MainMenuSinglePlayerMenuBackSkirmish");
                 TheShell->push("Menus/SkirmishGameOptionsMenu.wnd");
                 TheScriptEngine->signalUIInteract(TheShellHookNames[SHELL_SCRIPT_HOOK_MAIN_MENU_SKIRMISH_SELECTED]);
-            }
-            // GeneralsX @feature fbraz3 18/09/2026 Enable Steam Custom Mission button
-            else if (controlID == buttonCustomMissionID) {
-                if (campaignSelected || dontAllowTransitions)
-                    break;
-                buttonPushed = TRUE;
-                campaignSelected = TRUE;
-                if (dropDownWindows[DROPDOWN_SINGLE])
-                    dropDownWindows[DROPDOWN_SINGLE]->winHide(FALSE);
-                TheTransitionHandler->remove("MainMenuFactionSkirmish");
-
-                if (TheTransitionHandler && TheTransitionHandler->hasGroup("MainMenuSinglePlayerMenuBackCustomMission"))
-                    TheTransitionHandler->reverse("MainMenuSinglePlayerMenuBackCustomMission");
-                else if (TheTransitionHandler)
-                    TheTransitionHandler->reverse("MainMenuSinglePlayerMenuBackSkirmish");
-
-                TheShell->push("Menus/MapSelectMenu.wnd");
             } else if (controlID == onlineID) {
                 if (dontAllowTransitions)
                     break;
@@ -1528,19 +1430,10 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                                  nullptr);
 #endif
             } else if (controlID == getUpdateID) {
-#ifdef SAGE_UPDATE_CHECK
-                SDL_OpenURL("https://github.com/fbraz3/GeneralsX/releases");
-#else
+#if defined(SAGE_USE_GAMESPY)
                 StartDownloadingPatches();
 #endif
-            }
-#ifdef SAGE_UPDATE_CHECK
-            else if (updateNotifyButton != nullptr && control == updateNotifyButton) {
-                // GeneralsX @feature BenderAI 21/04/2026 Dynamic update button click -> open releases page
-                SDL_OpenURL("https://github.com/fbraz3/GeneralsX/releases");
-            }
-#endif
-            else if (controlID == exitID) {
+            } else if (controlID == exitID) {
                 // If we ever want to add a dialog before we exit out of the game, uncomment this line and kill the quitCallback() line below.
                 //#if defined(RTS_DEBUG)
                 if (TheGlobalData->m_windowed) {

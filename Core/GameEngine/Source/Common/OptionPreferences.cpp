@@ -178,6 +178,15 @@ void OptionPreferences::setArchiveReplaysEnabled(Bool enabled) {
     (*this)["ArchiveReplays"] = enabled ? "yes" : "no";
 }
 
+// GeneralsX @feature fnc12 15/12/2026 The update check (Common/UpdateCheck.h) unless "UpdateCheck = no".
+Bool OptionPreferences::getUpdateCheckEnabled() const {
+    OptionPreferences::const_iterator it = find("UpdateCheck");
+    if (it == end())
+        return TRUE;
+
+    return stricmp(it->second.str(), "no") != 0;
+}
+
 Bool OptionPreferences::getAlternateMouseModeEnabled() {
     OptionPreferences::const_iterator it = find("UseAlternateMouse");
     if (it == end())
@@ -297,7 +306,7 @@ void OptionPreferences::setUltrawideUIEnabled(Bool val) {
     (*this)["UltrawideUI"] = val ? "yes" : "no";
 }
 
-Bool OptionPreferences::getRetaliationModeEnabled() {
+Bool OptionPreferences::getRetaliationModeEnabled() const {
     OptionPreferences::const_iterator it = find("Retaliation");
     if (it == end())
         return TheGlobalData->m_clientRetaliationModeEnabled;

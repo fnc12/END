@@ -81,7 +81,7 @@ class OptionPreferences : public UserPreferences {
     // GeneralsX @feature ClaudeCode 22/11/2026 Centred 16:9 UI layout on displays wider than 16:9
     Bool getUltrawideUIEnabled() const;
     void setUltrawideUIEnabled(Bool val);
-    Bool getRetaliationModeEnabled();
+    Bool getRetaliationModeEnabled() const;  // GeneralsX @refactor fnc12 15/12/2026 const: it only reads.
     Bool getDoubleClickAttackMoveEnabled() const;  // GeneralsX @refactor fnc12 14/12/2026 const: it only reads.
     Int getJpegQuality() const;
     // GeneralsX @feature fnc12 07/12/2026 FrameHitchLogMs: frames longer than this go to FrameHitches.log (0: off).
@@ -89,6 +89,9 @@ class OptionPreferences : public UserPreferences {
     // GeneralsX @feature fnc12 14/12/2026 MapDialogTab: the map dialog's tab the player chose last (GameClient/MapListTabs.h).
     std::optional<MapListTab> getMapDialogTab() const;
     void setMapDialogTab(MapListTab tab);
+    // GeneralsX @feature fnc12 15/12/2026 UpdateCheck: "no" switches off the main menu's check for a newer END
+    // (Common/UpdateCheck.h); on when the line is missing.
+    Bool getUpdateCheckEnabled() const;
     Real getScrollFactor() const;  // GeneralsX @refactor fnc12 07/12/2026 const: it only reads.
     Bool getDrawScrollAnchor();
     Bool getMoveScrollAnchor();

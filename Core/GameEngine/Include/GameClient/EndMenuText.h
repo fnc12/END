@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <string>
 #include <string_view>
 
 class EndMenuText {
@@ -48,6 +49,10 @@ class EndMenuText {
     // GeneralsX @feature fnc12 14/12/2026 GUI:EndMaps, the map dialog's tab of END's own maps (GameClient/MapListTabs.h),
     // next to EA's "Official Maps" and "Unofficial Maps" tabs and written like them (the owner's wording "END Maps").
     std::wstring_view endMaps(bool russian) const;
+
+    // GeneralsX @feature fnc12 15/12/2026 The main menu's line about a newer END (GameClient/UpdateNoticeLine.h), the owner's
+    // wording: "END 0.1.5 is available - download". Not in capitals: it is a link under the version, not a menu button.
+    std::wstring updateAvailable(std::wstring_view version, bool russian) const;
 
     // The text has Cyrillic letters. EA's own text in Russian (a Russian CSF such as 00RussianZH.big over an English
     // install, whose registry language stays "english") tells END's buttons to be in Russian too.

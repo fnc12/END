@@ -31,10 +31,11 @@ std::wstring_view EndMenuText::lobbyTitle(bool online, std::wstring_view eaTitle
     if (online)
         return this->onlineLobby(russian);
     // "LOBBY OF THE LOCAL NETWORK" in Russian.
-    return russian
-               ? std::wstring_view(L"\x041B\x041E\x0411\x0411\x0418 "
-                                   L"\x041B\x041E\x041A\x0410\x041B\x042C\x041D\x041E\x0419 \x0421\x0415\x0422\x0418")
-               : eaTitle;
+    // GeneralsX @refactor fnc12 15/12/2026 Style: if/else, not a ternary over several lines (AGENTS.md).
+    if (russian)
+        return L"\x041B\x041E\x0411\x0411\x0418 \x041B\x041E\x041A\x0410\x041B\x042C\x041D\x041E\x0419 "
+               L"\x0421\x0415\x0422\x0418";
+    return eaTitle;
 }
 
 std::wstring_view EndMenuText::generalsXOptions(bool russian) const {
@@ -72,6 +73,21 @@ bool EndMenuText::isMenuCase(std::wstring_view text) const {
             return false;
     }
     return true;
+}
+
+std::wstring EndMenuText::updateAvailable(std::wstring_view version, bool russian) const {
+    std::wstring text;
+    if (russian) {
+        // "Вышла END <version> - скачать".
+        text = L"\x0412\x044B\x0448\x043B\x0430 END ";
+        text += version;
+        text += L" - \x0441\x043A\x0430\x0447\x0430\x0442\x044C";
+        return text;
+    }
+    text = L"END ";
+    text += version;
+    text += L" is available - download";
+    return text;
 }
 
 bool EndMenuText::isRussianText(std::wstring_view text) const {

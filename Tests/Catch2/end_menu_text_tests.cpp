@@ -64,3 +64,17 @@ TEST_CASE("END menu text: the END Maps tab in English and Russian") {
     CHECK(endMenuText.endMaps(true) == std::wstring_view(L"\x041A\x0430\x0440\x0442\x044B END"));
     CHECK(endMenuText.isRussianText(endMenuText.endMaps(true)));
 }
+
+// GeneralsX @feature fnc12 15/12/2026 The main menu's line about a newer END (GameClient/UpdateNoticeLine.h).
+TEST_CASE("END menu text: the newer version line in English and Russian") {
+    const EndMenuText endMenuText;
+    CHECK(endMenuText.updateAvailable(L"0.1.5", false) == L"END 0.1.5 is available - download");
+    // "Вышла END 0.1.5 - скачать".
+    CHECK(endMenuText.updateAvailable(L"0.1.5", true) ==
+          L"\x0412\x044B\x0448\x043B\x0430 END 0.1.5 - \x0441\x043A\x0430\x0447\x0430\x0442\x044C");
+    CHECK(endMenuText.isRussianText(endMenuText.updateAvailable(L"0.1.5", true)));
+    CHECK_FALSE(endMenuText.isRussianText(endMenuText.updateAvailable(L"0.1.5", false)));
+    // Only a short hyphen, as everywhere in END's public text.
+    CHECK(endMenuText.updateAvailable(L"0.1.5", false).find(L'\x2014') == std::wstring::npos);
+    CHECK(endMenuText.updateAvailable(L"0.1.5", true).find(L'\x2014') == std::wstring::npos);
+}
