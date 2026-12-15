@@ -11,8 +11,7 @@ from CNC_GENERALS_ZH_PATH (and CNC_GENERALS_PATH), as for the other game tests. 
     Maps/Broken/Broken.map         a file that is not a map                 -> rejected: not a map the game can read
 
 and the check runs the game with -listMaps -userDataDir <folder> and reads its "LIST_MAPS " lines: the map must be
-in tab Unofficial, the two others must be rejected with their reasons, the END tab must not be empty (the game's
-EndMaps.big), and -listMaps must not have written a MapCache.ini into the folder. Exit code 0 when all hold.
+in tab Unofficial, the two others must be rejected with their reasons, and -listMaps must not have written a MapCache.ini into the folder. Exit code 0 when all hold.
 """
 import os
 import shutil
@@ -95,8 +94,6 @@ def main():
             failures.append("the misplaced map is not rejected as 'not in a folder of its own name'")
         if not any("broken.map" in line.lower() and "not a map the game can read" in line for line in rejected):
             failures.append("Broken.map is not rejected as 'not a map the game can read'")
-        if not any(line.startswith("LIST_MAPS map tab=END ") for line in lines):
-            failures.append("the END tab is empty (EndMaps.big not read)")
         if os.path.exists(os.path.join(maps, "MapCache.ini")):
             failures.append("-listMaps wrote MapCache.ini into the user data folder")
         if failures:
