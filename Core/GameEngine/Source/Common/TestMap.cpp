@@ -1657,14 +1657,22 @@ void TestMap::printTrackedObjects(UnsignedInt frame) {
         if (std::find(names.begin(), names.end(), object->getTemplate()->getName().str()) == names.end())
             continue;
         const Coord3D& position = *object->getPosition();
+        // GeneralsX @feature fnc12 15/12/2026 z=, ground_z= and water_z= (the terrain's and the water's height there,
+        // the water's 0 where there is none): a dying ship sinks under the water, a wreck on land stays on the ground.
+        Real waterZ = 0.0f;
+        Real groundZ = 0.0f;
         const Bool overWater =
-            TheTerrainLogic != nullptr && TheTerrainLogic->isUnderwater(position.x, position.y, nullptr, nullptr);
+            TheTerrainLogic != nullptr && TheTerrainLogic->isUnderwater(position.x, position.y, &waterZ, &groundZ);
+        if (!overWater) {
+            waterZ = 0.0f;
+            groundZ = TheTerrainLogic != nullptr ? TheTerrainLogic->getGroundHeight(position.x, position.y) : 0.0f;
+        }
         const Player* player = object->getControllingPlayer();
         const ContainModuleInterface* contain = object->getContain();
         const Team* team = object->getTeam();
         fprintf(stderr,
                 "TEST_MAP track_object frame=%u id=%u template=%s player_name='%s' x=%.1f y=%.1f over_water=%s "
-                "contained=%s passengers=%u team='%s'\n",
+                "contained=%s passengers=%u team='%s' z=%.1f ground_z=%.1f water_z=%.1f\n",
                 frame,
                 UnsignedInt(object->getID()),
                 object->getTemplate()->getName().str(),
@@ -1674,7 +1682,10 @@ void TestMap::printTrackedObjects(UnsignedInt frame) {
                 overWater ? "yes" : "no",
                 object->getContainedBy() != nullptr ? "yes" : "no",
                 contain != nullptr ? UnsignedInt(contain->getContainCount()) : 0u,
-                team != nullptr ? team->getName().str() : "-");
+                team != nullptr ? team->getName().str() : "-",
+                position.z,
+                groundZ,
+                waterZ);
     }
     fflush(stderr);
 }

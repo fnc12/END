@@ -113,6 +113,8 @@ struct Coord2D;
 //                                  in one short line, "TEST_MAP track_object frame=... id=... template=... player_name=...
 //                                  x= y= over_water= contained= passengers= team=...", where it went during the game
 //                                  (GeneralsX @feature fnc12 15/12/2026, a computer's transport after it unloaded). Read only
+//                                  The line ends with z= ground_z= water_z= (the terrain's and the water's height there,
+//                                  water_z=0 off the water): a dying ship sinks, a wreck on a beach stays on the ground.
 // -testMapListObjects takes "*" for every object (GeneralsX @feature fnc12 07/12/2026).
 // Each listed object's line also has team= (the team it is on), and for each weapon that fires a projectile a
 // "TEST_MAP launch ..." line per barrel: the projectile's template and scale and where the shot starts relative to the
