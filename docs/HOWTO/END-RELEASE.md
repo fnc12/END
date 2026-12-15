@@ -84,6 +84,39 @@ Each release also gets a page of its own, endrts.com/changelog/<version>/ (and /
 - One short line per item in plain words, the way a player or a modder sees it: no commit hashes, no internal names.
 - Only a short hyphen, never a long dash (`build_site.py` refuses a page with one); nothing about future plans;
   no private names or addresses.
+- Notes of the next release can be written before it is out: they wait at the top of both pages between a line
+  `<!-- unreleased` and a line `-->` (only `<h3>` and `<ul>`, no `<section>`). `build_site.py` leaves such a block out
+  of the site (after its checks, so a long dash there stops the build too). At the release, move them into the new
+  `END <version>` section and leave an empty block, or none.
+
+## The update check (latest.json)
+
+The game asks endrts.com whether a newer END is out (the engine's `Core/GameEngine/Include/Common/UpdateCheck.h`):
+the first time the main menu opens it downloads `https://endrts.com/download/latest.json` in the background (5 s to
+connect, 10 s at most, nothing waits for it; offline or any error: only an `UPDATE_CHECK state=failed` line in the
+log). When that version is newer than the running one (Semantic Versioning), the main menu shows "END <version> is
+available - download" over the version in its corner; a click opens the file's `url` in the browser. Nothing is
+installed. The request's User-Agent is `END/<version> (<system>; <architecture>)`, e.g. `END/0.1.4 (macOS; arm64)`;
+the site's log keeps only that, no address, and the end-server's `tools/site_counts.py` counts the checks by version
+and system ("Version checks": one per game start, not people).
+
+`website/build_site.py` writes the file on every build, for the `--version` the site is built for, so publishing a
+release updates it:
+
+```json
+{"version": "0.1.4", "url": "https://endrts.com/download/", "commit": "48c101a16", "date": "2026-12-15"}
+```
+
+`commit` (the last commit of the release's "Commits of" link) and `date` come from the version's changelog section;
+a version without one gets only `version` and `url`. The game needs `version` and an https `url` and ignores other
+fields, so later sites may add some.
+
+Off with `UpdateCheck = no` in `Options.ini` or `-noUpdateCheck`. It does not run in headless games or in test runs
+(`-testMap`, `-lanTest`, `-campaignTest`, replays given on the command line, `-shellClicks`), so tests and CI never go
+to the network, nor in builds with uncommitted changes or debug builds unless `-updateCheckDevBuild`.
+`-updateCheckUrl <url>` reads another file: a `file://` path is read from the disk (`scripts/qa/menus/run-update-notice-checks-macos.sh`
+checks the line with a fake latest.json that way). The check is UI only: nothing of it reaches the game logic, the
+CRCs or replays.
 
 ## The official maps
 
