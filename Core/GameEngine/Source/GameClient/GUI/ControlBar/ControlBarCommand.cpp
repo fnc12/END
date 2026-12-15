@@ -55,9 +55,13 @@
 #include "GameClient/InGameUI.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/ControlBar.h"
+// GeneralsX @feature fnc12 15/12/2026 The same unit in a row is one button of the build queue.
+#include "GameClient/BuildQueueStacking.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GadgetPushButton.h"
+
+#include <array>
 
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
 static GameWindow* commandWindows[MAX_COMMANDS_PER_SET];
@@ -491,7 +495,8 @@ void ControlBar::populateBuildQueue(Object* producer) {
     static const CommandButton* cancelUnitCommand = findCommandButton("Command_CancelUnitCreate");
     /// @todo srj -- remove hard-coding here, please
     static const CommandButton* cancelUpgradeCommand = findCommandButton("Command_CancelUpgradeCreate");
-    static NameKeyType buildQueueIDs[MAX_BUILD_QUEUE_BUTTONS];
+    // GeneralsX @refactor fnc12 15/12/2026 std::array, not a C array.
+    static std::array<NameKeyType, MAX_BUILD_QUEUE_BUTTONS> buildQueueIDs;
     static Bool idsInitialized = FALSE;
     Int i;
 
@@ -505,7 +510,7 @@ void ControlBar::populateBuildQueue(Object* producer) {
         for (i = 0; i < MAX_BUILD_QUEUE_BUTTONS; i++) {
 
             buttonName.format("ControlBar.wnd:ButtonQueue%02d", i + 1);
-            buildQueueIDs[i] = TheNameKeyGenerator->nameToKey(buttonName);
+            buildQueueIDs.at(i) = TheNameKeyGenerator->nameToKey(buttonName);
         }
 
         idsInitialized = TRUE;
@@ -516,7 +521,7 @@ void ControlBar::populateBuildQueue(Object* producer) {
 
         // get window commented out cause I believe we already set this.  We'll see in a few minutes
         m_queueData[i].control =
-            TheWindowManager->winGetWindowFromId(m_contextParent[CP_BUILD_QUEUE], buildQueueIDs[i]);
+            TheWindowManager->winGetWindowFromId(m_contextParent[CP_BUILD_QUEUE], buildQueueIDs.at(i));
 
         // disable window by default
         m_queueData[i].control->winEnable(FALSE);
@@ -539,11 +544,31 @@ void ControlBar::populateBuildQueue(Object* producer) {
     const ProductionEntry* production;
     Int windowIndex = 0;
     const Image* image;
+    // GeneralsX @feature fnc12 15/12/2026 Consecutive entries of the same unit are one button with their count
+    // (GameClient/BuildQueueStacking.h): such an entry only adds itself to the button before it, whose click then
+    // cancels this entry, the last of them. The first button still shows the progress of the entry being built.
+    const BuildQueueStacking buildQueueStacking;
+    std::vector<BuildQueueStack> buildQueueStacks;
+    buildQueueStacks.reserve(MAX_BUILD_QUEUE_BUTTONS);
     for (production = pu->firstProduction(); production; production = pu->nextProduction(production)) {
+
+        std::optional<unsigned int> unitTemplateId;
+        if (production->getProductionType() == PRODUCTION_UNIT)
+            unitTemplateId = production->getProductionObject()->getTemplateID();
+        const std::size_t stackIndex = buildQueueStacking.add(buildQueueStacks, unitTemplateId);
+        windowIndex = static_cast<Int>(stackIndex);
 
         // don't go above how many queue windows we have
         if (windowIndex >= MAX_BUILD_QUEUE_BUTTONS)
             break;  // exit for
+
+        const BuildQueueStack& buildQueueStack = buildQueueStacks.at(stackIndex);
+        if (buildQueueStack.count > 1) {
+            m_queueData[windowIndex].productionID = production->getProductionID();
+            GadgetButtonSetText(m_queueData[windowIndex].control,
+                                UnicodeString(buildQueueStacking.countText(buildQueueStack.count).c_str()));
+            continue;
+        }
 
         // set the command into the queue button
         if (production->getProductionType() == PRODUCTION_UNIT) {
@@ -603,9 +628,6 @@ void ControlBar::populateBuildQueue(Object* producer) {
             //		image = TheMappedImageCollection->findImageByName( ut->getQueueImageName( UpgradeTemplate::UPGRADE_DISABLED ) );
             //		GadgetButtonSetDisabledImage( m_queueData[ windowIndex ].control, image );
         }
-
-        // we have filled up this window now
-        windowIndex++;
     }
 
     //
