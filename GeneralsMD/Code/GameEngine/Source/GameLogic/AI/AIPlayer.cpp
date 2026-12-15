@@ -3527,7 +3527,7 @@ void AIPlayer::xfer(Xfer* xfer) {
     xfer->xferBool(&m_baseCenterSet);
     xfer->xferReal(&m_baseRadius);
 
-    xfer->xferUser(m_structuresToRepair, sizeof(ObjectID) * MAX_STRUCTURES_TO_REPAIR);
+    xfer->xferUser(m_structuresToRepair.data(), sizeof(ObjectID) * MAX_STRUCTURES_TO_REPAIR);
     xfer->xferObjectID(&m_repairDozer);
     xfer->xferInt(&m_structuresInQueue);
     xfer->xferBool(&m_dozerQueuedForRepair);

@@ -31,6 +31,8 @@
 #include "Common/GameMemory.h"
 #include "Common/Snapshot.h"
 
+#include <array>
+
 // GeneralsX @refactor fnc12 06/12/2026 A typed constant instead of an unnamed enum.
 constexpr Int INVALID_SKILLSET_SELECTION = -1;
 
@@ -297,7 +299,8 @@ class AIPlayer : public MemoryPoolObject, public Snapshot {
 
     // Bridge repair info.
     enum { MAX_STRUCTURES_TO_REPAIR = 2 };
-    ObjectID m_structuresToRepair[MAX_STRUCTURES_TO_REPAIR];
+    // GeneralsX @refactor fnc12 15/12/2026 A std::array, not a C array (the same layout in a save).
+    std::array<ObjectID, MAX_STRUCTURES_TO_REPAIR> m_structuresToRepair;
     ObjectID m_repairDozer;
     Coord3D m_repairDozerOrigin;
     Int m_structuresInQueue;

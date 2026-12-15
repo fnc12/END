@@ -975,14 +975,8 @@ static void printModelCameos() {
 // The templates of -testMapListObjects, "a;b": every object of them, in the game's object order.
 static void printListedObjects(std::string_view templateNames) {
     printModelCameos();
-    std::vector<std::string> names;
-    while (!templateNames.empty()) {
-        const size_t semicolon = templateNames.find(';');
-        const std::string_view name = templateNames.substr(0, semicolon);
-        templateNames.remove_prefix(semicolon == std::string_view::npos ? templateNames.size() : semicolon + 1);
-        if (!name.empty())
-            names.emplace_back(name);
-    }
+    // GeneralsX @refactor fnc12 15/12/2026 The list split by listItems, not by a copy of it.
+    const std::vector<std::string> names = listItems(templateNames);
     for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject()) {
         const std::string_view templateName = object->getTemplate()->getName().str();
         // GeneralsX @feature fnc12 07/12/2026 "*": every object.
