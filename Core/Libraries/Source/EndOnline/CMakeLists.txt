@@ -10,6 +10,9 @@
 #   OnlineConnectDialog use it. The bot sign-in's links, answers and poll timing are in
 #   end_online_protocol (tested without a network), so is the headless sign-in's plan (HeadlessSignInPlan, the
 #   bot host's -lanTestSignIn).
+# - The update check's parts (the engine's Common/UpdateCheck.h): latest.json (LatestReleaseParser), Semantic
+#   Versioning (ReleaseVersionParser, ReleaseVersionComparator), UpdateAvailability and the User-Agent
+#   (UpdateCheckUserAgent) are in end_online_protocol, unit tested; the download is end_online's HttpFileDownload.
 include(${CMAKE_CURRENT_LIST_DIR}/../../../../cmake/end_map_sha256.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../../cmake/nlohmann_json.cmake)
 add_library(end_online_protocol STATIC
@@ -34,6 +37,11 @@ add_library(end_online_protocol STATIC
     src/relay_send_pacer.cpp
     src/headless_sign_in_plan.cpp
     src/game_report_builder.cpp
+    src/release_version_parser.cpp
+    src/release_version_comparator.cpp
+    src/latest_release_parser.cpp
+    src/update_availability.cpp
+    src/update_check_user_agent.cpp
 )
 target_include_directories(end_online_protocol PUBLIC include PRIVATE src)
 target_include_directories(end_online_protocol BEFORE PUBLIC ${END_NLOHMANN_JSON_INCLUDE_DIR})

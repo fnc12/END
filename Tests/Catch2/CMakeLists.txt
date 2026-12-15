@@ -66,6 +66,8 @@ add_executable(unit_tests
     # GeneralsX @bugfix fnc12 11/12/2026 END online: the datagrams keep within the relay's limits (RelaySendPacer).
     end_online_relay_pacing_tests.cpp
     end_online_sign_in_tests.cpp
+    # GeneralsX @feature fnc12 15/12/2026 The update check: Semantic Versioning, latest.json, the User-Agent.
+    end_online_update_check_tests.cpp
     # GeneralsX @feature fnc12 09/12/2026 END online: the sign-in through the Telegram bot and the sign-in windows (with
     # Esc through EscapeRouting); standalone, no engine types.
     end_online_bot_sign_in_tests.cpp

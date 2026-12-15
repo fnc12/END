@@ -1,5 +1,7 @@
 #pragma once
 
+#include "end_online/http_download_options.h"
+
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -20,6 +22,9 @@ namespace end_online {
         HttpFileDownload& operator=(const HttpFileDownload&) = delete;
 
         void start(std::string_view url, std::uint64_t maximumSize);
+
+        // The same with another User-Agent or other timeouts (the update check's: a few seconds, its own agent).
+        void start(std::string_view url, std::uint64_t maximumSize, const HttpDownloadOptions& httpDownloadOptions);
 
         void update();
 
