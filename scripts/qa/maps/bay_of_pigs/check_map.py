@@ -4,10 +4,12 @@
     check_map.py points <out file>              the -testMapCells points: every 25 units over the playable map
     check_map.py load-objects                   the -testMapListObjects of the load run (the gameplay objects and the
                                                 plateaus' buildings)
-    check_map.py scripts <sail|sail-direct|capture> <out>   a test copy's scripts (add_map_scripts.py's form)
+    check_map.py scripts <kind> <out>           a test copy's scripts (add_map_scripts.py's form; kinds: sail,
+                                                sail-direct, capture, ally-capture, coast-sail, ship-hunt), and its own
+                                                waypoints in <out>.waypoints.json if it has any
     check_map.py coast-points <out file>        the -testMapCells points of every cell within 45 of a coast
-    check_map.py <load|coast|sail|sail-direct|capture|six> <log>  the checks of that run: PASS / FAIL lines, exit
-                                                code the failures
+    check_map.py <load|coast|sail|sail-direct|capture|ally-capture|coast-sail|ship-hunt|six> <log>  the checks of
+                                                that run: PASS / FAIL lines, exit code the failures
 
 The cell checks read the pathfinder's cells the map loaded with (TEST_MAP cell: Pathfinder::classifyMapCell, the
 buildings' footprints as obstacles) every 25 units, a flood fill over them:
@@ -37,6 +39,24 @@ GAMEPLAY = ("EndTechShipyard", "TechOilDerrick", "TechReinforcementPad", "Civili
 BANNED = {"Fountain1", "Fountain2", "EuroHighrise2"}
 BUNKER_FLAT = 2.5  # world units: the ground under a bunker varies by this much at most
 RAMP_GUARD = 160  # world units from a ramp's foot to its bunker
+# The owner's playtest of 15/12/2026, his replay traced: gunboats sailed round a lobe or along a diagonal coast with
+# their centre on the beach (0 to 7 from dry land). Each route's straight line cuts a corner of the island; the first is
+# a computer gunboat's round the north-east lobe (from 4518,5523 to 5555,4152), the third one's from the city's
+# shipyard bay along the coast (3505,2148 to 3253,1883); the second and fourth are their mirrors (the map is point
+# symmetric round its centre).
+COAST_ROUTES = [((4200, 5420), (5555, 4152)), ((1800, 580), (445, 1848)), ((3498, 2500), (3270, 1810)),
+                ((2502, 3500), (2730, 4190))]
+COAST_CLEARANCE = 15  # world units from a sailing gunboat's centre to the nearest dry ground (its hull is 20 wide)
+COAST_ARRIVED = 120
+# A computer player's gunboat hunting (the replay: its hunt took a tank inland, it sailed to the end of the bay between
+# the two northern lobes, out of range, and waited): every target of the local player on land is out of reach from the
+# water but one gunboat of his on the open sea.
+HUNTER = (3525, 5366)  # the mouth of the bay between bases 1 and 2 ("Sea 1-2")
+HUNT_TANK = (3356, 3907)  # the replay's tank, 300 inland of that bay's end
+HUNT_PREY = (5237, 5237)  # "Sea 2", the open sea off base 2
+ALLY_GUARDS = (2900, 2500)  # the ally's Red Guards: on the city's land, ShipyardCity2 430 away, the next shipyard 767
+ALLY_ORDER_SECONDS = 104.0  # the Red Guards' capture ordered on the neutral ShipyardCity2 (charged at about 97 s), 430 away
+ALLY_CAPTURE_SECONDS = 98.0  # the Lotus's capture, done about 13 s later, while they walk (they need about 17 s)
 
 failures = 0
 
@@ -315,6 +335,122 @@ def check_six(log):
         len(ships), sorted({o["template"] for o in ships})))
 
 
+def read_tracks(log):
+    """The -testMapTrackObjects lines: dicts of their fields (frame, x and y as numbers)."""
+    tracks = []
+    for line in open(log, encoding="latin-1"):
+        if not line.startswith("TEST_MAP track_object "):
+            continue
+        fields = dict(re.findall(r"(\w+)=('[^']*'|\S+)", line[len("TEST_MAP track_object "):].rstrip("\n")))
+        fields = {k: v.strip("'") for k, v in fields.items()}
+        fields["frame"] = int(fields["frame"])
+        fields["x"], fields["y"] = float(fields["x"]), float(fields["y"])
+        tracks.append(fields)
+    return tracks
+
+
+def test_waypoints(kind):
+    """A test copy's own waypoints ({"name": [x, y]}), or None."""
+    if kind == "coast-sail":
+        return {"Coast %d" % (index + 1): list(end) for index, (_, end) in enumerate(COAST_ROUTES)}
+    return None
+
+
+class DryGround:
+    """The distance from a point to the nearest dry ground (the builder's heights above the water), within a reach."""
+
+    def __init__(self):
+        self.x0, self.y0, self.columns, _, self.values = bay.height_grid()
+
+    def height(self, x, y):
+        fx, fy = (x - self.x0) / 10.0, (y - self.y0) / 10.0
+        i, j = int(math.floor(fx)), int(math.floor(fy))
+        tx, ty = fx - i, fy - j
+
+        def at(column, row):
+            return self.values[row * self.columns + column]
+        return ((at(i, j) * (1 - tx) + at(i + 1, j) * tx) * (1 - ty) +
+                (at(i, j + 1) * (1 - tx) + at(i + 1, j + 1) * tx) * ty)
+
+    def distance(self, x, y, reach=60):
+        best = reach
+        for dx in range(-reach, reach + 1, 5):
+            for dy in range(-reach, reach + 1, 5):
+                d = math.hypot(dx, dy)
+                if d < best and self.height(x + dx, y + dy) >= bay.WATER:
+                    best = d
+        return best
+
+
+def check_coast_sail(log):
+    """Each gunboat arrived, and never sailed with its centre nearer dry ground than COAST_CLEARANCE."""
+    tracks = read_tracks(log)
+    dry = DryGround()
+    ids = sorted({t["id"] for t in tracks if t["template"] == "EndShipGunboat"}, key=int)
+    report(len(ids) == len(COAST_ROUTES), "the %d gunboats are tracked (%d)" % (len(COAST_ROUTES), len(ids)))
+    for track_id in ids:
+        samples = sorted((t for t in tracks if t["id"] == track_id), key=lambda t: t["frame"])
+        first, last = samples[0], samples[-1]
+        route = min(COAST_ROUTES, key=lambda r: math.hypot(first["x"] - r[0][0], first["y"] - r[0][1]))
+        end = route[1]
+        arrived = math.hypot(last["x"] - end[0], last["y"] - end[1])
+        report(arrived <= COAST_ARRIVED, "the gunboat from %s arrived at %s (%.0f away at the end)" % (
+            route[0], end, arrived))
+        nearest = min(samples, key=lambda t: dry.distance(t["x"], t["y"]))
+        clearance = dry.distance(nearest["x"], nearest["y"])
+        report(clearance >= COAST_CLEARANCE, "the gunboat from %s to %s kept %d or more from dry ground: nearest %.0f "
+               "at frame %d (%.0f,%.0f)" % (route[0], end, COAST_CLEARANCE, clearance, nearest["frame"],
+                                            nearest["x"], nearest["y"]))
+
+
+def check_ship_hunt(log):
+    """The computer's hunting gunboat went for the local player's gunboat on the open sea, not to the water nearest his
+    targets on land."""
+    tracks = read_tracks(log)
+    hunter = sorted((t for t in tracks if t["template"] == "EndShipGunboat" and t["player_name"] == "player1"),
+                    key=lambda t: t["frame"])
+    report(bool(hunter), "the computer's gunboat is tracked")
+    if not hunter:
+        return
+    last = hunter[-1]
+    prey = math.hypot(last["x"] - HUNT_PREY[0], last["y"] - HUNT_PREY[1])
+    report(prey <= 400, "the hunting gunboat went to the local player's gunboat on the open sea (%.0f from it at the "
+           "end, at %.0f,%.0f)" % (prey, last["x"], last["y"]))
+    deepest = min(hunter, key=lambda t: t["y"])
+    report(deepest["y"] > HUNTER[1] - 300, "it never sailed into the bay towards the tank inland (deepest y %.0f at "
+           "frame %d; the bay's end is at y 4205)" % (deepest["y"], deepest["frame"]))
+
+
+def check_ally_capture(log):
+    """The computer ally's Red Guards chose the neutral ShipyardCity2, the local player captured it while they walked:
+    they never begin to capture it (using_ability=yes near it), and it stays the local player's."""
+    tracks = read_tracks(log)
+    _, x, y, _ = [s for s in bay.shipyards() if s[0] == "ShipyardCity2"][0]
+    yards = [t for t in tracks if t["template"] == "EndTechShipyard" and math.hypot(t["x"] - x, t["y"] - y) < 5]
+    guards = [t for t in tracks if t["template"] == "ChinaInfantryRedguard" and t["player_name"] == "player1"]
+    taken = min((t["frame"] for t in yards if t["player_name"] == "player0"), default=None)
+    report(taken is not None, "the local player's Black Lotus captured ShipyardCity2 (frame %s)" % taken)
+    if taken is None:
+        return
+
+    def distance(t):
+        return math.hypot(t["x"] - x, t["y"] - y)
+    start = {t["id"]: distance(t) for t in guards if t["frame"] == min(g["frame"] for g in guards)}
+    at_capture = {t["id"]: distance(t) for t in guards if t["frame"] == taken}
+    report(len(start) == 2 and len(at_capture) == 2 and all(
+        at_capture[i] < start[i] - 100 and at_capture[i] > 150 for i in start),
+        "the computer ally's 2 Red Guards were walking to ShipyardCity2 when it was captured (it was their capture's "
+        "target while neutral): from %s to %s away" % (sorted("%.0f" % v for v in start.values()),
+                                                      sorted("%.0f" % v for v in at_capture.values())))
+    began = [t for t in guards if t["frame"] >= taken and t.get("using_ability", "yes") == "yes" and distance(t) < 250]
+    report(not began, "no Red Guard of the ally began to capture the local player's ShipyardCity2 (the EVA's "
+           "\"our building is being captured\"): %s" % (
+               ["frame %d id %s at %.0f" % (t["frame"], t["id"], distance(t)) for t in began[:4]] or "none"))
+    last = max(t["frame"] for t in yards)
+    report(all(t["player_name"] == "player0" for t in yards if t["frame"] == last),
+           "ShipyardCity2 is still the local player's at the end")
+
+
 def sail_orders():
     """(shipyard, first base number, far base number): each shipyard's ship goes first to the sea off the base nearest
     its water (out of its bay into the open sea), then to the sea off the base farthest from it."""
@@ -415,6 +551,98 @@ def scripts(kind):
                 {"type": "NAMED_USE_COMMANDBUTTON_ABILITY_ON_NAMED", "params": [
                     ["UNIT", "Lotus"], ["COMMANDBUTTON_ABILITY", "Command_ChinaInfantryBlackLotusCaptureHack"],
                     ["UNIT", "ShipyardCity2"]]}]}]
+    if kind == "coast-sail":
+        actions = []
+        moves = []
+        for index, (start, end) in enumerate(COAST_ROUTES):
+            unit = "Coast%d" % (index + 1)
+            actions += [
+                {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
+                    ["UNIT", unit], ["OBJECT_TYPE", "EndShipGunboat"], ["TEAM", "teamplayer0"],
+                    ["COORD3D", [start[0], start[1], 0]], ["ANGLE", 0.0]]},
+                {"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [
+                    ["UNIT", unit], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]}]
+            moves.append({"type": "MOVE_NAMED_UNIT_TO", "params": [["UNIT", unit], ["WAYPOINT", "Coast %d" % (index + 1)]]})
+        actions.append({"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "Sail"], ["REAL", 1.0]]})
+        return [
+            {"name": "Setup", "comment": "Test only (run-bay-of-pigs-map-tests-macos.sh, BayOfPigsCoastSail; the owner's "
+             "playtest of 15/12/2026): %d indestructible gunboats of the local player; at 1 s each sails to its "
+             "waypoint \"Coast <n>\" round a corner of the island (one move order). Before the fix they sailed along "
+             "the coast on the beach." % len(COAST_ROUTES),
+             "oneShot": True, "conditions": [[{"type": "CONDITION_TRUE"}]], "actions": actions},
+            {"name": "Sail", "oneShot": True,
+             "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "Sail"]]}]], "actions": moves}]
+    if kind == "ship-hunt":
+        return [
+            {"name": "Setup", "comment": "Test only (run-bay-of-pigs-map-tests-macos.sh, BayOfPigsShipHunt; the owner's "
+             "playtest of 15/12/2026): a gunboat of the computer player1 (Hunter) at the mouth of the bay between "
+             "bases 1 and 2; an indestructible Crusader of the local player inland of that bay's end (the replay's "
+             "tank) and an indestructible gunboat of his (Prey) on the open sea off base 2; at 1 s the Hunter hunts. "
+             "Before the fix it hunted his targets on land too and sailed to the water nearest them.",
+             "oneShot": True, "conditions": [[{"type": "CONDITION_TRUE"}]], "actions": [
+                {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
+                    ["UNIT", "Hunter"], ["OBJECT_TYPE", "EndShipGunboat"], ["TEAM", "teamplayer0"],
+                    ["COORD3D", [HUNTER[0], HUNTER[1], 0]], ["ANGLE", 0.0]]},
+                {"type": "NAMED_TRANSFER_OWNERSHIP_PLAYER", "params": [["UNIT", "Hunter"], ["SIDE", "player1"]]},
+                {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
+                    ["UNIT", "HuntTank"], ["OBJECT_TYPE", "AmericaTankCrusader"], ["TEAM", "teamplayer0"],
+                    ["COORD3D", [HUNT_TANK[0], HUNT_TANK[1], 0]], ["ANGLE", 0.0]]},
+                {"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [
+                    ["UNIT", "HuntTank"], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]},
+                {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
+                    ["UNIT", "Prey"], ["OBJECT_TYPE", "EndShipGunboat"], ["TEAM", "teamplayer0"],
+                    ["COORD3D", [HUNT_PREY[0], HUNT_PREY[1], 0]], ["ANGLE", 0.0]]},
+                {"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [
+                    ["UNIT", "Prey"], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]},
+                {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "Hunt"], ["REAL", 1.0]]}]},
+            {"name": "Hunt", "oneShot": True,
+             "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "Hunt"]]}]], "actions": [
+                {"type": "NAMED_HUNT", "params": [["UNIT", "Hunter"]]}]}]
+    if kind == "ally-capture":
+        # The owner's playtest of 15/12/2026: his computer ally's tech capture team (a hunt with the capture ability)
+        # chose a shipyard while it was neutral, he captured it while they walked, and they began to capture it
+        # anyway ("our building is being captured"), giving up half a second later.
+        name, x, y, angle = [s for s in bay.shipyards() if s[0] == "ShipyardCity2"][0]
+        lx, ly = x + 110 * math.cos(angle) - 90 * math.sin(angle), y + 110 * math.sin(angle) + 90 * math.cos(angle)
+        gx, gy = ALLY_GUARDS
+        actions = [
+            {"type": "PLAYER_RELATES_PLAYER", "params": [["SIDE", "player0"], ["SIDE", "player1"], ["RELATION", 2]]},
+            {"type": "PLAYER_RELATES_PLAYER", "params": [["SIDE", "player1"], ["SIDE", "player0"], ["RELATION", 2]]},
+            {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
+                ["UNIT", "Lotus"], ["OBJECT_TYPE", "ChinaInfantryBlackLotus"], ["TEAM", "teamplayer0"],
+                ["COORD3D", [round(lx), round(ly), 0]], ["ANGLE", 0.0]]}]
+        for index in range(2):
+            unit = "AllyRedguard%d" % (index + 1)
+            actions += [
+                {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
+                    ["UNIT", unit], ["OBJECT_TYPE", "ChinaInfantryRedguard"], ["TEAM", "teamplayer0"],
+                    ["COORD3D", [gx + 30 * index, gy, 0]], ["ANGLE", 0.0]]},
+                {"type": "NAMED_TRANSFER_OWNERSHIP_PLAYER", "params": [["UNIT", unit], ["SIDE", "player1"]]},
+                {"type": "NAMED_RECEIVE_UPGRADE", "params": [["UNIT", unit],
+                                                             ["UPGRADE", "Upgrade_InfantryCaptureBuilding"]]}]
+        actions += [
+            {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "Order"], ["REAL", ALLY_ORDER_SECONDS]]},
+            {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "Capture"], ["REAL", ALLY_CAPTURE_SECONDS]]}]
+        return [
+            {"name": "Setup", "comment": "Test only (run-bay-of-pigs-map-tests-macos.sh, BayOfPigsAllyCapture; the "
+             "owner's playtest of 15/12/2026): the computer player1 is the local player's ally; two Red Guards of "
+             "player1 on the city's land with the capture upgrade, ShipyardCity2 the shipyard nearest them; at %g s "
+             "the local player's Black Lotus begins to capture ShipyardCity2; at %g s, their capture charged, the two "
+             "are ordered to capture it, still neutral (as the computer's capture hunt chose it in the playtest); the "
+             "Lotus takes it while they walk. Before the fix they reached it and began the capture of their ally's "
+             "shipyard." % (ALLY_CAPTURE_SECONDS, ALLY_ORDER_SECONDS),
+             "oneShot": True, "conditions": [[{"type": "CONDITION_TRUE"}]], "actions": actions},
+            {"name": "Order", "oneShot": True,
+             "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "Order"]]}]], "actions": [
+                {"type": "NAMED_USE_COMMANDBUTTON_ABILITY_ON_NAMED", "params": [
+                    ["UNIT", "AllyRedguard%d" % (index + 1)],
+                    ["COMMANDBUTTON_ABILITY", "Command_ChinaInfantryRedGuardCaptureBuilding"],
+                    ["UNIT", "ShipyardCity2"]]} for index in range(2)]},
+            {"name": "Capture", "oneShot": True,
+             "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "Capture"]]}]], "actions": [
+                {"type": "NAMED_USE_COMMANDBUTTON_ABILITY_ON_NAMED", "params": [
+                    ["UNIT", "Lotus"], ["COMMANDBUTTON_ABILITY", "Command_ChinaInfantryBlackLotusCaptureHack"],
+                    ["UNIT", "ShipyardCity2"]]}]}]
     raise SystemExit("no such test copy: %s" % kind)
 
 
@@ -426,6 +654,10 @@ def main(argv):
     if len(argv) == 4 and argv[1] == "scripts":
         with open(argv[3], "w") as out:
             json.dump(scripts(argv[2]), out, indent=1)
+        waypoints = test_waypoints(argv[2])
+        if waypoints:
+            with open(os.path.splitext(argv[3])[0] + ".waypoints.json", "w") as out:
+                json.dump(waypoints, out, indent=1)
         return 0
     if len(argv) == 2 and argv[1] == "load-objects":
         print(load_objects())
@@ -435,7 +667,8 @@ def main(argv):
             out.write(coast_points())
         return 0
     checks = {"load": check_load, "coast": check_coast, "sail": check_sail,
-              "sail-direct": lambda log: check_sail(log, direct=True), "capture": check_capture, "six": check_six}
+              "sail-direct": lambda log: check_sail(log, direct=True), "capture": check_capture, "six": check_six,
+              "ally-capture": check_ally_capture, "coast-sail": check_coast_sail, "ship-hunt": check_ship_hunt}
     if len(argv) != 3 or argv[1] not in checks:
         sys.stderr.write(__doc__)
         return 100

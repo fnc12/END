@@ -1456,6 +1456,14 @@ def build(agent, user_maps, work, test_scripts=None):
     agent.command("map.click_right", "%d" % x, "%d" % y, "")
     agent.command("selection.property", "waypointName", "string", "City Square")
     agent.command("selection.set", "")
+    # A test copy's own waypoints, from <test scripts>.waypoints.json next to its scripts ({"name": [x, y], ...}).
+    test_waypoints = os.path.splitext(test_scripts)[0] + ".waypoints.json" if test_scripts else None
+    if test_waypoints and os.path.exists(test_waypoints):
+        with open(test_waypoints, encoding="utf-8") as source:
+            for name, (x, y) in sorted(json.load(source).items()):
+                agent.command("map.click_right", "%d" % round(x), "%d" % round(y), "")
+                agent.command("selection.property", "waypointName", "string", name)
+                agent.command("selection.set", "")
     agent.command("placement.cancel")
     agent.command("placement.object")
 

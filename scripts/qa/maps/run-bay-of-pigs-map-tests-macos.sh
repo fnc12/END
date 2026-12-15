@@ -30,6 +30,20 @@
 #      got no hierarchical path (Pathfinder::processHierarchicalCell took the ground's zones), its cell by cell search
 #      round the island ran out of the pathfinder's cells and it stopped at the nearest coast: 1 of 8 arrived.
 #    - BayOfPigsCapture (a test copy): the local player's Black Lotus captures a city shipyard.
+#    - BayOfPigsAllyCapture (a test copy, check_map.py scripts ally-capture; the owner's playtest of 15/12/2026): the
+#      computer player1 is the local player's ally (an Easy computer at start 6 the enemy of both), its two Red Guards
+#      are ordered to capture the neutral ShipyardCity2 (as its capture hunt chose it in the playtest), the local
+#      player's Black Lotus captures it while they walk (tracked every frame): they never begin to capture their
+#      ally's shipyard. Before: they reached it, began (using_ability=yes, the EVA warning) and gave up the next frame
+#      (SpecialAbilityUpdate stopped only when its own team owned the target).
+#    - BayOfPigsCoastSail (a test copy, check_map.py scripts coast-sail; the owner's playtest of 15/12/2026): four
+#      indestructible gunboats, each ordered once round a corner of the island (the routes his replay's ships took along
+#      the coasts), all arrive and none sails with its centre within 15 of dry ground (the builder's heights). Before:
+#      0 to 7 from it, on the beach (the pathfinder took a ship as a point on any cell with a corner under water).
+#    - BayOfPigsShipHunt (a test copy, check_map.py scripts ship-hunt; the same playtest): a computer gunboat at the
+#      mouth of the bay between bases 1 and 2 hunts; the local player's targets are an indestructible tank inland of
+#      that bay's end (out of the gunboat's reach from any water) and an indestructible gunboat on the open sea. It goes
+#      for the gunboat and never sails into the bay. Before: it sailed to the bay's end towards the tank and waited.
 #    - BayOfPigsSix (five computer players and the idle local player, AI_FRAMES frames; the local player may be beaten by
 #      then): the game runs without a crash,
 #      the computers capture shipyards and build ships (../shipyard/ai_additions.py, as on Hormuz).
@@ -181,6 +195,29 @@ test_copy capture BayOfPigsCapture
 PLAY_MAP="${USER_MAPS}/BayOfPigsCapture/BayOfPigsCapture.endmap" play BayOfPigsCapture 1800 1 \
     -testMapFaction FactionChina -testMapListObjects "EndTechShipyard;ChinaInfantryBlackLotus"
 checks capture BayOfPigsCapture
+
+# The owner's playtest of 15/12/2026: his computer ally's infantry began to capture his shipyard (the EVA's "our building
+# is being captured") and stopped half a second later. The ally's capture hunt had chosen it while it was neutral. A second,
+# Easy computer at start 6 is the enemy of both (with only allies left the game ends at once).
+test_copy ally-capture BayOfPigsAllyCapture
+PLAY_MAP="${USER_MAPS}/BayOfPigsAllyCapture/BayOfPigsAllyCapture.endmap" play BayOfPigsAllyCapture 4500 2 \
+    -testMapFaction FactionChina -testMapAIStart "3;6" -testMapAIFaction "FactionAmerica;FactionGLA" \
+    -testMapAIDifficulty easy -testMapTrackObjects 1 \
+    -testMapListObjects "EndTechShipyard;ChinaInfantryRedguard"
+checks ally-capture BayOfPigsAllyCapture
+
+# The owner's playtest of 15/12/2026: ships sailed along the coasts on the beach.
+test_copy coast-sail BayOfPigsCoastSail
+PLAY_MAP="${USER_MAPS}/BayOfPigsCoastSail/BayOfPigsCoastSail.endmap" play BayOfPigsCoastSail 2700 1 \
+    -testMapFaction FactionAmerica -testMapAIDifficulty easy -testMapTrackObjects 5 -testMapListObjects EndShipGunboat
+checks coast-sail BayOfPigsCoastSail
+
+# The same playtest: the computer's gunboats sailed deep into the bays between the lobes after targets inland.
+test_copy ship-hunt BayOfPigsShipHunt
+PLAY_MAP="${USER_MAPS}/BayOfPigsShipHunt/BayOfPigsShipHunt.endmap" play BayOfPigsShipHunt 2700 1 \
+    -testMapStart 4 -testMapFaction FactionAmerica -testMapAIStart 6 -testMapAIDifficulty easy \
+    -testMapTrackObjects 15 -testMapListObjects EndShipGunboat
+checks ship-hunt BayOfPigsShipHunt
 
 LOCAL_MAY_LOSE=1 play BayOfPigsSix "${AI_FRAMES}" 5 -testMapFaction FactionAmerica \
     -testMapListObjects "EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship"
