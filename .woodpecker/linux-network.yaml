@@ -29,7 +29,7 @@ runs_on: [success, failure]
 skip_clone: true
 
 steps:
-  # casablanca also runs the owner's services: start only with at least 20 GB of memory available (waits up to 30 min).
+  # casablanca also runs the owner's services: start only with at least 16 GB of memory available (waits up to 30 min).
   - name: memory
     image: bash
     commands:
@@ -37,10 +37,10 @@ steps:
         for i in $(seq 1 30); do
           available=$(awk '/^MemAvailable:/ { print int($$2 / 1048576) }' /proc/meminfo)
           echo "available memory: $${available} GB"
-          [ "$${available}" -ge 20 ] && exit 0
+          [ "$${available}" -ge 16 ] && exit 0
           sleep 60
         done
-        echo "less than 20 GB available for 30 minutes" >&2
+        echo "less than 16 GB available for 30 minutes" >&2
         exit 1
 
   - name: checkout
