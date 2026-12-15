@@ -48,6 +48,7 @@
 #include "Common/ThingTemplate.h"
 #include "Common/Upgrade.h"
 #include "Common/XferCRC.h"
+#include "GameClient/CommandXlat.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
@@ -70,6 +71,8 @@
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ScriptEngine.h"
+#include "GameLogic/Scripts.h"
+#include "GameLogic/SidesList.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/WeaponSet.h"
@@ -118,7 +121,7 @@ void TestMap::noteStartPositionObject(const Team* team) {
 
 TestMap::Settings::Settings() :
     faction("FactionAmerica"), aiCount(1), aiDifficulty(1), startPosition(1), color(-1), frames(300), seed(0),
-    saveFrame(0), realTime(FALSE), crcTraceFrame(0), trackObjectsFrames(0) {}
+    saveFrame(0), realTime(FALSE), crcTraceFrame(0), trackObjectsFrames(0), musicScripts(FALSE), audioLog(FALSE) {}
 
 Bool TestMap::isRequested() {
     return s_settings.map.isNotEmpty();
@@ -990,6 +993,76 @@ static void printModelCameos() {
 }
 
 // The templates of -testMapListObjects, "a;b": every object of them, in the game's object order.
+// GeneralsX @feature fnc12 15/12/2026 -testMapMusicScripts: the skirmish music scripts as they run
+// (SkirmishMusicScripts.h): what each script that follows a finished track does, and each restart condition.
+static void printMusicScriptsOf(ScriptList& scriptList) {
+    std::vector<Script*> scripts;
+    for (Script* script = scriptList.getScript(); script != nullptr; script = script->getNext())
+        scripts.push_back(script);
+    for (ScriptGroup* scriptGroup = scriptList.getScriptGroup(); scriptGroup != nullptr;
+         scriptGroup = scriptGroup->getNext()) {
+        for (Script* script = scriptGroup->getScript(); script != nullptr; script = script->getNext())
+            scripts.push_back(script);
+    }
+    for (Script* script: scripts) {
+        Bool setsMusic = FALSE;
+        std::string timers;
+        for (ScriptAction* action = script->getAction(); action != nullptr; action = action->getNext()) {
+            if (action->getActionType() == ScriptAction::MUSIC_SET_TRACK)
+                setsMusic = TRUE;
+            else if (action->getActionType() == ScriptAction::SET_MILLISECOND_TIMER) {
+                char text[200];
+                snprintf(text,
+                         sizeof(text),
+                         "%s%s=%.1f",
+                         timers.empty() ? "" : ";",
+                         action->getParameter(0)->getString().str(),
+                         action->getParameter(1)->getReal());
+                timers += text;
+            }
+        }
+        if (!setsMusic)
+            continue;
+        for (OrCondition* orCondition = script->getOrCondition(); orCondition != nullptr;
+             orCondition = orCondition->getNextOrCondition()) {
+            Condition* expired = nullptr;
+            Condition* counter = nullptr;
+            Condition* completed = nullptr;
+            for (Condition* condition = orCondition->getFirstAndCondition(); condition != nullptr;
+                 condition = condition->getNext()) {
+                if (condition->getConditionType() == Condition::TIMER_EXPIRED)
+                    expired = condition;
+                else if (condition->getConditionType() == Condition::COUNTER)
+                    counter = condition;
+                else if (condition->getConditionType() == Condition::MUSIC_TRACK_HAS_COMPLETED)
+                    completed = condition;
+            }
+            if (completed != nullptr)
+                fprintf(stderr,
+                        "TEST_MAP music_after_track script='%s' track='%s' counter='%s' value=%d timers='%s'\n",
+                        script->getName().str(),
+                        completed->getParameter(0)->getString().str(),
+                        counter != nullptr ? counter->getParameter(0)->getString().str() : "",
+                        counter != nullptr ? counter->getParameter(2)->getInt() : -1,
+                        timers.c_str());
+            else if (expired != nullptr && counter != nullptr)
+                fprintf(stderr,
+                        "TEST_MAP music_on_timer script='%s' timer='%s' counter='%s' value=%d\n",
+                        script->getName().str(),
+                        expired->getParameter(0)->getString().str(),
+                        counter->getParameter(0)->getString().str(),
+                        counter->getParameter(2)->getInt());
+        }
+    }
+}
+
+static void printMusicScripts() {
+    for (Int side = 0; side < TheSidesList->getNumSides(); ++side) {
+        if (ScriptList* scriptList = TheSidesList->getSideInfo(side)->getScriptList())
+            printMusicScriptsOf(*scriptList);
+    }
+}
+
 static void printListedObjects(std::string_view templateNames) {
     printModelCameos();
     // GeneralsX @refactor fnc12 15/12/2026 The list split by listItems, not by a copy of it.
@@ -1552,6 +1625,58 @@ void TestMap::sendAttackOrders(UnsignedInt frame) {
 }
 
 // Each weapon's last shot frame as seen at the previous logic frame, by object and slot.
+// GeneralsX @feature fnc12 15/12/2026 -testMapSelect and -testMapMove: a drag selection and a right click on the ground,
+// with the voices the player hears (the owner's playtest of 15/12/2026: two move voices at once).
+void TestMap::sendSelectAndMoveOrders(UnsignedInt frame) {
+    for (const std::vector<std::string>& order: orderList(s_settings.select)) {
+        if (order.size() != 2 || static_cast<UnsignedInt>(atoi(order.at(1).c_str())) != frame)
+            continue;
+        TheInGameUI->deselectAllDrawables();
+        GameMessage* selection = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP);
+        selection->appendBooleanArgument(TRUE);
+        std::vector<std::string> names;
+        std::string_view list = order.at(0);
+        while (!list.empty()) {
+            const size_t plus = list.find('+');
+            names.emplace_back(list.substr(0, plus));
+            list.remove_prefix(plus == std::string_view::npos ? list.size() : plus + 1);
+        }
+        for (const std::string& name: names) {
+            Object* object = TheScriptEngine ? TheScriptEngine->getUnitNamed(AsciiString(name.c_str())) : nullptr;
+            if (object == nullptr || object->getDrawable() == nullptr) {
+                fprintf(stderr, "TEST_MAP error: -testMapSelect '%s': no such object\n", name.c_str());
+                continue;
+            }
+            TheInGameUI->selectDrawable(object->getDrawable());
+            selection->appendObjectIDArgument(object->getID());
+        }
+        fprintf(stderr, "TEST_MAP select frame=%u count=%d\n", frame, TheInGameUI->getSelectCount());
+    }
+    for (const std::vector<std::string>& order: orderList(s_settings.move)) {
+        if (order.size() != 3 || static_cast<UnsignedInt>(atoi(order.at(2).c_str())) != frame)
+            continue;
+        Coord3D position;
+        position.x = static_cast<Real>(atof(order.at(0).c_str()));
+        position.y = static_cast<Real>(atof(order.at(1).c_str()));
+        position.z = TheTerrainLogic ? TheTerrainLogic->getGroundHeight(position.x, position.y) : 0.0f;
+        // As a click on the ground does it (CommandXlat.cpp, MSG_MOUSE_LEFT_CLICK): the context command decides the
+        // order, adds its messages to the stream and plays the units' voice.
+        TheGameClient->evaluateContextCommand(nullptr, &position, CommandTranslator::DO_COMMAND);
+        Int moveMessages = 0;
+        for (GameMessage* message = TheMessageStream->getFirstMessage(); message; message = message->next())
+            if (message->getType() == GameMessage::MSG_DO_MOVETO)
+                ++moveMessages;
+        fprintf(stderr,
+                "TEST_MAP move frame=%u x=%.1f y=%.1f selected=%d messages=%d\n",
+                frame,
+                position.x,
+                position.y,
+                TheInGameUI->getSelectCount(),
+                moveMessages);
+    }
+    fflush(stderr);
+}
+
 static std::map<std::pair<UnsignedInt, Int>, UnsignedInt> s_lastShotFrames;
 
 void TestMap::printShots(UnsignedInt frame) {
@@ -1659,6 +1784,8 @@ void TestMap::updateOrders() {
         lookAtObjects(frame);
     if (s_settings.attack.isNotEmpty() || s_settings.attackGround.isNotEmpty())
         sendAttackOrders(frame);
+    if (s_settings.select.isNotEmpty() || s_settings.move.isNotEmpty())
+        sendSelectAndMoveOrders(frame);
     if (s_settings.shots.isNotEmpty())
         printShots(frame);
     if (s_settings.projectiles.isNotEmpty())
@@ -1823,6 +1950,8 @@ Int TestMap::runHeadless() {
         printListedObjects(s_settings.listObjects.str());
     if (s_settings.rallyPoint.isNotEmpty())
         printRallyPoint();
+    if (s_settings.musicScripts)
+        printMusicScripts();
     // GeneralsX @feature fnc12 02/12/2026 The replay of the game ends here, with its frame count, as a
     // game that is quit ends it (a test replay can be recorded headless: Tests/replays/macos/README.md).
     if (TheRecorder != nullptr && TheRecorder->getMode() == RECORDERMODETYPE_RECORD)

@@ -1363,6 +1363,34 @@ Int parseTestMapCrcTrace(char* args[], int num) {
     return 1;
 }
 
+// GeneralsX @feature fnc12 15/12/2026 -testMapSelect, -testMapMove, -testMapAudioLog (Common/TestMap.h).
+Int parseTestMapSelect(char* args[], int num) {
+    if (num > 1) {
+        TestMap::s_settings.select = args[1];
+        return 2;
+    }
+    return 1;
+}
+
+Int parseTestMapMove(char* args[], int num) {
+    if (num > 1) {
+        TestMap::s_settings.move = args[1];
+        return 2;
+    }
+    return 1;
+}
+
+Int parseTestMapAudioLog(char*[], int) {
+    TestMap::s_settings.audioLog = TRUE;
+    return 1;
+}
+
+// GeneralsX @feature fnc12 15/12/2026 -testMapMusicScripts: the music scripts after the run (Common/TestMap.h).
+Int parseTestMapMusicScripts(char*[], int) {
+    TestMap::s_settings.musicScripts = TRUE;
+    return 1;
+}
+
 // GeneralsX @feature fnc12 07/12/2026 -testMapRealTime: headless frames at the game's speed (Common/TestMap.h).
 Int parseTestMapRealTime(char*[], int) {
     TestMap::s_settings.realTime = TRUE;
@@ -1691,6 +1719,10 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-testMapProjectiles", parseTestMapProjectiles},
     {"-testMapTrackObjects", parseTestMapTrackObjects},
     {"-testMapRealTime", parseTestMapRealTime},
+    {"-testMapMusicScripts", parseTestMapMusicScripts},
+    {"-testMapSelect", parseTestMapSelect},
+    {"-testMapMove", parseTestMapMove},
+    {"-testMapAudioLog", parseTestMapAudioLog},
     {"-testMapCrcLog", parseTestMapCrcLog},
     {"-testMapCrcTrace", parseTestMapCrcTrace},
     {"-frameHitchLog", parseFrameHitchLog},

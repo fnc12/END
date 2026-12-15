@@ -45,6 +45,11 @@
 #      its shell at the deck's cannon (ShipyardUSA; owner, 15/12/2026: no shell seen).
 #    - ShipyardVeterancy: a gunboat, a battleship and a tank boat sink unarmed transports of player1 on their own: each
 #      becomes a veteran (owner, 15/12/2026: the ships never ranked up; the battleship's kills are its missiles').
+#    - SkirmishMusic: EA's skirmish music scripts as the map loaded them: after a faction's last track the music
+#      starts again from its first, the next track starts 3 s after one ends (owner, 15/12/2026: the music stopped for
+#      good at 25:18, with long silences before).
+#    - VoiceGroupMove: a move order as a click on the ground gives it, to two gunboats, a gunboat with a tank boat and
+#      three land units: one move message and one move voice each (owner, 15/12/2026: two voices at once).
 #    - LostUnitAnnounced: the supply drop's cargo plane, the A-10 strike and the carpet bomber are not announced as
 #      "Unit lost" when they die, the units the player commands are (owner, 15/12/2026).
 #    - ShipyardAI: the computer's ship teams of shipyard/ai_additions.py, no run scripts: the computer player (east)
@@ -280,6 +285,10 @@ cameos = {}  # image name -> the TEST_MAP model_cameo line
 texts = []  # the TEST_MAP list_text lines: each text the player reads about a listed object, found or not
 tracks = []  # the TEST_MAP track_object lines (-testMapTrackObjects): where each listed object was, frame by frame
 launches = []  # the TEST_MAP launch lines: where each weapon of a listed object starts its projectile, relative to it
+moves = []  # the TEST_MAP move lines (-testMapMove): each move order and the move messages it added to the stream
+voices = []  # the TEST_MAP audio lines of unit voices (-testMapAudioLog): each voice an order asked to play
+music_after_track = []  # the TEST_MAP music_after_track lines (-testMapMusicScripts): a music script run when a track ends
+music_on_timer = []  # the TEST_MAP music_on_timer lines: the counter value each restart clause of a track script waits for
 SHIPYARD = ("EndTechShipyard", "EndShipGunboat", "EndShipTransport", "EndShipBattleship", "EndShipTank")
 SHIPS = SHIPYARD[1:]
 BORROWED = {"SUbattlebus", "SNGatlingTank", "SACLeopard", "SABattleship", "SAcarrier"}  # the pictures of other units used before
@@ -319,6 +328,14 @@ for line in open(sys.argv[1], encoding="latin-1"):
             fields[key] = float(fields[key])
         fields["frame"] = int(fields["frame"])
         tracks.append(fields)
+    elif line.startswith("TEST_MAP move "):
+        moves.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP move "):])))
+    elif line.startswith("TEST_MAP audio ") and " voice=yes" in line:
+        voices.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP audio "):])))
+    elif line.startswith("TEST_MAP music_after_track "):
+        music_after_track.append(dict(re.findall(r"(\w+)=(\x27[^\x27]*\x27|\S+)", line[len("TEST_MAP music_after_track "):])))
+    elif line.startswith("TEST_MAP music_on_timer "):
+        music_on_timer.append(dict(re.findall(r"(\w+)=(\x27[^\x27]*\x27|\S+)", line[len("TEST_MAP music_on_timer "):])))
     elif line.startswith("TEST_MAP launch "):
         launches.append(dict(re.findall(r"(\w+)=(\S+)", line[len("TEST_MAP launch "):])))
     elif line.startswith("TEST_MAP list_text "):
@@ -574,6 +591,24 @@ expect LostUnitAnnounced "the supply drop's cargo plane, the A-10 strike and the
     'all(announced.get(t) == "no" for t in ("AmericaJetCargoPlane", "AmericaJetA10Thunderbolt", "ChinaJetCarpetBomber"))'
 expect LostUnitAnnounced "a Humvee, a Ranger, an angry mob member and a gunboat: \"Unit lost\" as before" \
     'all(announced.get(t) == "yes" for t in ("AmericaVehicleHumvee", "AmericaInfantryRanger", "GLAInfantryAngryMobPistol01", "EndShipGunboat"))'
+
+# The owner's playtest of 15/12/2026: the music stopped for good at 25:18, after pauses of 20-40 s between the tracks.
+# EA's skirmish scripts (SkirmishScripts.scb) as the map loaded them (GameLogic/SkirmishMusicScripts.h): each faction's
+# first track starts again on the counter value its last track's silence script sets, and the next track starts 3 s
+# after one has ended.
+play SkirmishMusic FactionAmerica 15 "" "" "-testMapMusicScripts"
+expect SkirmishMusic "after the last track of each faction the music starts again from the first (the restart clause waits for the counter value the last track sets)" \
+    'len([t for t in music_on_timer if "Restart Cycle" in t["timer"]]) == 3 and all(any(a["counter"] == t["counter"] and a["value"] == t["value"] and t["timer"].strip("\x27") + "=" in a["timers"] for a in music_after_track) for t in music_on_timer if "Restart Cycle" in t["timer"])'
+expect SkirmishMusic "after each of the factions' tracks the next one starts in 3 s, not 20-40 s" \
+    'len([a for a in music_after_track if a["track"].startswith("\x27Game_")]) >= 30 and all(a["timers"] != "\x27\x27" and all(float(timer.rsplit("=", 1)[1]) <= 3.0 for timer in a["timers"].strip("\x27").split(";") if timer) for a in music_after_track if a["track"].startswith("\x27Game_"))'
+
+# The owner's playtest of 15/12/2026: a move order to a group gave its move voice twice at once. A merge of 03/08/2026
+# kept EA's whole evaluateContextCommand in front of the SuperHackers' split of it (#3008), so each click on the ground
+# (and on a target) gave its order and its voice twice. The orders as a click gives them, to two gunboats, a gunboat
+# with a tank boat, and a Crusader, a Humvee and a Ranger: one move message and one voice each.
+play VoiceGroupMove FactionAmerica 600 "" "" "-testMapAudioLog -testMapSelect VoiceGunboat1+VoiceGunboat2,30;VoiceGunboat1+VoiceTankBoat,200;VoiceCrusader+VoiceHumvee+VoiceRanger,400 -testMapMove 900,330,60;900,400,230;250,500,430"
+expect VoiceGroupMove "each of the three move orders: one move message, one move voice" \
+    'len(moves) == 3 and all(m["messages"] == "1" for m in moves) and all(len([v for v in voices if v["frame"] == m["frame"] and "VoiceMove" in v["event"]]) == 1 for m in moves)'
 
 python3 -I "${HERE}/ai_additions.py" "${PROFILE}/ai-spec.json" || exit 100
 INFANTRY="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ai_additions; print(";".join(sorted(set(ai_additions.SIDES.values()))))' "${HERE}")"

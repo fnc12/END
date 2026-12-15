@@ -151,6 +151,10 @@ feature and what checks it. Update that table when you add a feature.
   [game arguments]` plays a map there headless with the Mac's game data and prints its `TEST_MAP`
   lines. A check that asks for "the same logic CRC on the three platforms" runs Windows this way
   when the gaming PC is off; "no game build in the VM" is not a reason to skip it.
+- **No VM sound on the owner's speakers**: the owner works on this Mac. Start the Tart VM only as
+  `tart run gui-sandbox --no-graphics --no-audio` (without `--no-audio` the game's sound plays out of the Mac);
+  a VM already running with sound: mute it with `ssh admin@<ip> osascript -e "set volume output muted true"`.
+  Parallels VMs keep their sound device off. Stop the VM when your checks are done.
 - **Cross-platform Replay Tests** (`.github/workflows/replay-tests-crossplatform.yml`): on every
   push to master (and manual dispatch) it builds Zero Hour on self-hosted Windows x86, macOS
   arm64 and Linux x86_64 runners, plays `Tests/replays/macos` on each, and fails unless every
@@ -203,6 +207,24 @@ feature and what checks it. Update that table when you add a feature.
   `audio`, `replays`, `ios`). The body says why. End with the attribution lines your session
   gives you (`Co-Authored-By: ...`, `Claude-Session: ...` for Claude Code).
 - Use `gh ... --body-file <file>` for PR and issue bodies (no literal `\n`).
+
+### Maps that share mechanics
+
+- "Straight to Hormuz" (`scripts/qa/maps/hormuz/`, shipped inside the game in `EndMaps.big`) and "Bay of Pigs"
+  (`scripts/qa/maps/bay_of_pigs/`, a user map) are built from the same shared map data: the tech shipyard and the
+  naval objects (`scripts/qa/maps/shipyard/`: `map.ini`, `map.str`, `ai_additions.py`), the builders' shared helpers
+  (`hormuz/build_hormuz_map.py`, which Bay of Pigs reuses) and the editor core that writes them.
+- **A change to any of it is done only when BOTH maps are rebuilt, tested and delivered**:
+  `run-shipyard-tests-macos.sh`, `run-hormuz-map-tests-macos.sh` and `run-bay-of-pigs-map-tests-macos.sh` all pass,
+  then `scripts/qa/maps/deliver_maps.sh --check` puts both into the owner's games (gaming PC: `EndMaps.big` into
+  `D:\END\Game`, Bay of Pigs into both user map folders; this Mac: `EndMaps.big` into `/Applications/END.app`, Bay of
+  Pigs into the user map folder). Never fix one map and leave the other: on 15/12/2026 the shipyard's guard tower was
+  removed, Bay of Pigs got the fix, and the PC's game kept the old Hormuz with the tower from the release's EndMaps.big.
+- A running game is never touched: the script leaves the files in staging (exit code 3) and says so; report it
+  and deliver again when the game is closed.
+- Master builds carry their own `EndMaps.big`: GitHub's `windows-x86-GeneralsXZH.zip` (`ci.yml`, jobs `end-maps`
+  and `windows-game-maps`) and the Mac's `/Applications/END.app` (`scripts/tooling/update-end-apps-macos.sh`).
+  Installing a master build over a release replaces `EndMaps.big` too (copy every file with `Copy-Item -Force`).
 
 ### Game data and assets
 
