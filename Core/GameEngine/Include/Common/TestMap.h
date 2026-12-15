@@ -112,10 +112,12 @@ struct Coord2D;
 //   -testMapTrackObjects <frames>  with -testMapListObjects: every that many logic frames, each object of its templates
 //                                  in one short line, "TEST_MAP track_object frame=... id=... template=... player_name=...
 //                                  x= y= over_water= contained= passengers= team=... z= ground_z= water_z=
-//                                  using_ability=", where it went during the game (GeneralsX @feature fnc12 15/12/2026,
+//                                  using_ability= model_conditions=", where it went during the game (GeneralsX @feature fnc12 15/12/2026,
 //                                  a computer's transport after it unloaded), its height and the terrain's and the
 //                                  water's there (water_z=0 off the water: a dying ship sinks, a wreck on a beach stays on
-//                                  the ground) and whether it was using a special ability (a capture begun). Read only
+//                                  the ground), whether it was using a special ability (a capture begun) and its
+//                                  drawable's model condition flags ("USER_1+MOVING", "-" for none; a script's
+//                                  NAMED_SET_MODEL_CONDITION, 15/12/2026). Read only
 // -testMapListObjects takes "*" for every object (GeneralsX @feature fnc12 07/12/2026).
 // Each listed object's line also has veterancy= (its rank, 0 regular to 3 heroic), experience= (its experience
 // points) and trainable= (IsTrainable: whether kills raise them) (GeneralsX @feature fnc12 15/12/2026).

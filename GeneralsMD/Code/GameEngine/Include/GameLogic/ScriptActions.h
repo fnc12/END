@@ -29,6 +29,9 @@
 
 #pragma once
 
+#include <string_view>
+
+class Object;
 class ScriptAction;
 class GameWindow;
 class Team;
@@ -44,7 +47,7 @@ enum AudioAffect CPP_11( : Int);
 class ScriptActionsInterface : public SubsystemInterface {
 
   public:
-    virtual ~ScriptActionsInterface() override {};
+    ~ScriptActionsInterface() override {};
 
     virtual void executeAction(ScriptAction* pAction) = 0;  ///< execute a script action.
     virtual void closeWindows(Bool suppressNewWindows) = 0;
@@ -63,7 +66,7 @@ class ScriptActions : public ScriptActionsInterface {
 
   public:
     ScriptActions();
-    virtual ~ScriptActions() override;
+    ~ScriptActions() override;
 
   public:
     // GeneralsX @refactor fnc12 02/12/2026 override without virtual.
@@ -71,10 +74,10 @@ class ScriptActions : public ScriptActionsInterface {
     void reset() override;  ///< Reset
     void update() override;  ///< Update
 
-    virtual void executeAction(ScriptAction* pAction) override;
-    virtual void closeWindows(Bool suppressNewWindows) override;
+    void executeAction(ScriptAction* pAction) override;
+    void closeWindows(Bool suppressNewWindows) override;
 
-    virtual void doEnableOrDisableObjectDifficultyBonuses(Bool enableBonuses) override;
+    void doEnableOrDisableObjectDifficultyBonuses(Bool enableBonuses) override;
 
   protected:
     static GameWindow* m_messageWindow;
@@ -243,6 +246,12 @@ class ScriptActions : public ScriptActionsInterface {
     void doSetOilDerrickIncome(const AsciiString& objectType, Int value, Bool isPercent);
     void doDisplayOilDerrickIncome(const AsciiString& objectType, const AsciiString& label);
     void doHideOilDerrickIncome(const AsciiString& objectType);
+
+    void doNamedSetModelCondition(const AsciiString& unitName, std::string_view conditionName, Bool set);
+
+    void doTeamSetModelCondition(const AsciiString& teamName, std::string_view conditionName, Bool set);
+
+    void setModelCondition(Object& object, std::string_view conditionName, Bool set);
 
     void doAudioSetVolume(AudioAffect whichToAffect, Real newVolumeLevel);
 

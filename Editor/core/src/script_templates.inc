@@ -925,4 +925,8 @@ constexpr ScriptTemplate actionTemplateData[] = {
 {"OIL_DERRICK_INCOME_DISPLAY", "Map/Oil Derricks/Show the income of the oil derricks on screen.", 2, {P::OBJECT_TYPE, P::LOCALIZED_TEXT}, 3, {"Show the income per payout of ", " (empty: any object with an AutoDepositUpdate; the highest if they differ) with the counters, after the text ", " (a string label, or the text itself)."}},
 // 347 OIL_DERRICK_INCOME_HIDE
 {"OIL_DERRICK_INCOME_HIDE", "Map/Oil Derricks/Hide the income of the oil derricks.", 1, {P::OBJECT_TYPE}, 2, {"Hide the income of ", " shown on screen."}},
+// 348 NAMED_SET_MODEL_CONDITION
+{"NAMED_SET_MODEL_CONDITION", "Unit_/Animation/Set or clear a model condition.", 3, {P::UNIT, P::TEXT_STRING, P::BOOLEAN}, 4, {" ", " gets the model condition ", " (a ModelConditionFlags name like USER_1; the object's ConditionState for it plays) = ", " (FALSE clears it)."}},
+// 349 TEAM_SET_MODEL_CONDITION
+{"TEAM_SET_MODEL_CONDITION", "Team_/Animation/Set or clear a model condition.", 3, {P::TEAM, P::TEXT_STRING, P::BOOLEAN}, 4, {"Every unit of ", " gets the model condition ", " (a ModelConditionFlags name like USER_1; all start its ConditionState together) = ", " (FALSE clears it)."}},
 };

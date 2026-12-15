@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Headless test of the map features for map makers (macOS): ColorTint in a map.ini and the oil
-# derrick income script actions with their on-screen display.
+# Headless test of the map features for map makers (macOS): ColorTint in a map.ini, the oil
+# derrick income script actions with their on-screen display and the model condition script actions.
 #
 # Usage:
 #   ./scripts/qa/maps/run-map-scripting-tests-macos.sh [GeneralsXZH.app]
@@ -21,6 +21,11 @@
 #     + 9 * 50 = 5470 earned, against 2 * 6 * 200 + 40 * 20 = 3200 without the actions;
 #   - display: the income display of TechOilDerrick shows 300 (200 in the baseline);
 #   - the live deposit table: TechOilDerrick and its reskin 300, GLABlackMarket 50 (INI 200 and 20).
+#   - model conditions (model-condition/scripts.json, 15/12/2026): NAMED_SET_MODEL_CONDITION and
+#     TEAM_SET_MODEL_CONDITION set and clear a model condition flag of units (what a map's dance or pose
+#     ConditionState waits for); the TEST_MAP track_object lines (-testMapTrackObjects 30) carry the flags:
+#     DancerA (a Ranger) has USER_1 from 2 s, both have USER_2 from 3 s, DancerA loses USER_1 at 5 s, and an
+#     unknown name changes nothing.
 # Logs: logs/map-scripting/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and
@@ -57,12 +62,17 @@ make_map() {  # name, scripts json
 }
 make_map OilIncomeTest "${TEST_DIR}/scripts.json"
 make_map OilIncomeBaseline "${PROFILE}/baseline.json"
+make_map ModelConditionTest "${PROJECT_ROOT}/scripts/qa/maps/model-condition/scripts.json"
 
-play() {  # map name -> log
+play() {  # map name [frames [more game arguments]] -> log
     local log="${LOG_DIR}/$1.log"
+    local map="$1"
+    local frames="${2:-${FRAMES}}"
+    shift
+    shift || true
     ( cd "${APP}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -testMap "$1" -testMapFrames "${FRAMES}" -testMapSeed 1 ) \
+      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -testMap "${map}" -testMapFrames "${frames}" -testMapSeed 1 "$@" ) \
       > "${log}" 2>&1
     echo "exit $?" >> "${log}"
 }
@@ -96,6 +106,23 @@ check "deposit table: GLABlackMarket 50" "${LOG_DIR}/OilIncomeTest.log" "^TEST_M
 check "baseline: player0 earned 3200" "${LOG_DIR}/OilIncomeBaseline.log" "^TEST_MAP player index=[0-9]+ name='player0' money=[0-9]+ earned=3200$"
 check "baseline display: 200" "${LOG_DIR}/OilIncomeBaseline.log" "^TEST_MAP oil_income_display type='TechOilDerrick' text='Oil income:' income=200$"
 check "baseline deposit table: TechOilDerrick 200" "${LOG_DIR}/OilIncomeBaseline.log" "^TEST_MAP deposit_amount type=TechOilDerrick amount=200 ini=200$"
+
+play ModelConditionTest 240 -testMapListObjects 'AmericaInfantryRanger;AmericaInfantryMissileDefender' -testMapTrackObjects 30
+log="${LOG_DIR}/ModelConditionTest.log"
+grep -a "^TEST_MAP track_object" "${log}" | sed "s/^/  ModelConditionTest: /"
+check "ModelConditionTest: the map ran" "${log}" "^TEST_MAP ok frames=240 "
+check "model conditions: none at first" "${log}" \
+    "^TEST_MAP track_object frame=30 .*template=AmericaInfantryRanger .* model_conditions=-$"
+check "model conditions: DancerA has USER_1 after 2 s" "${log}" \
+    "^TEST_MAP track_object frame=90 .*template=AmericaInfantryRanger .* model_conditions=USER_1$"
+check "model conditions: the team's units have USER_2 after 3 s" "${log}" \
+    "^TEST_MAP track_object frame=120 .*template=AmericaInfantryRanger .* model_conditions=USER_1\+USER_2$"
+check "model conditions: DancerB has USER_2 only" "${log}" \
+    "^TEST_MAP track_object frame=120 .*template=AmericaInfantryMissileDefender .* model_conditions=USER_2$"
+check "model conditions: DancerA lost USER_1 at 5 s" "${log}" \
+    "^TEST_MAP track_object frame=180 .*template=AmericaInfantryRanger .* model_conditions=USER_2$"
+check "model conditions: an unknown name changes nothing" "${log}" \
+    "^TEST_MAP track_object frame=210 .*template=AmericaInfantryMissileDefender .* model_conditions=USER_2$"
 
 echo "failed checks: ${fail}"
 exit "${fail}"

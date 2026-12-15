@@ -192,9 +192,9 @@ namespace {
                 TheMapCache->erase(it);
                 TheMapCache->updateCache();
             }
-            const MapMetaData* md = TheMapCache->findMap(candidates.at(i));
-            if (md != nullptr)
-                return md;
+            const MapMetaData* mapMetaData = TheMapCache->findMap(candidates.at(i));
+            if (mapMetaData != nullptr)
+                return mapMetaData;
         }
         return nullptr;
     }
@@ -1687,11 +1687,29 @@ void TestMap::printTrackedObjects(UnsignedInt frame) {
         const Player* player = object->getControllingPlayer();
         const ContainModuleInterface* contain = object->getContain();
         const Team* team = object->getTeam();
+        // GeneralsX @feature fnc12 15/12/2026 model_conditions=: the drawable's model condition flags by name, joined
+        // with "+" ("-": none or no drawable), what a script's NAMED_SET_MODEL_CONDITION changed.
+        std::string modelConditions;
+        if (const Drawable* drawable = object->getDrawable()) {
+            const ModelConditionFlags& flags = drawable->getModelConditionFlags();
+            for (Int bit = 0; bit < ModelConditionFlags::NumBits; ++bit) {
+                if (const char* name = flags.getBitNameIfSet(bit)) {
+                    if (!modelConditions.empty()) {
+                        modelConditions += '+';
+                    }
+                    modelConditions += name;
+                }
+            }
+        }
+        if (modelConditions.empty()) {
+            modelConditions = "-";
+        }
         // GeneralsX @feature fnc12 15/12/2026 using_ability=: the object is using a special ability
         // (OBJECT_STATUS_IS_USING_ABILITY: SpecialAbilityUpdate::startPreparation set it, a capture has begun).
         fprintf(stderr,
                 "TEST_MAP track_object frame=%u id=%u template=%s player_name='%s' x=%.1f y=%.1f over_water=%s "
-                "contained=%s passengers=%u team='%s' z=%.1f ground_z=%.1f water_z=%.1f using_ability=%s\n",
+                "contained=%s passengers=%u team='%s' z=%.1f ground_z=%.1f water_z=%.1f using_ability=%s "
+                "model_conditions=%s\n",
                 frame,
                 UnsignedInt(object->getID()),
                 object->getTemplate()->getName().str(),
@@ -1705,7 +1723,8 @@ void TestMap::printTrackedObjects(UnsignedInt frame) {
                 position.z,
                 groundZ,
                 waterZ,
-                object->testStatus(OBJECT_STATUS_IS_USING_ABILITY) ? "yes" : "no");
+                object->testStatus(OBJECT_STATUS_IS_USING_ABILITY) ? "yes" : "no",
+                modelConditions.c_str());
     }
     fflush(stderr);
 }

@@ -105,9 +105,9 @@ class ScriptGroup : public MemoryPoolObject,
     MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(ScriptGroup, "ScriptGroup")
   protected:
     // snapshot methods
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
   protected:
     Script* m_firstScript;
@@ -579,6 +579,9 @@ class ScriptAction : public MemoryPoolObject  // This is the action class.
         OIL_DERRICK_SET_INCOME_PERCENT,  ///< Set it to a percent of their INI amount.
         OIL_DERRICK_INCOME_DISPLAY,  ///< Show the income of the oil derricks (of a type) on screen, with a label.
         OIL_DERRICK_INCOME_HIDE,  ///< Hide that display.
+        // GeneralsX @feature fnc12 15/12/2026 A model condition flag set or cleared by a script (a scripted animation).
+        NAMED_SET_MODEL_CONDITION,  ///< Set or clear a model condition flag (USER_1, ...) of a named unit.
+        TEAM_SET_MODEL_CONDITION,  ///< Set or clear it for every unit of a team.
         // add new items here, please
         NUM_ITEMS
     };
@@ -650,9 +653,9 @@ class Script : public MemoryPoolObject, public Snapshot {
   protected
       :  // Note - If you add any member vars, you must take them into account in duplicate() and updateFrom(), as well as file read/write.
     // snapshot methods
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
     AsciiString m_scriptName;  ///<Short name.
     AsciiString m_comment;  ///< Long comment.
@@ -1263,9 +1266,9 @@ class ScriptList : public MemoryPoolObject,
     MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(ScriptList, "ScriptList")
   protected:
     // snapshot methods
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
     ScriptGroup* m_firstGroup;
     Script* m_firstScript;

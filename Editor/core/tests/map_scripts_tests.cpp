@@ -252,7 +252,7 @@ TEST_CASE("Script templates: the core's tables are what the engine's source says
         CHECK(compiled.parameterCount == templates.actions[i].numParameters);
     }
     // The END actions come last, after the original ones.
-    CHECK(templates.actionTypes.back() == "OIL_DERRICK_INCOME_HIDE");
+    CHECK(templates.actionTypes.back() == "TEAM_SET_MODEL_CONDITION");
 }
 
 TEST_CASE("Script templates: names, parameter types and sentences") {

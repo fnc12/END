@@ -5229,15 +5229,42 @@ void ScriptEngine::init() {
     curTemplate->m_uiStrings[0] = "Hide the income of ";
     curTemplate->m_uiStrings[1] = " shown on screen.";
 
-    Int i;
-    for (i = 0; i < Condition::NUM_ITEMS; i++) {
+    // GeneralsX @feature fnc12 15/12/2026 A model condition flag set or cleared by a script (a scripted animation).
+    curTemplate = &m_actionTemplates[ScriptAction::NAMED_SET_MODEL_CONDITION];
+    curTemplate->m_internalName = "NAMED_SET_MODEL_CONDITION";
+    curTemplate->m_uiName = "Unit_/Animation/Set or clear a model condition.";
+    curTemplate->m_numParameters = 3;
+    curTemplate->m_parameters[0] = Parameter::UNIT;
+    curTemplate->m_parameters[1] = Parameter::TEXT_STRING;
+    curTemplate->m_parameters[2] = Parameter::BOOLEAN;
+    curTemplate->m_numUiStrings = 4;
+    curTemplate->m_uiStrings[0] = " ";
+    curTemplate->m_uiStrings[1] = " gets the model condition ";
+    curTemplate->m_uiStrings[2] =
+        " (a ModelConditionFlags name like USER_1; the object's ConditionState for it plays) = ";
+    curTemplate->m_uiStrings[3] = " (FALSE clears it).";
+
+    curTemplate = &m_actionTemplates[ScriptAction::TEAM_SET_MODEL_CONDITION];
+    curTemplate->m_internalName = "TEAM_SET_MODEL_CONDITION";
+    curTemplate->m_uiName = "Team_/Animation/Set or clear a model condition.";
+    curTemplate->m_numParameters = 3;
+    curTemplate->m_parameters[0] = Parameter::TEAM;
+    curTemplate->m_parameters[1] = Parameter::TEXT_STRING;
+    curTemplate->m_parameters[2] = Parameter::BOOLEAN;
+    curTemplate->m_numUiStrings = 4;
+    curTemplate->m_uiStrings[0] = "Every unit of ";
+    curTemplate->m_uiStrings[1] = " gets the model condition ";
+    curTemplate->m_uiStrings[2] = " (a ModelConditionFlags name like USER_1; all start its ConditionState together) = ";
+    curTemplate->m_uiStrings[3] = " (FALSE clears it).";
+
+    for (Int i = 0; i < Condition::NUM_ITEMS; i++) {
         AsciiString str;
         str.format("[%d]", i);
         m_conditionTemplates[i].m_uiName.concat(str);
         m_conditionTemplates[i].m_internalNameKey = NAMEKEY(m_conditionTemplates[i].m_internalName);
     }
 
-    for (i = 0; i < ScriptAction::NUM_ITEMS; i++) {
+    for (Int i = 0; i < ScriptAction::NUM_ITEMS; i++) {
         AsciiString str;
         str.format("[%d]", i);
         m_actionTemplates[i].m_uiName.concat(str);

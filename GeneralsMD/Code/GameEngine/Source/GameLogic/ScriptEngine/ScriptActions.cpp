@@ -90,7 +90,9 @@
 #include "GameLogic/AIPathfind.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <string>
 
 // Kind of hacky, but we need to dance on the guts of the terrain.
 extern void oversizeTheTerrain(Int amount);
@@ -3208,7 +3210,7 @@ void ScriptActions::doTeamGarrisonNearestBuilding(const AsciiString& teamName) {
         return;
     }
 
-    PartitionFilter* filters[16];
+    std::array<PartitionFilter*, 16> filters;
     Int count = 0;
 
     PartitionFilterAcceptByKindOf f1(MAKE_KINDOF_MASK(KINDOF_FS_INTERNET_CENTER), KINDOFMASK_NONE);
@@ -3230,7 +3232,7 @@ void ScriptActions::doTeamGarrisonNearestBuilding(const AsciiString& teamName) {
     ObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(leader,
                                                                       REALLY_FAR,
                                                                       FROM_CENTER_3D,
-                                                                      filters,
+                                                                      filters.data(),
                                                                       ITER_SORTED_NEAR_TO_FAR);
     MemoryPoolObjectHolder hold(iter);
 
@@ -3334,7 +3336,7 @@ void ScriptActions::doUnitGarrisonNearestBuilding(const AsciiString& unitName) {
         return;
     }
 
-    PartitionFilter* filters[16];
+    std::array<PartitionFilter*, 16> filters;
     Int count = 0;
 
     PartitionFilterAcceptByKindOf f1(MAKE_KINDOF_MASK(KINDOF_STRUCTURE), KINDOFMASK_NONE);
@@ -3359,7 +3361,7 @@ void ScriptActions::doUnitGarrisonNearestBuilding(const AsciiString& unitName) {
     ObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(theUnit,
                                                                       REALLY_FAR,
                                                                       FROM_CENTER_3D,
-                                                                      filters,
+                                                                      filters.data(),
                                                                       ITER_SORTED_NEAR_TO_FAR);
     MemoryPoolObjectHolder hold(iter);
 
@@ -3844,6 +3846,50 @@ void ScriptActions::doDisplayOilDerrickIncome(const AsciiString& objectType, con
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doHideOilDerrickIncome(const AsciiString& objectType) {
     TheInGameUI->removeIncomeDisplay(objectType);
+}
+
+//-------------------------------------------------------------------------------------------------
+// GeneralsX @feature fnc12 15/12/2026 NAMED_SET_MODEL_CONDITION / TEAM_SET_MODEL_CONDITION: a script sets or clears a
+// model condition flag (ModelConditionFlags by name: USER_1, USER_2, SPECIAL_CHEERING, ...) of units, so a map's INI
+// can give their object a ConditionState for it (a dance, a pose) and the script starts and stops it on cue. Every unit
+// set in the same frame starts the state's animation together. Only the look changes: the flags are the drawable's,
+// outside the logic CRC.
+//-------------------------------------------------------------------------------------------------
+void ScriptActions::doNamedSetModelCondition(const AsciiString& unitName, std::string_view conditionName, Bool set) {
+    Object* object = TheScriptEngine->getUnitNamed(unitName);
+    if (object == nullptr) {
+        return;
+    }
+    this->setModelCondition(*object, conditionName, set);
+}
+
+void ScriptActions::doTeamSetModelCondition(const AsciiString& teamName, std::string_view conditionName, Bool set) {
+    Team* team = TheScriptEngine->getTeamNamed(teamName);
+    if (team == nullptr) {
+        return;
+    }
+    for (DLINK_ITERATOR<Object> iterator = team->iterate_TeamMemberList(); !iterator.done(); iterator.advance()) {
+        Object* object = iterator.cur();
+        if (object != nullptr) {
+            this->setModelCondition(*object, conditionName, set);
+        }
+    }
+}
+
+void ScriptActions::setModelCondition(Object& object, std::string_view conditionName, Bool set) {
+    const Int bit = ModelConditionFlags::getSingleBitFromName(std::string(conditionName).c_str());
+    if (bit < 0) {
+        DEBUG_LOG(("Script set model condition: no model condition named '%.*s'",
+                   Int(conditionName.size()),
+                   conditionName.data()));
+        return;
+    }
+    const ModelConditionFlagType flag = ModelConditionFlagType(bit);
+    if (set) {
+        object.setModelConditionState(flag);
+    } else {
+        object.clearModelConditionState(flag);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -6699,6 +6745,16 @@ void ScriptActions::executeAction(ScriptAction* pAction) {
             return;
         case ScriptAction::OIL_DERRICK_INCOME_HIDE:
             doHideOilDerrickIncome(pAction->getParameter(0)->getString());
+            return;
+        case ScriptAction::NAMED_SET_MODEL_CONDITION:
+            doNamedSetModelCondition(pAction->getParameter(0)->getString(),
+                                     pAction->getParameter(1)->getString().str(),
+                                     pAction->getParameter(2)->getInt());
+            return;
+        case ScriptAction::TEAM_SET_MODEL_CONDITION:
+            doTeamSetModelCondition(pAction->getParameter(0)->getString(),
+                                    pAction->getParameter(1)->getString().str(),
+                                    pAction->getParameter(2)->getInt());
             return;
         case ScriptAction::CAMERA_MOTION_BLUR:
             doCameraMotionBlur(pAction->getParameter(0)->getInt(), pAction->getParameter(1)->getInt());
