@@ -51,6 +51,7 @@
 #include "GameLogic/Object.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameText.h"
+#include "GameClient/AlternativeRequirementNames.h"
 
 #include <array>
 
@@ -208,61 +209,49 @@ UnicodeString ProductionPrerequisite::getRequiresList(const Player* player) cons
     // check the prerequired units
     std::array<Int, MAX_PREREQ> ownCount;
     Int cnt = calcNumPrereqUnitsOwned(player, ownCount);
-    Int i;
 
-    Bool orRequirements[MAX_PREREQ];
-    for (i = 0; i < MAX_PREREQ; i++) {
-        orRequirements[i] = FALSE;
-    }
-    // account for the "or" unit cases, start for loop at 1
-    for (i = 1; i < cnt; i++) {
-        if (m_prereqUnits[i].flags & UNIT_OR_WITH_PREV) {
-            orRequirements[i] = TRUE;  // set the flag for this unit to be "ored" with previous
-            ownCount[i] += ownCount[i - 1];  // lump 'em together for prereq purposes
-            ownCount[i - 1] = -1;  // flag for "ignore me"
-        }
-    }
-
-    // check to see if anything is required
-    const ThingTemplate* unit;
-    UnicodeString unitName;
+    // GeneralsX @bugfix fnc12 15/12/2026 Each chain of "or" units (the units of one "Object =" line) is one
+    // requirement: when none of them is owned, it names every unit of the chain, each display name once
+    // ("A or B or C"), through AlternativeRequirementNames. EA named only the chain's last two units, so templates
+    // of the same display name read "Arms Dealer or Arms Dealer" (owner's report, 15/12/2026). Requirements after
+    // the first start on a new line, the science one too (EA put the line break after the second name, and lost it
+    // before the science). The wording stays EA's (CONTROLBAR:OrRequirement, CONTROLBAR:GeneralsPromotion).
     Bool firstRequirement = true;
-    for (i = 0; i < cnt; i++) {
+    Int chainStart = 0;
+    while (chainStart < cnt) {
+        Int chainEnd = chainStart + 1;
+        while (chainEnd < cnt && (m_prereqUnits.at(chainEnd).flags & UNIT_OR_WITH_PREV))
+            ++chainEnd;
+
+        Int chainOwnCount = 0;
+        for (Int i = chainStart; i < chainEnd; ++i)
+            chainOwnCount += ownCount.at(i);
+
         // we have an unfulfilled requirement
-        if (ownCount[i] == 0) {
-
-            if (orRequirements[i]) {
-                unit = m_prereqUnits[i - 1].unit;
-                unitName = unit->getDisplayName();
-                unitName.concat(L" ");
-                unitName.concat(TheGameText->fetch("CONTROLBAR:OrRequirement", nullptr));
-                unitName.concat(L" ");
-                requiresList.concat(unitName);
+        if (chainOwnCount == 0) {
+            AlternativeRequirementNames alternativeRequirementNames;
+            for (Int i = chainStart; i < chainEnd; ++i) {
+                const ThingTemplate* unit = m_prereqUnits.at(i).unit;
+                if (unit)
+                    alternativeRequirementNames.add(unit->getDisplayName().str());
             }
-
-            // get the requirement and then its name
-            unit = m_prereqUnits[i].unit;
-            unitName = unit->getDisplayName();
-
-            // gets command button, and then modifies unitName
-            //CommandButton *cmdButton = TheControlBar->findCommandButton(unit->getName());
-            //if (cmdButton)
-            //unitName.translate(TheGameText->fetch(cmdButton->m_textLabel.str()));
 
             // format name appropriately with 'returns' if necessary
             if (firstRequirement)
                 firstRequirement = false;
             else
-                unitName.concat(L"\n");
+                requiresList.concat(L"\n");
 
             // add it to the list
-            requiresList.concat(unitName);
+            const UnicodeString orWord = TheGameText->fetch("CONTROLBAR:OrRequirement", nullptr);
+            requiresList.concat(alternativeRequirementNames.text(orWord.str()).c_str());
         }
+        chainStart = chainEnd;
     }
 
     Bool hasSciences = TRUE;
     // gotta have all the prereq sciences.
-    for (i = 0; i < m_prereqSciences.size(); i++) {
+    for (size_t i = 0; i < m_prereqSciences.size(); i++) {
         if (!player->hasScience(m_prereqSciences[i]))
             hasSciences = FALSE;
     }
@@ -271,7 +260,7 @@ UnicodeString ProductionPrerequisite::getRequiresList(const Player* player) cons
         if (firstRequirement) {
             firstRequirement = false;
         } else {
-            unitName.concat(L"\n");
+            requiresList.concat(L"\n");
         }
         requiresList.concat(TheGameText->fetch("CONTROLBAR:GeneralsPromotion", nullptr));
     }

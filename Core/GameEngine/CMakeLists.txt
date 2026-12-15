@@ -261,6 +261,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/MapSelectDialog.h
     Include/GameClient/MapSelectDialogLayout.h
     Include/GameClient/MapSelectDialogPlaces.h
+    Include/GameClient/AlternativeRequirementNames.h
     Include/GameClient/BuildQueueStack.h
     Include/GameClient/BuildQueueStacking.h
     Include/GameClient/MessageBoxFit.h
@@ -924,6 +925,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/GameWindowManagerScript.cpp
     Source/GameClient/GUI/GameWindowTransitions.cpp
     Source/GameClient/GUI/OnlineConnectDialog.cpp
+    Source/GameClient/AlternativeRequirementNames.cpp
     Source/GameClient/BuildQueueStacking.cpp
     Source/GameClient/MessageBoxFit.cpp
     Source/GameClient/OnlineSignInTexts.cpp

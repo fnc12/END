@@ -112,6 +112,10 @@ add_executable(unit_tests
     # GeneralsX @bugfix fnc12 09/12/2026 The sign-in windows: EA's message box sized to its words (standalone).
     message_box_fit_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MessageBoxFit.cpp
+    # GeneralsX @bugfix fnc12 15/12/2026 The "Requires:" line names each alternative of an "or" prerequisite once
+    # (standalone: no engine types).
+    alternative_requirement_names_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/AlternativeRequirementNames.cpp
     # GeneralsX @feature fnc12 15/12/2026 The control bar's build queue: the same unit in a row is one icon with its
     # count (standalone: no engine types).
     build_queue_stacking_tests.cpp
