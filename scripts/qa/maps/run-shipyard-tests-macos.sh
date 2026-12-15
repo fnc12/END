@@ -46,6 +46,9 @@
 #      captures a shipyard on its shore, builds gunboats and an invasion team; the infantry boards the transport, it
 #      crosses the strait and drives up the west beach into player0's base, the infantry unloads there (no land path
 #      between the shores: infantry of player1 in the west came by sea).
+#    - before the runs: every model the shipyard draws on its land side lies inside its footprint, and its picture shows
+#      only models it draws (owner, 15/12/2026: a guard tower outside the footprint was built over and taken for a
+#      separate building to garrison).
 #    The logic CRC of each run is written to logs/shipyard/crc.txt (the other platforms' runs are compared with it).
 # Logs: logs/shipyard/. Exit code: number of failed checks.
 #
@@ -113,6 +116,52 @@ json.dump(house, open(out.replace(".json", "-house.json"), "w"))
 PYTHON
 check "the models' lengths read (the size checks)" "$([[ -s "${PROFILE}/models.json" ]]; echo $?)"
 export MODELS="${PROFILE}/models.json"
+
+# Every model the shipyard draws on its land side lies inside its footprint (owner, 15/12/2026: the guard tower CBTower2
+# at (-50, -110) stood outside it, players built over it and took it for a separate building to garrison). Each Draw
+# module's models (every condition state) are read with the END Editor's model reader and moved by the module's Offset;
+# a model whose box reaches past the footprint's sea edge (x > -GeometryMajorRadius) into the land must stay within the
+# footprint, give or take OVERHANG (the hangar's own roof overhangs the box by 4). Only the intact model of each module
+# (its first ConditionState, NONE or the default): the damaged and rubble models carry scattered debris wider than any
+# building, as EA's do. The picture (ModelCameo) shows the same models: none that the object does not draw.
+python3 -I - "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${HERE}/map.ini" "${PROFILE}/footprint.sqlite" > "${LOG_DIR}/footprint.log" 2>&1 <<'PYTHON'
+import re, subprocess, sys
+cli, zh, base, ini, db = sys.argv[1:]
+OVERHANG = 5.0
+text = open(ini, encoding="utf-8").read()
+body = text.split("\nObject EndTechShipyard\n", 1)[1].split("\nEnd\n", 1)[0]
+major = float(re.search(r"GeometryMajorRadius = ([\d.]+)", body).group(1))
+minor = float(re.search(r"GeometryMinorRadius = ([\d.]+)", body).group(1))
+drawn = set()
+bad = []
+for module in re.split(r"\n  AddModule\n", body)[1:]:
+    if "Draw = W3DModelDraw" not in module:
+        continue
+    tag = re.search(r"Draw = W3DModelDraw (\w+)", module).group(1)
+    offset = re.search(r"Offset = X:(\S+) Y:(\S+) Z:(\S+)", module)
+    dx, dy = (float(offset.group(1)), float(offset.group(2))) if offset else (0.0, 0.0)
+    models = re.findall(r"^\s+Model = (\w+)", module, re.M)
+    drawn.update((model, dx, dy) for model in models)
+    for model in models[:1]:
+        out = subprocess.run([cli, zh, "--base", base, "--db", db, "--model", model], capture_output=True, text=True).stdout
+        row = out.split("-- model\n", 1)[1].splitlines()[0].split(" | ")
+        x0, y0, x1, y1 = float(row[8]) + dx, float(row[9]) + dy, float(row[11]) + dx, float(row[12]) + dy
+        land = x1 > -major
+        inside = x0 >= -major - OVERHANG and x1 <= major + OVERHANG and y0 >= -minor - OVERHANG and y1 <= minor + OVERHANG
+        print("%s %s box x %.1f..%.1f y %.1f..%.1f land=%s inside=%s" % (tag, model, x0, x1, y0, y1, land, inside))
+        if land and not inside:
+            bad.append("%s %s" % (tag, model))
+for cameo in ("EndTechShipyardButton", "EndTechShipyardPortrait"):
+    block = text.split("\nModelCameo %s\n" % cameo, 1)[1].split("\nEnd\n", 1)[0]
+    for model, x, y in re.findall(r"^\s+Model = (\w+)(?: X:(\S+) Y:(\S+))?", block, re.M):
+        if (model, float(x or 0), float(y or 0)) not in drawn:
+            bad.append("%s shows %s at (%s, %s), which the shipyard does not draw there" % (cameo, model, x or 0, y or 0))
+print("outside the footprint on land:", bad if bad else "none")
+sys.exit(1 if bad else 0)
+PYTHON
+footprint=$?
+sed "s/^/  footprint: /" "${LOG_DIR}/footprint.log"
+check "every shipyard model on the land side lies inside its footprint, the picture shows only what it draws" "${footprint}"
 
 # The lines of one run: name, faction, frames[, spec of add_map_scripts.py (default: the run's scripts in runs.json)
 # [, more templates to list[, more game arguments]]].
