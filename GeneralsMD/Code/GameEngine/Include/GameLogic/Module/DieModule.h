@@ -67,10 +67,8 @@ class DieModuleData : public BehaviorModuleData {
   public:
     DieMuxData m_dieMuxData;
 
-    static void buildFieldParse(MultiIniFieldParse& p) {
-        BehaviorModuleData::buildFieldParse(p);
-        p.add(DieMuxData::getFieldParse(), offsetof(DieModuleData, m_dieMuxData));
-    }
+    // GeneralsX @refactor fnc12 15/12/2026 Defined in DieModule.cpp, not in the header (member bodies in the .cpp).
+    static void buildFieldParse(MultiIniFieldParse& p);
 
     Bool isDieApplicable(const Object* obj, const DamageInfo* damageInfo) const {
         return m_dieMuxData.isDieApplicable(obj, damageInfo);

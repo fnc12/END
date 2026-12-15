@@ -37,18 +37,28 @@
 #include "GameLogic/Module/DieModule.h"
 #include "GameLogic/Object.h"
 
+#include <array>
+
 //-------------------------------------------------------------------------------------------------
 DieMuxData::DieMuxData() : m_deathTypes(DEATH_TYPE_FLAGS_ALL), m_veterancyLevels(VETERANCY_LEVEL_FLAGS_ALL) {}
 
 //-------------------------------------------------------------------------------------------------
+// GeneralsX @refactor fnc12 15/12/2026 The field table is a std::array (no C arrays), the same entries.
 const FieldParse* DieMuxData::getFieldParse() {
-    static const FieldParse dataFieldParse[] = {
+    static const std::array<FieldParse, 5> dataFieldParse = {{
         {"DeathTypes", INI::parseDeathTypeFlags, nullptr, offsetof(DieMuxData, m_deathTypes)},
         {"VeterancyLevels", INI::parseVeterancyLevelFlags, nullptr, offsetof(DieMuxData, m_veterancyLevels)},
         {"ExemptStatus", ObjectStatusMaskType::parseFromINI, nullptr, offsetof(DieMuxData, m_exemptStatus)},
         {"RequiredStatus", ObjectStatusMaskType::parseFromINI, nullptr, offsetof(DieMuxData, m_requiredStatus)},
-        {nullptr, nullptr, nullptr, 0}};
-    return dataFieldParse;
+        {nullptr, nullptr, nullptr, 0},
+    }};
+    return dataFieldParse.data();
+}
+
+//-------------------------------------------------------------------------------------------------
+void DieModuleData::buildFieldParse(MultiIniFieldParse& p) {
+    BehaviorModuleData::buildFieldParse(p);
+    p.add(DieMuxData::getFieldParse(), offsetof(DieModuleData, m_dieMuxData));
 }
 
 //-------------------------------------------------------------------------------------------------
