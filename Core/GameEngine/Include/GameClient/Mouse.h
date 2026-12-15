@@ -277,20 +277,20 @@ class Mouse : public SubsystemInterface {
 
   public:
     Mouse();
-    virtual ~Mouse() override;
+    ~Mouse() override;
 
     // you may need to extend these for your device
     virtual void parseIni();  ///< parse ini settings associated with mouse (do this before init()).
-    virtual void init() override;  ///< init mouse, extend this functionality, do not replace
-    virtual void reset() override;  ///< Reset the system
-    virtual void update() override;  ///< update the state of the mouse position and buttons
+    void init() override;  ///< init mouse, extend this functionality, do not replace
+    void reset() override;  ///< Reset the system
+    void update() override;  ///< update the state of the mouse position and buttons
     virtual void initCursorResources() = 0;  ///< needed so Win32 cursors can load resources before D3D device created.
 
     virtual void createStreamMessages(); /**< given state of device, create
 																									 messages and put them on the
 																									 stream for the raw state. */
 
-    virtual void draw() override;  ///< draw the mouse
+    void draw() override;  ///< draw the mouse
     virtual void setPosition(Int x, Int y);  ///< set the mouse position
     virtual void setCursor(MouseCursor cursor) = 0;  ///< set mouse cursor
 
@@ -465,14 +465,14 @@ class Mouse : public SubsystemInterface {
 // TheSuperHackers @feature helmutbuhler 17/05/2025
 // Mouse that does nothing. Used for Headless Mode.
 class MouseDummy : public Mouse {
-    virtual void parseIni() override {}
-    virtual void update() override {}
-    virtual void initCursorResources() override {}
-    virtual void createStreamMessages() override {}
-    virtual void setCursor(MouseCursor cursor) override {}
-    virtual void capture() override {}
-    virtual void releaseCapture() override {}
-    virtual UnsignedByte getMouseEvent(MouseIO* result, Bool flush) override {
+    void parseIni() override {}
+    void update() override {}
+    void initCursorResources() override {}
+    void createStreamMessages() override {}
+    void setCursor(MouseCursor cursor) override {}
+    void capture() override {}
+    void releaseCapture() override {}
+    UnsignedByte getMouseEvent(MouseIO* result, Bool flush) override {
         return MOUSE_NONE;
     }
 };

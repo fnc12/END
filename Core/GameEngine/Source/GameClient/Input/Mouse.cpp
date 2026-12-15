@@ -276,35 +276,6 @@ void Mouse::processMouseEvent(Int index) {
 
     m_currMouse.deltaPos.x = m_currMouse.pos.x - m_prevMouse.pos.x;
     m_currMouse.deltaPos.y = m_currMouse.pos.y - m_prevMouse.pos.y;
-    //	DEBUG_LOG(("Mouse dx %d, dy %d, index %d", m_currMouse.deltaPos.x, m_currMouse.deltaPos.y, index));
-    //	// check if mouse is still and flag tooltip
-    //	if( ((dx*dx) + (dy*dy)) < CURSOR_MOVE_TOL_SQ )
-    //	{
-    //		// cursor is still
-    //		//m_stillTime++;
-    //    Int delay = m_tooltipDelayTime;
-    //    if(m_tooltipDelay >= 0 )
-    //       delay = m_tooltipDelay;
-    //
-    //		if( now - m_stillTime >= delay )
-    //		{
-    //			if (!m_displayTooltip)
-    //			{
-    //				m_highlightPos = 0;
-    //				m_highlightUpdateStart = timeGetTime();
-    //			}
-    //
-    //			// display tooltip for current window
-    //			m_displayTooltip = TRUE;
-    //		}
-    //	}
-    //	else
-    //	{
-    //		// cursor moved
-    //		//m_stillTime = 0;
-    //		m_stillTime = now;
-    //		m_displayTooltip = FALSE;
-    //	}
 
     m_prevMouse = m_currMouse;
 }

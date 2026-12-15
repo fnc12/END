@@ -61,19 +61,19 @@ class Win32Mouse : public Mouse {
 
   public:
     Win32Mouse();
-    virtual ~Win32Mouse() override;
+    ~Win32Mouse() override;
 
-    virtual void init() override;  ///< init mouse, extend this functionality, do not replace
-    virtual void reset() override;  ///< reset the system
-    virtual void update() override;  ///< update
-    virtual void initCursorResources() override;  ///< load windows resources needed for 2d cursors.
+    void init() override;  ///< init mouse, extend this functionality, do not replace
+    void reset() override;  ///< reset the system
+    void update() override;  ///< update
+    void initCursorResources() override;  ///< load windows resources needed for 2d cursors.
 
-    virtual void setCursor(MouseCursor cursor) override;  ///< set mouse cursor
+    void setCursor(MouseCursor cursor) override;  ///< set mouse cursor
 
-    virtual void setVisibility(Bool visible) override;
+    void setVisibility(Bool visible) override;
 
-    virtual void loseFocus() override;
-    virtual void regainFocus() override;
+    void loseFocus() override;
+    void regainFocus() override;
 
     /// add an event from a win32 window procedure
     void addWin32Event(UINT msg, WPARAM wParam, LPARAM lParam, DWORD time);
@@ -83,14 +83,14 @@ class Win32Mouse : public Mouse {
     Bool simulateSideButtonClick(MouseSideButton mouseSideButton) override;
 
   protected:
-    virtual void capture() override;  ///< capture the mouse
-    virtual void releaseCapture() override;  ///< release mouse capture
+    void capture() override;  ///< capture the mouse
+    void releaseCapture() override;  ///< release mouse capture
 
     /// get the next event available in the buffer
-    virtual UnsignedByte getMouseEvent(MouseIO* result, Bool flush) override;
+    UnsignedByte getMouseEvent(MouseIO* result, Bool flush) override;
 
     /// translate a win32 mouse event to our own info
-    void translateEvent(UnsignedInt eventIndex, MouseIO* result);
+    void translateEvent(UnsignedInt eventIndex, MouseIO& result);
 
     struct Win32MouseEvent {
         UINT msg;  ///< WM_* message

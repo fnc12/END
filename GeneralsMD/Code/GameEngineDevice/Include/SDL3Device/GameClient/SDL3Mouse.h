@@ -46,20 +46,20 @@ struct AnimatedCursor;
 class SDL3Mouse : public Mouse {
   public:
     SDL3Mouse(SDL_Window* window);
-    virtual ~SDL3Mouse(void);
+    ~SDL3Mouse() override;
 
     // SubsystemInterface
-    virtual void init(void);
-    virtual void reset(void);
-    virtual void update(void);
-    virtual void draw() override;
-    virtual void initCursorResources(void);
+    void init() override;
+    void reset() override;
+    void update() override;
+    void draw() override;
+    void initCursorResources() override;
 
     // Mouse interface
-    virtual void setCursor(MouseCursor cursor);
-    virtual void setVisibility(Bool visible);
-    virtual void loseFocus();
-    virtual void regainFocus();
+    void setCursor(MouseCursor cursor) override;
+    void setVisibility(Bool visible) override;
+    void loseFocus() override;
+    void regainFocus() override;
     Bool simulateSideButtonClick(MouseSideButton mouseSideButton) override;
 
     // SDL3-specific methods
@@ -73,9 +73,9 @@ class SDL3Mouse : public Mouse {
     void addSDL3MouseWheelEvent(const SDL_MouseWheelEvent& event);
 
   protected:
-    virtual void capture(void);
-    virtual void releaseCapture(void);
-    virtual UnsignedByte getMouseEvent(MouseIO* result, Bool flush);
+    void capture() override;
+    void releaseCapture() override;
+    UnsignedByte getMouseEvent(MouseIO* result, Bool flush) override;
 
   private:
     // Event translation from SDL_Event (raw format)

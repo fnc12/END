@@ -81,7 +81,7 @@ AnimatedCursor* cursorResources[Mouse::NUM_MOUSE_CURSORS][MAX_2D_CURSOR_DIRECTIO
 
 // RIFF/ANI parsing helpers (fighter19 pattern)
 // GeneralsX @bugfix BenderAI 22/02/2026 RIFF format parsing for cursor loading
-typedef std::array<char, 4> FourCC;
+using FourCC = std::array<char, 4>;
 constexpr FourCC riff_id = {'R', 'I', 'F', 'F'};
 constexpr FourCC acon_id = {'A', 'C', 'O', 'N'};
 constexpr FourCC anih_id = {'a', 'n', 'i', 'h'};

@@ -931,7 +931,10 @@ static Bool initializeAppWindows(HINSTANCE hInstance, Int nCmdShow, Bool runWind
 }
 
 // Necessary to allow memory managers and such to have useful critical sections
-static CriticalSection critSec1, critSec2, critSec3, critSec4;
+static CriticalSection critSec1;
+static CriticalSection critSec2;
+static CriticalSection critSec3;
+static CriticalSection critSec4;
 
 // UnHandledExceptionFilter ===================================================
 /** Handler for unhandled win32 exceptions. */

@@ -56,7 +56,7 @@ UnsignedByte Win32Mouse::getMouseEvent(MouseIO* result, Bool flush) {
         return MOUSE_NONE;
 
     // translate the win32 mouse message to our own system
-    translateEvent(m_nextGetIndex, result);
+    translateEvent(m_nextGetIndex, *result);
 
     // remove this event from the buffer by setting msg to zero
     m_eventBuffer[m_nextGetIndex].msg = 0;
@@ -76,100 +76,100 @@ UnsignedByte Win32Mouse::getMouseEvent(MouseIO* result, Bool flush) {
 //-------------------------------------------------------------------------------------------------
 /** Translate a win32 mouse event to our own event info */
 //-------------------------------------------------------------------------------------------------
-void Win32Mouse::translateEvent(UnsignedInt eventIndex, MouseIO* result) {
+void Win32Mouse::translateEvent(UnsignedInt eventIndex, MouseIO& result) {
     UINT msg = m_eventBuffer[eventIndex].msg;
     WPARAM wParam = m_eventBuffer[eventIndex].wParam;
     LPARAM lParam = m_eventBuffer[eventIndex].lParam;
 
     // set these to defaults
-    result->leftState = result->middleState = result->rightState = MBS_None;
-    result->pos.x = result->pos.y = result->wheelPos = 0;
+    result.leftState = result.middleState = result.rightState = MBS_None;
+    result.pos.x = result.pos.y = result.wheelPos = 0;
     // GeneralsX @feature fnc12 15/12/2026 Event slots are reused: only a side button press sets one.
-    result->sideButton = MouseSideButton::None;
+    result.sideButton = MouseSideButton::None;
 
     // Time is the same for all events
-    result->time = m_eventBuffer[eventIndex].time;
+    result.time = m_eventBuffer[eventIndex].time;
 
     switch (msg) {
 
         // ------------------------------------------------------------------------
         case WM_LBUTTONDOWN: {
 
-            result->leftState = MBS_Down;
-            result->pos.x = LOWORD(lParam);
-            result->pos.y = HIWORD(lParam);
+            result.leftState = MBS_Down;
+            result.pos.x = LOWORD(lParam);
+            result.pos.y = HIWORD(lParam);
             break;
         }
 
         // ------------------------------------------------------------------------
         case WM_LBUTTONUP: {
 
-            result->leftState = MBS_Up;
-            result->pos.x = LOWORD(lParam);
-            result->pos.y = HIWORD(lParam);
+            result.leftState = MBS_Up;
+            result.pos.x = LOWORD(lParam);
+            result.pos.y = HIWORD(lParam);
             break;
         }
 
         // ------------------------------------------------------------------------
         case WM_LBUTTONDBLCLK: {
 
-            result->leftState = MBS_DoubleClick;
-            result->pos.x = LOWORD(lParam);
-            result->pos.y = HIWORD(lParam);
+            result.leftState = MBS_DoubleClick;
+            result.pos.x = LOWORD(lParam);
+            result.pos.y = HIWORD(lParam);
             break;
         }
 
         // ------------------------------------------------------------------------
         case WM_MBUTTONDOWN: {
 
-            result->middleState = MBS_Down;
-            result->pos.x = LOWORD(lParam);
-            result->pos.y = HIWORD(lParam);
+            result.middleState = MBS_Down;
+            result.pos.x = LOWORD(lParam);
+            result.pos.y = HIWORD(lParam);
             break;
         }
 
         // ------------------------------------------------------------------------
         case WM_MBUTTONUP: {
 
-            result->middleState = MBS_Up;
-            result->pos.x = LOWORD(lParam);
-            result->pos.y = HIWORD(lParam);
+            result.middleState = MBS_Up;
+            result.pos.x = LOWORD(lParam);
+            result.pos.y = HIWORD(lParam);
             break;
         }
 
         // ------------------------------------------------------------------------
         case WM_MBUTTONDBLCLK: {
 
-            result->middleState = MBS_DoubleClick;
-            result->pos.x = LOWORD(lParam);
-            result->pos.y = HIWORD(lParam);
+            result.middleState = MBS_DoubleClick;
+            result.pos.x = LOWORD(lParam);
+            result.pos.y = HIWORD(lParam);
             break;
         }
 
         // ------------------------------------------------------------------------
         case WM_RBUTTONDOWN: {
 
-            result->rightState = MBS_Down;
-            result->pos.x = LOWORD(lParam);
-            result->pos.y = HIWORD(lParam);
+            result.rightState = MBS_Down;
+            result.pos.x = LOWORD(lParam);
+            result.pos.y = HIWORD(lParam);
             break;
         }
 
         // ------------------------------------------------------------------------
         case WM_RBUTTONUP: {
 
-            result->rightState = MBS_Up;
-            result->pos.x = LOWORD(lParam);
-            result->pos.y = HIWORD(lParam);
+            result.rightState = MBS_Up;
+            result.pos.x = LOWORD(lParam);
+            result.pos.y = HIWORD(lParam);
             break;
         }
 
         // ------------------------------------------------------------------------
         case WM_RBUTTONDBLCLK: {
 
-            result->rightState = MBS_DoubleClick;
-            result->pos.x = LOWORD(lParam);
-            result->pos.y = HIWORD(lParam);
+            result.rightState = MBS_DoubleClick;
+            result.pos.x = LOWORD(lParam);
+            result.pos.y = HIWORD(lParam);
             break;
         }
 
@@ -181,28 +181,28 @@ void Win32Mouse::translateEvent(UnsignedInt eventIndex, MouseIO* result) {
         case WM_XBUTTONDBLCLK: {
 
             if (GET_XBUTTON_WPARAM(wParam) == XBUTTON1) {
-                result->sideButton = MouseSideButton::Back;
+                result.sideButton = MouseSideButton::Back;
             } else if (GET_XBUTTON_WPARAM(wParam) == XBUTTON2) {
-                result->sideButton = MouseSideButton::Forward;
+                result.sideButton = MouseSideButton::Forward;
             }
-            result->pos.x = LOWORD(lParam);
-            result->pos.y = HIWORD(lParam);
+            result.pos.x = LOWORD(lParam);
+            result.pos.y = HIWORD(lParam);
             break;
         }
 
         // ------------------------------------------------------------------------
         case WM_XBUTTONUP: {
 
-            result->pos.x = LOWORD(lParam);
-            result->pos.y = HIWORD(lParam);
+            result.pos.x = LOWORD(lParam);
+            result.pos.y = HIWORD(lParam);
             break;
         }
 
         // ------------------------------------------------------------------------
         case WM_MOUSEMOVE: {
 
-            result->pos.x = LOWORD(lParam);
-            result->pos.y = HIWORD(lParam);
+            result.pos.x = LOWORD(lParam);
+            result.pos.y = HIWORD(lParam);
             break;
         }
 
@@ -217,9 +217,9 @@ void Win32Mouse::translateEvent(UnsignedInt eventIndex, MouseIO* result) {
             ScreenToClient(ApplicationHWnd, &p);
 
             // note the short cast here to keep signed information in tact
-            result->wheelPos = (Short)HIWORD(wParam);
-            result->pos.x = p.x;
-            result->pos.y = p.y;
+            result.wheelPos = (Short)HIWORD(wParam);
+            result.pos.x = p.x;
+            result.pos.y = p.y;
             break;
         }
 
