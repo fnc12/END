@@ -53,6 +53,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/Scripts.h"
 #include "GameLogic/SidesList.h"
+#include "GameLogic/SkirmishMusicScripts.h"
 #include "GameLogic/SkirmishScriptAdditions.h"
 
 static const Int K_SIDES_DATA_VERSION_1 = 1;
@@ -612,6 +613,9 @@ void SidesList::prepareForMP_or_Skirmish()
 	}
 	// GeneralsX @feature fnc12 06/12/2026 The marked groups and the map's teams on top of the stock scripts.
 	additions.apply(*this);
+	// GeneralsX @bugfix fnc12 15/12/2026 The music plays the whole match, with short pauses (SkirmishMusicScripts.h).
+	SkirmishMusicScripts musicScripts;
+	musicScripts.fix(*this);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -971,10 +975,6 @@ validate_team_names:
 			tdict->setAsciiString(TheKey_teamOwner, AsciiString::TheEmptyString);
 			modified = true;
 		}
-//		if (tdict->getType(NAMEKEY("teamAllies")) != Dict::DICT_NONE)
-//			tdict->remove(NAMEKEY("teamAllies"));
-//		if (tdict->getType(NAMEKEY("teamEnemies")) != Dict::DICT_NONE)
-//			tdict->remove(NAMEKEY("teamEnemies"));
 
 	}
 

@@ -126,7 +126,7 @@ MiniAudioManager::~MiniAudioManager()
 	closeDevice();
 
 	DEBUG_ASSERTCRASH(this == TheAudio, ("Umm...\n"));
-	TheAudio = NULL;
+	TheAudio = nullptr;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -869,8 +869,25 @@ Bool MiniAudioManager::isMusicPlaying(void) const
 }
 
 //-------------------------------------------------------------------------------------------------
+// GeneralsX @bugfix fnc12 15/12/2026 Was always FALSE, so the skirmish scripts that follow a finished track (the
+// pause, the next track, the restart after the last one) never ran on macOS and Linux. Like the Miles backend's loop
+// count: the music track of that name is playing and has played through at least numberOfTimes (it loops, so its
+// time since the start over its length).
 Bool MiniAudioManager::hasMusicTrackCompleted(const AsciiString &trackName, Int numberOfTimes) const
 {
+	for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
+		const PlayingAudio *playing = *it;
+		if (!playing || !playing->m_sound || playing->m_requestStop || !playing->m_audioEventRTS)
+			continue;
+		const AudioEventInfo *info = playing->m_audioEventRTS->getAudioEventInfo();
+		if (!info || info->m_soundType != AT_Music || playing->m_audioEventRTS->getEventName() != trackName)
+			continue;
+		float lengthSeconds = 0.0f;
+		if (ma_sound_get_length_in_seconds(playing->m_sound, &lengthSeconds) != MA_SUCCESS || lengthSeconds <= 0.0f)
+			return FALSE;
+		const double playedSeconds = ma_sound_get_time_in_milliseconds(playing->m_sound) / 1000.0;
+		return playedSeconds >= double(lengthSeconds) * numberOfTimes;
+	}
 	return FALSE;
 }
 
