@@ -55,28 +55,24 @@
  * Holds the frames of an animated cursor with frame timing info
  */
 struct AnimatedCursor {
-	SDL_Cursor* m_cursor = nullptr;
-	std::array<SDL_Surface*, MAX_2D_CURSOR_ANIM_FRAMES> m_frameSurfaces;
-	int m_frameCount = 0;
-	int m_frameRate = 0; // the time a frame is displayed in 1/60th of a second
+    SDL_Cursor* m_cursor = nullptr;
+    std::array<SDL_Surface*, MAX_2D_CURSOR_ANIM_FRAMES> m_frameSurfaces;
+    int m_frameCount = 0;
+    int m_frameRate = 0;  // the time a frame is displayed in 1/60th of a second
 
-	~AnimatedCursor()
-	{
-		if (m_cursor)
-		{
-			SDL_DestroyCursor(m_cursor);
-			m_cursor = nullptr;
-		}
+    ~AnimatedCursor() {
+        if (m_cursor) {
+            SDL_DestroyCursor(m_cursor);
+            m_cursor = nullptr;
+        }
 
-		for (int i = 0; i < MAX_2D_CURSOR_ANIM_FRAMES; i++)
-		{
-			if (m_frameSurfaces[i])
-			{
-				SDL_DestroySurface(m_frameSurfaces[i]);
-				m_frameSurfaces[i] = nullptr;
-			}
-		}
-	}
+        for (int i = 0; i < MAX_2D_CURSOR_ANIM_FRAMES; i++) {
+            if (m_frameSurfaces[i]) {
+                SDL_DestroySurface(m_frameSurfaces[i]);
+                m_frameSurfaces[i] = nullptr;
+            }
+        }
+    }
 };
 
 // Global cursor resources array - fighter19 pattern
@@ -95,467 +91,410 @@ constexpr FourCC seq_id = {'s', 'e', 'q', ' '};
 constexpr FourCC rate_id = {'r', 'a', 't', 'e'};
 constexpr FourCC list_id = {'L', 'I', 'S', 'T'};
 
-struct ANIHeader
-{
-	uint32_t size; // Should be 32 bytes (all fields below)
-	uint32_t frames;
-	uint32_t steps;
-	uint32_t width;
-	uint32_t height;
-	uint32_t bitsPerPixel;
-	uint32_t planes;
-	uint32_t displayRate;
-	uint32_t flags;
+struct ANIHeader {
+    uint32_t size;  // Should be 32 bytes (all fields below)
+    uint32_t frames;
+    uint32_t steps;
+    uint32_t width;
+    uint32_t height;
+    uint32_t bitsPerPixel;
+    uint32_t planes;
+    uint32_t displayRate;
+    uint32_t flags;
 };
 
-struct RIFFChunk
-{
-	FourCC id; // Should be 'RIFF' for the first 4 bytes
-	uint32_t size; // Size of the file minus 8 bytes
-	FourCC type; // Should be 'ACON' in the first chunk
+struct RIFFChunk {
+    FourCC id;  // Should be 'RIFF' for the first 4 bytes
+    uint32_t size;  // Size of the file minus 8 bytes
+    FourCC type;  // Should be 'ACON' in the first chunk
 };
 
 static_assert(sizeof(ANIHeader) == 36, "ANIHeader size is not 36 bytes");
 
-static RIFFChunk* getNextChunk(RIFFChunk* chunk)
-{
-	return (RIFFChunk*)((char*)chunk + sizeof(RIFFChunk) + chunk->size - 4);
+static RIFFChunk* getNextChunk(RIFFChunk* chunk) {
+    return (RIFFChunk*)((char*)chunk + sizeof(RIFFChunk) + chunk->size - 4);
 }
 
-static void* getChunkData(RIFFChunk* chunk)
-{
-	// Type is also part of the chunk, but also data, remove it from the size
-	return (char*)chunk + sizeof(RIFFChunk) - 4;
+static void* getChunkData(RIFFChunk* chunk) {
+    // Type is also part of the chunk, but also data, remove it from the size
+    return (char*)chunk + sizeof(RIFFChunk) - 4;
 }
 
 /**
  * Constructor - Initialize SDL3Mouse with window handle
  * @param window SDL3 window handle (required for mouse capture)
  */
-SDL3Mouse::SDL3Mouse(SDL_Window* window)
-	: Mouse(),
-	  m_Window(window),
-	  m_IsCaptured(false),
-	  m_IsVisible(true),
-	  m_LostFocus(false),           // GeneralsX @bugfix felipebraz 18/02/2026 Initialize focus state
-	  m_nextFreeIndex(0),   // Fighter19 pattern: write position for new events
-	  m_nextGetIndex(0),    // Fighter19 pattern: read position for events
-	  m_LeftButtonDownTime(0),
-	  m_RightButtonDownTime(0),
-	  m_MiddleButtonDownTime(0),
-	  m_LastFrameNumber(0),  // GeneralsX @bugfix felipebraz 18/02/2026 Initialize frame tracking
-	  m_directionFrame(0),    // GeneralsX @bugfix BenderAI 22/02/2026 Initialize cursor direction frame
-	  m_lastSetCursor(INVALID_MOUSE_CURSOR),
-	  m_lastSetDirectionFrame(-1)
-{
-	// GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
-	// fprintf(stderr, "DEBUG: SDL3Mouse::SDL3Mouse() created\n");
+SDL3Mouse::SDL3Mouse(SDL_Window* window) :
+    Mouse(), m_Window(window), m_IsCaptured(false), m_IsVisible(true),
+    m_LostFocus(false),  // GeneralsX @bugfix felipebraz 18/02/2026 Initialize focus state
+    m_nextFreeIndex(0),  // Fighter19 pattern: write position for new events
+    m_nextGetIndex(0),  // Fighter19 pattern: read position for events
+    m_LeftButtonDownTime(0), m_RightButtonDownTime(0), m_MiddleButtonDownTime(0),
+    m_LastFrameNumber(0),  // GeneralsX @bugfix felipebraz 18/02/2026 Initialize frame tracking
+    m_directionFrame(0),  // GeneralsX @bugfix BenderAI 22/02/2026 Initialize cursor direction frame
+    m_lastSetCursor(INVALID_MOUSE_CURSOR), m_lastSetDirectionFrame(-1) {
+    // GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
+    // fprintf(stderr, "DEBUG: SDL3Mouse::SDL3Mouse() created\n");
 
-	// Initialize event buffer with SDL_EVENT_FIRST sentinel (means "empty" slot)
-	// GeneralsX @refactor felipebraz 16/02/2026 Fighter19 pattern
-	memset(m_eventBuffer, 0, sizeof(m_eventBuffer));
+    // Initialize event buffer with SDL_EVENT_FIRST sentinel (means "empty" slot)
+    // GeneralsX @refactor felipebraz 16/02/2026 Fighter19 pattern
+    memset(m_eventBuffer, 0, sizeof(m_eventBuffer));
 
-	m_LeftButtonDownPos.x = 0;
-	m_LeftButtonDownPos.y = 0;
-	m_RightButtonDownPos.x = 0;
-	m_RightButtonDownPos.y = 0;
-	m_MiddleButtonDownPos.x = 0;
-	m_MiddleButtonDownPos.y = 0;
+    m_LeftButtonDownPos.x = 0;
+    m_LeftButtonDownPos.y = 0;
+    m_RightButtonDownPos.x = 0;
+    m_RightButtonDownPos.y = 0;
+    m_MiddleButtonDownPos.x = 0;
+    m_MiddleButtonDownPos.y = 0;
 }
 
 /**
  * Destructor
  */
-SDL3Mouse::~SDL3Mouse(void)
-{
-	releaseCapture();
-	// GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
-	// fprintf(stderr, "DEBUG: SDL3Mouse::~SDL3Mouse() destroyed\n");
+SDL3Mouse::~SDL3Mouse(void) {
+    releaseCapture();
+    // GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
+    // fprintf(stderr, "DEBUG: SDL3Mouse::~SDL3Mouse() destroyed\n");
 }
 
 /**
  * Load cursor from ANI file (fighter19 pattern with RIFF parsing)
  * GeneralsX @bugfix BenderAI 22/02/2026 Port fighter19 cursor loading
  */
-AnimatedCursor* SDL3Mouse::loadCursorFromFile(const char* filepath)
-{
-	File* file = TheFileSystem->openFile(filepath, File::READ | File::BINARY);
-	if (!file)
-	{
-		DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: Failed to open ANI cursor [%s]", filepath));
-		return NULL;
-	}
+AnimatedCursor* SDL3Mouse::loadCursorFromFile(const char* filepath) {
+    File* file = TheFileSystem->openFile(filepath, File::READ | File::BINARY);
+    if (!file) {
+        DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: Failed to open ANI cursor [%s]", filepath));
+        return NULL;
+    }
 
-	// Read entire file and close it
-	Int size  = file->size();
-	char* file_buffer = file->readEntireAndClose();
+    // Read entire file and close it
+    Int size = file->size();
+    char* file_buffer = file->readEntireAndClose();
 
-	if (!file_buffer)
-	{
-		DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: Failed to read ANI cursor [%s]", filepath));
-		file->close();
-		return NULL;
-	}
+    if (!file_buffer) {
+        DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: Failed to read ANI cursor [%s]", filepath));
+        file->close();
+        return NULL;
+    }
 
-	RIFFChunk *riff_header = (RIFFChunk*)file_buffer;
-	if (riff_header->id != riff_id)
-	{
-		DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: Not a RIFF file"));
-		delete[] file_buffer;
-		return NULL;
-	}
+    RIFFChunk* riff_header = (RIFFChunk*)file_buffer;
+    if (riff_header->id != riff_id) {
+        DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: Not a RIFF file"));
+        delete[] file_buffer;
+        return NULL;
+    }
 
-	if(riff_header->type != acon_id) {
-		DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: Not an animated cursor file"));
-		delete[] file_buffer;
-		return NULL;
-	}
+    if (riff_header->type != acon_id) {
+        DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: Not an animated cursor file"));
+        delete[] file_buffer;
+        return NULL;
+    }
 
-	DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: loading %s", filepath));
-	AnimatedCursor* cursor = new AnimatedCursor();
+    DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: loading %s", filepath));
+    AnimatedCursor* cursor = new AnimatedCursor();
 
-	RIFFChunk* chunk = (RIFFChunk*)((char*)file_buffer + sizeof(RIFFChunk));
+    RIFFChunk* chunk = (RIFFChunk*)((char*)file_buffer + sizeof(RIFFChunk));
 
-	while (chunk != NULL && (char *)chunk < file_buffer + size)
-	{
-		if (chunk->id == anih_id)
-		{
-			if (chunk->size != sizeof(ANIHeader))
-			{
-				DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: Invalid ANI header size"));
-				delete cursor;
-				delete[] file_buffer;
-				return NULL;
-			}
+    while (chunk != NULL && (char*)chunk < file_buffer + size) {
+        if (chunk->id == anih_id) {
+            if (chunk->size != sizeof(ANIHeader)) {
+                DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: Invalid ANI header size"));
+                delete cursor;
+                delete[] file_buffer;
+                return NULL;
+            }
 
-			ANIHeader *ani_header = (ANIHeader*)getChunkData(chunk);
+            ANIHeader* ani_header = (ANIHeader*)getChunkData(chunk);
 
-			cursor->m_frameCount = ani_header->frames;
-			cursor->m_frameRate = ani_header->displayRate;
-		}
-		else if (chunk->id == list_id && chunk->type == fram_id)
-		{
-			int frame_index = 0;
-			int hot_spot_x = 0;
-			int hot_spot_y = 0;
-			bool has_hotspot = false;
+            cursor->m_frameCount = ani_header->frames;
+            cursor->m_frameRate = ani_header->displayRate;
+        } else if (chunk->id == list_id && chunk->type == fram_id) {
+            int frame_index = 0;
+            int hot_spot_x = 0;
+            int hot_spot_y = 0;
+            bool has_hotspot = false;
 
-			RIFFChunk *frame = (RIFFChunk*)((char *)chunk + sizeof(RIFFChunk));
-			while (frame != NULL && (char *)frame < file_buffer + size)
-			{
-				if (frame->id == icon_id)
-				{
-					const void *frame_buffer = getChunkData(frame);
-					SDL_IOStream *io_stream = SDL_IOFromConstMem(frame_buffer, frame->size);
-					SDL_Surface *surface = cursor->m_frameSurfaces[frame_index] = IMG_LoadTyped_IO(io_stream, true, "ico");
+            RIFFChunk* frame = (RIFFChunk*)((char*)chunk + sizeof(RIFFChunk));
+            while (frame != NULL && (char*)frame < file_buffer + size) {
+                if (frame->id == icon_id) {
+                    const void* frame_buffer = getChunkData(frame);
+                    SDL_IOStream* io_stream = SDL_IOFromConstMem(frame_buffer, frame->size);
+                    SDL_Surface* surface = cursor->m_frameSurfaces[frame_index] =
+                        IMG_LoadTyped_IO(io_stream, true, "ico");
 
-					if (!surface)
-					{
-						DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: Failed to load frame"));
-						delete cursor;
-						delete[] file_buffer;
-						return NULL;
-					}
+                    if (!surface) {
+                        DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: Failed to load frame"));
+                        delete cursor;
+                        delete[] file_buffer;
+                        return NULL;
+                    }
 
-					// Allow specifying the hot spot via properties on the surface
-					SDL_PropertiesID props = SDL_GetSurfaceProperties(surface);
-					if (!has_hotspot)
-					{
-						hot_spot_x = (int)SDL_GetNumberProperty(props, SDL_PROP_SURFACE_HOTSPOT_X_NUMBER, 0);
-						hot_spot_y = (int)SDL_GetNumberProperty(props, SDL_PROP_SURFACE_HOTSPOT_Y_NUMBER, 0);
-						has_hotspot = true;
-					}
+                    // Allow specifying the hot spot via properties on the surface
+                    SDL_PropertiesID props = SDL_GetSurfaceProperties(surface);
+                    if (!has_hotspot) {
+                        hot_spot_x = (int)SDL_GetNumberProperty(props, SDL_PROP_SURFACE_HOTSPOT_X_NUMBER, 0);
+                        hot_spot_y = (int)SDL_GetNumberProperty(props, SDL_PROP_SURFACE_HOTSPOT_Y_NUMBER, 0);
+                        has_hotspot = true;
+                    }
 
-					frame_index++;
-				}
+                    frame_index++;
+                }
 
-				if (frame_index >= MAX_2D_CURSOR_ANIM_FRAMES)
-				{
-					DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: Too many frames"));
-					break;
-				}
+                if (frame_index >= MAX_2D_CURSOR_ANIM_FRAMES) {
+                    DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: Too many frames"));
+                    break;
+                }
 
-				frame = getNextChunk(frame);
-			}
+                frame = getNextChunk(frame);
+            }
 
-			if (frame_index > 0)
-			{
-				cursor->m_frameCount = frame_index;
-				const int clamped_rate = (cursor->m_frameRate > 0) ? cursor->m_frameRate : 4;
-				const Uint32 frame_duration_ms = (Uint32)((clamped_rate * 1000) / 60);
-				SDL_CursorFrameInfo frame_infos[MAX_2D_CURSOR_ANIM_FRAMES];
-				SDL_Surface *first_surface = cursor->m_frameSurfaces[0];
+            if (frame_index > 0) {
+                cursor->m_frameCount = frame_index;
+                const int clamped_rate = (cursor->m_frameRate > 0) ? cursor->m_frameRate : 4;
+                const Uint32 frame_duration_ms = (Uint32)((clamped_rate * 1000) / 60);
+                SDL_CursorFrameInfo frame_infos[MAX_2D_CURSOR_ANIM_FRAMES];
+                SDL_Surface* first_surface = cursor->m_frameSurfaces[0];
 
-				for (int i = 0; i < frame_index; ++i)
-				{
-					frame_infos[i].surface = cursor->m_frameSurfaces[i];
-					frame_infos[i].duration = frame_duration_ms;
-				}
+                for (int i = 0; i < frame_index; ++i) {
+                    frame_infos[i].surface = cursor->m_frameSurfaces[i];
+                    frame_infos[i].duration = frame_duration_ms;
+                }
 
-				if (first_surface)
-				{
-					if (hot_spot_x < 0) hot_spot_x = 0;
-					if (hot_spot_y < 0) hot_spot_y = 0;
-					if (hot_spot_x >= first_surface->w) hot_spot_x = first_surface->w - 1;
-					if (hot_spot_y >= first_surface->h) hot_spot_y = first_surface->h - 1;
-				}
+                if (first_surface) {
+                    if (hot_spot_x < 0)
+                        hot_spot_x = 0;
+                    if (hot_spot_y < 0)
+                        hot_spot_y = 0;
+                    if (hot_spot_x >= first_surface->w)
+                        hot_spot_x = first_surface->w - 1;
+                    if (hot_spot_y >= first_surface->h)
+                        hot_spot_y = first_surface->h - 1;
+                }
 
-				// GeneralsX @bugfix felipebraz 28/04/2026 Use SDL native animated cursor to ensure frame playback.
+                // GeneralsX @bugfix felipebraz 28/04/2026 Use SDL native animated cursor to ensure frame playback.
 #if !defined(__EMSCRIPTEN__)
-				cursor->m_cursor = SDL_CreateAnimatedCursor(frame_infos, frame_index, hot_spot_x, hot_spot_y);
+                cursor->m_cursor = SDL_CreateAnimatedCursor(frame_infos, frame_index, hot_spot_x, hot_spot_y);
 #endif
-				if (!cursor->m_cursor)
-				{
-					DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: SDL_CreateAnimatedCursor failed [%s]", SDL_GetError()));
-					// GeneralsX @bugfix BenderAI 11/05/2026 Fallback to static cursor when ANI animation fails.
-					if (first_surface)
-					{
-						cursor->m_cursor = SDL_CreateColorCursor(first_surface, hot_spot_x, hot_spot_y);
-					}
-					if (!cursor->m_cursor)
-					{
-						DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: SDL_CreateColorCursor fallback failed [%s]", SDL_GetError()));
-						delete cursor;
-						delete[] file_buffer;
-						return NULL;
-					}
-				}
-			}
+                if (!cursor->m_cursor) {
+                    DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: SDL_CreateAnimatedCursor failed [%s]", SDL_GetError()));
+                    // GeneralsX @bugfix BenderAI 11/05/2026 Fallback to static cursor when ANI animation fails.
+                    if (first_surface) {
+                        cursor->m_cursor = SDL_CreateColorCursor(first_surface, hot_spot_x, hot_spot_y);
+                    }
+                    if (!cursor->m_cursor) {
+                        DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: SDL_CreateColorCursor fallback failed [%s]",
+                                   SDL_GetError()));
+                        delete cursor;
+                        delete[] file_buffer;
+                        return NULL;
+                    }
+                }
+            }
 
-			break;
-		}
-		else
-		{
-			DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: Unhandled chunk"));
-		}
-		chunk = getNextChunk(chunk);
-	}
+            break;
+        } else {
+            DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: Unhandled chunk"));
+        }
+        chunk = getNextChunk(chunk);
+    }
 
 #ifdef _DEBUG
-	size_t loaded_frames = 0;
-	for (int i = 0; i < MAX_2D_CURSOR_ANIM_FRAMES; i++)
-	{
-		if (cursor->m_frameSurfaces[i])
-			loaded_frames++;
-	}
+    size_t loaded_frames = 0;
+    for (int i = 0; i < MAX_2D_CURSOR_ANIM_FRAMES; i++) {
+        if (cursor->m_frameSurfaces[i])
+            loaded_frames++;
+    }
 
-	// DEBUG_ASSERTCRASH(loaded_frames == cursor->m_frameCount, ("Loaded frames do not match header"));
+    // DEBUG_ASSERTCRASH(loaded_frames == cursor->m_frameCount, ("Loaded frames do not match header"));
 #endif
 
-	delete[] file_buffer;
-	return cursor;
+    delete[] file_buffer;
+    return cursor;
 }
 
 /**
  * Initialize mouse subsystem
  */
-void SDL3Mouse::init(void)
-{
-	// GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
-	// fprintf(stderr, "INFO: SDL3Mouse::init()\n");
+void SDL3Mouse::init(void) {
+    // GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
+    // fprintf(stderr, "INFO: SDL3Mouse::init()\n");
 
-	// Call parent init (loads cursor info from INI, etc.)
-	Mouse::init();
+    // Call parent init (loads cursor info from INI, etc.)
+    Mouse::init();
 
-	// SDL3 always reports absolute window pixel coordinates (not deltas).
-	// Without this flag, Mouse::processMouseEvent() uses MOUSE_MOVE_RELATIVE mode
-	// and ADDS the incoming coordinate to the current tracked position, causing the
-	// internal cursor to drift infinitely away from the visible cursor.
-	// fighter19 / Win32Mouse both set this; we MUST too.
-	// GeneralsX @bugfix felipebraz 21/02/2026 Fix mouse click never registering on UI
-	m_inputMovesAbsolute = TRUE;
+    // SDL3 always reports absolute window pixel coordinates (not deltas).
+    // Without this flag, Mouse::processMouseEvent() uses MOUSE_MOVE_RELATIVE mode
+    // and ADDS the incoming coordinate to the current tracked position, causing the
+    // internal cursor to drift infinitely away from the visible cursor.
+    // fighter19 / Win32Mouse both set this; we MUST too.
+    // GeneralsX @bugfix felipebraz 21/02/2026 Fix mouse click never registering on UI
+    m_inputMovesAbsolute = TRUE;
 
-	// Show cursor by default
-	SDL_ShowCursor();
-	m_IsVisible = true;
+    // Show cursor by default
+    SDL_ShowCursor();
+    m_IsVisible = true;
 
-	// Clear event buffer - Fighter19 pattern
-	// GeneralsX @refactor felipebraz 16/02/2026
-	memset(m_eventBuffer, 0, sizeof(m_eventBuffer));
-	m_nextFreeIndex = 0;
-	m_nextGetIndex = 0;
+    // Clear event buffer - Fighter19 pattern
+    // GeneralsX @refactor felipebraz 16/02/2026
+    memset(m_eventBuffer, 0, sizeof(m_eventBuffer));
+    m_nextFreeIndex = 0;
+    m_nextGetIndex = 0;
 
-	// GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
-	// fprintf(stderr, "INFO: SDL3Mouse::init() complete\n");
+    // GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
+    // fprintf(stderr, "INFO: SDL3Mouse::init() complete\n");
 }
 
 /**
  * Reset mouse to default state
  */
-void SDL3Mouse::reset(void)
-{
-	// GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
-	// fprintf(stderr, "DEBUG: SDL3Mouse::reset()\n");
+void SDL3Mouse::reset(void) {
+    // GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
+    // fprintf(stderr, "DEBUG: SDL3Mouse::reset()\n");
 
-	Mouse::reset();
+    Mouse::reset();
 
-	releaseCapture();
-	SDL_ShowCursor();
-	m_IsVisible = true;
+    releaseCapture();
+    SDL_ShowCursor();
+    m_IsVisible = true;
 
-	m_lastSetCursor = INVALID_MOUSE_CURSOR;
-	m_lastSetDirectionFrame = -1;
+    m_lastSetCursor = INVALID_MOUSE_CURSOR;
+    m_lastSetDirectionFrame = -1;
 
-	// Clear event buffer - Fighter19 pattern
-	// GeneralsX @refactor felipebraz 16/02/2026
-	memset(m_eventBuffer, 0, sizeof(m_eventBuffer));
-	m_nextFreeIndex = 0;
-	m_nextGetIndex = 0;
+    // Clear event buffer - Fighter19 pattern
+    // GeneralsX @refactor felipebraz 16/02/2026
+    memset(m_eventBuffer, 0, sizeof(m_eventBuffer));
+    m_nextFreeIndex = 0;
+    m_nextGetIndex = 0;
 }
 
 /**
  * Update mouse state (called per-frame)
  */
-void SDL3Mouse::update(void)
-{
-	// Call parent update (processes events, updates m_currMouse)
-	Mouse::update();
+void SDL3Mouse::update(void) {
+    // Call parent update (processes events, updates m_currMouse)
+    Mouse::update();
 }
 
 /**
  * Initialize cursor resources (load cursor images from ANI files)
  * GeneralsX @bugfix BenderAI 22/02/2026 Port fighter19 cursor loading
  */
-void SDL3Mouse::initCursorResources(void)
-{
-	for (Int cursor=FIRST_CURSOR; cursor<NUM_MOUSE_CURSORS; cursor++)
-	{
-		for (Int direction=0; direction<m_cursorInfo[cursor].numDirections; direction++)
-		{	if (!cursorResources[cursor][direction] && !m_cursorInfo[cursor].textureName.isEmpty())
-			{	//this cursor has never been loaded before.
-				char resourcePath[256];
-				//Check if this is a directional cursor
-				if (m_cursorInfo[cursor].numDirections > 1)
-					sprintf(resourcePath,"Data/Cursors/%s%d.ani",m_cursorInfo[cursor].textureName.str(),direction);
-				else
-					sprintf(resourcePath,"Data/Cursors/%s.ani",m_cursorInfo[cursor].textureName.str());
+void SDL3Mouse::initCursorResources(void) {
+    for (Int cursor = FIRST_CURSOR; cursor < NUM_MOUSE_CURSORS; cursor++) {
+        for (Int direction = 0; direction < m_cursorInfo[cursor].numDirections; direction++) {
+            if (!cursorResources[cursor][direction] &&
+                !m_cursorInfo[cursor].textureName.isEmpty()) {  //this cursor has never been loaded before.
+                char resourcePath[256];
+                //Check if this is a directional cursor
+                if (m_cursorInfo[cursor].numDirections > 1)
+                    sprintf(resourcePath, "Data/Cursors/%s%d.ani", m_cursorInfo[cursor].textureName.str(), direction);
+                else
+                    sprintf(resourcePath, "Data/Cursors/%s.ani", m_cursorInfo[cursor].textureName.str());
 
-				cursorResources[cursor][direction]=loadCursorFromFile(resourcePath);
-				DEBUG_ASSERTCRASH(cursorResources[cursor][direction], ("MissingCursor %s\n",resourcePath));
-			}
-		}
-	}
+                cursorResources[cursor][direction] = loadCursorFromFile(resourcePath);
+                DEBUG_ASSERTCRASH(cursorResources[cursor][direction], ("MissingCursor %s\n", resourcePath));
+            }
+        }
+    }
 
-	// GeneralsX @bugfix felipebraz 16/10/2026 Log cursor initialization status to console
-	if (cursorResources[NORMAL][0] && cursorResources[NORMAL][0]->m_cursor)
-	{
-		fprintf(stderr, "[CURSOR] Default normal cursor loaded successfully\n");
-		fflush(stderr);
-	}
-	else
-	{
-		fprintf(stderr, "[CURSOR] WARNING: Default normal cursor failed to load!\n");
-		fflush(stderr);
-	}
+    // GeneralsX @bugfix felipebraz 16/10/2026 Log cursor initialization status to console
+    if (cursorResources[NORMAL][0] && cursorResources[NORMAL][0]->m_cursor) {
+        fprintf(stderr, "[CURSOR] Default normal cursor loaded successfully\n");
+        fflush(stderr);
+    } else {
+        fprintf(stderr, "[CURSOR] WARNING: Default normal cursor failed to load!\n");
+        fflush(stderr);
+    }
 }
 
 /**
  * Set mouse cursor type
  * GeneralsX @bugfix BenderAI 22/02/2026 Implement cursor animation and selection
  */
-void SDL3Mouse::setCursor(MouseCursor cursor)
-{
-	// extend
-	Mouse::setCursor( cursor );
+void SDL3Mouse::setCursor(MouseCursor cursor) {
+    // extend
+    Mouse::setCursor(cursor);
 
-	if (m_LostFocus)  // GeneralsX @bugfix BenderAI 22/02/2026 Fix case: m_LostFocus not m_lostFocus
-		return;	//stop messing with mouse cursor if we don't have focus.
+    if (m_LostFocus)  // GeneralsX @bugfix BenderAI 22/02/2026 Fix case: m_LostFocus not m_lostFocus
+        return;  //stop messing with mouse cursor if we don't have focus.
 
-	setCursorDirection(cursor);
+    setCursorDirection(cursor);
 
 #if defined(__EMSCRIPTEN__)
-	// Emscripten's SDL_SetCursor is a no-op until the canvas has mouse focus; do not cache m_lastSetCursor before then.
-	if (SDL_GetMouseFocus() == nullptr)
-	{
-		return;
-	}
+    // Emscripten's SDL_SetCursor is a no-op until the canvas has mouse focus; do not cache m_lastSetCursor before then.
+    if (SDL_GetMouseFocus() == nullptr) {
+        return;
+    }
 #endif
 
-	if (cursor == m_lastSetCursor && m_directionFrame == m_lastSetDirectionFrame)
-	{
-		return; // Avoid redundant OS cursor sets
-	}
+    if (cursor == m_lastSetCursor && m_directionFrame == m_lastSetDirectionFrame) {
+        return;  // Avoid redundant OS cursor sets
+    }
 
-	m_lastSetCursor = cursor;
-	m_lastSetDirectionFrame = m_directionFrame;
+    m_lastSetCursor = cursor;
+    m_lastSetDirectionFrame = m_directionFrame;
 
-	bool bUseDefaultCursor = false;
-	if (cursor == NONE || !m_visible)
-	{
-		bUseDefaultCursor = true;
-	}
-	else
-	{
-		AnimatedCursor* currentCursor = cursorResources[cursor][m_directionFrame];
-		if (currentCursor && currentCursor->m_cursor)
-		{
-			SDL_SetCursor(currentCursor->m_cursor);
-		}
-		else
-		{
-			bUseDefaultCursor = true;
-		}
-	}
+    bool bUseDefaultCursor = false;
+    if (cursor == NONE || !m_visible) {
+        bUseDefaultCursor = true;
+    } else {
+        AnimatedCursor* currentCursor = cursorResources[cursor][m_directionFrame];
+        if (currentCursor && currentCursor->m_cursor) {
+            SDL_SetCursor(currentCursor->m_cursor);
+        } else {
+            bUseDefaultCursor = true;
+        }
+    }
 
-	if (bUseDefaultCursor)
-	{
-		if (cursorResources[NORMAL][0] && cursorResources[NORMAL][0]->m_cursor)
-		{
-			SDL_SetCursor(cursorResources[NORMAL][0]->m_cursor);
-		}
-		else
-		{
-			// Fallback to SDL's default cursor in case of failure
-			// This is to avoid crashing in case of case sensitivity issues
-			SDL_SetCursor(SDL_GetDefaultCursor());
-		}
-	}
+    if (bUseDefaultCursor) {
+        if (cursorResources[NORMAL][0] && cursorResources[NORMAL][0]->m_cursor) {
+            SDL_SetCursor(cursorResources[NORMAL][0]->m_cursor);
+        } else {
+            // Fallback to SDL's default cursor in case of failure
+            // This is to avoid crashing in case of case sensitivity issues
+            SDL_SetCursor(SDL_GetDefaultCursor());
+        }
+    }
 
-	// save current cursor
-	m_currentCursor = cursor;
+    // save current cursor
+    m_currentCursor = cursor;
 }
 
 // GeneralsX @bugfix fnc12 08/12/2026 Also the tooltip at the cursor, as W3DMouse::draw does on Windows: the
 // SDL3 mouse (macOS, Linux) set it (the hover tooltip of an object, InGameUI::createMouseoverHint; a menu's)
 // but never drew it, so no object showed its name under the cursor there.
-void SDL3Mouse::draw()
-{
-	setCursor(m_currentCursor);
-	if (m_IsVisible)
-		drawTooltip();
+void SDL3Mouse::draw() {
+    setCursor(m_currentCursor);
+    if (m_IsVisible)
+        drawTooltip();
 }
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846f
 #endif
 
-void SDL3Mouse::setCursorDirection(MouseCursor cursor)
-{
-	Coord2D offset = {0, 0};
-	//Check if we have a directional cursor that needs different images for each direction
-	if (m_cursorInfo[cursor].numDirections > 1 && TheInGameUI && TheInGameUI->isScrolling())
-	{
-		offset = TheInGameUI->getScrollAmount();
-		if (offset.x || offset.y)
-		{
-			offset.normalize();
-			Real theta = atan2(offset.y, offset.x);
-			theta = fmod(theta+M_PI*2,M_PI*2);
-			Int numDirections=m_cursorInfo[m_currentCursor].numDirections;
-			//Figure out which of our predrawn cursor orientations best matches the
-			//actual cursor direction.  Frame 0 is assumed to point right and continue
-			//clockwise.
-			m_directionFrame=(Int)(theta/(2.0f*M_PI/(Real)numDirections)+0.5f);
-			if (m_directionFrame >= numDirections)
-				m_directionFrame = 0;
-		}
-		else
-		{
-			m_directionFrame=0;
-		}
-	}
-	else
-		m_directionFrame = 0;
+void SDL3Mouse::setCursorDirection(MouseCursor cursor) {
+    Coord2D offset = {0, 0};
+    //Check if we have a directional cursor that needs different images for each direction
+    if (m_cursorInfo[cursor].numDirections > 1 && TheInGameUI && TheInGameUI->isScrolling()) {
+        offset = TheInGameUI->getScrollAmount();
+        if (offset.x || offset.y) {
+            offset.normalize();
+            Real theta = atan2(offset.y, offset.x);
+            theta = fmod(theta + M_PI * 2, M_PI * 2);
+            Int numDirections = m_cursorInfo[m_currentCursor].numDirections;
+            //Figure out which of our predrawn cursor orientations best matches the
+            //actual cursor direction.  Frame 0 is assumed to point right and continue
+            //clockwise.
+            m_directionFrame = (Int)(theta / (2.0f * M_PI / (Real)numDirections) + 0.5f);
+            if (m_directionFrame >= numDirections)
+                m_directionFrame = 0;
+        } else {
+            m_directionFrame = 0;
+        }
+    } else
+        m_directionFrame = 0;
 }
 
 /**
@@ -565,76 +504,71 @@ void SDL3Mouse::setCursorDirection(MouseCursor cursor)
  * setCursor() checks !m_visible and falls back to NORMAL cursor for all types (attack,
  * move, etc. all show the same default cursor).
  */
-void SDL3Mouse::setVisibility(Bool visible)
-{
-	// Always tell parent cursor is visible so setCursor() selects the correct cursor type.
-	// On Windows, setVisibility(FALSE) hides OS cursor so W3D draws its own. On SDL3
-	// there is no W3D cursor rendering, so m_visible must stay TRUE.
-	Mouse::setVisibility(TRUE);
-	m_IsVisible = visible;
+void SDL3Mouse::setVisibility(Bool visible) {
+    // Always tell parent cursor is visible so setCursor() selects the correct cursor type.
+    // On Windows, setVisibility(FALSE) hides OS cursor so W3D draws its own. On SDL3
+    // there is no W3D cursor rendering, so m_visible must stay TRUE.
+    Mouse::setVisibility(TRUE);
+    m_IsVisible = visible;
 
-	// Always keep SDL cursor visible since it's the only cursor renderer.
-	SDL_ShowCursor();
+    // Always keep SDL cursor visible since it's the only cursor renderer.
+    SDL_ShowCursor();
 }
 
 /**
  * Handle window losing focus
  */
-void SDL3Mouse::loseFocus()
-{
-	m_LostFocus = true;           // GeneralsX @bugfix felipebraz 18/02/2026 Set focus flag
-	releaseCapture();
+void SDL3Mouse::loseFocus() {
+    m_LostFocus = true;  // GeneralsX @bugfix felipebraz 18/02/2026 Set focus flag
+    releaseCapture();
 }
 
 /**
  * Handle window regaining focus
  */
-void SDL3Mouse::regainFocus()
-{
-	m_LostFocus = false;          // GeneralsX @bugfix felipebraz 18/02/2026 Clear focus flag
-	// Capture may be re-enabled by game logic
+void SDL3Mouse::regainFocus() {
+    m_LostFocus = false;  // GeneralsX @bugfix felipebraz 18/02/2026 Clear focus flag
+    // Capture may be re-enabled by game logic
 }
 
 /**
  * Capture mouse (confine to window)
  */
-void SDL3Mouse::capture(void)
-{
-	if (!m_Window || m_IsCaptured) {
-		return;
-	}
+void SDL3Mouse::capture(void) {
+    if (!m_Window || m_IsCaptured) {
+        return;
+    }
 
-	// SDL3: Capture mouse to window
-	SDL_CaptureMouse(true);
+    // SDL3: Capture mouse to window
+    SDL_CaptureMouse(true);
 
-	// SDL3: Grab mouse (confine to window)
-	SDL_SetWindowMouseGrab(m_Window, true);
+    // SDL3: Grab mouse (confine to window)
+    SDL_SetWindowMouseGrab(m_Window, true);
 
-	m_IsCaptured = true;
+    m_IsCaptured = true;
 
-	// @fix Notify base class so isCursorCaptured() returns true.
-	// This is required for edge scrolling (canScrollAtScreenEdge checks isCursorCaptured).
-	onCursorCaptured(true);
+    // @fix Notify base class so isCursorCaptured() returns true.
+    // This is required for edge scrolling (canScrollAtScreenEdge checks isCursorCaptured).
+    onCursorCaptured(true);
 }
 
 /**
  * Release mouse capture
  */
-void SDL3Mouse::releaseCapture(void)
-{
-	if (!m_IsCaptured) {
-		return;
-	}
+void SDL3Mouse::releaseCapture(void) {
+    if (!m_IsCaptured) {
+        return;
+    }
 
-	SDL_CaptureMouse(false);
-	if (m_Window) {
-		SDL_SetWindowMouseGrab(m_Window, false);
-	}
+    SDL_CaptureMouse(false);
+    if (m_Window) {
+        SDL_SetWindowMouseGrab(m_Window, false);
+    }
 
-	m_IsCaptured = false;
+    m_IsCaptured = false;
 
-	// @fix Notify base class so isCursorCaptured() returns false.
-	onCursorCaptured(false);
+    // @fix Notify base class so isCursorCaptured() returns false.
+    onCursorCaptured(false);
 }
 
 /**
@@ -646,25 +580,24 @@ void SDL3Mouse::releaseCapture(void)
  * @param flush If true, flush all events
  * @return MOUSE_OK if event retrieved, MOUSE_NONE if buffer empty
  */
-UnsignedByte SDL3Mouse::getMouseEvent(MouseIO *result, Bool flush)
-{
-	// Check if buffer is empty: if event type is SDL_EVENT_FIRST (0), slot is empty
-	// GeneralsX @refactor felipebraz 16/02/2026 Fighter19 pattern: raw SDL_Event with sentinel
-	if (m_eventBuffer[m_nextGetIndex].type == SDL_EVENT_FIRST) {
-		return MOUSE_NONE;
-	}
+UnsignedByte SDL3Mouse::getMouseEvent(MouseIO* result, Bool flush) {
+    // Check if buffer is empty: if event type is SDL_EVENT_FIRST (0), slot is empty
+    // GeneralsX @refactor felipebraz 16/02/2026 Fighter19 pattern: raw SDL_Event with sentinel
+    if (m_eventBuffer[m_nextGetIndex].type == SDL_EVENT_FIRST) {
+        return MOUSE_NONE;
+    }
 
-	// Translate SDL_Event to MouseIO
-	// GeneralsX @refactor felipebraz 16/02/2026 Use unified translateEvent()
-	translateEvent(m_nextGetIndex, result);
+    // Translate SDL_Event to MouseIO
+    // GeneralsX @refactor felipebraz 16/02/2026 Use unified translateEvent()
+    translateEvent(m_nextGetIndex, result);
 
-	// Mark this slot as empty (sentinel)
-	m_eventBuffer[m_nextGetIndex].type = SDL_EVENT_FIRST;
+    // Mark this slot as empty (sentinel)
+    m_eventBuffer[m_nextGetIndex].type = SDL_EVENT_FIRST;
 
-	// Advance read position (circular buffer)
-	m_nextGetIndex = (m_nextGetIndex + 1) % MAX_SDL3_MOUSE_EVENTS;
+    // Advance read position (circular buffer)
+    m_nextGetIndex = (m_nextGetIndex + 1) % MAX_SDL3_MOUSE_EVENTS;
 
-	return MOUSE_OK;
+    return MOUSE_OK;
 }
 
 /**
@@ -672,14 +605,13 @@ UnsignedByte SDL3Mouse::getMouseEvent(MouseIO *result, Bool flush)
  * Refactored to use unified addSDLEvent() internally
  * GeneralsX @refactor felipebraz 16/02/2026 Transitioning to Fighter19 model
  */
-void SDL3Mouse::addSDL3MouseMotionEvent(const SDL_MouseMotionEvent& event)
-{
-	// Wrap in SDL_Event and call unified handler
-	SDL_Event sdlEvent;
-	memset(&sdlEvent, 0, sizeof(sdlEvent));
-	sdlEvent.type = SDL_EVENT_MOUSE_MOTION;
-	sdlEvent.motion = event;
-	addSDLEvent(&sdlEvent);
+void SDL3Mouse::addSDL3MouseMotionEvent(const SDL_MouseMotionEvent& event) {
+    // Wrap in SDL_Event and call unified handler
+    SDL_Event sdlEvent;
+    memset(&sdlEvent, 0, sizeof(sdlEvent));
+    sdlEvent.type = SDL_EVENT_MOUSE_MOTION;
+    sdlEvent.motion = event;
+    addSDLEvent(&sdlEvent);
 }
 
 /**
@@ -687,14 +619,13 @@ void SDL3Mouse::addSDL3MouseMotionEvent(const SDL_MouseMotionEvent& event)
  * Refactored to use unified addSDLEvent() internally
  * GeneralsX @refactor felipebraz 16/02/2026 Transitioning to Fighter19 model
  */
-void SDL3Mouse::addSDL3MouseButtonEvent(const SDL_MouseButtonEvent& event)
-{
-	// Wrap in SDL_Event and call unified handler
-	SDL_Event sdlEvent;
-	memset(&sdlEvent, 0, sizeof(sdlEvent));
-	sdlEvent.type = event.down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
-	sdlEvent.button = event;
-	addSDLEvent(&sdlEvent);
+void SDL3Mouse::addSDL3MouseButtonEvent(const SDL_MouseButtonEvent& event) {
+    // Wrap in SDL_Event and call unified handler
+    SDL_Event sdlEvent;
+    memset(&sdlEvent, 0, sizeof(sdlEvent));
+    sdlEvent.type = event.down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+    sdlEvent.button = event;
+    addSDLEvent(&sdlEvent);
 }
 
 /**
@@ -702,139 +633,135 @@ void SDL3Mouse::addSDL3MouseButtonEvent(const SDL_MouseButtonEvent& event)
  * Refactored to use unified addSDLEvent() internally
  * GeneralsX @refactor felipebraz 16/02/2026 Transitioning to Fighter19 model
  */
-void SDL3Mouse::addSDL3MouseWheelEvent(const SDL_MouseWheelEvent& event)
-{
-	// Wrap in SDL_Event and call unified handler
-	SDL_Event sdlEvent;
-	memset(&sdlEvent, 0, sizeof(sdlEvent));
-	sdlEvent.type = SDL_EVENT_MOUSE_WHEEL;
-	sdlEvent.wheel = event;
-	addSDLEvent(&sdlEvent);
+void SDL3Mouse::addSDL3MouseWheelEvent(const SDL_MouseWheelEvent& event) {
+    // Wrap in SDL_Event and call unified handler
+    SDL_Event sdlEvent;
+    memset(&sdlEvent, 0, sizeof(sdlEvent));
+    sdlEvent.type = SDL_EVENT_MOUSE_WHEEL;
+    sdlEvent.wheel = event;
+    addSDLEvent(&sdlEvent);
 }
 
 /**
  * Translate SDL3 motion event to MouseIO
  */
-void SDL3Mouse::translateMotionEvent(const SDL_MouseMotionEvent& event, MouseIO *result)
-{
-	result->pos.x = (Int)event.x;
-	result->pos.y = (Int)event.y;
-	result->deltaPos.x = (Int)event.xrel;
-	result->deltaPos.y = (Int)event.yrel;
-	// GeneralsX @bugfix felipebraz 18/02/2026 Normalize timestamp to milliseconds (SDL3 uses nanoseconds)
-	result->time = (Uint32)(event.timestamp / 1000000);
+void SDL3Mouse::translateMotionEvent(const SDL_MouseMotionEvent& event, MouseIO* result) {
+    result->pos.x = (Int)event.x;
+    result->pos.y = (Int)event.y;
+    result->deltaPos.x = (Int)event.xrel;
+    result->deltaPos.y = (Int)event.yrel;
+    // GeneralsX @bugfix felipebraz 18/02/2026 Normalize timestamp to milliseconds (SDL3 uses nanoseconds)
+    result->time = (Uint32)(event.timestamp / 1000000);
 
-	// No button state change on motion
-	result->leftState = MBS_None;
-	result->rightState = MBS_None;
-	result->middleState = MBS_None;
-	result->wheelPos = 0;
+    // No button state change on motion
+    result->leftState = MBS_None;
+    result->rightState = MBS_None;
+    result->middleState = MBS_None;
+    result->wheelPos = 0;
 }
 
 /**
  * Translate SDL3 button event to MouseIO
  */
-void SDL3Mouse::translateButtonEvent(const SDL_MouseButtonEvent& event, MouseIO *result)
-{
-	result->pos.x = (Int)event.x;
-	result->pos.y = (Int)event.y;
-	result->deltaPos.x = 0;
-	result->deltaPos.y = 0;
-	// GeneralsX @bugfix felipebraz 18/02/2026 Normalize timestamp to milliseconds (SDL3 uses nanoseconds)
-	result->time = (Uint32)(event.timestamp / 1000000);
-	result->wheelPos = 0;
+void SDL3Mouse::translateButtonEvent(const SDL_MouseButtonEvent& event, MouseIO* result) {
+    result->pos.x = (Int)event.x;
+    result->pos.y = (Int)event.y;
+    result->deltaPos.x = 0;
+    result->deltaPos.y = 0;
+    // GeneralsX @bugfix felipebraz 18/02/2026 Normalize timestamp to milliseconds (SDL3 uses nanoseconds)
+    result->time = (Uint32)(event.timestamp / 1000000);
+    result->wheelPos = 0;
 
-	// Initialize all button states to None
-	result->leftState = MBS_None;
-	result->rightState = MBS_None;
-	result->middleState = MBS_None;
+    // Initialize all button states to None
+    result->leftState = MBS_None;
+    result->rightState = MBS_None;
+    result->middleState = MBS_None;
 
-	// GeneralsX @bugfix felipebraz 18/02/2026 Initialize frame tracking for replay determinism
-	result->leftFrame = 0;
-	result->rightFrame = 0;
-	result->middleFrame = 0;
+    // GeneralsX @bugfix felipebraz 18/02/2026 Initialize frame tracking for replay determinism
+    result->leftFrame = 0;
+    result->rightFrame = 0;
+    result->middleFrame = 0;
 
-	MouseButtonState state = event.down ? MBS_Down : MBS_Up;
+    MouseButtonState state = event.down ? MBS_Down : MBS_Up;
 
-	// GeneralsX @bugfix BenderAI 17/02/2026 Debug mouse button events
-	// GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
-	// fprintf(stderr, "[MOUSE] Button event: button=%d state=%s pos=(%d,%d)\n",
-	//	event.button, event.down ? "DOWN" : "UP", (Int)event.x, (Int)event.y);
+    // GeneralsX @bugfix BenderAI 17/02/2026 Debug mouse button events
+    // GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
+    // fprintf(stderr, "[MOUSE] Button event: button=%d state=%s pos=(%d,%d)\n",
+    //	event.button, event.down ? "DOWN" : "UP", (Int)event.x, (Int)event.y);
 
-	// Get current frame for replay determinism
-	// GeneralsX @bugfix felipebraz 18/02/2026 Use game frame instead of timestamp
-	UnsignedInt currentFrame = (TheGameLogic) ? TheGameLogic->getFrame() : 1;
+    // Get current frame for replay determinism
+    // GeneralsX @bugfix felipebraz 18/02/2026 Use game frame instead of timestamp
+    UnsignedInt currentFrame = (TheGameLogic) ? TheGameLogic->getFrame() : 1;
 
-	// Map SDL3 button to MouseIO button
-	switch (event.button) {
-		case SDL_BUTTON_LEFT:
-			// GeneralsX @bugfix BenderAI 07/03/2026 Only detect double-click on DOWN events
-			// (matching right/middle button logic). Without this check, rapid clicks cause
-			// UP events with clicks>=2 to become MBS_DoubleClick, which GadgetPushButton
-			// doesn't handle, leaving buttons stuck in WIN_STATE_SELECTED (white overlay).
-			if (event.down && event.clicks >= 2) {
-				result->leftState = MBS_DoubleClick;
-			} else {
-				result->leftState = state;
-			}
-			result->leftFrame = currentFrame;  // GeneralsX @bugfix felipebraz 18/02/2026 Track frame for replay
-			break;
+    // Map SDL3 button to MouseIO button
+    switch (event.button) {
+        case SDL_BUTTON_LEFT:
+            // GeneralsX @bugfix BenderAI 07/03/2026 Only detect double-click on DOWN events
+            // (matching right/middle button logic). Without this check, rapid clicks cause
+            // UP events with clicks>=2 to become MBS_DoubleClick, which GadgetPushButton
+            // doesn't handle, leaving buttons stuck in WIN_STATE_SELECTED (white overlay).
+            if (event.down && event.clicks >= 2) {
+                result->leftState = MBS_DoubleClick;
+            } else {
+                result->leftState = state;
+            }
+            result->leftFrame = currentFrame;  // GeneralsX @bugfix felipebraz 18/02/2026 Track frame for replay
+            break;
 
-		case SDL_BUTTON_RIGHT:
-			// GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
-			// fprintf(stderr, "[MOUSE] Right button: %s\n", event.down ? "DOWN" : "UP");
-			// GeneralsX @bugfix felipebraz 18/02/2026 Use native SDL3 clicks for right button too
-			if (event.down && event.clicks >= 2) {
-				result->rightState = MBS_DoubleClick;
-				// GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
-				// fprintf(stderr, "[MOUSE] Right double-click detected (clicks=%d)\n", event.clicks);
-			} else {
-				result->rightState = state;
-			}
-			result->rightFrame = currentFrame;  // GeneralsX @bugfix felipebraz 18/02/2026 Track frame for replay
-			break;
+        case SDL_BUTTON_RIGHT:
+            // GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
+            // fprintf(stderr, "[MOUSE] Right button: %s\n", event.down ? "DOWN" : "UP");
+            // GeneralsX @bugfix felipebraz 18/02/2026 Use native SDL3 clicks for right button too
+            if (event.down && event.clicks >= 2) {
+                result->rightState = MBS_DoubleClick;
+                // GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
+                // fprintf(stderr, "[MOUSE] Right double-click detected (clicks=%d)\n", event.clicks);
+            } else {
+                result->rightState = state;
+            }
+            result->rightFrame = currentFrame;  // GeneralsX @bugfix felipebraz 18/02/2026 Track frame for replay
+            break;
 
-		case SDL_BUTTON_MIDDLE:
-			// GeneralsX @bugfix felipebraz 18/02/2026 Support double-click for middle button
-			if (event.down && event.clicks >= 2) {
-				result->middleState = MBS_DoubleClick;
-			} else {
-				result->middleState = state;
-			}
-			result->middleFrame = currentFrame;  // GeneralsX @bugfix felipebraz 18/02/2026 Track frame for replay
-			break;
-	}
+        case SDL_BUTTON_MIDDLE:
+            // GeneralsX @bugfix felipebraz 18/02/2026 Support double-click for middle button
+            if (event.down && event.clicks >= 2) {
+                result->middleState = MBS_DoubleClick;
+            } else {
+                result->middleState = state;
+            }
+            result->middleFrame = currentFrame;  // GeneralsX @bugfix felipebraz 18/02/2026 Track frame for replay
+            break;
+    }
 }
 
 /**
  * Translate SDL3 wheel event to MouseIO
  */
-void SDL3Mouse::translateWheelEvent(const SDL_MouseWheelEvent& event, MouseIO *result)
-{
-	// SDL3 mouse position not provided in wheel event, get current position
-	float mouseX, mouseY;
-	SDL_GetMouseState(&mouseX, &mouseY);
+void SDL3Mouse::translateWheelEvent(const SDL_MouseWheelEvent& event, MouseIO* result) {
+    // SDL3 mouse position not provided in wheel event, get current position
+    float mouseX, mouseY;
+    SDL_GetMouseState(&mouseX, &mouseY);
 
-	result->pos.x = (Int)mouseX;
-	result->pos.y = (Int)mouseY;
-	result->deltaPos.x = 0;
-	result->deltaPos.y = 0;
-	// GeneralsX @bugfix felipebraz 18/02/2026 Normalize timestamp to milliseconds (SDL3 uses nanoseconds)
-	result->time = (Uint32)(event.timestamp / 1000000);
+    result->pos.x = (Int)mouseX;
+    result->pos.y = (Int)mouseY;
+    result->deltaPos.x = 0;
+    result->deltaPos.y = 0;
+    // GeneralsX @bugfix felipebraz 18/02/2026 Normalize timestamp to milliseconds (SDL3 uses nanoseconds)
+    result->time = (Uint32)(event.timestamp / 1000000);
 
-	// SDL3 wheel: positive = up/away, negative = down/toward user
-	// Multiply by MOUSE_WHEEL_DELTA (120) to match Windows behavior
-	// GeneralsX @bugfix msmesoft 17/06/2026 macOS "natural scrolling" makes SDL
-	// flag the wheel values as SDL_MOUSEWHEEL_FLIPPED; invert them so the in-game
-	// scroll direction matches the Windows convention regardless of the OS setting.
-	float wheelY = event.y;
-	if (event.direction == SDL_MOUSEWHEEL_FLIPPED)
-		wheelY = -wheelY;
-	result->wheelPos = (Int)(wheelY * MOUSE_WHEEL_DELTA);
+    // SDL3 wheel: positive = up/away, negative = down/toward user
+    // Multiply by MOUSE_WHEEL_DELTA (120) to match Windows behavior
+    // GeneralsX @bugfix msmesoft 17/06/2026 macOS "natural scrolling" makes SDL
+    // flag the wheel values as SDL_MOUSEWHEEL_FLIPPED; invert them so the in-game
+    // scroll direction matches the Windows convention regardless of the OS setting.
+    float wheelY = event.y;
+    if (event.direction == SDL_MOUSEWHEEL_FLIPPED)
+        wheelY = -wheelY;
+    result->wheelPos = (Int)(wheelY * MOUSE_WHEEL_DELTA);
 
-	result->leftState = MBS_None;
-	result->rightState = MBS_None;
-	result->middleState = MBS_None;
+    result->leftState = MBS_None;
+    result->rightState = MBS_None;
+    result->middleState = MBS_None;
 }
 
 /**
@@ -848,100 +775,102 @@ void SDL3Mouse::translateWheelEvent(const SDL_MouseWheelEvent& event, MouseIO *r
  *
  * GeneralsX @bugfix felipebraz 20/02/2026 Fix mouse click coordinates not matching UI layout
  */
-void SDL3Mouse::scaleMouseCoordinates(float rawX, float rawY, Uint32 windowID, int& scaledX, int& scaledY)
-{
-	SDL_Window* window = SDL_GetWindowFromID(windowID);
-	if (!window || !TheDisplay) {
-		scaledX = static_cast<int>(rawX);
-		scaledY = static_cast<int>(rawY);
-		return;
-	}
+void SDL3Mouse::scaleMouseCoordinates(float rawX, float rawY, Uint32 windowID, int& scaledX, int& scaledY) {
+    SDL_Window* window = SDL_GetWindowFromID(windowID);
+    if (!window || !TheDisplay) {
+        scaledX = static_cast<int>(rawX);
+        scaledY = static_cast<int>(rawY);
+        return;
+    }
 
-	int windowWidth = 0, windowHeight = 0;
-	SDL_GetWindowSize(window, &windowWidth, &windowHeight);
+    int windowWidth = 0, windowHeight = 0;
+    SDL_GetWindowSize(window, &windowWidth, &windowHeight);
 
-	if (windowWidth <= 0 || windowHeight <= 0) {
-		scaledX = static_cast<int>(rawX);
-		scaledY = static_cast<int>(rawY);
-		return;
-	}
+    if (windowWidth <= 0 || windowHeight <= 0) {
+        scaledX = static_cast<int>(rawX);
+        scaledY = static_cast<int>(rawY);
+        return;
+    }
 
-	int internalWidth  = TheDisplay->getWidth();
-	int internalHeight = TheDisplay->getHeight();
-	if (internalWidth <= 0 || internalHeight <= 0) {
-		scaledX = static_cast<int>(rawX);
-		scaledY = static_cast<int>(rawY);
-		return;
-	}
+    int internalWidth = TheDisplay->getWidth();
+    int internalHeight = TheDisplay->getHeight();
+    if (internalWidth <= 0 || internalHeight <= 0) {
+        scaledX = static_cast<int>(rawX);
+        scaledY = static_cast<int>(rawY);
+        return;
+    }
 
-	float viewportX = 0.0f;
-	float viewportY = 0.0f;
-	float viewportWidth = static_cast<float>(windowWidth);
-	float viewportHeight = static_cast<float>(windowHeight);
-	int pbX, pbY, pbW, pbH;
-	if (TheDisplay->getViewportRect(pbX, pbY, pbW, pbH)) {
-		// GeneralsX @bugfix Copilot 06/09/2026 Recreate the renderer's aspect-fit rectangle directly
-		// in SDL logical window coordinates. The cached viewport is derived from physical pixels and
-		// rounded to integers; converting it back before mapping Retina input can shift edge hit tests.
-		const float gameAspect = static_cast<float>(internalWidth) / static_cast<float>(internalHeight);
-		const float windowAspect = viewportWidth / viewportHeight;
-		if (windowAspect > gameAspect) {
-			viewportWidth = viewportHeight * gameAspect;
-			viewportX = (static_cast<float>(windowWidth) - viewportWidth) * 0.5f;
-		} else if (windowAspect < gameAspect) {
-			viewportHeight = viewportWidth / gameAspect;
-			viewportY = (static_cast<float>(windowHeight) - viewportHeight) * 0.5f;
-		}
-	}
+    float viewportX = 0.0f;
+    float viewportY = 0.0f;
+    float viewportWidth = static_cast<float>(windowWidth);
+    float viewportHeight = static_cast<float>(windowHeight);
+    int pbX, pbY, pbW, pbH;
+    if (TheDisplay->getViewportRect(pbX, pbY, pbW, pbH)) {
+        // GeneralsX @bugfix Copilot 06/09/2026 Recreate the renderer's aspect-fit rectangle directly
+        // in SDL logical window coordinates. The cached viewport is derived from physical pixels and
+        // rounded to integers; converting it back before mapping Retina input can shift edge hit tests.
+        const float gameAspect = static_cast<float>(internalWidth) / static_cast<float>(internalHeight);
+        const float windowAspect = viewportWidth / viewportHeight;
+        if (windowAspect > gameAspect) {
+            viewportWidth = viewportHeight * gameAspect;
+            viewportX = (static_cast<float>(windowWidth) - viewportWidth) * 0.5f;
+        } else if (windowAspect < gameAspect) {
+            viewportHeight = viewportWidth / gameAspect;
+            viewportY = (static_cast<float>(windowHeight) - viewportHeight) * 0.5f;
+        }
+    }
 
-	float localX = rawX - viewportX;
-	float localY = rawY - viewportY;
-	if (localX < 0.0f) localX = 0.0f;
-	if (localX > viewportWidth) localX = viewportWidth;
-	if (localY < 0.0f) localY = 0.0f;
-	if (localY > viewportHeight) localY = viewportHeight;
+    float localX = rawX - viewportX;
+    float localY = rawY - viewportY;
+    if (localX < 0.0f)
+        localX = 0.0f;
+    if (localX > viewportWidth)
+        localX = viewportWidth;
+    if (localY < 0.0f)
+        localY = 0.0f;
+    if (localY > viewportHeight)
+        localY = viewportHeight;
 
-	scaledX = static_cast<int>(localX * static_cast<float>(internalWidth) / viewportWidth);
-	scaledY = static_cast<int>(localY * static_cast<float>(internalHeight) / viewportHeight);
+    scaledX = static_cast<int>(localX * static_cast<float>(internalWidth) / viewportWidth);
+    scaledY = static_cast<int>(localY * static_cast<float>(internalHeight) / viewportHeight);
 }
 
 /**
  * GeneralsX @feature fnc12 27/11/2026 Game pixels per SDL window point, using the same aspect-fit
  * viewport as scaleMouseCoordinates() (trackpad deltas are in window points).
  */
-void SDL3Mouse::gamePixelsPerPoint(Uint32 windowID, float& scaleX, float& scaleY)
-{
-	scaleX = 1.0f;
-	scaleY = 1.0f;
+void SDL3Mouse::gamePixelsPerPoint(Uint32 windowID, float& scaleX, float& scaleY) {
+    scaleX = 1.0f;
+    scaleY = 1.0f;
 
-	SDL_Window* window = SDL_GetWindowFromID(windowID);
-	if (!window || !TheDisplay) {
-		return;
-	}
+    SDL_Window* window = SDL_GetWindowFromID(windowID);
+    if (!window || !TheDisplay) {
+        return;
+    }
 
-	int windowWidth = 0, windowHeight = 0;
-	SDL_GetWindowSize(window, &windowWidth, &windowHeight);
-	const int internalWidth  = TheDisplay->getWidth();
-	const int internalHeight = TheDisplay->getHeight();
-	if (windowWidth <= 0 || windowHeight <= 0 || internalWidth <= 0 || internalHeight <= 0) {
-		return;
-	}
+    int windowWidth = 0, windowHeight = 0;
+    SDL_GetWindowSize(window, &windowWidth, &windowHeight);
+    const int internalWidth = TheDisplay->getWidth();
+    const int internalHeight = TheDisplay->getHeight();
+    if (windowWidth <= 0 || windowHeight <= 0 || internalWidth <= 0 || internalHeight <= 0) {
+        return;
+    }
 
-	float viewportWidth = static_cast<float>(windowWidth);
-	float viewportHeight = static_cast<float>(windowHeight);
-	int pbX, pbY, pbW, pbH;
-	if (TheDisplay->getViewportRect(pbX, pbY, pbW, pbH)) {
-		const float gameAspect = static_cast<float>(internalWidth) / static_cast<float>(internalHeight);
-		const float windowAspect = viewportWidth / viewportHeight;
-		if (windowAspect > gameAspect) {
-			viewportWidth = viewportHeight * gameAspect;
-		} else if (windowAspect < gameAspect) {
-			viewportHeight = viewportWidth / gameAspect;
-		}
-	}
+    float viewportWidth = static_cast<float>(windowWidth);
+    float viewportHeight = static_cast<float>(windowHeight);
+    int pbX, pbY, pbW, pbH;
+    if (TheDisplay->getViewportRect(pbX, pbY, pbW, pbH)) {
+        const float gameAspect = static_cast<float>(internalWidth) / static_cast<float>(internalHeight);
+        const float windowAspect = viewportWidth / viewportHeight;
+        if (windowAspect > gameAspect) {
+            viewportWidth = viewportHeight * gameAspect;
+        } else if (windowAspect < gameAspect) {
+            viewportHeight = viewportWidth / gameAspect;
+        }
+    }
 
-	scaleX = TrackpadGesture::pointsToGamePixels(1.0f, static_cast<float>(internalWidth), viewportWidth);
-	scaleY = TrackpadGesture::pointsToGamePixels(1.0f, static_cast<float>(internalHeight), viewportHeight);
+    scaleX = TrackpadGesture::pointsToGamePixels(1.0f, static_cast<float>(internalWidth), viewportWidth);
+    scaleY = TrackpadGesture::pointsToGamePixels(1.0f, static_cast<float>(internalHeight), viewportHeight);
 }
 
 /**
@@ -951,45 +880,52 @@ void SDL3Mouse::gamePixelsPerPoint(Uint32 windowID, float& scaleX, float& scaleY
  * scale change. Both at the current cursor position, like the wheel. macOS only: on other platforms
  * this returns false and nothing changes.
  */
-bool SDL3Mouse::translateTrackpadEvent(const SDL_Event& event, MouseIO *result, float& rawX, float& rawY, Uint32& windowID)
-{
+bool SDL3Mouse::translateTrackpadEvent(const SDL_Event& event,
+                                       MouseIO* result,
+                                       float& rawX,
+                                       float& rawY,
+                                       Uint32& windowID) {
 #if GENERALSX_MAC_TRACKPAD
-	float dx = 0.0f, dy = 0.0f;
-	const bool isPan = MacTrackpad::decodePan(event, dx, dy);
-	if (!isPan && event.type != SDL_EVENT_PINCH_UPDATE) {
-		return false;
-	}
+    float dx = 0.0f, dy = 0.0f;
+    const bool isPan = MacTrackpad::decodePan(event, dx, dy);
+    if (!isPan && event.type != SDL_EVENT_PINCH_UPDATE) {
+        return false;
+    }
 
-	SDL_GetMouseState(&rawX, &rawY);
-	SDL_Window* focus = SDL_GetMouseFocus();
-	windowID = isPan ? event.user.windowID : event.pinch.windowID;
-	if (windowID == 0 && focus) {
-		windowID = SDL_GetWindowID(focus);
-	}
+    SDL_GetMouseState(&rawX, &rawY);
+    SDL_Window* focus = SDL_GetMouseFocus();
+    windowID = isPan ? event.user.windowID : event.pinch.windowID;
+    if (windowID == 0 && focus) {
+        windowID = SDL_GetWindowID(focus);
+    }
 
-	result->deltaPos.x = 0;
-	result->deltaPos.y = 0;
-	result->time = (Uint32)(event.common.timestamp / 1000000);
-	result->wheelPos = 0;
-	result->leftState = MBS_None;
-	result->rightState = MBS_None;
-	result->middleState = MBS_None;
+    result->deltaPos.x = 0;
+    result->deltaPos.y = 0;
+    result->time = (Uint32)(event.common.timestamp / 1000000);
+    result->wheelPos = 0;
+    result->leftState = MBS_None;
+    result->rightState = MBS_None;
+    result->middleState = MBS_None;
 
-	if (isPan) {
-		float scaleX = 1.0f, scaleY = 1.0f;
-		gamePixelsPerPoint(windowID, scaleX, scaleY);
-		result->gesture = MOUSE_GESTURE_PAN;
-		result->gestureX = dx * scaleX;
-		result->gestureY = dy * scaleY;
-	} else {
-		result->gesture = MOUSE_GESTURE_PINCH;
-		result->gestureX = event.pinch.scale;
-		result->gestureY = 0.0f;
-	}
-	return true;
+    if (isPan) {
+        float scaleX = 1.0f, scaleY = 1.0f;
+        gamePixelsPerPoint(windowID, scaleX, scaleY);
+        result->gesture = MOUSE_GESTURE_PAN;
+        result->gestureX = dx * scaleX;
+        result->gestureY = dy * scaleY;
+    } else {
+        result->gesture = MOUSE_GESTURE_PINCH;
+        result->gestureX = event.pinch.scale;
+        result->gestureY = 0.0f;
+    }
+    return true;
 #else
-	(void)event; (void)result; (void)rawX; (void)rawY; (void)windowID;
-	return false;
+    (void)event;
+    (void)result;
+    (void)rawX;
+    (void)rawY;
+    (void)windowID;
+    return false;
 #endif
 }
 
@@ -1002,44 +938,40 @@ bool SDL3Mouse::translateTrackpadEvent(const SDL_Event& event, MouseIO *result, 
  *
  * GeneralsX @refactor felipebraz 16/02/2026 Fighter19 event model
  */
-void SDL3Mouse::addSDLEvent(SDL_Event *event)
-{
-	if (!event) {
-		return;
-	}
+void SDL3Mouse::addSDLEvent(SDL_Event* event) {
+    if (!event) {
+        return;
+    }
 
-	// Filter only mouse-related events
-	// GeneralsX @feature fnc12 27/11/2026 plus macOS trackpad pan/pinch (see translateTrackpadEvent)
+    // Filter only mouse-related events
+    // GeneralsX @feature fnc12 27/11/2026 plus macOS trackpad pan/pinch (see translateTrackpadEvent)
 #if GENERALSX_MAC_TRACKPAD
-	const bool isTrackpadEvent =
-		(event->type == MacTrackpad::panEventType() && event->type != 0) || event->type == SDL_EVENT_PINCH_UPDATE;
+    const bool isTrackpadEvent =
+        (event->type == MacTrackpad::panEventType() && event->type != 0) || event->type == SDL_EVENT_PINCH_UPDATE;
 #else
-	const bool isTrackpadEvent = false;
+    const bool isTrackpadEvent = false;
 #endif
-	if (event->type != SDL_EVENT_MOUSE_MOTION &&
-	    event->type != SDL_EVENT_MOUSE_BUTTON_DOWN &&
-	    event->type != SDL_EVENT_MOUSE_BUTTON_UP &&
-	    event->type != SDL_EVENT_MOUSE_WHEEL &&
-	    !isTrackpadEvent) {
-		return;  // Not a mouse event, ignore
-	}
+    if (event->type != SDL_EVENT_MOUSE_MOTION && event->type != SDL_EVENT_MOUSE_BUTTON_DOWN &&
+        event->type != SDL_EVENT_MOUSE_BUTTON_UP && event->type != SDL_EVENT_MOUSE_WHEEL && !isTrackpadEvent) {
+        return;  // Not a mouse event, ignore
+    }
 
-	// Check if buffer is full
-	UnsignedInt nextFreeIndex = (m_nextFreeIndex + 1) % MAX_SDL3_MOUSE_EVENTS;
-	if (nextFreeIndex == m_nextGetIndex) {
-		// GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
-		// fprintf(stderr, "WARNING: SDL3Mouse::addSDLEvent() buffer full (dropped event)\n");
-		return;
-	}
+    // Check if buffer is full
+    UnsignedInt nextFreeIndex = (m_nextFreeIndex + 1) % MAX_SDL3_MOUSE_EVENTS;
+    if (nextFreeIndex == m_nextGetIndex) {
+        // GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
+        // fprintf(stderr, "WARNING: SDL3Mouse::addSDLEvent() buffer full (dropped event)\n");
+        return;
+    }
 
-	// Copy entire event to buffer
-	m_eventBuffer[m_nextFreeIndex] = *event;
+    // Copy entire event to buffer
+    m_eventBuffer[m_nextFreeIndex] = *event;
 
-	// GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
-	// fprintf(stderr, "DEBUG: SDL3Mouse::addSDLEvent() type=%u index=%u\n", event->type, m_nextFreeIndex);
+    // GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
+    // fprintf(stderr, "DEBUG: SDL3Mouse::addSDLEvent() type=%u index=%u\n", event->type, m_nextFreeIndex);
 
-	// Advance write position (circular buffer)
-	m_nextFreeIndex = nextFreeIndex;
+    // Advance write position (circular buffer)
+    m_nextFreeIndex = nextFreeIndex;
 }
 
 /**
@@ -1051,61 +983,60 @@ void SDL3Mouse::addSDLEvent(SDL_Event *event)
  *
  * GeneralsX @refactor felipebraz 16/02/2026 Unified translation
  */
-void SDL3Mouse::translateEvent(UnsignedInt eventIndex, MouseIO *result)
-{
-	if (eventIndex >= MAX_SDL3_MOUSE_EVENTS || !result) {
-		return;
-	}
+void SDL3Mouse::translateEvent(UnsignedInt eventIndex, MouseIO* result) {
+    if (eventIndex >= MAX_SDL3_MOUSE_EVENTS || !result) {
+        return;
+    }
 
-	const SDL_Event& event = m_eventBuffer[eventIndex];
+    const SDL_Event& event = m_eventBuffer[eventIndex];
 
-	// Raw SDL logical window coordinates and window ID, extracted per event type.
-	float rawX = 0.0f, rawY = 0.0f;
-	Uint32 windowID = 0;
+    // Raw SDL logical window coordinates and window ID, extracted per event type.
+    float rawX = 0.0f, rawY = 0.0f;
+    Uint32 windowID = 0;
 
-	// GeneralsX @feature fnc12 27/11/2026 Event slots are reused: only trackpad events set a gesture.
-	result->gesture = MOUSE_GESTURE_NONE;
-	result->gestureX = 0.0f;
-	result->gestureY = 0.0f;
+    // GeneralsX @feature fnc12 27/11/2026 Event slots are reused: only trackpad events set a gesture.
+    result->gesture = MOUSE_GESTURE_NONE;
+    result->gestureX = 0.0f;
+    result->gestureY = 0.0f;
 
-	// Switch on event type and delegate to appropriate translation method
-	switch (event.type) {
-		case SDL_EVENT_MOUSE_MOTION:
-			translateMotionEvent(event.motion, result);
-			rawX     = event.motion.x;
-			rawY     = event.motion.y;
-			windowID = event.motion.windowID;
-			break;
-		case SDL_EVENT_MOUSE_BUTTON_DOWN:
-		case SDL_EVENT_MOUSE_BUTTON_UP:
-			translateButtonEvent(event.button, result);
-			rawX     = event.button.x;
-			rawY     = event.button.y;
-			windowID = event.button.windowID;
-			break;
-		case SDL_EVENT_MOUSE_WHEEL:
-			translateWheelEvent(event.wheel, result);
-			rawX     = event.wheel.mouse_x;
-			rawY     = event.wheel.mouse_y;
-			windowID = event.wheel.windowID;
-			break;
-		default:
-			// GeneralsX @feature fnc12 27/11/2026 macOS trackpad pan / pinch
-			if (translateTrackpadEvent(event, result, rawX, rawY, windowID))
-				break;
-			// Should not happen (sentinel value)
-			memset(result, 0, sizeof(*result));
-			return;
-	}
+    // Switch on event type and delegate to appropriate translation method
+    switch (event.type) {
+        case SDL_EVENT_MOUSE_MOTION:
+            translateMotionEvent(event.motion, result);
+            rawX = event.motion.x;
+            rawY = event.motion.y;
+            windowID = event.motion.windowID;
+            break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            translateButtonEvent(event.button, result);
+            rawX = event.button.x;
+            rawY = event.button.y;
+            windowID = event.button.windowID;
+            break;
+        case SDL_EVENT_MOUSE_WHEEL:
+            translateWheelEvent(event.wheel, result);
+            rawX = event.wheel.mouse_x;
+            rawY = event.wheel.mouse_y;
+            windowID = event.wheel.windowID;
+            break;
+        default:
+            // GeneralsX @feature fnc12 27/11/2026 macOS trackpad pan / pinch
+            if (translateTrackpadEvent(event, result, rawX, rawY, windowID))
+                break;
+            // Should not happen (sentinel value)
+            memset(result, 0, sizeof(*result));
+            return;
+    }
 
-	// Scale from SDL logical window space to game internal resolution.
-	// GeneralsX @bugfix felipebraz 20/02/2026 Without this, UI hit-testing fails because
-	// the game checks clicks against its internal resolution (e.g. 800x600) but SDL
-	// reports coordinates in the current window coordinate space.
-	int scaledX = 0, scaledY = 0;
-	scaleMouseCoordinates(rawX, rawY, windowID, scaledX, scaledY);
-	result->pos.x = scaledX;
-	result->pos.y = scaledY;
+    // Scale from SDL logical window space to game internal resolution.
+    // GeneralsX @bugfix felipebraz 20/02/2026 Without this, UI hit-testing fails because
+    // the game checks clicks against its internal resolution (e.g. 800x600) but SDL
+    // reports coordinates in the current window coordinate space.
+    int scaledX = 0, scaledY = 0;
+    scaleMouseCoordinates(rawX, rawY, windowID, scaledX, scaledY);
+    result->pos.x = scaledX;
+    result->pos.y = scaledY;
 }
 
-#endif // !_WIN32
+#endif  // !_WIN32

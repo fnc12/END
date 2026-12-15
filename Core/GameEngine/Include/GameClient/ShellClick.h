@@ -33,10 +33,17 @@
 #include "GameClient/ShellScreenshot.h"
 #include "GameClient/ShellWindowReport.h"
 
-struct ShellClick
-{
-	std::variant<ShellButtonPress, ShellComboBoxSelection, ShellScreenshot, ShellDisplayReport, ShellQuit, ShellMouseClick,
-		ShellKeyPress, ShellWindowReport, ShellGameReport> action;
+struct ShellClick {
+    std::variant<ShellButtonPress,
+                 ShellComboBoxSelection,
+                 ShellScreenshot,
+                 ShellDisplayReport,
+                 ShellQuit,
+                 ShellMouseClick,
+                 ShellKeyPress,
+                 ShellWindowReport,
+                 ShellGameReport>
+        action;
 
-	double seconds = 0.0;
+    double seconds = 0.0;
 };

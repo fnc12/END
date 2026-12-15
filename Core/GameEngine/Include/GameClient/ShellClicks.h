@@ -41,43 +41,42 @@
 
 #include "GameClient/ShellClick.h"
 
-class ShellClicks
-{
-public:
-	// The -shellClicks argument; FALSE when it is malformed.
-	bool parse(std::string_view clicks);
+class ShellClicks {
+  public:
+    // The -shellClicks argument; FALSE when it is malformed.
+    bool parse(std::string_view clicks);
 
-	// Once per shell update: presses the next button when its time has come.
-	void update();
+    // Once per shell update: presses the next button when its time has come.
+    void update();
 
-private:
-	void perform(const ShellButtonPress &shellButtonPress);
+  private:
+    void perform(const ShellButtonPress& shellButtonPress);
 
-	void perform(const ShellComboBoxSelection &shellComboBoxSelection);
+    void perform(const ShellComboBoxSelection& shellComboBoxSelection);
 
-	void perform(const ShellScreenshot &shellScreenshot);
+    void perform(const ShellScreenshot& shellScreenshot);
 
-	void perform(const ShellDisplayReport &shellDisplayReport);
+    void perform(const ShellDisplayReport& shellDisplayReport);
 
-	void perform(const ShellQuit &shellQuit);
+    void perform(const ShellQuit& shellQuit);
 
-	void perform(const ShellMouseClick &shellMouseClick);
+    void perform(const ShellMouseClick& shellMouseClick);
 
-	void perform(const ShellKeyPress &shellKeyPress);
+    void perform(const ShellKeyPress& shellKeyPress);
 
-	void perform(const ShellWindowReport &shellWindowReport);
+    void perform(const ShellWindowReport& shellWindowReport);
 
-	void perform(const ShellGameReport &shellGameReport);
+    void perform(const ShellGameReport& shellGameReport);
 
-	// The key code of "escape" or "enter"; 0 for any other name.
-	unsigned char keyCode(std::string_view keyName) const;
+    // The key code of "escape" or "enter"; 0 for any other name.
+    unsigned char keyCode(std::string_view keyName) const;
 
-	std::vector<ShellClick> clicks;
-	size_t next = 0;
-	bool started = false;
-	std::chrono::steady_clock::time_point lastTime;
-	unsigned int reportedPresentedFrames = 0;
-	unsigned int reportedFailedPresents = 0;
+    std::vector<ShellClick> clicks;
+    size_t next = 0;
+    bool started = false;
+    std::chrono::steady_clock::time_point lastTime;
+    unsigned int reportedPresentedFrames = 0;
+    unsigned int reportedFailedPresents = 0;
 };
 
 extern ShellClicks TheShellClicks;
