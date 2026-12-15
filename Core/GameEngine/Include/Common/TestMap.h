@@ -123,106 +123,104 @@ struct Coord2D;
 // "TEST_MAP end_map ..." line says how the map was read (an END map file or an EA map converted, its
 // rows, strings and files, its END and legacy identities) and "TEST_MAP logic_crc ..." gives the
 // logic CRC after the last frame.
-class TestMap
-{
-public:
-	struct Settings
-	{
-		Settings();
+class TestMap {
+  public:
+    struct Settings {
+        Settings();
 
-		AsciiString map;
-		AsciiString faction;
-		Int aiCount;
-		Int aiDifficulty; // 0 easy, 1 medium, 2 hard
-		Int startPosition; // 1-based, 0 random
-		Int color; // MultiplayerColor index, -1 random
-		Int frames;
-		Int seed; // 0: the clock
-		AsciiString reportObject; // -testMapObject
-		Int saveFrame; // -testMapSaveFrame: save at this frame, load the save at once and go on (0: no)
-		// GeneralsX @feature fnc12 08/12/2026 -testMapLoadFile <save>: at -testMapSaveFrame load this save of the
-		// user data's Save folder instead of saving (a save of another build: old saves must still load).
-		AsciiString loadFile;
-		AsciiString cells; // -testMapCells: "x,y;x,y" world points whose pathfinder cells are printed
-		AsciiString listObjects; // -testMapListObjects: "template;template" whose objects are printed
-		AsciiString rallyPoint; // -testMapRallyPoint: "name,x,y,frame"
-		AsciiString build; // -testMapBuild: "name,button,frame;name,button,frame"
-		AsciiString lookAt; // -testMapLookAt: "name,frame;name,frame"
-		AsciiString aiFactions; // -testMapAIFaction: "FactionX;FactionY", one per AI slot
-		AsciiString aiStarts; // -testMapAIStart: "1;3", one per AI slot
-		AsciiString attack; // -testMapAttack: "name,target,frame;..."
-		AsciiString attackGround; // -testMapAttackGround: "name,x,y,frame;..."
-		AsciiString shots; // -testMapShots: "template;template"
-		AsciiString projectiles; // -testMapProjectiles: "template;template"
-		Bool realTime; // -testMapRealTime: headless frames at the game's speed
-		AsciiString crcLog; // -testMapCrcLog: "first-last" frames whose CRCs are printed
-		Int crcTraceFrame; // -testMapCrcTrace: the frame whose CRC is traced (0: none)
-	};
+        AsciiString map;
+        AsciiString faction;
+        Int aiCount;
+        Int aiDifficulty;  // 0 easy, 1 medium, 2 hard
+        Int startPosition;  // 1-based, 0 random
+        Int color;  // MultiplayerColor index, -1 random
+        Int frames;
+        Int seed;  // 0: the clock
+        AsciiString reportObject;  // -testMapObject
+        Int saveFrame;  // -testMapSaveFrame: save at this frame, load the save at once and go on (0: no)
+        // GeneralsX @feature fnc12 08/12/2026 -testMapLoadFile <save>: at -testMapSaveFrame load this save of the
+        // user data's Save folder instead of saving (a save of another build: old saves must still load).
+        AsciiString loadFile;
+        AsciiString cells;  // -testMapCells: "x,y;x,y" world points whose pathfinder cells are printed
+        AsciiString listObjects;  // -testMapListObjects: "template;template" whose objects are printed
+        AsciiString rallyPoint;  // -testMapRallyPoint: "name,x,y,frame"
+        AsciiString build;  // -testMapBuild: "name,button,frame;name,button,frame"
+        AsciiString lookAt;  // -testMapLookAt: "name,frame;name,frame"
+        AsciiString aiFactions;  // -testMapAIFaction: "FactionX;FactionY", one per AI slot
+        AsciiString aiStarts;  // -testMapAIStart: "1;3", one per AI slot
+        AsciiString attack;  // -testMapAttack: "name,target,frame;..."
+        AsciiString attackGround;  // -testMapAttackGround: "name,x,y,frame;..."
+        AsciiString shots;  // -testMapShots: "template;template"
+        AsciiString projectiles;  // -testMapProjectiles: "template;template"
+        Bool realTime;  // -testMapRealTime: headless frames at the game's speed
+        AsciiString crcLog;  // -testMapCrcLog: "first-last" frames whose CRCs are printed
+        Int crcTraceFrame;  // -testMapCrcTrace: the frame whose CRC is traced (0: none)
+    };
 
-	static Settings s_settings;
-	// GeneralsX @refactor fnc12 01/12/2026 One declaration per statement.
-	static Int s_startObjectsLocal;
-	static Int s_startObjects;
-	static Int s_startObjectsSkipped;
-	static Int s_loadedObjects; // the objects right after the map load (-headless)
+    static Settings s_settings;
+    // GeneralsX @refactor fnc12 01/12/2026 One declaration per statement.
+    static Int s_startObjectsLocal;
+    static Int s_startObjects;
+    static Int s_startObjectsSkipped;
+    static Int s_loadedObjects;  // the objects right after the map load (-headless)
 
-	// GeneralsX @refactor fnc12 04/12/2026 The body in the .cpp, not the header.
-	static Bool isRequested();
+    // GeneralsX @refactor fnc12 04/12/2026 The body in the .cpp, not the header.
+    static Bool isRequested();
 
-	// GeneralsX @feature fnc12 02/12/2026 Whether this game was started by -testMap (the editor's test
-	// play): END trigger runtime errors are also shown on screen then (END-TRIGGERS-DESIGN.md 10.3).
-	static Bool isTestPlay();
+    // GeneralsX @feature fnc12 02/12/2026 Whether this game was started by -testMap (the editor's test
+    // play): END trigger runtime errors are also shown on screen then (END-TRIGGERS-DESIGN.md 10.3).
+    static Bool isTestPlay();
 
-	// Queues the new game: through TheMessageStream when the client runs, straight to
-	// TheCommandList in -headless mode (the message stream is not processed there).
-	// Returns FALSE (and prints why) when the map cannot be started.
-	static Bool start(Bool toCommandList);
+    // Queues the new game: through TheMessageStream when the client runs, straight to
+    // TheCommandList in -headless mode (the message stream is not processed there).
+    // Returns FALSE (and prints why) when the map cannot be started.
+    static Bool start(Bool toCommandList);
 
-	// -headless: starts the map, runs the frames and returns the exit code.
-	static Int runHeadless();
+    // -headless: starts the map, runs the frames and returns the exit code.
+    static Int runHeadless();
 
-	// Called by the client once the intro is over (like -loadsave and -loadreplay).
-	static void startQueued();
+    // Called by the client once the intro is over (like -loadsave and -loadreplay).
+    static void startQueued();
 
-	// GeneralsX @feature fnc12 07/12/2026 Once per logic frame of a -testMap game, headless or windowed, before the
-	// client's update: the orders of -testMapBuild and the camera of -testMapLookAt due at this frame.
-	static void updateOrders();
+    // GeneralsX @feature fnc12 07/12/2026 Once per logic frame of a -testMap game, headless or windowed, before the
+    // client's update: the orders of -testMapBuild and the camera of -testMapLookAt due at this frame.
+    static void updateOrders();
 
-	// -headless: prints how the map was read, a "TEST_MAP end_map ..." line.
-	static void printEndMap();
+    // -headless: prints how the map was read, a "TEST_MAP end_map ..." line.
+    static void printEndMap();
 
-private:
-	static Bool s_testPlay;
+  private:
+    static Bool s_testPlay;
 
-	// GeneralsX @feature fnc12 02/12/2026 -testMapSaveFrame: saves the game, loads the save at once and
-	// prints "TEST_MAP save_load ..." with the logic CRC before and after; FALSE when either failed.
-	// GeneralsX @feature fnc12 08/12/2026 The line also gives the END version the save names (end_version=, empty for
-	// a save of a build before END 0.1.0); with -testMapLoadFile that save is loaded and nothing is saved.
-	static Bool saveAndLoad();
+    // GeneralsX @feature fnc12 02/12/2026 -testMapSaveFrame: saves the game, loads the save at once and
+    // prints "TEST_MAP save_load ..." with the logic CRC before and after; FALSE when either failed.
+    // GeneralsX @feature fnc12 08/12/2026 The line also gives the END version the save names (end_version=, empty for
+    // a save of a build before END 0.1.0); with -testMapLoadFile that save is loaded and nothing is saved.
+    static Bool saveAndLoad();
 
-	// The frames of the headless game; FALSE when the map load failed the way a malformed map.ini does.
-	static Bool runFrames(UnsignedInt frames);
+    // The frames of the headless game; FALSE when the map load failed the way a malformed map.ini does.
+    static Bool runFrames(UnsignedInt frames);
 
-	// GeneralsX @feature fnc12 06/12/2026 -testMapRallyPoint: the message a click on the ground sends, and the result.
-	static void sendRallyPoint();
-	static void printRallyPoint();
+    // GeneralsX @feature fnc12 06/12/2026 -testMapRallyPoint: the message a click on the ground sends, and the result.
+    static void sendRallyPoint();
+    static void printRallyPoint();
 
-	// GeneralsX @feature fnc12 07/12/2026 -testMapBuild: the orders of this frame, sent as a click on a build button.
-	static void sendBuildOrders(UnsignedInt frame);
-	// GeneralsX @feature fnc12 13/12/2026 -testMapBuild's "dozer,button,frame,x,y": a structure built where a click puts it.
-	static void sendConstructionOrder(UnsignedInt frame, Object *dozer, const CommandButton *button, const Coord2D &where);
-	static void lookAtObjects(UnsignedInt frame);
-	// GeneralsX @feature fnc12 07/12/2026 -testMapAttack, -testMapAttackGround: the orders of this frame, sent as a click;
-	// -testMapShots: the shots fired since the last frame.
-	static void sendAttackOrders(UnsignedInt frame);
-	static void printShots(UnsignedInt frame);
-	// GeneralsX @feature fnc12 11/12/2026 -testMapProjectiles: where each listed projectile is, and where it ended.
-	static void printProjectiles(UnsignedInt frame);
-	static UnsignedInt s_ordersFrame; // the logic frame whose orders were sent (one pass per frame)
+    // GeneralsX @feature fnc12 07/12/2026 -testMapBuild: the orders of this frame, sent as a click on a build button.
+    static void sendBuildOrders(UnsignedInt frame);
+    // GeneralsX @feature fnc12 13/12/2026 -testMapBuild's "dozer,button,frame,x,y": a structure built where a click puts it.
+    static void
+    sendConstructionOrder(UnsignedInt frame, Object* dozer, const CommandButton* button, const Coord2D& where);
+    static void lookAtObjects(UnsignedInt frame);
+    // GeneralsX @feature fnc12 07/12/2026 -testMapAttack, -testMapAttackGround: the orders of this frame, sent as a click;
+    // -testMapShots: the shots fired since the last frame.
+    static void sendAttackOrders(UnsignedInt frame);
+    static void printShots(UnsignedInt frame);
+    // GeneralsX @feature fnc12 11/12/2026 -testMapProjectiles: where each listed projectile is, and where it ended.
+    static void printProjectiles(UnsignedInt frame);
+    static UnsignedInt s_ordersFrame;  // the logic frame whose orders were sent (one pass per frame)
 
-public:
-
-	// GeneralsX @feature fnc12 27/11/2026 A map object owned by a start position was given to `team`
-	// (null: nobody starts there, it was left out). Counted for the -headless result line.
-	static void noteStartPositionObject(const Team *team);
+  public:
+    // GeneralsX @feature fnc12 27/11/2026 A map object owned by a start position was given to `team`
+    // (null: nobody starts there, it was left out). Counted for the -headless result line.
+    static void noteStartPositionObject(const Team* team);
 };
