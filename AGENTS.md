@@ -151,6 +151,10 @@ feature and what checks it. Update that table when you add a feature.
   [game arguments]` plays a map there headless with the Mac's game data and prints its `TEST_MAP`
   lines. A check that asks for "the same logic CRC on the three platforms" runs Windows this way
   when the gaming PC is off; "no game build in the VM" is not a reason to skip it.
+- **No VM sound on the owner's speakers**: the owner works on this Mac. Start the Tart VM only as
+  `tart run gui-sandbox --no-graphics --no-audio` (without `--no-audio` the game's sound plays out of the Mac);
+  a VM already running with sound: mute it with `ssh admin@<ip> osascript -e "set volume output muted true"`.
+  Parallels VMs keep their sound device off. Stop the VM when your checks are done.
 - **Cross-platform Replay Tests** (`.github/workflows/replay-tests-crossplatform.yml`): on every
   push to master (and manual dispatch) it builds Zero Hour on self-hosted Windows x86, macOS
   arm64 and Linux x86_64 runners, plays `Tests/replays/macos` on each, and fails unless every
