@@ -45,6 +45,7 @@
 #include "GameClient/Keyboard.h"
 #include "GameClient/Mouse.h"
 #include "GameClient/GlobalLanguage.h"
+#include "GameClient/ShellMouseSideButtons.h"
 
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/ScriptEngine.h"
@@ -202,6 +203,9 @@ void Mouse::processMouseEvent(Int index) {
     m_currMouse.gesture = m_mouseEvents[index].gesture;
     m_currMouse.gestureX = m_mouseEvents[index].gestureX;
     m_currMouse.gestureY = m_mouseEvents[index].gestureY;
+
+    // GeneralsX @feature fnc12 15/12/2026 A side button press is per event too.
+    m_currMouse.sideButton = m_mouseEvents[index].sideButton;
 
     // Check Left Mouse State
     if (m_mouseEvents[index].leftState != MBS_None) {
@@ -776,6 +780,13 @@ void Mouse::createStreamMessages() {
             msg->appendRealArgument(m_currMouse.gestureX);
             msg->appendRealArgument(m_currMouse.gestureY);
         }
+
+        // GeneralsX @feature fnc12 15/12/2026 The side buttons: Back in a shell menu is Esc
+        // (GameClient/ShellMouseSideButtons.h); nothing in a match.
+        if (m_currMouse.sideButton != MouseSideButton::None) {
+            const ShellMouseSideButtons shellMouseSideButtons;
+            shellMouseSideButtons.press(m_currMouse.sideButton);
+        }
     }
 }
 
@@ -912,6 +923,10 @@ Bool Mouse::isCursorCaptured() {
 }
 
 // ------------------------------------------------------------------------------------------------
+Bool Mouse::simulateSideButtonClick(MouseSideButton) {
+    return FALSE;
+}
+
 void Mouse::loseFocus() {
     // Free the cursor when losing window focus.
     blockCapture(CursorCaptureBlockReason_Unfocused);

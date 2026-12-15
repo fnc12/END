@@ -60,6 +60,7 @@ class SDL3Mouse : public Mouse {
     virtual void setVisibility(Bool visible);
     virtual void loseFocus();
     virtual void regainFocus();
+    Bool simulateSideButtonClick(MouseSideButton mouseSideButton) override;
 
     // SDL3-specific methods
     // Fighter19 pattern: addSDLEvent() accepts raw SDL_Event directly

@@ -84,6 +84,8 @@ void Win32Mouse::translateEvent(UnsignedInt eventIndex, MouseIO* result) {
     // set these to defaults
     result->leftState = result->middleState = result->rightState = MBS_None;
     result->pos.x = result->pos.y = result->wheelPos = 0;
+    // GeneralsX @feature fnc12 15/12/2026 Event slots are reused: only a side button press sets one.
+    result->sideButton = MouseSideButton::None;
 
     // Time is the same for all events
     result->time = m_eventBuffer[eventIndex].time;
@@ -166,6 +168,31 @@ void Win32Mouse::translateEvent(UnsignedInt eventIndex, MouseIO* result) {
         case WM_RBUTTONDBLCLK: {
 
             result->rightState = MBS_DoubleClick;
+            result->pos.x = LOWORD(lParam);
+            result->pos.y = HIWORD(lParam);
+            break;
+        }
+
+        // ------------------------------------------------------------------------
+        // GeneralsX @feature fnc12 15/12/2026 The side buttons (GameClient/MouseSideButton.h): XBUTTON1 is Back,
+        // XBUTTON2 Forward. A quick second press comes as a double click (the window class has CS_DBLCLKS): it is a
+        // press too. The release only moves the pointer.
+        case WM_XBUTTONDOWN:
+        case WM_XBUTTONDBLCLK: {
+
+            if (GET_XBUTTON_WPARAM(wParam) == XBUTTON1) {
+                result->sideButton = MouseSideButton::Back;
+            } else if (GET_XBUTTON_WPARAM(wParam) == XBUTTON2) {
+                result->sideButton = MouseSideButton::Forward;
+            }
+            result->pos.x = LOWORD(lParam);
+            result->pos.y = HIWORD(lParam);
+            break;
+        }
+
+        // ------------------------------------------------------------------------
+        case WM_XBUTTONUP: {
+
             result->pos.x = LOWORD(lParam);
             result->pos.y = HIWORD(lParam);
             break;
@@ -292,6 +319,20 @@ void Win32Mouse::addWin32Event(UINT msg, WPARAM wParam, LPARAM lParam, DWORD tim
     m_nextFreeIndex++;
     if (m_nextFreeIndex >= Mouse::NUM_MOUSE_EVENTS)
         m_nextFreeIndex = 0;
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool Win32Mouse::simulateSideButtonClick(MouseSideButton mouseSideButton) {
+    if (mouseSideButton == MouseSideButton::None) {
+        return FALSE;
+    }
+    const WORD xButton = mouseSideButton == MouseSideButton::Back ? XBUTTON1 : XBUTTON2;
+    const MouseIO* mouseStatus = getMouseStatus();
+    const LPARAM position = MAKELPARAM(mouseStatus->pos.x, mouseStatus->pos.y);
+    const DWORD time = timeGetTime();
+    addWin32Event(WM_XBUTTONDOWN, MAKEWPARAM(0, xButton), position, time);
+    addWin32Event(WM_XBUTTONUP, MAKEWPARAM(0, xButton), position, time);
+    return TRUE;
 }
 
 extern HINSTANCE ApplicationHInstance;

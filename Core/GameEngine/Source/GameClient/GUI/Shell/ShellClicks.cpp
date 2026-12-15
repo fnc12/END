@@ -40,6 +40,7 @@
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/KeyDefs.h"
+#include "GameClient/Mouse.h"
 #include "GameLogic/GameLogic.h"
 
 ShellClicks TheShellClicks;
@@ -84,6 +85,13 @@ bool ShellClicks::parse(std::string_view clicksText) {
                 return false;
             }
             shellClick.action = ShellKeyPress{std::string(keyName), key};
+        } else if (step.rfind("@mouse:", 0) == 0) {
+            const std::string_view buttonName = step.substr(7);
+            const MouseSideButton mouseSideButton = this->mouseSideButton(buttonName);
+            if (mouseSideButton == MouseSideButton::None) {
+                return false;
+            }
+            shellClick.action = ShellMouseSideButtonPress{std::string(buttonName), mouseSideButton};
         } else if (step.empty() || step.front() == '@') {
             return false;
         } else if (equals != std::string_view::npos) {
@@ -342,6 +350,25 @@ void ShellClicks::perform(const ShellGameReport&) {
                  "SHELL_GAME inGame=%d map='%s'\n",
                  inGame ? 1 : 0,
                  TheGlobalData != nullptr ? TheGlobalData->m_mapName.str() : "");
+}
+
+void ShellClicks::perform(const ShellMouseSideButtonPress& shellMouseSideButtonPress) {
+    const bool sent =
+        TheMouse != nullptr && TheMouse->simulateSideButtonClick(shellMouseSideButtonPress.mouseSideButton);
+    std::fprintf(stderr,
+                 "SHELL_MOUSE button=%s sent=%s\n",
+                 shellMouseSideButtonPress.buttonName.c_str(),
+                 sent ? "yes" : "no");
+}
+
+MouseSideButton ShellClicks::mouseSideButton(std::string_view buttonName) const {
+    if (buttonName == "back") {
+        return MouseSideButton::Back;
+    }
+    if (buttonName == "forward") {
+        return MouseSideButton::Forward;
+    }
+    return MouseSideButton::None;
 }
 
 unsigned char ShellClicks::keyCode(std::string_view keyName) const {

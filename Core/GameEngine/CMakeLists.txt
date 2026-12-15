@@ -294,6 +294,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/Module/BeaconClientUpdate.h
     Include/GameClient/Module/SwayClientUpdate.h
     Include/GameClient/Mouse.h
+    Include/GameClient/MouseSideButton.h
     Include/GameClient/ParabolicEase.h
     Include/GameClient/ParticleSys.h
     Include/GameClient/PlaceEventTranslator.h
@@ -316,6 +317,8 @@ set(GAMEENGINE_SRC
     Include/GameClient/ShellGameReport.h
     Include/GameClient/ShellHooks.h
     Include/GameClient/ShellKeyPress.h
+    Include/GameClient/ShellMouseSideButtonPress.h
+    Include/GameClient/ShellMouseSideButtons.h
     Include/GameClient/ShellMenuScheme.h
     Include/GameClient/ShellMouseClick.h
     Include/GameClient/ShellQuit.h
@@ -982,6 +985,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/Shell/Shell.cpp
     Source/GameClient/GUI/Shell/ShellClicks.cpp
     Source/GameClient/GUI/Shell/ShellEscape.cpp
+    Source/GameClient/GUI/Shell/ShellMouseSideButtons.cpp
     Source/GameClient/GUI/Shell/ShellMenuScheme.cpp
     Source/GameClient/GUI/WindowLayout.cpp
     Source/GameClient/GUI/WindowVideoManager.cpp

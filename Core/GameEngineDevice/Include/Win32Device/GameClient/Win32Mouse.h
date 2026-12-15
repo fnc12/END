@@ -78,6 +78,10 @@ class Win32Mouse : public Mouse {
     /// add an event from a win32 window procedure
     void addWin32Event(UINT msg, WPARAM wParam, LPARAM lParam, DWORD time);
 
+    // GeneralsX @feature fnc12 15/12/2026 WM_XBUTTONDOWN and WM_XBUTTONUP of that button added as the window procedure
+    // adds them (GameClient/Mouse.h).
+    Bool simulateSideButtonClick(MouseSideButton mouseSideButton) override;
+
   protected:
     virtual void capture() override;  ///< capture the mouse
     virtual void releaseCapture() override;  ///< release mouse capture

@@ -32,6 +32,9 @@
 // map dialog (scripts/qa/menus/): "@click:<window>" (GameClient/ShellMouseClick.h), "@key:escape" and "@key:enter"
 // (GameClient/ShellKeyPress.h); and reports: "@state:<window>" (GameClient/ShellWindowReport.h), "@game"
 // (GameClient/ShellGameReport.h). "<list box>=<entry text>" selects a list box's entry.
+//
+// GeneralsX @feature fnc12 15/12/2026 "@mouse:back" and "@mouse:forward": a side mouse button through the mouse device
+// (GameClient/ShellMouseSideButtonPress.h), for the check of the side buttons in the menus (scripts/qa/menus/).
 
 #pragma once
 
@@ -67,6 +70,11 @@ class ShellClicks {
     void perform(const ShellWindowReport& shellWindowReport);
 
     void perform(const ShellGameReport& shellGameReport);
+
+    void perform(const ShellMouseSideButtonPress& shellMouseSideButtonPress);
+
+    // The side button of "back" or "forward"; None for any other name.
+    MouseSideButton mouseSideButton(std::string_view buttonName) const;
 
     // The key code of "escape" or "enter"; 0 for any other name.
     unsigned char keyCode(std::string_view keyName) const;

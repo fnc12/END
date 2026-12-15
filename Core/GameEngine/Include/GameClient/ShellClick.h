@@ -29,6 +29,7 @@
 #include "GameClient/ShellGameReport.h"
 #include "GameClient/ShellKeyPress.h"
 #include "GameClient/ShellMouseClick.h"
+#include "GameClient/ShellMouseSideButtonPress.h"
 #include "GameClient/ShellQuit.h"
 #include "GameClient/ShellScreenshot.h"
 #include "GameClient/ShellWindowReport.h"
@@ -42,7 +43,8 @@ struct ShellClick {
                  ShellMouseClick,
                  ShellKeyPress,
                  ShellWindowReport,
-                 ShellGameReport>
+                 ShellGameReport,
+                 ShellMouseSideButtonPress>
         action;
 
     double seconds = 0.0;

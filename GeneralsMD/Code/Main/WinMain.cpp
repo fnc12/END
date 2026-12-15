@@ -700,6 +700,18 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
             }
 
             //-------------------------------------------------------------------------
+            // GeneralsX @feature fnc12 15/12/2026 The side buttons X1 (Back) and X2 (Forward): Back goes back in the
+            // menus (GameClient/ShellMouseSideButtons.h). An application that processes them returns TRUE.
+            case WM_XBUTTONDOWN:
+            case WM_XBUTTONUP:
+            case WM_XBUTTONDBLCLK: {
+                if (TheWin32Mouse)
+                    TheWin32Mouse->addWin32Event(message, wParam, lParam, TheMessageTime);
+
+                return TRUE;
+            }
+
+            //-------------------------------------------------------------------------
             case 0x020A:  // WM_MOUSEWHEEL
             {
                 if (TheWin32Mouse == nullptr)

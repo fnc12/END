@@ -53,6 +53,7 @@
 #include "Common/SubsystemInterface.h"
 #include "Common/AsciiString.h"
 #include "Common/UnicodeString.h"
+#include "GameClient/MouseSideButton.h"
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////
 
@@ -121,6 +122,11 @@ struct MouseIO {
     Int gesture;  ///< MouseGesture
     Real gestureX;  ///< PAN: screen pixels the content follows; PINCH: scale change
     Real gestureY;  ///< PAN: screen pixels the content follows
+
+    // GeneralsX @feature fnc12 15/12/2026 The side button pressed in this event (GameClient/MouseSideButton.h), None for
+    // any other; per event, never cumulated. Zero (None) in the memset buffers, so devices that never set it are
+    // unchanged.
+    MouseSideButton sideButton;
 };
 
 // GeneralsX @feature fnc12 27/11/2026 Values equal TrackpadGesture::Kind (GameClient/TrackpadGesture.h).
@@ -333,6 +339,11 @@ class Mouse : public SubsystemInterface {
     void drawCursorText();  ///< draw the mouse cursor text
     Int getCursorIndex(const AsciiString& name);
     void resetTooltipDelay();
+
+    // GeneralsX @feature fnc12 15/12/2026 For the menu checks (-shellClicks "@mouse:back", GameClient/ShellClicks.h): a
+    // press and release of that side button handed to the device's own event buffer, as the system delivers a real one,
+    // at the pointer's position. FALSE when the device cannot (no side buttons in this device's code).
+    virtual Bool simulateSideButtonClick(MouseSideButton mouseSideButton);
 
     virtual void loseFocus();  ///< called when window has lost focus
     virtual void regainFocus();  ///< called when window has regained focus

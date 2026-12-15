@@ -516,6 +516,34 @@ void SDL3Mouse::setVisibility(Bool visible) {
 }
 
 /**
+ * GeneralsX @feature fnc12 15/12/2026 A side button's press and release added to the buffer as SDL delivers them
+ * (GameClient/Mouse.h), at the pointer's position in the game's window.
+ */
+Bool SDL3Mouse::simulateSideButtonClick(MouseSideButton mouseSideButton) {
+    if (mouseSideButton == MouseSideButton::None || m_Window == nullptr) {
+        return FALSE;
+    }
+    float x = 0.0f;
+    float y = 0.0f;
+    SDL_GetMouseState(&x, &y);
+    SDL_Event event;
+    SDL_zero(event);
+    event.button.windowID = SDL_GetWindowID(m_Window);
+    event.button.which = 0;
+    event.button.button = mouseSideButton == MouseSideButton::Back ? SDL_BUTTON_X1 : SDL_BUTTON_X2;
+    event.button.clicks = 1;
+    event.button.x = x;
+    event.button.y = y;
+    for (const bool down: {true, false}) {
+        event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+        event.button.down = down;
+        event.button.timestamp = SDL_GetTicksNS();
+        addSDLEvent(&event);
+    }
+    return TRUE;
+}
+
+/**
  * Handle window losing focus
  */
 void SDL3Mouse::loseFocus() {
@@ -730,6 +758,20 @@ void SDL3Mouse::translateButtonEvent(const SDL_MouseButtonEvent& event, MouseIO*
                 result->middleState = state;
             }
             result->middleFrame = currentFrame;  // GeneralsX @bugfix felipebraz 18/02/2026 Track frame for replay
+            break;
+
+        // GeneralsX @feature fnc12 15/12/2026 The side buttons (GameClient/MouseSideButton.h): X1 is Back, X2
+        // Forward, on the press (a quick second press too); the release only moves the pointer.
+        case SDL_BUTTON_X1:
+            if (event.down) {
+                result->sideButton = MouseSideButton::Back;
+            }
+            break;
+
+        case SDL_BUTTON_X2:
+            if (event.down) {
+                result->sideButton = MouseSideButton::Forward;
+            }
             break;
     }
 }
@@ -998,6 +1040,8 @@ void SDL3Mouse::translateEvent(UnsignedInt eventIndex, MouseIO* result) {
     result->gesture = MOUSE_GESTURE_NONE;
     result->gestureX = 0.0f;
     result->gestureY = 0.0f;
+    // GeneralsX @feature fnc12 15/12/2026 Only a side button press sets a side button.
+    result->sideButton = MouseSideButton::None;
 
     // Switch on event type and delegate to appropriate translation method
     switch (event.type) {
