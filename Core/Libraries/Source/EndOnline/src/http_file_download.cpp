@@ -13,6 +13,12 @@ namespace end_online {
     }
 
     void HttpFileDownload::start(std::string_view url, std::uint64_t maximumSize) {
+        this->start(url, maximumSize, HttpDownloadOptions());
+    }
+
+    void HttpFileDownload::start(std::string_view url,
+                                 std::uint64_t maximumSize,
+                                 const HttpDownloadOptions& httpDownloadOptions) {
         this->cancel();
         this->received.clear();
         this->failure.clear();
@@ -36,8 +42,8 @@ namespace end_online {
         this->multiHandle = multiHandle;
         const std::string address(url);
         curl_easy_setopt(handle, CURLOPT_URL, address.c_str());
-        curl_easy_setopt(handle, CURLOPT_CONNECTTIMEOUT, 15L);
-        curl_easy_setopt(handle, CURLOPT_TIMEOUT, 600L);
+        curl_easy_setopt(handle, CURLOPT_CONNECTTIMEOUT, static_cast<long>(httpDownloadOptions.connectTimeout.count()));
+        curl_easy_setopt(handle, CURLOPT_TIMEOUT, static_cast<long>(httpDownloadOptions.timeout.count()));
         curl_easy_setopt(handle, CURLOPT_FOLLOWLOCATION, 1L);
         curl_easy_setopt(handle, CURLOPT_MAXREDIRS, 3L);
 #if LIBCURL_VERSION_NUM >= 0x075500
@@ -48,6 +54,9 @@ namespace end_online {
         curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, &HttpFileDownload::receive);
         curl_easy_setopt(handle, CURLOPT_WRITEDATA, this);
         CurlDefaults().apply(handle);
+        if (!httpDownloadOptions.userAgent.empty()) {
+            curl_easy_setopt(handle, CURLOPT_USERAGENT, httpDownloadOptions.userAgent.c_str());
+        }
         curl_multi_add_handle(multiHandle, handle);
         this->update();
     }

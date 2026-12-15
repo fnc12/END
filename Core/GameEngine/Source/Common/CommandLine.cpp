@@ -42,6 +42,7 @@
 #include "Common/BotRoomConfiguration.h"
 #include "Common/LanTest.h"
 #include "Common/TestMap.h"
+#include "Common/UpdateCheck.h"
 #include "GameNetwork/OnlineRelay.h"
 #include "Common/version.h"
 #include "Common/WorkingDirectory.h"
@@ -1283,6 +1284,28 @@ Int parseOnlineServer(char* args[], int num) {
     return 1;
 }
 
+// GeneralsX @feature fnc12 15/12/2026 The main menu's check for a newer END (Common/UpdateCheck.h): -noUpdateCheck
+// switches it off (the test scripts pass it), -updateCheckUrl <url> reads another latest.json (a file:// path is read
+// from the disk, nothing goes to the network: the UI check), -updateCheckDevBuild checks in a build with uncommitted
+// changes or a debug build too.
+Int parseNoUpdateCheck(char*[], int) {
+    TheUpdateCheck.disable();
+    return 1;
+}
+
+Int parseUpdateCheckUrl(char* args[], int num) {
+    if (num > 1) {
+        TheUpdateCheck.setSourceOverride(args[1]);
+        return 2;
+    }
+    return 1;
+}
+
+Int parseUpdateCheckDevBuild(char*[], int) {
+    TheUpdateCheck.allowDevelopmentBuild();
+    return 1;
+}
+
 // GeneralsX @feature fnc12 07/12/2026 -testMapAIFaction, -testMapAIStart, -testMapAttack, -testMapAttackGround and
 // -testMapShots (Common/TestMap.h): each takes one argument, kept as written.
 Int parseTestMapSetting(char* args[], int num, AsciiString& setting) {
@@ -1318,6 +1341,15 @@ Int parseTestMapProjectiles(char* args[], int num) {
     return parseTestMapSetting(args, num, TestMap::s_settings.projectiles);
 }
 
+// GeneralsX @feature fnc12 15/12/2026 -testMapTrackObjects <frames> (Common/TestMap.h).
+Int parseTestMapTrackObjects(char* args[], int num) {
+    if (num > 1) {
+        TestMap::s_settings.trackObjectsFrames = atoi(args[1]);
+        return 2;
+    }
+    return 1;
+}
+
 // GeneralsX @feature fnc12 07/12/2026 -testMapCrcLog <first>-<last> and -testMapCrcTrace <frame> (Common/TestMap.h).
 Int parseTestMapCrcLog(char* args[], int num) {
     return parseTestMapSetting(args, num, TestMap::s_settings.crcLog);
@@ -1351,6 +1383,8 @@ Int parseShellClicks(char* args[], int num) {
     if (num > 1) {
         if (!TheShellClicks.parse(args[1]))
             fprintf(stderr, "SHELL_CLICK error: -shellClicks '%s' is not \"<window>,<seconds>;...\"\n", args[1]);
+        // GeneralsX @feature fnc12 15/12/2026 A scripted run: no update check unless -updateCheckUrl names one.
+        TheUpdateCheck.markScriptedRun();
         return 2;
     }
     return 1;
@@ -1575,11 +1609,16 @@ Int parseCampaignTestQuit(char* args[], int num) {
 // Initial Params are parsed before Windows Creation.
 // Note that except for TheGlobalData, no other global objects exist yet when these are parsed.
 // GeneralsX @refactor fnc12 06/12/2026 std::array instead of a C array (std::to_array counts the entries).
-static const auto paramsForStartup = std::to_array<CommandLineParam>({
+// GeneralsX @refactor fnc12 15/12/2026 parametersForStartup and parametersForEngineInit, not params...: no abbreviations.
+static const auto parametersForStartup = std::to_array<CommandLineParam>({
     // GeneralsX @feature dogefly233/felipebraz 13/11/2026 Force loose files on disk to override mod archives (#397)
     {"-looseWins", parseLooseWins},
     // GeneralsX @feature fnc12 07/12/2026 The END relay server (GameNetwork/OnlineRelay.h)
     {"-onlineServer", parseOnlineServer},
+    // GeneralsX @feature fnc12 15/12/2026 The update check (Common/UpdateCheck.h)
+    {"-noUpdateCheck", parseNoUpdateCheck},
+    {"-updateCheckUrl", parseUpdateCheckUrl},
+    {"-updateCheckDevBuild", parseUpdateCheckDevBuild},
 
     {"-win", parseWin},
     {"-fullscreen", parseNoWin},
@@ -1650,6 +1689,7 @@ static const auto paramsForStartup = std::to_array<CommandLineParam>({
     {"-testMapAttackGround", parseTestMapAttackGround},
     {"-testMapShots", parseTestMapShots},
     {"-testMapProjectiles", parseTestMapProjectiles},
+    {"-testMapTrackObjects", parseTestMapTrackObjects},
     {"-testMapRealTime", parseTestMapRealTime},
     {"-testMapCrcLog", parseTestMapCrcLog},
     {"-testMapCrcTrace", parseTestMapCrcTrace},
@@ -1734,7 +1774,7 @@ static const std::array<CommandLineParam, 1> paramsForModInit = {{
 
 // These Params are parsed during Engine Init after GameData.ini is loaded
 // GeneralsX @refactor fnc12 05/12/2026 std::array instead of a C array (std::to_array counts the entries).
-static const auto paramsForEngineInit = std::to_array<CommandLineParam>({
+static const auto parametersForEngineInit = std::to_array<CommandLineParam>({
     {"-nologo", parseNoLogo},  // TheSuperHackers @tweak Is now available in Release builds.
     {"-noshellmap", parseNoShellMap},
     {"-noShellAnim", parseNoWindowAnimation},  // TheSuperHackers @tweak Is now available in Release builds.
@@ -1991,8 +2031,8 @@ void CommandLine::parseCommandLineForStartup() {
         return;
     TheWritableGlobalData->m_commandLineData.m_hasParsedCommandLineForStartup = true;
 
-    parseCommandLine(paramsForStartup.data(),
-                     static_cast<int>(paramsForStartup.size()),
+    parseCommandLine(parametersForStartup.data(),
+                     static_cast<int>(parametersForStartup.size()),
                      TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 
     // GeneralsX @bugfix fbraz 15/09/2026 Restrict default executable working directory fallback to Windows
@@ -2025,8 +2065,8 @@ void CommandLine::parseCommandLineForEngineInit() {
                       ("parseCommandLineForEngineInit is expected to be called once only\n"));
     TheWritableGlobalData->m_commandLineData.m_hasParsedCommandLineForEngineInit = true;
 
-    parseCommandLine(paramsForEngineInit.data(),
-                     static_cast<int>(paramsForEngineInit.size()),
+    parseCommandLine(parametersForEngineInit.data(),
+                     static_cast<int>(parametersForEngineInit.size()),
                      TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 
     // GeneralsX @bugfix fnc12 06/12/2026 Headless runs and test harnesses are silent. GameData.ini (AudioOn = Yes)

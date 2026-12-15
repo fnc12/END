@@ -209,7 +209,6 @@
                 "SAGE_USE_OPENAL": "OFF",
                 "SAGE_USE_MINIAUDIO": "ON",
                 "SAGE_USE_GLM": "ON",
-                "SAGE_UPDATE_CHECK": "ON",
                 "RTS_CRASHDUMP_ENABLE": "OFF",
                 "RTS_BUILD_OPTION_FFMPEG": "ON"
             }
@@ -229,7 +228,6 @@
                 "SAGE_USE_OPENAL": "ON",
                 "SAGE_USE_MINIAUDIO": "OFF",
                 "SAGE_USE_GLM": "ON",
-                "SAGE_UPDATE_CHECK": "ON",
                 "RTS_CRASHDUMP_ENABLE": "OFF",
                 "RTS_BUILD_OPTION_FFMPEG": "ON"
             }
@@ -253,7 +251,6 @@
                 "SAGE_USE_MINIAUDIO": "ON",
                 "SAGE_USE_GLM": "ON",
                 "SAGE_USE_MOLTENVK": "ON",
-                "SAGE_UPDATE_CHECK": "ON",
                 "RTS_CRASHDUMP_ENABLE": "OFF",
                 "RTS_BUILD_OPTION_FFMPEG": "ON",
                 "RTS_BUILD_OPTION_SAGE_PATCH": "ON"
@@ -282,7 +279,6 @@
                 "SAGE_USE_MINIAUDIO": "OFF",
                 "SAGE_USE_GLM": "ON",
                 "SAGE_USE_MOLTENVK": "ON",
-                "SAGE_UPDATE_CHECK": "ON",
                 "RTS_CRASHDUMP_ENABLE": "OFF",
                 "RTS_BUILD_OPTION_FFMPEG": "ON",
                 "RTS_BUILD_OPTION_SAGE_PATCH": "ON"
@@ -331,7 +327,6 @@
                 "SAGE_USE_OPENAL": "OFF",
                 "SAGE_USE_SDL3": "ON",
                 "SAGE_USE_WEBGPU": "ON",
-                "SAGE_UPDATE_CHECK": "OFF",
                 "RTS_BUILD_OPTION_SAGE_PATCH": "OFF"
             },
             "description": "Build Zero Hour for Chrome with WebAssembly and WebGPU."
@@ -358,7 +353,6 @@
                 "SAGE_USE_GLM": "ON",
                 "SAGE_USE_MOLTENVK": "ON",
                 "SAGE_DXVK_USE_LOCAL_FORK": "ON",
-                "SAGE_UPDATE_CHECK": "OFF",
                 "SAGE_USE_NGMP": "OFF",
                 "SAGE_USE_GAMESPY": "OFF",
                 "RTS_CRASHDUMP_ENABLE": "OFF",

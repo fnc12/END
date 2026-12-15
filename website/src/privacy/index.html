@@ -40,6 +40,10 @@
 		<p>END has no telemetry, no analytics, no ads and no crash reporting. Skirmish, the campaign, LAN games and the
 		END Editor work without an account and send nothing to us. LAN games talk only to computers on your local
 		network.</p>
+		<p>Once at start, when the main menu opens, the game checks whether a newer version of END is out: it downloads
+		<code>endrts.com/download/latest.json</code>, and the request carries only the game's version and system (for
+		example <code>END/0.1.4 (macOS; arm64)</code>), which the server counts like the browser names below.
+		<code>UpdateCheck = no</code> in <code>Options.ini</code> or <code>-noUpdateCheck</code> turns it off.</p>
 	</div>
 </section>
 

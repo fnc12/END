@@ -1090,4 +1090,3 @@ target_precompile_headers(g_gameengine PRIVATE
     [["Precompiled/BasePrecomp.h"]] # Must be first
 )
 
-# UpdateChecker is now in Core/GameEngine (shared between Generals and GeneralsMD).

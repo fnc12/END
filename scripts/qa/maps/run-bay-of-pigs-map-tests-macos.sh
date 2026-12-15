@@ -33,12 +33,20 @@
 #    - BayOfPigsSix (five computer players and the idle local player, AI_FRAMES frames; the local player may be beaten by
 #      then): the game runs without a crash,
 #      the computers capture shipyards and build ships (../shipyard/ai_additions.py, as on Hormuz).
+#    - BayOfPigsFerry (the owner's playtest of 15/12/2026: the computer's transport unloaded in his base and stayed there
+#      for the rest of the game): an Easy China Tank General computer at start 4 against the idle local player at start
+#      1 (a Hard one takes his base on foot before its second wave), FERRY_FRAMES frames, the transports and shipyards
+#      tracked every 5 s; ../shipyard/check_ferry.py: its invasion lands in the local player's base, after each landing
+#      the transport goes home to a shipyard (or is sunk on the way), no empty transport of it stays in his base, and one
+#      transport brings two waves. Before (fork/master at aa884f303): at frame 13500 its transport was still at
+#      (2505,4149) in his base, empty, in its invasion team, since about frame 9750.
 #    The logic CRC of each run is written to logs/bay-of-pigs-map/crc.txt.
 # Logs: logs/bay-of-pigs-map/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
 # STRINGS_BIGS (more .big files with a generals.csf, space separated), PLAY_TIMEOUT seconds per run (default 900),
-# KEEP_MAPS=<folder> to keep the made map there, AI_FRAMES (default 18000: 10 minutes), SAIL_FRAMES (default 13500).
+# KEEP_MAPS=<folder> to keep the made map there, AI_FRAMES (default 18000: 10 minutes), SAIL_FRAMES (default 13500),
+# FERRY_FRAMES (default 18000: 10 minutes; the idle local player is beaten at about 19400).
 set -uo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -49,6 +57,7 @@ HERE="${PROJECT_ROOT}/scripts/qa/maps/bay_of_pigs"
 LOG_DIR="${PROJECT_ROOT}/logs/bay-of-pigs-map"
 AI_FRAMES="${AI_FRAMES:-18000}"
 SAIL_FRAMES="${SAIL_FRAMES:-13500}"
+FERRY_FRAMES="${FERRY_FRAMES:-18000}"
 NAME="Bay of Pigs"
 
 ZH_DATA="$(cd "${CNC_GENERALS_ZH_PATH:-${HOME}/GeneralsX/GeneralsZH}" && pwd -P)" || { echo "Zero Hour data not found" >&2; exit 100; }
@@ -76,6 +85,17 @@ checks() {  # kind, run
     echo "${output}" | sed -E "s/^(PASS|FAIL)  /\1  $2: /" | cut -c1-600
     fail=$((fail + $(echo "${output}" | grep -c '^FAIL') ))
     echo "${output}" | grep -q -E '^(PASS|FAIL|INFO)' || failed "$2: check_map.py $1 printed no check"
+}
+
+# The PASS / FAIL lines of ../shipyard/check_ferry.py for a run (the computer player1's transport after it landed).
+ferry() {  # run, extra arguments...
+    local output run="$1"
+    shift
+    output="$(python3 -I "${PROJECT_ROOT}/scripts/qa/maps/shipyard/check_ferry.py" "${LOG_DIR}/${run}.log" player1 \
+        AmericaCommandCenter "$@" 2>&1)"
+    echo "${output}" | sed -E "s/^(PASS|FAIL|INFO)  /\1  ${run}: /" | cut -c1-600
+    fail=$((fail + $(echo "${output}" | grep -c '^FAIL')))
+    echo "${output}" | grep -q -E '^(PASS|FAIL)' || failed "${run}: check_ferry.py printed no check"
 }
 
 python3 -I "${HERE}/build_bay_of_pigs_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${USER_MAPS}" > "${LOG_DIR}/build.log" 2>&1
@@ -165,6 +185,11 @@ checks capture BayOfPigsCapture
 LOCAL_MAY_LOSE=1 play BayOfPigsSix "${AI_FRAMES}" 5 -testMapFaction FactionAmerica \
     -testMapListObjects "EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship"
 checks six BayOfPigsSix
+
+LOCAL_MAY_LOSE=1 play BayOfPigsFerry "${FERRY_FRAMES}" 1 -testMapFaction FactionAmerica -testMapAIStart 4 \
+    -testMapAIFaction FactionChinaTankGeneral -testMapAIDifficulty easy -testMapTrackObjects 150 \
+    -testMapListObjects "EndTechShipyard;EndShipTransport;AmericaCommandCenter"
+ferry BayOfPigsFerry --waves 2
 
 # Every countdown shown in any run is of a power with a public timer, and its label is found (not MISSING).
 bad_timers="$(grep -a -h "^TEST_MAP superweapon_timer " "${LOG_DIR}"/*.log | grep -v -E " public_timer=yes .* found=yes$")"

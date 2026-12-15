@@ -125,10 +125,6 @@ include(cmake/openal.cmake)
 # miniaudio.cmake is self-guarded with if(SAGE_USE_MINIAUDIO), so this is always safe to include.
 include(cmake/miniaudio.cmake)
 
-# GeneralsX @feature BenderAI 21/04/2026 libcurl for in-game update checker (SAGE_UPDATE_CHECK builds)
-# curl.cmake is self-guarded with if(SAGE_UPDATE_CHECK), so always safe to include.
-include(cmake/curl.cmake)
-
 # GeneralsX @feature GeneralsOnline NGMP protocol dependency setup
 include(cmake/ngmp.cmake)
 

@@ -406,6 +406,15 @@ How the computer gets ships, with option B of 10.6 (a tentative decision):
     its own base (the transport leaves the water by the beach), all of it there it stops and the infantry boards, the
     team's idle script sends it to the enemy's command center across the water and up the far beach, in the enemy's
     inner perimeter it unloads and hunts.
+  - (15/12/2026, the owner's playtest on Bay of Pigs: the transport stayed in his base after it unloaded) once landed,
+    the team joins the side's landed team "END Ship Landed" (never built, not recruitable), which has EA's team option
+    "Transports Return" (`teamTransportsReturn`, WorldBuilder's Team Behavior page; EA's engine read it and did nothing).
+    The engine now acts on it for a skirmish computer (`AIPlayer::sendEmptyTransportsHome`): an empty transport of such
+    a team goes into the player's own team and sails to the player's building that can make it nearest the centre of
+    its base (a shipyard it holds), else to that centre; with neither it stays. The invasion team is gone with the
+    merge, so the next invasion is built and takes the transport back from the player's own team
+    (`Team::tryToRecruit`) instead of building another; with no shipyard left none is built and the transport waits at
+    home. A choice for the playtest: home is a shipyard, not a spot on the shore.
   - Every number (sizes, priority 50 and -20 on a failure as the stock "USA Tech Capture Big OFF") is a placeholder for
     the playtest.
 - Learned on the way (engine facts): a team with an empty production condition is never built; `TEAM_ATTACK_AREA`

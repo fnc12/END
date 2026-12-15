@@ -312,6 +312,30 @@ class Tree(html.parser.HTMLParser):
         return [element for element in self.elements if any(ancestor is block for ancestor in element[2])]
 
 
+class BuildSiteLatestJsonTest(unittest.TestCase):
+    """download/latest.json, which the game's update check reads (the engine's Common/UpdateCheck.h)."""
+
+    def latest(self, version):
+        with tempfile.TemporaryDirectory() as folder:
+            out = os.path.join(folder, "site")
+            result = subprocess.run([sys.executable, "-I", BUILD_SITE, "--version", version, "--out", out,
+                                     "--no-avatars"], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with open(os.path.join(out, "download", "latest.json"), encoding="utf-8") as stream:
+                return json.load(stream)
+
+    def test_a_release_gets_its_commit_and_date_from_its_changelog_section(self):
+        self.assertEqual(self.latest("0.1.4"), {"version": "0.1.4", "url": "https://endrts.com/download/",
+                                                "commit": "48c101a16", "date": "2026-12-15"})
+
+    def test_a_release_without_a_commits_link_has_only_its_date(self):
+        self.assertEqual(self.latest("0.1.0"), {"version": "0.1.0", "url": "https://endrts.com/download/",
+                                                "date": "2026-12-10"})
+
+    def test_a_version_without_a_changelog_section_has_only_its_version_and_link(self):
+        self.assertEqual(self.latest("9.9.9"), {"version": "9.9.9", "url": "https://endrts.com/download/"})
+
+
 class BuiltSiteTest(unittest.TestCase):
     """The pages as build_site.py writes them (without files or avatars)."""
 
@@ -548,6 +572,16 @@ class BuiltSiteTest(unittest.TestCase):
                 self.assertEqual(len(downloads), 1 if version == "0.1.0" else 0, page)
                 # Nothing of another release below it.
                 self.assertNotIn('<section class="release" id="v%s"' % (older and older.split("/")[-2]), text, page)
+
+    def test_the_next_release_notes_stay_off_the_site(self):
+        # The notes of a release not out yet wait in the changelog sources between "<!-- unreleased" and "-->".
+        sources = [os.path.join(HERE, "src", "changelog", "index.html"), os.path.join(HERE, "src", "ru", "changelog", "index.html")]
+        for source in sources:
+            with open(source, encoding="utf-8") as stream:
+                self.assertLessEqual(stream.read().count("<!-- unreleased"), 1, source)
+        for page, text in self.pages.items():
+            self.assertNotIn("<!-- unreleased", text, page)
+            self.assertNotIn("tells you in the main menu when a new version", text, page)
 
     def test_the_language_switcher_leads_to_the_same_page_in_the_other_language(self):
         twins = {"index.html": "ru/index.html", "editor/index.html": "ru/editor/index.html",

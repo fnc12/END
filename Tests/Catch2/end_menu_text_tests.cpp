@@ -7,7 +7,8 @@
 TEST_CASE("END menu text: the Online Lobby button is in capitals in English and Russian") {
     const EndMenuText endMenuText;
     CHECK(endMenuText.onlineLobby(false) == L"ONLINE LOBBY");
-    CHECK(endMenuText.onlineLobby(true) == std::wstring_view(L"\x041E\x041D\x041B\x0410\x0419\x041D \x041B\x041E\x0411\x0411\x0418"));
+    CHECK(endMenuText.onlineLobby(true) ==
+          std::wstring_view(L"\x041E\x041D\x041B\x0410\x0419\x041D \x041B\x041E\x0411\x0411\x0418"));
     CHECK(endMenuText.isMenuCase(endMenuText.onlineLobby(false)));
     CHECK(endMenuText.isMenuCase(endMenuText.onlineLobby(true)));
 }
@@ -23,7 +24,8 @@ TEST_CASE("END menu text: mixed case is not menu case") {
 TEST_CASE("END menu text: EA's text in Russian makes END's buttons Russian") {
     const EndMenuText endMenuText;
     // GUI:Network from 00RussianZH.big: "ЛОКАЛЬНАЯ СЕТЬ".
-    CHECK(endMenuText.isRussianText(L"\x041B\x041E\x041A\x0410\x041B\x042C\x041D\x0410\x042F \x0421\x0415\x0422\x042C"));
+    CHECK(
+        endMenuText.isRussianText(L"\x041B\x041E\x041A\x0410\x041B\x042C\x041D\x0410\x042F \x0421\x0415\x0422\x042C"));
     CHECK_FALSE(endMenuText.isRussianText(L"NETWORK"));
     CHECK_FALSE(endMenuText.isRussianText(L""));
 }
@@ -35,16 +37,19 @@ TEST_CASE("END menu text: the lobby's title online and on the LAN, in English an
     // GUI:LANLobby from EnglishZH.big and from 00RussianZH.big ("ПРИХОЖАЯ ЛОКАЛЬНОЙ СЕТИ").
     const std::wstring_view englishTitle = L"LAN LOBBY";
     const std::wstring_view russianTitle =
-        L"\x041F\x0420\x0418\x0425\x041E\x0416\x0410\x042F \x041B\x041E\x041A\x0410\x041B\x042C\x041D\x041E\x0419 \x0421\x0415\x0422\x0418";
+        L"\x041F\x0420\x0418\x0425\x041E\x0416\x0410\x042F \x041B\x041E\x041A\x0410\x041B\x042C\x041D\x041E\x0419 "
+        L"\x0421\x0415\x0422\x0418";
     // Online: the main menu's button, "ONLINE LOBBY" / "ОНЛАЙН ЛОББИ".
     CHECK(endMenuText.lobbyTitle(true, englishTitle) == L"ONLINE LOBBY");
     CHECK(endMenuText.lobbyTitle(true, russianTitle) == endMenuText.onlineLobby(true));
-    CHECK(endMenuText.lobbyTitle(true, russianTitle) == std::wstring_view(L"\x041E\x041D\x041B\x0410\x0419\x041D \x041B\x041E\x0411\x0411\x0418"));
+    CHECK(endMenuText.lobbyTitle(true, russianTitle) ==
+          std::wstring_view(L"\x041E\x041D\x041B\x0410\x0419\x041D \x041B\x041E\x0411\x0411\x0418"));
     // LAN: EA's English stays; Russian "ЛОББИ ЛОКАЛЬНОЙ СЕТИ".
     CHECK(endMenuText.lobbyTitle(false, englishTitle) == L"LAN LOBBY");
     CHECK(endMenuText.lobbyTitle(false, russianTitle) ==
-        std::wstring_view(L"\x041B\x041E\x0411\x0411\x0418 \x041B\x041E\x041A\x0410\x041B\x042C\x041D\x041E\x0419 \x0421\x0415\x0422\x0418"));
-    for (const bool online : { false, true }) {
+          std::wstring_view(L"\x041B\x041E\x0411\x0411\x0418 \x041B\x041E\x041A\x0410\x041B\x042C\x041D\x041E\x0419 "
+                            L"\x0421\x0415\x0422\x0418"));
+    for (const bool online: {false, true}) {
         CHECK(endMenuText.isMenuCase(endMenuText.lobbyTitle(online, englishTitle)));
         CHECK(endMenuText.isMenuCase(endMenuText.lobbyTitle(online, russianTitle)));
         CHECK(endMenuText.lobbyTitle(online, russianTitle) != russianTitle);
@@ -58,4 +63,18 @@ TEST_CASE("END menu text: the END Maps tab in English and Russian") {
     // "Карты END".
     CHECK(endMenuText.endMaps(true) == std::wstring_view(L"\x041A\x0430\x0440\x0442\x044B END"));
     CHECK(endMenuText.isRussianText(endMenuText.endMaps(true)));
+}
+
+// GeneralsX @feature fnc12 15/12/2026 The main menu's line about a newer END (GameClient/UpdateNoticeLine.h).
+TEST_CASE("END menu text: the newer version line in English and Russian") {
+    const EndMenuText endMenuText;
+    CHECK(endMenuText.updateAvailable(L"0.1.5", false) == L"END 0.1.5 is available - download");
+    // "Вышла END 0.1.5 - скачать".
+    CHECK(endMenuText.updateAvailable(L"0.1.5", true) ==
+          L"\x0412\x044B\x0448\x043B\x0430 END 0.1.5 - \x0441\x043A\x0430\x0447\x0430\x0442\x044C");
+    CHECK(endMenuText.isRussianText(endMenuText.updateAvailable(L"0.1.5", true)));
+    CHECK_FALSE(endMenuText.isRussianText(endMenuText.updateAvailable(L"0.1.5", false)));
+    // Only a short hyphen, as everywhere in END's public text.
+    CHECK(endMenuText.updateAvailable(L"0.1.5", false).find(L'\x2014') == std::wstring::npos);
+    CHECK(endMenuText.updateAvailable(L"0.1.5", true).find(L'\x2014') == std::wstring::npos);
 }

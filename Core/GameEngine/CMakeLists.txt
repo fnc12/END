@@ -82,6 +82,7 @@ set(GAMEENGINE_SRC
     Include/Common/SaveLoadFailureReason.h
     Include/Common/EndMapCache.h
     Include/Common/MapLinkInbox.h
+    Include/Common/UpdateCheck.h
     Include/Common/MapLinkStartFlow.h
     Include/Common/EndMapSource.h
     Include/Common/MessageStream.h
@@ -248,6 +249,8 @@ set(GAMEENGINE_SRC
     Include/GameClient/GameWindowTransitions.h
     Include/GameClient/OnlineConnectDialog.h
     Include/GameClient/MapLinkDialog.h
+    Include/GameClient/UpdateNoticeLine.h
+    Include/GameClient/MenuButtonRemover.h
     Include/GameClient/MapLinkFailure.h
     Include/GameClient/MapLinkTexts.h
     Include/GameClient/MapCatalog.h
@@ -298,6 +301,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/Module/BeaconClientUpdate.h
     Include/GameClient/Module/SwayClientUpdate.h
     Include/GameClient/Mouse.h
+    Include/GameClient/MouseSideButton.h
     Include/GameClient/ParabolicEase.h
     Include/GameClient/ParticleSys.h
     Include/GameClient/PlaceEventTranslator.h
@@ -320,6 +324,8 @@ set(GAMEENGINE_SRC
     Include/GameClient/ShellGameReport.h
     Include/GameClient/ShellHooks.h
     Include/GameClient/ShellKeyPress.h
+    Include/GameClient/ShellMouseSideButtonPress.h
+    Include/GameClient/ShellMouseSideButtons.h
     Include/GameClient/ShellMenuScheme.h
     Include/GameClient/ShellMouseClick.h
     Include/GameClient/ShellQuit.h
@@ -781,6 +787,7 @@ set(GAMEENGINE_SRC
     Source/Common/EndMap.cpp
     Source/Common/EndMapCache.cpp
     Source/Common/MapLinkInbox.cpp
+    Source/Common/UpdateCheck.cpp
     Source/Common/MapLinkStartFlow.cpp
     Source/Common/EndMapSource.cpp
     Source/Common/SaveLoadFailureReason.cpp
@@ -917,6 +924,8 @@ set(GAMEENGINE_SRC
     Source/GameClient/MessageBoxFit.cpp
     Source/GameClient/OnlineSignInTexts.cpp
     Source/GameClient/GUI/MapLinkDialog.cpp
+    Source/GameClient/GUI/UpdateNoticeLine.cpp
+    Source/GameClient/GUI/MenuButtonRemover.cpp
     Source/GameClient/GUI/MapSelectDialog.cpp
     Source/GameClient/GUI/MessageBoxKeys.cpp
     Source/GameClient/GUI/WindowButtons.cpp
@@ -988,6 +997,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/Shell/Shell.cpp
     Source/GameClient/GUI/Shell/ShellClicks.cpp
     Source/GameClient/GUI/Shell/ShellEscape.cpp
+    Source/GameClient/GUI/Shell/ShellMouseSideButtons.cpp
     Source/GameClient/GUI/Shell/ShellMenuScheme.cpp
     Source/GameClient/GUI/WindowLayout.cpp
     Source/GameClient/GUI/WindowVideoManager.cpp
@@ -1423,13 +1433,8 @@ else()
     target_compile_definitions(corei_gameengine_public INTERFACE END_ONLINE_RELAY=0)
 endif()
 
-# GeneralsX @feature BenderAI 21/04/2026 UpdateChecker shared implementation (SAGE_UPDATE_CHECK builds only)
-# Compiled into both g_gameengine and z_gameengine via INTERFACE source propagation.
-# SDL3::SDL3 is added as a public dependency so that MainMenu.cpp (which calls SDL_OpenURL)
-# can find SDL3/SDL.h even though gameengine does not otherwise depend on the device layer.
-if(SAGE_UPDATE_CHECK)
-    target_sources(corei_gameengine_private INTERFACE
-        ${CMAKE_CURRENT_SOURCE_DIR}/Source/Common/UpdateChecker.cpp
-    )
-    target_link_libraries(corei_gameengine_public INTERFACE CURL::libcurl SDL3::SDL3)
+# GeneralsX @build fnc12 15/12/2026 SDL3 for the engine's own SDL calls (SDL_OpenURL through Platform/PlatformBrowser.h),
+# which came along with GeneralsX's update checker before (removed: END has its own, Common/UpdateCheck.h).
+if(SAGE_USE_SDL3 AND TARGET SDL3::SDL3)
+    target_link_libraries(corei_gameengine_public INTERFACE SDL3::SDL3)
 endif()
