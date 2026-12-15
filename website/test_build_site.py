@@ -349,6 +349,20 @@ class BuiltSiteTest(unittest.TestCase):
                 self.assertTrue(source.startswith("/") and not source.startswith("//"), "%s: %s" % (page, source))
                 self.assertTrue(os.path.isfile(os.path.join(self.out, source.split("?")[0].lstrip("/"))), "%s: %s" % (page, source))
 
+    def test_patreon_and_github_links_go_through_the_counted_go_addresses(self):
+        # The server answers /go/<name> with a 302 and counts the click (end-server deploy/Caddyfile); deeper
+        # GitHub links (a file, a compare) stay direct.
+        go_links = set()
+        for page, text in self.pages.items():
+            for anchor in Tags(text).all("a"):
+                href = anchor.get("href", "")
+                self.assertFalse(href.startswith("https://www.patreon.com"), "%s: %s" % (page, href))
+                self.assertNotIn(href.rstrip("/"), ("https://github.com/fnc12/END", "http://github.com/fnc12/END"),
+                                 page)
+                if href.startswith("/go/"):
+                    go_links.add(href)
+        self.assertEqual(go_links, {"/go/github", "/go/patreon"})
+
     def test_every_page_shows_the_shield_icon(self):
         # Browsers, Google and YouTube's link cards take the icon from these links; the files must be on the site.
         for page, text in self.pages.items():
