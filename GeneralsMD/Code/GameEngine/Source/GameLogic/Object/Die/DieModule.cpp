@@ -30,26 +30,32 @@
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #define DEFINE_OBJECT_STATUS_NAMES
+#define DEFINE_SURFACECATEGORY_NAMES
 #include "Common/Xfer.h"
 #include "GameClient/Drawable.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LocomotorSet.h"
 #include "GameLogic/Module/DieModule.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/TerrainLogic.h"
 
 #include <array>
 
 //-------------------------------------------------------------------------------------------------
-DieMuxData::DieMuxData() : m_deathTypes(DEATH_TYPE_FLAGS_ALL), m_veterancyLevels(VETERANCY_LEVEL_FLAGS_ALL) {}
+DieMuxData::DieMuxData() :
+    m_deathTypes(DEATH_TYPE_FLAGS_ALL), m_veterancyLevels(VETERANCY_LEVEL_FLAGS_ALL), m_surfaces(ALL_SURFACES) {}
 
 //-------------------------------------------------------------------------------------------------
 // GeneralsX @refactor fnc12 15/12/2026 The field table is a std::array (no C arrays), the same entries.
 const FieldParse* DieMuxData::getFieldParse() {
-    static const std::array<FieldParse, 5> dataFieldParse = {{
+    static const std::array<FieldParse, 6> dataFieldParse = {{
         {"DeathTypes", INI::parseDeathTypeFlags, nullptr, offsetof(DieMuxData, m_deathTypes)},
         {"VeterancyLevels", INI::parseVeterancyLevelFlags, nullptr, offsetof(DieMuxData, m_veterancyLevels)},
         {"ExemptStatus", ObjectStatusMaskType::parseFromINI, nullptr, offsetof(DieMuxData, m_exemptStatus)},
         {"RequiredStatus", ObjectStatusMaskType::parseFromINI, nullptr, offsetof(DieMuxData, m_requiredStatus)},
+        // GeneralsX @feature fnc12 15/12/2026 Surfaces (DieModule.h).
+        {"Surfaces", INI::parseBitString32, TheLocomotorSurfaceTypeNames, offsetof(DieMuxData, m_surfaces)},
         {nullptr, nullptr, nullptr, 0},
     }};
     return dataFieldParse.data();
@@ -78,6 +84,15 @@ Bool DieMuxData::isDieApplicable(const Object* obj, const DamageInfo* damageInfo
     // all 'required' bits must be set for us to run.
     if (!obj->getStatusBits().testForAll(m_requiredStatus))
         return false;
+
+    // GeneralsX @feature fnc12 15/12/2026 The surface the object dies on must be one of the module's Surfaces.
+    if (m_surfaces != ALL_SURFACES) {
+        const Coord3D& position = *obj->getPosition();
+        const LocomotorSurfaceTypeMask surface =
+            TheTerrainLogic->isUnderwater(position.x, position.y) ? LOCOMOTORSURFACE_WATER : LOCOMOTORSURFACE_GROUND;
+        if ((m_surfaces & surface) == 0)
+            return false;
+    }
 
     return true;
 }
