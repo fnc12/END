@@ -1,17 +1,7 @@
 etg 1
 
 // Bay of Pigs: oil at a fixed $200 a deposit for the whole game (the owner's design of 13/12/2026: no
-// battle-driven price, unlike Straight to Hormuz). The income of every derrick is shown on screen.
+// battle-driven price, unlike Straight to Hormuz). The price never changes, so nothing shows it on screen.
 category "Oil"
 
 initial DepositAmount[object_type("TechOilDerrick")] = 200
-
-trigger "Show the income" category "Oil" {
-  // Shows the income of every oil derrick on screen for the whole game.
-  events {
-    map.init()
-  }
-  actions {
-    oil.show_income(object_type("TechOilDerrick"), label("MAP:BayOfPigsOilIncome"))
-  }
-}

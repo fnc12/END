@@ -11,8 +11,8 @@
 #    area (InnerPerimeter<n>) is buildable (nothing in it blocks a building, the ground flat enough). The map's strings
 #    have no literal \n, every MAP: label of its INI is one of its strings, every countdown has its label.
 # 2. The game plays it headless (seed 1, -noaudio); bay_of_pigs/check_map.py checks the TEST_MAP lines:
-#    - BayOfPigsLoad (900 frames, five computer players): six start positions, the trigger set (1 trigger) runs, the oil
-#      income is a fixed $200, 8 shipyards, 26 derricks, 2 Reinforcement Pads and 4 bunkers, all the neutral player's,
+#    - BayOfPigsLoad (900 frames, five computer players): six start positions, the trigger set (no trigger) runs, a derrick
+#      pays a fixed $200 and no oil income is shown on screen, 8 shipyards, 26 derricks, 2 Reinforcement Pads and 4 bunkers, all the neutral player's,
 #      the plateaus' buildings and derricks on their tops; the pathfinder's cells every 25 units: a ship (a channel 175
 #      wide or more) sails from every shipyard's water to the water off every base, and on foot every start reaches
 #      every other, the city square and each plateau (up its ramp).
