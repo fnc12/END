@@ -28,7 +28,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/crc.h"
 #include "Common/FileSystem.h"
@@ -67,724 +67,654 @@
 #include "GameNetwork/GameInfo.h"
 #include "GameNetwork/NetworkDefs.h"
 
-
 //-------------------------------------------------------------------------------
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
 
-static Int m_width = 0;						///< Height map width.
-static Int m_height = 0;					///< Height map height (y size of array).
-static Int m_borderSize = 0;			///< Non-playable border area.
-static std::vector<ICoord2D> m_boundaries;	///< All the boundaries we use for the map
-static Int m_dataSize = 0;				///< size of m_data.
-static UnsignedByte *m_data = nullptr;	///< array of z(height) values in the height map.
+static Int m_width = 0;  ///< Height map width.
+static Int m_height = 0;  ///< Height map height (y size of array).
+static Int m_borderSize = 0;  ///< Non-playable border area.
+static std::vector<ICoord2D> m_boundaries;  ///< All the boundaries we use for the map
+static Int m_dataSize = 0;  ///< size of m_data.
+static UnsignedByte* m_data = nullptr;  ///< array of z(height) values in the height map.
 static Dict worldDict = 0;
 
-static WaypointMap *m_waypoints = nullptr;
-static Coord3DList	m_supplyPositions;
-static Coord3DList	m_techPositions;
+static WaypointMap* m_waypoints = nullptr;
+static Coord3DList m_supplyPositions;
+static Coord3DList m_techPositions;
 
 static Int m_mapDX = 0;
 static Int m_mapDY = 0;
 
 // GeneralsX @refactor fnc12 01/12/2026 Names without abbreviations; the name by reference.
-static UnsignedInt calcCRC( const AsciiString &fileName )
-{
-	CRC theCRC;
-	theCRC.clear();
+static UnsignedInt calcCRC(const AsciiString& fileName) {
+    CRC theCRC;
+    theCRC.clear();
 
-	File *fp = TheFileSystem->openFile(fileName.str(), File::READ);
-	if( !fp )
-	{
-		DEBUG_CRASH(("Couldn't open '%s'", fileName.str()));
-		return 0;
-	}
+    File* fp = TheFileSystem->openFile(fileName.str(), File::READ);
+    if (!fp) {
+        DEBUG_CRASH(("Couldn't open '%s'", fileName.str()));
+        return 0;
+    }
 
-	UnsignedByte buffer[4096];
-	Int bytesRead;
-	while ( (bytesRead=fp->read(buffer, 4096)) > 0 )
-	{
-		theCRC.computeCRC(buffer, bytesRead);
-	}
+    UnsignedByte buffer[4096];
+    Int bytesRead;
+    while ((bytesRead = fp->read(buffer, 4096)) > 0) {
+        theCRC.computeCRC(buffer, bytesRead);
+    }
 
-	fp->close();
-	fp = nullptr;
+    fp->close();
+    fp = nullptr;
 
-	return theCRC.get();
+    return theCRC.get();
 }
 
-static Bool ParseObjectDataChunk(DataChunkInput &file, DataChunkInfo *info, void *userData)
-{
-	Bool readDict = info->version >= K_OBJECTS_VERSION_2;
+static Bool ParseObjectDataChunk(DataChunkInput& file, DataChunkInfo* info, void* userData) {
+    Bool readDict = info->version >= K_OBJECTS_VERSION_2;
 
-	Coord3D loc;
-	loc.x = file.readReal();
-	loc.y = file.readReal();
-	loc.z = file.readReal();
-	if (info->version <= K_OBJECTS_VERSION_2)
-	{
-		loc.z = 0;
-	}
+    Coord3D loc;
+    loc.x = file.readReal();
+    loc.y = file.readReal();
+    loc.z = file.readReal();
+    if (info->version <= K_OBJECTS_VERSION_2) {
+        loc.z = 0;
+    }
 
-	Real angle = file.readReal();
-	Int flags = file.readInt();
-	AsciiString name = file.readAsciiString();
-	Dict d;
-	if (readDict)
-	{
-		d = file.readDict();
-	}
-	MapObject *pThisOne;
+    Real angle = file.readReal();
+    Int flags = file.readInt();
+    AsciiString name = file.readAsciiString();
+    Dict d;
+    if (readDict) {
+        d = file.readDict();
+    }
+    MapObject* pThisOne;
 
-	// create the map object
-	pThisOne = newInstance( MapObject )( loc, name, angle, flags, &d,
-														TheThingFactory->findTemplate( name, FALSE ) );
+    // create the map object
+    pThisOne = newInstance(MapObject)(loc, name, angle, flags, &d, TheThingFactory->findTemplate(name, FALSE));
 
-//DEBUG_LOG(("obj %s owner %s",name.str(),d.getAsciiString(TheKey_originalOwner).str()));
+    //DEBUG_LOG(("obj %s owner %s",name.str(),d.getAsciiString(TheKey_originalOwner).str()));
 
-	if (pThisOne->getProperties()->getType(TheKey_waypointID) == Dict::DICT_INT)
-	{
-		pThisOne->setIsWaypoint();
+    if (pThisOne->getProperties()->getType(TheKey_waypointID) == Dict::DICT_INT) {
+        pThisOne->setIsWaypoint();
 
-		// grab useful info
-		(*m_waypoints)[pThisOne->getWaypointName()] = loc;
-	}
-	else if (pThisOne->getThingTemplate() && pThisOne->getThingTemplate()->isKindOf(KINDOF_TECH_BUILDING))
-	{
-		m_techPositions.push_back(loc);
-	}
-	else if (pThisOne->getThingTemplate() && pThisOne->getThingTemplate()->isKindOf(KINDOF_SUPPLY_SOURCE_ON_PREVIEW))
-	{
-		m_supplyPositions.push_back(loc);
-	}
+        // grab useful info
+        (*m_waypoints)[pThisOne->getWaypointName()] = loc;
+    } else if (pThisOne->getThingTemplate() && pThisOne->getThingTemplate()->isKindOf(KINDOF_TECH_BUILDING)) {
+        m_techPositions.push_back(loc);
+    } else if (pThisOne->getThingTemplate() &&
+               pThisOne->getThingTemplate()->isKindOf(KINDOF_SUPPLY_SOURCE_ON_PREVIEW)) {
+        m_supplyPositions.push_back(loc);
+    }
 
-	deleteInstance(pThisOne);
-	return TRUE;
+    deleteInstance(pThisOne);
+    return TRUE;
 }
 
-static Bool ParseObjectsDataChunk(DataChunkInput &file, DataChunkInfo *info, void *userData)
-{
-	file.m_currentObject = nullptr;
-	file.registerParser( "Object", info->label, ParseObjectDataChunk );
-	return (file.parse(userData));
+static Bool ParseObjectsDataChunk(DataChunkInput& file, DataChunkInfo* info, void* userData) {
+    file.m_currentObject = nullptr;
+    file.registerParser("Object", info->label, ParseObjectDataChunk);
+    return (file.parse(userData));
 }
 
-static Bool ParseWorldDictDataChunk(DataChunkInput &file, DataChunkInfo *info, void *userData)
-{
-	worldDict = file.readDict();
-	return true;
+static Bool ParseWorldDictDataChunk(DataChunkInput& file, DataChunkInfo* info, void* userData) {
+    worldDict = file.readDict();
+    return true;
 }
 
-static Bool ParseSizeOnly(DataChunkInput &file, DataChunkInfo *info, void *userData)
-{
-	m_width = file.readInt();
-	m_height = file.readInt();
-	if (info->version >= K_HEIGHT_MAP_VERSION_3) {
-		m_borderSize = file.readInt();
-	} else {
-		m_borderSize = 0;
-	}
+static Bool ParseSizeOnly(DataChunkInput& file, DataChunkInfo* info, void* userData) {
+    m_width = file.readInt();
+    m_height = file.readInt();
+    if (info->version >= K_HEIGHT_MAP_VERSION_3) {
+        m_borderSize = file.readInt();
+    } else {
+        m_borderSize = 0;
+    }
 
-	if (info->version >= K_HEIGHT_MAP_VERSION_4) {
-		Int numBorders = file.readInt();
-		m_boundaries.resize(numBorders);
-		for (int i = 0; i < numBorders; ++i) {
-			m_boundaries[i].x = file.readInt();
-			m_boundaries[i].y = file.readInt();
-		}
-	}
-	return true;
+    if (info->version >= K_HEIGHT_MAP_VERSION_4) {
+        Int numBorders = file.readInt();
+        m_boundaries.resize(numBorders);
+        for (int i = 0; i < numBorders; ++i) {
+            m_boundaries[i].x = file.readInt();
+            m_boundaries[i].y = file.readInt();
+        }
+    }
+    return true;
 
-	m_dataSize = file.readInt();
-	m_data = NEW UnsignedByte[m_dataSize];	// pool[]ify
-	if (m_dataSize <= 0 || (m_dataSize != (m_width*m_height))) {
-		throw ERROR_CORRUPT_FILE_FORMAT	;
-	}
-	file.readArrayOfBytes((char *)m_data, m_dataSize);
-	// Resize me.
-	if (info->version == K_HEIGHT_MAP_VERSION_1) {
-		Int newWidth = (m_width+1)/2;
-		Int newHeight = (m_height+1)/2;
-		Int i, j;
-		for (i=0; i<newHeight; i++) {
-			for (j=0; j<newWidth; j++) {
-				m_data[i*newWidth+j] = m_data[2*i*m_width+2*j];
-			}
-		}
-		m_width = newWidth;
-		m_height = newHeight;
-	}
-	return true;
+    m_dataSize = file.readInt();
+    m_data = NEW UnsignedByte[m_dataSize];  // pool[]ify
+    if (m_dataSize <= 0 || (m_dataSize != (m_width * m_height))) {
+        throw ERROR_CORRUPT_FILE_FORMAT;
+    }
+    file.readArrayOfBytes((char*)m_data, m_dataSize);
+    // Resize me.
+    if (info->version == K_HEIGHT_MAP_VERSION_1) {
+        Int newWidth = (m_width + 1) / 2;
+        Int newHeight = (m_height + 1) / 2;
+        Int i, j;
+        for (i = 0; i < newHeight; i++) {
+            for (j = 0; j < newWidth; j++) {
+                m_data[i * newWidth + j] = m_data[2 * i * m_width + 2 * j];
+            }
+        }
+        m_width = newWidth;
+        m_height = newHeight;
+    }
+    return true;
 }
 
-static Bool ParseSizeOnlyInChunk(DataChunkInput &file, DataChunkInfo *info, void *userData)
-{
-	return ParseSizeOnly(file, info, userData);
+static Bool ParseSizeOnlyInChunk(DataChunkInput& file, DataChunkInfo* info, void* userData) {
+    return ParseSizeOnly(file, info, userData);
 }
 
 // GeneralsX @refactor fnc12 01/12/2026 The name by reference.
-static Bool loadMap( const AsciiString &filename )
-{
-	CachedFileInputStream fileStrm;
+static Bool loadMap(const AsciiString& filename) {
+    CachedFileInputStream fileStrm;
 
-	if( !fileStrm.open(filename) )
-	{
-		return FALSE;
-	}
+    if (!fileStrm.open(filename)) {
+        return FALSE;
+    }
 
-	ChunkInputStream *pStrm = &fileStrm;
+    ChunkInputStream* pStrm = &fileStrm;
 
-	DataChunkInput file( pStrm );
+    DataChunkInput file(pStrm);
 
-	m_waypoints = NEW WaypointMap;
+    m_waypoints = NEW WaypointMap;
 
-	file.registerParser( "HeightMapData", AsciiString::TheEmptyString, ParseSizeOnlyInChunk );
-	file.registerParser( "WorldInfo", AsciiString::TheEmptyString, ParseWorldDictDataChunk );
-	file.registerParser( "ObjectsList", AsciiString::TheEmptyString, ParseObjectsDataChunk );
-	// GeneralsX @bugfix fnc12 01/12/2026 A file that is not a map is refused, not thrown: nothing caught
-	// the throw, so one such file in the user Maps folder stopped the game at start.
-	if (!file.parse(nullptr)) {
-		return FALSE;
-	}
+    file.registerParser("HeightMapData", AsciiString::TheEmptyString, ParseSizeOnlyInChunk);
+    file.registerParser("WorldInfo", AsciiString::TheEmptyString, ParseWorldDictDataChunk);
+    file.registerParser("ObjectsList", AsciiString::TheEmptyString, ParseObjectsDataChunk);
+    // GeneralsX @bugfix fnc12 01/12/2026 A file that is not a map is refused, not thrown: nothing caught
+    // the throw, so one such file in the user Maps folder stopped the game at start.
+    if (!file.parse(nullptr)) {
+        return FALSE;
+    }
 
-	m_mapDX = m_width  - 2*m_borderSize;
-	m_mapDY = m_height - 2*m_borderSize;
+    m_mapDX = m_width - 2 * m_borderSize;
+    m_mapDY = m_height - 2 * m_borderSize;
 
-	return TRUE;
+    return TRUE;
 }
 
-static void resetMap()
-{
-	delete[] m_data;
-	m_data = nullptr;
+static void resetMap() {
+    delete[] m_data;
+    m_data = nullptr;
 
-	delete m_waypoints;
-	m_waypoints = nullptr;
+    delete m_waypoints;
+    m_waypoints = nullptr;
 
-	m_techPositions.clear();
-	m_supplyPositions.clear();
+    m_techPositions.clear();
+    m_supplyPositions.clear();
 }
 
-static void getExtent( Region3D *extent )
-{
-	extent->lo.x = 0.0f;
+static void getExtent(Region3D* extent) {
+    extent->lo.x = 0.0f;
 
-	extent->lo.y = 0.0f;
+    extent->lo.y = 0.0f;
 
-	// Note - m_mapDX & Y are the number of height map grids wide, so we have to
-	// multiply by the grid width.
-	extent->hi.x = m_mapDX*MAP_XY_FACTOR;
-	extent->hi.y = m_mapDY*MAP_XY_FACTOR;
+    // Note - m_mapDX & Y are the number of height map grids wide, so we have to
+    // multiply by the grid width.
+    extent->hi.x = m_mapDX * MAP_XY_FACTOR;
+    extent->hi.y = m_mapDY * MAP_XY_FACTOR;
 
-	extent->lo.z = 0;
-	extent->hi.z = 0;
+    extent->lo.z = 0;
+    extent->hi.z = 0;
 }
 
 //-------------------------------------------------------------------------------
 
-void WaypointMap::update()
-{
-	if (!m_waypoints)
-	{
-		m_numStartSpots = 1;
-		return;
-	}
+void WaypointMap::update() {
+    if (!m_waypoints) {
+        m_numStartSpots = 1;
+        return;
+    }
 
-	this->clear();
+    this->clear();
 
-	AsciiString startingCamName = TheNameKeyGenerator->keyToName(TheKey_InitialCameraPosition);
-	WaypointMap::const_iterator it;
+    AsciiString startingCamName = TheNameKeyGenerator->keyToName(TheKey_InitialCameraPosition);
+    WaypointMap::const_iterator it;
 
-	it = m_waypoints->find(startingCamName);
-	if (it != m_waypoints->end())
-	{
-		(*this)[startingCamName] = it->second;
-	}
+    it = m_waypoints->find(startingCamName);
+    if (it != m_waypoints->end()) {
+        (*this)[startingCamName] = it->second;
+    }
 
-	m_numStartSpots = 0;
-	for (Int i=0; i<MAX_SLOTS; ++i)
-	{
-		startingCamName.format("Player_%d_Start", i+1); // start pos waypoints are 1-based
-		it = m_waypoints->find(startingCamName);
-		if (it != m_waypoints->end())
-		{
-			(*this)[startingCamName] = it->second;
-			++m_numStartSpots;
-		}
-		else
-		{
-			break;
-		}
-	}
+    m_numStartSpots = 0;
+    for (Int i = 0; i < MAX_SLOTS; ++i) {
+        startingCamName.format("Player_%d_Start", i + 1);  // start pos waypoints are 1-based
+        it = m_waypoints->find(startingCamName);
+        if (it != m_waypoints->end()) {
+            (*this)[startingCamName] = it->second;
+            ++m_numStartSpots;
+        } else {
+            break;
+        }
+    }
 
-	m_numStartSpots = max(1, m_numStartSpots);
+    m_numStartSpots = max(1, m_numStartSpots);
 }
 
-const char *const MapCache::mapCacheName = "MapCache.ini";
+const char* const MapCache::mapCacheName = "MapCache.ini";
 
-AsciiString MapCache::getMapDir() const
-{
-	return "Maps";
+AsciiString MapCache::getMapDir() const {
+    return "Maps";
 }
 
-AsciiString MapCache::getUserMapDir() const
-{
-	AsciiString tmp = TheGlobalData->getPath_UserData();
-	tmp.concat(getMapDir());
-	return tmp;
+AsciiString MapCache::getUserMapDir() const {
+    AsciiString tmp = TheGlobalData->getPath_UserData();
+    tmp.concat(getMapDir());
+    return tmp;
 }
 
-AsciiString MapCache::getMapExtension() const
-{
-	return "map";
+AsciiString MapCache::getMapExtension() const {
+    return "map";
 }
 
-AsciiString MapCache::getCachePath( const AsciiString &mapDir )
-{
-	AsciiString path = mapDir;
-	FileSystem::ensureTrailingPathSeparatorInPath(path);
-	path.concat(mapCacheName);
-	return path;
+AsciiString MapCache::getCachePath(const AsciiString& mapDir) {
+    AsciiString path = mapDir;
+    FileSystem::ensureTrailingPathSeparatorInPath(path);
+    path.concat(mapCacheName);
+    return path;
 }
 
-void MapCache::writeCacheINI( const AsciiString &mapDir )
-{
-	AsciiString filepath = getCachePath(mapDir);
+void MapCache::writeCacheINI(const AsciiString& mapDir) {
+    AsciiString filepath = getCachePath(mapDir);
 
-	TheFileSystem->createDirectory(mapDir);
+    TheFileSystem->createDirectory(mapDir);
 
-	FILE *fp = fopen(filepath.str(), "w");
-	DEBUG_ASSERTCRASH(fp != nullptr, ("Failed to create %s", filepath.str()));
-	if (fp == nullptr) {
-		return;
-	}
+    FILE* fp = fopen(filepath.str(), "w");
+    DEBUG_ASSERTCRASH(fp != nullptr, ("Failed to create %s", filepath.str()));
+    if (fp == nullptr) {
+        return;
+    }
 
-	fprintf(fp, "; FILE: %s /////////////////////////////////////////////////////////////\n", filepath.str());
-	fprintf(fp, "; This INI file is auto-generated - do not modify\n");
-	fprintf(fp, "; /////////////////////////////////////////////////////////////////////////////\n");
+    fprintf(fp, "; FILE: %s /////////////////////////////////////////////////////////////\n", filepath.str());
+    fprintf(fp, "; This INI file is auto-generated - do not modify\n");
+    fprintf(fp, "; /////////////////////////////////////////////////////////////////////////////\n");
 
-	MapCache::iterator it = begin();
-	for (; it != end(); ++it)
-	{
-		if (it->first.startsWithNoCase(mapDir.str()))
-		{
-			const MapMetaData &md = it->second;
-			fprintf(fp, "\nMapCache %s\n", AsciiStringToQuotedPrintable(it->first.str()).str());
-			// GeneralsX @feature fnc12 01/12/2026 The file's own size and CRC, as the format always had.
-			fprintf(fp, "  fileSize = %u\n", md.legacySize);
-			fprintf(fp, "  fileCRC = %u\n", md.legacyCRC);
-			fprintf(fp, "  timestampLo = %d\n", md.m_timestamp.m_lowTimeStamp);
-			fprintf(fp, "  timestampHi = %d\n", md.m_timestamp.m_highTimeStamp);
-			fprintf(fp, "  isOfficial = %s\n", (md.m_isOfficial)?"yes":"no");
+    MapCache::iterator it = begin();
+    for (; it != end(); ++it) {
+        if (it->first.startsWithNoCase(mapDir.str())) {
+            const MapMetaData& md = it->second;
+            fprintf(fp, "\nMapCache %s\n", AsciiStringToQuotedPrintable(it->first.str()).str());
+            // GeneralsX @feature fnc12 01/12/2026 The file's own size and CRC, as the format always had.
+            fprintf(fp, "  fileSize = %u\n", md.legacySize);
+            fprintf(fp, "  fileCRC = %u\n", md.legacyCRC);
+            fprintf(fp, "  timestampLo = %d\n", md.m_timestamp.m_lowTimeStamp);
+            fprintf(fp, "  timestampHi = %d\n", md.m_timestamp.m_highTimeStamp);
+            fprintf(fp, "  isOfficial = %s\n", (md.m_isOfficial) ? "yes" : "no");
 
-			fprintf(fp, "  isMultiplayer = %s\n", (md.m_isMultiplayer)?"yes":"no");
-			fprintf(fp, "  numPlayers = %d\n", md.m_numPlayers);
+            fprintf(fp, "  isMultiplayer = %s\n", (md.m_isMultiplayer) ? "yes" : "no");
+            fprintf(fp, "  numPlayers = %d\n", md.m_numPlayers);
 
-			fprintf(fp, "  extentMin = X:%2.2f Y:%2.2f Z:%2.2f\n", md.m_extent.lo.x, md.m_extent.lo.y, md.m_extent.lo.z);
-			fprintf(fp, "  extentMax = X:%2.2f Y:%2.2f Z:%2.2f\n", md.m_extent.hi.x, md.m_extent.hi.y, md.m_extent.hi.z);
+            fprintf(fp,
+                    "  extentMin = X:%2.2f Y:%2.2f Z:%2.2f\n",
+                    md.m_extent.lo.x,
+                    md.m_extent.lo.y,
+                    md.m_extent.lo.z);
+            fprintf(fp,
+                    "  extentMax = X:%2.2f Y:%2.2f Z:%2.2f\n",
+                    md.m_extent.hi.x,
+                    md.m_extent.hi.y,
+                    md.m_extent.hi.z);
 
 // BAD AND NOW UNUSED:  the mapcache.ini should not contain localized data... using the lookup tag instead
 #if RTS_GENERALS
-			fprintf(fp, "  displayName = %s\n", UnicodeStringToQuotedPrintable(md.m_displayName).str());
+            fprintf(fp, "  displayName = %s\n", UnicodeStringToQuotedPrintable(md.m_displayName).str());
 #else
-			fprintf(fp, "  nameLookupTag = %s\n", md.m_nameLookupTag.str());
+            fprintf(fp, "  nameLookupTag = %s\n", md.m_nameLookupTag.str());
 #endif
 
-			Coord3D pos;
-			WaypointMap::const_iterator itw = md.m_waypoints.begin();
-			for (; itw != md.m_waypoints.end(); ++itw)
-			{
-				pos = itw->second;
-				fprintf(fp, "  %s = X:%2.2f Y:%2.2f Z:%2.2f\n", itw->first.str(), pos.x, pos.y, pos.z);
-			}
-			Coord3DList::const_iterator itc3d = md.m_techPositions.begin();
-			for (; itc3d != md.m_techPositions.end(); ++itc3d)
-			{
-				pos = *itc3d;
-				fprintf(fp, "  techPosition = X:%2.2f Y:%2.2f Z:%2.2f\n", pos.x, pos.y, pos.z);
-			}
+            Coord3D pos;
+            WaypointMap::const_iterator itw = md.m_waypoints.begin();
+            for (; itw != md.m_waypoints.end(); ++itw) {
+                pos = itw->second;
+                fprintf(fp, "  %s = X:%2.2f Y:%2.2f Z:%2.2f\n", itw->first.str(), pos.x, pos.y, pos.z);
+            }
+            Coord3DList::const_iterator itc3d = md.m_techPositions.begin();
+            for (; itc3d != md.m_techPositions.end(); ++itc3d) {
+                pos = *itc3d;
+                fprintf(fp, "  techPosition = X:%2.2f Y:%2.2f Z:%2.2f\n", pos.x, pos.y, pos.z);
+            }
 
-			itc3d = md.m_supplyPositions.begin();
-			for (; itc3d != md.m_supplyPositions.end(); ++itc3d)
-			{
-				pos = *itc3d;
-				fprintf(fp, "  supplyPosition = X:%2.2f Y:%2.2f Z:%2.2f\n", pos.x, pos.y, pos.z);
-			}
-			fprintf(fp, "END\n\n");
-		}
-		else
-		{
-			//DEBUG_LOG(("%s does not start %s", mapDir.str(), it->first.str()));
-		}
-	}
+            itc3d = md.m_supplyPositions.begin();
+            for (; itc3d != md.m_supplyPositions.end(); ++itc3d) {
+                pos = *itc3d;
+                fprintf(fp, "  supplyPosition = X:%2.2f Y:%2.2f Z:%2.2f\n", pos.x, pos.y, pos.z);
+            }
+            fprintf(fp, "END\n\n");
+        } else {
+            //DEBUG_LOG(("%s does not start %s", mapDir.str(), it->first.str()));
+        }
+    }
 
-	fclose(fp);
+    fclose(fp);
 }
 
-void MapCache::updateCache()
-{
-	setFPMode();
+void MapCache::updateCache() {
+    setFPMode();
 
-	// GeneralsX @feature fnc12 01/12/2026 The END identities are computed again when asked for: a side
-	// file (map.ini, map.str, ...) may have changed since.
-	for (MapCache::iterator it = begin(); it != end(); ++it)
-	{
-		it->second.hasEndIdentity = FALSE;
-	}
+    // GeneralsX @feature fnc12 01/12/2026 The END identities are computed again when asked for: a side
+    // file (map.ini, map.str, ...) may have changed since.
+    for (MapCache::iterator it = begin(); it != end(); ++it) {
+        it->second.hasEndIdentity = FALSE;
+    }
 
-	const AsciiString mapDir = getMapDir();
-	const AsciiString userMapDir = getUserMapDir();
+    const AsciiString mapDir = getMapDir();
+    const AsciiString userMapDir = getUserMapDir();
 
-	// Create the standard map cache if required. Is only relevant for Mod developers.
-	// TheSuperHackers @tweak This step is done before loading any other map caches to not poison the cached state.
-	if (m_doCreateStandardMapCacheINI)
-	{
+    // Create the standard map cache if required. Is only relevant for Mod developers.
+    // TheSuperHackers @tweak This step is done before loading any other map caches to not poison the cached state.
+    if (m_doCreateStandardMapCacheINI) {
 #if defined(RTS_DEBUG)
-		// only create the map cache file if "Maps" folder exists
-		const Bool buildMapCache = TheLocalFileSystem->doesFileExist(mapDir.str());
+        // only create the map cache file if "Maps" folder exists
+        const Bool buildMapCache = TheLocalFileSystem->doesFileExist(mapDir.str());
 #else
-		const Bool buildMapCache = TheGlobalData->m_buildMapCache;
+        const Bool buildMapCache = TheGlobalData->m_buildMapCache;
 #endif
-		if (buildMapCache)
-		{
-			const Bool isOfficial = TRUE;
-			const Bool filterByAllowedMaps = !m_allowedMaps.empty();
+        if (buildMapCache) {
+            const Bool isOfficial = TRUE;
+            const Bool filterByAllowedMaps = !m_allowedMaps.empty();
 
-			if (loadMapsFromDisk(mapDir, isOfficial, filterByAllowedMaps))
-			{
-				writeCacheINI(mapDir);
-			}
-		}
-		m_doCreateStandardMapCacheINI = FALSE;
-	}
+            if (loadMapsFromDisk(mapDir, isOfficial, filterByAllowedMaps)) {
+                writeCacheINI(mapDir);
+            }
+        }
+        m_doCreateStandardMapCacheINI = FALSE;
+    }
 
-	// Load user map cache first.
-	if (m_doLoadUserMapCacheINI)
-	{
-		loadMapsFromMapCacheINI(userMapDir);
-		m_doLoadUserMapCacheINI = FALSE;
-	}
+    // Load user map cache first.
+    if (m_doLoadUserMapCacheINI) {
+        loadMapsFromMapCacheINI(userMapDir);
+        m_doLoadUserMapCacheINI = FALSE;
+    }
 
-	// Load user maps from disk and update any discrepancies from the map cache.
-	if (loadMapsFromDisk(userMapDir, FALSE))
-	{
-		writeCacheINI(userMapDir);
-		m_doLoadStandardMapCacheINI = TRUE;
-	}
+    // Load user maps from disk and update any discrepancies from the map cache.
+    if (loadMapsFromDisk(userMapDir, FALSE)) {
+        writeCacheINI(userMapDir);
+        m_doLoadStandardMapCacheINI = TRUE;
+    }
 
-	// Load standard maps from map cache last.
-	// This overwrites matching user maps to prevent munkees getting rowdy :)
-	if (m_doLoadStandardMapCacheINI)
-	{
-		loadMapsFromMapCacheINI(mapDir);
-		m_doLoadStandardMapCacheINI = FALSE;
-	}
+    // Load standard maps from map cache last.
+    // This overwrites matching user maps to prevent munkees getting rowdy :)
+    if (m_doLoadStandardMapCacheINI) {
+        loadMapsFromMapCacheINI(mapDir);
+        m_doLoadStandardMapCacheINI = FALSE;
+    }
 
-	// GeneralsX @feature fnc12 08/12/2026 END's official maps, after EA's (MapUtil.h).
-	loadEndMapsFromArchives(mapDir);
+    // GeneralsX @feature fnc12 08/12/2026 END's official maps, after EA's (MapUtil.h).
+    loadEndMapsFromArchives(mapDir);
 }
 
-void MapCache::loadEndMapsFromArchives( const AsciiString &mapDir )
-{
-	AsciiString toplevelPattern;
-	toplevelPattern.format("%s%c", mapDir.str(), getNativePathSeparator());
-	AsciiString filenamePattern;
-	filenamePattern.format("*%s", end_map::Format::extension.data());
-	FilenameList filepathList;
-	TheFileSystem->getFileListInDirectory(toplevelPattern, filenamePattern, filepathList, TRUE);
-	for (const AsciiString &filepath : filepathList)
-	{
-		AsciiString filepathLower = filepath;
-		filepathLower.toLower();
-		if (!isEndMapPath(filepathLower))
-		{
-			continue;
-		}
-		FileInfo fileInfo;
-		if (!TheFileSystem->getFileInfo(filepath, &fileInfo))
-		{
-			continue;
-		}
-		addMap(mapDir, filepath, filepathLower, fileInfo, TRUE);
-	}
+void MapCache::loadEndMapsFromArchives(const AsciiString& mapDir) {
+    AsciiString toplevelPattern;
+    toplevelPattern.format("%s%c", mapDir.str(), getNativePathSeparator());
+    AsciiString filenamePattern;
+    filenamePattern.format("*%s", end_map::Format::extension.data());
+    FilenameList filepathList;
+    TheFileSystem->getFileListInDirectory(toplevelPattern, filenamePattern, filepathList, TRUE);
+    for (const AsciiString& filepath: filepathList) {
+        AsciiString filepathLower = filepath;
+        filepathLower.toLower();
+        if (!isEndMapPath(filepathLower)) {
+            continue;
+        }
+        FileInfo fileInfo;
+        if (!TheFileSystem->getFileInfo(filepath, &fileInfo)) {
+            continue;
+        }
+        addMap(mapDir, filepath, filepathLower, fileInfo, TRUE);
+    }
 }
 
-void MapCache::prepareUnseenMaps( const AsciiString &mapDir )
-{
-	MapCache::iterator it = begin();
-	for (; it != end(); ++it)
-	{
-		const AsciiString &mapName = it->first;
+void MapCache::prepareUnseenMaps(const AsciiString& mapDir) {
+    MapCache::iterator it = begin();
+    for (; it != end(); ++it) {
+        const AsciiString& mapName = it->first;
 
-		if (mapName.startsWithNoCase(mapDir.str()))
-		{
-			it->second.m_doesExist = FALSE;
-		}
-	}
+        if (mapName.startsWithNoCase(mapDir.str())) {
+            it->second.m_doesExist = FALSE;
+        }
+    }
 }
 
-Bool MapCache::clearUnseenMaps( const AsciiString &mapDir )
-{
-	Bool erasedSomething = FALSE;
+Bool MapCache::clearUnseenMaps(const AsciiString& mapDir) {
+    Bool erasedSomething = FALSE;
 
-	MapCache::iterator it = begin();
-	while (it != end())
-	{
-		MapCache::iterator next = it;
-		++next;
+    MapCache::iterator it = begin();
+    while (it != end()) {
+        MapCache::iterator next = it;
+        ++next;
 
-		const AsciiString &mapName = it->first;
-		const MapMetaData &mapData = it->second;
+        const AsciiString& mapName = it->first;
+        const MapMetaData& mapData = it->second;
 
-		if (mapName.startsWithNoCase(mapDir.str()) && !mapData.m_doesExist)
-		{
-			erase(it);
-			erasedSomething = TRUE;
-		}
+        if (mapName.startsWithNoCase(mapDir.str()) && !mapData.m_doesExist) {
+            erase(it);
+            erasedSomething = TRUE;
+        }
 
-		it = next;
-	}
+        it = next;
+    }
 
-	return erasedSomething;
+    return erasedSomething;
 }
 
-void MapCache::loadMapsFromMapCacheINI( const AsciiString &mapDir )
-{
-	INI ini;
-	AsciiString fname = getCachePath(mapDir);
+void MapCache::loadMapsFromMapCacheINI(const AsciiString& mapDir) {
+    INI ini;
+    AsciiString fname = getCachePath(mapDir);
 
-	if (TheFileSystem->doesFileExist(fname.str()))
-	{
-		ini.load( fname, INI_LOAD_OVERWRITE, nullptr );
-	}
+    if (TheFileSystem->doesFileExist(fname.str())) {
+        ini.load(fname, INI_LOAD_OVERWRITE, nullptr);
+    }
 }
 
-Bool MapCache::loadMapsFromDisk( const AsciiString &mapDir, Bool isOfficial, Bool filterByAllowedMaps )
-{
-	prepareUnseenMaps(mapDir);
+Bool MapCache::loadMapsFromDisk(const AsciiString& mapDir, Bool isOfficial, Bool filterByAllowedMaps) {
+    prepareUnseenMaps(mapDir);
 
-	FilenameList filepathList;
-	FilenameListIter filepathIt;
-	AsciiString toplevelPattern;
-	toplevelPattern.format("%s%c", mapDir.str(), getNativePathSeparator());
-	Bool mapListChanged = FALSE;
-	AsciiString filenamepattern;
-	filenamepattern.format("*.%s", getMapExtension().str());
+    FilenameList filepathList;
+    FilenameListIter filepathIt;
+    AsciiString toplevelPattern;
+    toplevelPattern.format("%s%c", mapDir.str(), getNativePathSeparator());
+    Bool mapListChanged = FALSE;
+    AsciiString filenamepattern;
+    filenamepattern.format("*.%s", getMapExtension().str());
 
-	TheFileSystem->getFileListInDirectory(toplevelPattern, filenamepattern, filepathList, TRUE);
+    TheFileSystem->getFileListInDirectory(toplevelPattern, filenamepattern, filepathList, TRUE);
 
-	// GeneralsX @feature fnc12 01/12/2026 END map files too: Maps/<name>/<name>.endmap.
-	filenamepattern.format("*%s", end_map::Format::extension.data());
-	TheFileSystem->getFileListInDirectory(toplevelPattern, filenamepattern, filepathList, TRUE);
+    // GeneralsX @feature fnc12 01/12/2026 END map files too: Maps/<name>/<name>.endmap.
+    filenamepattern.format("*%s", end_map::Format::extension.data());
+    TheFileSystem->getFileListInDirectory(toplevelPattern, filenamepattern, filepathList, TRUE);
 
-	filepathIt = filepathList.begin();
+    filepathIt = filepathList.begin();
 
-	for (; filepathIt != filepathList.end(); ++filepathIt)
-	{
-		FileInfo fileInfo;
-		AsciiString filepathLower = *filepathIt;
-		filepathLower.toLower();
+    for (; filepathIt != filepathList.end(); ++filepathIt) {
+        FileInfo fileInfo;
+        AsciiString filepathLower = *filepathIt;
+        filepathLower.toLower();
 
-		const char *szFilenameLower = getLastPathSeparator(filepathLower.str());
-		if (!szFilenameLower)
-		{
-			DEBUG_CRASH(("Couldn't find / or \\ in map name!"));
-			continue;
-		}
+        const char* szFilenameLower = getLastPathSeparator(filepathLower.str());
+        if (!szFilenameLower) {
+            DEBUG_CRASH(("Couldn't find / or \\ in map name!"));
+            continue;
+        }
 
-		AsciiString filenameLower = szFilenameLower+1;
-		// GeneralsX @feature fnc12 01/12/2026 The extension's length: .map or .endmap.
-		const char *extensionLower = getExtension(filenameLower.str());
-		filenameLower.truncateBy(extensionLower != nullptr ? strlen(extensionLower) : 0);
+        AsciiString filenameLower = szFilenameLower + 1;
+        // GeneralsX @feature fnc12 01/12/2026 The extension's length: .map or .endmap.
+        const char* extensionLower = getExtension(filenameLower.str());
+        filenameLower.truncateBy(extensionLower != nullptr ? strlen(extensionLower) : 0);
 
-		if (filterByAllowedMaps && m_allowedMaps.find(filenameLower) == m_allowedMaps.end())
-		{
-			DEBUG_CRASH(("Map '%s' has been filtered out", filenameLower.str()));
-			continue;
-		}
+        if (filterByAllowedMaps && m_allowedMaps.find(filenameLower) == m_allowedMaps.end()) {
+            DEBUG_CRASH(("Map '%s' has been filtered out", filenameLower.str()));
+            continue;
+        }
 
-		// The map must sit in a folder of the same name
-		const AsciiString fullMapFolderLower(filepathLower.str(), szFilenameLower - filepathLower.str());
-		const char* lastMapFolderLower = getFileName(fullMapFolderLower.str());
+        // The map must sit in a folder of the same name
+        const AsciiString fullMapFolderLower(filepathLower.str(), szFilenameLower - filepathLower.str());
+        const char* lastMapFolderLower = getFileName(fullMapFolderLower.str());
 
-		if (strcmp(lastMapFolderLower, filenameLower.str()) != 0)
-		{
-			DEBUG_CRASH(("Found map '%s' in wrong spot (%s)", filenameLower.str(), filepathLower.str()));
-			continue;
-		}
+        if (strcmp(lastMapFolderLower, filenameLower.str()) != 0) {
+            DEBUG_CRASH(("Found map '%s' in wrong spot (%s)", filenameLower.str(), filepathLower.str()));
+            continue;
+        }
 
-		if (!TheFileSystem->getFileInfo(*filepathIt, &fileInfo))
-		{
-			DEBUG_CRASH(("Could not get file info for map %s", filepathIt->str()));
-			continue;
-		}
+        if (!TheFileSystem->getFileInfo(*filepathIt, &fileInfo)) {
+            DEBUG_CRASH(("Could not get file info for map %s", filepathIt->str()));
+            continue;
+        }
 
-		mapListChanged |= addMap(mapDir, *filepathIt, filepathLower, fileInfo, isOfficial);
-	}
+        mapListChanged |= addMap(mapDir, *filepathIt, filepathLower, fileInfo, isOfficial);
+    }
 
-	if (clearUnseenMaps(mapDir))
-	{
-		mapListChanged = TRUE;
-	}
+    if (clearUnseenMaps(mapDir)) {
+        mapListChanged = TRUE;
+    }
 
-	return mapListChanged;
+    return mapListChanged;
 }
 
 // GeneralsX @bugfix fnc12 07/12/2026 The name the map list shows, for a map just read and for one found in
 // MapCache.ini alike: the label of WorldInfo's mapName in the game's strings, else in the map's own strings
 // (an END map file holds them, an EA map has its map.str); the file name when there is no label; " (n)"
 // for n start positions. The map's strings are read only when the game's strings lack the label.
-UnicodeString MapCache::mapDisplayName(const AsciiString &fname, const AsciiString &lowerFname,
-	const AsciiString &nameLookupTag, Int numPlayers) const
-{
-	UnicodeString displayName;
-	if (nameLookupTag.isEmpty())
-	{
-		DEBUG_LOG(("Missing TheKey_mapName!"));
-		AsciiString fileName = getFileName(fname.str());
-		displayName.translate(fileName);
-	}
-	else
-	{
-		Bool exists = FALSE;
-		displayName = TheGameText->fetch(nameLookupTag, &exists);
-		if (!exists)
-		{
-			const EndMapSource endMapSource;
-			if (isEndMapPath(lowerFname))
-			{
-				// GeneralsX @feature fnc12 01/12/2026 An END map file holds its strings.
-				std::variant<end_map::MapContent, std::string> result = endMapSource.read(fname.str(), fname.str());
-				if (const end_map::MapContent *mapContent = std::get_if<end_map::MapContent>(&result))
-				{
-					TheGameText->initMapStrings(mapContent->mapStrings);
-				}
-			}
-			else if (const std::optional<std::string> folder = endMapSource.sideFileFolder(fname.str()))
-			{
-				// GeneralsX @bugfix fnc12 01/12/2026 The map.str next to the map, found where the game reads
-				// it (EndMapSource::sideFileFolder, as GameLogic::loadMapINI cuts the map path) and read by
-				// the converter's rule (initMapStringFile: a byte order mark means UTF-8). The path was
-				// "<mapDir>\\<map path without .map>\\map.str", but the map path is already the whole
-				// path, so no map.str was ever found and a map's own name showed as "MISSING: '<label>'".
-				TheGameText->initMapStringFile(*folder + "\\map.str");
-			}
-			displayName = TheGameText->fetch(nameLookupTag);
-			TheGameText->reset();
-		}
-	}
-	if (numPlayers >= 2)
-	{
-		UnicodeString extension;
-		extension.format(L" (%d)", numPlayers);
-		displayName.concat(extension);
-	}
-	return displayName;
+UnicodeString MapCache::mapDisplayName(const AsciiString& fname,
+                                       const AsciiString& lowerFname,
+                                       const AsciiString& nameLookupTag,
+                                       Int numPlayers) const {
+    UnicodeString displayName;
+    if (nameLookupTag.isEmpty()) {
+        DEBUG_LOG(("Missing TheKey_mapName!"));
+        AsciiString fileName = getFileName(fname.str());
+        displayName.translate(fileName);
+    } else {
+        Bool exists = FALSE;
+        displayName = TheGameText->fetch(nameLookupTag, &exists);
+        if (!exists) {
+            const EndMapSource endMapSource;
+            if (isEndMapPath(lowerFname)) {
+                // GeneralsX @feature fnc12 01/12/2026 An END map file holds its strings.
+                std::variant<end_map::MapContent, std::string> result = endMapSource.read(fname.str(), fname.str());
+                if (const end_map::MapContent* mapContent = std::get_if<end_map::MapContent>(&result)) {
+                    TheGameText->initMapStrings(mapContent->mapStrings);
+                }
+            } else if (const std::optional<std::string> folder = endMapSource.sideFileFolder(fname.str())) {
+                // GeneralsX @bugfix fnc12 01/12/2026 The map.str next to the map, found where the game reads
+                // it (EndMapSource::sideFileFolder, as GameLogic::loadMapINI cuts the map path) and read by
+                // the converter's rule (initMapStringFile: a byte order mark means UTF-8). The path was
+                // "<mapDir>\\<map path without .map>\\map.str", but the map path is already the whole
+                // path, so no map.str was ever found and a map's own name showed as "MISSING: '<label>'".
+                TheGameText->initMapStringFile(*folder + "\\map.str");
+            }
+            displayName = TheGameText->fetch(nameLookupTag);
+            TheGameText->reset();
+        }
+    }
+    if (numPlayers >= 2) {
+        UnicodeString extension;
+        extension.format(L" (%d)", numPlayers);
+        displayName.concat(extension);
+    }
+    return displayName;
 }
 
-Bool MapCache::addMap(
-	const AsciiString &mapDir,
-	const AsciiString &fname,
-	const AsciiString &lowerFname,
-	FileInfo &fileInfo,
-	Bool isOfficial)
-{
-	MapCache::iterator it = find(lowerFname);
-	if (it != end())
-	{
-		// Found the map in our cache. Check to see if it has changed.
-		const MapMetaData& md = it->second;
+Bool MapCache::addMap(const AsciiString& mapDir,
+                      const AsciiString& fname,
+                      const AsciiString& lowerFname,
+                      FileInfo& fileInfo,
+                      Bool isOfficial) {
+    MapCache::iterator it = find(lowerFname);
+    if (it != end()) {
+        // Found the map in our cache. Check to see if it has changed.
+        const MapMetaData& md = it->second;
 
-		// GeneralsX @feature fnc12 01/12/2026 The file's own size and CRC (the END identity is computed
-		// when asked for).
-		if (md.legacySize == fileInfo.sizeLow && md.legacyCRC != 0)
-		{
-			// Force a lookup so that we don't display the English localization in all builds.
-			// GeneralsX @bugfix fnc12 07/12/2026 With the map's own strings, as when it is not cached: a user
-			// map's name label is in its map.str or its END map file, not in the game's strings, so a cached
-			// user map showed as "MISSING: '<label>'" from the second start on.
-			it->second.m_displayName = mapDisplayName(fname, lowerFname, md.m_nameLookupTag, md.m_numPlayers);
-			it->second.m_doesExist = TRUE;
+        // GeneralsX @feature fnc12 01/12/2026 The file's own size and CRC (the END identity is computed
+        // when asked for).
+        if (md.legacySize == fileInfo.sizeLow && md.legacyCRC != 0) {
+            // Force a lookup so that we don't display the English localization in all builds.
+            // GeneralsX @bugfix fnc12 07/12/2026 With the map's own strings, as when it is not cached: a user
+            // map's name label is in its map.str or its END map file, not in the game's strings, so a cached
+            // user map showed as "MISSING: '<label>'" from the second start on.
+            it->second.m_displayName = mapDisplayName(fname, lowerFname, md.m_nameLookupTag, md.m_numPlayers);
+            it->second.m_doesExist = TRUE;
 
-//			DEBUG_LOG(("MapCache::addMap - found match for map %s", lowerFname.str()));
-			return FALSE;	// OK, it checks out.
-		}
-		DEBUG_LOG(("%s didn't match file in MapCache", fname.str()));
-		DEBUG_LOG(("size: %d / %d", fileInfo.sizeLow, md.legacySize));
-		DEBUG_LOG(("time1: %d / %d", fileInfo.timestampHigh, md.m_timestamp.m_highTimeStamp));
-		DEBUG_LOG(("time2: %d / %d", fileInfo.timestampLow, md.m_timestamp.m_lowTimeStamp));
-	}
+            //			DEBUG_LOG(("MapCache::addMap - found match for map %s", lowerFname.str()));
+            return FALSE;  // OK, it checks out.
+        }
+        DEBUG_LOG(("%s didn't match file in MapCache", fname.str()));
+        DEBUG_LOG(("size: %d / %d", fileInfo.sizeLow, md.legacySize));
+        DEBUG_LOG(("time1: %d / %d", fileInfo.timestampHigh, md.m_timestamp.m_highTimeStamp));
+        DEBUG_LOG(("time2: %d / %d", fileInfo.timestampLow, md.m_timestamp.m_lowTimeStamp));
+    }
 
-	DEBUG_LOG(("MapCache::addMap(): caching '%s' because '%s' was not found", fname.str(), lowerFname.str()));
+    DEBUG_LOG(("MapCache::addMap(): caching '%s' because '%s' was not found", fname.str(), lowerFname.str()));
 
-	// GeneralsX @bugfix fnc12 01/12/2026 A map that cannot be read (damaged, or a file of another program
-	// named .map) is left out of the list; its metadata was read from a map that was not there.
-	if (!loadMap(fname)) // Just load for querying the data, since we aren't playing this map.
-	{
-		DEBUG_LOG(("MapCache::addMap(): '%s' is not a map that can be read, left out", fname.str()));
-		resetMap();
-		return FALSE;
-	}
+    // GeneralsX @bugfix fnc12 01/12/2026 A map that cannot be read (damaged, or a file of another program
+    // named .map) is left out of the list; its metadata was read from a map that was not there.
+    if (!loadMap(fname))  // Just load for querying the data, since we aren't playing this map.
+    {
+        DEBUG_LOG(("MapCache::addMap(): '%s' is not a map that can be read, left out", fname.str()));
+        resetMap();
+        return FALSE;
+    }
 
-	// The map is now loaded.  Pick out what we need.
-	MapMetaData md;
-	md.m_fileName = lowerFname;
-	md.legacySize = fileInfo.sizeLow;
-	md.m_filesize = 0;
-	md.m_CRC = 0;
-	md.m_isOfficial = isOfficial;
-	md.m_doesExist = TRUE;
-	md.m_waypoints.update();
-	md.m_numPlayers = md.m_waypoints.m_numStartSpots;
-	md.m_isMultiplayer = (md.m_numPlayers >= 2);
-	md.m_timestamp.m_highTimeStamp = fileInfo.timestampHigh;
-	md.m_timestamp.m_lowTimeStamp = fileInfo.timestampLow;
-	md.m_supplyPositions = m_supplyPositions;
-	md.m_techPositions = m_techPositions;
-	md.legacyCRC = calcCRC(fname);
+    // The map is now loaded.  Pick out what we need.
+    MapMetaData md;
+    md.m_fileName = lowerFname;
+    md.legacySize = fileInfo.sizeLow;
+    md.m_filesize = 0;
+    md.m_CRC = 0;
+    md.m_isOfficial = isOfficial;
+    md.m_doesExist = TRUE;
+    md.m_waypoints.update();
+    md.m_numPlayers = md.m_waypoints.m_numStartSpots;
+    md.m_isMultiplayer = (md.m_numPlayers >= 2);
+    md.m_timestamp.m_highTimeStamp = fileInfo.timestampHigh;
+    md.m_timestamp.m_lowTimeStamp = fileInfo.timestampLow;
+    md.m_supplyPositions = m_supplyPositions;
+    md.m_techPositions = m_techPositions;
+    md.legacyCRC = calcCRC(fname);
 
-	Bool exists = false;
-	AsciiString nameLookupTag = worldDict.getAsciiString(TheKey_mapName, &exists);
-	md.m_nameLookupTag = nameLookupTag;
-	md.m_displayName = mapDisplayName(fname, lowerFname, nameLookupTag, md.m_numPlayers);
-	DEBUG_LOG(("Map name is now '%ls'", md.m_displayName.str()));
+    Bool exists = false;
+    AsciiString nameLookupTag = worldDict.getAsciiString(TheKey_mapName, &exists);
+    md.m_nameLookupTag = nameLookupTag;
+    md.m_displayName = mapDisplayName(fname, lowerFname, nameLookupTag, md.m_numPlayers);
+    DEBUG_LOG(("Map name is now '%ls'", md.m_displayName.str()));
 
-	getExtent(&(md.m_extent));
+    getExtent(&(md.m_extent));
 
-	(*this)[lowerFname] = md;
+    (*this)[lowerFname] = md;
 
-	DEBUG_LOG(("  filesize = %d bytes", md.legacySize));
-	DEBUG_LOG(("  displayName = %ls", md.m_displayName.str()));
-	DEBUG_LOG(("  CRC = %X", md.legacyCRC));
-	DEBUG_LOG(("  timestamp = %d", md.m_timestamp));
-	DEBUG_LOG(("  isOfficial = %s", (md.m_isOfficial)?"yes":"no"));
+    DEBUG_LOG(("  filesize = %d bytes", md.legacySize));
+    DEBUG_LOG(("  displayName = %ls", md.m_displayName.str()));
+    DEBUG_LOG(("  CRC = %X", md.legacyCRC));
+    DEBUG_LOG(("  timestamp = %d", md.m_timestamp));
+    DEBUG_LOG(("  isOfficial = %s", (md.m_isOfficial) ? "yes" : "no"));
 
-	DEBUG_LOG(("  isMultiplayer = %s", (md.m_isMultiplayer)?"yes":"no"));
-	DEBUG_LOG(("  numPlayers = %d", md.m_numPlayers));
+    DEBUG_LOG(("  isMultiplayer = %s", (md.m_isMultiplayer) ? "yes" : "no"));
+    DEBUG_LOG(("  numPlayers = %d", md.m_numPlayers));
 
-	DEBUG_LOG(("  extent = (%2.2f,%2.2f) -> (%2.2f,%2.2f)",
-		md.m_extent.lo.x, md.m_extent.lo.y,
-		md.m_extent.hi.x, md.m_extent.hi.y));
+    DEBUG_LOG(("  extent = (%2.2f,%2.2f) -> (%2.2f,%2.2f)",
+               md.m_extent.lo.x,
+               md.m_extent.lo.y,
+               md.m_extent.hi.x,
+               md.m_extent.hi.y));
 
-	Coord3D pos;
-	WaypointMap::iterator itw = md.m_waypoints.begin();
-	for (; itw != md.m_waypoints.end(); ++itw)
-	{
-		pos = itw->second;
-		DEBUG_LOG(("    waypoint %s: (%2.2f,%2.2f)", itw->first.str(), pos.x, pos.y));
-	}
+    Coord3D pos;
+    WaypointMap::iterator itw = md.m_waypoints.begin();
+    for (; itw != md.m_waypoints.end(); ++itw) {
+        pos = itw->second;
+        DEBUG_LOG(("    waypoint %s: (%2.2f,%2.2f)", itw->first.str(), pos.x, pos.y));
+    }
 
-	resetMap();
+    resetMap();
 
-	return TRUE;
+    return TRUE;
 }
 
-MapCache *TheMapCache = nullptr;
+MapCache* TheMapCache = nullptr;
 
 // PUBLIC FUNCTIONS //////////////////////////////////////////////////////////////////////////////
 
-Bool WouldMapTransfer( const AsciiString& mapName )
-{
-	return mapName.startsWithNoCase(TheMapCache->getUserMapDir());
+Bool WouldMapTransfer(const AsciiString& mapName) {
+    return mapName.startsWithNoCase(TheMapCache->getUserMapDir());
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -792,171 +722,152 @@ Bool WouldMapTransfer( const AsciiString& mapName )
 using MapNameList = std::set<UnicodeString, rts::less_than_nocase<UnicodeString>>;
 using MapDisplayToFileNameList = std::map<UnicodeString, AsciiString>;
 
-static void buildMapListForNumPlayers(MapNameList &outMapNames, MapDisplayToFileNameList &outFileNames, Int numPlayers)
-{
-	MapCache::iterator it = TheMapCache->begin();
+static void
+buildMapListForNumPlayers(MapNameList& outMapNames, MapDisplayToFileNameList& outFileNames, Int numPlayers) {
+    MapCache::iterator it = TheMapCache->begin();
 
-	for (; it != TheMapCache->end(); ++it)
-	{
-		const MapMetaData &mapData = it->second;
-		if (mapData.m_numPlayers == numPlayers)
-		{
-			outMapNames.insert(it->second.m_displayName);
-			outFileNames[it->second.m_displayName] = it->first;
-		}
-	}
+    for (; it != TheMapCache->end(); ++it) {
+        const MapMetaData& mapData = it->second;
+        if (mapData.m_numPlayers == numPlayers) {
+            outMapNames.insert(it->second.m_displayName);
+            outFileNames[it->second.m_displayName] = it->first;
+        }
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
-struct MapListBoxData
-{
-	MapListBoxData()
-		: listbox(nullptr)
-		, numLength(0)
-		, numColumns(0)
-		, w(10)
-		, h(10)
-		, color(GameMakeColor(255, 255, 255, 255))
-		, battleHonors(nullptr)
-		, easyImage(nullptr)
-		, mediumImage(nullptr)
-		, brutalImage(nullptr)
-		, maxBrutalImage(nullptr)
-		, mapToSelect()
-		, selectionIndex(0) // always select *something*
-		, isMultiplayer(false)
-	{
-	}
+struct MapListBoxData {
+    MapListBoxData() :
+        listbox(nullptr), numLength(0), numColumns(0), w(10), h(10), color(GameMakeColor(255, 255, 255, 255)),
+        battleHonors(nullptr), easyImage(nullptr), mediumImage(nullptr), brutalImage(nullptr), maxBrutalImage(nullptr),
+        mapToSelect(), selectionIndex(0)  // always select *something*
+        ,
+        isMultiplayer(false) {}
 
-	// GeneralsX @feature fnc12 14/12/2026 Only the maps of this tab of the map dialog, when there is one.
-	std::optional<MapListTab> tab;
+    // GeneralsX @feature fnc12 14/12/2026 Only the maps of this tab of the map dialog, when there is one.
+    std::optional<MapListTab> tab;
 
-	GameWindow *listbox;
-	Int numLength;
-	Int numColumns;
-	Int w;
-	Int h;
-	Color color;
-	const SkirmishBattleHonors *battleHonors;
-	const Image *easyImage;
-	const Image *mediumImage;
-	const Image *brutalImage;
-	const Image *maxBrutalImage;
-	AsciiString mapToSelect;
-	Int selectionIndex;
-	Bool isMultiplayer;
+    GameWindow* listbox;
+    Int numLength;
+    Int numColumns;
+    Int w;
+    Int h;
+    Color color;
+    const SkirmishBattleHonors* battleHonors;
+    const Image* easyImage;
+    const Image* mediumImage;
+    const Image* brutalImage;
+    const Image* maxBrutalImage;
+    AsciiString mapToSelect;
+    Int selectionIndex;
+    Bool isMultiplayer;
 };
 
 //-------------------------------------------------------------------------------------------------
-static Bool addMapToMapListbox(
-	MapListBoxData& lbData,
-	const AsciiString& mapDir,
-	const AsciiString& mapName,
-	const MapMetaData& mapMetaData)
-{
-	const MapListTabs mapListTabs;
-	const Bool inTab = !lbData.tab || mapListTabs.tabOf(mapMetaData.m_isOfficial, MapCache::isEndMapPath(mapName)) == *lbData.tab;
-	const Bool mapOk = inTab && mapName.startsWithNoCase(mapDir.str()) && lbData.isMultiplayer == mapMetaData.m_isMultiplayer && !mapMetaData.m_displayName.isEmpty();
+static Bool addMapToMapListbox(MapListBoxData& lbData,
+                               const AsciiString& mapDir,
+                               const AsciiString& mapName,
+                               const MapMetaData& mapMetaData) {
+    const MapListTabs mapListTabs;
+    const Bool inTab =
+        !lbData.tab || mapListTabs.tabOf(mapMetaData.m_isOfficial, MapCache::isEndMapPath(mapName)) == *lbData.tab;
+    const Bool mapOk = inTab && mapName.startsWithNoCase(mapDir.str()) &&
+                       lbData.isMultiplayer == mapMetaData.m_isMultiplayer && !mapMetaData.m_displayName.isEmpty();
 
-	if (mapOk)
-	{
-		UnicodeString mapDisplayName;
-		/// @todo: mapDisplayName = TheGameText->fetch(mapMetaData.m_displayName.str());
-		mapDisplayName = mapMetaData.m_displayName;
+    if (mapOk) {
+        UnicodeString mapDisplayName;
+        /// @todo: mapDisplayName = TheGameText->fetch(mapMetaData.m_displayName.str());
+        mapDisplayName = mapMetaData.m_displayName;
 
-		Int index = -1;
-		Int imageItemData = -1;
-		if (lbData.numColumns > 1 && mapMetaData.m_isMultiplayer)
-		{
-			const Int numEasy = lbData.battleHonors->getEnduranceMedal(mapName.str(), SLOT_EASY_AI);
-			const Int numMedium = lbData.battleHonors->getEnduranceMedal(mapName.str(), SLOT_MED_AI);
-			const Int numBrutal = lbData.battleHonors->getEnduranceMedal(mapName.str(), SLOT_BRUTAL_AI);
-			if (numBrutal)
-			{
-				const Int maxBrutalSlots = mapMetaData.m_numPlayers - 1;
-				if (lbData.maxBrutalImage != nullptr && numBrutal == maxBrutalSlots)
-				{
-					index = GadgetListBoxAddEntryImage( lbData.listbox, lbData.maxBrutalImage, index, 0, lbData.w, lbData.h, TRUE);
-					imageItemData = 4;
-				}
-				else
-				{
-					index = GadgetListBoxAddEntryImage( lbData.listbox, lbData.brutalImage, index, 0, lbData.w, lbData.h, TRUE);
-					imageItemData = 3;
-				}
-			}
-			else if (numMedium)
-			{
-				imageItemData = 2;
-				index = GadgetListBoxAddEntryImage( lbData.listbox, lbData.mediumImage, index, 0, lbData.w, lbData.h, TRUE);
-			}
-			else if (numEasy)
-			{
-				imageItemData = 1;
-				index = GadgetListBoxAddEntryImage( lbData.listbox, lbData.easyImage, index, 0, lbData.w, lbData.h, TRUE);
-			}
-			else
-			{
-				imageItemData = 0;
-				index = GadgetListBoxAddEntryImage( lbData.listbox, nullptr, index, 0, lbData.w, lbData.h, TRUE);
-			}
-		}
+        Int index = -1;
+        Int imageItemData = -1;
+        if (lbData.numColumns > 1 && mapMetaData.m_isMultiplayer) {
+            const Int numEasy = lbData.battleHonors->getEnduranceMedal(mapName.str(), SLOT_EASY_AI);
+            const Int numMedium = lbData.battleHonors->getEnduranceMedal(mapName.str(), SLOT_MED_AI);
+            const Int numBrutal = lbData.battleHonors->getEnduranceMedal(mapName.str(), SLOT_BRUTAL_AI);
+            if (numBrutal) {
+                const Int maxBrutalSlots = mapMetaData.m_numPlayers - 1;
+                if (lbData.maxBrutalImage != nullptr && numBrutal == maxBrutalSlots) {
+                    index = GadgetListBoxAddEntryImage(lbData.listbox,
+                                                       lbData.maxBrutalImage,
+                                                       index,
+                                                       0,
+                                                       lbData.w,
+                                                       lbData.h,
+                                                       TRUE);
+                    imageItemData = 4;
+                } else {
+                    index = GadgetListBoxAddEntryImage(lbData.listbox,
+                                                       lbData.brutalImage,
+                                                       index,
+                                                       0,
+                                                       lbData.w,
+                                                       lbData.h,
+                                                       TRUE);
+                    imageItemData = 3;
+                }
+            } else if (numMedium) {
+                imageItemData = 2;
+                index =
+                    GadgetListBoxAddEntryImage(lbData.listbox, lbData.mediumImage, index, 0, lbData.w, lbData.h, TRUE);
+            } else if (numEasy) {
+                imageItemData = 1;
+                index =
+                    GadgetListBoxAddEntryImage(lbData.listbox, lbData.easyImage, index, 0, lbData.w, lbData.h, TRUE);
+            } else {
+                imageItemData = 0;
+                index = GadgetListBoxAddEntryImage(lbData.listbox, nullptr, index, 0, lbData.w, lbData.h, TRUE);
+            }
+        }
 
-		index = GadgetListBoxAddEntryText( lbData.listbox, mapDisplayName, lbData.color, index, lbData.numColumns-1 );
-		DEBUG_ASSERTCRASH(index >= 0, ("Expects valid index"));
+        index = GadgetListBoxAddEntryText(lbData.listbox, mapDisplayName, lbData.color, index, lbData.numColumns - 1);
+        DEBUG_ASSERTCRASH(index >= 0, ("Expects valid index"));
 
-		if (mapName == lbData.mapToSelect)
-		{
-			lbData.selectionIndex = index;
-		}
+        if (mapName == lbData.mapToSelect) {
+            lbData.selectionIndex = index;
+        }
 
-		// now set the char* as the item data.  this works because the map cache isn't being
-		// modified while a map listbox is up.
-		GadgetListBoxSetItemData( lbData.listbox, (void *)(mapName.str()), index );
+        // now set the char* as the item data.  this works because the map cache isn't being
+        // modified while a map listbox is up.
+        GadgetListBoxSetItemData(lbData.listbox, (void*)(mapName.str()), index);
 
-		if (lbData.numColumns > 1)
-		{
-			GadgetListBoxSetItemData( lbData.listbox, (void *)imageItemData, index, 1 );
-		}
+        if (lbData.numColumns > 1) {
+            GadgetListBoxSetItemData(lbData.listbox, (void*)imageItemData, index, 1);
+        }
 
-		// TheSuperHackers @performance Now stops processing when the list is full.
-		if (index == lbData.numLength - 1)
-		{
-			return false;
-		}
-	}
+        // TheSuperHackers @performance Now stops processing when the list is full.
+        if (index == lbData.numLength - 1) {
+            return false;
+        }
+    }
 
-	return true;
+    return true;
 }
 
 //-------------------------------------------------------------------------------------------------
-static Bool addMapCollectionToMapListbox(
-	MapListBoxData& lbData,
-	const AsciiString& mapDir,
-	const MapNameList& mapNames,
-	const MapDisplayToFileNameList& fileNames)
-{
-	MapNameList::const_iterator mapNameIt = mapNames.begin();
+static Bool addMapCollectionToMapListbox(MapListBoxData& lbData,
+                                         const AsciiString& mapDir,
+                                         const MapNameList& mapNames,
+                                         const MapDisplayToFileNameList& fileNames) {
+    MapNameList::const_iterator mapNameIt = mapNames.begin();
 
-	for (; mapNameIt != mapNames.end(); ++mapNameIt)
-	{
-		MapDisplayToFileNameList::const_iterator fileNameIt = fileNames.find(*mapNameIt);
-		DEBUG_ASSERTCRASH(fileNameIt != fileNames.end(), ("Map '%s' not found in file names map", mapNameIt->str()));
+    for (; mapNameIt != mapNames.end(); ++mapNameIt) {
+        MapDisplayToFileNameList::const_iterator fileNameIt = fileNames.find(*mapNameIt);
+        DEBUG_ASSERTCRASH(fileNameIt != fileNames.end(), ("Map '%s' not found in file names map", mapNameIt->str()));
 
-		const AsciiString& asciiMapName = fileNameIt->second;
+        const AsciiString& asciiMapName = fileNameIt->second;
 
 #if RTS_ZEROHOUR
-		//Patch 1.03 -- Purposely filter out these broken maps that exist in Generals.
-		if( !asciiMapName.compare( "maps\\armored fury\\armored fury.map" ) ||
-			!asciiMapName.compare( "maps\\scorched earth\\scorched earth.map" ) )
-		{
-			continue;
-		}
+        //Patch 1.03 -- Purposely filter out these broken maps that exist in Generals.
+        if (!asciiMapName.compare("maps\\armored fury\\armored fury.map") ||
+            !asciiMapName.compare("maps\\scorched earth\\scorched earth.map")) {
+            continue;
+        }
 #endif
 
-		MapCache::iterator mapCacheIt = TheMapCache->find(asciiMapName);
-		DEBUG_ASSERTCRASH(mapCacheIt != TheMapCache->end(), ("Map '%s' not found in map cache.", mapNameIt->str()));
-		/*
+        MapCache::iterator mapCacheIt = TheMapCache->find(asciiMapName);
+        DEBUG_ASSERTCRASH(mapCacheIt != TheMapCache->end(), ("Map '%s' not found in map cache.", mapNameIt->str()));
+        /*
 		if (it != TheMapCache->end())
 		{
 			DEBUG_LOG(("populateMapListbox(): looking at %s (displayName = %ls), mp = %d (== %d?) mapDir=%s (ok=%d)",
@@ -965,432 +876,391 @@ static Bool addMapCollectionToMapListbox(
 		}
 		*/
 
-		const Bool ok = addMapToMapListbox(lbData, mapDir, mapCacheIt->first, mapCacheIt->second);
+        const Bool ok = addMapToMapListbox(lbData, mapDir, mapCacheIt->first, mapCacheIt->second);
 
-		if (!ok)
-			return false;
-	}
+        if (!ok)
+            return false;
+    }
 
-	return true;
+    return true;
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Load the listbox with all the map files available to play */
 // GeneralsX @feature fnc12 14/12/2026 Only one tab's maps when a tab is given (populateMapListbox with a MapListTab).
 //-------------------------------------------------------------------------------------------------
-static Int populateMapListboxFromCache( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, const AsciiString &mapToSelect,
-	std::optional<MapListTab> tab )
-{
-	if (TheMapCache == nullptr || listbox == nullptr)
-		return -1;
+static Int populateMapListboxFromCache(GameWindow* listbox,
+                                       Bool useSystemMaps,
+                                       Bool isMultiplayer,
+                                       const AsciiString& mapToSelect,
+                                       std::optional<MapListTab> tab) {
+    if (TheMapCache == nullptr || listbox == nullptr)
+        return -1;
 
-	MapListBoxData lbData;
-	lbData.listbox = listbox;
-	lbData.numLength = GadgetListBoxGetListLength( listbox );
-	lbData.numColumns = GadgetListBoxGetNumColumns( listbox );
-	lbData.mapToSelect = mapToSelect;
-	lbData.isMultiplayer = isMultiplayer;
-	lbData.tab = tab;
+    MapListBoxData lbData;
+    lbData.listbox = listbox;
+    lbData.numLength = GadgetListBoxGetListLength(listbox);
+    lbData.numColumns = GadgetListBoxGetNumColumns(listbox);
+    lbData.mapToSelect = mapToSelect;
+    lbData.isMultiplayer = isMultiplayer;
+    lbData.tab = tab;
 
-	if (lbData.numColumns > 1)
-	{
-		lbData.easyImage = TheMappedImageCollection->findImageByName("Star-Bronze");
-		lbData.mediumImage = TheMappedImageCollection->findImageByName("Star-Silver");
-		lbData.brutalImage = TheMappedImageCollection->findImageByName("Star-Gold");
-		lbData.maxBrutalImage = TheMappedImageCollection->findImageByName("RedYell_Star");
-		lbData.battleHonors = new SkirmishBattleHonors;
+    if (lbData.numColumns > 1) {
+        lbData.easyImage = TheMappedImageCollection->findImageByName("Star-Bronze");
+        lbData.mediumImage = TheMappedImageCollection->findImageByName("Star-Silver");
+        lbData.brutalImage = TheMappedImageCollection->findImageByName("Star-Gold");
+        lbData.maxBrutalImage = TheMappedImageCollection->findImageByName("RedYell_Star");
+        lbData.battleHonors = new SkirmishBattleHonors;
 
-		lbData.w = lbData.brutalImage ? lbData.brutalImage->getImageWidth() : 10;
-		lbData.w = min(GadgetListBoxGetColumnWidth(listbox, 0), lbData.w);
-		lbData.h = lbData.w;
-	}
+        lbData.w = lbData.brutalImage ? lbData.brutalImage->getImageWidth() : 10;
+        lbData.w = min(GadgetListBoxGetColumnWidth(listbox, 0), lbData.w);
+        lbData.h = lbData.w;
+    }
 
-	AsciiString mapDir;
-	if (useSystemMaps)
-	{
-		mapDir = TheMapCache->getMapDir();
-	}
-	else
-	{
-		mapDir = TheGlobalData->getPath_UserData();
-		mapDir.concat(TheMapCache->getMapDir());
-	}
-	mapDir.toLower();
+    AsciiString mapDir;
+    if (useSystemMaps) {
+        mapDir = TheMapCache->getMapDir();
+    } else {
+        mapDir = TheGlobalData->getPath_UserData();
+        mapDir.concat(TheMapCache->getMapDir());
+    }
+    mapDir.toLower();
 
-	MapNameList mapNames;
-	MapDisplayToFileNameList fileNames;
-	Int curNumPlayersInMap = 1;
+    MapNameList mapNames;
+    MapDisplayToFileNameList fileNames;
+    Int curNumPlayersInMap = 1;
 
-	for (; curNumPlayersInMap <= MAX_SLOTS; ++curNumPlayersInMap)
-	{
-		buildMapListForNumPlayers(mapNames, fileNames, curNumPlayersInMap);
+    for (; curNumPlayersInMap <= MAX_SLOTS; ++curNumPlayersInMap) {
+        buildMapListForNumPlayers(mapNames, fileNames, curNumPlayersInMap);
 
-		const Bool ok = addMapCollectionToMapListbox(lbData, mapDir, mapNames, fileNames);
+        const Bool ok = addMapCollectionToMapListbox(lbData, mapDir, mapNames, fileNames);
 
-		mapNames.clear();
-		fileNames.clear();
+        mapNames.clear();
+        fileNames.clear();
 
-		if (!ok)
-			break;
-	}
+        if (!ok)
+            break;
+    }
 
-	delete lbData.battleHonors;
-	lbData.battleHonors = nullptr;
+    delete lbData.battleHonors;
+    lbData.battleHonors = nullptr;
 
-	GadgetListBoxSetSelected(listbox, &lbData.selectionIndex, 1);
+    GadgetListBoxSetSelected(listbox, &lbData.selectionIndex, 1);
 
-	if (lbData.selectionIndex >= 0)
-	{
-		Int topIndex = GadgetListBoxGetTopVisibleEntry(listbox);
-		Int bottomIndex = GadgetListBoxGetBottomVisibleEntry(listbox);
-		Int rowsOnScreen = bottomIndex - topIndex;
+    if (lbData.selectionIndex >= 0) {
+        Int topIndex = GadgetListBoxGetTopVisibleEntry(listbox);
+        Int bottomIndex = GadgetListBoxGetBottomVisibleEntry(listbox);
+        Int rowsOnScreen = bottomIndex - topIndex;
 
-		if (lbData.selectionIndex >= bottomIndex)
-		{
-			Int newTop = max( 0, lbData.selectionIndex - max( 1, rowsOnScreen / 2 ) );
-			//The trouble is that rowsOnScreen/2 can be zero if bottom is 1 and top is zero
-			GadgetListBoxSetTopVisibleEntry( listbox, newTop );
-		}
-	}
+        if (lbData.selectionIndex >= bottomIndex) {
+            Int newTop = max(0, lbData.selectionIndex - max(1, rowsOnScreen / 2));
+            //The trouble is that rowsOnScreen/2 can be zero if bottom is 1 and top is zero
+            GadgetListBoxSetTopVisibleEntry(listbox, newTop);
+        }
+    }
 
-	return lbData.selectionIndex;
+    return lbData.selectionIndex;
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Load the listbox with all the map files available to play */
 //-------------------------------------------------------------------------------------------------
-Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect )
-{
-	return populateMapListboxFromCache( listbox, useSystemMaps, isMultiplayer, mapToSelect, std::nullopt );
+Int populateMapListboxNoReset(GameWindow* listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect) {
+    return populateMapListboxFromCache(listbox, useSystemMaps, isMultiplayer, mapToSelect, std::nullopt);
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Load the listbox with all the map files available to play */
 //-------------------------------------------------------------------------------------------------
-Int populateMapListbox( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect )
-{
-	if(!TheMapCache)
-		return -1;
+Int populateMapListbox(GameWindow* listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect) {
+    if (!TheMapCache)
+        return -1;
 
-	if (!listbox)
-		return -1;
+    if (!listbox)
+        return -1;
 
-	// reset the listbox content
-	GadgetListBoxReset( listbox );
+    // reset the listbox content
+    GadgetListBoxReset(listbox);
 
-	return populateMapListboxNoReset( listbox, useSystemMaps, isMultiplayer, mapToSelect );
+    return populateMapListboxNoReset(listbox, useSystemMaps, isMultiplayer, mapToSelect);
 }
 
-Int populateMapListboxNoReset( GameWindow *listbox, MapListTab tab, Bool isMultiplayer, AsciiString mapToSelect )
-{
-	const Bool useSystemMaps = tab != MapListTab::UnofficialMaps;
-	return populateMapListboxFromCache( listbox, useSystemMaps, isMultiplayer, mapToSelect, tab );
+Int populateMapListboxNoReset(GameWindow* listbox, MapListTab tab, Bool isMultiplayer, AsciiString mapToSelect) {
+    const Bool useSystemMaps = tab != MapListTab::UnofficialMaps;
+    return populateMapListboxFromCache(listbox, useSystemMaps, isMultiplayer, mapToSelect, tab);
 }
 
-Int populateMapListbox( GameWindow *listbox, MapListTab tab, Bool isMultiplayer, AsciiString mapToSelect )
-{
-	if (TheMapCache == nullptr || listbox == nullptr)
-		return -1;
-	GadgetListBoxReset( listbox );
-	return populateMapListboxNoReset( listbox, tab, isMultiplayer, mapToSelect );
+Int populateMapListbox(GameWindow* listbox, MapListTab tab, Bool isMultiplayer, AsciiString mapToSelect) {
+    if (TheMapCache == nullptr || listbox == nullptr)
+        return -1;
+    GadgetListBoxReset(listbox);
+    return populateMapListboxNoReset(listbox, tab, isMultiplayer, mapToSelect);
 }
-
-
 
 //-------------------------------------------------------------------------------------------------
 /** Validate a map */
 //-------------------------------------------------------------------------------------------------
-Bool isValidMap( AsciiString mapName, Bool isMultiplayer )
-{
-	if(!TheMapCache || mapName.isEmpty())
-		return FALSE;
-	TheMapCache->updateCache();
+Bool isValidMap(AsciiString mapName, Bool isMultiplayer) {
+    if (!TheMapCache || mapName.isEmpty())
+        return FALSE;
+    TheMapCache->updateCache();
 
-	mapName.toLower();
-	MapCache::iterator it = TheMapCache->find(mapName);
-	if (it != TheMapCache->end())
-	{
-		if (isMultiplayer == it->second.m_isMultiplayer)
-		{
-			return TRUE;
-		}
-	}
+    mapName.toLower();
+    MapCache::iterator it = TheMapCache->find(mapName);
+    if (it != TheMapCache->end()) {
+        if (isMultiplayer == it->second.m_isMultiplayer) {
+            return TRUE;
+        }
+    }
 
-	return FALSE;
+    return FALSE;
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Find a valid map */
 //-------------------------------------------------------------------------------------------------
-AsciiString getDefaultMap( Bool isMultiplayer )
-{
-	if(!TheMapCache)
-		return AsciiString::TheEmptyString;
-	TheMapCache->updateCache();
+AsciiString getDefaultMap(Bool isMultiplayer) {
+    if (!TheMapCache)
+        return AsciiString::TheEmptyString;
+    TheMapCache->updateCache();
 
-	MapCache::iterator it = TheMapCache->begin();
-	for (; it != TheMapCache->end(); ++it)
-	{
-		if (isMultiplayer == it->second.m_isMultiplayer)
-		{
-			return it->first;
-		}
-	}
+    MapCache::iterator it = TheMapCache->begin();
+    for (; it != TheMapCache->end(); ++it) {
+        if (isMultiplayer == it->second.m_isMultiplayer) {
+            return it->first;
+        }
+    }
 
-	return AsciiString::TheEmptyString;
+    return AsciiString::TheEmptyString;
 }
 
+AsciiString getDefaultOfficialMap() {
+    if (!TheMapCache)
+        return AsciiString::TheEmptyString;
+    TheMapCache->updateCache();
 
-AsciiString getDefaultOfficialMap()
-{
-	if(!TheMapCache)
-		return AsciiString::TheEmptyString;
-	TheMapCache->updateCache();
-
-	MapCache::iterator it = TheMapCache->begin();
-	for (; it != TheMapCache->end(); ++it)
-	{
-		if (it->second.m_isMultiplayer && it->second.m_isOfficial)
-		{
-			return it->first;
-		}
-	}
-	return AsciiString::TheEmptyString;
+    MapCache::iterator it = TheMapCache->begin();
+    for (; it != TheMapCache->end(); ++it) {
+        if (it->second.m_isMultiplayer && it->second.m_isOfficial) {
+            return it->first;
+        }
+    }
+    return AsciiString::TheEmptyString;
 }
 
-
-Bool isOfficialMap( AsciiString mapName )
-{
-	if(!TheMapCache || mapName.isEmpty())
-		return FALSE;
-	TheMapCache->updateCache();
-	mapName.toLower();
-	MapCache::iterator it = TheMapCache->find(mapName);
-	if (it != TheMapCache->end())
-		return it->second.m_isOfficial;
-	return FALSE;
+Bool isOfficialMap(AsciiString mapName) {
+    if (!TheMapCache || mapName.isEmpty())
+        return FALSE;
+    TheMapCache->updateCache();
+    mapName.toLower();
+    MapCache::iterator it = TheMapCache->find(mapName);
+    if (it != TheMapCache->end())
+        return it->second.m_isOfficial;
+    return FALSE;
 }
 
-
-const MapMetaData *MapCache::findMap(AsciiString mapName)
-{
-	mapName.toLower();
-	MapCache::iterator it = find(mapName);
-	if (it == end())
-		return nullptr;
-	// GeneralsX @feature fnc12 01/12/2026 The END identity of the map as its files are now.
-	computeEndIdentity(it->second);
-	return &(it->second);
+const MapMetaData* MapCache::findMap(AsciiString mapName) {
+    mapName.toLower();
+    MapCache::iterator it = find(mapName);
+    if (it == end())
+        return nullptr;
+    // GeneralsX @feature fnc12 01/12/2026 The END identity of the map as its files are now.
+    computeEndIdentity(it->second);
+    return &(it->second);
 }
 
 // GeneralsX @feature fnc12 01/12/2026 The map's END identity: the digest of its END map content
 // (an EA map converted with its side files), unless it is known since the last updateCache.
-void MapCache::computeEndIdentity(MapMetaData &mapMetaData)
-{
-	if (mapMetaData.hasEndIdentity)
-		return;
-	mapMetaData.hasEndIdentity = TRUE;
-	mapMetaData.m_CRC = 0;
-	mapMetaData.m_filesize = 0;
+void MapCache::computeEndIdentity(MapMetaData& mapMetaData) {
+    if (mapMetaData.hasEndIdentity)
+        return;
+    mapMetaData.hasEndIdentity = TRUE;
+    mapMetaData.m_CRC = 0;
+    mapMetaData.m_filesize = 0;
 
-	const EndMapSource endMapSource;
-	std::variant<end_map::MapContent, std::string> result = endMapSource.read(mapMetaData.m_fileName.str(), mapMetaData.m_fileName.str());
-	if (const std::string *error = std::get_if<std::string>(&result))
-	{
-		DEBUG_LOG(("MapCache::computeEndIdentity - '%s': %s", mapMetaData.m_fileName.str(), error->c_str()));
-		return;
-	}
-	const end_map::ContentDigester contentDigester;
-	const end_map::ContentDigest contentDigest = contentDigester.digest(std::get<end_map::MapContent>(result));
-	mapMetaData.m_CRC = contentDigest.crc;
-	mapMetaData.m_filesize = UnsignedInt(contentDigest.size);
-	DEBUG_LOG(("MapCache::computeEndIdentity - '%s': CRC %X, size %u (legacy CRC %X, size %u)", mapMetaData.m_fileName.str(),
-		mapMetaData.m_CRC, mapMetaData.m_filesize, mapMetaData.legacyCRC, mapMetaData.legacySize));
+    const EndMapSource endMapSource;
+    std::variant<end_map::MapContent, std::string> result =
+        endMapSource.read(mapMetaData.m_fileName.str(), mapMetaData.m_fileName.str());
+    if (const std::string* error = std::get_if<std::string>(&result)) {
+        DEBUG_LOG(("MapCache::computeEndIdentity - '%s': %s", mapMetaData.m_fileName.str(), error->c_str()));
+        return;
+    }
+    const end_map::ContentDigester contentDigester;
+    const end_map::ContentDigest contentDigest = contentDigester.digest(std::get<end_map::MapContent>(result));
+    mapMetaData.m_CRC = contentDigest.crc;
+    mapMetaData.m_filesize = UnsignedInt(contentDigest.size);
+    DEBUG_LOG(("MapCache::computeEndIdentity - '%s': CRC %X, size %u (legacy CRC %X, size %u)",
+               mapMetaData.m_fileName.str(),
+               mapMetaData.m_CRC,
+               mapMetaData.m_filesize,
+               mapMetaData.legacyCRC,
+               mapMetaData.legacySize));
 }
 
-std::optional<MapListTab> MapCache::findMapTab(const AsciiString &mapName)
-{
-	const MapMetaData *mapMetaData = findMap(mapName);
-	if (mapMetaData == nullptr)
-		return std::nullopt;
-	const MapListTabs mapListTabs;
-	return mapListTabs.tabOf(mapMetaData->m_isOfficial, isEndMapPath(mapMetaData->m_fileName));
+std::optional<MapListTab> MapCache::findMapTab(const AsciiString& mapName) {
+    const MapMetaData* mapMetaData = findMap(mapName);
+    if (mapMetaData == nullptr)
+        return std::nullopt;
+    const MapListTabs mapListTabs;
+    return mapListTabs.tabOf(mapMetaData->m_isOfficial, isEndMapPath(mapMetaData->m_fileName));
 }
 
-Bool MapCache::isEndMapPath(const AsciiString &mapPath)
-{
-	const char *extension = getExtension(mapPath.str());
-	return extension != nullptr && stricmp(extension, end_map::Format::extension.data()) == 0;
+Bool MapCache::isEndMapPath(const AsciiString& mapPath) {
+    const char* extension = getExtension(mapPath.str());
+    return extension != nullptr && stricmp(extension, end_map::Format::extension.data()) == 0;
 }
 
-const MapMetaData *MapCache::findMapByIdentity(UnsignedInt crc, UnsignedInt size)
-{
-	// The legacy identity of EA maps: cheap, it is in the cache already.
-	const MapMetaData *crcMatch = nullptr;
-	for (MapCache::const_iterator it = begin(); it != end(); ++it)
-	{
-		if (isEndMapPath(it->second.m_fileName) || it->second.legacyCRC != crc)
-			continue;
-		if (it->second.legacySize == size)
-			return &it->second;
-		if (crcMatch == nullptr)
-			crcMatch = &it->second;
-	}
-	if (crcMatch != nullptr)
-		return crcMatch;
+const MapMetaData* MapCache::findMapByIdentity(UnsignedInt crc, UnsignedInt size) {
+    // The legacy identity of EA maps: cheap, it is in the cache already.
+    const MapMetaData* crcMatch = nullptr;
+    for (MapCache::const_iterator it = begin(); it != end(); ++it) {
+        if (isEndMapPath(it->second.m_fileName) || it->second.legacyCRC != crc)
+            continue;
+        if (it->second.legacySize == size)
+            return &it->second;
+        if (crcMatch == nullptr)
+            crcMatch = &it->second;
+    }
+    if (crcMatch != nullptr)
+        return crcMatch;
 
-	// The END identity of every map, computed where it is not known yet.
-	for (MapCache::iterator it = begin(); it != end(); ++it)
-	{
-		computeEndIdentity(it->second);
-		if (it->second.m_CRC != crc)
-			continue;
-		if (it->second.m_filesize == size)
-			return &it->second;
-		if (crcMatch == nullptr)
-			crcMatch = &it->second;
-	}
-	return crcMatch;
+    // The END identity of every map, computed where it is not known yet.
+    for (MapCache::iterator it = begin(); it != end(); ++it) {
+        computeEndIdentity(it->second);
+        if (it->second.m_CRC != crc)
+            continue;
+        if (it->second.m_filesize == size)
+            return &it->second;
+        if (crcMatch == nullptr)
+            crcMatch = &it->second;
+    }
+    return crcMatch;
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Embed the pristine map into the xfer stream */
 // ------------------------------------------------------------------------------------------------
-static Bool copyFromBigToDir( const AsciiString& infile, const AsciiString& outfile )
-{
-	File *file = TheFileSystem->openFile( infile.str(), File::READ | File::BINARY );
-	if( file == nullptr )
-	{
-		DEBUG_CRASH(( "copyFromBigToDir - Error opening source file '%s'", infile.str() ));
-		return FALSE;
-	}
+static Bool copyFromBigToDir(const AsciiString& infile, const AsciiString& outfile) {
+    File* file = TheFileSystem->openFile(infile.str(), File::READ | File::BINARY);
+    if (file == nullptr) {
+        DEBUG_CRASH(("copyFromBigToDir - Error opening source file '%s'", infile.str()));
+        return FALSE;
+    }
 
-	const Int fileSize = file->seek( 0, File::END );
-	file->seek( 0, File::START );
+    const Int fileSize = file->seek(0, File::END);
+    file->seek(0, File::START);
 
-	char *buffer = NEW char[ fileSize ];
-	const Bool readOk = file->read( buffer, fileSize ) == fileSize;
-	file->close();
-	DEBUG_ASSERTCRASH( readOk, ( "copyFromBigToDir - Error reading from file '%s'", infile.str() ) );
+    char* buffer = NEW char[fileSize];
+    const Bool readOk = file->read(buffer, fileSize) == fileSize;
+    file->close();
+    DEBUG_ASSERTCRASH(readOk, ("copyFromBigToDir - Error reading from file '%s'", infile.str()));
 
-	Bool writeOk = FALSE;
-	if( readOk )
-	{
-		File *filenew = TheFileSystem->openFile( outfile.str(), File::WRITE | File::CREATE | File::BINARY );
-		if( filenew != nullptr )
-		{
-			writeOk = filenew->write( buffer, fileSize ) == fileSize;
-			filenew->close();
-		}
-		DEBUG_ASSERTCRASH( writeOk, ( "copyFromBigToDir - Error writing to file '%s'", outfile.str() ) );
-	}
+    Bool writeOk = FALSE;
+    if (readOk) {
+        File* filenew = TheFileSystem->openFile(outfile.str(), File::WRITE | File::CREATE | File::BINARY);
+        if (filenew != nullptr) {
+            writeOk = filenew->write(buffer, fileSize) == fileSize;
+            filenew->close();
+        }
+        DEBUG_ASSERTCRASH(writeOk, ("copyFromBigToDir - Error writing to file '%s'", outfile.str()));
+    }
 
-	delete [] buffer;
+    delete[] buffer;
 
-	return writeOk;
+    return writeOk;
 }
 
 // ------------------------------------------------------------------------------------------------
 /** GeneralsX @feature fnc12 01/12/2026 The lobby preview an END map file holds (map_files,
 	* preview.tga), written to outfile like copyFromBigToDir writes an EA map's <name>.tga. */
 // ------------------------------------------------------------------------------------------------
-static Bool writeEndMapPreview( const AsciiString& mapName, const AsciiString& outfile )
-{
-	const EndMapSource endMapSource;
-	std::variant<end_map::MapContent, std::string> result = endMapSource.read( mapName.str(), mapName.str() );
-	const end_map::MapContent *mapContent = std::get_if<end_map::MapContent>( &result );
-	if( mapContent == nullptr )
-		return FALSE;
-	for( const end_map::MapFileRow& mapFileRow : mapContent->mapFiles )
-	{
-		if( mapFileRow.name != end_map::MapFileNames::preview )
-			continue;
-		File *filenew = TheFileSystem->openFile( outfile.str(), File::WRITE | File::CREATE | File::BINARY );
-		if( filenew == nullptr )
-			return FALSE;
-		const Int size = Int( mapFileRow.bytes.size() );
-		const Bool writeOk = filenew->write( mapFileRow.bytes.data(), size ) == size;
-		filenew->close();
-		return writeOk;
-	}
-	return FALSE;
+static Bool writeEndMapPreview(const AsciiString& mapName, const AsciiString& outfile) {
+    const EndMapSource endMapSource;
+    std::variant<end_map::MapContent, std::string> result = endMapSource.read(mapName.str(), mapName.str());
+    const end_map::MapContent* mapContent = std::get_if<end_map::MapContent>(&result);
+    if (mapContent == nullptr)
+        return FALSE;
+    for (const end_map::MapFileRow& mapFileRow: mapContent->mapFiles) {
+        if (mapFileRow.name != end_map::MapFileNames::preview)
+            continue;
+        File* filenew = TheFileSystem->openFile(outfile.str(), File::WRITE | File::CREATE | File::BINARY);
+        if (filenew == nullptr)
+            return FALSE;
+        const Int size = Int(mapFileRow.bytes.size());
+        const Bool writeOk = filenew->write(mapFileRow.bytes.data(), size) == size;
+        filenew->close();
+        return writeOk;
+    }
+    return FALSE;
 }
 
-Image *getMapPreviewImage( AsciiString mapName )
-{
-	if(!TheGlobalData)
-		return nullptr;
-	DEBUG_LOG(("%s Map Name", mapName.str()));
-	AsciiString tgaName = mapName;
-	AsciiString name;
-	AsciiString tempName;
-	// GeneralsX @feature fnc12 01/12/2026 The extension's length: ".map" or ".endmap".
-	const char *mapExtension = getExtension(mapName.str());
-	tgaName.truncateBy(mapExtension != nullptr ? strlen(mapExtension) : 0);
-	const Bool isEndMap = MapCache::isEndMapPath(mapName);
-	name = tgaName;
-	tgaName.concat(".tga");
+Image* getMapPreviewImage(AsciiString mapName) {
+    if (!TheGlobalData)
+        return nullptr;
+    DEBUG_LOG(("%s Map Name", mapName.str()));
+    AsciiString tgaName = mapName;
+    AsciiString name;
+    AsciiString tempName;
+    // GeneralsX @feature fnc12 01/12/2026 The extension's length: ".map" or ".endmap".
+    const char* mapExtension = getExtension(mapName.str());
+    tgaName.truncateBy(mapExtension != nullptr ? strlen(mapExtension) : 0);
+    const Bool isEndMap = MapCache::isEndMapPath(mapName);
+    name = tgaName;
+    tgaName.concat(".tga");
 
-	AsciiString portableName = TheGameState->realMapPathToPortableMapPath(name);
-	tempName.set(AsciiString::TheEmptyString);
-	for(Int i = 0; i < portableName.getLength(); ++i)
-	{
-		char c = portableName.getCharAt(i);
-		if (isPathSeparator(c) || c == ':')
-			tempName.concat('_');
-		else
-			tempName.concat(c);
-	}
+    AsciiString portableName = TheGameState->realMapPathToPortableMapPath(name);
+    tempName.set(AsciiString::TheEmptyString);
+    for (Int i = 0; i < portableName.getLength(); ++i) {
+        char c = portableName.getCharAt(i);
+        if (isPathSeparator(c) || c == ':')
+            tempName.concat('_');
+        else
+            tempName.concat(c);
+    }
 
-	name = tempName;
-	name.concat(".tga");
+    name = tempName;
+    name.concat(".tga");
 
+    // copy file over
+    // copy source tgaName, to name
 
-	// copy file over
-	// copy source tgaName, to name
+    Image* image = (Image*)TheMappedImageCollection->findImageByName(tempName);
+    if (!image) {
 
-	Image *image = (Image *)TheMappedImageCollection->findImageByName(tempName);
-	if(!image)
-	{
+        if (!isEndMap && !TheFileSystem->doesFileExist(tgaName.str()))
+            return nullptr;
+        AsciiString mapPreviewDir;
+        mapPreviewDir.format(MAP_PREVIEW_DIR_PATH, TheGlobalData->getPath_UserData().str());
+        TheFileSystem->createDirectory(mapPreviewDir);
 
-		if(!isEndMap && !TheFileSystem->doesFileExist(tgaName.str()))
-			return nullptr;
-		AsciiString mapPreviewDir;
-		mapPreviewDir.format(MAP_PREVIEW_DIR_PATH, TheGlobalData->getPath_UserData().str());
-		TheFileSystem->createDirectory(mapPreviewDir);
+        mapPreviewDir.concat(name);
 
-		mapPreviewDir.concat(name);
+        const Bool success =
+            isEndMap ? writeEndMapPreview(mapName, mapPreviewDir) : copyFromBigToDir(tgaName, mapPreviewDir);
 
-		const Bool success = isEndMap ? writeEndMapPreview(mapName, mapPreviewDir) : copyFromBigToDir(tgaName, mapPreviewDir);
+        if (success) {
+            image = newInstance(Image);
+            image->setName(tempName);
+            //image->setFullPath("mission.tga");
+            image->setFilename(name);
+            image->setStatus(IMAGE_STATUS_NONE);
+            Region2D uv;
+            uv.hi.x = 1.0f;
+            uv.hi.y = 1.0f;
+            uv.lo.x = 0.0f;
+            uv.lo.y = 0.0f;
+            image->setUV(&uv);
+            image->setTextureHeight(128);
+            image->setTextureWidth(128);
+            TheMappedImageCollection->addImage(image);
+        } else {
+            image = nullptr;
+        }
+    }
 
-		if (success)
-		{
-    	image = newInstance(Image);
-			image->setName(tempName);
-			//image->setFullPath("mission.tga");
-			image->setFilename(name);
-			image->setStatus(IMAGE_STATUS_NONE);
-			Region2D uv;
-			uv.hi.x = 1.0f;
-			uv.hi.y = 1.0f;
-			uv.lo.x	= 0.0f;
-			uv.lo.y = 0.0f;
-			image->setUV(&uv);
-			image->setTextureHeight(128);
-			image->setTextureWidth(128);
-			TheMappedImageCollection->addImage(image);
-		}
-		else
-		{
-			image = nullptr;
-		}
-	}
+    return image;
 
-	return image;
-
-
-
-/*
+    /*
 	// sanity
 	if( mapName.isEmpty() )
 		return nullptr;
@@ -1445,12 +1315,11 @@ Image *getMapPreviewImage( AsciiString mapName )
 	return mapPreviewImage;
 
 */
-	return nullptr;
+    return nullptr;
 }
 
-Bool parseMapPreviewChunk(DataChunkInput &file, DataChunkInfo *info, void *userData)
-{
-/*
+Bool parseMapPreviewChunk(DataChunkInput& file, DataChunkInfo* info, void* userData) {
+    /*
 	ICoord2D size;
 
 	SurfaceClass *surface;
@@ -1482,43 +1351,36 @@ Bool parseMapPreviewChunk(DataChunkInput &file, DataChunkInfo *info, void *userD
 	REF_PTR_RELEASE(surface);
 	return true;
 */
-	return FALSE;
+    return FALSE;
 }
 
-void findDrawPositions( Int startX, Int startY, Int width, Int height, Region3D extent,
-															 ICoord2D *ul, ICoord2D *lr )
-{
+void findDrawPositions(Int startX, Int startY, Int width, Int height, Region3D extent, ICoord2D* ul, ICoord2D* lr) {
 
-	Real ratioWidth;
-	Real ratioHeight;
-	Coord2D radar;
-	ratioWidth = extent.width()/(width * 1.0f);
-	ratioHeight = extent.height()/(height* 1.0f);
+    Real ratioWidth;
+    Real ratioHeight;
+    Coord2D radar;
+    ratioWidth = extent.width() / (width * 1.0f);
+    ratioHeight = extent.height() / (height * 1.0f);
 
-	if( ratioWidth >= ratioHeight)
-	{
-		radar.x = extent.width() / ratioWidth;
-		radar.y = extent.height()/ ratioWidth;
-		ul->x = 0;
-		ul->y = (height - radar.y) / 2.0f;
-		lr->x = radar.x;
-		lr->y = height - ul->y;
-	}
-	else
-	{
-		radar.x = extent.width() / ratioHeight;
-		radar.y = extent.height()/ ratioHeight;
-		ul->x = (width - radar.x ) / 2.0f;
-		ul->y = 0;
-		lr->x = width - ul->x;
-		lr->y = radar.y;
-	}
+    if (ratioWidth >= ratioHeight) {
+        radar.x = extent.width() / ratioWidth;
+        radar.y = extent.height() / ratioWidth;
+        ul->x = 0;
+        ul->y = (height - radar.y) / 2.0f;
+        lr->x = radar.x;
+        lr->y = height - ul->y;
+    } else {
+        radar.x = extent.width() / ratioHeight;
+        radar.y = extent.height() / ratioHeight;
+        ul->x = (width - radar.x) / 2.0f;
+        ul->y = 0;
+        lr->x = width - ul->x;
+        lr->y = radar.y;
+    }
 
-	// make them pixel positions
-	ul->x += startX;
-	ul->y += startY;
-	lr->x += startX;
-	lr->y += startY;
-
+    // make them pixel positions
+    ul->x += startX;
+    ul->y += startY;
+    lr->x += startX;
+    lr->y += startY;
 }
-

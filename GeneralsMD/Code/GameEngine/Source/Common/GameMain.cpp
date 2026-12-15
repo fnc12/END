@@ -26,7 +26,7 @@
 // The main entry point for the game
 // Author: Michael S. Booth, April 2001
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/FramePacer.h"
 #include "Common/FrameHitchLog.h"
@@ -37,60 +37,50 @@
 #include "Common/LanTest.h"
 #include "Common/TestMap.h"
 
-
 /**
  * This is the entry point for the game system.
  */
-Int GameMain()
-{
-	// GeneralsX @refactor fnc12 07/12/2026 The engine's Int, a name without an abbreviation.
-	Int exitCode = 0;
-	// initialize the game engine using factory function
-	TheFramePacer = new FramePacer();
-	TheFramePacer->enableFramesPerSecondLimit(TRUE);
-	TheGameEngine = CreateGameEngine();
-	TheGameEngine->init();
+Int GameMain() {
+    // GeneralsX @refactor fnc12 07/12/2026 The engine's Int, a name without an abbreviation.
+    Int exitCode = 0;
+    // initialize the game engine using factory function
+    TheFramePacer = new FramePacer();
+    TheFramePacer->enableFramesPerSecondLimit(TRUE);
+    TheGameEngine = CreateGameEngine();
+    TheGameEngine->init();
 
-	if (!TheGlobalData->m_simulateReplays.empty())
-	{
-		exitCode = ReplaySimulation::simulateReplays(TheGlobalData->m_simulateReplays, TheGlobalData->m_simulateReplayJobs);
-	}
-	// GeneralsX @feature fnc12 27/11/2026 -headless -testMap: load the map, run its frames and exit.
-	// GeneralsX @feature fnc12 07/12/2026 -headless -lanTest: a LAN game without a window (Common/LanTest.h).
-	else if (TheGlobalData->m_headless && TheLanTest.isRequested())
-	{
-		exitCode = TheLanTest.runHeadless();
-	}
-	// GeneralsX @bugfix fnc12 09/12/2026 -headless -lanNamesCheck: long names through the game options (Common/LanNamesCheck.h).
-	else if (TheGlobalData->m_headless && TheLanNamesCheck.requested)
-	{
-		exitCode = TheLanNamesCheck.run();
-	}
-	// GeneralsX @feature fnc12 07/12/2026 -headless -campaignTest: a campaign's missions in one process (Common/CampaignTest.h).
-	else if (TheGlobalData->m_headless && TheCampaignTest.isRequested())
-	{
-		exitCode = TheCampaignTest.runHeadless();
-	}
-	else if (TheGlobalData->m_headless && TestMap::isRequested())
-	{
-		exitCode = TestMap::runHeadless();
-	}
-	else
-	{
-		// GeneralsX @refactor fnc12 09/12/2026 Style: a comment that says what runs.
-		// The game itself, until the player quits.
-		TheGameEngine->execute();
-	}
+    if (!TheGlobalData->m_simulateReplays.empty()) {
+        exitCode =
+            ReplaySimulation::simulateReplays(TheGlobalData->m_simulateReplays, TheGlobalData->m_simulateReplayJobs);
+    }
+    // GeneralsX @feature fnc12 27/11/2026 -headless -testMap: load the map, run its frames and exit.
+    // GeneralsX @feature fnc12 07/12/2026 -headless -lanTest: a LAN game without a window (Common/LanTest.h).
+    else if (TheGlobalData->m_headless && TheLanTest.isRequested()) {
+        exitCode = TheLanTest.runHeadless();
+    }
+    // GeneralsX @bugfix fnc12 09/12/2026 -headless -lanNamesCheck: long names through the game options (Common/LanNamesCheck.h).
+    else if (TheGlobalData->m_headless && TheLanNamesCheck.requested) {
+        exitCode = TheLanNamesCheck.run();
+    }
+    // GeneralsX @feature fnc12 07/12/2026 -headless -campaignTest: a campaign's missions in one process (Common/CampaignTest.h).
+    else if (TheGlobalData->m_headless && TheCampaignTest.isRequested()) {
+        exitCode = TheCampaignTest.runHeadless();
+    } else if (TheGlobalData->m_headless && TestMap::isRequested()) {
+        exitCode = TestMap::runHeadless();
+    } else {
+        // GeneralsX @refactor fnc12 09/12/2026 Style: a comment that says what runs.
+        // The game itself, until the player quits.
+        TheGameEngine->execute();
+    }
 
-	// GeneralsX @feature fnc12 07/12/2026 The frame hitch log's summary of the run (Common/FrameHitchLog.h).
-	TheFrameHitchLog.close();
+    // GeneralsX @feature fnc12 07/12/2026 The frame hitch log's summary of the run (Common/FrameHitchLog.h).
+    TheFrameHitchLog.close();
 
-	// since execute() returned, we are exiting the game
-	delete TheFramePacer;
-	TheFramePacer = nullptr;
-	delete TheGameEngine;
-	TheGameEngine = nullptr;
+    // since execute() returned, we are exiting the game
+    delete TheFramePacer;
+    TheFramePacer = nullptr;
+    delete TheGameEngine;
+    TheGameEngine = nullptr;
 
-	return exitCode;
+    return exitCode;
 }
-
