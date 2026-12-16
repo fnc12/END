@@ -21,15 +21,17 @@ namespace {
 
     // count entries of one unit, appended to queue.
     void append(std::vector<std::optional<unsigned int>>& queue, unsigned int unitTemplateId, int count) {
-        for (int index = 0; index < count; ++index)
+        for (int index = 0; index < count; ++index) {
             queue.push_back(unitTemplateId);
+        }
     }
 
     Stacked stack(const std::vector<std::optional<unsigned int>>& queue) {
         const BuildQueueStacking buildQueueStacking;
         Stacked stacked;
-        for (const std::optional<unsigned int>& unitTemplateId: queue)
+        for (const std::optional<unsigned int>& unitTemplateId: queue) {
             stacked.entryStacks.push_back(buildQueueStacking.add(stacked.stacks, unitTemplateId));
+        }
         return stacked;
     }
 }
@@ -69,8 +71,9 @@ TEST_CASE("upgrades are never stacked, neither with each other nor with units", 
 TEST_CASE("different units each get an icon, as in EA's queue", "[build_queue_stacking]") {
     const Stacked stacked = stack({ranger, missileDefender, crusader});
     REQUIRE(stacked.stacks.size() == 3);
-    for (const BuildQueueStack& buildQueueStack: stacked.stacks)
+    for (const BuildQueueStack& buildQueueStack: stacked.stacks) {
         CHECK(buildQueueStack.count == 1);
+    }
 }
 
 TEST_CASE("an empty queue has no icons", "[build_queue_stacking]") {

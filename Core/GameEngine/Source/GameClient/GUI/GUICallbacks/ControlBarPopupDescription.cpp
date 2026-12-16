@@ -101,14 +101,16 @@ static AnimateWindowManager* theAnimateWindowManager = nullptr;
 static GameWindow* prevWindow = nullptr;
 static Bool useAnimation = FALSE;
 void ControlBarPopupDescriptionUpdateFunc(WindowLayout* layout, void* param) {
-    if (TheScriptEngine->isGameEnding())
+    if (TheScriptEngine->isGameEnding()) {
         TheControlBar->hideBuildTooltipLayout();
+    }
 
     if (theAnimateWindowManager && !TheControlBar->getShowBuildTooltipLayout() &&
-        !theAnimateWindowManager->isReversed())
+        !theAnimateWindowManager->isReversed()) {
         theAnimateWindowManager->reverseAnimateWindow();
-    else if (!TheControlBar->getShowBuildTooltipLayout() && (!TheGlobalData->m_animateWindows || !useAnimation))
+    } else if (!TheControlBar->getShowBuildTooltipLayout() && (!TheGlobalData->m_animateWindows || !useAnimation)) {
         TheControlBar->deleteBuildTooltipLayout();
+    }
 
     if (useAnimation && theAnimateWindowManager && TheGlobalData->m_animateWindows) {
         Bool wasFinished = theAnimateWindowManager->isFinished();
@@ -138,12 +140,13 @@ void ControlBar::showBuildTooltipLayout(GameWindow* cmdButton) {
             passedWaitTime = TRUE;
         }
 
-        if (!passedWaitTime)
+        if (!passedWaitTime) {
             return;
+        }
     } else if (!m_buildToolTipLayout->isHidden()) {
-        if (useAnimation && TheGlobalData->m_animateWindows && !theAnimateWindowManager->isReversed())
+        if (useAnimation && TheGlobalData->m_animateWindows && !theAnimateWindowManager->isReversed()) {
             theAnimateWindowManager->reverseAnimateWindow();
-        else if (useAnimation && TheGlobalData->m_animateWindows && theAnimateWindowManager->isReversed()) {
+        } else if (useAnimation && TheGlobalData->m_animateWindows && theAnimateWindowManager->isReversed()) {
             return;
         } else {
             //			m_buildToolTipLayout->destroyWindows();
@@ -177,14 +180,17 @@ void ControlBar::showBuildTooltipLayout(GameWindow* cmdButton) {
         // note that, in this branch, ENABLE_SOLO_PLAY is ***NEVER*** defined...
         // this is so that we have a multiplayer build that cannot possibly be hacked
         // to work as a solo game!
-        if (TheGameLogic->isInReplayGame())
+        if (TheGameLogic->isInReplayGame()) {
             return;
+        }
 
-        if (TheInGameUI->isQuitMenuVisible())
+        if (TheInGameUI->isQuitMenuVisible()) {
             return;
+        }
 
-        if (TheDisconnectMenu && TheDisconnectMenu->isScreenVisible())
+        if (TheDisconnectMenu && TheDisconnectMenu->isScreenVisible()) {
             return;
+        }
 
         //	if (m_buildToolTipLayout)
         //	{
@@ -199,8 +205,9 @@ void ControlBar::showBuildTooltipLayout(GameWindow* cmdButton) {
     } else {
         // we're a generic window
         if (!BitIsSet(cmdButton->winGetStyle(), GWS_USER_WINDOW) &&
-            !BitIsSet(cmdButton->winGetStyle(), GWS_STATIC_TEXT))
+            !BitIsSet(cmdButton->winGetStyle(), GWS_STATIC_TEXT)) {
             return;
+        }
         populateBuildTooltipLayout(nullptr, cmdButton);
     }
     m_buildToolTipLayout->hide(FALSE);
@@ -300,10 +307,11 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
                             obi = (*bmi)->getOverchargeBehaviorInterface();
                             if (obi) {
                                 descrip.concat(L"\n");
-                                if (obi->isOverchargeActive())
+                                if (obi->isOverchargeActive()) {
                                     descrip.concat(TheGameText->fetch("TOOLTIP:TooltipNukeReactorOverChargeIsOn"));
-                                else
+                                } else {
                                     descrip.concat(TheGameText->fetch("TOOLTIP:TooltipNukeReactorOverChargeIsOff"));
+                                }
                             }
                         }
                     }
@@ -391,18 +399,20 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
 
                 if (requiresList != UnicodeString::TheEmptyString) {
                     // make sure to put in 'returns' to space things correctly
-                    if (firstRequirement)
+                    if (firstRequirement) {
                         firstRequirement = false;
-                    else
+                    } else {
                         requiresFormat.concat(L", ");
+                    }
                 }
                 requiresFormat.concat(requiresList);
             }
             if (!requiresFormat.isEmpty()) {
                 UnicodeString requireFormat = TheGameText->fetch("CONTROLBAR:Requirements");
                 requiresFormat.format(requireFormat.str(), requiresFormat.str());
-                if (!descrip.isEmpty())
+                if (!descrip.isEmpty()) {
                     descrip.concat(L"\n");
+                }
                 descrip.concat(requiresFormat);
             }
         } else if (upgradeTemplate) {
@@ -458,8 +468,9 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
                 }
 
                 if (missingScience) {
-                    if (!descrip.isEmpty())
+                    if (!descrip.isEmpty()) {
                         descrip.concat(L"\n");
+                    }
                     requiresFormat.format(TheGameText->fetch("CONTROLBAR:Requirements").str(),
                                           TheGameText->fetch("CONTROLBAR:GeneralsPromotion").str());
                     descrip.concat(requiresFormat);
@@ -481,18 +492,20 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
 
                     if (requiresList != UnicodeString::TheEmptyString) {
                         // make sure to put in 'returns' to space things correctly
-                        if (firstRequirement)
+                        if (firstRequirement) {
                             firstRequirement = false;
-                        else
+                        } else {
                             requiresFormat.concat(L", ");
+                        }
                     }
                     requiresFormat.concat(requiresList);
                 }
                 if (!requiresFormat.isEmpty()) {
                     UnicodeString requireFormat = TheGameText->fetch("CONTROLBAR:Requirements");
                     requiresFormat.format(requireFormat.str(), requiresFormat.str());
-                    if (!descrip.isEmpty())
+                    if (!descrip.isEmpty()) {
                         descrip.concat(L"\n");
+                    }
                     descrip.concat(requiresFormat);
                 }
             }
@@ -564,8 +577,9 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
         // GeneralsX @bugfix w1semannn 07/06/2026 Fix tooltip height clipping with Unicode fonts (Issue #153)
         // Use overrideTooltipGadgetFont to set Arial Unicode MS and get the correct font for measurement
         GameFont* tooltipFont = TheControlBar->overrideTooltipGadgetFont(win);
-        if (!tooltipFont)
+        if (!tooltipFont) {
             tooltipFont = win->winGetFont();
+        }
 
         DisplayString* tempDString = TheDisplayStringManager->newDisplayString();
         win->winGetSize(&size.x, &size.y);
@@ -577,8 +591,9 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
         tempDString = nullptr;
         diffSize = newSize.y - size.y;
         GameWindow* parent = m_buildToolTipLayout->getFirstWindow();
-        if (!parent)
+        if (!parent) {
             return;
+        }
 
         parent->winGetSize(&size.x, &size.y);
         if (size.y + diffSize < 102) {
@@ -624,12 +639,14 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void ControlBar::hideBuildTooltipLayout() {
-    if (theAnimateWindowManager && theAnimateWindowManager->isReversed())
+    if (theAnimateWindowManager && theAnimateWindowManager->isReversed()) {
         return;
-    if (useAnimation && theAnimateWindowManager && TheGlobalData->m_animateWindows)
+    }
+    if (useAnimation && theAnimateWindowManager && TheGlobalData->m_animateWindows) {
         theAnimateWindowManager->reverseAnimateWindow();
-    else
+    } else {
         deleteBuildTooltipLayout();
+    }
 }
 
 void ControlBar::deleteBuildTooltipLayout() {

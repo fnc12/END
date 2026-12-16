@@ -144,15 +144,17 @@ void ControlBar::doTransportInventoryUI(Object* transport, const CommandSet* com
     //static const CommandButton *exitCommand = findCommandButton( "Command_TransportExit" );
 
     // sanity
-    if (transport == nullptr || commandSet == nullptr)
+    if (transport == nullptr || commandSet == nullptr) {
         return;
+    }
 
     // get the transport contain module
     ContainModuleInterface* contain = transport->getContain();
 
     // sanity
-    if (contain == nullptr)
+    if (contain == nullptr) {
         return;
+    }
 
     // how many slots do we have inside the transport
     Int transportMax = contain->getContainMax();
@@ -173,8 +175,9 @@ void ControlBar::doTransportInventoryUI(Object* transport, const CommandSet* com
     const CommandButton* commandButton;
     for (Int i = 0; i < MAX_COMMANDS_PER_SET; i++) {
         // our implementation doesn't necessarily make use of the max possible command buttons
-        if (!m_commandWindows[i])
+        if (!m_commandWindows[i]) {
             continue;
+        }
 
         // get command button
         commandButton = commandSet->getCommandButton(i);
@@ -183,8 +186,9 @@ void ControlBar::doTransportInventoryUI(Object* transport, const CommandSet* com
         if (commandButton && commandButton->getCommandType() == GUI_COMMAND_EXIT_CONTAINER) {
 
             // record the index of the control for the first inventory exit command we found
-            if (firstInventoryIndex == -1)
+            if (firstInventoryIndex == -1) {
                 firstInventoryIndex = i;
+            }
 
             //
             // since we're assuming all inventory exit commands appear in a continuous order,
@@ -210,8 +214,9 @@ void ControlBar::doTransportInventoryUI(Object* transport, const CommandSet* com
             //  is this where we set the cameos disabled when container is subdued?
 
             // if we've counted more UI spots than the transport can hold, hide this command window
-            if (inventoryCommandCount > transportMax)
+            if (inventoryCommandCount > transportMax) {
                 m_commandWindows[i]->winHide(TRUE);
+            }
 
             //
             // set the inventory exit command into the window (even if it's one of the hidden ones
@@ -268,25 +273,28 @@ void ControlBar::populateCommand(Object* obj) {
     if (commandSet == nullptr) {
 
         // hide all the buttons
-        for (i = 0; i < MAX_COMMANDS_PER_SET; i++)
+        for (i = 0; i < MAX_COMMANDS_PER_SET; i++) {
             if (m_commandWindows[i]) {
                 m_commandWindows[i]->winHide(TRUE);
             }
+        }
 
         // nothing left to do
         return;
     }
 
     // transports do extra special things with the user interface buttons
-    if (obj->getContain() && obj->getContain()->isDisplayedOnControlBar())
+    if (obj->getContain() && obj->getContain()->isDisplayedOnControlBar()) {
         doTransportInventoryUI(obj, commandSet);
+    }
 
     // populate the button with commands defined
     const CommandButton* commandButton;
     for (i = 0; i < MAX_COMMANDS_PER_SET; i++) {
         // our implementation doesn't necessarily make use of the max possible command buttons
-        if (!m_commandWindows[i])
+        if (!m_commandWindows[i]) {
             continue;
+        }
 
         // get command button
         commandButton = commandSet->getCommandButton(i);
@@ -499,10 +507,12 @@ static void setBuildQueueCountText(GameWindow& button, const UnicodeString& text
         const Int pointSize =
             TheGlobalLanguageData != nullptr ? TheGlobalLanguageData->adjustFontSize(basePointSize) : basePointSize;
         GameFont* font = TheFontLibrary->getFont("Arial Unicode MS", pointSize, TRUE);
-        if (font == nullptr)
+        if (font == nullptr) {
             font = TheFontLibrary->getFont(TheInGameUI->getDrawableCaptionFontName(), pointSize, TRUE);
-        if (font != nullptr && button.winGetFont() != font)
+        }
+        if (font != nullptr && button.winGetFont() != font) {
             button.winSetFont(font);
+        }
     }
     button.winSetEnabledTextColors(TheInGameUI != nullptr ? TheInGameUI->getDrawableCaptionColor()
                                                           : GameMakeColor(255, 255, 255, 255),
@@ -561,8 +571,9 @@ void ControlBar::populateBuildQueue(Object* producer) {
 
     // step through each object being built and set the image data for the buttons
     ProductionUpdateInterface* pu = producer->getProductionUpdateInterface();
-    if (pu == nullptr)
+    if (pu == nullptr) {
         return;  // sanity
+    }
     const ProductionEntry* production;
     Int windowIndex = 0;
     const Image* image;
@@ -575,14 +586,16 @@ void ControlBar::populateBuildQueue(Object* producer) {
     for (production = pu->firstProduction(); production; production = pu->nextProduction(production)) {
 
         std::optional<unsigned int> unitTemplateId;
-        if (production->getProductionType() == PRODUCTION_UNIT)
+        if (production->getProductionType() == PRODUCTION_UNIT) {
             unitTemplateId = production->getProductionObject()->getTemplateID();
+        }
         const std::size_t stackIndex = buildQueueStacking.add(buildQueueStacks, unitTemplateId);
         windowIndex = static_cast<Int>(stackIndex);
 
         // don't go above how many queue windows we have
-        if (windowIndex >= MAX_BUILD_QUEUE_BUTTONS)
+        if (windowIndex >= MAX_BUILD_QUEUE_BUTTONS) {
             break;  // exit for
+        }
 
         const BuildQueueStack& buildQueueStack = buildQueueStacks.at(stackIndex);
         if (buildQueueStack.count > 1) {
@@ -666,8 +679,9 @@ void ControlBar::updateContextCommand() {
     Int i;
 
     // get object
-    if (m_currentSelectedDrawable)
+    if (m_currentSelectedDrawable) {
         obj = m_currentSelectedDrawable->getObject();
+    }
 
     //
     // the contents of objects are usually showed on the UI, when those contents change
@@ -730,8 +744,9 @@ void ControlBar::updateContextCommand() {
         if (pu) {
 
             // update the whole queue as necessary
-            if (pu->getProductionCount() != m_displayedQueueCount)
+            if (pu->getProductionCount() != m_displayedQueueCount) {
                 populateBuildQueue(obj);
+            }
 
             //
             // update the build percentage on the first thing (the thing that's being built)
@@ -759,8 +774,9 @@ void ControlBar::updateContextCommand() {
         const CommandButton* command;
 
         // our implementation doesn't necessarily make use of the max possible command buttons
-        if (!m_commandWindows[i])
+        if (!m_commandWindows[i]) {
             continue;
+        }
 
         // get the window
         win = m_commandWindows[i];
@@ -768,14 +784,16 @@ void ControlBar::updateContextCommand() {
         // only consider commands for windows that are actually shown
         //`tbd: fix the bug here, that is that if we don't change the unit, we won't attempt to show
         // these.
-        if (win->winIsHidden() == TRUE)
+        if (win->winIsHidden() == TRUE) {
             continue;
+        }
 
         // get the command from the control
         command = (const CommandButton*)GadgetButtonGetData(win);
         //command = (const CommandButton *)win->winGetUserData();
-        if (command == nullptr)
+        if (command == nullptr) {
             continue;
+        }
 
         // LORENZEN COMMENTED THIS OUT 8/11
         // Reason: ExitCameos can be greyed out when the container object gets subdued
@@ -835,10 +853,11 @@ void ControlBar::updateContextCommand() {
                               ("updateContextCommand: Error, gadget window for command '%s' is not check-like!",
                                command->getName().str()));
 
-            if (availability == COMMAND_ACTIVE)
+            if (availability == COMMAND_ACTIVE) {
                 GadgetCheckLikeButtonSetVisualCheck(win, TRUE);
-            else
+            } else {
                 GadgetCheckLikeButtonSetVisualCheck(win, FALSE);
+            }
         }
     }
 
@@ -942,11 +961,12 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
                                                        Bool forceDisabledEvaluation) const {
     if (command->getCommandType() == GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT ||
         command->getCommandType() == GUI_COMMAND_SPECIAL_POWER_CONSTRUCT_FROM_SHORTCUT) {
-        if (ThePlayerList && ThePlayerList->getLocalPlayer())
+        if (ThePlayerList && ThePlayerList->getLocalPlayer()) {
             obj = ThePlayerList->getLocalPlayer()->findMostReadyShortcutSpecialPowerOfType(
                 command->getSpecialPowerTemplate()->getSpecialPowerType());
-        else
+        } else {
             obj = nullptr;
+        }
     }
 
     //If we modify the button (like a gadget clock overlay), then sometimes we may wish to apply it to a specific different button.
@@ -955,8 +975,9 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
         applyToWin = win;
     }
 
-    if (obj == nullptr)
+    if (obj == nullptr) {
         return COMMAND_HIDDEN;  // probably better than crashing....
+    }
 
     Player* player = obj->getControllingPlayer();
 
@@ -1013,8 +1034,9 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
         if (upgradeT) {
             // upgrades come in the form of player upgrades and object upgrades
             if (upgradeT->getUpgradeType() == UPGRADE_TYPE_PLAYER) {
-                if (player->hasUpgradeComplete(upgradeT) == FALSE)
+                if (player->hasUpgradeComplete(upgradeT) == FALSE) {
                     return COMMAND_RESTRICTED;
+                }
             } else if (upgradeT->getUpgradeType() == UPGRADE_TYPE_OBJECT && obj->hasUpgrade(upgradeT) == FALSE) {
                 return COMMAND_RESTRICTED;
             }
@@ -1043,33 +1065,39 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
             // this command is not available
             if (whatToBuild) {
                 BuildableStatus bStatus = whatToBuild->getBuildable();
-                if (bStatus == BSTATUS_NO ||
-                    (bStatus == BSTATUS_ONLY_BY_AI && obj->getControllingPlayer()->getPlayerType() != PLAYER_COMPUTER))
+                if (bStatus == BSTATUS_NO || (bStatus == BSTATUS_ONLY_BY_AI &&
+                                              obj->getControllingPlayer()->getPlayerType() != PLAYER_COMPUTER)) {
                     return COMMAND_HIDDEN;
+                }
             }
 
             // sanity, non dozer object
-            if (obj->isKindOf(KINDOF_DOZER) == FALSE)
+            if (obj->isKindOf(KINDOF_DOZER) == FALSE) {
                 return COMMAND_RESTRICTED;
+            }
 
             // get the dozer ai update interface
             DozerAIInterface* dozerAI = nullptr;
-            if (obj->getAIUpdateInterface() == nullptr)
+            if (obj->getAIUpdateInterface() == nullptr) {
                 return COMMAND_RESTRICTED;
+            }
 
             dozerAI = obj->getAIUpdateInterface()->getDozerAIInterface();
 
             DEBUG_ASSERTCRASH(dozerAI != nullptr, ("Something KINDOF_DOZER must have a Dozer-like AIUpdate"));
-            if (dozerAI == nullptr)
+            if (dozerAI == nullptr) {
                 return COMMAND_RESTRICTED;
+            }
 
             // if building anything at all right now we can't build another
-            if (dozerAI->isTaskPending(DOZER_TASK_BUILD) == TRUE)
+            if (dozerAI->isTaskPending(DOZER_TASK_BUILD) == TRUE) {
                 return COMMAND_RESTRICTED;
+            }
 
             // return whether or not the player can build this thing
-            if (player->canBuild(whatToBuild) == FALSE)
+            if (player->canBuild(whatToBuild) == FALSE) {
                 return COMMAND_RESTRICTED;
+            }
 
             if (!player->canAffordBuild(whatToBuild)) {
                 return COMMAND_RESTRICTED;  //COMMAND_CANT_AFFORD;
@@ -1081,12 +1109,14 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
         case GUI_COMMAND_SELL: {
             // if this is a sell command, is the object marked as "This cannot be sold?"
             // if so, remove the button, otherwise, its available
-            if (obj->testScriptStatusBit(OBJECT_STATUS_SCRIPT_UNSELLABLE))
+            if (obj->testScriptStatusBit(OBJECT_STATUS_SCRIPT_UNSELLABLE)) {
                 return COMMAND_HIDDEN;
+            }
 
             //since the container can be subdued, , M Lorenzen 8/11
-            if (obj->isDisabledByType(DISABLED_SUBDUED))
+            if (obj->isDisabledByType(DISABLED_SUBDUED)) {
                 return COMMAND_RESTRICTED;
+            }
 
             break;
         }
@@ -1095,9 +1125,10 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
             // command is a unit build
             if (command->getThingTemplate()) {
                 BuildableStatus bStatus = command->getThingTemplate()->getBuildable();
-                if (bStatus == BSTATUS_NO ||
-                    (bStatus == BSTATUS_ONLY_BY_AI && obj->getControllingPlayer()->getPlayerType() != PLAYER_COMPUTER))
+                if (bStatus == BSTATUS_NO || (bStatus == BSTATUS_ONLY_BY_AI &&
+                                              obj->getControllingPlayer()->getPlayerType() != PLAYER_COMPUTER)) {
                     return COMMAND_HIDDEN;
+                }
             }
 
             if (queueMaxed) {
@@ -1106,8 +1137,9 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
 
             // return whether or not the player can build this thing
             //NOTE: Player::canBuild() only checks prerequisites!
-            if (player->canBuild(command->getThingTemplate()) == FALSE)
+            if (player->canBuild(command->getThingTemplate()) == FALSE) {
                 return COMMAND_RESTRICTED;
+            }
 
             CanMakeType makeType = TheBuildAssistant->canMakeUnit(obj, command->getThingTemplate());
             if (makeType == CANMAKE_MAXED_OUT_FOR_PLAYER || makeType == CANMAKE_PARKING_PLACES_FULL) {
@@ -1127,12 +1159,14 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
             }
             // if we can build it, we must also NOT already have it or be building it
             if (player->hasUpgradeComplete(command->getUpgradeTemplate()) == TRUE ||
-                player->hasUpgradeInProduction(command->getUpgradeTemplate()) == TRUE)
+                player->hasUpgradeInProduction(command->getUpgradeTemplate()) == TRUE) {
                 return COMMAND_CANT_AFFORD;  //COMMAND_RESTRICTED;
+            }
 
             // if this is an upgrade create we must be able to build it.
-            if (TheUpgradeCenter->canAffordUpgrade(player, command->getUpgradeTemplate()) == FALSE)
+            if (TheUpgradeCenter->canAffordUpgrade(player, command->getUpgradeTemplate()) == FALSE) {
                 return COMMAND_RESTRICTED;  //COMMAND_CANT_AFFORD;
+            }
 
             for (size_t i = 0; i < command->getScienceVec().size(); i++) {
                 ScienceType st = command->getScienceVec()[i];
@@ -1159,11 +1193,13 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
             //
             if (obj->hasUpgrade(command->getUpgradeTemplate()) == TRUE ||
                 pu->isUpgradeInQueue(command->getUpgradeTemplate()) == TRUE ||
-                obj->affectedByUpgrade(command->getUpgradeTemplate()) == FALSE)
+                obj->affectedByUpgrade(command->getUpgradeTemplate()) == FALSE) {
                 return COMMAND_CANT_AFFORD;  //COMMAND_RESTRICTED;
+            }
 
-            if (TheUpgradeCenter->canAffordUpgrade(player, command->getUpgradeTemplate()) == FALSE)
+            if (TheUpgradeCenter->canAffordUpgrade(player, command->getUpgradeTemplate()) == FALSE) {
                 return COMMAND_RESTRICTED;  //COMMAND_CANT_AFFORD;
+            }
 
             for (size_t i = 0; i < command->getScienceVec().size(); i++) {
                 ScienceType st = command->getScienceVec()[i];
@@ -1178,8 +1214,9 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
             AIUpdateInterface* ai = obj->getAIUpdateInterface();
 
             // no ai, can't possibly fire weapon
-            if (ai == nullptr)
+            if (ai == nullptr) {
                 return COMMAND_RESTRICTED;
+            }
 
             // ask the ai if the weapon is ready to fire
             const Weapon* w = obj->getWeaponInWeaponSlot(command->getWeaponSlot());
@@ -1236,8 +1273,9 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
             break;
 
         case GUI_COMMAND_COMBATDROP: {
-            if (getRappellerCount(obj) <= 0)
+            if (getRappellerCount(obj) <= 0) {
                 return COMMAND_RESTRICTED;
+            }
             break;
         }
 
@@ -1251,8 +1289,9 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
             //
 
             //since the container can be subdued, the above is no longer true, M Lorenzen 8/11
-            if (obj->isDisabledByType(DISABLED_SUBDUED))
+            if (obj->isDisabledByType(DISABLED_SUBDUED)) {
                 return COMMAND_RESTRICTED;
+            }
 
             break;
         }
@@ -1260,11 +1299,13 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
         case GUI_COMMAND_EVACUATE: {
 
             // if we have no contained objects we can't evacuate anything
-            if (!obj->getContain() || obj->getContain()->getContainCount() <= 0)
+            if (!obj->getContain() || obj->getContain()->getContainCount() <= 0) {
                 return COMMAND_RESTRICTED;
+            }
 
-            if (obj->isDisabledByType(DISABLED_SUBDUED))
+            if (obj->isDisabledByType(DISABLED_SUBDUED)) {
                 return COMMAND_RESTRICTED;
+            }
 
             break;
         }
@@ -1273,8 +1314,9 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
             DockUpdateInterface* dui = obj->getDockUpdateInterface();
 
             // if the dock is closed or not present this command is invalid
-            if (dui == nullptr || dui->isDockOpen() == FALSE)
+            if (dui == nullptr || dui->isDockOpen() == FALSE) {
                 return COMMAND_RESTRICTED;
+            }
             break;
         }
 
@@ -1323,8 +1365,9 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
                 // we're looking for the overcharge interface
                 obi = (*bmi)->getOverchargeBehaviorInterface();
                 if (obi) {
-                    if (obi->isOverchargeActive())
+                    if (obi->isOverchargeActive()) {
                         return COMMAND_ACTIVE;
+                    }
                 }
             }
             break;
@@ -1342,8 +1385,9 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
                                command->getName().str(),
                                (Int)command->getWeaponSlot()));
 
-            if (w == nullptr)
+            if (w == nullptr) {
                 return COMMAND_RESTRICTED;
+            }
 
             const DrawableList* selected = TheInGameUI->getAllSelectedDrawables();
             for (DrawableListCIt it = selected->begin(); it != selected->end(); ++it) {
@@ -1351,8 +1395,9 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
                 if (draw && draw->getObject() && draw->getObject()->isLocallyControlled() &&
                     draw->getObject()->getCurrentWeapon()) {
                     WeaponSlotType wslot = draw->getObject()->getCurrentWeapon()->getWeaponSlot();
-                    if (wslot != command->getWeaponSlot())
+                    if (wslot != command->getWeaponSlot()) {
                         return COMMAND_AVAILABLE;
+                    }
                 }
             }
 
