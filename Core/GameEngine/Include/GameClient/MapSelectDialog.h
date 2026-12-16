@@ -41,55 +41,54 @@
 class GameWindow;
 class WinInstanceData;
 
-class MapSelectDialog
-{
-public:
-	// Makes the layout's parent window ("SkirmishMapSelectMenu.wnd" and its parent) the modal dialog over the screen,
-	// puts its parts where MapSelectDialogLayout says, adds the END MAPS tab and gives the map list the keyboard focus.
-	void open(GameWindow &dialogWindow, std::string_view layoutName);
+class MapSelectDialog {
+  public:
+    // Makes the layout's parent window ("SkirmishMapSelectMenu.wnd" and its parent) the modal dialog over the screen,
+    // puts its parts where MapSelectDialogLayout says, adds the END MAPS tab and gives the map list the keyboard focus.
+    void open(GameWindow& dialogWindow, std::string_view layoutName);
 
-	// Forgets the windows (they are destroyed with the layout; the window manager takes a destroyed window off the
-	// modal stack).
-	void close();
+    // Forgets the windows (they are destroyed with the layout; the window manager takes a destroyed window off the
+    // modal stack).
+    void close();
 
-	// The tab whose radio button this window id is.
-	std::optional<MapListTab> tabOfButton(int windowId) const;
+    // The tab whose radio button this window id is.
+    std::optional<MapListTab> tabOfButton(int windowId) const;
 
-	// Shows that tab selected (without a message to the menu).
-	void selectTab(MapListTab tab);
-	// The tab the player chose last, from the user's settings (Options.ini's MapDialogTab), and writing a choice there:
-	// the dialog opens on it next time, also after the game is restarted.
-	std::optional<MapListTab> lastChosenTab() const;
-	void rememberChosenTab(MapListTab tab) const;
+    // Shows that tab selected (without a message to the menu).
+    void selectTab(MapListTab tab);
+    // The tab the player chose last, from the user's settings (Options.ini's MapDialogTab), and writing a choice there:
+    // the dialog opens on it next time, also after the game is restarted.
+    std::optional<MapListTab> lastChosenTab() const;
+    void rememberChosenTab(MapListTab tab) const;
 
-	// The button a key presses: Esc Cancel, Enter Accept; nothing for other keys.
-	GameWindow *buttonForKey(unsigned char key) const;
+    // The button a key presses: Esc Cancel, Enter Accept; nothing for other keys.
+    GameWindow* buttonForKey(unsigned char key) const;
 
-	// The keyboard focus to the map list, so the arrows move in it and Enter and Esc reach the dialog.
-	void focusMapList() const;
+    // The keyboard focus to the map list, so the arrows move in it and Enter and Esc reach the dialog.
+    void focusMapList() const;
 
-	GameWindow *endMapsTab() const;
+    GameWindow* endMapsTab() const;
 
-private:
-	GameWindow *child(std::string_view name) const;
+  private:
+    GameWindow* child(std::string_view name) const;
 
-	GameWindow *createEndMapsTab(GameWindow &officialMapsTab);
+    GameWindow* createEndMapsTab(GameWindow& officialMapsTab);
 
-	void layOut();
+    void layOut();
 
-	GameWindow *tabButton(MapListTab tab) const;
+    GameWindow* tabButton(MapListTab tab) const;
 
-	// The dialog window's drawing: the dimmed screen and the panel; its children draw over it.
-	static void draw(GameWindow *window, WinInstanceData *instanceData);
+    // The dialog window's drawing: the dimmed screen and the panel; its children draw over it.
+    static void draw(GameWindow* window, WinInstanceData* instanceData);
 
-	GameWindow *dialogWindow = nullptr;
-	std::string layoutName;
-	GameWindow *title = nullptr;
-	GameWindow *border = nullptr;
-	GameWindow *mapList = nullptr;
-	GameWindow *preview = nullptr;
-	GameWindow *acceptButton = nullptr;
-	GameWindow *cancelButton = nullptr;
-	// In MapListTabs::order().
-	std::array<GameWindow *, 3> tabButtons = {};
+    GameWindow* dialogWindow = nullptr;
+    std::string layoutName;
+    GameWindow* title = nullptr;
+    GameWindow* border = nullptr;
+    GameWindow* mapList = nullptr;
+    GameWindow* preview = nullptr;
+    GameWindow* acceptButton = nullptr;
+    GameWindow* cancelButton = nullptr;
+    // In MapListTabs::order().
+    std::array<GameWindow*, 3> tabButtons = {};
 };

@@ -9,27 +9,28 @@
 
 namespace {
 
-bool inside(const WindowRectangle &part, const WindowRectangle &panel) {
-    return part.x >= panel.x && part.y >= panel.y && part.x + part.width <= panel.x + panel.width &&
-        part.y + part.height <= panel.y + panel.height;
-}
+    bool inside(const WindowRectangle& part, const WindowRectangle& panel) {
+        return part.x >= panel.x && part.y >= panel.y && part.x + part.width <= panel.x + panel.width &&
+               part.y + part.height <= panel.y + panel.height;
+    }
 
-bool overlap(const WindowRectangle &left, const WindowRectangle &right) {
-    return left.x < right.x + right.width && right.x < left.x + left.width && left.y < right.y + right.height &&
-        right.y < left.y + left.height;
-}
+    bool overlap(const WindowRectangle& left, const WindowRectangle& right) {
+        return left.x < right.x + right.width && right.x < left.x + left.width && left.y < right.y + right.height &&
+               right.y < left.y + left.height;
+    }
 
 }
 
 TEST_CASE("Map select dialog layout: big, inside the screen, parts apart") {
     const MapSelectDialogLayout layout;
-    const int sizes[][2] = { { 800, 600 }, { 1024, 768 }, { 1280, 1024 }, { 1920, 1080 }, { 2560, 1440 }, { 3440, 1440 }, { 3840, 2160 } };
-    for (const auto &size : sizes) {
+    const int sizes[][2] =
+        {{800, 600}, {1024, 768}, {1280, 1024}, {1920, 1080}, {2560, 1440}, {3440, 1440}, {3840, 2160}};
+    for (const auto& size: sizes) {
         const int width = size[0];
         const int height = size[1];
         CAPTURE(width, height);
         const MapSelectDialogPlaces places = layout.placesFor(width, height);
-        const WindowRectangle screen = { 0, 0, width, height };
+        const WindowRectangle screen = {0, 0, width, height};
         CHECK(inside(places.panel, screen));
         // Roughly the whole screen with margins.
         CHECK(places.panel.width >= width * 0.85);
@@ -37,7 +38,11 @@ TEST_CASE("Map select dialog layout: big, inside the screen, parts apart") {
         CHECK(places.panel.x > 0);
         CHECK(places.panel.y > 0);
 
-        std::vector<WindowRectangle> parts = { places.title, places.mapList, places.preview, places.acceptButton, places.cancelButton };
+        std::vector<WindowRectangle> parts = {places.title,
+                                              places.mapList,
+                                              places.preview,
+                                              places.acceptButton,
+                                              places.cancelButton};
         parts.insert(parts.end(), places.tabs.begin(), places.tabs.end());
         for (size_t index = 0; index < parts.size(); ++index) {
             CAPTURE(index);
@@ -59,7 +64,7 @@ TEST_CASE("Map select dialog layout: big, inside the screen, parts apart") {
             CHECK(places.tabs.at(index).y == places.tabs.at(0).y);
             CHECK(places.tabs.at(index).x > places.tabs.at(index - 1).x);
         }
-        const WindowRectangle &lastTab = places.tabs.back();
+        const WindowRectangle& lastTab = places.tabs.back();
         CHECK(places.panel.x + places.panel.width - (lastTab.x + lastTab.width) >= places.panel.width / 4);
         // Accept above Cancel, at the bottom right as in EA's dialog.
         CHECK(places.acceptButton.y < places.cancelButton.y);

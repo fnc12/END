@@ -28,7 +28,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/GameEngine.h"
 #include "Common/NameKeyGenerator.h"
@@ -47,375 +47,322 @@
 #include "GameClient/MapListTabs.h"
 #include "GameClient/MapSelectDialog.h"
 
-
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
 static NameKeyType buttonBack = NAMEKEY_INVALID;
 static NameKeyType buttonOK = NAMEKEY_INVALID;
 static NameKeyType listboxMap = NAMEKEY_INVALID;
 static NameKeyType winMapPreviewID = NAMEKEY_INVALID;
-static GameWindow *parent = nullptr;
-static GameWindow *mapList = nullptr;
-static GameWindow *winMapPreview = nullptr;
+static GameWindow* parent = nullptr;
+static GameWindow* mapList = nullptr;
+static GameWindow* winMapPreview = nullptr;
 // GeneralsX @feature fnc12 14/12/2026 The modal dialog with its tabs (GameClient/MapSelectDialog.h), also END online's
 // (its game setup is this LAN one); EA's two radio buttons are its Official Maps and Unofficial Maps tabs.
 static MapSelectDialog mapSelectDialog;
 
-static GameWindow *buttonMapStartPosition[MAX_SLOTS] = {0};
-static NameKeyType buttonMapStartPositionID[MAX_SLOTS] = { NAMEKEY_INVALID,NAMEKEY_INVALID,
-																									NAMEKEY_INVALID,NAMEKEY_INVALID,
-																										NAMEKEY_INVALID,NAMEKEY_INVALID,
-																										NAMEKEY_INVALID,NAMEKEY_INVALID };
-
+static GameWindow* buttonMapStartPosition[MAX_SLOTS] = {0};
+static NameKeyType buttonMapStartPositionID[MAX_SLOTS] = {NAMEKEY_INVALID,
+                                                          NAMEKEY_INVALID,
+                                                          NAMEKEY_INVALID,
+                                                          NAMEKEY_INVALID,
+                                                          NAMEKEY_INVALID,
+                                                          NAMEKEY_INVALID,
+                                                          NAMEKEY_INVALID,
+                                                          NAMEKEY_INVALID};
 
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
-void positionStartSpots( AsciiString mapName, GameWindow *buttonMapStartPositions[], GameWindow *mapWindow);
+void positionStartSpots(AsciiString mapName, GameWindow* buttonMapStartPositions[], GameWindow* mapWindow);
 
 // GeneralsX @feature fnc12 14/12/2026 One tab's maps in the list (GameClient/MapListTabs.h).
-static void populateLanMapList( MapListTab tab )
-{
-	if (TheMapCache)
-		TheMapCache->updateCache();
-	populateMapListbox( mapList, tab, TRUE, TheLAN->GetMyGame()->getMap() );
+static void populateLanMapList(MapListTab tab) {
+    if (TheMapCache)
+        TheMapCache->updateCache();
+    populateMapListbox(mapList, tab, TRUE, TheLAN->GetMyGame()->getMap());
 }
 
-static void NullifyControls()
-{
-	mapSelectDialog.close();
-	parent = nullptr;
-	mapList = nullptr;
-	if (winMapPreview)
-	{
-		winMapPreview->winSetUserData(nullptr);
-		winMapPreview = nullptr;
-	}
-	for (Int i=0; i<MAX_SLOTS; ++i)
-	{
-		buttonMapStartPosition[i] = nullptr;
-	}
+static void NullifyControls() {
+    mapSelectDialog.close();
+    parent = nullptr;
+    mapList = nullptr;
+    if (winMapPreview) {
+        winMapPreview->winSetUserData(nullptr);
+        winMapPreview = nullptr;
+    }
+    for (Int i = 0; i < MAX_SLOTS; ++i) {
+        buttonMapStartPosition[i] = nullptr;
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Initialize the MapSelect menu */
 //-------------------------------------------------------------------------------------------------
-void LanMapSelectMenuInit( WindowLayout *layout, void *userData )
-{
-	NameKeyType parentID = TheNameKeyGenerator->nameToKey( "LanMapSelectMenu.wnd:LanMapSelectMenuParent" );
-	parent = TheWindowManager->winGetWindowFromId( nullptr, parentID );
-	if (parent == nullptr)
-		return;
+void LanMapSelectMenuInit(WindowLayout* layout, void* userData) {
+    NameKeyType parentID = TheNameKeyGenerator->nameToKey("LanMapSelectMenu.wnd:LanMapSelectMenuParent");
+    parent = TheWindowManager->winGetWindowFromId(nullptr, parentID);
+    if (parent == nullptr)
+        return;
 
-	buttonBack = TheNameKeyGenerator->nameToKey( "LanMapSelectMenu.wnd:ButtonBack" );
-	buttonOK = TheNameKeyGenerator->nameToKey( "LanMapSelectMenu.wnd:ButtonOK" );
-	listboxMap = TheNameKeyGenerator->nameToKey( "LanMapSelectMenu.wnd:ListboxMap" );
-	winMapPreviewID = TheNameKeyGenerator->nameToKey( "LanMapSelectMenu.wnd:WinMapPreview" );
-	winMapPreview = TheWindowManager->winGetWindowFromId(parent, winMapPreviewID);
+    buttonBack = TheNameKeyGenerator->nameToKey("LanMapSelectMenu.wnd:ButtonBack");
+    buttonOK = TheNameKeyGenerator->nameToKey("LanMapSelectMenu.wnd:ButtonOK");
+    listboxMap = TheNameKeyGenerator->nameToKey("LanMapSelectMenu.wnd:ListboxMap");
+    winMapPreviewID = TheNameKeyGenerator->nameToKey("LanMapSelectMenu.wnd:WinMapPreview");
+    winMapPreview = TheWindowManager->winGetWindowFromId(parent, winMapPreviewID);
 
-	AsciiString tmpString;
-	for (Int i = 0; i < MAX_SLOTS; i++)
-	{
-		tmpString.format("LanMapSelectMenu.wnd:ButtonMapStartPosition%d", i);
-		buttonMapStartPositionID[i] = TheNameKeyGenerator->nameToKey( tmpString );
-		buttonMapStartPosition[i] = TheWindowManager->winGetWindowFromId( winMapPreview, buttonMapStartPositionID[i] );
-		DEBUG_ASSERTCRASH(buttonMapStartPosition[i], ("Could not find the ButtonMapStartPosition[%d]",i ));
-		buttonMapStartPosition[i]->winHide(TRUE);
-		buttonMapStartPosition[i]->winEnable(FALSE);
-	}
+    AsciiString tmpString;
+    for (Int i = 0; i < MAX_SLOTS; i++) {
+        tmpString.format("LanMapSelectMenu.wnd:ButtonMapStartPosition%d", i);
+        buttonMapStartPositionID[i] = TheNameKeyGenerator->nameToKey(tmpString);
+        buttonMapStartPosition[i] = TheWindowManager->winGetWindowFromId(winMapPreview, buttonMapStartPositionID[i]);
+        DEBUG_ASSERTCRASH(buttonMapStartPosition[i], ("Could not find the ButtonMapStartPosition[%d]", i));
+        buttonMapStartPosition[i]->winHide(TRUE);
+        buttonMapStartPosition[i]->winEnable(FALSE);
+    }
 
-	// GeneralsX @feature fnc12 14/12/2026 A modal dialog over the dimmed screen (GameClient/MapSelectDialog.h): the
-	// setup screen's widgets are no longer hidden under it (EA's were shown again by any game options update while it was
-	// open), nothing behind it takes a click. It opens on the tab of the game's map, END Maps when the cache does not
-	// know it.
-	mapSelectDialog.open( *parent, "LanMapSelectMenu.wnd" );
-	const MapListTabs mapListTabs;
-	const MapListTab tab = mapListTabs.openingTab( mapSelectDialog.lastChosenTab(), TheMapCache ? TheMapCache->findMapTab(TheLAN->GetMyGame()->getMap()) : std::nullopt );
-	mapSelectDialog.selectTab( tab );
+    // GeneralsX @feature fnc12 14/12/2026 A modal dialog over the dimmed screen (GameClient/MapSelectDialog.h): the
+    // setup screen's widgets are no longer hidden under it (EA's were shown again by any game options update while it was
+    // open), nothing behind it takes a click. It opens on the tab of the game's map, END Maps when the cache does not
+    // know it.
+    mapSelectDialog.open(*parent, "LanMapSelectMenu.wnd");
+    const MapListTabs mapListTabs;
+    const MapListTab tab =
+        mapListTabs.openingTab(mapSelectDialog.lastChosenTab(),
+                               TheMapCache ? TheMapCache->findMapTab(TheLAN->GetMyGame()->getMap()) : std::nullopt);
+    mapSelectDialog.selectTab(tab);
 
-	// get the listbox window
-	NameKeyType mapListID = TheNameKeyGenerator->nameToKey( "LanMapSelectMenu.wnd:ListboxMap" );
-	mapList = TheWindowManager->winGetWindowFromId( parent, mapListID );
-	if( mapList )
-	{
-		populateLanMapList( tab );
-	}
+    // get the listbox window
+    NameKeyType mapListID = TheNameKeyGenerator->nameToKey("LanMapSelectMenu.wnd:ListboxMap");
+    mapList = TheWindowManager->winGetWindowFromId(parent, mapListID);
+    if (mapList) {
+        populateLanMapList(tab);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 /** MapSelect menu shutdown method */
 //-------------------------------------------------------------------------------------------------
-void LanMapSelectMenuShutdown( WindowLayout *layout, void *userData )
-{
+void LanMapSelectMenuShutdown(WindowLayout* layout, void* userData) {
 
-	// hide menu
-	layout->hide( TRUE );
+    // hide menu
+    layout->hide(TRUE);
 
-	NullifyControls();
+    NullifyControls();
 
-	// our shutdown is complete
-	TheShell->shutdownComplete( layout );
+    // our shutdown is complete
+    TheShell->shutdownComplete(layout);
 }
 
 //-------------------------------------------------------------------------------------------------
 /** MapSelect menu update method */
 //-------------------------------------------------------------------------------------------------
-void LanMapSelectMenuUpdate( WindowLayout *layout, void *userData )
-{
-
-}
+void LanMapSelectMenuUpdate(WindowLayout* layout, void* userData) {}
 
 //-------------------------------------------------------------------------------------------------
 /** Map select menu input callback */
 //-------------------------------------------------------------------------------------------------
-WindowMsgHandledType LanMapSelectMenuInput( GameWindow *window, UnsignedInt msg,
-																				 WindowMsgData mData1, WindowMsgData mData2 )
-{
+WindowMsgHandledType
+LanMapSelectMenuInput(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2) {
 
-	switch( msg )
-	{
+    switch (msg) {
 
-		// --------------------------------------------------------------------------------------------
-		case GWM_CHAR:
-		{
-			UnsignedByte key = mData1;
-			UnsignedByte state = mData2;
+        // --------------------------------------------------------------------------------------------
+        case GWM_CHAR: {
+            UnsignedByte key = mData1;
+            UnsignedByte state = mData2;
 
-			switch( key )
-			{
+            switch (key) {
 
-				// ----------------------------------------------------------------------------------------
-				// GeneralsX @feature fnc12 14/12/2026 Esc presses Cancel and Enter presses Accept (GameClient/MapSelectDialog.h).
-				case KEY_ESC:
-				case KEY_ENTER:
-				case KEY_KPENTER:
-				{
+                // ----------------------------------------------------------------------------------------
+                // GeneralsX @feature fnc12 14/12/2026 Esc presses Cancel and Enter presses Accept (GameClient/MapSelectDialog.h).
+                case KEY_ESC:
+                case KEY_ENTER:
+                case KEY_KPENTER: {
 
-					//
-					// send a simulated selected event to the parent window of the button
-					//
-					GameWindow *button = mapSelectDialog.buttonForKey( key );
-					if( button != nullptr && BitIsSet( state, KEY_STATE_UP ) )
-					{
-						TheWindowManager->winSendSystemMsg( window, GBM_SELECTED,
-																								(WindowMsgData)button, button->winGetWindowId() );
+                    //
+                    // send a simulated selected event to the parent window of the button
+                    //
+                    GameWindow* button = mapSelectDialog.buttonForKey(key);
+                    if (button != nullptr && BitIsSet(state, KEY_STATE_UP)) {
+                        TheWindowManager->winSendSystemMsg(window,
+                                                           GBM_SELECTED,
+                                                           (WindowMsgData)button,
+                                                           button->winGetWindowId());
+                    }
 
-					}
+                    // don't let key fall through anywhere else
+                    return MSG_HANDLED;
+                }
+            }
+        }
+    }
 
-					// don't let key fall through anywhere else
-					return MSG_HANDLED;
-
-				}
-
-			}
-
-		}
-
-	}
-
-	return MSG_IGNORED;
-
+    return MSG_IGNORED;
 }
 
 //-------------------------------------------------------------------------------------------------
 /** MapSelect menu window system callback */
 //-------------------------------------------------------------------------------------------------
-WindowMsgHandledType LanMapSelectMenuSystem( GameWindow *window, UnsignedInt msg,
-																				  WindowMsgData mData1, WindowMsgData mData2 )
-{
-	GameWindow *mapWindow = nullptr;
-	if (listboxMap != NAMEKEY_INVALID)
-	{
-		mapWindow = TheWindowManager->winGetWindowFromId( parent, listboxMap );
-	}
+WindowMsgHandledType
+LanMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2) {
+    GameWindow* mapWindow = nullptr;
+    if (listboxMap != NAMEKEY_INVALID) {
+        mapWindow = TheWindowManager->winGetWindowFromId(parent, listboxMap);
+    }
 
-	switch( msg )
-	{
+    switch (msg) {
 
-		// --------------------------------------------------------------------------------------------
-		case GWM_CREATE:
-		{
+        // --------------------------------------------------------------------------------------------
+        case GWM_CREATE: {
 
-			break;
+            break;
+        }
 
-		}
+        //---------------------------------------------------------------------------------------------
+        case GWM_DESTROY: {
+            NullifyControls();
 
-		//---------------------------------------------------------------------------------------------
-		case GWM_DESTROY:
-		{
-			NullifyControls();
+            break;
+        }
 
-			break;
+        // --------------------------------------------------------------------------------------------
+        case GWM_INPUT_FOCUS: {
 
-		}
+            // if we're givin the opportunity to take the keyboard focus we must say we want it
+            if (mData1 == TRUE)
+                *(Bool*)mData2 = TRUE;
 
-		// --------------------------------------------------------------------------------------------
-		case GWM_INPUT_FOCUS:
-		{
+            return MSG_HANDLED;
+        }
 
-			// if we're givin the opportunity to take the keyboard focus we must say we want it
-			if( mData1 == TRUE )
-				*(Bool *)mData2 = TRUE;
+        //---------------------------------------------------------------------------------------------
+        case GLM_DOUBLE_CLICKED: {
+            GameWindow* control = (GameWindow*)mData1;
+            Int controlID = control->winGetWindowId();
+            if (controlID == listboxMap) {
+                const Int rowSelected = mData2;
 
-			return MSG_HANDLED;
+                if (rowSelected >= 0) {
+                    GadgetListBoxSetSelected(control, rowSelected);
+                    GameWindow* button = TheWindowManager->winGetWindowFromId(window, buttonOK);
 
-		}
+                    TheWindowManager->winSendSystemMsg(window, GBM_SELECTED, (WindowMsgData)button, buttonOK);
+                }
+            }
+            break;
+        }
+        //---------------------------------------------------------------------------------------------
+        case GBM_SELECTED: {
+            GameWindow* control = (GameWindow*)mData1;
+            Int controlID = control->winGetWindowId();
 
-		//---------------------------------------------------------------------------------------------
-		case GLM_DOUBLE_CLICKED:
-			{
-				GameWindow *control = (GameWindow *)mData1;
-				Int controlID = control->winGetWindowId();
-				if( controlID == listboxMap )
-				{
-					const Int rowSelected = mData2;
+            if (const std::optional<MapListTab> tab = mapSelectDialog.tabOfButton(controlID)) {
+                populateLanMapList(*tab);
+                mapSelectDialog.focusMapList();
+                mapSelectDialog.rememberChosenTab(*tab);
+                // The choice between EA's two tabs is still written to the LAN preferences, as EA did.
+                if (*tab != MapListTab::EndMaps) {
+                    LANPreferences pref;
+                    pref["UseSystemMapDir"] = *tab == MapListTab::OfficialMaps ? "yes" : "no";
+                    pref.write();
+                }
+            } else if (controlID == buttonBack) {
 
-					if (rowSelected >= 0)
-					{
-						GadgetListBoxSetSelected( control, rowSelected );
-						GameWindow *button = TheWindowManager->winGetWindowFromId( window, buttonOK );
+                if (mapSelectLayout) {
+                    mapSelectLayout->destroyWindows();
+                    deleteInstance(mapSelectLayout);
+                    mapSelectLayout = nullptr;
+                }
 
-						TheWindowManager->winSendSystemMsg( window, GBM_SELECTED,
-																								(WindowMsgData)button, buttonOK );
-					}
-				}
-				break;
-			}
-		//---------------------------------------------------------------------------------------------
-		case GBM_SELECTED:
-		{
-			GameWindow *control = (GameWindow *)mData1;
-			Int controlID = control->winGetWindowId();
+                // set the controls to nullptr since they've been destroyed.
+                NullifyControls();
+                PostToLanGameOptions(MAP_BACK);
+            } else if (controlID == buttonOK) {
+                Int selected = -1;
+                UnicodeString map;
 
-			if ( const std::optional<MapListTab> tab = mapSelectDialog.tabOfButton( controlID ) )
-			{
-				populateLanMapList( *tab );
-				mapSelectDialog.focusMapList();
-				mapSelectDialog.rememberChosenTab( *tab );
-				// The choice between EA's two tabs is still written to the LAN preferences, as EA did.
-				if (*tab != MapListTab::EndMaps)
-				{
-					LANPreferences pref;
-					pref["UseSystemMapDir"] = *tab == MapListTab::OfficialMaps ? "yes" : "no";
-					pref.write();
-				}
-			}
-			else if ( controlID == buttonBack )
-			{
+                // get the selected index
+                if (mapWindow != nullptr) {
+                    GadgetListBoxGetSelected(mapWindow, &selected);
+                }
 
-				if (mapSelectLayout)
-				{
-					mapSelectLayout->destroyWindows();
-					deleteInstance(mapSelectLayout);
-					mapSelectLayout = nullptr;
-				}
+                if (selected != -1) {
+                    // get text of the map to load
+                    map = GadgetListBoxGetText(mapWindow, selected, 0);
 
-				// set the controls to nullptr since they've been destroyed.
-				NullifyControls();
-				PostToLanGameOptions( MAP_BACK );
-			}
-			else if ( controlID == buttonOK )
-			{
-				Int selected = -1;
-				UnicodeString map;
+                    // set the map name in the global data map name
+                    AsciiString asciiMap;
+                    const char* mapFname = (const char*)GadgetListBoxGetItemData(mapWindow, selected);
+                    DEBUG_ASSERTCRASH(mapFname, ("No map item data"));
+                    if (mapFname)
+                        asciiMap = mapFname;
+                    else
+                        asciiMap.translate(map);
+                    TheLAN->GetMyGame()->setMap(asciiMap);
+                    // GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
+                    const MapMetaData* md = TheMapCache ? TheMapCache->findMap(asciiMap) : nullptr;
+                    if (md != nullptr) {
+                        TheLAN->GetMyGame()->getSlot(0)->setMapAvailability(true);
+                        TheLAN->GetMyGame()->setMapCRC(md->m_CRC);
+                        TheLAN->GetMyGame()->setMapSize(md->m_filesize);
 
-				// get the selected index
-				if (mapWindow != nullptr)
-				{
-					GadgetListBoxGetSelected( mapWindow, &selected );
-				}
+                        TheLAN->GetMyGame()->resetStartSpots();
+                        TheLAN->GetMyGame()->adjustSlotsForMap();  // BGC- adjust the slots for the new map.
+                    }
 
-				if( selected != -1 )
-				{
-					// get text of the map to load
-					map = GadgetListBoxGetText( mapWindow, selected, 0 );
+                    if (mapSelectLayout) {
+                        mapSelectLayout->destroyWindows();
+                        deleteInstance(mapSelectLayout);
+                        mapSelectLayout = nullptr;
+                    }
 
-					// set the map name in the global data map name
-					AsciiString asciiMap;
-					const char *mapFname = (const char *)GadgetListBoxGetItemData( mapWindow, selected );
-					DEBUG_ASSERTCRASH(mapFname, ("No map item data"));
-					if (mapFname)
-						asciiMap = mapFname;
-					else
-						asciiMap.translate( map );
-					TheLAN->GetMyGame()->setMap( asciiMap );
-					// GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
-					const MapMetaData *md = TheMapCache ? TheMapCache->findMap(asciiMap) : nullptr;
-					if (md != nullptr)
-					{
-						TheLAN->GetMyGame()->getSlot(0)->setMapAvailability(true);
-						TheLAN->GetMyGame()->setMapCRC( md->m_CRC );
-						TheLAN->GetMyGame()->setMapSize( md->m_filesize );
+                    // set the controls to nullptr since they've been destroyed.
+                    NullifyControls();
 
-						TheLAN->GetMyGame()->resetStartSpots();
-						TheLAN->GetMyGame()->adjustSlotsForMap(); // BGC- adjust the slots for the new map.
-					}
+                    PostToLanGameOptions(SEND_GAME_OPTS);
+                }
+            }
 
+            break;
+        }
 
-					if (mapSelectLayout)
-					{
-						mapSelectLayout->destroyWindows();
-						deleteInstance(mapSelectLayout);
-						mapSelectLayout = nullptr;
-					}
+        case GLM_SELECTED: {
 
-					// set the controls to nullptr since they've been destroyed.
-					NullifyControls();
+            GameWindow* control = (GameWindow*)mData1;
+            Int controlID = control->winGetWindowId();
+            if (controlID == listboxMap) {
+                int rowSelected = mData2;
+                if (rowSelected < 0) {
+                    positionStartSpots(AsciiString::TheEmptyString, buttonMapStartPosition, winMapPreview);
+                    //						winMapPreview->winClearStatus(WIN_STATUS_IMAGE);
+                    break;
+                }
+                winMapPreview->winSetStatus(WIN_STATUS_IMAGE);
+                UnicodeString map;
+                // get text of the map to load
+                map = GadgetListBoxGetText(mapWindow, rowSelected, 0);
 
-					PostToLanGameOptions(SEND_GAME_OPTS);
+                // set the map name in the global data map name
+                AsciiString asciiMap;
+                const char* mapFname = (const char*)GadgetListBoxGetItemData(mapWindow, rowSelected);
+                DEBUG_ASSERTCRASH(mapFname, ("No map item data"));
+                if (mapFname)
+                    asciiMap = mapFname;
+                else
+                    asciiMap.translate(map);
+                asciiMap.toLower();
+                Image* image = getMapPreviewImage(asciiMap);
+                winMapPreview->winSetUserData((void*)TheMapCache->findMap(asciiMap));
+                if (image) {
+                    winMapPreview->winSetEnabledImage(0, image);
+                } else {
+                    winMapPreview->winClearStatus(WIN_STATUS_IMAGE);
+                }
+                positionStartSpots(asciiMap, buttonMapStartPosition, winMapPreview);
+            }
+            break;
+        }
 
-				}
-			}
+        default:
+            return MSG_IGNORED;
+    }
 
-			break;
-
-		}
-
-		case GLM_SELECTED:
-			{
-
-				GameWindow *control = (GameWindow *)mData1;
-				Int controlID = control->winGetWindowId();
-				if( controlID == listboxMap )
-				{
-					int rowSelected = mData2;
-					if( rowSelected < 0 )
-					{
-						positionStartSpots( AsciiString::TheEmptyString, buttonMapStartPosition, winMapPreview);
-//						winMapPreview->winClearStatus(WIN_STATUS_IMAGE);
-						break;
-					}
-					winMapPreview->winSetStatus(WIN_STATUS_IMAGE);
-					UnicodeString map;
-					// get text of the map to load
-					map = GadgetListBoxGetText( mapWindow, rowSelected, 0 );
-
-					// set the map name in the global data map name
-					AsciiString asciiMap;
-					const char *mapFname = (const char *)GadgetListBoxGetItemData( mapWindow, rowSelected );
-					DEBUG_ASSERTCRASH(mapFname, ("No map item data"));
-					if (mapFname)
-						asciiMap = mapFname;
-					else
-						asciiMap.translate( map );
-					asciiMap.toLower();
-					Image *image = getMapPreviewImage(asciiMap);
-					winMapPreview->winSetUserData((void *)TheMapCache->findMap(asciiMap));
-					if(image)
-					{
-						winMapPreview->winSetEnabledImage(0, image);
-					}
-					else
-					{
-						winMapPreview->winClearStatus(WIN_STATUS_IMAGE);
-					}
-					positionStartSpots( asciiMap, buttonMapStartPosition, winMapPreview);
-				}
-				break;
-			}
-
-		default:
-			return MSG_IGNORED;
-
-	}
-
-	return MSG_HANDLED;
-
+    return MSG_HANDLED;
 }
