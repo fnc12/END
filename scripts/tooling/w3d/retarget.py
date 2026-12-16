@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Retarget an Xsens MVNX capture onto a Generals infantry W3D skeleton and write a W3D animation.
+"""Retarget a motion capture (an Xsens MVNX file, or a dance taken from a video by video_capture.py) onto a Generals infantry W3D skeleton and write a W3D animation.
 
-The capture used for the dance scene (scripts/qa/maps/dance) is Xsens' free "PSY Gangnam Style" download
-(https://www.xsens.com/hubfs/Downloads/Data/Gangnam%20Style.zip, its .mvnx: 240 Hz, 31 s, about 131.6 beats per
-minute, the song's tempo); it is not in this repository, nor are the clips made from it.
+Captures are not in this repository, nor are the clips made from them. Xsens' free "PSY Gangnam Style" download
+(https://www.xsens.com/hubfs/Downloads/Data/Gangnam%20Style.zip, its .mvnx: 240 Hz, 31 s) is a performer's version
+whose tempo does not follow the song: the dance for the song is taken from the music video with video_capture.py
+instead, cut into a loop on the song's measured beat (132.0 bpm). A video capture's loop keeps its timing when --fps
+is the capture's own frame rate.
 
-    retarget.py <capture.mvnx> <SKL.w3d> <out dir> <anim name> [--pose <EA anim.w3d>] [--fps 30]
+    retarget.py <capture.mvnx|capture.npz> <SKL.w3d> <out dir> <anim name> [--pose <EA anim.w3d>] [--fps 30]
                 [--start s] [--end s] [--drift s] [--speed k] [--keep-travel] [--bury-props]
 
 Two rigs are known: the 3ds Max Biped (heroes, civilians, workers: PELVIS, SPINE, SPINE1, NECK, HEAD, CLAVICLE,
@@ -136,7 +138,7 @@ def main():
     parser.add_argument('--bury-props', action='store_true')
     args = parser.parse_args()
 
-    capture = mvnx.Mvnx(args.capture)
+    capture = mvnx.load(args.capture)
     hierarchy = w.Hierarchy(args.skeleton)
     bones, root, rig = find_bones(hierarchy)
     mapped = {i for i, s, c in bones}

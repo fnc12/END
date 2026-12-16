@@ -32,6 +32,11 @@ and areas appended to the map's polygon triggers (the areas of END triggers' are
 trigger areas), each {"name": "Strait", "points": [[x, y], ...]} in world coordinates (whole
 numbers, at least 3 points; not a water area). Layout: GameLogic/Map/PolygonTrigger.cpp
 (PolygonTrigger::ParsePolygonTriggersDataChunk).
+"objects" are map objects appended to the ObjectsList (WorldHeightMap::ParseObjectData): {"type": <template>, "x", "y",
+"z" (default 0), "angle" (radians, default 0), "properties": {...} (the object's Dict, typed as for "teams")};
+"waypoints" are {"name", "x", "y"}: objects "*Waypoints/Waypoint" with the next free waypointID and that waypointName
+(the camera actions of scripts take waypoints); "timeOfDay" (1 morning, 2 afternoon, 3 evening, 4 night) sets the
+map's GlobalLighting time of day, the lighting the game starts with.
 With --scb the spec's "teams" and "sideGroups" are written as a script file instead (.scb, the file WorldBuilder's
 Script dialog exports and imports, ScriptDialog.cpp): a PlayerScriptsList with one ScriptList per side named in
 sideGroups (in order of first mention), ScriptsPlayers (version 2, no side dictionaries: those names), the empty
@@ -445,6 +450,54 @@ def add_areas(chunky, areas):
     chunky.resize(header, len(w.data))
 
 
+def add_objects(chunky, objects, waypoints):
+    """Append Object chunks (version 3: position, angle, flags, template name, Dict) to the map's ObjectsList."""
+    if not objects and not waypoints:
+        return
+    body = chunky.body
+    header, data, end = chunky.find("ObjectsList", 0, len(body))
+    names = {v: k for k, v in chunky.ids.items()}
+    object_id = chunky.ids.get("Object")
+    pos, max_waypoint = data, 0
+    while pos + 10 <= end:
+        cid, _, size = struct.unpack_from("<IHI", body, pos)
+        if cid == object_id:
+            p = pos + 10 + 20
+            length, = struct.unpack_from("<H", body, p)
+            properties, _ = read_dict(chunky, body, p + 2 + length, names)
+            if isinstance(properties.get("waypointID"), int):
+                max_waypoint = max(max_waypoint, properties["waypointID"])
+        pos += 10 + size
+    entries = list(objects)
+    for waypoint in waypoints:
+        max_waypoint += 1
+        entries.append({"type": "*Waypoints/Waypoint", "x": waypoint["x"], "y": waypoint["y"],
+                        "properties": {"waypointID": max_waypoint, "waypointName": waypoint["name"]}})
+    w = Writer(chunky)
+    for entry in entries:
+        w.open("Object", 3)
+        w.real(float(entry["x"]))
+        w.real(float(entry["y"]))
+        w.real(float(entry.get("z", 0.0)))
+        w.real(float(entry.get("angle", 0.0)))
+        w.int(int(entry.get("flags", 0)))
+        w.ascii(entry["type"])
+        write_dict(w, entry.get("properties", {}))
+        w.close()
+    body[end:end] = w.data
+    chunky.resize(header, len(w.data))
+
+
+def set_time_of_day(chunky, time_of_day):
+    """The first field of the GlobalLighting chunk: the time of day the map starts with (TimeOfDay, 1..4)."""
+    if time_of_day is None:
+        return
+    if not 1 <= int(time_of_day) <= 4:
+        raise ValueError("timeOfDay must be 1..4")
+    header, data, end = chunky.find("GlobalLighting", 0, len(chunky.body))
+    struct.pack_into("<i", chunky.body, data, int(time_of_day))
+
+
 def add_scripts(in_map, out_map, spec):
     actions, conditions, param_types = enums()
     chunky = Chunky(load_map(in_map))
@@ -452,6 +505,8 @@ def add_scripts(in_map, out_map, spec):
         add_areas(chunky, spec.get("areas", []))
         add_teams(chunky, spec.get("teams", []))
         add_side_groups(chunky, spec.get("sideGroups", []), actions, conditions, param_types)
+        add_objects(chunky, spec.get("objects", []), spec.get("waypoints", []))
+        set_time_of_day(chunky, spec.get("timeOfDay"))
         spec = spec.get("scripts", [])
     body = chunky.body
     sides, sides_data, sides_end = chunky.find("SidesList", 0, len(body))

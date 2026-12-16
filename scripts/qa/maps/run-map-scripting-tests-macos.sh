@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Headless test of the map features for map makers (macOS): ColorTint in a map.ini, the oil
-# derrick income script actions with their on-screen display and the model condition script actions.
+# derrick income script actions with their on-screen display and the model condition script actions,
+# and the map objects, waypoints and time of day add_map_scripts.py writes.
 #
 # Usage:
 #   ./scripts/qa/maps/run-map-scripting-tests-macos.sh [GeneralsXZH.app]
@@ -26,6 +27,10 @@
 #     ConditionState waits for); the TEST_MAP track_object lines (-testMapTrackObjects 30) carry the flags:
 #     DancerA (a Ranger) has USER_1 from 2 s, both have USER_2 from 3 s, DancerA loses USER_1 at 5 s, and an
 #     unknown name changes nothing.
+#   - map objects and waypoints (map-waypoints/scripts.json, 16/12/2026): add_map_scripts.py's "objects" puts a Ranger
+#     of player0 at 860,1200 into the map's ObjectsList, "waypoints" a waypoint WalkHere at 1000,1300 that
+#     MOVE_NAMED_UNIT_TO walks a spawned Ranger to (x about 1000 at 10 s), and "timeOfDay" 3 is the map's
+#     GlobalLighting time of day.
 # Logs: logs/map-scripting/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and
@@ -63,6 +68,7 @@ make_map() {  # name, scripts json
 make_map OilIncomeTest "${TEST_DIR}/scripts.json"
 make_map OilIncomeBaseline "${PROFILE}/baseline.json"
 make_map ModelConditionTest "${PROJECT_ROOT}/scripts/qa/maps/model-condition/scripts.json"
+make_map WaypointTest "${PROJECT_ROOT}/scripts/qa/maps/map-waypoints/scripts.json"
 
 play() {  # map name [frames [more game arguments]] -> log
     local log="${LOG_DIR}/$1.log"
@@ -123,6 +129,19 @@ check "model conditions: DancerA lost USER_1 at 5 s" "${log}" \
     "^TEST_MAP track_object frame=180 .*template=AmericaInfantryRanger .* model_conditions=USER_2$"
 check "model conditions: an unknown name changes nothing" "${log}" \
     "^TEST_MAP track_object frame=210 .*template=AmericaInfantryMissileDefender .* model_conditions=USER_2$"
+
+play WaypointTest 330 -testMapListObjects 'AmericaInfantryRanger' -testMapTrackObjects 30
+log="${LOG_DIR}/WaypointTest.log"
+python3 -I -c 'import struct, sys; sys.path.insert(0, sys.argv[1]); import add_map_scripts as a
+c = a.Chunky(a.load_map(sys.argv[2])); h, d, e = c.find("GlobalLighting", 0, len(c.body))
+print("TEST_MAP time_of_day=%d" % struct.unpack_from("<i", c.body, d)[0])' "$(dirname "${TOOL}")" "${USER_MAPS}/WaypointTest/WaypointTest.map" >> "${log}"
+grep -a "^TEST_MAP track_object\|^TEST_MAP time_of_day" "${log}" | sed "s/^/  WaypointTest: /"
+check "WaypointTest: the map ran" "${log}" "^TEST_MAP ok frames=330 "
+check "map objects: the placed Ranger is player0's, at 860,1200" "${log}" \
+    "^TEST_MAP track_object frame=30 .*template=AmericaInfantryRanger player_name='player0' x=860\.5 y=1200\.5 "
+check "waypoints: the spawned Ranger walked to WalkHere (1000,1300)" "${log}" \
+    "^TEST_MAP track_object frame=300 .*template=AmericaInfantryRanger player_name='player0' x=(99[5-9]|100[0-5])\.[0-9] y=1300\.[0-9] "
+check "time of day: the map starts in the evening (3)" "${log}" "^TEST_MAP time_of_day=3$"
 
 echo "failed checks: ${fail}"
 exit "${fail}"

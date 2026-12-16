@@ -1,0 +1,16 @@
+{
+ "timeOfDay": 3,
+ "waypoints": [{"name": "WalkHere", "x": 1000, "y": 1300}],
+ "objects": [{"type": "AmericaInfantryRanger", "x": 860, "y": 1200, "angle": 0.0,
+              "properties": {"originalOwner": "teamplayer0", "objectName": "Placed"}}],
+ "scripts": [
+  {"name": "Setup", "oneShot": true, "conditions": [[{"type": "CONDITION_TRUE"}]],
+   "actions": [
+    {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+     "params": [["UNIT", "Walker"], ["OBJECT_TYPE", "AmericaInfantryRanger"], ["TEAM", "teamplayer0"],
+                ["COORD3D", [900.0, 1300.0, 0]], ["ANGLE", 0.0]]},
+    {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "Go"], ["REAL", 1.0]]}]},
+  {"name": "Walk", "oneShot": true, "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "Go"]]}]],
+   "actions": [{"type": "MOVE_NAMED_UNIT_TO", "params": [["UNIT", "Walker"], ["WAYPOINT", "WalkHere"]]}]}
+ ]
+}
