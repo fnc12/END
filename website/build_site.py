@@ -20,12 +20,15 @@ copied, in sha256sum's format, so the server can check the upload (publish.sh do
 --no-files fills the pages in the same way but does not copy the files (a preview of the pages only).
 
 Map pages, GitHub style (endrts.com/map/<owner>/<map>/ and /ru/map/<owner>/<map>/): every website/maps/<owner>/<map>/
-page.json (title, version, install_name, source, screenshot, the author when not the owner, the English and Russian
-texts) is rendered with
+page.json (title, version, install_name, source, screenshot, whole_map, the author when not the owner, the English and
+Russian texts) is rendered with
 templates/map.html and templates/map.ru.html. The --map file whose name is the page's "source" becomes
 map/<owner>/<map>/<map>.endmap, with map.json next to it (format 1: owner, map, title, version, file, install_name, size,
-sha256: what the game reads to open endrts://map/<owner>/<map>, end_links::MapManifestParser) and minimap.png (the map's
-own preview from inside the .endmap). A page without its file says "Coming soon" and has no map.json. A --map file
+sha256: what the game reads to open endrts://map/<owner>/<map>, end_links::MapManifestParser). "screenshot" is a picture
+of the map in the game, "whole_map" the map from above with its own shape (end-editor-cli --render-map-preview; not the
+.endmap's preview.tga, which is square for the game's map dialog and looked squashed on a wide map's page, 16/12/2026):
+two files under src/img/. The pages take each picture's width and height from its file (image_size), never from
+page.json, so a picture is shown with its own shape. A page without its file says "Coming soon" and has no map.json. A --map file
 whose name is no page's "source" stops the build (a renamed copy would otherwise empty the map page on the site).
 Owner and map names are those the game accepts in a link (end_links::MapNameRules): 1..64 of a-z, 0-9, '-' and '_'.
 
@@ -67,11 +70,9 @@ import json
 import os
 import re
 import shutil
-import sqlite3
 import struct
 import sys
 import urllib.parse
-import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.path.join(HERE, "src")
@@ -705,6 +706,43 @@ def webp_size(path):
     return None
 
 
+def image_size(path):
+    """(width, height) of a PNG, JPEG or WebP file; stops the build for anything else."""
+    with open(path, "rb") as stream:
+        data = stream.read()
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and data[12:16] == b"IHDR":
+        return struct.unpack(">II", data[16:24])
+    if data[:2] == b"\xff\xd8":
+        at = 2
+        while at + 9 < len(data):
+            if data[at] != 0xFF:
+                break
+            marker = data[at + 1]
+            if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+                at += 2
+                continue
+            length = struct.unpack(">H", data[at + 2:at + 4])[0]
+            # The start of frame markers (SOF0..SOF15 but DHT, JPG and DAC) carry the picture's size.
+            if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                height, width = struct.unpack(">HH", data[at + 5:at + 9])
+                return width, height
+            at += 2 + length
+    size = webp_size(path)
+    if size:
+        return size
+    fail("%s: not a PNG, JPEG or WebP picture whose size can be read" % path)
+
+
+def site_picture(page_path, link):
+    """The file under src/ of a page.json picture link ("/img/..."), checked to be there."""
+    if not link.startswith("/img/") or ".." in link:
+        fail("%s: the picture %r is not under /img/" % (page_path, link))
+    path = os.path.join(SOURCE, link.lstrip("/"))
+    if not os.path.isfile(path):
+        fail("%s: no picture %s" % (page_path, path))
+    return path
+
+
 def editor_shots(fields):
     """Sets editor.<system>.ready ("yes" or "no") from the screenshot pairs in src/img/editor/."""
     for system in EDITOR_SYSTEMS:
@@ -756,50 +794,6 @@ def render(text, fields, where):
     return result
 
 
-def png_of_tga(data):
-    """An uncompressed true colour TGA (the game's map preview, preview.tga) as a PNG, without alpha."""
-    if len(data) < 18:
-        fail("preview.tga is too short")
-    id_length, colour_map_type, image_type = data[0], data[1], data[2]
-    width, height, bits, descriptor = struct.unpack_from("<HHBB", data, 12)
-    if colour_map_type != 0 or image_type != 2 or bits not in (24, 32) or not 0 < width <= 1024 or not 0 < height <= 1024:
-        fail("preview.tga is not an uncompressed 24 or 32 bit image")
-    pixel_bytes = bits // 8
-    stride = width * pixel_bytes
-    pixels = data[18 + id_length:]
-    if len(pixels) < stride * height:
-        fail("preview.tga is cut short")
-    rows = bytearray()
-    for y in range(height):
-        source_row = y if descriptor & 0x20 else height - 1 - y
-        row = pixels[source_row * stride:(source_row + 1) * stride]
-        rows.append(0)
-        for x in range(width):
-            blue, green, red = row[x * pixel_bytes:x * pixel_bytes + 3]
-            rows += bytes((red, green, blue))
-
-    def chunk(kind, body):
-        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
-
-    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b"")
-
-
-def preview_of(endmap):
-    """preview.tga from inside an .endmap (an SQLite file: the map_files table)."""
-    uri = "file:" + urllib.parse.quote(os.path.abspath(endmap)) + "?mode=ro&immutable=1"
-    connection = sqlite3.connect(uri, uri=True)
-    try:
-        row = connection.execute("SELECT bytes FROM map_files WHERE name = 'preview.tga'").fetchone()
-    except sqlite3.DatabaseError as error:
-        fail("%s is not an END map file: %s" % (endmap, error))
-    finally:
-        connection.close()
-    if row is None:
-        fail("%s has no preview.tga" % endmap)
-    return png_of_tga(bytes(row[0]))
-
-
 def map_pages(args):
     """[(owner, name, page.json, the .endmap or None)] for every website/maps/<owner>/<map>/page.json."""
     pages = []
@@ -841,7 +835,9 @@ def build_map_pages(args, fields, out):
         os.makedirs(folder, exist_ok=True)
         file_name = name + ".endmap"
         page_fields = dict(fields)
-        width, height = page["screenshot_size"]
+        page_path = os.path.join(MAPS_SOURCE, owner, name, "page.json")
+        width, height = image_size(site_picture(page_path, page["screenshot"]))
+        whole_map_width, whole_map_height = image_size(site_picture(page_path, page["whole_map"]))
         page_fields.update({
             "page.owner": owner,
             "page.name": name,
@@ -854,6 +850,9 @@ def build_map_pages(args, fields, out):
             "page.screenshot": page["screenshot"],
             "page.screenshot_width": str(width),
             "page.screenshot_height": str(height),
+            "page.whole_map": page["whole_map"],
+            "page.whole_map_width": str(whole_map_width),
+            "page.whole_map_height": str(whole_map_height),
         })
         if source:
             digest = sha256_of(source)
@@ -861,8 +860,6 @@ def build_map_pages(args, fields, out):
             if not 0 < size <= MAP_MAXIMUM_SIZE:
                 fail("%s: %d bytes" % (source, size))
             page_fields.update({"page.state": "ready", "page.size": size_text(source), "page.sha256": digest})
-            with open(os.path.join(folder, "minimap.png"), "wb") as stream:
-                stream.write(preview_of(source))
             if not args.no_files:
                 shutil.copy2(source, os.path.join(folder, file_name))
                 manifest = {
@@ -916,7 +913,7 @@ def version_assets(out):
     def versioned(match):
         path = match.group(2)
         if not os.path.isfile(os.path.join(out, path)):
-            # A map page's minimap before its map is published: nothing to version yet.
+            # A picture that is not in the build: nothing to version.
             return match.group(0)
         if path not in digests:
             with open(os.path.join(out, path), "rb") as stream:

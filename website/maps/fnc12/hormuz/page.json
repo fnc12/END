@@ -4,7 +4,7 @@
 	"install_name": "Straight to Hormuz",
 	"source": "Straight to Hormuz.endmap",
 	"screenshot": "/img/hormuz-battle.jpg",
-	"screenshot_size": [1280, 693],
+	"whole_map": "/img/hormuz-whole-map.jpg",
 	"en": {
 		"summary": "A strait between two shores, four tech shipyards and an oil price that rises with every fight.",
 		"screenshot_alt": "Two fleets fight in the strait next to a captured shipyard on the map Straight to Hormuz; the oil price in the corner reads 160 dollars",
