@@ -23,7 +23,7 @@ VM="${GUI_SANDBOX_VM:-gui-sandbox}"
 IP="$(tart ip "${VM}" --resolver arp)" || { echo "the VM ${VM} is not running" >&2; exit 100; }
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=10 "admin@${IP}")
 CHECKS="${MENU_CHECKS:-run-map-dialog-checks-macos.sh}"
-REMOTE="menu-checks"
+REMOTE="${MENU_CHECKS_REMOTE:-menu-checks}"  # another folder in the VM for checks that run next to others
 mkdir -p "${OUT}"
 
 "${SSH[@]}" "rm -rf ~/${REMOTE} && mkdir -p ~/${REMOTE}/app" || exit 100

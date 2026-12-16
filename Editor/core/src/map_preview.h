@@ -10,10 +10,12 @@ namespace end_editor {
 
     // The picture the game's map lists show: WorldBuilder writes it next to the map as
     // <name>.tga when it saves (MapPreview.cpp), and MapUtil's getMapPreviewImage looks for it
-    // there. 128 x 128 pixels of the playable area: each tile's average color made lighter or
-    // darker by its height, water areas light blue, every pixel the average of its 3 x 3
-    // neighbours like WorldBuilder's.
-    constexpr int mapPreviewSize = 128;
+    // there; an END map holds it (preview.tga). Like WorldBuilder's, the playable area with each
+    // tile's average color made lighter or darker by its height and water areas light blue, but
+    // 512 x 512 pixels (16/12/2026: WorldBuilder's 128 x 128, blurred over 3 x 3 pixels, looked like
+    // a 64 x 64 picture in the map dialog's big preview, the owner's report), with the heights and
+    // colors interpolated between the samples, slopes lit from the north-west and no blur.
+    constexpr int mapPreviewSize = 512;
 
     // RGBA8, rows from south (y = 0) to north. `tileColors`: MapScene::tileColors.
     std::vector<std::uint8_t> renderMapPreview(const MapFile& map, const std::vector<std::array<float, 3>>& tileColors);

@@ -12,6 +12,9 @@
 # 4. The last chosen tab is remembered (Options.ini's MapDialogTab): Official Maps clicked and the dialog cancelled,
 #    the game quit; started again with the same user data, the dialog opens on Official Maps, though the game's map
 #    (Straight to Hormuz) is in END Maps.
+# 5. Under the preview (16/12/2026, the owner: "where can I see the map's description?"): the selected map's name, its
+#    players, its author and its description, for Straight to Hormuz and Pripyat V3 (END Maps), and only the name and
+#    players for an EA map (Tournament Desert).
 # Screenshots of the open dialog (the game's own, from its user data folder) go to <out dir>. The game runs windowed at
 # the given size (default 1920 1080): it takes the screen, so only on a machine nobody uses (the gui-sandbox VM:
 # run-map-dialog-checks-gui-sandbox.sh), never on someone's desktop and never in the CI. Game data:
@@ -132,6 +135,26 @@ play remember-2 "${OPEN};@state:${DIALOG}:RadioButtonSystemMaps,0;@state:${DIALO
 log="${OUT}/remember-2.log"
 expect "started again, it opens on the tab chosen last (Official Maps)" "$(field "$(state "${log}" "${DIALOG}:RadioButtonSystemMaps")" selected)/$(field "$(state "${log}" "${DIALOG}:RadioButtonEndMaps")" selected)" "1/0"
 contains "and lists EA's maps" "$(field "$(state "${log}" "${DIALOG}:ListboxMap")" items)" "Tournament Desert (2)"
+
+# 5. The map's text under the preview.
+INFO="${DIALOG}:ListboxMapInfo"
+play map-info "${OPEN};@click:${DIALOG}:RadioButtonEndMaps,1;${DIALOG}:ListboxMap=Straight to Hormuz (4),0.5;@state:${INFO},0.5;@screenshot,0.5;${DIALOG}:ListboxMap=Pripyat V3 (2),0.5;@state:${INFO},0.5;@screenshot,0.5;@click:${DIALOG}:RadioButtonSystemMaps,0.5;${DIALOG}:ListboxMap=Tournament Desert (2),0.5;@state:${INFO},0.5;@screenshot,0.5;@quit,2"
+log="${OUT}/map-info.log"
+hormuz_info="$(state "${log}" "${INFO}" 1)"
+pripyat_info="$(state "${log}" "${INFO}" 2)"
+ea_info="$(state "${log}" "${INFO}" 3)"
+expect "the map's text is shown under the preview" "$(field "${hormuz_info}" found)/$(field "${hormuz_info}" hidden)" "yes/0"
+contains "Straight to Hormuz: its name" "$(field "${hormuz_info}" items)" "Straight to Hormuz"
+contains "Straight to Hormuz: its players" "$(field "${hormuz_info}" items)" "Players: 4"
+contains "Straight to Hormuz: its author" "$(field "${hormuz_info}" items)" "Author: END"
+contains "Straight to Hormuz: its description, the derricks" "$(field "${hormuz_info}" items)" "The oil derricks pay more as the fighting intensifies."
+contains "Straight to Hormuz: its description, the shipyards" "$(field "${hormuz_info}" items)" "Four shipyards stand on the coasts. A destroyed shipyard cannot be rebuilt."
+contains "Pripyat V3: its name" "$(field "${pripyat_info}" items)" "Pripyat V3"
+contains "Pripyat V3: its players" "$(field "${pripyat_info}" items)" "Players: 2"
+contains "Pripyat V3: its author" "$(field "${pripyat_info}" items)" "Author: belzebubukas"
+contains "Pripyat V3: its description" "$(field "${pripyat_info}" items)" "1v1 map by belzebubukas."
+contains "Pripyat V3: no text of the map before" "$(field "${pripyat_info}" items)" "Author: END" no
+expect "Tournament Desert (EA): only its name and players" "$(field "${ea_info}" items)" "Tournament Desert|Players: 2"
 
 echo "Failed checks: ${fail}"
 exit "${fail}"

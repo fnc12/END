@@ -1000,6 +1000,10 @@ def build(agent, user_maps, work, test_scripts=None):
     agent.command("map.ini.set", map_ini)
     for label, text in strings(os.path.join(SHIPYARD, "map.str")) + strings(os.path.join(HERE, "map.str")):
         agent.command("map.str.set", label, text)
+    # (16/12/2026) The author and description the map dialog shows under the preview (end_map::MapStringLabels), only
+    # in this map: the test maps that share map.str (Tests/replays/generated-maps.json) stay as they are.
+    for label, text in strings(os.path.join(HERE, "about.str")):
+        agent.command("map.str.set", label, text)
 
     # 6. Objects, all the neutral player's (the engine's owner of a tech building nobody holds; the derricks pay
     # nobody until captured, END-TRIGGERS-DESIGN.md 13.3).

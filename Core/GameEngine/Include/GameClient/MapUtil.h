@@ -68,7 +68,8 @@ class WaypointMap : public std::map<AsciiString, Coord3D> {
     Int m_numStartSpots;
 };
 
-typedef std::list<Coord3D> Coord3DList;
+// GeneralsX @refactor fnc12 16/12/2026 using, not typedef.
+using Coord3DList = std::list<Coord3D>;
 
 class MapMetaData {
   public:
@@ -104,6 +105,13 @@ class MapMetaData {
     Coord3DList m_supplyPositions;
     Coord3DList m_techPositions;
     AsciiString m_fileName;
+    // GeneralsX @feature fnc12 16/12/2026 What the map dialog shows under the preview (GameClient/MapSelectDialog.h):
+    // the map's name without the " (n)" of its players, and its description and author from the map's own strings
+    // (end_map::MapStringLabels; empty when it has none, as EA's maps). Read with the display name, not kept in
+    // MapCache.ini.
+    UnicodeString title;
+    UnicodeString description;
+    UnicodeString author;
 };
 
 // TheSuperHackers @performance xezon 02/11/2025 Simplifies and improves the implementation of MapCache
@@ -176,10 +184,9 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
                 FileInfo& fileInfo,
                 Bool isOfficial);  ///< returns true if it had to (re)parse the map
     void writeCacheINI(const AsciiString& mapDir);
-    UnicodeString mapDisplayName(const AsciiString& fname,
-                                 const AsciiString& lowerFname,
-                                 const AsciiString& nameLookupTag,
-                                 Int numPlayers) const;
+    // GeneralsX @feature fnc12 16/12/2026 The map's texts from its name label (m_nameLookupTag) and its own strings:
+    // m_displayName, title, description, author.
+    void readMapTexts(MapMetaData& mapMetaData, const AsciiString& fname, const AsciiString& lowerFname) const;
     void computeEndIdentity(MapMetaData& mapMetaData);
 
     // GeneralsX @refactor fnc12 01/12/2026 No m_ prefix.

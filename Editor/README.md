@@ -507,8 +507,12 @@ debug-only), so a saved map was not started in a game here.
   WorldBuilder's road tool). Links and segments are drawn as lines; deleting a waypoint takes its
   links, deleting a road end its segment.
 - Save Map As (now a sheet on the window) also writes the preview the game's map lists show: `<name>.tga` next to the map,
-  128×128, 32-bit, like WorldBuilder's (`MapPreview.cpp`: each tile's average color made lighter
-  or darker by height, water areas blue, 3×3 averaging) and in the shipped previews' layout.
+  32-bit, in the shipped previews' layout, like WorldBuilder's (`MapPreview.cpp`: each tile's average color made lighter
+  or darker by height, water areas blue). Since 16/12/2026 (an END map's `preview.tga`) 512×512 instead of WorldBuilder's
+  128×128 with 3×3 averaging, which the game's map dialog showed blurred: heights and colors interpolated between the
+  samples, slopes lit from the north-west, no blur (`map_preview.h`).
+- A map's author and description for the game's map dialog are two of its strings, `MAP:Author` and `MAP:Description`
+  (`end_map::MapStringLabels`; `map.str.set MAP:Description <text>`, a `\n` starts a new line).
 - The file: objects given properties (or a height while they are an older version) are written
   again as Object version 3; a height change of a version 3 object rewrites only its z; moves and
   turns patch in place; WaypointsList is rewritten only when links changed (appended when the

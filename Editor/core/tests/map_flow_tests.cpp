@@ -660,10 +660,11 @@ TEST_CASE("Flow: Save Map As writes the map's preview into the END map") {
     REQUIRE(content.mapFiles.size() == 1);
     CHECK(content.mapFiles.at(0).name == "preview.tga");
     const std::string tga(content.mapFiles.at(0).bytes.begin(), content.mapFiles.at(0).bytes.end());
-    REQUIRE(tga.size() == 18 + 128 * 128 * 4 + 26);  // like the shipped previews
+    // The shipped previews' layout, 512 x 512 (the map dialog shows it big).
+    REQUIRE(tga.size() == 18 + 512 * 512 * 4 + 26);
     CHECK(tga[2] == 2);
-    CHECK(std::uint8_t(tga[12]) == 128);
-    CHECK(std::uint8_t(tga[14]) == 128);
+    CHECK(std::uint8_t(tga[12]) + 256 * std::uint8_t(tga[13]) == 512);
+    CHECK(std::uint8_t(tga[14]) + 256 * std::uint8_t(tga[15]) == 512);
     CHECK(tga[16] == 32);
     CHECK(tga.substr(tga.size() - 18, 17) == "TRUEVISION-XFILE.");
     CHECK(
@@ -695,16 +696,45 @@ TEST_CASE("Map preview: tile colors lit by height, water areas blue") {
     map.terrain.tileIndexes.assign(81, 0);  // every cell shows tile 0
     const std::vector<std::array<float, 3>> colors(1, {0.5f, 0.4f, 0.3f});
     const auto rgba = renderMapPreview(map, colors);
-    REQUIRE(rgba.size() == 128 * 128 * 4);
+    REQUIRE(rgba.size() == 512 * 512 * 4);
     const auto pixel = [&](int x, int y) {
-        return &rgba[(std::size_t(y) * 128 + std::size_t(x)) * 4];
+        return &rgba[(std::size_t(y) * 512 + std::size_t(x)) * 4];
     };
-    CHECK(pixel(10, 64)[2] > pixel(10, 64)[0]);  // west: water, blue
-    CHECK(pixel(120, 64)[0] > pixel(120, 64)[2]);  // east: the tile's warm color
-    CHECK(pixel(120, 64)[3] == 255);
-    const auto tga = encodeTga(128, 128, rgba);
+    CHECK(pixel(40, 256)[2] > pixel(40, 256)[0]);  // west: water, blue
+    CHECK(pixel(480, 256)[0] > pixel(480, 256)[2]);  // east: the tile's warm color
+    CHECK(pixel(480, 256)[3] == 255);
+    // The water's edge (35 world units, 3.5 samples: pixel 199) is sharp, not blurred over several pixels.
+    CHECK(pixel(197, 256)[2] > pixel(197, 256)[0]);
+    CHECK(pixel(201, 256)[0] >= pixel(201, 256)[2]);
+    const auto tga = encodeTga(512, 512, rgba);
     CHECK(std::uint8_t(tga[18]) == pixel(0, 0)[2]);  // BGRA, bottom row first
     CHECK(std::uint8_t(tga[20]) == pixel(0, 0)[0]);
+}
+
+TEST_CASE("Map preview: slopes facing the north-west light are brighter") {
+    // A ramp of 9 x 9 samples up to the east, and the same ramp up to the west: the same heights and colors, only
+    // the side the slope faces differs.
+    const auto ramp = [](bool upToTheEast) {
+        ChunkWriter w;
+        w.open("HeightMapData", 4);
+        w.body.u32(9).u32(9).u32(0).u32(1).u32(8).u32(8).u32(81);
+        for (int i = 0; i < 81; ++i) {
+            const int column = i % 9;
+            w.body.u8(std::uint8_t(10 * (upToTheEast ? column : 8 - column)));
+        }
+        w.close();
+        auto map = parsed(w.file());
+        map.terrain.tileIndexes.assign(81, 0);
+        return map;
+    };
+    const std::vector<std::array<float, 3>> colors(1, {0.5f, 0.5f, 0.5f});
+    const auto facingWest = renderMapPreview(ramp(true), colors);
+    const auto facingEast = renderMapPreview(ramp(false), colors);
+    const auto red = [](const std::vector<std::uint8_t>& rgba, int x, int y) {
+        return rgba.at((std::size_t(y) * 512 + std::size_t(x)) * 4);
+    };
+    // The middle of the map, at the same height in both.
+    CHECK(red(facingWest, 256, 256) > red(facingEast, 256, 256));
 }
 
 namespace {
@@ -777,7 +807,7 @@ TEST_CASE("Flow: Play saves the map with its unsaved edits to the test copy and 
     CHECK(copy.objects.back().templateName == "TestTank");
     REQUIRE(content.mapFiles.size() == 1);
     CHECK(content.mapFiles.at(0).name == "preview.tga");
-    CHECK(content.mapFiles.at(0).bytes.size() == 18 + 128 * 128 * 4 + 26);
+    CHECK(content.mapFiles.at(0).bytes.size() == 18 + 512 * 512 * 4 + 26);
     std::vector<std::string> testFiles;
     for (const auto& entry: std::filesystem::directory_iterator(userMaps / "__EditorTest")) {
         testFiles.push_back(entry.path().filename().string());
@@ -950,7 +980,7 @@ TEST_CASE("Flow: Save Map As a name: into the user Maps folder, asking before it
     CHECK(map.savedPath == mine.string());
     CHECK_FALSE(map.edited);
     CHECK(map.saveConflict.empty());
-    CHECK(endMapContent(mine).mapFiles.at(0).bytes.size() == 18 + 128 * 128 * 4 + 26);
+    CHECK(endMapContent(mine).mapFiles.at(0).bytes.size() == 18 + 512 * 512 * 4 + 26);
     CHECK_FALSE(std::filesystem::exists(userMaps / "Mine" / "Mine.map"));
     CHECK_FALSE(std::filesystem::exists(userMaps / "Mine" / "Mine.tga"));
     const auto saved = readFile(mine);
@@ -1037,7 +1067,7 @@ TEST_CASE("Flow: Save Map As writes one END map file; it opens into the same map
     CHECK(content.mapStrings.at(0).text == "Red Tree");
     REQUIRE(content.mapFiles.size() == 1);
     CHECK(content.mapFiles.at(0).name == "preview.tga");
-    CHECK(content.mapFiles.at(0).bytes.size() == 18 + 128 * 128 * 4 + 26);
+    CHECK(content.mapFiles.at(0).bytes.size() == 18 + 512 * 512 * 4 + 26);
     // Listed with the user maps.
     std::vector<std::string> listed;
     for (const auto& row: flow.reader->iterate<MapListRow>()) {
