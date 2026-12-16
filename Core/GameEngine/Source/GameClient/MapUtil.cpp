@@ -58,11 +58,13 @@
 #include "GameClient/MapUtil.h"
 #include "GameClient/MapCatalog.h"
 #include "GameClient/MapListTabs.h"
+#include "GameClient/MapPreviewUpscaler.h"
 #include "GameLogic/GameLogic.h"
 #include "Common/EndMapSource.h"
 #include "end_map/content_digester.h"
 #include "end_map/format.h"
 #include "end_map/map_file_names.h"
+#include "end_map/map_string_labels.h"
 #include <variant>
 #include "GameLogic/FPUControl.h"
 #include "GameNetwork/GameInfo.h"
@@ -599,45 +601,50 @@ Bool MapCache::loadMapsFromDisk(const AsciiString& mapDir, Bool isOfficial, Bool
 // GeneralsX @bugfix fnc12 07/12/2026 The name the map list shows, for a map just read and for one found in
 // MapCache.ini alike: the label of WorldInfo's mapName in the game's strings, else in the map's own strings
 // (an END map file holds them, an EA map has its map.str); the file name when there is no label; " (n)"
-// for n start positions. The map's strings are read only when the game's strings lack the label.
-UnicodeString MapCache::mapDisplayName(const AsciiString& fname,
-                                       const AsciiString& lowerFname,
-                                       const AsciiString& nameLookupTag,
-                                       Int numPlayers) const {
-    UnicodeString displayName;
-    if (nameLookupTag.isEmpty()) {
+// for n start positions.
+// GeneralsX @feature fnc12 16/12/2026 Also the map's description and author (end_map::MapStringLabels), only from
+// the map's own strings, so its strings are read for every map now, not only when the game's strings lack the name.
+void MapCache::readMapTexts(MapMetaData& mapMetaData, const AsciiString& fname, const AsciiString& lowerFname) const {
+    const EndMapSource endMapSource;
+    if (isEndMapPath(lowerFname)) {
+        // GeneralsX @feature fnc12 01/12/2026 An END map file holds its strings.
+        std::variant<end_map::MapContent, std::string> result = endMapSource.read(fname.str(), fname.str());
+        if (const end_map::MapContent* mapContent = std::get_if<end_map::MapContent>(&result)) {
+            TheGameText->initMapStrings(mapContent->mapStrings);
+        }
+    } else if (const std::optional<std::string> folder = endMapSource.sideFileFolder(fname.str())) {
+        // GeneralsX @bugfix fnc12 01/12/2026 The map.str next to the map, found where the game reads
+        // it (EndMapSource::sideFileFolder, as GameLogic::loadMapINI cuts the map path) and read by
+        // the converter's rule (initMapStringFile: a byte order mark means UTF-8). The path was
+        // "<mapDir>\\<map path without .map>\\map.str", but the map path is already the whole
+        // path, so no map.str was ever found and a map's own name showed as "MISSING: '<label>'".
+        TheGameText->initMapStringFile(*folder + "\\map.str");
+    }
+    const auto mapString = [](std::string_view label) {
+        Bool exists = FALSE;
+        const AsciiString asciiLabel(label.data(), static_cast<int>(label.size()));
+        UnicodeString text = TheGameText->fetch(asciiLabel, &exists);
+        if (!exists)
+            text.clear();
+        return text;
+    };
+    if (mapMetaData.m_nameLookupTag.isEmpty()) {
         DEBUG_LOG(("Missing TheKey_mapName!"));
         AsciiString fileName = getFileName(fname.str());
-        displayName.translate(fileName);
+        mapMetaData.title.translate(fileName);
     } else {
-        Bool exists = FALSE;
-        displayName = TheGameText->fetch(nameLookupTag, &exists);
-        if (!exists) {
-            const EndMapSource endMapSource;
-            if (isEndMapPath(lowerFname)) {
-                // GeneralsX @feature fnc12 01/12/2026 An END map file holds its strings.
-                std::variant<end_map::MapContent, std::string> result = endMapSource.read(fname.str(), fname.str());
-                if (const end_map::MapContent* mapContent = std::get_if<end_map::MapContent>(&result)) {
-                    TheGameText->initMapStrings(mapContent->mapStrings);
-                }
-            } else if (const std::optional<std::string> folder = endMapSource.sideFileFolder(fname.str())) {
-                // GeneralsX @bugfix fnc12 01/12/2026 The map.str next to the map, found where the game reads
-                // it (EndMapSource::sideFileFolder, as GameLogic::loadMapINI cuts the map path) and read by
-                // the converter's rule (initMapStringFile: a byte order mark means UTF-8). The path was
-                // "<mapDir>\\<map path without .map>\\map.str", but the map path is already the whole
-                // path, so no map.str was ever found and a map's own name showed as "MISSING: '<label>'".
-                TheGameText->initMapStringFile(*folder + "\\map.str");
-            }
-            displayName = TheGameText->fetch(nameLookupTag);
-            TheGameText->reset();
-        }
+        mapMetaData.title = TheGameText->fetch(mapMetaData.m_nameLookupTag);
     }
-    if (numPlayers >= 2) {
+    mapMetaData.description = mapString(end_map::MapStringLabels::description);
+    mapMetaData.author = mapString(end_map::MapStringLabels::author);
+    TheGameText->reset();
+
+    mapMetaData.m_displayName = mapMetaData.title;
+    if (mapMetaData.m_numPlayers >= 2) {
         UnicodeString extension;
-        extension.format(L" (%d)", numPlayers);
-        displayName.concat(extension);
+        extension.format(L" (%d)", mapMetaData.m_numPlayers);
+        mapMetaData.m_displayName.concat(extension);
     }
-    return displayName;
 }
 
 Bool MapCache::addMap(const AsciiString& mapDir,
@@ -657,7 +664,7 @@ Bool MapCache::addMap(const AsciiString& mapDir,
             // GeneralsX @bugfix fnc12 07/12/2026 With the map's own strings, as when it is not cached: a user
             // map's name label is in its map.str or its END map file, not in the game's strings, so a cached
             // user map showed as "MISSING: '<label>'" from the second start on.
-            it->second.m_displayName = mapDisplayName(fname, lowerFname, md.m_nameLookupTag, md.m_numPlayers);
+            readMapTexts(it->second, fname, lowerFname);
             it->second.m_doesExist = TRUE;
 
             //			DEBUG_LOG(("MapCache::addMap - found match for map %s", lowerFname.str()));
@@ -702,7 +709,7 @@ Bool MapCache::addMap(const AsciiString& mapDir,
     Bool exists = false;
     AsciiString nameLookupTag = worldDict.getAsciiString(TheKey_mapName, &exists);
     md.m_nameLookupTag = nameLookupTag;
-    md.m_displayName = mapDisplayName(fname, lowerFname, nameLookupTag, md.m_numPlayers);
+    readMapTexts(md, fname, lowerFname);
     DEBUG_LOG(("Map name is now '%ls'", md.m_displayName.str()));
 
     getExtent(&(md.m_extent));
@@ -1071,60 +1078,42 @@ const MapMetaData* MapCache::findMapByIdentity(UnsignedInt crc, UnsignedInt size
 }
 
 // ------------------------------------------------------------------------------------------------
-/** Embed the pristine map into the xfer stream */
+/** GeneralsX @feature fnc12 16/12/2026 A map's preview as the game shows it: an END map file's own (map_files,
+	* preview.tga, added 01/12/2026), an EA map's <name>.tga next to it (in an archive or a folder), enlarged and
+	* sharpened when it is small (GameClient/MapPreviewUpscaler.h). Nothing when the map has none. It replaces EA's
+	* copyFromBigToDir, which copied the .tga as it was through a NEW buffer. */
 // ------------------------------------------------------------------------------------------------
-static Bool copyFromBigToDir(const AsciiString& infile, const AsciiString& outfile) {
-    File* file = TheFileSystem->openFile(infile.str(), File::READ | File::BINARY);
-    if (file == nullptr) {
-        DEBUG_CRASH(("copyFromBigToDir - Error opening source file '%s'", infile.str()));
-        return FALSE;
-    }
-
-    const Int fileSize = file->seek(0, File::END);
-    file->seek(0, File::START);
-
-    char* buffer = NEW char[fileSize];
-    const Bool readOk = file->read(buffer, fileSize) == fileSize;
-    file->close();
-    DEBUG_ASSERTCRASH(readOk, ("copyFromBigToDir - Error reading from file '%s'", infile.str()));
-
-    Bool writeOk = FALSE;
-    if (readOk) {
-        File* filenew = TheFileSystem->openFile(outfile.str(), File::WRITE | File::CREATE | File::BINARY);
-        if (filenew != nullptr) {
-            writeOk = filenew->write(buffer, fileSize) == fileSize;
-            filenew->close();
+static std::optional<std::string>
+readMapPreview(const AsciiString& mapName, const AsciiString& tgaName, Bool isEndMap) {
+    const EndMapSource endMapSource;
+    std::optional<std::string> bytes;
+    if (isEndMap) {
+        std::variant<end_map::MapContent, std::string> result = endMapSource.read(mapName.str(), mapName.str());
+        if (const end_map::MapContent* mapContent = std::get_if<end_map::MapContent>(&result)) {
+            for (const end_map::MapFileRow& mapFileRow: mapContent->mapFiles) {
+                if (mapFileRow.name == end_map::MapFileNames::preview) {
+                    bytes = std::string(mapFileRow.bytes.begin(), mapFileRow.bytes.end());
+                    break;
+                }
+            }
         }
-        DEBUG_ASSERTCRASH(writeOk, ("copyFromBigToDir - Error writing to file '%s'", outfile.str()));
+    } else {
+        bytes = endMapSource.readFile(tgaName.str());
     }
-
-    delete[] buffer;
-
-    return writeOk;
+    if (!bytes)
+        return std::nullopt;
+    const MapPreviewUpscaler mapPreviewUpscaler;
+    return mapPreviewUpscaler.upscaled(*bytes);
 }
 
-// ------------------------------------------------------------------------------------------------
-/** GeneralsX @feature fnc12 01/12/2026 The lobby preview an END map file holds (map_files,
-	* preview.tga), written to outfile like copyFromBigToDir writes an EA map's <name>.tga. */
-// ------------------------------------------------------------------------------------------------
-static Bool writeEndMapPreview(const AsciiString& mapName, const AsciiString& outfile) {
-    const EndMapSource endMapSource;
-    std::variant<end_map::MapContent, std::string> result = endMapSource.read(mapName.str(), mapName.str());
-    const end_map::MapContent* mapContent = std::get_if<end_map::MapContent>(&result);
-    if (mapContent == nullptr)
+static Bool writeMapPreview(const AsciiString& outfile, std::string_view bytes) {
+    File* file = TheFileSystem->openFile(outfile.str(), File::WRITE | File::CREATE | File::BINARY);
+    if (file == nullptr)
         return FALSE;
-    for (const end_map::MapFileRow& mapFileRow: mapContent->mapFiles) {
-        if (mapFileRow.name != end_map::MapFileNames::preview)
-            continue;
-        File* filenew = TheFileSystem->openFile(outfile.str(), File::WRITE | File::CREATE | File::BINARY);
-        if (filenew == nullptr)
-            return FALSE;
-        const Int size = Int(mapFileRow.bytes.size());
-        const Bool writeOk = filenew->write(mapFileRow.bytes.data(), size) == size;
-        filenew->close();
-        return writeOk;
-    }
-    return FALSE;
+    const Int size = static_cast<Int>(bytes.size());
+    const Bool writeOk = file->write(bytes.data(), size) == size;
+    file->close();
+    return writeOk;
 }
 
 Image* getMapPreviewImage(AsciiString mapName) {
@@ -1168,10 +1157,11 @@ Image* getMapPreviewImage(AsciiString mapName) {
 
         mapPreviewDir.concat(name);
 
-        const Bool success =
-            isEndMap ? writeEndMapPreview(mapName, mapPreviewDir) : copyFromBigToDir(tgaName, mapPreviewDir);
+        const std::optional<std::string> preview = readMapPreview(mapName, tgaName, isEndMap);
+        const std::optional<MapPreviewPicture> picture =
+            preview ? MapPreviewUpscaler().decode(*preview) : std::optional<MapPreviewPicture>();
 
-        if (success) {
+        if (preview && writeMapPreview(mapPreviewDir, *preview)) {
             image = newInstance(Image);
             image->setName(tempName);
             //image->setFullPath("mission.tga");
@@ -1183,8 +1173,9 @@ Image* getMapPreviewImage(AsciiString mapName) {
             uv.lo.x = 0.0f;
             uv.lo.y = 0.0f;
             image->setUV(&uv);
-            image->setTextureHeight(128);
-            image->setTextureWidth(128);
+            // GeneralsX @feature fnc12 16/12/2026 The preview's own size (END's are 512 x 512, EA's enlarged).
+            image->setTextureHeight(picture ? picture->height : 128);
+            image->setTextureWidth(picture ? picture->width : 128);
             TheMappedImageCollection->addImage(image);
         } else {
             image = nullptr;

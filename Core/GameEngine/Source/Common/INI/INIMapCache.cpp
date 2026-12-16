@@ -131,13 +131,13 @@ const FieldParse MapMetaDataReader::m_mapFieldParseTable[] = {
 };
 
 void INI::parseMapCacheDefinition(INI* ini) {
-    const char* c;
     AsciiString name;
     MapMetaDataReader mdr;
     MapMetaData md;
 
     // read the name
-    c = ini->getNextToken(" \n\r\t");
+    // GeneralsX @refactor fnc12 16/12/2026 Declared where it is set.
+    const char* c = ini->getNextToken(" \n\r\t");
     name.set(c);
     name = QuotedPrintableToAsciiString(name);
     md.m_waypoints.clear();
@@ -164,24 +164,22 @@ void INI::parseMapCacheDefinition(INI* ini) {
 #else
     md.m_nameLookupTag = QuotedPrintableToAsciiString(mdr.m_asciiNameLookupTag);
 
+    // GeneralsX @feature fnc12 16/12/2026 The name without " (n)" is the map's title too (MapMetaData::title, what the map
+    // dialog shows under the preview); the two copies of the " (n)" code merged.
     if (md.m_nameLookupTag.isEmpty()) {
         // maps without localized name tags
         AsciiString tempdisplayname;
         tempdisplayname = getFileName(name.str());
-        md.m_displayName.translate(tempdisplayname);
-        if (md.m_numPlayers >= 2) {
-            UnicodeString extension;
-            extension.format(L" (%d)", md.m_numPlayers);
-            md.m_displayName.concat(extension);
-        }
+        md.title.translate(tempdisplayname);
     } else {
         // official maps with name tags
-        md.m_displayName = TheGameText->fetch(md.m_nameLookupTag);
-        if (md.m_numPlayers >= 2) {
-            UnicodeString extension;
-            extension.format(L" (%d)", md.m_numPlayers);
-            md.m_displayName.concat(extension);
-        }
+        md.title = TheGameText->fetch(md.m_nameLookupTag);
+    }
+    md.m_displayName = md.title;
+    if (md.m_numPlayers >= 2) {
+        UnicodeString extension;
+        extension.format(L" (%d)", md.m_numPlayers);
+        md.m_displayName.concat(extension);
     }
 #endif
 

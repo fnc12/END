@@ -993,8 +993,8 @@ public static class UICheck
             Wait("the sheet closes", () => window.SaveSheet == null, 20);
             Check($"saved as {target}", File.Exists(target) && string.Equals(Ui(() => Editor.MapEdit.SavedPath), target, StringComparison.OrdinalIgnoreCase) &&
                                         !Ui(() => Editor.MapEdit.Edited));
-            Check("with its 128×128 preview inside, the EA map chunks inside, nothing next to it",
-                  EndMapNumber(target, "SELECT length(bytes) FROM map_files WHERE name = 'preview.tga'") == 18 + 128 * 128 * 4 + 26 &&
+            Check("with its 512×512 preview inside, the EA map chunks inside, nothing next to it",
+                  EndMapNumber(target, "SELECT length(bytes) FROM map_files WHERE name = 'preview.tga'") == 18 + 512 * 512 * 4 + 26 &&
                   EndMapNumber(target, "SELECT length(bytes) FROM map_chunks WHERE substr(bytes, 1, 4) = CAST('CkMp' AS BLOB)") > 0 &&
                   !File.Exists(Path.ChangeExtension(target, ".map")) && !File.Exists(Path.ChangeExtension(target, ".tga")));
             Check("it is listed in the map list", Wait("the saved map is listed", () => Editor.Maps.Any(m => m.Name == request.SaveName), 10));

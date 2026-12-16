@@ -257,7 +257,12 @@ set(GAMEENGINE_SRC
     Include/GameClient/MapCatalogEntry.h
     Include/GameClient/MapCatalogRejection.h
     Include/GameClient/MapListTab.h
+    Include/GameClient/MapInfoLine.h
+    Include/GameClient/MapInfoLineKind.h
+    Include/GameClient/MapInfoText.h
     Include/GameClient/MapListTabs.h
+    Include/GameClient/MapPreviewPicture.h
+    Include/GameClient/MapPreviewUpscaler.h
     Include/GameClient/MapSelectDialog.h
     Include/GameClient/MapSelectDialogLayout.h
     Include/GameClient/MapSelectDialogPlaces.h
@@ -938,7 +943,9 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/WindowButtons.cpp
     Source/GameClient/MapLinkTexts.cpp
     Source/GameClient/MapCatalog.cpp
+    Source/GameClient/MapInfoText.cpp
     Source/GameClient/MapListTabs.cpp
+    Source/GameClient/MapPreviewUpscaler.cpp
     Source/GameClient/MapSelectDialogLayout.cpp
     Source/GameClient/OnlineSignInWindows.cpp
     Source/GameClient/OptionsMenuGeneralsXButton.cpp

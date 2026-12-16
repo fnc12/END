@@ -35,6 +35,9 @@ struct MapSelectDialogPlaces {
     WindowRectangle mapList;
     // Square, right of the list.
     WindowRectangle preview;
+    // GeneralsX @feature fnc12 16/12/2026 Under the preview, as wide as its column: the map's name, players, author
+    // and description (GameClient/MapInfoText.h).
+    WindowRectangle mapInfo;
     WindowRectangle acceptButton;
     WindowRectangle cancelButton;
 };

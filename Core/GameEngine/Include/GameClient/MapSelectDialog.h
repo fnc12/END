@@ -26,7 +26,9 @@
 // - a panel nearly as big as the screen (GameClient/MapSelectDialogLayout.h), with the tabs END MAPS (new, END's own
 //   maps), Official Maps and Unofficial Maps (EA's radio buttons) in a row at the top (GameClient/MapListTabs.h); it
 //   opens on the tab the player chose last, kept in Options.ini (lastChosenTab, rememberChosenTab);
-// - Esc presses Cancel and Enter presses Accept (buttonForKey), wherever the keyboard focus is in the dialog.
+// - Esc presses Cancel and Enter presses Accept (buttonForKey), wherever the keyboard focus is in the dialog;
+// - (16/12/2026) under the preview the selected map's name, players, author and description (showMapInfo,
+//   GameClient/MapInfoText.h), in a list box like the map list that scrolls a long description.
 // The menus keep their own callbacks; they call open() from their init and close() when the windows go.
 
 #pragma once
@@ -36,10 +38,10 @@
 #include <string>
 #include <string_view>
 
+#include "GameClient/GameWindow.h"
 #include "GameClient/MapListTab.h"
 
-class GameWindow;
-class WinInstanceData;
+class MapMetaData;
 
 class MapSelectDialog {
   public:
@@ -69,10 +71,21 @@ class MapSelectDialog {
 
     GameWindow* endMapsTab() const;
 
+    // The map's text under the preview; nothing for no map (none selected, or the cache does not know it).
+    void showMapInfo(const MapMetaData* mapMetaData) const;
+
   private:
     GameWindow* child(std::string_view name) const;
 
     GameWindow* createEndMapsTab(GameWindow& officialMapsTab);
+
+    // A list box with the map list's look (its font, colors and scroll bar) that only scrolls: a click selects
+    // nothing in it.
+    GameWindow* createMapInfo(GameWindow& mapListWindow);
+
+    // The images and colors of a window and its children (a list box's scroll buttons and slider) given to a window
+    // made the same way.
+    void copyLook(GameWindow& from, GameWindow& to) const;
 
     void layOut();
 
@@ -81,12 +94,17 @@ class MapSelectDialog {
     // The dialog window's drawing: the dimmed screen and the panel; its children draw over it.
     static void draw(GameWindow* window, WinInstanceData* instanceData);
 
+    // The map text's input: the mouse wheel scrolls it, clicks do nothing.
+    static WindowMsgHandledType
+    mapInfoInput(GameWindow* window, UnsignedInt message, WindowMsgData firstData, WindowMsgData secondData);
+
     GameWindow* dialogWindow = nullptr;
     std::string layoutName;
     GameWindow* title = nullptr;
     GameWindow* border = nullptr;
     GameWindow* mapList = nullptr;
     GameWindow* preview = nullptr;
+    GameWindow* mapInfo = nullptr;
     GameWindow* acceptButton = nullptr;
     GameWindow* cancelButton = nullptr;
     // In MapListTabs::order().

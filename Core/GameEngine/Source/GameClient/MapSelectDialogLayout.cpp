@@ -51,7 +51,8 @@ MapSelectDialogPlaces MapSelectDialogLayout::placesFor(int screenWidth, int scre
     const int contentTop = tabsY + rowHeight + gap;
     const int contentBottom = panel.y + panel.height - padding;
     const int contentHeight = contentBottom - contentTop;
-    const int columnWidth = static_cast<int>(std::lround((panel.width - 3 * padding) * 0.32));
+    // GeneralsX @feature fnc12 16/12/2026 A wider column (0.32 before): the preview and the map's text under it.
+    const int columnWidth = static_cast<int>(std::lround((panel.width - 3 * padding) * 0.38));
     const int columnX = panel.x + panel.width - padding - columnWidth;
     const int buttonHeight = this->scaled(30, screenHeight);
     const int buttonWidth = std::min(columnWidth, this->scaled(200, screenHeight));
@@ -60,8 +61,14 @@ MapSelectDialogPlaces MapSelectDialogLayout::placesFor(int screenWidth, int scre
     places.cancelButton = {buttonX, contentBottom - buttonHeight, buttonWidth, buttonHeight};
     places.acceptButton = {buttonX, places.cancelButton.y - gap - buttonHeight, buttonWidth, buttonHeight};
 
-    const int previewSide = std::max(0, std::min(columnWidth, places.acceptButton.y - gap - contentTop));
-    places.preview = {columnX + (columnWidth - previewSide) / 2, contentTop, previewSide, previewSide};
+    // The preview as big as the column allows with at least EA's 110 pixels (of 600) left for the map's text under it.
+    const int columnTop = contentTop;
+    const int columnBottom = places.acceptButton.y - gap;
+    const int mapInfoMinimumHeight = this->scaled(110, screenHeight);
+    const int previewSide = std::max(0, std::min(columnWidth, columnBottom - columnTop - gap - mapInfoMinimumHeight));
+    places.preview = {columnX + (columnWidth - previewSide) / 2, columnTop, previewSide, previewSide};
+    const int mapInfoTop = places.preview.y + places.preview.height + gap;
+    places.mapInfo = {columnX, mapInfoTop, columnWidth, std::max(0, columnBottom - mapInfoTop)};
 
     places.mapList = {panel.x + padding, contentTop, columnX - padding - (panel.x + padding), contentHeight};
     return places;

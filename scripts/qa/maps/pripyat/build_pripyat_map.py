@@ -10,7 +10,8 @@ below (the credit, inside the map file) and saves it as <Maps folder>/Pripyat V3
 every map (Editor/README.md, "Save always writes an END map"). One thing is added: the author's map has no mapName, so
 the game listed it by its file name ("pripyat v3.endmap (2)"); the WorldInfo gets mapName MAP:PripyatV3 and the map's
 strings (map.str, inside the END map) "Pripyat V3", so the list shows "Pripyat V3 (2)" (as WorldBuilder's Map Settings
-would). The rest of the map's chunks are the author's, and the map.ini in the END map file is checked to be his, byte
+would). (16/12/2026) Its strings also get MAP:Author and MAP:Description (end_map::MapStringLabels), what the map
+dialog shows under the preview. The rest of the map's chunks are the author's, and the map.ini in the END map file is checked to be his, byte
 for byte. Exit code 0 when saved and checked.
 """
 import os
@@ -28,6 +29,9 @@ import build_hormuz_map as hormuz  # noqa: E402  (the agent client)
 
 NAME = "Pripyat V3"
 NAME_LABEL = "MAP:PripyatV3"
+# (16/12/2026) What the map dialog shows under the preview (end_map::MapStringLabels).
+AUTHOR = "belzebubukas"
+DESCRIPTION = "1v1 map by belzebubukas.\nAn abandoned Soviet city with overgrown streets and a river along its southern edge."
 SOURCE = os.path.join(HERE, NAME)
 README = """Pripyat V3 (1v1)
 Map by belzebubukas.
@@ -47,6 +51,8 @@ def build(agent, maps, work):
     agent.command("map.open", os.path.join(folder, NAME + ".map"))
     agent.command("map.world_info.set", "mapName", "string", NAME_LABEL)
     agent.command("map.str.set", NAME_LABEL, NAME)
+    agent.command("map.str.set", "MAP:Author", AUTHOR)
+    agent.command("map.str.set", "MAP:Description", DESCRIPTION)
     path = os.path.join(maps, NAME, NAME + ".endmap")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     agent.command("map.save", path)
@@ -67,6 +73,12 @@ def check(path):
         if "map_files" in tables else {}
     if b"belzebubukas" not in files.get("readme.txt", b""):
         problems.append("no credit in the END map's readme.txt")
+    map_strings = {row[0]: row[1] for row in database.execute("select label, text from map_strings")} \
+        if "map_strings" in tables else {}
+    if map_strings.get("MAP:Author") != AUTHOR:
+        problems.append("the END map's strings have no MAP:Author " + AUTHOR)
+    if map_strings.get("MAP:Description") != DESCRIPTION:
+        problems.append("the END map's strings have not the description")
     database.close()
     return problems
 

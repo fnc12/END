@@ -38,11 +38,8 @@ TEST_CASE("Map select dialog layout: big, inside the screen, parts apart") {
         CHECK(places.panel.x > 0);
         CHECK(places.panel.y > 0);
 
-        std::vector<WindowRectangle> parts = {places.title,
-                                              places.mapList,
-                                              places.preview,
-                                              places.acceptButton,
-                                              places.cancelButton};
+        std::vector<WindowRectangle> parts =
+            {places.title, places.mapList, places.preview, places.mapInfo, places.acceptButton, places.cancelButton};
         parts.insert(parts.end(), places.tabs.begin(), places.tabs.end());
         for (size_t index = 0; index < parts.size(); ++index) {
             CAPTURE(index);
@@ -56,6 +53,12 @@ TEST_CASE("Map select dialog layout: big, inside the screen, parts apart") {
         }
 
         CHECK(places.preview.width == places.preview.height);
+        // The map's text under the preview, as wide as the preview's column, at least 110 of EA's 600 pixels high.
+        CHECK(places.mapInfo.y > places.preview.y + places.preview.height);
+        CHECK(places.mapInfo.x <= places.preview.x);
+        CHECK(places.mapInfo.x + places.mapInfo.width >= places.preview.x + places.preview.width);
+        CHECK(places.mapInfo.height >= height * 110 / 600);
+        CHECK(places.mapInfo.y + places.mapInfo.height < places.acceptButton.y);
         // The list takes most of the panel's width and its full height under the tabs.
         CHECK(places.mapList.width >= places.panel.width / 2);
         CHECK(places.mapList.y + places.mapList.height == places.cancelButton.y + places.cancelButton.height);

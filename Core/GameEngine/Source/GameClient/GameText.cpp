@@ -45,6 +45,8 @@
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
+#include <array>
+
 #include "GameClient/GameText.h"
 #include "GameClient/EndMenuText.h"
 #include "Common/Language.h"
@@ -157,8 +159,9 @@ class GameTextManager : public GameTextInterface {
     Int m_textCount;
     Int m_maxLabelLen;
     Char m_buffer[MAX_UITEXT_LENGTH];
-    Char m_buffer2[MAX_UITEXT_LENGTH];
-    Char m_buffer3[MAX_UITEXT_LENGTH];
+    // GeneralsX @refactor fnc12 16/12/2026 std::array, not C arrays (AGENTS.md).
+    std::array<Char, MAX_UITEXT_LENGTH> m_buffer2;
+    std::array<Char, MAX_UITEXT_LENGTH> m_buffer3;
     WideChar m_tbuffer[MAX_UITEXT_LENGTH * 2];
 
     StringInfo* m_stringInfo;
@@ -261,9 +264,9 @@ GameTextManager::GameTextManager() :
     m_failed(L"***FATAL*** String Manager failed to initialize properly") {
     for (Int i = 0; i < MAX_UITEXT_LENGTH; i++) {
         m_buffer[i] = 0;
-        m_buffer2[i] = 0;
-        m_buffer3[i] = 0;
     }
+    m_buffer2.fill(0);
+    m_buffer3.fill(0);
 }
 
 //============================================================================
@@ -817,7 +820,7 @@ Bool GameTextManager::getStringCount(const char* filename, Int& textCount) {
             Int len = strlen(m_buffer);
             m_buffer[len] = '\n';
             m_buffer[len + 1] = 0;
-            readToEndOfQuote(file, &m_buffer[1], m_buffer2, m_buffer3, MAX_UITEXT_LENGTH);
+            readToEndOfQuote(file, &m_buffer[1], m_buffer2.data(), m_buffer3.data(), MAX_UITEXT_LENGTH);
         } else if (stricmp(m_buffer, "END") == 0) {
             textCount++;
         }
@@ -1098,18 +1101,18 @@ Bool GameTextManager::parseStringFile(const char* filename, StringInfo* outStrin
                 len = strlen(m_buffer);
                 m_buffer[len] = '\n';
                 m_buffer[len + 1] = 0;
-                readToEndOfQuote(file, &m_buffer[1], m_buffer2, m_buffer3, MAX_UITEXT_LENGTH);
+                readToEndOfQuote(file, &m_buffer[1], m_buffer2.data(), m_buffer3.data(), MAX_UITEXT_LENGTH);
 
                 if (readString) {
                     // only one string per label allows
                     DEBUG_CRASH(("String label '%s' has more than one string defined!", dest[listCount].label.str()));
                 } else {
                     // Copy string into new home
-                    translateCopy(m_tbuffer, m_buffer2);
+                    translateCopy(m_tbuffer, m_buffer2.data());
                     stripSpaces(m_tbuffer);
 
                     dest[listCount].text = m_tbuffer;
-                    dest[listCount].speech = m_buffer3;
+                    dest[listCount].speech = m_buffer3.data();
                     readString = TRUE;
                 }
             } else if (stricmp(m_buffer, "END") == 0) {
@@ -1320,6 +1323,18 @@ UnicodeString GameTextManager::fetch(const Char* label, Bool* exists) {
             static UnicodeString endMapsRussian(std::wstring(endMenuText.endMaps(true)).c_str());
             static UnicodeString endMaps(std::wstring(endMenuText.endMaps(false)).c_str());
             return isEndMenuTextRussian() ? endMapsRussian : endMaps;
+        }
+
+        // GeneralsX @feature fnc12 16/12/2026 "Author:" under the map dialog's preview (GameClient/MapInfoText.h).
+        if (stricmp(label, "GUI:EndMapAuthor") == 0) {
+            if (exists)
+                *exists = TRUE;
+            const EndMenuText endMenuText;
+            static UnicodeString mapAuthorRussian(std::wstring(endMenuText.mapAuthor(true)).c_str());
+            static UnicodeString mapAuthor(std::wstring(endMenuText.mapAuthor(false)).c_str());
+            if (isEndMenuTextRussian())
+                return mapAuthorRussian;
+            return mapAuthor;
         }
 
         if (stricmp(label, "GUI:SagePatchOptions") == 0) {

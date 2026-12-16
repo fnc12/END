@@ -22,17 +22,23 @@
 
 #include "GameClient/MapSelectDialog.h"
 
+#include <algorithm>
+#include <iterator>
+
 #include "Common/NameKeyGenerator.h"
 #include "Common/OptionPreferences.h"
 #include "GameClient/Display.h"
 #include "GameClient/Gadget.h"
+#include "GameClient/GadgetListBox.h"
 #include "GameClient/GadgetRadioButton.h"
 #include "GameClient/GameText.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/KeyDefs.h"
+#include "GameClient/MapInfoText.h"
 #include "GameClient/MapListTabs.h"
 #include "GameClient/MapSelectDialogLayout.h"
+#include "GameClient/MapUtil.h"
 
 namespace {
     // Black at 50% over the screen behind the dialog (the owner's design).
@@ -46,6 +52,8 @@ void MapSelectDialog::open(GameWindow& dialogWindow, std::string_view layoutName
     this->border = this->child("WinGadgetBorder");
     this->mapList = this->child("ListboxMap");
     this->preview = this->child("WinMapPreview");
+    if (this->mapList != nullptr)
+        this->mapInfo = this->createMapInfo(*this->mapList);
     this->acceptButton = this->child("ButtonOK");
     this->cancelButton = this->child("ButtonBack");
     GameWindow* officialMapsTab = this->child("RadioButtonSystemMaps");
@@ -175,6 +183,121 @@ GameWindow* MapSelectDialog::createEndMapsTab(GameWindow& officialMapsTab) {
     return tab;
 }
 
+void MapSelectDialog::showMapInfo(const MapMetaData* mapMetaData) const {
+    if (this->mapInfo == nullptr)
+        return;
+    GadgetListBoxReset(this->mapInfo);
+    if (mapMetaData == nullptr)
+        return;
+    // A map read only from MapCache.ini has no title of its own: its display name then (with its " (n)").
+    const UnicodeString& title = mapMetaData->title.isEmpty() ? mapMetaData->m_displayName : mapMetaData->title;
+    const UnicodeString playersLabel = TheGameText->fetch("GUI:NumPlayers");
+    const UnicodeString authorLabel = TheGameText->fetch("GUI:EndMapAuthor");
+    const MapInfoText mapInfoText;
+    const std::vector<MapInfoLine> lines = mapInfoText.lines(title.str(),
+                                                             mapMetaData->m_numPlayers,
+                                                             mapMetaData->author.str(),
+                                                             mapMetaData->description.str(),
+                                                             playersLabel.str(),
+                                                             authorLabel.str());
+    // EA's colors: the gold of its titles for the name, its list text's grey for the details, white for the
+    // description.
+    for (const MapInfoLine& line: lines) {
+        Color color = GameMakeColor(255, 255, 255, 255);
+        switch (line.kind) {
+            case MapInfoLineKind::Title:
+                color = GameMakeColor(255, 204, 0, 255);
+                break;
+            case MapInfoLineKind::Detail:
+                color = GameMakeColor(190, 190, 205, 255);
+                break;
+            case MapInfoLineKind::Description:
+                color = GameMakeColor(255, 255, 255, 255);
+                break;
+        }
+        // An empty entry has no height: a space keeps the empty line between the details and the description.
+        const UnicodeString text(line.text.empty() ? L" " : line.text.c_str());
+        GadgetListBoxAddEntryText(this->mapInfo, text, color, -1, 0);
+    }
+    GadgetListBoxSetTopVisibleEntry(this->mapInfo, 0);
+}
+
+GameWindow* MapSelectDialog::createMapInfo(GameWindow& mapListWindow) {
+    // A copy of EA's map list: its look, font and scroll bar; no title, one column.
+    std::string decoratedName = this->layoutName;
+    decoratedName.append(":ListboxMapInfo");
+    WinInstanceData instanceData;
+    instanceData.init();
+    if (WinInstanceData* mapListInstance = mapListWindow.winGetInstanceData()) {
+        instanceData = *mapListInstance;
+        instanceData.m_text = nullptr;
+        instanceData.m_tooltip = nullptr;
+        instanceData.m_videoBuffer = nullptr;
+    }
+    instanceData.m_id = TheNameKeyGenerator->nameToKey(decoratedName.c_str());
+    instanceData.m_decoratedNameString = decoratedName.c_str();
+    instanceData.m_tooltipString.clear();
+    instanceData.m_textLabelString.clear();
+    BitClear(instanceData.m_state, WIN_STATE_SELECTED);
+    ListboxData listboxData;
+    memset(&listboxData, 0, sizeof(listboxData));
+    listboxData.listLength = 64;
+    listboxData.columns = 1;
+    listboxData.columnWidthPercentage = nullptr;
+    listboxData.autoScroll = FALSE;
+    listboxData.autoPurge = FALSE;
+    listboxData.scrollBar = TRUE;
+    listboxData.multiSelect = FALSE;
+    listboxData.forceSelect = FALSE;
+    listboxData.scrollIfAtEnd = FALSE;
+    listboxData.audioFeedback = FALSE;
+    ICoord2D position = {0, 0};
+    ICoord2D size = {0, 0};
+    mapListWindow.winGetPosition(&position.x, &position.y);
+    mapListWindow.winGetSize(&size.x, &size.y);
+    GameWindow* mapInfoWindow = TheWindowManager->gogoGadgetListBox(this->dialogWindow,
+                                                                    mapListWindow.winGetStatus() & ~WIN_STATUS_HIDDEN,
+                                                                    position.x,
+                                                                    position.y,
+                                                                    size.x,
+                                                                    size.y,
+                                                                    &instanceData,
+                                                                    &listboxData,
+                                                                    mapListWindow.winGetFont(),
+                                                                    FALSE);
+    if (mapInfoWindow == nullptr)
+        return nullptr;
+    if (mapListWindow.winGetFont() != nullptr)
+        mapInfoWindow->winSetFont(mapListWindow.winGetFont());
+    mapInfoWindow->winSetInputFunc(MapSelectDialog::mapInfoInput);
+    // The scroll bar made without images draws as plain colored boxes: the map list's images instead.
+    this->copyLook(mapListWindow, *mapInfoWindow);
+    return mapInfoWindow;
+}
+
+void MapSelectDialog::copyLook(GameWindow& from, GameWindow& to) const {
+    WinInstanceData* fromData = from.winGetInstanceData();
+    WinInstanceData* toData = to.winGetInstanceData();
+    if (fromData != nullptr && toData != nullptr) {
+        std::copy(std::begin(fromData->m_enabledDrawData),
+                  std::end(fromData->m_enabledDrawData),
+                  std::begin(toData->m_enabledDrawData));
+        std::copy(std::begin(fromData->m_disabledDrawData),
+                  std::end(fromData->m_disabledDrawData),
+                  std::begin(toData->m_disabledDrawData));
+        std::copy(std::begin(fromData->m_hiliteDrawData),
+                  std::end(fromData->m_hiliteDrawData),
+                  std::begin(toData->m_hiliteDrawData));
+    }
+    GameWindow* fromChild = from.winGetChild();
+    GameWindow* toChild = to.winGetChild();
+    while (fromChild != nullptr && toChild != nullptr) {
+        this->copyLook(*fromChild, *toChild);
+        fromChild = fromChild->winGetNext();
+        toChild = toChild->winGetNext();
+    }
+}
+
 void MapSelectDialog::layOut() {
     const MapSelectDialogLayout layout;
     const Int screenWidth = TheDisplay->getWidth();
@@ -196,6 +319,7 @@ void MapSelectDialog::layOut() {
         place(this->tabButtons.at(index), places.tabs.at(index));
     place(this->mapList, places.mapList);
     place(this->preview, places.preview);
+    place(this->mapInfo, places.mapInfo);
     place(this->acceptButton, places.acceptButton);
     place(this->cancelButton, places.cancelButton);
 }
@@ -223,4 +347,23 @@ void MapSelectDialog::draw(GameWindow*, WinInstanceData*) {
     TheDisplay->drawFillRect(panel.x, panel.y, panel.width, panel.height, GameMakeColor(6, 8, 22, 255));
     const Real lineWidth = std::max<Real>(1.0f, screenHeight / 600.0f);
     TheDisplay->drawOpenRect(panel.x, panel.y, panel.width, panel.height, lineWidth, GameMakeColor(47, 55, 168, 255));
+}
+
+WindowMsgHandledType MapSelectDialog::mapInfoInput(GameWindow* window,
+                                                   UnsignedInt message,
+                                                   WindowMsgData firstData,
+                                                   WindowMsgData secondData) {
+    switch (message) {
+        case GWM_WHEEL_UP:
+        case GWM_WHEEL_DOWN:
+            return GadgetListBoxInput(window, message, firstData, secondData);
+        case GWM_LEFT_DOWN:
+        case GWM_LEFT_UP:
+        case GWM_LEFT_DRAG:
+        case GWM_RIGHT_DOWN:
+        case GWM_RIGHT_UP:
+            return MSG_HANDLED;
+        default:
+            return MSG_IGNORED;
+    }
 }
