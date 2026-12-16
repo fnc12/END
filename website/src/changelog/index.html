@@ -36,6 +36,11 @@
 <!-- unreleased
 	The next release's notes, not on the site yet (build_site.py leaves this block out). At the release they go into
 	its section below (docs/HOWTO/END-RELEASE.md, "The changelog").
+-->
+
+<section class="release" id="v0.1.5">
+	<div class="wrap">
+		<h2>END 0.1.5 <span class="release-date">16 December 2026</span></h2>
 
 		<h3>New</h3>
 		<ul>
@@ -46,6 +51,17 @@
 			<li>The side mouse buttons work in menus: the back button goes back, like in a browser.</li>
 			<li>Computer players' boat transports now sail back home after landing troops, to bring the next wave.</li>
 			<li>The build queue shows several of the same unit in a row as one icon with a count (x5). Clicking it cancels one of them.</li>
+		</ul>
+
+		<h3>Engine</h3>
+		<ul>
+			<li>For mappers: two new script actions set or clear a model condition (USER_1, USER_2 and the others) on a named unit or on every unit of a team, to start and stop an animation the map gives it, such as a dance. Units that get it in the same moment move in step.</li>
+			<li>For modders: a die module can depend on where the object dies, with Surfaces = GROUND or WATER (all surfaces when it is not set).</li>
+		</ul>
+
+		<h3>Editor</h3>
+		<ul>
+			<li>Buildings whose texture is drawn in a second pass (like the tall European city buildings) are no longer grey in the editor.</li>
 		</ul>
 
 		<h3>Fixes</h3>
@@ -65,8 +81,12 @@
 			<li>The music now plays for the whole match: after the last track it starts again from the first, with a short pause of a few seconds between tracks instead of up to 40 s of silence. Works on every skirmish and multiplayer map.</li>
 			<li>A move or attack order now gets one voice reply, not two at once. Each click also sent its order twice, which is fixed too.</li>
 			<li>A build button's "Requires:" line no longer repeats the same building ("Arms Dealer or Arms Dealer"): it names each building that would do once, all of them.</li>
+			<li>A map of your own with the same name as an official map now shows in the Unofficial tab too.</li>
 		</ul>
--->
+
+		<p class="commits"><a href="https://github.com/fnc12/END/compare/48c101a16...master">Commits of 0.1.5</a></p>
+	</div>
+</section>
 
 <section class="release" id="v0.1.4">
 	<div class="wrap">
