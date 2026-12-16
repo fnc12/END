@@ -146,14 +146,14 @@ ea_info="$(state "${log}" "${INFO}" 3)"
 expect "the map's text is shown under the preview" "$(field "${hormuz_info}" found)/$(field "${hormuz_info}" hidden)" "yes/0"
 contains "Straight to Hormuz: its name" "$(field "${hormuz_info}" items)" "Straight to Hormuz"
 contains "Straight to Hormuz: its players" "$(field "${hormuz_info}" items)" "Players: 4"
-contains "Straight to Hormuz: its author" "$(field "${hormuz_info}" items)" "Author: END"
+contains "Straight to Hormuz: its author" "$(field "${hormuz_info}" items)" "Author: fnc12"
 contains "Straight to Hormuz: its description, the derricks" "$(field "${hormuz_info}" items)" "The oil derricks pay more as the fighting intensifies."
 contains "Straight to Hormuz: its description, the shipyards" "$(field "${hormuz_info}" items)" "Four shipyards stand on the coasts. A destroyed shipyard cannot be rebuilt."
 contains "Pripyat V3: its name" "$(field "${pripyat_info}" items)" "Pripyat V3"
 contains "Pripyat V3: its players" "$(field "${pripyat_info}" items)" "Players: 2"
 contains "Pripyat V3: its author" "$(field "${pripyat_info}" items)" "Author: belzebubukas"
 contains "Pripyat V3: its description" "$(field "${pripyat_info}" items)" "1v1 map by belzebubukas."
-contains "Pripyat V3: no text of the map before" "$(field "${pripyat_info}" items)" "Author: END" no
+contains "Pripyat V3: no text of the map before" "$(field "${pripyat_info}" items)" "Author: fnc12" no
 expect "Tournament Desert (EA): only its name and players" "$(field "${ea_info}" items)" "Tournament Desert|Players: 2"
 
 echo "Failed checks: ${fail}"
