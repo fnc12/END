@@ -97,7 +97,7 @@ ProductionUpdateModuleData::ProductionUpdateModuleData() {
     // for when it is queued, as EA did). EA's 9 entries are gone: the default is only a guard against garbage orders
     // from the network or a replay, the most a save holds (xfer writes the queue's length as an UnsignedShort). Objects
     // whose INI sets MaxQueueEntries (1 or 2 in the retail data, for their upgrades) keep their limit.
-    m_maxQueueEntries = productionQueueEntriesGuard;
+    this->maxQueueEntries = productionQueueEntriesGuard;
     m_disabledTypesToProcess = MAKE_DISABLED_MASK(DISABLED_HELD);
 }
 
@@ -123,7 +123,7 @@ ProductionUpdateModuleData::ProductionUpdateModuleData() {
     UpdateModuleData::buildFieldParse(p);
 
     static const FieldParse dataFieldParse[] = {
-        {"MaxQueueEntries", INI::parseInt, nullptr, offsetof(ProductionUpdateModuleData, m_maxQueueEntries)},
+        {"MaxQueueEntries", INI::parseInt, nullptr, offsetof(ProductionUpdateModuleData, maxQueueEntries)},
         {"NumDoorAnimations", INI::parseInt, nullptr, offsetof(ProductionUpdateModuleData, m_numDoorAnimations)},
         {"DoorOpeningTime",
          INI::parseDurationUnsignedInt,
@@ -220,7 +220,7 @@ ProductionUpdate::~ProductionUpdate() {
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 CanMakeType ProductionUpdate::canQueueUpgrade(const UpgradeTemplate* upgrade) const {
-    if (m_productionCount >= getProductionUpdateModuleData()->m_maxQueueEntries) {
+    if (m_productionCount >= getProductionUpdateModuleData()->maxQueueEntries) {
         return CANMAKE_QUEUE_FULL;
     }
 
@@ -242,7 +242,7 @@ CanMakeType ProductionUpdate::canQueueCreateUnit(const ThingTemplate* unitType) 
         }
     }
 
-    if (m_productionCount >= getProductionUpdateModuleData()->m_maxQueueEntries) {
+    if (m_productionCount >= getProductionUpdateModuleData()->maxQueueEntries) {
         return CANMAKE_QUEUE_FULL;
     }
 
@@ -290,7 +290,7 @@ Bool ProductionUpdate::queueUpgrade(const UpgradeTemplate* upgrade) {
         return FALSE;
     }
 
-    if (m_productionCount >= getProductionUpdateModuleData()->m_maxQueueEntries) {
+    if (m_productionCount >= getProductionUpdateModuleData()->maxQueueEntries) {
         DEBUG_CRASH(("Production Queue is full... how did we get here?"));
         return FALSE;
     }
@@ -373,7 +373,7 @@ Bool ProductionUpdate::queueCreateUnit(const ThingTemplate* unitType, Production
         }
     }
 
-    if (m_productionCount >= getProductionUpdateModuleData()->m_maxQueueEntries) {
+    if (m_productionCount >= getProductionUpdateModuleData()->maxQueueEntries) {
         DEBUG_CRASH(("Production Queue is full... how did we get here?"));
         return FALSE;
     }

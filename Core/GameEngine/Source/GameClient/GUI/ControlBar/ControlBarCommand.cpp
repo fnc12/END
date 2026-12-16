@@ -570,8 +570,8 @@ void ControlBar::populateBuildQueue(Object* producer) {
     }
 
     // step through each object being built and set the image data for the buttons
-    ProductionUpdateInterface* pu = producer->getProductionUpdateInterface();
-    if (pu == nullptr) {
+    ProductionUpdateInterface* productionUpdateInterface = producer->getProductionUpdateInterface();
+    if (productionUpdateInterface == nullptr) {
         return;  // sanity
     }
     const ProductionEntry* production;
@@ -583,7 +583,8 @@ void ControlBar::populateBuildQueue(Object* producer) {
     const BuildQueueStacking buildQueueStacking;
     std::vector<BuildQueueStack> buildQueueStacks;
     buildQueueStacks.reserve(MAX_BUILD_QUEUE_BUTTONS);
-    for (production = pu->firstProduction(); production; production = pu->nextProduction(production)) {
+    for (production = productionUpdateInterface->firstProduction(); production;
+         production = productionUpdateInterface->nextProduction(production)) {
 
         std::optional<unsigned int> unitTemplateId;
         if (production->getProductionType() == PRODUCTION_UNIT) {
@@ -637,7 +638,7 @@ void ControlBar::populateBuildQueue(Object* producer) {
             //		GadgetButtonSetDisabledImage( m_queueData[ windowIndex ].control, image );
 
         } else {
-            const UpgradeTemplate* ut = production->getProductionUpgrade();
+            const UpgradeTemplate* upgradeTemplate = production->getProductionUpgrade();
 
             // set the control command
             setControlCommand(m_queueData[windowIndex].control, cancelUpgradeCommand);
@@ -647,20 +648,20 @@ void ControlBar::populateBuildQueue(Object* producer) {
             // set the images
             m_queueData[windowIndex].control->winEnable(TRUE);
             m_queueData[windowIndex].control->winSetStatus(WIN_STATUS_USE_OVERLAY_STATES);
-            image = ut->getButtonImage();
+            image = upgradeTemplate->getButtonImage();
             GadgetButtonSetEnabledImage(m_queueData[windowIndex].control, image);
 
             //No longer used
-            //image = TheMappedImageCollection->findImageByName( ut->getQueueImageName( UpgradeTemplate::UPGRADE_HILITE ) );
+            //image = TheMappedImageCollection->findImageByName( upgradeTemplate->getQueueImageName( UpgradeTemplate::UPGRADE_HILITE ) );
             //GadgetButtonSetHiliteSelectedImage( m_queueData[ windowIndex ].control, image );
-            //image = TheMappedImageCollection->findImageByName( ut->getQueueImageName( UpgradeTemplate::UPGRADE_PUSHED ) );
+            //image = TheMappedImageCollection->findImageByName( upgradeTemplate->getQueueImageName( UpgradeTemplate::UPGRADE_PUSHED ) );
             //GadgetButtonSetHiliteImage( m_queueData[ windowIndex ].control, image );
             //
             // note we're not setting a disabled image into the queue button ... when there is
             // nothing in the queue we set the button to disabled, we want to leave the disabled
             // queue button graphic we already have in place
             //
-            //		image = TheMappedImageCollection->findImageByName( ut->getQueueImageName( UpgradeTemplate::UPGRADE_DISABLED ) );
+            //		image = TheMappedImageCollection->findImageByName( upgradeTemplate->getQueueImageName( UpgradeTemplate::UPGRADE_DISABLED ) );
             //		GadgetButtonSetDisabledImage( m_queueData[ windowIndex ].control, image );
         }
     }
@@ -669,7 +670,7 @@ void ControlBar::populateBuildQueue(Object* producer) {
     // save the count of things being produced in the build queue, when it changes we will
     // repopulate the queue to visually show the change
     //
-    m_displayedQueueCount = pu->getProductionCount();
+    m_displayedQueueCount = productionUpdateInterface->getProductionCount();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -698,7 +699,7 @@ void ControlBar::updateContextCommand() {
     }
 
     // get production update for those objects that have one
-    ProductionUpdateInterface* pu = obj ? obj->getProductionUpdateInterface() : nullptr;
+    ProductionUpdateInterface* productionUpdateInterface = obj ? obj->getProductionUpdateInterface() : nullptr;
 
     //
     // when we have a production update, we show the build queue when there is actually
@@ -708,7 +709,7 @@ void ControlBar::updateContextCommand() {
     //
     if (m_contextParent[CP_BUILD_QUEUE]->winIsHidden() == TRUE) {
 
-        if (pu && pu->firstProduction() != nullptr) {
+        if (productionUpdateInterface && productionUpdateInterface->firstProduction() != nullptr) {
 
             // don't show the portrait image
             setPortraitByObject(nullptr);
@@ -720,7 +721,7 @@ void ControlBar::updateContextCommand() {
 
     } else {
 
-        if (pu && pu->firstProduction() == nullptr) {
+        if (productionUpdateInterface && productionUpdateInterface->firstProduction() == nullptr) {
 
             // hide the build queue
             m_contextParent[CP_BUILD_QUEUE]->winHide(TRUE);
@@ -741,10 +742,10 @@ void ControlBar::updateContextCommand() {
         // object (the thing we have selected for the control bar) we will repopulate the
         // windows to visually show the new production linup
         //
-        if (pu) {
+        if (productionUpdateInterface) {
 
             // update the whole queue as necessary
-            if (pu->getProductionCount() != m_displayedQueueCount) {
+            if (productionUpdateInterface->getProductionCount() != m_displayedQueueCount) {
                 populateBuildQueue(obj);
             }
 
@@ -752,7 +753,7 @@ void ControlBar::updateContextCommand() {
             // update the build percentage on the first thing (the thing that's being built)
             // in the queue
             //
-            const ProductionEntry* produce = pu->firstProduction();
+            const ProductionEntry* produce = productionUpdateInterface->firstProduction();
             if (produce) {
                 static NameKeyType winID = TheNameKeyGenerator->nameToKey("ControlBar.wnd:ButtonQueue01");
                 GameWindow* win = TheWindowManager->winGetWindowFromId(m_contextParent[CP_BUILD_QUEUE], winID);
@@ -1030,21 +1031,23 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
 
     // if the command requires an upgrade and we don't have it we can't do it
     if (BitIsSet(command->getOptions(), NEED_UPGRADE)) {
-        const UpgradeTemplate* upgradeT = command->getUpgradeTemplate();
-        if (upgradeT) {
+        const UpgradeTemplate* upgradeTemplate = command->getUpgradeTemplate();
+        if (upgradeTemplate) {
             // upgrades come in the form of player upgrades and object upgrades
-            if (upgradeT->getUpgradeType() == UPGRADE_TYPE_PLAYER) {
-                if (player->hasUpgradeComplete(upgradeT) == FALSE) {
+            if (upgradeTemplate->getUpgradeType() == UPGRADE_TYPE_PLAYER) {
+                if (player->hasUpgradeComplete(upgradeTemplate) == FALSE) {
                     return COMMAND_RESTRICTED;
                 }
-            } else if (upgradeT->getUpgradeType() == UPGRADE_TYPE_OBJECT && obj->hasUpgrade(upgradeT) == FALSE) {
+            } else if (upgradeTemplate->getUpgradeType() == UPGRADE_TYPE_OBJECT &&
+                       obj->hasUpgrade(upgradeTemplate) == FALSE) {
                 return COMMAND_RESTRICTED;
             }
         }
     }
 
-    ProductionUpdateInterface* pu = obj->getProductionUpdateInterface();
-    if (pu && pu->firstProduction() && BitIsSet(command->getOptions(), NOT_QUEUEABLE)) {
+    ProductionUpdateInterface* productionUpdateInterface = obj->getProductionUpdateInterface();
+    if (productionUpdateInterface && productionUpdateInterface->firstProduction() &&
+        BitIsSet(command->getOptions(), NOT_QUEUEABLE)) {
         //This button is designated so that it is incapable of building this upgrade/object
         //when anything is in the production queue.
         return COMMAND_RESTRICTED;
@@ -1054,9 +1057,10 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
     // takes as many as the money pays for (ProductionUpdate's productionQueueEntriesGuard), so the buttons grey out when
     // the producer's own limit is reached. An object with a smaller MaxQueueEntries (1 or 2) is never greyed out by it,
     // as in EA's game: its click says "queue full".
-    Bool queueMaxed =
-        pu ? (pu->getProductionCount() >= MAX_BUILD_QUEUE_BUTTONS && pu->canQueueUpgrade(nullptr) == CANMAKE_QUEUE_FULL)
-           : FALSE;
+    Bool queueMaxed = productionUpdateInterface
+                          ? (productionUpdateInterface->getProductionCount() >= MAX_BUILD_QUEUE_BUTTONS &&
+                             productionUpdateInterface->canQueueUpgrade(nullptr) == CANMAKE_QUEUE_FULL)
+                          : FALSE;
 
     switch (command->getCommandType()) {
         case GUI_COMMAND_DOZER_CONSTRUCT: {
@@ -1064,9 +1068,10 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
             // if the command is a dozer construct task and the object dozer is building anything
             // this command is not available
             if (whatToBuild) {
-                BuildableStatus bStatus = whatToBuild->getBuildable();
-                if (bStatus == BSTATUS_NO || (bStatus == BSTATUS_ONLY_BY_AI &&
-                                              obj->getControllingPlayer()->getPlayerType() != PLAYER_COMPUTER)) {
+                BuildableStatus buildableStatus = whatToBuild->getBuildable();
+                if (buildableStatus == BSTATUS_NO ||
+                    (buildableStatus == BSTATUS_ONLY_BY_AI &&
+                     obj->getControllingPlayer()->getPlayerType() != PLAYER_COMPUTER)) {
                     return COMMAND_HIDDEN;
                 }
             }
@@ -1124,9 +1129,10 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
         case GUI_COMMAND_UNIT_BUILD: {
             // command is a unit build
             if (command->getThingTemplate()) {
-                BuildableStatus bStatus = command->getThingTemplate()->getBuildable();
-                if (bStatus == BSTATUS_NO || (bStatus == BSTATUS_ONLY_BY_AI &&
-                                              obj->getControllingPlayer()->getPlayerType() != PLAYER_COMPUTER)) {
+                BuildableStatus buildableStatus = command->getThingTemplate()->getBuildable();
+                if (buildableStatus == BSTATUS_NO ||
+                    (buildableStatus == BSTATUS_ONLY_BY_AI &&
+                     obj->getControllingPlayer()->getPlayerType() != PLAYER_COMPUTER)) {
                     return COMMAND_HIDDEN;
                 }
             }
@@ -1168,9 +1174,8 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
                 return COMMAND_RESTRICTED;  //COMMAND_CANT_AFFORD;
             }
 
-            for (size_t i = 0; i < command->getScienceVec().size(); i++) {
-                ScienceType st = command->getScienceVec()[i];
-                if (!player->hasScience(st)) {
+            for (ScienceType scienceType: command->getScienceVec()) {
+                if (!player->hasScience(scienceType)) {
                     return COMMAND_RESTRICTED;
                 }
             }
@@ -1182,7 +1187,7 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
                 return COMMAND_RESTRICTED;
             }
             // no production update, can't possibly do this command
-            if (pu == nullptr) {
+            if (productionUpdateInterface == nullptr) {
                 DEBUG_CRASH(("Objects that have Object-Level Upgrades must also have ProductionUpdate. Just cuz."));
                 return COMMAND_RESTRICTED;
             }
@@ -1192,7 +1197,7 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
             // we will disable the button so you can't build another one
             //
             if (obj->hasUpgrade(command->getUpgradeTemplate()) == TRUE ||
-                pu->isUpgradeInQueue(command->getUpgradeTemplate()) == TRUE ||
+                productionUpdateInterface->isUpgradeInQueue(command->getUpgradeTemplate()) == TRUE ||
                 obj->affectedByUpgrade(command->getUpgradeTemplate()) == FALSE) {
                 return COMMAND_CANT_AFFORD;  //COMMAND_RESTRICTED;
             }
@@ -1201,9 +1206,8 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
                 return COMMAND_RESTRICTED;  //COMMAND_CANT_AFFORD;
             }
 
-            for (size_t i = 0; i < command->getScienceVec().size(); i++) {
-                ScienceType st = command->getScienceVec()[i];
-                if (!player->hasScience(st)) {
+            for (ScienceType scienceType: command->getScienceVec()) {
+                if (!player->hasScience(scienceType)) {
                     return COMMAND_RESTRICTED;
                 }
             }
