@@ -4,7 +4,7 @@
 # touches is formatted whole (AGENTS.md, "Formatting").
 #
 #   scripts/format-changed.sh                 format in place the files changed since the merge base with
-#                                             fork/master (else origin/master, else master)
+#                                             fork/dev (else origin/dev, dev, fork/master, origin/master, master)
 #   scripts/format-changed.sh <base>          the same against a given commit, branch or tag
 #   scripts/format-changed.sh --check [base]  change nothing; list the files that are not formatted and fail
 #                                             (what CI runs)
@@ -64,14 +64,14 @@ if [ "$major" != "$required_major" ]; then
 fi
 
 if [ -z "$base" ]; then
-    for candidate in fork/master origin/master master; do
+    for candidate in fork/dev origin/dev dev fork/master origin/master master; do
         if git rev-parse -q --verify "$candidate^{commit}" > /dev/null; then
             base="$candidate"
             break
         fi
     done
     if [ -z "$base" ]; then
-        echo "no fork/master, origin/master or master to compare with: pass the base commit" >&2
+        echo "no dev or master branch to compare with: pass the base commit" >&2
         exit 2
     fi
 fi

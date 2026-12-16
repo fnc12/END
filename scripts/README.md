@@ -44,25 +44,25 @@ Reserved for modern Windows toolchain (VS2022 + SDL3 + DXVK + MiniAudio)
 
 ### `tooling/` - Code Analysis & Utilities
 
-#### `tooling/update-end-apps-macos.sh` - END apps from master on the development Mac
+#### `tooling/update-end-apps-macos.sh` - END apps from dev on the development Mac
 Keeps `/Applications/END.app` (the game, Zero Hour, bundle id `studio.fnc.end`) and
-`/Applications/END Editor.app` (`studio.fnc.end-editor`) at the latest `fork/master`, so the owner
-always plays and tests what was merged, starting both from Launchpad or Spotlight ("END"). Their
+`/Applications/END Editor.app` (`studio.fnc.end-editor`) at the latest `fork/dev` (since 16/12/2026; before, `fork/master`), so the owner
+always plays and tests what was merged into dev, starting both from Launchpad or Spotlight ("END"). Their
 version (Finder > Get Info, About) is `<commit date>-<short commit>`, the full commit is the
 `ENDCommit` key of `Info.plist`. The editor's Play button starts `/Applications/END.app` by default.
 
 - The LaunchAgent `studio.fnc.end-apps-update` (`~/Library/LaunchAgents/studio.fnc.end-apps-update.plist`)
   runs it every 10 minutes and at login. Install or reinstall it with
   `scripts/tooling/update-end-apps-macos.sh --install-agent`; it then runs the copy of the script in
-  its build clone, which follows master.
-- A run fetches master into its own clone, `~/GeneralsX/var/end-apps-build.noindex/src` (build dirs,
+  its build clone, which follows dev (`END_APPS_BRANCH` in the settings file chooses another branch).
+- A run fetches dev into its own clone, `~/GeneralsX/var/end-apps-build.noindex/src` (build dirs,
   staged bundles and build logs next to it; `.noindex` keeps them out of Spotlight), and returns at
   once when that commit was already handled. Otherwise it rebuilds what changed since the installed
   bundle's commit (the game for engine and build changes, the editor for `Editor/`, `cmake/` and
   `EndMap`/`EndTriggers`), incrementally, with `nice -n 15 taskpolicy -c utility -d throttle` and 4
   jobs (`END_APPS_JOBS`), then swaps the new bundle in with rename. While an app runs, its new
   bundle stays staged and the first run after it quits swaps it in. A failed build keeps the
-  installed app and is retried only on a newer master. One run at a time (a lock in `state/`).
+  installed app and is retried only on a newer commit. One run at a time (a lock in `state/`).
 - The game's bundle gets END's official maps made from its commit, as the release has them:
   `Contents/Resources/EndMaps.big` ("Straight to Hormuz", "Pripyat V3", `release/build-end-maps.sh` with an
   `end-editor-cli` built in `build/editor-cli` of the clone, from the Mac's game data in `~/GeneralsX`).
@@ -73,7 +73,7 @@ version (Finder > Get Info, About) is `<commit date>-<short commit>`, the full c
   `~/GeneralsX/var/end-apps-build.noindex/logs/`. `--status` prints the installed and staged commits.
 - Stop: `launchctl bootout gui/$(id -u)/studio.fnc.end-apps-update` (or `--uninstall-agent`, which also
   removes the plist; the apps stay). Update now: `launchctl kickstart gui/$(id -u)/studio.fnc.end-apps-update`;
-  rebuild and reinstall even an already handled master: `update-end-apps-macos.sh --force`.
+  rebuild and reinstall even an already handled commit: `update-end-apps-macos.sh --force`.
 - Tests of its paths (with `END_APPS_INSTALL_DIR`, `END_APPS_STATE`, `END_APPS_STAGED`, `END_APPS_LOG`
   pointing at a scratch folder): `END_APPS_BASE_COMMIT=<older commit>` pretends the installed bundles
   are that old, `END_APPS_FAKE_RUNNING="game editor"` treats the apps as running,

@@ -1,7 +1,51 @@
 # Making an END player release
 
-How the player packages of END are made and what a player gets. Nothing here publishes anything: the workflow
-keeps the packages as its run's artifacts, and where they go (a GitHub Release, a website) is decided separately.
+How END's branches and pull requests work, how a release is made, how the player packages are built and what a
+player gets. The packages workflow publishes nothing: it keeps the packages as its run's artifacts, and where they go
+(a GitHub Release, a website) is decided separately.
+
+## Branches and pull requests
+
+Since END 0.1.5 (the owner's decision of 16/12/2026):
+
+- **`dev`** is the default branch: all work goes there, only through pull requests. **`master`** holds the releases
+  only: it changes only by a release pull request from `dev`, and every release commit on it has an annotated tag
+  `vX.Y.Z` (`v0.1.0` to `v0.1.5` were tagged on 16/12/2026 on the commits the changelog's "Commits of" links end at).
+- Work on a feature branch (or a worktree) from `fork/dev`, push it to `fork`, open a pull request into `dev`
+  (`gh pr create --base dev --body-file <file>`). Keep it current with `dev` by **merging** `fork/dev` into it.
+- **The CI of a pull request is started by hand**, because a pull request may be someone else's code and our CI runs on
+  the owner's machines (casablanca, the Mac, the gaming PC) with his game data. Nothing runs by itself on a pull request:
+  - Woodpecker: https://ci.endrts.com, the repository, "Run pipeline" on the pull request's branch (event `manual`:
+    every workflow runs, the game data steps included);
+  - GitHub Actions: `gh workflow run unit-tests.yml --ref <branch>` and `gh workflow run ci.yml --ref <branch>`
+    (`replay-tests-crossplatform.yml` too when the change touches the game logic).
+  A pull request from a fork (a branch outside fnc12/END) cannot be started this way at all: whoever has write access
+  reads the change first and, only if it is safe, pushes its commits to a branch of fnc12/END and starts that. GitHub
+  also asks for the owner's approval before a fork's pull request runs any workflow ("Require approval for all external
+  contributors"), and Woodpecker for forks ("require approval: forks").
+- **Merging into `dev`**: a plain merge commit only (squash and rebase merging are switched off in the repository's
+  settings; never rebase or squash a branch, never push with `--force`). An agent merges its own pull request
+  (`gh pr merge <n> --merge`) when the manual CI is green and the task is technical. A pull request whose result the
+  owner has to see and approve himself (how the game or the editor looks or feels, a map's balance) waits for his OK.
+  Pull requests of other people are never merged without the owner's OK.
+- Pushes to `dev` and `master` start CI by themselves (Woodpecker's five workflows, GitHub's `ci.yml`,
+  `unit-tests.yml` and `replay-tests-crossplatform.yml`): only merged pull requests get there.
+- The development Mac's `/Applications/END.app` and `END Editor.app` follow `dev`
+  (`scripts/tooling/update-end-apps-macos.sh`).
+
+## Releasing
+
+1. On `dev` (by pull requests, as any change): raise `end-version.txt`, write the changelog entry (below).
+2. A release pull request from `dev` into `master` (`gh pr create --base master --head dev`), titled
+   `release: END X.Y.Z`. **It waits for the owner's OK**, always; then it is merged with a merge commit. That merge
+   commit on `master` is the release commit.
+3. Tag it and push the tag: `git tag -a vX.Y.Z -m "END X.Y.Z" <release commit> && git push fork vX.Y.Z`.
+4. Build the packages from the release commit (the workflow below started on `master` or on the tag with an empty
+   "ref", so SignPath signs it; macOS and Linux by hand from the same commit).
+5. The changelog's "Commits of X.Y.Z" link ends at the release commit (`build_site.py` takes `latest.json`'s
+   `commit` from it); when it can only be written after the merge, that fix goes into `dev` by a pull request.
+   Publish (`website/publish.sh --release dist`).
+6. Never push to `master` directly, never move or delete a release tag.
 
 ## What a player gets
 
@@ -144,7 +188,7 @@ with the commit to package. It builds:
 Since 11/12/2026 GitHub Actions runs no Linux or macOS job, so this workflow makes the Windows package only. The macOS
 and Linux packages are made by hand with the commands below (on the Mac with the Developer ID, on Linux with
 flatpak-builder) until END's own CI (Woodpecker) gets a release pipeline; Woodpecker's macos workflow checks the macOS
-package on every push to master (`release-package-check`, signed ad hoc).
+package on every push to master or dev (`release-package-check`, signed ad hoc).
 
 The input "Only build the Windows game and editor, unsigned" runs the two Windows builds alone (the editor's package
 is kept as the artifact `package-editor-windows`), a check that they build.
@@ -187,7 +231,7 @@ Checks of the editor packages beyond `package_release.py check` (each starts the
   Steam library or behind an END `Settings.ini`, and `--screenshot <zh> <base> <map> out.png` (or `--ui-check`) under
   Xvfb.
 
-Woodpecker's macos workflow packages the editor of every push to master as well (`editor-package-check`, signed ad
+Woodpecker's macos workflow packages the editor of every push to master or dev as well (`editor-package-check`, signed ad
 hoc, not started).
 
 ## Apple signing

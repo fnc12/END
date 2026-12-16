@@ -7,11 +7,14 @@
 # the macOS one over SSH from the Mac in /mnt/data/ci/woodpecker/host-work/results/<commit>/macos-arm64. Windows: the replay-results-windows-x86 artifact of GitHub's Windows
 # replay job for the same commit (the gaming PC; the Woodpecker windows workflow has no way to hand its results over
 # yet), waited for up to an hour; without it the comparison covers Linux and macOS and says so.
-# Push to master and manual runs only (game data).
+# Pushes to master or dev and manual runs (game data).
 
+# GeneralsX @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves; a pull request runs
+# nothing by itself (it may be a stranger's code on our machines), its CI is a manual run on its branch
+# (docs/HOWTO/END-RELEASE.md, "Branches and pull requests").
 when:
   - event: push
-    branch: master
+    branch: [master, dev]
   - event: manual
 
 labels:

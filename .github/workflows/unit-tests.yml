@@ -6,13 +6,14 @@
 # so this needs no vcpkg, no game build and no game data, and takes a few minutes.
 name: Unit Tests
 
+# GeneralsX @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves. No pull_request
+# trigger: a pull request may be a stranger's code, and the jobs reach the owner's self-hosted machines. A pull
+# request's CI is started by hand on its branch: gh workflow run <file> --ref <branch> (docs/HOWTO/END-RELEASE.md).
 on:
   push:
     branches:
       - master
-  pull_request:
-    branches:
-      - master
+      - dev
   workflow_dispatch:
 
 concurrency:
