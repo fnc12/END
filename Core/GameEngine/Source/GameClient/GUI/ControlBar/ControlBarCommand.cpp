@@ -479,14 +479,12 @@ void ControlBar::resetContainData() {
 /** reset the build queue data we use to die queue entries to control */
 //-------------------------------------------------------------------------------------------------
 void ControlBar::resetBuildQueueData() {
-    Int i;
-
-    for (i = 0; i < MAX_BUILD_QUEUE_BUTTONS; i++) {
-
-        m_queueData[i].control = nullptr;
-        m_queueData[i].type = PRODUCTION_INVALID;
-        m_queueData[i].productionID = PRODUCTIONID_INVALID;
-        m_queueData[i].upgradeToResearch = nullptr;
+    // GeneralsX @refactor fnc12 16/12/2026 A range for, no index kept outside the loop.
+    for (QueueEntry& queueEntry: m_queueData) {
+        queueEntry.control = nullptr;
+        queueEntry.type = PRODUCTION_INVALID;
+        queueEntry.productionID = PRODUCTIONID_INVALID;
+        queueEntry.upgradeToResearch = nullptr;
     }
 }
 
@@ -1030,7 +1028,13 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
         return COMMAND_RESTRICTED;
     }
 
-    Bool queueMaxed = pu ? (pu->getProductionCount() == MAX_BUILD_QUEUE_BUTTONS) : FALSE;
+    // GeneralsX @feature fnc12 16/12/2026 EA greyed the buttons out at 9 entries, the 9 queue buttons; the queue now
+    // takes as many as the money pays for (ProductionUpdate's productionQueueEntriesGuard), so the buttons grey out when
+    // the producer's own limit is reached. An object with a smaller MaxQueueEntries (1 or 2) is never greyed out by it,
+    // as in EA's game: its click says "queue full".
+    Bool queueMaxed =
+        pu ? (pu->getProductionCount() >= MAX_BUILD_QUEUE_BUTTONS && pu->canQueueUpgrade(nullptr) == CANMAKE_QUEUE_FULL)
+           : FALSE;
 
     switch (command->getCommandType()) {
         case GUI_COMMAND_DOZER_CONSTRUCT: {

@@ -131,6 +131,19 @@
             0.0
           ]
         ]
+      },
+      {
+        "type": "PLAYER_SET_MONEY",
+        "params": [
+          [
+            "SIDE",
+            "player0"
+          ],
+          [
+            "INT",
+            1000000
+          ]
+        ]
       }
     ]
   }

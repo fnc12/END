@@ -78,3 +78,10 @@ TEST_CASE("END menu text: the newer version line in English and Russian") {
     CHECK(endMenuText.updateAvailable(L"0.1.5", false).find(L'\x2014') == std::wstring::npos);
     CHECK(endMenuText.updateAvailable(L"0.1.5", true).find(L'\x2014') == std::wstring::npos);
 }
+
+TEST_CASE("END menu text: the map dialog's Author label, like EA's Players: next to it") {
+    const EndMenuText endMenuText;
+    CHECK(endMenuText.mapAuthor(false) == L"Author:");
+    // "Автор:".
+    CHECK(endMenuText.mapAuthor(true) == L"\x0410\x0432\x0442\x043E\x0440:");
+}

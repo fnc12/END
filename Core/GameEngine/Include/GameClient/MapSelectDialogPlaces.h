@@ -25,17 +25,19 @@
 
 #include "GameClient/WindowRectangle.h"
 
-struct MapSelectDialogPlaces
-{
-	// The dialog's panel; around it the screen is dimmed.
-	WindowRectangle panel;
-	// EA's "Select a map".
-	WindowRectangle title;
-	// The tabs, left to right in MapListTabs::order(); the rest of their row is free (for a search field later).
-	std::array<WindowRectangle, 3> tabs;
-	WindowRectangle mapList;
-	// Square, right of the list.
-	WindowRectangle preview;
-	WindowRectangle acceptButton;
-	WindowRectangle cancelButton;
+struct MapSelectDialogPlaces {
+    // The dialog's panel; around it the screen is dimmed.
+    WindowRectangle panel;
+    // EA's "Select a map".
+    WindowRectangle title;
+    // The tabs, left to right in MapListTabs::order(); the rest of their row is free (for a search field later).
+    std::array<WindowRectangle, 3> tabs;
+    WindowRectangle mapList;
+    // Square, right of the list.
+    WindowRectangle preview;
+    // GeneralsX @feature fnc12 16/12/2026 Under the preview, as wide as its column: the map's name, players, author
+    // and description (GameClient/MapInfoText.h).
+    WindowRectangle mapInfo;
+    WindowRectangle acceptButton;
+    WindowRectangle cancelButton;
 };

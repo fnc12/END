@@ -1402,7 +1402,7 @@ enum UICheck {
                 return value
             }
             let previewSize = endMapValue(target, "SELECT length(bytes) FROM map_files WHERE name = 'preview.tga'")
-            check("with its 128×128 preview inside (\(previewSize) bytes)", previewSize == 18 + 128 * 128 * 4 + 26)
+            check("with its 512×512 preview inside (\(previewSize) bytes)", previewSize == 18 + 512 * 512 * 4 + 26)
             let chunks = endMapValue(target, "SELECT length(bytes) FROM map_chunks WHERE substr(bytes, 1, 4) = CAST('CkMp' AS BLOB)")
             let sideFiles = ["map", "tga"].filter {
                 FileManager.default.fileExists(atPath: URL(fileURLWithPath: target).deletingPathExtension().appendingPathExtension($0).path)

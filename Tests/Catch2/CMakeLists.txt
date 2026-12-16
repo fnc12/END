@@ -152,6 +152,11 @@ add_executable(unit_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MapListTabs.cpp
     map_select_dialog_layout_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MapSelectDialogLayout.cpp
+    # GeneralsX @feature fnc12 16/12/2026 The map dialog's text under the preview and its sharper preview (standalone).
+    map_info_text_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MapInfoText.cpp
+    map_preview_upscaler_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MapPreviewUpscaler.cpp
     # GeneralsX @feature fnc12 10/12/2026 The Options menu's GENERALSX OPTIONS button (standalone: no engine types).
     options_menu_generalsx_button_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OptionsMenuGeneralsXButton.cpp

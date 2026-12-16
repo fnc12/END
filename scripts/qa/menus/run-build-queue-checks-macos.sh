@@ -11,6 +11,12 @@
 # 2. END's tech shipyard: three gunboats, a transport and a gunboat are three buttons in the order of production, "x3",
 #    the transport, the gunboat (the same unit only stacks in a row). A click on the last gunboat cancels it, a click on
 #    "x3" makes it "x2".
+# 3. More than EA's 9 entries (the queue is limited by money only, 16/12/2026; the setup gives player0 $1000000): ten
+#    Crusaders, five Humvees and eight Crusaders are 23 orders all taken, three buttons "x10", "x5", "x8" in that order
+#    (the Crusaders' picture twice, the Humvee's between). A click on "x5" cancels one Humvee ("x4", the Humvee's $700
+#    back); when the first Crusader rolls out "x10" is "x9". Headless, the same orders build their units in that order.
+# 4. A thousand Rangers at the Barracks (all taken, money allows): one button holds 999 ("x999", the most an icon
+#    shows), the 1000th Ranger is the second button; with -frameHitchLog the frames while the queue fills are listed.
 # Screenshots of the queue (the game's own) go to <out dir>. The map: make-build-queue-map.sh's BuildQueueTest folder,
 # BUILD_QUEUE_MAP_DIR or <MENU_CHECKS_DATA>/BuildQueueTest. The game runs windowed at the given size (default 1920
 # 1080): it takes the screen, so only on a machine nobody uses (the gui-sandbox VM: MENU_CHECKS=run-build-queue-checks-
@@ -35,7 +41,8 @@ fail=0
 
 QUEUE="ControlBar.wnd:ButtonQueue"
 
-play() {  # play <name> <build orders> <clicks>: the test map windowed with a fresh user data folder; log <out>/<name>.log
+play() {  # play <name> <build orders> <clicks> [game arguments]: the test map windowed with a fresh user data folder;
+    # log <out>/<name>.log
     local name="$1" user="${WORK}/$1"
     mkdir -p "${user}/Maps"
     cp -R "${MAP_DIR}" "${user}/Maps/"
@@ -43,7 +50,8 @@ play() {  # play <name> <build orders> <clicks>: the test map windowed with a fr
     CNC_GENERALS_ZH_PATH="${ZH_DATA}" GENERALSX_USER_DATA_DIR="${user}" \
         perl -e 'alarm shift; exec @ARGV' "${TIMEOUT_SECONDS}" "${APP}/Contents/MacOS/run.sh" -win -noaudio \
         -testMap "${user}/Maps/BuildQueueTest/BuildQueueTest.map" -testMapFaction FactionAmerica -testMapAI 1 \
-        -testMapSeed 1 -testMapBuild "$2" -shellClicks "$3" >"${OUT}/${name}.log" 2>&1
+        -testMapSeed 1 -testMapBuild "$2" -shellClicks "$3" "${@:4}" >"${OUT}/${name}.log" 2>&1
+    find "${user}" -name 'FrameHitches.log' -exec cp {} "${OUT}/${name}-FrameHitches.log" \;
     local index=0
     while IFS= read -r shot; do
         index=$((index + 1))
@@ -114,6 +122,73 @@ expect "the fourth button is empty" "$(button "${log}" 04 1)" "0 ''"
 expect "a click on the last gunboat cancels it" "$(button "${log}" 03 2)" "0 ''"
 expect "x3 and the transport stay" "$(button "${log}" 01 2) $(button "${log}" 02 2)" "1 'x3' 1 ''"
 expect "a click on x3 makes it x2" "$(button "${log}" 01 3)" "1 'x2'"
+
+orders() {  # orders <producer> <button> <count> <first frame> <per frame>: count build orders, per frame of them a frame
+    local index list=""
+    for ((index = 0; index < $3; index++)); do
+        list+="${list:+;}$1,$2,$(($4 + index / $5))"
+    done
+    echo "${list}"
+}
+
+money() {  # money <log> <n>: the digits of the n-th report of the money display
+    field "$(state "$1" ControlBar.wnd:MoneyDisplay "$2")" text | tr -cd '0-9'
+}
+
+# 3. More than 9 entries: 10 Crusaders, 5 Humvees, 8 Crusaders (frames 30 to 52).
+crusader=Command_ConstructAmericaTankCrusader
+humvee=Command_ConstructAmericaVehicleHumvee
+mixed="$(orders Factory "${crusader}" 10 30 1);$(orders Factory "${humvee}" 5 40 1);$(orders Factory "${crusader}" 8 45 1)"
+big_report() {
+    echo "@state:${QUEUE}01,$1;@state:${QUEUE}02,0;@state:${QUEUE}03,0;@state:${QUEUE}04,0;@state:ControlBar.wnd:MoneyDisplay,0;@screenshot,0.3"
+}
+# The first Crusader starts at frame 30 and takes 10 s: the reports at about 6 and 8 s see it in production, the one
+# at about 16 s after it rolled out (the second takes until about 21 s).
+play mixed "${mixed}" "@game,2;$(big_report 4);@click:${QUEUE}02,1;$(big_report 1);$(big_report 8);@quit,1"
+log="${OUT}/mixed.log"
+expect "the 23 orders were all taken (EA's queue stopped at 9)" "$(grep -a -c '^TEST_MAP build .* can_make=ok' "${log}")" "23"
+expect "none was refused as queue full" "$(grep -a -c '^TEST_MAP build .* can_make=queue_full' "${log}")" "0"
+expect "10 Crusaders are the first button, x10" "$(button "${log}" 01 1)" "1 'x10'"
+expect "5 Humvees are the second, x5" "$(button "${log}" 02 1)" "1 'x5'"
+expect "8 Crusaders are the third, x8" "$(button "${log}" 03 1)" "1 'x8'"
+expect "the fourth button is empty" "$(button "${log}" 04 1)" "0 ''"
+expect "the first and third show the Crusader, the second the Humvee" \
+    "$([[ "$(image "${log}" 01 1)" == "$(image "${log}" 03 1)" && "$(image "${log}" 01 1)" != "$(image "${log}" 02 1)" && "$(image "${log}" 02 1)" != "-" ]] && echo yes)" "yes"
+expect "a click on x5 cancels one Humvee" "$(button "${log}" 02 2)" "1 'x4'"
+expect "the Crusaders around it stay" "$(button "${log}" 01 2) $(button "${log}" 03 2)" "1 'x10' 1 'x8'"
+money_before="$(money "${log}" 1)"
+money_after="$(money "${log}" 2)"
+expect "the Humvee's price comes back" "$((${money_after:-0} - ${money_before:-0}))" "700"
+expect "when the first Crusader rolls out, x10 is x9" "$(button "${log}" 01 3)" "1 'x9'"
+expect "the other runs stay" "$(button "${log}" 02 3) $(button "${log}" 03 3)" "1 'x4' 1 'x8'"
+
+# Headless, the same orders, until all 23 are built: the units come out in the order of the queue (object ids are
+# handed out in order of creation). The computer plays China, so every Crusader and Humvee is the player's.
+user="${WORK}/order"
+mkdir -p "${user}/Maps"
+cp -R "${MAP_DIR}" "${user}/Maps/"
+CNC_GENERALS_ZH_PATH="${ZH_DATA}" GENERALSX_USER_DATA_DIR="${user}" \
+    perl -e 'alarm shift; exec @ARGV' "${TIMEOUT_SECONDS}" "${APP}/Contents/MacOS/run.sh" -headless -noaudio \
+    -testMap "${user}/Maps/BuildQueueTest/BuildQueueTest.map" -testMapFaction FactionAmerica -testMapAI 1 \
+    -testMapAIFaction FactionChina -testMapSeed 1 -testMapFrames 11000 -testMapBuild "${mixed}" \
+    -testMapListObjects "AmericaTankCrusader;AmericaVehicleHumvee" >"${OUT}/order.log" 2>&1
+built="$(grep -a '^TEST_MAP list_object ' "${OUT}/order.log" | sed -E 's/.* id=([0-9]+) template=([A-Za-z]+) .*/\1 \2/' |
+    sort -n | awk '{print $2}' | uniq -c | awk '{printf "%s%s:%d", (NR > 1 ? " " : ""), $2, $1}')"
+expect "headless, the units roll out in the queue's order" "${built}" "AmericaTankCrusader:10 AmericaVehicleHumvee:5 AmericaTankCrusader:8"
+
+# 4. A thousand Rangers: an icon holds 999, the 1000th is the next icon.
+ranger=Command_ConstructAmericaInfantryRanger
+play thousand "$(orders Barracks "${ranger}" 1000 30 50)" \
+    "@game,2;@state:${QUEUE}01,4;@state:${QUEUE}02,0;@state:${QUEUE}03,0;@screenshot,0.3;@quit,1" -frameHitchLog 50
+log="${OUT}/thousand.log"
+expect "the 1000 orders were all taken" "$(grep -a -c '^TEST_MAP build .* can_make=ok' "${log}")" "1000"
+expect "999 Rangers are the first button, x999" "$(button "${log}" 01 1)" "1 'x999'"
+expect "the 1000th Ranger is the second button" "$(button "${log}" 02 1) $(image "${log}" 02 1)" "1 '' $(image "${log}" 01 1)"
+expect "the third button is empty" "$(button "${log}" 03 1)" "0 ''"
+if [[ -f "${OUT}/thousand-FrameHitches.log" ]]; then
+    echo "INFO  frames over 50 ms while 1000 Rangers were queued:"
+    grep -E '^.* (hitch|summary) ' "${OUT}/thousand-FrameHitches.log" | tail -20 | sed 's/^/      /'
+fi
 
 echo "Failed checks: ${fail}"
 exit "${fail}"
