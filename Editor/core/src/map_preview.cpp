@@ -62,10 +62,8 @@ namespace end_editor {
         return {std::max(1, int(std::lround(double(longSide) * playableWidth / playableHeight))), longSide};
     }
 
-    std::vector<std::uint8_t> renderMapPreview(const MapFile& map,
-                                               const std::vector<std::array<float, 3>>& tileColors,
-                                               int width,
-                                               int height) {
+    std::vector<std::uint8_t>
+    renderMapPreview(const MapFile& map, const std::vector<std::array<float, 3>>& tileColors, int width, int height) {
         std::vector<std::uint8_t> rgba(std::size_t(width) * std::size_t(height) * 4, 255);
         const auto& terrain = map.terrain;
         if (terrain.heights.empty() || terrain.width <= 0 || terrain.height <= 0 || width <= 0 || height <= 0) {
