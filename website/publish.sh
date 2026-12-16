@@ -30,14 +30,14 @@ ROOT="${END_SITE_ROOT:-/var/www/endrts}"
 URL="${END_SITE_URL:-https://endrts.com}"
 VERSION=""
 RELEASE=""
-MAP=""
+MAPS=()
 DRY_RUN=0
 
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--version) VERSION="$2"; shift 2 ;;
 		--release) RELEASE="$2"; shift 2 ;;
-		--map) MAP="$2"; shift 2 ;;
+		--map) MAPS+=("$2"); shift 2 ;;
 		--dry-run) DRY_RUN=1; shift ;;
 		-h|--help) sed -n '2,19p' "$0"; exit 0 ;;
 		*) echo "publish.sh: unknown argument $1" >&2; exit 2 ;;
@@ -50,7 +50,11 @@ trap 'rm -rf "$STAGE"' EXIT
 
 BUILD_ARGS=(--version "$VERSION" --out "$STAGE/site")
 [ -n "$RELEASE" ] && BUILD_ARGS+=(--release "$RELEASE")
-[ -n "$MAP" ] && BUILD_ARGS+=(--map "$MAP")
+# Every --map goes to the build (since 16/12/2026 two: Hormuz and Pripyat V3; before, a second --map replaced the first
+# and the guard below stopped the publish because Hormuz was missing).
+for map in ${MAPS[@]+"${MAPS[@]}"}; do
+	BUILD_ARGS+=(--map "$map")
+done
 python3 -I "$HERE/build_site.py" "${BUILD_ARGS[@]}"
 
 SUMS="END-${VERSION}-SHA256SUMS.txt"
