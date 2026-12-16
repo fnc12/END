@@ -113,6 +113,38 @@ class BuildSiteMapTest(unittest.TestCase):
             self.assertIn('class="card map-card ready"', text, page)
             self.assertNotIn('class="card map-card soon"', text, page)
 
+    def test_every_map_picture_has_the_width_and_height_of_its_file(self):
+        # 16/12/2026: Pripyat V3, wider than tall, was shown squashed into a square (a 128 x 128 box for its preview).
+        result = self.build_maps(MAP_SOURCE, "Pripyat V3.endmap")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        picture = re.compile(r'<img src="(/img/[^"?]+)(?:\?v=[0-9a-f]+)?" width="(\d+)" height="(\d+)"')
+        for page in (("map", "fnc12", "pripyat-v3", "index.html"), ("ru", "map", "fnc12", "pripyat-v3", "index.html"),
+                     ("map", "fnc12", "hormuz", "index.html"), ("ru", "map", "fnc12", "hormuz", "index.html")):
+            text = self.page(*page)
+            figures = text[text.index('<div class="map-pictures">'):text.index('<div class="map-actions">')]
+            found = picture.findall(figures)
+            self.assertEqual(len(found), 2, page)
+            self.assertEqual(len(re.findall(r"<img ", figures)), 2, page)
+            for link, width, height in found:
+                path = os.path.join(build_site.SOURCE, link.lstrip("/"))
+                self.assertEqual(build_site.image_size(path), (int(width), int(height)), (page, link))
+        # Pripyat V3's whole map is wider than tall, as in the game (260 x 200 playable samples); its main picture is
+        # a screenshot of the game.
+        whole_map = os.path.join(build_site.SOURCE, "img", "pripyat-whole-map.jpg")
+        width, height = build_site.image_size(whole_map)
+        self.assertEqual((width, round(width * 200 / 260)), (width, height))
+        self.assertGreaterEqual(width, 1024)
+        self.assertEqual(build_site.image_size(os.path.join(build_site.SOURCE, "img", "pripyat-city.jpg")), (1920, 1080))
+
+    def test_the_map_pictures_keep_their_shape_in_the_stylesheet(self):
+        with open(os.path.join(build_site.SOURCE, "style.css"), encoding="utf-8") as stream:
+            css = stream.read()
+        rules = re.findall(r"\.map-pictures[^{]*\{[^}]*\}", css)
+        self.assertTrue(any("object-fit: contain" in rule and "height: auto" in rule for rule in rules), rules)
+        for rule in rules:
+            self.assertNotIn("aspect-ratio", rule)
+            self.assertNotIn("pixelated", rule)
+
     def test_without_pripyat_its_card_says_coming_soon(self):
         result = self.build_maps(MAP_SOURCE)
         self.assertEqual(result.returncode, 0, result.stderr)

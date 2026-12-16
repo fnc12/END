@@ -53,17 +53,25 @@ namespace end_editor {
         }
     }
 
-    std::vector<std::uint8_t> renderMapPreview(const MapFile& map,
-                                               const std::vector<std::array<float, 3>>& tileColors) {
-        constexpr int size = mapPreviewSize;
-        std::vector<std::uint8_t> rgba(std::size_t(size) * size * 4, 255);
+    std::array<int, 2> mapPreviewShape(const MapTerrain& terrain, int longSide) {
+        const int playableWidth = std::max(terrain.width - 2 * terrain.border, 1);
+        const int playableHeight = std::max(terrain.height - 2 * terrain.border, 1);
+        if (playableWidth >= playableHeight) {
+            return {longSide, std::max(1, int(std::lround(double(longSide) * playableHeight / playableWidth)))};
+        }
+        return {std::max(1, int(std::lround(double(longSide) * playableWidth / playableHeight))), longSide};
+    }
+
+    std::vector<std::uint8_t>
+    renderMapPreview(const MapFile& map, const std::vector<std::array<float, 3>>& tileColors, int width, int height) {
+        std::vector<std::uint8_t> rgba(std::size_t(width) * std::size_t(height) * 4, 255);
         const auto& terrain = map.terrain;
-        if (terrain.heights.empty() || terrain.width <= 0 || terrain.height <= 0) {
+        if (terrain.heights.empty() || terrain.width <= 0 || terrain.height <= 0 || width <= 0 || height <= 0) {
             return rgba;
         }
         const float border = float(terrain.border);
-        const float xSample = float(terrain.width - 2 * terrain.border) / size;
-        const float ySample = float(terrain.height - 2 * terrain.border) / size;
+        const float xSample = float(terrain.width - 2 * terrain.border) / float(width);
+        const float ySample = float(terrain.height - 2 * terrain.border) / float(height);
         // A preview pixel's center in samples (MapPreview::mapPreviewToWorld, at the pixel's middle).
         const auto samplePoint = [&](int x, int y) {
             return std::array<float, 2>{(float(x) + 0.5f) * xSample + border, (float(y) + 0.5f) * ySample + border};
@@ -140,33 +148,33 @@ namespace end_editor {
         float sum = 0;
         float high = 0;
         float low = 100;  // MapPreview starts its minimum at 100
-        for (int y = 0; y < size; ++y) {
-            for (int x = 0; x < size; ++x) {
-                const float height = heightAt(samplePoint(x, y));
-                sum += height;
-                high = std::max(high, height);
-                low = std::min(low, height);
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                const float pointHeight = heightAt(samplePoint(x, y));
+                sum += pointHeight;
+                high = std::max(high, pointHeight);
+                low = std::min(low, pointHeight);
             }
         }
-        const float average = sum / float(size * size);
+        const float average = sum / (float(width) * float(height));
         const auto [mapLow, mapHigh] = std::minmax_element(terrain.heights.begin(), terrain.heights.end());
         const Color water{0.55f, 0.55f, 1.0f};
 
-        for (int y = 0; y < size; ++y) {
-            for (int x = 0; x < size; ++x) {
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
                 const auto at = samplePoint(x, y);
-                const float height = heightAt(at);
+                const float pointHeight = heightAt(at);
                 Color color;
                 if (underwater(at)) {
-                    color = forHeight(water, height, float(*mapHigh), average, float(*mapLow));
+                    color = forHeight(water, pointHeight, float(*mapHigh), average, float(*mapLow));
                 } else {
-                    color = forHeight(colorAt(at), height, high, average, low);
+                    color = forHeight(colorAt(at), pointHeight, high, average, low);
                     const float light = slopeLight(at);
                     for (auto& channel: color) {
                         channel = std::clamp(channel * light, 0.0f, 1.0f);
                     }
                 }
-                auto* pixel = &rgba[(std::size_t(y) * size + std::size_t(x)) * 4];
+                auto* pixel = &rgba[(std::size_t(y) * std::size_t(width) + std::size_t(x)) * 4];
                 for (std::size_t channel = 0; channel < 3; ++channel) {
                     pixel[channel] = std::uint8_t(std::lround(color[channel] * 255));
                 }

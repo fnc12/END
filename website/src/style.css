@@ -219,9 +219,11 @@ th { color: var(--muted); font-weight: 600; }
 	align-items: start;
 	margin: 22px 0;
 }
-.map-pictures .minimap img { image-rendering: pixelated; aspect-ratio: 1; }
-/* A screenshot smaller than its column (Pripyat V3's 512 preview) keeps its own size instead of a blurry zoom. */
-.map-pictures figure:not(.minimap) img { width: auto; }
+/* Every map picture keeps its own shape: its width and height attributes are its file's (build_site.py image_size), the
+   height follows the width and object-fit: contain never stretches it into another box (16/12/2026: Pripyat V3, wider
+   than tall, was shown squashed into a square). A picture smaller than its column keeps its own size, not a blurry zoom. */
+.map-pictures img { width: auto; max-width: 100%; height: auto; object-fit: contain; }
+.map-pictures .minimap img { width: 100%; }
 .map-actions {
 	background: var(--panel);
 	border: 1px solid var(--line);
