@@ -57,32 +57,64 @@ namespace end_editor {
                                                const std::vector<std::array<float, 3>>& tileColors) {
         constexpr int size = mapPreviewSize;
         std::vector<std::uint8_t> rgba(std::size_t(size) * size * 4, 255);
-        if (map.terrain.heights.empty()) {
+        const auto& terrain = map.terrain;
+        if (terrain.heights.empty() || terrain.width <= 0 || terrain.height <= 0) {
             return rgba;
         }
-        const float border = float(map.terrain.border);
-        const float xSample = float(map.terrain.width - 2 * map.terrain.border) / size;
-        const float ySample = float(map.terrain.height - 2 * map.terrain.border) / size;
-        // A preview pixel's point in cells (MapPreview::mapPreviewToWorld) and what is there.
-        const auto cell = [&](int x, int y) {
-            return std::array<float, 2>{float(std::clamp(x, 0, size - 1)) * xSample + border,
-                                        float(std::clamp(y, 0, size - 1)) * ySample + border};
+        const float border = float(terrain.border);
+        const float xSample = float(terrain.width - 2 * terrain.border) / size;
+        const float ySample = float(terrain.height - 2 * terrain.border) / size;
+        // A preview pixel's center in samples (MapPreview::mapPreviewToWorld, at the pixel's middle).
+        const auto samplePoint = [&](int x, int y) {
+            return std::array<float, 2>{(float(x) + 0.5f) * xSample + border, (float(y) + 0.5f) * ySample + border};
         };
-        const auto heightAt = [&](std::array<float, 2> at) {  // the height byte, like getHeight(Int, Int)
-            const int i = std::clamp(int(at[0]), 0, map.terrain.width - 1),
-                      j = std::clamp(int(at[1]), 0, map.terrain.height - 1);
-            return float(map.terrain.heights[std::size_t(j * map.terrain.width + i)]);
+        const auto sampleHeight = [&](int i, int j) {
+            i = std::clamp(i, 0, terrain.width - 1);
+            j = std::clamp(j, 0, terrain.height - 1);
+            return float(terrain.heights[std::size_t(j) * std::size_t(terrain.width) + std::size_t(i)]);
         };
-        const auto colorAt = [&](std::array<float, 2> at) {  // getTerrainColorAt
-            const int i = std::clamp(int(std::floor(at[0])), 0, map.terrain.width - 1);
-            const int j = std::clamp(int(std::floor(at[1])), 0, map.terrain.height - 1);
-            const auto index = std::size_t(j * map.terrain.width + i);
-            const int tile = index < map.terrain.tileIndexes.size() ? map.terrain.tileIndexes[index] >> 2 : -1;
+        // The height bytes between the four samples around a point, as the terrain mesh interpolates them.
+        const auto heightAt = [&](std::array<float, 2> at) {
+            const float x = std::clamp(at[0], 0.0f, float(terrain.width - 1));
+            const float y = std::clamp(at[1], 0.0f, float(terrain.height - 1));
+            const int i = int(std::floor(x));
+            const int j = int(std::floor(y));
+            const float fx = x - float(i);
+            const float fy = y - float(j);
+            const float south = sampleHeight(i, j) + (sampleHeight(i + 1, j) - sampleHeight(i, j)) * fx;
+            const float north = sampleHeight(i, j + 1) + (sampleHeight(i + 1, j + 1) - sampleHeight(i, j + 1)) * fx;
+            return south + (north - south) * fy;
+        };
+        // The average color of a cell's source tile (getTerrainColorAt); black for none.
+        const auto cellColor = [&](int i, int j) {
+            i = std::clamp(i, 0, terrain.width - 1);
+            j = std::clamp(j, 0, terrain.height - 1);
+            const auto index = std::size_t(j) * std::size_t(terrain.width) + std::size_t(i);
+            const int tile = index < terrain.tileIndexes.size() ? terrain.tileIndexes[index] >> 2 : -1;
             return tile >= 0 && std::size_t(tile) < tileColors.size() ? tileColors[std::size_t(tile)] : Color{0, 0, 0};
         };
+        // The cells' colors blended between the cells' middles, so a texture's edge is soft over a cell, not a
+        // staircase.
+        const auto colorAt = [&](std::array<float, 2> at) {
+            const float x = at[0] - 0.5f;
+            const float y = at[1] - 0.5f;
+            const int i = int(std::floor(x));
+            const int j = int(std::floor(y));
+            const float fx = x - float(i);
+            const float fy = y - float(j);
+            Color color{};
+            for (std::size_t channel = 0; channel < 3; ++channel) {
+                const float south =
+                    cellColor(i, j)[channel] + (cellColor(i + 1, j)[channel] - cellColor(i, j)[channel]) * fx;
+                const float north = cellColor(i, j + 1)[channel] +
+                                    (cellColor(i + 1, j + 1)[channel] - cellColor(i, j + 1)[channel]) * fx;
+                color[channel] = south + (north - south) * fy;
+            }
+            return color;
+        };
         const auto underwater = [&](std::array<float, 2> at) {  // localIsUnderwater, in world units
-            const float x = std::floor(mapXYFactor * (at[0] - border) + 0.5f);
-            const float y = std::floor(mapXYFactor * (at[1] - border) + 0.5f);
+            const float x = mapXYFactor * (at[0] - border);
+            const float y = mapXYFactor * (at[1] - border);
             for (const auto& polygon: map.polygons) {
                 if (polygon.water && polygon.points.size() >= 3 && inside(polygon, x, y)) {
                     return groundHeight(map, x, y) < float(polygon.points.front()[2]);
@@ -90,51 +122,53 @@ namespace end_editor {
             }
             return false;
         };
+        // The light on a slope: 1 on flat ground, brighter where the ground faces the north-west (where the
+        // light comes from on the game's radar and in WorldBuilder), darker where it faces away. Heights in world
+        // units over a sample's width.
+        const auto slopeLight = [&](std::array<float, 2> at) {
+            const float step = 0.5f;
+            const float east = heightAt({at[0] + step, at[1]}) - heightAt({at[0] - step, at[1]});
+            const float north = heightAt({at[0], at[1] + step}) - heightAt({at[0], at[1] - step});
+            const float slopeX = east * mapHeightScale / (2 * step * mapXYFactor);
+            const float slopeY = north * mapHeightScale / (2 * step * mapXYFactor);
+            const std::array<float, 3> light{-0.5f, 0.5f, 0.70710677f};  // normalized
+            const float length = std::sqrt(slopeX * slopeX + slopeY * slopeY + 1.0f);
+            const float lit = (-slopeX * light[0] - slopeY * light[1] + light[2]) / length;
+            return std::clamp(lit / light[2], 0.55f, 1.35f);
+        };
 
-        float sum = 0, high = 0, low = 100;  // MapPreview starts its minimum at 100
+        float sum = 0;
+        float high = 0;
+        float low = 100;  // MapPreview starts its minimum at 100
         for (int y = 0; y < size; ++y) {
             for (int x = 0; x < size; ++x) {
-                const auto h = heightAt(cell(x, y));
-                sum += h;
-                high = std::max(high, h);
-                low = std::min(low, h);
+                const float height = heightAt(samplePoint(x, y));
+                sum += height;
+                high = std::max(high, height);
+                low = std::min(low, height);
             }
         }
         const float average = sum / float(size * size);
-        const auto [mapLow, mapHigh] = std::minmax_element(map.terrain.heights.begin(), map.terrain.heights.end());
+        const auto [mapLow, mapHigh] = std::minmax_element(terrain.heights.begin(), terrain.heights.end());
         const Color water{0.55f, 0.55f, 1.0f};
 
         for (int y = 0; y < size; ++y) {
             for (int x = 0; x < size; ++x) {
-                const auto center = cell(x, y);
-                const bool wet = underwater(center);
-                const float z = heightAt(center);
-                Color total{0, 0, 0};
-                int samples = 0;
-                for (int j = y - 1; j <= y + 1; ++j) {
-                    for (int i = x - 1; i <= x + 1; ++i) {
-                        if (i < 0 || j < 0 || i >= size || j >= size) {
-                            continue;
-                        }
-                        const auto at = cell(i, j);
-                        Color color;
-                        if (wet) {
-                            if (!underwater(at)) {
-                                continue;
-                            }
-                            color = forHeight(water, heightAt(at), float(*mapHigh), average, float(*mapLow));
-                        } else {
-                            color = forHeight(colorAt(at), z, high, average, low);
-                        }
-                        for (int c = 0; c < 3; ++c) {
-                            total[std::size_t(c)] += color[std::size_t(c)];
-                        }
-                        ++samples;
+                const auto at = samplePoint(x, y);
+                const float height = heightAt(at);
+                Color color;
+                if (underwater(at)) {
+                    color = forHeight(water, height, float(*mapHigh), average, float(*mapLow));
+                } else {
+                    color = forHeight(colorAt(at), height, high, average, low);
+                    const float light = slopeLight(at);
+                    for (auto& channel: color) {
+                        channel = std::clamp(channel * light, 0.0f, 1.0f);
                     }
                 }
                 auto* pixel = &rgba[(std::size_t(y) * size + std::size_t(x)) * 4];
-                for (int c = 0; c < 3; ++c) {
-                    pixel[c] = std::uint8_t(std::lround(total[std::size_t(c)] / float(std::max(samples, 1)) * 255));
+                for (std::size_t channel = 0; channel < 3; ++channel) {
+                    pixel[channel] = std::uint8_t(std::lround(color[channel] * 255));
                 }
                 pixel[3] = 255;
             }

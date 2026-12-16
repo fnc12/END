@@ -30,6 +30,8 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
+#include <array>
+
 #include "Common/GameEngine.h"
 #include "Common/MessageStream.h"
 #include "Common/UserPreferences.h"
@@ -60,14 +62,15 @@ static GameWindow* mapList = nullptr;
 static MapSelectDialog mapSelectDialog;
 
 static GameWindow* buttonMapStartPosition[MAX_SLOTS] = {0};
-static NameKeyType buttonMapStartPositionID[MAX_SLOTS] = {NAMEKEY_INVALID,
-                                                          NAMEKEY_INVALID,
-                                                          NAMEKEY_INVALID,
-                                                          NAMEKEY_INVALID,
-                                                          NAMEKEY_INVALID,
-                                                          NAMEKEY_INVALID,
-                                                          NAMEKEY_INVALID,
-                                                          NAMEKEY_INVALID};
+// GeneralsX @refactor fnc12 16/12/2026 std::array, not a C array (AGENTS.md).
+static std::array<NameKeyType, MAX_SLOTS> buttonMapStartPositionID = {NAMEKEY_INVALID,
+                                                                      NAMEKEY_INVALID,
+                                                                      NAMEKEY_INVALID,
+                                                                      NAMEKEY_INVALID,
+                                                                      NAMEKEY_INVALID,
+                                                                      NAMEKEY_INVALID,
+                                                                      NAMEKEY_INVALID,
+                                                                      NAMEKEY_INVALID};
 
 static GameWindow* winMapPreview = nullptr;
 static NameKeyType winMapPreviewID = NAMEKEY_INVALID;
@@ -161,8 +164,8 @@ void SkirmishMapSelectMenuInit(WindowLayout* layout, void* userData) {
     AsciiString tmpString;
     for (Int i = 0; i < MAX_SLOTS; i++) {
         tmpString.format("SkirmishMapSelectMenu.wnd:ButtonMapStartPosition%d", i);
-        buttonMapStartPositionID[i] = TheNameKeyGenerator->nameToKey(tmpString);
-        buttonMapStartPosition[i] = TheWindowManager->winGetWindowFromId(winMapPreview, buttonMapStartPositionID[i]);
+        buttonMapStartPositionID.at(i) = TheNameKeyGenerator->nameToKey(tmpString);
+        buttonMapStartPosition[i] = TheWindowManager->winGetWindowFromId(winMapPreview, buttonMapStartPositionID.at(i));
         DEBUG_ASSERTCRASH(buttonMapStartPosition[i], ("Could not find the ButtonMapStartPosition[%d]", i));
         buttonMapStartPosition[i]->winHide(TRUE);
         buttonMapStartPosition[i]->winEnable(FALSE);
@@ -303,6 +306,7 @@ SkirmishMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData m
                 int rowSelected = mData2;
                 if (rowSelected < 0) {
                     positionStartSpots(AsciiString::TheEmptyString, buttonMapStartPosition, winMapPreview);
+                    mapSelectDialog.showMapInfo(nullptr);
                     //winMapPreview->winClearStatus(WIN_STATUS_IMAGE);
                     break;
                 }
@@ -321,7 +325,10 @@ SkirmishMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData m
                     asciiMap.translate(map);
                 asciiMap.toLower();
                 Image* image = getMapPreviewImage(asciiMap);
-                winMapPreview->winSetUserData((void*)TheMapCache->findMap(asciiMap));
+                const MapMetaData* mapMetaData = TheMapCache->findMap(asciiMap);
+                winMapPreview->winSetUserData((void*)mapMetaData);
+                // GeneralsX @feature fnc12 16/12/2026 The map's name, players, author and description under the preview.
+                mapSelectDialog.showMapInfo(mapMetaData);
                 if (image) {
                     winMapPreview->winSetEnabledImage(0, image);
                 } else {
