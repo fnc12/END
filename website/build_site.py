@@ -13,13 +13,15 @@ publishes that zip, and the flag macos.dmg ("yes" or "no") tells the download pa
 to show. Each package found there is
 checked against SHA256SUMS.txt (a package without a line, or with another sum, stops the build), copied to
 <out>/download/files/ and its download card gets the size and the SHA-256. A package that is not there yet keeps its
-card as "Coming soon". The same for --map. <out>/download/files/END-<version>-SHA256SUMS.txt lists every file
+card as "Coming soon". The same for the maps of the download pages (DOWNLOAD_MAPS: a --map file of that name gets
+the card's fields <key>.url, .size, .sha256, .file and .state). <out>/download/files/END-<version>-SHA256SUMS.txt lists every file
 copied, in sha256sum's format, so the server can check the upload (publish.sh does).
 
 --no-files fills the pages in the same way but does not copy the files (a preview of the pages only).
 
 Map pages, GitHub style (endrts.com/map/<owner>/<map>/ and /ru/map/<owner>/<map>/): every website/maps/<owner>/<map>/
-page.json (title, version, install_name, source, screenshot, the English and Russian texts) is rendered with
+page.json (title, version, install_name, source, screenshot, the author when not the owner, the English and Russian
+texts) is rendered with
 templates/map.html and templates/map.ru.html. The --map file whose name is the page's "source" becomes
 map/<owner>/<map>/<map>.endmap, with map.json next to it (format 1: owner, map, title, version, file, install_name, size,
 sha256: what the game reads to open endrts://map/<owner>/<map>, end_links::MapManifestParser) and minimap.png (the map's
@@ -75,7 +77,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.path.join(HERE, "src")
 FILES_PATH = "download/files"
 FILES_URL = "/" + FILES_PATH + "/"
-MAP_NAME = "Straight to Hormuz.endmap"
+# GeneralsX @feature fnc12 16/12/2026 The maps of the download pages, each a card of its own: (field key, file name).
+# Since END 0.1.5 also Pripyat V3, the community map shipped with the game.
+DOWNLOAD_MAPS = (
+    ("map", "Straight to Hormuz.endmap"),
+    ("pripyat", "Pripyat V3.endmap"),
+)
+DOWNLOAD_MAP_KEYS = tuple(key for key, _ in DOWNLOAD_MAPS)
 # Each system's package names, the first the current form: a release folder may hold an older form (0.1.0 shipped the
 # macOS app as a zip, later releases as a disk image).
 PACKAGES = (
@@ -662,16 +670,18 @@ def collect(args):
             soon(fields, key)
     fields["macos.dmg"] = "yes" if fields["macos.file"].endswith(".dmg") else "no"
     fields["editor.packages"] = "yes" if any(fields[key + ".state"] == "ready" for key in EDITOR_PACKAGE_KEYS) else "no"
-    fields["map.file"] = MAP_NAME
-    download_map = args.map[0] if args.map else None
-    if download_map:
-        if not os.path.isfile(download_map):
-            fail("no map file %s" % download_map)
-        digest = sha256_of(download_map)
-        ready(fields, "map", MAP_NAME, download_map, digest)
-        files.append((MAP_NAME, download_map, digest))
-    else:
-        soon(fields, "map")
+    maps = {os.path.basename(path): path for path in args.map}
+    for key, map_name in DOWNLOAD_MAPS:
+        fields[key + ".file"] = map_name
+        download_map = maps.get(map_name)
+        if download_map:
+            if not os.path.isfile(download_map):
+                fail("no map file %s" % download_map)
+            digest = sha256_of(download_map)
+            ready(fields, key, map_name, download_map, digest)
+            files.append((map_name, download_map, digest))
+        else:
+            soon(fields, key)
     sums_name = "END-%s-SHA256SUMS.txt" % version
     fields["sums.file"] = sums_name
     fields["sums.url"] = FILES_URL + urllib.parse.quote(sums_name) if files else "#"
@@ -836,6 +846,7 @@ def build_map_pages(args, fields, out):
             "page.owner": owner,
             "page.name": name,
             "page.title": html.escape(page["title"]),
+            "page.author": html.escape(page.get("author", owner)),
             "page.version": html.escape(page["version"]),
             "page.install_name": html.escape(install_name_of(page)),
             "page.file": file_name,
@@ -963,7 +974,7 @@ def build(args):
     LatestJson(out, args.version).build()
     build_map_pages(args, fields, out)
     version_assets(out)
-    for key in ("windows", "macos", "linux", "map") + EDITOR_PACKAGE_KEYS:
+    for key in ("windows", "macos", "linux") + DOWNLOAD_MAP_KEYS + EDITOR_PACKAGE_KEYS:
         print("%-8s %-6s %s" % (key, fields[key + ".state"], fields[key + ".file"]))
     print("editor   %s" % ", ".join("%s %s" % (system, "ready" if fields["editor.%s.ready" % system] == "yes" else "soon")
                                     for system in EDITOR_SYSTEMS))
@@ -978,8 +989,8 @@ def main():
     parser.add_argument("--out", required=True, help="an empty or new folder for the site")
     parser.add_argument("--release", help="the folder with the packages and SHA256SUMS.txt")
     parser.add_argument("--map", action="append", default=[],
-                        help="a map file to publish: the first is the download page's Straight to Hormuz.endmap; each also "
-                             "goes on the map page whose page.json names it as its source")
+                        help="a map file to publish: one named as a DOWNLOAD_MAPS file gets its card on the download "
+                             "pages; each also goes on the map page whose page.json names it as its source")
     parser.add_argument("--no-files", action="store_true", help="fill in the pages but do not copy the files")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?", args.version):

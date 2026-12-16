@@ -90,7 +90,7 @@ steps:
       - cd "$${END_CI_ROOT}/END"
       - python3 -I website/test_build_site.py
       - python3 -I scripts/release/test_package_release.py
-      - node --test website/tests/editor_os.test.js website/tests/gallery.test.js website/tests/shot_theme.test.js
+      - node --test website/tests/editor_os.test.js website/tests/gallery.test.js website/tests/shot_theme.test.js website/tests/map_open.test.js
       - python3 -I Editor/icons/test_editor_icons.py
       - python3 -I scripts/qa/replays/test_compare_platform_results.py
 

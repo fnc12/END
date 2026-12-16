@@ -200,7 +200,7 @@ th { color: var(--muted); font-weight: 600; }
 .hero h1.page-title { font-size: clamp(34px, 7vw, 52px); letter-spacing: 0.02em; }
 .after-table { margin-top: 14px; }
 .sums-note { font-size: 15px; }
-.map-card .map-card-note { margin: 8px 0 0; }
+.map-card .map-card-note, .map-card .map-card-page { margin: 8px 0 0; }
 .map-card .map-card-button { display: block; }
 .map-card .map-card-sha { margin-top: 10px; }
 .map-card .map-card-where { margin: 6px 0 0; }
@@ -220,6 +220,8 @@ th { color: var(--muted); font-weight: 600; }
 	margin: 22px 0;
 }
 .map-pictures .minimap img { image-rendering: pixelated; aspect-ratio: 1; }
+/* A screenshot smaller than its column (Pripyat V3's 512 preview) keeps its own size instead of a blurry zoom. */
+.map-pictures figure:not(.minimap) img { width: auto; }
 .map-actions {
 	background: var(--panel);
 	border: 1px solid var(--line);
@@ -235,6 +237,9 @@ th { color: var(--muted); font-weight: 600; }
 	padding: 16px 20px;
 }
 .map-actions .download-link { margin: 12px 0 0; font-size: 15px; }
+/* map-open.js shows it when a click of the button opened nothing (END not installed). */
+.map-actions .open-fallback { margin: 10px 0 0; text-align: center; font-size: 15px; }
+.map-actions .open-fallback[hidden], .map-page.soon .open-fallback { display: none; }
 .map-actions .sha { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; overflow-wrap: anywhere; }
 .map-actions .sha code { font-size: 12px; }
 .map-actions .soon-note {

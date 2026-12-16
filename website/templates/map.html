@@ -10,6 +10,7 @@
 <link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script src="/gallery.js" defer></script>
+<script src="/map-open.js" defer></script>
 <link rel="alternate" hreflang="ru" href="https://endrts.com/ru/map/{{page.owner}}/{{page.name}}/">
 <meta property="og:title" content="{{page.title}} - a map for END">
 <meta property="og:description" content="{{page.summary}}">
@@ -34,7 +35,7 @@
 <div class="wrap map-page {{page.state}}">
 	<p class="map-path"><span>{{page.owner}}</span> / <strong>{{page.name}}</strong></p>
 	<h1>{{page.title}}</h1>
-	<p class="map-facts">Version {{page.version}}<span class="size"> &middot; {{page.size}} MB</span> &middot; by {{page.owner}}</p>
+	<p class="map-facts">Version {{page.version}}<span class="size"> &middot; {{page.size}} MB</span> &middot; Map by {{page.author}}</p>
 	<p class="lead">{{page.summary}}</p>
 
 	<div class="map-pictures">
@@ -49,6 +50,7 @@
 
 	<div class="map-actions">
 		<a class="btn open-game" href="{{page.link}}">OPEN IN YOUR GAME</a>
+		<p class="open-fallback" data-open-fallback hidden>Nothing opened? <a href="/download/">Install END first</a>.</p>
 		<span class="soon-note">Coming soon</span>
 		<p class="download-link"><a href="/map/{{page.owner}}/{{page.name}}/{{page.file}}" download>Download {{page.file}}</a> ({{page.size}} MB)
 		<span class="sha">SHA-256 <code>{{page.sha256}}</code></span></p>
