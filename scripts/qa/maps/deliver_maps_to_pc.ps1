@@ -1,7 +1,7 @@
 # The Windows half of deliver_maps.sh (runs on the gaming PC): put the maps the Mac built, uploaded into
 # -Staging, into the player's game and map folders, and check them by their SHA-256.
 #
-#   - EndMaps.big ("Straight to Hormuz", END's official maps) over the game's own EndMaps.big under -Game (the one
+#   - EndMaps.big ("Straight to Hormuz" and "Pripyat V3", END's official maps) over the game's own EndMaps.big under -Game (the one
 #     already there, wherever it is in the game folder; next to END.exe when there is none).
 #   - "Bay of Pigs.endmap" into the two user map folders the game reads: [MyDocuments]\Command and Conquer Generals Zero
 #     Hour Data\Maps\Bay of Pigs\ and <-UserData>\Maps\Bay of Pigs\.
@@ -9,7 +9,7 @@
 # When the player's game (an END.exe under -Game) runs, nothing is replaced: the files stay in -Staging and the exit
 # code is 3 (run the script again when the game is closed). The CI's games (D:\ci\...) do not count.
 # -Check: each map is played headless for 300 frames by -Game's END.exe at low priority, with a throwaway user data
-# folder (Hormuz as the official map from the new EndMaps.big, Bay of Pigs as a user map); each must print TEST_MAP ok.
+# folder (Hormuz and Pripyat V3 as official maps from the new EndMaps.big, Bay of Pigs as a user map); each must print TEST_MAP ok.
 # On success -Staging is deleted. Exit code: 0 delivered (and checked), 3 staged only, 1 a failure.
 param(
     [Parameter(Mandatory = $true)][string]$Staging,
@@ -74,6 +74,7 @@ if ($Check) {
     Copy-Item -LiteralPath $stagedBayOfPigs -Destination "$work\user\Maps\Bay of Pigs\" -Force
     $runs = @(
         @('Straight to Hormuz', 'Maps\Straight to Hormuz\Straight to Hormuz.endmap'),
+        @('Pripyat V3', 'Maps\Pripyat V3\Pripyat V3.endmap'),
         @('Bay of Pigs', "$work\user\Maps\Bay of Pigs\Bay of Pigs.endmap"))
     $previousUserData = $env:GENERALSX_USER_DATA_DIR
     $env:GENERALSX_USER_DATA_DIR = "$work\user"

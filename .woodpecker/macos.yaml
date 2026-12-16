@@ -144,6 +144,7 @@ steps:
     when: *game_data_events
 
   # The tech shipyard, "Straight to Hormuz" and "Bay of Pigs": every bug of the owner's playtests has a check there.
+  # "Pripyat V3" (a community map in EndMaps.big): listed in the END Maps tab and played from the archive.
   - name: shipyard-and-hormuz
     image: bash
     commands:
@@ -153,7 +154,8 @@ steps:
       - shipyard=0; ./scripts/qa/maps/run-shipyard-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || shipyard=$$?
       - hormuz=0; ./scripts/qa/maps/run-hormuz-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || hormuz=$$?
       - bop=0; ./scripts/qa/maps/run-bay-of-pigs-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || bop=$$?
-      - exit $$((shipyard + hormuz + bop))
+      - pripyat=0; ./scripts/qa/maps/run-pripyat-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || pripyat=$$?
+      - exit $$((shipyard + hormuz + bop + pripyat))
     when:
       - event: [push, manual]
         status: [success, failure]

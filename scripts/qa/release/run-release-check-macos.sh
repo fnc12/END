@@ -96,7 +96,7 @@ for _ in range(count):
     end = data.index(b"\0", position + 8)
     name = data[position + 8:end].decode("latin-1")
     position = end + 1
-    if name.endswith(".endmap"):
+    if name.replace("\\", "/").lower().endswith("/straight to hormuz.endmap"):  # EndMaps.big holds more maps
         open(sys.argv[2], "wb").write(data[offset:offset + size])
 EOF
     old_args=(-testMap "${unzip_map}" -testMapFrames 120 -testMapSeed 1 -testMapAI 3 -testMapSaveFrame 60)

@@ -7,3 +7,6 @@ scripts/qa/maps/**/*.json text eol=lf
 Tests/replays/*.json text eol=lf
 # GeneralsX @build fnc12 15/12/2026 cmd.exe reads its scripts with CRLF (with LF a label or a long line can misparse).
 scripts/release/*.cmd text eol=crlf
+# The community maps' own files (scripts/qa/maps/pripyat/<map>/: the author's .map, map.ini, .tga), byte for byte as
+# their authors shared them (a CRLF map.ini stays CRLF).
+scripts/qa/maps/pripyat/*/* -text

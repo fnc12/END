@@ -2,7 +2,7 @@
 # Rebuild BOTH of END's naval maps from this tree and put them into the owner's games, on the gaming PC and on this Mac
 # (AGENTS.md, "Maps that share mechanics"): "Straight to Hormuz" ships inside the game in EndMaps.big, "Bay of Pigs" is a user map, and
 # both carry the shared shipyard and naval data (scripts/qa/maps/shipyard/), so a fix of that data reaches the player
-# only when both are rebuilt.
+# only when both are rebuilt. EndMaps.big also holds END's other official maps (today the community map "Pripyat V3").
 #
 #   ./scripts/qa/maps/deliver_maps.sh [--check] [--pc-only | --mac-only] [end-editor-cli]
 #
@@ -13,7 +13,7 @@
 #    run this again later); otherwise EndMaps.big over the game's own one, Bay of Pigs into both user map folders
 #    ([MyDocuments]\Command and Conquer Generals Zero Hour Data\Maps\Bay of Pigs\ and D:\END\UserData\Maps\Bay of
 #    Pigs\), every copy checked by its SHA-256.
-# 3. --check: the PC's game plays each map headless for 300 frames (low priority, a throwaway user data folder) and must
+# 3. --check: the PC's game plays each map (also Pripyat V3 from EndMaps.big) headless for 300 frames (low priority, a throwaway user data folder) and must
 #    print TEST_MAP ok. The staging folder is deleted after success.
 # 4. This Mac: EndMaps.big into /Applications/END.app/Contents/Resources/ (where the release puts it; the bundle is
 #    signed ad hoc again, as scripts/tooling/update-end-apps-macos.sh signs it) and Bay of Pigs into the user map folder
@@ -67,7 +67,7 @@ if [[ -n "${MAPS_FROM:-}" ]]; then
     cp "${MAPS_FROM}/EndMaps.big" "${WORK}/EndMaps.big"
     cp "${MAPS_FROM}/${BOP}.endmap" "${WORK}/maps/${BOP}/${BOP}.endmap"
 else
-    echo "== building EndMaps.big (Straight to Hormuz) and ${BOP} from $(git -C "${PROJECT_ROOT}" rev-parse --short HEAD)"
+    echo "== building EndMaps.big (Straight to Hormuz, Pripyat V3) and ${BOP} from $(git -C "${PROJECT_ROOT}" rev-parse --short HEAD)"
     nice -n 10 "${PROJECT_ROOT}/scripts/release/build-end-maps.sh" "${CLI}" "${WORK}/EndMaps.big" > "${WORK}/hormuz.log" 2>&1 \
         || { tail -30 "${WORK}/hormuz.log"; echo "EndMaps.big was not built" >&2; exit 1; }
     nice -n 10 python3 -I "${PROJECT_ROOT}/scripts/qa/maps/bay_of_pigs/build_bay_of_pigs_map.py" "${CLI}" "${ZH_DATA}" \
@@ -76,8 +76,10 @@ else
 fi
 BOP_MAP="${WORK}/maps/${BOP}/${BOP}.endmap"
 [[ -s "${BOP_MAP}" ]] || { echo "${BOP} was not written" >&2; exit 1; }
-python3 -I "${PROJECT_ROOT}/scripts/tooling/build_big.py" list "${WORK}/EndMaps.big" | grep -q "Straight to Hormuz.endmap" \
-    || { echo "EndMaps.big holds no Straight to Hormuz" >&2; exit 1; }
+for official in "Straight to Hormuz" "Pripyat V3"; do
+    python3 -I "${PROJECT_ROOT}/scripts/tooling/build_big.py" list "${WORK}/EndMaps.big" | grep -q "${official}.endmap" \
+        || { echo "EndMaps.big holds no ${official}" >&2; exit 1; }
+done
 END_MAPS_HASH="$(sha256 "${WORK}/EndMaps.big")"
 BOP_HASH="$(sha256 "${BOP_MAP}")"
 echo "EndMaps.big        ${END_MAPS_HASH}"

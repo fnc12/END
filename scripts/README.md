@@ -64,7 +64,7 @@ version (Finder > Get Info, About) is `<commit date>-<short commit>`, the full c
   bundle stays staged and the first run after it quits swaps it in. A failed build keeps the
   installed app and is retried only on a newer master. One run at a time (a lock in `state/`).
 - The game's bundle gets END's official maps made from its commit, as the release has them:
-  `Contents/Resources/EndMaps.big` ("Straight to Hormuz", `release/build-end-maps.sh` with an
+  `Contents/Resources/EndMaps.big` ("Straight to Hormuz", "Pripyat V3", `release/build-end-maps.sh` with an
   `end-editor-cli` built in `build/editor-cli` of the clone, from the Mac's game data in `~/GeneralsX`).
   So a change of the shared map data (`qa/maps/`, `Editor/core/`) rebuilds the game's bundle too.
 - Settings: `~/GeneralsX/var/end-apps-update.env` (sourced; `VCPKG_ROOT`, `VULKAN_SDK` for
@@ -94,7 +94,7 @@ Utilities for large-scale code refactoring and fixes:
 ### `qa/` - Quality Assurance & Testing
 
 #### `qa/maps/deliver_maps.sh` - both naval maps into the owner's games (gaming PC and this Mac)
-Rebuilds "Straight to Hormuz" (`EndMaps.big`) and "Bay of Pigs" from the tree and installs them: on the
+Rebuilds "Straight to Hormuz" (`EndMaps.big`, with the community map "Pripyat V3") and "Bay of Pigs" from the tree and installs them: on the
 gaming PC `EndMaps.big` over `D:\END\Game`'s own and Bay of Pigs into both user map folders
 (`qa/maps/deliver_maps_to_pc.ps1` there), on this Mac `EndMaps.big` into `/Applications/END.app` and
 Bay of Pigs into the user map folder; every copy checked by its SHA-256. A running game is never

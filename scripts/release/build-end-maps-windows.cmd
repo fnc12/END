@@ -1,7 +1,7 @@
 @echo off
 rem build-end-maps.sh's steps on Windows (the gaming PC, it holds the game data): end-editor-cli (x64), END's official
-rem maps made from nothing with it, packed into EndMaps.big. Used by end-release-packages.yml (the release) and ci.yml
-rem (every master build's Windows game).
+rem maps made with it (Hormuz from nothing, the community maps from their authors' files), packed into EndMaps.big.
+rem Used by end-release-packages.yml (the release) and ci.yml (every master build's Windows game).
 rem
 rem   scripts\release\build-end-maps-windows.cmd <build dir of end-editor-cli> <work dir> <out\EndMaps.big>
 rem
@@ -19,12 +19,16 @@ cmake -S Editor\core -B "%CLI_BUILD%" -G Ninja -DCMAKE_MAKE_PROGRAM="%NINJA%" -D
 cmake --build "%CLI_BUILD%" --target end-editor-cli --parallel 2 || exit /b 3
 if exist "%WORK%" rmdir /s /q "%WORK%"
 python -I scripts\qa\maps\hormuz\build_hormuz_map.py "%CLI_BUILD%\end-editor-cli.exe" "%CNC_GENERALS_ZH_PATH%" "%CNC_GENERALS_PATH%" "%WORK%\maps" || exit /b 4
-if not exist "%WORK%\maps\Straight to Hormuz\Straight to Hormuz.endmap" (echo the map was not written & exit /b 5)
-mkdir "%WORK%\archive\Maps\Straight to Hormuz"
-copy "%WORK%\maps\Straight to Hormuz\Straight to Hormuz.endmap" "%WORK%\archive\Maps\Straight to Hormuz\" >nul || exit /b 6
+python -I scripts\qa\maps\pripyat\build_pripyat_map.py "%CLI_BUILD%\end-editor-cli.exe" "%CNC_GENERALS_ZH_PATH%" "%CNC_GENERALS_PATH%" "%WORK%\maps" || exit /b 4
+for %%M in ("Straight to Hormuz" "Pripyat V3") do (
+    if not exist "%WORK%\maps\%%~M\%%~M.endmap" (echo the map %%~M was not written & exit /b 5)
+    mkdir "%WORK%\archive\Maps\%%~M"
+    copy "%WORK%\maps\%%~M\%%~M.endmap" "%WORK%\archive\Maps\%%~M\" >nul || exit /b 6
+)
 for %%F in ("%OUT%") do if not exist "%%~dpF" mkdir "%%~dpF"
 if exist "%OUT%" del "%OUT%"
 python -I scripts\tooling\build_big.py pack "%WORK%\archive" "%OUT%" || exit /b 7
 certutil -hashfile "%WORK%\archive\Maps\Straight to Hormuz\Straight to Hormuz.endmap" SHA256
+certutil -hashfile "%WORK%\archive\Maps\Pripyat V3\Pripyat V3.endmap" SHA256
 certutil -hashfile "%OUT%" SHA256
 exit /b 0
