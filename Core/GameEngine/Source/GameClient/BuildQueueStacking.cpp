@@ -22,7 +22,8 @@
 
 std::size_t BuildQueueStacking::add(std::vector<BuildQueueStack>& stacks,
                                     std::optional<unsigned int> unitTemplateId) const {
-    if (unitTemplateId.has_value() && !stacks.empty() && stacks.back().unitTemplateId == unitTemplateId) {
+    if (unitTemplateId.has_value() && !stacks.empty() && stacks.back().unitTemplateId == unitTemplateId &&
+        stacks.back().count < maxStackCount) {
         ++stacks.back().count;
         return stacks.size() - 1;
     }

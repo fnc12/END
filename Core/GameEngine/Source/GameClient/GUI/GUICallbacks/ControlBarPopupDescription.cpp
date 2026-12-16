@@ -277,7 +277,7 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
                     }
                 }
             } else if (commandButton->getScienceVec().size() == 1) {
-                st = commandButton->getScienceVec()[0];
+                st = commandButton->getScienceVec().at(0);
                 if (commandButton->getCommandType() != GUI_COMMAND_PURCHASE_SCIENCE) {
                     //Now that we got the science for the button that executes the science, we need
                     //to generate a simpler help text!
@@ -355,7 +355,10 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
                     if (commandButton->getCommandType() == GUI_COMMAND_PLAYER_UPGRADE ||
                         commandButton->getCommandType() == GUI_COMMAND_OBJECT_UPGRADE) {
                         ProductionUpdateInterface* pui = selectedObject->getProductionUpdateInterface();
-                        if (pui && pui->getProductionCount() == MAX_BUILD_QUEUE_BUTTONS) {
+                        // GeneralsX @feature fnc12 16/12/2026 Full when the producer's own limit is reached, no longer at
+                        // 9 entries (ControlBar::getCommandAvailability's queueMaxed).
+                        if (pui && pui->getProductionCount() >= MAX_BUILD_QUEUE_BUTTONS &&
+                            pui->canQueueUpgrade(nullptr) == CANMAKE_QUEUE_FULL) {
                             descrip.concat(L"\n\n");
                             descrip.concat(TheGameText->fetch("TOOLTIP:TooltipCannotPurchaseBecauseQueueFull"));
                         } else if (!TheUpgradeCenter->canAffordUpgrade(ThePlayerList->getLocalPlayer(),

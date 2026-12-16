@@ -125,6 +125,11 @@ struct QuantityModifier {
     Int m_quantity;
 };
 
+// GeneralsX @feature fnc12 16/12/2026 The most entries a production queue takes when its INI sets no MaxQueueEntries: not a
+// gameplay limit (money is), a guard against garbage orders, the most a save holds (the queue's length is an
+// UnsignedShort in ProductionUpdate::xfer).
+constexpr Int productionQueueEntriesGuard = 65535;
+
 //-------------------------------------------------------------------------------------------------
 class ProductionUpdateModuleData : public UpdateModuleData {
 
@@ -137,7 +142,7 @@ class ProductionUpdateModuleData : public UpdateModuleData {
         m_constructionCompleteDuration;  ///< in frames, how long we state in "construction complete" condition after making something
     std::vector<QuantityModifier>
         m_quantityModifiers;  ///< Quantity modifiers modify the number of specified object to created whenever produced.
-    Int m_maxQueueEntries;  ///< max things that can be queued at once.
+    Int m_maxQueueEntries;  ///< max things that can be queued at once (INI MaxQueueEntries, else productionQueueEntriesGuard).
     DisabledMaskType m_disabledTypesToProcess;
 
     ProductionUpdateModuleData();

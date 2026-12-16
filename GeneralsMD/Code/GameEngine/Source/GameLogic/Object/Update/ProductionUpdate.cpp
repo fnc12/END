@@ -30,6 +30,8 @@
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
+#include <array>
+
 #include "Common/BitFlagsIO.h"
 #include "Common/BuildAssistant.h"
 #include "Common/CRCDebug.h"
@@ -57,11 +59,11 @@
 
 // PUBLIC /////////////////////////////////////////////////////////////////////////////////////////
 
-static const ModelConditionFlagType theOpeningFlags[] = {MODELCONDITION_DOOR_1_OPENING,
-                                                         MODELCONDITION_DOOR_2_OPENING,
-                                                         MODELCONDITION_DOOR_3_OPENING,
-                                                         MODELCONDITION_DOOR_4_OPENING};
-static_assert(ARRAY_SIZE(theOpeningFlags) == DOOR_COUNT_MAX, "Incorrect array size");
+// GeneralsX @refactor fnc12 16/12/2026 std::array, not a C array.
+static const std::array<ModelConditionFlagType, DOOR_COUNT_MAX> theOpeningFlags = {MODELCONDITION_DOOR_1_OPENING,
+                                                                                   MODELCONDITION_DOOR_2_OPENING,
+                                                                                   MODELCONDITION_DOOR_3_OPENING,
+                                                                                   MODELCONDITION_DOOR_4_OPENING};
 
 static const ModelConditionFlagType theClosingFlags[] = {MODELCONDITION_DOOR_1_CLOSING,
                                                          MODELCONDITION_DOOR_2_CLOSING,
@@ -91,7 +93,11 @@ ProductionUpdateModuleData::ProductionUpdateModuleData() {
     m_doorClosingTime = 0;
     m_constructionCompleteDuration = 0;
     m_quantityModifiers.clear();
-    m_maxQueueEntries = 9;
+    // GeneralsX @feature fnc12 16/12/2026 A factory's queue is limited by money only (owner, 16/12/2026; each entry is paid
+    // for when it is queued, as EA did). EA's 9 entries are gone: the default is only a guard against garbage orders
+    // from the network or a replay, the most a save holds (xfer writes the queue's length as an UnsignedShort). Objects
+    // whose INI sets MaxQueueEntries (1 or 2 in the retail data, for their upgrades) keep their limit.
+    m_maxQueueEntries = productionQueueEntriesGuard;
     m_disabledTypesToProcess = MAKE_DISABLED_MASK(DISABLED_HELD);
 }
 
