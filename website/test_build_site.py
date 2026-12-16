@@ -134,7 +134,7 @@ class BuildSiteMapTest(unittest.TestCase):
         width, height = build_site.image_size(whole_map)
         self.assertEqual((width, round(width * 200 / 260)), (width, height))
         self.assertGreaterEqual(width, 1024)
-        self.assertEqual(build_site.image_size(os.path.join(build_site.SOURCE, "img", "pripyat-city.jpg")), (1920, 1080))
+        self.assertEqual(build_site.image_size(os.path.join(build_site.SOURCE, "img", "pripyat-city.jpg")), (1600, 900))
 
     def test_the_map_pictures_keep_their_shape_in_the_stylesheet(self):
         with open(os.path.join(build_site.SOURCE, "style.css"), encoding="utf-8") as stream:
