@@ -25,10 +25,9 @@
 // The save/load window is used for a variety of formats, using this type during the
 // save/load menu initialization you can make that menu allow loading only, or allow
 // both saving and loading from the same menu.
-enum class SaveLoadLayoutType : Int
-{
-	invalid = 0,
-	saveAndLoad = 1,
-	loadOnly = 2,
-	saveOnly = 3,
+enum class SaveLoadLayoutType : Int {
+    invalid = 0,
+    saveAndLoad = 1,
+    loadOnly = 2,
+    saveOnly = 3,
 };
