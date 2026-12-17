@@ -340,11 +340,13 @@ GameLogic::GameLogic() {
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 Bool GameLogic::isInSinglePlayerGame() const {
-    if (rts::isSinglePlayerGame(m_gameMode))
+    if (rts::isSinglePlayerGame(m_gameMode)) {
         return true;
+    }
 
-    if (TheRecorder && TheRecorder->isPlaybackMode() && rts::isSinglePlayerGame(TheRecorder->getGameMode()))
+    if (TheRecorder && TheRecorder->isPlaybackMode() && rts::isSinglePlayerGame(TheRecorder->getGameMode())) {
         return true;
+    }
 
     return false;
 }
@@ -572,15 +574,17 @@ static Object* placeObjectAtPosition(Int slotNum,
         // thing needs to be considered as Built for Game specific stuff.
         for (BehaviorModule** m = obj->getBehaviorModules(); *m; ++m) {
             CreateModuleInterface* create = (*m)->getCreate();
-            if (!create)
+            if (!create) {
                 continue;
+            }
             create->onBuildComplete();
         }
 
         // Since the team now has members, activate it.
         // srj sez: team should not be null, but could be for ill-formed user maps. so don't crash.
-        if (team)
+        if (team) {
             team->setActive();
+        }
         TheAI->pathfinder()->addObjectToPathfindMap(obj);
         if (obj->getAIUpdateInterface() && !obj->isKindOf(KINDOF_IMMOBILE)) {
             CRCDEBUG_LOG(("Not immobile - adjusting dest"));
@@ -609,8 +613,9 @@ placeNetworkBuildingsForPlayer(Int slotNum, const GameSlot* pSlot, Player* pPlay
     Waypoint* waypoint = findNamedWaypoint(waypointName);
     Waypoint* rallyWaypoint = findNamedWaypoint(rallyWaypointName);
     DEBUG_ASSERTCRASH(waypoint, ("Player %d has no starting waypoint (Player_%d_Start)", slotNum, startPos));
-    if (!waypoint)
+    if (!waypoint) {
         return;
+    }
 
     Coord3D pos = *waypoint->getLocation();
     pos.z = TheTerrainLogic->getGroundHeight(pos.x, pos.y);
@@ -620,14 +625,16 @@ placeNetworkBuildingsForPlayer(Int slotNum, const GameSlot* pSlot, Player* pPlay
     DEBUG_ASSERTCRASH(
         !buildingTemplateName.isEmpty(),
         ("no starting building type for player %d (playertemplate %ls)", slotNum, pTemplate->getDisplayName().str()));
-    if (buildingTemplateName.isEmpty())
+    if (buildingTemplateName.isEmpty()) {
         return;
+    }
 
     DEBUG_LOG(("Placing starting building at waypoint %s", waypointName.str()));
     Object* conYard = placeObjectAtPosition(slotNum, buildingTemplateName, pos, pPlayer, pTemplate);
 
-    if (!conYard)
+    if (!conYard) {
         return;
+    }
 
     pPlayer->onStructureCreated(nullptr, conYard);
     pPlayer->onStructureConstructionComplete(nullptr, conYard, FALSE);
@@ -677,8 +684,9 @@ LoadScreen* GameLogic::getLoadScreen(Bool loadingSaveGame) {
                     return NEW ChallengeLoadScreen;
                 }
                 return NEW SinglePlayerLoadScreen;
-            } else
+            } else {
                 return NEW ShellGameLoadScreen;
+            }
             break;
         }
         case GAME_SKIRMISH:
@@ -719,8 +727,9 @@ void handleNameChange(MapObject* mapObj) {
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 static void checkForDuplicateColors(GameInfo* game) {
-    if (!game)
+    if (!game) {
         return;
+    }
     Int i;
 
     // In QuickMatch, people can possibly set preferred color and house.
@@ -730,12 +739,14 @@ static void checkForDuplicateColors(GameInfo* game) {
     for (i = MAX_SLOTS - 1; i >= 0; --i) {
         GameSlot* slot = game->getSlot(i);
 
-        if (!slot || !slot->isOccupied())
+        if (!slot || !slot->isOccupied()) {
             continue;
+        }
 
         Int colorIdx = slot->getColor();
-        if (colorIdx < 0 || colorIdx >= TheMultiplayerSettings->getNumColors())
+        if (colorIdx < 0 || colorIdx >= TheMultiplayerSettings->getNumColors()) {
             continue;  // don't need to fix up random ones
+        }
 
         slot->setColor(-1);
         if (!game->isColorTaken(colorIdx)) {
@@ -750,8 +761,9 @@ static void checkForDuplicateColors(GameInfo* game) {
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 static void populateRandomSideAndColor(GameInfo* game) {
-    if (!game)
+    if (!game) {
         return;
+    }
     Int i;
 
 #define MORE_RANDOM
@@ -759,11 +771,13 @@ static void populateRandomSideAndColor(GameInfo* game) {
     std::vector<Int> startSlots;
     for (i = 0; i < ThePlayerTemplateStore->getPlayerTemplateCount(); ++i) {
         const PlayerTemplate* ptTest = ThePlayerTemplateStore->getNthPlayerTemplate(i);
-        if (!ptTest || ptTest->getStartingBuilding().isEmpty())
+        if (!ptTest || ptTest->getStartingBuilding().isEmpty()) {
             continue;
+        }
 
-        if (game->oldFactionsOnly() && !ptTest->isOldFaction())
+        if (game->oldFactionsOnly() && !ptTest->isOldFaction()) {
             continue;
+        }
 
         // Prevent from selecting the disabled Generals.
         // This is also enforced at GUI setup (GUIUtil.cpp).
@@ -776,10 +790,12 @@ static void populateRandomSideAndColor(GameInfo* game) {
         const GeneralPersona* general =
             TheChallengeGenerals ? TheChallengeGenerals->getGeneralByTemplateName(ptTest->getName()) : nullptr;
         Bool startsLocked = general ? !general->isStartingEnabled() : FALSE;
-        if (ptTest->getName().compareNoCase("FactionBossGeneral") == 0)
+        if (ptTest->getName().compareNoCase("FactionBossGeneral") == 0) {
             startsLocked = TRUE;
-        if (disallowLockedGenerals && startsLocked)
+        }
+        if (disallowLockedGenerals && startsLocked) {
             continue;
+        }
 
         startSlots.push_back(i);
     }
@@ -788,8 +804,9 @@ static void populateRandomSideAndColor(GameInfo* game) {
     for (i = 0; i < MAX_SLOTS; ++i) {
         GameSlot* slot = game->getSlot(i);
 
-        if (!slot || !slot->isOccupied())
+        if (!slot || !slot->isOccupied()) {
             continue;
+        }
 
         // clean up random factions
         Int playerTemplateIdx = slot->getPlayerTemplate();
@@ -828,8 +845,9 @@ static void populateRandomSideAndColor(GameInfo* game) {
             DEBUG_ASSERTCRASH(colorIdx == -1, ("Non-random bad color %d in slot %d", colorIdx, i));
             while (colorIdx == -1) {
                 colorIdx = GameLogicRandomValue(0, TheMultiplayerSettings->getNumColors() - 1);
-                if (game->isColorTaken(colorIdx))
+                if (game->isColorTaken(colorIdx)) {
                     colorIdx = -1;
+                }
             }
             DEBUG_LOG(("Setting color %d to %d", i, colorIdx));
             slot->setColor(colorIdx);
@@ -844,12 +862,14 @@ static const WaypointMap s_emptyWaypoints = WaypointMap();
 // GeneralsX @feature fnc12 27/11/2026 The default team of the player who starts at a start position
 // (0-based) in this multiplayer or skirmish game, or null when nobody starts there.
 static Team* startPositionTeam(Int startPosition) {
-    if (TheGameInfo == nullptr)
+    if (TheGameInfo == nullptr) {
         return nullptr;
+    }
     for (Int i = 0; i < MAX_SLOTS; ++i) {
         const GameSlot* slot = TheGameInfo->getConstSlot(i);
-        if (slot == nullptr || !slot->isOccupied() || slot->getStartPos() != startPosition)
+        if (slot == nullptr || !slot->isOccupied() || slot->getStartPos() != startPosition) {
             continue;
+        }
         AsciiString playerName;
         playerName.format("player%d", i);  // the slot's player (startNewGame)
         Player* player = ThePlayerList->findPlayerWithNameKey(NAMEKEY(playerName));
@@ -859,16 +879,18 @@ static Team* startPositionTeam(Int startPosition) {
 }
 
 static void populateRandomStartPosition(GameInfo* game) {
-    if (!game)
+    if (!game) {
         return;
+    }
 
     Int i;
     Int numPlayers = MAX_SLOTS;
     const MapMetaData* md = TheMapCache->findMap(game->getMap());
-    if (md)
+    if (md) {
         numPlayers = md->m_numPlayers;
-    else
+    } else {
         printf("Could not find map \"%s\"\n", game->getMap().str());
+    }
     DEBUG_ASSERTCRASH(md, ("Could not find map %s in the mapcache", game->getMap().str()));
 
     // generate a map of start spot distances
@@ -905,8 +927,9 @@ static void populateRandomStartPosition(GameInfo* game) {
     for (i = 0; i < MAX_SLOTS; ++i) {
         GameSlot* slot = game->getSlot(i);
 
-        if (!slot || !slot->isOccupied() || slot->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER)
+        if (!slot || !slot->isOccupied() || slot->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER) {
             continue;
+        }
 
         Int posIdx = slot->getStartPos();
         if (posIdx >= 0 || posIdx >= numPlayers) {
@@ -986,19 +1009,22 @@ static void populateRandomStartPosition(GameInfo* game) {
 	}
 #else  //GS  The new way puts teammates next to each other.
     Int teamPosIdx[MAX_SLOTS];
-    for (i = 0; i < MAX_SLOTS; ++i)
+    for (i = 0; i < MAX_SLOTS; ++i) {
         teamPosIdx[i] = -1;  //team has no starting position yet
+    }
 
     // now pick non-observer spots
     for (i = 0; i < MAX_SLOTS; ++i) {
         GameSlot* slot = game->getSlot(i);
 
-        if (!slot || !slot->isOccupied() || slot->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER)
+        if (!slot || !slot->isOccupied() || slot->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER) {
             continue;  //slot not used
+        }
 
         Int posIdx = slot->getStartPos();
-        if (posIdx >= 0 && posIdx < numPlayers)
+        if (posIdx >= 0 && posIdx < numPlayers) {
             continue;  //position already assigned
+        }
         DEBUG_ASSERTCRASH(posIdx == -1, ("Non-random bad start position %d in slot %d", posIdx, i));
 
         //choose a starting position
@@ -1008,15 +1034,17 @@ static void populateRandomStartPosition(GameInfo* game) {
             while (posIdx == -1) {
                 // This while loop shouldn't be neccessary, since we're first.  Why not, though?
                 posIdx = GameLogicRandomValue(0, numPlayers - 1);
-                if (game->isStartPositionTaken(posIdx))
+                if (game->isStartPositionTaken(posIdx)) {
                     posIdx = -1;
+                }
             }
             DEBUG_LOG(("Setting start position %d to %d (random choice)", i, posIdx));
             hasStartSpotBeenPicked = TRUE;
             slot->setStartPos(posIdx);
             taken[posIdx] = TRUE;
-            if (team > -1)
+            if (team > -1) {
                 teamPosIdx[team] = posIdx;  //remember where this team is
+            }
         } else {
             //pick teams far apart, team members close together
             if (team < 0 || teamPosIdx[team] == -1)  //if team None or team not yet placed
@@ -1025,22 +1053,25 @@ static void populateRandomStartPosition(GameInfo* game) {
                 Real farthestDistance = 0.0f;
                 Int farthestIndex = -1;
                 for (posIdx = 0; posIdx < numPlayers; ++posIdx) {
-                    if (taken[posIdx])
+                    if (taken[posIdx]) {
                         continue;  //skip occupied positions
+                    }
 
                     if (farthestIndex < 0) {
                         //take this one as best if none else
                         farthestIndex = posIdx;
                         for (Int n = 0; n < numPlayers; ++n) {
-                            if (taken[n] && n != posIdx)
+                            if (taken[n] && n != posIdx) {
                                 farthestDistance += startSpotDistance[posIdx][n];
+                            }
                         }
                     } else {
                         //find empty position furthest from all taken positions
                         Real dist = 0.0f;
                         for (Int n = 0; n < numPlayers; ++n) {
-                            if (taken[n] && n != posIdx)
+                            if (taken[n] && n != posIdx) {
                                 dist += startSpotDistance[posIdx][n];
+                            }
                         }
                         if (dist > farthestDistance) {
                             farthestDistance = dist;
@@ -1052,8 +1083,9 @@ static void populateRandomStartPosition(GameInfo* game) {
                 DEBUG_ASSERTCRASH(farthestIndex >= 0, ("Couldn't find a farthest spot!"));
                 slot->setStartPos(farthestIndex);
                 taken[farthestIndex] = TRUE;
-                if (team > -1)
+                if (team > -1) {
                     teamPosIdx[team] = farthestIndex;  //remember where this team is
+                }
             } else  //team already has a starting position
             {
                 //pick position closest to team
@@ -1079,26 +1111,31 @@ static void populateRandomStartPosition(GameInfo* game) {
     Int numPlayersInGame = 0;
     for (i = 0; i < MAX_SLOTS; ++i) {
         const GameSlot* slot = game->getConstSlot(i);
-        if (slot->isOccupied() && slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER)
+        if (slot->isOccupied() && slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER) {
             ++numPlayersInGame;
+        }
     }
     for (i = 0; i < MAX_SLOTS; ++i) {
         GameSlot* slot = game->getSlot(i);
 
-        if (!slot || !slot->isOccupied())
+        if (!slot || !slot->isOccupied()) {
             continue;
+        }
 
-        if (slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER)
+        if (slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER) {
             continue;
+        }
 
         // clean up random start spots
         Int posIdx = -1;
-        if (numPlayersInGame == 0)
+        if (numPlayersInGame == 0) {
             posIdx = 0;
+        }
         while (posIdx == -1) {
             posIdx = GameLogicRandomValue(0, numPlayers - 1);
-            if (!game->isStartPositionTaken(posIdx))
+            if (!game->isStartPositionTaken(posIdx)) {
                 posIdx = -1;
+            }
         }
         DEBUG_LOG(("Setting observer start position %d to %d", i, posIdx));
         slot->setStartPos(posIdx);
@@ -1241,8 +1278,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     // for save games, we read this value out of the save game file and it is important
     // that we preserve it as we load and execute the game
     //
-    if (loadingSaveGame == FALSE)
+    if (loadingSaveGame == FALSE) {
         m_nextObjID = (ObjectID)1;
+    }
 
     TheWritableGlobalData->m_loadScreenRender = TRUE;  ///< mark it so only a few select things are rendered during load
     TheWritableGlobalData->m_TiVOFastMode =
@@ -1357,13 +1395,15 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
         m_background = nullptr;
     }
     setFPMode();
-    if (TheCampaignManager)
+    if (TheCampaignManager) {
         TheCampaignManager->SetVictorious(FALSE);
+    }
     m_startNewGame = FALSE;
 
     // update the loadscreen
-    if (m_loadScreen)
+    if (m_loadScreen) {
         updateLoadProgress(LOAD_PROGRESS_POST_PARTICLE_INI_LOAD);
+    }
 
     DEBUG_ASSERTCRASH(m_frame == 0, ("framecounter expected to be 0 here"));
 
@@ -1384,8 +1424,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     // GeneralsX @feature fnc12 02/12/2026 The map's END triggers: read, checked and compiled now that the
     // INI layer's object types and the map's areas exist (END-TRIGGERS-DESIGN.md 7.4). A malformed row
     // or a type error ends the load like a malformed map.ini (10.1, 10.2).
-    if (TheEndMap->isOpen())
+    if (TheEndMap->isOpen()) {
         TheEndTriggers->compile(TheEndMap->content(), TheEndMap->mapPath());
+    }
     // anytime the world's size changes, must reset the partition mgr
     //ThePartitionManager->init();
 
@@ -1416,8 +1457,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
                 lastHeardFrom(i);
             }
 
-            if (!slot || !slot->isOccupied())
+            if (!slot || !slot->isOccupied()) {
                 continue;
+            }
 
             Dict d;
             d.clear();
@@ -1427,10 +1469,11 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
             d.setBool(TheKey_playerIsHuman, slot->isHuman());
             d.setUnicodeString(TheKey_playerDisplayName, slot->getName());
             const PlayerTemplate* pt;
-            if (slot->getPlayerTemplate() >= 0)
+            if (slot->getPlayerTemplate() >= 0) {
                 pt = ThePlayerTemplateStore->getNthPlayerTemplate(slot->getPlayerTemplate());
-            else
+            } else {
                 pt = ThePlayerTemplateStore->findPlayerTemplate(TheNameKeyGenerator->nameToKey("FactionObserver"));
+            }
             if (pt) {
                 d.setAsciiString(TheKey_playerFaction, KEYNAME(pt->getNameKey()));
             }
@@ -1445,8 +1488,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
             for (int j = 0; j < MAX_SLOTS; ++j) {
                 GameSlot* teamSlot = TheGameInfo->getSlot(j);
                 // for check to see if we're trying to add ourselves
-                if (i == j || !teamSlot->isOccupied())
+                if (i == j || !teamSlot->isOccupied()) {
                     continue;
+                }
 
                 DEBUG_LOG(("Player %d is team %d", j, teamSlot->getTeamNumber()));
 
@@ -1455,18 +1499,21 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
                 // if our team is None, or our team is not equal to their team,
                 // then their our enemy
                 Bool isEnemy = FALSE;
-                if (team == -1 || teamSlot->getTeamNumber() != team)
+                if (team == -1 || teamSlot->getTeamNumber() != team) {
                     isEnemy = TRUE;
+                }
                 DEBUG_LOG(("Player %d is %s", j, (isEnemy) ? "enemy" : "ally"));
 
                 if (isEnemy) {
-                    if (!enemiesString.isEmpty())
+                    if (!enemiesString.isEmpty()) {
                         enemiesString.concat(" ");
+                    }
                     enemiesString.concat(teamPlayerName);
                 } else {
                     // he's on our team, add him!
-                    if (!alliesString.isEmpty())
+                    if (!alliesString.isEmpty()) {
                         alliesString.concat(" ");
+                    }
                     alliesString.concat(teamPlayerName);
                 }
             }
@@ -1591,8 +1638,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     // GeneralsX @feature fnc12 03/12/2026 -replayTrace: a replay plays back with a trace (the map and the
     // players exist now, the map's objects are created below).
     if (TheRecorder != nullptr && TheRecorder->isPlaybackMode() &&
-        TheGlobalData->m_replayTraceOptions.file.isNotEmpty())
+        TheGlobalData->m_replayTraceOptions.file.isNotEmpty()) {
         TheReplayTrace->start();
+    }
 
     // update the loadscreen
     updateLoadProgress(LOAD_PROGRESS_POST_SCRIPT_ENGINE_NEW_MAP);
@@ -1796,16 +1844,19 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     // Special case, load any bridge map objects.
     for (MapObject* pMapObj = MapObject::getFirstMapObject(); pMapObj; pMapObj = pMapObj->getNext()) {
 
-        if (pMapObj->getFlag(FLAG_BRIDGE_FLAGS) || pMapObj->getFlag(FLAG_ROAD_FLAGS))
+        if (pMapObj->getFlag(FLAG_BRIDGE_FLAGS) || pMapObj->getFlag(FLAG_ROAD_FLAGS)) {
             continue;  // these roads & bridges are special cased in the terrain side.
+        }
 
         // get thing template based from map object name
         const ThingTemplate* thingTemplate = pMapObj->getThingTemplate();
-        if (thingTemplate == nullptr)
+        if (thingTemplate == nullptr) {
             continue;
+        }
 
-        if (!thingTemplate->isBridgeLike())
+        if (!thingTemplate->isBridgeLike()) {
             continue;
+        }
 
         Team* team = ThePlayerList->getNeutralPlayer()->getDefaultTeam();
         // create new object in the world
@@ -1855,8 +1906,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
         for (int i = 0; i < MAX_SLOTS; ++i) {
             GameSlot* slot = TheGameInfo->getSlot(i);
 
-            if (!slot || !slot->isOccupied())
+            if (!slot || !slot->isOccupied()) {
                 continue;
+            }
 
             Player* player = ThePlayerList->getPlayerFromSlotIndex(i);
 
@@ -1866,8 +1918,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
                 ThePartitionManager->revealMapForPlayerPermanently(player->getPlayerIndex());
             } else {
                 // remove shroud for the player in MP games
-                if (!TheMultiplayerSettings->isShroudInMultiplayer())
+                if (!TheMultiplayerSettings->isShroudInMultiplayer()) {
                     ThePartitionManager->revealMapForPlayer(player->getPlayerIndex());
+                }
             }
         }
     }
@@ -1897,11 +1950,13 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
         for (MapObject* pMapObj = MapObject::getFirstMapObject(); pMapObj; pMapObj = pMapObj->getNext()) {
             // get thing template based from map object name
             const ThingTemplate* thingTemplate = pMapObj->getThingTemplate();
-            if (thingTemplate == nullptr)
+            if (thingTemplate == nullptr) {
                 continue;
+            }
             // don't create trees and shrubs if this is one and we have that option off
-            if (thingTemplate->isKindOf(KINDOF_SHRUBBERY) && !useTrees)
+            if (thingTemplate->isKindOf(KINDOF_SHRUBBERY) && !useTrees) {
                 continue;
+            }
 
             Coord3D pos = *pMapObj->getLocation();
             pos.z += TheTerrainLogic->getGroundHeight(pos.x, pos.y);
@@ -1933,15 +1988,18 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
             // have temporary templates created 'on the fly' during a
             // ThingFactory->findTemplate() call when loading from the map file
             //
-            if (thingTemplate == nullptr)
+            if (thingTemplate == nullptr) {
                 continue;
+            }
 
-            if (thingTemplate->isBridgeLike())
+            if (thingTemplate->isBridgeLike()) {
                 continue;  // bridges have to be added earlier.
+            }
 
             // don't create trees and shrubs if this is one and we have that option off
-            if (thingTemplate->isKindOf(KINDOF_SHRUBBERY) && !useTrees)
+            if (thingTemplate->isKindOf(KINDOF_SHRUBBERY) && !useTrees) {
                 continue;
+            }
 
             Coord3D pos = *pMapObj->getLocation();
             pos.z += TheTerrainLogic->getGroundHeight(pos.x, pos.y);
@@ -1979,8 +2037,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
             if (startPosition >= 0 && TheTeamFactory->findTeam(originalOwner) == nullptr) {
                 team = startPositionTeam(startPosition);
                 TestMap::noteStartPositionObject(team);
-                if (team == nullptr)
+                if (team == nullptr) {
                     continue;
+                }
             } else {
                 team = ThePlayerList->validateTeam(originalOwner);
             }
@@ -1990,8 +2049,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
             if (obj) {
                 if (pMapObj->getFlag(FLAG_DRAWS_IN_MIRROR) || obj->isKindOf(KINDOF_CAN_CAST_REFLECTIONS)) {
                     Drawable* draw = obj->getDrawable();
-                    if (draw)
+                    if (draw) {
                         draw->setDrawableStatus(DRAWABLE_STATUS_DRAWS_IN_MIRROR);
+                    }
                 }
                 obj->setOrientation(angle);
                 obj->setPosition(&pos);
@@ -2007,8 +2067,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
                 // thing needs to be considered as Built for Game specific stuff.
                 for (BehaviorModule** m = obj->getBehaviorModules(); *m; ++m) {
                     CreateModuleInterface* create = (*m)->getCreate();
-                    if (!create)
+                    if (!create) {
                         continue;
+                    }
                     create->onBuildComplete();
                 }
 
@@ -2018,8 +2079,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
             }
 
             if (timeGetTime() > timer + 500) {
-                if (progressCount < LOAD_PROGRESS_MAX_ALL_THE_FREAKN_OBJECTS)
+                if (progressCount < LOAD_PROGRESS_MAX_ALL_THE_FREAKN_OBJECTS) {
                     progressCount++;
+                }
                 updateLoadProgress(progressCount);
                 timer = timeGetTime();
             }
@@ -2037,8 +2099,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
         for (int i = 0; i < MAX_SLOTS; ++i) {
             GameSlot* slot = TheGameInfo->getSlot(i);
 
-            if (!slot || !slot->isOccupied())
+            if (!slot || !slot->isOccupied()) {
                 continue;
+            }
 
             Player* player = ThePlayerList->getPlayerFromSlotIndex(i);
 
@@ -2071,18 +2134,21 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
                 const GeneralPersona* general =
                     TheChallengeGenerals ? TheChallengeGenerals->getGeneralByTemplateName(pt->getName()) : nullptr;
                 Bool startsLocked = general ? !general->isStartingEnabled() : FALSE;
-                if (isInMultiplayerGame() && pt->getName().compareNoCase("FactionBossGeneral") == 0)
+                if (isInMultiplayerGame() && pt->getName().compareNoCase("FactionBossGeneral") == 0) {
                     startsLocked = TRUE;
-                if (disallowLockedGenerals && startsLocked)
+                }
+                if (disallowLockedGenerals && startsLocked) {
                     continue;
+                }
 
                 // prevent from loading disallowed templates, in case your peer hacked their GUI.
 
                 // So that the global flag for restricting factions to "OLD" is applied only in the appropriate context!
                 // Trouble was that skirmish games would get no command centers upon start, if this was set true in a GameSpyMenu
                 if (isInInternetGame()) {
-                    if (TheGameInfo->oldFactionsOnly() && !pt->isOldFaction())
+                    if (TheGameInfo->oldFactionsOnly() && !pt->isOldFaction()) {
                         continue;
+                    }
                 }
 
                 placeNetworkBuildingsForPlayer(i, slot, player, pt);
@@ -2101,8 +2167,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     //
     if (TheGlobalData->m_preloadAssets) {
         if (TheGlobalData->m_preloadEverything) {
-            for (Int td = TIME_OF_DAY_FIRST; td < TIME_OF_DAY_COUNT; ++td)
+            for (Int td = TIME_OF_DAY_FIRST; td < TIME_OF_DAY_COUNT; ++td) {
                 TheGameClient->preloadAssets((TimeOfDay)td);
+            }
         } else {
             TheGameClient->preloadAssets(TheGlobalData->m_timeOfDay);
         }
@@ -2121,8 +2188,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     TheTacticalView->setZoomToDefault();
     TheTacticalView->setZoomToMax();
 
-    if (TheRecorder)
+    if (TheRecorder) {
         TheRecorder->initControls();
+    }
 
     // Note - WorldBuilderDoc.cpp also uses initial camera position, so if changed, update both.  jba
     // Note - We construct the multiplayer start spot name manually here, so change this if you
@@ -2176,8 +2244,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
 #endif
 
     // final step, run newMap for all players
-    if (loadingSaveGame == FALSE)
+    if (loadingSaveGame == FALSE) {
         ThePlayerList->newMap();
+    }
 
     if (isChallengeCampaign) {
         // Establish local player relationships with other teams as
@@ -2225,8 +2294,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     if (loadingSaveGame == FALSE && isInSinglePlayerGame()) {
         for (Int i = 0; i < MAX_PLAYER_COUNT; ++i) {
             Player* pPlayer = ThePlayerList->getNthPlayer(i);
-            if (pPlayer && pPlayer->getPlayerType() != PLAYER_HUMAN)
+            if (pPlayer && pPlayer->getPlayerType() != PLAYER_HUMAN) {
                 pPlayer = nullptr;
+            }
 
             if (pPlayer) {
                 pPlayer->addSkillPoints(m_rankPointsToAddAtGameStart);
@@ -2315,9 +2385,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
 
     if (m_gameMode == GAME_SHELL) {
         if (!TheGlobalData->m_headless) {
-            if (TheShell->getScreenCount() == 0)
+            if (TheShell->getScreenCount() == 0) {
                 TheShell->push("Menus/MainMenu.wnd");
-            else if (TheShell->top()) {
+            } else if (TheShell->top()) {
                 TheShell->top()->hide(FALSE);
                 TheShell->top()->bringForward();
             }
@@ -2445,8 +2515,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
 #if defined(SAGE_USE_GAMESPY)
     //Assume that getting this far means we've successfully entered an online game.
     //Add an additional disconnection to player stats in case he doesn't complete this game. -MW
-    if (TheGameSpyInfo)
+    if (TheGameSpyInfo) {
         TheGameSpyInfo->updateAdditionalGameSpyDisconnections(1);
+    }
 #endif
 
     if (isInReplayGame() && TheInGameUI && TheGameText) {
@@ -2644,8 +2715,9 @@ void GameLogic::processCommandList(CommandList* list) {
         DEBUG_ASSERTCRASH(gameMessage != nullptr && gameMessage != (GameMessage*)0xdeadbeef, ("bad msg"));
 #endif
         // GeneralsX @feature fnc12 03/12/2026 -replayTrace: the command as the logic runs it.
-        if (TheReplayTrace->isOn())
+        if (TheReplayTrace->isOn()) {
             TheReplayTrace->command(*gameMessage);
+        }
         logicMessageDispatcher(gameMessage, nullptr);
     }
 
@@ -2655,8 +2727,9 @@ void GameLogic::processCommandList(CommandList* list) {
         DEBUG_ASSERTCRASH(TheNetwork, ("No Network!"));
         if (TheNetwork) {
             for (Int i = 0; i < MAX_SLOTS; ++i) {
-                if (TheNetwork->isPlayerConnected(i))
+                if (TheNetwork->isPlayerConnected(i)) {
                     ++numPlayers;
+                }
             }
 
             if (m_cachedCRCs.size() < numPlayers) {
@@ -2674,8 +2747,9 @@ void GameLogic::processCommandList(CommandList* list) {
                     // to avoid spurious mismatches at low CRC intervals, e.g. every frame.
                     // GeneralsX @bugfix felipebraz 05/07/2026 Use pre-computed slot index.
                     const Int slotIndex = ThePlayerList->getSlotIndex(it->first);
-                    if (slotIndex >= 0 && !TheNetwork->isPlayerConnected(slotIndex))
+                    if (slotIndex >= 0 && !TheNetwork->isPlayerConnected(slotIndex)) {
                         continue;
+                    }
                     const UnsignedInt crc = it->second;
 
                     if (!hasReferenceCRC) {
@@ -2904,8 +2978,9 @@ inline void GameLogic::validateSleepyUpdate() const {
 #endif
 #ifdef SLEEPY_DEBUG
     int sz = m_sleepyUpdates.size();
-    if (sz == 0)
+    if (sz == 0) {
         return;
+    }
 
     int i;
     //DEBUG_LOG(("\n"));
@@ -3043,8 +3118,9 @@ Int GameLogic::rebalanceChildSleepyUpdate(Int i) {
     Int child = ((i) << 1) + 1;
     while (child < sz) {
         // choose the higher-priority of the two children; we must be higher-pri than that.
-        if (child < sz - 1 && isLowerPriority(m_sleepyUpdates[child], m_sleepyUpdates[child + 1]))
+        if (child < sz - 1 && isLowerPriority(m_sleepyUpdates[child], m_sleepyUpdates[child + 1])) {
             ++child;
+        }
 
         // if we're higher-pri than our children, we're done.
         if (!isLowerPriority(m_sleepyUpdates[i], m_sleepyUpdates[child])) {
@@ -3082,8 +3158,9 @@ void GameLogic::remakeSleepyUpdate() {
     Int parent = m_sleepyUpdates.size() / 2;
     while (true) {
         rebalanceChildSleepyUpdate(parent);
-        if (parent == 0)
+        if (parent == 0) {
             break;
+        }
         --parent;
     }
 
@@ -3149,8 +3226,9 @@ void GameLogic::friend_awakenUpdateModule(Object* obj, UpdateModulePtr u, Unsign
         return;
     }
 
-    if (whenToWakeUp == u->friend_getNextCallFrame())
+    if (whenToWakeUp == u->friend_getNextCallFrame()) {
         return;  // my, that was easy
+    }
 
     if ((now > 0) && (u->friend_getNextCallFrame() == now) && (whenToWakeUp == now + 1)) {
         // subtle but important case: if we already awake, and someone calls
@@ -3203,14 +3281,16 @@ void GameLogic::friend_awakenUpdateModule(Object* obj, UpdateModulePtr u, Unsign
 void GameLogic::friend_destroyInTunnelContain(const Object* strandedObject) {
     for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i) {
         TunnelTracker* tracker = ThePlayerList->getNthPlayer(i)->getTunnelSystem();
-        if (!tracker)
+        if (!tracker) {
             continue;
+        }
 
         const ContainedItemsList& list = *tracker->getContainedItemsList();
 
         const ContainedItemsList::const_iterator it = std::find(list.begin(), list.end(), strandedObject);
-        if (it == list.end())
+        if (it == list.end()) {
             continue;
+        }
 
         while (!list.empty()) {
             Object* obj = list.front();
@@ -3233,8 +3313,9 @@ void GameLogic::friend_destroyInTunnelContain(const Object* strandedObject) {
 void drawGraph(const char* style, Real scale, double value) {
     for (Int t = 0; t < value * scale; ++t) {
         DEBUG_LOG(("%s", style));
-        if (t % 200 == 199)
+        if (t % 200 == 199) {
             DEBUG_LOG(("..."));
+        }
     }
 
     DEBUG_LOG_RAW(("\n"));
@@ -3306,8 +3387,9 @@ static void unitTimings() {
 
     if (settleFrames > 0) {
         settleFrames--;
-        if (settleFrames > 0)
+        if (settleFrames > 0) {
             return;
+        }
 
         QueryPerformanceCounter((LARGE_INTEGER*)&startTime64);
         QueryPerformanceFrequency((LARGE_INTEGER*)&freq64);
@@ -3320,8 +3402,9 @@ static void unitTimings() {
     if (timeFrames > 0) {
         drawCallTotal += TheDisplay->getLastFrameDrawCalls();
         timeFrames--;
-        if (timeFrames > 0)
+        if (timeFrames > 0) {
             return;
+        }
 
         QueryPerformanceCounter((LARGE_INTEGER*)&endTime64);
         double timeToUpdate = ((double)(endTime64 - startTime64) / (double)(freq64));
@@ -3379,8 +3462,9 @@ static void unitTimings() {
             timeNoSpawn = timeToUpdate;
             drawCallNoSpawn = (float)drawCallTotal / (float)(TIME_FRAMES * TOTAL_UNITS);  // 100 units for TIME_FRAMES
         }
-        if (g_UT_curThing == nullptr)
+        if (g_UT_curThing == nullptr) {
             return;
+        }
 
         char remark[2048];
         Real graphScale = 20.0f;
@@ -3486,8 +3570,9 @@ static void unitTimings() {
             return;
         }
         while (g_UT_curThing->friend_getNextTemplate() &&
-               g_UT_curThing->friend_getNextTemplate()->getName() != SINGLE_UNIT)
+               g_UT_curThing->friend_getNextTemplate()->getName() != SINGLE_UNIT) {
             g_UT_curThing = g_UT_curThing->friend_getNextTemplate();
+        }
     }
 #endif
 
@@ -3535,35 +3620,44 @@ static void unitTimings() {
             Bool unspecified = FALSE;
             if (btt->getDefaultOwningSide() != sides[side]) {
                 if (sides[side] == "*") {
-                    if (btt->getDefaultOwningSide().isEmpty())  // wildcard for unspecified side
+                    if (btt->getDefaultOwningSide().isEmpty()) {  // wildcard for unspecified side
                         unspecified = TRUE;
-                    else
+                    } else {
                         continue;
-                } else
+                    }
+                } else {
                     continue;
+                }
             }
 
             if (unitTypes == INFANTRY) {
-                if (!btt->isKindOf(KINDOF_INFANTRY))
+                if (!btt->isKindOf(KINDOF_INFANTRY)) {
                     continue;
+                }
             } else if (unitTypes == VEHICLE) {
-                if (!btt->isKindOf(KINDOF_VEHICLE))
+                if (!btt->isKindOf(KINDOF_VEHICLE)) {
                     continue;
+                }
             } else if (unitTypes == STRUCTURE) {
-                if (!btt->isKindOf(KINDOF_STRUCTURE))
+                if (!btt->isKindOf(KINDOF_STRUCTURE)) {
                     continue;
+                }
             } else {
-                if (btt->isKindOf(KINDOF_INFANTRY))
+                if (btt->isKindOf(KINDOF_INFANTRY)) {
                     continue;
-                if (btt->isKindOf(KINDOF_VEHICLE))
+                }
+                if (btt->isKindOf(KINDOF_VEHICLE)) {
                     continue;
-                if (btt->isKindOf(KINDOF_STRUCTURE))
+                }
+                if (btt->isKindOf(KINDOF_STRUCTURE)) {
                     continue;
+                }
             }
 #endif
 #ifdef DO_SINGLE_KIND
-            if (!btt->isKindOf(goalKind))
+            if (!btt->isKindOf(goalKind)) {
                 continue;
+            }
 #endif
 
             static const char* const illegalTemplateNames[] = {"EMPPulseBomb",
@@ -3593,8 +3687,9 @@ static void unitTimings() {
             Bool skip = FALSE;
 
             for (Int test = 0; test < sizeof(illegalTemplateNames); ++test) {
-                if (illegalTemplateNames[test] == nullptr)
+                if (illegalTemplateNames[test] == nullptr) {
                     break;
+                }
 
                 if (btt->getName().startsWith(illegalTemplateNames[test])) {
                     skip = TRUE;
@@ -3610,8 +3705,9 @@ static void unitTimings() {
                 }
             }
 
-            if (skip)
+            if (skip) {
                 continue;
+            }
 
             //			if (btt->getName() endsWith("EMPPulseBomb")) continue; // 100 overloads system.
             //			if (btt->getName() endsWith("GLAAngryMobRockProjectileObject")) continue; // 100 overloads system.
@@ -3662,8 +3758,9 @@ static void unitTimings() {
                     pos.z = TheTerrainLogic->getGroundHeight(pos.x, pos.y);
                     Team* team = ThePlayerList->getNthPlayer(1)->getDefaultTeam();
                     Object* obj = TheThingFactory->newObject(btt, team);
-                    if (obj == nullptr)
+                    if (obj == nullptr) {
                         break;
+                    }
 #define dont_DO_TREE 1
 #ifdef DO_TREE
                     TheGameLogic->destroyObject(obj);
@@ -3680,8 +3777,9 @@ static void unitTimings() {
                         // thing needs to be considered as Built for Game specific stuff.
                         for (BehaviorModule** m = obj->getBehaviorModules(); *m; ++m) {
                             CreateModuleInterface* create = (*m)->getCreate();
-                            if (!create)
+                            if (!create) {
                                 continue;
+                            }
                             create->onBuildComplete();
                         }
                         // Since the team now has members, activate it.
@@ -3809,8 +3907,9 @@ void GameLogic::update() {
 #if RETAIL_COMPATIBLE_CRC
     // TheSuperHackers @info The local player of a network game only goes in game on logic frame 1.
     // Retail clients therefore never sent the CRC of logic frame 0, and their replays do not contain it.
-    if (generateForMP && m_frame == 0 && rts::isMultiplayerGame(TheRecorder->getGameMode()))
+    if (generateForMP && m_frame == 0 && rts::isMultiplayerGame(TheRecorder->getGameMode())) {
         generateForMP = FALSE;
+    }
 #endif
 #ifdef DEBUG_CRC
     Bool generateForSolo =
@@ -3837,8 +3936,9 @@ void GameLogic::update() {
         // During replay simulation, we bypass TheMessageStream and instead put the CRC message
         // directly into TheCommandList because we don't update TheMessageStream during simulation.
         GameMessageList* messageList = TheMessageStream;
-        if (TheRecorder && TheRecorder->getMode() == RECORDERMODETYPE_SIMULATION_PLAYBACK)
+        if (TheRecorder && TheRecorder->getMode() == RECORDERMODETYPE_SIMULATION_PLAYBACK) {
             messageList = TheCommandList;
+        }
         messageList->appendMessage(msg);
 
         DEBUG_LOG(("Appended %sCRC on frame %d: %8.8X", isPlayback ? "Playback " : "", m_frame, m_CRC));
@@ -3938,8 +4038,9 @@ void GameLogic::update() {
                     sleepLen = u->update();
                 }
                 DEBUG_ASSERTCRASH(sleepLen > 0, ("you may not return 0 from update"));
-                if (sleepLen < 1)
+                if (sleepLen < 1) {
                     sleepLen = UPDATE_SLEEP_NONE;
+                }
 
                 m_curUpdateModule = nullptr;
             }
@@ -4000,8 +4101,9 @@ void GameLogic::update() {
     }
 
     // GeneralsX @feature fnc12 03/12/2026 -replayTrace: the end of the logic frame.
-    if (TheReplayTrace->isOn())
+    if (TheReplayTrace->isOn()) {
         TheReplayTrace->frameEnded(m_frame);
+    }
 
     TheLogicFrameProfiler.endFrame();
 
@@ -4049,8 +4151,9 @@ ObjectID GameLogic::allocateObjectID() {
 void GameLogic::addObjectToLookupTable(Object* obj) {
 
     // sanity
-    if (obj == nullptr)
+    if (obj == nullptr) {
         return;
+    }
 
     // add to lookup table
     m_objHash[obj->getID()] = obj;
@@ -4062,8 +4165,9 @@ void GameLogic::addObjectToLookupTable(Object* obj) {
 void GameLogic::removeObjectFromLookupTable(Object* obj) {
 
     // sanity
-    if (obj == nullptr)
+    if (obj == nullptr) {
         return;
+    }
 
     // remove from lookup table
     m_objHash.erase(obj->getID());
@@ -4082,12 +4186,14 @@ void GameLogic::registerObject(Object* obj) {
 
     // GeneralsX @feature fnc12 03/12/2026 -replayTrace: its "new" line follows at its first mention or at
     // the end of the frame (its position and status are set after it registers).
-    if (TheReplayTrace->isOn())
+    if (TheReplayTrace->isOn()) {
         TheReplayTrace->objectCreated(*obj);
+    }
 
     UnsignedInt now = getFrame();
-    if (now == 0)
+    if (now == 0) {
         now = 1;
+    }
     for (BehaviorModule** b = obj->getBehaviorModules(); *b; ++b) {
 #ifdef DIRECT_UPDATEMODULE_ACCESS
         // evil, but necessary at this point. (srj)
@@ -4095,8 +4201,9 @@ void GameLogic::registerObject(Object* obj) {
 #else
         UpdateModulePtr u = (*b)->getUpdate();
 #endif
-        if (!u)
+        if (!u) {
             continue;
+        }
 
         UnsignedInt when = u->friend_getNextCallFrame();
 #ifdef ALLOW_NONSLEEPY_UPDATES
@@ -4108,8 +4215,9 @@ void GameLogic::registerObject(Object* obj) {
         // note that 'when' can be zero here for any update module
         // that didn't bother to call setWakeFrame() in its ctor.
         // this is legal.
-        if (when == 0)
+        if (when == 0) {
             u->friend_setNextCallFrame(now);
+        }
 #endif
         {
             DEBUG_ASSERTCRASH(u->friend_getNextCallFrame() >= now,
@@ -4150,26 +4258,30 @@ void GameLogic::destroyObject(Object* obj) {
     DEBUG_ASSERTCRASH(obj != nullptr, ("destroying null object"));
 
     // if already flagged for destruction, ignore
-    if (!obj || obj->isDestroyed())
+    if (!obj || obj->isDestroyed()) {
         return;
+    }
 
     // GeneralsX @feature fnc12 02/12/2026 object.will_destroy for the END triggers: the object is still
     // complete, nothing of its destruction has happened (END-TRIGGERS-DESIGN.md 9.1). A trigger action that
     // destroyed it already leaves nothing more to do, as for any destroyed object.
     TheEndTriggers->raiseObjectWillDestroy(*obj);
-    if (obj->isDestroyed())
+    if (obj->isDestroyed()) {
         return;
+    }
 
     // GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "del" line when it did not die.
-    if (TheReplayTrace->isOn())
+    if (TheReplayTrace->isOn()) {
         TheReplayTrace->objectDestroyed(*obj);
+    }
 
     // run the object onDestroy event if provided
     // GeneralsX @refactor fnc12 02/12/2026 The loop variable without an abbreviation.
     for (BehaviorModule** behaviorModule = obj->getBehaviorModules(); *behaviorModule; ++behaviorModule) {
         DestroyModuleInterface* destroy = (*behaviorModule)->getDestroy();
-        if (destroy)
+        if (destroy) {
             destroy->onDestroy();
+        }
     }
 
     // mark object as destroyed
@@ -4190,8 +4302,9 @@ void GameLogic::destroyObject(Object* obj) {
     obj->onDestroy();
 
     // remove wall pieces from the pathfinder
-    if (obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL))
+    if (obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)) {
         TheAI->pathfinder()->removeWallPiece(obj);
+    }
 
     //Clean up special power shortcut bars
     if (obj->hasAnySpecialPower()) {
@@ -4210,8 +4323,9 @@ void GameLogic::destroyObject(Object* obj) {
 // ------------------------------------------------------------------------------------------------
 Bool inCRCGen = FALSE;
 UnsignedInt GameLogic::getCRC(Int mode, AsciiString deepCRCFileName) {
-    if (mode != CRC_RECALC)
+    if (mode != CRC_RECALC) {
         return m_CRC;
+    }
 
     setFPMode();
 
@@ -4473,8 +4587,9 @@ void GameLogic::sendObjectDestroyed(Object* obj) {
     // Because this implementation is a bridge between the Logic and Interface,
     // we must take extra care to handle such cases as when the system it
     // shutting down.
-    if (TheGameClient == nullptr)
+    if (TheGameClient == nullptr) {
         return;
+    }
 
     // destroy the drawable
     Drawable* draw = obj->getDrawable();
@@ -4544,8 +4659,9 @@ void GameLogic::pauseGameLogic(Bool paused) {
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void GameLogic::pauseGameSound(Bool paused) {
-    if (m_pauseSound == paused)
+    if (m_pauseSound == paused) {
         return;
+    }
 
     m_pauseSound = paused;
 
@@ -4583,8 +4699,9 @@ void GameLogic::pauseGameSound(Bool paused) {
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void GameLogic::pauseGameMusic(Bool paused) {
-    if (m_pauseMusic == paused)
+    if (m_pauseMusic == paused) {
         return;
+    }
 
     m_pauseMusic = paused;
 
@@ -4598,8 +4715,9 @@ void GameLogic::pauseGameMusic(Bool paused) {
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void GameLogic::pauseGameInput(Bool paused) {
-    if (m_pauseInput == paused)
+    if (m_pauseInput == paused) {
         return;
+    }
 
     m_pauseInput = paused;
 
@@ -4630,8 +4748,9 @@ void GameLogic::pauseGameInput(Bool paused) {
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void GameLogic::processProgress(Int playerId, Int percentage) {
-    if (m_loadScreen)
+    if (m_loadScreen) {
         m_loadScreen->processProgress(playerId, percentage);
+    }
     lastHeardFrom(playerId);
 }
 
@@ -4660,13 +4779,15 @@ void GameLogic::processProgressComplete(Int playerId) {
 // ------------------------------------------------------------------------------------------------
 Bool GameLogic::isProgressComplete() {
     //If we're not in a network game, always return true
-    if (!isInMultiplayerGame() || !TheNetwork || m_forceGameStartByTimeOut)
+    if (!isInMultiplayerGame() || !TheNetwork || m_forceGameStartByTimeOut) {
         return TRUE;
+    }
 
     // Only loop on the Number of players we got in here
     for (Int i = 0; i < MAX_SLOTS; ++i) {
-        if (!m_progressComplete[i])
+        if (!m_progressComplete[i]) {
             return FALSE;
+        }
     }
     return TRUE;
 }
@@ -4674,8 +4795,9 @@ Bool GameLogic::isProgressComplete() {
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void GameLogic::lastHeardFrom(Int playerId) {
-    if (playerId < 0 || playerId >= MAX_SLOTS)
+    if (playerId < 0 || playerId >= MAX_SLOTS) {
         return;
+    }
     m_progressCompleteTimeout[playerId] = timeGetTime();
 }
 
@@ -4683,17 +4805,20 @@ void GameLogic::lastHeardFrom(Int playerId) {
 // ------------------------------------------------------------------------------------------------
 void GameLogic::testTimeOut() {
     // if everyone is loaded, lets just load the game like normal.
-    if (isProgressComplete())
+    if (isProgressComplete()) {
         return;
+    }
 
     Int curTime = timeGetTime();
     // Loop and test everyone in our game.
     for (Int i = 0; i < MAX_SLOTS; ++i) {
         // If they've completed their progress, ignore them
-        if (m_progressComplete[i])
+        if (m_progressComplete[i]) {
             continue;
-        if (m_progressCompleteTimeout[i] + PROGRESS_COMPLETE_TIMEOUT > curTime)
+        }
+        if (m_progressCompleteTimeout[i] + PROGRESS_COMPLETE_TIMEOUT > curTime) {
             return;
+        }
     }
     // if we made it this far, that means everyone has timed out.
     m_forceGameStartByTimeOut = TRUE;
@@ -4711,8 +4836,9 @@ void GameLogic::timeOutGameStart() {
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void GameLogic::initTimeOutValues() {
-    if (!TheNetwork)
+    if (!TheNetwork) {
         return;
+    }
     for (Int i = 0; i < TheNetwork->getNumPlayers(); ++i) {
         m_progressCompleteTimeout[i] = timeGetTime();
     }
@@ -4733,8 +4859,9 @@ UnsignedInt GameLogic::getObjectCount() {
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 GhostObjectManager* GameLogic::createGhostObjectManager(bool dummy) {
-    if (dummy)
+    if (dummy) {
         return NEW GhostObjectManagerDummy;
+    }
     return NEW GhostObjectManager;
 }
 
@@ -4833,9 +4960,11 @@ void GameLogic::crc(Xfer* xfer) {}
 // ------------------------------------------------------------------------------------------------
 GameLogic::ObjectTOCEntry* GameLogic::findTOCEntryByName(AsciiString name) {
 
-    for (ObjectTOCListIterator it = m_objectTOC.begin(); it != m_objectTOC.end(); ++it)
-        if ((*it).name == name)
+    for (ObjectTOCListIterator it = m_objectTOC.begin(); it != m_objectTOC.end(); ++it) {
+        if ((*it).name == name) {
             return &(*it);
+        }
+    }
 
     return nullptr;
 }
@@ -4845,9 +4974,11 @@ GameLogic::ObjectTOCEntry* GameLogic::findTOCEntryByName(AsciiString name) {
 // ------------------------------------------------------------------------------------------------
 GameLogic::ObjectTOCEntry* GameLogic::findTOCEntryById(UnsignedShort id) {
 
-    for (ObjectTOCListIterator it = m_objectTOC.begin(); it != m_objectTOC.end(); ++it)
-        if ((*it).id == id)
+    for (ObjectTOCListIterator it = m_objectTOC.begin(); it != m_objectTOC.end(); ++it) {
+        if ((*it).id == id) {
             return &(*it);
+        }
+    }
 
     return nullptr;
 }
@@ -4888,8 +5019,9 @@ void GameLogic::xferObjectTOC(Xfer* xfer) {
             templateName = obj->getTemplate()->getName();
 
             // if is this object name already in the TOC, skip it
-            if (findTOCEntryByName(templateName) != nullptr)
+            if (findTOCEntryByName(templateName) != nullptr) {
                 continue;
+            }
 
             // add this entry to the TOC
             addTOCEntry(obj->getTemplate()->getName(), ++tocCount);
@@ -5041,8 +5173,9 @@ void GameLogic::xfer(Xfer* xfer) {
     xferObjectTOC(xfer);
 
     // when loading, we need to clean up bridges and get them ready for a load
-    if (xfer->getXferMode() == XFER_LOAD)
+    if (xfer->getXferMode() == XFER_LOAD) {
         prepareLogicForObjectLoad();
+    }
 
     // object count
     UnsignedInt objectCount = getObjectCount();
@@ -5056,8 +5189,9 @@ void GameLogic::xfer(Xfer* xfer) {
         // TheSuperHackers @fix bobtista 07/03/2026 Save objects in reverse order (newest first)
         // so they load in the correct order (oldest objects at head of list).
         Object* lastObj = nullptr;
-        for (obj = getFirstObject(); obj; obj = obj->getNextObject())
+        for (obj = getFirstObject(); obj; obj = obj->getNextObject()) {
             lastObj = obj;
+        }
 
         for (obj = lastObj; obj; obj = obj->getPrevObject())
 #else
@@ -5132,8 +5266,9 @@ void GameLogic::xfer(Xfer* xfer) {
             xfer->endBlock();
 
             // special case for wall pieces, need to add them to the pathfinder
-            if (obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL))
+            if (obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)) {
                 TheAI->pathfinder()->addWallPiece(obj);
+            }
         }
 
         // TheSuperHackers @fix bobtista 07/03/2026 Reverse object list after load.
@@ -5161,8 +5296,9 @@ void GameLogic::xfer(Xfer* xfer) {
     xfer->xferSnapshot(TheCaveSystem);
 
     // is scoring enabled
-    if (version >= 2)
+    if (version >= 2) {
         xfer->xferBool(&m_isScoringEnabled);
+    }
 
     // polygon triggers
     if (version >= 3) {
@@ -5170,8 +5306,9 @@ void GameLogic::xfer(Xfer* xfer) {
 
         // count the number of polygon triggers we have
         UnsignedInt triggerCount = 0;
-        for (poly = PolygonTrigger::getFirstPolygonTrigger(); poly; poly = poly->getNext())
+        for (poly = PolygonTrigger::getFirstPolygonTrigger(); poly; poly = poly->getNext()) {
             triggerCount++;
+        }
 
         // sanity count
         UnsignedInt sanityTriggerCount = triggerCount;
@@ -5269,8 +5406,9 @@ void GameLogic::xfer(Xfer* xfer) {
             for (;;) {
                 AsciiString name;
                 xfer->xferAsciiString(&name);
-                if (name.isEmpty())
+                if (name.isEmpty()) {
                     break;
+                }
                 BuildableStatus bs;
                 xfer->xferUser(&bs, sizeof(bs));
                 m_thingTemplateBuildableOverrides[name] = bs;
@@ -5304,8 +5442,9 @@ void GameLogic::xfer(Xfer* xfer) {
             for (;;) {
                 AsciiString name;
                 xfer->xferAsciiString(&name);
-                if (name.isEmpty())
+                if (name.isEmpty()) {
                     break;
+                }
                 AsciiString value;
                 xfer->xferAsciiString(&value);
                 ConstCommandButtonPtr button = nullptr;
@@ -5335,10 +5474,12 @@ void GameLogic::xfer(Xfer* xfer) {
         xfer->xferSnapshot(TheAI);
 
         RandomSeed logicRandomState = GetGameLogicRandomState();
-        for (UnsignedInt& value: logicRandomState)
+        for (UnsignedInt& value: logicRandomState) {
             xfer->xferUnsignedInt(&value);
-        if (xfer->getXferMode() == XFER_LOAD)
+        }
+        if (xfer->getXferMode() == XFER_LOAD) {
             loadedLogicRandomState = logicRandomState;
+        }
     } else if (xfer->getXferMode() == XFER_LOAD) {
         loadedLogicRandomState.reset();
     }
@@ -5368,9 +5509,11 @@ void GameLogic::loadPostProcess() {
     m_nextObjID = objectIDCounterFromSave;
     objectIDCounterFromSave = INVALID_ID;
     Object* obj;
-    for (obj = getFirstObject(); obj; obj = obj->getNextObject())
-        if (obj->getID() >= m_nextObjID)
+    for (obj = getFirstObject(); obj; obj = obj->getNextObject()) {
+        if (obj->getID() >= m_nextObjID) {
             m_nextObjID = (ObjectID)((UnsignedInt)obj->getID() + 1);
+        }
+    }
 
     // blow away the sleepy update and normal update module lists
     for (std::vector<UpdateModulePtr>::iterator it = m_sleepyUpdates.begin(); it != m_sleepyUpdates.end(); ++it) {
@@ -5381,8 +5524,9 @@ void GameLogic::loadPostProcess() {
     m_normalUpdates.clear();
 #else
     UnsignedInt now = getFrame();
-    if (now == 0)
+    if (now == 0) {
         now = 1;
+    }
 #endif
 
     // go through all objects, examine each update module and put it on the appropriate update list
@@ -5396,8 +5540,9 @@ void GameLogic::loadPostProcess() {
 #else
             UpdateModulePtr u = (*b)->getUpdate();
 #endif
-            if (!u)
+            if (!u) {
                 continue;
+            }
 
             DEBUG_ASSERTCRASH(u->friend_getIndexInLogic() == -1, ("Hmm, expected index to be -1 here"));
 
@@ -5410,8 +5555,9 @@ void GameLogic::loadPostProcess() {
             } else
 #else
             // note that 'when' will only be zero for legacy save files.
-            if (when == 0)
+            if (when == 0) {
                 u->friend_setNextCallFrame(now);
+            }
 #endif
             {
                 m_sleepyUpdates.push_back(u);
