@@ -11,7 +11,7 @@
 # map-animations/map.ini (the Ranger plays AIRngr_SKL.EndTestFall on USER_2) and map-animations/scripts.json (Rangers
 # Faller and Stander; Faller gets USER_2 after 2 s), made into END maps by end-editor-cli --end-map:
 #   - MapAnimationTest has the clip: art/w3d/endtestfall.w3d next to its .map, the game's Ranger death clip
-#     (AIRNGR_DTA from Generals' W3D.big) under the name EndTestFall (scripts/tooling/w3d/clip.py);
+#     (AIRNGR_DTA from Generals' W3D.big) under the name EndTestFall;
 #   - MapAnimationControl has no clip.
 # Each is played headless (seed 1, 150 frames) and then the other in the same process (-testMapThen: the game data
 # cleared between them as leaving a game clears it), so each order is checked:
@@ -58,8 +58,16 @@ make_map() {  # name, with clip (yes/no)
     python3 -I "${TOOL}" "${PROFILE}/stock.map" "${source}/$1.map" "${TEST_DIR}/scripts.json" || exit 100
     cp "${TEST_DIR}/map.ini" "${source}/map.ini"
     if [[ "$2" == yes ]]; then
-        python3 -I "${PROJECT_ROOT}/scripts/tooling/w3d/clip.py" "${PROFILE}/AIRNGR_DTA.W3D" "${source}/art/w3d" endtestfall \
-            > /dev/null || exit 100
+        # The clip under a name of its own: only the animation header's name field changes (16 bytes at offset 4 of
+        # its data, after the version), so no other tool is needed (scripts/tooling/w3d/clip.py also cuts frames).
+        mkdir -p "${source}/art/w3d"
+        python3 -I -c 'import struct, sys
+data = bytearray(open(sys.argv[1], "rb").read())
+kind, size = struct.unpack_from("<II", data, 0)
+header, header_size = struct.unpack_from("<II", data, 8)
+assert kind == 0x200 and header == 0x201, "not an uncompressed W3D animation"
+data[20:36] = sys.argv[3].upper().encode("ascii").ljust(16, b"\0")
+open(sys.argv[2], "wb").write(data)' "${PROFILE}/AIRNGR_DTA.W3D" "${source}/art/w3d/endtestfall.w3d" endtestfall || exit 100
     fi
     printf 'etg 1\n' > "${PROFILE}/empty.etg"
     "${CLI}" --end-map "${source}/$1.map" "${PROFILE}/empty.etg" "${USER_MAPS}/$1/$1.endmap" || exit 100
