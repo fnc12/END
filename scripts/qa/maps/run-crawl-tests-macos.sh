@@ -118,10 +118,10 @@ pressed="$(command_line 1600 Crawler Command_EndCrawl)"
 check "lying, Crawler's Go Prone is pressed" "$(test "$(field "${pressed}" availability)" = active; echo $?)"
 
 track_line() {  # frame, name
-    grep -a -E "^TEST_MAP track_object frame=$1 .* name='$2'$" "${LOG}" | head -1
+    grep -a -E "^TEST_MAP track_object frame=$1 .* name='$2' " "${LOG}" | head -1
 }
 prone() {  # frame, name: 0 when PRONE
-    grep -q -E "model_conditions=([^ ]*\+)?PRONE(\+| |$)" <<<"$(track_line "$1" "$2")"; echo $?
+    grep -q -E "model_conditions=([^ ]*\+)?PRONE(\+|$)" <<<"$(track_line "$1" "$2")"; echo $?
 }
 check "the click before the upgrade is refused: Crawler is not lying at frame 90" "$(test "$(prone 90 Crawler)" = 1; echo $?)"
 for unit in ${UNITS}; do

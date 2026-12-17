@@ -2050,7 +2050,8 @@ void TestMap::printTrackedObjects(UnsignedInt frame) {
         if (modelConditions.empty()) {
             modelConditions = "-";
         }
-        // END @feature fnc12 17/12/2026 name=: the object's script name ("-": none); health=: the body's health now (-1: no body), what a damage scalar changed.
+        // END @feature fnc12 17/12/2026 health=: the body's health now (-1: no body), what a damage scalar changed;
+        // name=: the object's script name ("-": none). Both before model_conditions=, which stays the last field.
         const BodyModuleInterface* trackedBody = object->getBodyModule();
         const Real health = trackedBody != nullptr ? trackedBody->getHealth() : -1.0f;
         // END @feature fnc12 15/12/2026 using_ability=: the object is using a special ability
@@ -2058,7 +2059,7 @@ void TestMap::printTrackedObjects(UnsignedInt frame) {
         fprintf(stderr,
                 "TEST_MAP track_object frame=%u id=%u template=%s player_name='%s' x=%.1f y=%.1f over_water=%s "
                 "contained=%s passengers=%u team='%s' z=%.1f ground_z=%.1f water_z=%.1f using_ability=%s "
-                "model_conditions=%s health=%.1f name='%s'\n",
+                "health=%.1f name='%s' model_conditions=%s\n",
                 frame,
                 UnsignedInt(object->getID()),
                 object->getTemplate()->getName().str(),
@@ -2073,9 +2074,11 @@ void TestMap::printTrackedObjects(UnsignedInt frame) {
                 groundZ,
                 waterZ,
                 object->testStatus(OBJECT_STATUS_IS_USING_ABILITY) ? "yes" : "no",
-                modelConditions.c_str(),
                 health,
-                object->getName().isEmpty() ? "-" : object->getName().str());
+                object->getName().isEmpty() ? "-" : object->getName().str(),
+                modelConditions.c_str());
+        // END @feature fnc12 17/12/2026 And the animation it plays now ("TEST_MAP object_animation ...").
+        printObjectAnimations(*object);
     }
     fflush(stderr);
 }
