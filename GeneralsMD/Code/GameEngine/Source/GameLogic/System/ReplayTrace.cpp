@@ -39,6 +39,8 @@
 #include "Common/version.h"
 #include "Common/GameState.h"
 #include "GameLogic/Damage.h"
+#include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PolygonTrigger.h"
@@ -645,6 +647,54 @@ void ReplayTrace::writePositions(UnsignedInt frame)
 		positionRow.x = position.at(0);
 		positionRow.y = position.at(1);
 		this->traceWriter.add(positionRow);
+		++this->rows;
+	}
+	writeMovements(frame);
+}
+
+// GeneralsX @feature fnc12 17/12/2026 Where each unit on its way somewhere is going, its AI state and how long it is
+// blocked (the table "movements"): positions alone do not show a unit that stands still with a move order (the owner's
+// Bay of Pigs playtest of 17/12/2026: boats and infantry pressed against the shore). Read only: const getters.
+void ReplayTrace::writeMovements(UnsignedInt frame)
+{
+	for (Object *object = TheGameLogic->getFirstObject(); object != nullptr; object = object->getNextObject())
+	{
+		if (stateOf(object->getID()) != ReplayTraceObjectState::introduced)
+			continue;
+		const AIUpdateInterface *ai = object->getAI();
+		if (ai == nullptr || object->isKindOf(KINDOF_STRUCTURE))
+			continue;
+		const Bool moving = ai->isMoving();
+		const Int blockedFrames = ai->getNumFramesBlocked();
+		const Bool stuck = ai->isBlockedAndStuck();
+		if (!moving && blockedFrames == 0 && !stuck)
+			continue;
+		replay_trace::MovementRow movementRow;
+		movementRow.frame = frame;
+		movementRow.objectID = static_cast<std::int64_t>(object->getID());
+		movementRow.x = static_cast<std::int64_t>(object->getPosition()->x);
+		movementRow.y = static_cast<std::int64_t>(object->getPosition()->y);
+		const Coord3D *goal = ai->getGoalPosition();
+		if (goal != nullptr)
+		{
+			movementRow.goalX = static_cast<std::int64_t>(goal->x);
+			movementRow.goalY = static_cast<std::int64_t>(goal->y);
+		}
+		// Path has no const getter of its last node; reading it changes nothing.
+		Path *path = const_cast<Path *>(ai->getPath());
+		const PathNode *pathEnd = path != nullptr ? path->getLastNode() : nullptr;
+		if (pathEnd != nullptr)
+		{
+			movementRow.pathEndX = static_cast<std::int64_t>(pathEnd->getPosition()->x);
+			movementRow.pathEndY = static_cast<std::int64_t>(pathEnd->getPosition()->y);
+		}
+		if (const Object *victim = ai->getCurrentVictim())
+			movementRow.victimID = static_cast<std::int64_t>(victim->getID());
+		movementRow.aiState = std::to_string(static_cast<Int>(ai->getAIStateType()));
+		movementRow.moving = moving ? 1 : 0;
+		movementRow.blockedFrames = blockedFrames;
+		movementRow.stuck = stuck ? 1 : 0;
+		this->traceWriter.add(movementRow);
 		++this->rows;
 	}
 }

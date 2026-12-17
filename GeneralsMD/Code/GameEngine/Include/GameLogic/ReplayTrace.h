@@ -181,6 +181,7 @@ private:
 	void writeMoney(UnsignedInt frame);
 
 	void writePositions(UnsignedInt frame);
+	void writeMovements(UnsignedInt frame);
 
 	// The decoded text of a command argument and its typed row.
 	std::string describeArgument(const GameMessage &gameMessage, Int argumentIndex, replay_trace::CommandArgumentRow &commandArgumentRow);
