@@ -28,7 +28,6 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/Weapon.h"
 
-
 PartitionFilterReachableTarget::PartitionFilterReachableTarget(const Object& hunter) : hunter(hunter) {}
 
 Bool PartitionFilterReachableTarget::appliesTo() const {
@@ -88,8 +87,9 @@ Bool PartitionFilterReachableTarget::allow(Object* other) {
     // yet, and the UI's quick check said yes (the owner's online game of 13/12/2026).
     if (TheAI->pathfinder()->quickDoesPathExistWithKnownZones(ai->getLocomotorSet(),
                                                               this->hunter.getPosition(),
-                                                              target.getPosition()))
+                                                              target.getPosition())) {
         return true;
+    }
     // GeneralsX @bugfix fnc12 15/12/2026 A ship hunts a target on land only if it can fire at it from water it can sail
     // to: its hunt took any enemy, sailed to the water nearest it, deep into the narrow bays between the lobes of Bay
     // of Pigs, and waited there out of range (the owner's playtest of 15/12/2026).
