@@ -24,7 +24,7 @@
 
 #include <array>
 
-class PathfindServices;
+class PathfindServicesInterface;
 class Xfer;
 
 // END @refactor fnc12 17/12/2026 The pathfinder's queue of path requests: the objects waiting for their path, served
@@ -32,9 +32,9 @@ class Xfer;
 // Pathfinder::xfer write its fields where they always were; it writes no version of its own.
 class PathfindRequestQueue {
   public:
-    /// pathfindServices is what a served object's AI asks for its path (the pathfinder);
+    /// pathfindServicesInterface is what a served object's AI asks for its path (the pathfinder);
     /// cumulativeCellsAllocated is the pathfinder's count of the cells its searches examined, the frame's budget.
-    PathfindRequestQueue(PathfindServices& pathfindServices, Int& cumulativeCellsAllocated);
+    PathfindRequestQueue(PathfindServicesInterface& pathfindServicesInterface, Int& cumulativeCellsAllocated);
 
     /// Empties the queue (a new map).
     void reset();
@@ -56,7 +56,7 @@ class PathfindRequestQueue {
     Bool isQueueFromSave() const;
 
   private:
-    PathfindServices& pathfindServices;
+    PathfindServicesInterface& pathfindServicesInterface;
     Int& cumulativeCellsAllocated;
 
     /// The ring of queued objects; the slots outside head..tail are INVALID_ID.
