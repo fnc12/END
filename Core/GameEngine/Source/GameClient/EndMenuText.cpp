@@ -76,6 +76,15 @@ std::wstring_view EndMenuText::mapAuthor(bool russian) const {
     return L"Author:";
 }
 
+std::wstring_view EndMenuText::mapNeedsNewerEnd(bool russian) const {
+    // "нужна новая версия END" in Russian.
+    if (russian) {
+        return L"\x043D\x0443\x0436\x043D\x0430 \x043D\x043E\x0432\x0430\x044F \x0432\x0435\x0440\x0441\x0438\x044F "
+               L"END";
+    }
+    return L"needs a newer END";
+}
+
 bool EndMenuText::isMenuCase(std::wstring_view text) const {
     for (const wchar_t character: text) {
         const bool latinLower = character >= L'a' && character <= L'z';

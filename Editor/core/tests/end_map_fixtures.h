@@ -34,7 +34,7 @@ namespace end_map_tests {
     inline end_map::MapContent fullContent() {
         using namespace end_map;
         MapContent mapContent;
-        mapContent.mapInfo = MapInfoRow{1, Format::version, std::int64_t(Game::zeroHour), 1};
+        mapContent.mapInfo = MapInfoRow{1, Format::firstVersion, std::int64_t(Game::zeroHour), 1};
         mapContent.mapChunks.bytes = everyByte(40);  // a few pages
         mapContent.mapIni.push_back(MapIniRow{0, "map.ini", bytesOf(std::string_view("Object A\r\nEnd\0;\xFF", 16))});
         mapContent.mapIni.push_back(MapIniRow{1, "solo.ini", bytesOf("")});

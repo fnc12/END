@@ -37,6 +37,8 @@
 #include "Common/NameKeyGenerator.h"
 #include "Common/Snapshot.h"
 
+#include <memory>
+
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 enum TimeOfDay CPP_11( : Int);
 enum StaticGameLODLevel CPP_11( : Int);
@@ -129,6 +131,13 @@ class ModuleData : public Snapshot {
     // models; read by -testMapListObjects (the house colour accessory's module of END's ships).
     virtual AsciiString getNormalModelName() const {
         return AsciiString::TheEmptyString;
+    }
+
+    // END @feature fnc12 17/12/2026 ExtendModule <tag> in an object's INI (ThingTemplate::parseExtendModule): a copy of
+    // this module's data with the block's fields parsed on top, leaving this one (shared with the template it came
+    // from) as it is. Null for the module types that cannot be extended; today only W3DModelDraw can.
+    virtual std::unique_ptr<ModuleData> newExtendedCopy(INI& ini) const {
+        return nullptr;
     }
 
     static void buildFieldParse(MultiIniFieldParse& p) {

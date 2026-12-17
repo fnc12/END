@@ -203,6 +203,8 @@ class W3DDisplay : public Display {
     virtual void dumpModelAssets(const char* path) override;  ///< dump all used models/textures to a file.
 #endif
     virtual void preloadModelAssets(AsciiString model) override;  ///< preload model asset
+    // END @feature fnc12 17/12/2026 (Display.h)
+    Int getAnimationFrameCount(const AsciiString& animationName) override;
     virtual void preloadTextureAssets(AsciiString texture) override;  ///< preload texture asset
 
     /// @todo Need a scene abstraction

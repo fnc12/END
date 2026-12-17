@@ -15,7 +15,8 @@ namespace end_map {
         // An SQLite database, but not an END map (PRAGMA application_id).
         wrongApplicationId,
 
-        // An END map of a format version this library does not read (PRAGMA user_version).
+        // An END map of a format version this library does not read (PRAGMA user_version): newer than
+        // Format::version, a map of a newer END (END @feature fnc12 17/12/2026, FormatVersionRule).
         unsupportedVersion,
 
         // SQLite found the database malformed (quick_check, or an error while reading).

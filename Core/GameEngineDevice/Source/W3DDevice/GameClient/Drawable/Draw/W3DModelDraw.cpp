@@ -36,6 +36,10 @@
 
 #include <windows.h>
 
+#include <algorithm>
+#include <memory>
+#include <typeinfo>
+
 #include "Common/crc.h"
 #include "Common/CRCDebug.h"
 #include "Common/GameState.h"
@@ -1076,7 +1080,13 @@ const Vector3* W3DModelDrawModuleData::getAttachToDrawableBoneOffset(const Drawa
 #endif
 
 //-------------------------------------------------------------------------------------------------
-enum ParseCondStateType CPP_11( : Int){PARSE_NORMAL, PARSE_DEFAULT, PARSE_TRANSITION, PARSE_ALIAS};
+// END @refactor fnc12 17/12/2026 enum class (values as before).
+enum class ConditionStateParseType : Int { normal, defaultState, transition, alias };
+
+// The parse type as a field parse's userData.
+static const void* conditionStateParseData(ConditionStateParseType conditionStateParseType) {
+    return reinterpret_cast<const void*>(static_cast<uintptr_t>(conditionStateParseType));
+}
 
 //-------------------------------------------------------------------------------------------------
 static void parseAsciiStringLC(INI* ini, void* /*instance*/, void* store, const void* /*userData*/) {
@@ -1105,10 +1115,22 @@ void W3DModelDrawModuleData::buildFieldParse(MultiIniFieldParse& p) {
          INI::parseBitString32,
          TheWeaponSlotTypeNames,
          offsetof(W3DModelDrawModuleData, m_projectileBoneFeedbackEnabledSlots)},
-        {"DefaultConditionState", W3DModelDrawModuleData::parseConditionState, (void*)PARSE_DEFAULT, 0},
-        {"ConditionState", W3DModelDrawModuleData::parseConditionState, (void*)PARSE_NORMAL, 0},
-        {"AliasConditionState", W3DModelDrawModuleData::parseConditionState, (void*)PARSE_ALIAS, 0},
-        {"TransitionState", W3DModelDrawModuleData::parseConditionState, (void*)PARSE_TRANSITION, 0},
+        {"DefaultConditionState",
+         W3DModelDrawModuleData::parseConditionState,
+         conditionStateParseData(ConditionStateParseType::defaultState),
+         0},
+        {"ConditionState",
+         W3DModelDrawModuleData::parseConditionState,
+         conditionStateParseData(ConditionStateParseType::normal),
+         0},
+        {"AliasConditionState",
+         W3DModelDrawModuleData::parseConditionState,
+         conditionStateParseData(ConditionStateParseType::alias),
+         0},
+        {"TransitionState",
+         W3DModelDrawModuleData::parseConditionState,
+         conditionStateParseData(ConditionStateParseType::transition),
+         0},
         {"TrackMarks", parseAsciiStringLC, nullptr, offsetof(W3DModelDrawModuleData, m_trackFile)},
         {"ExtraPublicBone",
          INI::parseAsciiStringVectorAppend,
@@ -1134,18 +1156,19 @@ void W3DModelDrawModuleData::buildFieldParse(MultiIniFieldParse& p) {
 }
 
 //-------------------------------------------------------------------------------------------------
-enum AnimParseType CPP_11( : Int){ANIM_NORMAL, ANIM_IDLE};
+// END @refactor fnc12 17/12/2026 enum class (values as before).
+enum class AnimationParseType : Int { normal, idle };
 
 //-------------------------------------------------------------------------------------------------
 static void parseAnimation(INI* ini, void* instance, void* /*store*/, const void* userData) {
-    AnimParseType animType = (AnimParseType)(uintptr_t)userData;
+    const AnimationParseType animType = static_cast<AnimationParseType>(reinterpret_cast<uintptr_t>(userData));
 
     AsciiString animName = ini->getNextAsciiString();
     animName.toLower();
 
     const char* distanceCoveredToken = ini->getNextTokenOrNull();
     Real distanceCovered = distanceCoveredToken ? INI::scanReal(distanceCoveredToken) : 0;
-    DEBUG_ASSERTCRASH(!(animType == ANIM_IDLE && distanceCovered != 0),
+    DEBUG_ASSERTCRASH(!(animType == AnimationParseType::idle && distanceCovered != 0),
                       ("You should not specify nonzero DistanceCovered values for Idle Anims"));
 
     const char* timesToRepeatToken = ini->getNextTokenOrNull();
@@ -1154,7 +1177,7 @@ static void parseAnimation(INI* ini, void* instance, void* /*store*/, const void
         timesToRepeat = 1;
     }
 
-    W3DAnimationInfo animInfo(animName, (animType == ANIM_IDLE), distanceCovered);
+    W3DAnimationInfo animInfo(animName, (animType == AnimationParseType::idle), distanceCovered);
 
     ModelConditionInfo* self = (ModelConditionInfo*)instance;
     if (self->m_iniReadFlags & (1 << ANIMS_COPIED_FROM_DEFAULT_STATE)) {
@@ -1340,8 +1363,14 @@ void W3DModelDrawModuleData::parseConditionState(INI* ini, void* instance, void*
          parseWeaponBoneName,
          nullptr,
          offsetof(ModelConditionInfo, m_weaponProjectileHideShowName[0])},
-        {"Animation", parseAnimation, (void*)ANIM_NORMAL, offsetof(ModelConditionInfo, m_animations)},
-        {"IdleAnimation", parseAnimation, (void*)ANIM_IDLE, offsetof(ModelConditionInfo, m_animations)},
+        {"Animation",
+         parseAnimation,
+         reinterpret_cast<const void*>(static_cast<uintptr_t>(AnimationParseType::normal)),
+         offsetof(ModelConditionInfo, m_animations)},
+        {"IdleAnimation",
+         parseAnimation,
+         reinterpret_cast<const void*>(static_cast<uintptr_t>(AnimationParseType::idle)),
+         offsetof(ModelConditionInfo, m_animations)},
         {"AnimationMode", INI::parseIndexList, TheAnimModeNames, offsetof(ModelConditionInfo, m_mode)},
         {"TransitionKey", parseLowercaseNameKey, nullptr, offsetof(ModelConditionInfo, m_transitionKey)},
         {"WaitForStateToFinishIfPossible",
@@ -1355,10 +1384,22 @@ void W3DModelDrawModuleData::parseConditionState(INI* ini, void* instance, void*
 
     ModelConditionInfo info;
     W3DModelDrawModuleData* self = (W3DModelDrawModuleData*)instance;
-    ParseCondStateType cst = (ParseCondStateType)(uintptr_t)userData;
+    const ConditionStateParseType cst = static_cast<ConditionStateParseType>(reinterpret_cast<uintptr_t>(userData));
+    // END @feature fnc12 17/12/2026 In an ExtendModule block (newExtendedCopy) a state the module has already is replaced:
+    // the default state in place; a ConditionState / AliasConditionState takes its condition set from the state that had it.
+    Int replacedStateIndex = -1;
     switch (cst) {
-        case PARSE_DEFAULT: {
-            if (self->m_defaultState >= 0) {
+        case ConditionStateParseType::defaultState: {
+            if (self->isBeingExtended && self->m_defaultState >= 0) {
+                if (ini->getNextTokenOrNull()) {
+                    DEBUG_CRASH(("*** ASSET ERROR: unknown keyword"));
+                    throw INI_INVALID_DATA;
+                }
+                replacedStateIndex = self->m_defaultState;
+                ModelConditionFlags blankConditions;
+                info.m_conditionsYesVec.clear();
+                info.m_conditionsYesVec.push_back(blankConditions);
+            } else if (self->m_defaultState >= 0) {
                 DEBUG_CRASH(("*** ASSET ERROR: you may have only one default state!"));
                 throw INI_INVALID_DATA;
             } else if (ini->getNextTokenOrNull()) {
@@ -1389,7 +1430,7 @@ void W3DModelDrawModuleData::parseConditionState(INI* ini, void* instance, void*
             }
         } break;
 
-        case PARSE_TRANSITION: {
+        case ConditionStateParseType::transition: {
             AsciiString firstNm = ini->getNextToken();
             AsciiString secondNm = ini->getNextToken();
             firstNm.toLower();
@@ -1421,7 +1462,7 @@ void W3DModelDrawModuleData::parseConditionState(INI* ini, void* instance, void*
 
         } break;
 
-        case PARSE_ALIAS: {
+        case ConditionStateParseType::alias: {
             if (self->m_conditionStates.empty()) {
                 DEBUG_CRASH(("*** ASSET ERROR: AliasConditionState must refer to the previous state!"));
                 throw INI_INVALID_DATA;
@@ -1447,6 +1488,10 @@ void W3DModelDrawModuleData::parseConditionState(INI* ini, void* instance, void*
                 throw INI_INVALID_DATA;
             }
 
+            if (self->isBeingExtended) {
+                self->removeConditionSet(conditionsYes);
+            }
+
             if (doesStateExist(self->m_conditionStates, conditionsYes)) {
                 DEBUG_CRASH(("*** ASSET ERROR: duplicate condition states are not currently allowed"));
                 throw INI_INVALID_DATA;
@@ -1463,8 +1508,8 @@ void W3DModelDrawModuleData::parseConditionState(INI* ini, void* instance, void*
             return;
         }
 
-        case PARSE_NORMAL: {
-            if (self->m_defaultState >= 0 && cst != PARSE_ALIAS) {
+        case ConditionStateParseType::normal: {
+            if (self->m_defaultState >= 0 && cst != ConditionStateParseType::alias) {
                 info = self->m_conditionStates.at(self->m_defaultState);
                 info.m_iniReadFlags |= (1 << ANIMS_COPIED_FROM_DEFAULT_STATE);
                 info.m_conditionsYesVec.clear();
@@ -1509,6 +1554,10 @@ void W3DModelDrawModuleData::parseConditionState(INI* ini, void* instance, void*
                 throw INI_INVALID_DATA;
             }
 
+            if (self->isBeingExtended) {
+                self->removeConditionSet(conditionsYes);
+            }
+
             if (doesStateExist(self->m_conditionStates, conditionsYes)) {
                 DEBUG_CRASH(("*** ASSET ERROR: duplicate condition states are not currently allowed (%s)",
                              info.m_description.str()));
@@ -1551,7 +1600,7 @@ void W3DModelDrawModuleData::parseConditionState(INI* ini, void* instance, void*
         }
     }
 
-    if (cst == PARSE_TRANSITION) {
+    if (cst == ConditionStateParseType::transition) {
         if (info.m_iniReadFlags & (1 << GOT_IDLE_ANIMS)) {
             DEBUG_CRASH(("*** ASSET ERROR: Transition States should not specify Idle anims"));
             throw INI_INVALID_DATA;
@@ -1568,9 +1617,50 @@ void W3DModelDrawModuleData::parseConditionState(INI* ini, void* instance, void*
         }
 
         self->m_transitionMap[info.m_transitionSig] = info;
+    } else if (replacedStateIndex >= 0) {
+        self->m_conditionStates.at(replacedStateIndex) = info;
     } else {
         self->m_conditionStates.push_back(info);
     }
+}
+
+//-------------------------------------------------------------------------------------------------
+// END @feature fnc12 17/12/2026
+void W3DModelDrawModuleData::removeConditionSet(const ModelConditionFlags& conditionsYes) {
+    for (std::size_t stateIndex = 0; stateIndex < this->m_conditionStates.size(); ++stateIndex) {
+        std::vector<ModelConditionFlags>& conditionSets = this->m_conditionStates.at(stateIndex).m_conditionsYesVec;
+        const auto found = std::find(conditionSets.begin(), conditionSets.end(), conditionsYes);
+        if (found == conditionSets.end()) {
+            continue;
+        }
+        conditionSets.erase(found);
+        if (conditionSets.empty() && Int(stateIndex) != this->m_defaultState) {
+            this->m_conditionStates.erase(this->m_conditionStates.begin() + stateIndex);
+            if (this->m_defaultState > Int(stateIndex)) {
+                --this->m_defaultState;
+            }
+        }
+        return;
+    }
+}
+
+//-------------------------------------------------------------------------------------------------
+// END @feature fnc12 17/12/2026
+std::unique_ptr<ModuleData> W3DModelDrawModuleData::newExtendedCopy(INI& ini) const {
+    if (typeid(*this) != typeid(W3DModelDrawModuleData)) {
+        return nullptr;
+    }
+    std::unique_ptr<W3DModelDrawModuleData> extendedCopy = std::make_unique<W3DModelDrawModuleData>(*this);
+    // What was worked out from the states (the match cache, the validated models) is worked out again with the new ones.
+    extendedCopy->m_conditionStateMap.clear();
+    extendedCopy->m_validated = 0;
+#ifdef CACHE_ATTACH_BONE
+    extendedCopy->m_attachToDrawableBoneOffsetValid = false;
+#endif
+    extendedCopy->isBeingExtended = true;
+    ini.initFromINIMultiProc(extendedCopy.get(), W3DModelDrawModuleData::buildFieldParse);
+    extendedCopy->isBeingExtended = false;
+    return extendedCopy;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3452,6 +3542,19 @@ void W3DModelDraw::replaceIndicatorColor(Color color) {
 
 //-------------------------------------------------------------------------------------------------
 // this method must ONLY be called from the client, NEVER From the logic, not even indirectly.
+// END @feature fnc12 17/12/2026
+AsciiString W3DModelDraw::clientOnly_getCurrentAnimationName() const {
+    if (m_renderObject == nullptr) {
+        return AsciiString::TheEmptyString;
+    }
+    HAnimClass* animation = m_renderObject->Peek_Animation();
+    if (animation == nullptr) {
+        return AsciiString::TheEmptyString;
+    }
+    return AsciiString(animation->Get_Name());
+}
+
+//-------------------------------------------------------------------------------------------------
 Bool W3DModelDraw::clientOnly_getRenderObjInfo(Coord3D* pos, Real* boundingSphereRadius, Matrix3D* transform) const {
     if (!m_renderObject) {
         return false;

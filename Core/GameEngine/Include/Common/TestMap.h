@@ -18,6 +18,8 @@
 
 #pragma once
 
+#include <string_view>
+
 #include "Common/AsciiString.h"
 
 class CommandButton;
@@ -193,6 +195,16 @@ class TestMap {
         // END @feature fnc12 15/12/2026 -testMapAudioLog: each sound the game asks for is printed ("TEST_MAP
         // audio frame=... event=... object=... voice=yes|no"), also with the sound off: which voices an action starts.
         Bool audioLog;
+        // END @feature fnc12 17/12/2026 -testMapAnimations "skeleton.clip;...": after the run, whether each animation is
+        // found as the models find it ("TEST_MAP animation name=... found=yes|no frames=..."), a clip of the loaded map's
+        // own (FileSystem::mountMapFiles) included. -testMapListObjects also prints, for each listed object, the animation
+        // each of its Draw modules plays ("TEST_MAP object_animation ...").
+        AsciiString animations;
+        // END @feature fnc12 17/12/2026 -testMapThen <map>: with -headless, after the first map's lines the game data is
+        // cleared as leaving a game clears it, and this map is played the same way in the same process (its own lines
+        // follow, "TEST_MAP then map=..." first): what one map leaves behind (its own animation clips) is seen by the
+        // next or not.
+        AsciiString thenMap;
     };
 
     static Settings s_settings;
@@ -261,10 +273,15 @@ class TestMap {
     static void printProjectiles(UnsignedInt frame);
     // END @feature fnc12 15/12/2026 -testMapTrackObjects: where each listed object is at this frame.
     static void printTrackedObjects(UnsignedInt frame);
+    // END @feature fnc12 17/12/2026 -testMapAnimations, and the animations of an object of -testMapListObjects.
+    static void printAnimations(std::string_view animationNames);
     static UnsignedInt s_ordersFrame;  // the logic frame whose orders were sent (one pass per frame)
 
   public:
     // END @feature fnc12 27/11/2026 A map object owned by a start position was given to `team`
     // (null: nobody starts there, it was left out). Counted for the -headless result line.
     static void noteStartPositionObject(const Team* team);
+
+    // END @feature fnc12 17/12/2026 An object of -testMapListObjects: the animation each Draw module of it plays now.
+    static void printObjectAnimations(const Object& animatedObject);
 };

@@ -35,6 +35,9 @@ struct LanTestSettings {
     Int crcInterval = 100;  // -lanTestCRCInterval: print the logic CRC every n frames
     AsciiString localIP;  // -lanTestLocalIP: the address of the network adapter to play on
     AsciiString joinIP;  // -lanTestJoinIP (join): join the game at this address directly, no broadcast
+    // END @feature fnc12 17/12/2026 -lanTestEndBuild <identity>: the lobby tells others it is that END build
+    // (GameNetwork/EndLobbyBuild.h), as another build would, in the same relay room.
+    AsciiString endBuild;
     Int timeoutSeconds = 300;  // -lanTestTimeout: give up when the game did not start in this time; 0: wait for ever
     AsciiString count;  // -lanTestCount: "TemplatePrefix;..." objects counted per player at the end
     Bool bot = FALSE;  // -lanTestBot: the local player builds units and attacks, through the network
