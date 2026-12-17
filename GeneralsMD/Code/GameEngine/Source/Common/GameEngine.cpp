@@ -58,7 +58,6 @@
 #include "Common/ModuleFactory.h"
 #include "Common/Debug.h"
 #include "Common/GameState.h"
-#include "Common/GameStateMap.h"
 #include "Common/Science.h"
 #include "Common/FunctionLexicon.h"
 #include "Common/CommandLine.h"
@@ -295,11 +294,6 @@ GameEngine::~GameEngine() {
     // TheSuperHackers @fix helmutbuhler 03/06/2025
     // Reset all subsystems before deletion to prevent crashing due to cross dependencies.
     reset();
-
-    // END @refactor fnc12 17/12/2026 GameStateMap's destructor clears the scratch pad maps from the save folder
-    // through TheGameState and TheGlobalData, so it goes while they still exist (as a subsystem it went after
-    // GameState). GameState only holds the reference until shutdownAll deletes it and never uses it there.
-    m_gameStateMap.reset();
 
     TheSubsystemList->shutdownAll();
     delete TheSubsystemList;
@@ -897,9 +891,8 @@ void GameEngine::init() {
 
         initSubsystem(TheActionManager, "TheActionManager", MSGNEW("GameEngineSubsystem") ActionManager(), nullptr);
         // END @refactor fnc12 17/12/2026 GameStateMap is no subsystem (its init, reset and update were empty) and no
-        // global: the engine owns it and GameState gets it in its constructor.
-        m_gameStateMap = std::make_unique<GameStateMap>();
-        initSubsystem(TheGameState, "TheGameState", MSGNEW("GameEngineSubsystem") GameState(*m_gameStateMap), nullptr);
+        // global: GameState owns it.
+        initSubsystem(TheGameState, "TheGameState", MSGNEW("GameEngineSubsystem") GameState, nullptr);
 
 #if defined(SAGE_USE_GAMESPY)
         // Create the interface for sending game results
