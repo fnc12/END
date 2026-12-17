@@ -93,9 +93,6 @@ static inline Bool IS_IMPASSABLE(PathfindCell::CellType type) {
     return false;
 }
 
-//-----------------------------------------------------------------------------------
-static Int frameToShowObstacles;
-
 #if RETAIL_COMPATIBLE_PATHFINDING
 
 void Pathfinder::forceCleanCells() {
@@ -226,8 +223,10 @@ Int Pathfinder::visitCellsAlongLine(const ICoord2D& start,
 
 //----------------------- Pathfinder ---------------------------------------
 
-Pathfinder::Pathfinder() : m_map(nullptr) {
-    debugPath = nullptr;
+Pathfinder::Pathfinder() :
+    m_map(nullptr),
+    debugDisplay(*this, m_openList, m_closedList, m_layers),
+    requestQueue(*this, m_cumulativeCellsAllocated) {
     m_openList.enableCostIndex();
     PathfindCellInfo::allocateCellInfos();
     reset();
@@ -238,7 +237,6 @@ Pathfinder::~Pathfinder() {
 }
 
 void Pathfinder::reset() {
-    frameToShowObstacles = 0;
     DEBUG_LOG(
         ("Pathfind cell is %d bytes, PathfindCellInfo is %d bytes", sizeof(PathfindCell), sizeof(PathfindCellInfo)));
 
@@ -271,21 +269,9 @@ void Pathfinder::reset() {
     m_isMapReady = false;
     m_cumulativeCellsAllocated = 0;
 
-    debugPathPos.x = 0.0f;
-    debugPathPos.y = 0.0f;
-    debugPathPos.z = 0.0f;
+    debugDisplay.reset();
 
-    deleteInstance(debugPath);
-    debugPath = nullptr;
-
-    m_frameToShowObstacles = 0;
-
-    for (m_queuePRHead = 0; m_queuePRHead < PATHFIND_QUEUE_LEN; m_queuePRHead++) {
-        m_queuedPathfindRequests[m_queuePRHead] = INVALID_ID;
-    }
-    m_queuePRHead = 0;
-    m_queuePRTail = 0;
-    queueFromSave = false;
+    requestQueue.reset();
 
     m_numWallPieces = 0;
     for (i = 0; i < MAX_WALL_PIECES; ++i) {
@@ -1080,60 +1066,6 @@ void Pathfinder::classifyMap() {
  */
 void Pathfinder::forceMapRecalculation() {
     classifyMap();
-}
-
-/**
- * Show all cells touched in the last search
- */
-void Pathfinder::debugShowSearch(Bool pathFound) {
-    if (!TheGlobalData->m_debugAI) {
-        return;
-    }
-#if defined(RTS_DEBUG)
-    extern void addIcon(const Coord3D* pos, Real width, Int numFramesDuration, RGBColor color);
-
-    // show all explored cells for debugging
-    PathfindCell* s;
-    RGBColor color;
-    color.red = color.blue = color.green = 1;
-    if (!pathFound) {
-        addIcon(nullptr, 0, 0, color);  // erase.
-    }
-
-    for (s = m_openList.getHead(); s; s = s->getNextOpen()) {
-        // create objects to show path - they decay
-        RGBColor color;
-        color.red = color.green = 0;
-        color.blue = 1;
-
-        Coord3D pos;
-        pos.x = ((Real)s->getXIndex() + 0.5f) * PATHFIND_CELL_SIZE_F;
-        pos.y = ((Real)s->getYIndex() + 0.5f) * PATHFIND_CELL_SIZE_F;
-        pos.z = TheTerrainLogic->getLayerHeight(pos.x, pos.y, s->getLayer()) + 0.5f;
-        addIcon(&pos, PATHFIND_CELL_SIZE_F * .6f, 200, color);
-    }
-
-    for (s = m_closedList.getHead(); s; s = s->getNextOpen()) {
-        // create objects to show path - they decay
-        RGBColor color;
-        color.red = color.blue = 1;
-        color.green = 0;
-        if (!pathFound) {
-            color.blue = 0;
-        }
-
-        Int length = 200;
-        if (!pathFound) {
-            length *= 2;
-        }
-
-        Coord3D pos;
-        pos.x = ((Real)s->getXIndex() + 0.5f) * PATHFIND_CELL_SIZE_F;
-        pos.y = ((Real)s->getYIndex() + 0.5f) * PATHFIND_CELL_SIZE_F;
-        pos.z = TheTerrainLogic->getLayerHeight(pos.x, pos.y, s->getLayer()) + 0.5f;
-        addIcon(&pos, PATHFIND_CELL_SIZE_F * .6f, length, color);
-    }
-#endif
 }
 
 Locomotor*
@@ -2219,158 +2151,9 @@ Bool Pathfinder::adjustToPossibleDestination(Object* obj, const LocomotorSet& lo
     return false;
 }
 
-/**
- * Queues an object to do a pathfind.
- * It will call the object's ai update->doPathfind() during processPathfindQueue().
- */
 Bool Pathfinder::queueForPath(ObjectID id) {
-#ifdef DEBUG_LOGGING
-    {
-        Object* tmpObj = TheGameLogic->findObjectByID(id);
-        if (tmpObj) {
-            AIUpdateInterface* tmpAI = tmpObj->getAIUpdateInterface();
-            if (tmpAI) {
-                const Coord3D* pos = tmpAI->friend_getRequestedDestination();
-                DEBUG_ASSERTLOG(pos->x != 0.0 && pos->y != 0.0,
-                                ("Queueing pathfind to (0, 0), usually a bug. (Unit Name: '%s', Type: '%s')",
-                                 tmpObj->getName().str(),
-                                 tmpObj->getTemplate()->getName().str()));
-            }
-        }
-    }
-#endif
-
-    /* Check & see if we are already queued. */
-    Int slot = m_queuePRHead;
-    while (slot != m_queuePRTail) {
-        if (m_queuedPathfindRequests[slot] == id) {
-            return true;
-        }
-        slot++;
-        if (slot >= PATHFIND_QUEUE_LEN) {
-            slot = 0;
-        }
-    }
-
-    // Tail is the first available slot.
-    Int nextSlot = m_queuePRTail + 1;
-    if (nextSlot >= PATHFIND_QUEUE_LEN) {
-        nextSlot = 0;
-    }
-    if (nextSlot == m_queuePRHead) {
-        DEBUG_CRASH(("Ran out of pathfind queue slots."));
-        return false;
-    }
-    m_queuedPathfindRequests[m_queuePRTail] = id;
-    m_queuePRTail = nextSlot;
-    return true;
+    return requestQueue.queueForPath(id);
 }
-
-#if defined(RTS_DEBUG)
-void Pathfinder::doDebugIcons() {
-    const Int FRAMES_TO_SHOW_OBSTACLES = 100;
-    extern void addIcon(const Coord3D* pos, Real width, Int numFramesDuration, RGBColor color);
-    // render AI debug information
-    if (TheGlobalData->m_debugAI != AI_DEBUG_CELLS && TheGlobalData->m_debugAI != AI_DEBUG_TERRAIN) {
-        return;
-    }
-
-    RGBColor color;
-    color.red = color.green = color.blue = 0;
-    addIcon(nullptr, 0, 0, color);  // clear.
-    Coord3D topLeftCorner;
-    Bool showCells = TheGlobalData->m_debugAI == AI_DEBUG_CELLS;
-    Int i;
-    for (i = 0; i <= LAYER_LAST; i++) {
-        m_layers[i].doDebugIcons();
-    }
-    if (!showCells) {
-        frameToShowObstacles = TheGameLogic->getFrame() + FRAMES_TO_SHOW_OBSTACLES;
-        //return;
-    }
-    // show the pathfind grid
-    for (int j = 0; j < getExtent()->y; j++) {
-        topLeftCorner.y = (Real)j * PATHFIND_CELL_SIZE_F;
-
-        for (int i = 0; i < getExtent()->x; i++) {
-            topLeftCorner.x = (Real)i * PATHFIND_CELL_SIZE_F;
-
-            color.red = color.green = color.blue = 0;
-            Bool empty = true;
-
-            const PathfindCell* cell = TheAI->pathfinder()->getCell(LAYER_GROUND, i, j);
-            if (cell) {
-                switch (cell->getType()) {
-                    case PathfindCell::CELL_CLIFF:
-                        color.red = 1;
-                        empty = false;
-                        break;
-                    case PathfindCell::CELL_BRIDGE_IMPASSABLE:
-                        color.blue = color.red = 1;
-                        empty = false;
-                        break;
-                    case PathfindCell::CELL_IMPASSABLE:
-                        color.green = 1;
-                        empty = false;
-                        break;
-
-                    case PathfindCell::CELL_WATER:
-                        color.blue = 1;
-                        empty = false;
-                        break;
-
-                    case PathfindCell::CELL_RUBBLE:
-                        color.red = 1;
-                        color.green = 0.5;
-                        empty = false;
-                        break;
-
-                    case PathfindCell::CELL_OBSTACLE:
-                        color.red = color.green = 1;
-                        empty = false;
-                        break;
-                    default:
-                        if (cell->getPinched()) {
-                            color.blue = color.green = 0.7f;
-                            empty = false;
-                        }
-                        break;
-                }
-            }
-            if (showCells) {
-                empty = true;
-                color.red = color.green = color.blue = 0;
-                if (empty && cell) {
-                    if (cell->getFlags() != PathfindCell::NO_UNITS) {
-                        empty = false;
-                        if (cell->getFlags() == PathfindCell::UNIT_GOAL) {
-                            color.red = 1;
-                        } else if (cell->getFlags() == PathfindCell::UNIT_PRESENT_FIXED) {
-                            color.green = color.blue = color.red = 1;
-                        } else if (cell->getFlags() == PathfindCell::UNIT_PRESENT_MOVING) {
-                            color.green = 1;
-                        } else {
-                            color.green = color.red = 1;
-                        }
-                    }
-                    if (cell->isAircraftGoal()) {
-                        empty = false;
-                        color.red = 0;
-                        color.green = color.blue = 1;
-                    }
-                }
-            }
-            if (!empty) {
-                Coord3D loc;
-                loc.x = topLeftCorner.x + PATHFIND_CELL_SIZE_F / 2.0f;
-                loc.y = topLeftCorner.y + PATHFIND_CELL_SIZE_F / 2.0f;
-                loc.z = TheTerrainLogic->getGroundHeight(loc.x, loc.y);
-                addIcon(&loc, PATHFIND_CELL_SIZE_F * 0.8f, FRAMES_TO_SHOW_OBSTACLES - 1, color);
-            }
-        }
-    }
-}
-#endif
 
 //-------------------------------------------------------------------------------------------------
 /**
@@ -2452,17 +2235,6 @@ void Pathfinder::processPathfindQueue() {
     if (!m_isMapReady) {
         return;
     }
-#ifdef DEBUG_QPF
-#ifdef DEBUG_LOGGING
-    Int startTimeMS = ::GetTickCount();
-    __int64 startTime64;
-    double timeToUpdate = 0.0f;
-    __int64 endTime64, freq64;
-    QueryPerformanceFrequency((LARGE_INTEGER*)&freq64);
-    QueryPerformanceCounter((LARGE_INTEGER*)&startTime64);
-#endif
-#endif
-
     if (m_zoneManager.needToCalculateZones()) {
         m_zoneManager.calculateZones(m_map, m_layers, m_extent);
         return;
@@ -2480,72 +2252,9 @@ void Pathfinder::processPathfindQueue() {
     bounds.hi.y--;
     m_logicalExtent = bounds;
 
-    m_cumulativeCellsAllocated = 0;  // Number of pathfind cells examined.
-    Int pathsFound = 0;
-    while (m_cumulativeCellsAllocated < PATHFIND_CELLS_PER_FRAME && m_queuePRTail != m_queuePRHead) {
-        Object* obj = TheGameLogic->findObjectByID(m_queuedPathfindRequests[m_queuePRHead]);
-        m_queuedPathfindRequests[m_queuePRHead] = INVALID_ID;
-        if (obj) {
-            AIUpdateInterface* ai = obj->getAIUpdateInterface();
-            if (ai) {
-                // GeneralsX @feature fnc12 14/12/2026 -logicProfile: which requests a slow frame's path queue served.
-                if (TheLogicFrameProfiler.isOn()) {
-                    const std::chrono::steady_clock::time_point requestStart = TheLogicFrameProfiler.now();
-                    const Int cellsBefore = m_cumulativeCellsAllocated;
-                    LogicFramePathRequest pathRequest;
-                    pathRequest.fromX = obj->getPosition()->x;
-                    pathRequest.fromY = obj->getPosition()->y;
-                    ai->doPathfind(this);
-                    if (const Coord3D* goal = ai->getGoalPosition()) {
-                        pathRequest.goalX = goal->x;
-                        pathRequest.goalY = goal->y;
-                    }
-                    if (Path* path = ai->getPath()) {
-                        if (const PathNode* lastNode = path->getLastNode()) {
-                            pathRequest.foundPath = true;
-                            pathRequest.pathEndX = lastNode->getPosition()->x;
-                            pathRequest.pathEndY = lastNode->getPosition()->y;
-                        }
-                    }
-                    pathRequest.objectName = obj->getTemplate()->getName().str();
-                    pathRequest.objectID = static_cast<unsigned int>(obj->getID());
-                    pathRequest.playerIndex =
-                        obj->getControllingPlayer() ? obj->getControllingPlayer()->getPlayerIndex() : -1;
-                    pathRequest.milliseconds = TheLogicFrameProfiler.millisecondsSince(requestStart);
-                    pathRequest.cells = m_cumulativeCellsAllocated - cellsBefore;
-                    TheLogicFrameProfiler.addPathRequest(std::move(pathRequest));
-                } else {
-                    ai->doPathfind(this);
-                }
-                pathsFound++;
-            }
-        }
-        m_queuePRHead = m_queuePRHead + 1;
-        if (m_queuePRHead >= PATHFIND_QUEUE_LEN) {
-            m_queuePRHead = 0;
-        }
-    }
-    if (pathsFound > 0) {
-        PROFILER_PLOT("PathfindCells", (double)m_cumulativeCellsAllocated);
-        PROFILER_PLOT("PathfindPaths", (double)pathsFound);
-    }
-#ifdef DEBUG_QPF
-    if (pathsFound > 0) {
-#ifdef DEBUG_LOGGING
-        QueryPerformanceCounter((LARGE_INTEGER*)&endTime64);
-        timeToUpdate = ((double)(endTime64 - startTime64) / (double)(freq64));
-        if (timeToUpdate > 0.01f) {
-            DEBUG_LOG(("%d Pathfind queue: %d paths, %d cells --",
-                       TheGameLogic->getFrame(),
-                       pathsFound,
-                       m_cumulativeCellsAllocated));
-            DEBUG_LOG(("time %f (%f)", timeToUpdate, (::GetTickCount() - startTimeMS) / 1000.0f));
-        }
-#endif
-    }
-#endif
+    requestQueue.processPathfindQueue();
 #if defined(RTS_DEBUG)
-    doDebugIcons();
+    debugDisplay.doDebugIcons();
 #endif
 }
 
@@ -3334,7 +3043,7 @@ Path* Pathfinder::internalFindPath(Object* obj,
             }
 #endif
             if (show) {
-                debugShowSearch(true);
+                debugDisplay.debugShowSearch(true);
             }
 
             m_isTunneling = false;
@@ -3381,7 +3090,7 @@ Path* Pathfinder::internalFindPath(Object* obj,
         color.blue = 0;
         color.red = color.green = 1;
         addIcon(nullptr, 0, 0, color);
-        debugShowSearch(false);
+        debugDisplay.debugShowSearch(false);
         Coord3D pos;
         pos = *from;
         pos.z = TheTerrainLogic->getGroundHeight(pos.x, pos.y) + 0.5f;
@@ -3919,7 +3628,7 @@ Path* Pathfinder::findGroundPath(const Coord3D* from, const Coord3D* rawTo, Int 
 #if defined(RTS_DEBUG)
             Bool show = TheGlobalData->m_debugAI == AI_DEBUG_GROUND_PATHS;
             if (show) {
-                debugShowSearch(true);
+                debugDisplay.debugShowSearch(true);
             }
 #endif
             m_isTunneling = false;
@@ -4103,7 +3812,7 @@ Path* Pathfinder::findGroundPath(const Coord3D* from, const Coord3D* rawTo, Int 
         color.blue = 0;
         color.red = color.green = 1;
         addIcon(nullptr, 0, 0, color);
-        debugShowSearch(false);
+        debugDisplay.debugShowSearch(false);
         Coord3D pos;
         pos = *from;
         pos.z = TheTerrainLogic->getGroundHeight(pos.x, pos.y) + 0.5f;
@@ -4612,7 +4321,7 @@ Path* Pathfinder::internal_findHierarchicalPath(Bool isHuman,
             Bool show = TheGlobalData->m_debugAI == AI_DEBUG_PATHS;
             show |= (TheGlobalData->m_debugAI == AI_DEBUG_GROUND_PATHS);
             if (show) {
-                debugShowSearch(true);
+                debugDisplay.debugShowSearch(true);
             }
 #endif
 #if RETAIL_COMPATIBLE_PATHFINDING
@@ -4876,7 +4585,7 @@ Path* Pathfinder::internal_findHierarchicalPath(Bool isHuman,
         color.blue = 0;
         color.red = color.green = 1;
         addIcon(nullptr, 0, 0, color);
-        debugShowSearch(false);
+        debugDisplay.debugShowSearch(false);
         Coord3D pos;
         pos = *from;
         pos.z = TheTerrainLogic->getGroundHeight(pos.x, pos.y) + 0.5f;
@@ -5682,7 +5391,7 @@ Path* Pathfinder::findClosestPath(Object* obj,
             }
 #endif
             if (show) {
-                debugShowSearch(true);
+                debugDisplay.debugShowSearch(true);
             }
             m_isTunneling = false;
             // construct and return path
@@ -5791,7 +5500,7 @@ Path* Pathfinder::findClosestPath(Object* obj,
         }
 #endif
         if (show) {
-            debugShowSearch(true);
+            debugDisplay.debugShowSearch(true);
         }
 
         m_isTunneling = false;
@@ -5829,7 +5538,7 @@ Path* Pathfinder::findClosestPath(Object* obj,
 #endif
 #if defined(RTS_DEBUG)
     if (TheGlobalData->m_debugAI) {
-        debugShowSearch(false);
+        debugDisplay.debugShowSearch(false);
     }
 #endif
 #ifdef DUMP_PERF_STATS
@@ -6001,15 +5710,7 @@ void Pathfinder::prependCells(Path* path, const Coord3D* fromPos, PathfindCell* 
 }
 
 void Pathfinder::setDebugPath(Path* newDebugpath) {
-    if (TheGlobalData->m_debugAI) {
-        // copy the path for debugging
-        deleteInstance(debugPath);
-        debugPath = newInstance(Path);
-
-        for (PathNode* copyNode = newDebugpath->getFirstNode(); copyNode; copyNode = copyNode->getNextOptimized()) {
-            debugPath->appendNode(copyNode->getPosition(), copyNode->getLayer());
-        }
-    }
+    debugDisplay.setDebugPath(newDebugpath);
 }
 
 /**
@@ -7312,7 +7013,7 @@ Path* Pathfinder::getMoveAwayFromPath(Object* obj,
                                                  centerInCell)) {
             // success - found a path to the goal
             if (false && TheGlobalData->m_debugAI) {
-                debugShowSearch(true);
+                debugDisplay.debugShowSearch(true);
             }
             m_isTunneling = false;
             // construct and return path
@@ -7352,7 +7053,7 @@ Path* Pathfinder::getMoveAwayFromPath(Object* obj,
     }
 
 #if defined(RTS_DEBUG)
-    debugShowSearch(true);
+    debugDisplay.debugShowSearch(true);
 #endif
 
     DEBUG_LOG(("%d getMoveAwayFromPath pathfind failed --", TheGameLogic->getFrame()));
@@ -7541,7 +7242,7 @@ Path* Pathfinder::patchPath(const Object* obj, const LocomotorSet& locomotorSet,
         if (found) {
             // success - found a path to the goal
             if (TheGlobalData->m_debugAI) {
-                debugShowSearch(true);
+                debugDisplay.debugShowSearch(true);
             }
             m_isTunneling = false;
             // construct and return path
@@ -7592,7 +7293,7 @@ Path* Pathfinder::patchPath(const Object* obj, const LocomotorSet& locomotorSet,
 
 #if defined(RTS_DEBUG)
     if (TheGlobalData->m_debugAI) {
-        debugShowSearch(true);
+        debugDisplay.debugShowSearch(true);
     }
 #endif
     m_isTunneling = false;
@@ -7839,7 +7540,7 @@ Path* Pathfinder::findAttackPath(const Object* obj,
                 }
 #endif
                 if (show) {
-                    debugShowSearch(true);
+                    debugDisplay.debugShowSearch(true);
                 }
 
 #if !(RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING)
@@ -7973,7 +7674,7 @@ Path* Pathfinder::findAttackPath(const Object* obj,
         DEBUG_LOG(("State %s", obj->getAIUpdateInterface()->getCurrentStateName().str()));
     }
 #endif
-    debugShowSearch(true);
+    debugDisplay.debugShowSearch(true);
     TheScriptEngine->AppendDebugMessage("Overflowed attack path", false);
 #endif
 #if 0
@@ -8142,7 +7843,7 @@ Path* Pathfinder::findSafePath(const Object* obj,
             }
 #endif
             if (show) {
-                debugShowSearch(true);
+                debugDisplay.debugShowSearch(true);
             }
 #if defined(RTS_DEBUG)
             //DEBUG_LOG(("Attack path took %d cells, %f sec", cellCount, (::GetTickCount()-startTimeMS)/1000.0f));
@@ -8234,12 +7935,7 @@ void Pathfinder::crc(Xfer* xfer) {
     xfer->xferUser(&m_ignoreObstacleID, sizeof(ObjectID));
     CRCDEBUG_LOG(("m_ignoreObstacleID: %8.8X", ((XferCRC*)xfer)->getCRC()));
 
-    xfer->xferUser(m_queuedPathfindRequests.data(), sizeof(ObjectID) * PATHFIND_QUEUE_LEN);
-    CRCDEBUG_LOG(("m_queuedPathfindRequests: %8.8X", ((XferCRC*)xfer)->getCRC()));
-    xfer->xferInt(&m_queuePRHead);
-    CRCDEBUG_LOG(("m_queuePRHead: %8.8X", ((XferCRC*)xfer)->getCRC()));
-    xfer->xferInt(&m_queuePRTail);
-    CRCDEBUG_LOG(("m_queuePRTail: %8.8X", ((XferCRC*)xfer)->getCRC()));
+    requestQueue.crcRequests(xfer);
 
     xfer->xferInt(&m_numWallPieces);
     CRCDEBUG_LOG(("m_numWallPieces: %8.8X", ((XferCRC*)xfer)->getCRC()));
@@ -8278,40 +7974,14 @@ void Pathfinder::xfer(Xfer* xfer) {
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
 
-    // GeneralsX @bugfix fnc12 04/12/2026 The queue of path requests: the objects waiting for a path, in the order
-    // processPathfindQueue serves them, and where the queue stands in its ring (the ring is part of the CRC). The
-    // slots outside the queue are always INVALID_ID (queueForPath fills them, processPathfindQueue clears them).
     if (version >= 2) {
-        xfer->xferInt(&m_queuePRHead);
-        Int queuedCount = m_queuePRTail - m_queuePRHead;
-        if (queuedCount < 0) {
-            queuedCount += PATHFIND_QUEUE_LEN;
-        }
-        xfer->xferInt(&queuedCount);
-        if (m_queuePRHead < 0 || m_queuePRHead >= PATHFIND_QUEUE_LEN || queuedCount < 0 ||
-            queuedCount >= PATHFIND_QUEUE_LEN) {
-            throw XFER_INVALID_PARAMETERS;
-        }
-        if (xfer->getXferMode() == XFER_LOAD) {
-            for (ObjectID& request: m_queuedPathfindRequests) {
-                request = INVALID_ID;
-            }
-        }
-        Int slot = m_queuePRHead;
-        for (Int i = 0; i < queuedCount; ++i) {
-            xfer->xferObjectID(&m_queuedPathfindRequests.at(slot));
-            slot = (slot + 1) % PATHFIND_QUEUE_LEN;
-        }
-        m_queuePRTail = slot;
-        if (xfer->getXferMode() == XFER_LOAD) {
-            queueFromSave = true;
-        }
+        requestQueue.xferRequests(xfer);
     }
 }
 
 //-----------------------------------------------------------------------------
 Bool Pathfinder::isQueueFromSave() const {
-    return queueFromSave;
+    return requestQueue.isQueueFromSave();
 }
 
 //-----------------------------------------------------------------------------
