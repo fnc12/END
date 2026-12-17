@@ -238,7 +238,8 @@ class GameState : public SubsystemInterface, public Snapshot {
     void addSnapshotBlock(AsciiString blockName, Snapshot* snapshot, SnapshotType which);
     SnapshotBlock* findBlockInfoByToken(AsciiString token, SnapshotType which);
 
-    std::array<SnapshotBlockList, static_cast<size_t>(SnapshotType::count)> m_snapshotBlockList;  ///< list of snapshot blocks of save file data
+    std::array<SnapshotBlockList, static_cast<size_t>(SnapshotType::count)>
+        m_snapshotBlockList;  ///< list of snapshot blocks of save file data
     SaveGameInfo m_gameInfo;  ///< save game info struct
 
     // GeneralsX @refactor fnc12 08/12/2026 using, not typedef.

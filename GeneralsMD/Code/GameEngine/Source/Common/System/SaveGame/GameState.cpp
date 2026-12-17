@@ -278,7 +278,7 @@ GameState::GameState(GameStateMapInterface& gameStateMap) : gameStateMap(gameSta
 GameState::~GameState() {
 
     // clear our snapshot block list
-    for (SnapshotBlockList& snapshotBlockList : m_snapshotBlockList) {
+    for (SnapshotBlockList& snapshotBlockList: m_snapshotBlockList) {
         snapshotBlockList.clear();
     }
 
