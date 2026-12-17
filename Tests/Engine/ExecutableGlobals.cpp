@@ -8,6 +8,14 @@ char** __argv = nullptr;
 #endif
 
 HWND ApplicationHWnd = nullptr;
+
+#ifdef _WIN32
+// END @bugfix fnc12 17/12/2026 Windows: the stack dump (StackDump.cpp) prints WinMain's address, so the engine's
+// library refers to it; the tests start from main (EngineTestMain.cpp), this one is never called.
+Int APIENTRY WinMain(HINSTANCE instance, HINSTANCE previousInstance, LPSTR commandLine, Int showCommand) {
+    return 0;
+}
+#endif
 const Char* g_csfFile = "data/%s/generals.csf";
 const Char* g_strFile = "data/Generals.str";
 
