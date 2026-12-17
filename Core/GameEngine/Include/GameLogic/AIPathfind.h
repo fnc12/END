@@ -46,6 +46,7 @@
 #include "Pathfinder/PathfindZoneManager.h"
 #include "Pathfinder/PathNode.h"
 #include "Pathfinder/PathfindRequestQueue.h"
+#include "Pathfinder/PathfindServices.h"
 #include "Pathfinder/ShoreDistances.h"
 #include "Pathfinder/ZoneBlock.h"
 
@@ -78,66 +79,23 @@ using zoneStorageType = UnsignedShort;
 struct TCheckMovementInfo;
 
 /**
- * The pathfinding services interface provides access to the 3 expensive path find calls:
- * findPath, findClosestPath, and findAttackPath.
- * It is only available to units when their ai interface doPathfind method is called.
- * This allows the pathfinder to spread out the pathfinding over a number of frames
- * when a lot of units are trying to pathfind all at the same time.
- */
-class PathfindServicesInterface {
-  public:
-    virtual Path* findPath(Object* obj,
-                           const LocomotorSet& locomotorSet,
-                           const Coord3D* from,
-                           const Coord3D* to) = 0;  ///< Find a short, valid path between given locations
-    /** Find a short, valid path to a location NEAR the to location.
-		This succeeds when the destination is unreachable (like inside a building).
-		If the destination is unreachable, it will adjust the to point.  */
-    virtual Path* findClosestPath(Object* obj,
-                                  const LocomotorSet& locomotorSet,
-                                  const Coord3D* from,
-                                  Coord3D* to,
-                                  Bool blocked,
-                                  Real pathCostMultiplier,
-                                  Bool moveAllies) = 0;
-
-    /** Find a short, valid path to a location that obj can attack victim from.  */
-    virtual Path* findAttackPath(const Object* obj,
-                                 const LocomotorSet& locomotorSet,
-                                 const Coord3D* from,
-                                 const Object* victim,
-                                 const Coord3D* victimPos,
-                                 const Weapon* weapon) = 0;
-
-    /** Patch to the exiting path from the current position, either because we became blocked,
-  or because we had to move off the path to avoid other units. */
-    virtual Path* patchPath(const Object* obj, const LocomotorSet& locomotorSet, Path* originalPath, Bool blocked) = 0;
-
-    /** Find a short, valid path to a location that is away from the repulsors.  */
-    virtual Path* findSafePath(const Object* obj,
-                               const LocomotorSet& locomotorSet,
-                               const Coord3D* from,
-                               const Coord3D* repulsorPos1,
-                               const Coord3D* repulsorPos2,
-                               Real repulsorRadius) = 0;
-};
-
-/**
  * The Pathfinding engine itself.
  */
 struct ExamineCellsStruct;
 
-class Pathfinder : PathfindServicesInterface, public Snapshot {
+// END @refactor fnc12 17/12/2026 Pathfinder implements PathfindServices (renamed from PathfindServicesInterface);
+// its services are `override` without `virtual`.
+class Pathfinder : PathfindServices, public Snapshot {
     // The following routines are private, but available through the doPathfind callback to aiInterface. jba.
   private:
-    virtual Path* findPath(Object* obj,
+    Path* findPath(Object* obj,
                            const LocomotorSet& locomotorSet,
                            const Coord3D* from,
                            const Coord3D* to) override;  ///< Find a short, valid path between given locations
     /** Find a short, valid path to a location NEAR the to location.
 		This succeeds when the destination is unreachable (like inside a building).
 		If the destination is unreachable, it will adjust the to point.  */
-    virtual Path* findClosestPath(Object* obj,
+    Path* findClosestPath(Object* obj,
                                   const LocomotorSet& locomotorSet,
                                   const Coord3D* from,
                                   Coord3D* to,
@@ -146,7 +104,7 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
                                   Bool moveAllies) override;
 
     /** Find a short, valid path to a location that obj can attack victim from.  */
-    virtual Path* findAttackPath(const Object* obj,
+    Path* findAttackPath(const Object* obj,
                                  const LocomotorSet& locomotorSet,
                                  const Coord3D* from,
                                  const Object* victim,
@@ -154,7 +112,7 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
                                  const Weapon* weapon) override;
 
     /** Find a short, valid path to a location that is away from the repulsors.  */
-    virtual Path* findSafePath(const Object* obj,
+    Path* findSafePath(const Object* obj,
                                const LocomotorSet& locomotorSet,
                                const Coord3D* from,
                                const Coord3D* repulsorPos1,
@@ -163,7 +121,7 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
 
     /** Patch to the exiting path from the current position, either because we became blocked,
   or because we had to move off the path to avoid other units. */
-    virtual Path*
+    Path*
     patchPath(const Object* obj, const LocomotorSet& locomotorSet, Path* originalPath, Bool blocked) override;
 
   public:

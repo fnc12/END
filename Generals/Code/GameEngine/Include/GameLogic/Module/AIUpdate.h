@@ -41,7 +41,7 @@ class DamageInfo;
 class DozerAIInterface;
 class Object;
 class Path;
-class PathfindServicesInterface;
+class PathfindServices;
 class PathNode;
 class PhysicsBehavior;
 #ifdef ALLOW_SURRENDER
@@ -442,14 +442,14 @@ public:
 
 	// Pathfinding ---------------------------------------------------------------------------------------
 private:
-	Bool computePath( PathfindServicesInterface *pathfinder, Coord3D *destination );	///< computes path to destination, returns false if no path
-	Bool computeAttackPath(PathfindServicesInterface *pathfinder,  const Object *victim, const Coord3D* victimPos );	///< computes path to attack the current target, returns false if no path
+	Bool computePath( PathfindServices *pathfinder, Coord3D *destination );	///< computes path to destination, returns false if no path
+	Bool computeAttackPath(PathfindServices *pathfinder,  const Object *victim, const Coord3D* victimPos );	///< computes path to attack the current target, returns false if no path
 #ifdef ALLOW_SURRENDER
 	void doSurrenderUpdateStuff();
 #endif
 
 public:
-	void doPathfind( PathfindServicesInterface *pathfinder );
+	void doPathfind( PathfindServices *pathfinder );
 	void requestPath( Coord3D *destination, Bool isGoalDestination );	///< Queues a request to pathfind to destination.
 	void requestAttackPath( ObjectID victimID, const Coord3D* victimPos );	///< computes path to attack the current target, returns false if no path
 	void requestApproachPath( Coord3D *destination );	///< computes path to attack the current target, returns false if no path

@@ -386,11 +386,11 @@ void AIUpdateInterface::setGoalPositionClipped(const Coord3D* in, CommandSourceT
 }
 
 /* Called by the pathfinder when it processes the pathfind queue.  Basically, it's our turn
-to call use the PathfindServicesInterface to do a pathfind operation.  This shouldn't be called
+to call use the PathfindServices to do a pathfind operation.  This shouldn't be called
 (and in fact is very hard to do because PathfindServicesInterace is private to the pathfinder)
 except by the pathfinder during pathfind queue processing.  jba */
 //-------------------------------------------------------------------------------------------------
-void AIUpdateInterface::doPathfind( PathfindServicesInterface *pathfinder )
+void AIUpdateInterface::doPathfind( PathfindServices *pathfinder )
 {
 	if (!m_waitingForPath) {
 		return;
@@ -1650,7 +1650,7 @@ Bool AIUpdateInterface::computeQuickPath( const Coord3D *destination )
 /**
  * Invoke the pathfinder to compute a path to the desired location.
  */
-Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Coord3D *destination )
+Bool AIUpdateInterface::computePath( PathfindServices *pathServices, Coord3D *destination )
 {
 
 	if (!m_isBlockedAndStuck)	{
@@ -1764,7 +1764,7 @@ Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Co
 /**
  * Invoke the pathfinder to compute a path to attack the current victim.
  */
-Bool AIUpdateInterface::computeAttackPath( PathfindServicesInterface *pathServices, const Object *victim, const Coord3D* victimPos )
+Bool AIUpdateInterface::computeAttackPath( PathfindServices *pathServices, const Object *victim, const Coord3D* victimPos )
 {
 	//CRCDEBUG_LOG(("AIUpdateInterface::computeAttackPath() for object %d", getObject()->getID()));
 	// See if it has been too soon.

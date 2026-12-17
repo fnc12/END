@@ -33,9 +33,9 @@
 
 #define DEBUG_QPF
 
-PathfindRequestQueue::PathfindRequestQueue(PathfindServicesInterface& pathfindServicesInterface,
+PathfindRequestQueue::PathfindRequestQueue(PathfindServices& pathfindServices,
                                            Int& cumulativeCellsAllocated) :
-    pathfindServicesInterface(pathfindServicesInterface), cumulativeCellsAllocated(cumulativeCellsAllocated) {}
+    pathfindServices(pathfindServices), cumulativeCellsAllocated(cumulativeCellsAllocated) {}
 
 void PathfindRequestQueue::reset() {
     this->queuedObjectIDs.fill(INVALID_ID);
@@ -122,7 +122,7 @@ void PathfindRequestQueue::processPathfindQueue() {
                     LogicFramePathRequest pathRequest;
                     pathRequest.fromX = object->getPosition()->x;
                     pathRequest.fromY = object->getPosition()->y;
-                    aiUpdateInterface->doPathfind(&this->pathfindServicesInterface);
+                    aiUpdateInterface->doPathfind(&this->pathfindServices);
                     if (const Coord3D* goal = aiUpdateInterface->getGoalPosition()) {
                         pathRequest.goalX = goal->x;
                         pathRequest.goalY = goal->y;
@@ -145,7 +145,7 @@ void PathfindRequestQueue::processPathfindQueue() {
                     pathRequest.cells = this->cumulativeCellsAllocated - cellsBefore;
                     TheLogicFrameProfiler.addPathRequest(std::move(pathRequest));
                 } else {
-                    aiUpdateInterface->doPathfind(&this->pathfindServicesInterface);
+                    aiUpdateInterface->doPathfind(&this->pathfindServices);
                 }
                 pathsFound++;
             }

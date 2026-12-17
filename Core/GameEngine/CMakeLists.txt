@@ -623,6 +623,7 @@ set(GAMEENGINE_SRC
      Include/GameLogic/Pathfinder/PathfindZoneManager.h
      Include/GameLogic/Pathfinder/PathNode.h
      Include/GameLogic/Pathfinder/PathfindRequestQueue.h
+     Include/GameLogic/Pathfinder/PathfindServices.h
      Include/GameLogic/Pathfinder/ShoreDistances.h
      Include/GameLogic/Pathfinder/TCheckMovementInfo.h
      Include/GameLogic/Pathfinder/ZoneBlock.h
