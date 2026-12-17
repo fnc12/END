@@ -39,13 +39,13 @@ class CommandButton;
 class SpecialPowerTemplate;
 class UpgradeTemplate;
 class Waypoint;
-enum CommandOption CPP_11(: Int);
+enum CommandOption CPP_11( : Int);
 
 #include "GameLogic/Module/SpecialPowerUpdateModule.h"
 
 //-------------------------------------------------------------------------------------------------
 class ProneStanceUpdateModuleData : public ModuleData {
-public:
+  public:
     ProneStanceUpdateModuleData();
     static void buildFieldParse(MultiIniFieldParse& multiIniFieldParse);
 
@@ -60,7 +60,7 @@ class ProneStanceUpdate : public SpecialPowerUpdateModule {
     MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(ProneStanceUpdate, "ProneStanceUpdate")
     MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA(ProneStanceUpdate, ProneStanceUpdateModuleData);
 
-public:
+  public:
     ProneStanceUpdate(Thing* thing, const ModuleData* moduleData);
     // virtual destructor prototype provided by memory pool declaration
 
@@ -90,7 +90,7 @@ public:
     // A unit lying down may still be disabled (EMP, a hacker): it keeps lying, so the update runs.
     virtual DisabledMaskType getDisabledTypesToProcess() const override;
 
-private:
+  private:
     void goProne();
     void standUp();
     // The unit's current locomotor moves at speedShare of its speed while it lies (its set may change meanwhile).

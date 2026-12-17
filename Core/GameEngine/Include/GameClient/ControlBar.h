@@ -841,7 +841,8 @@ class ControlBar : public SubsystemInterface {
 
     // END @feature fnc12 17/12/2026 A command button's state for an object as the control bar would draw it (greyed
     // out, pressed, ...), with no window to draw on (TestMap's -testMapCommand).
-    CommandAvailability getCommandAvailabilityOfObject(const CommandButton& commandButton, Object& commandedObject) const;
+    CommandAvailability getCommandAvailabilityOfObject(const CommandButton& commandButton,
+                                                       Object& commandedObject) const;
 
   protected:
     void updateRadarAttackGlow();

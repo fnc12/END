@@ -31,8 +31,8 @@
 #include "GameLogic/Object.h"
 
 //-------------------------------------------------------------------------------------------------
-ProneStanceUpdateModuleData::ProneStanceUpdateModuleData()
-    : specialPowerTemplate(nullptr), requiredUpgrade(nullptr), speedShare(0.5f), damageShare(0.5f) {}
+ProneStanceUpdateModuleData::ProneStanceUpdateModuleData() :
+    specialPowerTemplate(nullptr), requiredUpgrade(nullptr), speedShare(0.5f), damageShare(0.5f) {}
 
 //-------------------------------------------------------------------------------------------------
 /*static*/ void ProneStanceUpdateModuleData::buildFieldParse(MultiIniFieldParse& multiIniFieldParse) {
@@ -50,8 +50,8 @@ ProneStanceUpdateModuleData::ProneStanceUpdateModuleData()
 }
 
 //-------------------------------------------------------------------------------------------------
-ProneStanceUpdate::ProneStanceUpdate(Thing* thing, const ModuleData* moduleData)
-    : SpecialPowerUpdateModule(thing, moduleData), prone(FALSE) {
+ProneStanceUpdate::ProneStanceUpdate(Thing* thing, const ModuleData* moduleData) :
+    SpecialPowerUpdateModule(thing, moduleData), prone(FALSE) {
     setWakeFrame(getObject(), UPDATE_SLEEP_FOREVER);
 }
 
