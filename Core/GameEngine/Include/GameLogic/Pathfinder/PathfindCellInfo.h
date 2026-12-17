@@ -44,7 +44,7 @@ class PathfindCellInfo {
 
     UnsignedShort m_totalCost, m_costSoFar;  ///< cost estimates for A* search
 
-    // GeneralsX @performance fnc12 14/12/2026 The total cost the open list's OpenListCostIndex filed this cell under:
+    // END @performance fnc12 14/12/2026 The total cost the open list's OpenListCostIndex filed this cell under:
     // a search sets a listed cell's new cost before it takes the cell off the list (examineCellsCallback).
     UnsignedShort openListCost = 0;
 

@@ -25,7 +25,7 @@
 
 #include <vector>
 
-// GeneralsX @performance fnc12 14/12/2026 The answers of Pathfinder::checkForMovement during one path search.
+// END @performance fnc12 14/12/2026 The answers of Pathfinder::checkForMovement during one path search.
 // A search asks about the same cell many times: every cell it takes off the open list walks a straight line to the
 // goal (examineCellsCallback), and those lines run over the same cells again and again. On "Straight to Hormuz" a
 // battleship's search asked 1.27 million times about 20 thousand cells (98 % repeats) and took half a second.
@@ -33,33 +33,32 @@
 // repeated question gets the first answer: the same answer the check would compute, on every platform, so paths
 // and CRCs stay exactly as they were. Every search starts with beginSearch and ends with endSearch, so an answer
 // never outlives the search that computed it.
-class MovementCheckCache
-{
-public:
-	/// Forgets everything and frees the memory (a new map).
-	void reset();
+class MovementCheckCache {
+  public:
+    /// Forgets everything and frees the memory (a new map).
+    void reset();
 
-	/// A new search on a map of this extent: earlier answers are forgotten.
-	void beginSearch(const IRegion2D& extent);
+    /// A new search on a map of this extent: earlier answers are forgotten.
+    void beginSearch(const IRegion2D& extent);
 
-	/// The search is over: its answers are forgotten.
-	void endSearch();
+    /// The search is over: its answers are forgotten.
+    void endSearch();
 
-	/// True and the answer (canMove and the output part of movementInfo) if this question was answered in this search.
-	Bool lookUp(ObjectID objectID, ObjectID ignoredObstacleID, TCheckMovementInfo& movementInfo, Bool& canMove) const;
+    /// True and the answer (canMove and the output part of movementInfo) if this question was answered in this search.
+    Bool lookUp(ObjectID objectID, ObjectID ignoredObstacleID, TCheckMovementInfo& movementInfo, Bool& canMove) const;
 
-	/// Keeps the answer to this question for the rest of the search.
-	void remember(ObjectID objectID, ObjectID ignoredObstacleID, const TCheckMovementInfo& movementInfo, Bool canMove);
+    /// Keeps the answer to this question for the rest of the search.
+    void remember(ObjectID objectID, ObjectID ignoredObstacleID, const TCheckMovementInfo& movementInfo, Bool canMove);
 
-private:
-	/// The index of the cell's entry, or -1 if the cell is outside the extent.
-	Int entryIndex(const ICoord2D& cell) const;
+  private:
+    /// The index of the cell's entry, or -1 if the cell is outside the extent.
+    Int entryIndex(const ICoord2D& cell) const;
 
-	void forgetAll();
+    void forgetAll();
 
-	std::vector<MovementCheckCacheEntry> entries;
+    std::vector<MovementCheckCacheEntry> entries;
 
-	IRegion2D extent = {};
+    IRegion2D extent = {};
 
-	UnsignedInt generation = 0;
+    UnsignedInt generation = 0;
 };

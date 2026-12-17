@@ -1,4 +1,4 @@
-# GeneralsX @build fnc12 11/12/2026 END's own CI (Woodpecker, https://ci.endrts.com): Linux x86_64 on casablanca.
+# END @build fnc12 11/12/2026 END's own CI (Woodpecker, https://ci.endrts.com): Linux x86_64 on casablanca.
 # Unit tests, the editor core and the Linux editor client on every push to master or dev and every manual run; with the
 # game data (pushes to master or dev and manual runs): the END test maps, the replays and the campaign smoke test; then
 # the handover to linux-network.yaml (the LAN and online games) and compare.yaml (the cross-platform comparison). GitHub shows this workflow's result as the check "ci/woodpecker/<event>/linux".
@@ -9,7 +9,7 @@
 # The images are the machine's own (generalsx/linux-builder: resources/dockerbuild/Dockerfile.linux; end/editor-linux:
 # Editor/linux/Dockerfile). No EA asset leaves the machine: the logs stay in /ci/END/logs.
 
-# GeneralsX @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves; a pull request runs
+# END @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves; a pull request runs
 # nothing by itself (it may be a stranger's code on our machines), its CI is a manual run on its branch
 # (docs/HOWTO/END-RELEASE.md, "Branches and pull requests").
 when:
@@ -115,8 +115,18 @@ steps:
     environment: *build_env
     commands:
       - cd /ci/END
-      - cmake --preset linux64-deploy -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF > /ci/tmp/configure.log 2>&1 || { tail -50 /ci/tmp/configure.log; exit 2; }
+      - cmake --preset linux64-deploy -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF -DEND_BUILD_ENGINE_TESTS=ON > /ci/tmp/configure.log 2>&1 || { tail -50 /ci/tmp/configure.log; exit 2; }
       - nice -n 19 cmake --build build/linux64-deploy --target z_generals -j 4
+
+  # END @build fnc12 17/12/2026 The engine unit tests (Tests/Engine, TESTING.md): the game's logic library linked into a
+  # test program with fakes; built in the game's build tree, no window, GPU, audio or game data.
+  - name: engine-unit-tests
+    image: *builder
+    environment: *build_env
+    commands:
+      - cd /ci/END
+      - nice -n 19 cmake --build build/linux64-deploy --target z_engine_tests -j 4
+      - build/linux64-deploy/Tests/Engine/z_engine_tests
 
   # The END test maps some replays play on, made from the game's own maps (never committed).
   - name: test-maps
@@ -176,7 +186,7 @@ steps:
       - event: [push, manual]
         status: [success, failure]
 
-  # GeneralsX @build fnc12 11/12/2026 For the workflows after this one (they run on casablanca's host agent):
+  # END @build fnc12 11/12/2026 For the workflows after this one (they run on casablanca's host agent):
   # this platform's compared results (compare.yaml) and the game runtime and end-editor-cli of this commit
   # (linux-network.yaml plays its LAN and online games with them). A copy per pipeline, so the next pipeline's build
   # in /ci/END cannot change them under the running games.
@@ -195,7 +205,7 @@ steps:
       - event: [push, manual]
         status: [success, failure]
 
-  # GeneralsX @build fnc12 14/12/2026 Every C and C++ file this push or pull request changed is formatted entirely
+  # END @build fnc12 14/12/2026 Every C and C++ file this push or pull request changed is formatted entirely
   # with .clang-format (AGENTS.md, "Formatting"); only those files, never the rest of the history. Base
   # (scripts/ci/woodpecker/format_base.py): a pull request's target branch, dev for a manual run on a feature branch; for a push the commit of the last pipeline
   # whose format step passed, so a cancelled pipeline's files are checked by the next one. Runs after the builds,

@@ -5,7 +5,7 @@
 # Without this the built-in triplet inherits the host SDK version (e.g. 26.0),
 # producing hundreds of ld warnings: "was built for newer macOS version (26.0)
 # than being linked (14.0)".
-# GeneralsX @build fnc12 10/12/2026 14.0 (Sonoma): END's release runs on macOS 14 and newer; every Mach-O in the
+# END @build fnc12 10/12/2026 14.0 (Sonoma): END's release runs on macOS 14 and newer; every Mach-O in the
 # package must say so (scripts/release/package_release.py checks it).
 #
 # AFTER changing this triplet, the installed vcpkg packages must be rebuilt:

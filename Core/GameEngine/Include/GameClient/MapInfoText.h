@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 16/12/2026 The text under the map dialog's preview (the owner, 16/12/2026: "where can I see
+// END @feature fnc12 16/12/2026 The text under the map dialog's preview (the owner, 16/12/2026: "where can I see
 // the map's description?"): the map's name, its players, its author and its description (GameClient/MapUtil.h,
 // MapMetaData's title, description and author). A line is left out when the map has no such text (EA's maps have no
 // author or description); the description keeps its own line breaks. Standalone (no engine types):

@@ -18,46 +18,44 @@
 
 #pragma once
 
-// GeneralsX @refactor fnc12 10/12/2026 Style: a blank line between declarations (AGENTS.md).
-class Intro
-{
-	enum IntroState
-	{
-		IntroState_Start,
-		IntroState_EALogoMovie,
-		IntroState_SizzleMovieWait,
-		IntroState_SizzleMovie,
-		IntroState_Done,
-	};
+// END @refactor fnc12 10/12/2026 Style: a blank line between declarations (AGENTS.md).
+class Intro {
+    enum IntroState {
+        IntroState_Start,
+        IntroState_EALogoMovie,
+        IntroState_SizzleMovieWait,
+        IntroState_SizzleMovie,
+        IntroState_Done,
+    };
 
-public:
+  public:
+    Intro();
 
-	Intro();
+    void update();
 
-	void update();
+    Bool skipCurrentIntroStage();
 
-	Bool skipCurrentIntroStage();
+    // END @feature fnc12 10/12/2026 Ends the intro at once (a map link started the game: Common/MapLinkStartFlow.h).
+    void skipAll();
 
-	// GeneralsX @feature fnc12 10/12/2026 Ends the intro at once (a map link started the game: Common/MapLinkStartFlow.h).
-	void skipAll();
+    Bool isDone() const {
+        return m_currentState == IntroState_Done;
+    }
 
-	Bool isDone() const { return m_currentState == IntroState_Done; }
+  private:
+    void enterNextState();
 
-private:
+    void doEALogoMovie();
 
-	void enterNextState();
+    void doSizzleMovie();
 
-	void doEALogoMovie();
+    void doPostIntro();
 
-	void doSizzleMovie();
+    void doAsyncWait(UnsignedInt milliseconds);
 
-	void doPostIntro();
+    IntroState m_currentState;
 
-	void doAsyncWait(UnsignedInt milliseconds);
+    UnsignedInt m_allowedStateFlags;
 
-	IntroState m_currentState;
-
-	UnsignedInt m_allowedStateFlags;
-
-	UnsignedInt m_waitUntilMs;
+    UnsignedInt m_waitUntilMs;
 };

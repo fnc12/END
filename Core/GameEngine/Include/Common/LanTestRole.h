@@ -18,10 +18,9 @@
 
 #pragma once
 
-// GeneralsX @feature fnc12 07/12/2026 What a -lanTest instance does in the LAN game (Common/LanTest.h).
-enum class LanTestRole
-{
-	none,
-	host,
-	join,
+// END @feature fnc12 07/12/2026 What a -lanTest instance does in the LAN game (Common/LanTest.h).
+enum class LanTestRole {
+    none,
+    host,
+    join,
 };

@@ -24,14 +24,13 @@
 
 class ThingTemplate;
 
-// GeneralsX @feature fnc12 02/12/2026 One row of the live deposit table (LiveDepositTable.h): an object
+// END @feature fnc12 02/12/2026 One row of the live deposit table (LiveDepositTable.h): an object
 // type with an AutoDepositUpdate, the DepositAmount of its INI data and the amount it pays now.
-struct LiveDepositEntry
-{
-	// GeneralsX @refactor fnc12 02/12/2026 A reference: an entry always has its type.
-	std::reference_wrapper<const ThingTemplate> thingTemplate;
+struct LiveDepositEntry {
+    // END @refactor fnc12 02/12/2026 A reference: an entry always has its type.
+    std::reference_wrapper<const ThingTemplate> thingTemplate;
 
-	Int iniAmount = 0;
+    Int iniAmount = 0;
 
-	Int amount = 0;
+    Int amount = 0;
 };

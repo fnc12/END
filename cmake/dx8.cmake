@@ -177,10 +177,10 @@ elseif(APPLE AND SAGE_USE_MOLTENVK)
     set(DXVK_MESON_MACHINE_ARGS --cross-file ${CMAKE_BINARY_DIR}/meson-arm64-ios-cross.ini)
   else()
     set(DXVK_MESON_MACHINE_ARGS --native-file ${CMAKE_SOURCE_DIR}/cmake/meson-arm64-native.ini)
-    # GeneralsX @build fnc12 10/12/2026 DXVK's dylibs get the game's minimum macOS (CMAKE_OSX_DEPLOYMENT_TARGET,
+    # END @build fnc12 10/12/2026 DXVK's dylibs get the game's minimum macOS (CMAKE_OSX_DEPLOYMENT_TARGET,
     # 14.0 in the presets): without it clang stamped them with its own default (16.0 and newer) and the release
     # needed that macOS.
-    # GeneralsX @bugfix fnc12 11/12/2026 As meson -D options, not a second native file: meson reads machine files
+    # END @bugfix fnc12 11/12/2026 As meson -D options, not a second native file: meson reads machine files
     # only when a build folder is first set up and keeps those on --reconfigure (meson-private/cmd_line.txt), so the
     # CI's long-lived build folder never saw the native file and kept shipping DXVK for macOS 26. -D options are
     # applied on --reconfigure too, and they win over the CFLAGS/LDFLAGS below, so they carry the arch and CPU flags.

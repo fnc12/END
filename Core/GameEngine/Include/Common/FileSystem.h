@@ -151,7 +151,7 @@ struct FileInfo {
 // TheSuperHackers @feature Mauller 24/04/2026 Add extension removal functions
 //===============================
 class FileSystem : public SubsystemInterface {
-    // GeneralsX @refactor fnc12 07/12/2026 Deleted, not declared and left undefined.
+    // END @refactor fnc12 07/12/2026 Deleted, not declared and left undefined.
     FileSystem(const FileSystem&) = delete;
     FileSystem& operator=(const FileSystem&) = delete;
 
@@ -210,7 +210,7 @@ class FileSystem : public SubsystemInterface {
     void unmountMapFiles();
 
   protected:
-    // GeneralsX @feature fnc12 07/12/2026 openFile() without the frame hitch log's timing.
+    // END @feature fnc12 07/12/2026 openFile() without the frame hitch log's timing.
     File* openFileUntimed(const Char* filename, Int access, size_t bufferSize, FileInstance instance);
 
     // END @feature fnc12 17/12/2026 Forgets every cached answer of doesFileExist.

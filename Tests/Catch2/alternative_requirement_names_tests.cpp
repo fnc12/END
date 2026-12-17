@@ -1,4 +1,4 @@
-// GeneralsX @bugfix fnc12 15/12/2026 The "Requires:" line names each alternative of an "or" prerequisite once
+// END @bugfix fnc12 15/12/2026 The "Requires:" line names each alternative of an "or" prerequisite once
 // (Core/GameEngine/Include/GameClient/AlternativeRequirementNames.h; owner's report, 15/12/2026: "Requires: Arms
 // Dealer or Arms Dealer").
 #include <catch2/catch_all.hpp>
@@ -12,8 +12,9 @@
 namespace {
     std::wstring requiresText(std::initializer_list<std::wstring_view> displayNames) {
         AlternativeRequirementNames alternativeRequirementNames;
-        for (std::wstring_view displayName: displayNames)
+        for (std::wstring_view displayName: displayNames) {
             alternativeRequirementNames.add(displayName);
+        }
         return alternativeRequirementNames.text(L"or");
     }
 }

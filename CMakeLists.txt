@@ -37,7 +37,7 @@ include(cmake/config-vcpkg.cmake)
 # Top level project, doesn't really affect anything.
 project(genzh LANGUAGES C CXX)
 
-# GeneralsX @feature fnc12 27/11/2026 Objective-C++ for the macOS trackpad monitor
+# END @feature fnc12 27/11/2026 Objective-C++ for the macOS trackpad monitor
 # (Core/GameEngineDevice/Source/SDL3Device/Common/MacTrackpad.mm).
 if(APPLE)
     enable_language(OBJCXX)
@@ -201,11 +201,19 @@ if(RTS_BUILD_OPTION_BENCHMARKS)
     add_subdirectory(Benchmarks)
 endif()
 
-# GeneralsX @build fnc12 21/11/2026 Unit tests (Catch2), off by default
+# END @build fnc12 21/11/2026 Unit tests (Catch2), off by default
 option(GENERALSX_BUILD_TESTS "Build unit tests (Tests/Catch2, Catch2)" OFF)
 if(GENERALSX_BUILD_TESTS)
     enable_testing()
     add_subdirectory(Tests/Catch2)
+endif()
+
+# END @build fnc12 17/12/2026 The engine's unit tests (Tests/Engine, Catch2): the game's own logic library linked into a
+# test program, with fakes given through the constructors; no window, GPU, audio or game data. Off by default.
+option(END_BUILD_ENGINE_TESTS "Build the engine unit tests (Tests/Engine, Catch2)" OFF)
+if(END_BUILD_ENGINE_TESTS AND RTS_BUILD_ZEROHOUR)
+    enable_testing()
+    add_subdirectory(Tests/Engine)
 endif()
 
 feature_summary(WHAT ENABLED_FEATURES DESCRIPTION "Enabled features:")

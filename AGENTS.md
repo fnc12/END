@@ -131,6 +131,12 @@ feature and what checks it. Update that table when you add a feature.
   cmake -S Tests/Catch2 -B build/unit-tests -DCMAKE_BUILD_TYPE=Release
   cmake --build build/unit-tests && ctest --test-dir build/unit-tests --output-on-failure
   ```
+- **Engine unit tests** (`Tests/Engine`, `TESTING.md` "Engine Unit Tests"; Woodpecker's `engine-unit-tests` step): engine
+  classes linked from the game's library, with fakes through their constructors. In the game's build tree:
+  ```bash
+  cmake --preset macos-vulkan -DEND_BUILD_ENGINE_TESTS=ON
+  cmake --build build/macos-vulkan --target z_engine_tests && build/macos-vulkan/Tests/Engine/z_engine_tests
+  ```
 - **macOS checks run locally before every push.** GitHub's hosted macOS runners often never
   start a job (it fails after 15 minutes, "not acquired by Runner"). Do not wait for them: build
   and run the affected macOS tests (unit tests, `Editor/core`, the mac client build) on the
@@ -332,7 +338,10 @@ conventions" for how existing engine code moves towards them).
   abbreviations that are universal and old survive (the standard library's own). Long is fine.
 - **A parameter or field of a custom type is named after its type**, lower camel case:
   `const BinaryOperation& binaryOperation`. Several of the same type get a distinguishing word in
-  front: `leftBinaryOperation`, `rightBinaryOperation`.
+  front: `leftBinaryOperation`, `rightBinaryOperation`. The same for every variable (locals,
+  pointers and references included) whose type is one of the project's own classes, the engine's
+  too: `Object* shooterObject`, not `shooter`; `Team* attackerTeam`; `Drawable* targetDrawable`.
+  Builtin and std types are not marked (`Real reach`, `std::string name`).
 - **No prefixes that encode the kind of a name** (`m_`, `s_`, `_`, Hungarian). A member is named
   plainly and used through `this->` (`this->queueData`, not `m_queueData`). In engine code an
   `m_x` member becomes `x` only when every use of it is renamed in the same change; one used in
@@ -420,9 +429,11 @@ conventions" for how existing engine code moves towards them).
   the rewrite of EA's code is aesthetic and must not slow them down. A style fix must not change
   behaviour (replays stay in sync); keep it in its own commit or clearly named in the message,
   after the formatting commit.
-- Annotate engine changes: `// GeneralsX @keyword author DD/MM/YYYY Description`, with
+- Annotate engine changes: `// END @keyword author DD/MM/YYYY Description`, with
   `@bugfix`, `@feature`, `@performance`, `@refactor`, `@tweak` or `@build`. Code taken from an
   upstream PR names the PR.
+- Our own comments start with `END`, never `GeneralsX`: `// GeneralsX @...` tags belong to upstream
+  GeneralsX authors and are left as they are; do not copy that prefix into new END code.
 - English only in code, comments and docs.
 - Fix causes, not symptoms. No empty stubs, empty catch blocks or commented-out code.
 

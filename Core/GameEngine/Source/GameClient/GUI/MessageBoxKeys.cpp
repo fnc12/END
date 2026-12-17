@@ -16,9 +16,9 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 10/12/2026 A message box answers Esc and Enter (GameClient/MessageBoxKeys.h).
+// END @bugfix fnc12 10/12/2026 A message box answers Esc and Enter (GameClient/MessageBoxKeys.h).
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "GameClient/MessageBoxKeys.h"
 
@@ -30,22 +30,25 @@
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/WindowButtons.h"
 
-Bool MessageBoxKeys::handleKey(MessageBoxKey key, Bool released) const
-{
-	if (TheWindowManager == nullptr)
-		return FALSE;
-	GameWindow *modal = TheWindowManager->winGetModalTop();
-	if (modal == nullptr || modal->winIsHidden())
-		return FALSE;
-	const WindowButtons windowButtons;
-	std::vector<GameWindow *> buttons;
-	std::vector<ShellButton> shellButtons;
-	windowButtons.collect(modal, buttons, shellButtons);
-	const EscapeRouting escapeRouting;
-	const std::optional<std::size_t> buttonIndex = escapeRouting.messageBoxButton(key, shellButtons);
-	if (!buttonIndex)
-		return FALSE;
-	if (released)
-		windowButtons.press(buttons.at(*buttonIndex));
-	return TRUE;
+Bool MessageBoxKeys::handleKey(MessageBoxKey key, Bool released) const {
+    if (TheWindowManager == nullptr) {
+        return FALSE;
+    }
+    GameWindow* modal = TheWindowManager->winGetModalTop();
+    if (modal == nullptr || modal->winIsHidden()) {
+        return FALSE;
+    }
+    const WindowButtons windowButtons;
+    std::vector<GameWindow*> buttons;
+    std::vector<ShellButton> shellButtons;
+    windowButtons.collect(modal, buttons, shellButtons);
+    const EscapeRouting escapeRouting;
+    const std::optional<std::size_t> buttonIndex = escapeRouting.messageBoxButton(key, shellButtons);
+    if (!buttonIndex) {
+        return FALSE;
+    }
+    if (released) {
+        windowButtons.press(buttons.at(*buttonIndex));
+    }
+    return TRUE;
 }

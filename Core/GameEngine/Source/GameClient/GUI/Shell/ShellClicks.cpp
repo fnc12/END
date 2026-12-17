@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 -shellClicks: menu buttons pressed one after another (GameClient/ShellClicks.h).
+// END @feature fnc12 08/12/2026 -shellClicks: menu buttons pressed one after another (GameClient/ShellClicks.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
@@ -357,7 +357,7 @@ void ShellClicks::perform(const ShellWindowReport& shellWindowReport) {
     } else if (BitIsSet(style, GWS_PUSH_BUTTON)) {
         AsciiString text;
         text.translate(window->winGetText());
-        // GeneralsX @feature fnc12 15/12/2026 image=: the button's enabled image ("-" for none), the unit a build queue
+        // END @feature fnc12 15/12/2026 image=: the button's enabled image ("-" for none), the unit a build queue
         // button shows (the check of the stacked build queue, scripts/qa/menus/run-build-queue-checks-macos.sh).
         const Image* image = GadgetButtonGetEnabledImage(window);
         details.format(" text='%s' image=%s", text.str(), image != nullptr ? image->getName().str() : "-");

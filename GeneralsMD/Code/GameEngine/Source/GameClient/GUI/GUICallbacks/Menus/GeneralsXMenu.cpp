@@ -18,7 +18,7 @@
 
 // FILE: GeneralsXMenu.cpp /////////////////////////////////////////////////////////////////////////
 // GeneralsX @feature fbraz3 14/10/2026 GeneralsX configuration options menu
-// GeneralsX @feature fnc12 10/12/2026 Opened from the Options menu's GENERALSX OPTIONS button (the owner's decision of
+// END @feature fnc12 10/12/2026 Opened from the Options menu's GENERALSX OPTIONS button (the owner's decision of
 // 10/12/2026), over that menu, which it hides until it closes: a layout of its own like the Options menu, no longer a
 // shell screen pushed from the main menu. A credit line at the bottom names who made it (GUI:GeneralsXCredit).
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -44,13 +44,13 @@
 #include "GameClient/View.h"
 #include "GameClient/WindowLayout.h"
 
-static WindowLayout *generalsXMenuLayout = nullptr;
-// GeneralsX @bugfix fnc12 10/12/2026 The shell screen under the Options menu (the main menu), hidden while this window
+static WindowLayout* generalsXMenuLayout = nullptr;
+// END @bugfix fnc12 10/12/2026 The shell screen under the Options menu (the main menu), hidden while this window
 // is open: its buttons and logo showed through the window's see-through panels and ran into its text.
-static WindowLayout *hiddenShellScreen = nullptr;
+static WindowLayout* hiddenShellScreen = nullptr;
 
 static NameKeyType parentGeneralsXMenuID = NAMEKEY_INVALID;
-static GameWindow *parentGeneralsXMenu = nullptr;
+static GameWindow* parentGeneralsXMenu = nullptr;
 
 static NameKeyType sliderDrawDistanceID = NAMEKEY_INVALID;
 static NameKeyType sliderMaxCameraHeightID = NAMEKEY_INVALID;
@@ -63,513 +63,508 @@ static NameKeyType checkCommandDragScrollID = NAMEKEY_INVALID;
 static NameKeyType checkUltrawideHorPlusID = NAMEKEY_INVALID;
 static NameKeyType sliderUltrawideMaxFOVID = NAMEKEY_INVALID;
 static NameKeyType checkUltrawideUIID = NAMEKEY_INVALID;
-// GeneralsX @feature fnc12 03/12/2026 The replay archive checkbox EA planned for the options menu ("@todo Add checkbox")
+// END @feature fnc12 03/12/2026 The replay archive checkbox EA planned for the options menu ("@todo Add checkbox")
 static NameKeyType checkArchiveReplaysID = NAMEKEY_INVALID;
 
 static NameKeyType buttonDefaultsID = NAMEKEY_INVALID;
 static NameKeyType buttonAcceptID = NAMEKEY_INVALID;
 static NameKeyType buttonCloseID = NAMEKEY_INVALID;
 
-static GameWindow *sliderDrawDistance = nullptr;
-static GameWindow *sliderMaxCameraHeight = nullptr;
-static GameWindow *checkAdvancedShadows = nullptr;
-static GameWindow *checkAdvancedLighting = nullptr;
-static GameWindow *checkEnablePostProcessing = nullptr;
-static GameWindow *checkCommandDragScroll = nullptr;
-static GameWindow *checkUltrawideHorPlus = nullptr;
-static GameWindow *sliderUltrawideMaxFOV = nullptr;
-static GameWindow *checkUltrawideUI = nullptr;
-static GameWindow *checkArchiveReplays = nullptr;
+static GameWindow* sliderDrawDistance = nullptr;
+static GameWindow* sliderMaxCameraHeight = nullptr;
+static GameWindow* checkAdvancedShadows = nullptr;
+static GameWindow* checkAdvancedLighting = nullptr;
+static GameWindow* checkEnablePostProcessing = nullptr;
+static GameWindow* checkCommandDragScroll = nullptr;
+static GameWindow* checkUltrawideHorPlus = nullptr;
+static GameWindow* sliderUltrawideMaxFOV = nullptr;
+static GameWindow* checkUltrawideUI = nullptr;
+static GameWindow* checkArchiveReplays = nullptr;
 
-static GameWindow *buttonDefaults = nullptr;
-static GameWindow *buttonAccept = nullptr;
-static GameWindow *buttonClose = nullptr;
+static GameWindow* buttonDefaults = nullptr;
+static GameWindow* buttonAccept = nullptr;
+static GameWindow* buttonClose = nullptr;
 
-static OptionPreferences *pref = nullptr;
+static OptionPreferences* pref = nullptr;
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @refactor fnc12 10/12/2026 Style: no abbreviated names in these three (ustr is the text, AGENTS.md).
-static void setStaticTextSafe(const char *windowName, const char *labelKey)
-{
-	GameWindow *w = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(windowName));
-	if (w)
-	{
-		UnicodeString text = TheGameText->fetch(labelKey);
-		GadgetStaticTextSetText(w, text);
-	}
+// END @refactor fnc12 10/12/2026 Style: no abbreviated names in these three (ustr is the text, AGENTS.md).
+static void setStaticTextSafe(const char* windowName, const char* labelKey) {
+    GameWindow* w = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(windowName));
+    if (w) {
+        UnicodeString text = TheGameText->fetch(labelKey);
+        GadgetStaticTextSetText(w, text);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
-static void setButtonTextSafe(const char *windowName, const char *labelKey)
-{
-	GameWindow *w = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(windowName));
-	if (w)
-	{
-		UnicodeString text = TheGameText->fetch(labelKey);
-		GadgetButtonSetText(w, text);
-	}
+static void setButtonTextSafe(const char* windowName, const char* labelKey) {
+    GameWindow* w = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(windowName));
+    if (w) {
+        UnicodeString text = TheGameText->fetch(labelKey);
+        GadgetButtonSetText(w, text);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
-static void setCheckBoxTextSafe(const char *windowName, const char *labelKey)
-{
-	GameWindow *w = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(windowName));
-	if (w)
-	{
-		UnicodeString text = TheGameText->fetch(labelKey);
-		GadgetCheckBoxSetText(w, text);
-	}
+static void setCheckBoxTextSafe(const char* windowName, const char* labelKey) {
+    GameWindow* w = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(windowName));
+    if (w) {
+        UnicodeString text = TheGameText->fetch(labelKey);
+        GadgetCheckBoxSetText(w, text);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 // GeneralsX @feature ClaudeCode 22/11/2026 Show the selected fov limit in degrees next to its label.
-static void updateUltrawideMaxFOVLabel()
-{
-	if (!sliderUltrawideMaxFOV)
-		return;
+static void updateUltrawideMaxFOVLabel() {
+    if (!sliderUltrawideMaxFOV) {
+        return;
+    }
 
-	GameWindow *label = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:LabelUltrawideMaxFOV"));
-	if (!label)
-		return;
+    GameWindow* label =
+        TheWindowManager->winGetWindowFromId(nullptr,
+                                             TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:LabelUltrawideMaxFOV"));
+    if (!label) {
+        return;
+    }
 
-	UnicodeString text;
-	text.format(L"%ls: %d", TheGameText->fetch("GUI:UltrawideMaxFOV").str(), GadgetSliderGetPosition(sliderUltrawideMaxFOV));
-	GadgetStaticTextSetText(label, text);
+    UnicodeString text;
+    text.format(L"%ls: %d",
+                TheGameText->fetch("GUI:UltrawideMaxFOV").str(),
+                GadgetSliderGetPosition(sliderUltrawideMaxFOV));
+    GadgetStaticTextSetText(label, text);
 }
 
 //-------------------------------------------------------------------------------------------------
-static void saveOptions()
-{
-	if (!pref)
-		return;
+static void saveOptions() {
+    if (!pref) {
+        return;
+    }
 
-	if (sliderDrawDistance)
-	{
-		Int val = GadgetSliderGetPosition(sliderDrawDistance);
-		if (val >= 100 && val <= 200)
-		{
-			TheWritableGlobalData->m_terrainDrawDistanceScale = val / 100.0f;
-			pref->setTerrainDrawDistanceScale(val / 100.0f);
-		}
-	}
+    if (sliderDrawDistance) {
+        Int val = GadgetSliderGetPosition(sliderDrawDistance);
+        if (val >= 100 && val <= 200) {
+            TheWritableGlobalData->m_terrainDrawDistanceScale = val / 100.0f;
+            pref->setTerrainDrawDistanceScale(val / 100.0f);
+        }
+    }
 
-	if (sliderMaxCameraHeight)
-	{
-		Int val = GadgetSliderGetPosition(sliderMaxCameraHeight);
-		if (val >= 100 && val <= 1000)
-		{
-			TheWritableGlobalData->m_maxCameraHeight = (Real)val;
-			pref->setMaxCameraHeight((Real)val);
-		}
-	}
+    if (sliderMaxCameraHeight) {
+        Int val = GadgetSliderGetPosition(sliderMaxCameraHeight);
+        if (val >= 100 && val <= 1000) {
+            TheWritableGlobalData->m_maxCameraHeight = (Real)val;
+            pref->setMaxCameraHeight((Real)val);
+        }
+    }
 
-	if (checkAdvancedShadows)
-	{
-		Bool val = GadgetCheckBoxIsChecked(checkAdvancedShadows);
-		TheWritableGlobalData->m_advancedShadows = val;
-		pref->setAdvancedShadows(val);
-	}
+    if (checkAdvancedShadows) {
+        Bool val = GadgetCheckBoxIsChecked(checkAdvancedShadows);
+        TheWritableGlobalData->m_advancedShadows = val;
+        pref->setAdvancedShadows(val);
+    }
 
-	if (checkAdvancedLighting)
-	{
-		Bool val = GadgetCheckBoxIsChecked(checkAdvancedLighting);
-		TheWritableGlobalData->m_advancedLighting = val;
-		pref->setAdvancedLighting(val);
-	}
+    if (checkAdvancedLighting) {
+        Bool val = GadgetCheckBoxIsChecked(checkAdvancedLighting);
+        TheWritableGlobalData->m_advancedLighting = val;
+        pref->setAdvancedLighting(val);
+    }
 
-	if (checkEnablePostProcessing)
-	{
-		Bool val = GadgetCheckBoxIsChecked(checkEnablePostProcessing);
-		TheWritableGlobalData->m_enablePostProcessing = val;
-		pref->setEnablePostProcessing(val);
-	}
+    if (checkEnablePostProcessing) {
+        Bool val = GadgetCheckBoxIsChecked(checkEnablePostProcessing);
+        TheWritableGlobalData->m_enablePostProcessing = val;
+        pref->setEnablePostProcessing(val);
+    }
 
 #ifdef __APPLE__
-	if (checkCommandDragScroll)
-	{
-		Bool val = GadgetCheckBoxIsChecked(checkCommandDragScroll);
-		TheWritableGlobalData->m_useCommandDragScroll = val;
-		pref->setCommandDragScrollEnabled(val);
-	}
+    if (checkCommandDragScroll) {
+        Bool val = GadgetCheckBoxIsChecked(checkCommandDragScroll);
+        TheWritableGlobalData->m_useCommandDragScroll = val;
+        pref->setCommandDragScrollEnabled(val);
+    }
 #endif
 
-	// GeneralsX @feature ClaudeCode 22/11/2026 Hor+ and its fov limit apply right away: rebuild the view plane
-	// and the camera height limits, the same refresh the options menu does after a resolution change.
-	Bool horPlusChanged = FALSE;
+    // GeneralsX @feature ClaudeCode 22/11/2026 Hor+ and its fov limit apply right away: rebuild the view plane
+    // and the camera height limits, the same refresh the options menu does after a resolution change.
+    Bool horPlusChanged = FALSE;
 
-	if (checkUltrawideHorPlus)
-	{
-		Bool val = GadgetCheckBoxIsChecked(checkUltrawideHorPlus);
-		horPlusChanged = horPlusChanged || (val != TheGlobalData->m_ultrawideHorPlus);
-		TheWritableGlobalData->m_ultrawideHorPlus = val;
-		pref->setUltrawideHorPlusEnabled(val);
-	}
+    if (checkUltrawideHorPlus) {
+        Bool val = GadgetCheckBoxIsChecked(checkUltrawideHorPlus);
+        horPlusChanged = horPlusChanged || (val != TheGlobalData->m_ultrawideHorPlus);
+        TheWritableGlobalData->m_ultrawideHorPlus = val;
+        pref->setUltrawideHorPlusEnabled(val);
+    }
 
-	if (sliderUltrawideMaxFOV)
-	{
-		Int val = GadgetSliderGetPosition(sliderUltrawideMaxFOV);
-		if (val >= 50 && val <= 170)
-		{
-			horPlusChanged = horPlusChanged || ((Real)val != TheGlobalData->m_ultrawideMaxHorizontalFOV);
-			TheWritableGlobalData->m_ultrawideMaxHorizontalFOV = (Real)val;
-			pref->setUltrawideMaxHorizontalFOV((Real)val);
-		}
-	}
+    if (sliderUltrawideMaxFOV) {
+        Int val = GadgetSliderGetPosition(sliderUltrawideMaxFOV);
+        if (val >= 50 && val <= 170) {
+            horPlusChanged = horPlusChanged || ((Real)val != TheGlobalData->m_ultrawideMaxHorizontalFOV);
+            TheWritableGlobalData->m_ultrawideMaxHorizontalFOV = (Real)val;
+            pref->setUltrawideMaxHorizontalFOV((Real)val);
+        }
+    }
 
-	if (horPlusChanged && TheTacticalView)
-	{
-		TheTacticalView->setWidth(TheTacticalView->getWidth());
-		TheTacticalView->setCameraHeightAboveGroundLimitsToDefault();
-		TheTacticalView->setZoomToMax();
-	}
+    if (horPlusChanged && TheTacticalView) {
+        TheTacticalView->setWidth(TheTacticalView->getWidth());
+        TheTacticalView->setCameraHeightAboveGroundLimitsToDefault();
+        TheTacticalView->setZoomToMax();
+    }
 
-	// The UI layout rect is only read when window layouts are created, so this one is stored for the next
-	// start; TheGlobalData keeps the value the running layouts were built with.
-	if (checkUltrawideUI)
-		pref->setUltrawideUIEnabled(GadgetCheckBoxIsChecked(checkUltrawideUI));
+    // The UI layout rect is only read when window layouts are created, so this one is stored for the next
+    // start; TheGlobalData keeps the value the running layouts were built with.
+    if (checkUltrawideUI) {
+        pref->setUltrawideUIEnabled(GadgetCheckBoxIsChecked(checkUltrawideUI));
+    }
 
-	if (checkArchiveReplays)
-	{
-		Bool enabled = GadgetCheckBoxIsChecked(checkArchiveReplays);
-		pref->setArchiveReplaysEnabled(enabled);
-		TheRecorder->setArchiveEnabled(enabled);
-	}
+    if (checkArchiveReplays) {
+        Bool enabled = GadgetCheckBoxIsChecked(checkArchiveReplays);
+        pref->setArchiveReplaysEnabled(enabled);
+        TheRecorder->setArchiveEnabled(enabled);
+    }
 
-	pref->write();
+    pref->write();
 }
 
 //-------------------------------------------------------------------------------------------------
-static void setDefaults()
-{
-	if (sliderDrawDistance)
-		GadgetSliderSetPosition(sliderDrawDistance, 105);
+static void setDefaults() {
+    if (sliderDrawDistance) {
+        GadgetSliderSetPosition(sliderDrawDistance, 105);
+    }
 
-	if (sliderMaxCameraHeight)
-		GadgetSliderSetPosition(sliderMaxCameraHeight, 500);
+    if (sliderMaxCameraHeight) {
+        GadgetSliderSetPosition(sliderMaxCameraHeight, 500);
+    }
 
-	if (checkAdvancedShadows)
-		GadgetCheckBoxSetChecked(checkAdvancedShadows, TRUE);
+    if (checkAdvancedShadows) {
+        GadgetCheckBoxSetChecked(checkAdvancedShadows, TRUE);
+    }
 
-	if (checkAdvancedLighting)
-		GadgetCheckBoxSetChecked(checkAdvancedLighting, TRUE);
+    if (checkAdvancedLighting) {
+        GadgetCheckBoxSetChecked(checkAdvancedLighting, TRUE);
+    }
 
-	if (checkEnablePostProcessing)
-		GadgetCheckBoxSetChecked(checkEnablePostProcessing, TRUE);
+    if (checkEnablePostProcessing) {
+        GadgetCheckBoxSetChecked(checkEnablePostProcessing, TRUE);
+    }
 
 #ifdef __APPLE__
-	if (checkCommandDragScroll)
-		GadgetCheckBoxSetChecked(checkCommandDragScroll, TRUE);
+    if (checkCommandDragScroll) {
+        GadgetCheckBoxSetChecked(checkCommandDragScroll, TRUE);
+    }
 #endif
 
-	if (checkUltrawideHorPlus)
-		GadgetCheckBoxSetChecked(checkUltrawideHorPlus, FALSE);
+    if (checkUltrawideHorPlus) {
+        GadgetCheckBoxSetChecked(checkUltrawideHorPlus, FALSE);
+    }
 
-	if (sliderUltrawideMaxFOV)
-		GadgetSliderSetPosition(sliderUltrawideMaxFOV, 70);
-	updateUltrawideMaxFOVLabel();
+    if (sliderUltrawideMaxFOV) {
+        GadgetSliderSetPosition(sliderUltrawideMaxFOV, 70);
+    }
+    updateUltrawideMaxFOVLabel();
 
-	if (checkUltrawideUI)
-		GadgetCheckBoxSetChecked(checkUltrawideUI, FALSE);
+    if (checkUltrawideUI) {
+        GadgetCheckBoxSetChecked(checkUltrawideUI, FALSE);
+    }
 
-	if (checkArchiveReplays)
-		GadgetCheckBoxSetChecked(checkArchiveReplays, TRUE);
+    if (checkArchiveReplays) {
+        GadgetCheckBoxSetChecked(checkArchiveReplays, TRUE);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 10/12/2026 Over the Options menu (GENERALSX OPTIONS), which is hidden meanwhile, as is the
+// END @feature fnc12 10/12/2026 Over the Options menu (GENERALSX OPTIONS), which is hidden meanwhile, as is the
 // shell screen under it (hiddenShellScreen): only the shell map shows through, as when this was a screen of its own.
-void GeneralsXMenuOpen()
-{
-	if (generalsXMenuLayout != nullptr)
-		return;
-	generalsXMenuLayout = TheWindowManager->winCreateLayout("Menus/GeneralsXMenu.wnd");
-	if (generalsXMenuLayout == nullptr)
-		return;
-	if (WindowLayout *optionsLayout = TheShell->getOptionsLayout(FALSE))
-		optionsLayout->hide(TRUE);
-	WindowLayout *shellScreen = TheShell->top();
-	if (shellScreen != nullptr && !shellScreen->isHidden())
-	{
-		shellScreen->hide(TRUE);
-		hiddenShellScreen = shellScreen;
-	}
-	generalsXMenuLayout->runInit();
-	generalsXMenuLayout->bringForward();
+void GeneralsXMenuOpen() {
+    if (generalsXMenuLayout != nullptr) {
+        return;
+    }
+    generalsXMenuLayout = TheWindowManager->winCreateLayout("Menus/GeneralsXMenu.wnd");
+    if (generalsXMenuLayout == nullptr) {
+        return;
+    }
+    if (WindowLayout* optionsLayout = TheShell->getOptionsLayout(FALSE)) {
+        optionsLayout->hide(TRUE);
+    }
+    WindowLayout* shellScreen = TheShell->top();
+    if (shellScreen != nullptr && !shellScreen->isHidden()) {
+        shellScreen->hide(TRUE);
+        hiddenShellScreen = shellScreen;
+    }
+    generalsXMenuLayout->runInit();
+    generalsXMenuLayout->bringForward();
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 10/12/2026 ACCEPT, CANCEL and Esc: back to the Options menu as it was left.
-static void closeGeneralsXMenu()
-{
-	if (generalsXMenuLayout == nullptr)
-		return;
-	WindowLayout &layout = *generalsXMenuLayout;
-	generalsXMenuLayout = nullptr;
-	layout.runShutdown();
-	layout.destroyWindows();
-	deleteInstance(&layout);
-	if (hiddenShellScreen != nullptr)
-	{
-		hiddenShellScreen->hide(FALSE);
-		hiddenShellScreen = nullptr;
-	}
-	if (WindowLayout *optionsLayout = TheShell->getOptionsLayout(FALSE))
-	{
-		optionsLayout->hide(FALSE);
-		optionsLayout->bringForward();
-	}
+// END @feature fnc12 10/12/2026 ACCEPT, CANCEL and Esc: back to the Options menu as it was left.
+static void closeGeneralsXMenu() {
+    if (generalsXMenuLayout == nullptr) {
+        return;
+    }
+    WindowLayout& layout = *generalsXMenuLayout;
+    generalsXMenuLayout = nullptr;
+    layout.runShutdown();
+    layout.destroyWindows();
+    deleteInstance(&layout);
+    if (hiddenShellScreen != nullptr) {
+        hiddenShellScreen->hide(FALSE);
+        hiddenShellScreen = nullptr;
+    }
+    if (WindowLayout* optionsLayout = TheShell->getOptionsLayout(FALSE)) {
+        optionsLayout->hide(FALSE);
+        optionsLayout->bringForward();
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
-void GeneralsXMenuInit(WindowLayout *layout, void *userData)
-{
-	parentGeneralsXMenuID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:GeneralsXMenuParent");
-	parentGeneralsXMenu = TheWindowManager->winGetWindowFromId(nullptr, parentGeneralsXMenuID);
+void GeneralsXMenuInit(WindowLayout* layout, void* userData) {
+    parentGeneralsXMenuID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:GeneralsXMenuParent");
+    parentGeneralsXMenu = TheWindowManager->winGetWindowFromId(nullptr, parentGeneralsXMenuID);
 
-	sliderDrawDistanceID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:SliderDrawDistance");
-	sliderMaxCameraHeightID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:SliderMaxCameraHeight");
-	checkAdvancedShadowsID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckAdvancedShadows");
-	checkAdvancedLightingID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckAdvancedLighting");
-	checkEnablePostProcessingID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckEnablePostProcessing");
-	checkCommandDragScrollID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckCommandDragScroll");
-	checkUltrawideHorPlusID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckUltrawideHorPlus");
-	sliderUltrawideMaxFOVID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:SliderUltrawideMaxFOV");
-	checkUltrawideUIID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckUltrawideUI");
-	checkArchiveReplaysID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckArchiveReplays");
+    sliderDrawDistanceID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:SliderDrawDistance");
+    sliderMaxCameraHeightID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:SliderMaxCameraHeight");
+    checkAdvancedShadowsID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckAdvancedShadows");
+    checkAdvancedLightingID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckAdvancedLighting");
+    checkEnablePostProcessingID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckEnablePostProcessing");
+    checkCommandDragScrollID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckCommandDragScroll");
+    checkUltrawideHorPlusID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckUltrawideHorPlus");
+    sliderUltrawideMaxFOVID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:SliderUltrawideMaxFOV");
+    checkUltrawideUIID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckUltrawideUI");
+    checkArchiveReplaysID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckArchiveReplays");
 
-	buttonDefaultsID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ButtonDefaults");
-	buttonAcceptID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ButtonAccept");
-	buttonCloseID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ButtonClose");
+    buttonDefaultsID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ButtonDefaults");
+    buttonAcceptID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ButtonAccept");
+    buttonCloseID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ButtonClose");
 
-	sliderDrawDistance = TheWindowManager->winGetWindowFromId(nullptr, sliderDrawDistanceID);
-	sliderMaxCameraHeight = TheWindowManager->winGetWindowFromId(nullptr, sliderMaxCameraHeightID);
-	checkAdvancedShadows = TheWindowManager->winGetWindowFromId(nullptr, checkAdvancedShadowsID);
-	checkAdvancedLighting = TheWindowManager->winGetWindowFromId(nullptr, checkAdvancedLightingID);
-	checkEnablePostProcessing = TheWindowManager->winGetWindowFromId(nullptr, checkEnablePostProcessingID);
-	checkCommandDragScroll = TheWindowManager->winGetWindowFromId(nullptr, checkCommandDragScrollID);
-	checkUltrawideHorPlus = TheWindowManager->winGetWindowFromId(nullptr, checkUltrawideHorPlusID);
-	sliderUltrawideMaxFOV = TheWindowManager->winGetWindowFromId(nullptr, sliderUltrawideMaxFOVID);
-	checkUltrawideUI = TheWindowManager->winGetWindowFromId(nullptr, checkUltrawideUIID);
-	checkArchiveReplays = TheWindowManager->winGetWindowFromId(nullptr, checkArchiveReplaysID);
+    sliderDrawDistance = TheWindowManager->winGetWindowFromId(nullptr, sliderDrawDistanceID);
+    sliderMaxCameraHeight = TheWindowManager->winGetWindowFromId(nullptr, sliderMaxCameraHeightID);
+    checkAdvancedShadows = TheWindowManager->winGetWindowFromId(nullptr, checkAdvancedShadowsID);
+    checkAdvancedLighting = TheWindowManager->winGetWindowFromId(nullptr, checkAdvancedLightingID);
+    checkEnablePostProcessing = TheWindowManager->winGetWindowFromId(nullptr, checkEnablePostProcessingID);
+    checkCommandDragScroll = TheWindowManager->winGetWindowFromId(nullptr, checkCommandDragScrollID);
+    checkUltrawideHorPlus = TheWindowManager->winGetWindowFromId(nullptr, checkUltrawideHorPlusID);
+    sliderUltrawideMaxFOV = TheWindowManager->winGetWindowFromId(nullptr, sliderUltrawideMaxFOVID);
+    checkUltrawideUI = TheWindowManager->winGetWindowFromId(nullptr, checkUltrawideUIID);
+    checkArchiveReplays = TheWindowManager->winGetWindowFromId(nullptr, checkArchiveReplaysID);
 
-	buttonDefaults = TheWindowManager->winGetWindowFromId(nullptr, buttonDefaultsID);
-	buttonAccept = TheWindowManager->winGetWindowFromId(nullptr, buttonAcceptID);
-	buttonClose = TheWindowManager->winGetWindowFromId(nullptr, buttonCloseID);
+    buttonDefaults = TheWindowManager->winGetWindowFromId(nullptr, buttonDefaultsID);
+    buttonAccept = TheWindowManager->winGetWindowFromId(nullptr, buttonAcceptID);
+    buttonClose = TheWindowManager->winGetWindowFromId(nullptr, buttonCloseID);
 
-	if (!pref)
-		pref = NEW OptionPreferences;
+    if (!pref) {
+        pref = NEW OptionPreferences;
+    }
 
-	// Populate controls from current engine / preferences values
-	if (sliderDrawDistance)
-	{
-		// GeneralsX @bugfix fbraz3 15/10/2026 Clamp finite Real before casting to Int for determinism
-		Real rawDist = TheGlobalData->m_terrainDrawDistanceScale;
-		if (!isFinite(rawDist) || rawDist < 1.0f)
-			rawDist = 1.0f;
-		else if (rawDist > 2.0f)
-			rawDist = 2.0f;
+    // Populate controls from current engine / preferences values
+    if (sliderDrawDistance) {
+        // GeneralsX @bugfix fbraz3 15/10/2026 Clamp finite Real before casting to Int for determinism
+        Real rawDist = TheGlobalData->m_terrainDrawDistanceScale;
+        if (!isFinite(rawDist) || rawDist < 1.0f) {
+            rawDist = 1.0f;
+        } else if (rawDist > 2.0f) {
+            rawDist = 2.0f;
+        }
 
-		Int drawDist = (Int)(rawDist * 100.0f + 0.5f);
-		if (drawDist < 100) drawDist = 100;
-		if (drawDist > 200) drawDist = 200;
-		GadgetSliderSetPosition(sliderDrawDistance, drawDist);
-	}
+        Int drawDist = (Int)(rawDist * 100.0f + 0.5f);
+        if (drawDist < 100) {
+            drawDist = 100;
+        }
+        if (drawDist > 200) {
+            drawDist = 200;
+        }
+        GadgetSliderSetPosition(sliderDrawDistance, drawDist);
+    }
 
-	if (sliderMaxCameraHeight)
-	{
-		// GeneralsX @bugfix fbraz3 15/10/2026 Clamp finite Real before casting to Int for determinism
-		Real rawCam = TheGlobalData->m_maxCameraHeight;
-		if (!isFinite(rawCam) || rawCam < 100.0f)
-			rawCam = 100.0f;
-		else if (rawCam > 1000.0f)
-			rawCam = 1000.0f;
+    if (sliderMaxCameraHeight) {
+        // GeneralsX @bugfix fbraz3 15/10/2026 Clamp finite Real before casting to Int for determinism
+        Real rawCam = TheGlobalData->m_maxCameraHeight;
+        if (!isFinite(rawCam) || rawCam < 100.0f) {
+            rawCam = 100.0f;
+        } else if (rawCam > 1000.0f) {
+            rawCam = 1000.0f;
+        }
 
-		Int maxCam = (Int)(rawCam + 0.5f);
-		if (maxCam < 100) maxCam = 100;
-		if (maxCam > 1000) maxCam = 1000;
-		GadgetSliderSetPosition(sliderMaxCameraHeight, maxCam);
-	}
+        Int maxCam = (Int)(rawCam + 0.5f);
+        if (maxCam < 100) {
+            maxCam = 100;
+        }
+        if (maxCam > 1000) {
+            maxCam = 1000;
+        }
+        GadgetSliderSetPosition(sliderMaxCameraHeight, maxCam);
+    }
 
-	if (checkAdvancedShadows)
-		GadgetCheckBoxSetChecked(checkAdvancedShadows, TheGlobalData->m_advancedShadows);
+    if (checkAdvancedShadows) {
+        GadgetCheckBoxSetChecked(checkAdvancedShadows, TheGlobalData->m_advancedShadows);
+    }
 
-	if (checkAdvancedLighting)
-		GadgetCheckBoxSetChecked(checkAdvancedLighting, TheGlobalData->m_advancedLighting);
+    if (checkAdvancedLighting) {
+        GadgetCheckBoxSetChecked(checkAdvancedLighting, TheGlobalData->m_advancedLighting);
+    }
 
-	if (checkEnablePostProcessing)
-		GadgetCheckBoxSetChecked(checkEnablePostProcessing, TheGlobalData->m_enablePostProcessing);
+    if (checkEnablePostProcessing) {
+        GadgetCheckBoxSetChecked(checkEnablePostProcessing, TheGlobalData->m_enablePostProcessing);
+    }
 
-	if (checkCommandDragScroll)
-	{
+    if (checkCommandDragScroll) {
 #ifdef __APPLE__
-		GadgetCheckBoxSetChecked(checkCommandDragScroll, TheGlobalData->m_useCommandDragScroll);
+        GadgetCheckBoxSetChecked(checkCommandDragScroll, TheGlobalData->m_useCommandDragScroll);
 #else
-		checkCommandDragScroll->winHide(TRUE);
+        checkCommandDragScroll->winHide(TRUE);
 #endif
-	}
+    }
 
-	if (checkUltrawideHorPlus)
-		GadgetCheckBoxSetChecked(checkUltrawideHorPlus, TheGlobalData->m_ultrawideHorPlus);
+    if (checkUltrawideHorPlus) {
+        GadgetCheckBoxSetChecked(checkUltrawideHorPlus, TheGlobalData->m_ultrawideHorPlus);
+    }
 
-	if (sliderUltrawideMaxFOV)
-	{
-		Real rawFOV = TheGlobalData->m_ultrawideMaxHorizontalFOV;
-		if (!isFinite(rawFOV) || rawFOV < 50.0f)
-			rawFOV = 50.0f;
-		else if (rawFOV > 170.0f)
-			rawFOV = 170.0f;
+    if (sliderUltrawideMaxFOV) {
+        Real rawFOV = TheGlobalData->m_ultrawideMaxHorizontalFOV;
+        if (!isFinite(rawFOV) || rawFOV < 50.0f) {
+            rawFOV = 50.0f;
+        } else if (rawFOV > 170.0f) {
+            rawFOV = 170.0f;
+        }
 
-		GadgetSliderSetPosition(sliderUltrawideMaxFOV, (Int)(rawFOV + 0.5f));
-	}
+        GadgetSliderSetPosition(sliderUltrawideMaxFOV, (Int)(rawFOV + 0.5f));
+    }
 
-	// Shows the stored choice, which can differ from the running layout until the next start.
-	if (checkUltrawideUI)
-		GadgetCheckBoxSetChecked(checkUltrawideUI, pref->getUltrawideUIEnabled());
+    // Shows the stored choice, which can differ from the running layout until the next start.
+    if (checkUltrawideUI) {
+        GadgetCheckBoxSetChecked(checkUltrawideUI, pref->getUltrawideUIEnabled());
+    }
 
-	if (checkArchiveReplays)
-		GadgetCheckBoxSetChecked(checkArchiveReplays, pref->getArchiveReplaysEnabled());
+    if (checkArchiveReplays) {
+        GadgetCheckBoxSetChecked(checkArchiveReplays, pref->getArchiveReplaysEnabled());
+    }
 
-	// Localized texts
-	setStaticTextSafe("GeneralsXMenu.wnd:LabelTitle", "GUI:GeneralsXTitle");
-	setStaticTextSafe("GeneralsXMenu.wnd:LabelCameraTitle", "GUI:SagePatchOptions");
-	setStaticTextSafe("GeneralsXMenu.wnd:LabelDrawDistance", "GUI:DrawDistance");
-	setStaticTextSafe("GeneralsXMenu.wnd:LabelMaxCameraHeight", "GUI:MaxCameraHeight");
-	updateUltrawideMaxFOVLabel();
-	setStaticTextSafe("GeneralsXMenu.wnd:LabelGraphicsTitle", "GUI:EnhancedGraphics");
-	setStaticTextSafe("GeneralsXMenu.wnd:LabelCredit", "GUI:GeneralsXCredit");
+    // Localized texts
+    setStaticTextSafe("GeneralsXMenu.wnd:LabelTitle", "GUI:GeneralsXTitle");
+    setStaticTextSafe("GeneralsXMenu.wnd:LabelCameraTitle", "GUI:SagePatchOptions");
+    setStaticTextSafe("GeneralsXMenu.wnd:LabelDrawDistance", "GUI:DrawDistance");
+    setStaticTextSafe("GeneralsXMenu.wnd:LabelMaxCameraHeight", "GUI:MaxCameraHeight");
+    updateUltrawideMaxFOVLabel();
+    setStaticTextSafe("GeneralsXMenu.wnd:LabelGraphicsTitle", "GUI:EnhancedGraphics");
+    setStaticTextSafe("GeneralsXMenu.wnd:LabelCredit", "GUI:GeneralsXCredit");
 
-	setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckAdvancedShadows", "GUI:AdvancedShadows");
-	setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckAdvancedLighting", "GUI:AdvancedLighting");
-	setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckEnablePostProcessing", "GUI:EnablePostProcessing");
-	setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckCommandDragScroll", "GUI:CommandDragScroll");
-	setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckUltrawideHorPlus", "GUI:UltrawideHorPlus");
-	setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckUltrawideUI", "GUI:UltrawideUI");
-	setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckArchiveReplays", "GUI:ArchiveReplays");
+    setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckAdvancedShadows", "GUI:AdvancedShadows");
+    setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckAdvancedLighting", "GUI:AdvancedLighting");
+    setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckEnablePostProcessing", "GUI:EnablePostProcessing");
+    setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckCommandDragScroll", "GUI:CommandDragScroll");
+    setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckUltrawideHorPlus", "GUI:UltrawideHorPlus");
+    setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckUltrawideUI", "GUI:UltrawideUI");
+    setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckArchiveReplays", "GUI:ArchiveReplays");
 
-	setButtonTextSafe("GeneralsXMenu.wnd:ButtonDefaults", "GUI:Defaults");
-	setButtonTextSafe("GeneralsXMenu.wnd:ButtonAccept", "GUI:Accept");
-	setButtonTextSafe("GeneralsXMenu.wnd:ButtonClose", "GUI:Cancel");
+    setButtonTextSafe("GeneralsXMenu.wnd:ButtonDefaults", "GUI:Defaults");
+    setButtonTextSafe("GeneralsXMenu.wnd:ButtonAccept", "GUI:Accept");
+    setButtonTextSafe("GeneralsXMenu.wnd:ButtonClose", "GUI:Cancel");
 
-	layout->hide(FALSE);
+    layout->hide(FALSE);
 
-	if (parentGeneralsXMenu)
-		TheWindowManager->winSetFocus(parentGeneralsXMenu);
+    if (parentGeneralsXMenu) {
+        TheWindowManager->winSetFocus(parentGeneralsXMenu);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
-void GeneralsXMenuUpdate(WindowLayout *layout, void *userData)
-{
+void GeneralsXMenuUpdate(WindowLayout* layout, void* userData) {}
+
+//-------------------------------------------------------------------------------------------------
+void GeneralsXMenuShutdown(WindowLayout* layout, void* userData) {
+    layout->hide(TRUE);
+
+    sliderDrawDistance = nullptr;
+    sliderMaxCameraHeight = nullptr;
+    checkAdvancedShadows = nullptr;
+    checkAdvancedLighting = nullptr;
+    checkEnablePostProcessing = nullptr;
+    checkCommandDragScroll = nullptr;
+    checkUltrawideHorPlus = nullptr;
+    sliderUltrawideMaxFOV = nullptr;
+    checkUltrawideUI = nullptr;
+    checkArchiveReplays = nullptr;
+
+    buttonDefaults = nullptr;
+    buttonAccept = nullptr;
+    buttonClose = nullptr;
+    parentGeneralsXMenu = nullptr;
+
+    if (pref) {
+        delete pref;
+        pref = nullptr;
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
-void GeneralsXMenuShutdown(WindowLayout *layout, void *userData)
-{
-	layout->hide(TRUE);
+WindowMsgHandledType
+GeneralsXMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2) {
+    switch (msg) {
+        case GWM_CREATE:
+            buttonDefaultsID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ButtonDefaults");
+            buttonAcceptID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ButtonAccept");
+            buttonCloseID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ButtonClose");
+            break;
 
-	sliderDrawDistance = nullptr;
-	sliderMaxCameraHeight = nullptr;
-	checkAdvancedShadows = nullptr;
-	checkAdvancedLighting = nullptr;
-	checkEnablePostProcessing = nullptr;
-	checkCommandDragScroll = nullptr;
-	checkUltrawideHorPlus = nullptr;
-	sliderUltrawideMaxFOV = nullptr;
-	checkUltrawideUI = nullptr;
-	checkArchiveReplays = nullptr;
+        case GWM_DESTROY:
+            break;
 
-	buttonDefaults = nullptr;
-	buttonAccept = nullptr;
-	buttonClose = nullptr;
-	parentGeneralsXMenu = nullptr;
+        case GWM_INPUT_FOCUS:
+            if (mData1 == TRUE) {
+                *(Bool*)mData2 = TRUE;
+            }
+            return MSG_HANDLED;
 
-	if (pref)
-	{
-		delete pref;
-		pref = nullptr;
-	}
+        case GSM_SLIDER_TRACK: {
+            GameWindow* control = (GameWindow*)mData1;
+            if (control && control == sliderUltrawideMaxFOV) {
+                updateUltrawideMaxFOVLabel();
+                return MSG_HANDLED;
+            }
+            break;
+        }
+
+        case GBM_SELECTED: {
+            GameWindow* control = (GameWindow*)mData1;
+            Int controlID = control->winGetWindowId();
+
+            if (controlID == buttonCloseID) {
+                closeGeneralsXMenu();
+                return MSG_HANDLED;
+            } else if (controlID == buttonAcceptID) {
+                saveOptions();
+                closeGeneralsXMenu();
+                return MSG_HANDLED;
+            } else if (controlID == buttonDefaultsID) {
+                setDefaults();
+                return MSG_HANDLED;
+            }
+            break;
+        }
+
+        default:
+            break;
+    }
+
+    return MSG_IGNORED;
 }
 
 //-------------------------------------------------------------------------------------------------
-WindowMsgHandledType GeneralsXMenuSystem(GameWindow *window, UnsignedInt msg,
-																				WindowMsgData mData1, WindowMsgData mData2)
-{
-	switch (msg) {
-		case GWM_CREATE:
-			buttonDefaultsID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ButtonDefaults");
-			buttonAcceptID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ButtonAccept");
-			buttonCloseID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ButtonClose");
-			break;
+WindowMsgHandledType
+GeneralsXMenuInput(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2) {
+    switch (msg) {
+        case GWM_CHAR: {
+            UnsignedByte key = mData1;
+            UnsignedByte state = mData2;
 
-		case GWM_DESTROY:
-			break;
+            if (key == KEY_ESC && BitIsSet(state, KEY_STATE_UP)) {
+                closeGeneralsXMenu();
+                return MSG_HANDLED;
+            }
+            break;
+        }
 
-		case GWM_INPUT_FOCUS:
-			if (mData1 == TRUE)
-				*(Bool *)mData2 = TRUE;
-			return MSG_HANDLED;
+        default:
+            break;
+    }
 
-		case GSM_SLIDER_TRACK:
-		{
-			GameWindow *control = (GameWindow *)mData1;
-			if (control && control == sliderUltrawideMaxFOV)
-			{
-				updateUltrawideMaxFOVLabel();
-				return MSG_HANDLED;
-			}
-			break;
-		}
-
-		case GBM_SELECTED:
-		{
-			GameWindow *control = (GameWindow *)mData1;
-			Int controlID = control->winGetWindowId();
-
-			if (controlID == buttonCloseID)
-			{
-				closeGeneralsXMenu();
-				return MSG_HANDLED;
-			}
-			else if (controlID == buttonAcceptID)
-			{
-				saveOptions();
-				closeGeneralsXMenu();
-				return MSG_HANDLED;
-			}
-			else if (controlID == buttonDefaultsID)
-			{
-				setDefaults();
-				return MSG_HANDLED;
-			}
-			break;
-		}
-
-		default:
-			break;
-	}
-
-	return MSG_IGNORED;
-}
-
-//-------------------------------------------------------------------------------------------------
-WindowMsgHandledType GeneralsXMenuInput(GameWindow *window, UnsignedInt msg,
-																			WindowMsgData mData1, WindowMsgData mData2)
-{
-	switch (msg) {
-		case GWM_CHAR:
-		{
-			UnsignedByte key = mData1;
-			UnsignedByte state = mData2;
-
-			if (key == KEY_ESC && BitIsSet(state, KEY_STATE_UP)) {
-				closeGeneralsXMenu();
-				return MSG_HANDLED;
-			}
-			break;
-		}
-
-		default:
-			break;
-	}
-
-	return MSG_IGNORED;
+    return MSG_IGNORED;
 }

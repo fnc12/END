@@ -1209,7 +1209,7 @@ target_include_directories(z_gameengine PRIVATE
 target_link_libraries(z_gameengine PRIVATE
     corei_gameengine_private
     zi_always
-    # GeneralsX @feature fnc12 03/12/2026 The replay trace database of -replayTrace (Core/Libraries/Source/ReplayTraceStore).
+    # END @feature fnc12 03/12/2026 The replay trace database of -replayTrace (Core/Libraries/Source/ReplayTraceStore).
     replay_trace_store
 )
 

@@ -23,16 +23,16 @@
 class LocomotorSet;
 class Object;
 
-// GeneralsX @bugfix fnc12 06/12/2026 (tentative) Only targets a ground-bound hunter can get to on its own locomotors
+// END @bugfix fnc12 06/12/2026 (tentative) Only targets a ground-bound hunter can get to on its own locomotors
 // (the pathfinder's terrain zones, AIUpdateInterface::isQuickPathAvailable), or that its weapons reach from where it
 // stands. A hunt over water (the other shore, an island) would otherwise walk to the nearest shore and stand there.
-// GeneralsX @bugfix fnc12 15/12/2026 And for a ship (a hunter that moves on water only): a target on its water, or one it
+// END @bugfix fnc12 15/12/2026 And for a ship (a hunter that moves on water only): a target on its water, or one it
 // can fire at from water it can sail to. Its hunt sailed to the water nearest a target inland and waited there.
 class PartitionFilterReachableTarget : public PartitionFilter {
   public:
-    explicit PartitionFilterReachableTarget(const Object& hunter);
+    explicit PartitionFilterReachableTarget(const Object& hunterObject);
 
-    Bool allow(Object* other) override;
+    Bool allow(Object* otherObject) override;
 
 #if defined(RTS_DEBUG)
     const char* debugGetName() override;
@@ -51,7 +51,7 @@ class PartitionFilterReachableTarget : public PartitionFilter {
 
     // Whether a ground weapon of the hunter reaches the target from some water the hunter can sail to (points round the
     // target within its reach, the pathfinder's known zones), or the target is in the air.
-    Bool canShootFromReachableWater(const Object& target, const LocomotorSet& locomotorSet) const;
+    Bool canShootFromReachableWater(const Object& targetObject, const LocomotorSet& locomotorSet) const;
 
-    const Object& hunter;
+    const Object& hunterObject;
 };

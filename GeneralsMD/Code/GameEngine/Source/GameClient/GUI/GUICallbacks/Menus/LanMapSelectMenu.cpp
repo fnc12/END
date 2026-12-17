@@ -57,12 +57,12 @@ static NameKeyType winMapPreviewID = NAMEKEY_INVALID;
 static GameWindow* parent = nullptr;
 static GameWindow* mapList = nullptr;
 static GameWindow* winMapPreview = nullptr;
-// GeneralsX @feature fnc12 14/12/2026 The modal dialog with its tabs (GameClient/MapSelectDialog.h), also END online's
+// END @feature fnc12 14/12/2026 The modal dialog with its tabs (GameClient/MapSelectDialog.h), also END online's
 // (its game setup is this LAN one); EA's two radio buttons are its Official Maps and Unofficial Maps tabs.
 static MapSelectDialog mapSelectDialog;
 
 static GameWindow* buttonMapStartPosition[MAX_SLOTS] = {0};
-// GeneralsX @refactor fnc12 16/12/2026 std::array, not a C array (AGENTS.md).
+// END @refactor fnc12 16/12/2026 std::array, not a C array (AGENTS.md).
 static std::array<NameKeyType, MAX_SLOTS> buttonMapStartPositionID = {NAMEKEY_INVALID,
                                                                       NAMEKEY_INVALID,
                                                                       NAMEKEY_INVALID,
@@ -75,7 +75,7 @@ static std::array<NameKeyType, MAX_SLOTS> buttonMapStartPositionID = {NAMEKEY_IN
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
 void positionStartSpots(AsciiString mapName, GameWindow* buttonMapStartPositions[], GameWindow* mapWindow);
 
-// GeneralsX @feature fnc12 14/12/2026 One tab's maps in the list (GameClient/MapListTabs.h).
+// END @feature fnc12 14/12/2026 One tab's maps in the list (GameClient/MapListTabs.h).
 static void populateLanMapList(MapListTab tab) {
     if (TheMapCache) {
         TheMapCache->updateCache();
@@ -122,7 +122,7 @@ void LanMapSelectMenuInit(WindowLayout* layout, void* userData) {
         buttonMapStartPosition[i]->winEnable(FALSE);
     }
 
-    // GeneralsX @feature fnc12 14/12/2026 A modal dialog over the dimmed screen (GameClient/MapSelectDialog.h): the
+    // END @feature fnc12 14/12/2026 A modal dialog over the dimmed screen (GameClient/MapSelectDialog.h): the
     // setup screen's widgets are no longer hidden under it (EA's were shown again by any game options update while it was
     // open), nothing behind it takes a click. It opens on the tab of the game's map, END Maps when the cache does not
     // know it.
@@ -176,7 +176,7 @@ LanMapSelectMenuInput(GameWindow* window, UnsignedInt msg, WindowMsgData mData1,
             switch (key) {
 
                 // ----------------------------------------------------------------------------------------
-                // GeneralsX @feature fnc12 14/12/2026 Esc presses Cancel and Enter presses Accept (GameClient/MapSelectDialog.h).
+                // END @feature fnc12 14/12/2026 Esc presses Cancel and Enter presses Accept (GameClient/MapSelectDialog.h).
                 case KEY_ESC:
                 case KEY_ENTER:
                 case KEY_KPENTER: {
@@ -363,7 +363,7 @@ LanMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1
                 Image* image = getMapPreviewImage(asciiMap);
                 const MapMetaData* mapMetaData = TheMapCache->findMap(asciiMap);
                 winMapPreview->winSetUserData((void*)mapMetaData);
-                // GeneralsX @feature fnc12 16/12/2026 The map's name, players, author and description under the preview.
+                // END @feature fnc12 16/12/2026 The map's name, players, author and description under the preview.
                 mapSelectDialog.showMapInfo(mapMetaData);
                 if (image) {
                     winMapPreview->winSetEnabledImage(0, image);

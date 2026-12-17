@@ -292,7 +292,7 @@ class GameInfo {
     inline Bool oldFactionsOnly() const;
     inline void setOldFactionsOnly(Bool oldFactionsOnly);
 
-    // GeneralsX @feature fnc12 13/12/2026 A dedicated host (the END bot host, Common/LanTest.h -botRoom): slot 0 holds the
+    // END @feature fnc12 13/12/2026 A dedicated host (the END bot host, Common/LanTest.h -botRoom): slot 0 holds the
     // host, a network peer that runs the game as an observer (lockstep: every machine runs the simulation) but is no
     // player of the room, like a dedicated server. The slot lists, the lobby's game info, the diplomacy window and the
     // score screen leave it out, and the lobby lists the room by its title (LANGameInfo::getListedName). Sent in the

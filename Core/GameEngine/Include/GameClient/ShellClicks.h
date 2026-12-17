@@ -16,28 +16,28 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 -shellClicks "<window>,<seconds>;<window>,<seconds>;...": once the shell runs,
+// END @feature fnc12 08/12/2026 -shellClicks "<window>,<seconds>;<window>,<seconds>;...": once the shell runs,
 // presses those menu buttons one after another, each <seconds> after the one before, the way a click does (the
 // button's owner gets GBM_SELECTED with the button). For screenshots and checks of the menus on a machine nobody
 // uses, without moving its mouse: the player release's check of the skirmish map list
 // (docs/HOWTO/END-RELEASE.md). Each press prints "SHELL_CLICK window=<name> found=yes|no". Only buttons that exist
 // and are shown are pressed; a missing one is skipped. Called from Shell::update; it never touches the game logic.
 //
-// GeneralsX @feature fnc12 11/12/2026 More steps, for the check of a resolution change through OPTIONS
+// END @feature fnc12 11/12/2026 More steps, for the check of a resolution change through OPTIONS
 // (scripts/qa/display/): "<window>=<entry text>,<seconds>" selects a combo box's entry by its text
 // ("SHELL_CLICK window=<name> entry='<text>' found=yes|no"), "@screenshot", "@display" (the display's mode and the
 // frames it presented: GameClient/ShellDisplayReport.h) and "@quit".
 //
-// GeneralsX @feature fnc12 14/12/2026 Steps that go through the input as a player's do, for the checks of the skirmish
+// END @feature fnc12 14/12/2026 Steps that go through the input as a player's do, for the checks of the skirmish
 // map dialog (scripts/qa/menus/): "@click:<window>" (GameClient/ShellMouseClick.h), "@key:escape" and "@key:enter"
 // (GameClient/ShellKeyPress.h); and reports: "@state:<window>" (GameClient/ShellWindowReport.h), "@game"
 // (GameClient/ShellGameReport.h). "<list box>=<entry text>" selects a list box's entry.
 //
-// GeneralsX @feature fnc12 15/12/2026 "@mouse:back" and "@mouse:forward": a side mouse button through the mouse device
+// END @feature fnc12 15/12/2026 "@mouse:back" and "@mouse:forward": a side mouse button through the mouse device
 // (GameClient/ShellMouseSideButtonPress.h), for the check of the side buttons in the menus (scripts/qa/menus/).
 
 //
-// GeneralsX @feature fnc12 15/12/2026 "@hover:<window>": the mouse rests on a window, so its tooltip shows
+// END @feature fnc12 15/12/2026 "@hover:<window>": the mouse rests on a window, so its tooltip shows
 // (GameClient/ShellMouseHover.h), for the check of the build buttons' "Requires:" line (scripts/qa/menus/).
 
 #pragma once

@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 15/12/2026 The control bar's build queue: consecutive entries of the same unit are one icon
+// END @feature fnc12 15/12/2026 The control bar's build queue: consecutive entries of the same unit are one icon
 // with their count (Core/GameEngine/Include/GameClient/BuildQueueStacking.h; owner's playtest, 15/12/2026).
 #include <catch2/catch_all.hpp>
 
@@ -88,7 +88,7 @@ TEST_CASE("the count on an icon: none for one entry, x and the count for more", 
     CHECK(buildQueueStacking.countText(9) == L"x9");
 }
 
-// GeneralsX @feature fnc12 16/12/2026 The queue takes more than EA's 9 entries (money is its limit, owner 16/12/2026).
+// END @feature fnc12 16/12/2026 The queue takes more than EA's 9 entries (money is its limit, owner 16/12/2026).
 TEST_CASE("10 Crusaders, 5 Humvees and 8 Crusaders are three icons x10, x5, x8 in that order",
           "[build_queue_stacking]") {
     std::vector<std::optional<unsigned int>> queue;

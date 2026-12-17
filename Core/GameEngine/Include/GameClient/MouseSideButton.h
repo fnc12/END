@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 15/12/2026 The side buttons of a mouse: X1 (Back, the one nearer to the player) and X2
+// END @feature fnc12 15/12/2026 The side buttons of a mouse: X1 (Back, the one nearer to the player) and X2
 // (Forward), as SDL (SDL_BUTTON_X1, SDL_BUTTON_X2) and Win32 (WM_XBUTTONDOWN with XBUTTON1, XBUTTON2) name them. A mouse
 // device sets it in MouseIO for the press of one; what it does: GameClient/ShellMouseSideButtons.h.
 

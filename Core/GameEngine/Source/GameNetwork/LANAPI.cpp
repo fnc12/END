@@ -243,7 +243,7 @@ void LANAPI::sendMessage(LANMessage* msg, UnsignedInt ip /* = 0 */) {
         }
 
         Bool sentAny = FALSE;
-        // GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+        // END @refactor fnc12 07/12/2026 std::array instead of a C array.
         std::array<UnsignedInt, 8> subnetBroadcasts{};
         Int subnetCount = LANInterfaceDevice::getSubnetBroadcastAddresses(broadcastFilterIP,
                                                                           subnetBroadcasts.data(),
@@ -413,7 +413,7 @@ void LANAPI::update() {
             }
 
             LANMessage* msg = (LANMessage*)(m_transport->m_inBuffer[i].data);
-            // GeneralsX @bugfix fnc12 07/12/2026 Check the message before anything reads it: over the END relay
+            // END @bugfix fnc12 07/12/2026 Check the message before anything reads it: over the END relay
             // it comes from strangers (GameNetwork/LANMessageSanitizer.h).
             if (!LANMessageSanitizer().sanitize(*msg, m_transport->m_inBuffer[i].length)) {
                 DEBUG_LOG(

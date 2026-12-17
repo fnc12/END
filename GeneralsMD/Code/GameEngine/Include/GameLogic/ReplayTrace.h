@@ -49,7 +49,7 @@ namespace etg {
     struct Program;
 }
 
-// GeneralsX @feature fnc12 03/12/2026 TheReplayTrace: -replayTrace <file> writes what happens in a replay
+// END @feature fnc12 03/12/2026 TheReplayTrace: -replayTrace <file> writes what happens in a replay
 // while it plays back (usually -headless -replay) into a SQLite database for people and AI agents to query
 // (the tables: Core/Libraries/Source/ReplayTraceStore, src/schema.h; scripts/qa/replays/trace-replay-macos.sh,
 // trace_summary.py, trace_text.py). Every event row has a "sequence": the order in which the engine saw the
@@ -73,7 +73,7 @@ class ReplayTrace {
     // the database and writes the meta rows, the map's areas (and terrain) and the players.
     void start();
 
-    // GeneralsX @feature fnc12 04/12/2026 The replay starts from a saved game (Common/ReplayStart.h): right after
+    // END @feature fnc12 04/12/2026 The replay starts from a saved game (Common/ReplayStart.h): right after
     // start(), the "start_frame" meta row, and the objects the save loaded get their rows at the end of the first
     // frame, as a new map's objects do; their frame is the start frame.
     void gameLoaded();
@@ -89,7 +89,7 @@ class ReplayTrace {
 
     void objectCreated(const Object& object);
 
-    // GeneralsX @feature fnc12 11/12/2026 ActiveBody::attemptDamage, after the damage was applied: the attacker, the
+    // END @feature fnc12 11/12/2026 ActiveBody::attemptDamage, after the damage was applied: the attacker, the
     // damage type, the amount, what the victim's armor made of it (armorAdjustedAmount), what came off the health and
     // the health left ("damages"; the owner's playtest of 11/12/2026: how fast his ships died, hit by hit).
     void objectDamaged(const Object& object, const DamageInfo& damageInfo, Real armorAdjustedAmount, Real healthAfter);

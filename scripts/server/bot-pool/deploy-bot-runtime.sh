@@ -30,7 +30,7 @@ grep -q "^install_path=${ROOT}/runtime/current$" "${NAME}/VERSION.txt" \
 # Its own loader and libraries work here (before it is current: through the loader explicitly, with --library-path:
 # an LD_LIBRARY_PATH would reach timeout itself, whose system loader cannot take the runtime's newer libc). The game
 # prints its version first ("[END] END 0.1.0 (...)"), whatever comes after.
-# GeneralsX @bugfix fnc12 13/12/2026 The game's exit code does not count: without game data in this check it exits
+# END @bugfix fnc12 13/12/2026 The game's exit code does not count: without game data in this check it exits
 # with 3 (and "grep -q" could end it with SIGPIPE), which pipefail took for a runtime that does not load.
 output="$(timeout 30 "${NAME}/lib/ld-linux-x86-64.so.2" --library-path "${NAME}/lib" "${NAME}/bin/END" -headless -noaudio -help 2>&1 || true)"
 if ! grep -q "^\[END\] END " <<< "${output}"; then

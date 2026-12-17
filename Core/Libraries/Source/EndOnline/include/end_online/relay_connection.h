@@ -70,10 +70,12 @@ namespace end_online {
 
         // False when the datagram cannot be queued (not ready, the outbox is full, too big) or cannot go yet (over
         // the relay's rate limits, RelaySendPacer: the caller tries again later, as with a full UDP send buffer).
-        bool sendDatagram(std::uint16_t sourcePort, std::uint32_t destinationAddress, std::uint16_t destinationPort,
+        bool sendDatagram(std::uint16_t sourcePort,
+                          std::uint32_t destinationAddress,
+                          std::uint16_t destinationPort,
                           std::string_view payload);
 
-        // GeneralsX @feature fnc12 13/12/2026 The match's game report (0x06), queued only when the connection is ready
+        // END @feature fnc12 13/12/2026 The match's game report (0x06), queued only when the connection is ready
         // and the server's features take reports (RelayFeatures); false otherwise (an older server: nothing is sent,
         // since it would refuse an unknown message and close the connection).
         bool sendGameReport(const GameReport& gameReport);

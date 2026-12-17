@@ -218,7 +218,7 @@ if(NOT IS_VS6_BUILD)
         Include/StdDevice/Common/StdLocalFileSystem.h
         Source/StdDevice/Common/StdLocalFile.cpp
         Source/StdDevice/Common/StdLocalFileSystem.cpp
-        # GeneralsX @feature fnc12 08/12/2026 Finding the player's Zero Hour data before the engine starts.
+        # END @feature fnc12 08/12/2026 Finding the player's Zero Hour data before the engine starts.
         Include/StdDevice/Common/HostGameDataSystem.h
         Include/StdDevice/Common/GameDataStartup.h
         Source/StdDevice/Common/HostGameDataSystem.cpp
@@ -226,7 +226,7 @@ if(NOT IS_VS6_BUILD)
     )
 endif()
 
-# GeneralsX @feature fnc12 26/11/2026 iOS app shell shared by Generals and Zero Hour.
+# END @feature fnc12 26/11/2026 iOS app shell shared by Generals and Zero Hour.
 if(SAGE_USE_SDL3 AND CMAKE_SYSTEM_NAME STREQUAL "iOS")
     list(APPEND GAMEENGINEDEVICE_SRC
         Include/SDL3Device/Common/IOSApp.h
@@ -234,7 +234,7 @@ if(SAGE_USE_SDL3 AND CMAKE_SYSTEM_NAME STREQUAL "iOS")
     )
 endif()
 
-# GeneralsX @feature fnc12 27/11/2026 macOS trackpad: NSEvent scroll monitor (Objective-C++,
+# END @feature fnc12 27/11/2026 macOS trackpad: NSEvent scroll monitor (Objective-C++,
 # OBJCXX is enabled in the top-level CMakeLists.txt on Apple platforms).
 # Its own small library so the game targets' precompiled headers (Windows types from DXVK's
 # native headers) never reach the AppKit headers.
@@ -346,7 +346,7 @@ endif()
 
 if(RTS_BUILD_OPTION_FFMPEG)
     find_package(PkgConfig REQUIRED)
-    # GeneralsX @build fnc12 10/12/2026 vcpkg's FFmpeg (the "ffmpeg" manifest feature: static, LGPL, built for the
+    # END @build fnc12 10/12/2026 vcpkg's FFmpeg (the "ffmpeg" manifest feature: static, LGPL, built for the
     # game's minimum macOS) before any other pkg-config path. On macOS the preset's PKG_CONFIG_PATH named Homebrew
     # first, and Homebrew's FFmpeg with its ~60 codec dylibs, built for the build machine's macOS (26), went into the
     # release. The environment change lasts for the rest of this configure, so Generals' own lookup sees it too.
@@ -354,7 +354,7 @@ if(RTS_BUILD_OPTION_FFMPEG)
        AND EXISTS "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/lib/pkgconfig/libavcodec.pc")
         set(ENV{PKG_CONFIG_PATH} "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/lib/pkgconfig:$ENV{PKG_CONFIG_PATH}")
     endif()
-    # GeneralsX @bugfix fnc12 11/12/2026 Ask pkg-config on every configure. pkg_check_modules keeps its first answer
+    # END @bugfix fnc12 11/12/2026 Ask pkg-config on every configure. pkg_check_modules keeps its first answer
     # in the cache while its arguments stay the same, whatever PKG_CONFIG_PATH says now: the CI's long-lived build
     # folder kept linking Homebrew's FFmpeg (and shipping its ~50 dylibs for macOS 15/26) after vcpkg's was found
     # first. The libraries it found are cached as well (find_library's pkgcfg_lib_FFMPEG_<name>): they go too.

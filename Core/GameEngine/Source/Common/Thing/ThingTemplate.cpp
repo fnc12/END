@@ -373,11 +373,11 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] = {
     {"ColorTint",
      ThingTemplate::parseColorTint,
      nullptr,
-     offsetof(ThingTemplate, m_colorTint)},  // GeneralsX @feature fnc12 28/11/2026
+     offsetof(ThingTemplate, m_colorTint)},  // END @feature fnc12 28/11/2026
     {"PathfindCellRadiusLimit",
      INI::parseInt,
      nullptr,
-     offsetof(ThingTemplate, m_pathfindCellRadiusLimit)},  // GeneralsX @feature fnc12 07/12/2026
+     offsetof(ThingTemplate, m_pathfindCellRadiusLimit)},  // END @feature fnc12 07/12/2026
     {"Geometry", GeometryInfo::parseGeometryType, nullptr, offsetof(ThingTemplate, m_geometryInfo)},
     {"GeometryMajorRadius", GeometryInfo::parseGeometryMajorRadius, nullptr, offsetof(ThingTemplate, m_geometryInfo)},
     {"GeometryMinorRadius", GeometryInfo::parseGeometryMinorRadius, nullptr, offsetof(ThingTemplate, m_geometryInfo)},
@@ -424,11 +424,11 @@ const FieldParse ThingTemplate::s_objectReskinFieldParseTable[] = {
     {"ColorTint",
      ThingTemplate::parseColorTint,
      nullptr,
-     offsetof(ThingTemplate, m_colorTint)},  // GeneralsX @feature fnc12 28/11/2026
+     offsetof(ThingTemplate, m_colorTint)},  // END @feature fnc12 28/11/2026
     {"PathfindCellRadiusLimit",
      INI::parseInt,
      nullptr,
-     offsetof(ThingTemplate, m_pathfindCellRadiusLimit)},  // GeneralsX @feature fnc12 07/12/2026
+     offsetof(ThingTemplate, m_pathfindCellRadiusLimit)},  // END @feature fnc12 07/12/2026
 
     {"Geometry", GeometryInfo::parseGeometryType, nullptr, offsetof(ThingTemplate, m_geometryInfo)},
     {"GeometryMajorRadius", GeometryInfo::parseGeometryMajorRadius, nullptr, offsetof(ThingTemplate, m_geometryInfo)},
@@ -1385,7 +1385,7 @@ void ThingTemplate::validate() {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 28/11/2026 ColorTint = R:1.0 G:0.4 B:0.4 -- like Warcraft III's per-unit
+// END @feature fnc12 28/11/2026 ColorTint = R:1.0 G:0.4 B:0.4 -- like Warcraft III's per-unit
 // tint: the lit model color is multiplied by these (1 = unchanged, above 1 brightens). Purely visual.
 void ThingTemplate::parseColorTint(INI* ini, void* /*instance*/, void* store, const void* /*userData*/) {
     const char* names[3] = {"R", "G", "B"};
@@ -1412,7 +1412,7 @@ const RGBColor* ThingTemplate::getColorTint() const {
 
 //-------------------------------------------------------------------------------------------------
 // copy the guts of that into this, but preserve this' name, id, and list-links.
-// GeneralsX @bugfix fnc12 07/12/2026 Its override chain is a list link too: an ObjectReskin made by a map's INI stays
+// END @bugfix fnc12 07/12/2026 Its override chain is a list link too: an ObjectReskin made by a map's INI stays
 // marked as the map's own and does not take its original's overrides (Overridable::restoreOverrideState).
 void ThingTemplate::copyFrom(const ThingTemplate* that) {
     if (!that) {
@@ -1451,7 +1451,7 @@ ThingTemplate::~ThingTemplate() {
 
 //=============================================================================
 void ThingTemplate::resolveNames() {
-    // GeneralsX @refactor fnc12 07/12/2026 One declaration per statement.
+    // END @refactor fnc12 07/12/2026 One declaration per statement.
     Int i;
     Int j;
 

@@ -159,7 +159,7 @@ class GameTextManager : public GameTextInterface {
     Int m_textCount;
     Int m_maxLabelLen;
     Char m_buffer[MAX_UITEXT_LENGTH];
-    // GeneralsX @refactor fnc12 16/12/2026 std::array, not C arrays (AGENTS.md).
+    // END @refactor fnc12 16/12/2026 std::array, not C arrays (AGENTS.md).
     std::array<Char, MAX_UITEXT_LENGTH> m_buffer2;
     std::array<Char, MAX_UITEXT_LENGTH> m_buffer3;
     WideChar m_tbuffer[MAX_UITEXT_LENGTH * 2];
@@ -183,7 +183,7 @@ class GameTextManager : public GameTextInterface {
     LanguageID m_language;
     UnicodeString m_failed;
 
-    // GeneralsX @refactor fnc12 01/12/2026 The map's string table owns itself (no new/delete).
+    // END @refactor fnc12 01/12/2026 The map's string table owns itself (no new/delete).
     std::vector<StringInfo> m_mapStringInfo;
     std::vector<StringLookUp> m_mapStringLUT;
     Int m_mapTextCount;
@@ -203,7 +203,7 @@ class GameTextManager : public GameTextInterface {
     parseCSF(const Char* filename, StringInfo* stringInfo, Int textCount, Int& maxLabelLen, FileInstance instance = 0);
     Bool parseStringFile(const char* filename, StringInfo* outStringInfo = nullptr, Int* outTextCount = nullptr);
     void buildMapStringLookUp();
-    // GeneralsX @feature fnc12 10/12/2026 END's own menu texts are Russian (GameClient/EndMenuText.h): the registry
+    // END @feature fnc12 10/12/2026 END's own menu texts are Russian (GameClient/EndMenuText.h): the registry
     // language is, or EA's own menu text is (a Russian CSF over an English install: NETWORK in the main menu).
     Bool isEndMenuTextRussian();
     Bool readLine(char* buffer, Int max, File* file);
@@ -216,7 +216,7 @@ static int __cdecl compareLUT(const void*, const void*);
 static StringLookUp* buildSortedLUT(StringInfo* info, Int count);
 
 // GeneralsX @bugfix UnicodeApocalypse 10/09/2026 True if a sorted StringLookUp[] has an exact-match label.
-// GeneralsX @refactor fnc12 01/12/2026 Named without the abbreviation (was lutContainsLabel).
+// END @refactor fnc12 01/12/2026 Named without the abbreviation (was lutContainsLabel).
 static Bool lookUpTableContainsLabel(StringLookUp* lut, Int count, const AsciiString& label);
 //----------------------------------------------------------------------------
 //         Private Data
@@ -532,7 +532,7 @@ void GameTextManager::stripSpaces(WideChar* string) {
 //============================================================================
 
 void GameTextManager::removeLeadingAndTrailing(Char* buffer) {
-    // GeneralsX @refactor fnc12 01/12/2026 One declaration per statement.
+    // END @refactor fnc12 01/12/2026 One declaration per statement.
     Char* first = buffer;
     Char* ptr = buffer;
     Char ch;
@@ -1142,7 +1142,7 @@ quit:
 // GameTextManager::initMapStringFile
 //============================================================================
 
-// GeneralsX @bugfix fnc12 01/12/2026 Read by end_map::MapStringFile, the parser the EA map converter
+// END @bugfix fnc12 01/12/2026 Read by end_map::MapStringFile, the parser the EA map converter
 // uses (END-TRIGGERS-DESIGN.md 7.13), so the map list (MapCache) and WorldBuilder read a map.str the
 // way the game shows it: a file with the UTF-8 byte order mark is UTF-8, any other one is read as
 // before, one byte per character. The engine's own map.str parser (parseMapStringFile) found no label
@@ -1176,11 +1176,11 @@ void GameTextManager::buildMapStringLookUp() {
 
 //============================================================================
 // GameTextManager::initMapStrings
-// GeneralsX @feature fnc12 01/12/2026 The rows are what parseMapStringFile made of each entry, as
+// END @feature fnc12 01/12/2026 The rows are what parseMapStringFile made of each entry, as
 // UTF-8 text (end_map::MapStringFile; a legacy map.str gives characters U+0000..U+00FF, one per
 // byte): the language filter applied as parseMapStringFile does. The table has 500 empty entries
 // more than strings, as initMapStringFile makes it (getStringCount).
-// GeneralsX @feature fnc12 01/12/2026 Real UTF-8 (END-TRIGGERS-DESIGN.md 7.13). A label is matched
+// END @feature fnc12 01/12/2026 Real UTF-8 (END-TRIGGERS-DESIGN.md 7.13). A label is matched
 // against the byte strings of the map's chunks (scripts, names), which the engine and the END Editor
 // read as Latin-1: its characters go back to those bytes, and a character no byte holds becomes '?'.
 // A text is shown: every character of the Basic Multilingual Plane as it is; one above U+FFFF
@@ -1288,7 +1288,7 @@ UnicodeString GameTextManager::fetch(const Char* label, Bool* exists) {
             return s_gxOptions;
         }
 
-        // GeneralsX @feature fnc12 10/12/2026 Also the Options menu's button to this window, and in Russian when EA's
+        // END @feature fnc12 10/12/2026 Also the Options menu's button to this window, and in Russian when EA's
         // own menu text is (GameClient/EndMenuText.h); the credit line at the bottom of the window.
         if (stricmp(label, "GUI:GeneralsXTitle") == 0 || stricmp(label, "GeneralsX Title") == 0) {
             if (exists) {
@@ -1316,8 +1316,8 @@ UnicodeString GameTextManager::fetch(const Char* label, Bool* exists) {
             return generalsXCredit;
         }
 
-        // GeneralsX @feature fnc12 07/12/2026 END online: the main menu's button and its dialogs (owner's wording).
-        // GeneralsX @bugfix fnc12 09/12/2026 In capitals like EA's menu buttons next to it (GameClient/EndMenuText.h).
+        // END @feature fnc12 07/12/2026 END online: the main menu's button and its dialogs (owner's wording).
+        // END @bugfix fnc12 09/12/2026 In capitals like EA's menu buttons next to it (GameClient/EndMenuText.h).
         if (stricmp(label, "GUI:EndOnlineLobby") == 0) {
             if (exists) {
                 *exists = TRUE;
@@ -1328,7 +1328,7 @@ UnicodeString GameTextManager::fetch(const Char* label, Bool* exists) {
             return isEndMenuTextRussian() ? endOnlineLobbyRussian : endOnlineLobby;
         }
 
-        // GeneralsX @feature fnc12 14/12/2026 The map dialog's tab of END's own maps (GameClient/MapListTabs.h).
+        // END @feature fnc12 14/12/2026 The map dialog's tab of END's own maps (GameClient/MapListTabs.h).
         if (stricmp(label, "GUI:EndMaps") == 0) {
             if (exists) {
                 *exists = TRUE;
@@ -1339,7 +1339,7 @@ UnicodeString GameTextManager::fetch(const Char* label, Bool* exists) {
             return isEndMenuTextRussian() ? endMapsRussian : endMaps;
         }
 
-        // GeneralsX @feature fnc12 16/12/2026 "Author:" under the map dialog's preview (GameClient/MapInfoText.h).
+        // END @feature fnc12 16/12/2026 "Author:" under the map dialog's preview (GameClient/MapInfoText.h).
         if (stricmp(label, "GUI:EndMapAuthor") == 0) {
             if (exists) {
                 *exists = TRUE;
@@ -1457,7 +1457,7 @@ UnicodeString GameTextManager::fetch(const Char* label, Bool* exists) {
             return s_ultrawideUI;
         }
 
-        // GeneralsX @feature fnc12 03/12/2026 Label for the replay archive option in the GeneralsX menu
+        // END @feature fnc12 03/12/2026 Label for the replay archive option in the GeneralsX menu
         if (stricmp(label, "GUI:ArchiveReplays") == 0) {
             if (exists) {
                 *exists = TRUE;

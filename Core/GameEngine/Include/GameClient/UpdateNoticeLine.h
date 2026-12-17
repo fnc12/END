@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 15/12/2026 The main menu's line about a newer END (Common/UpdateCheck.h): "END 0.1.5 is
+// END @feature fnc12 15/12/2026 The main menu's line about a newer END (Common/UpdateCheck.h): "END 0.1.5 is
 // available - download" (EndMenuText::updateAvailable, in Russian with the game's Russian text) just above the version
 // in the corner, in the version's font, light blue, white under the mouse. A click opens the download page in the
 // browser (Platform::OpenBrowserURL); nothing is installed. The line is a push button without a frame, named

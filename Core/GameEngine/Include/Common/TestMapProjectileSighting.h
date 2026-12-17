@@ -22,16 +22,15 @@
 
 #include <string>
 
-// GeneralsX @feature fnc12 11/12/2026 A projectile listed by -testMapProjectiles (Common/TestMap.h) as last seen: its
+// END @feature fnc12 11/12/2026 A projectile listed by -testMapProjectiles (Common/TestMap.h) as last seen: its
 // line's fields and where its target was, kept for its "TEST_MAP projectile_end" line once it is gone.
-class TestMapProjectileSighting
-{
-public:
-	UnsignedInt frame = 0;
-	std::string templateName;
-	UnsignedInt launcher = 0;
-	Coord3D position = {0.0f, 0.0f, 0.0f};
-	UnsignedInt victim = 0;
-	Coord3D target = {0.0f, 0.0f, 0.0f};
-	Real targetRadius = 0.0f;
+class TestMapProjectileSighting {
+  public:
+    UnsignedInt frame = 0;
+    std::string templateName;
+    UnsignedInt launcher = 0;
+    Coord3D position = {0.0f, 0.0f, 0.0f};
+    UnsignedInt victim = 0;
+    Coord3D target = {0.0f, 0.0f, 0.0f};
+    Real targetRadius = 0.0f;
 };

@@ -74,7 +74,7 @@ void W3DGadgetPushButtonImageDrawOne(GameWindow* window, WinInstanceData* instDa
 // drawButtonText =============================================================
 /** Draw button text to the screen */
 //=============================================================================
-// GeneralsX @refactor fnc12 15/12/2026 References: the window and its data are never null here.
+// END @refactor fnc12 15/12/2026 References: the window and its data are never null here.
 static void drawButtonText(GameWindow& window, WinInstanceData& instData) {
     ICoord2D origin, size, textPos;
     Int width, height;
@@ -82,8 +82,9 @@ static void drawButtonText(GameWindow& window, WinInstanceData& instData) {
     DisplayString* text = instData.getTextDisplayString();
 
     // sanity
-    if (text == nullptr || text->getTextLength() == 0)
+    if (text == nullptr || text->getTextLength() == 0) {
         return;
+    }
 
     // get window position and size
     window.winGetScreenPosition(&origin.x, &origin.y);
@@ -105,8 +106,9 @@ static void drawButtonText(GameWindow& window, WinInstanceData& instData) {
     }
 
     // set our font to that of our parent if not the same
-    if (text->getFont() != window.winGetFont())
+    if (text->getFont() != window.winGetFont()) {
         text->setFont(window.winGetFont());
+    }
 
     // get text size
     text->getSize(&width, &height);
@@ -198,8 +200,9 @@ void W3DGadgetPushButtonDraw(GameWindow* window, WinInstanceData* instData) {
     }
 
     // draw the button text
-    if (instData->getTextLength())
+    if (instData->getTextLength()) {
         drawButtonText(*window, *instData);
+    }
 
     // if we have a video buffer, draw the video buffer
     if (instData->m_videoBuffer) {
@@ -278,22 +281,25 @@ void W3DGadgetPushButtonImageDrawOne(GameWindow* window, WinInstanceData* instDa
         //altered states. If they do, then we won't render the auto-overlay versions.
         if (BitIsSet(window->winGetStatus(), WIN_STATUS_ENABLED) == FALSE) {
 
-            if (BitIsSet(instData->getState(), WIN_STATE_SELECTED))
+            if (BitIsSet(instData->getState(), WIN_STATE_SELECTED)) {
                 image = GadgetButtonGetDisabledSelectedImage(window);
-            else
+            } else {
                 image = GadgetButtonGetDisabledImage(window);
+            }
 
         } else if (BitIsSet(instData->getState(), WIN_STATE_HILITED)) {
 
-            if (BitIsSet(instData->getState(), WIN_STATE_SELECTED))
+            if (BitIsSet(instData->getState(), WIN_STATE_SELECTED)) {
                 image = GadgetButtonGetHiliteSelectedImage(window);
-            else
+            } else {
                 image = GadgetButtonGetHiliteImage(window);
+            }
 
         } else {
 
-            if (BitIsSet(instData->getState(), WIN_STATE_SELECTED))
+            if (BitIsSet(instData->getState(), WIN_STATE_SELECTED)) {
                 image = GadgetButtonGetHiliteSelectedImage(window);
+            }
         }
     }
 
@@ -367,10 +373,11 @@ void W3DGadgetPushButtonImageDrawOne(GameWindow* window, WinInstanceData* instDa
     }
 
     // draw the button text
-    // GeneralsX @feature fnc12 15/12/2026 After the clock, not under it: the count of a stacked build queue button (and
+    // END @feature fnc12 15/12/2026 After the clock, not under it: the count of a stacked build queue button (and
     // a special power shortcut's count) stays readable while its first entry is built (ControlBarCommand.cpp).
-    if (instData->getTextLength())
+    if (instData->getTextLength()) {
         drawButtonText(*window, *instData);
+    }
 
     //Now render overlays that pertain to the correct state.
 
@@ -463,8 +470,9 @@ void W3DGadgetPushButtonImageDrawThree(GameWindow* window, WinInstanceData* inst
     }
 
     // sanity, we need to have these images to make it look right
-    if (leftImage == nullptr || rightImage == nullptr || centerImage == nullptr)
+    if (leftImage == nullptr || rightImage == nullptr || centerImage == nullptr) {
         return;
+    }
 
     // get image sizes for the ends
     ICoord2D leftSize, rightSize;
@@ -544,8 +552,9 @@ void W3DGadgetPushButtonImageDrawThree(GameWindow* window, WinInstanceData* inst
     }
 
     // draw the button text
-    if (instData->getTextLength())
+    if (instData->getTextLength()) {
         drawButtonText(*window, *instData);
+    }
 
     // get window position
     window->winGetScreenPosition(&start.x, &start.y);

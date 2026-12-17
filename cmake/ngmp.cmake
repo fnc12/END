@@ -21,7 +21,7 @@ if(SAGE_USE_NGMP)
 
     set(_PROTOBUF_BREW_PREFIX "")
     set(_ABSEIL_BREW_PREFIX "")
-    # GeneralsX @build fnc12 10/12/2026 On macOS GameNetworkingSockets comes from vcpkg too (vcpkg.json), static,
+    # END @build fnc12 10/12/2026 On macOS GameNetworkingSockets comes from vcpkg too (vcpkg.json), static,
     # with vcpkg's protobuf, abseil and OpenSSL built for the game's minimum macOS. Homebrew's are built for the build
     # machine's macOS (26) and made the release need it; they (and /opt/homebrew/include) are only the fallback now.
     if(APPLE AND NOT GameNetworkingSockets_FOUND)

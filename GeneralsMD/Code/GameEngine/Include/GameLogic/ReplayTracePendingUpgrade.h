@@ -22,14 +22,13 @@
 
 #include <string>
 
-// GeneralsX @feature fnc12 03/12/2026 An upgrade given to an object before the replay trace wrote the object's
+// END @feature fnc12 03/12/2026 An upgrade given to an object before the replay trace wrote the object's
 // row (veterancy given as a factory makes a unit, before it is placed): written right after that row
 // (GameLogic/ReplayTrace.h).
-struct ReplayTracePendingUpgrade
-{
-	ObjectID objectID = INVALID_ID;
+struct ReplayTracePendingUpgrade {
+    ObjectID objectID = INVALID_ID;
 
-	UnsignedInt frame = 0;
+    UnsignedInt frame = 0;
 
-	std::string upgrade;
+    std::string upgrade;
 };

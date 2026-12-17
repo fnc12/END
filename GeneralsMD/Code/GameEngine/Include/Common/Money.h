@@ -57,59 +57,53 @@ class AudioEventRTS;
 	This is currently a Very Simple Class but is encapsulated
 	in anticipation of future expansion.
 */
-class Money : public Snapshot
-{
+class Money : public Snapshot {
 
-public:
+  public:
+    Money() : m_playerIndex(0) {
+        init();
+    }
 
-	Money() : m_playerIndex(0)
-	{
-		init();
-	}
+    void init() {
+        setStartingCash(0);
+    }
 
-	void init()
-	{
-		setStartingCash(0);
-	}
+    UnsignedInt countMoney() const {
+        return m_money;
+    }
 
-	UnsignedInt countMoney() const
-	{
-		return m_money;
-	}
+    /// returns the actual amount withdrawn, which may be less than you want. (sorry, can't go into debt...)
+    UnsignedInt withdraw(UnsignedInt amountToWithdraw, Bool playSound = TRUE);
+    void deposit(UnsignedInt amountToDeposit, Bool playSound = TRUE, Bool trackIncome = TRUE);
 
-	/// returns the actual amount withdrawn, which may be less than you want. (sorry, can't go into debt...)
-	UnsignedInt withdraw(UnsignedInt amountToWithdraw, Bool playSound = TRUE);
-	void deposit(UnsignedInt amountToDeposit, Bool playSound = TRUE, Bool trackIncome = TRUE);
+    void setStartingCash(UnsignedInt amount);
+    void updateIncomeBucket();
+    UnsignedInt getCashPerMinute() const;
 
-	void setStartingCash(UnsignedInt amount);
-	void updateIncomeBucket();
-	UnsignedInt getCashPerMinute() const;
+    void setPlayerIndex(Int ndx) {
+        m_playerIndex = ndx;
+    }
 
-	void setPlayerIndex(Int ndx) { m_playerIndex = ndx; }
+    static void parseMoneyAmount(INI* ini, void* instance, void* store, const void* userData);
 
-  static void parseMoneyAmount( INI *ini, void *instance, void *store, const void* userData );
+    // Does the amount of this == the amount of that (compare everything except m_playerIndex)
+    Bool amountEqual(const Money& that) const {
+        return m_money == that.m_money;
+    }
 
-  // Does the amount of this == the amount of that (compare everything except m_playerIndex)
-  Bool amountEqual( const Money & that ) const
-  {
-    return m_money == that.m_money;
-  }
+  protected:
+    void triggerAudioEvent(const AudioEventRTS& audioEvent);
 
-protected:
+    // snapshot methods
+    virtual void crc(Xfer* xfer) override;
+    virtual void xfer(Xfer* xfer) override;
+    virtual void loadPostProcess() override;
 
-	void triggerAudioEvent(const AudioEventRTS& audioEvent);
-
-	// snapshot methods
-	virtual void crc( Xfer *xfer ) override;
-	virtual void xfer( Xfer *xfer ) override;
-	virtual void loadPostProcess() override;
-
-private:
-
-	UnsignedInt m_money;	///< amount of money
-	Int m_playerIndex;	///< what is my player index?
-	// GeneralsX @refactor fnc12 03/12/2026 A std::array (the same layout in save games).
-	std::array<UnsignedInt, 60> m_incomeBuckets;	///< circular buffer of 60 seconds for income tracking
-	UnsignedInt m_currentBucket;
-	UnsignedInt m_cashPerMinute;
+  private:
+    UnsignedInt m_money;  ///< amount of money
+    Int m_playerIndex;  ///< what is my player index?
+    // END @refactor fnc12 03/12/2026 A std::array (the same layout in save games).
+    std::array<UnsignedInt, 60> m_incomeBuckets;  ///< circular buffer of 60 seconds for income tracking
+    UnsignedInt m_currentBucket;
+    UnsignedInt m_cashPerMinute;
 };

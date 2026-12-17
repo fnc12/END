@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 END's own icon "A1" (the graphite shield) on the game's window on macOS and
+// END @feature fnc12 10/12/2026 END's own icon "A1" (the graphite shield) on the game's window on macOS and
 // Linux. On Linux it is the title bar's and the taskbar's icon wherever the desktop cannot match the window to
 // studio.fnc.END.desktop; on macOS SDL makes it the application's icon, so the Dock shows it while the game runs even
 // though the binary is Contents/Resources/bin/END, outside the bundle's Contents/MacOS (the Dock would not take the
@@ -27,9 +27,8 @@
 
 struct SDL_Window;
 
-class SdlWindowIcon
-{
-public:
-	// Sets the icon; when SDL cannot, says so on stderr and leaves the window as it is.
-	void applyTo(SDL_Window &window) const;
+class SdlWindowIcon {
+  public:
+    // Sets the icon; when SDL cannot, says so on stderr and leaves the window as it is.
+    void applyTo(SDL_Window& window) const;
 };

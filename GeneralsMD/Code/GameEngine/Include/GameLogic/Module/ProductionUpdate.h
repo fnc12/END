@@ -125,7 +125,7 @@ struct QuantityModifier {
     Int m_quantity;
 };
 
-// GeneralsX @feature fnc12 16/12/2026 The most entries a production queue takes when its INI sets no MaxQueueEntries: not a
+// END @feature fnc12 16/12/2026 The most entries a production queue takes when its INI sets no MaxQueueEntries: not a
 // gameplay limit (money is), a guard against garbage orders, the most a save holds (the queue's length is an
 // UnsignedShort in ProductionUpdate::xfer).
 constexpr Int productionQueueEntriesGuard = 65535;

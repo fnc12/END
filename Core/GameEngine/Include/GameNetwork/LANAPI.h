@@ -38,7 +38,7 @@
 #include <optional>
 #include <string_view>
 
-// GeneralsX @bugfix fnc12 09/12/2026 Back to EA's 20: full names in the lobby, online (Telegram's) and on the LAN. The
+// END @bugfix fnc12 09/12/2026 Back to EA's 20: full names in the lobby, online (Telegram's) and on the LAN. The
 // options fit in the larger LAN packet (MAX_LANAPI_PACKET_SIZE in NetworkDefs.h).
 static const Int g_lanPlayerNameLength = 20;
 //static const Int g_lanLoginNameLength = 16;

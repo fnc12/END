@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 09/12/2026 Where a message box fitted to its words (GameClient/MessageBoxFit.h) puts its parts.
+// END @bugfix fnc12 09/12/2026 Where a message box fitted to its words (GameClient/MessageBoxFit.h) puts its parts.
 
 #pragma once
 
@@ -24,13 +24,12 @@
 
 #include <vector>
 
-struct MessageBoxLayout
-{
-	// On the screen.
-	MessageBoxRectangle box;
-	// In the box: the title keeps its height and EA's distance from the sides.
-	int titleWidth = 0;
-	MessageBoxRectangle message;
-	// The shown buttons, left to right.
-	std::vector<MessageBoxRectangle> buttons;
+struct MessageBoxLayout {
+    // On the screen.
+    MessageBoxRectangle box;
+    // In the box: the title keeps its height and EA's distance from the sides.
+    int titleWidth = 0;
+    MessageBoxRectangle message;
+    // The shown buttons, left to right.
+    std::vector<MessageBoxRectangle> buttons;
 };

@@ -8,7 +8,7 @@
 # and #include <nlohmann/json.hpp> in .cpp files, <nlohmann/json_fwd.hpp> in headers.
 # Plain -I, not SYSTEM: Apple clang searches /usr/local/include before -isystem paths, so a
 # nlohmann/json installed there would silently replace the pinned one.
-# GeneralsX @build fnc12 09/12/2026 The include folder is set before the guard: a second library in another directory
+# END @build fnc12 09/12/2026 The include folder is set before the guard: a second library in another directory
 # (EndLinks next to EndOnline) gets the variable too, while the download runs once.
 set(END_NLOHMANN_JSON_INCLUDE_DIR ${CMAKE_BINARY_DIR}/_deps/nlohmann_json-3.12.0/include)
 include_guard(GLOBAL)
@@ -31,7 +31,7 @@ foreach(end_nlohmann_json_file end_nlohmann_json_hash IN ZIP_LISTS END_NLOHMANN_
     if(EXISTS ${end_nlohmann_json_path})
         file(SHA256 ${end_nlohmann_json_path} end_nlohmann_json_have)
     endif()
-    # GeneralsX @build fnc12 10/12/2026 END_NLOHMANN_JSON_SOURCE_DIR: a folder that already holds the two headers (the
+    # END @build fnc12 10/12/2026 END_NLOHMANN_JSON_SOURCE_DIR: a folder that already holds the two headers (the
     # Flatpak build has no network; flatpak/*.yml downloads them as sources with these hashes).
     if(NOT end_nlohmann_json_have STREQUAL end_nlohmann_json_hash AND DEFINED END_NLOHMANN_JSON_SOURCE_DIR
         AND EXISTS ${END_NLOHMANN_JSON_SOURCE_DIR}/${end_nlohmann_json_file})

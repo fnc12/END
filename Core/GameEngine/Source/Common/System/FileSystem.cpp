@@ -188,7 +188,7 @@ void FileSystem::reset() {
 // FileSystem::open
 //============================================================================
 
-// GeneralsX @feature fnc12 07/12/2026 A file open on the main thread is a phase of the frame hitch log, and the
+// END @feature fnc12 07/12/2026 A file open on the main thread is a phase of the frame hitch log, and the
 // slowest of a frame is named in its line (Common/FrameHitchLog.h).
 File* FileSystem::openFile(const Char* filename, Int access, size_t bufferSize, FileInstance instance) {
     if (!TheFrameHitchLog.isTimingThisThread()) {

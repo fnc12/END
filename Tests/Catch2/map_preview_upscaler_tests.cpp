@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 16/12/2026 The map dialog's preview made sharp (Core/GameEngine/Include/GameClient/
+// END @feature fnc12 16/12/2026 The map dialog's preview made sharp (Core/GameEngine/Include/GameClient/
 // MapPreviewUpscaler.h): EA's 128 x 128 previews are enlarged to 512 x 512 once, END's 512 x 512 ones stay as they are.
 #include <catch2/catch_all.hpp>
 

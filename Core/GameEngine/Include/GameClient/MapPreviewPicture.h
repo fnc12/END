@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 16/12/2026 A map preview's pixels (GameClient/MapPreviewUpscaler.h): RGBA8, rows from the
+// END @feature fnc12 16/12/2026 A map preview's pixels (GameClient/MapPreviewUpscaler.h): RGBA8, rows from the
 // bottom, as a TGA with its origin at the bottom left holds them.
 
 #pragma once

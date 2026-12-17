@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 27/11/2026 Native macOS trackpad camera control, shared by Generals and
+// END @feature fnc12 27/11/2026 Native macOS trackpad camera control, shared by Generals and
 // Zero Hour.
 //
 // SDL3 turns every scroll into SDL_EVENT_MOUSE_WHEEL and has no "precise" flag, so a trackpad
@@ -27,26 +27,29 @@
 #define GENERALSX_MAC_TRACKPAD 0
 #endif
 
-namespace MacTrackpad
-{
+namespace MacTrackpad {
 
 #if GENERALSX_MAC_TRACKPAD
 
-/// Installs the scroll monitor once (call after SDL video init; repeated calls are cheap).
-void install();
+    /// Installs the scroll monitor once (call after SDL video init; repeated calls are cheap).
+    void install();
 
-/// The SDL event type of a trackpad pan, or 0 before install().
-Uint32 panEventType();
+    /// The SDL event type of a trackpad pan, or 0 before install().
+    Uint32 panEventType();
 
-/// Reads a pan event: dx/dy in window points the content should move. False for other events.
-bool decodePan(const SDL_Event &event, float &dx, float &dy);
+    /// Reads a pan event: dx/dy in window points the content should move. False for other events.
+    bool decodePan(const SDL_Event& event, float& dx, float& dy);
 
 #else
 
-inline void install() {}
-inline Uint32 panEventType() { return 0; }
-inline bool decodePan(const SDL_Event &, float &, float &) { return false; }
+    inline void install() {}
+    inline Uint32 panEventType() {
+        return 0;
+    }
+    inline bool decodePan(const SDL_Event&, float&, float&) {
+        return false;
+    }
 
 #endif
 
-} // namespace MacTrackpad
+}  // namespace MacTrackpad

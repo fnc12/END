@@ -1,4 +1,4 @@
-// GeneralsX @bugfix fnc12 07/12/2026 Game packets from the network are checked before NetPacket reads them: over
+// END @bugfix fnc12 07/12/2026 Game packets from the network are checked before NetPacket reads them: over
 // the END relay (GameNetwork/OnlineRelay.h) anybody in the room can send them.
 
 #pragma once
@@ -17,10 +17,9 @@
 // - a wrapped chunk whose numbers do not add up (offset and length inside the total, the chunk inside the
 //   count) or whose total is beyond what a map transfer needs (32 MB).
 // A packet the game itself made is always valid, so valid games read exactly what they read before.
-class NetPacketValidator
-{
-public:
-	// `commandType` is the command type before the packet names one (NetPacket::getCommandList starts with 0,
-	// ConstructNetCommandMsgFromRawData with NETCOMMANDTYPE_GAMECOMMAND).
-	Bool isValid(const UnsignedByte *packet, Int length, UnsignedByte commandType) const;
+class NetPacketValidator {
+  public:
+    // `commandType` is the command type before the packet names one (NetPacket::getCommandList starts with 0,
+    // ConstructNetCommandMsgFromRawData with NETCOMMANDTYPE_GAMECOMMAND).
+    Bool isValid(const UnsignedByte* packet, Int length, UnsignedByte commandType) const;
 };

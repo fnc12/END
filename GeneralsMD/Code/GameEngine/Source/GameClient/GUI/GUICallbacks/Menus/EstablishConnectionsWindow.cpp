@@ -23,8 +23,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 ///// EstablishConnectionsWindow.cpp /////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
-
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "GameClient/GameWindowManager.h"
 #include "Common/NameKeyGenerator.h"
@@ -32,7 +31,7 @@
 #include "GameNetwork/GUIUtil.h"
 #include "GameNetwork/GameSpy/StagingRoomGameInfo.h"
 
-static WindowLayout *establishConnectionsLayout;
+static WindowLayout* establishConnectionsLayout;
 
 static NameKeyType buttonQuitID = NAMEKEY_INVALID;
 static NameKeyType staticPlayer1NameID = NAMEKEY_INVALID;
@@ -51,152 +50,131 @@ static NameKeyType staticPlayer5StatusID = NAMEKEY_INVALID;
 static NameKeyType staticPlayer6StatusID = NAMEKEY_INVALID;
 static NameKeyType staticPlayer7StatusID = NAMEKEY_INVALID;
 
-static GameWindow *buttonQuitWindow = nullptr;
-static GameWindow *staticPlayer1Name = nullptr;
-static GameWindow *staticPlayer2Name = nullptr;
-static GameWindow *staticPlayer3Name = nullptr;
-static GameWindow *staticPlayer4Name = nullptr;
-static GameWindow *staticPlayer5Name = nullptr;
-static GameWindow *staticPlayer6Name = nullptr;
-static GameWindow *staticPlayer7Name = nullptr;
+static GameWindow* buttonQuitWindow = nullptr;
+static GameWindow* staticPlayer1Name = nullptr;
+static GameWindow* staticPlayer2Name = nullptr;
+static GameWindow* staticPlayer3Name = nullptr;
+static GameWindow* staticPlayer4Name = nullptr;
+static GameWindow* staticPlayer5Name = nullptr;
+static GameWindow* staticPlayer6Name = nullptr;
+static GameWindow* staticPlayer7Name = nullptr;
 
-static GameWindow *staticPlayer1Status = nullptr;
-static GameWindow *staticPlayer2Status = nullptr;
-static GameWindow *staticPlayer3Status = nullptr;
-static GameWindow *staticPlayer4Status = nullptr;
-static GameWindow *staticPlayer5Status = nullptr;
-static GameWindow *staticPlayer6Status = nullptr;
-static GameWindow *staticPlayer7Status = nullptr;
+static GameWindow* staticPlayer1Status = nullptr;
+static GameWindow* staticPlayer2Status = nullptr;
+static GameWindow* staticPlayer3Status = nullptr;
+static GameWindow* staticPlayer4Status = nullptr;
+static GameWindow* staticPlayer5Status = nullptr;
+static GameWindow* staticPlayer6Status = nullptr;
+static GameWindow* staticPlayer7Status = nullptr;
 
-static const char *layoutFilename = "GameSpyGameOptionsMenu.wnd";
-static const char *parentName = "GameSpyGameOptionsMenuParent";
-static const char *gadgetsToHide[] =
-{
-	"MapWindow",
-	"StaticTextGameName",
-	"StaticTextTeam",
-	"StaticTextFaction",
-	"StaticTextColor",
-	"StaticTextPlayers",
-	"TextEntryMapDisplay",
-	"ButtonSelectMap",
-	"ButtonStart",
-	"StaticTextMapPreview",
-	nullptr
-};
-static const char *perPlayerGadgetsToHide[] =
-{
-	"ComboBoxTeam",
-	"ComboBoxColor",
-	"ComboBoxPlayerTemplate",
-	"ComboBoxPlayer",
-	"ButtonAccept",
-	"GenericPing",
-	//"ButtonStartPosition",
-	nullptr
-};
+static const char* layoutFilename = "GameSpyGameOptionsMenu.wnd";
+static const char* parentName = "GameSpyGameOptionsMenuParent";
+static const char* gadgetsToHide[] = {"MapWindow",
+                                      "StaticTextGameName",
+                                      "StaticTextTeam",
+                                      "StaticTextFaction",
+                                      "StaticTextColor",
+                                      "StaticTextPlayers",
+                                      "TextEntryMapDisplay",
+                                      "ButtonSelectMap",
+                                      "ButtonStart",
+                                      "StaticTextMapPreview",
+                                      nullptr};
+static const char* perPlayerGadgetsToHide[] = {"ComboBoxTeam",
+                                               "ComboBoxColor",
+                                               "ComboBoxPlayerTemplate",
+                                               "ComboBoxPlayer",
+                                               "ButtonAccept",
+                                               "GenericPing",
+                                               //"ButtonStartPosition",
+                                               nullptr};
 
-static const char *qmlayoutFilename = "WOLQuickMatchMenu.wnd";
-static const char *qmparentName = "WOLQuickMatchMenuParent";
-static const char *qmgadgetsToHide[] =
-{
-	"StaticTextTitle",
-	"ButtonBack",
-	"ButtonOptions",
-	"ButtonBuddies",
-	"ButtonWiden",
-	"ButtonStop",
-	"ButtonStart",
-	nullptr
-};
-static const char *qmperPlayerGadgetsToHide[] =
-{
-	//"ButtonStartPosition",
-	nullptr
-};
+static const char* qmlayoutFilename = "WOLQuickMatchMenu.wnd";
+static const char* qmparentName = "WOLQuickMatchMenuParent";
+static const char* qmgadgetsToHide[] = {"StaticTextTitle",
+                                        "ButtonBack",
+                                        "ButtonOptions",
+                                        "ButtonBuddies",
+                                        "ButtonWiden",
+                                        "ButtonStop",
+                                        "ButtonStart",
+                                        nullptr};
+static const char* qmperPlayerGadgetsToHide[] = {
+    //"ButtonStartPosition",
+    nullptr};
 
-static void showGameSpyGameOptionsUnderlyingGUIElements( Bool show )
-{
-	ShowUnderlyingGUIElements( show, layoutFilename, parentName, gadgetsToHide, perPlayerGadgetsToHide );
-
+static void showGameSpyGameOptionsUnderlyingGUIElements(Bool show) {
+    ShowUnderlyingGUIElements(show, layoutFilename, parentName, gadgetsToHide, perPlayerGadgetsToHide);
 }
-static void showGameSpyQMUnderlyingGUIElements( Bool show )
-{
-	ShowUnderlyingGUIElements( show, qmlayoutFilename, qmparentName, qmgadgetsToHide, qmperPlayerGadgetsToHide );
+static void showGameSpyQMUnderlyingGUIElements(Bool show) {
+    ShowUnderlyingGUIElements(show, qmlayoutFilename, qmparentName, qmgadgetsToHide, qmperPlayerGadgetsToHide);
 }
 
 static void InitEstablishConnectionsDialog() {
-	buttonQuitID = TheNameKeyGenerator->nameToKey( "EstablishConnectionsScreen.wnd:ButtonQuit" );
-	buttonQuitWindow = TheWindowManager->winGetWindowFromId(nullptr, buttonQuitID);
+    buttonQuitID = TheNameKeyGenerator->nameToKey("EstablishConnectionsScreen.wnd:ButtonQuit");
+    buttonQuitWindow = TheWindowManager->winGetWindowFromId(nullptr, buttonQuitID);
 }
 
 void ShowEstablishConnectionsWindow() {
-	if (establishConnectionsLayout == nullptr) {
-		establishConnectionsLayout = TheWindowManager->winCreateLayout( "Menus/EstablishConnectionsScreen.wnd" );
-		InitEstablishConnectionsDialog();
-	}
-	establishConnectionsLayout->hide(FALSE);
-	TheWindowManager->winSetFocus(establishConnectionsLayout->getFirstWindow());
-	// GeneralsX @build fnc12 26/11/2026 TheGameSpyGame exists only with an online
-	// service (the same condition that keeps Core's GameSpy sources in the build).
+    if (establishConnectionsLayout == nullptr) {
+        establishConnectionsLayout = TheWindowManager->winCreateLayout("Menus/EstablishConnectionsScreen.wnd");
+        InitEstablishConnectionsDialog();
+    }
+    establishConnectionsLayout->hide(FALSE);
+    TheWindowManager->winSetFocus(establishConnectionsLayout->getFirstWindow());
+    // END @build fnc12 26/11/2026 TheGameSpyGame exists only with an online
+    // service (the same condition that keeps Core's GameSpy sources in the build).
 #if defined(SAGE_USE_GAMESPY) || defined(SAGE_USE_NGMP)
-	if (!TheGameSpyGame->isQMGame())
-	{
-		showGameSpyGameOptionsUnderlyingGUIElements(FALSE);
-	}
-	else
-	{
-		showGameSpyQMUnderlyingGUIElements(FALSE);
-	}
+    if (!TheGameSpyGame->isQMGame()) {
+        showGameSpyGameOptionsUnderlyingGUIElements(FALSE);
+    } else {
+        showGameSpyQMUnderlyingGUIElements(FALSE);
+    }
 #endif
 }
 
 void HideEstablishConnectionsWindow() {
-	if (establishConnectionsLayout == nullptr) {
-//		establishConnectionsLayout = TheWindowManager->winCreateLayout( "Menus/EstablishConnectionsScreen.wnd" );
-//		InitEstablishConnectionsDialog();
-		return;
-	}
-//	establishConnectionsLayout->hide(TRUE);
-//	establishConnectionsLayout->hide(TRUE);
-//	TheWindowManager->winDestroy(establishConnectionsLayout);
-	establishConnectionsLayout->destroyWindows();
-	deleteInstance(establishConnectionsLayout);
-	establishConnectionsLayout = nullptr;
-	// GeneralsX @build fnc12 26/11/2026 TheGameSpyGame exists only with an online
-	// service (the same condition that keeps Core's GameSpy sources in the build).
+    if (establishConnectionsLayout == nullptr) {
+        //		establishConnectionsLayout = TheWindowManager->winCreateLayout( "Menus/EstablishConnectionsScreen.wnd" );
+        //		InitEstablishConnectionsDialog();
+        return;
+    }
+    //	establishConnectionsLayout->hide(TRUE);
+    //	establishConnectionsLayout->hide(TRUE);
+    //	TheWindowManager->winDestroy(establishConnectionsLayout);
+    establishConnectionsLayout->destroyWindows();
+    deleteInstance(establishConnectionsLayout);
+    establishConnectionsLayout = nullptr;
+    // END @build fnc12 26/11/2026 TheGameSpyGame exists only with an online
+    // service (the same condition that keeps Core's GameSpy sources in the build).
 #if defined(SAGE_USE_GAMESPY) || defined(SAGE_USE_NGMP)
-	if (!TheGameSpyGame->isQMGame())
-	{
-		showGameSpyGameOptionsUnderlyingGUIElements(TRUE);
-	}
-	else
-	{
-		showGameSpyQMUnderlyingGUIElements(TRUE);
-	}
+    if (!TheGameSpyGame->isQMGame()) {
+        showGameSpyGameOptionsUnderlyingGUIElements(TRUE);
+    } else {
+        showGameSpyQMUnderlyingGUIElements(TRUE);
+    }
 #endif
 }
 
-WindowMsgHandledType EstablishConnectionsControlInput(GameWindow *window, UnsignedInt msg,
-																											WindowMsgData mData1, WindowMsgData mData2) {
+WindowMsgHandledType
+EstablishConnectionsControlInput(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2) {
 
-	return MSG_IGNORED;
+    return MSG_IGNORED;
 }
 
-WindowMsgHandledType EstablishConnectionsControlSystem(GameWindow *window, UnsignedInt msg,
-																											 WindowMsgData mData1, WindowMsgData mData2) {
+WindowMsgHandledType
+EstablishConnectionsControlSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2) {
 
-	switch (msg) {
-		case GBM_SELECTED:
-			{
-				GameWindow *control = (GameWindow *)mData1;
-				Int controlID = control->winGetWindowId();
+    switch (msg) {
+        case GBM_SELECTED: {
+            GameWindow* control = (GameWindow*)mData1;
+            Int controlID = control->winGetWindowId();
 
-				if (controlID == buttonQuitID) {
-					TheEstablishConnectionsMenu->abortGame();
-				}
-				break;
-			}
-	}
-	return MSG_HANDLED;
+            if (controlID == buttonQuitID) {
+                TheEstablishConnectionsMenu->abortGame();
+            }
+            break;
+        }
+    }
+    return MSG_HANDLED;
 }

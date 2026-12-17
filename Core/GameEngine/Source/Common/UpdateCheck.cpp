@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 15/12/2026 END's check for a newer version (Common/UpdateCheck.h).
+// END @feature fnc12 15/12/2026 END's check for a newer version (Common/UpdateCheck.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
@@ -63,8 +63,9 @@ namespace {
     // The path of a file:// address: file:///Users/... is /Users/..., file:///C:/... is C:/....
     std::string pathOfFileUrl(std::string_view url) {
         std::string_view path = url.substr(fileScheme.size());
-        if (path.size() >= 3 && path.at(0) == '/' && path.at(2) == ':')
+        if (path.size() >= 3 && path.at(0) == '/' && path.at(2) == ':') {
             path.remove_prefix(1);
+        }
         return std::string(path);
     }
 
@@ -94,32 +95,41 @@ void UpdateCheck::markScriptedRun() {
 }
 
 std::string_view UpdateCheck::offReason() const {
-    if (disabled)
+    if (disabled) {
         return "-noUpdateCheck";
-    if (!OptionPreferences().getUpdateCheckEnabled())
+    }
+    if (!OptionPreferences().getUpdateCheckEnabled()) {
         return "Options.ini";
-    if (isDevelopmentBuild() && !developmentBuildAllowed)
+    }
+    if (isDevelopmentBuild() && !developmentBuildAllowed) {
         return "development build";
-    if (!sourceOverride.empty())
+    }
+    if (!sourceOverride.empty()) {
         return {};
-    if (TheGlobalData != nullptr && TheGlobalData->m_headless)
+    }
+    if (TheGlobalData != nullptr && TheGlobalData->m_headless) {
         return "headless";
-    if (scriptedRun || TestMap::isRequested() || TheLanTest.isRequested() || TheCampaignTest.isRequested())
+    }
+    if (scriptedRun || TestMap::isRequested() || TheLanTest.isRequested() || TheCampaignTest.isRequested()) {
         return "test run";
-    if (TheGlobalData != nullptr && !TheGlobalData->m_simulateReplays.empty())
+    }
+    if (TheGlobalData != nullptr && !TheGlobalData->m_simulateReplays.empty()) {
         return "test run";
+    }
     return {};
 }
 
 std::string UpdateCheck::sourceUrl() const {
-    if (!sourceOverride.empty())
+    if (!sourceOverride.empty()) {
         return sourceOverride;
+    }
     return std::string(publishedLatestUrl);
 }
 
 void UpdateCheck::start() {
-    if (started)
+    if (started) {
         return;
+    }
     started = TRUE;
     const std::string_view reason = offReason();
     if (!reason.empty()) {
@@ -156,11 +166,13 @@ void UpdateCheck::start() {
 
 void UpdateCheck::update() {
 #if END_ONLINE_RELAY
-    if (!downloading)
+    if (!downloading) {
         return;
+    }
     latestDownload.update();
-    if (!latestDownload.done())
+    if (!latestDownload.done()) {
         return;
+    }
     downloading = FALSE;
     if (latestDownload.status() != httpOk) {
         std::fprintf(stderr,
@@ -190,8 +202,9 @@ void UpdateCheck::finish(std::string_view body) {
                  latestRelease->versionText.c_str(),
                  EndVersion,
                  newerRelease ? "yes" : "no");
-    if (!newerRelease)
+    if (!newerRelease) {
         return;
+    }
     newerReleaseFound = TRUE;
     latestVersion = newerRelease->versionText;
     latestUrl = newerRelease->url;

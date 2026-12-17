@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 15/12/2026 What a press of a side mouse button (GameClient/MouseSideButton.h) does, as in a
+// END @feature fnc12 15/12/2026 What a press of a side mouse button (GameClient/MouseSideButton.h) does, as in a
 // web browser: Back in a shell menu is Esc, pressed and released as the keyboard does (the raw key messages go through
 // the message stream: the focused window, the screen's own Esc handler, then the fallbacks of WindowTranslator, among
 // them GameClient/ShellEscape.h), so it does exactly what that screen's Back or Cancel does. In a match (a game that is

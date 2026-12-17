@@ -488,7 +488,7 @@ void GameInfo::setMap(AsciiString mapName) {
     m_mapName = mapName;
     if (m_inGame && amIHost()) {
         const MapMetaData* mapData = TheMapCache->findMap(mapName);
-        // GeneralsX @feature fnc12 01/12/2026 An END map file holds everything of the map: no side files
+        // END @feature fnc12 01/12/2026 An END map file holds everything of the map: no side files
         // are announced or sent, only the file (END-TRIGGERS-DESIGN.md 7.7).
         if (mapData && MapCache::isEndMapPath(mapName)) {
             m_mapMask = 1 | MapContentsMask::endMap;
@@ -720,7 +720,7 @@ void GameInfo::adjustSlotsForMap() {
     const MapMetaData* md = TheMapCache->findMap(m_mapName);
     if (md != nullptr) {
         // get the number of players allowed from the map.
-        // GeneralsX @feature fnc12 13/12/2026 A dedicated host takes no start position: one slot more.
+        // END @feature fnc12 13/12/2026 A dedicated host takes no start position: one slot more.
         const Int numPlayers = md->m_numPlayers + (m_dedicatedHost ? 1 : 0);
         Int numPlayerSlots = 0;
 
@@ -941,7 +941,7 @@ static AsciiString buildGameInfoAsciiString(const GameInfo& game, const AsciiStr
                          game.getStartingCash().countMoney(),
                          game.oldFactionsOnly() ? 'Y' : 'N');
 #endif
-    // GeneralsX @feature fnc12 13/12/2026 A dedicated host (GameInfo::hasDedicatedHost).
+    // END @feature fnc12 13/12/2026 A dedicated host (GameInfo::hasDedicatedHost).
     if (game.hasDedicatedHost()) {
         optionsString.concat("DH=Y;");
     }
@@ -1115,7 +1115,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, AsciiString options) {
     Bool optionsOk = true;
     AsciiString mapName;
     Int mapContentsMask;
-    // GeneralsX @refactor fnc12 01/12/2026 One declaration per statement.
+    // END @refactor fnc12 01/12/2026 One declaration per statement.
     UnsignedInt mapCRC;
     UnsignedInt mapSize;
     Int seed = 0;
@@ -1141,7 +1141,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, AsciiString options) {
     //DEBUG_LOG(("Saw options of %s", options.str()));
     DEBUG_LOG(("ParseAsciiStringToGameInfo - parsing [%s]", options.str()));
 
-    // GeneralsX @feature fnc12 13/12/2026 The entries through GameOptionsReader: a key this game does not know is
+    // END @feature fnc12 13/12/2026 The entries through GameOptionsReader: a key this game does not know is
     // skipped (logged once per key), no longer the end of the whole options string, so a newer game's or host's
     // keys do not lock 0.1.1 clients out of its rooms.
     const GameOptionsReading reading = GameOptionsReader().read(options.str());
@@ -1196,7 +1196,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, AsciiString options) {
 
             AsciiString realMapName = TheGameState->portableMapPathToRealMapPath(legacyPortableMapPath);
 
-            // GeneralsX @feature fnc12 01/12/2026 The map file is an .endmap (END-TRIGGERS-DESIGN.md 7.7):
+            // END @feature fnc12 01/12/2026 The map file is an .endmap (END-TRIGGERS-DESIGN.md 7.7):
             // the path names the map's folder, so the mask says which file it holds.
             if ((mapContentsMask & MapContentsMask::endMap) != 0 && !realMapName.isEmpty()) {
                 realMapName.truncateBy(strlen(TheMapCache->getMapExtension().str()) + 1);
@@ -1557,7 +1557,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, AsciiString options) {
     if (optionsOk && sawMap && sawMapCRC && sawMapSize && sawSeed && sawSlotlist && sawCRC) {
         // GeneralsX @bugfix fbraz 05/05/2026 Recover old malformed custom-map replay headers by selecting map from cache via CRC/size.
         if ((!mapName.isEmpty()) && TheMapCache->findMap(mapName) == nullptr) {
-            // GeneralsX @feature fnc12 01/12/2026 By the legacy identity of an EA map (retail and older
+            // END @feature fnc12 01/12/2026 By the legacy identity of an EA map (retail and older
             // replays) or by the END identity (END-TRIGGERS-DESIGN.md 7.8).
             const MapMetaData* selected = TheMapCache->findMapByIdentity(mapCRC, mapSize);
             if (selected != nullptr) {

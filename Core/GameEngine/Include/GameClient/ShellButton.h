@@ -16,16 +16,15 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 A push button of the shell screen on top, as Esc sees it (GameClient/EscapeRouting.h).
-// GeneralsX @bugfix fnc12 10/12/2026 Also a button of a message box, as Esc and Enter see it.
+// END @feature fnc12 09/12/2026 A push button of the shell screen on top, as Esc sees it (GameClient/EscapeRouting.h).
+// END @bugfix fnc12 10/12/2026 Also a button of a message box, as Esc and Enter see it.
 
 #pragma once
 
 #include <string>
 
-struct ShellButton
-{
-	std::string name;     // the window's name from its .wnd file, e.g. "MainMenu.wnd:ButtonMultiBack"
-	bool visible = false; // the button and all its parents are shown
-	bool enabled = false;
+struct ShellButton {
+    std::string name;  // the window's name from its .wnd file, e.g. "MainMenu.wnd:ButtonMultiBack"
+    bool visible = false;  // the button and all its parents are shown
+    bool enabled = false;
 };

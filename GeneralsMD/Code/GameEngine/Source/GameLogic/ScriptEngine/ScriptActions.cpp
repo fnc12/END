@@ -108,10 +108,11 @@ static void updateTeamAndPlayerStuff(Object* obj, void* userData) {
     // does not. Might make more sense to do it there, but am scared to at this point.
     Drawable* draw = obj->getDrawable();
     if (draw) {
-        if (TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT)
+        if (TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT) {
             draw->setIndicatorColor(obj->getNightIndicatorColor());
-        else
+        } else {
             draw->setIndicatorColor(obj->getIndicatorColor());
+        }
     }
 }
 //-------------------------------------------------------------------------------------------------
@@ -181,8 +182,9 @@ void ScriptActions::doQuickVictory() {
     closeWindows(FALSE);
     TheGameLogic->closeWindows();
     doDisableInput();
-    if (TheCampaignManager)
+    if (TheCampaignManager) {
         TheCampaignManager->SetVictorious(TRUE);
+    }
     TheScriptEngine->startQuickEndGameTimer();
 }
 
@@ -205,14 +207,15 @@ void ScriptActions::doVictory() {
     if (!m_suppressNewWindows) {
         const Player* localPlayer = ThePlayerList->getLocalPlayer();
         Bool showObserverWindow = localPlayer->isPlayerObserver() || TheScriptEngine->hasShownMPLocalDefeatWindow();
-        if (showObserverWindow)
+        if (showObserverWindow) {
             m_messageWindow = TheWindowManager->winCreateFromScript("Menus/ObserverQuit.wnd");
-        else {
+        } else {
             m_messageWindow = TheWindowManager->winCreateFromScript("Menus/Victorious.wnd");
         }
     }
-    if (TheCampaignManager)
+    if (TheCampaignManager) {
         TheCampaignManager->SetVictorious(TRUE);
+    }
     TheScriptEngine->startEndGameTimer();
 }
 
@@ -226,14 +229,15 @@ void ScriptActions::doDefeat() {
     if (!m_suppressNewWindows) {
         const Player* localPlayer = ThePlayerList->getLocalPlayer();
         Bool showObserverWindow = localPlayer->isPlayerObserver() || TheScriptEngine->hasShownMPLocalDefeatWindow();
-        if (showObserverWindow)
+        if (showObserverWindow) {
             m_messageWindow = TheWindowManager->winCreateFromScript("Menus/ObserverQuit.wnd");
-        else {
+        } else {
             m_messageWindow = TheWindowManager->winCreateFromScript("Menus/Defeat.wnd");
         }
     }
-    if (TheCampaignManager)
+    if (TheCampaignManager) {
         TheCampaignManager->SetVictorious(FALSE);
+    }
     TheScriptEngine->startEndGameTimer();
 }
 
@@ -245,11 +249,13 @@ void ScriptActions::doLocalDefeat() {
     closeWindows(FALSE);
     TheGameLogic->closeWindows();
     if (!m_suppressNewWindows) {
-        if (!TheVictoryConditions->amIObserver())
+        if (!TheVictoryConditions->amIObserver()) {
             m_messageWindow = TheWindowManager->winCreateFromScript("Menus/LocalDefeat.wnd");
+        }
     }
-    if (TheCampaignManager)
+    if (TheCampaignManager) {
         TheCampaignManager->SetVictorious(FALSE);
+    }
     TheScriptEngine->startCloseWindowTimer();
 }
 
@@ -428,8 +434,9 @@ void ScriptActions::doCameraFollowNamed(const AsciiString& unit, Bool snapToUnit
     Object* theObj = TheScriptEngine->getUnitNamed(unit);
     if (theObj) {
         TheTacticalView->setCameraLock(theObj->getID());
-        if (snapToUnit)
+        if (snapToUnit) {
             TheTacticalView->snapToCameraLock();
+        }
 
         TheTacticalView->setSnapMode(View::LOCK_FOLLOW, 0.0f);
     }
@@ -522,7 +529,7 @@ void ScriptActions::doCreateReinforcements(const AsciiString& team, const AsciiS
     }
 
     //Now create the units that make up the team.
-    // GeneralsX @refactor fnc12 02/12/2026 One declaration per statement.
+    // END @refactor fnc12 02/12/2026 One declaration per statement.
     Int i;
     Int j;
     for (i = 0; i < pInfo->m_numUnitsInfo; i++) {
@@ -542,8 +549,9 @@ void ScriptActions::doCreateReinforcements(const AsciiString& team, const AsciiS
                     obj->setOrientation(0.0f);
                 }
             }
-            if (obj)
+            if (obj) {
                 pos.y += 2 * obj->getGeometryInfo().getMajorRadius();
+            }
         }
         origin.y = pos.y;
     }
@@ -571,8 +579,9 @@ void ScriptActions::doCreateReinforcements(const AsciiString& team, const AsciiS
                 }
             } else {
                 Int slots = obj->getTransportSlotCount();
-                if (slots == 0)
+                if (slots == 0) {
                     slots = 0x7fffff;  // 0 means lots.
+                }
                 vecOfUnits.push_back(std::make_pair(obj->getID(), slots));
             }
         }
@@ -758,12 +767,14 @@ void ScriptActions::doSetupCamera(const AsciiString& waypoint,
                                   Real pitch,
                                   const AsciiString& lookAtWaypoint) {
     Waypoint* way = TheTerrainLogic->getWaypointByName(waypoint);
-    if (way == nullptr)
+    if (way == nullptr) {
         return;
+    }
     Coord3D pos = *way->getLocation();
     Waypoint* lookat = TheTerrainLogic->getWaypointByName(lookAtWaypoint);
-    if (lookat == nullptr)
+    if (lookat == nullptr) {
         return;
+    }
     Coord3D destination = *lookat->getLocation();
     TheTacticalView->moveCameraTo(&pos, 0, 0, true, 0.0f, 0.0f);
     TheTacticalView->cameraModLookToward(&destination);
@@ -851,8 +862,9 @@ void ScriptActions::doRotateCameraTowardObject(const AsciiString& unitName,
                                                Real easeIn,
                                                Real easeOut) {
     const Object* unit = TheScriptEngine->getUnitNamed(unitName);
-    if (!unit)
+    if (!unit) {
         return;
+    }
     TheTacticalView->rotateCameraTowardObject(unit->getID(),
                                               sec * 1000.0f,
                                               holdSec * 1000.0f,
@@ -869,8 +881,9 @@ void ScriptActions::doRotateCameraTowardWaypoint(const AsciiString& waypointName
                                                  Real easeOut,
                                                  Bool reverseRotation) {
     Waypoint* way = TheTerrainLogic->getWaypointByName(waypointName);
-    if (way == nullptr)
+    if (way == nullptr) {
         return;
+    }
     TheTacticalView->rotateCameraTowardPosition(way->getLocation(),
                                                 sec * 1000.0f,
                                                 easeIn * 1000.0f,
@@ -975,8 +988,9 @@ void ScriptActions::doAttack(const AsciiString& attackerName, const AsciiString&
     const Team* victimTeam = TheScriptEngine->getTeamNamed(victimName);
 
     // sanity
-    if (attackingTeam == nullptr || victimTeam == nullptr)
+    if (attackingTeam == nullptr || victimTeam == nullptr) {
         return;
+    }
 
     AIGroupPtr aiGroup = TheAI->createGroup();
     if (!aiGroup) {
@@ -1519,8 +1533,9 @@ void ScriptActions::doNamedSetGarrisonEvacDisposition(const AsciiString& unitNam
     }
 
     ContainModuleInterface* contain = theUnit->getContain();
-    if (contain)
+    if (contain) {
         contain->setEvacDisposition((EvacDisposition)disp);
+    }
     // should be safe to cast any-old int to this enum,
     // since only 1(EVAC_TO_LEFT) and 2(EVAC_TO_RIGHT) differ from default case
 }
@@ -1616,15 +1631,17 @@ void ScriptActions::doTeamFollowSkirmishApproachPath(const AsciiString& teamName
             firstUnit = obj;
         }
     }
-    if (count == 0)
+    if (count == 0) {
         return;  // empty team.
+    }
     pos.x /= count;
     pos.y /= count;
     pos.z /= count;
 
     Player* enemyPlayer = TheScriptEngine->getSkirmishEnemyPlayer();
-    if (enemyPlayer == nullptr)
+    if (enemyPlayer == nullptr) {
         return;
+    }
     Int mpNdx = enemyPlayer->getMpStartIndex() + 1;
 
     AsciiString pathLabel;
@@ -1680,15 +1697,17 @@ void ScriptActions::doTeamMoveToSkirmishApproachPath(const AsciiString& teamName
         pos.z += objPos.z;  // Not actually used by getClosestWaypointOnPath, but hey, might as well be correct.
         count++;
     }
-    if (count == 0)
+    if (count == 0) {
         return;  // empty team.
+    }
     pos.x /= count;
     pos.y /= count;
     pos.z /= count;
 
     Player* enemyPlayer = TheScriptEngine->getSkirmishEnemyPlayer();
-    if (enemyPlayer == nullptr)
+    if (enemyPlayer == nullptr) {
         return;
+    }
     Int mpNdx = enemyPlayer->getMpStartIndex() + 1;
 
     AsciiString pathLabel;
@@ -1735,8 +1754,9 @@ void ScriptActions::doTeamFollowWaypoints(const AsciiString& teamName,
         pos.z += objPos.z;  // Not actually used by getClosestWaypointOnPath, but hey, might as well be correct.
         count++;
     }
-    if (count == 0)
+    if (count == 0) {
         return;  // empty team.
+    }
     pos.x /= count;
     pos.y /= count;
     pos.z /= count;
@@ -1787,8 +1807,9 @@ void ScriptActions::doTeamFollowWaypointsExact(const AsciiString& teamName,
         pos.z += objPos.z;  // Not actually used by getClosestWaypointOnPath, but hey, might as well be correct.
         count++;
     }
-    if (count == 0)
+    if (count == 0) {
         return;  // empty team.
+    }
     pos.x /= count;
     pos.y /= count;
     pos.z /= count;
@@ -2460,13 +2481,15 @@ void ScriptActions::doDisplayCinematicText(const AsciiString& displayText,
     // TheSuperHackers @fix xezon 16/03/2025 Fixes potential buffer overrun via prior c!='\0' test.
     const char* c = fontType.str();
     for (; *c != '\0'; c++) {
-        if (*c != ' ' && *c++ != '-')
+        if (*c != ' ' && *c++ != '-') {
             fontName.concat(c);
-        else
+        } else {
             break;
+        }
     }
-    while (*c != ':')
+    while (*c != ':') {
         c++;
+    }
     c++;  // eat through " - Size:"
 
     // get font size
@@ -2482,8 +2505,9 @@ void ScriptActions::doDisplayCinematicText(const AsciiString& displayText,
 
     // get font fold
     Bool bold = FALSE;
-    if (fontType.endsWith("[Bold]"))
+    if (fontType.endsWith("[Bold]")) {
         bold = TRUE;
+    }
 
     // phew, now set as new font
     GameFont* font = TheFontLibrary->getFont(fontName, TheGlobalLanguageData->adjustFontSize(size), bold);
@@ -2510,8 +2534,9 @@ void ScriptActions::doCameoFlash(const AsciiString& name, Int timeInSeconds) {
     // every time the framecount % 20 == 0,  controlbar:: update will do Cameo Flash
     Int count = frames / DRAWABLE_FRAMES_PER_FLASH;
     // make sure count is even, so the cameo will return to its original state
-    if (count % 2 == 1)
+    if (count % 2 == 1) {
         count++;
+    }
 
     button->setFlashCount(count);
     TheControlBar->setFlash(TRUE);
@@ -2567,8 +2592,9 @@ void ScriptActions::doNamedFlash(const AsciiString& unitName, Int timeInSeconds,
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doTeamFlash(const AsciiString& teamName, Int timeInSeconds, const RGBColor* color) {
     Team* team = TheScriptEngine->getTeamNamed(teamName);
-    if (team == nullptr || !team->hasAnyObjects())
+    if (team == nullptr || !team->hasAnyObjects()) {
         return;
+    }
 
     DLINK_ITERATOR<Object> iter = team->iterate_TeamMemberList();
 
@@ -2581,8 +2607,9 @@ void ScriptActions::doTeamFlash(const AsciiString& teamName, Int timeInSeconds, 
 
         iter.advance();
         Drawable* draw = obj->getDrawable();
-        if (!draw)
+        if (!draw) {
             break;
+        }
         Int frames = LOGICFRAMES_PER_SECOND * timeInSeconds;
 
         Int count = frames / DRAWABLE_FRAMES_PER_FLASH;
@@ -2729,13 +2756,15 @@ void ScriptActions::doRadarCreateEvent(Coord3D* pos, Int eventType) {
 void ScriptActions::doObjectRadarCreateEvent(const AsciiString& unitName, Int eventType) {
     // get the building
     Object* theBuilding = TheScriptEngine->getUnitNamed(unitName);
-    if (!theBuilding)
+    if (!theBuilding) {
         return;
+    }
 
     // get building's position
     const Coord3D* pos = theBuilding->getPosition();
-    if (!pos)
+    if (!pos) {
         return;
+    }
 
     // create event
     TheRadar->createEvent(pos, (RadarEventType)eventType);
@@ -2747,15 +2776,18 @@ void ScriptActions::doObjectRadarCreateEvent(const AsciiString& unitName, Int ev
 void ScriptActions::doTeamRadarCreateEvent(const AsciiString& teamName, Int eventType) {
     // get the team
     Team* theTeam = TheScriptEngine->getTeamNamed(teamName);
-    if (!theTeam)
+    if (!theTeam) {
         return;
-    if (!theTeam->hasAnyUnits())
+    }
+    if (!theTeam->hasAnyUnits()) {
         return;
+    }
 
     // get team's position
     const Coord3D* pos = theTeam->getEstimateTeamPosition();
-    if (!pos)
+    if (!pos) {
         return;
+    }
 
     // create event
     TheRadar->createEvent(pos, (RadarEventType)eventType);
@@ -2873,10 +2905,11 @@ void ScriptActions::doRevealMapAtWaypoint(const AsciiString& waypointName,
 
     Player* player = TheScriptEngine->getPlayerFromAsciiString(playerName);
     PlayerMaskType playerMask;
-    if (player && playerName.isNotEmpty())
+    if (player && playerName.isNotEmpty()) {
         playerMask = player->getPlayerMask();
-    else
+    } else {
         playerMask = getHumanPlayerMask();
+    }
 
     Real positionX = way->getLocation()->x;
     Real positionY = way->getLocation()->y;
@@ -2899,10 +2932,11 @@ void ScriptActions::doShroudMapAtWaypoint(const AsciiString& waypointName,
 
     Player* player = TheScriptEngine->getPlayerFromAsciiString(playerName);
     PlayerMaskType playerMask;
-    if (player && playerName.isNotEmpty())
+    if (player && playerName.isNotEmpty()) {
         playerMask = player->getPlayerMask();
-    else
+    } else {
         playerMask = getHumanPlayerMask();
+    }
 
     Real positionX = way->getLocation()->x;
     Real positionY = way->getLocation()->y;
@@ -2938,19 +2972,21 @@ void ScriptActions::doRevealMapEntire(const AsciiString& playerName) {
 void ScriptActions::doRevealMapEntirePermanently(Bool reveal, const AsciiString& playerName) {
     Player* player = TheScriptEngine->getPlayerFromAsciiString(playerName);
     if (player && playerName.isNotEmpty()) {
-        if (reveal)
+        if (reveal) {
             ThePartitionManager->revealMapForPlayerPermanently(player->getPlayerIndex());
-        else
+        } else {
             ThePartitionManager->undoRevealMapForPlayerPermanently(player->getPlayerIndex());
+        }
     } else {
         for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i) {
             Player* player = ThePlayerList->getNthPlayer(i);
             if (player->getPlayerType() == PLAYER_HUMAN) {
                 DEBUG_LOG(("ScriptActions::doRevealMapEntirePermanently() for player %d", i));
-                if (reveal)
+                if (reveal) {
                     ThePartitionManager->revealMapForPlayerPermanently(i);
-                else
+                } else {
                     ThePartitionManager->undoRevealMapForPlayerPermanently(i);
+                }
             }
         }
     }
@@ -3063,10 +3099,11 @@ void ScriptActions::doEnableInput() {
 /** doSetBorderShroud */
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doSetBorderShroud(Bool setting) {
-    if (setting)
+    if (setting) {
         TheDisplay->setBorderShroudLevel(TheGlobalData->m_shroudAlpha);
-    else
+    } else {
         TheDisplay->setBorderShroudLevel(TheGlobalData->m_clearAlpha);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3616,8 +3653,9 @@ void ScriptActions::doUnfreezeTime() {
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doMilitaryCaption(const AsciiString& briefing, Int duration) {
 #if defined(RTS_DEBUG)
-    if (TheGlobalData->m_disableMilitaryCaption)
+    if (TheGlobalData->m_disableMilitaryCaption) {
         duration = 1;
+    }
 #endif
 
     TheInGameUI->militarySubtitle(briefing, duration);
@@ -3755,8 +3793,9 @@ void ScriptActions::doSetMoney(const AsciiString& playerName, Int money) {
     }
 
     Money* m = player->getMoney();
-    if (!m)
+    if (!m) {
         return;
+    }
 
     m->withdraw(m->countMoney());
     m->deposit(money, FALSE, FALSE);
@@ -3773,13 +3812,15 @@ void ScriptActions::doGiveMoney(const AsciiString& playerName, Int money) {
     }
 
     Money* m = player->getMoney();
-    if (!m)
+    if (!m) {
         return;
+    }
 
-    if (money < 0)
+    if (money < 0) {
         m->withdraw(-money);
-    else
+    } else {
         m->deposit(money);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3797,8 +3838,8 @@ void ScriptActions::doHideCounter(const AsciiString& counterName) {
 }
 
 //-------------------------------------------------------------------------------------------------
-/** GeneralsX @feature fnc12 28/11/2026 doSetOilDerrickIncome
-	* GeneralsX @feature fnc12 02/12/2026 Writes the live deposit table (LiveDepositTable.h,
+/** END @feature fnc12 28/11/2026 doSetOilDerrickIncome
+	* END @feature fnc12 02/12/2026 Writes the live deposit table (LiveDepositTable.h,
 	* END-TRIGGERS-DESIGN.md 8.4): every type with an AutoDepositUpdate of objectType (a template, its
 	* reskins and build variations, or an object type list; empty: every type) pays `value` per payout
 	* from now on, whoever owns its objects and including the ones built later: an amount (negative:
@@ -3811,8 +3852,9 @@ void ScriptActions::doSetOilDerrickIncome(const AsciiString& objectType, Int val
     const Int MAX_INCOME_PERCENT = 10000;
     const AutoDepositIncomeFilter filter(objectType);
     for (LiveDepositEntry& liveDepositEntry: TheLiveDepositTable->entries()) {
-        if (!filter.matchesType(liveDepositEntry.thingTemplate.get()))
+        if (!filter.matchesType(liveDepositEntry.thingTemplate.get())) {
             continue;
+        }
         Int amount = liveDepositEntry.iniAmount;
         if (isPercent) {
             const Int percent = std::clamp(value, 0, MAX_INCOME_PERCENT);
@@ -3827,7 +3869,7 @@ void ScriptActions::doSetOilDerrickIncome(const AsciiString& objectType, Int val
 }
 
 //-------------------------------------------------------------------------------------------------
-/** GeneralsX @feature fnc12 28/11/2026 doDisplayOilDerrickIncome
+/** END @feature fnc12 28/11/2026 doDisplayOilDerrickIncome
 	* Shows "<label> <income>" with the named timers and counters: the income per payout (before
 	* upgrade boosts) of the objects with an AutoDepositUpdate of objectType, the highest one if they
 	* differ, kept up to date. The label is a string of the map's or the game's string file, or
@@ -3836,20 +3878,21 @@ void ScriptActions::doSetOilDerrickIncome(const AsciiString& objectType, Int val
 void ScriptActions::doDisplayOilDerrickIncome(const AsciiString& objectType, const AsciiString& label) {
     Bool exists = FALSE;
     UnicodeString text = TheGameText->fetch(label, &exists);
-    if (!exists)
+    if (!exists) {
         text.translate(label);
+    }
     TheInGameUI->addIncomeDisplay(objectType, text);
 }
 
 //-------------------------------------------------------------------------------------------------
-/** GeneralsX @feature fnc12 28/11/2026 doHideOilDerrickIncome */
+/** END @feature fnc12 28/11/2026 doHideOilDerrickIncome */
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doHideOilDerrickIncome(const AsciiString& objectType) {
     TheInGameUI->removeIncomeDisplay(objectType);
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 15/12/2026 NAMED_SET_MODEL_CONDITION / TEAM_SET_MODEL_CONDITION: a script sets or clears a
+// END @feature fnc12 15/12/2026 NAMED_SET_MODEL_CONDITION / TEAM_SET_MODEL_CONDITION: a script sets or clears a
 // model condition flag (ModelConditionFlags by name: USER_1, USER_2, SPECIAL_CHEERING, ...) of units, so a map's INI
 // can give their object a ConditionState for it (a dance, a pose) and the script starts and stops it on cue. Every unit
 // set in the same frame starts the state's animation together. Only the look changes: the flags are the drawable's,
@@ -3996,13 +4039,15 @@ void ScriptActions::doNamedFireSpecialPowerAtWaypoint(const AsciiString& unit,
 void ScriptActions::doSkirmishFireSpecialPowerAtMostCost(const AsciiString& player, const AsciiString& specialPower) {
     Int enemyNdx;
     Player* enemyPlayer = TheScriptEngine->getSkirmishEnemyPlayer();
-    if (enemyPlayer == nullptr)
+    if (enemyPlayer == nullptr) {
         return;
+    }
     enemyNdx = enemyPlayer->getPlayerIndex();
 
     const SpecialPowerTemplate* power = TheSpecialPowerStore->findSpecialPowerTemplate(specialPower);
-    if (power == nullptr)
+    if (power == nullptr) {
         return;
+    }
     Real radius = 50.0f;
     if (power->getRadiusCursorRadius() > radius) {
         radius = power->getRadiusCursorRadius();
@@ -4011,24 +4056,28 @@ void ScriptActions::doSkirmishFireSpecialPowerAtMostCost(const AsciiString& play
     Player::PlayerTeamList::const_iterator it;
 
     Player* pPlayer = TheScriptEngine->getPlayerFromAsciiString(player);
-    if (pPlayer == nullptr)
+    if (pPlayer == nullptr) {
         return;
+    }
 
     for (it = pPlayer->getPlayerTeams()->begin(); it != pPlayer->getPlayerTeams()->end(); ++it) {
         for (DLINK_ITERATOR<Team> iter = (*it)->iterate_TeamInstanceList(); !iter.done(); iter.advance()) {
             Team* team = iter.cur();
-            if (!team)
+            if (!team) {
                 continue;
+            }
 
             for (DLINK_ITERATOR<Object> iter = team->iterate_TeamMemberList(); !iter.done(); iter.advance()) {
                 Object* pObj = iter.cur();
-                if (!pObj)
+                if (!pObj) {
                     continue;
+                }
 
                 SpecialPowerModuleInterface* mod = pObj->getSpecialPowerModule(power);
                 if (mod) {
-                    if (!mod->isReady())
+                    if (!mod->isReady()) {
                         continue;
+                    }
 
                     Coord3D location;
                     Bool locationFound = FALSE;
@@ -4302,8 +4351,9 @@ void ScriptActions::doCameraTetherNamed(const AsciiString& unit, Bool snapToUnit
     Object* theObj = TheScriptEngine->getUnitNamed(unit);
     if (theObj) {
         TheTacticalView->setCameraLock(theObj->getID());
-        if (snapToUnit)
+        if (snapToUnit) {
             TheTacticalView->snapToCameraLock();
+        }
 
         TheTacticalView->setSnapMode(View::LOCK_TETHER, play);
     }
@@ -4781,8 +4831,9 @@ void ScriptActions::doForceObjectSelection(const AsciiString& teamName,
 
 void* __cdecl killTheObject(Object* obj, void* userObj) {
     userObj;
-    if (obj)
+    if (obj) {
         obj->kill();
+    }
     return nullptr;
 }
 
@@ -4841,8 +4892,9 @@ void ScriptActions::doModifyBuildableStatus(const AsciiString& objectType, Int b
 static CaveInterface* findCave(Object* obj) {
     for (BehaviorModule** i = obj->getBehaviorModules(); *i; ++i) {
         CaveInterface* c = (*i)->getCaveInterface();
-        if (c != nullptr)
+        if (c != nullptr) {
             return c;
+        }
     }
     return nullptr;
 }
@@ -4857,8 +4909,9 @@ void ScriptActions::doSetCaveIndex(const AsciiString& caveName, Int caveIndex) {
     }
 
     CaveInterface* caveModule = findCave(obj);
-    if (caveModule == nullptr)
+    if (caveModule == nullptr) {
         return;
+    }
 
     caveModule->tryToSetCaveIndex(caveIndex);
 }
@@ -4874,8 +4927,9 @@ void ScriptActions::doSetWarehouseValue(const AsciiString& warehouseName, Int ca
 
     static const NameKeyType warehouseModuleKey = TheNameKeyGenerator->nameToKey("SupplyWarehouseDockUpdate");
     SupplyWarehouseDockUpdate* warehouseModule = (SupplyWarehouseDockUpdate*)obj->findUpdateModule(warehouseModuleKey);
-    if (warehouseModule == nullptr)
+    if (warehouseModule == nullptr) {
         return;
+    }
 
     warehouseModule->setCashValue(cashValue);
 }
@@ -5104,8 +5158,9 @@ void ScriptActions::doSkirmishAttackNearestGroupWithValue(const AsciiString& tea
 
     Player* player = team->getControllingPlayer();
 
-    if (!player)
+    if (!player) {
         return;
+    }
 
     Coord3D loc;
     Coord3D groupLoc;
@@ -5143,8 +5198,9 @@ void ScriptActions::doSkirmishCommandButtonOnMostValuable(const AsciiString& tea
 #endif
 
     Player* player = team->getControllingPlayer();
-    if (!player)
+    if (!player) {
         return;
+    }
 
     const CommandButton* commandButton = TheControlBar->findCommandButton(ability);
     if (!commandButton) {
@@ -5547,8 +5603,9 @@ void ScriptActions::doTeamUseCommandButtonOnNearestObjectType(const AsciiString&
 
         bestObj = ThePartitionManager->getClosestObject(&pos, REALLY_FAR, FROM_CENTER_2D, filters);
 #if RETAIL_COMPATIBLE_CRC
-        if (!bestObj)
+        if (!bestObj) {
             return;
+        }
 #endif
     } else {
         ObjectTypes* objectTypes = TheScriptEngine->getObjectTypes(objectType);
@@ -5583,8 +5640,9 @@ void ScriptActions::doTeamUseCommandButtonOnNearestObjectType(const AsciiString&
     }
 
 #if !RETAIL_COMPATIBLE_CRC
-    if (!bestObj)
+    if (!bestObj) {
         return;
+    }
 #endif
 
     // already been checked for validity
@@ -5622,8 +5680,9 @@ void ScriptActions::doTeamPartialUseCommandButton(Real percentage,
     for (std::vector<Object*>::const_iterator it = objList.begin(); it != objList.end(); ++it) {
         Object* obj = (*it);
 
-        if (count >= numObjs)
+        if (count >= numObjs) {
             return;
+        }
 
         obj->doCommandButton(commandButton, CMD_FROM_SCRIPT);
         ++count;
@@ -5675,52 +5734,60 @@ void ScriptActions::doCreateTeamFromCapturedUnits(const AsciiString& playerName,
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doPlayerAddSkillPoints(const AsciiString& playerName, Int delta) {
     Player* pPlayer = TheScriptEngine->getPlayerFromAsciiString(playerName);
-    if (!pPlayer)
+    if (!pPlayer) {
         return;
+    }
     pPlayer->addSkillPoints(delta);
 }
 
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doPlayerAddRankLevels(const AsciiString& playerName, Int delta) {
     Player* pPlayer = TheScriptEngine->getPlayerFromAsciiString(playerName);
-    if (!pPlayer)
+    if (!pPlayer) {
         return;
+    }
     pPlayer->setRankLevel(pPlayer->getRankLevel() + delta);
 }
 
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doPlayerSetRankLevel(const AsciiString& playerName, Int level) {
     Player* pPlayer = TheScriptEngine->getPlayerFromAsciiString(playerName);
-    if (!pPlayer)
+    if (!pPlayer) {
         return;
+    }
     pPlayer->setRankLevel(level);
 }
 
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doMapSetRankLevelLimit(Int level) {
-    if (TheGameLogic)
+    if (TheGameLogic) {
         TheGameLogic->setRankLevelLimit(level);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doPlayerGrantScience(const AsciiString& playerName, const AsciiString& scienceName) {
     Player* pPlayer = TheScriptEngine->getPlayerFromAsciiString(playerName);
-    if (!pPlayer)
+    if (!pPlayer) {
         return;
+    }
     ScienceType science = TheScienceStore->getScienceFromInternalName(scienceName);
-    if (science == SCIENCE_INVALID)
+    if (science == SCIENCE_INVALID) {
         return;
+    }
     pPlayer->grantScience(science);
 }
 
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doPlayerPurchaseScience(const AsciiString& playerName, const AsciiString& scienceName) {
     Player* pPlayer = TheScriptEngine->getPlayerFromAsciiString(playerName);
-    if (!pPlayer)
+    if (!pPlayer) {
         return;
+    }
     ScienceType science = TheScienceStore->getScienceFromInternalName(scienceName);
-    if (science == SCIENCE_INVALID)
+    if (science == SCIENCE_INVALID) {
         return;
+    }
     pPlayer->attemptToPurchaseScience(science);
 }
 
@@ -6046,8 +6113,9 @@ void ScriptActions::doAddCommandBarButton(const AsciiString& buttonName, const A
     // decrement it, so we can present it as 1-12 for the designers.
     --slotNum;
 
-    if (slotNum < 0 || slotNum >= MAX_COMMANDS_PER_SET)
+    if (slotNum < 0 || slotNum >= MAX_COMMANDS_PER_SET) {
         return;
+    }
 
     TheGameLogic->setControlBarOverride(templ->friend_getCommandSetString(), slotNum, commandButton);
 }
@@ -6075,8 +6143,9 @@ void ScriptActions::doResizeViewGuardband(const Real gbx, const Real gby) {
 void ScriptActions::deleteAllUnmanned() {
     Object* obj = TheGameLogic->getFirstObject();
     while (obj) {
-        if (obj->isDisabledByType(DISABLED_UNMANNED))
+        if (obj->isDisabledByType(DISABLED_UNMANNED)) {
             TheGameLogic->destroyObject(obj);
+        }
         obj = obj->getNextObject();
     }
 }
@@ -6733,7 +6802,7 @@ void ScriptActions::executeAction(ScriptAction* pAction) {
         case ScriptAction::SHOW_WEATHER:
             doWeather(pAction->getParameter(0)->getInt());
             return;
-        // GeneralsX @feature fnc12 28/11/2026 Oil derrick income.
+        // END @feature fnc12 28/11/2026 Oil derrick income.
         case ScriptAction::OIL_DERRICK_SET_INCOME:
             doSetOilDerrickIncome(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt(), FALSE);
             return;

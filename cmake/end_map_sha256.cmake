@@ -1,4 +1,4 @@
-# GeneralsX @feature fnc12 08/12/2026 SHA-256 of the EndMap library (Core/Libraries/Source/EndMap/src/sha256.cpp) as
+# END @feature fnc12 08/12/2026 SHA-256 of the EndMap library (Core/Libraries/Source/EndMap/src/sha256.cpp) as
 # a target of its own: the map digests use it, and so does EndOnline's sign-in (PKCE), which must not pull in
 # the map library and its SQLite. Included by both; whichever comes first defines the target.
 include_guard(GLOBAL)

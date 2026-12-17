@@ -4,7 +4,7 @@ permissions:
   contents: read
   pull-requests: write
 
-# GeneralsX @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves. No pull_request
+# END @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves. No pull_request
 # trigger: a pull request may be a stranger's code, and the jobs reach the owner's self-hosted machines. A pull
 # request's CI is started by hand on its branch: gh workflow run <file> --ref <branch> (docs/HOWTO/END-RELEASE.md).
 on:
@@ -18,7 +18,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# GeneralsX @build fnc12 11/12/2026 Windows only: Linux and macOS are built and tested by END's own CI (Woodpecker,
+# END @build fnc12 11/12/2026 Windows only: Linux and macOS are built and tested by END's own CI (Woodpecker,
 # .woodpecker/, docs/WORKDIR/support/WOODPECKER-CI.md); GitHub Actions runs no Linux or macOS job (owner's decision).
 # The Flatpak, macOS, WebAssembly builds and their replay jobs went with them.
 jobs:
@@ -72,7 +72,7 @@ jobs:
     uses: ./.github/workflows/build-windows.yml
     secrets: inherit
 
-  # GeneralsX @build fnc12 15/12/2026 The Windows game of a master (since 16/12/2026 also dev) build carries END's official maps (EndMaps.big,
+  # END @build fnc12 15/12/2026 The Windows game of a master (since 16/12/2026 also dev) build carries END's official maps (EndMaps.big,
   # "Straight to Hormuz") made from this commit, as a release does: before, it had none, and a game installed from it
   # over a release kept the release's old Hormuz while Bay of Pigs (a user map) got the shared shipyard fixes. The maps
   # are made from the game data, which only the gaming PC holds (self-hosted, so pushes only, never a pull request):
@@ -149,7 +149,7 @@ jobs:
   replay-test-windows:
     name: Replay Tests (windows)
     needs: [build-windows]
-    # GeneralsX @build fnc12 04/12/2026 The game assets archive needs the ASSETS_KEY secret, which only
+    # END @build fnc12 04/12/2026 The game assets archive needs the ASSETS_KEY secret, which only
     # fbraz3/GeneralsX has. Our Windows replays run on the gaming PC in "Cross-platform Replay Tests"
     # (replay-tests-crossplatform.yml) and in Woodpecker (.woodpecker/windows.yaml).
     if: needs.build-windows.result == 'success' && github.repository == 'fbraz3/GeneralsX'

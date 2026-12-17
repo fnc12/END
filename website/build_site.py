@@ -78,7 +78,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.path.join(HERE, "src")
 FILES_PATH = "download/files"
 FILES_URL = "/" + FILES_PATH + "/"
-# GeneralsX @feature fnc12 16/12/2026 The maps of the download pages, each a card of its own: (field key, file name).
+# END @feature fnc12 16/12/2026 The maps of the download pages, each a card of its own: (field key, file name).
 # Since END 0.1.5 also Pripyat V3, the community map shipped with the game.
 DOWNLOAD_MAPS = (
     ("map", "Straight to Hormuz.endmap"),
@@ -91,7 +91,7 @@ PACKAGES = (
     ("windows", ("END-%s-windows-x86.zip",)),
     ("macos", ("END-%s-macos-arm64.dmg", "END-%s-macos-arm64.zip")),
     ("linux", ("END-%s-linux-x86_64.tar.gz",)),
-    # GeneralsX @feature fnc12 14/12/2026 The END Editor's packages, on the editor pages.
+    # END @feature fnc12 14/12/2026 The END Editor's packages, on the editor pages.
     ("editor_windows", ("END-Editor-%s-windows-x64.zip",)),
     ("editor_macos", ("END-Editor-%s-macos-arm64.dmg",)),
     ("editor_linux", ("END-Editor-%s-linux-x86_64.tar.gz",)),

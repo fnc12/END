@@ -245,7 +245,7 @@ void LANAPI::OnGameStart() {
             return;
         }
 
-        // GeneralsX @feature fnc12 13/12/2026 Online, the game port is open and the map is here (transferred if need
+        // END @feature fnc12 13/12/2026 Online, the game port is open and the map is here (transferred if need
         // be): the match's game report for the server's statistics (the map without the map list's player count, the
         // computer players).
         if (TheOnlineRelay.isActive()) {

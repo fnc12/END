@@ -443,7 +443,7 @@ class Object : public Thing, public Snapshot {
     // jba.
     void setSelectable(Bool selectable);
     Bool isSelectable() const;
-    // GeneralsX @bugfix fnc12 15/12/2026 Whether its death is announced to its player as "Unit lost".
+    // END @bugfix fnc12 15/12/2026 Whether its death is announced to its player as "Unit lost".
     Bool isAnnouncedAsLostUnit() const;
 
     Bool isMassSelectable() const;
@@ -832,7 +832,7 @@ class Object : public Thing, public Snapshot {
     // player. These are friend_s for player.
     void friend_adjustPowerForPlayer(Bool incoming);
 
-    // GeneralsX @bugfix fnc12 05/12/2026 A POWERED object without energy of its own: disabled (DISABLED_UNDERPOWERED)
+    // END @bugfix fnc12 05/12/2026 A POWERED object without energy of its own: disabled (DISABLED_UNDERPOWERED)
     // as its controlling player's power is short, or not. Called when it joins a team (not when a save restores it).
     void takePowerStateOfControllingPlayer();
 

@@ -1,4 +1,4 @@
-"""GeneralsX @build fnc12 11/12/2026 compare-platform-results.sh: the cross-platform comparison of the replay and
+"""END @build fnc12 11/12/2026 compare-platform-results.sh: the cross-platform comparison of the replay and
 campaign CRCs (END's own CI, .woodpecker/compare.yaml) passes only when every platform agrees.
 
     python3 -I scripts/qa/replays/test_compare_platform_results.py

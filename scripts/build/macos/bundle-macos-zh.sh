@@ -7,7 +7,7 @@ set -e
 # GeneralsX @bugfix BenderAI 09/03/2026 Resolve repository root correctly from scripts/build/macos.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
-# GeneralsX @build fnc12 08/12/2026 GX_BUNDLE_BUILD_DIR: another build folder (the release build, scripts/release).
+# END @build fnc12 08/12/2026 GX_BUNDLE_BUILD_DIR: another build folder (the release build, scripts/release).
 BUILD_DIR="${GX_BUNDLE_BUILD_DIR:-${PROJECT_ROOT}/build/macos-vulkan}"
 SDL3_LIB_DIR="${BUILD_DIR}/_deps/sdl3-build"
 SDL3_IMAGE_LIB_DIR="${BUILD_DIR}/_deps/sdl3_image-build"
@@ -18,7 +18,7 @@ DXVK_D3D8_LIB_INSTALL="${BUILD_DIR}/libdxvk_d3d8.0.dylib"
 DXVK_D3D9_LIB_INSTALL="${BUILD_DIR}/libdxvk_d3d9.0.dylib"
 DXVK_D3D8_LIB_MESON="${BUILD_DIR}/_deps/dxvk-build-macos/src/d3d8/libdxvk_d3d8.0.dylib"
 DXVK_D3D9_LIB_MESON="${BUILD_DIR}/_deps/dxvk-build-macos/src/d3d9/libdxvk_d3d9.0.dylib"
-# GeneralsX @build fnc12 10/12/2026 The game is END (GeneralsMD/Code/Main/CMakeLists.txt); the bundle keeps its
+# END @build fnc12 10/12/2026 The game is END (GeneralsMD/Code/Main/CMakeLists.txt); the bundle keeps its
 # GeneralsXZH.app name (the zip, the CI artifact, ~/GeneralsX/Apps) and runs Contents/Resources/bin/END.
 GAME_BINARY_NAME="END"
 BINARY_SRC="${BUILD_DIR}/GeneralsMD/${GAME_BINARY_NAME}"
@@ -220,7 +220,7 @@ LIB_DIR="${RESOURCES_DIR}/lib"
 mkdir -p "${MACOS_DIR}" "${BIN_DIR}" "${LIB_DIR}"
 
 # Info.plist
-# GeneralsX @build fnc12 13/12/2026 The bundle's version is END's (end-version.txt), not a fixed text.
+# END @build fnc12 13/12/2026 The bundle's version is END's (end-version.txt), not a fixed text.
 END_VERSION="$(head -1 "${PROJECT_ROOT}/end-version.txt" | tr -d '[:space:]')"
 cat > "${CONTENTS_DIR}/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -270,7 +270,7 @@ cp "${BINARY_SRC}" "${BIN_DIR}/${GAME_BINARY_NAME}"
 chmod +x "${BIN_DIR}/${GAME_BINARY_NAME}"
 
 # Icon
-# GeneralsX @feature fnc12 10/12/2026 END's own icon "A1" (the graphite shield), not GeneralsX's: Finder, Launchpad
+# END @feature fnc12 10/12/2026 END's own icon "A1" (the graphite shield), not GeneralsX's: Finder, Launchpad
 # and the Dock show it (scripts/release/package_release.py checks the packaged END.app carries it).
 echo "  + Icon (end-game.icns)"
 cp "${PROJECT_ROOT}/assets/end-game/end-game.icns" "${RESOURCES_DIR}/"
@@ -328,7 +328,7 @@ fi
 
 # Vulkan + MoltenVK
 if [[ -n "${VULKAN_SDK_ROOT}" ]]; then
-    # GeneralsX @build fnc12 10/12/2026 The Vulkan loader the game linked: vcpkg's (vcpkg.json), built for the game's
+    # END @build fnc12 10/12/2026 The Vulkan loader the game linked: vcpkg's (vcpkg.json), built for the game's
     # minimum macOS. The SDK's (a Homebrew build for the build machine's macOS) only when the build has none.
     VCPKG_VULKAN_LIB="${BUILD_DIR}/vcpkg_installed/arm64-osx/lib/libvulkan.1.dylib"
     if [[ -f "${VCPKG_VULKAN_LIB}" ]]; then
@@ -430,7 +430,7 @@ export DYLD_LIBRARY_PATH="${LIB_DIR}:${BIN_DIR}:${DYLD_LIBRARY_PATH:-}"
 # brightness, Ctrl+1..5 window snap). Only loaded when the bundled dylib is
 # present and SAGE_PATCH_DISABLED is not set. Also seeds the engine INI loader
 # via Resources/Data/INI/GameData/SagePatch.ini.
-# GeneralsX @bugfix fnc12 26/11/2026 SagePatch goes into the game process only. Exported, DYLD_INSERT_LIBRARIES
+# END @bugfix fnc12 26/11/2026 SagePatch goes into the game process only. Exported, DYLD_INSERT_LIBRARIES
 # also reached every child of this script (cp, mv, the grep filters below) and crashed them.
 GAME_INSERT_LIBRARIES="${DYLD_INSERT_LIBRARIES:-}"
 if [[ -f "${LIB_DIR}/libsage_patch.dylib" && "${SAGE_PATCH_DISABLED:-0}" != "1" ]]; then
@@ -453,7 +453,7 @@ if [[ -f "${RESOURCES_DIR}/MoltenVK_icd.json" ]]; then
 fi
 
 # GeneralsX @bugfix BenderAI 01/04/2026 Select default Zero Hour asset path by .big presence, with GeneralsMD fallback.
-# GeneralsX @feature fnc12 08/12/2026 Only folders that hold the data are passed on. Without one the game finds the
+# END @feature fnc12 08/12/2026 Only folders that hold the data are passed on. Without one the game finds the
 # player's Zero Hour itself (Steam, CrossOver and Whisky bottles, ~/GeneralsX/GeneralsZH: Common/GameDataLocator.h)
 # and says what to do when there is none; a variable pointing at a missing folder hid that.
 if [[ -z "${CNC_GENERALS_PATH:-}" ]]; then
@@ -464,7 +464,7 @@ if [[ -z "${CNC_GENERALS_PATH:-}" ]]; then
         fi
     done
 fi
-# GeneralsX @feature fnc12 10/12/2026 Zero Hour's folder is not set here: the game takes the folder it remembered first,
+# END @feature fnc12 10/12/2026 Zero Hour's folder is not set here: the game takes the folder it remembered first,
 # then the one it finds (~/GeneralsX/GeneralsZH among them), else asks the player (Common/GameDataStartupFlow.h). A
 # variable set here would count as the player's own choice and pass over the remembered folder.
 
@@ -489,13 +489,13 @@ if [[ -d "${RESOURCES_DIR}/fonts" ]]; then
 fi
 
 # Run from the detected Zero Hour asset root when available (the game changes to the folder it finds itself).
-# GeneralsX @feature fnc12 08/12/2026 generalsx.big (and EndMaps.big in a release) stay in the app: the engine mounts
+# END @feature fnc12 08/12/2026 generalsx.big (and EndMaps.big in a release) stay in the app: the engine mounts
 # END's archives from Resources (BIGFileSystem::loadEndArchives); nothing is copied into the game's folder.
 if [[ -n "${CNC_GENERALS_ZH_PATH:-}" && -d "${CNC_GENERALS_ZH_PATH}" ]]; then
     cd "${CNC_GENERALS_ZH_PATH}"
 fi
 
-# GeneralsX @feature fnc12 09/12/2026 Map links from the web (endrts://, CFBundleURLTypes above): the game replaces this
+# END @feature fnc12 09/12/2026 Map links from the web (endrts://, CFBundleURLTypes above): the game replaces this
 # script (exec), so it is the process macOS started for END.app and gets the app's Apple events: a link that starts
 # END and a link while END runs (SDL3 hands them on as SDL_EVENT_DROP_FILE). Run as a child, the game never saw them.
 # The log filter stays, as a process substitution. Checked in a VM: both links arrive (09/12/2026).
@@ -517,7 +517,7 @@ exec "${SCRIPT_DIR}/GeneralsXZH.app/Contents/MacOS/run.sh" "$@"
 RUNNER
 chmod +x "${STAGE_DIR}/run.sh"
 
-# GeneralsX @build fnc12 02/12/2026 GX_BUNDLE_APP_OUTPUT=<path>.app writes the bundle there instead of the zip
+# END @build fnc12 02/12/2026 GX_BUNDLE_APP_OUTPUT=<path>.app writes the bundle there instead of the zip
 # (scripts/tooling/update-end-apps-macos.sh stages END.app this way).
 if [[ -n "${GX_BUNDLE_APP_OUTPUT:-}" ]]; then
     rm -rf "${GX_BUNDLE_APP_OUTPUT}"

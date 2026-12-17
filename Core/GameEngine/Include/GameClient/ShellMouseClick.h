@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 14/12/2026 "@click:<window>" in -shellClicks (GameClient/ShellClicks.h): a left click at the
+// END @feature fnc12 14/12/2026 "@click:<window>" in -shellClicks (GameClient/ShellClicks.h): a left click at the
 // middle of that window, as the mouse makes it (the raw mouse messages go through the message stream, so the window
 // manager decides who gets it: a modal dialog keeps the windows behind it from the click, unlike a button press that
 // goes straight to the button). Prints "SHELL_CLICK mouse window=<name> x=... y=... found=yes|no".
@@ -25,7 +25,6 @@
 
 #include <string>
 
-struct ShellMouseClick
-{
-	std::string windowName;
+struct ShellMouseClick {
+    std::string windowName;
 };

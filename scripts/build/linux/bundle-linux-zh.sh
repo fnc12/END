@@ -206,7 +206,7 @@ if [[ -z "${CNC_GENERALS_INSTALLPATH:-}" && -d "${SCRIPT_DIR}/../Generals" ]]; t
     export CNC_GENERALS_INSTALLPATH="${SCRIPT_DIR}/../Generals/"
 fi
 
-# GeneralsX @feature fnc12 08/12/2026 generalsx.big (and EndMaps.big in a release) stay next to the game: the engine
+# END @feature fnc12 08/12/2026 generalsx.big (and EndMaps.big in a release) stay next to the game: the engine
 # mounts END's archives from its own folder (BIGFileSystem::loadEndArchives) and finds the player's Zero Hour data
 # itself when CNC_GENERALS_ZH_PATH is not set (Common/GameDataLocator.h). Nothing is copied into the game's folder.
 
@@ -254,7 +254,7 @@ exec "${SCRIPT_DIR}/END" "$@"
 WRAPPER
 chmod +x "${BUNDLE_DIR}/run.sh"
 
-# GeneralsX @build fnc12 08/12/2026 GX_BUNDLE_DIR_OUTPUT=<folder> writes the bundle folder there instead of the
+# END @build fnc12 08/12/2026 GX_BUNDLE_DIR_OUTPUT=<folder> writes the bundle folder there instead of the
 # tarball (scripts/release/package_release.py makes the player package from it).
 if [[ -n "${GX_BUNDLE_DIR_OUTPUT:-}" ]]; then
     rm -rf "${GX_BUNDLE_DIR_OUTPUT}"
