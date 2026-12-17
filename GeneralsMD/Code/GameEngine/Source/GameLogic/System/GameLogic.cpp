@@ -283,9 +283,9 @@ GameLogic::GameLogic() {
 
     m_rankPointsToAddAtGameStart = 0;
 
-    for (Int i = 0; i < MAX_SLOTS; i++) {
-        m_progressComplete[i] = FALSE;
-        m_progressCompleteTimeout[i] = 0;
+    for (Int slot = 0; slot < MAX_SLOTS; ++slot) {
+        m_progressComplete[slot] = FALSE;
+        m_progressCompleteTimeout[slot] = 0;
     }
 
     m_shouldValidateCRCs = 0;
@@ -3043,7 +3043,7 @@ inline Bool isLowerPriority(const UpdateModulePtr a, const UpdateModulePtr b) {
         return f1 > f2;
     }
     // END @bugfix fnc12 17/12/2026 Updates due in the same frame and phase run in the order of their objects'
-    // IDs, then of their module tags, not in whatever order the heap's history left them: a loaded game rebuilds the
+    // IDs, then of their modules, not in whatever order the heap's history left them: a loaded game rebuilds the
     // heap from the object list (loadPostProcess), so its ties ran in another order than the saved game's, the units
     // drew their random numbers (mood checks, idle sleeps) in another order, and the game went on differently.
     const ObjectID firstObjectID = a->friend_getObject()->getID();
@@ -3051,7 +3051,51 @@ inline Bool isLowerPriority(const UpdateModulePtr a, const UpdateModulePtr b) {
     if (firstObjectID != secondObjectID) {
         return firstObjectID > secondObjectID;
     }
-    return a->getModuleTagNameKey() > b->getModuleTagNameKey();
+    // END @bugfix fnc12 17/12/2026 Two updates of one object: the one its template lists first goes first. Not by the
+    // number of the module's tag name (NameKey): a name gets its number when the process first meets it, so the tags
+    // of a map's own objects (its map.ini) got other numbers when the shell map had run before the game (its teams,
+    // scripts and waypoints took numbers first) than in the same game played back with -replay, and the updates ran
+    // in another order: the owner's Bay of Pigs game desynced from its replay at 18300 on every platform.
+    const Object& object = *a->friend_getObject();
+    const BehaviorModule* firstBehaviorModule = a;
+    const BehaviorModule* secondBehaviorModule = b;
+    BehaviorModule** behaviorModules = object.getBehaviorModules();
+    if (behaviorModules == nullptr) {
+        return false;
+    }
+    for (BehaviorModule** behaviorModule = behaviorModules; *behaviorModule != nullptr; ++behaviorModule) {
+        if (*behaviorModule == firstBehaviorModule) {
+            return false;
+        }
+        if (*behaviorModule == secondBehaviorModule) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// ------------------------------------------------------------------------------------------------
+UnsignedInt GameLogic::getUpdateOrderCRC() const {
+    XferCRC xferCRC;
+    xferCRC.open("UpdateOrder");
+    for (const UpdateModulePtr updateModule: m_sleepyUpdates) {
+        const Object& object = *updateModule->friend_getObject();
+        ObjectID objectID = object.getID();
+        UnsignedInt modulePlace = 0;
+        BehaviorModule** behaviorModules = object.getBehaviorModules();
+        if (behaviorModules != nullptr) {
+            const BehaviorModule* behaviorModule = updateModule;
+            while (behaviorModules[modulePlace] != nullptr && behaviorModules[modulePlace] != behaviorModule) {
+                ++modulePlace;
+            }
+        }
+        UnsignedInt priority = updateModule->friend_getPriority();
+        xferCRC.xferObjectID(&objectID);
+        xferCRC.xferUnsignedInt(&modulePlace);
+        xferCRC.xferUnsignedInt(&priority);
+    }
+    xferCRC.close();
+    return xferCRC.getCRC();
 }
 
 // ------------------------------------------------------------------------------------------------
