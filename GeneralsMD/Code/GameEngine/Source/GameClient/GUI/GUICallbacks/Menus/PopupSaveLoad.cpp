@@ -85,7 +85,7 @@ static GameWindow *editDesc = nullptr;
 static GameWindow *deleteConfirm = nullptr;
 
 static GameWindow *parent = nullptr;
-static SaveLoadLayoutType currentLayoutType = SLLT_INVALID;
+static SaveLoadLayoutType currentLayoutType = SaveLoadLayoutType::invalid;
 static Bool isPopup = FALSE;
 static Int	initialGadgetDelay = 2;
 static Bool justEntered = FALSE;
@@ -104,7 +104,7 @@ static void updateMenuActions()
 	// for loading only, disable the save button, otherwise enable it
 	GameWindow *saveButton = TheWindowManager->winGetWindowFromId( nullptr, buttonSaveKey );
 	DEBUG_ASSERTCRASH( saveButton, ("SaveLoadMenuInit: Unable to find save button") );
-	if( currentLayoutType == SLLT_LOAD_ONLY )
+	if( currentLayoutType == SaveLoadLayoutType::loadOnly )
 		saveButton->winEnable( FALSE );
 	else
 		saveButton->winEnable( TRUE );
@@ -131,7 +131,7 @@ void SaveLoadMenuInit( WindowLayout *layout, void *userData )
 {
 
 	// set default behavior for this menu
-	currentLayoutType = SLLT_SAVE_AND_LOAD;
+	currentLayoutType = SaveLoadLayoutType::saveAndLoad;
 	isPopup = TRUE;
 	// get layout type if present
 	if( userData )
@@ -193,7 +193,7 @@ void SaveLoadMenuFullScreenInit( WindowLayout *layout, void *userData )
 
 	isPopup = FALSE;
 	// set default behavior for this menu
-	currentLayoutType = SLLT_LOAD_ONLY;
+	currentLayoutType = SaveLoadLayoutType::loadOnly;
 
 	// get layout type if present
 	if( userData )
@@ -613,8 +613,8 @@ WindowMsgHandledType SaveLoadMenuSystem( GameWindow *window, UnsignedInt msg,
       {
 
 				// sanity
-				DEBUG_ASSERTCRASH( currentLayoutType == SLLT_SAVE_AND_LOAD ||
-													 currentLayoutType == SLLT_SAVE_ONLY,
+				DEBUG_ASSERTCRASH( currentLayoutType == SaveLoadLayoutType::saveAndLoad ||
+													 currentLayoutType == SaveLoadLayoutType::saveOnly,
 													 ("SaveLoadMenuSystem - layout type '%d' does not allow saving",
 													 currentLayoutType) );
 
@@ -785,7 +785,7 @@ WindowMsgHandledType SaveLoadMenuSystem( GameWindow *window, UnsignedInt msg,
 					// save the game between maps and can of course not load one
 					//
 					SaveFileType fileType;
-					if( currentLayoutType == SLLT_SAVE_AND_LOAD )
+					if( currentLayoutType == SaveLoadLayoutType::saveAndLoad )
 						fileType = SAVE_FILE_TYPE_NORMAL;
 					else
 						fileType = SAVE_FILE_TYPE_MISSION;
@@ -848,7 +848,7 @@ WindowMsgHandledType SaveLoadMenuSystem( GameWindow *window, UnsignedInt msg,
 				// save the game between maps and can of course not load one
 				//
 				SaveFileType fileType;
-				if( currentLayoutType == SLLT_SAVE_AND_LOAD )
+				if( currentLayoutType == SaveLoadLayoutType::saveAndLoad )
 					fileType = SAVE_FILE_TYPE_NORMAL;
 				else
 					fileType = SAVE_FILE_TYPE_MISSION;
