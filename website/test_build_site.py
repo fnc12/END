@@ -476,6 +476,12 @@ class BuiltSiteTest(unittest.TestCase):
                     go_links.add(href)
         self.assertEqual(go_links, {"/go/github", "/go/patreon"})
 
+    def test_every_page_links_the_discord_server(self):
+        # The invite is permanent; the link is direct (the server has no /go/discord).
+        for page, text in self.pages.items():
+            hrefs = [anchor.get("href", "") for anchor in Tags(text).all("a")]
+            self.assertIn("https://discord.gg/QgrWNvCKRn", hrefs, page)
+
     def test_every_page_shows_the_shield_icon(self):
         # Browsers, Google and YouTube's link cards take the icon from these links; the files must be on the site.
         for page, text in self.pages.items():
