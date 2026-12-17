@@ -2707,10 +2707,10 @@ void ControlBar::updateBuildQueueDisabledImages(const Image* image) {
     for (i = 0; i < MAX_BUILD_QUEUE_BUTTONS; i++) {
 
         // get window commented out cause I believe we already set this.  We'll see in a few minutes
-        m_queueData[i].control =
+        this->queueData[i].control =
             TheWindowManager->winGetWindowFromId(m_contextParent[CP_BUILD_QUEUE], buildQueueIDs[i]);
 
-        GadgetButtonSetDisabledImage(m_queueData[i].control, image);
+        GadgetButtonSetDisabledImage(this->queueData[i].control, image);
     }
 }
 

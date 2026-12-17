@@ -401,7 +401,7 @@ CBCommandStatus ControlBar::processCommandUI(GameWindow* control, GadgetGameMess
 
                 // find out which index (i) in the queue represents the button clicked
                 for (i = 0; i < MAX_BUILD_QUEUE_BUTTONS; i++) {
-                    if (m_queueData[i].control == control) {
+                    if (this->queueData[i].control == control) {
                         break;
                     }
                 }
@@ -414,12 +414,12 @@ CBCommandStatus ControlBar::processCommandUI(GameWindow* control, GadgetGameMess
                 }
 
                 // sanity
-                if (m_queueData[i].type != PRODUCTION_UNIT) {
+                if (this->queueData[i].type != PRODUCTION_UNIT) {
                     break;
                 }
 
                 // the the production ID to cancel
-                ProductionID productionIDToCancel = m_queueData[i].productionID;
+                ProductionID productionIDToCancel = this->queueData[i].productionID;
 
                 // get the object that is the producer
                 Object* producer = obj;
@@ -520,7 +520,7 @@ CBCommandStatus ControlBar::processCommandUI(GameWindow* control, GadgetGameMess
 
                 // find out which index (i) in the queue represents the button clicked
                 for (i = 0; i < MAX_BUILD_QUEUE_BUTTONS; i++) {
-                    if (m_queueData[i].control == control) {
+                    if (this->queueData[i].control == control) {
                         break;
                     }
                 }
@@ -533,12 +533,12 @@ CBCommandStatus ControlBar::processCommandUI(GameWindow* control, GadgetGameMess
                 }
 
                 // sanity
-                if (m_queueData[i].type != PRODUCTION_UPGRADE) {
+                if (this->queueData[i].type != PRODUCTION_UPGRADE) {
                     break;
                 }
 
                 // get the upgrade to cancel
-                const UpgradeTemplate* upgradeT = m_queueData[i].upgradeToResearch;
+                const UpgradeTemplate* upgradeT = this->queueData[i].upgradeToResearch;
 
                 // get producer object (the thing driving our UI)
                 Object* producer = obj;

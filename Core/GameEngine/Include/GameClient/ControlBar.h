@@ -1015,7 +1015,7 @@ class ControlBar : public SubsystemInterface {
             const UpgradeTemplate* upgradeToResearch;  ///< upgrade template for upgrade productions
         };
     };
-    QueueEntry m_queueData[MAX_BUILD_QUEUE_BUTTONS];  ///< what the build queue represents
+    QueueEntry queueData[MAX_BUILD_QUEUE_BUTTONS];  ///< what the build queue represents
 
     //cameo flash
     Bool m_flash;  ///< tells update whether or not to check for flash

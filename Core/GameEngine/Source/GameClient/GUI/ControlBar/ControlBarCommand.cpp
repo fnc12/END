@@ -488,7 +488,7 @@ void ControlBar::resetContainData() {
 //-------------------------------------------------------------------------------------------------
 void ControlBar::resetBuildQueueData() {
     // GeneralsX @refactor fnc12 16/12/2026 A range for, no index kept outside the loop.
-    for (QueueEntry& queueEntry: m_queueData) {
+    for (QueueEntry& queueEntry: this->queueData) {
         queueEntry.control = nullptr;
         queueEntry.type = PRODUCTION_INVALID;
         queueEntry.productionID = PRODUCTIONID_INVALID;
@@ -552,21 +552,21 @@ void ControlBar::populateBuildQueue(Object* producer) {
     for (i = 0; i < MAX_BUILD_QUEUE_BUTTONS; i++) {
 
         // get window commented out cause I believe we already set this.  We'll see in a few minutes
-        m_queueData[i].control =
+        this->queueData[i].control =
             TheWindowManager->winGetWindowFromId(m_contextParent[CP_BUILD_QUEUE], buildQueueIDs.at(i));
 
         // disable window by default
-        m_queueData[i].control->winEnable(FALSE);
+        this->queueData[i].control->winEnable(FALSE);
 
         //Clear the status because this button doesn't use it -- and if it's set, it'll
         //become invisible meaning the image that was there will be showed.
-        m_queueData[i].control->winClearStatus(WIN_STATUS_USE_OVERLAY_STATES);
+        this->queueData[i].control->winClearStatus(WIN_STATUS_USE_OVERLAY_STATES);
 
         // set the text of the window to nothing by default
-        GadgetButtonSetText(m_queueData[i].control, L"");
+        GadgetButtonSetText(this->queueData[i].control, L"");
 
         //Clear any potential veterancy rank, or else we'll see it when it's empty!
-        GadgetButtonDrawOverlayImage(m_queueData[i].control, nullptr);
+        GadgetButtonDrawOverlayImage(this->queueData[i].control, nullptr);
     }
 
     // step through each object being built and set the image data for the buttons
@@ -600,8 +600,8 @@ void ControlBar::populateBuildQueue(Object* producer) {
 
         const BuildQueueStack& buildQueueStack = buildQueueStacks.at(stackIndex);
         if (buildQueueStack.count > 1) {
-            m_queueData[windowIndex].productionID = production->getProductionID();
-            setBuildQueueCountText(*m_queueData[windowIndex].control,
+            this->queueData[windowIndex].productionID = production->getProductionID();
+            setBuildQueueCountText(*this->queueData[windowIndex].control,
                                    UnicodeString(buildQueueStacking.countText(buildQueueStack.count).c_str()));
             continue;
         }
@@ -610,59 +610,59 @@ void ControlBar::populateBuildQueue(Object* producer) {
         if (production->getProductionType() == PRODUCTION_UNIT) {
 
             // set the control command
-            setControlCommand(m_queueData[windowIndex].control, cancelUnitCommand);
-            m_queueData[windowIndex].type = PRODUCTION_UNIT;
-            m_queueData[windowIndex].productionID = production->getProductionID();
+            setControlCommand(this->queueData[windowIndex].control, cancelUnitCommand);
+            this->queueData[windowIndex].type = PRODUCTION_UNIT;
+            this->queueData[windowIndex].productionID = production->getProductionID();
 
             // set the images
-            m_queueData[windowIndex].control->winEnable(TRUE);
-            m_queueData[windowIndex].control->winSetStatus(WIN_STATUS_USE_OVERLAY_STATES);
+            this->queueData[windowIndex].control->winEnable(TRUE);
+            this->queueData[windowIndex].control->winSetStatus(WIN_STATUS_USE_OVERLAY_STATES);
             image = production->getProductionObject()->getButtonImage();
-            GadgetButtonSetEnabledImage(m_queueData[windowIndex].control, image);
+            GadgetButtonSetEnabledImage(this->queueData[windowIndex].control, image);
 
             //No longer used.
             //image = TheMappedImageCollection->findImageByName( production->getProductionObject()->getInventoryImageName( INV_IMAGE_HILITE ) );
-            //GadgetButtonSetHiliteSelectedImage( m_queueData[ windowIndex ].control, image );
+            //GadgetButtonSetHiliteSelectedImage( this->queueData[ windowIndex ].control, image );
             //image = TheMappedImageCollection->findImageByName( production->getProductionObject()->getInventoryImageName( INV_IMAGE_PUSHED ) );
-            //GadgetButtonSetHiliteImage( m_queueData[ windowIndex ].control, image );
+            //GadgetButtonSetHiliteImage( this->queueData[ windowIndex ].control, image );
 
             //Show the veterancy rank of the object being constructed in the queue
             const Image* image = calculateVeterancyOverlayForThing(production->getProductionObject());
-            GadgetButtonDrawOverlayImage(m_queueData[windowIndex].control, image);
+            GadgetButtonDrawOverlayImage(this->queueData[windowIndex].control, image);
             //
             // note we're not setting a disabled image into the queue button ... when there is
             // nothing in the queue we set the button to disabled, we want to leave the disabled
             // queue button graphic we already have in place
             //
             //		image = TheMappedImageCollection->findImageByName( production->getProductionObject()->getInventoryImageName( INV_IMAGE_DISABLED ) );
-            //		GadgetButtonSetDisabledImage( m_queueData[ windowIndex ].control, image );
+            //		GadgetButtonSetDisabledImage( this->queueData[ windowIndex ].control, image );
 
         } else {
             const UpgradeTemplate* upgradeTemplate = production->getProductionUpgrade();
 
             // set the control command
-            setControlCommand(m_queueData[windowIndex].control, cancelUpgradeCommand);
-            m_queueData[windowIndex].type = PRODUCTION_UPGRADE;
-            m_queueData[windowIndex].upgradeToResearch = production->getProductionUpgrade();
+            setControlCommand(this->queueData[windowIndex].control, cancelUpgradeCommand);
+            this->queueData[windowIndex].type = PRODUCTION_UPGRADE;
+            this->queueData[windowIndex].upgradeToResearch = production->getProductionUpgrade();
 
             // set the images
-            m_queueData[windowIndex].control->winEnable(TRUE);
-            m_queueData[windowIndex].control->winSetStatus(WIN_STATUS_USE_OVERLAY_STATES);
+            this->queueData[windowIndex].control->winEnable(TRUE);
+            this->queueData[windowIndex].control->winSetStatus(WIN_STATUS_USE_OVERLAY_STATES);
             image = upgradeTemplate->getButtonImage();
-            GadgetButtonSetEnabledImage(m_queueData[windowIndex].control, image);
+            GadgetButtonSetEnabledImage(this->queueData[windowIndex].control, image);
 
             //No longer used
             //image = TheMappedImageCollection->findImageByName( upgradeTemplate->getQueueImageName( UpgradeTemplate::UPGRADE_HILITE ) );
-            //GadgetButtonSetHiliteSelectedImage( m_queueData[ windowIndex ].control, image );
+            //GadgetButtonSetHiliteSelectedImage( this->queueData[ windowIndex ].control, image );
             //image = TheMappedImageCollection->findImageByName( upgradeTemplate->getQueueImageName( UpgradeTemplate::UPGRADE_PUSHED ) );
-            //GadgetButtonSetHiliteImage( m_queueData[ windowIndex ].control, image );
+            //GadgetButtonSetHiliteImage( this->queueData[ windowIndex ].control, image );
             //
             // note we're not setting a disabled image into the queue button ... when there is
             // nothing in the queue we set the button to disabled, we want to leave the disabled
             // queue button graphic we already have in place
             //
             //		image = TheMappedImageCollection->findImageByName( upgradeTemplate->getQueueImageName( UpgradeTemplate::UPGRADE_DISABLED ) );
-            //		GadgetButtonSetDisabledImage( m_queueData[ windowIndex ].control, image );
+            //		GadgetButtonSetDisabledImage( this->queueData[ windowIndex ].control, image );
         }
     }
 
