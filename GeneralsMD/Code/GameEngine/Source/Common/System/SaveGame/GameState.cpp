@@ -266,7 +266,7 @@ UnicodeString getUnicodeTimeBuffer(SYSTEMTIME timeVal) {
 }
 
 // ------------------------------------------------------------------------------------------------
-GameState::GameState() {
+GameState::GameState(GameStateMap& gameStateMap) : m_gameStateMap(gameStateMap) {
 
     m_availableGames = nullptr;
     m_isInLoadGame = FALSE;
@@ -296,7 +296,7 @@ void GameState::init() {
     // add all the snapshot objects to our list of data blocks for save game files
     addSnapshotBlock(GAME_STATE_BLOCK_STRING, TheGameState, SNAPSHOT_SAVELOAD);
     addSnapshotBlock(CAMPAIGN_BLOCK_STRING, TheCampaignManager, SNAPSHOT_SAVELOAD);
-    addSnapshotBlock("CHUNK_GameStateMap", TheGameStateMap, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_GameStateMap", &m_gameStateMap, SNAPSHOT_SAVELOAD);
     addSnapshotBlock("CHUNK_TerrainLogic", TheTerrainLogic, SNAPSHOT_SAVELOAD);
     addSnapshotBlock("CHUNK_TeamFactory", TheTeamFactory, SNAPSHOT_SAVELOAD);
     addSnapshotBlock("CHUNK_Players", ThePlayerList, SNAPSHOT_SAVELOAD);
@@ -624,7 +624,7 @@ SaveCode GameState::loadGame(AvailableGameInfo gameInfo, LoadGamePurpose loadGam
     // clear the save directory of any temporary "scratch pad" maps that were extracted
     // from any previously loaded save game files
     //
-    TheGameStateMap->clearScratchPadMaps();
+    m_gameStateMap.clearScratchPadMaps();
 
     AsciiString filepath = getSaveGamePathForRead(gameInfo.filename);
 
@@ -1027,7 +1027,8 @@ void GameState::getSaveGameInfoFromFile(AsciiString filename, SaveGameInfo* save
 
             // is this the block of game info data
             if (stricmp(token.str(), GAME_STATE_BLOCK_STRING) == 0) {
-                GameState tempGameState;
+                // END @refactor fnc12 17/12/2026 Reads only the game info block; it never touches the map chunk.
+                GameState tempGameState(m_gameStateMap);
 
                 // parse this data
                 try {
