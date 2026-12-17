@@ -127,6 +127,9 @@ enum SpecialPowerType CPP_11(: Int)
 
 	SPECIAL_BATTLESHIP_BOMBARDMENT,
 
+	// END @feature fnc12 17/12/2026 A unit lies down or stands up (ProneStanceUpdate; Pripyat V3's crawl).
+	SPECIAL_END_PRONE_STANCE,
+
 	SPECIALPOWER_COUNT,
 	// don't forget to add new strings to SpecialPowerMaskType::s_bitNameList[]
 };

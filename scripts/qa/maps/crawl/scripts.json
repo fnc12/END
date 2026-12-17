@@ -1,0 +1,474 @@
+[
+  {
+    "name": "Setup",
+    "comment": "player0's barracks, the six infantry of the crawl (Crawler and Walker are Rangers), two Air Force Rangers to shoot at Crawler and Walker and a Humvee near Player_1_Start (Tournament Desert).",
+    "oneShot": true,
+    "conditions": [
+      [
+        {
+          "type": "CONDITION_TRUE"
+        }
+      ]
+    ],
+    "actions": [
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "Barracks"
+          ],
+          [
+            "OBJECT_TYPE",
+            "AmericaBarracks"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              1000,
+              900,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "Crawler"
+          ],
+          [
+            "OBJECT_TYPE",
+            "AmericaInfantryRanger"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              1100,
+              720,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "Walker"
+          ],
+          [
+            "OBJECT_TYPE",
+            "AmericaInfantryRanger"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              1100,
+              760,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "Defender"
+          ],
+          [
+            "OBJECT_TYPE",
+            "AmericaInfantryMissileDefender"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              1040,
+              680,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "Guard"
+          ],
+          [
+            "OBJECT_TYPE",
+            "ChinaInfantryRedguard"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              1060,
+              680,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "Hunter"
+          ],
+          [
+            "OBJECT_TYPE",
+            "ChinaInfantryTankHunter"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              1080,
+              680,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "Rebel"
+          ],
+          [
+            "OBJECT_TYPE",
+            "GLAInfantryRebel"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              1100,
+              680,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "Trooper"
+          ],
+          [
+            "OBJECT_TYPE",
+            "GLAInfantryTunnelDefender"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              1120,
+              680,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "Car"
+          ],
+          [
+            "OBJECT_TYPE",
+            "AmericaVehicleHumvee"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              1140,
+              640,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "ShooterA"
+          ],
+          [
+            "OBJECT_TYPE",
+            "AirF_AmericaInfantryRanger"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              1040,
+              720,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "ShooterB"
+          ],
+          [
+            "OBJECT_TYPE",
+            "AirF_AmericaInfantryRanger"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              1040,
+              760,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "SET_MILLISECOND_TIMER",
+        "params": [
+          [
+            "COUNTER",
+            "CeaseFire"
+          ],
+          [
+            "REAL",
+            38.0
+          ]
+        ]
+      },
+      {
+        "type": "SET_MILLISECOND_TIMER",
+        "params": [
+          [
+            "COUNTER",
+            "Board"
+          ],
+          [
+            "REAL",
+            50.0
+          ]
+        ]
+      },
+      {
+        "type": "SET_MILLISECOND_TIMER",
+        "params": [
+          [
+            "COUNTER",
+            "Leave"
+          ],
+          [
+            "REAL",
+            56.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "CeaseFire",
+    "comment": "After 38 s (the shooters fire at Crawler and Walker from frame 1100) the shooters are removed.",
+    "oneShot": true,
+    "conditions": [
+      [
+        {
+          "type": "TIMER_EXPIRED",
+          "params": [
+            [
+              "COUNTER",
+              "CeaseFire"
+            ]
+          ]
+        }
+      ]
+    ],
+    "actions": [
+      {
+        "type": "NAMED_DELETE",
+        "params": [
+          [
+            "UNIT",
+            "ShooterA"
+          ]
+        ]
+      },
+      {
+        "type": "NAMED_DELETE",
+        "params": [
+          [
+            "UNIT",
+            "ShooterB"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Board",
+    "comment": "After 50 s the lying Rebel gets into the Humvee.",
+    "oneShot": true,
+    "conditions": [
+      [
+        {
+          "type": "TIMER_EXPIRED",
+          "params": [
+            [
+              "COUNTER",
+              "Board"
+            ]
+          ]
+        }
+      ]
+    ],
+    "actions": [
+      {
+        "type": "NAMED_ENTER_NAMED",
+        "params": [
+          [
+            "UNIT",
+            "Rebel"
+          ],
+          [
+            "UNIT",
+            "Car"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Leave",
+    "comment": "After 56 s the Humvee lets its passengers out: the Rebel gets out.",
+    "oneShot": true,
+    "conditions": [
+      [
+        {
+          "type": "TIMER_EXPIRED",
+          "params": [
+            [
+              "COUNTER",
+              "Leave"
+            ]
+          ]
+        }
+      ]
+    ],
+    "actions": [
+      {
+        "type": "NAMED_EXIT_ALL",
+        "params": [
+          [
+            "UNIT",
+            "Car"
+          ]
+        ]
+      }
+    ]
+  }
+]

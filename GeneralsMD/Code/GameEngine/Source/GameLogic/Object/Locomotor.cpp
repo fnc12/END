@@ -881,6 +881,19 @@ Real Locomotor::getMaxSpeedForCondition(BodyDamageType condition) const
 }
 
 //-------------------------------------------------------------------------------------------------
+// END @feature fnc12 17/12/2026 Locomotor.h.
+void Locomotor::capMaxSpeedAtShareOfTemplate(Real share)
+{
+	setMaxSpeed(m_template->m_maxSpeed * share);
+}
+
+//-------------------------------------------------------------------------------------------------
+void Locomotor::removeMaxSpeedCap()
+{
+	m_maxSpeed = BIGNUM;
+}
+
+//-------------------------------------------------------------------------------------------------
 Real Locomotor::getMaxSpeedOverride() const
 {
 	return m_template->scaleSpeed(m_maxSpeed);

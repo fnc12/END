@@ -154,6 +154,8 @@
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/ProjectileStreamUpdate.h"
 #include "GameLogic/Module/ProneUpdate.h"
+// END @feature fnc12 17/12/2026 A unit lies down and stands up (Pripyat V3's crawl).
+#include "GameLogic/Module/ProneStanceUpdate.h"
 #include "GameLogic/Module/QueueProductionExitUpdate.h"
 #include "GameLogic/Module/RadarUpdate.h"
 #include "GameLogic/Module/RepairDockUpdate.h"
@@ -446,6 +448,7 @@ void ModuleFactory::init() {
     addModule(RailedTransportAIUpdate);
     addModule(ProductionUpdate);
     addModule(ProneUpdate);
+    addModule(ProneStanceUpdate);  // END @feature fnc12 17/12/2026
     addModule(StickyBombUpdate);
     addModule(FireOCLAfterWeaponCooldownUpdate);
     addModule(HijackerUpdate);
