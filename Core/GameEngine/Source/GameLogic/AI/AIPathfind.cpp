@@ -4057,8 +4057,11 @@ Path* Pathfinder::findGroundPath(const Coord3D* from, const Coord3D* rawTo, Int 
 // edge cell that had no pathfinding info yet (Generals allocates it), so its block search hardly ever got past the next
 // block: a long path was searched cell by cell over the whole map. A ship ordered round an island ran out of the
 // pathfinder's cells that way (about 2.5 s on Bay of Pigs) and stopped at the nearest coast (findClosestPath). A ship's
-// block zones are now those of its own surfaces and the edge cell's info is allocated; a unit that moves on the ground
-// keeps Zero Hour's search exactly (its paths, the replays).
+// block zones are now those of its own surfaces and the edge cell's info is allocated.
+// GeneralsX @bugfix fnc12 17/12/2026 The edge cell's info is allocated for a unit on the ground too: its hierarchical
+// path failed the same way, from any start, and its cell by cell search ran out of the 30000 cell infos on a long way
+// round a bay (Bay of Pigs: from the north lobe to the west one, about 19800 cells). findClosestPath then took it to the
+// shore nearest its goal and it stood there (the owner's playtest of 17/12/2026: infantry pressed against the beach).
 void Pathfinder::processHierarchicalCell(const ICoord2D& scanCell,
                                          const ICoord2D& delta,
                                          PathfindCell* parentCell,
@@ -4082,16 +4085,10 @@ void Pathfinder::processHierarchicalCell(const ICoord2D& scanCell,
     const LocomotorSurfaceTypeMask zoneSurfaces = movesOnGround ? LOCOMOTORSURFACE_GROUND : locomotorSurface;
     if (parentZone == m_zoneManager.getBlockZone(zoneSurfaces, crusher, scanCell.x, scanCell.y, m_map)) {
         PathfindCell* newCell = getCell(LAYER_GROUND, scanCell.x, scanCell.y);
-#if RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING
+        // GeneralsX @bugfix fnc12 17/12/2026 An edge cell with no info yet is searched for every unit, as in Generals
+        // (see above), not only for a ship.
         if (newCell->hasInfo() && (newCell->getOpen() || newCell->getClosed()))
             return;  // already looked at this one.
-#else
-        if (!newCell->hasInfo()) {
-            if (movesOnGround)
-                return;
-        } else if (newCell->getOpen() || newCell->getClosed())
-            return;  // already looked at this one.
-#endif
 
         ICoord2D adjacentCell = scanCell;
         //DEBUG_ASSERTCRASH(parentZone==newCell->getZone(), ("Different zones?"));
@@ -4132,7 +4129,7 @@ void Pathfinder::processHierarchicalCell(const ICoord2D& scanCell,
         // The Zero Hour / non-retail compatible pathfinding code performs this check earlier in the function.
         if (newCell->allocateInfo(scanCell) && !newCell->getOpen() && !newCell->getClosed())
 #else
-        if (!newCell->allocateInfo(scanCell))  // a ship's edge cell (see above); a ground unit's has its info already
+        if (!newCell->allocateInfo(scanCell))  // an edge cell's info (see above)
             return;
 #endif
         {

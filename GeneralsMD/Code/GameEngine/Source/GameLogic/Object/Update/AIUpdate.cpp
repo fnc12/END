@@ -54,6 +54,7 @@
 
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/FiringSpotSearch.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -452,6 +453,16 @@ void AIUpdateInterface::doPathfind( PathfindServicesInterface *pathfinder )
 		m_isAttackPath = FALSE;
 		if (victim) {
 			m_requestedDestination = *victim->getPosition();
+			// GeneralsX @bugfix fnc12 17/12/2026 A victim where this unit cannot go (a target on land for a ship, a ship for
+			// a soldier): go to a spot it can reach and fire from (FiringSpotSearch), the approach stops once in range. The
+			// destination near the victim below is then the shore nearest it: a ship sailed to the end of a bay or a creek
+			// out of range and stayed there against the beach (the owner's Bay of Pigs playtest of 17/12/2026), its
+			// attack path search (findAttackPath, 2500 cells) having no room for the way round the island.
+			Coord3D firingSpot;
+			if (!TheAI->pathfinder()->quickDoesPathExistWithKnownZones(getLocomotorSet(), getObject()->getPosition(), victim->getPosition()) &&
+				FiringSpotSearch(*getObject(), getLocomotorSet()).findNearest(*victim, firingSpot)) {
+				m_requestedDestination = firingSpot;
+			}
 			/* find a pathable destination near the victim.*/
 			TheAI->pathfinder()->adjustToPossibleDestination(getObject(), getLocomotorSet(), &m_requestedDestination);
 			ignoreObstacle(victim);
