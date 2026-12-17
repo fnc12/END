@@ -54,17 +54,6 @@
 GameStateMap::GameStateMap() {}
 
 // ------------------------------------------------------------------------------------------------
-// ------------------------------------------------------------------------------------------------
-GameStateMap::~GameStateMap() {
-
-    //
-    // clear the save directory of any temporary "scratch pad" maps that were extracted
-    // from any previously loaded save game files
-    //
-    clearScratchPadMaps();
-}
-
-// ------------------------------------------------------------------------------------------------
 /** Embed the pristine map into the xfer stream */
 // ------------------------------------------------------------------------------------------------
 static void embedPristineMap(AsciiString map, Xfer* xfer) {
@@ -443,14 +432,14 @@ void GameStateMap::xfer(Xfer* xfer) {
 	* their own file so that those map files could be loaded as a part of the load game
 	* process */
 // ------------------------------------------------------------------------------------------------
-void GameStateMap::clearScratchPadMaps() {
+void GameStateMap::clearScratchPadMaps(const AsciiString& saveDirectory) {
 
     // remember the current directory
     char currentDirectory[_MAX_PATH];
     GetCurrentDirectory(_MAX_PATH, currentDirectory);
 
     // switch into the save directory
-    SetCurrentDirectory(TheGameState->getSaveDirectory().str());
+    SetCurrentDirectory(saveDirectory.str());
 
     // iterate all items in the directory
     AsciiString fileToDelete;

@@ -31,8 +31,6 @@
 // GeneralsX @bugfix felipebraz 16/02/2026 Need fprintf for debug logging
 #include <stdio.h>
 
-#include <memory>
-
 #include "Common/SubsystemInterface.h"
 #include "Common/GameType.h"
 #include "Common/OSDisplay.h"
@@ -41,7 +39,6 @@
 class AudioManager;
 class GameLogic;
 class GameClient;
-class GameStateMap;
 class MessageStream;  ///< @todo Create a MessageStreamInterface abstract class
 class FileSystem;
 class Keyboard;
@@ -127,10 +124,6 @@ class GameEngine : public SubsystemInterface {
     Bool m_quitting;  ///< true when we need to quit the game
     Bool m_isActive;  ///< app has OS focus.
     Bool isInitializedForMapListsOnly = FALSE;
-
-    // END @refactor fnc12 17/12/2026 The save file's map chunk: owned here, GameState gets it in its constructor
-    // (it was the global TheGameStateMap).
-    std::unique_ptr<GameStateMap> m_gameStateMap;
 };
 
 // GeneralsX @bugfix fbraz3 12/03/2026 Restore inline definitions lost during upstream merge conflict resolution
