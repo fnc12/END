@@ -420,9 +420,11 @@ conventions" for how existing engine code moves towards them).
   the rewrite of EA's code is aesthetic and must not slow them down. A style fix must not change
   behaviour (replays stay in sync); keep it in its own commit or clearly named in the message,
   after the formatting commit.
-- Annotate engine changes: `// GeneralsX @keyword author DD/MM/YYYY Description`, with
+- Annotate engine changes: `// END @keyword author DD/MM/YYYY Description`, with
   `@bugfix`, `@feature`, `@performance`, `@refactor`, `@tweak` or `@build`. Code taken from an
   upstream PR names the PR.
+- Our own comments start with `END`, never `GeneralsX`: `// GeneralsX @...` tags belong to upstream
+  GeneralsX authors and are left as they are; do not copy that prefix into new END code.
 - English only in code, comments and docs.
 - Fix causes, not symptoms. No empty stubs, empty catch blocks or commented-out code.
 

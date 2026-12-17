@@ -20,7 +20,8 @@ applyTo: '**/*.{cpp,h,hpp,c}'
   (`AGENTS.md`, "END Editor C++ core style") say otherwise: no `m_` prefixes (`this->x`), no abbreviated names
   (locals included), braces on every `if`/`else`/`for`/`while` body, `.at()` instead of `[]`. Touched files move
   towards them file by file.
-- **Change annotation**: Every user-facing code change needs `// GeneralsX @keyword author DD/MM/YYYY Description` above it.
+- **Change annotation**: Every user-facing code change needs `// END @keyword author DD/MM/YYYY Description` above it.
+  Our own comments start with `END`, never `GeneralsX`; existing `// GeneralsX @...` tags are upstream authors' and stay as they are.
   - Keywords: `@bugfix` / `@feature` / `@performance` / `@refactor` / `@tweak` / `@build`
 - **Upstream PR attribution**: When implementing work derived from a specific upstream PR, add an adjacent comment:
   - `// Upstream reference: <author>, PR #<id>` and the full GitHub URL.
