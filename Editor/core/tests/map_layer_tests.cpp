@@ -10,6 +10,7 @@
 #include "test_commands.h"
 #include "test_big_writer.h"
 #include "test_map_writer.h"
+#include "test_w3d_writer.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -543,6 +544,53 @@ TEST_CASE("Notes: what the game would refuse in a map.ini") {
     REQUIRE(content.mapIni.size() == 1);
     CHECK(std::string(content.mapIni.at(0).text.begin(), content.mapIni.at(0).text.end()) == before);
     CHECK(readFile(mapFolder / "map.ini") == before);
+}
+
+// END @feature fnc12 17/12/2026 A map with its own animation clip (art/w3d) and an ExtendModule in its map.ini.
+TEST_CASE("Map animation clips: kept from the map's folder into the END map, and through open and save again") {
+    LayerFlow flow("end-editor-layer-clips");
+    const auto mapFolder = flow.saved / "Clipped";
+    std::filesystem::create_directories(mapFolder / "art" / "w3d");
+    std::ofstream(mapFolder / "Clipped.map", std::ios::binary) << testMap();
+    const std::string mapIni = "Object TestHero\n"
+                               "  ExtendModule ModuleTag_01\n"
+                               "    ConditionState = USER_2\n"
+                               "      Model = TestHero_SKN\n"
+                               "      Animation = TestHero_SKL.EndProne\n"
+                               "    End\n"
+                               "  End\n"
+                               "End\n";
+    std::ofstream(mapFolder / "map.ini", std::ios::binary) << mapIni;
+    const std::string clip = container(0x200,
+                                       {animationHeader("ENDPRONE", "TESTHERO_SKL", 2, false),
+                                        rawChannel(6, 1, 0, 1, 4, {0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f})});
+    std::ofstream(mapFolder / "art" / "w3d" / "endprone.w3d", std::ios::binary) << clip;
+    flow.send("map.open\t" + argument(mapFolder / "Clipped.map"));
+    for (const auto& note: flow.reader->get_all<LayerNoteRow>()) {
+        INFO(note.level + ": " + note.text);
+        CHECK(note.level != "error");
+    }
+
+    const auto clipRow = [&](const std::filesystem::path& endMap) {
+        const auto content = endMapContent(endMap);
+        for (const auto& mapFileRow: content.mapFiles) {
+            if (mapFileRow.name == "art/w3d/endprone.w3d") {
+                return std::string(mapFileRow.bytes.begin(), mapFileRow.bytes.end());
+            }
+        }
+        return std::string();
+    };
+    flow.send("map.save\t" + argument(mapFolder / "Clipped.endmap"));
+    CHECK(clipRow(mapFolder / "Clipped.endmap") == clip);
+    const auto content = endMapContent(mapFolder / "Clipped.endmap");
+    REQUIRE(content.mapIni.size() == 1);
+    CHECK(std::string(content.mapIni.at(0).text.begin(), content.mapIni.at(0).text.end()) == mapIni);
+
+    // The END map opened (no folder next to it now) and saved again elsewhere: the clip is still in it.
+    std::filesystem::remove_all(mapFolder / "art");
+    flow.send("map.open\t" + argument(mapFolder / "Clipped.endmap"));
+    flow.send("map.save\t" + argument(flow.saved / "Again.endmap"));
+    CHECK(clipRow(flow.saved / "Again.endmap") == clip);
 }
 
 TEST_CASE("Undo and redo: map object edits and placed objects in one history, the exact text") {

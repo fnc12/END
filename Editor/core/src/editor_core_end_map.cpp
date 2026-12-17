@@ -2,12 +2,15 @@
 // model as an EA map, and "Save as END map" through the EA map converter of the EndMap library.
 #include "editor_core.h"
 
+#include <algorithm>
+
 #include "game_launch.h"
 #include "map_preview.h"
 
 #include "end_map/ea_map_converter.h"
 #include "end_map/end_map_reader.h"
 #include "end_map/end_map_writer.h"
+#include "end_map/map_asset_file_name.h"
 #include "end_map/map_file_names.h"
 #include "end_map/map_string_file.h"
 
@@ -53,6 +56,8 @@ namespace end_editor {
                 mapSideFiles.readme = toString(mapFileRow.bytes);
             } else if (mapFileRow.name == end_map::MapFileNames::assetUsage) {
                 mapSideFiles.assetUsage = toString(mapFileRow.bytes);
+            } else if (end_map::MapAssetFileName{}.isAnimationFileName(mapFileRow.name)) {
+                mapSideFiles.animationFiles.insert_or_assign(mapFileRow.name, toString(mapFileRow.bytes));
             }
         }
         return "";
@@ -90,6 +95,15 @@ namespace end_editor {
         const end_map::EndMapWriter endMapWriter;
         auto mapContent = eaMapConverter.convert(eaMapSources);
         this->triggers.writeContent(mapContent);
+        // END @feature fnc12 17/12/2026 The map's animation clips as they were opened; map_files stays in name order.
+        for (const auto& [name, bytes]: this->sideFiles.animationFiles) {
+            mapContent.mapFiles.push_back(end_map::MapFileRow{name, std::vector<char>(bytes.begin(), bytes.end())});
+        }
+        std::sort(mapContent.mapFiles.begin(),
+                  mapContent.mapFiles.end(),
+                  [](const end_map::MapFileRow& left, const end_map::MapFileRow& right) {
+                      return left.name < right.name;
+                  });
         if (const auto writeError = endMapWriter.writeFile(mapContent, target)) {
             return "error: " + writeError->message;
         }
