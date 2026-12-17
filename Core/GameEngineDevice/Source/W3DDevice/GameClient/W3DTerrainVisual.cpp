@@ -312,8 +312,9 @@ void W3DTerrainVisual::reset() {
 }
 
 // GeneralsX @feature fnc12 16/12/2026 The terrain render object's misplaced road segments (-testMapRoads).
-Bool W3DTerrainVisual::getMisplacedRoadSegments(Int *segments, Int *misplaced, Real *farthest) {
-    return m_terrainRenderObject != nullptr && m_terrainRenderObject->getMisplacedRoadSegments(segments, misplaced, farthest);
+Bool W3DTerrainVisual::getMisplacedRoadSegments(Int* segments, Int* misplaced, Real* farthest) {
+    return m_terrainRenderObject != nullptr &&
+           m_terrainRenderObject->getMisplacedRoadSegments(segments, misplaced, farthest);
 }
 
 //-------------------------------------------------------------------------------------------------

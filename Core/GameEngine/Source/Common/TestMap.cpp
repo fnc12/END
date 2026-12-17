@@ -1552,12 +1552,7 @@ void TestMap::moveCamera(UnsignedInt frame) {
         const Real zoom = order.size() == 4 ? static_cast<Real>(atof(order.at(3).c_str())) : 1.0f;
         TheTacticalView->setZoom(zoom);
         TheTacticalView->lookAt(&position);
-        fprintf(stderr,
-                "TEST_MAP camera_at frame=%u x=%.1f y=%.1f zoom=%.2f\n",
-                frame,
-                position.x,
-                position.y,
-                zoom);
+        fprintf(stderr, "TEST_MAP camera_at frame=%u x=%.1f y=%.1f zoom=%.2f\n", frame, position.x, position.y, zoom);
     }
     fflush(stderr);
 }
