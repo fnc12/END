@@ -52,118 +52,140 @@ class TracerDrawInterface;
 class RopeDrawInterface;
 class LaserDrawInterface;
 class FXList;
-enum TerrainDecalType CPP_11(: Int);
-enum ShadowType CPP_11(: Int);
+enum TerrainDecalType CPP_11( : Int);
+enum ShadowType CPP_11( : Int);
 
 //class ModelConditionFlags;
 
-class DrawModule : public DrawableModule
-{
+class DrawModule : public DrawableModule {
 
-	MEMORY_POOL_GLUE_ABC( DrawModule )
-	MAKE_STANDARD_MODULE_MACRO_ABC( DrawModule )
+    MEMORY_POOL_GLUE_ABC(DrawModule)
+    MAKE_STANDARD_MODULE_MACRO_ABC(DrawModule)
 
-public:
+  public:
+    DrawModule(Thing* thing, const ModuleData* moduleData);
+    static ModuleType getModuleType() {
+        return MODULETYPE_DRAW;
+    }
+    static Int getInterfaceMask() {
+        return MODULEINTERFACE_DRAW;
+    }
 
-	DrawModule( Thing *thing, const ModuleData* moduleData );
-	static ModuleType getModuleType() { return MODULETYPE_DRAW; }
-	static Int getInterfaceMask() { return MODULEINTERFACE_DRAW; }
+    virtual void doDrawModule(const Matrix3D* transformMtx) = 0;
 
-	virtual void doDrawModule(const Matrix3D* transformMtx) = 0;
-
-	virtual void setShadowsEnabled(Bool enable) = 0;
-	virtual void releaseShadows() = 0;	///< frees all shadow resources used by this module - used by Options screen.
-	virtual void allocateShadows() = 0; ///< create shadow resources if not already present. Used by Options screen.
+    virtual void setShadowsEnabled(Bool enable) = 0;
+    virtual void releaseShadows() = 0;  ///< frees all shadow resources used by this module - used by Options screen.
+    virtual void allocateShadows() = 0;  ///< create shadow resources if not already present. Used by Options screen.
 
 #if defined(RTS_DEBUG)
-	virtual void getRenderCost(RenderCost & rc) const { };  ///< estimates the render cost of this draw module
+    virtual void getRenderCost(RenderCost& rc) const {};  ///< estimates the render cost of this draw module
 #endif
 
-	virtual void setTerrainDecal(TerrainDecalType type) {};
-	virtual void setTerrainDecalSize(Real x, Real y) {};
-	virtual void setTerrainDecalOpacity(Real o) {};
+    virtual void setTerrainDecal(TerrainDecalType type) {};
+    virtual void setTerrainDecalSize(Real x, Real y) {};
+    virtual void setTerrainDecalOpacity(Real o) {};
 
-	virtual void setFullyObscuredByShroud(Bool fullyObscured) = 0;
+    virtual void setFullyObscuredByShroud(Bool fullyObscured) = 0;
 
-	virtual Bool isVisible() const { return true; }	///< for limiting tree sway, etc to visible objects
+    virtual Bool isVisible() const {
+        return true;
+    }  ///< for limiting tree sway, etc to visible objects
 
-	virtual void reactToTransformChange(const Matrix3D* oldMtx, const Coord3D* oldPos, Real oldAngle) = 0;
-	virtual void reactToGeometryChange() = 0;
+    virtual void reactToTransformChange(const Matrix3D* oldMtx, const Coord3D* oldPos, Real oldAngle) = 0;
+    virtual void reactToGeometryChange() = 0;
 
-	virtual Bool isLaser() const { return false; }
+    virtual Bool isLaser() const {
+        return false;
+    }
 
-	// interface acquisition
-	virtual ObjectDrawInterface* getObjectDrawInterface() { return nullptr; }
-	virtual const ObjectDrawInterface* getObjectDrawInterface() const { return nullptr; }
+    // interface acquisition
+    virtual ObjectDrawInterface* getObjectDrawInterface() {
+        return nullptr;
+    }
+    virtual const ObjectDrawInterface* getObjectDrawInterface() const {
+        return nullptr;
+    }
 
-	virtual DebrisDrawInterface* getDebrisDrawInterface() { return nullptr; }
-	virtual const DebrisDrawInterface* getDebrisDrawInterface() const { return nullptr; }
+    virtual DebrisDrawInterface* getDebrisDrawInterface() {
+        return nullptr;
+    }
+    virtual const DebrisDrawInterface* getDebrisDrawInterface() const {
+        return nullptr;
+    }
 
-	virtual TracerDrawInterface* getTracerDrawInterface() { return nullptr; }
-	virtual const TracerDrawInterface* getTracerDrawInterface() const { return nullptr; }
+    virtual TracerDrawInterface* getTracerDrawInterface() {
+        return nullptr;
+    }
+    virtual const TracerDrawInterface* getTracerDrawInterface() const {
+        return nullptr;
+    }
 
-	virtual RopeDrawInterface* getRopeDrawInterface() { return nullptr; }
-	virtual const RopeDrawInterface* getRopeDrawInterface() const { return nullptr; }
+    virtual RopeDrawInterface* getRopeDrawInterface() {
+        return nullptr;
+    }
+    virtual const RopeDrawInterface* getRopeDrawInterface() const {
+        return nullptr;
+    }
 
-	virtual LaserDrawInterface* getLaserDrawInterface() { return nullptr; }
-	virtual const LaserDrawInterface* getLaserDrawInterface() const { return nullptr; }
-
+    virtual LaserDrawInterface* getLaserDrawInterface() {
+        return nullptr;
+    }
+    virtual const LaserDrawInterface* getLaserDrawInterface() const {
+        return nullptr;
+    }
 };
-inline DrawModule::DrawModule( Thing *thing, const ModuleData* moduleData ) : DrawableModule( thing, moduleData ) { }
-inline DrawModule::~DrawModule() { }
+inline DrawModule::DrawModule(Thing* thing, const ModuleData* moduleData) : DrawableModule(thing, moduleData) {}
+inline DrawModule::~DrawModule() {}
 //-------------------------------------------------------------------------------------------------
-
 
 //-------------------------------------------------------------------------------------------------
 /** VARIOUS MODULE INTERFACES */
 //-------------------------------------------------------------------------------------------------
 
 //-------------------------------------------------------------------------------------------------
-class DebrisDrawInterface
-{
-public:
-	virtual void setModelName(AsciiString name, Color color, ShadowType t) = 0;
-	virtual void setAnimNames(AsciiString initial, AsciiString flying, AsciiString finalAnim, const FXList* finalFX) = 0;
+class DebrisDrawInterface {
+  public:
+    virtual void setModelName(AsciiString name, Color color, ShadowType t) = 0;
+    virtual void
+    setAnimNames(AsciiString initial, AsciiString flying, AsciiString finalAnim, const FXList* finalFX) = 0;
 };
 
 //-------------------------------------------------------------------------------------------------
-class TracerDrawInterface
-{
-public:
-	virtual void setTracerParms(Real speed, Real length, Real width, const RGBColor& color, Real initialOpacity) = 0;
+class TracerDrawInterface {
+  public:
+    virtual void setTracerParms(Real speed, Real length, Real width, const RGBColor& color, Real initialOpacity) = 0;
 };
 
 //-------------------------------------------------------------------------------------------------
-class RopeDrawInterface
-{
-public:
-	virtual void initRopeParms(Real length, Real width, const RGBColor& color, Real wobbleLen, Real wobbleAmp, Real wobbleRate) = 0;
-	virtual void setRopeCurLen(Real length) = 0;
-	virtual void setRopeSpeed(Real curSpeed, Real maxSpeed, Real accel) = 0;
+class RopeDrawInterface {
+  public:
+    virtual void
+    initRopeParms(Real length, Real width, const RGBColor& color, Real wobbleLen, Real wobbleAmp, Real wobbleRate) = 0;
+    virtual void setRopeCurLen(Real length) = 0;
+    virtual void setRopeSpeed(Real curSpeed, Real maxSpeed, Real accel) = 0;
 };
 
-class LaserDrawInterface
-{
-public:
-	virtual Real getLaserTemplateWidth() const = 0;
+class LaserDrawInterface {
+  public:
+    virtual Real getLaserTemplateWidth() const = 0;
 };
 
 //-------------------------------------------------------------------------------------------------
-class ObjectDrawInterface
-{
-public:
+class ObjectDrawInterface {
+  public:
+    // this method must ONLY be called from the client, NEVER From the logic, not even indirectly.
+    virtual Bool clientOnly_getRenderObjInfo(Coord3D* pos, Real* boundingSphereRadius, Matrix3D* transform) const = 0;
 
-	// this method must ONLY be called from the client, NEVER From the logic, not even indirectly.
-	virtual Bool clientOnly_getRenderObjInfo(Coord3D* pos, Real* boundingSphereRadius, Matrix3D* transform) const = 0;
+    // END @feature fnc12 17/12/2026 The animation the model plays now ("<skeleton>.<clip>"), "" for none; for
+    // -testMapListObjects. Client only, like the method above.
+    virtual AsciiString clientOnly_getCurrentAnimationName() const {
+        return AsciiString::TheEmptyString;
+    }
 
-	// END @feature fnc12 17/12/2026 The animation the model plays now ("<skeleton>.<clip>"), "" for none; for
-	// -testMapListObjects. Client only, like the method above.
-	virtual AsciiString clientOnly_getCurrentAnimationName() const { return AsciiString::TheEmptyString; }
-
-	// (gth) C&C3 adding these accessors to render object properties
-	virtual Bool clientOnly_getRenderObjBoundBox(OBBoxClass * boundbox) const = 0;
-	virtual Bool clientOnly_getRenderObjBoneTransform(const AsciiString & boneName,Matrix3D * set_tm) const = 0;
-	/**
+    // (gth) C&C3 adding these accessors to render object properties
+    virtual Bool clientOnly_getRenderObjBoundBox(OBBoxClass* boundbox) const = 0;
+    virtual Bool clientOnly_getRenderObjBoneTransform(const AsciiString& boneName, Matrix3D* set_tm) const = 0;
+    /**
 		Find the bone(s) with the given name and return their positions and/or transforms in the given arrays.
 		We look for a bone named "boneNamePrefixQQ", where QQ is 01, 02, 03, etc, starting at the
 		value of "startIndex". Want to look for just a specific boneName with no numeric suffix?
@@ -176,84 +198,134 @@ public:
 
 		NOTE: this isn't very fast. Please call it sparingly and cache the result.
 	*/
-	virtual Int getPristineBonePositionsForConditionState(const ModelConditionFlags& condition, const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const = 0;
-	virtual Int getCurrentBonePositions(const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const = 0;
-	virtual Bool getCurrentWorldspaceClientBonePositions(const char* boneName, Matrix3D& transform) const = 0;
-	virtual Bool getProjectileLaunchOffset(const ModelConditionFlags& condition, WeaponSlotType wslot, Int specificBarrelToUse, Matrix3D* launchPos, WhichTurretType tur, Coord3D* turretRotPos, Coord3D* turretPitchPos) const = 0;
-	virtual void updateProjectileClipStatus( UnsignedInt shotsRemaining, UnsignedInt maxShots, WeaponSlotType slot ) = 0; ///< This will do the show/hide work if ProjectileBoneFeedbackEnabled is set.
-	virtual void updateDrawModuleSupplyStatus( Int maxSupply, Int currentSupply ) = 0; ///< This will do visual feedback on Supplies carried
-	virtual void notifyDrawModuleDependencyCleared() = 0; ///< if you were waiting for something before you drew, it's ready now
+    virtual Int getPristineBonePositionsForConditionState(const ModelConditionFlags& condition,
+                                                          const char* boneNamePrefix,
+                                                          Int startIndex,
+                                                          Coord3D* positions,
+                                                          Matrix3D* transforms,
+                                                          Int maxBones) const = 0;
+    virtual Int getCurrentBonePositions(const char* boneNamePrefix,
+                                        Int startIndex,
+                                        Coord3D* positions,
+                                        Matrix3D* transforms,
+                                        Int maxBones) const = 0;
+    virtual Bool getCurrentWorldspaceClientBonePositions(const char* boneName, Matrix3D& transform) const = 0;
+    virtual Bool getProjectileLaunchOffset(const ModelConditionFlags& condition,
+                                           WeaponSlotType wslot,
+                                           Int specificBarrelToUse,
+                                           Matrix3D* launchPos,
+                                           WhichTurretType tur,
+                                           Coord3D* turretRotPos,
+                                           Coord3D* turretPitchPos) const = 0;
+    virtual void updateProjectileClipStatus(
+        UnsignedInt shotsRemaining,
+        UnsignedInt maxShots,
+        WeaponSlotType slot) = 0;  ///< This will do the show/hide work if ProjectileBoneFeedbackEnabled is set.
+    virtual void
+    updateDrawModuleSupplyStatus(Int maxSupply,
+                                 Int currentSupply) = 0;  ///< This will do visual feedback on Supplies carried
+    virtual void
+    notifyDrawModuleDependencyCleared() = 0;  ///< if you were waiting for something before you drew, it's ready now
 
-	virtual void setHidden(Bool h) = 0;
-	virtual void replaceModelConditionState(const ModelConditionFlags& a) = 0;
-	virtual void replaceIndicatorColor(Color color) = 0;
-	virtual Bool handleWeaponFireFX(WeaponSlotType wslot, Int specificBarrelToUse, const FXList* fxl, Real weaponSpeed, const Coord3D* victimPos, Real damageRadius) = 0;
-	virtual Int getBarrelCount(WeaponSlotType wslot) const = 0;
+    virtual void setHidden(Bool h) = 0;
+    virtual void replaceModelConditionState(const ModelConditionFlags& a) = 0;
+    virtual void replaceIndicatorColor(Color color) = 0;
+    virtual Bool handleWeaponFireFX(WeaponSlotType wslot,
+                                    Int specificBarrelToUse,
+                                    const FXList* fxl,
+                                    Real weaponSpeed,
+                                    const Coord3D* victimPos,
+                                    Real damageRadius) = 0;
+    virtual Int getBarrelCount(WeaponSlotType wslot) const = 0;
 
-	virtual void setSelectable(Bool selectable) = 0;
+    virtual void setSelectable(Bool selectable) = 0;
 
-	/**
+    /**
 		This call says, "I want the current animation (if any) to take n frames to complete a single cycle".
 		If it's a looping anim, each loop will take n frames. someday, we may want to add the option to insert
 		"pad" frames at the start and/or end, but for now, we always just "stretch" the animation to fit.
 		Note that you must call this AFTER setting the condition codes.
 	*/
-	virtual void setAnimationLoopDuration(UnsignedInt numFrames) = 0;
+    virtual void setAnimationLoopDuration(UnsignedInt numFrames) = 0;
 
-	/**
+    /**
 		similar to the above, but assumes that the current state is a "ONCE",
 		and is smart about transition states... if there is a transition state
 		"in between", it is included in the completion time.
 	*/
-	virtual void setAnimationCompletionTime(UnsignedInt numFrames) = 0;
-	virtual Bool updateBonesForClientParticleSystems() = 0;///< this will reposition particle systems on the fly ML
+    virtual void setAnimationCompletionTime(UnsignedInt numFrames) = 0;
+    virtual Bool updateBonesForClientParticleSystems() = 0;  ///< this will reposition particle systems on the fly ML
 
-	//Kris: Manually set a drawable's current animation to specific frame.
-	virtual void setAnimationFrame( int frame ) = 0;
+    //Kris: Manually set a drawable's current animation to specific frame.
+    virtual void setAnimationFrame(int frame) = 0;
 
-	/**
+    /**
 	  This call is used to pause or resume an animation.
 	*/
-	virtual void setPauseAnimation(Bool pauseAnim) = 0;
+    virtual void setPauseAnimation(Bool pauseAnim) = 0;
 
-	virtual void updateSubObjects() = 0;
-	virtual void showSubObject( const AsciiString& name, Bool show ) = 0;
+    virtual void updateSubObjects() = 0;
+    virtual void showSubObject(const AsciiString& name, Bool show) = 0;
 
-	/**
+    /**
 		This call asks, "In the current animation (if any) how far along are you, from 0.0f to 1.0f".
 	*/
 #ifdef ALLOW_ANIM_INQUIRIES
-// srj sez: not sure if this is a good idea, for net sync reasons...
-	virtual Real getAnimationScrubScalar() const { return 0.0f;};
+    // srj sez: not sure if this is a good idea, for net sync reasons...
+    virtual Real getAnimationScrubScalar() const {
+        return 0.0f;
+    };
 #endif
 };
 
 //-------------------------------------------------------------------------------------------------
 
-class RenderCost
-{
-public:
-	RenderCost() { clear(); }
-	~RenderCost() { }
+class RenderCost {
+  public:
+    RenderCost() {
+        clear();
+    }
+    ~RenderCost() {}
 
-	void	clear() { m_drawCallCount = m_sortedMeshCount = m_boneCount = m_skinMeshCount = m_shadowDrawCount = 0; }
-	void	addDrawCalls(int count) { m_drawCallCount += count; }
-	void	addSortedMeshes(int count) { m_sortedMeshCount += count; }
-	void	addSkinMeshes(int count) { m_skinMeshCount += count; }
-	void	addBones(int count) { m_boneCount += count; }
-	void	addShadowDrawCalls(int count) { m_shadowDrawCount += count; }
+    void clear() {
+        m_drawCallCount = m_sortedMeshCount = m_boneCount = m_skinMeshCount = m_shadowDrawCount = 0;
+    }
+    void addDrawCalls(int count) {
+        m_drawCallCount += count;
+    }
+    void addSortedMeshes(int count) {
+        m_sortedMeshCount += count;
+    }
+    void addSkinMeshes(int count) {
+        m_skinMeshCount += count;
+    }
+    void addBones(int count) {
+        m_boneCount += count;
+    }
+    void addShadowDrawCalls(int count) {
+        m_shadowDrawCount += count;
+    }
 
-	int		getDrawCallCount() { return m_drawCallCount; }
-	int		getSortedMeshCount() { return m_sortedMeshCount; }
-	int		getSkinMeshCount() { return m_skinMeshCount; }
-	int		getBoneCount() { return m_boneCount; }
-	int		getShadowDrawCount() { return m_shadowDrawCount; }
+    int getDrawCallCount() {
+        return m_drawCallCount;
+    }
+    int getSortedMeshCount() {
+        return m_sortedMeshCount;
+    }
+    int getSkinMeshCount() {
+        return m_skinMeshCount;
+    }
+    int getBoneCount() {
+        return m_boneCount;
+    }
+    int getShadowDrawCount() {
+        return m_shadowDrawCount;
+    }
 
-protected:
-
-	int		m_drawCallCount;
-	int		m_sortedMeshCount;
-	int		m_skinMeshCount;
-	int		m_boneCount;
-	int		m_shadowDrawCount;
+  protected:
+    int m_drawCallCount;
+    int m_sortedMeshCount;
+    int m_skinMeshCount;
+    int m_boneCount;
+    int m_shadowDrawCount;
 };

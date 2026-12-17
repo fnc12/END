@@ -30,25 +30,24 @@
 // doesFileExist; GameLogic mounts the map's files when it opens the map and unmounts them when the map is done with
 // (GameLogic::reset), so another map never sees them. A map file only adds: a clip whose path the game's own files
 // already have is not mounted (FileSystem::mountMapFiles), so a map cannot change what a retail name means.
-class MountedMapFiles
-{
-public:
-	// path: as the game asks for it ("Art/W3D/EndProne.w3d"); the key is FileSystem::makePathKey's.
-	void add(std::string_view path, const std::vector<char>& bytes);
+class MountedMapFiles {
+  public:
+    // path: as the game asks for it ("Art/W3D/EndProne.w3d"); the key is FileSystem::makePathKey's.
+    void add(std::string_view path, const std::vector<char>& bytes);
 
-	void clear();
+    void clear();
 
-	bool isEmpty() const;
+    bool isEmpty() const;
 
-	// The bytes of the file at that path (case and separators aside), or null.
-	const std::vector<char> *find(std::string_view path) const;
+    // The bytes of the file at that path (case and separators aside), or null.
+    const std::vector<char>* find(std::string_view path) const;
 
-	// The mounted paths as keys, for the log.
-	std::vector<std::string> keys() const;
+    // The mounted paths as keys, for the log.
+    std::vector<std::string> keys() const;
 
-private:
-	// The key of a path, "" when it does not fit FileSystem::makePathKey's buffer.
-	std::string keyOf(std::string_view path) const;
+  private:
+    // The key of a path, "" when it does not fit FileSystem::makePathKey's buffer.
+    std::string keyOf(std::string_view path) const;
 
-	std::map<std::string, std::vector<char>> filesByKey;
+    std::map<std::string, std::vector<char>> filesByKey;
 };

@@ -43,8 +43,8 @@ namespace end_editor {
             if (!entry.is_regular_file(error)) {
                 continue;
             }
-            const std::string name =
-                std::string(end_map::MapAssetFileName::animationFolder) + this->lowercase(entry.path().filename().string());
+            const std::string name = std::string(end_map::MapAssetFileName::animationFolder) +
+                                     this->lowercase(entry.path().filename().string());
             if (!mapAssetFileName.isAnimationFileName(name)) {
                 continue;
             }

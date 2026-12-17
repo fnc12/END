@@ -252,8 +252,9 @@ Int parseSaveDebugCRCPerFrame(char* args[], int argc) {
     if (argc > 1) {
         g_saveDebugCRCPerFrame = TRUE;
         g_saveDebugCRCPerFrameDir = args[1];
-        if (TheCRCFirstFrameToLog == -1)
+        if (TheCRCFirstFrameToLog == -1) {
             TheCRCFirstFrameToLog = 0;
+        }
     }
 #endif
     return 2;
@@ -485,8 +486,9 @@ Int parseGeneralsAssetPath(char* args[], int num) {
 // as GENERALSX_USER_DATA_DIR. The folder is applied before GlobalData makes its path (exportLauncherFolderArguments);
 // here it is only consumed.
 Int parseUserDataDirectory(char* args[], int num) {
-    if (num > 1)
+    if (num > 1) {
         return 2;
+    }
     return 1;
 }
 
@@ -692,8 +694,9 @@ Int parsePreloadEverything(char* args[], int num) {
 
 Int parseLogAssets(char* args[], int num) {
     FILE* logfile = fopen("PreloadedAssets.txt", "w");
-    if (logfile)  //clear the file
+    if (logfile) {  //clear the file
         fclose(logfile);
+    }
     TheWritableGlobalData->m_preloadReport = TRUE;
 
     return 1;
@@ -1040,8 +1043,9 @@ Int parseMod(char* args[], Int num) {
         }
 
         if (statBuf.st_mode & _S_IFDIR) {
-            if (!modPath.endsWith("\\") && !modPath.endsWith("/"))
+            if (!modPath.endsWith("\\") && !modPath.endsWith("/")) {
                 modPath.concat('\\');
+            }
             DEBUG_LOG(("Mod dir is '%s'.", modPath.str()));
             TheWritableGlobalData->m_modDir = modPath;
         } else {
@@ -1125,12 +1129,13 @@ Int parseTestMapAI(char* args[], int num) {
 Int parseTestMapAIDifficulty(char* args[], int num) {
     if (num > 1) {
         const AsciiString difficulty = args[1];
-        if (difficulty.compareNoCase("easy") == 0)
+        if (difficulty.compareNoCase("easy") == 0) {
             TestMap::s_settings.aiDifficulty = 0;
-        else if (difficulty.compareNoCase("hard") == 0 || difficulty.compareNoCase("brutal") == 0)
+        } else if (difficulty.compareNoCase("hard") == 0 || difficulty.compareNoCase("brutal") == 0) {
             TestMap::s_settings.aiDifficulty = 2;
-        else
+        } else {
             TestMap::s_settings.aiDifficulty = 1;
+        }
         return 2;
     }
     return 1;
@@ -1442,8 +1447,9 @@ Int parseTestMapSaveFrame(char* args[], int num) {
 // GeneralsX @feature fnc12 08/12/2026 -shellClicks "<window>,<seconds>;..." (GameClient/ShellClicks.h)
 Int parseShellClicks(char* args[], int num) {
     if (num > 1) {
-        if (!TheShellClicks.parse(args[1]))
+        if (!TheShellClicks.parse(args[1])) {
             fprintf(stderr, "SHELL_CLICK error: -shellClicks '%s' is not \"<window>,<seconds>;...\"\n", args[1]);
+        }
         // GeneralsX @feature fnc12 15/12/2026 A scripted run: no update check unless -updateCheckUrl names one.
         TheUpdateCheck.markScriptedRun();
         return 2;
@@ -1503,10 +1509,11 @@ Int parseLanNamesCheck(char* args[], int num) {
 Int parseLanTest(char* args[], int num) {
     if (num > 1) {
         const std::string_view role = args[1];
-        if (role == "host")
+        if (role == "host") {
             TheLanTest.settings.role = LanTestRole::host;
-        else if (role == "join")
+        } else if (role == "join") {
             TheLanTest.settings.role = LanTestRole::join;
+        }
         TheWritableGlobalData->m_shellMapOn = FALSE;
         TheWritableGlobalData->m_playIntro = FALSE;
         TheWritableGlobalData->m_playSizzle = FALSE;
@@ -1599,14 +1606,16 @@ Int parseLanTestSurrender(char* args[], int num) {
 // headless host signed in with its stored token that waits for one person for ever and plays to the end
 // (Common/BotRoomConfiguration.h, Common/LanTest.h). Options after it still change its settings.
 Int parseBotRoom(char* args[], int num) {
-    if (num <= 1)
+    if (num <= 1) {
         return 1;
+    }
     LanTestSettings& settings = TheLanTest.settings;
     settings.botRoom = args[1];
     BotRoomConfiguration configuration;
     settings.botRoomValid = configuration.parse(args[1]);
-    if (!settings.botRoomValid)
+    if (!settings.botRoomValid) {
         return 2;
+    }
     settings.role = LanTestRole::host;
     settings.players = configuration.humans();
     settings.ai = configuration.computerPlayers().c_str();
@@ -1614,8 +1623,9 @@ Int parseBotRoom(char* args[], int num) {
     settings.frames = 0;
     settings.timeoutSeconds = 0;
     settings.dedicatedHost = TRUE;
-    if (settings.signIn.isEmpty())
+    if (settings.signIn.isEmpty()) {
         settings.signIn = "stored";
+    }
     return 2;
 }
 
@@ -1651,12 +1661,13 @@ Int parseCampaignTestSeed(char* args[], int num) {
 Int parseCampaignTestDifficulty(char* args[], int num) {
     if (num > 1) {
         const std::string_view difficulty = args[1];
-        if (difficulty == "easy")
+        if (difficulty == "easy") {
             TheCampaignTest.settings.difficulty = DIFFICULTY_EASY;
-        else if (difficulty == "hard")
+        } else if (difficulty == "hard") {
             TheCampaignTest.settings.difficulty = DIFFICULTY_HARD;
-        else
+        } else {
             TheCampaignTest.settings.difficulty = DIFFICULTY_NORMAL;
+        }
         return 2;
     }
     return 1;
@@ -1818,12 +1829,14 @@ static void exportLauncherFolderArguments() {
 #endif
     for (int argumentIndex = 1; argumentIndex + 1 < __argc; ++argumentIndex) {
         std::string_view argument = __argv[argumentIndex];
-        if (argument.size() > 2 && argument.substr(0, 2) == "--")
+        if (argument.size() > 2 && argument.substr(0, 2) == "--") {
             argument.remove_prefix(1);
+        }
         for (const FolderArgument& folderArgument: folderArguments) {
             if (argument.size() != folderArgument.name.size() ||
-                strnicmp(argument.data(), folderArgument.name.data(), argument.size()) != 0)
+                strnicmp(argument.data(), folderArgument.name.data(), argument.size()) != 0) {
                 continue;
+            }
             const char* value = __argv[argumentIndex + 1];
 #ifdef _WIN32
             _putenv_s(folderArgument.variable, value);
@@ -2051,8 +2064,9 @@ static void parseCommandLine(const CommandLineParam* params, int numParams, Bool
         parsedArgCount = 1;
         // Skip when already parsed by another pass.
         // GeneralsX @refactor fnc12 12/12/2026 .at() instead of [] (the vector holds argc entries).
-        if (parsedArguments.at(arg))
+        if (parsedArguments.at(arg)) {
             continue;
+        }
 
         // GeneralsX @bugfix Copilot 17/05/2026 Accept GNU-style "--flag" aliases for existing "-flag" command line options.
         const char* normalizedArg = argv[arg];
@@ -2061,12 +2075,14 @@ static void parseCommandLine(const CommandLineParam* params, int numParams, Bool
         }
 
         for (int param = 0; param < numParams; ++param) {
-            if (stricmp(normalizedArg, params[param].name.data()) != 0)
+            if (stricmp(normalizedArg, params[param].name.data()) != 0) {
                 continue;
+            }
 
             parsedArgCount = params[param].parser(argv + arg, argc - arg);
-            for (int i = 0; i < parsedArgCount && arg + i < argc; ++i)
+            for (int i = 0; i < parsedArgCount && arg + i < argc; ++i) {
                 parsedArguments.at(arg + i) = TRUE;
+            }
             break;
         }
     }
@@ -2074,8 +2090,9 @@ static void parseCommandLine(const CommandLineParam* params, int numParams, Bool
 
 // GeneralsX @refactor fnc12 06/12/2026 No abbreviation: argumentIndex.
 bool CommandLine::wasCommandLineArgumentParsed(int argumentIndex) {
-    if (TheGlobalData == nullptr)
+    if (TheGlobalData == nullptr) {
         return false;
+    }
 
     const BoolVector& parsedArguments = TheGlobalData->m_commandLineData.m_parsedArguments;
     return argumentIndex >= 0 && argumentIndex < static_cast<int>(parsedArguments.size()) &&
@@ -2083,21 +2100,24 @@ bool CommandLine::wasCommandLineArgumentParsed(int argumentIndex) {
 }
 
 void createGlobalData() {
-    if (TheGlobalData == nullptr)
+    if (TheGlobalData == nullptr) {
         TheWritableGlobalData = NEW GlobalData;
+    }
 }
 
 void CommandLine::parseCommandLineForStartup() {
     // GeneralsX @feature fnc12 10/12/2026 Before GlobalData makes the user data path from GENERALSX_USER_DATA_DIR.
-    if (TheGlobalData == nullptr)
+    if (TheGlobalData == nullptr) {
         exportLauncherFolderArguments();
+    }
 
     // We need the GlobalData initialized before parsing the command line.
     // Note that this function is potentially called multiple times and only initializes the first time.
     createGlobalData();
 
-    if (TheGlobalData->m_commandLineData.m_hasParsedCommandLineForStartup)
+    if (TheGlobalData->m_commandLineData.m_hasParsedCommandLineForStartup) {
         return;
+    }
     TheWritableGlobalData->m_commandLineData.m_hasParsedCommandLineForStartup = true;
 
     parseCommandLine(parametersForStartup.data(),
@@ -2107,8 +2127,9 @@ void CommandLine::parseCommandLineForStartup() {
     // GeneralsX @bugfix fbraz 15/09/2026 Restrict default executable working directory fallback to Windows
     // On POSIX/Linux/Flatpak, binaries reside in system paths (/app/bin) while game assets reside in CWD/data dirs.
 #ifdef _WIN32
-    if (!rts::WorkingDirectory::hasSetWorkingDirectory())
+    if (!rts::WorkingDirectory::hasSetWorkingDirectory()) {
         rts::WorkingDirectory::setExecutableWorkingDirectory();
+    }
 #endif
 }
 
@@ -2143,6 +2164,7 @@ void CommandLine::parseCommandLineForEngineInit() {
     // does for games started by a tool that sets no arguments of its own (the END Editor's UI checks press Play).
     const char* noAudioVariable = getenv("GENERALSX_NO_AUDIO");
     const bool noAudioRequested = noAudioVariable != nullptr && std::string_view(noAudioVariable) == "1";
-    if (TheGlobalData->m_headless || noAudioRequested)
+    if (TheGlobalData->m_headless || noAudioRequested) {
         turnAudioOff();
+    }
 }

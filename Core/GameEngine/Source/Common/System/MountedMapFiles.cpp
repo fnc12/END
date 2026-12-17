@@ -22,57 +22,46 @@
 
 #include "Common/FileSystem.h"
 
-std::string MountedMapFiles::keyOf(std::string_view path) const
-{
-	const std::string pathText(path);
-	Char keyBuffer[_MAX_PATH];
-	if (!FileSystem::makePathKey(keyBuffer, ARRAY_SIZE(keyBuffer), pathText.c_str()))
-	{
-		return {};
-	}
-	return keyBuffer;
+std::string MountedMapFiles::keyOf(std::string_view path) const {
+    const std::string pathText(path);
+    Char keyBuffer[_MAX_PATH];
+    if (!FileSystem::makePathKey(keyBuffer, ARRAY_SIZE(keyBuffer), pathText.c_str())) {
+        return {};
+    }
+    return keyBuffer;
 }
 
-void MountedMapFiles::add(std::string_view path, const std::vector<char>& bytes)
-{
-	const std::string key = this->keyOf(path);
-	if (key.empty())
-	{
-		return;
-	}
-	this->filesByKey.insert_or_assign(key, bytes);
+void MountedMapFiles::add(std::string_view path, const std::vector<char>& bytes) {
+    const std::string key = this->keyOf(path);
+    if (key.empty()) {
+        return;
+    }
+    this->filesByKey.insert_or_assign(key, bytes);
 }
 
-void MountedMapFiles::clear()
-{
-	this->filesByKey.clear();
+void MountedMapFiles::clear() {
+    this->filesByKey.clear();
 }
 
-bool MountedMapFiles::isEmpty() const
-{
-	return this->filesByKey.empty();
+bool MountedMapFiles::isEmpty() const {
+    return this->filesByKey.empty();
 }
 
-const std::vector<char> *MountedMapFiles::find(std::string_view path) const
-{
-	if (this->filesByKey.empty())
-	{
-		return nullptr;
-	}
-	const auto found = this->filesByKey.find(this->keyOf(path));
-	if (found == this->filesByKey.end())
-	{
-		return nullptr;
-	}
-	return &found->second;
+const std::vector<char>* MountedMapFiles::find(std::string_view path) const {
+    if (this->filesByKey.empty()) {
+        return nullptr;
+    }
+    const auto found = this->filesByKey.find(this->keyOf(path));
+    if (found == this->filesByKey.end()) {
+        return nullptr;
+    }
+    return &found->second;
 }
 
-std::vector<std::string> MountedMapFiles::keys() const
-{
-	std::vector<std::string> result;
-	for (const auto& [key, bytes] : this->filesByKey)
-	{
-		result.push_back(key);
-	}
-	return result;
+std::vector<std::string> MountedMapFiles::keys() const {
+    std::vector<std::string> result;
+    for (const auto& [key, bytes]: this->filesByKey) {
+        result.push_back(key);
+    }
+    return result;
 }

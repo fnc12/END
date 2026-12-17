@@ -55,8 +55,6 @@
 //           Forward References
 //----------------------------------------------------------------------------
 
-
-
 //----------------------------------------------------------------------------
 //           Type Defines
 //----------------------------------------------------------------------------
@@ -69,63 +67,69 @@
 	*/
 //===============================
 
-class RAMFile : public File
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(RAMFile, "RAMFile")
-	protected:
+class RAMFile : public File {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(RAMFile, "RAMFile")
+  protected:
+    Char* m_data;  ///< File data in memory
+    Int m_pos;  ///< current read position
+    Int m_size;  ///< size of file in memory
 
-		Char				*m_data;											///< File data in memory
-		Int					m_pos;												///< current read position
-		Int					m_size;												///< size of file in memory
+  public:
+    RAMFile();
+    //virtual				~RAMFile();
 
-	public:
+    virtual Bool
+    open(const Char* filename, Int access = NONE, size_t bufferSize = 0) override;  ///< Open a file for access
+    virtual void close() override;  ///< Close the file
+    virtual Int read(void* buffer,
+                     Int bytes) override;  ///< Read the specified number of bytes in to buffer: See File::read
+    virtual Int readChar() override;  ///< Read a character from the file
+    virtual Int readWideChar() override;  ///< Read a wide character from the file
+    virtual Int write(const void* buffer,
+                      Int bytes) override;  ///< Write the specified number of bytes from the buffer: See File::write
+    virtual Int writeFormat(const Char* format, ...) override;  ///< Write the formatted string to the file
+    virtual Int writeFormat(const WideChar* format, ...) override;  ///< Write the formatted string to the file
+    virtual Int writeChar(const Char* character) override;  ///< Write a character to the file
+    virtual Int writeChar(const WideChar* character) override;  ///< Write a wide character to the file
+    virtual Int seek(Int new_pos, seekMode mode = CURRENT) override;  ///< Set file position: See File::seek
+    virtual Bool flush() override;  ///< flush data to disk
+    virtual void nextLine(Char* buf = nullptr,
+                          Int bufSize = 0) override;  ///< moves current position to after the next new-line
 
-		RAMFile();
-		//virtual				~RAMFile();
+    virtual Bool
+    scanInt(Int& newInt) override;  ///< return what gets read as an integer from the current memory position.
+    virtual Bool
+    scanReal(Real& newReal) override;  ///< return what gets read as a float from the current memory position.
+    virtual Bool scanString(
+        AsciiString& newString) override;  ///< return what gets read as a string from the current memory position.
 
+    virtual Bool open(File* file);  ///< Open file for fast RAM access
+    virtual Bool
+    openFromArchive(File* archiveFile,
+                    const AsciiString& filename,
+                    Int offset,
+                    Int size);  ///< copy file data from the given file at the given offset for the given size.
+    virtual Bool copyDataToFile(File* localFile);
+    // END @feature fnc12 17/12/2026 A read-only copy of bytes held in memory (a file of the loaded map,
+    // FileSystem::mountMapFiles), named filename.
+    Bool openFromBytes(
+        const AsciiString& filename,
+        const std::vector<char>&
+            bytes);  ///< write the contents of the RAM file to the given local file.  This could be REALLY slow.
 
-		virtual Bool	open( const Char *filename, Int access = NONE, size_t bufferSize = 0 ) override; ///< Open a file for access
-		virtual void	close() override;																			///< Close the file
-		virtual Int		read( void *buffer, Int bytes ) override;										///< Read the specified number of bytes in to buffer: See File::read
-		virtual Int		readChar() override;																///< Read a character from the file
-		virtual Int		readWideChar() override;															///< Read a wide character from the file
-		virtual Int		write( const void *buffer, Int bytes ) override;							///< Write the specified number of bytes from the buffer: See File::write
-		virtual Int		writeFormat( const Char* format, ... ) override;							///< Write the formatted string to the file
-		virtual Int		writeFormat( const WideChar* format, ... ) override;						///< Write the formatted string to the file
-		virtual Int		writeChar( const Char* character ) override;								///< Write a character to the file
-		virtual Int		writeChar( const WideChar* character ) override;							///< Write a wide character to the file
-		virtual Int		seek( Int new_pos, seekMode mode = CURRENT ) override;				///< Set file position: See File::seek
-		virtual Bool	flush() override;													///< flush data to disk
-		virtual void	nextLine(Char *buf = nullptr, Int bufSize = 0) override;				///< moves current position to after the next new-line
-
-		virtual Bool	scanInt(Int &newInt) override;																///< return what gets read as an integer from the current memory position.
-		virtual Bool	scanReal(Real &newReal) override;														///< return what gets read as a float from the current memory position.
-		virtual Bool	scanString(AsciiString &newString) override;									///< return what gets read as a string from the current memory position.
-
-		virtual Bool	open( File *file );																	///< Open file for fast RAM access
-		virtual Bool	openFromArchive(File *archiveFile, const AsciiString& filename, Int offset, Int size); ///< copy file data from the given file at the given offset for the given size.
-		virtual Bool	copyDataToFile(File *localFile);
-		// END @feature fnc12 17/12/2026 A read-only copy of bytes held in memory (a file of the loaded map,
-		// FileSystem::mountMapFiles), named filename.
-		Bool	openFromBytes(const AsciiString& filename, const std::vector<char>& bytes);										///< write the contents of the RAM file to the given local file.  This could be REALLY slow.
-
-		/**
+    /**
 			Allocate a buffer large enough to hold entire file, read
 			the entire file into the buffer, then close the file.
 			the buffer is owned by the caller, who is responsible
 			for freeing is (via delete[]). This is a Good Thing to
 			use because it minimizes memory copies for BIG files.
 		*/
-		virtual char* readEntireAndClose() override;
-		virtual File* convertToRAMFile() override;
+    virtual char* readEntireAndClose() override;
+    virtual File* convertToRAMFile() override;
 
-	protected:
-
-		void closeFile();
+  protected:
+    void closeFile();
 };
-
-
-
 
 //----------------------------------------------------------------------------
 //           Inlining
