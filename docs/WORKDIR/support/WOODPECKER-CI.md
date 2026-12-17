@@ -5,7 +5,7 @@ Actions runs Windows jobs only (the owner's decision; later signed Windows build
 that existed only on GitHub moved here. Each platform is one workflow in `.woodpecker/`, and GitHub shows each one's result as a status check
 `ci/woodpecker/<event>/<workflow>` (`push` / `pull_request` / `manual`; `linux`, `macos`, `windows`).
 
-| Workflow | Machine | Agent | On every push to master and pull request | Push to master and manual runs only (game data) |
+| Workflow | Machine | Agent | On every push to master or dev and every manual run | Pushes to master or dev and manual runs (game data) |
 |----------|---------|-------|------------------------------------------|------------------------------------------------|
 | `linux` | casablanca | docker backend, `platform=linux` | unit tests, editor core, Linux editor client (build + ctest), game build (`linux64-deploy`) | END test maps, replays, campaign smoke test, the Linux editor's UI check (Xvfb), handover (results + runtime copy) |
 | `linux-network` | casablanca | local backend, `platform=linux-host` | - | after `linux`: LAN games, online games through the END relay, campaign missions without stalls |
@@ -13,10 +13,12 @@ that existed only on GitHub moved here. Each platform is one workflow in `.woodp
 | `macos` | the owner's Mac | local backend, `platform=darwin` | unit tests, the scripts' tests (website, release packaging, editor icons), editor core, editor macOS client build, game build (`macos-vulkan`) + bundle | END test maps, replays, shipyard and Hormuz map tests, release package check, campaign smoke test, results to casablanca |
 | `windows` | gaming PC | local backend, `platform=windows` | unit tests, editor core (x64), game build (`win32-vcpkg`, x86) | END test maps, replays, campaign smoke test |
 
-The steps that read game data run only for pushes to master and manual runs, as the GitHub replay workflow (it
-has no pull request trigger for the same reason). Pull requests from forks also wait for the owner's approval in
-Woodpecker before anything runs (repository setting "require approval: forks"); approve only after reading the change,
-since an approved pull request runs on our machines. The Windows leg of the comparison is the artifact
+Since END 0.1.5 (16/12/2026) the workflows run by themselves only on pushes to `master` and `dev` (merged pull
+requests and releases); there is no `pull_request` event in any workflow. A pull request's CI is a manual run on its
+branch ("Run pipeline" in the repository's page, or the API), which only people with push access can start
+(docs/HOWTO/END-RELEASE.md, "Branches and pull requests"). The repository setting "require approval: forks" stays on
+as a second lock: should a pull request event ever come back, a fork's pull request still waits for the owner's
+approval; approve only after reading the change, since an approved pull request runs on our machines. The Windows leg of the comparison is the artifact
 `replay-results-windows-x86` of GitHub's Windows replay job for the same commit (`compare.yaml` waits up to an hour for
 it; the Woodpecker windows workflow cannot hand results to casablanca yet: its agent runs as SYSTEM on the PC without an
 SSH key). Without it, Linux and macOS are compared and the log says so.

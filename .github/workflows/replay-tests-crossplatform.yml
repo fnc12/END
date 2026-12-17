@@ -9,8 +9,8 @@ name: Cross-platform Replay Tests
 # This job still uploads its CRCs, name key summaries and result lines as replay-results-windows-x86.
 #
 # Security: this repository is public, and these jobs run on private machines that hold the game
-# data. So there is NO pull_request / pull_request_target trigger: only pushes to master (owner
-# only) and manual dispatch (write access). Never add a PR trigger here.
+# data. So there is NO pull_request / pull_request_target trigger: only pushes to master and dev
+# (merged pull requests and releases, write access only) and manual dispatch (write access). Never add a PR trigger here.
 #
 # Game data: the paths come from the runner's own .env on each machine (CNC_GENERALS_ZH_PATH,
 # CNC_GENERALS_PATH), never from this repository. The END test maps some replays play on are built
@@ -24,7 +24,7 @@ name: Cross-platform Replay Tests
 
 on:
   push:
-    branches: [master]
+    branches: [master, dev]
   workflow_dispatch:
 
 permissions:

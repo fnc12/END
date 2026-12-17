@@ -1,6 +1,6 @@
 # GeneralsX @build fnc12 11/12/2026 END's own CI (Woodpecker, https://ci.endrts.com): Windows on the owner's gaming PC.
-# Unit tests and the editor core (x64) on every push to master and every pull request; the game (MSVC x86, the flags of
-# the GitHub replay workflow) and, with the game data (push to master and manual runs only), the END test maps, the
+# Unit tests and the editor core (x64) on every push to master or dev and every manual run; the game (MSVC x86, the flags of
+# the GitHub replay workflow) and, with the game data (pushes to master or dev and manual runs), the END test maps, the
 # replays and the campaign smoke test. GitHub shows the result as "ci/woodpecker/<event>/windows". Until the PC's agent
 # is installed (scripts/ci/woodpecker/windows/), this workflow waits in the queue.
 #
@@ -10,11 +10,12 @@
 # gives END_CI_ROOT (persistent checkout), END_CI_BUILD_DIR (a short path for the game's build tree), the game data
 # paths and GENERALSX_VCPKG_ROOT / _BINARY_CACHE / _DOWNLOADS. No clone step: the checkout is kept between runs.
 
+# GeneralsX @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves; a pull request runs
+# nothing by itself (it may be a stranger's code on our machines), its CI is a manual run on its branch
+# (docs/HOWTO/END-RELEASE.md, "Branches and pull requests").
 when:
   - event: push
-    branch: master
-  - event: pull_request
-    branch: master
+    branch: [master, dev]
   - event: manual
 
 labels:

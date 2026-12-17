@@ -13,9 +13,11 @@ cancels it with this script.
     cancel_pipelines.py --github ...             the same for GitHub Actions runs (via gh);
                                                  --cancel takes run ids, "superseded" is per workflow
 
-Safety: the pipelines (runs) of master's newest commit are never cancelled. A master
-pipeline is cancelled only with --force-master and only when a newer master pipeline
-(for GitHub: a newer run of the same workflow) exists. --dry-run shows what would happen.
+Safety: master and dev are protected (dev gets every merged pull request, master the
+releases). The pipelines (runs) of their newest commits are never cancelled. A pipeline of
+a protected branch is cancelled only with --force-protected (old name --force-master) and
+only when a newer pipeline of that branch (for GitHub: a newer run of the same workflow)
+exists. --dry-run shows what would happen.
 
 Woodpecker access: the API token stays on the CI server. The script asks over
 `ssh generals` (END_WOODPECKER_SSH to change) and curl there reads ~/woodpecker/.api-token
@@ -32,7 +34,7 @@ import time
 from datetime import datetime
 
 REPOSITORY = "fnc12/END"
-MASTER = "master"
+PROTECTED_BRANCHES = ("master", "dev")
 WOODPECKER_SSH_HOST = "generals"
 WOODPECKER_LOCAL_API = "http://127.0.0.1:8000/api"
 WOODPECKER_TOKEN_FILE = "~/woodpecker/.api-token"
@@ -59,14 +61,19 @@ def firstLine(text, width=60):
     return line if len(line) <= width else line[: width - 1] + "~"
 
 
-def masterHeadSha():
+def branchHeadSha(branch):
     result = subprocess.run(
-        ["gh", "api", f"repos/{REPOSITORY}/commits/{MASTER}", "--jq", ".sha"],
+        ["gh", "api", f"repos/{REPOSITORY}/commits/{branch}", "--jq", ".sha"],
         capture_output=True,
         text=True,
     )
     sha = result.stdout.strip()
     return sha if result.returncode == 0 and len(sha) == 40 else None
+
+
+def headMark(heads, sha):
+    names = [branch for branch, head in heads.items() if head == sha]
+    return f"  <- {'/'.join(names)} head" if names else ""
 
 
 class WoodpeckerClient:
@@ -128,8 +135,11 @@ def woodpeckerKey(pipeline):
     return pipeline["branch"]
 
 
-def isWoodpeckerMaster(pipeline):
-    return pipeline["event"] != "pull_request" and pipeline["branch"] == MASTER
+def protectedBranchOf(pipeline):
+    """master or dev for a push or manual pipeline on it, else None."""
+    if pipeline["event"] != "pull_request" and pipeline["branch"] in PROTECTED_BRANCHES:
+        return pipeline["branch"]
+    return None
 
 
 class WoodpeckerMode:
@@ -138,11 +148,14 @@ class WoodpeckerMode:
         self.client = WoodpeckerClient(arguments.ssh_host)
         self.all = self.client.pipelines()
         self.byNumber = {pipeline["number"]: pipeline for pipeline in self.all}
-        self.masterHead = masterHeadSha()
-        if self.masterHead is None:
-            masters = [pipeline for pipeline in self.all if isWoodpeckerMaster(pipeline)]
-            self.masterHead = max(masters, key=lambda pipeline: pipeline["number"])["commit"] if masters else ""
-            print(f"warning: master's head not known from GitHub, using the newest master pipeline's {self.masterHead[:9]}")
+        self.heads = {}
+        for branch in PROTECTED_BRANCHES:
+            head = branchHeadSha(branch)
+            if head is None:
+                line = [pipeline for pipeline in self.all if protectedBranchOf(pipeline) == branch]
+                head = max(line, key=lambda pipeline: pipeline["number"])["commit"] if line else ""
+                print(f"warning: {branch}'s head not known from GitHub, using its newest pipeline's {head[:9]}")
+            self.heads[branch] = head
 
     def active(self):
         return [pipeline for pipeline in self.all if pipeline["status"] in WOODPECKER_ACTIVE]
@@ -152,7 +165,7 @@ class WoodpeckerMode:
         created = pipeline.get("created") or now
         started = pipeline.get("started") or 0
         age = formatAge(now - created) + (f" (running {formatAge(now - started)})" if started else "")
-        newest = "  <- master head" if pipeline["commit"] == self.masterHead else ""
+        newest = headMark(self.heads, pipeline["commit"])
         return (
             f"#{pipeline['number']:<5} {pipeline['status']:<8} {pipeline['event']:<12} "
             f"{woodpeckerKey(pipeline):<20} {pipeline['commit'][:9]}  {age:<20} "
@@ -170,18 +183,20 @@ class WoodpeckerMode:
         """Why this pipeline must not be cancelled, or None."""
         if pipeline["status"] not in WOODPECKER_ACTIVE:
             return f"it is {pipeline['status']}, not running or pending"
-        if pipeline["commit"] == self.masterHead:
-            return "it checks master's newest commit"
-        if isWoodpeckerMaster(pipeline):
+        for branch, head in self.heads.items():
+            if head and pipeline["commit"] == head:
+                return f"it checks {branch}'s newest commit"
+        branch = protectedBranchOf(pipeline)
+        if branch:
             newer = [
                 other
                 for other in self.all
-                if isWoodpeckerMaster(other) and other["number"] > pipeline["number"]
+                if protectedBranchOf(other) == branch and other["number"] > pipeline["number"]
             ]
             if not newer:
-                return "it is the newest master pipeline"
-            if not self.arguments.force_master:
-                return "it is a master pipeline (add --force-master; a newer master pipeline exists)"
+                return f"it is the newest {branch} pipeline"
+            if not self.arguments.force_protected:
+                return f"it is a {branch} pipeline (add --force-protected; a newer {branch} pipeline exists)"
         return None
 
     def cancelNumbers(self, numbers):
@@ -228,9 +243,12 @@ class WoodpeckerMode:
 class GitHubMode:
     def __init__(self, arguments):
         self.arguments = arguments
-        self.masterHead = masterHeadSha()
-        if self.masterHead is None:
-            fail("could not read master's head from GitHub (gh api)")
+        self.heads = {}
+        for branch in PROTECTED_BRANCHES:
+            head = branchHeadSha(branch)
+            if head is None:
+                fail(f"could not read {branch}'s head from GitHub (gh api)")
+            self.heads[branch] = head
 
     fields = "databaseId,headBranch,headSha,event,workflowName,createdAt,status,displayTitle"
 
@@ -256,7 +274,7 @@ class GitHubMode:
         return datetime.fromisoformat(run["createdAt"].replace("Z", "+00:00")).timestamp()
 
     def describe(self, run):
-        newest = "  <- master head" if run["headSha"] == self.masterHead else ""
+        newest = headMark(self.heads, run["headSha"])
         return (
             f"{run['databaseId']:<12} {run['status']:<11} {run['event']:<12} {run['headBranch']:<20} "
             f"{run['headSha'][:9]}  {formatAge(time.time() - self.created(run)):<8} "
@@ -273,20 +291,22 @@ class GitHubMode:
     def refusal(self, run, history):
         if run["status"] not in GITHUB_ACTIVE:
             return f"it is {run['status']}"
-        if run["headSha"] == self.masterHead:
-            return "it checks master's newest commit"
-        if run["headBranch"] == MASTER and run["event"] != "pull_request":
+        for branch, head in self.heads.items():
+            if run["headSha"] == head:
+                return f"it checks {branch}'s newest commit"
+        branch = run["headBranch"]
+        if branch in PROTECTED_BRANCHES and run["event"] != "pull_request":
             newer = [
                 other
                 for other in history
                 if other["workflowName"] == run["workflowName"]
-                and other["headBranch"] == MASTER
+                and other["headBranch"] == branch
                 and self.created(other) > self.created(run)
             ]
             if not newer:
-                return f"it is the newest master run of {run['workflowName']}"
-            if not self.arguments.force_master:
-                return "it is a master run (add --force-master; a newer master run of the workflow exists)"
+                return f"it is the newest {branch} run of {run['workflowName']}"
+            if not self.arguments.force_protected:
+                return f"it is a {branch} run (add --force-protected; a newer {branch} run of the workflow exists)"
         return None
 
     def cancelRuns(self, runs, history):
@@ -355,7 +375,13 @@ def main():
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--cancel", nargs="+", type=int, metavar="NUMBER", help="pipeline numbers (GitHub: run ids)")
     action.add_argument("--superseded-on", metavar="BRANCH", help="cancel all running/pending on BRANCH (or pull/N) but the newest")
-    parser.add_argument("--force-master", action="store_true", help="allow cancelling a superseded master pipeline")
+    parser.add_argument(
+        "--force-protected",
+        "--force-master",
+        dest="force_protected",
+        action="store_true",
+        help="allow cancelling a superseded pipeline of master or dev",
+    )
     parser.add_argument("--dry-run", action="store_true", help="show what would be cancelled")
     parser.add_argument("--ssh-host", default=None, help=f"Woodpecker server over ssh (default {WOODPECKER_SSH_HOST})")
     arguments = parser.parse_args()

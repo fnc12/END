@@ -4,13 +4,14 @@ permissions:
   contents: read
   pull-requests: write
 
+# GeneralsX @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves. No pull_request
+# trigger: a pull request may be a stranger's code, and the jobs reach the owner's self-hosted machines. A pull
+# request's CI is started by hand on its branch: gh workflow run <file> --ref <branch> (docs/HOWTO/END-RELEASE.md).
 on:
   push:
     branches:
       - master
-  pull_request:
-    branches:
-      - master
+      - dev
   workflow_dispatch:
 
 concurrency:
@@ -48,7 +49,7 @@ jobs:
               - '.github/workflows/build-*.yml'
               - '.github/workflows/replay-tests*.yml'
               - '.github/workflows/ci.yml'
-              # The official maps the Windows game of a master build carries (job end-maps): their data and builder.
+              # The official maps the Windows game of a master or dev build carries (job end-maps): their data and builder.
               - 'scripts/qa/maps/**'
               - 'scripts/release/build-end-maps*'
               - 'scripts/tooling/build_big.py'
@@ -71,13 +72,13 @@ jobs:
     uses: ./.github/workflows/build-windows.yml
     secrets: inherit
 
-  # GeneralsX @build fnc12 15/12/2026 The Windows game of a master build carries END's official maps (EndMaps.big,
+  # GeneralsX @build fnc12 15/12/2026 The Windows game of a master (since 16/12/2026 also dev) build carries END's official maps (EndMaps.big,
   # "Straight to Hormuz") made from this commit, as a release does: before, it had none, and a game installed from it
   # over a release kept the release's old Hormuz while Bay of Pigs (a user map) got the shared shipyard fixes. The maps
   # are made from the game data, which only the gaming PC holds (self-hosted, so pushes only, never a pull request):
   # end-maps builds EndMaps.big there (scripts/release/build-end-maps-windows.cmd, as end-release-packages.yml), and
   # windows-game-maps puts it into the artifact windows-x86-GeneralsXZH.zip (the same name: what
-  # scripts/qa/windows-vm/install-game.sh and whoever installs a master build download). While the PC is off, end-maps
+  # scripts/qa/windows-vm/install-game.sh and whoever installs a dev or master build download). While the PC is off, end-maps
   # waits in the queue and the artifact has no EndMaps.big yet.
   end-maps:
     name: Official maps (EndMaps.big)

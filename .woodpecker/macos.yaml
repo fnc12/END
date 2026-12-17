@@ -1,6 +1,6 @@
 # GeneralsX @build fnc12 11/12/2026 END's own CI (Woodpecker, https://ci.endrts.com): macOS arm64 on the owner's Mac.
-# Unit tests, the scripts' tests, the editor core and the editor's macOS client build on every push to master and every
-# pull request; with the game data (push to master and manual runs only): the END test maps, the replays, the shipyard
+# Unit tests, the scripts' tests, the editor core and the editor's macOS client build on every push to master or dev and every
+# manual run; with the game data (pushes to master or dev and manual runs): the END test maps, the replays, the shipyard
 # and Hormuz map tests, the release package check and the campaign smoke test. GitHub shows the result as "ci/woodpecker/<event>/macos".
 #
 # The owner works on this Mac: the agent (local backend, LaunchAgent studio.fnc.woodpecker-agent, see
@@ -10,11 +10,12 @@
 # place, never written), GENERALSX_VCPKG_ROOT and GENERALSX_VULKAN_SDK. No clone step: the checkout in
 # $END_CI_ROOT/END is kept between runs, so builds are incremental.
 
+# GeneralsX @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves; a pull request runs
+# nothing by itself (it may be a stranger's code on our machines), its CI is a manual run on its branch
+# (docs/HOWTO/END-RELEASE.md, "Branches and pull requests").
 when:
   - event: push
-    branch: master
-  - event: pull_request
-    branch: master
+    branch: [master, dev]
   - event: manual
 
 labels:

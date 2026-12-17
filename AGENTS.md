@@ -63,7 +63,7 @@ cmake --build build/macos-vulkan --target z_generals     # g_generals for the ba
 ```
 
 On the development Mac, `/Applications/END.app` (the game) and `/Applications/END Editor.app` follow
-`fork/master` by themselves: the LaunchAgent `studio.fnc.end-apps-update` runs
+`fork/dev` by themselves: the LaunchAgent `studio.fnc.end-apps-update` runs
 `scripts/tooling/update-end-apps-macos.sh` every 10 minutes (own clone and build dirs in
 `~/GeneralsX/var/end-apps-build.noindex/`, low priority, incremental, no swap while the app runs).
 Log `~/GeneralsX/var/end-apps-update.log`; stop with `launchctl bootout gui/$(id -u)/studio.fnc.end-apps-update`,
@@ -125,8 +125,8 @@ feature and what checks it. Update that table when you add a feature.
 
 ## Tests and CI
 
-- **Unit tests** (`.github/workflows/unit-tests.yml`, push and PRs to master, GitHub-hosted
-  Linux/macOS/Windows): `Tests/Catch2` and `Editor/core`.
+- **Unit tests** (`.github/workflows/unit-tests.yml`, pushes to master and dev, manual runs on a PR's
+  branch): `Tests/Catch2` and `Editor/core`.
   ```bash
   cmake -S Tests/Catch2 -B build/unit-tests -DCMAKE_BUILD_TYPE=Release
   cmake --build build/unit-tests && ctest --test-dir build/unit-tests --output-on-failure
@@ -156,7 +156,7 @@ feature and what checks it. Update that table when you add a feature.
   a VM already running with sound: mute it with `ssh admin@<ip> osascript -e "set volume output muted true"`.
   Parallels VMs keep their sound device off. Stop the VM when your checks are done.
 - **Cross-platform Replay Tests** (`.github/workflows/replay-tests-crossplatform.yml`): on every
-  push to master (and manual dispatch) it builds Zero Hour on self-hosted Windows x86, macOS
+  push to master or dev (and manual dispatch) it builds Zero Hour on self-hosted Windows x86, macOS
   arm64 and Linux x86_64 runners, plays `Tests/replays/macos` on each, and fails unless every
   platform computed the same CRC sequence and the same name key table. **Keep it green: the
   replays must stay in sync on all platforms.** These jobs run on private machines that hold
@@ -187,18 +187,33 @@ feature and what checks it. Update that table when you add a feature.
   `--github` does the same for GitHub Actions runs (run ids, per workflow); `--dry-run` shows first.
   The Woodpecker token stays on the server (the script goes through `ssh generals`); never print it.
 - Do not cancel other agents' pipelines unless they are clearly superseded on the same branch.
-- Master's newest commit is always fully checked: the script never cancels its pipelines, and an
-  older master pipeline only with `--force-master` when a newer master pipeline exists.
+- The newest commits of `master` and `dev` are always fully checked: the script never cancels their pipelines, and
+  an older pipeline of those branches only with `--force-protected` when a newer one of the same branch exists.
+- **Pull requests get no CI by themselves** (a PR may be a stranger's code, and the CI runs on the owner's machines
+  with his game data). Start it by hand on the PR's branch: Woodpecker "Run pipeline" (event `manual`) at
+  https://ci.endrts.com, `gh workflow run unit-tests.yml --ref <branch>` and `gh workflow run ci.yml --ref <branch>`
+  (`replay-tests-crossplatform.yml` too for game logic). A fork's PR is never started as is: read it first
+  (docs/HOWTO/END-RELEASE.md, "Branches and pull requests"). Never add a `pull_request` or `pull_request_target`
+  trigger to any workflow, GitHub's or Woodpecker's.
 
 ## Rules
 
 ### Git
 
-- The only branch is **`master`**. Never create `main`.
+- **Branches (since END 0.1.5, 16/12/2026; details in `docs/HOWTO/END-RELEASE.md`)**: `dev` is the default branch
+  and gets all work; `master` holds releases only (tags `vX.Y.Z`). Never create `main`.
+- **Never push to `master` or `dev` directly.** Work on a feature branch (or worktree) from `fork/dev`, push it to
+  `fork`, open a PR into `dev` (`gh pr create --base dev`), start its CI by hand (Tests and CI, "CI pipelines").
+- **Who merges a PR into `dev`**: you, with a plain merge commit (`gh pr merge <n> --merge`), when its CI is green
+  and the task is technical. A PR whose result the owner has to see and approve himself (how something looks or
+  feels, balance, a map he plays) waits for his OK; say so in the PR and in your report. Never merge other people's
+  PRs without the owner's OK.
+- **A release** is a PR from `dev` into `master` that always waits for the owner's OK; after the merge, tag the merge
+  commit `vX.Y.Z` (annotated) and push the tag.
 - Push to the **`fork`** remote (fnc12/END, renamed from fnc12/Generals-Mac-iOS-iPad on 04/12/2026). **Never push to `origin`**
   (the upstream iOS repo), `generalsx` or `superhackers`; those are for fetching only.
-- Work on a short-lived branch (or worktree), then merge into master and push master to `fork`.
-  Others may land work in parallel: fetch and **merge**, never discard their commits.
+- Others land work in parallel: keep your branch current by fetching and **merging** `fork/dev` into it, never
+  discard their commits.
 - **Commits are a chain: never rewrite it.** No `rebase`, no `squash` (nor squash-merge, `reset --soft` over
   several commits, `commit --amend`/fixup of a pushed commit), no `push --force` / `--force-with-lease`,
   unless the owner explicitly asks for that exact operation. Commits are free: fix a mistake with a new commit.
@@ -222,9 +237,9 @@ feature and what checks it. Update that table when you add a feature.
   removed, Bay of Pigs got the fix, and the PC's game kept the old Hormuz with the tower from the release's EndMaps.big.
 - A running game is never touched: the script leaves the files in staging (exit code 3) and says so; report it
   and deliver again when the game is closed.
-- Master builds carry their own `EndMaps.big`: GitHub's `windows-x86-GeneralsXZH.zip` (`ci.yml`, jobs `end-maps`
+- Dev and master builds carry their own `EndMaps.big`: GitHub's `windows-x86-GeneralsXZH.zip` (`ci.yml`, jobs `end-maps`
   and `windows-game-maps`) and the Mac's `/Applications/END.app` (`scripts/tooling/update-end-apps-macos.sh`).
-  Installing a master build over a release replaces `EndMaps.big` too (copy every file with `Copy-Item -Force`).
+  Installing such a build over a release replaces `EndMaps.big` too (copy every file with `Copy-Item -Force`).
 
 ### Game data and assets
 
@@ -379,10 +394,10 @@ conventions" for how existing engine code moves towards them).
   Flow: `scripts/format-changed.sh` on the files you are about to edit (or on the finished change,
   then split), commit that, then make and commit the change.
 - `scripts/format-changed.sh` formats every C or C++ file changed since the merge base with
-  `fork/master` (or a given base: `scripts/format-changed.sh <base>`), in the working tree, untracked
+  `fork/dev` (or a given base: `scripts/format-changed.sh <base>`), in the working tree, untracked
   files included; `--check` changes nothing and fails on unformatted files. Linux CI
-  (`.woodpecker/linux.yaml`, step `format`) runs `--check` on the files each push or pull request
-  changed.
+  (`.woodpecker/linux.yaml`, step `format`) runs `--check` on the files each push changed (a manual run on a feature branch:
+  everything since its merge base with `dev`).
 - One clang-format version everywhere: LLVM 21 (Homebrew `llvm` on the Mac; CI pins 21.1.8). The
   script refuses another major version.
 - `InsertBraces: true` (clang-format 15 or newer) puts the braces of "Braces always" into every
@@ -422,6 +437,6 @@ conventions" for how existing engine code moves towards them).
 ## Upstream sync
 
 Upstream fixes come from GeneralsX (`generalsx` remote) and TheSuperHackers (`superhackers`):
-fetch, merge into a branch, fix conflicts, run the unit and replay tests, then merge into
-master. Keep our platform and END changes; take upstream game logic unless it breaks the
+fetch, merge into a branch, fix conflicts, run the unit and replay tests, then a PR into
+dev. Keep our platform and END changes; take upstream game logic unless it breaks the
 replays.

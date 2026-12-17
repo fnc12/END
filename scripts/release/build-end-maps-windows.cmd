@@ -1,7 +1,7 @@
 @echo off
 rem build-end-maps.sh's steps on Windows (the gaming PC, it holds the game data): end-editor-cli (x64), END's official
 rem maps made with it (Hormuz from nothing, the community maps from their authors' files), packed into EndMaps.big.
-rem Used by end-release-packages.yml (the release) and ci.yml (every master build's Windows game).
+rem Used by end-release-packages.yml (the release) and ci.yml (every master and dev build's Windows game).
 rem
 rem   scripts\release\build-end-maps-windows.cmd <build dir of end-editor-cli> <work dir> <out\EndMaps.big>
 rem

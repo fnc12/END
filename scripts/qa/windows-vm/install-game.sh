@@ -6,7 +6,7 @@
 #
 # Without a run id: the newest run of "GeneralsX CI" on fnc12/END that still has the artifact
 # windows-x86-GeneralsXZH.zip (Build Windows runs only when engine code changed, so that build is
-# the engine of master when no later engine change exists). C:\endgame\BUILD.txt names the commit.
+# the engine of dev when no later engine change exists; END_BRANCH=master for the latest release's). C:\endgame\BUILD.txt names the commit.
 # The game data is not copied: run-test-map.sh reads it from the Mac through the shared folder.
 # The VM is resumed if needed and left running (suspend it with `prlctl suspend "Windows 11 (2)"`).
 set -euo pipefail
@@ -17,7 +17,7 @@ ARTIFACT="windows-x86-GeneralsXZH.zip"
 RUN="${1:-}"
 
 if [[ -z "${RUN}" ]]; then
-    for id in $(gh run list -R "${REPO}" -w "GeneralsX CI" -b master -L 40 --json databaseId -q '.[].databaseId'); do
+    for id in $(gh run list -R "${REPO}" -w "GeneralsX CI" -b "${END_BRANCH:-dev}" -L 40 --json databaseId -q '.[].databaseId'); do
         if gh api "repos/${REPO}/actions/runs/${id}/artifacts" -q '.artifacts[] | select(.expired == false) | .name' \
             | grep -qx "${ARTIFACT}"; then
             RUN="${id}"
