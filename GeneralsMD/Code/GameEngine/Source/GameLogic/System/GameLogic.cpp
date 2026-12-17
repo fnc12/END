@@ -3039,7 +3039,19 @@ inline Bool isLowerPriority(const UpdateModulePtr a, const UpdateModulePtr b) {
     DEBUG_ASSERTCRASH(a && b, ("these may no longer be null"));
     UnsignedInt f1 = a->friend_getPriority();
     UnsignedInt f2 = b->friend_getPriority();
-    return f1 > f2;
+    if (f1 != f2) {
+        return f1 > f2;
+    }
+    // GeneralsX @bugfix fnc12 17/12/2026 Updates due in the same frame and phase run in the order of their objects'
+    // IDs, then of their module tags, not in whatever order the heap's history left them: a loaded game rebuilds the
+    // heap from the object list (loadPostProcess), so its ties ran in another order than the saved game's, the units
+    // drew their random numbers (mood checks, idle sleeps) in another order, and the game went on differently.
+    const ObjectID id1 = a->friend_getObject()->getID();
+    const ObjectID id2 = b->friend_getObject()->getID();
+    if (id1 != id2) {
+        return id1 > id2;
+    }
+    return a->getModuleTagNameKey() > b->getModuleTagNameKey();
 }
 
 // ------------------------------------------------------------------------------------------------

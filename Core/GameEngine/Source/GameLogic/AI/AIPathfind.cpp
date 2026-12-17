@@ -30,6 +30,7 @@
 #include "WWMath/wwmath.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Pathfinder/TCheckMovementInfo.h"
+#include "GameLogic/Pathfinder/PassableZonesScope.h"
 #include "Common/LogicFrameProfiler.h"
 #include "GameLogic/Pathfinder/PathfindConstants.h"
 
@@ -3124,6 +3125,7 @@ Path* Pathfinder::findPath(Object* obj, const LocomotorSet& locomotorSet, const 
         isHuman = false;  // computer gets to cheat.
     }
 
+    PassableZonesScope passableZones(m_zoneManager);  // see PassableZonesScope.h
     m_zoneManager.clearPassableFlags();
     Path* hPat = findHierarchicalPath(isHuman, locomotorSet, from, rawTo, false);
     if (hPat) {
@@ -3756,6 +3758,7 @@ Path* Pathfinder::findGroundPath(const Coord3D* from, const Coord3D* rawTo, Int 
 #endif
     Bool centerInCell = false;
 
+    PassableZonesScope passableZones(m_zoneManager);  // see PassableZonesScope.h
     m_zoneManager.clearPassableFlags();
     Bool isHuman = true;
 
@@ -5572,6 +5575,7 @@ Path* Pathfinder::findClosestPath(Object* obj,
         m_isTunneling = true;  // We can't move from our current location.  So relax the constraints.
     }
 
+    PassableZonesScope passableZones(m_zoneManager);  // see PassableZonesScope.h
     Bool gotHierarchicalPath = false;
     if (m_isTunneling) {
         m_zoneManager.setAllPassable();  // can't optimize.
@@ -7681,6 +7685,7 @@ Path* Pathfinder::findAttackPath(const Object* obj,
     if (obj && obj->getControllingPlayer() && (obj->getControllingPlayer()->getPlayerType() == PLAYER_COMPUTER)) {
         isHuman = false;  // computer gets to cheat.
     }
+    PassableZonesScope passableZones(m_zoneManager);  // see PassableZonesScope.h
     m_zoneManager.clearPassableFlags();
     Path* hPat = findClosestHierarchicalPath(isHuman, locomotorSet, from, victimPos, isCrusher);
     if (hPat) {
