@@ -16,11 +16,9 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 11/12/2026 "@screenshot" in -shellClicks (GameClient/ShellClicks.h): the game's own screenshot
+// END @feature fnc12 11/12/2026 "@screenshot" in -shellClicks (GameClient/ShellClicks.h): the game's own screenshot
 // (sshotNNN.png in the user data folder), what the player sees.
 
 #pragma once
 
-struct ShellScreenshot
-{
-};
+struct ShellScreenshot {};

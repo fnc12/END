@@ -16,15 +16,14 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 13/12/2026 How much memory this process holds, for the headless test lines
+// END @feature fnc12 13/12/2026 How much memory this process holds, for the headless test lines
 // ("LAN_TEST memory ...", Common/LanTest.h): what a bot host of the pool costs in its lobby and in a game.
 
 #pragma once
 
-class ProcessMemory
-{
-public:
-	// The resident memory now and its peak so far, in megabytes; -1 where the system does not tell (Windows).
-	int residentMegabytes() const;
-	int peakResidentMegabytes() const;
+class ProcessMemory {
+  public:
+    // The resident memory now and its peak so far, in megabytes; -1 where the system does not tell (Windows).
+    int residentMegabytes() const;
+    int peakResidentMegabytes() const;
 };

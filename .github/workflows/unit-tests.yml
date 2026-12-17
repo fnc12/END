@@ -1,12 +1,12 @@
-# GeneralsX @build fnc12 22/11/2026 Unit tests (Tests/Catch2 and Editor/core, Catch2) on Linux, macOS and Windows.
-# GeneralsX @build fnc12 11/12/2026 Windows only now: Linux and macOS run them in END's own CI (Woodpecker, .woodpecker/),
+# END @build fnc12 22/11/2026 Unit tests (Tests/Catch2 and Editor/core, Catch2) on Linux, macOS and Windows.
+# END @build fnc12 11/12/2026 Windows only now: Linux and macOS run them in END's own CI (Woodpecker, .woodpecker/),
 # and so do the scripts' tests that ran on the Linux job (the website, the release packaging, the editor's icons: the
 # "scripts" step of .woodpecker/macos.yaml); the Windows editor client's tests run here.
 # Tests/Catch2 builds as a project of its own (only Catch2 and the small engine libraries it tests),
 # so this needs no vcpkg, no game build and no game data, and takes a few minutes.
 name: Unit Tests
 
-# GeneralsX @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves. No pull_request
+# END @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves. No pull_request
 # trigger: a pull request may be a stranger's code, and the jobs reach the owner's self-hosted machines. A pull
 # request's CI is started by hand on its branch: gh workflow run <file> --ref <branch> (docs/HOWTO/END-RELEASE.md).
 on:
@@ -45,7 +45,7 @@ jobs:
       - name: Run
         run: ctest --test-dir build/unit-tests -C Release --output-on-failure
 
-      # GeneralsX @feature fnc12 10/12/2026 The Windows editor client's logic without a window (its theme from the
+      # END @feature fnc12 10/12/2026 The Windows editor client's logic without a window (its theme from the
       # Windows app mode, the dark palette's contrast): plain .NET (it ran on the Linux job until 11/12/2026).
       - name: Editor Windows client tests
         run: dotnet test Editor/windows/EndEditor.Tests
@@ -80,7 +80,7 @@ jobs:
       - name: Configure
         run: cmake -S Editor/core -B build/editor-core -DCMAKE_BUILD_TYPE=Release
 
-      # GeneralsX @bugfix fnc12 11/12/2026 4 jobs: a bare --parallel is make's -j with no limit on Linux (Unix
+      # END @bugfix fnc12 11/12/2026 4 jobs: a bare --parallel is make's -j with no limit on Linux (Unix
       # Makefiles), 45 compilers in one second, and the hosted runner ran out of memory and shut down at 89% on every
       # run ("The runner has received a shutdown signal"). The hosted runners have 4 cores.
       - name: Build

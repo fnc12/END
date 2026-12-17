@@ -92,7 +92,7 @@ static Bool gInitializing = false;
 static Bool gDoPaint = true;
 static Bool isWinMainActive = false;
 
-// GeneralsX @refactor fnc12 08/12/2026 No prefix that encodes the kind of a name.
+// END @refactor fnc12 08/12/2026 No prefix that encodes the kind of a name.
 static HBITMAP loadScreenBitmap = nullptr;
 
 //#define DEBUG_WINDOWS_MESSAGES
@@ -507,8 +507,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
             //-------------------------------------------------------------------------
             case WM_NCHITTEST:
                 // Prevent the user from selecting the menu in fullscreen mode
-                if (!TheGlobalData->m_windowed)
+                if (!TheGlobalData->m_windowed) {
                     return HTCLIENT;
+                }
                 break;
 
             //-------------------------------------------------------------------------
@@ -544,8 +545,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
                     case SC_SIZE:
                     case SC_MAXIMIZE:
                     case SC_MONITORPOWER:
-                        if (!TheGlobalData->m_windowed)
+                        if (!TheGlobalData->m_windowed) {
                             return 1;
+                        }
                         break;
                 }
                 break;
@@ -577,8 +579,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
 
             //-------------------------------------------------------------------------
             case WM_MOVE: {
-                if (TheMouse)
+                if (TheMouse) {
                     TheMouse->refreshCursorCapture();
+                }
 
                 break;
             }
@@ -586,11 +589,13 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
             //-------------------------------------------------------------------------
             case WM_SIZE: {
                 // When W3D initializes, it resizes the window.  So stop repainting.
-                if (!gInitializing)
+                if (!gInitializing) {
                     gDoPaint = false;
+                }
 
-                if (TheMouse)
+                if (TheMouse) {
                     TheMouse->refreshCursorCapture();
+                }
 
                 break;
             }
@@ -601,19 +606,22 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
                 // reset the state of our keyboard cause we haven't been paying
                 // attention to the keys while focus was away
                 //
-                if (TheKeyboard)
+                if (TheKeyboard) {
                     TheKeyboard->resetKeys();
+                }
 
-                if (TheMouse)
+                if (TheMouse) {
                     TheMouse->regainFocus();
+                }
 
                 break;
             }
 
             //-------------------------------------------------------------------------
             case WM_KILLFOCUS: {
-                if (TheKeyboard)
+                if (TheKeyboard) {
                     TheKeyboard->resetKeys();
+                }
 
                 if (TheMouse) {
                     TheMouse->loseFocus();
@@ -638,13 +646,15 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
 
                     isWinMainActive = (BOOL)wParam;
 
-                    if (TheGameEngine)
+                    if (TheGameEngine) {
                         TheGameEngine->setIsActive(isWinMainActive);
+                    }
 
                     if (isWinMainActive) {
                         //restore mouse cursor to our custom version.
-                        if (TheWin32Mouse)
+                        if (TheWin32Mouse) {
                             TheWin32Mouse->setCursor(TheWin32Mouse->getMouseCursor());
+                        }
                     }
                 }
                 return 0;
@@ -655,15 +665,18 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
                 Int active = LOWORD(wParam);
 
                 if (active == WA_INACTIVE) {
-                    if (TheAudio)
+                    if (TheAudio) {
                         TheAudio->muteAudio(AudioManager::MuteAudioReason_WindowFocus);
+                    }
                 } else {
-                    if (TheAudio)
+                    if (TheAudio) {
                         TheAudio->unmuteAudio(AudioManager::MuteAudioReason_WindowFocus);
+                    }
 
                     // Cursor can only be captured after one of the activation events.
-                    if (TheMouse)
+                    if (TheMouse) {
                         TheMouse->refreshCursorCapture();
+                    }
                 }
                 break;
             }
@@ -693,20 +706,22 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
             case WM_RBUTTONDOWN:
             case WM_RBUTTONUP:
             case WM_RBUTTONDBLCLK: {
-                if (TheWin32Mouse)
+                if (TheWin32Mouse) {
                     TheWin32Mouse->addWin32Event(message, wParam, lParam, TheMessageTime);
+                }
 
                 return 0;
             }
 
             //-------------------------------------------------------------------------
-            // GeneralsX @feature fnc12 15/12/2026 The side buttons X1 (Back) and X2 (Forward): Back goes back in the
+            // END @feature fnc12 15/12/2026 The side buttons X1 (Back) and X2 (Forward): Back goes back in the
             // menus (GameClient/ShellMouseSideButtons.h). An application that processes them returns TRUE.
             case WM_XBUTTONDOWN:
             case WM_XBUTTONUP:
             case WM_XBUTTONDBLCLK: {
-                if (TheWin32Mouse)
+                if (TheWin32Mouse) {
                     TheWin32Mouse->addWin32Event(message, wParam, lParam, TheMessageTime);
+                }
 
                 return TRUE;
             }
@@ -714,8 +729,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
             //-------------------------------------------------------------------------
             case 0x020A:  // WM_MOUSEWHEEL
             {
-                if (TheWin32Mouse == nullptr)
+                if (TheWin32Mouse == nullptr) {
                     return 0;
+                }
 
                 long x = (long)LOWORD(lParam);
                 long y = (long)HIWORD(lParam);
@@ -723,8 +739,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
 
                 // ignore when outside of client area
                 GetWindowRect(ApplicationHWnd, &rect);
-                if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom)
+                if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) {
                     return 0;
+                }
 
                 TheWin32Mouse->addWin32Event(message, wParam, lParam, TheMessageTime);
                 return 0;
@@ -732,12 +749,14 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
 
             //-------------------------------------------------------------------------
             case WM_MOUSEMOVE: {
-                if (TheWin32Mouse == nullptr)
+                if (TheWin32Mouse == nullptr) {
                     return 0;
+                }
 
                 // ignore when window is not active
-                if (!isWinMainActive)
+                if (!isWinMainActive) {
                     return 0;
+                }
 
                 Int x = (Int)LOWORD(lParam);
                 Int y = (Int)HIWORD(lParam);
@@ -762,8 +781,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
 
             //-------------------------------------------------------------------------
             case WM_SETCURSOR: {
-                if (TheWin32Mouse && (HWND)wParam == ApplicationHWnd)
+                if (TheWin32Mouse && (HWND)wParam == ApplicationHWnd) {
                     TheWin32Mouse->setCursor(TheWin32Mouse->getMouseCursor());
+                }
                 return TRUE;  //tell Windows not to reset mouse cursor image to default.
             }
 
@@ -792,8 +812,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
             }
 
             case WM_ERASEBKGND: {
-                if (!gDoPaint)
+                if (!gDoPaint) {
                     return TRUE;  //we don't need to erase the background because we always draw entire window.
+                }
                 break;
             }
 
@@ -872,10 +893,11 @@ static Bool initializeAppWindows(HINSTANCE hInstance, Int nCmdShow, Bool runWind
 
     // Create our main window
     windowStyle = WS_POPUP | WS_VISIBLE;
-    if (runWindowed)
+    if (runWindowed) {
         windowStyle |= WS_MINIMIZEBOX | WS_SYSMENU | WS_DLGFRAME | WS_CAPTION;
-    else
+    } else {
         windowStyle |= WS_EX_TOPMOST | WS_SYSMENU;
+    }
 
     RECT rect;
     rect.left = 0;
@@ -911,8 +933,9 @@ static Bool initializeAppWindows(HINSTANCE hInstance, Int nCmdShow, Bool runWind
 
     if (!runWindowed) {
         SetWindowPos(hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
-    } else
+    } else {
         SetWindowPos(hWnd, HWND_TOP, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
+    }
 
     SetFocus(hWnd);
 
@@ -953,9 +976,9 @@ static LONG WINAPI UnHandledExceptionFilter(struct _EXCEPTION_POINTERS* e_info) 
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
-// GeneralsX @feature fnc12 09/12/2026 Map links from the web: HKCU\Software\Classes\endrts says that endrts:// links
+// END @feature fnc12 09/12/2026 Map links from the web: HKCU\Software\Classes\endrts says that endrts:// links
 // open this exe with the link as its argument ("<exe>" "%1"), the way Windows registers a URL scheme for one user.
-// GeneralsX @bugfix fnc12 10/12/2026 The command starts the game the way this start did: the launcher's folders
+// END @bugfix fnc12 10/12/2026 The command starts the game the way this start did: the launcher's folders
 // (GENERALSX_USER_DATA_DIR, CNC_GENERALS_ZH_PATH, ...) and the player's settings go into it as arguments
 // (end_links::MapLinkStartCommand). A bare "<exe>" "%1" lost them: the owner's game opened by a link read the Documents
 // folder's old Options.ini instead of his launcher's and showed 4:3 with black bars. A tool's or a test's start does
@@ -978,8 +1001,9 @@ class MapLinkSchemeRegistration {
 
 void MapLinkSchemeRegistration::write() const {
     const std::optional<std::wstring> executable = this->executablePath();
-    if (!executable.has_value())
+    if (!executable.has_value()) {
         return;
+    }
     const end_links::MapLinkStartCommand mapLinkStartCommand;
     std::optional<std::vector<std::string>> arguments = mapLinkStartCommand.arguments(this->gameStart());
     if (!arguments.has_value()) {
@@ -1020,8 +1044,9 @@ void MapLinkSchemeRegistration::write() const {
 std::optional<std::wstring> MapLinkSchemeRegistration::executablePath() const {
     std::wstring executable(32768, L'\0');
     const DWORD length = GetModuleFileNameW(nullptr, executable.data(), DWORD(executable.size()));
-    if (length == 0 || length >= executable.size())
+    if (length == 0 || length >= executable.size()) {
         return std::nullopt;
+    }
     executable.resize(length);
     return executable;
 }
@@ -1029,13 +1054,15 @@ std::optional<std::wstring> MapLinkSchemeRegistration::executablePath() const {
 end_links::GameStart MapLinkSchemeRegistration::gameStart() const {
     // The process runs with the UTF-8 code page (app.manifest): the arguments and the variables are UTF-8.
     end_links::GameStart gameStart;
-    for (Int argumentIndex = 1; argumentIndex < __argc; ++argumentIndex)
+    for (Int argumentIndex = 1; argumentIndex < __argc; ++argumentIndex) {
         gameStart.arguments.emplace_back(__argv[argumentIndex]);
+    }
     for (const std::string_view variable: end_links::MapLinkStartCommand().environmentVariables()) {
         const std::string name(variable);
         const char* value = getenv(name.c_str());
-        if (value != nullptr && value[0] != '\0')
+        if (value != nullptr && value[0] != '\0') {
             gameStart.environment.emplace(name, value);
+        }
     }
     return gameStart;
 }
@@ -1054,16 +1081,18 @@ Bool MapLinkSchemeRegistration::commandExists() const {
 std::wstring MapLinkSchemeRegistration::wide(std::string_view text) const {
     const int length = MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), nullptr, 0);
     std::wstring result(size_t(length > 0 ? length : 0), L'\0');
-    if (length > 0)
+    if (length > 0) {
         MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), result.data(), length);
+    }
     return result;
 }
 
 std::string MapLinkSchemeRegistration::utf8(std::wstring_view text) const {
     const int length = WideCharToMultiByte(CP_UTF8, 0, text.data(), int(text.size()), nullptr, 0, nullptr, nullptr);
     std::string result(size_t(length > 0 ? length : 0), '\0');
-    if (length > 0)
+    if (length > 0) {
         WideCharToMultiByte(CP_UTF8, 0, text.data(), int(text.size()), result.data(), length, nullptr, nullptr);
+    }
     return result;
 }
 
@@ -1098,7 +1127,7 @@ Int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 
         CommandLine::parseCommandLineForStartup();
 
-        // GeneralsX @feature fnc12 09/12/2026 Map links from the web (Common/MapLinkInbox.h): endrts:// opens this game
+        // END @feature fnc12 09/12/2026 Map links from the web (Common/MapLinkInbox.h): endrts:// opens this game
         // (HKCU, no administrator needed, written on every start so a moved END folder is followed). A start by a link
         // gives it to the game that already runs and quits, so there is never a second game.
         MapLinkSchemeRegistration().write();
@@ -1107,9 +1136,9 @@ Int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
             return 0;
         }
 
-        // GeneralsX @feature fnc12 08/12/2026 The player's Zero Hour data (Steam, the registry, the folder of END), unless
+        // END @feature fnc12 08/12/2026 The player's Zero Hour data (Steam, the registry, the folder of END), unless
         // the player chose the folder; without it the game cannot start, so the player is told what to do.
-        // GeneralsX @feature fnc12 10/12/2026 The folder is remembered; without one the player is asked where Zero Hour
+        // END @feature fnc12 10/12/2026 The folder is remembered; without one the player is asked where Zero Hour
         // is (Common/GameDataStartupFlow.h). Quit there ends the game here.
         {
             const GameDataStartup gameDataStartup;
@@ -1155,15 +1184,16 @@ Int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
         loadScreenBitmap =
             (HBITMAP)LoadImage(hInstance, "Install_Final.bmp", IMAGE_BITMAP, 0, 0, LR_SHARED | LR_LOADFROMFILE);
 #endif
-        // GeneralsX @bugfix fnc12 28/11/2026 An exe outside the game folder (the data from CNC_GENERALS_ZH_PATH): the
+        // END @bugfix fnc12 28/11/2026 An exe outside the game folder (the data from CNC_GENERALS_ZH_PATH): the
         // splash image is in the game data. The file systems do not exist yet, so the variable is read here.
         if (!loadScreenBitmap) {
-            // GeneralsX @refactor fnc12 09/12/2026 Style: no abbreviations (AGENTS.md).
+            // END @refactor fnc12 09/12/2026 Style: no abbreviations (AGENTS.md).
             const char* dataDirectory = getenv("CNC_GENERALS_ZH_PATH");
             if (dataDirectory && dataDirectory[0]) {
                 AsciiString splashPath(dataDirectory);
-                if (!splashPath.endsWith("\\") && !splashPath.endsWith("/"))
+                if (!splashPath.endsWith("\\") && !splashPath.endsWith("/")) {
                     splashPath.concat('\\');
+                }
                 splashPath.concat("Install_Final.bmp");
                 loadScreenBitmap =
                     (HBITMAP)LoadImage(hInstance, splashPath.str(), IMAGE_BITMAP, 0, 0, LR_SHARED | LR_LOADFROMFILE);
@@ -1202,7 +1232,7 @@ Int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
                                AsciiString(VERSION_BUILDLOC),
                                AsciiString(__TIME__),
                                AsciiString(__DATE__));
-        // GeneralsX @feature fnc12 08/12/2026 The END build, first in the log.
+        // END @feature fnc12 08/12/2026 The END build, first in the log.
         fprintf(stderr, "[END] %s\n", TheVersion->getAsciiEndVersion().str());
         fflush(stderr);
 

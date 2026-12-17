@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 15/12/2026 One icon of the control bar's build queue (GameClient/BuildQueueStacking.h):
+// END @feature fnc12 15/12/2026 One icon of the control bar's build queue (GameClient/BuildQueueStacking.h):
 // consecutive entries of the production queue that build the same unit, shown as one icon with their count.
 
 #pragma once

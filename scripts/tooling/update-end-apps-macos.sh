@@ -196,7 +196,7 @@ build_app() {
                 # (bash 3.2 calls an empty "${array[@]}" unbound under set -u.)
                 "${LOW_PRIORITY[@]}" ./scripts/build/macos/build-macos-zh.sh ${configure_args[@]+"${configure_args[@]}"} || exit 1
                 GX_BUNDLE_APP_OUTPUT="${out}" "${LOW_PRIORITY[@]}" ./scripts/build/macos/bundle-macos-zh.sh || exit 1
-                # GeneralsX @build fnc12 15/12/2026 END's official maps ("Straight to Hormuz") made from this commit,
+                # END @build fnc12 15/12/2026 END's official maps ("Straight to Hormuz") made from this commit,
                 # where the release puts them (Contents/Resources/EndMaps.big): before, the app had none and its END
                 # Maps tab was empty. Needs the Mac's game data (~/GeneralsX, as the map tests).
                 "${LOW_PRIORITY[@]}" cmake -S Editor/core -B build/editor-cli -DCMAKE_BUILD_TYPE=Release -DEND_EDITOR_BUILD_TESTS=OFF || exit 1

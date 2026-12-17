@@ -1,9 +1,9 @@
 name: Cross-platform Replay Tests
 
-# GeneralsX @build fnc12 26/11/2026 Plays the test replays (Tests/replays/macos) headless on the
+# END @build fnc12 26/11/2026 Plays the test replays (Tests/replays/macos) headless on the
 # owner's self-hosted machines, then checks that every platform computed the same logic CRCs and
 # the same name key table (cross-play needs both).
-# GeneralsX @build fnc12 11/12/2026 Windows only now (the owner's decision: no Linux or macOS job on GitHub). The macOS
+# END @build fnc12 11/12/2026 Windows only now (the owner's decision: no Linux or macOS job on GitHub). The macOS
 # and Linux jobs (replays, map tests, LAN and online games, the release package check, the campaign tests) and the
 # cross-platform comparison moved to END's own CI (Woodpecker: .woodpecker/, docs/WORKDIR/support/WOODPECKER-CI.md).
 # This job still uploads its CRCs, name key summaries and result lines as replay-results-windows-x86.

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 One step of -shellClicks (GameClient/ShellClicks.h) and how long after the step
+// END @feature fnc12 08/12/2026 One step of -shellClicks (GameClient/ShellClicks.h) and how long after the step
 // before it (or the shell's start) it comes.
 
 #pragma once

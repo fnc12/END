@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 27/11/2026 Map objects owned by a start position (END Editor).
+// END @feature fnc12 27/11/2026 Map objects owned by a start position (END Editor).
 //
 // A multiplayer map's SidesList has no players of the game: they are made when the game starts,
 // one per lobby slot. The END Editor lets a map object be owned by a start position instead: its
@@ -28,23 +28,23 @@
 
 #pragma once
 
-namespace StartPositionOwner
-{
-	// The 0-based start position of an originalOwner "teamStart<N>" (N 1..8), or -1 for any other
-	// owner.
-	inline int parse(const char *owner)
-	{
-		if (owner == nullptr)
-			return -1;
-		static const char prefix[] = "teamStart";
-		for (int i = 0; prefix[i] != '\0'; ++i)
-		{
-			if (owner[i] != prefix[i])
-				return -1;
-		}
-		const char *number = owner + sizeof(prefix) - 1;
-		if (number[0] < '1' || number[0] > '8' || number[1] != '\0')
-			return -1;
-		return number[0] - '1';
-	}
+namespace StartPositionOwner {
+    // The 0-based start position of an originalOwner "teamStart<N>" (N 1..8), or -1 for any other
+    // owner.
+    inline int parse(const char* owner) {
+        if (owner == nullptr) {
+            return -1;
+        }
+        static const char prefix[] = "teamStart";
+        for (int i = 0; prefix[i] != '\0'; ++i) {
+            if (owner[i] != prefix[i]) {
+                return -1;
+            }
+        }
+        const char* number = owner + sizeof(prefix) - 1;
+        if (number[0] < '1' || number[0] > '8' || number[1] != '\0') {
+            return -1;
+        }
+        return number[0] - '1';
+    }
 }

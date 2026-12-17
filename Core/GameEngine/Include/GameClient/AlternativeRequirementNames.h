@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 15/12/2026 The "Requires:" line of a build button's tooltip names every alternative of an
+// END @bugfix fnc12 15/12/2026 The "Requires:" line of a build button's tooltip names every alternative of an
 // "or" prerequisite once (owner's report, 15/12/2026: "Requires: Arms Dealer or Arms Dealer"). An INI line
 // "Object = A B C" is one prerequisite that any of A, B or C satisfies; EA's ProductionPrerequisite::getRequiresList
 // named only the last two of them, and two templates of the same display name (the GLA generals' Arms Dealers) came

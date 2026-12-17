@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 15/12/2026 END's own check for a newer version (the owner's decision of 15/12/2026; it
+// END @feature fnc12 15/12/2026 END's own check for a newer version (the owner's decision of 15/12/2026; it
 // replaces GeneralsX's, which asked GitHub about GeneralsX). The first time the main menu opens, the game asks
 // endrts.com/download/latest.json (website/build_site.py writes it on every release) in the background: libcurl's multi
 // interface advanced from the main menu's update (end_online::HttpFileDownload), 5 s to connect, 10 s at most, never

@@ -127,15 +127,17 @@ void Mouse::moveMouse(Int x, Int y, Int relOrAbs) {
         m_currMouse.pos.y = y;
     }
 
-    if (m_currMouse.pos.x > m_maxX)
+    if (m_currMouse.pos.x > m_maxX) {
         m_currMouse.pos.x = m_maxX;
-    else if (m_currMouse.pos.x < m_minX)
+    } else if (m_currMouse.pos.x < m_minX) {
         m_currMouse.pos.x = m_minX;
+    }
 
-    if (m_currMouse.pos.y > m_maxY)
+    if (m_currMouse.pos.y > m_maxY) {
         m_currMouse.pos.y = m_maxY;
-    else if (m_currMouse.pos.y < m_minY)
+    } else if (m_currMouse.pos.y < m_minY) {
         m_currMouse.pos.y = m_minY;
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -166,8 +168,9 @@ void Mouse::updateMouseData() {
         // GeneralsX @bugfix BenderAI 17/02/2026 Debug mouse events
         //fprintf(stderr, "[MOUSE] updateMouseData: %d events this frame\n", index - 1);
         m_eventsThisFrame = index - 1;
-    } else
+    } else {
         m_eventsThisFrame = 0;
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -182,16 +185,18 @@ void Mouse::processMouseEvent(Int index) {
     m_currMouse.wheelPos = 0;
 
     // what type of movement commands are we setup for
-    if (m_inputMovesAbsolute == TRUE)
+    if (m_inputMovesAbsolute == TRUE) {
         movementType = MOUSE_MOVE_ABSOLUTE;
-    else
+    } else {
         movementType = MOUSE_MOVE_RELATIVE;
+    }
 
     // set the time of this event to the correct time
     m_currMouse.time = m_mouseEvents[index].time;
 
-    if (index == 0)
+    if (index == 0) {
         checkForDrag();
+    }
 
     // add Mouse Position Changes to Master Position
     moveMouse(m_mouseEvents[index].pos.x, m_mouseEvents[index].pos.y, movementType);
@@ -199,12 +204,12 @@ void Mouse::processMouseEvent(Int index) {
     // Cumulate Wheel Adjustments
     m_currMouse.wheelPos += m_mouseEvents[index].wheelPos;
 
-    // GeneralsX @feature fnc12 27/11/2026 Trackpad gestures are per event, never cumulated.
+    // END @feature fnc12 27/11/2026 Trackpad gestures are per event, never cumulated.
     m_currMouse.gesture = m_mouseEvents[index].gesture;
     m_currMouse.gestureX = m_mouseEvents[index].gestureX;
     m_currMouse.gestureY = m_mouseEvents[index].gestureY;
 
-    // GeneralsX @feature fnc12 15/12/2026 A side button press is per event too.
+    // END @feature fnc12 15/12/2026 A side button press is per event too.
     m_currMouse.sideButton = m_mouseEvents[index].sideButton;
 
     // Check Left Mouse State
@@ -400,10 +405,11 @@ Mouse::Mouse() {
     m_inputMovesAbsolute = FALSE;
 
     m_currentCursor = ARROW;
-    if (TheGlobalData && TheGlobalData->m_winCursors)
+    if (TheGlobalData && TheGlobalData->m_winCursors) {
         m_currentRedrawMode = RM_WINDOWS;
-    else
+    } else {
         m_currentRedrawMode = RM_W3D;  //RM_WINDOWS;
+    }
     m_visible = FALSE;
     m_isCursorCaptured = FALSE;
     m_tooltipFontName = "Times New Roman";
@@ -470,12 +476,14 @@ Mouse::Mouse() {
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 Mouse::~Mouse() {
-    if (m_tooltipDisplayString)
+    if (m_tooltipDisplayString) {
         TheDisplayStringManager->freeDisplayString(m_tooltipDisplayString);
+    }
     m_tooltipDisplayString = nullptr;
 
-    if (m_cursorTextDisplayString)
+    if (m_cursorTextDisplayString) {
         TheDisplayStringManager->freeDisplayString(m_cursorTextDisplayString);
+    }
     m_cursorTextDisplayString = nullptr;
 }
 
@@ -490,8 +498,9 @@ void Mouse::parseIni() {
 /** Initialize the mouse */
 //-------------------------------------------------------------------------------------------------
 void Mouse::init() {
-    if (TheGlobalData && TheGlobalData->m_winCursors)
+    if (TheGlobalData && TheGlobalData->m_winCursors) {
         m_currentRedrawMode = RM_WINDOWS;
+    }
 
     // device info
     m_numButtons = 2;  // by default just have 2 buttons
@@ -524,8 +533,9 @@ void Mouse::init() {
 /** Tell mouse system display resolution changed. */
 //-------------------------------------------------------------------------------------------------
 void Mouse::onResolutionChanged() {
-    if (m_tooltipDisplayString)
+    if (m_tooltipDisplayString) {
         TheDisplayStringManager->freeDisplayString(m_tooltipDisplayString);
+    }
     m_tooltipDisplayString = nullptr;
 
     m_tooltipDisplayString = TheDisplayStringManager->newDisplayString();
@@ -567,8 +577,9 @@ void Mouse::reset() {
     ///@ todo Write Mouse::reset() if there needs to be anything here
 
     // reset the text of the cursor text
-    if (m_cursorTextDisplayString)
+    if (m_cursorTextDisplayString) {
         m_cursorTextDisplayString->reset();
+    }
 
     blockCapture(CursorCaptureBlockReason_NoInit);
 }
@@ -591,8 +602,9 @@ void Mouse::update() {
 void Mouse::createStreamMessages() {
 
     // sanity
-    if (TheMessageStream == nullptr)
+    if (TheMessageStream == nullptr) {
         return;  // no place to put messages
+    }
 
     GameMessage* msg = nullptr;
     UnsignedInt now = timeGetTime();
@@ -603,8 +615,9 @@ void Mouse::createStreamMessages() {
     msg->appendIntegerArgument(TheKeyboard->getModifierFlags());
 
     Int delay = m_tooltipDelayTime;
-    if (m_tooltipDelay >= 0)
+    if (m_tooltipDelay >= 0) {
         delay = m_tooltipDelay;
+    }
     if (TheGlobalData->m_scriptDebug) {
         //No delay while scriptdebugging!
         delay = 0;
@@ -625,8 +638,9 @@ void Mouse::createStreamMessages() {
 
     for (Int i = 0; i < m_eventsThisFrame; ++i) {
         processMouseEvent(i);
-        if (m_currMouse.deltaPos.x || m_currMouse.deltaPos.y)
+        if (m_currMouse.deltaPos.x || m_currMouse.deltaPos.y) {
             m_stillTime = now;
+        }
 
         // button messages
         msg = nullptr;
@@ -737,7 +751,7 @@ void Mouse::createStreamMessages() {
             msg->appendIntegerArgument(TheKeyboard->getModifierFlags());
         }
 
-        // GeneralsX @feature fnc12 27/11/2026 Trackpad pan/pinch (macOS). Same message as the wheel so
+        // END @feature fnc12 27/11/2026 Trackpad pan/pinch (macOS). Same message as the wheel so
         // the window system sees it first (list boxes scroll), with 3 extra arguments:
         // (3) Int kind (TrackpadGesture::Kind), (4) Real x, (5) Real y. Spin (1) is 0, so code that
         // only knows the wheel treats it as no wheel movement. Raw input messages are client-only:
@@ -752,7 +766,7 @@ void Mouse::createStreamMessages() {
             msg->appendRealArgument(m_currMouse.gestureY);
         }
 
-        // GeneralsX @feature fnc12 15/12/2026 The side buttons: Back in a shell menu is Esc
+        // END @feature fnc12 15/12/2026 The side buttons: Back in a shell menu is Esc
         // (GameClient/ShellMouseSideButtons.h); nothing in a match.
         if (m_currMouse.sideButton != MouseSideButton::None) {
             const ShellMouseSideButtons shellMouseSideButtons;
@@ -828,17 +842,20 @@ void Mouse::setCursorTooltip(UnicodeString tooltip, Int delay, const RGBColor* c
 void Mouse::setMouseText(UnicodeString text, const RGBAColorInt* color, const RGBAColorInt* dropColor) {
 
     // sanity, if no display string has been created, get out of here
-    if (m_cursorTextDisplayString == nullptr)
+    if (m_cursorTextDisplayString == nullptr) {
         return;
+    }
 
     // set the text into the cursor display string
     m_cursorTextDisplayString->setText(text);
 
     // save the colors to draw in
-    if (color)
+    if (color) {
         m_cursorTextColor = *color;
-    if (dropColor)
+    }
+    if (dropColor) {
         m_cursorTextDropColor = *dropColor;
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -934,27 +951,32 @@ void Mouse::initCapture() {
 
 // ------------------------------------------------------------------------------------------------
 Bool Mouse::canCapture() const {
-    if (m_captureBlockReasonBits != 0)
+    if (m_captureBlockReasonBits != 0) {
         return false;
+    }
 
     DEBUG_ASSERTCRASH(TheDisplay != nullptr, ("The Display is null"));
     const Bool inInteractiveGame = TheGameLogic && TheGameLogic->isInInteractiveGame();
 
     if (TheDisplay->getWindowed()) {
         if (inInteractiveGame) {
-            if ((m_cursorCaptureMode & CursorCaptureMode_EnabledInWindowedGame) == 0)
+            if ((m_cursorCaptureMode & CursorCaptureMode_EnabledInWindowedGame) == 0) {
                 return false;
+            }
         } else {
-            if ((m_cursorCaptureMode & CursorCaptureMode_EnabledInWindowedMenu) == 0)
+            if ((m_cursorCaptureMode & CursorCaptureMode_EnabledInWindowedMenu) == 0) {
                 return false;
+            }
         }
     } else {
         if (inInteractiveGame) {
-            if ((m_cursorCaptureMode & CursorCaptureMode_EnabledInFullscreenGame) == 0)
+            if ((m_cursorCaptureMode & CursorCaptureMode_EnabledInFullscreenGame) == 0) {
                 return false;
+            }
         } else {
-            if ((m_cursorCaptureMode & CursorCaptureMode_EnabledInFullscreenMenu) == 0)
+            if ((m_cursorCaptureMode & CursorCaptureMode_EnabledInFullscreenMenu) == 0) {
                 return false;
+            }
         }
     }
 
@@ -1092,8 +1114,9 @@ void Mouse::drawTooltip() {
 void Mouse::drawCursorText() {
 
     // sanity
-    if (m_cursorTextDisplayString == nullptr)
+    if (m_cursorTextDisplayString == nullptr) {
         return;
+    }
 
     // get the colors to draw the text in an acceptable format
     Color color, dropColor;
@@ -1118,8 +1141,9 @@ void Mouse::drawCursorText() {
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 Int Mouse::getCursorIndex(const AsciiString& name) {
-    if (name.isEmpty())
+    if (name.isEmpty()) {
         return INVALID_MOUSE_CURSOR;
+    }
 
     /** @todo This is silly to have to define these names from INI in the code ...
 		* that should be changed (CBD) */
@@ -1182,8 +1206,9 @@ Int Mouse::getCursorIndex(const AsciiString& name) {
     static_assert(ARRAY_SIZE(CursorININames) == NUM_MOUSE_CURSORS, "Incorrect array size");
 
     for (Int i = 0; i < NUM_MOUSE_CURSORS; ++i) {
-        if (name.compareNoCase(CursorININames[i]) == 0)
+        if (name.compareNoCase(CursorININames[i]) == 0) {
             return i;
+        }
     }
 
     DEBUG_CRASH(("Mouse::getCursorIndex - Invalid cursor name '%s'", name.str()));
@@ -1195,8 +1220,9 @@ Int Mouse::getCursorIndex(const AsciiString& name) {
 void Mouse::setCursor(MouseCursor cursor) {
 
     // if cursor has not changed do nothing
-    if (m_currentCursor == cursor)
+    if (m_currentCursor == cursor) {
         return;
+    }
 
     // only if we have a display cursor do we do anything with mouse text
     if (m_cursorTextDisplayString != nullptr) {
@@ -1206,12 +1232,13 @@ void Mouse::setCursor(MouseCursor cursor) {
         // if there is text present into the cursor info, set it into the mouse, otherwise
         // just clear out the text for the cursor text
         //
-        if (cursorInfo->cursorText.isEmpty() == FALSE)
+        if (cursorInfo->cursorText.isEmpty() == FALSE) {
             setMouseText(TheGameText->fetch(cursorInfo->cursorText.str()),
                          &(cursorInfo->cursorTextColor),
                          &(cursorInfo->cursorTextDropColor));
-        else
+        } else {
             setMouseText(L"", nullptr, nullptr);
+        }
     }
 }
 

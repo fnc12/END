@@ -16,9 +16,9 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 Esc in the shell presses the screen's Back button (GameClient/ShellEscape.h).
+// END @feature fnc12 09/12/2026 Esc in the shell presses the screen's Back button (GameClient/ShellEscape.h).
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "GameClient/ShellEscape.h"
 
@@ -29,35 +29,37 @@
 #include "GameClient/WindowButtons.h"
 #include "GameClient/WindowLayout.h"
 
-Bool ShellEscape::pressBackButton() const
-{
-	if (TheShell == nullptr || !TheShell->isShellActive() || TheWindowManager == nullptr || TheWindowManager->winIsModalActive())
-		return FALSE;
-	WindowLayout *screen = TheShell->top();
-	if (screen == nullptr)
-		return FALSE;
+Bool ShellEscape::pressBackButton() const {
+    if (TheShell == nullptr || !TheShell->isShellActive() || TheWindowManager == nullptr ||
+        TheWindowManager->winIsModalActive()) {
+        return FALSE;
+    }
+    WindowLayout* screen = TheShell->top();
+    if (screen == nullptr) {
+        return FALSE;
+    }
 
-	// The top level windows, topmost first: a layout shown over the screen (the Options menu, which EA opens over the
-	// main menu without the shell and whose own Esc handler never gets the key: its parent takes no focus) before
-	// the screen; never anything under the screen.
-	const EscapeRouting escapeRouting;
-	const WindowButtons windowButtons;
-	for (GameWindow *root = TheWindowManager->winGetWindowList(); root != nullptr; root = root->winGetNext())
-	{
-		WindowLayout *layout = root->winGetLayout();
-		if (root->winIsHidden() || layout == nullptr || layout->isHidden())
-			continue;
-		std::vector<GameWindow *> buttons;
-		std::vector<ShellButton> shellButtons;
-		windowButtons.collect(root, buttons, shellButtons);
-		const std::optional<std::size_t> buttonIndex = escapeRouting.shellBackButton(shellButtons);
-		if (buttonIndex)
-		{
-			windowButtons.press(buttons.at(*buttonIndex));
-			return TRUE;
-		}
-		if (layout == screen)
-			return FALSE;
-	}
-	return FALSE;
+    // The top level windows, topmost first: a layout shown over the screen (the Options menu, which EA opens over the
+    // main menu without the shell and whose own Esc handler never gets the key: its parent takes no focus) before
+    // the screen; never anything under the screen.
+    const EscapeRouting escapeRouting;
+    const WindowButtons windowButtons;
+    for (GameWindow* root = TheWindowManager->winGetWindowList(); root != nullptr; root = root->winGetNext()) {
+        WindowLayout* layout = root->winGetLayout();
+        if (root->winIsHidden() || layout == nullptr || layout->isHidden()) {
+            continue;
+        }
+        std::vector<GameWindow*> buttons;
+        std::vector<ShellButton> shellButtons;
+        windowButtons.collect(root, buttons, shellButtons);
+        const std::optional<std::size_t> buttonIndex = escapeRouting.shellBackButton(shellButtons);
+        if (buttonIndex) {
+            windowButtons.press(buttons.at(*buttonIndex));
+            return TRUE;
+        }
+        if (layout == screen) {
+            return FALSE;
+        }
+    }
+    return FALSE;
 }

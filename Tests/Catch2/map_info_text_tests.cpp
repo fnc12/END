@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 16/12/2026 The text under the map dialog's preview (Core/GameEngine/Include/GameClient/
+// END @feature fnc12 16/12/2026 The text under the map dialog's preview (Core/GameEngine/Include/GameClient/
 // MapInfoText.h): the map's name, players, author and description; the owner asked where a map's description is.
 #include <catch2/catch_all.hpp>
 

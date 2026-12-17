@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GeneralsX @build fnc12 11/12/2026 One platform's results of the replay and campaign tests, for the cross-platform
+# END @build fnc12 11/12/2026 One platform's results of the replay and campaign tests, for the cross-platform
 # comparison (compare-platform-results.sh): what GitHub's replay jobs uploaded as replay-results-<platform>, now made by
 # END's own CI (.woodpecker/). Only the compared values leave the game logs: each replay's logic CRCs (frame + CRC),
 # its name key table summary lines, the campaign missions' CRCs; never a game log or a game file.

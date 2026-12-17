@@ -29,7 +29,7 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
-// GeneralsX @bugfix fnc12 11/12/2026 <chrono> before the engine headers that define min/max macros (GCC).
+// END @bugfix fnc12 11/12/2026 <chrono> before the engine headers that define min/max macros (GCC).
 #include "GameClient/ResolutionConfirmation.h"
 
 #if defined(SAGE_USE_GAMESPY)
@@ -132,13 +132,13 @@ static NameKeyType skirmishID = NAMEKEY_INVALID;
 static NameKeyType onlineID = NAMEKEY_INVALID;
 static NameKeyType networkID = NAMEKEY_INVALID;
 static NameKeyType optionsID = NAMEKEY_INVALID;
-// GeneralsX @feature fnc12 07/12/2026 END online: the Online button (the LAN lobby through the END relay server)
+// END @feature fnc12 07/12/2026 END online: the Online button (the LAN lobby through the END relay server)
 static NameKeyType endOnlineID = NAMEKEY_INVALID;
 static GameWindow* buttonEndOnline = nullptr;
 static OnlineConnectDialog onlineConnectDialog;
-// GeneralsX @feature fnc12 09/12/2026 Map links from the web (Common/MapLinkInbox.h): the download box, then Skirmish.
+// END @feature fnc12 09/12/2026 Map links from the web (Common/MapLinkInbox.h): the download box, then Skirmish.
 static MapLinkDialog mapLinkDialog;
-// GeneralsX @feature fnc12 15/12/2026 The line about a newer END over the version (GameClient/UpdateNoticeLine.h).
+// END @feature fnc12 15/12/2026 The line about a newer END over the version (GameClient/UpdateNoticeLine.h).
 static UpdateNoticeLine updateNoticeLine;
 static NameKeyType exitID = NAMEKEY_INVALID;
 static NameKeyType motdID = NAMEKEY_INVALID;
@@ -201,7 +201,7 @@ static GameWindow* buttonEasy = nullptr;
 static GameWindow* buttonMedium = nullptr;
 static GameWindow* buttonHard = nullptr;
 static GameWindow* buttonDiffBack = nullptr;
-// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+// END @refactor fnc12 07/12/2026 std::array instead of a C array.
 static std::array<GameWindow*, DROPDOWN_COUNT> dropDownWindows;
 
 static Bool buttonPushed = FALSE;
@@ -213,7 +213,7 @@ static GameWindow* fallbackCreditLabel = nullptr;
 
 enum { SHOW_NONE = 0, SHOW_TRAINING, SHOW_USA, SHOW_GLA, SHOW_CHINA, SHOW_SKIRMISH, SHOW_FRAMES_LIMIT = 20 };
 
-// GeneralsX @refactor fnc12 09/12/2026 Style: a flag is a Bool (AGENTS.md).
+// END @refactor fnc12 09/12/2026 Style: a flag is a Bool (AGENTS.md).
 static Bool showFade = FALSE;
 static Int dropDown = DROPDOWN_NONE;
 static Int pendingDropDown = DROPDOWN_NONE;
@@ -230,7 +230,7 @@ static Bool launchChallengeMenu = FALSE;
 
 static Bool dontAllowTransitions = FALSE;
 
-// GeneralsX @feature fnc12 21/11/2026 A screen opened from the Single Player menu (Custom Mission)
+// END @feature fnc12 21/11/2026 A screen opened from the Single Player menu (Custom Mission)
 // can ask the main menu to come back with the Single Player menu open instead of the top menu.
 static Bool returnToSinglePlayerMenu = FALSE;
 static Bool openSinglePlayerMenuOnEnter = FALSE;
@@ -238,14 +238,14 @@ void MainMenuReturnToSinglePlayerMenu() {
     returnToSinglePlayerMenu = TRUE;
 }
 
-// GeneralsX @refactor fnc12 15/12/2026 A constexpr constant.
+// END @refactor fnc12 15/12/2026 A constexpr constant.
 constexpr Int CORNER = 10;
 void AcceptResolution();
 void DeclineResolution();
 GameWindow* resAcceptMenu = nullptr;
 extern DisplaySettings oldDispSettings, newDispSettings;
 extern Bool dispChanged;
-// GeneralsX @bugfix fnc12 11/12/2026 EA's 15 s countdown of the resolution dialog, on again
+// END @bugfix fnc12 11/12/2026 EA's 15 s countdown of the resolution dialog, on again
 // (GameClient/ResolutionConfirmation.h): without an answer the old resolution comes back by itself.
 static ResolutionConfirmation resolutionConfirmation(std::chrono::seconds(15));
 static Int resolutionDialogSecondsShown = 0;
@@ -290,16 +290,18 @@ static void quitCallback() {
         //  NOW WE PERSUADE THE MEMORYPOOLMANAGER TO RETURN STUPID FROM ITS FREE()
         //    if (TheMemoryPoolFactory) TheMemoryPoolFactory->prepareForMinSpecShutDown();
     }
-    if (TheGameLogic->isInGame())
+    if (TheGameLogic->isInGame()) {
         TheGameLogic->exitGame();
+    }
 }
 
 void setupGameStart(AsciiString mapName, GameDifficulty diff) {
     TheCampaignManager->setGameDifficulty(diff);
 
     if (launchChallengeMenu) {
-        if (TheChallengeGenerals)
+        if (TheChallengeGenerals) {
             TheChallengeGenerals->setCurrentDifficulty(diff);
+        }
 
         campaignSelected = TRUE;
         TheShell->push("Menus/ChallengeMenu.wnd");
@@ -326,8 +328,9 @@ void prepareCampaignGame(GameDifficulty diff) {
 static void doGameStart() {
     startGame = FALSE;
 
-    if (TheGameLogic->isInGame())
+    if (TheGameLogic->isInGame()) {
         TheGameLogic->clearGameData();
+    }
 
     // send a message to the logic for a new game
     GameMessage* msg = TheMessageStream->appendMessage(GameMessage::MSG_NEW_GAME);
@@ -367,84 +370,103 @@ void initialHide() {
     GameWindow* win = nullptr;
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionGLA"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionChina"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionUS"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinGrowMarker"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionTraining"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionTrainingSmall"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionTrainingMedium"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
 
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionSkirmish"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionSkirmishSmall"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionSkirmishMedium"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
 
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionUS"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionUSSmall"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionUSMedium"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
 
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionGLA"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionGLASmall"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionGLAMedium"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
 
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionChina"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionChinaSmall"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
     win = TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionChinaMedium"));
-    if (win)
+    if (win) {
         win->winHide(TRUE);
+    }
 }
 
 // GeneralsX @tweak BenderAI 31/03/2026 Print fixed project watermark in optional main-menu LabelVersion widget.
@@ -497,8 +519,9 @@ static void initLabelVersion() {
                 int baseSize = 12;
                 float scaleY = TheDisplay ? ((float)TheDisplay->getHeight() / 600.0f) : 1.0f;
                 int scaledSize = (scaleY > 1.0f) ? (int)(baseSize * scaleY * 0.70f) : baseSize;
-                if (scaledSize < baseSize)
+                if (scaledSize < baseSize) {
                     scaledSize = baseSize;
+                }
                 fallbackCreditLabel->winSetFont(TheWindowManager->winFindFont("Arial", scaledSize, FALSE));
                 fallbackCreditLabel->winSetEnabledTextColors(GameMakeColor(255, 220, 60, 255),
                                                              GameMakeColor(0, 0, 0, 0));
@@ -508,14 +531,15 @@ static void initLabelVersion() {
     }
 }
 
-// GeneralsX @feature fnc12 07/12/2026 END online: our Online button takes the place of the dead Generals Online
+// END @feature fnc12 07/12/2026 END online: our Online button takes the place of the dead Generals Online
 // one (it points at a server we do not run), which stays in the layout, hidden; its code is unchanged. The
 // new button copies the old one's look and place, and takes its place in the menu's transitions (they
 // would show the old one again).
 static GameWindow* createEndOnlineButton(GameWindow& buttonOnline, NameKeyType endOnlineID) {
     GameWindow* parent = buttonOnline.winGetParent();
-    if (parent == nullptr || TheWindowManager == nullptr)
+    if (parent == nullptr || TheWindowManager == nullptr) {
         return nullptr;
+    }
 
     ICoord2D position;
     ICoord2D size;
@@ -543,17 +567,20 @@ static GameWindow* createEndOnlineButton(GameWindow& buttonOnline, NameKeyType e
                                                                 &instanceData,
                                                                 nullptr,
                                                                 FALSE);
-    if (button == nullptr)
+    if (button == nullptr) {
         return nullptr;
-    if (buttonOnline.winGetFont())
+    }
+    if (buttonOnline.winGetFont()) {
         button->winSetFont(buttonOnline.winGetFont());
+    }
     GadgetButtonSetText(button, TheGameText->fetch("GUI:EndOnlineLobby"));
-    if (TheTransitionHandler)
+    if (TheTransitionHandler) {
         TheTransitionHandler->replaceWindowInGroups("MainMenu.wnd:ButtonOnline", "MainMenu.wnd:ButtonEndOnline");
+    }
     return button;
 }
 
-// GeneralsX @bugfix fnc12 09/12/2026 The END online button must look like EA's buttons next to it (the owner's
+// END @bugfix fnc12 09/12/2026 The END online button must look like EA's buttons next to it (the owner's
 // playtest of 09/12/2026). Prints END_ONLINE_BUTTON look=same, or the parts that differ from sibling (NETWORK):
 // font, text and outline colours per state, the images and colours of every draw data entry, the image status.
 static void checkEndOnlineButtonLook(GameWindow& button, GameWindow& sibling) {
@@ -561,8 +588,9 @@ static void checkEndOnlineButtonLook(GameWindow& button, GameWindow& sibling) {
     WinInstanceData& siblingData = *sibling.winGetInstanceData();
     AsciiString differences;
     const auto compare = [&differences](Bool same, const char* part) {
-        if (!same)
+        if (!same) {
             differences.concat(part);
+        }
     };
     compare(button.winGetFont() == sibling.winGetFont(), " font");
     compare(buttonData.m_headerTemplateName == siblingData.m_headerTemplateName, " headerTemplate");
@@ -577,8 +605,9 @@ static void checkEndOnlineButtonLook(GameWindow& button, GameWindow& sibling) {
     const auto sameDrawData = [](const WinDrawData* left, const WinDrawData* right) {
         for (Int index = 0; index < MAX_DRAW_DATA; ++index) {
             if (left[index].image != right[index].image || left[index].color != right[index].color ||
-                left[index].borderColor != right[index].borderColor)
+                left[index].borderColor != right[index].borderColor) {
                 return FALSE;
+            }
         }
         return TRUE;
     };
@@ -604,8 +633,9 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
     dropDown = DROPDOWN_NONE;
     pendingDropDown = DROPDOWN_NONE;
     Int i = 0;
-    for (; i < DROPDOWN_COUNT; ++i)
+    for (; i < DROPDOWN_COUNT; ++i) {
         dropDownWindows[i] = nullptr;
+    }
 
     // get ids for our windows
     mainMenuID = TheNameKeyGenerator->nameToKey("MainMenu.wnd:MainMenuParent");
@@ -650,32 +680,38 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
     buttonSinglePlayer = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonSinglePlayerID);
     buttonMultiPlayer = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonMultiPlayerID);
     buttonSkirmish = TheWindowManager->winGetWindowFromId(parentMainMenu, skirmishID);
-    // GeneralsX @feature fnc12 15/12/2026 No CUSTOM MISSION in the Single Player menu (the owner's decision of 15/12/2026:
+    // END @feature fnc12 15/12/2026 No CUSTOM MISSION in the Single Player menu (the owner's decision of 15/12/2026:
     // END has no missions for it). Steam's MainMenu.wnd has the button; GameClient/MenuButtonRemover.h closes the gap.
-    if (parentMainMenu)
+    if (parentMainMenu) {
         MenuButtonRemover().remove(*parentMainMenu, "MainMenu.wnd:ButtonCustomMission");
+    }
     buttonOnline = TheWindowManager->winGetWindowFromId(parentMainMenu, onlineID);
 #if !defined(SAGE_USE_GAMESPY) && !defined(SAGE_USE_NGMP)
-    if (buttonOnline)
+    if (buttonOnline) {
         buttonOnline->winEnable(FALSE);
+    }
 #endif
     buttonNetwork = TheWindowManager->winGetWindowFromId(parentMainMenu, networkID);
-    // GeneralsX @feature fnc12 07/12/2026 END online (createEndOnlineButton). Back in the main menu, the relay is closed.
+    // END @feature fnc12 07/12/2026 END online (createEndOnlineButton). Back in the main menu, the relay is closed.
     if (buttonOnline) {
         buttonEndOnline = TheWindowManager->winGetWindowFromId(parentMainMenu, endOnlineID);
-        if (!buttonEndOnline)
+        if (!buttonEndOnline) {
             buttonEndOnline = createEndOnlineButton(*buttonOnline, endOnlineID);
+        }
         buttonOnline->winHide(TRUE);
-        if (buttonEndOnline && buttonNetwork)
+        if (buttonEndOnline && buttonNetwork) {
             checkEndOnlineButtonLook(*buttonEndOnline, *buttonNetwork);
+        }
     }
-    if (TheOnlineRelay.isActive())
+    if (TheOnlineRelay.isActive()) {
         TheOnlineRelay.disconnect();
+    }
     buttonOptions = TheWindowManager->winGetWindowFromId(parentMainMenu, optionsID);
     buttonExit = TheWindowManager->winGetWindowFromId(parentMainMenu, exitID);
 #if defined(__EMSCRIPTEN__)
-    if (buttonExit)
+    if (buttonExit) {
         buttonExit->winHide(TRUE);
+    }
 #endif
     buttonMOTD = TheWindowManager->winGetWindowFromId(parentMainMenu, motdID);
     buttonWorldBuilder = TheWindowManager->winGetWindowFromId(parentMainMenu, worldBuilderID);
@@ -683,7 +719,7 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
     buttonLoadReplay = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonLoadReplayID);
     buttonLoad = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonLoadID);
     buttonCredits = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonCreditsID);
-    // GeneralsX @feature fnc12 10/12/2026 No GENERALSX button here any more: GeneralsX's settings open from OPTIONS
+    // END @feature fnc12 10/12/2026 No GENERALSX button here any more: GeneralsX's settings open from OPTIONS
     // (OptionsMenu.cpp, the owner's decision of 10/12/2026), and the menu keeps EA's own buttons and size.
 
     buttonEasy = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonEasyID);
@@ -714,8 +750,9 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
         TheWindowManager->winGetWindowFromId(parentMainMenu, TheNameKeyGenerator->nameToKey("MainMenu.wnd:MapBorder3"));
     dropDownWindows[DROPDOWN_DIFFICULTY] =
         TheWindowManager->winGetWindowFromId(parentMainMenu, TheNameKeyGenerator->nameToKey("MainMenu.wnd:MapBorder4"));
-    for (i = 1; i < DROPDOWN_COUNT; ++i)
+    for (i = 1; i < DROPDOWN_COUNT; ++i) {
         dropDownWindows[i]->winHide(TRUE);
+    }
 
     initialHide();
 
@@ -750,7 +787,7 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
 #endif
 
     initLabelVersion();
-    // GeneralsX @feature fnc12 15/12/2026 END's check for a newer version (Common/UpdateCheck.h): once per start of the
+    // END @feature fnc12 15/12/2026 END's check for a newer version (Common/UpdateCheck.h): once per start of the
     // game, in the background. The line's name is keyed whether or not a line comes (UpdateNoticeLine::keyName).
     updateNoticeLine.keyName();
     TheUpdateCheck.start();
@@ -794,8 +831,9 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
 #endif
     }
 #endif
-    if (TheMapCache)
+    if (TheMapCache) {
         TheMapCache->updateCache();
+    }
 
     /*
 	if (MOTDBuffer && buttonMOTD)
@@ -815,11 +853,12 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
     GameWindow* rule =
         TheWindowManager->winGetWindowFromId(parentMainMenu,
                                              TheNameKeyGenerator->nameToKey("MainMenu.wnd:MainMenuRuler"));
-    if (rule)
+    if (rule) {
         rule->winHide(TRUE);
+    }
     campaignSelected = FALSE;
     //	dropDownWindows[DROPDOWN_MAIN]->winHide(FALSE);
-    // GeneralsX @feature fnc12 10/12/2026 A map link started the game (Common/MapLinkStartFlow.h): the menu stays hidden
+    // END @feature fnc12 10/12/2026 A map link started the game (Common/MapLinkStartFlow.h): the menu stays hidden
     // under the link's box and Skirmish screen, as if the player had moved the mouse already, so Back from Skirmish shows
     // it the usual way.
     if (TheMapLinkInbox.startFlow().hidesMainMenu()) {
@@ -835,10 +874,11 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
         showFade = TRUE;
         justEntered = TRUE;
         initialGadgetDelay = 2;
-        if (rule)
+        if (rule) {
             rule->winHide(FALSE);
+        }
     }
-    // GeneralsX @feature fnc12 21/11/2026 Consume the request once, whatever path the menu takes
+    // END @feature fnc12 21/11/2026 Consume the request once, whatever path the menu takes
     openSinglePlayerMenuOnEnter = returnToSinglePlayerMenu;
     returnToSinglePlayerMenu = FALSE;
     TheMapLinkInbox.startFlow().mainMenuShown();
@@ -852,8 +892,9 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
 /** Main menu shutdown method */
 //-------------------------------------------------------------------------------------------------
 void MainMenuShutdown(WindowLayout* layout, void* userData) {
-    if (!startGame)
+    if (!startGame) {
         isShuttingDown = TRUE;
+    }
     if (fallbackCreditLabel) {
         TheWindowManager->winDestroy(fallbackCreditLabel);
         fallbackCreditLabel = nullptr;
@@ -881,8 +922,9 @@ void MainMenuShutdown(WindowLayout* layout, void* userData) {
         return;
     }
 
-    if (!startGame)
+    if (!startGame) {
         TheShell->reverseAnimatewindow();
+    }
     //TheShell->reverseAnimatewindow();
     //	if(localAnimateWindowManager && dropDown != DROPDOWN_NONE)
     //		localAnimateWindowManager->reverseAnimateWindow();
@@ -946,7 +988,7 @@ void DeclineResolution() {
     }
 }
 
-// GeneralsX @bugfix fnc12 11/12/2026 The dialog's words: the new resolution and the seconds left before the old one
+// END @bugfix fnc12 11/12/2026 The dialog's words: the new resolution and the seconds left before the old one
 // comes back.
 static UnicodeString resolutionDialogText(Int secondsLeft) {
     UnicodeString text = TheGameText->fetch("GUI:Resolution");
@@ -958,11 +1000,12 @@ static UnicodeString resolutionDialogText(Int secondsLeft) {
     return text;
 }
 
-// GeneralsX @bugfix fnc12 11/12/2026 The countdown, once per shell update after the layouts' updates
+// END @bugfix fnc12 11/12/2026 The countdown, once per shell update after the layouts' updates
 // (Shell::setAfterLayoutsUpdate: the revert rebuilds the layouts). No answer in time is Cancel: the old resolution.
 static void ResolutionDialogUpdate() {
-    if (!resolutionConfirmation.running())
+    if (!resolutionConfirmation.running()) {
         return;
+    }
     const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
     if (resolutionConfirmation.expired(now)) {
         GameWindow* resolutionDialog = resAcceptMenu;
@@ -971,18 +1014,21 @@ static void ResolutionDialogUpdate() {
                 oldDispSettings.xRes,
                 oldDispSettings.yRes);
         DeclineResolution();
-        if (resolutionDialog != nullptr)
+        if (resolutionDialog != nullptr) {
             TheWindowManager->winDestroy(resolutionDialog);
+        }
         return;
     }
     const Int secondsLeft = resolutionConfirmation.secondsLeft(now);
-    if (secondsLeft == resolutionDialogSecondsShown || resAcceptMenu == nullptr)
+    if (secondsLeft == resolutionDialogSecondsShown || resAcceptMenu == nullptr) {
         return;
+    }
     resolutionDialogSecondsShown = secondsLeft;
     static const NameKeyType messageId = TheNameKeyGenerator->nameToKey("MessageBox.wnd:StaticTextMessage");
     GameWindow* message = TheWindowManager->winGetWindowFromId(resAcceptMenu, messageId);
-    if (message != nullptr)
+    if (message != nullptr) {
         GadgetStaticTextSetText(message, resolutionDialogText(secondsLeft));
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1016,15 +1062,17 @@ void MainMenuUpdate(WindowLayout* layout, void* userData) {
     if (TheGameLogic->isInGame() && !TheGameLogic->isInShellGame()) {
         return;
     }
-    // GeneralsX @feature fnc12 15/12/2026 The update check's download; once it found a newer END, its line over the
+    // END @feature fnc12 15/12/2026 The update check's download; once it found a newer END, its line over the
     // version in the corner (GameClient/UpdateNoticeLine.h).
     TheUpdateCheck.update();
-    if (parentMainMenu && fallbackCreditLabel)
+    if (parentMainMenu && fallbackCreditLabel) {
         updateNoticeLine.update(*parentMainMenu, *fallbackCreditLabel);
-    if (DontShowMainMenu && justEntered)
+    }
+    if (DontShowMainMenu && justEntered) {
         justEntered = FALSE;
+    }
 
-    // GeneralsX @feature fnc12 07/12/2026 END online: once the relay welcomes us, the LAN lobby opens over it.
+    // END @feature fnc12 07/12/2026 END online: once the relay welcomes us, the LAN lobby opens over it.
     if (onlineConnectDialog.isOpen() && onlineConnectDialog.update() == OnlineConnectOutcome::connected) {
         dontAllowTransitions = TRUE;
         buttonPushed = TRUE;
@@ -1050,7 +1098,7 @@ void MainMenuUpdate(WindowLayout* layout, void* userData) {
     } else if (!NGMP_OnlineServicesManager::getInstance().isWaitingBrowserLogin()) {
         // GeneralsX @bugfix fbraz3 12/09/2026 Restore main menu UI if browser login was cancelled or failed
         if (buttonPushed && dropDown == DROPDOWN_NONE) {
-            // GeneralsX @refactor fnc12 08/12/2026 Style: no one-letter names (AGENTS.md).
+            // END @refactor fnc12 08/12/2026 Style: no one-letter names (AGENTS.md).
             for (Int dropDownIndex = 0; dropDownIndex < DROPDOWN_COUNT; ++dropDownIndex) {
                 if (dropDownWindows[dropDownIndex]) {
                     dropDownWindows[dropDownIndex]->winHide(dropDownIndex != DROPDOWN_MAIN);
@@ -1073,34 +1121,38 @@ void MainMenuUpdate(WindowLayout* layout, void* userData) {
 
     if (justEntered) {
         if (initialGadgetDelay == 1) {
-            // GeneralsX @feature fnc12 21/11/2026 Back from Custom Mission: show the Single Player menu
+            // END @feature fnc12 21/11/2026 Back from Custom Mission: show the Single Player menu
             // the same way the Single Player button does, plus the logo the top menu would fade in.
             if (openSinglePlayerMenuOnEnter && dropDownWindows[DROPDOWN_SINGLE]) {
                 GameWindow* logo =
                     TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                          TheNameKeyGenerator->nameToKey("MainMenu.wnd:Logo"));
-                if (logo)
+                if (logo) {
                     logo->winHide(FALSE);
+                }
                 dropDownWindows[DROPDOWN_SINGLE]->winHide(FALSE);
                 TheTransitionHandler->setGroup("MainMenuSinglePlayerMenu");
                 dontAllowTransitions = TRUE;
-            } else
+            } else {
                 TheTransitionHandler->setGroup("MainMenuDefaultMenuLogoFade");
+            }
             openSinglePlayerMenuOnEnter = FALSE;
             TheWindowManager->winSetFocus(parentMainMenu);
             initialGadgetDelay = 2;
             justEntered = FALSE;
-        } else
+        } else {
             initialGadgetDelay--;
+        }
     }
 
-    if (dontAllowTransitions && TheTransitionHandler->isFinished())
+    if (dontAllowTransitions && TheTransitionHandler->isFinished()) {
         dontAllowTransitions = FALSE;
+    }
 
-    // GeneralsX @feature fnc12 09/12/2026 Map links from the web: a waiting link opens once the menu stands still (no
+    // END @feature fnc12 09/12/2026 Map links from the web: a waiting link opens once the menu stands still (no
     // transition, no other dialog); its map, current, opens on the Skirmish screen. ?mode=online opens Skirmish too
     // for now (the online lobby's map comes later).
-    // GeneralsX @feature fnc12 10/12/2026 A link that started the game opens at once, the menu hidden: no transition of
+    // END @feature fnc12 10/12/2026 A link that started the game opens at once, the menu hidden: no transition of
     // it to wait for (Common/MapLinkStartFlow.h).
     MapLinkStartFlow& mapLinkStartFlow = TheMapLinkInbox.startFlow();
     const Bool coldMapLink = mapLinkStartFlow.hidesMainMenu();
@@ -1108,8 +1160,9 @@ void MainMenuUpdate(WindowLayout* layout, void* userData) {
                                  TheTransitionHandler->isFinished();
     if (!mapLinkDialog.isOpen() && !onlineConnectDialog.isOpen() && (coldMapLink || menuStandsStill)) {
         const std::optional<end_links::MapLink> mapLink = TheMapLinkInbox.take();
-        if (mapLink.has_value())
+        if (mapLink.has_value()) {
             mapLinkDialog.open(*mapLink);
+        }
     }
     if (mapLinkDialog.isOpen()) {
         const AsciiString mapKey = mapLinkDialog.update();
@@ -1243,8 +1296,9 @@ void MainMenuUpdate(WindowLayout* layout, void* userData) {
 /** Main menu input callback */
 //-------------------------------------------------------------------------------------------------
 WindowMsgHandledType MainMenuInput(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2) {
-    if (!notShown)
+    if (!notShown) {
         return MSG_IGNORED;
+    }
 
     switch (msg) {
         // --------------------------------------------------------------------------------------------
@@ -1326,8 +1380,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
         case GWM_INPUT_FOCUS: {
 
             // if we're givin the opportunity to take the keyboard focus we must say we want it
-            if (mData1 == TRUE)
+            if (mData1 == TRUE) {
                 *(Bool*)mData2 = TRUE;
+            }
 
             break;
         }
@@ -1349,8 +1404,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                     showSide = SHOW_TRAINING;
                 }
 
-                if (campaignSelected || dontAllowTransitions)
+                if (campaignSelected || dontAllowTransitions) {
                     break;
+                }
 
                 TheTransitionHandler->setGroup("MainMenuFactionTraining");
             }
@@ -1377,8 +1433,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                     showSide = SHOW_SKIRMISH;
                 }
 
-                if (campaignSelected || dontAllowTransitions)
+                if (campaignSelected || dontAllowTransitions) {
                     break;
+                }
                 //TheTransitionHandler->remove("MainMenuSinglePlayerMenu");
 
                 TheTransitionHandler->setGroup("MainMenuFactionSkirmish");
@@ -1391,8 +1448,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                     showSide = SHOW_USA;
                 }
 
-                if (campaignSelected || dontAllowTransitions)
+                if (campaignSelected || dontAllowTransitions) {
                     break;
+                }
                 //TheTransitionHandler->remove("MainMenuSinglePlayerMenu");
 
                 TheTransitionHandler->setGroup("MainMenuFactionUS");
@@ -1406,8 +1464,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                     showSide = SHOW_GLA;
                 }
 
-                if (campaignSelected || dontAllowTransitions)
+                if (campaignSelected || dontAllowTransitions) {
                     break;
+                }
                 //TheTransitionHandler->remove("MainMenuSinglePlayerMenu");
                 TheTransitionHandler->setGroup("MainMenuFactionGLA");
                 //				showLogo = TRUE;
@@ -1418,8 +1477,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                     showLogo = TRUE;
                     showSide = SHOW_CHINA;
                 }
-                if (campaignSelected || dontAllowTransitions)
+                if (campaignSelected || dontAllowTransitions) {
                     break;
+                }
                 //TheTransitionHandler->remove("MainMenuSinglePlayerMenu");
                 TheTransitionHandler->setGroup("MainMenuFactionChina");
                 //				showLogo = TRUE;
@@ -1448,8 +1508,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                     showSide = SHOW_NONE;
                 }
 
-                if (campaignSelected || dontAllowTransitions)
+                if (campaignSelected || dontAllowTransitions) {
                     break;
+                }
 
                 // we'll just use the training logo anim for now
                 TheTransitionHandler->reverse("MainMenuFactionTraining");
@@ -1474,8 +1535,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                     showLogo = FALSE;
                     showSide = SHOW_NONE;
                 }
-                if (campaignSelected || dontAllowTransitions)
+                if (campaignSelected || dontAllowTransitions) {
                     break;
+                }
                 TheTransitionHandler->reverse("MainMenuFactionSkirmish");
                 //showSelectiveButtons(SHOW_NONE);
             } else if (controlID == buttonUSAID) {
@@ -1483,8 +1545,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                     showLogo = FALSE;
                     showSide = SHOW_NONE;
                 }
-                if (campaignSelected || dontAllowTransitions)
+                if (campaignSelected || dontAllowTransitions) {
                     break;
+                }
                 TheTransitionHandler->reverse("MainMenuFactionUS");
 
                 //showSelectiveButtons(SHOW_NONE);
@@ -1493,8 +1556,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                     showLogo = FALSE;
                     showSide = SHOW_NONE;
                 }
-                if (campaignSelected || dontAllowTransitions)
+                if (campaignSelected || dontAllowTransitions) {
                     break;
+                }
                 TheTransitionHandler->reverse("MainMenuFactionGLA");
                 //showSelectiveButtons(SHOW_NONE);
             } else if (controlID == buttonChinaID) {
@@ -1502,8 +1566,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                     showLogo = FALSE;
                     showSide = SHOW_NONE;
                 }
-                if (campaignSelected || dontAllowTransitions)
+                if (campaignSelected || dontAllowTransitions) {
                     break;
+                }
                 TheTransitionHandler->reverse("MainMenuFactionChina");
                 //showSelectiveButtons(SHOW_NONE);
             }
@@ -1515,8 +1580,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
             GameWindow* control = (GameWindow*)mData1;
             Int controlID = control->winGetWindowId();
 
-            if (buttonPushed)
+            if (buttonPushed) {
                 break;
+            }
 #if defined(RTS_DEBUG) || defined RTS_PROFILE_LEGACY
             if (control == buttonCampaign) {
                 buttonPushed = TRUE;
@@ -1540,8 +1606,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                 }
 
             if (controlID == buttonSinglePlayerID) {
-                if (dontAllowTransitions)
+                if (dontAllowTransitions) {
                     break;
+                }
                 dontAllowTransitions = TRUE;
                 //buttonPushed = TRUE;
                 buttonPushed = FALSE;
@@ -1550,8 +1617,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                 TheTransitionHandler->reverse("MainMenuDefaultMenuBack");
                 TheTransitionHandler->setGroup("MainMenuSinglePlayerMenu");
             } else if (controlID == buttonSingleBackID) {
-                if (campaignSelected || dontAllowTransitions)
+                if (campaignSelected || dontAllowTransitions) {
                     break;
+                }
                 buttonPushed = FALSE;
                 dropDownWindows[DROPDOWN_MAIN]->winHide(FALSE);
                 TheTransitionHandler->remove("MainMenuSinglePlayerMenu");
@@ -1559,8 +1627,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                 TheTransitionHandler->setGroup("MainMenuDefaultMenu");
                 dontAllowTransitions = TRUE;
             } else if (controlID == buttonMultiBackID) {
-                if (dontAllowTransitions)
+                if (dontAllowTransitions) {
                     break;
+                }
                 dontAllowTransitions = TRUE;
                 buttonPushed = FALSE;
                 dropDownWindows[DROPDOWN_MAIN]->winHide(FALSE);
@@ -1568,8 +1637,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                 TheTransitionHandler->reverse("MainMenuMultiPlayerMenuReverse");
                 TheTransitionHandler->setGroup("MainMenuDefaultMenu");
             } else if (controlID == buttonLoadReplayBackID) {
-                if (dontAllowTransitions)
+                if (dontAllowTransitions) {
                     break;
+                }
                 dontAllowTransitions = TRUE;
                 buttonPushed = FALSE;
                 dropDownWindows[DROPDOWN_MAIN]->winHide(FALSE);
@@ -1579,16 +1649,18 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
             }
 
             else if (control == buttonCredits) {
-                if (dontAllowTransitions)
+                if (dontAllowTransitions) {
                     break;
+                }
                 dontAllowTransitions = TRUE;
                 buttonPushed = TRUE;
                 TheShell->push("Menus/CreditsMenu.wnd");
                 dropDownWindows[DROPDOWN_MAIN]->winHide(FALSE);
                 TheTransitionHandler->reverse("MainMenuDefaultMenu");
             } else if (controlID == buttonMultiPlayerID) {
-                if (dontAllowTransitions)
+                if (dontAllowTransitions) {
                     break;
+                }
                 dontAllowTransitions = TRUE;
                 //buttonPushed = TRUE;
                 buttonPushed = FALSE;
@@ -1597,8 +1669,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                 TheTransitionHandler->reverse("MainMenuDefaultMenuBack");
                 TheTransitionHandler->setGroup("MainMenuMultiPlayerMenu");
             } else if (controlID == buttonLoadReplayID) {
-                if (dontAllowTransitions)
+                if (dontAllowTransitions) {
                     break;
+                }
                 dontAllowTransitions = TRUE;
                 //buttonPushed = TRUE;
                 buttonPushed = FALSE;
@@ -1607,8 +1680,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                 TheTransitionHandler->reverse("MainMenuDefaultMenuBack");
                 TheTransitionHandler->setGroup("MainMenuLoadReplayMenu");
             } else if (controlID == buttonLoadID) {
-                if (dontAllowTransitions)
+                if (dontAllowTransitions) {
                     break;
+                }
                 dontAllowTransitions = TRUE;
                 //				SaveLoadLayoutType layoutType = SLLT_LOAD_ONLY;
                 //        WindowLayout *saveLoadMenuLayout = TheShell->getSaveLoadMenuLayout();
@@ -1622,16 +1696,18 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                 TheShell->push("Menus/SaveLoad.wnd");
 
             } else if (controlID == buttonReplayID) {
-                if (dontAllowTransitions)
+                if (dontAllowTransitions) {
                     break;
+                }
                 dontAllowTransitions = TRUE;
                 buttonPushed = TRUE;
                 dropDownWindows[DROPDOWN_LOADREPLAY]->winHide(FALSE);
                 TheTransitionHandler->reverse("MainMenuLoadReplayMenuBackTransition");
                 TheShell->push("Menus/ReplayMenu.wnd");
             } else if (controlID == skirmishID) {
-                if (campaignSelected || dontAllowTransitions)
+                if (campaignSelected || dontAllowTransitions) {
                     break;
+                }
                 buttonPushed = TRUE;
                 campaignSelected = TRUE;
                 dropDownWindows[DROPDOWN_SINGLE]->winHide(FALSE);
@@ -1651,8 +1727,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
 #endif
                 TheShell->push("Menus/SkirmishGameOptionsMenu.wnd");
                 TheScriptEngine->signalUIInteract(TheShellHookNames[SHELL_SCRIPT_HOOK_MAIN_MENU_SKIRMISH_SELECTED]);
-                if (dontAllowTransitions)
+                if (dontAllowTransitions) {
                     break;
+                }
 
                 dontAllowTransitions = TRUE;
                 buttonPushed = TRUE;
@@ -1672,15 +1749,17 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                 dropDown = DROPDOWN_NONE;
 
             }
-            // GeneralsX @feature fnc12 07/12/2026 END online: sign in and connect to the relay first
+            // END @feature fnc12 07/12/2026 END online: sign in and connect to the relay first
             // (OnlineConnectDialog), then MainMenuUpdate opens the LAN lobby as the Network button does.
             else if (controlID == endOnlineID) {
-                if (dontAllowTransitions || onlineConnectDialog.isOpen())
+                if (dontAllowTransitions || onlineConnectDialog.isOpen()) {
                     break;
+                }
                 onlineConnectDialog.open();
             } else if (controlID == networkID) {
-                if (dontAllowTransitions)
+                if (dontAllowTransitions) {
                     break;
+                }
                 dontAllowTransitions = TRUE;
                 buttonPushed = TRUE;
                 dropDownWindows[DROPDOWN_MULTIPLAYER]->winHide(FALSE);
@@ -1689,8 +1768,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
 
                 TheScriptEngine->signalUIInteract(TheShellHookNames[SHELL_SCRIPT_HOOK_MAIN_MENU_NETWORK_SELECTED]);
             } else if (controlID == optionsID) {
-                if (dontAllowTransitions)
+                if (dontAllowTransitions) {
                     break;
+                }
                 dontAllowTransitions = TRUE;
                 //buttonPushed = TRUE;
                 TheScriptEngine->signalUIInteract(TheShellHookNames[SHELL_SCRIPT_HOOK_MAIN_MENU_OPTIONS_SELECTED]);
@@ -1703,22 +1783,24 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                 optLayout->bringForward();
             } else if (controlID == worldBuilderID) {
 #if defined RTS_DEBUG
-                if (_spawnl(_P_NOWAIT, "WorldBuilderD.exe", "WorldBuilderD.exe", nullptr) < 0)
+                if (_spawnl(_P_NOWAIT, "WorldBuilderD.exe", "WorldBuilderD.exe", nullptr) < 0) {
                     MessageBoxOk(TheGameText->fetch("GUI:WorldBuilder"),
                                  TheGameText->fetch("GUI:WorldBuilderLoadFailed"),
                                  nullptr);
+                }
 #else
-                if (_spawnl(_P_NOWAIT, "WorldBuilder.exe", "WorldBuilder.exe", nullptr) < 0)
+                if (_spawnl(_P_NOWAIT, "WorldBuilder.exe", "WorldBuilder.exe", nullptr) < 0) {
                     MessageBoxOk(TheGameText->fetch("GUI:WorldBuilder"),
                                  TheGameText->fetch("GUI:WorldBuilderLoadFailed"),
                                  nullptr);
+                }
 #endif
             } else if (controlID == getUpdateID) {
 #if defined(SAGE_USE_GAMESPY)
                 StartDownloadingPatches();
 #endif
             }
-            // GeneralsX @feature fnc12 15/12/2026 The line about a newer END: its download page in the browser.
+            // END @feature fnc12 15/12/2026 The line about a newer END: its download page in the browser.
             else if (updateNoticeLine.owns(control)) {
                 updateNoticeLine.openDownloadPage();
             } else if (controlID == exitID) {
@@ -1736,16 +1818,18 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                 //#endif
 
             } else if (controlID == buttonChallengeID) {
-                if (campaignSelected || dontAllowTransitions)
+                if (campaignSelected || dontAllowTransitions) {
                     break;
+                }
 
                 // set up for the difficulty select into challenge menu
                 TheTransitionHandler->setGroup("MainMenuFactionTraining");
                 GameWindow* win = TheWindowManager->winGetWindowFromId(
                     parentMainMenu,
                     TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionTraining"));
-                if (win)
+                if (win) {
                     win->winHide(TRUE);
+                }
                 TheTransitionHandler->reverse("MainMenuSinglePlayerMenuBackTraining");
                 TheTransitionHandler->setGroup("MainMenuDifficultyMenuTraining");
                 campaignSelected = TRUE;
@@ -1775,8 +1859,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
 			}
 */
             else if (controlID == buttonUSAID) {
-                if (campaignSelected || dontAllowTransitions)
+                if (campaignSelected || dontAllowTransitions) {
                     break;
+                }
                 TheCampaignManager->setCampaign("USA");
 #ifdef _CAMPEA_DEMO
                 TheCampaignManager->setCampaign("MD_USA_1_DEMO");
@@ -1786,8 +1871,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                 GameWindow* win =
                     TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                          TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionUS"));
-                if (win)
+                if (win) {
                     win->winHide(TRUE);
+                }
                 TheTransitionHandler->reverse("MainMenuSinglePlayerMenuBackUS");
                 TheTransitionHandler->setGroup("MainMenuDifficultyMenuUS");
                 campaignSelected = TRUE;
@@ -1803,8 +1889,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
 
                 //				setupGameStart(TheCampaignManager->getCurrentMap());
             } else if (controlID == buttonGLAID) {
-                if (campaignSelected || dontAllowTransitions)
+                if (campaignSelected || dontAllowTransitions) {
                     break;
+                }
                 TheCampaignManager->setCampaign("GLA");
 #ifdef _CAMPEA_DEMO
                 TheCampaignManager->setCampaign("MD_USA_2_DEMO");
@@ -1814,8 +1901,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                 GameWindow* win =
                     TheWindowManager->winGetWindowFromId(parentMainMenu,
                                                          TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionGLA"));
-                if (win)
+                if (win) {
                     win->winHide(TRUE);
+                }
                 TheTransitionHandler->reverse("MainMenuSinglePlayerMenuBackGLA");
                 TheTransitionHandler->setGroup("MainMenuDifficultyMenuGLA");
                 campaignSelected = TRUE;
@@ -1831,8 +1919,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
 
                 //				setupGameStart(TheCampaignManager->getCurrentMap());
             } else if (controlID == buttonChinaID) {
-                if (campaignSelected || dontAllowTransitions)
+                if (campaignSelected || dontAllowTransitions) {
                     break;
+                }
                 TheCampaignManager->setCampaign("China");
 #ifdef _CAMPEA_DEMO
                 TheCampaignManager->setCampaign("MD_GLA_3_DEMO");
@@ -1842,8 +1931,9 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                 GameWindow* win = TheWindowManager->winGetWindowFromId(
                     parentMainMenu,
                     TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionChina"));
-                if (win)
+                if (win) {
                     win->winHide(TRUE);
+                }
                 TheTransitionHandler->reverse("MainMenuSinglePlayerMenuBackChina");
                 TheTransitionHandler->setGroup("MainMenuDifficultyMenuChina");
                 campaignSelected = TRUE;
@@ -1859,23 +1949,27 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
 
                 //				setupGameStart(TheCampaignManager->getCurrentMap());
             } else if (controlID == buttonEasyID) {
-                if (dontAllowTransitions)
+                if (dontAllowTransitions) {
                     break;
+                }
 
                 prepareCampaignGame(DIFFICULTY_EASY);
             } else if (controlID == buttonMediumID) {
-                if (dontAllowTransitions)
+                if (dontAllowTransitions) {
                     break;
+                }
 
                 prepareCampaignGame(DIFFICULTY_NORMAL);
             } else if (controlID == buttonHardID) {
-                if (dontAllowTransitions)
+                if (dontAllowTransitions) {
                     break;
+                }
 
                 prepareCampaignGame(DIFFICULTY_HARD);
             } else if (controlID == buttonDiffBackID) {
-                if (dontAllowTransitions)
+                if (dontAllowTransitions) {
                     break;
+                }
                 dontAllowTransitions = TRUE;
                 TheCampaignManager->setCampaign(AsciiString::TheEmptyString);
                 diffReverseSide();

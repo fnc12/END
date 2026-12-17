@@ -62,85 +62,78 @@ class Object;
 class Player;
 class Thing;
 class ThingTemplate;
-void parseUpgradePair( INI *ini, void *instance, void *store, const void *userData );
-struct upgradePair
-{
-	std::string type;
-	Int         amount;
+void parseUpgradePair(INI* ini, void* instance, void* store, const void* userData);
+struct upgradePair {
+    std::string type;
+    Int amount;
 };
 
 //-----------------------------------------------------------------------------
 // TYPE DEFINES ///////////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
-class AutoDepositUpdateModuleData : public UpdateModuleData
-{
-public:
+class AutoDepositUpdateModuleData : public UpdateModuleData {
+  public:
+    UnsignedInt m_depositFrame;
+    Int m_depositAmount;
+    Int m_initialCaptureBonus;
+    Bool m_isActualMoney;
+    std::list<upgradePair> m_upgradeBoost;
 
-	UnsignedInt m_depositFrame;
-	Int m_depositAmount;
-	Int m_initialCaptureBonus;
-	Bool m_isActualMoney;
-	std::list<upgradePair> m_upgradeBoost;
+    AutoDepositUpdateModuleData() {
+        m_depositFrame = 0;
+        m_depositAmount = 0;
+        m_initialCaptureBonus = 0;
+        m_isActualMoney = TRUE;
+        m_upgradeBoost.clear();
+    }
 
-	AutoDepositUpdateModuleData()
-	{
-		m_depositFrame = 0;
-		m_depositAmount = 0;
-		m_initialCaptureBonus = 0;
-		m_isActualMoney = TRUE;
-		m_upgradeBoost.clear();
-	}
-
-	static void buildFieldParse(MultiIniFieldParse& p)
-	{
-    UpdateModuleData::buildFieldParse(p);
-		static const FieldParse dataFieldParse[] =
-		{
-			{ "DepositTiming",					INI::parseDurationUnsignedInt,		nullptr, offsetof( AutoDepositUpdateModuleData, m_depositFrame ) },
-			{ "DepositAmount",					INI::parseInt,		nullptr, offsetof( AutoDepositUpdateModuleData, m_depositAmount ) },
-			{ "InitialCaptureBonus",		INI::parseInt,		nullptr, offsetof( AutoDepositUpdateModuleData, m_initialCaptureBonus ) },
-			{ "ActualMoney",						INI::parseBool,		nullptr, offsetof( AutoDepositUpdateModuleData, m_isActualMoney ) },
-			{ "UpgradedBoost",					parseUpgradePair,		nullptr, offsetof( AutoDepositUpdateModuleData, m_upgradeBoost ) },
-			{ nullptr, nullptr, nullptr, 0 }
-		};
-    p.add(dataFieldParse);
-	}
+    static void buildFieldParse(MultiIniFieldParse& p) {
+        UpdateModuleData::buildFieldParse(p);
+        static const FieldParse dataFieldParse[] = {
+            {"DepositTiming",
+             INI::parseDurationUnsignedInt,
+             nullptr,
+             offsetof(AutoDepositUpdateModuleData, m_depositFrame)},
+            {"DepositAmount", INI::parseInt, nullptr, offsetof(AutoDepositUpdateModuleData, m_depositAmount)},
+            {"InitialCaptureBonus",
+             INI::parseInt,
+             nullptr,
+             offsetof(AutoDepositUpdateModuleData, m_initialCaptureBonus)},
+            {"ActualMoney", INI::parseBool, nullptr, offsetof(AutoDepositUpdateModuleData, m_isActualMoney)},
+            {"UpgradedBoost", parseUpgradePair, nullptr, offsetof(AutoDepositUpdateModuleData, m_upgradeBoost)},
+            {nullptr, nullptr, nullptr, 0}};
+        p.add(dataFieldParse);
+    }
 };
-
 
 //-------------------------------------------------------------------------------------------------
-class AutoDepositUpdate : public UpdateModule
-{
+class AutoDepositUpdate : public UpdateModule {
 
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( AutoDepositUpdate, "AutoDepositUpdate" )
-	MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA( AutoDepositUpdate, AutoDepositUpdateModuleData )
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AutoDepositUpdate, "AutoDepositUpdate")
+    MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA(AutoDepositUpdate, AutoDepositUpdateModuleData)
 
-public:
+  public:
+    AutoDepositUpdate(Thing* thing, const ModuleData* moduleData);
+    // virtual destructor prototype provided by memory pool declaration
 
-	AutoDepositUpdate( Thing *thing, const ModuleData* moduleData );
-	// virtual destructor prototype provided by memory pool declaration
+    void awardInitialCaptureBonus(Player* player);  // Test and award the initial capture bonus
+    // END @refactor fnc12 02/12/2026 override without virtual.
+    UpdateSleepTime update() override;
 
-	void awardInitialCaptureBonus( Player *player );	// Test and award the initial capture bonus
-	// GeneralsX @refactor fnc12 02/12/2026 override without virtual.
-	UpdateSleepTime update() override;
+    // END @feature fnc12 02/12/2026 What one payout deposits, before upgrade boosts: the live
+    // deposit table's amount of this object's type (LiveDepositTable.h), which the legacy
+    // OIL_DERRICK_SET_INCOME actions and the END triggers' DepositAmount write.
+    Int getIncome() const;
 
-	// GeneralsX @feature fnc12 02/12/2026 What one payout deposits, before upgrade boosts: the live
-	// deposit table's amount of this object's type (LiveDepositTable.h), which the legacy
-	// OIL_DERRICK_SET_INCOME actions and the END triggers' DepositAmount write.
-	Int getIncome() const;
+    static AutoDepositUpdate* findOn(Object* obj);  ///< the object's AutoDepositUpdate, or null
 
-	static AutoDepositUpdate *findOn( Object *obj );	///< the object's AutoDepositUpdate, or null
+  protected:
+    Int getUpgradedSupplyBoost() const;
 
-protected:
-
-	Int getUpgradedSupplyBoost() const;
-
-	UnsignedInt m_depositOnFrame;
-	Bool m_awardInitialCaptureBonus;
-	Bool m_initialized;
-
+    UnsignedInt m_depositOnFrame;
+    Bool m_awardInitialCaptureBonus;
+    Bool m_initialized;
 };
-
 
 //-----------------------------------------------------------------------------
 // INLINING ///////////////////////////////////////////////////////////////////
@@ -150,23 +143,22 @@ protected:
 // EXTERNALS //////////////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
 
-// GeneralsX @feature fnc12 28/11/2026 Which objects and object types the oil derrick income script
+// END @feature fnc12 28/11/2026 Which objects and object types the oil derrick income script
 // actions and the income display act on: those with an AutoDepositUpdate, of an object type (a
 // template, its reskins and build variations, or an object type list; empty: any type).
-// GeneralsX @feature fnc12 02/12/2026 No owner any more: the income is one value per type for every
+// END @feature fnc12 02/12/2026 No owner any more: the income is one value per type for every
 // player (the live deposit table, END-TRIGGERS-DESIGN.md 8.2).
-class AutoDepositIncomeFilter
-{
-public:
-	explicit AutoDepositIncomeFilter( const AsciiString& objectType );
+class AutoDepositIncomeFilter {
+  public:
+    explicit AutoDepositIncomeFilter(const AsciiString& objectType);
 
-	/// The object's AutoDepositUpdate when the object passes the filter, else null.
-	AutoDepositUpdate *match( Object *obj ) const;
+    /// The object's AutoDepositUpdate when the object passes the filter, else null.
+    AutoDepositUpdate* match(Object* obj) const;
 
-	/// Whether objects of the type pass the filter.
-	Bool matchesType( const ThingTemplate &thingTemplate ) const;
+    /// Whether objects of the type pass the filter.
+    Bool matchesType(const ThingTemplate& thingTemplate) const;
 
-private:
-	std::vector<const ThingTemplate *> m_templates;
-	Bool m_anyType;
+  private:
+    std::vector<const ThingTemplate*> m_templates;
+    Bool m_anyType;
 };

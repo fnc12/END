@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 15/12/2026 One map of a map list (GameClient/MapCatalog.h): its path as the map cache knows it
+// END @feature fnc12 15/12/2026 One map of a map list (GameClient/MapCatalog.h): its path as the map cache knows it
 // (lower case) and what the cache read about it. The metadata belongs to the map cache and lives as long as its entry.
 
 #pragma once

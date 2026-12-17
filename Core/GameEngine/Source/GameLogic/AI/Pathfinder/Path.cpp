@@ -117,8 +117,9 @@ void Path::xfer(Xfer* xfer) {
                 DEBUG_ASSERTCRASH(optNode && optNode->m_id == optID, ("Could not find optimized link."));
             }
             m_path = node->prependToList(m_path);
-            if (m_pathTail == nullptr)
+            if (m_pathTail == nullptr) {
                 m_pathTail = node;
+            }
             if (optNode) {
                 node->setNextOptimized(optNode);
             }
@@ -175,8 +176,9 @@ void Path::prependNode(const Coord3D* pos, PathfindLayerEnum layer) {
 
     m_path = node->prependToList(m_path);
 
-    if (m_pathTail == nullptr)
+    if (m_pathTail == nullptr) {
         m_pathTail = node;
+    }
 
     m_isOptimized = false;
 }
@@ -264,13 +266,15 @@ void Path::optimize(const Object* obj, LocomotorSurfaceTypeMask acceptableSurfac
                 if (node->getLayer() != curLayer) {
                     layer = node->getLayer();
                     curLayer = layer;
-                    if (count > ALLOWED_STEPS)
+                    if (count > ALLOWED_STEPS) {
                         break;
+                    }
                 }
             } else {
                 if (node->getNext()->getLayer() != curLayer) {
-                    if (count > ALLOWED_STEPS)
+                    if (count > ALLOWED_STEPS) {
                         break;
+                    }
                 }
             }
             curLayer = node->getLayer();
@@ -313,8 +317,9 @@ void Path::optimize(const Object* obj, LocomotorSurfaceTypeMask acceptableSurfac
                     for (tmpNode = node->getPrevious(); tmpNode && tmpNode != anchor;
                          tmpNode = tmpNode->getPrevious()) {
                         dx = tmpNode->getNext()->getPosition()->x - tmpNode->getPosition()->x;
-                        if (dx != 0)
+                        if (dx != 0) {
                             mightBePassable = false;
+                        }
                     }
                 }
                 if (dy == 0) {
@@ -322,8 +327,9 @@ void Path::optimize(const Object* obj, LocomotorSurfaceTypeMask acceptableSurfac
                     for (tmpNode = node->getPrevious(); tmpNode && tmpNode != anchor;
                          tmpNode = tmpNode->getPrevious()) {
                         dy = tmpNode->getNext()->getPosition()->y - tmpNode->getPosition()->y;
-                        if (dy != 0)
+                        if (dy != 0) {
                             mightBePassable = false;
+                        }
                     }
                 }
                 if (dx == dy) {
@@ -332,8 +338,9 @@ void Path::optimize(const Object* obj, LocomotorSurfaceTypeMask acceptableSurfac
                          tmpNode = tmpNode->getPrevious()) {
                         dx = tmpNode->getNext()->getPosition()->x - tmpNode->getPosition()->x;
                         dy = tmpNode->getNext()->getPosition()->y - tmpNode->getPosition()->y;
-                        if (dy != dx)
+                        if (dy != dx) {
                             mightBePassable = false;
+                        }
                     }
                 }
                 if (dx == -dy) {
@@ -342,8 +349,9 @@ void Path::optimize(const Object* obj, LocomotorSurfaceTypeMask acceptableSurfac
                          tmpNode = tmpNode->getPrevious()) {
                         dx = tmpNode->getNext()->getPosition()->x - tmpNode->getPosition()->x;
                         dy = tmpNode->getNext()->getPosition()->y - tmpNode->getPosition()->y;
-                        if (dy != -dx)
+                        if (dy != -dx) {
                             mightBePassable = false;
+                        }
                     }
                 }
                 if (mightBePassable) {
@@ -397,13 +405,15 @@ void Path::optimizeGroundPath(Bool crusher, Int pathDiameter) {
                 if (node->getLayer() != curLayer) {
                     layer = node->getLayer();
                     curLayer = layer;
-                    if (count > ALLOWED_STEPS)
+                    if (count > ALLOWED_STEPS) {
                         break;
+                    }
                 }
             } else {
                 if (node->getNext()->getLayer() != curLayer) {
-                    if (count > ALLOWED_STEPS)
+                    if (count > ALLOWED_STEPS) {
                         break;
+                    }
                 }
             }
             curLayer = node->getLayer();
@@ -431,8 +441,9 @@ void Path::optimizeGroundPath(Bool crusher, Int pathDiameter) {
                     for (tmpNode = node->getPrevious(); tmpNode && tmpNode != anchor;
                          tmpNode = tmpNode->getPrevious()) {
                         dx = tmpNode->getNext()->getPosition()->x - tmpNode->getPosition()->x;
-                        if (dx != 0)
+                        if (dx != 0) {
                             mightBePassable = false;
+                        }
                     }
                 }
                 if (dy == 0) {
@@ -440,8 +451,9 @@ void Path::optimizeGroundPath(Bool crusher, Int pathDiameter) {
                     for (tmpNode = node->getPrevious(); tmpNode && tmpNode != anchor;
                          tmpNode = tmpNode->getPrevious()) {
                         dy = tmpNode->getNext()->getPosition()->y - tmpNode->getPosition()->y;
-                        if (dy != 0)
+                        if (dy != 0) {
                             mightBePassable = false;
+                        }
                     }
                 }
                 if (dx == dy) {
@@ -450,8 +462,9 @@ void Path::optimizeGroundPath(Bool crusher, Int pathDiameter) {
                          tmpNode = tmpNode->getPrevious()) {
                         dx = tmpNode->getNext()->getPosition()->x - tmpNode->getPosition()->x;
                         dy = tmpNode->getNext()->getPosition()->y - tmpNode->getPosition()->y;
-                        if (dy != dx)
+                        if (dy != dx) {
                             mightBePassable = false;
+                        }
                     }
                 }
                 if (dx == -dy) {
@@ -460,8 +473,9 @@ void Path::optimizeGroundPath(Bool crusher, Int pathDiameter) {
                          tmpNode = tmpNode->getPrevious()) {
                         dx = tmpNode->getNext()->getPosition()->x - tmpNode->getPosition()->x;
                         dy = tmpNode->getNext()->getPosition()->y - tmpNode->getPosition()->y;
-                        if (dy != -dx)
+                        if (dy != -dx) {
                             mightBePassable = false;
+                        }
                     }
                 }
                 if (mightBePassable) {
@@ -660,8 +674,9 @@ void Path::computePointOnPath(const Object* obj,
         Real alongPathDist = segmentDirNorm.x * toPos.x + segmentDirNorm.y * toPos.y;
 
         // we know this is the closest segment, so don't allow farther back than the start node
-        if (alongPathDist < 0.0f)
+        if (alongPathDist < 0.0f) {
             alongPathDist = 0.0f;
+        }
 
         // compute distance of point from this path segment
         Real toDistSqr = sqr(toPos.x) + sqr(toPos.y);
@@ -675,8 +690,9 @@ void Path::computePointOnPath(const Object* obj,
         const Real maxPathError = 3.0f * PATHFIND_CELL_SIZE_F;
         const Real maxPathErrorInv = 1.0f / maxPathError;
         Real offPathFraction = offsetDist * maxPathErrorInv;
-        if (offPathFraction > 1.0f)
+        if (offPathFraction > 1.0f) {
             offPathFraction = 1.0f;
+        }
 
         Bool gotPos = false;
         CRCDEBUG_LOG(("Path::computePointOnPath() calling isLinePassable() 1"));
@@ -709,7 +725,7 @@ void Path::computePointOnPath(const Object* obj,
                     tryPos.y = (nextNodePos->y + next->getPosition()->y) * 0.5;
                     tryPos.z = nextNodePos->z;
                     CRCDEBUG_LOG(("Path::computePointOnPath() calling isLinePassable() 2"));
-                    // GeneralsX @bugfix fnc12 15/12/2026 A ship steers ahead to the next segment only on a line
+                    // END @bugfix fnc12 15/12/2026 A ship steers ahead to the next segment only on a line
                     // clear of the shore: it cut the path's corners round a headland over the beach.
                     if (veryClose || (TheAI->pathfinder()->isLinePassable(obj,
                                                                           locomotorSet.getValidSurfaces(),

@@ -22,7 +22,7 @@
 
 #include <vector>
 
-// GeneralsX @bugfix fnc12 15/12/2026 How far each water cell of the pathfinder's map is from the shore: the Chebyshev
+// END @bugfix fnc12 15/12/2026 How far each water cell of the pathfinder's map is from the shore: the Chebyshev
 // distance in cells to the nearest cell that is not water (Pathfinder::classifyMapCell's rule, from the terrain only:
 // water when a corner is under water). A ship (a unit that moves on water only) keeps its footprint's radius of water
 // between itself and the shore where the sea has room (Pathfinder::isTooNearShore): the pathfinder took a ship as a

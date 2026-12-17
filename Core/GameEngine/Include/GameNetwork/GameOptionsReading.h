@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 13/12/2026 What GameOptionsReader::read makes of a game's options string.
+// END @feature fnc12 13/12/2026 What GameOptionsReader::read makes of a game's options string.
 // Standalone (no engine types): Tests/Catch2/game_options_reader_tests.cpp.
 
 #pragma once
@@ -26,9 +26,8 @@
 #include <string>
 #include <vector>
 
-struct GameOptionsReading
-{
-	bool ok = true;                        // FALSE: a known key had no value, the options are bad
-	std::vector<GameOptionsEntry> entries;  // the known entries in their order
-	std::vector<std::string> skippedKeys;   // keys this game does not know (from a newer game), skipped
+struct GameOptionsReading {
+    bool ok = true;  // FALSE: a known key had no value, the options are bad
+    std::vector<GameOptionsEntry> entries;  // the known entries in their order
+    std::vector<std::string> skippedKeys;  // keys this game does not know (from a newer game), skipped
 };

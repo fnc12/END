@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GeneralsX @build fnc12 11/12/2026 The cross-platform comparison of the replay and campaign tests (until 11/12/2026 the
+# END @build fnc12 11/12/2026 The cross-platform comparison of the replay and campaign tests (until 11/12/2026 the
 # "Compare CRCs across platforms" job of GitHub's replay-tests-crossplatform.yml; now in END's own CI,
 # .woodpecker/compare.yaml): every platform must compute the same logic CRCs for every replay, the same name key table
 # when the game starts (cross-play needs both), and the same CRC for every campaign mission.

@@ -133,7 +133,7 @@ When moving a script to a new location, **always create a wrapper at the old pat
 ```bash
 #!/usr/bin/env bash
 # Deprecated wrapper: Use scripts/new/location/old_script.sh
-# GeneralsX @build 08/03/2026 Reorganization migration
+# END @build 08/03/2026 Reorganization migration
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 exec "$SCRIPT_DIR/new/location/old_script.sh" "$@"
 ```

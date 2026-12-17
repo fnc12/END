@@ -16,8 +16,8 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 12/12/2026 The lobby name of an END bot host (-lanTest host with -lanTestSignIn).
-// GeneralsX @feature fnc12 13/12/2026 Rooms by what they are, not by who hosts them: the owner's players asked "why is
+// END @feature fnc12 12/12/2026 The lobby name of an END bot host (-lanTest host with -lanTestSignIn).
+// END @feature fnc12 13/12/2026 Rooms by what they are, not by who hosts them: the owner's players asked "why is
 // there an observer?" of the visible "[BOT] Hormuz hard" observer slot. A bot host is now a dedicated host
 // (GameInfo::hasDedicatedHost) that nobody sees among the players, and the lobby lists its room by a title made of the
 // room's seats, "[BOT] vs Hard AI · 1v1 · Straight to Hormuz" (any length: the lobby builds it from the game options it
@@ -34,34 +34,33 @@
 #include <string_view>
 #include <vector>
 
-class BotRoomName
-{
-public:
-	// "[BOT] vs Hard AI · 1v1 · Straight to Hormuz" (UTF-8): the opponents, the mode, the map (its display name; the
-	// map list's player count after it is dropped). Without computers: "[BOT] 1v1 · <map>"; without a map name the
-	// last part is left out.
-	std::string title(const std::vector<BotRoomSeat> &seats, std::string_view mapName) const;
+class BotRoomName {
+  public:
+    // "[BOT] vs Hard AI · 1v1 · Straight to Hormuz" (UTF-8): the opponents, the mode, the map (its display name; the
+    // map list's player count after it is dropped). Without computers: "[BOT] 1v1 · <map>"; without a map name the
+    // last part is left out.
+    std::string title(const std::vector<BotRoomSeat>& seats, std::string_view mapName) const;
 
-	// "[BOT] 1v1 Hard AI", at most `maximumCharacters` characters (code points).
-	std::string hostName(const std::vector<BotRoomSeat> &seats, std::size_t maximumCharacters) const;
+    // "[BOT] 1v1 Hard AI", at most `maximumCharacters` characters (code points).
+    std::string hostName(const std::vector<BotRoomSeat>& seats, std::size_t maximumCharacters) const;
 
-	// "1v1", "2v2", "FFA" (more than two seats, each on its own), "2v1" (teams of different sizes); seats without a
-	// team are teams of one, but an open slot is counted in the smallest team when there are teams (the host puts
-	// the person who takes it on a team: the 2v2 room before anybody joined is "2v2", not "2v1v1").
-	std::string mode(const std::vector<BotRoomSeat> &seats) const;
+    // "1v1", "2v2", "FFA" (more than two seats, each on its own), "2v1" (teams of different sizes); seats without a
+    // team are teams of one, but an open slot is counted in the smallest team when there are teams (the host puts
+    // the person who takes it on a team: the 2v2 room before anybody joined is "2v2", not "2v1v1").
+    std::string mode(const std::vector<BotRoomSeat>& seats) const;
 
-	// "Hard AI", "Easy/Hard AI" (the computers' difficulties, easiest first); empty without computers.
-	std::string computers(const std::vector<BotRoomSeat> &seats) const;
+    // "Hard AI", "Easy/Hard AI" (the computers' difficulties, easiest first); empty without computers.
+    std::string computers(const std::vector<BotRoomSeat>& seats) const;
 
-	// The map's display name without the map list's player count ("Straight to Hormuz (4)": "Straight to Hormuz").
-	std::string_view mapTitle(std::string_view mapName) const;
+    // The map's display name without the map list's player count ("Straight to Hormuz (4)": "Straight to Hormuz").
+    std::string_view mapTitle(std::string_view mapName) const;
 
-	// "(4)": the player count the map list puts after a map's name.
-	bool isPlayerCount(std::string_view word) const;
+    // "(4)": the player count the map list puts after a map's name.
+    bool isPlayerCount(std::string_view word) const;
 
-	// The number of characters (code points) of UTF-8 text.
-	std::size_t characterCount(std::string_view text) const;
+    // The number of characters (code points) of UTF-8 text.
+    std::size_t characterCount(std::string_view text) const;
 
-	// The first `characters` characters of UTF-8 text.
-	std::string_view firstCharacters(std::string_view text, std::size_t characters) const;
+    // The first `characters` characters of UTF-8 text.
+    std::string_view firstCharacters(std::string_view text, std::size_t characters) const;
 };

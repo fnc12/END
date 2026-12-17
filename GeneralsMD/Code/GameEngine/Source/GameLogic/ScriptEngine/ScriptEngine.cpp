@@ -160,8 +160,9 @@ AttackPriorityInfo::~AttackPriorityInfo() {
 /** set a priority for a thing template. */
 //-------------------------------------------------------------------------------------------------
 void AttackPriorityInfo::setPriority(const ThingTemplate* tThing, Int priority) {
-    if (tThing == nullptr)
+    if (tThing == nullptr) {
         return;
+    }
     if (m_priorityMap == nullptr) {
         m_priorityMap = NEW AttackPriorityMap;  // STL type, so impractical to use memorypool
     }
@@ -174,8 +175,9 @@ void AttackPriorityInfo::setPriority(const ThingTemplate* tThing, Int priority) 
 //-------------------------------------------------------------------------------------------------
 Int AttackPriorityInfo::getPriority(const ThingTemplate* tThing) const {
     Int priority = m_defaultPriority;
-    if (tThing == nullptr)
+    if (tThing == nullptr) {
         return priority;
+    }
     tThing = (const ThingTemplate*)tThing->getFinalOverride();
     if (m_priorityMap && !m_priorityMap->empty()) {
         AttackPriorityMap::const_iterator it = m_priorityMap->find(tThing);
@@ -192,8 +194,9 @@ Int AttackPriorityInfo::getPriority(const ThingTemplate* tThing) const {
 void AttackPriorityInfo::dumpPriorityInfo() {
 #ifdef DEBUG_LOGGING
     DEBUG_LOG(("Attack priority '%s', default %d", m_name.str(), m_defaultPriority));
-    if (m_priorityMap == nullptr)
+    if (m_priorityMap == nullptr) {
         return;
+    }
     for (AttackPriorityMap::const_iterator it = m_priorityMap->begin(); it != m_priorityMap->end(); ++it) {
         const ThingTemplate* tThing = (*it).first;
         Int priority = (*it).second;
@@ -253,8 +256,9 @@ void AttackPriorityInfo::xfer(Xfer* xfer) {
     if (m_priorityMap) {
         AttackPriorityMap::const_iterator it;
 
-        for (it = m_priorityMap->begin(); it != m_priorityMap->end(); ++it)
+        for (it = m_priorityMap->begin(); it != m_priorityMap->end(); ++it) {
             ++priorityMapCount;
+        }
     }
     xfer->xferUnsignedShort(&priorityMapCount);
 
@@ -465,12 +469,13 @@ ScriptEngine::~ScriptEngine() {
 /** Init */
 //-------------------------------------------------------------------------------------------------
 void ScriptEngine::init() {
-    if (TheGlobalData->m_windowed)
+    if (TheGlobalData->m_windowed) {
         if (TheGlobalData->m_scriptDebug) {
             st_DebugDLL = LoadLibrary("DebugWindow.dll");
         } else {
             st_DebugDLL = nullptr;
         }
+    }
 
     if (TheGlobalData->m_particleEdit) {
         st_ParticleDLL = LoadLibrary("ParticleEditor.dll");
@@ -5181,7 +5186,7 @@ void ScriptEngine::init() {
     curTemplate->m_numUiStrings = 1;
     curTemplate->m_uiStrings[0] = "Show Weather = ";
 
-    // GeneralsX @feature fnc12 28/11/2026 Oil derrick income: objects with an AutoDepositUpdate.
+    // END @feature fnc12 28/11/2026 Oil derrick income: objects with an AutoDepositUpdate.
     curTemplate = &m_actionTemplates[ScriptAction::OIL_DERRICK_SET_INCOME];
     curTemplate->m_internalName = "OIL_DERRICK_SET_INCOME";
     curTemplate->m_uiName = "Map/Oil Derricks/Set the income of all oil derricks.";
@@ -5229,7 +5234,7 @@ void ScriptEngine::init() {
     curTemplate->m_uiStrings[0] = "Hide the income of ";
     curTemplate->m_uiStrings[1] = " shown on screen.";
 
-    // GeneralsX @feature fnc12 15/12/2026 A model condition flag set or cleared by a script (a scripted animation).
+    // END @feature fnc12 15/12/2026 A model condition flag set or cleared by a script (a scripted animation).
     curTemplate = &m_actionTemplates[ScriptAction::NAMED_SET_MODEL_CONDITION];
     curTemplate->m_internalName = "NAMED_SET_MODEL_CONDITION";
     curTemplate->m_uiName = "Unit_/Animation/Set or clear a model condition.";
@@ -5279,8 +5284,9 @@ void ScriptEngine::init() {
 //-------------------------------------------------------------------------------------------------
 void ScriptEngine::reset() {
     // setting FPS limit in case a script had changed it
-    if (TheFramePacer && TheGlobalData)
+    if (TheFramePacer && TheGlobalData) {
         TheFramePacer->setFramesPerSecondLimit(TheGlobalData->m_framesPerSecondLimit);
+    }
 
     if (TheScriptActions) {
         TheScriptActions->reset();
@@ -5349,10 +5355,12 @@ void ScriptEngine::reset() {
             /* Run through scripts & set condition team names. */
             for (i = 0; i < TheSidesList->getNumSides(); i++) {
                 ScriptList* pSL = TheSidesList->getSideInfo(i)->getScriptList();
-                if (!pSL)
+                if (!pSL) {
                     continue;
-                if (pSL == nullptr)
+                }
+                if (pSL == nullptr) {
                     continue;
+                }
                 Script* pScr;
                 for (pScr = pSL->getScript(); pScr; pScr = pScr->getNext()) {
                     if (pScr->getConditionTime() > maxTime) {
@@ -5433,12 +5441,14 @@ void ScriptEngine::reset() {
     ScriptList::reset();  // Deletes scripts loaded when the map was loaded.
 
     // reset the attack priority data
-    for (i = 0; i < MAX_ATTACK_PRIORITIES; ++i)
+    for (i = 0; i < MAX_ATTACK_PRIORITIES; ++i) {
         m_attackPriorityInfo[i].reset();
+    }
 
     // clear out all of our object counts.
-    for (i = 0; i < MAX_PLAYER_COUNT; ++i)
+    for (i = 0; i < MAX_PLAYER_COUNT; ++i) {
         m_objectCounts[i].clear();
+    }
 
     // clear topple directions
     m_toppleDirections.clear();
@@ -5485,9 +5495,10 @@ void ScriptEngine::newMap() {
     /* Run through scripts & set condition team names. */
     for (i = 0; i < TheSidesList->getNumSides(); i++) {
         ScriptList* pSL = TheSidesList->getSideInfo(i)->getScriptList();
-        // GeneralsX @refactor fnc12 02/12/2026 One null check (there were two of the same).
-        if (!pSL)
+        // END @refactor fnc12 02/12/2026 One null check (there were two of the same).
+        if (!pSL) {
             continue;
+        }
         Script* pScr;
         for (pScr = pSL->getScript(); pScr; pScr = pScr->getNext()) {
             checkConditionsForTeamNames(pScr);
@@ -5592,8 +5603,9 @@ void ScriptEngine::update() {
     for (i = 0; i < TheSidesList->getNumSides(); i++) {
         m_currentPlayer = ThePlayerList->getNthPlayer(i);
         ScriptList* pSL = TheSidesList->getSideInfo(i)->getScriptList();
-        if (!pSL)
+        if (!pSL) {
             continue;
+        }
         executeScripts(pSL->getScript());
         ScriptGroup* pGroup;
         for (pGroup = pSL->getScriptGroup(); pGroup; pGroup = pGroup->getNext()) {
@@ -5608,7 +5620,7 @@ void ScriptEngine::update() {
         m_currentPlayer = nullptr;
     }
 
-    // GeneralsX @feature fnc12 02/12/2026 The END trigger pass (END-TRIGGERS-DESIGN.md 9.1): after the EA
+    // END @feature fnc12 02/12/2026 The END trigger pass (END-TRIGGERS-DESIGN.md 9.1): after the EA
     // scripts (their writes come first), before the team states and UI interactions are reset; under
     // the same gates (not while the end-game timer runs down, not under the debug time freeze).
     TheEndTriggers->update();
@@ -5648,8 +5660,9 @@ void ScriptEngine::update() {
     timeToUpdate = ((double)(endTime64 - startTime64) / (double)(freq64));  //LORENZEN'S NOTE_TO_SELF: USE THIS
     m_numFrames++;
     m_totalUpdateTime += timeToUpdate;
-    if (timeToUpdate > m_maxUpdateTime)
+    if (timeToUpdate > m_maxUpdateTime) {
         m_maxUpdateTime = timeToUpdate;
+    }
     m_curUpdateTime = timeToUpdate;
 #endif
 #endif
@@ -5680,10 +5693,12 @@ AsciiString ScriptEngine::getStats(Real* curTimePtr, Real* script1Time, Real* sc
             /* Run through scripts & set condition team names. */
             for (i = 0; i < TheSidesList->getNumSides(); i++) {
                 ScriptList* pSL = TheSidesList->getSideInfo(i)->getScriptList();
-                if (!pSL)
+                if (!pSL) {
                     continue;
-                if (pSL == nullptr)
+                }
+                if (pSL == nullptr) {
                     continue;
+                }
                 Script* pScr;
                 for (pScr = pSL->getScript(); pScr; pScr = pScr->getNext()) {
                     if (pScr->getCurTime() > maxTime) {
@@ -5759,8 +5774,9 @@ void ScriptEngine::updateFades() {
     fade -= m_fadeFramesHold;
     if (fade <= m_fadeFramesDecrease) {
         Int divisor = m_fadeFramesDecrease + 1;
-        if (divisor == 0)
+        if (divisor == 0) {
             divisor = 1;
+        }
         factor = (Real)fade / divisor;
         m_curFadeValue = m_maxFade + factor * (m_minFade - m_maxFade);
         return;
@@ -5773,8 +5789,9 @@ void ScriptEngine::updateFades() {
 /** getCurrentPlayer */
 //-------------------------------------------------------------------------------------------------
 Player* ScriptEngine::getCurrentPlayer() {
-    if (m_currentPlayer == nullptr)
+    if (m_currentPlayer == nullptr) {
         AppendDebugMessage("***Unexpected null player:***", false);
+    }
     return m_currentPlayer;
 }
 
@@ -5845,13 +5862,14 @@ Player* ScriptEngine::getSkirmishEnemyPlayer() {
 Player* ScriptEngine::getPlayerFromAsciiString(const AsciiString& playerString) {
     Bool is_GeneralsChallengeContext =
         TheCampaignManager->getCurrentCampaign() && TheCampaignManager->getCurrentCampaign()->m_isChallengeCampaign;
-    if (playerString == LOCAL_PLAYER || (playerString == THE_PLAYER && is_GeneralsChallengeContext))
+    if (playerString == LOCAL_PLAYER || (playerString == THE_PLAYER && is_GeneralsChallengeContext)) {
         // Designers have built their Generals' Challenge maps, referencing "ThePlayer" meaning the local player.
         // However, they've also built many of their single player maps with this string, where "ThePlayer" is not intended as an alias.
         return ThePlayerList->getLocalPlayer();
-    if (playerString == THIS_PLAYER)
+    }
+    if (playerString == THIS_PLAYER) {
         return getCurrentPlayer();
-    else if (playerString == THIS_PLAYER_ENEMY) {
+    } else if (playerString == THIS_PLAYER_ENEMY) {
         return getSkirmishEnemyPlayer();
     } else {
         NameKeyType key = NAMEKEY(playerString);
@@ -5966,13 +5984,15 @@ PolygonTrigger* ScriptEngine::getQualifiedTriggerAreaByName(AsciiString name) {
 Team* ScriptEngine::getTeamNamed(const AsciiString& teamName) {
     Bool is_GeneralsChallengeContext =
         TheCampaignManager->getCurrentCampaign() && TheCampaignManager->getCurrentCampaign()->m_isChallengeCampaign;
-    if (teamName == TEAM_THE_PLAYER && is_GeneralsChallengeContext)
+    if (teamName == TEAM_THE_PLAYER && is_GeneralsChallengeContext) {
         // Designers have built their Generals' Challenge maps, referencing "teamThePlayer" meaning the local player's default (parent) team.
         // However, they've also built many of their single player maps with this string, where "teamThePlayer" is not intended as an alias.
         return ThePlayerList->getLocalPlayer()->getDefaultTeam();
+    }
     if (teamName == THIS_TEAM) {
-        if (m_callingTeam)
+        if (m_callingTeam) {
             return m_callingTeam;
+        }
         return m_conditionTeam;
     }
     if (m_callingTeam && m_callingTeam->getName() == teamName) {
@@ -5982,8 +6002,9 @@ Team* ScriptEngine::getTeamNamed(const AsciiString& teamName) {
         return m_conditionTeam;
     }
     TeamPrototype* theTeamProto = TheTeamFactory->findTeamPrototype(teamName);
-    if (theTeamProto == nullptr)
+    if (theTeamProto == nullptr) {
         return nullptr;
+    }
     if (theTeamProto->getIsSingleton()) {
         Team* theTeam = theTeamProto->getFirstItemIn_TeamInstanceList();
         if (theTeam && theTeam->isActive()) {
@@ -6293,8 +6314,9 @@ ScriptGroup* ScriptEngine::findGroup(const AsciiString& name) {
     Int i;
     for (i = 0; i < TheSidesList->getNumSides(); i++) {
         ScriptList* pSL = TheSidesList->getSideInfo(i)->getScriptList();
-        if (pSL == nullptr)
+        if (pSL == nullptr) {
             continue;
+        }
         ScriptGroup* pGroup;
         for (pGroup = pSL->getScriptGroup(); pGroup; pGroup = pGroup->getNext()) {
             if (pGroup->getName() == name) {
@@ -6312,8 +6334,9 @@ Script* ScriptEngine::findScript(const AsciiString& name) {
     Int i;
     for (i = 0; i < TheSidesList->getNumSides(); i++) {
         ScriptList* pSL = TheSidesList->getSideInfo(i)->getScriptList();
-        if (pSL == nullptr)
+        if (pSL == nullptr) {
             continue;
+        }
         Script* pScr;
         for (pScr = pSL->getScript(); pScr; pScr = pScr->getNext()) {
             if ((name == pScr->getName())) {
@@ -6428,8 +6451,9 @@ void ScriptEngine::setSway(ScriptAction* pAction) {
     m_breezeInfo.m_intensity = pAction->getParameter(1)->getReal();
     m_breezeInfo.m_lean = pAction->getParameter(2)->getReal();
     m_breezeInfo.m_breezePeriod = pAction->getParameter(3)->getInt();
-    if (m_breezeInfo.m_breezePeriod < 1)
+    if (m_breezeInfo.m_breezePeriod < 1) {
         m_breezeInfo.m_breezePeriod = 1;
+    }
     m_breezeInfo.m_randomness = pAction->getParameter(4)->getReal();
 }
 
@@ -6784,13 +6808,15 @@ void ScriptEngine::adjustTimer(ScriptAction* pAction, Bool millisecondTimer, Boo
     }
     if (millisecondTimer) {
         Real value = pAction->getParameter(0)->getReal();
-        if (!add)
+        if (!add) {
             value = -value;
+        }
         m_counters[counterNdx].value += REAL_TO_INT_CEIL(ConvertDurationFromMsecsToFrames(value * 1000));
     } else {
         Int value = pAction->getParameter(0)->getInt();
-        if (!add)
+        if (!add) {
             value = -value;
+        }
         m_counters[counterNdx].value += value;
     }
 }
@@ -6886,8 +6912,9 @@ void ScriptEngine::checkConditionsForTeamNames(Script* pScript) {
                 if (Parameter::TEAM == pCondition->getParameter(i)->getParameterType()) {
                     AsciiString teamName = pCondition->getParameter(i)->getString();
                     TeamPrototype* proto = TheTeamFactory->findTeamPrototype(teamName);
-                    if (proto == nullptr)
+                    if (proto == nullptr) {
                         continue;  // Undefined team - don't bother.
+                    }
                     Bool singleton = proto->getIsSingleton();
                     if (proto->getTemplateInfo()->m_maxInstances < 2) {
                         singleton = true;
@@ -6943,16 +6970,19 @@ void ScriptEngine::executeScript(Script* pScript) {
     // If script doesn't match difficulty level, return.
     switch (difficulty) {
         case DIFFICULTY_EASY:
-            if (!pScript->isEasy())
+            if (!pScript->isEasy()) {
                 return;
+            }
             break;
         case DIFFICULTY_NORMAL:
-            if (!pScript->isNormal())
+            if (!pScript->isNormal()) {
                 return;
+            }
             break;
         case DIFFICULTY_HARD:
-            if (!pScript->isHard())
+            if (!pScript->isHard()) {
                 return;
+            }
             break;
     }
     // If we are doing periodic evaluation, check the frame.
@@ -7171,10 +7201,11 @@ void ScriptEngine::transferObjectName(const AsciiString& unitName, Object* pNewO
             Object* pOldObj = it->second;
             if (pOldObj) {
                 // if you are transferring your name, you should also transfer any custom indicator color you have.
-                if (pOldObj->hasCustomIndicatorColor())
+                if (pOldObj->hasCustomIndicatorColor()) {
                     pNewObject->setCustomIndicatorColor(pOldObj->getIndicatorColor());
-                else
+                } else {
                     pNewObject->removeCustomIndicatorColor();
+                }
             }
 
             it->second = pNewObject;
@@ -7345,8 +7376,9 @@ Bool ScriptEngine::isSpecialPowerTriggered(Int playerIndex,
                                            const AsciiString& completedPower,
                                            Bool removeFromList,
                                            ObjectID sourceObj) {
-    if (playerIndex < 0 || playerIndex >= MAX_PLAYER_COUNT)
+    if (playerIndex < 0 || playerIndex >= MAX_PLAYER_COUNT) {
         return FALSE;
+    }
 
     ListAsciiStringObjectID* specialList = &(m_triggeredSpecialPowers[playerIndex]);
 
@@ -7370,8 +7402,9 @@ Bool ScriptEngine::isSpecialPowerMidway(Int playerIndex,
                                         const AsciiString& completedPower,
                                         Bool removeFromList,
                                         ObjectID sourceObj) {
-    if (playerIndex < 0 || playerIndex >= MAX_PLAYER_COUNT)
+    if (playerIndex < 0 || playerIndex >= MAX_PLAYER_COUNT) {
         return FALSE;
+    }
 
     ListAsciiStringObjectID* specialList = &(m_midwaySpecialPowers[playerIndex]);
 
@@ -7395,8 +7428,9 @@ Bool ScriptEngine::isSpecialPowerComplete(Int playerIndex,
                                           const AsciiString& completedPower,
                                           Bool removeFromList,
                                           ObjectID sourceObj) {
-    if (playerIndex < 0 || playerIndex >= MAX_PLAYER_COUNT)
+    if (playerIndex < 0 || playerIndex >= MAX_PLAYER_COUNT) {
         return FALSE;
+    }
 
     ListAsciiStringObjectID* specialList = &(m_finishedSpecialPowers[playerIndex]);
 
@@ -7420,8 +7454,9 @@ Bool ScriptEngine::isUpgradeComplete(Int playerIndex,
                                      const AsciiString& upgrade,
                                      Bool removeFromList,
                                      ObjectID sourceObj) {
-    if (playerIndex < 0 || playerIndex >= MAX_PLAYER_COUNT)
+    if (playerIndex < 0 || playerIndex >= MAX_PLAYER_COUNT) {
         return FALSE;
+    }
 
     ListAsciiStringObjectID* specialList = &(m_completedUpgrades[playerIndex]);
 
@@ -7446,8 +7481,9 @@ Bool ScriptEngine::isGeneralChosen(Int playerIndex,
                                    const AsciiString& generalName,
                                    Bool removeFromList,
                                    ObjectID sourceObj) {
-    if (playerIndex < 0 || playerIndex >= MAX_PLAYER_COUNT)
+    if (playerIndex < 0 || playerIndex >= MAX_PLAYER_COUNT) {
         return FALSE;
+    }
 
     ListAsciiStringObjectID* specialList = &(m_chosenGenerals[playerIndex]);
 
@@ -7468,8 +7504,9 @@ Bool ScriptEngine::isGeneralChosen(Int playerIndex,
 /** Determine whether a science has been chosen */
 //-------------------------------------------------------------------------------------------------
 Bool ScriptEngine::isScienceAcquired(Int playerIndex, ScienceType science, Bool removeFromList) {
-    if (playerIndex < 0 || playerIndex >= MAX_PLAYER_COUNT)
+    if (playerIndex < 0 || playerIndex >= MAX_PLAYER_COUNT) {
         return FALSE;
+    }
 
     ScienceVec* specialList = &(m_acquiredSciences[playerIndex]);
 
@@ -7556,10 +7593,12 @@ void ScriptEngine::adjustToppleDirection(Object* object, Coord3D* direction) {
 //-------------------------------------------------------------------------------------------------
 Bool ScriptEngine::evaluateConditions(Script* pScript, Team* thisTeam, Player* player) {
     LatchRestore<Team*> latch(m_callingTeam, thisTeam);
-    if (thisTeam)
+    if (thisTeam) {
         player = thisTeam->getControllingPlayer();
-    if (player == nullptr)
+    }
+    if (player == nullptr) {
         player = m_currentPlayer;
+    }
     LatchRestore<Player*> latch2(m_currentPlayer, player);
     OrCondition* pConditionHead = pScript->getOrCondition();
     Bool testValue = false;
@@ -7577,8 +7616,9 @@ Bool ScriptEngine::evaluateConditions(Script* pScript, Team* thisTeam, Player* p
     OrCondition* pCurCondition;
     for (pCurCondition = pConditionHead; pCurCondition; pCurCondition = pCurCondition->getNextOrCondition()) {
         Condition* pCondition = pCurCondition->getFirstAndCondition();
-        if (!pCondition)
+        if (!pCondition) {
             continue;  // No conditions, so go to the next or.
+        }
         Bool andTerm = true;
         while (pCondition && andTerm) {
             if (!evaluateCondition(pCondition)) {
@@ -7612,8 +7652,9 @@ void ScriptEngine::executeActions(ScriptAction* pActionHead) {
     for (pCurAction = pActionHead; pCurAction; pCurAction = pCurAction->getNext()) {
         switch (pCurAction->getActionType()) {
             default:
-                if (TheScriptActions)
+                if (TheScriptActions) {
                     TheScriptActions->executeAction(pCurAction);
+                }
                 break;
             case ScriptAction::SET_COUNTER:
                 setCounter(pCurAction);
@@ -7709,8 +7750,9 @@ void ScriptEngine::executeScripts(Script* pScriptHead) {
 //-------------------------------------------------------------------------------------------------
 const ActionTemplate* ScriptEngine::getActionTemplate(Int ndx) {
     DEBUG_ASSERTCRASH(ndx >= 0 && ndx < ScriptAction::NUM_ITEMS, ("Out of range."));
-    if (ndx < 0 || ndx >= ScriptAction::NUM_ITEMS)
+    if (ndx < 0 || ndx >= ScriptAction::NUM_ITEMS) {
         ndx = 0;
+    }
     DEBUG_ASSERTCRASH(!m_actionTemplates[ndx].getName().isEmpty(), ("Need to initialize action enum=%d.", ndx));
 
     return &m_actionTemplates[ndx];
@@ -7721,8 +7763,9 @@ const ActionTemplate* ScriptEngine::getActionTemplate(Int ndx) {
 //-------------------------------------------------------------------------------------------------
 const ConditionTemplate* ScriptEngine::getConditionTemplate(Int ndx) {
     DEBUG_ASSERTCRASH(ndx >= 0 && ndx < ScriptAction::NUM_ITEMS, ("Out of range."));
-    if (ndx < 0 || ndx >= Condition::NUM_ITEMS)
+    if (ndx < 0 || ndx >= Condition::NUM_ITEMS) {
         ndx = 0;
+    }
     DEBUG_ASSERTCRASH(!m_conditionTemplates[ndx].getName().isEmpty(), ("Need to initialize Condition enum=%d.", ndx));
     return &m_conditionTemplates[ndx];
 }
@@ -7810,8 +7853,9 @@ void ScriptEngine::removeAllSequentialScripts(Object* obj) {
                 ++it;
             }
 #endif
-        } else
+        } else {
             ++it;
+        }
     }
 }
 
@@ -7843,10 +7887,12 @@ void ScriptEngine::notifyOfTeamDestruction(Team* teamDestroyed) {
         ++it;
     }
 
-    if (m_callingTeam == teamDestroyed)
+    if (m_callingTeam == teamDestroyed) {
         m_callingTeam = nullptr;
-    if (m_conditionTeam == teamDestroyed)
+    }
+    if (m_conditionTeam == teamDestroyed) {
         m_conditionTeam = nullptr;
+    }
 }
 
 void ScriptEngine::setSequentialTimer(Object* obj, Int frameCount) {
@@ -7971,10 +8017,12 @@ void ScriptEngine::evaluateAndProgressAllSequentialScripts() {
                 msg.concat(seqScript->m_scriptToExecuteSequentially->getName());
                 msg.concat("' on ");
                 AsciiString name;
-                if (team)
+                if (team) {
                     name = team->getName();
-                if (obj)
+                }
+                if (obj) {
                     name = obj->getName();
+                }
                 msg.concat(name);
                 msg.concat(" -- ");
 
@@ -8990,8 +9038,9 @@ void ScriptEngine::xfer(Xfer* xfer) {
                      "different and we must version this"));
         throw SC_INVALID_DATA;
     }
-    for (i = 0; i < triggeredSpecialPowersSize; ++i)
+    for (i = 0; i < triggeredSpecialPowersSize; ++i) {
         xferListAsciiStringObjectID(xfer, &m_triggeredSpecialPowers[i]);
+    }
 
     // midway special powers
     UnsignedShort midwaySpecialPowersSize = MAX_PLAYER_COUNT;
@@ -9002,8 +9051,9 @@ void ScriptEngine::xfer(Xfer* xfer) {
                      "and we must version this"));
         throw SC_INVALID_DATA;
     }
-    for (i = 0; i < midwaySpecialPowersSize; ++i)
+    for (i = 0; i < midwaySpecialPowersSize; ++i) {
         xferListAsciiStringObjectID(xfer, &m_midwaySpecialPowers[i]);
+    }
 
     // finished special powers
     UnsignedShort finishedSpecialPowersSize = MAX_PLAYER_COUNT;
@@ -9014,8 +9064,9 @@ void ScriptEngine::xfer(Xfer* xfer) {
                      "and we must version this"));
         throw SC_INVALID_DATA;
     }
-    for (i = 0; i < finishedSpecialPowersSize; ++i)
+    for (i = 0; i < finishedSpecialPowersSize; ++i) {
         xferListAsciiStringObjectID(xfer, &m_finishedSpecialPowers[i]);
+    }
 
     // completed upgrades
     UnsignedShort completedUpgradesSize = MAX_PLAYER_COUNT;
@@ -9026,8 +9077,9 @@ void ScriptEngine::xfer(Xfer* xfer) {
                      "we must version this"));
         throw SC_INVALID_DATA;
     }
-    for (i = 0; i < completedUpgradesSize; ++i)
+    for (i = 0; i < completedUpgradesSize; ++i) {
         xferListAsciiStringObjectID(xfer, &m_completedUpgrades[i]);
+    }
 
     // acquired sciences
     UnsignedShort acquiredSciencesSize = MAX_PLAYER_COUNT;
@@ -9038,8 +9090,9 @@ void ScriptEngine::xfer(Xfer* xfer) {
                      "we must version this"));
         throw SC_INVALID_DATA;
     }
-    for (i = 0; i < acquiredSciencesSize; ++i)
+    for (i = 0; i < acquiredSciencesSize; ++i) {
         xfer->xferScienceVec(&m_acquiredSciences[i]);
+    }
 
     // topple directions
     xferListAsciiStringCoord3D(xfer, &m_toppleDirections);
@@ -9293,8 +9346,9 @@ void _adjustVariable(const AsciiString& str, Int value, Bool shouldPause) {
 }
 
 void _updateFrameNumber() {
-    if (TheScriptEngine->isTimeFast())
+    if (TheScriptEngine->isTimeFast()) {
         return;
+    }
     typedef void (*funcptr)(int);
     if (!st_DebugDLL) {
         return;
@@ -10392,8 +10446,9 @@ static void _updateAndSetCurrentSystem() {
         }
         st_particleSystem = TheParticleSystemManager->createParticleSystem(pTemp);
         if (st_particleSystem) {
-            if (st_particleSystem->isSystemForever())
+            if (st_particleSystem->isSystemForever()) {
                 st_particleSystemNeedsStopping = TRUE;  // Only infinite lifetime systems need to be stopped.
+            }
             // You can't stop others, because you can't know if they have deleted themselves.  That used
             // to be a tiny memory overwrite, now it is a crash since destroy() now has a function call.
 
@@ -10577,28 +10632,33 @@ static void _initVTune() {
     if (TheGlobalData->m_vTune) {
         // if -vtune was specified, start it paused.
         st_EnableVTune = false;
-        if (VTPause)
+        if (VTPause) {
             VTPause();
+        }
         // only complain about it being missing if they were expecting it to be present
         DEBUG_ASSERTCRASH(st_vTuneDLL != nullptr, ("VTuneAPI DLL not found!"));
     } else {
         // otherwise enable it.
         st_EnableVTune = true;
-        if (VTResume)
+        if (VTResume) {
             VTResume();
+        }
     }
 }
 
 static void _updateVTune() {
-    if (!st_vTuneDLL)
+    if (!st_vTuneDLL) {
         return;
+    }
 
     if (st_EnableVTune) {
-        if (VTResume)
+        if (VTResume) {
             VTResume();
+        }
     } else {
-        if (VTPause)
+        if (VTPause) {
             VTPause();
+        }
     }
 }
 

@@ -38,7 +38,7 @@ case "${APP_NAME}" in
     GeneralsXZH)
         GAME_SUBDIR="GeneralsMD"
         GAME_TARGET="z_generals"
-        # GeneralsX @build fnc12 10/12/2026 The engine target's output is END (GeneralsMD/Code/Main/CMakeLists.txt);
+        # END @build fnc12 10/12/2026 The engine target's output is END (GeneralsMD/Code/Main/CMakeLists.txt);
         # the iOS app and its executable keep the target's name.
         ENGINE_NAME="END"
         BUILD_PRESET="ios-vulkan"

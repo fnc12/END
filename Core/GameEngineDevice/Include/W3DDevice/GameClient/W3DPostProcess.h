@@ -28,71 +28,71 @@
 #include "Common/SubsystemInterface.h"
 #include "WW3D2/dx8wrapper.h"
 
-class W3DPostProcess : public SubsystemInterface, public DX8_CleanupHook
-{
-public:
-	W3DPostProcess();
-	~W3DPostProcess() override;
+class W3DPostProcess : public SubsystemInterface, public DX8_CleanupHook {
+  public:
+    W3DPostProcess();
+    ~W3DPostProcess() override;
 
-	virtual void init() override;
-	virtual void reset() override;
-	virtual void update() override;
+    virtual void init() override;
+    virtual void reset() override;
+    virtual void update() override;
 
-	// DX8_CleanupHook interface
-	// GeneralsX @bugfix fnc12 11/12/2026 A device reset also takes the pixel shaders, as EA's own systems do (the water,
-	// the trees, W3DShaderManager): with them alive the reset of a resolution change failed on Windows. The targets come
-	// back at the next beginScene, the shaders at once.
-	void ReleaseResources() override;
-	void ReAcquireResources() override;
+    // DX8_CleanupHook interface
+    // END @bugfix fnc12 11/12/2026 A device reset also takes the pixel shaders, as EA's own systems do (the water,
+    // the trees, W3DShaderManager): with them alive the reset of a resolution change failed on Windows. The targets come
+    // back at the next beginScene, the shaders at once.
+    void ReleaseResources() override;
+    void ReAcquireResources() override;
 
-	void releaseResources();
-	bool reacquireResources();
+    void releaseResources();
+    bool reacquireResources();
 
-	// Called in W3DDisplay::draw() right before 3D world rendering begins
-	bool beginScene();
+    // Called in W3DDisplay::draw() right before 3D world rendering begins
+    bool beginScene();
 
-	// Called in W3DDisplay::draw() right after drawViews(), before TheInGameUI->DRAW()
-	bool endSceneAndApply();
+    // Called in W3DDisplay::draw() right after drawViews(), before TheInGameUI->DRAW()
+    bool endSceneAndApply();
 
-	bool isPostProcessActive() const { return m_isSceneActive; }
+    bool isPostProcessActive() const {
+        return m_isSceneActive;
+    }
 
-private:
-	bool initShaders();
-	void deleteShaders();
-	void renderQuad(IDirect3DTexture8 *tex0, DWORD pixelShader, int width, int height,
-	                IDirect3DTexture8 *tex1 = nullptr);
-	void renderQuad4Tap(IDirect3DTexture8 *tex, DWORD pixelShader, int width, int height,
-	                    float offsetU, float offsetV);
+  private:
+    bool initShaders();
+    void deleteShaders();
+    void
+    renderQuad(IDirect3DTexture8* tex0, DWORD pixelShader, int width, int height, IDirect3DTexture8* tex1 = nullptr);
+    void renderQuad4Tap(IDirect3DTexture8* tex, DWORD pixelShader, int width, int height, float offsetU, float offsetV);
 
-	bool m_initialized;
-	bool m_isSceneActive;
+    bool m_initialized;
+    bool m_isSceneActive;
 
-	int m_sceneWidth;
-	int m_sceneHeight;
-	int m_bloomWidth;
-	int m_bloomHeight;
+    int m_sceneWidth;
+    int m_sceneHeight;
+    int m_bloomWidth;
+    int m_bloomHeight;
 
-	IDirect3DTexture8 *m_sceneTexture;
-	IDirect3DSurface8 *m_sceneSurface;
-	IDirect3DSurface8 *m_sceneDepthSurface;
+    IDirect3DTexture8* m_sceneTexture;
+    IDirect3DSurface8* m_sceneSurface;
+    IDirect3DSurface8* m_sceneDepthSurface;
 
-	IDirect3DTexture8 *m_bloomTexture[2];
-	IDirect3DSurface8 *m_bloomSurface[2];
+    IDirect3DTexture8* m_bloomTexture[2];
+    IDirect3DSurface8* m_bloomSurface[2];
 
-	IDirect3DTexture8 *m_compositeTexture;
-	IDirect3DSurface8 *m_compositeSurface;
+    IDirect3DTexture8* m_compositeTexture;
+    IDirect3DSurface8* m_compositeSurface;
 
-	IDirect3DSurface8 *m_savedRenderTarget;
-	IDirect3DSurface8 *m_savedDepthBuffer;
-	D3DVIEWPORT8 m_savedViewport;
+    IDirect3DSurface8* m_savedRenderTarget;
+    IDirect3DSurface8* m_savedDepthBuffer;
+    D3DVIEWPORT8 m_savedViewport;
 
-	DWORD m_psCopy;
-	DWORD m_psBloomExtract;
-	DWORD m_psBloomBlur4Tap;
-	DWORD m_psBloomComposite;
-	DWORD m_psBloomCompositeHDR;
-	DWORD m_psToneMapOnly;
-	DWORD m_psFXAA;
+    DWORD m_psCopy;
+    DWORD m_psBloomExtract;
+    DWORD m_psBloomBlur4Tap;
+    DWORD m_psBloomComposite;
+    DWORD m_psBloomCompositeHDR;
+    DWORD m_psToneMapOnly;
+    DWORD m_psFXAA;
 };
 
-extern W3DPostProcess *TheW3DPostProcess;
+extern W3DPostProcess* TheW3DPostProcess;

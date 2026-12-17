@@ -364,7 +364,7 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
                         commandButton->getCommandType() == GUI_COMMAND_OBJECT_UPGRADE) {
                         ProductionUpdateInterface* productionUpdateInterface =
                             selectedObject->getProductionUpdateInterface();
-                        // GeneralsX @feature fnc12 16/12/2026 Full when the producer's own limit is reached, no longer at
+                        // END @feature fnc12 16/12/2026 Full when the producer's own limit is reached, no longer at
                         // 9 entries (ControlBar::getCommandAvailability's queueMaxed).
                         if (productionUpdateInterface &&
                             productionUpdateInterface->getProductionCount() >= MAX_BUILD_QUEUE_BUTTONS &&

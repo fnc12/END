@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 13/12/2026 One item of -lanTestSlots, "faction:start:team" (Common/LanTest.h), as the host
+// END @feature fnc12 13/12/2026 One item of -lanTestSlots, "faction:start:team" (Common/LanTest.h), as the host
 // applies it to a slot. A field left empty or out is not set by the host: the slot keeps what its player chose, so
 // "::1" puts a joining human on team 1 and leaves the army and the start to the human (the 2v2 bot room).
 // Standalone (no engine types): Tests/Catch2/lan_test_slot_setting_tests.cpp.
@@ -26,11 +26,10 @@
 #include <optional>
 #include <string>
 
-struct LanTestSlotSetting
-{
-	std::optional<std::string> faction; // "FactionAmerica", "Random", "Observer" (any case)
-	std::optional<int> startPosition;   // 0-based; -1: random (the item's 0)
-	std::optional<int> team;            // 0-based; -1: no team (the item's 0)
+struct LanTestSlotSetting {
+    std::optional<std::string> faction;  // "FactionAmerica", "Random", "Observer" (any case)
+    std::optional<int> startPosition;  // 0-based; -1: random (the item's 0)
+    std::optional<int> team;  // 0-based; -1: no team (the item's 0)
 
-	bool isObserver() const;
+    bool isObserver() const;
 };

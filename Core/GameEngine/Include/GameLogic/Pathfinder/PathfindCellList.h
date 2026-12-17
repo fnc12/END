@@ -35,7 +35,7 @@ class PathfindCellList {
     void reset();
 #endif
 
-    /// GeneralsX @performance fnc12 14/12/2026 The open list keeps an OpenListCostIndex (where a new cell goes).
+    /// END @performance fnc12 14/12/2026 The open list keeps an OpenListCostIndex (where a new cell goes).
     void enableCostIndex();
 
     PathfindCell* getHead() const {

@@ -236,7 +236,7 @@ class W3DRoadBuffer {
     void updateLighting();
     /// Notifies that the camera moved.
     void updateCenter();
-    // GeneralsX @feature fnc12 17/12/2026 How many road segments there are, how many have a part drawn farther than
+    // END @feature fnc12 17/12/2026 How many road segments there are, how many have a part drawn farther than
     // twice their width from the stretch between their ends (-testMapRoads: none may), and the farthest such part.
     void getMisplacedSegments(Int* segments, Int* misplaced, Real* farthest);
 

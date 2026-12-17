@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 14/12/2026 The map dialog's places (Core/GameEngine/Include/GameClient/MapSelectDialogLayout.h):
+// END @feature fnc12 14/12/2026 The map dialog's places (Core/GameEngine/Include/GameClient/MapSelectDialogLayout.h):
 // nearly the whole screen with margins, every part inside the panel, no part over another, the preview square, room
 // for more tabs and a search field in the tabs' row.
 #include <catch2/catch_all.hpp>

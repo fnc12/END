@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 15/12/2026 Takes a button out of a menu column (GameClient/MenuButtonRemover.h).
+// END @feature fnc12 15/12/2026 Takes a button out of a menu column (GameClient/MenuButtonRemover.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
@@ -32,11 +32,13 @@ Bool MenuButtonRemover::remove(GameWindow& root, std::string_view buttonName) co
     const std::string name(buttonName);
     const NameKeyType buttonId = TheNameKeyGenerator->nameToKey(name.c_str());
     GameWindow* button = TheWindowManager->winGetWindowFromId(&root, buttonId);
-    if (button == nullptr)
+    if (button == nullptr) {
         return FALSE;
+    }
     GameWindow* column = button->winGetParent();
-    if (column == nullptr)
+    if (column == nullptr) {
         return FALSE;
+    }
     ICoord2D buttonPosition;
     ICoord2D buttonSize;
     button->winGetPosition(&buttonPosition.x, &buttonPosition.y);
@@ -49,17 +51,20 @@ Bool MenuButtonRemover::remove(GameWindow& root, std::string_view buttonName) co
         ICoord2D siblingPosition;
         sibling->winGetPosition(&siblingPosition.x, &siblingPosition.y);
         if (sibling != button && siblingPosition.y > buttonPosition.y &&
-            (nearestBelow < 0 || siblingPosition.y < nearestBelow))
+            (nearestBelow < 0 || siblingPosition.y < nearestBelow)) {
             nearestBelow = siblingPosition.y;
+        }
     }
-    if (nearestBelow >= 0)
+    if (nearestBelow >= 0) {
         step = nearestBelow - buttonPosition.y;
+    }
 
     for (GameWindow* sibling = column->winGetChild(); sibling != nullptr; sibling = sibling->winGetNext()) {
         ICoord2D siblingPosition;
         sibling->winGetPosition(&siblingPosition.x, &siblingPosition.y);
-        if (sibling != button && siblingPosition.y > buttonPosition.y)
+        if (sibling != button && siblingPosition.y > buttonPosition.y) {
             sibling->winSetPosition(siblingPosition.x, siblingPosition.y - step);
+        }
     }
 
     ICoord2D buttonScreenPosition;
@@ -69,8 +74,9 @@ Bool MenuButtonRemover::remove(GameWindow& root, std::string_view buttonName) co
         ICoord2D frameSize;
         frame->winGetScreenPosition(&framePosition.x, &framePosition.y);
         frame->winGetSize(&frameSize.x, &frameSize.y);
-        if (framePosition.y + frameSize.y > buttonScreenPosition.y + buttonSize.y)
+        if (framePosition.y + frameSize.y > buttonScreenPosition.y + buttonSize.y) {
             frame->winSetSize(frameSize.x, frameSize.y - step);
+        }
     }
 
     TheWindowManager->winDestroy(button);

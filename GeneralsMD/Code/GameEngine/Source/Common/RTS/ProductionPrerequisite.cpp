@@ -95,10 +95,12 @@ void ProductionPrerequisite::resolveNames() {
 Int ProductionPrerequisite::calcNumPrereqUnitsOwned(const Player* player, std::array<Int, MAX_PREREQ>& counts) const {
     std::array<const ThingTemplate*, MAX_PREREQ> tmpls;
     Int cnt = m_prereqUnits.size();
-    if (cnt > MAX_PREREQ)
+    if (cnt > MAX_PREREQ) {
         cnt = MAX_PREREQ;
-    for (int i = 0; i < cnt; i++)
+    }
+    for (int i = 0; i < cnt; i++) {
         tmpls[i] = m_prereqUnits[i].unit;
+    }
     player->countObjectsByThingTemplate(cnt, tmpls.data(), false, counts.data());
     return cnt;
 }
@@ -107,10 +109,12 @@ Int ProductionPrerequisite::calcNumPrereqUnitsOwned(const Player* player, std::a
 Int ProductionPrerequisite::getAllPossibleBuildFacilityTemplates(const ThingTemplate* tmpls[], Int maxtmpls) const {
     Int count = 0;
     for (size_t i = 0; i < m_prereqUnits.size(); i++) {
-        if (i > 0 && !(m_prereqUnits[i].flags & UNIT_OR_WITH_PREV))
+        if (i > 0 && !(m_prereqUnits[i].flags & UNIT_OR_WITH_PREV)) {
             break;
-        if (count >= maxtmpls)
+        }
+        if (count >= maxtmpls) {
             break;
+        }
         tmpls[count++] = m_prereqUnits[i].unit;
     }
     return count;
@@ -123,10 +127,12 @@ const ThingTemplate* ProductionPrerequisite::getExistingBuildFacilityTemplate(co
         std::array<Int, MAX_PREREQ> ownCount;
         Int cnt = calcNumPrereqUnitsOwned(player, ownCount);
         for (int i = 0; i < cnt; i++) {
-            if (i > 0 && !(m_prereqUnits[i].flags & UNIT_OR_WITH_PREV))
+            if (i > 0 && !(m_prereqUnits[i].flags & UNIT_OR_WITH_PREV)) {
                 break;
-            if (ownCount[i])
+            }
+            if (ownCount[i]) {
                 return m_prereqUnits[i].unit;
+            }
         }
     }
     return nullptr;
@@ -136,13 +142,15 @@ const ThingTemplate* ProductionPrerequisite::getExistingBuildFacilityTemplate(co
 Bool ProductionPrerequisite::isSatisfied(const Player* player) const {
     Int i;
 
-    if (!player)
+    if (!player) {
         return false;
+    }
 
     // gotta have all the prereq sciences.
     for (i = 0; i < m_prereqSciences.size(); i++) {
-        if (!player->hasScience(m_prereqSciences[i]))
+        if (!player->hasScience(m_prereqSciences[i])) {
             return false;
+        }
     }
 
     // the player must have at least one instance of each prereq unit.
@@ -158,10 +166,12 @@ Bool ProductionPrerequisite::isSatisfied(const Player* player) const {
     }
 
     for (i = 0; i < cnt; i++) {
-        if (ownCount[i] == -1)  // the magic "ignore me" flag
+        if (ownCount[i] == -1) {  // the magic "ignore me" flag
             continue;
-        if (ownCount[i] == 0)  // everything not ignored, is required
+        }
+        if (ownCount[i] == 0) {  // everything not ignored, is required
             return false;
+        }
     }
 
     return true;
@@ -201,8 +211,9 @@ void ProductionPrerequisite::addUnitPrereq(const std::vector<AsciiString>& units
 UnicodeString ProductionPrerequisite::getRequiresList(const Player* player) const {
 
     // if player is invalid, return empty string
-    if (!player)
+    if (!player) {
         return UnicodeString::TheEmptyString;
+    }
 
     UnicodeString requiresList = UnicodeString::TheEmptyString;
 
@@ -210,7 +221,7 @@ UnicodeString ProductionPrerequisite::getRequiresList(const Player* player) cons
     std::array<Int, MAX_PREREQ> ownCount;
     Int cnt = calcNumPrereqUnitsOwned(player, ownCount);
 
-    // GeneralsX @bugfix fnc12 15/12/2026 Each chain of "or" units (the units of one "Object =" line) is one
+    // END @bugfix fnc12 15/12/2026 Each chain of "or" units (the units of one "Object =" line) is one
     // requirement: when none of them is owned, it names every unit of the chain, each display name once
     // ("A or B or C"), through AlternativeRequirementNames. EA named only the chain's last two units, so templates
     // of the same display name read "Arms Dealer or Arms Dealer" (owner's report, 15/12/2026). Requirements after
@@ -220,27 +231,31 @@ UnicodeString ProductionPrerequisite::getRequiresList(const Player* player) cons
     Int chainStart = 0;
     while (chainStart < cnt) {
         Int chainEnd = chainStart + 1;
-        while (chainEnd < cnt && (m_prereqUnits.at(chainEnd).flags & UNIT_OR_WITH_PREV))
+        while (chainEnd < cnt && (m_prereqUnits.at(chainEnd).flags & UNIT_OR_WITH_PREV)) {
             ++chainEnd;
+        }
 
         Int chainOwnCount = 0;
-        for (Int i = chainStart; i < chainEnd; ++i)
+        for (Int i = chainStart; i < chainEnd; ++i) {
             chainOwnCount += ownCount.at(i);
+        }
 
         // we have an unfulfilled requirement
         if (chainOwnCount == 0) {
             AlternativeRequirementNames alternativeRequirementNames;
             for (Int i = chainStart; i < chainEnd; ++i) {
                 const ThingTemplate* unit = m_prereqUnits.at(i).unit;
-                if (unit)
+                if (unit) {
                     alternativeRequirementNames.add(unit->getDisplayName().str());
+                }
             }
 
             // format name appropriately with 'returns' if necessary
-            if (firstRequirement)
+            if (firstRequirement) {
                 firstRequirement = false;
-            else
+            } else {
                 requiresList.concat(L"\n");
+            }
 
             // add it to the list
             const UnicodeString orWord = TheGameText->fetch("CONTROLBAR:OrRequirement", nullptr);
@@ -252,8 +267,9 @@ UnicodeString ProductionPrerequisite::getRequiresList(const Player* player) cons
     Bool hasSciences = TRUE;
     // gotta have all the prereq sciences.
     for (size_t i = 0; i < m_prereqSciences.size(); i++) {
-        if (!player->hasScience(m_prereqSciences[i]))
+        if (!player->hasScience(m_prereqSciences[i])) {
             hasSciences = FALSE;
+        }
     }
 
     if (hasSciences == FALSE) {

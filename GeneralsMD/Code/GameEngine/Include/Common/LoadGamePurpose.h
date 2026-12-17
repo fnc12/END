@@ -18,11 +18,7 @@
 
 #pragma once
 
-// GeneralsX @feature fnc12 04/12/2026 Why GameState::loadGame loads a save. A game a player continues is
+// END @feature fnc12 04/12/2026 Why GameState::loadGame loads a save. A game a player continues is
 // recorded as a replay that starts from that save; the load a replay playback makes of the save it starts
 // from is not a new game and is not recorded.
-enum class LoadGamePurpose
-{
-	Play,
-	ReplayPlayback
-};
+enum class LoadGamePurpose { Play, ReplayPlayback };

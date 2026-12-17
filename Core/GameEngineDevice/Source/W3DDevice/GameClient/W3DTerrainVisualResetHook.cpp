@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 11/12/2026 The water, terrain tracks, smudges and snow across a device reset
+// END @bugfix fnc12 11/12/2026 The water, terrain tracks, smudges and snow across a device reset
 // (W3DDevice/GameClient/W3DTerrainVisualResetHook.h). The order is EA's (BaseHeightMapRenderObjClass).
 
 #include "W3DDevice/GameClient/W3DTerrainVisualResetHook.h"
@@ -26,26 +26,32 @@
 #include "W3DDevice/GameClient/W3DTerrainTracks.h"
 #include "W3DDevice/GameClient/W3DWater.h"
 
-void W3DTerrainVisualResetHook::ReleaseResources()
-{
-	if (TheWaterRenderObj)
-		TheWaterRenderObj->ReleaseResources();
-	if (TheTerrainTracksRenderObjClassSystem)
-		TheTerrainTracksRenderObjClassSystem->ReleaseResources();
-	if (TheSmudgeManager)
-		TheSmudgeManager->ReleaseResources();
-	if (TheSnowManager)
-		static_cast<W3DSnowManager *>(TheSnowManager)->ReleaseResources();
+void W3DTerrainVisualResetHook::ReleaseResources() {
+    if (TheWaterRenderObj) {
+        TheWaterRenderObj->ReleaseResources();
+    }
+    if (TheTerrainTracksRenderObjClassSystem) {
+        TheTerrainTracksRenderObjClassSystem->ReleaseResources();
+    }
+    if (TheSmudgeManager) {
+        TheSmudgeManager->ReleaseResources();
+    }
+    if (TheSnowManager) {
+        static_cast<W3DSnowManager*>(TheSnowManager)->ReleaseResources();
+    }
 }
 
-void W3DTerrainVisualResetHook::ReAcquireResources()
-{
-	if (TheWaterRenderObj)
-		TheWaterRenderObj->ReAcquireResources();
-	if (TheTerrainTracksRenderObjClassSystem)
-		TheTerrainTracksRenderObjClassSystem->ReAcquireResources();
-	if (TheSmudgeManager)
-		TheSmudgeManager->ReAcquireResources();
-	if (TheSnowManager)
-		static_cast<W3DSnowManager *>(TheSnowManager)->ReAcquireResources();
+void W3DTerrainVisualResetHook::ReAcquireResources() {
+    if (TheWaterRenderObj) {
+        TheWaterRenderObj->ReAcquireResources();
+    }
+    if (TheTerrainTracksRenderObjClassSystem) {
+        TheTerrainTracksRenderObjClassSystem->ReAcquireResources();
+    }
+    if (TheSmudgeManager) {
+        TheSmudgeManager->ReAcquireResources();
+    }
+    if (TheSnowManager) {
+        static_cast<W3DSnowManager*>(TheSnowManager)->ReAcquireResources();
+    }
 }

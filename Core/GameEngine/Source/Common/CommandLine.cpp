@@ -79,20 +79,20 @@ extern Bool g_useStringFile;
 #endif
 
 // Retval is number of cmd-line args eaten
-// GeneralsX @refactor fnc12 02/12/2026 A named alias without abbreviations.
+// END @refactor fnc12 02/12/2026 A named alias without abbreviations.
 using ParameterParser = Int (*)(char* args[], int num);
 
-// GeneralsX @refactor fnc12 03/12/2026 A constexpr constant.
+// END @refactor fnc12 03/12/2026 A constexpr constant.
 constexpr UnsignedByte F_NOCASE = 1;  // Case-insensitive
 
 struct CommandLineParam {
-    // GeneralsX @refactor fnc12 07/12/2026 A std::string_view, not a char pointer (each is a string literal).
+    // END @refactor fnc12 07/12/2026 A std::string_view, not a char pointer (each is a string literal).
     std::string_view name;
-    // GeneralsX @refactor fnc12 04/12/2026 No abbreviation: parser, not func.
+    // END @refactor fnc12 04/12/2026 No abbreviation: parser, not func.
     ParameterParser parser;
 };
 
-// GeneralsX @refactor fnc12 13/12/2026 actualPath, not actualpath.
+// END @refactor fnc12 13/12/2026 actualPath, not actualpath.
 static void ConvertShortMapPathToLongMapPath(AsciiString& mapName) {
     AsciiString path = mapName;
     AsciiString token;
@@ -252,8 +252,9 @@ Int parseSaveDebugCRCPerFrame(char* args[], int argc) {
     if (argc > 1) {
         g_saveDebugCRCPerFrame = TRUE;
         g_saveDebugCRCPerFrameDir = args[1];
-        if (TheCRCFirstFrameToLog == -1)
+        if (TheCRCFirstFrameToLog == -1) {
             TheCRCFirstFrameToLog = 0;
+        }
     }
 #endif
     return 2;
@@ -350,7 +351,7 @@ Int parseLogToConsole(char* args[], int) {
 
 //=============================================================================
 //=============================================================================
-// GeneralsX @tweak fnc12 06/12/2026 Shared by -noaudio, -headless and GENERALSX_NO_AUDIO.
+// END @tweak fnc12 06/12/2026 Shared by -noaudio, -headless and GENERALSX_NO_AUDIO.
 static void turnAudioOff() {
     TheWritableGlobalData->m_audioOn = false;
     TheWritableGlobalData->m_speechOn = false;
@@ -398,7 +399,7 @@ Int parseHeadless(char* args[], int num) {
     TheWritableGlobalData->m_headless = TRUE;
     TheWritableGlobalData->m_playIntro = FALSE;
     TheWritableGlobalData->m_playSizzle = FALSE;
-    // GeneralsX @bugfix fnc12 06/12/2026 Headless means no audio, as documented below. GameData.ini sets AudioOn
+    // END @bugfix fnc12 06/12/2026 Headless means no audio, as documented below. GameData.ini sets AudioOn
     // again, so parseCommandLineForEngineInit applies this once more after it is loaded.
     turnAudioOff();
 
@@ -411,7 +412,7 @@ Int parseHeadless(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 13/12/2026 Headless, but with the data only drawing uses loaded (GlobalData::isHeadlessSlim).
+// END @feature fnc12 13/12/2026 Headless, but with the data only drawing uses loaded (GlobalData::isHeadlessSlim).
 Int parseHeadlessFullData(char* args[], int num) {
     TheWritableGlobalData->m_headlessFullData = TRUE;
     return 1;
@@ -481,16 +482,17 @@ Int parseGeneralsAssetPath(char* args[], int num) {
 }
 #endif
 
-// GeneralsX @feature fnc12 10/12/2026 -userDataDir <folder>: the user data folder (Options.ini, maps, saves, replays),
+// END @feature fnc12 10/12/2026 -userDataDir <folder>: the user data folder (Options.ini, maps, saves, replays),
 // as GENERALSX_USER_DATA_DIR. The folder is applied before GlobalData makes its path (exportLauncherFolderArguments);
 // here it is only consumed.
 Int parseUserDataDirectory(char* args[], int num) {
-    if (num > 1)
+    if (num > 1) {
         return 2;
+    }
     return 1;
 }
 
-// GeneralsX @bugfix fnc12 10/12/2026 A resolution on the command line is the player's choice
+// END @bugfix fnc12 10/12/2026 A resolution on the command line is the player's choice
 // (m_resolutionSource): the display does not replace it with the desktop's.
 Int parseXRes(char* args[], int num) {
     if (num > 1) {
@@ -692,8 +694,9 @@ Int parsePreloadEverything(char* args[], int num) {
 
 Int parseLogAssets(char* args[], int num) {
     FILE* logfile = fopen("PreloadedAssets.txt", "w");
-    if (logfile)  //clear the file
+    if (logfile) {  //clear the file
         fclose(logfile);
+    }
     TheWritableGlobalData->m_preloadReport = TRUE;
 
     return 1;
@@ -1040,8 +1043,9 @@ Int parseMod(char* args[], Int num) {
         }
 
         if (statBuf.st_mode & _S_IFDIR) {
-            if (!modPath.endsWith("\\") && !modPath.endsWith("/"))
+            if (!modPath.endsWith("\\") && !modPath.endsWith("/")) {
                 modPath.concat('\\');
+            }
             DEBUG_LOG(("Mod dir is '%s'.", modPath.str()));
             TheWritableGlobalData->m_modDir = modPath;
         } else {
@@ -1057,7 +1061,7 @@ Int parseMod(char* args[], Int num) {
 #ifdef DEBUG_LOGGING
 Int parseSetDebugLevel(char* args[], int num) {
     if (num > 1) {
-        // GeneralsX @refactor fnc12 09/12/2026 Style: names without abbreviations.
+        // END @refactor fnc12 09/12/2026 Style: names without abbreviations.
         const AsciiString levelName = args[1];
         for (Int level = 0; level < DEBUG_LEVEL_MAX; ++level) {
             if (levelName == TheDebugLevels[level]) {
@@ -1091,7 +1095,7 @@ Int parseLooseWins(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 27/11/2026 -testMap and its options: start a map straight from the
+// END @feature fnc12 27/11/2026 -testMap and its options: start a map straight from the
 // command line (see Common/TestMap.h). Parsed at startup: a test run may start while the game
 // already runs, so it is a second instance.
 Int parseTestMap(char* args[], int num) {
@@ -1125,12 +1129,13 @@ Int parseTestMapAI(char* args[], int num) {
 Int parseTestMapAIDifficulty(char* args[], int num) {
     if (num > 1) {
         const AsciiString difficulty = args[1];
-        if (difficulty.compareNoCase("easy") == 0)
+        if (difficulty.compareNoCase("easy") == 0) {
             TestMap::s_settings.aiDifficulty = 0;
-        else if (difficulty.compareNoCase("hard") == 0 || difficulty.compareNoCase("brutal") == 0)
+        } else if (difficulty.compareNoCase("hard") == 0 || difficulty.compareNoCase("brutal") == 0) {
             TestMap::s_settings.aiDifficulty = 2;
-        else
+        } else {
             TestMap::s_settings.aiDifficulty = 1;
+        }
         return 2;
     }
     return 1;
@@ -1160,7 +1165,7 @@ Int parseTestMapSeed(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 28/11/2026 -testMapObject <template> (Common/TestMap.h)
+// END @feature fnc12 28/11/2026 -testMapObject <template> (Common/TestMap.h)
 Int parseTestMapObject(char* args[], int num) {
     if (num > 1) {
         TestMap::s_settings.reportObject = args[1];
@@ -1169,7 +1174,7 @@ Int parseTestMapObject(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 03/12/2026 -replaySaveFrame <frame> (Common/ReplaySimulation.h)
+// END @feature fnc12 03/12/2026 -replaySaveFrame <frame> (Common/ReplaySimulation.h)
 Int parseReplaySaveFrame(char* args[], int num) {
     if (num > 1) {
         ReplaySimulation::setSaveFrame(static_cast<UnsignedInt>(atoi(args[1])));
@@ -1179,7 +1184,7 @@ Int parseReplaySaveFrame(char* args[], int num) {
 }
 
 #if RTS_ZEROHOUR
-// GeneralsX @feature fnc12 03/12/2026 -replayTrace <file> and its options (GameLogic/ReplayTrace.h).
+// END @feature fnc12 03/12/2026 -replayTrace <file> and its options (GameLogic/ReplayTrace.h).
 Int parseReplayTrace(char* args[], int num) {
     if (num > 1) {
         TheWritableGlobalData->m_replayTraceOptions.file = args[1];
@@ -1218,7 +1223,7 @@ Int parseReplayTraceAll(char* args[], int) {
 }
 #endif
 
-// GeneralsX @feature fnc12 14/12/2026 -logicProfile <milliseconds>: print logic frames slower than that, with what they
+// END @feature fnc12 14/12/2026 -logicProfile <milliseconds>: print logic frames slower than that, with what they
 // were spent on, and a summary at the end (Common/LogicFrameProfiler.h).
 Int parseLogicProfile(char* args[], int num) {
     if (num > 1 && args[1][0] >= '0' && args[1][0] <= '9') {
@@ -1229,7 +1234,7 @@ Int parseLogicProfile(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 04/12/2026 -testMapCells <x,y;x,y;...> (Common/TestMap.h)
+// END @feature fnc12 04/12/2026 -testMapCells <x,y;x,y;...> (Common/TestMap.h)
 Int parseTestMapCells(char* args[], int num) {
     if (num > 1) {
         TestMap::s_settings.cells = args[1];
@@ -1238,7 +1243,7 @@ Int parseTestMapCells(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 05/12/2026 -testMapListObjects <template;template;...> (Common/TestMap.h)
+// END @feature fnc12 05/12/2026 -testMapListObjects <template;template;...> (Common/TestMap.h)
 Int parseTestMapListObjects(char* args[], int num) {
     if (num > 1) {
         TestMap::s_settings.listObjects = args[1];
@@ -1247,7 +1252,7 @@ Int parseTestMapListObjects(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 06/12/2026 -testMapRallyPoint <name,x,y,frame> (Common/TestMap.h)
+// END @feature fnc12 06/12/2026 -testMapRallyPoint <name,x,y,frame> (Common/TestMap.h)
 Int parseTestMapRallyPoint(char* args[], int num) {
     if (num > 1) {
         TestMap::s_settings.rallyPoint = args[1];
@@ -1256,7 +1261,7 @@ Int parseTestMapRallyPoint(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 07/12/2026 -testMapBuild <name,button,frame;...> (Common/TestMap.h)
+// END @feature fnc12 07/12/2026 -testMapBuild <name,button,frame;...> (Common/TestMap.h)
 Int parseTestMapBuild(char* args[], int num) {
     if (num > 1) {
         TestMap::s_settings.build = args[1];
@@ -1265,7 +1270,7 @@ Int parseTestMapBuild(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 07/12/2026 -testMapLookAt <name,frame;...> (Common/TestMap.h)
+// END @feature fnc12 07/12/2026 -testMapLookAt <name,frame;...> (Common/TestMap.h)
 Int parseTestMapLookAt(char* args[], int num) {
     if (num > 1) {
         TestMap::s_settings.lookAt = args[1];
@@ -1274,7 +1279,7 @@ Int parseTestMapLookAt(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 07/12/2026 -onlineServer <url>: the END relay server of the Online button
+// END @feature fnc12 07/12/2026 -onlineServer <url>: the END relay server of the Online button
 // (GameNetwork/OnlineRelay.h), e.g. ws://127.0.0.1:8790/relay for a test server.
 Int parseOnlineServer(char* args[], int num) {
     if (num > 1) {
@@ -1284,7 +1289,7 @@ Int parseOnlineServer(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 15/12/2026 The main menu's check for a newer END (Common/UpdateCheck.h): -noUpdateCheck
+// END @feature fnc12 15/12/2026 The main menu's check for a newer END (Common/UpdateCheck.h): -noUpdateCheck
 // switches it off (the test scripts pass it), -updateCheckUrl <url> reads another latest.json (a file:// path is read
 // from the disk, nothing goes to the network: the UI check), -updateCheckDevBuild checks in a build with uncommitted
 // changes or a debug build too.
@@ -1306,7 +1311,7 @@ Int parseUpdateCheckDevBuild(char*[], int) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 07/12/2026 -testMapAIFaction, -testMapAIStart, -testMapAttack, -testMapAttackGround and
+// END @feature fnc12 07/12/2026 -testMapAIFaction, -testMapAIStart, -testMapAttack, -testMapAttackGround and
 // -testMapShots (Common/TestMap.h): each takes one argument, kept as written.
 Int parseTestMapSetting(char* args[], int num, AsciiString& setting) {
     if (num > 1) {
@@ -1336,12 +1341,12 @@ Int parseTestMapShots(char* args[], int num) {
     return parseTestMapSetting(args, num, TestMap::s_settings.shots);
 }
 
-// GeneralsX @feature fnc12 11/12/2026 -testMapProjectiles <template;...> (Common/TestMap.h).
+// END @feature fnc12 11/12/2026 -testMapProjectiles <template;...> (Common/TestMap.h).
 Int parseTestMapProjectiles(char* args[], int num) {
     return parseTestMapSetting(args, num, TestMap::s_settings.projectiles);
 }
 
-// GeneralsX @feature fnc12 15/12/2026 -testMapTrackObjects <frames> (Common/TestMap.h).
+// END @feature fnc12 15/12/2026 -testMapTrackObjects <frames> (Common/TestMap.h).
 Int parseTestMapTrackObjects(char* args[], int num) {
     if (num > 1) {
         TestMap::s_settings.trackObjectsFrames = atoi(args[1]);
@@ -1350,7 +1355,7 @@ Int parseTestMapTrackObjects(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 07/12/2026 -testMapCrcLog <first>-<last> and -testMapCrcTrace <frame> (Common/TestMap.h).
+// END @feature fnc12 07/12/2026 -testMapCrcLog <first>-<last> and -testMapCrcTrace <frame> (Common/TestMap.h).
 Int parseTestMapCrcLog(char* args[], int num) {
     return parseTestMapSetting(args, num, TestMap::s_settings.crcLog);
 }
@@ -1363,7 +1368,7 @@ Int parseTestMapCrcTrace(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 15/12/2026 -testMapSelect, -testMapMove, -testMapAudioLog (Common/TestMap.h).
+// END @feature fnc12 15/12/2026 -testMapSelect, -testMapMove, -testMapAudioLog (Common/TestMap.h).
 Int parseTestMapSelect(char* args[], int num) {
     if (num > 1) {
         TestMap::s_settings.select = args[1];
@@ -1385,7 +1390,7 @@ Int parseTestMapAudioLog(char*[], int) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 16/12/2026 -testMapCameraAt <x,y,frame[,zoom];...> (Common/TestMap.h)
+// END @feature fnc12 16/12/2026 -testMapCameraAt <x,y,frame[,zoom];...> (Common/TestMap.h)
 Int parseTestMapCameraAt(char* args[], int num) {
     if (num > 1) {
         TestMap::s_settings.cameraAt = args[1];
@@ -1394,25 +1399,25 @@ Int parseTestMapCameraAt(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 16/12/2026 -testMapRoads: the drawn road segments (Common/TestMap.h).
+// END @feature fnc12 16/12/2026 -testMapRoads: the drawn road segments (Common/TestMap.h).
 Int parseTestMapRoads(char*[], int) {
     TestMap::s_settings.roads = TRUE;
     return 1;
 }
 
-// GeneralsX @feature fnc12 15/12/2026 -testMapMusicScripts: the music scripts after the run (Common/TestMap.h).
+// END @feature fnc12 15/12/2026 -testMapMusicScripts: the music scripts after the run (Common/TestMap.h).
 Int parseTestMapMusicScripts(char*[], int) {
     TestMap::s_settings.musicScripts = TRUE;
     return 1;
 }
 
-// GeneralsX @feature fnc12 07/12/2026 -testMapRealTime: headless frames at the game's speed (Common/TestMap.h).
+// END @feature fnc12 07/12/2026 -testMapRealTime: headless frames at the game's speed (Common/TestMap.h).
 Int parseTestMapRealTime(char*[], int) {
     TestMap::s_settings.realTime = TRUE;
     return 1;
 }
 
-// GeneralsX @feature fnc12 02/12/2026 -testMapSaveFrame <frame> (Common/TestMap.h)
+// END @feature fnc12 02/12/2026 -testMapSaveFrame <frame> (Common/TestMap.h)
 Int parseTestMapSaveFrame(char* args[], int num) {
     if (num > 1) {
         TestMap::s_settings.saveFrame = atoi(args[1]);
@@ -1421,19 +1426,20 @@ Int parseTestMapSaveFrame(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 08/12/2026 -shellClicks "<window>,<seconds>;..." (GameClient/ShellClicks.h)
+// END @feature fnc12 08/12/2026 -shellClicks "<window>,<seconds>;..." (GameClient/ShellClicks.h)
 Int parseShellClicks(char* args[], int num) {
     if (num > 1) {
-        if (!TheShellClicks.parse(args[1]))
+        if (!TheShellClicks.parse(args[1])) {
             fprintf(stderr, "SHELL_CLICK error: -shellClicks '%s' is not \"<window>,<seconds>;...\"\n", args[1]);
-        // GeneralsX @feature fnc12 15/12/2026 A scripted run: no update check unless -updateCheckUrl names one.
+        }
+        // END @feature fnc12 15/12/2026 A scripted run: no update check unless -updateCheckUrl names one.
         TheUpdateCheck.markScriptedRun();
         return 2;
     }
     return 1;
 }
 
-// GeneralsX @feature fnc12 08/12/2026 -testMapLoadFile <save> (Common/TestMap.h)
+// END @feature fnc12 08/12/2026 -testMapLoadFile <save> (Common/TestMap.h)
 Int parseTestMapLoadFile(char* args[], int num) {
     if (num > 1) {
         TestMap::s_settings.loadFile = args[1];
@@ -1450,7 +1456,7 @@ Int parseTestMapFrames(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 07/12/2026 -frameHitchLog [milliseconds]: write every frame longer than that (default 50)
+// END @feature fnc12 07/12/2026 -frameHitchLog [milliseconds]: write every frame longer than that (default 50)
 // to FrameHitches.log in the user data folder (Common/FrameHitchLog.h).
 Int parseFrameHitchLog(char* args[], int num) {
     if (num > 1 && args[1][0] >= '0' && args[1][0] <= '9') {
@@ -1461,8 +1467,8 @@ Int parseFrameHitchLog(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @bugfix fnc12 09/12/2026 -lanNamesCheck: 8 long Cyrillic names through the game options (Common/LanNamesCheck.h).
-// GeneralsX @feature fnc12 15/12/2026 -listMaps: print the map dialog's lists and exit (Common/MapListReport.h). Headless
+// END @bugfix fnc12 09/12/2026 -lanNamesCheck: 8 long Cyrillic names through the game options (Common/LanNamesCheck.h).
+// END @feature fnc12 15/12/2026 -listMaps: print the map dialog's lists and exit (Common/MapListReport.h). Headless
 // and a second instance: it may run while the player's game runs and leaves it alone.
 Int parseListMaps(char* args[], int num) {
     MapListReport::request();
@@ -1481,14 +1487,15 @@ Int parseLanNamesCheck(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 07/12/2026 -lanTest: a LAN game without a window (Common/LanTest.h).
+// END @feature fnc12 07/12/2026 -lanTest: a LAN game without a window (Common/LanTest.h).
 Int parseLanTest(char* args[], int num) {
     if (num > 1) {
         const std::string_view role = args[1];
-        if (role == "host")
+        if (role == "host") {
             TheLanTest.settings.role = LanTestRole::host;
-        else if (role == "join")
+        } else if (role == "join") {
             TheLanTest.settings.role = LanTestRole::join;
+        }
         TheWritableGlobalData->m_shellMapOn = FALSE;
         TheWritableGlobalData->m_playIntro = FALSE;
         TheWritableGlobalData->m_playSizzle = FALSE;
@@ -1565,30 +1572,32 @@ Int parseLanTestQuit(char* args[], int num) {
     return 1;
 }
 
-// GeneralsX @feature fnc12 12/12/2026 -lanTestSignIn <stored|telegram|apple|google>: the END bot host signs in to the
+// END @feature fnc12 12/12/2026 -lanTestSignIn <stored|telegram|apple|google>: the END bot host signs in to the
 // relay as an account (Common/LanTest.h).
 Int parseLanTestSignIn(char* args[], int num) {
     return parseTestMapSetting(args, num, TheLanTest.settings.signIn);
 }
 
-// GeneralsX @feature fnc12 12/12/2026 -lanTestSurrender: the player surrenders after its last frame (Common/LanTest.h).
+// END @feature fnc12 12/12/2026 -lanTestSurrender: the player surrenders after its last frame (Common/LanTest.h).
 Int parseLanTestSurrender(char* args[], int num) {
     TheLanTest.settings.surrender = TRUE;
     return 1;
 }
 
-// GeneralsX @feature fnc12 13/12/2026 -botRoom <1v1|2v2|ffa>-<easy|medium|hard>: an END bot pool room, a dedicated
+// END @feature fnc12 13/12/2026 -botRoom <1v1|2v2|ffa>-<easy|medium|hard>: an END bot pool room, a dedicated
 // headless host signed in with its stored token that waits for one person for ever and plays to the end
 // (Common/BotRoomConfiguration.h, Common/LanTest.h). Options after it still change its settings.
 Int parseBotRoom(char* args[], int num) {
-    if (num <= 1)
+    if (num <= 1) {
         return 1;
+    }
     LanTestSettings& settings = TheLanTest.settings;
     settings.botRoom = args[1];
     BotRoomConfiguration configuration;
     settings.botRoomValid = configuration.parse(args[1]);
-    if (!settings.botRoomValid)
+    if (!settings.botRoomValid) {
         return 2;
+    }
     settings.role = LanTestRole::host;
     settings.players = configuration.humans();
     settings.ai = configuration.computerPlayers().c_str();
@@ -1596,12 +1605,13 @@ Int parseBotRoom(char* args[], int num) {
     settings.frames = 0;
     settings.timeoutSeconds = 0;
     settings.dedicatedHost = TRUE;
-    if (settings.signIn.isEmpty())
+    if (settings.signIn.isEmpty()) {
         settings.signIn = "stored";
+    }
     return 2;
 }
 
-// GeneralsX @feature fnc12 07/12/2026 -campaignTest: a campaign's missions one after another (Common/CampaignTest.h).
+// END @feature fnc12 07/12/2026 -campaignTest: a campaign's missions one after another (Common/CampaignTest.h).
 Int parseCampaignTest(char* args[], int num) {
     if (num > 1) {
         TheCampaignTest.settings.campaign = args[1];
@@ -1633,12 +1643,13 @@ Int parseCampaignTestSeed(char* args[], int num) {
 Int parseCampaignTestDifficulty(char* args[], int num) {
     if (num > 1) {
         const std::string_view difficulty = args[1];
-        if (difficulty == "easy")
+        if (difficulty == "easy") {
             TheCampaignTest.settings.difficulty = DIFFICULTY_EASY;
-        else if (difficulty == "hard")
+        } else if (difficulty == "hard") {
             TheCampaignTest.settings.difficulty = DIFFICULTY_HARD;
-        else
+        } else {
             TheCampaignTest.settings.difficulty = DIFFICULTY_NORMAL;
+        }
         return 2;
     }
     return 1;
@@ -1651,14 +1662,14 @@ Int parseCampaignTestQuit(char* args[], int num) {
 
 // Initial Params are parsed before Windows Creation.
 // Note that except for TheGlobalData, no other global objects exist yet when these are parsed.
-// GeneralsX @refactor fnc12 06/12/2026 std::array instead of a C array (std::to_array counts the entries).
-// GeneralsX @refactor fnc12 15/12/2026 parametersForStartup and parametersForEngineInit, not params...: no abbreviations.
+// END @refactor fnc12 06/12/2026 std::array instead of a C array (std::to_array counts the entries).
+// END @refactor fnc12 15/12/2026 parametersForStartup and parametersForEngineInit, not params...: no abbreviations.
 static const auto parametersForStartup = std::to_array<CommandLineParam>({
     // GeneralsX @feature dogefly233/felipebraz 13/11/2026 Force loose files on disk to override mod archives (#397)
     {"-looseWins", parseLooseWins},
-    // GeneralsX @feature fnc12 07/12/2026 The END relay server (GameNetwork/OnlineRelay.h)
+    // END @feature fnc12 07/12/2026 The END relay server (GameNetwork/OnlineRelay.h)
     {"-onlineServer", parseOnlineServer},
-    // GeneralsX @feature fnc12 15/12/2026 The update check (Common/UpdateCheck.h)
+    // END @feature fnc12 15/12/2026 The update check (Common/UpdateCheck.h)
     {"-noUpdateCheck", parseNoUpdateCheck},
     {"-updateCheckUrl", parseUpdateCheckUrl},
     {"-updateCheckDevBuild", parseUpdateCheckDevBuild},
@@ -1677,10 +1688,10 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     // You can also include wildcards. The file must be in the replay folder or in a subfolder.
     {"-replay", parseReplay},
     {"-replaySaveFrame", parseReplaySaveFrame},
-    // GeneralsX @feature fnc12 14/12/2026 Time every logic frame and print the slow ones (Common/LogicFrameProfiler.h).
+    // END @feature fnc12 14/12/2026 Time every logic frame and print the slow ones (Common/LogicFrameProfiler.h).
     {"-logicProfile", parseLogicProfile},
 #if RTS_ZEROHOUR
-    // GeneralsX @feature fnc12 03/12/2026 Write what happens in the replay to a text file (GameLogic/ReplayTrace.h).
+    // END @feature fnc12 03/12/2026 Write what happens in the replay to a text file (GameLogic/ReplayTrace.h).
     {"-replayTrace", parseReplayTrace},
     {"-replayTraceMoney", parseReplayTraceMoney},
     {"-replayTracePositions", parseReplayTracePositions},
@@ -1705,10 +1716,10 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
 #if RTS_ZEROHOUR
     {"-generalsAssetPath", parseGeneralsAssetPath},
 #endif
-    // GeneralsX @feature fnc12 10/12/2026 The user data folder (the endrts:// command passes it: MapLinkStartCommand).
+    // END @feature fnc12 10/12/2026 The user data folder (the endrts:// command passes it: MapLinkStartCommand).
     {"-userDataDir", parseUserDataDirectory},
 
-    // GeneralsX @feature fnc12 27/11/2026 Start a map at once, as a skirmish or a mission (Common/TestMap.h)
+    // END @feature fnc12 27/11/2026 Start a map at once, as a skirmish or a mission (Common/TestMap.h)
     {"-testMap", parseTestMap},
     {"-testMapFaction", parseTestMapFaction},
     {"-testMapAI", parseTestMapAI},
@@ -1744,10 +1755,10 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-testMapCrcTrace", parseTestMapCrcTrace},
     {"-frameHitchLog", parseFrameHitchLog},
 
-    // GeneralsX @feature fnc12 07/12/2026 A LAN game without a window, for tests (Common/LanTest.h)
+    // END @feature fnc12 07/12/2026 A LAN game without a window, for tests (Common/LanTest.h)
     {"-lanTest", parseLanTest},
     {"-lanNamesCheck", parseLanNamesCheck},
-    // GeneralsX @feature fnc12 15/12/2026 The map dialog's lists, printed (Common/MapListReport.h)
+    // END @feature fnc12 15/12/2026 The map dialog's lists, printed (Common/MapListReport.h)
     {"-listMaps", parseListMaps},
     {"-lanTestName", parseLanTestName},
     {"-lanTestMap", parseLanTestMap},
@@ -1766,7 +1777,7 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-lanTestBot", parseLanTestBot},
     {"-lanTestSignIn", parseLanTestSignIn},
     {"-lanTestSurrender", parseLanTestSurrender},
-    // GeneralsX @feature fnc12 07/12/2026 A campaign's missions in one process, for tests (Common/CampaignTest.h)
+    // END @feature fnc12 07/12/2026 A campaign's missions in one process, for tests (Common/CampaignTest.h)
     {"-campaignTest", parseCampaignTest},
     {"-campaignTestMission", parseCampaignTestMission},
     {"-campaignTestMissions", parseCampaignTestMissions},
@@ -1776,7 +1787,7 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-campaignTestQuit", parseCampaignTestQuit},
 });
 
-// GeneralsX @feature fnc12 10/12/2026 The folders a launcher chooses with variables (a .cmd setting GENERALSX_USER_DATA_DIR
+// END @feature fnc12 10/12/2026 The folders a launcher chooses with variables (a .cmd setting GENERALSX_USER_DATA_DIR
 // and CNC_GENERALS_ZH_PATH) can come as arguments too: the endrts:// command passes them so (end_links::MapLinkStartCommand),
 // since a start by a link cannot have the launcher's variables. Each becomes its variable before GlobalData exists, so
 // every reader (the user data path, the splash image, the mouse cursors, the file systems, the game data search) sees
@@ -1798,12 +1809,14 @@ static void exportLauncherFolderArguments() {
 #endif
     for (int argumentIndex = 1; argumentIndex + 1 < __argc; ++argumentIndex) {
         std::string_view argument = __argv[argumentIndex];
-        if (argument.size() > 2 && argument.substr(0, 2) == "--")
+        if (argument.size() > 2 && argument.substr(0, 2) == "--") {
             argument.remove_prefix(1);
+        }
         for (const FolderArgument& folderArgument: folderArguments) {
             if (argument.size() != folderArgument.name.size() ||
-                strnicmp(argument.data(), folderArgument.name.data(), argument.size()) != 0)
+                strnicmp(argument.data(), folderArgument.name.data(), argument.size()) != 0) {
                 continue;
+            }
             const char* value = __argv[argumentIndex + 1];
 #ifdef _WIN32
             _putenv_s(folderArgument.variable, value);
@@ -1816,13 +1829,13 @@ static void exportLauncherFolderArguments() {
 
 // Parsed on its own, before GameData.ini is loaded, so the mod's archives are mounted
 // in time for its GameData.ini to override the retail one.
-// GeneralsX @refactor fnc12 03/12/2026 std::array instead of a C array.
+// END @refactor fnc12 03/12/2026 std::array instead of a C array.
 static const std::array<CommandLineParam, 1> paramsForModInit = {{
     {"-mod", parseMod},
 }};
 
 // These Params are parsed during Engine Init after GameData.ini is loaded
-// GeneralsX @refactor fnc12 05/12/2026 std::array instead of a C array (std::to_array counts the entries).
+// END @refactor fnc12 05/12/2026 std::array instead of a C array (std::to_array counts the entries).
 static const auto parametersForEngineInit = std::to_array<CommandLineParam>({
     {"-nologo", parseNoLogo},  // TheSuperHackers @tweak Is now available in Release builds.
     {"-noshellmap", parseNoShellMap},
@@ -1849,7 +1862,7 @@ static const auto parametersForEngineInit = std::to_array<CommandLineParam>({
     // TheSuperHackers @feature xezon 03/08/2025 Force full viewport for 'Control Bar Pro' Addons like GenTool did it.
     {"-forcefullviewport", parseFullViewport},
 
-    // GeneralsX @tweak fnc12 06/12/2026 Is now available in Release builds: test runs with a window stay silent.
+    // END @tweak fnc12 06/12/2026 Is now available in Release builds: test runs with a window stay silent.
     {"-noaudio", parseNoAudio},
 
 #if defined(RTS_DEBUG)
@@ -2030,9 +2043,10 @@ static void parseCommandLine(const CommandLineParam* params, int numParams, Bool
     for (int parsedArgCount, arg = 0; arg < argc; arg += parsedArgCount) {
         parsedArgCount = 1;
         // Skip when already parsed by another pass.
-        // GeneralsX @refactor fnc12 12/12/2026 .at() instead of [] (the vector holds argc entries).
-        if (parsedArguments.at(arg))
+        // END @refactor fnc12 12/12/2026 .at() instead of [] (the vector holds argc entries).
+        if (parsedArguments.at(arg)) {
             continue;
+        }
 
         // GeneralsX @bugfix Copilot 17/05/2026 Accept GNU-style "--flag" aliases for existing "-flag" command line options.
         const char* normalizedArg = argv[arg];
@@ -2041,21 +2055,24 @@ static void parseCommandLine(const CommandLineParam* params, int numParams, Bool
         }
 
         for (int param = 0; param < numParams; ++param) {
-            if (stricmp(normalizedArg, params[param].name.data()) != 0)
+            if (stricmp(normalizedArg, params[param].name.data()) != 0) {
                 continue;
+            }
 
             parsedArgCount = params[param].parser(argv + arg, argc - arg);
-            for (int i = 0; i < parsedArgCount && arg + i < argc; ++i)
+            for (int i = 0; i < parsedArgCount && arg + i < argc; ++i) {
                 parsedArguments.at(arg + i) = TRUE;
+            }
             break;
         }
     }
 }
 
-// GeneralsX @refactor fnc12 06/12/2026 No abbreviation: argumentIndex.
+// END @refactor fnc12 06/12/2026 No abbreviation: argumentIndex.
 bool CommandLine::wasCommandLineArgumentParsed(int argumentIndex) {
-    if (TheGlobalData == nullptr)
+    if (TheGlobalData == nullptr) {
         return false;
+    }
 
     const BoolVector& parsedArguments = TheGlobalData->m_commandLineData.m_parsedArguments;
     return argumentIndex >= 0 && argumentIndex < static_cast<int>(parsedArguments.size()) &&
@@ -2063,21 +2080,24 @@ bool CommandLine::wasCommandLineArgumentParsed(int argumentIndex) {
 }
 
 void createGlobalData() {
-    if (TheGlobalData == nullptr)
+    if (TheGlobalData == nullptr) {
         TheWritableGlobalData = NEW GlobalData;
+    }
 }
 
 void CommandLine::parseCommandLineForStartup() {
-    // GeneralsX @feature fnc12 10/12/2026 Before GlobalData makes the user data path from GENERALSX_USER_DATA_DIR.
-    if (TheGlobalData == nullptr)
+    // END @feature fnc12 10/12/2026 Before GlobalData makes the user data path from GENERALSX_USER_DATA_DIR.
+    if (TheGlobalData == nullptr) {
         exportLauncherFolderArguments();
+    }
 
     // We need the GlobalData initialized before parsing the command line.
     // Note that this function is potentially called multiple times and only initializes the first time.
     createGlobalData();
 
-    if (TheGlobalData->m_commandLineData.m_hasParsedCommandLineForStartup)
+    if (TheGlobalData->m_commandLineData.m_hasParsedCommandLineForStartup) {
         return;
+    }
     TheWritableGlobalData->m_commandLineData.m_hasParsedCommandLineForStartup = true;
 
     parseCommandLine(parametersForStartup.data(),
@@ -2087,8 +2107,9 @@ void CommandLine::parseCommandLineForStartup() {
     // GeneralsX @bugfix fbraz 15/09/2026 Restrict default executable working directory fallback to Windows
     // On POSIX/Linux/Flatpak, binaries reside in system paths (/app/bin) while game assets reside in CWD/data dirs.
 #ifdef _WIN32
-    if (!rts::WorkingDirectory::hasSetWorkingDirectory())
+    if (!rts::WorkingDirectory::hasSetWorkingDirectory()) {
         rts::WorkingDirectory::setExecutableWorkingDirectory();
+    }
 #endif
 }
 
@@ -2118,11 +2139,12 @@ void CommandLine::parseCommandLineForEngineInit() {
                      static_cast<int>(parametersForEngineInit.size()),
                      TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 
-    // GeneralsX @bugfix fnc12 06/12/2026 Headless runs and test harnesses are silent. GameData.ini (AudioOn = Yes)
+    // END @bugfix fnc12 06/12/2026 Headless runs and test harnesses are silent. GameData.ini (AudioOn = Yes)
     // has just undone what parseHeadless set, so it is applied again here. GENERALSX_NO_AUDIO=1 does what -noaudio
     // does for games started by a tool that sets no arguments of its own (the END Editor's UI checks press Play).
     const char* noAudioVariable = getenv("GENERALSX_NO_AUDIO");
     const bool noAudioRequested = noAudioVariable != nullptr && std::string_view(noAudioVariable) == "1";
-    if (TheGlobalData->m_headless || noAudioRequested)
+    if (TheGlobalData->m_headless || noAudioRequested) {
         turnAudioOff();
+    }
 }

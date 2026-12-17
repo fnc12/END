@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 14/12/2026 The modal map dialog (GameClient/MapSelectDialog.h).
+// END @feature fnc12 14/12/2026 The modal map dialog (GameClient/MapSelectDialog.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
@@ -52,8 +52,9 @@ void MapSelectDialog::open(GameWindow& dialogWindow, std::string_view layoutName
     this->border = this->child("WinGadgetBorder");
     this->mapList = this->child("ListboxMap");
     this->preview = this->child("WinMapPreview");
-    if (this->mapList != nullptr)
+    if (this->mapList != nullptr) {
         this->mapInfo = this->createMapInfo(*this->mapList);
+    }
     this->acceptButton = this->child("ButtonOK");
     this->cancelButton = this->child("ButtonBack");
     GameWindow* officialMapsTab = this->child("RadioButtonSystemMaps");
@@ -92,15 +93,17 @@ std::optional<MapListTab> MapSelectDialog::tabOfButton(int windowId) const {
     const std::array<MapListTab, 3> order = mapListTabs.order();
     for (size_t index = 0; index < order.size(); ++index) {
         GameWindow* button = this->tabButtons.at(index);
-        if (button != nullptr && button->winGetWindowId() == windowId)
+        if (button != nullptr && button->winGetWindowId() == windowId) {
             return order.at(index);
+        }
     }
     return std::nullopt;
 }
 
 void MapSelectDialog::selectTab(MapListTab tab) {
-    if (GameWindow* button = this->tabButton(tab))
+    if (GameWindow* button = this->tabButton(tab)) {
         GadgetRadioSetSelection(button, FALSE);
+    }
 }
 
 std::optional<MapListTab> MapSelectDialog::lastChosenTab() const {
@@ -115,18 +118,21 @@ void MapSelectDialog::rememberChosenTab(MapListTab tab) const {
 }
 
 GameWindow* MapSelectDialog::buttonForKey(unsigned char key) const {
-    if (key == KEY_ESC)
+    if (key == KEY_ESC) {
         return this->cancelButton;
-    if (key == KEY_ENTER || key == KEY_KPENTER)
+    }
+    if (key == KEY_ENTER || key == KEY_KPENTER) {
         return this->acceptButton;
+    }
     return nullptr;
 }
 
 void MapSelectDialog::focusMapList() const {
-    if (this->mapList != nullptr)
+    if (this->mapList != nullptr) {
         TheWindowManager->winSetFocus(this->mapList);
-    else if (this->dialogWindow != nullptr)
+    } else if (this->dialogWindow != nullptr) {
         TheWindowManager->winSetFocus(this->dialogWindow);
+    }
 }
 
 GameWindow* MapSelectDialog::endMapsTab() const {
@@ -159,8 +165,9 @@ GameWindow* MapSelectDialog::createEndMapsTab(GameWindow& officialMapsTab) {
     BitClear(instanceData.m_state, WIN_STATE_SELECTED);
     RadioButtonData radioButtonData = {0, 0};
     if (const RadioButtonData* officialRadioData =
-            static_cast<const RadioButtonData*>(officialMapsTab.winGetUserData()))
+            static_cast<const RadioButtonData*>(officialMapsTab.winGetUserData())) {
         radioButtonData = *officialRadioData;
+    }
     ICoord2D position = {0, 0};
     ICoord2D size = {0, 0};
     officialMapsTab.winGetPosition(&position.x, &position.y);
@@ -175,20 +182,24 @@ GameWindow* MapSelectDialog::createEndMapsTab(GameWindow& officialMapsTab) {
                                                               &radioButtonData,
                                                               officialMapsTab.winGetFont(),
                                                               FALSE);
-    if (tab == nullptr)
+    if (tab == nullptr) {
         return nullptr;
-    if (officialMapsTab.winGetFont() != nullptr)
+    }
+    if (officialMapsTab.winGetFont() != nullptr) {
         tab->winSetFont(officialMapsTab.winGetFont());
+    }
     GadgetRadioSetText(tab, TheGameText->fetch("GUI:EndMaps"));
     return tab;
 }
 
 void MapSelectDialog::showMapInfo(const MapMetaData* mapMetaData) const {
-    if (this->mapInfo == nullptr)
+    if (this->mapInfo == nullptr) {
         return;
+    }
     GadgetListBoxReset(this->mapInfo);
-    if (mapMetaData == nullptr)
+    if (mapMetaData == nullptr) {
         return;
+    }
     // A map read only from MapCache.ini has no title of its own: its display name then (with its " (n)").
     const UnicodeString& title = mapMetaData->title.isEmpty() ? mapMetaData->m_displayName : mapMetaData->title;
     const UnicodeString playersLabel = TheGameText->fetch("GUI:NumPlayers");
@@ -265,10 +276,12 @@ GameWindow* MapSelectDialog::createMapInfo(GameWindow& mapListWindow) {
                                                                     &listboxData,
                                                                     mapListWindow.winGetFont(),
                                                                     FALSE);
-    if (mapInfoWindow == nullptr)
+    if (mapInfoWindow == nullptr) {
         return nullptr;
-    if (mapListWindow.winGetFont() != nullptr)
+    }
+    if (mapListWindow.winGetFont() != nullptr) {
         mapInfoWindow->winSetFont(mapListWindow.winGetFont());
+    }
     mapInfoWindow->winSetInputFunc(MapSelectDialog::mapInfoInput);
     // The scroll bar made without images draws as plain colored boxes: the map list's images instead.
     this->copyLook(mapListWindow, *mapInfoWindow);
@@ -306,17 +319,20 @@ void MapSelectDialog::layOut() {
     this->dialogWindow->winSetPosition(0, 0);
     this->dialogWindow->winSetSize(screenWidth, screenHeight);
     const auto place = [](GameWindow* window, const WindowRectangle& rectangle) {
-        if (window == nullptr)
+        if (window == nullptr) {
             return;
+        }
         window->winSetPosition(rectangle.x, rectangle.y);
         window->winSetSize(rectangle.width, rectangle.height);
     };
     // The panel is drawn by the dialog itself; EA's border covered only the list's part of the old dialog.
-    if (this->border != nullptr)
+    if (this->border != nullptr) {
         this->border->winHide(TRUE);
+    }
     place(this->title, places.title);
-    for (size_t index = 0; index < this->tabButtons.size(); ++index)
+    for (size_t index = 0; index < this->tabButtons.size(); ++index) {
         place(this->tabButtons.at(index), places.tabs.at(index));
+    }
     place(this->mapList, places.mapList);
     place(this->preview, places.preview);
     place(this->mapInfo, places.mapInfo);
@@ -328,15 +344,17 @@ GameWindow* MapSelectDialog::tabButton(MapListTab tab) const {
     const MapListTabs mapListTabs;
     const std::array<MapListTab, 3> order = mapListTabs.order();
     for (size_t index = 0; index < order.size(); ++index) {
-        if (order.at(index) == tab)
+        if (order.at(index) == tab) {
             return this->tabButtons.at(index);
+        }
     }
     return nullptr;
 }
 
 void MapSelectDialog::draw(GameWindow*, WinInstanceData*) {
-    if (TheDisplay == nullptr)
+    if (TheDisplay == nullptr) {
         return;
+    }
     const Int screenWidth = TheDisplay->getWidth();
     const Int screenHeight = TheDisplay->getHeight();
     const MapSelectDialogLayout layout;

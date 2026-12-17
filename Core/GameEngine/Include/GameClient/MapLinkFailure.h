@@ -16,21 +16,20 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 Map links from the web: why a link's map could not be opened (MapLinkDialog,
+// END @feature fnc12 09/12/2026 Map links from the web: why a link's map could not be opened (MapLinkDialog,
 // MapLinkTexts).
 
 #pragma once
 
-enum class MapLinkFailure
-{
-	// endrts.com has no map.json for the link, or one that is not sound.
-	notFound,
-	// No answer.
-	network,
-	// The downloaded file has another size or SHA-256 than map.json says.
-	damaged,
-	// The player's Maps folder refused the file.
-	notSaved,
-	// Installed, but the map list does not have it.
-	notListed,
+enum class MapLinkFailure {
+    // endrts.com has no map.json for the link, or one that is not sound.
+    notFound,
+    // No answer.
+    network,
+    // The downloaded file has another size or SHA-256 than map.json says.
+    damaged,
+    // The player's Maps folder refused the file.
+    notSaved,
+    // Installed, but the map list does not have it.
+    notListed,
 };

@@ -1,4 +1,4 @@
-# GeneralsX @build fnc12 10/12/2026 The END Editor for Linux (Editor/linux, gtkmm-4), a Flatpak of its own like the
+# END @build fnc12 10/12/2026 The END Editor for Linux (Editor/linux, gtkmm-4), a Flatpak of its own like the
 # macOS and Windows editors are apps of their own next to the game. The GNOME runtime brings GTK 4 (51: GTK 4.24, GLib
 # 2.90); the C++ bindings of those versions (libsigc++, glibmm, cairomm, pangomm, gtkmm) and glm are built here. The editor reads the player's game data (the
 # same places the END Flatpak looks), writes maps into the game's user Maps folder (the END Flatpak's data folder, or

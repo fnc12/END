@@ -41,7 +41,7 @@ case "${GAME}" in
         APP_ID="com.fbraz3.GeneralsX"
         OUTPUT_BUNDLE="${PROJECT_ROOT}/build/linux-x86_64-GeneralsX.flatpak"
         ;;
-    # GeneralsX @build fnc12 08/12/2026 The END player release (docs/HOWTO/END-RELEASE.md).
+    # END @build fnc12 08/12/2026 The END player release (docs/HOWTO/END-RELEASE.md).
     END)
         MANIFEST="${FLATPAK_DIR}/studio.fnc.END.yml"
         APP_ID="studio.fnc.END"
@@ -104,7 +104,7 @@ BUILDER_ARGS=(
 )
 
 if [[ -n "${GENERALS_GIT_OVERRIDE_TAG:-}" ]] || [[ -n "${GENERALS_GIT_OVERRIDE_TSTAMP:-}" ]]; then
-    # GeneralsX @build fnc12 08/12/2026 The commit too (GENERALS_GIT_OVERRIDE_SHA1, default: this checkout's HEAD): the
+    # END @build fnc12 08/12/2026 The commit too (GENERALS_GIT_OVERRIDE_SHA1, default: this checkout's HEAD): the
     # sandbox has no git, and the END version names the commit ("END 0.1.0 (<commit>)").
     OVERRIDE_SHA1="${GENERALS_GIT_OVERRIDE_SHA1:-$(git -C "${PROJECT_ROOT}" rev-parse HEAD 2>/dev/null || true)}"
     cat > "${PROJECT_ROOT}/.git-override.cmake" <<EOF
