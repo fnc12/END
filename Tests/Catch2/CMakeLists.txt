@@ -88,6 +88,10 @@ add_executable(unit_tests
     # keys do not lock older clients out; standalone, no engine types.
     game_options_reader_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameNetwork/GameOptionsReader.cpp
+    # END @feature fnc12 17/12/2026 The LAN lobby keeps END builds apart (EndLobbyBuild); the map lists' "needs a newer
+    # END" text (EndMenuText is in end_menu_text_tests); standalone, no engine types.
+    end_lobby_build_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameNetwork/EndLobbyBuild.cpp
     # END @feature fnc12 09/12/2026 Map links from the web: the link, map.json, the download's check, the
     # single-instance handoff (Core/Libraries/Source/EndLinks).
     end_links_tests.cpp

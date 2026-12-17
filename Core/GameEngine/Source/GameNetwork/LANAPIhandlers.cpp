@@ -350,6 +350,23 @@ void LANAPI::handleRequestJoin(LANMessage* msg, UnsignedInt senderIP) {
             }
 #endif
 
+            // END @feature fnc12 17/12/2026 Only this END build joins (GameNetwork/EndLobbyBuild.h): an older END's request
+            // has no END fields (its bytes there are what its stack held), another build's has another identity. Denied
+            // with EA's CRC mismatch, which every END shows.
+            if (canJoin && !this->endBuild().isSameBuild(msg->GameToJoin.endBuildMagic,
+                                                         msg->GameToJoin.endBuild,
+                                                         sizeof(msg->GameToJoin.endBuild))) {
+                fprintf(stderr,
+                        "[LAN] join denied: %d.%d.%d.%d is another END build (this is '%s')\n",
+                        PRINTF_IP_AS_4_INTS(senderIP),
+                        this->endBuild().identity().c_str());
+                reply.messageType = LANMessage::MSG_JOIN_DENY;
+                reply.GameNotJoined.reason = LANAPIInterface::RET_CRC_MISMATCH;
+                reply.GameNotJoined.gameIP = replyGameIP;
+                reply.GameNotJoined.playerIP = senderIP;
+                canJoin = false;
+            }
+
 // TheSuperHackers @tweak Disables the duplicate serial check
 #if 0
 			// check for a duplicate serial

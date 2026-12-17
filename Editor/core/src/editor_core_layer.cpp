@@ -1,5 +1,6 @@
 // The open map's own objects: its map.ini and map.str (map_layer.h), in the store.
 #include "editor_core.h"
+#include "map_animation_folder.h"
 
 #include "overloaded.h"
 
@@ -201,6 +202,8 @@ namespace end_editor {
                     *text = bytes;
                 }
             }
+            // END @feature fnc12 17/12/2026 The map's animation clips in its art/w3d folder, kept for the END map.
+            this->sideFiles.animationFiles = MapAnimationFolder().read(folder);
         }
         this->layer.load(std::move(iniText), std::move(stringsText));
     }

@@ -35,7 +35,9 @@ namespace end_map {
         Sha256 sha256;
         sha256.add("END map cache key");
         addInteger(sha256, EaMapConverter::version);
-        addInteger(sha256, Format::version);
+        // END @feature fnc12 17/12/2026 The first format version: the key of an EA map stays what it was (the version
+        // of the converted map follows from its content, FormatVersionRule).
+        addInteger(sha256, Format::firstVersion);
         addInteger(sha256, std::int64_t(eaMapSources.game));
         addSource(sha256, eaMapSources.map);
         addSource(sha256, eaMapSources.mapIni);

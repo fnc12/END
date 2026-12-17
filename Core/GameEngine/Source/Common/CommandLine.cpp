@@ -1416,6 +1416,24 @@ Int parseTestMapMusicScripts(char*[], int) {
     return 1;
 }
 
+// END @feature fnc12 17/12/2026 -testMapThen <map> (Common/TestMap.h).
+Int parseTestMapThen(char* args[], int num) {
+    if (num > 1) {
+        TestMap::s_settings.thenMap = args[1];
+        return 2;
+    }
+    return 1;
+}
+
+// END @feature fnc12 17/12/2026 -testMapAnimations <skeleton.clip;...> (Common/TestMap.h).
+Int parseTestMapAnimations(char* args[], int num) {
+    if (num > 1) {
+        TestMap::s_settings.animations = args[1];
+        return 2;
+    }
+    return 1;
+}
+
 // END @feature fnc12 07/12/2026 -testMapRealTime: headless frames at the game's speed (Common/TestMap.h).
 Int parseTestMapRealTime(char*[], int) {
     TestMap::s_settings.realTime = TRUE;
@@ -1557,6 +1575,11 @@ Int parseLanTestLocalIP(char* args[], int num) {
 
 Int parseLanTestJoinIP(char* args[], int num) {
     return parseTestMapSetting(args, num, TheLanTest.settings.joinIP);
+}
+
+// END @feature fnc12 17/12/2026 -lanTestEndBuild <identity> (Common/LanTest.h).
+Int parseLanTestEndBuild(char* args[], int num) {
+    return parseTestMapSetting(args, num, TheLanTest.settings.endBuild);
 }
 
 Int parseLanTestTimeout(char* args[], int num) {
@@ -1754,6 +1777,8 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-testMapTrackObjects", parseTestMapTrackObjects},
     {"-testMapRealTime", parseTestMapRealTime},
     {"-testMapMusicScripts", parseTestMapMusicScripts},
+    {"-testMapAnimations", parseTestMapAnimations},
+    {"-testMapThen", parseTestMapThen},
     {"-testMapSelect", parseTestMapSelect},
     {"-testMapMove", parseTestMapMove},
     {"-testMapAudioLog", parseTestMapAudioLog},
@@ -1776,6 +1801,7 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-lanTestCRCInterval", parseLanTestCRCInterval},
     {"-lanTestLocalIP", parseLanTestLocalIP},
     {"-lanTestJoinIP", parseLanTestJoinIP},
+    {"-lanTestEndBuild", parseLanTestEndBuild},
     {"-lanTestTimeout", parseLanTestTimeout},
     {"-lanTestCount", parseLanTestCount},
     {"-lanTestQuit", parseLanTestQuit},

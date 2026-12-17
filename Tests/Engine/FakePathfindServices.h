@@ -8,10 +8,7 @@ class FakePathfindServices : public PathfindServicesInterface {
   public:
     Int requestCount = 0;
 
-    Path* findPath(Object* obj, const LocomotorSet& locomotorSet, const Coord3D* from, const Coord3D* to) override {
-        ++this->requestCount;
-        return nullptr;
-    }
+    Path* findPath(Object* obj, const LocomotorSet& locomotorSet, const Coord3D* from, const Coord3D* to) override;
 
     Path* findClosestPath(Object* obj,
                           const LocomotorSet& locomotorSet,
@@ -19,33 +16,21 @@ class FakePathfindServices : public PathfindServicesInterface {
                           Coord3D* to,
                           Bool blocked,
                           Real pathCostMultiplier,
-                          Bool moveAllies) override {
-        ++this->requestCount;
-        return nullptr;
-    }
+                          Bool moveAllies) override;
 
     Path* findAttackPath(const Object* obj,
                          const LocomotorSet& locomotorSet,
                          const Coord3D* from,
                          const Object* victim,
                          const Coord3D* victimPos,
-                         const Weapon* weapon) override {
-        ++this->requestCount;
-        return nullptr;
-    }
+                         const Weapon* weapon) override;
 
-    Path* patchPath(const Object* obj, const LocomotorSet& locomotorSet, Path* originalPath, Bool blocked) override {
-        ++this->requestCount;
-        return nullptr;
-    }
+    Path* patchPath(const Object* obj, const LocomotorSet& locomotorSet, Path* originalPath, Bool blocked) override;
 
     Path* findSafePath(const Object* obj,
                        const LocomotorSet& locomotorSet,
                        const Coord3D* from,
                        const Coord3D* repulsorPos1,
                        const Coord3D* repulsorPos2,
-                       Real repulsorRadius) override {
-        ++this->requestCount;
-        return nullptr;
-    }
+                       Real repulsorRadius) override;
 };

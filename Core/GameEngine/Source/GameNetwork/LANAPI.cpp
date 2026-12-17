@@ -38,6 +38,7 @@
 
 #include "GameNetwork/LANInterfaceDevice.h"
 #include "GameNetwork/LANMessageSanitizer.h"
+#include "gitinfo.h"
 
 #include <array>
 
@@ -95,6 +96,12 @@ LANAPI::~LANAPI() {
 }
 
 void LANAPI::init() {
+    // END @feature fnc12 17/12/2026 This build, as the relay names its rooms (GameNetwork/EndLobbyBuild.h).
+    if (this->endBuildOverride.has_value()) {
+        this->localEndBuild.emplace(std::string_view(*this->endBuildOverride));
+    } else {
+        this->localEndBuild.emplace(std::string_view(GitSHA1), std::uint32_t(TheGlobalData->m_iniCRC));
+    }
     m_gameStartTime = 0;
     m_gameStartSeconds = 0;
     m_transport->reset();
@@ -672,6 +679,19 @@ void LANAPI::update() {
 }
 
 // Request functions generate network traffic
+const EndLobbyBuild& LANAPI::endBuild() const {
+    if (!this->localEndBuild.has_value()) {
+        static const EndLobbyBuild beforeInit(std::string_view("END-before-init"));
+        return beforeInit;
+    }
+    return *this->localEndBuild;
+}
+
+void LANAPI::overrideEndBuild(std::string_view identity) {
+    this->endBuildOverride = std::string(identity);
+    this->localEndBuild.emplace(identity);
+}
+
 void LANAPI::RequestLocations() {
     LANMessage msg;
     msg.messageType = LANMessage::MSG_REQUEST_LOCATIONS;
@@ -694,12 +714,27 @@ void LANAPI::RequestGameJoin(LANGameInfo* game, UnsignedInt ip /* = 0 */) {
         return;
     }
 
+    // END @feature fnc12 17/12/2026 Only a game whose host is this END build (its options' EV): another build's game can
+    // desync, or be on a map this build cannot read. An older END's host announces no EV and takes anyone, so the
+    // refusal is here.
+    if (!this->endBuild().isSameBuild(std::string_view(game->getEndBuild().str()))) {
+        fprintf(stderr,
+                "[LAN] join refused: the host is another END build ('%s', this is '%s')\n",
+                game->getEndBuild().isEmpty() ? "an END before 17/12/2026" : game->getEndBuild().str(),
+                this->endBuild().identity().c_str());
+        OnGameJoin(RET_CRC_MISMATCH, nullptr);
+        return;
+    }
+
     LANMessage msg;
     msg.messageType = LANMessage::MSG_REQUEST_JOIN;
     fillInLANMessage(&msg);
     msg.GameToJoin.gameIP = game->getSlot(0)->getIP();
     msg.GameToJoin.exeCRC = TheGlobalData->m_exeCRC;
     msg.GameToJoin.iniCRC = TheGlobalData->m_iniCRC;
+    std::uint32_t endBuildMagic = 0;
+    this->endBuild().writeJoinFields(endBuildMagic, msg.GameToJoin.endBuild, sizeof(msg.GameToJoin.endBuild));
+    msg.GameToJoin.endBuildMagic = endBuildMagic;
 
     AsciiString s;
     GetStringFromRegistry("\\ergc", "", s);
@@ -955,9 +990,11 @@ void LANAPI::RequestGameCreate(UnicodeString gameName, Bool isDirectConnect) {
     LANGameInfo* myGame = NEW LANGameInfo;
 
     myGame->setSeed(GetTickCount());
-
     //	myGame->setInProgress(false);
     myGame->enterGame();
+    // END @feature fnc12 17/12/2026 The game's options tell joiners which END build hosts it (EV).
+    // After enterGame, which resets the game.
+    myGame->setEndBuild(AsciiString(this->endBuild().identity().c_str()));
     UnicodeString s;
     s.format(L"%8.8X%8.8X", m_localIP, myGame->getSeed());
     if (gameName.isEmpty()) {

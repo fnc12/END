@@ -69,7 +69,8 @@ namespace {
 TEST_CASE("EA map converter: the .map and every side file, in the engine's order") {
     const auto map = end_editor_tests::testMap();
     const auto mapContent = eaMapConverter.convert(allSources(map));
-    CHECK(mapContent.mapInfo == MapInfoRow{1, Format::version, std::int64_t(Game::zeroHour), EaMapConverter::version});
+    CHECK(mapContent.mapInfo ==
+          MapInfoRow{1, Format::firstVersion, std::int64_t(Game::zeroHour), EaMapConverter::version});
     CHECK(mapContent.mapChunks.bytes == bytesOf(map));
     REQUIRE(mapContent.mapIni.size() == 2);
     CHECK(mapContent.mapIni.at(0) == MapIniRow{0, "map.ini", bytesOf(mapIni)});

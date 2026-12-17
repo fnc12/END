@@ -36,6 +36,7 @@
 #include "GameClient/MapCatalogRejection.h"
 #include "GameClient/MapListTab.h"
 
+#include <map>
 #include <optional>
 #include <vector>
 
@@ -112,6 +113,10 @@ class MapMetaData {
     UnicodeString title;
     UnicodeString description;
     UnicodeString author;
+    // END @feature fnc12 17/12/2026 A map of a newer END (its END map format version is newer than this build reads,
+    // end_map::FormatVersionRule): the lists show it by its folder's name with "needs a newer END" and it cannot be
+    // chosen. Only in MapCache::newerEndMaps, never in the cache itself, so nothing that plays a map finds it.
+    Bool needsNewerEnd = FALSE;
 };
 
 // TheSuperHackers @performance xezon 02/11/2025 Simplifies and improves the implementation of MapCache
@@ -153,6 +158,12 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
         return rejectedFileList;
     }
 
+    // END @feature fnc12 17/12/2026 The maps of a newer END the last read of each folder found (MapMetaData::needsNewerEnd),
+    // by their lower case path: what the map lists show as not playable.
+    const std::map<AsciiString, MapMetaData>& newerEndMaps() const;
+    // The map of a newer END at that path; nothing when the map is not one.
+    const MapMetaData* findMapOfNewerEnd(AsciiString mapName) const;
+
     // END @feature fnc12 15/12/2026 FALSE: updateCache writes no MapCache.ini. -listMaps (Common/MapListReport.h)
     // reads the player's folders and changes nothing in them, also while the game runs.
     void setWritesCacheFiles(Bool writes) {
@@ -183,6 +194,8 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
                 const AsciiString& lowerFname,
                 FileInfo& fileInfo,
                 Bool isOfficial);  ///< returns true if it had to (re)parse the map
+    // END @feature fnc12 17/12/2026 Keeps a map file of a newer END (newerEndMaps); FALSE for any other file.
+    Bool addMapOfNewerEnd(const AsciiString& fileName, const AsciiString& lowerFileName, Bool isOfficial);
     void writeCacheINI(const AsciiString& mapDir);
     // END @feature fnc12 16/12/2026 The map's texts from its name label (m_nameLookupTag) and its own strings:
     // m_displayName, title, description, author.
@@ -197,6 +210,8 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
     Bool m_doLoadStandardMapCacheINI;
     Bool m_doLoadUserMapCacheINI;
     std::vector<MapCatalogRejection> rejectedFileList;
+    // END @feature fnc12 17/12/2026 The maps of a newer END (newerEndMaps).
+    std::map<AsciiString, MapMetaData> mapsOfNewerEnd;
     Bool writesCacheFiles = TRUE;
 };
 
