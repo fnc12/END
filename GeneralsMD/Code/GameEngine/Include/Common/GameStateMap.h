@@ -30,7 +30,7 @@
 #pragma once
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
-#include "Common/Snapshot.h"
+#include "Common/GameStateMapInterface.h"
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Xfer;
@@ -38,19 +38,18 @@ class Xfer;
 // ------------------------------------------------------------------------------------------------
 // END @refactor fnc12 17/12/2026 No longer a subsystem and no longer a global (TheGameStateMap): its init, reset and
 // update did nothing. GameEngine owns the one instance and hands it to GameState's constructor.
+// END @refactor fnc12 17/12/2026 GameState sees it through GameStateMapInterface (the engine unit tests give it a fake).
 // ------------------------------------------------------------------------------------------------
-class GameStateMap : public Snapshot {
+class GameStateMap : public GameStateMapInterface {
 
   public:
     GameStateMap();
-    virtual ~GameStateMap();
+    ~GameStateMap() override;
 
     // snapshot methods
-    virtual void crc(Xfer* xfer) override {}
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override {}
+    void crc(Xfer* xfer) override {}
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override {}
 
-    void clearScratchPadMaps();  ///< clear any scratch pad maps from the save directory
-
-  protected:
+    void clearScratchPadMaps() override;  ///< clear any scratch pad maps from the save directory
 };

@@ -37,6 +37,8 @@
 #include "Common/UnicodeString.h"
 #include "GameNetwork/NetworkDefs.h"
 
+#include <array>
+
 // Platform compatibility //////////////////////////////////////////////////////////////////////////
 // TheSuperHackers @build fighter19 11/02/2026 Use time_compat.h for SYSTEMTIME on Linux
 #ifdef _WIN32
@@ -46,7 +48,7 @@
 #endif
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
-class GameStateMap;
+class GameStateMapInterface;
 class GameWindow;
 class WindowLayout;
 
@@ -146,15 +148,17 @@ struct SaveResult {
     AsciiString filename;  ///< the file that was written, empty when no filename could be found
 };
 
-enum SnapshotType CPP_11( : Int){SNAPSHOT_SAVELOAD, SNAPSHOT_DEEPCRC_LOGICONLY, SNAPSHOT_DEEPCRC, SNAPSHOT_MAX};
+// END @refactor fnc12 17/12/2026 enum class (was SnapshotType::saveLoad, ...), the same values.
+enum class SnapshotType : Int { saveLoad = 0, deepCrcLogicOnly = 1, deepCrc = 2, count = 3 };
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 class GameState : public SubsystemInterface, public Snapshot {
 
   public:
-    // END @refactor fnc12 17/12/2026 The save file's map chunk comes from the owner (GameEngine), not TheGameStateMap.
-    explicit GameState(GameStateMap& gameStateMap);
+    // END @refactor fnc12 17/12/2026 The save file's map chunk comes from the owner (GameEngine), not TheGameStateMap;
+    // through its interface, so the engine unit tests can give a fake.
+    explicit GameState(GameStateMapInterface& gameStateMap);
     virtual ~GameState() override;
 
     // subsystem interface
@@ -166,7 +170,7 @@ class GameState : public SubsystemInterface, public Snapshot {
     SaveResult saveGame(AsciiString filename,
                         UnicodeString desc,
                         SaveFileType saveType,
-                        SnapshotType which = SNAPSHOT_SAVELOAD);  ///< save a game
+                        SnapshotType which = SnapshotType::saveLoad);  ///< save a game
     SaveResult missionSave();  ///< do a in between mission save
     SaveCode loadGame(AvailableGameInfo gameInfo,
                       LoadGamePurpose loadGamePurpose = LoadGamePurpose::Play);  ///< load a save file
@@ -234,7 +238,7 @@ class GameState : public SubsystemInterface, public Snapshot {
     void addSnapshotBlock(AsciiString blockName, Snapshot* snapshot, SnapshotType which);
     SnapshotBlock* findBlockInfoByToken(AsciiString token, SnapshotType which);
 
-    SnapshotBlockList m_snapshotBlockList[SNAPSHOT_MAX];  ///< list of snapshot blocks of save file data
+    std::array<SnapshotBlockList, static_cast<size_t>(SnapshotType::count)> m_snapshotBlockList;  ///< list of snapshot blocks of save file data
     SaveGameInfo m_gameInfo;  ///< save game info struct
 
     // GeneralsX @refactor fnc12 08/12/2026 using, not typedef.
@@ -248,7 +252,7 @@ class GameState : public SubsystemInterface, public Snapshot {
     Bool m_isInLoadGame;  // Brutal hack to allow bone pos validation while loading games
 
     // END @refactor fnc12 17/12/2026 The map chunk of the save file (owned by GameEngine, outlives this object).
-    GameStateMap& m_gameStateMap;
+    GameStateMapInterface& gameStateMap;
 };
 
 // EXTERNALS //////////////////////////////////////////////////////////////////////////////////////
