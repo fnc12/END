@@ -1,0 +1,45 @@
+# END @build fnc12 17/12/2026 The engine unit tests: Catch2 (as Tests/Catch2) linked against the game's own libraries as
+# the game links them (z_gameengine and z_gameenginedevice: the logic refers to device code such as MapObject and the
+# name keys, which live in the W3D device), built in the game's build tree. Linked, not started: the device's window,
+# renderer and audio are never created. Each test gives the class
+# under test its dependencies through the constructor: fakes of the engine's interfaces, small synthetic data. Nothing
+# opens a window, starts a GPU or audio, or reads game data; the engine's globals (The*) stay null.
+#   cmake --preset macos-vulkan -DEND_BUILD_ENGINE_TESTS=ON
+#   cmake --build build/macos-vulkan --target z_engine_tests && build/macos-vulkan/Tests/Engine/z_engine_tests
+include(FetchContent)
+if(NOT TARGET Catch2::Catch2)
+    FetchContent_Declare(
+        Catch2
+        GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+        GIT_TAG v3.8.0
+        GIT_SHALLOW TRUE
+        FIND_PACKAGE_ARGS 3 CONFIG
+    )
+    FetchContent_MakeAvailable(Catch2)
+endif()
+
+add_executable(z_engine_tests
+    EngineTestMain.cpp
+    EngineTestProcess.cpp
+    ExecutableGlobals.cpp
+    TemporaryFile.cpp
+    SyntheticPathfindGrid.cpp
+    game_state_tests.cpp
+    pathfind_zone_manager_tests.cpp
+)
+
+target_link_libraries(z_engine_tests PRIVATE
+    core_profile_legacy
+    d3dx8
+    z_gameengine
+    z_gameenginedevice
+    zi_always
+    Catch2::Catch2
+)
+if(SAGE_USE_SDL3)
+    target_link_libraries(z_engine_tests PRIVATE sdl3lib)
+endif()
+
+add_test(NAME z_engine_tests
+    COMMAND z_engine_tests
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})

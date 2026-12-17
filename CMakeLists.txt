@@ -208,5 +208,13 @@ if(GENERALSX_BUILD_TESTS)
     add_subdirectory(Tests/Catch2)
 endif()
 
+# END @build fnc12 17/12/2026 The engine's unit tests (Tests/Engine, Catch2): the game's own logic library linked into a
+# test program, with fakes given through the constructors; no window, GPU, audio or game data. Off by default.
+option(END_BUILD_ENGINE_TESTS "Build the engine unit tests (Tests/Engine, Catch2)" OFF)
+if(END_BUILD_ENGINE_TESTS AND RTS_BUILD_ZEROHOUR)
+    enable_testing()
+    add_subdirectory(Tests/Engine)
+endif()
+
 feature_summary(WHAT ENABLED_FEATURES DESCRIPTION "Enabled features:")
 feature_summary(WHAT DISABLED_FEATURES DESCRIPTION "Disabled features:")
