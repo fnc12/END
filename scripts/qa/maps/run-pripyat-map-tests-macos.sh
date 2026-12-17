@@ -13,6 +13,9 @@
 #    - its name is the map's own string (mapName MAP:PripyatV3), not the file name;
 #    - the game plays it headless from the archive (seed 1, -noaudio, one computer player, 600 frames): it starts as an
 #      official 2-player skirmish map and runs to the end.
+# 3. (17/12/2026) "Bay of Pigs", END's own 6-player map, ships in the same EndMaps.big since 0.1.6 (it was a user map):
+#    -listMaps lists it in the END Maps tab, "Bay of Pigs (6)", from the archive; the game plays it from the archive
+#    as an official map with five computer players, and its oil derricks pay the map's fixed $200.
 # Logs: logs/pripyat-map/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
@@ -80,6 +83,22 @@ check "\"${NAME}\" starts as an official map" "$(grep -a -q -E \
 check "\"${NAME}\" runs ${FRAMES} frames as a skirmish with a computer player" "$(grep -a -q -E \
     "^TEST_MAP ok frames=${FRAMES} mode=skirmish" "${LOG_DIR}/play.log"; echo $?)"
 check "no TEST_MAP error" "$(! grep -a -q "^TEST_MAP error" "${LOG_DIR}/play.log"; echo $?)"
+
+# 3. Bay of Pigs from the same archive.
+check "EndMaps.big holds Bay of Pigs" "$(grep -q -F "Bay of Pigs.endmap" "${LOG_DIR}/end-maps-list.log"; echo $?)"
+check "-listMaps lists \"Bay of Pigs (6)\" in the END Maps tab, from EndMaps.big" "$(grep -a -q -i -E \
+    "^LIST_MAPS map tab=END players=6 name='Bay of Pigs \(6\)' file='maps.bay of pigs.bay of pigs\.endmap'" \
+    "${LOG_DIR}/list-maps.log"; echo $?)"
+game play-bay-of-pigs -testMap "Maps\\Bay of Pigs\\Bay of Pigs.endmap" -testMapFrames "${FRAMES}" -testMapSeed 1 \
+    -testMapFaction FactionAmerica -testMapStart 1 -testMapAI 5
+grep -a -E "^TEST_MAP (map_name|ok|error|deposit_amount)" "${LOG_DIR}/play-bay-of-pigs.log" | sed 's/^/  /'
+check "\"Bay of Pigs\" starts as an official map" "$(grep -a -q -E \
+    "^TEST_MAP map_name lookup='MAP:BayOfPigs' name='Bay of Pigs \(6\)' official=yes$" "${LOG_DIR}/play-bay-of-pigs.log"; echo $?)"
+check "\"Bay of Pigs\" runs ${FRAMES} frames with five computer players" "$(grep -a -q -E \
+    "^TEST_MAP ok frames=${FRAMES} mode=skirmish" "${LOG_DIR}/play-bay-of-pigs.log"; echo $?)"
+check "\"Bay of Pigs\": an oil derrick pays the fixed \$200" "$(grep -a -q -E \
+    "^TEST_MAP deposit_amount type=TechOilDerrick amount=200 " "${LOG_DIR}/play-bay-of-pigs.log"; echo $?)"
+check "\"Bay of Pigs\": no TEST_MAP error" "$(! grep -a -q "^TEST_MAP error" "${LOG_DIR}/play-bay-of-pigs.log"; echo $?)"
 
 echo "Failed checks: ${fail}"
 exit "${fail}"
