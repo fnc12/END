@@ -33,6 +33,7 @@
 #include "replay_trace/crc_row.h"
 #include "replay_trace/game_result_row.h"
 #include "replay_trace/position_row.h"
+#include "replay_trace/movement_row.h"
 
 #include <sqlite_orm/sqlite_orm.h>
 
@@ -64,6 +65,7 @@ namespace replay_trace {
             make_index("money_player_index", &MoneyRow::playerIndex),
             make_index("trigger_variables_variable", &TriggerVariableRow::variable),
             make_index("positions_object_id", &PositionRow::objectID),
+            make_index("movements_object_id", &MovementRow::objectID),
             make_table("meta",
                        make_column("key", &MetaRow::key),
                        make_column("value", &MetaRow::value),
@@ -267,7 +269,22 @@ namespace replay_trace {
                        make_column("object_id", &PositionRow::objectID),
                        make_column("x", &PositionRow::x),
                        make_column("y", &PositionRow::y),
-                       primary_key(&PositionRow::frame, &PositionRow::objectID)));
+                       primary_key(&PositionRow::frame, &PositionRow::objectID)),
+            make_table("movements",
+                       make_column("frame", &MovementRow::frame),
+                       make_column("object_id", &MovementRow::objectID),
+                       make_column("x", &MovementRow::x),
+                       make_column("y", &MovementRow::y),
+                       make_column("goal_x", &MovementRow::goalX),
+                       make_column("goal_y", &MovementRow::goalY),
+                       make_column("path_end_x", &MovementRow::pathEndX),
+                       make_column("path_end_y", &MovementRow::pathEndY),
+                       make_column("victim_id", &MovementRow::victimID),
+                       make_column("ai_state", &MovementRow::aiState),
+                       make_column("moving", &MovementRow::moving),
+                       make_column("blocked_frames", &MovementRow::blockedFrames),
+                       make_column("stuck", &MovementRow::stuck),
+                       primary_key(&MovementRow::frame, &MovementRow::objectID)));
     }
 
     using Storage = decltype(makeStorage(""));

@@ -201,4 +201,9 @@ namespace replay_trace {
         this->beginTransactionIfNone();
         this->traceStorage->storage.replace(positionRow);
     }
+
+    void TraceWriter::add(const MovementRow& movementRow) {
+        this->beginTransactionIfNone();
+        this->traceStorage->storage.replace(movementRow);
+    }
 }

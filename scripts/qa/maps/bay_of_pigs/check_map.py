@@ -5,10 +5,11 @@
     check_map.py load-objects                   the -testMapListObjects of the load run (the gameplay objects and the
                                                 plateaus' buildings)
     check_map.py scripts <kind> <out>           a test copy's scripts (add_map_scripts.py's form; kinds: sail,
-                                                sail-direct, capture, ally-capture, coast-sail, ship-hunt), and its own
+                                                sail-direct, capture, ally-capture, coast-sail, ship-hunt,
+                                                shore-attack), and its own
                                                 waypoints in <out>.waypoints.json if it has any
     check_map.py coast-points <out file>        the -testMapCells points of every cell within 45 of a coast
-    check_map.py <load|coast|sail|sail-direct|capture|ally-capture|coast-sail|ship-hunt|six> <log>  the checks of
+    check_map.py <load|coast|sail|sail-direct|capture|ally-capture|coast-sail|ship-hunt|shore-attack|six> <log>  the checks of
                                                 that run: PASS / FAIL lines, exit code the failures
 
 The cell checks read the pathfinder's cells the map loaded with (TEST_MAP cell: Pathfinder::classifyMapCell, the
@@ -54,6 +55,15 @@ COAST_ARRIVED = 120
 HUNTER = (3525, 5366)  # the mouth of the bay between bases 1 and 2 ("Sea 1-2")
 HUNT_TANK = (3356, 3907)  # the replay's tank, 300 inland of that bay's end
 HUNT_PREY = (5237, 5237)  # "Sea 2", the open sea off base 2
+# The owner's playtest of 17/12/2026 (his replay traced): a ship attacking a target on land that it could shoot only from
+# water round the island sailed instead to the water nearest the target, the end of a creek or a bay out of range, and
+# stayed there against the shore for minutes (a computer gunboat at the end of the creek south of base 6, 2005,2815);
+# infantry ordered across the bay from base 1 to base 6 (the long way round, by the middle) walked to the shore nearest
+# the goal and stood there. (unit, template, start, the target's or goal's position)
+SHORE_GUNBOAT = ("ShoreGunboat", "EndShipGunboat", (1819, 3201), (1823, 1910))
+SHORE_WALKER = ("ShoreWalker", "AmericaInfantryMissileDefender", (2240, 4300), (1300, 3550))
+SHORE_GUNBOAT_REACH = 300  # the Gattling's reach and the tank's and the boat's radii, with room
+SHORE_STILL_FRAMES = 300  # standing this long (10 s) with the goal far is being stuck
 ALLY_GUARDS = (2900, 2500)  # the ally's Red Guards: on the city's land, ShipyardCity2 430 away, the next shipyard 767
 ALLY_ORDER_SECONDS = 104.0  # the Red Guards' capture ordered on the neutral ShipyardCity2 (charged at about 97 s), 430 away
 ALLY_CAPTURE_SECONDS = 98.0  # the Lotus's capture, done about 13 s later, while they walk (they need about 17 s)
@@ -351,6 +361,8 @@ def read_tracks(log):
 
 def test_waypoints(kind):
     """A test copy's own waypoints ({"name": [x, y]}), or None."""
+    if kind == "shore-attack":
+        return {SHORE_WALKER[0] + " goal": list(SHORE_WALKER[3])}
     if kind == "coast-sail":
         return {"Coast %d" % (index + 1): list(end) for index, (_, end) in enumerate(COAST_ROUTES)}
     return None
@@ -419,6 +431,61 @@ def check_ship_hunt(log):
     deepest = min(hunter, key=lambda t: t["y"])
     report(deepest["y"] > HUNTER[1] - 300, "it never sailed into the bay towards the tank inland (deepest y %.0f at "
            "frame %d; the bay's end is at y 4205)" % (deepest["y"], deepest["frame"]))
+
+
+def check_shore_attack(log):
+    """The gunboat sailed round to water in its reach of the tank inland and fired at it; the soldier walked the long
+    way round the bay and never stood still with his goal far."""
+    tracks = read_tracks(log)
+    _, _, start, target = SHORE_GUNBOAT
+    boat = one_unit(tracks, "EndShipGunboat", start)
+    report(bool(boat), "the computer's gunboat is tracked")
+    if boat:
+        fired = [t for t in boat if "FIRING" in t.get("model_conditions", "") and
+                 math.hypot(t["x"] - target[0], t["y"] - target[1]) <= SHORE_GUNBOAT_REACH]
+        report(bool(fired), "the gunboat fired at the tank inland from water in its reach (first at frame %s, at %s)" % (
+            fired[0]["frame"] if fired else None,
+            "%.0f,%.0f" % (fired[0]["x"], fired[0]["y"]) if fired else "-"))
+        stuck = still_far(boat, target, SHORE_GUNBOAT_REACH)
+        report(not stuck, "it never stayed %d s out of its reach of the tank (the creek's end is 2005,2815): %s" % (
+            SHORE_STILL_FRAMES // 30, stuck or "none"))
+    _, _, walker_start, goal = SHORE_WALKER
+    soldier = one_unit(tracks, "AmericaInfantryMissileDefender", walker_start)
+    report(bool(soldier), "the computer's soldier is tracked")
+    if soldier:
+        last = soldier[-1]
+        report(math.hypot(last["x"] - walker_start[0], last["y"] - walker_start[1]) > 800,
+               "the soldier walked off the shore of base 1 (at %.0f,%.0f at the end)" % (last["x"], last["y"]))
+        stuck = still_far(soldier, goal, 150)
+        report(not stuck, "he never stood still %d s far from his goal: %s" % (SHORE_STILL_FRAMES // 30,
+                                                                             stuck or "none"))
+
+
+def one_unit(tracks, template, start):
+    """The track of player1's unit of this template that the test placed at start (the computer builds its own too)."""
+    placed = [t for t in tracks if t["template"] == template and t["player_name"] == "player1" and
+              math.hypot(t["x"] - start[0], t["y"] - start[1]) < 20]
+    if not placed:
+        return []
+    first = min(placed, key=lambda t: t["frame"])
+    return sorted((t for t in tracks if t["id"] == first["id"]), key=lambda t: t["frame"])
+
+
+def still_far(track, goal, near):
+    """The first stretch of SHORE_STILL_FRAMES or more a tracked unit stood within 10 of one place, farther than near
+    from goal, as text (or None)."""
+    index = 0
+    while index < len(track):
+        end = index
+        while (end + 1 < len(track) and
+               math.hypot(track[end + 1]["x"] - track[index]["x"], track[end + 1]["y"] - track[index]["y"]) < 10):
+            end += 1
+        first, last = track[index], track[end]
+        if (last["frame"] - first["frame"] >= SHORE_STILL_FRAMES and
+                math.hypot(first["x"] - goal[0], first["y"] - goal[1]) > near):
+            return "frames %d-%d at %.0f,%.0f" % (first["frame"], last["frame"], first["x"], first["y"])
+        index = end + 1
+    return None
 
 
 def check_ally_capture(log):
@@ -598,6 +665,42 @@ def scripts(kind):
             {"name": "Hunt", "oneShot": True,
              "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "Hunt"]]}]], "actions": [
                 {"type": "NAMED_HUNT", "params": [["UNIT", "Hunter"]]}]}]
+    if kind == "shore-attack":
+        unit, template, start, target = SHORE_GUNBOAT
+        walker, walker_template, walker_start, _ = SHORE_WALKER
+        actions = [
+            {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
+                ["UNIT", unit], ["OBJECT_TYPE", template], ["TEAM", "teamplayer0"],
+                ["COORD3D", [start[0], start[1], 0]], ["ANGLE", 0.0]]},
+            {"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [
+                ["UNIT", unit], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]},
+            {"type": "NAMED_TRANSFER_OWNERSHIP_PLAYER", "params": [["UNIT", unit], ["SIDE", "player1"]]},
+            {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
+                ["UNIT", "ShoreTank"], ["OBJECT_TYPE", "AmericaTankCrusader"], ["TEAM", "teamplayer0"],
+                ["COORD3D", [target[0], target[1], 0]], ["ANGLE", 0.0]]},
+            {"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [
+                ["UNIT", "ShoreTank"], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]},
+            {"type": "NAMED_SET_HELD", "params": [["UNIT", "ShoreTank"], ["BOOLEAN", 1]]},
+            {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
+                ["UNIT", walker], ["OBJECT_TYPE", walker_template], ["TEAM", "teamplayer0"],
+                ["COORD3D", [walker_start[0], walker_start[1], 0]], ["ANGLE", 0.0]]},
+            {"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [
+                ["UNIT", walker], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]},
+            {"type": "NAMED_TRANSFER_OWNERSHIP_PLAYER", "params": [["UNIT", walker], ["SIDE", "player1"]]},
+            {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "Order"], ["REAL", 1.0]]}]
+        return [
+            {"name": "Setup", "comment": "Test only (run-bay-of-pigs-map-tests-macos.sh, BayOfPigsShoreAttack; the "
+             "owner's playtest of 17/12/2026): an indestructible gunboat of the computer player1 in the creek south "
+             "of base 6 and a held, indestructible tank of the local player inland of it, in the Gattling's reach "
+             "only from the sea west of the island; an indestructible soldier of player1 on the shore of base 1, its "
+             "goal in base 6 across the bay. At 1 s the gunboat is ordered to attack the tank and the soldier to "
+             "walk to his goal. Before the fix the gunboat sailed to the end of the creek and stayed there, the "
+             "soldier stood on the shore.",
+             "oneShot": True, "conditions": [[{"type": "CONDITION_TRUE"}]], "actions": actions},
+            {"name": "Order", "oneShot": True,
+             "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "Order"]]}]], "actions": [
+                {"type": "NAMED_ATTACK_NAMED", "params": [["UNIT", unit], ["UNIT", "ShoreTank"]]},
+                {"type": "MOVE_NAMED_UNIT_TO", "params": [["UNIT", walker], ["WAYPOINT", walker + " goal"]]}]}]
     if kind == "ally-capture":
         # The owner's playtest of 15/12/2026: his computer ally's tech capture team (a hunt with the capture ability)
         # chose a shipyard while it was neutral, he captured it while they walked, and they began to capture it
@@ -668,7 +771,8 @@ def main(argv):
         return 0
     checks = {"load": check_load, "coast": check_coast, "sail": check_sail,
               "sail-direct": lambda log: check_sail(log, direct=True), "capture": check_capture, "six": check_six,
-              "ally-capture": check_ally_capture, "coast-sail": check_coast_sail, "ship-hunt": check_ship_hunt}
+              "ally-capture": check_ally_capture, "coast-sail": check_coast_sail, "ship-hunt": check_ship_hunt,
+              "shore-attack": check_shore_attack}
     if len(argv) != 3 or argv[1] not in checks:
         sys.stderr.write(__doc__)
         return 100

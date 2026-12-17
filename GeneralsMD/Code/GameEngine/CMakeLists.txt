@@ -478,6 +478,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/ObjectScriptStatusBits.h
     Include/GameLogic/ObjectTypes.h
     Include/GameLogic/PartitionFilterReachableTarget.h
+    Include/GameLogic/FiringSpotSearch.h
     Include/GameLogic/PartitionManager.h
 #    Include/GameLogic/PolygonTrigger.h
     Include/GameLogic/Powers.h
@@ -839,6 +840,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AISkirmishPlayer.cpp
     Source/GameLogic/AI/AIStates.cpp
     Source/GameLogic/AI/PartitionFilterReachableTarget.cpp
+    Source/GameLogic/AI/FiringSpotSearch.cpp
     Source/GameLogic/AI/AITNGuard.cpp
     Source/GameLogic/AI/Squad.cpp
     Source/GameLogic/AI/TurretAI.cpp

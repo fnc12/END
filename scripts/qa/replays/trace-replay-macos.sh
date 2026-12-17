@@ -13,7 +13,8 @@
 # are only copied from, never written. Maps are copied from your user Maps folder (the replay's map must
 # be there) and from MAPS_DIR if set. Game data: ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals (or
 # CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH). Extra game arguments (after the output) are passed on, e.g.
-# -replayTracePositions 300 (positions of everything that moved every 10 s) or -replayTraceAll
+# -replayTracePositions 300 (positions of everything that moved every 10 s; and in the table movements every unit on
+# its way somewhere or blocked: its goal, its path's end, its victim, its AI state) or -replayTraceAll
 # (projectiles too). Defaults added here: -replayTraceTerrain 100 (the ground for the map image).
 # Old-format replays (4-byte wide chars) are converted on the fly. Exit code: the game's.
 #

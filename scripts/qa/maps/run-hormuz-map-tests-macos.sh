@@ -507,12 +507,15 @@ expect HormuzHunt "Red Guards told to hunt with nothing they can reach stay in t
 first_shot_map HormuzStranded stranded-test.json
 PLAY_MAP="${USER_MAPS}/HormuzStranded/HormuzStranded.endmap" play HormuzStranded 12000 1 1 -testMapStart 3 \
     -testMapFaction FactionAmericaAirForceGeneral -testMapAIStart 1 -testMapAIFaction FactionChinaNukeGeneral \
-    -testMapAIDifficulty easy -testMapListObjects 'Nuke_ChinaInfantryRedguard;EndShipTransport'
+    -testMapAIDifficulty easy -testMapListObjects 'Nuke_ChinaInfantryRedguard;EndShipTransport;EndTechShipyard'
 expect HormuzStranded "the computer's invasions lost their transports on its own shore (2 or more died)" \
     'len([l for l in lines if l.startswith("TEST_MAP object_event event=object.did_die ") and " type=EndShipTransport " in l]) >= 2'
-# The south coast (build_hormuz_map.py's SOUTH_COAST): no Red Guard of the computer within 100 units of it, on land.
-expect HormuzStranded "no Red Guard of the computer stands at the water (all 100 or more inland of the south coast)" \
-    '(lambda coast: [o for o in objects if o["player_name"] == "player1" and o["template"] == "Nuke_ChinaInfantryRedguard"] and all(o["y"] < min(y0 + (y1 - y0) * (o["x"] - x0) / (x1 - x0) for (x0, y0), (x1, y1) in zip(coast, coast[1:]) if x0 <= o["x"] <= x1) - 100 for o in objects if o["player_name"] == "player1" and o["template"] == "Nuke_ChinaInfantryRedguard" and o["contained"] == "no"))([(-400, 1160), (0, 1160), (400, 1150), (800, 1190), (1150, 1250), (1450, 1360), (1750, 1420), (2050, 1360), (2350, 1250), (2700, 1190), (3100, 1150), (3500, 1160), (3900, 1160)])'
+# The south coast (build_hormuz_map.py's SOUTH_COAST): no Red Guard of the computer within 100 units of it, on land,
+# but its shipyard capture team beside a shipyard (within 250, as HormuzCaptureTeam): it captures the shipyard at the
+# shore and stays by it (since 17/12/2026 it walks there on a hierarchical path and stands about 60 units nearer the
+# water, at 2530,1141, than before).
+expect HormuzStranded "no Red Guard of the computer stands at the water (all 100 or more inland of the south coast, but the capture team beside its shipyard)" \
+    '(lambda yards, coast: [o for o in objects if o["player_name"] == "player1" and o["template"] == "Nuke_ChinaInfantryRedguard"] and all(o["y"] < min(y0 + (y1 - y0) * (o["x"] - x0) / (x1 - x0) for (x0, y0), (x1, y1) in zip(coast, coast[1:]) if x0 <= o["x"] <= x1) - 100 or ("END Shipyard Capture" in o["team"] and min(((o["x"] - y["x"]) ** 2 + (o["y"] - y["y"]) ** 2) ** 0.5 for y in yards) < 250) for o in objects if o["player_name"] == "player1" and o["template"] == "Nuke_ChinaInfantryRedguard" and o["contained"] == "no"))(of("EndTechShipyard"), [(-400, 1160), (0, 1160), (400, 1150), (800, 1190), (1150, 1250), (1450, 1360), (1750, 1420), (2050, 1360), (2350, 1250), (2700, 1190), (3100, 1150), (3500, 1160), (3900, 1160)])'
 # The owner's online game of 13/12/2026 (against a Hard China Tank General computer through the bot host): two Red Guards
 # of the computer's shipyard capture team walked to its shore and stood there for the rest of the game. Two causes, a test
 # each. 1. A structure placed or finished a moment ago has no pathfinder zone yet (its cells get one at the next zone

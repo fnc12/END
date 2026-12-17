@@ -22,36 +22,11 @@
 
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/FiringSpotSearch.h"
 #include "GameLogic/LocomotorSet.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Weapon.h"
-
-#include <array>
-
-namespace {
-    /// The 16 directions round a target where a ship might stand to fire at it: unit vectors written out, not computed
-    /// with the platform's sin and cos (the logic must be the same on every machine).
-    constexpr std::array<std::array<Real, 2>, 16> shootingDirections{{{1.0f, 0.0f},
-                                                                      {0.9238795f, 0.3826834f},
-                                                                      {0.7071068f, 0.7071068f},
-                                                                      {0.3826834f, 0.9238795f},
-                                                                      {0.0f, 1.0f},
-                                                                      {-0.3826834f, 0.9238795f},
-                                                                      {-0.7071068f, 0.7071068f},
-                                                                      {-0.9238795f, 0.3826834f},
-                                                                      {-1.0f, 0.0f},
-                                                                      {-0.9238795f, -0.3826834f},
-                                                                      {-0.7071068f, -0.7071068f},
-                                                                      {-0.3826834f, -0.9238795f},
-                                                                      {0.0f, -1.0f},
-                                                                      {0.3826834f, -0.9238795f},
-                                                                      {0.7071068f, -0.7071068f},
-                                                                      {0.9238795f, -0.3826834f}}};
-
-    /// How far from the target, as parts of the weapon's reach, a ship might stand to fire at it.
-    constexpr std::array<Real, 3> shootingDistances{0.9f, 0.6f, 0.3f};
-}
 
 PartitionFilterReachableTarget::PartitionFilterReachableTarget(const Object& hunter) : hunter(hunter) {}
 
@@ -88,32 +63,9 @@ Bool PartitionFilterReachableTarget::canShootFromReachableWater(const Object& ta
     if (target.isAirborneTarget()) {
         return true;
     }
-    Real reach = 0.0f;
-    for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot) {
-        const Weapon* weapon = this->hunter.getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
-        if (weapon == nullptr || (weapon->getAntiMask() & WEAPON_ANTI_GROUND) == 0)
-            continue;
-        const Real distance = weapon->getAttackDistance(&this->hunter, &target, target.getPosition());
-        if (distance > reach)
-            reach = distance;
-    }
-    if (reach <= 0.0f) {
-        return false;
-    }
-    const Coord3D& targetPosition = *target.getPosition();
-    for (const Real part: shootingDistances) {
-        for (const std::array<Real, 2>& direction: shootingDirections) {
-            Coord3D point = targetPosition;
-            point.x += direction.at(0) * reach * part;
-            point.y += direction.at(1) * reach * part;
-            if (TheAI->pathfinder()->quickDoesPathExistWithKnownZones(locomotorSet,
-                                                                      this->hunter.getPosition(),
-                                                                      &point)) {
-                return true;
-            }
-        }
-    }
-    return false;
+    // GeneralsX @refactor fnc12 17/12/2026 The spots round the target are FiringSpotSearch's, the ones the ship's
+    // approach then sails to (AIUpdateInterface::doPathfind).
+    return FiringSpotSearch(this->hunter, locomotorSet).exists(target);
 }
 
 Bool PartitionFilterReachableTarget::allow(Object* other) {
@@ -135,8 +87,9 @@ Bool PartitionFilterReachableTarget::allow(Object* other) {
     // yet, and the UI's quick check said yes (the owner's online game of 13/12/2026).
     if (TheAI->pathfinder()->quickDoesPathExistWithKnownZones(ai->getLocomotorSet(),
                                                               this->hunter.getPosition(),
-                                                              target.getPosition()))
+                                                              target.getPosition())) {
         return true;
+    }
     // GeneralsX @bugfix fnc12 15/12/2026 A ship hunts a target on land only if it can fire at it from water it can sail
     // to: its hunt took any enemy, sailed to the water nearest it, deep into the narrow bays between the lobes of Bay
     // of Pigs, and waited there out of range (the owner's playtest of 15/12/2026).

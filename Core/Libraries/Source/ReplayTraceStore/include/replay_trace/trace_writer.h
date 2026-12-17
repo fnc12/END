@@ -34,6 +34,7 @@
 #include "replay_trace/crc_row.h"
 #include "replay_trace/game_result_row.h"
 #include "replay_trace/position_row.h"
+#include "replay_trace/movement_row.h"
 
 #include <memory>
 #include <string>
@@ -117,6 +118,7 @@ namespace replay_trace {
         void add(const GameResultRow& gameResultRow);
 
         void add(const PositionRow& positionRow);
+        void add(const MovementRow& movementRow);
 
       private:
         void beginTransactionIfNone();
