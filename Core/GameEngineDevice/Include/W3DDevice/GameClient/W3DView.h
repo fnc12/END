@@ -162,8 +162,8 @@ class W3DView : public View, public SubsystemInterface {
     virtual void setOrigin(Int x, Int y) override;  ///< Sets location of top-left view corner on display
 
     virtual void scrollBy(const Coord2D* delta) override;  ///< Shift the view by the given delta
-    virtual void scrollByWorld(const Coord2D* worldDelta)
-        override;  ///< END @feature fnc12 27/11/2026 Shift by a world delta (trackpad pan)
+    virtual void scrollByWorld(
+        const Coord2D* worldDelta) override;  ///< END @feature fnc12 27/11/2026 Shift by a world delta (trackpad pan)
     virtual void zoomAt(Real height, const ICoord2D* anchor)
         override;  ///< END @feature fnc12 27/11/2026 Zoom anchored at a screen pixel (trackpad pinch)
 

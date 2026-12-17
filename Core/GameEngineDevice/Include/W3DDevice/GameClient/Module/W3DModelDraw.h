@@ -197,8 +197,7 @@ struct ModelConditionInfo {
 
         void setMuzzleFlashHidden(RenderObjClass* fullObject, Bool hide) const;
     };
-    using WeaponBarrelInfoVec =
-        std::vector<WeaponBarrelInfo>;  // END @refactor fnc12 11/12/2026 using, not typedef
+    using WeaponBarrelInfoVec = std::vector<WeaponBarrelInfo>;  // END @refactor fnc12 11/12/2026 using, not typedef
 
 #if defined(RTS_DEBUG) || defined(DEBUG_CRASHING)
     AsciiString m_description;

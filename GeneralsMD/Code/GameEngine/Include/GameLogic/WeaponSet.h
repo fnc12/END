@@ -173,8 +173,7 @@ class WeaponTemplateSet {
 };
 
 //-------------------------------------------------------------------------------------------------
-using WeaponTemplateSetVector =
-    std::vector<WeaponTemplateSet>;  // END @refactor fnc12 07/12/2026 using, not typedef
+using WeaponTemplateSetVector = std::vector<WeaponTemplateSet>;  // END @refactor fnc12 07/12/2026 using, not typedef
 
 //-------------------------------------------------------------------------------------------------
 enum WeaponChoiceCriteria CPP_11( : Int){

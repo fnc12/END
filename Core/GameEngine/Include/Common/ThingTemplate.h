@@ -923,8 +923,7 @@ class ThingTemplate : public Overridable {
         m_factoryExtraBibWidth;  ///< when placing buildings this will be the width of the reserved exit area on the right side.
     Real m_buildTime;  ///< Seconds to build
     Real m_assetScale;
-    Int m_pathfindCellRadiusLimit =
-        0;  ///< END @feature fnc12 07/12/2026 PathfindCellRadiusLimit (0: the engine's 2)
+    Int m_pathfindCellRadiusLimit = 0;  ///< END @feature fnc12 07/12/2026 PathfindCellRadiusLimit (0: the engine's 2)
     RGBColor m_colorTint;  ///< END @feature fnc12 28/11/2026 multipliers of the lit model color (ColorTint)
     Real m_instanceScaleFuzziness;  ///< scale randomization tolerance to init for each Drawable instance,
     Real m_shadowSizeX;  ///< world-space extent of decal shadow texture

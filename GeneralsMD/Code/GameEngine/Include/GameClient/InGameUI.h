@@ -234,8 +234,7 @@ class NamedTimerInfo : public MemoryPoolObject {
     UnsignedInt timestamp;  ///< seconds shown in display string
     Color color;
     Bool isCountdown;
-    UnsignedInt
-        flashEndFrame;  ///< END @feature fnc12 03/12/2026 an income display flashes until this logic frame
+    UnsignedInt flashEndFrame;  ///< END @feature fnc12 03/12/2026 an income display flashes until this logic frame
 };
 EMPTY_DTOR(NamedTimerInfo)
 
@@ -1021,10 +1020,8 @@ class InGameUI : public SubsystemInterface, public Snapshot {
     Bool m_superweaponUsedFlashColor;
 
     NamedTimerMap m_namedTimers;
-    NamedTimerMap
-        m_incomeDisplays;  ///< END @feature fnc12 28/11/2026 by object type; timestamp: the income shown
-    UnsignedInt
-        m_incomeDisplayFrame;  ///< END @feature fnc12 28/11/2026 the logic frame the incomes were counted in
+    NamedTimerMap m_incomeDisplays;  ///< END @feature fnc12 28/11/2026 by object type; timestamp: the income shown
+    UnsignedInt m_incomeDisplayFrame;  ///< END @feature fnc12 28/11/2026 the logic frame the incomes were counted in
     Coord2D m_namedTimerPosition;
     Real m_namedTimerFlashDuration;
     Int m_namedTimerLastFlashFrame;

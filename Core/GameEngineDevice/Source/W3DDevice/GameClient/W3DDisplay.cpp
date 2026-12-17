@@ -2584,8 +2584,7 @@ AGAIN:
 #endif
 }
 
-constexpr Real LETTER_BOX_FADE_TIME =
-    1000.0f;  ///< 1000 ms. END @refactor fnc12 08/12/2026 A constant, not a macro.
+constexpr Real LETTER_BOX_FADE_TIME = 1000.0f;  ///< 1000 ms. END @refactor fnc12 08/12/2026 A constant, not a macro.
 
 /** Render letter-box border at top/bottom of display
 */

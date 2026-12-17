@@ -596,8 +596,7 @@ class WeaponTemplate : public MemoryPoolObject {
     Real m_weaponRecoil;  ///< amt of recoil caused to firer, in rads
     Real m_minTargetPitch;  ///< min pitch from source->victim allowable in order to target
     Real m_maxTargetPitch;  ///< max pitch from source->victim allowable in order to target
-    Bool
-        m_pitchLimitsGroundTargets;  ///< END @feature fnc12 07/12/2026 the pitch limits apply to ground targets too
+    Bool m_pitchLimitsGroundTargets;  ///< END @feature fnc12 07/12/2026 the pitch limits apply to ground targets too
     Real m_radiusDamageAngle;  ///< Damage is directional, so max defelection of straight at target (cone) you do damage
     AsciiString m_projectileName;  ///< if projectile, object name to "fire"
     const ThingTemplate* m_projectileTmpl;  ///< direct access to projectile object type to "fire"
