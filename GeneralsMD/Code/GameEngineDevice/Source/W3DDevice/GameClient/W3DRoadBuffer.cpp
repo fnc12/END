@@ -1351,11 +1351,13 @@ void W3DRoadBuffer::loadRoadSegment(UnsignedShort *ib, VertexFormatXYZDUV1 *vb, 
 	if (!pRoad->m_visible) {
 		return;
 	}
+	m_visibleSegments++;
 	Int curVertex = m_curNumRoadVertices;
 	if (curVertex+pRoad->GetNumVertex() >= m_maxRoadVertex) return;
 	if (m_curNumRoadIndices+pRoad->GetNumIndex() >= m_maxRoadIndex) return;
 	m_curNumRoadVertices += pRoad->GetVertices(vb+curVertex, pRoad->GetNumVertex());
 	m_curNumRoadIndices += pRoad->GetIndices(ib+m_curNumRoadIndices, pRoad->GetNumIndex(), curVertex);
+	m_drawnSegments++;
 
 }
 
@@ -3079,7 +3081,9 @@ W3DRoadBuffer::W3DRoadBuffer()	:
 	m_maxRoadTypes(8),
 	m_maxRoadVertex(1000),
 	m_maxRoadIndex(2000),
-	m_curRoadType(0)
+	m_curRoadType(0),
+	m_visibleSegments(0),
+	m_drawnSegments(0)
 
 {
 	allocateRoadBuffers();
@@ -3322,6 +3326,10 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 		}
 	}
 	m_updateBuffers = false;
+	if (loadBuffers) {
+		m_visibleSegments = 0;
+		m_drawnSegments = 0;
+	}
 
 	for (stacking=0; stacking <= maxStacking; stacking++) {
 		for (i=0; i<m_maxRoadTypes; i++) {

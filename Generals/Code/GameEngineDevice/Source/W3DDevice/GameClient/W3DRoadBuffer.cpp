@@ -1309,30 +1309,44 @@ void W3DRoadBuffer::loadRoadSegment(UnsignedShort *ib, VertexFormatXYZDUV1 *vb, 
 	if (pRoad->m_uniqueID != m_curUniqueID) {
 		return;
 	}
-	// Throw out segs out of view.
-	if (pRoad->m_pt1.loc.X + pRoad->m_scale/2 < this->m_minX &&
-		pRoad->m_pt2.loc.X + pRoad->m_scale/2 < this->m_minX) {
+	if (!isSegmentInView(pRoad)) {
 		return;
 	}
-	if (pRoad->m_pt1.loc.X - pRoad->m_scale/2 > this->m_maxX &&
-		pRoad->m_pt2.loc.X - pRoad->m_scale/2 > this->m_maxX) {
-		return;
-	}
-	// Throw out segs out of view.
-	if (pRoad->m_pt1.loc.Y + pRoad->m_scale/2 < this->m_minY &&
-		pRoad->m_pt2.loc.Y + pRoad->m_scale/2 < this->m_minY) {
-		return;
-	}
-	if (pRoad->m_pt1.loc.Y - pRoad->m_scale/2 > this->m_maxY &&
-		pRoad->m_pt2.loc.Y - pRoad->m_scale/2 > this->m_maxY) {
-		return;
-	}
+	m_visibleSegments++;
 	Int curVertex = m_curNumRoadVertices;
 	if (curVertex+pRoad->GetNumVertex() >= m_maxRoadVertex) return;
 	if (m_curNumRoadIndices+pRoad->GetNumIndex() >= m_maxRoadIndex) return;
 	m_curNumRoadVertices += pRoad->GetVertices(vb+curVertex, pRoad->GetNumVertex());
 	m_curNumRoadIndices += pRoad->GetIndices(ib+m_curNumRoadIndices, pRoad->GetNumIndex(), curVertex);
+	m_drawnSegments++;
+}
 
+//=============================================================================
+// W3DRoadBuffer::isSegmentInView
+//=============================================================================
+/** Whether a segment is in the bounds of the terrain to be rendered. */
+//=============================================================================
+Bool W3DRoadBuffer::isSegmentInView(const RoadSegment *pRoad) const
+{
+	// Throw out segs out of view.
+	if (pRoad->m_pt1.loc.X + pRoad->m_scale/2 < this->m_minX &&
+		pRoad->m_pt2.loc.X + pRoad->m_scale/2 < this->m_minX) {
+		return false;
+	}
+	if (pRoad->m_pt1.loc.X - pRoad->m_scale/2 > this->m_maxX &&
+		pRoad->m_pt2.loc.X - pRoad->m_scale/2 > this->m_maxX) {
+		return false;
+	}
+	// Throw out segs out of view.
+	if (pRoad->m_pt1.loc.Y + pRoad->m_scale/2 < this->m_minY &&
+		pRoad->m_pt2.loc.Y + pRoad->m_scale/2 < this->m_minY) {
+		return false;
+	}
+	if (pRoad->m_pt1.loc.Y - pRoad->m_scale/2 > this->m_maxY &&
+		pRoad->m_pt2.loc.Y - pRoad->m_scale/2 > this->m_maxY) {
+		return false;
+	}
+	return true;
 }
 
 
@@ -3055,7 +3069,9 @@ W3DRoadBuffer::W3DRoadBuffer()	:
 	m_maxRoadTypes(8),
 	m_maxRoadVertex(1000),
 	m_maxRoadIndex(2000),
-	m_curRoadType(0)
+	m_curRoadType(0),
+	m_visibleSegments(0),
+	m_drawnSegments(0)
 
 {
 	allocateRoadBuffers();
@@ -3249,6 +3265,8 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 	W3DShaderManager::setTexture(1,cloudTexture);	//cloud
 	W3DShaderManager::setTexture(2,noiseTexture);	//noise/lightmap
 
+	m_visibleSegments = 0;
+	m_drawnSegments = 0;
 	for (stacking=0; stacking <= maxStacking; stacking++) {
 		for (i=0; i<m_maxRoadTypes; i++) {
 			if (stacking != m_roadTypes[i].getStacking()) {

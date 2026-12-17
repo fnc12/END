@@ -1385,6 +1385,21 @@ Int parseTestMapAudioLog(char*[], int) {
     return 1;
 }
 
+// GeneralsX @feature fnc12 16/12/2026 -testMapCameraAt <x,y,frame[,zoom];...> (Common/TestMap.h)
+Int parseTestMapCameraAt(char* args[], int num) {
+    if (num > 1) {
+        TestMap::s_settings.cameraAt = args[1];
+        return 2;
+    }
+    return 1;
+}
+
+// GeneralsX @feature fnc12 16/12/2026 -testMapRoads: the drawn road segments (Common/TestMap.h).
+Int parseTestMapRoads(char*[], int) {
+    TestMap::s_settings.roads = TRUE;
+    return 1;
+}
+
 // GeneralsX @feature fnc12 15/12/2026 -testMapMusicScripts: the music scripts after the run (Common/TestMap.h).
 Int parseTestMapMusicScripts(char*[], int) {
     TestMap::s_settings.musicScripts = TRUE;
@@ -1711,6 +1726,8 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-testMapRallyPoint", parseTestMapRallyPoint},
     {"-testMapBuild", parseTestMapBuild},
     {"-testMapLookAt", parseTestMapLookAt},
+    {"-testMapCameraAt", parseTestMapCameraAt},
+    {"-testMapRoads", parseTestMapRoads},
     {"-testMapAIFaction", parseTestMapAIFaction},
     {"-testMapAIStart", parseTestMapAIStart},
     {"-testMapAttack", parseTestMapAttack},

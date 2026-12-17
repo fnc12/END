@@ -208,6 +208,9 @@ public:
 	void updateLighting();
 	/// Notifies that the camera moved.
 	void updateCenter();
+	// GeneralsX @feature fnc12 16/12/2026 Of the road segments in the drawn part of the map at the last buffer load,
+	// how many there were and how many went into the buffers (-testMapRoads: none may be left out).
+	void getSegmentCounts(Int *visible, Int *drawn) const {*visible = m_visibleSegments; *drawn = m_drawnSegments;}
 
 protected:
 	RoadType *m_roadTypes;	///<Roads texture
@@ -217,6 +220,9 @@ protected:
 	WorldHeightMap *m_map;		///< Pointer to the height map data.
 	RefRenderObjListIterator *m_lightsIterator;	///< Lighting iterator.
 	Int m_minX, m_maxX, m_minY, m_maxY; ///< Bounds on the terrain to be rendered.
+	Int m_visibleSegments; ///< Segments in the drawn part of the map at the last buffer load.
+	Int m_drawnSegments; ///< Of them, those loaded into the buffers.
+	Bool isSegmentInView(const RoadSegment *pRoad) const; ///< Whether the segment is in the bounds to be rendered.
 	Int m_curUniqueID;				///< Road type we are rendering at this pass.
 	Int m_curRoadType;
 #ifdef LOAD_TEST_ASSETS

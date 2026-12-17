@@ -9,7 +9,8 @@
 # 2560x1440 while it is stopped). The VM must be running (tart run gui-sandbox --no-graphics --no-audio) with Zero Hour's data in
 # ~/GeneralsX/GeneralsZH. Exit code: the failed checks of all sizes.
 # MENU_CHECKS picks another check script of this folder with the same arguments (default run-map-dialog-checks-macos.sh;
-# run-mouse-side-button-checks-macos.sh: the side mouse buttons).
+# run-mouse-side-button-checks-macos.sh: the side mouse buttons), or a path from this folder to a check script elsewhere
+# (../maps/run-road-draw-checks-macos.sh: the roads drawn wherever the camera is).
 # MENU_CHECKS_DATA=<folder> is copied into the VM too, and the check script finds it there in MENU_CHECKS_DATA (the build
 # queue checks' map: run-build-queue-checks-macos.sh).
 set -uo pipefail
@@ -29,6 +30,7 @@ mkdir -p "${OUT}"
 "${SSH[@]}" "rm -rf ~/${REMOTE} && mkdir -p ~/${REMOTE}/app" || exit 100
 tar czf - -C "$(dirname "${APP}")" "$(basename "${APP}")" | "${SSH[@]}" "tar xzf - -C ~/${REMOTE}/app" || exit 100
 scp -q "$(dirname "${BASH_SOURCE[0]}")/${CHECKS}" "admin@${IP}:${REMOTE}/" || exit 100
+CHECKS="$(basename "${CHECKS}")"
 DATA_ENV=""
 if [[ -n "${MENU_CHECKS_DATA:-}" ]]; then
     "${SSH[@]}" "mkdir -p ~/${REMOTE}/data" || exit 100

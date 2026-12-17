@@ -1246,6 +1246,15 @@ Real BaseHeightMapRenderObjClass::getMaxCellHeight(Real x, Real y) const
 	return height;
 }
 
+// GeneralsX @feature fnc12 16/12/2026 The road buffer's segment counts (TerrainVisual::getRoadSegmentCounts).
+Bool BaseHeightMapRenderObjClass::getRoadSegmentCounts(Int *visible, Int *drawn) const
+{
+	if (m_roadBuffer == nullptr)
+		return FALSE;
+	m_roadBuffer->getSegmentCounts(visible, drawn);
+	return TRUE;
+}
+
 //=============================================================================
 // BaseHeightMapRenderObjClass::isCliffCell
 //=============================================================================
