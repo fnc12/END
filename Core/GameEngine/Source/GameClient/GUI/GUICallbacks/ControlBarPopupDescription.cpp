@@ -101,14 +101,16 @@ static AnimateWindowManager* theAnimateWindowManager = nullptr;
 static GameWindow* prevWindow = nullptr;
 static Bool useAnimation = FALSE;
 void ControlBarPopupDescriptionUpdateFunc(WindowLayout* layout, void* param) {
-    if (TheScriptEngine->isGameEnding())
+    if (TheScriptEngine->isGameEnding()) {
         TheControlBar->hideBuildTooltipLayout();
+    }
 
     if (theAnimateWindowManager && !TheControlBar->getShowBuildTooltipLayout() &&
-        !theAnimateWindowManager->isReversed())
+        !theAnimateWindowManager->isReversed()) {
         theAnimateWindowManager->reverseAnimateWindow();
-    else if (!TheControlBar->getShowBuildTooltipLayout() && (!TheGlobalData->m_animateWindows || !useAnimation))
+    } else if (!TheControlBar->getShowBuildTooltipLayout() && (!TheGlobalData->m_animateWindows || !useAnimation)) {
         TheControlBar->deleteBuildTooltipLayout();
+    }
 
     if (useAnimation && theAnimateWindowManager && TheGlobalData->m_animateWindows) {
         Bool wasFinished = theAnimateWindowManager->isFinished();
@@ -138,12 +140,13 @@ void ControlBar::showBuildTooltipLayout(GameWindow* cmdButton) {
             passedWaitTime = TRUE;
         }
 
-        if (!passedWaitTime)
+        if (!passedWaitTime) {
             return;
+        }
     } else if (!m_buildToolTipLayout->isHidden()) {
-        if (useAnimation && TheGlobalData->m_animateWindows && !theAnimateWindowManager->isReversed())
+        if (useAnimation && TheGlobalData->m_animateWindows && !theAnimateWindowManager->isReversed()) {
             theAnimateWindowManager->reverseAnimateWindow();
-        else if (useAnimation && TheGlobalData->m_animateWindows && theAnimateWindowManager->isReversed()) {
+        } else if (useAnimation && TheGlobalData->m_animateWindows && theAnimateWindowManager->isReversed()) {
             return;
         } else {
             //			m_buildToolTipLayout->destroyWindows();
@@ -177,14 +180,17 @@ void ControlBar::showBuildTooltipLayout(GameWindow* cmdButton) {
         // note that, in this branch, ENABLE_SOLO_PLAY is ***NEVER*** defined...
         // this is so that we have a multiplayer build that cannot possibly be hacked
         // to work as a solo game!
-        if (TheGameLogic->isInReplayGame())
+        if (TheGameLogic->isInReplayGame()) {
             return;
+        }
 
-        if (TheInGameUI->isQuitMenuVisible())
+        if (TheInGameUI->isQuitMenuVisible()) {
             return;
+        }
 
-        if (TheDisconnectMenu && TheDisconnectMenu->isScreenVisible())
+        if (TheDisconnectMenu && TheDisconnectMenu->isScreenVisible()) {
             return;
+        }
 
         //	if (m_buildToolTipLayout)
         //	{
@@ -199,8 +205,9 @@ void ControlBar::showBuildTooltipLayout(GameWindow* cmdButton) {
     } else {
         // we're a generic window
         if (!BitIsSet(cmdButton->winGetStyle(), GWS_USER_WINDOW) &&
-            !BitIsSet(cmdButton->winGetStyle(), GWS_STATIC_TEXT))
+            !BitIsSet(cmdButton->winGetStyle(), GWS_STATIC_TEXT)) {
             return;
+        }
         populateBuildTooltipLayout(nullptr, cmdButton);
     }
     m_buildToolTipLayout->hide(FALSE);
@@ -249,20 +256,20 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
         const ThingTemplate* thingTemplate = commandButton->getThingTemplate();
         const UpgradeTemplate* upgradeTemplate = commandButton->getUpgradeTemplate();
 
-        ScienceType st = SCIENCE_INVALID;
+        ScienceType scienceType = SCIENCE_INVALID;
         if (commandButton->getCommandType() != GUI_COMMAND_PLAYER_UPGRADE &&
             commandButton->getCommandType() != GUI_COMMAND_OBJECT_UPGRADE) {
             if (commandButton->getScienceVec().size() > 1) {
-                for (size_t j = 0; j < commandButton->getScienceVec().size(); ++j) {
-                    st = commandButton->getScienceVec()[j];
+                for (size_t scienceIndex = 0; scienceIndex < commandButton->getScienceVec().size(); ++scienceIndex) {
+                    scienceType = commandButton->getScienceVec().at(scienceIndex);
 
                     if (commandButton->getCommandType() != GUI_COMMAND_PURCHASE_SCIENCE) {
-                        if (!player->hasScience(st) && j > 0) {
+                        if (!player->hasScience(scienceType) && scienceIndex > 0) {
                             //If we're not looking at a command button that purchases a science, then
                             //it means we are looking at a command button that can USE the science. This
                             //means we want to get the description for the previous science -- the one
                             //we can use, not purchase!
-                            st = commandButton->getScienceVec()[j - 1];
+                            scienceType = commandButton->getScienceVec().at(scienceIndex - 1);
                         }
 
                         //Now that we got the science for the button that executes the science, we need
@@ -270,14 +277,14 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
                         fireScienceButton = TRUE;
 
                         break;
-                    } else if (!player->hasScience(st)) {
+                    } else if (!player->hasScience(scienceType)) {
                         //Purchase science case. The first science we run into that we don't have, that's the
                         //one we'll want to show!
                         break;
                     }
                 }
             } else if (commandButton->getScienceVec().size() == 1) {
-                st = commandButton->getScienceVec().at(0);
+                scienceType = commandButton->getScienceVec().at(0);
                 if (commandButton->getCommandType() != GUI_COMMAND_PURCHASE_SCIENCE) {
                     //Now that we got the science for the button that executes the science, we need
                     //to generate a simpler help text!
@@ -300,10 +307,11 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
                             obi = (*bmi)->getOverchargeBehaviorInterface();
                             if (obi) {
                                 descrip.concat(L"\n");
-                                if (obi->isOverchargeActive())
+                                if (obi->isOverchargeActive()) {
                                     descrip.concat(TheGameText->fetch("TOOLTIP:TooltipNukeReactorOverChargeIsOn"));
-                                else
+                                } else {
                                     descrip.concat(TheGameText->fetch("TOOLTIP:TooltipNukeReactorOverChargeIsOff"));
+                                }
                             }
                         }
                     }
@@ -354,11 +362,13 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
                 else if (upgradeTemplate && !player->hasUpgradeInProduction(upgradeTemplate)) {
                     if (commandButton->getCommandType() == GUI_COMMAND_PLAYER_UPGRADE ||
                         commandButton->getCommandType() == GUI_COMMAND_OBJECT_UPGRADE) {
-                        ProductionUpdateInterface* pui = selectedObject->getProductionUpdateInterface();
+                        ProductionUpdateInterface* productionUpdateInterface =
+                            selectedObject->getProductionUpdateInterface();
                         // GeneralsX @feature fnc12 16/12/2026 Full when the producer's own limit is reached, no longer at
                         // 9 entries (ControlBar::getCommandAvailability's queueMaxed).
-                        if (pui && pui->getProductionCount() >= MAX_BUILD_QUEUE_BUTTONS &&
-                            pui->canQueueUpgrade(nullptr) == CANMAKE_QUEUE_FULL) {
+                        if (productionUpdateInterface &&
+                            productionUpdateInterface->getProductionCount() >= MAX_BUILD_QUEUE_BUTTONS &&
+                            productionUpdateInterface->canQueueUpgrade(nullptr) == CANMAKE_QUEUE_FULL) {
                             descrip.concat(L"\n\n");
                             descrip.concat(TheGameText->fetch("TOOLTIP:TooltipCannotPurchaseBecauseQueueFull"));
                         } else if (!TheUpgradeCenter->canAffordUpgrade(ThePlayerList->getLocalPlayer(),
@@ -391,18 +401,20 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
 
                 if (requiresList != UnicodeString::TheEmptyString) {
                     // make sure to put in 'returns' to space things correctly
-                    if (firstRequirement)
+                    if (firstRequirement) {
                         firstRequirement = false;
-                    else
+                    } else {
                         requiresFormat.concat(L", ");
+                    }
                 }
                 requiresFormat.concat(requiresList);
             }
             if (!requiresFormat.isEmpty()) {
                 UnicodeString requireFormat = TheGameText->fetch("CONTROLBAR:Requirements");
                 requiresFormat.format(requireFormat.str(), requiresFormat.str());
-                if (!descrip.isEmpty())
+                if (!descrip.isEmpty()) {
                     descrip.concat(L"\n");
+                }
                 descrip.concat(requiresFormat);
             }
         } else if (upgradeTemplate) {
@@ -443,9 +455,8 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
             } else if (!hasUpgradeAlready) {
 
                 //Do we have a prerequisite science?
-                for (size_t i = 0; i < commandButton->getScienceVec().size(); i++) {
-                    ScienceType st = commandButton->getScienceVec()[i];
-                    if (!player->hasScience(st)) {
+                for (ScienceType requiredScience: commandButton->getScienceVec()) {
+                    if (!player->hasScience(requiredScience)) {
                         missingScience = TRUE;
                         break;
                     }
@@ -458,17 +469,18 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
                 }
 
                 if (missingScience) {
-                    if (!descrip.isEmpty())
+                    if (!descrip.isEmpty()) {
                         descrip.concat(L"\n");
+                    }
                     requiresFormat.format(TheGameText->fetch("CONTROLBAR:Requirements").str(),
                                           TheGameText->fetch("CONTROLBAR:GeneralsPromotion").str());
                     descrip.concat(requiresFormat);
                 }
             }
-        } else if (st != SCIENCE_INVALID && !fireScienceButton) {
-            TheScienceStore->getNameAndDescription(st, name, descrip);
+        } else if (scienceType != SCIENCE_INVALID && !fireScienceButton) {
+            TheScienceStore->getNameAndDescription(scienceType, name, descrip);
 
-            costToBuild = TheScienceStore->getSciencePurchaseCost(st);
+            costToBuild = TheScienceStore->getSciencePurchaseCost(scienceType);
             if (costToBuild > 0) {
                 cost.format(TheGameText->fetch("TOOLTIP:ScienceCost"), costToBuild);
             }
@@ -481,18 +493,20 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
 
                     if (requiresList != UnicodeString::TheEmptyString) {
                         // make sure to put in 'returns' to space things correctly
-                        if (firstRequirement)
+                        if (firstRequirement) {
                             firstRequirement = false;
-                        else
+                        } else {
                             requiresFormat.concat(L", ");
+                        }
                     }
                     requiresFormat.concat(requiresList);
                 }
                 if (!requiresFormat.isEmpty()) {
                     UnicodeString requireFormat = TheGameText->fetch("CONTROLBAR:Requirements");
                     requiresFormat.format(requireFormat.str(), requiresFormat.str());
-                    if (!descrip.isEmpty())
+                    if (!descrip.isEmpty()) {
                         descrip.concat(L"\n");
+                    }
                     descrip.concat(requiresFormat);
                 }
             }
@@ -564,8 +578,9 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
         // GeneralsX @bugfix w1semannn 07/06/2026 Fix tooltip height clipping with Unicode fonts (Issue #153)
         // Use overrideTooltipGadgetFont to set Arial Unicode MS and get the correct font for measurement
         GameFont* tooltipFont = TheControlBar->overrideTooltipGadgetFont(win);
-        if (!tooltipFont)
+        if (!tooltipFont) {
             tooltipFont = win->winGetFont();
+        }
 
         DisplayString* tempDString = TheDisplayStringManager->newDisplayString();
         win->winGetSize(&size.x, &size.y);
@@ -577,8 +592,9 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
         tempDString = nullptr;
         diffSize = newSize.y - size.y;
         GameWindow* parent = m_buildToolTipLayout->getFirstWindow();
-        if (!parent)
+        if (!parent) {
             return;
+        }
 
         parent->winGetSize(&size.x, &size.y);
         if (size.y + diffSize < 102) {
@@ -624,12 +640,14 @@ void ControlBar::populateBuildTooltipLayout(const CommandButton* commandButton, 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void ControlBar::hideBuildTooltipLayout() {
-    if (theAnimateWindowManager && theAnimateWindowManager->isReversed())
+    if (theAnimateWindowManager && theAnimateWindowManager->isReversed()) {
         return;
-    if (useAnimation && theAnimateWindowManager && TheGlobalData->m_animateWindows)
+    }
+    if (useAnimation && theAnimateWindowManager && TheGlobalData->m_animateWindows) {
         theAnimateWindowManager->reverseAnimateWindow();
-    else
+    } else {
         deleteBuildTooltipLayout();
+    }
 }
 
 void ControlBar::deleteBuildTooltipLayout() {
