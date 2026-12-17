@@ -31,26 +31,21 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "Common/Snapshot.h"
-#include "Common/SubsystemInterface.h"
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Xfer;
 
 // ------------------------------------------------------------------------------------------------
+// END @refactor fnc12 17/12/2026 No longer a subsystem and no longer a global (TheGameStateMap): its init, reset and
+// update did nothing. GameEngine owns the one instance and hands it to GameState's constructor.
 // ------------------------------------------------------------------------------------------------
-class GameStateMap : public SubsystemInterface,
-										 public Snapshot
+class GameStateMap : public Snapshot
 {
 
 public:
 
 	GameStateMap();
-	virtual ~GameStateMap() override;
-
-	// subsystem interface methods
-	virtual void init() override { }
-	virtual void reset() override { }
-	virtual void update() override { }
+	virtual ~GameStateMap();
 
 	// snapshot methods
 	virtual void crc( Xfer *xfer ) override { }
@@ -63,6 +58,3 @@ protected:
 
 
 };
-
-// EXTERNALS //////////////////////////////////////////////////////////////////////////////////////
-extern GameStateMap *TheGameStateMap;

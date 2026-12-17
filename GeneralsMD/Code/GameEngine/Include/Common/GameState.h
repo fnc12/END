@@ -46,6 +46,7 @@
 #endif
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
+class GameStateMap;
 class GameWindow;
 class WindowLayout;
 
@@ -169,7 +170,8 @@ class GameState : public SubsystemInterface,
 
 public:
 
-	GameState();
+	// END @refactor fnc12 17/12/2026 The save file's map chunk comes from the owner (GameEngine), not TheGameStateMap.
+	explicit GameState( GameStateMap &gameStateMap );
 	virtual ~GameState() override;
 
 	// subsystem interface
@@ -253,6 +255,9 @@ private:
 	AvailableGameInfo *m_availableGames;		///< list of available games we can save over or load from
 
 	Bool m_isInLoadGame; // Brutal hack to allow bone pos validation while loading games
+
+	// END @refactor fnc12 17/12/2026 The map chunk of the save file (owned by GameEngine, outlives this object).
+	GameStateMap &m_gameStateMap;
 };
 
 // EXTERNALS //////////////////////////////////////////////////////////////////////////////////////
