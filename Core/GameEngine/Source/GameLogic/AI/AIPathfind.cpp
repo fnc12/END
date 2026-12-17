@@ -224,8 +224,7 @@ Int Pathfinder::visitCellsAlongLine(const ICoord2D& start,
 //----------------------- Pathfinder ---------------------------------------
 
 Pathfinder::Pathfinder() :
-    m_map(nullptr),
-    debugDisplay(*this, m_openList, m_closedList, m_layers),
+    m_map(nullptr), debugDisplay(*this, m_openList, m_closedList, m_layers),
     requestQueue(*this, this->cumulativeCellsAllocated) {
     m_openList.enableCostIndex();
     PathfindCellInfo::allocateCellInfos();

@@ -61,7 +61,8 @@ void PathfinderDebugDisplay::showSearch(Bool pathFound) {
         addIcon(nullptr, 0, 0, color);  // erase.
     }
 
-    for (pathfindCell = this->openPathfindCellList.getHead(); pathfindCell; pathfindCell = pathfindCell->getNextOpen()) {
+    for (pathfindCell = this->openPathfindCellList.getHead(); pathfindCell;
+         pathfindCell = pathfindCell->getNextOpen()) {
         // create objects to show path - they decay
         RGBColor color;
         color.red = color.green = 0;
