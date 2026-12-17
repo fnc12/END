@@ -5614,8 +5614,7 @@ void GameLogic::writeCRCBuffersToDisk(UnsignedInt frame) const {
     AsciiString headerStr;
 #ifdef _WIN32
     SYSTEM_INFO sysInfo;
-    using PFN_GetNativeSystemInfo =
-        VOID(WINAPI*)(LPSYSTEM_INFO);  // END @refactor fnc12 11/12/2026 using, not typedef
+    using PFN_GetNativeSystemInfo = VOID(WINAPI*)(LPSYSTEM_INFO);  // END @refactor fnc12 11/12/2026 using, not typedef
     HMODULE kernel32 = GetModuleHandleA("kernel32.dll");
     PFN_GetNativeSystemInfo pGetNativeSystemInfo =
         kernel32 ? (PFN_GetNativeSystemInfo)GetProcAddress(kernel32, "GetNativeSystemInfo") : nullptr;
