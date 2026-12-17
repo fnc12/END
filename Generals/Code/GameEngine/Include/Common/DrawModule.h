@@ -156,6 +156,10 @@ public:
 	// this method must ONLY be called from the client, NEVER From the logic, not even indirectly.
 	virtual Bool clientOnly_getRenderObjInfo(Coord3D* pos, Real* boundingSphereRadius, Matrix3D* transform) const = 0;
 
+	// END @feature fnc12 17/12/2026 The animation the model plays now ("<skeleton>.<clip>"), "" for none; for
+	// -testMapListObjects. Client only, like the method above.
+	virtual AsciiString clientOnly_getCurrentAnimationName() const { return AsciiString::TheEmptyString; }
+
 	// (gth) C&C3 adding these accessors to render object properties
 	virtual Bool clientOnly_getRenderObjBoundBox(OBBoxClass * boundbox) const = 0;
 	virtual Bool clientOnly_getRenderObjBoneTransform(const AsciiString & boneName,Matrix3D * set_tm) const = 0;

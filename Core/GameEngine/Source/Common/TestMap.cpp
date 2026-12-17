@@ -50,7 +50,9 @@
 #include "Common/XferCRC.h"
 #include "GameClient/CommandXlat.h"
 #include "GameClient/ControlBar.h"
+#include "GameClient/Display.h"
 #include "GameClient/Drawable.h"
+#include "Common/DrawModule.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/GameText.h"
 #include "GameClient/Image.h"
@@ -1074,7 +1076,10 @@ static void printListedObjects(std::string_view templateNames) {
         // GeneralsX @feature fnc12 07/12/2026 "*": every object.
         const Bool all = std::find(names.begin(), names.end(), std::string_view("*")) != names.end();
         if (all || std::find(names.begin(), names.end(), templateName) != names.end())
+        {
             printListedObject(*object);
+            TestMap::printObjectAnimations(*object);
+        }
     }
     fflush(stderr);
 }
@@ -2018,6 +2023,10 @@ Int TestMap::runHeadless() {
         printRallyPoint();
     if (s_settings.musicScripts)
         printMusicScripts();
+    // END @feature fnc12 17/12/2026
+    if (s_settings.animations.isNotEmpty()) {
+        printAnimations(s_settings.animations.str());
+    }
     // GeneralsX @feature fnc12 02/12/2026 The replay of the game ends here, with its frame count, as a
     // game that is quit ends it (a test replay can be recorded headless: Tests/replays/macos/README.md).
     if (TheRecorder != nullptr && TheRecorder->getMode() == RECORDERMODETYPE_RECORD)
@@ -2043,5 +2052,49 @@ Int TestMap::runHeadless() {
             s_startObjects,
             s_startObjectsSkipped);
     fflush(stderr);
+    // END @feature fnc12 17/12/2026 -testMapThen: the next map in the same process (start clears the game data).
+    if (s_settings.thenMap.isNotEmpty()) {
+        s_settings.map = s_settings.thenMap;
+        s_settings.thenMap.clear();
+        fprintf(stderr, "TEST_MAP then map=%s\n", s_settings.map.str());
+        fflush(stderr);
+        const Int nextResult = runHeadless();
+        return ok ? nextResult : 1;
+    }
     return ok ? 0 : 1;
+}
+
+// END @feature fnc12 17/12/2026 -testMapAnimations (TestMap.h).
+void TestMap::printAnimations(std::string_view animationNames) {
+    for (const std::string& animationName: listItems(animationNames)) {
+        const Int frameCount =
+            TheDisplay != nullptr ? TheDisplay->getAnimationFrameCount(AsciiString(animationName.c_str())) : -1;
+        fprintf(stderr,
+                "TEST_MAP animation name=%s found=%s frames=%d\n",
+                animationName.c_str(),
+                frameCount >= 0 ? "yes" : "no",
+                frameCount);
+    }
+    fflush(stderr);
+}
+
+// END @feature fnc12 17/12/2026 The animation each Draw module of the object's drawable plays now.
+void TestMap::printObjectAnimations(const Object& object) {
+    const Drawable* drawable = object.getDrawable();
+    if (drawable == nullptr) {
+        return;
+    }
+    for (const DrawModule* const* drawModule = drawable->getDrawModules(); *drawModule != nullptr; ++drawModule) {
+        const ObjectDrawInterface* objectDrawInterface = (*drawModule)->getObjectDrawInterface();
+        if (objectDrawInterface == nullptr) {
+            continue;
+        }
+        const AsciiString animationName = objectDrawInterface->clientOnly_getCurrentAnimationName();
+        fprintf(stderr,
+                "TEST_MAP object_animation name=%s id=%u frame=%u animation=%s\n",
+                object.getName().isEmpty() ? "-" : object.getName().str(),
+                object.getID(),
+                TheGameLogic->getFrame(),
+                animationName.isEmpty() ? "-" : animationName.str());
+    }
 }

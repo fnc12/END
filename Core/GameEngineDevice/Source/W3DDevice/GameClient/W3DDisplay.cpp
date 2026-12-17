@@ -3664,6 +3664,24 @@ void W3DDisplay::dumpModelAssets(const char *path)
 //-------------------------------------------------------------------------------------------------
 /** Preload using the W3D asset manager the model referenced by the string parameter */
 //-------------------------------------------------------------------------------------------------
+// END @feature fnc12 17/12/2026
+Int W3DDisplay::getAnimationFrameCount( const AsciiString& animationName )
+{
+	if (m_assetManager == nullptr)
+	{
+		return -1;
+	}
+	HAnimClass *animation = m_assetManager->Get_HAnim(animationName.str());
+	if (animation == nullptr)
+	{
+		return -1;
+	}
+	const Int frameCount = animation->Get_Num_Frames();
+	animation->Release_Ref();
+	return frameCount;
+}
+
+//-------------------------------------------------------------------------------------------------
 void W3DDisplay::preloadModelAssets( AsciiString model )
 {
 

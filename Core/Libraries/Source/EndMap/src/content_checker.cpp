@@ -2,8 +2,10 @@
 
 #include "end_map/format.h"
 #include "end_map/game.h"
+#include "end_map/map_asset_file_name.h"
 #include "end_map/map_file_names.h"
 #include "end_map/utf8_text.h"
+#include "end_map/w3d_animation_file_checker.h"
 
 #include <algorithm>
 #include <array>
@@ -83,7 +85,15 @@ namespace end_map {
                                                         MapFileNames::readme};
         const std::string* previousName = nullptr;
         for (const auto& mapFileRow: mapContent.mapFiles) {
-            if (std::find(fileNames.begin(), fileNames.end(), mapFileRow.name) == fileNames.end()) {
+            // END @feature fnc12 17/12/2026 Or one of the map's animation clips, checked to be one.
+            const MapAssetFileName mapAssetFileName;
+            if (mapAssetFileName.isAnimationFileName(mapFileRow.name)) {
+                const W3dAnimationFileChecker w3dAnimationFileChecker;
+                if (auto problem =
+                        w3dAnimationFileChecker.check(mapAssetFileName.clipName(mapFileRow.name), mapFileRow.bytes)) {
+                    return "map_files: " + mapFileRow.name + ": " + *problem;
+                }
+            } else if (std::find(fileNames.begin(), fileNames.end(), mapFileRow.name) == fileNames.end()) {
                 return "map_files: unknown file name";
             }
             if (previousName && !(*previousName < mapFileRow.name)) {

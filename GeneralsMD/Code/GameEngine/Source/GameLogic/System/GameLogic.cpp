@@ -465,6 +465,10 @@ void GameLogic::reset() {
     TheLogicFrameProfiler.printSummary();
     // GeneralsX @feature fnc12 01/12/2026 The game's map is done with.
     TheEndMap->close();
+    // END @feature fnc12 17/12/2026 And its files are no longer the game's.
+    if (TheFileSystem != nullptr) {
+        TheFileSystem->unmountMapFiles();
+    }
     // GeneralsX @feature fnc12 02/12/2026 And its live deposit table and END triggers.
     TheLiveDepositTable->clear();
     TheEndTriggers->reset();
@@ -1410,6 +1414,11 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     // GeneralsX @feature fnc12 01/12/2026 The map as END map content, before anything of it is loaded:
     // an END map file as it is, an EA map converted with its side files (END-TRIGGERS-DESIGN.md 7.4).
     TheEndMap->open(TheGlobalData->m_mapName.str());
+    // END @feature fnc12 17/12/2026 The map's own animation clips, found like the game's files until the map is done with
+    // (reset). Every client has the same map file (its digest is checked), so all see the same clips.
+    if (TheEndMap->isOpen()) {
+        TheFileSystem->mountMapFiles(TheEndMap->content().mapFiles);
+    }
 
     // before loading the map, load the map.ini file in the same directory.
     loadMapINI(TheGlobalData->m_mapName.str());

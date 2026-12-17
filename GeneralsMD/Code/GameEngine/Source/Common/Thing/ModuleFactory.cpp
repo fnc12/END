@@ -594,6 +594,16 @@ ModuleData* ModuleFactory::newModuleDataFromINI(INI* ini, const AsciiString& nam
 	return nullptr;
 }
 
+//-------------------------------------------------------------------------------------------------
+// END @feature fnc12 17/12/2026
+const ModuleData& ModuleFactory::adoptModuleData(std::unique_ptr<ModuleData> moduleData, const AsciiString& moduleTag)
+{
+	moduleData->setModuleTagNameKey(NAMEKEY(moduleTag));
+	const ModuleData& adoptedModuleData = *moduleData;
+	m_moduleDataList.push_back(moduleData.release());
+	return adoptedModuleData;
+}
+
 // PRIVATE FUNCTIONS //////////////////////////////////////////////////////////////////////////////
 
 //-------------------------------------------------------------------------------------------------

@@ -197,6 +197,9 @@ public:
 	virtual void dumpModelAssets(const char *path) = 0;	///< dump all used models/textures to a file.
 #endif
 	virtual void preloadModelAssets( AsciiString model ) = 0;	///< preload model asset
+	// END @feature fnc12 17/12/2026 The frames of the animation "<skeleton>.<clip>" as the models find it (loaded on
+	// demand like theirs, a clip of the loaded map's included), or -1 when there is none; for -testMapAnimations.
+	virtual Int getAnimationFrameCount( const AsciiString& animationName ) { return -1; }
 	virtual void preloadTextureAssets( AsciiString texture ) = 0;	///< preload texture asset
 
 	virtual void takeScreenShot(ScreenshotFormat format, Int jpegQuality = DEFAULT_JPEG_QUALITY) = 0;			///< saves screenshot in specified format

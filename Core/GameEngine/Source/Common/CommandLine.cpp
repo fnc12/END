@@ -1406,6 +1406,24 @@ Int parseTestMapMusicScripts(char*[], int) {
     return 1;
 }
 
+// END @feature fnc12 17/12/2026 -testMapThen <map> (Common/TestMap.h).
+Int parseTestMapThen(char* args[], int num) {
+    if (num > 1) {
+        TestMap::s_settings.thenMap = args[1];
+        return 2;
+    }
+    return 1;
+}
+
+// END @feature fnc12 17/12/2026 -testMapAnimations <skeleton.clip;...> (Common/TestMap.h).
+Int parseTestMapAnimations(char* args[], int num) {
+    if (num > 1) {
+        TestMap::s_settings.animations = args[1];
+        return 2;
+    }
+    return 1;
+}
+
 // GeneralsX @feature fnc12 07/12/2026 -testMapRealTime: headless frames at the game's speed (Common/TestMap.h).
 Int parseTestMapRealTime(char*[], int) {
     TestMap::s_settings.realTime = TRUE;
@@ -1737,6 +1755,8 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-testMapTrackObjects", parseTestMapTrackObjects},
     {"-testMapRealTime", parseTestMapRealTime},
     {"-testMapMusicScripts", parseTestMapMusicScripts},
+    {"-testMapAnimations", parseTestMapAnimations},
+    {"-testMapThen", parseTestMapThen},
     {"-testMapSelect", parseTestMapSelect},
     {"-testMapMove", parseTestMapMove},
     {"-testMapAudioLog", parseTestMapAudioLog},

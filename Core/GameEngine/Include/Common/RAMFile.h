@@ -49,6 +49,8 @@
 
 #include "Common/file.h"
 
+#include <vector>
+
 //----------------------------------------------------------------------------
 //           Forward References
 //----------------------------------------------------------------------------
@@ -102,7 +104,10 @@ class RAMFile : public File
 
 		virtual Bool	open( File *file );																	///< Open file for fast RAM access
 		virtual Bool	openFromArchive(File *archiveFile, const AsciiString& filename, Int offset, Int size); ///< copy file data from the given file at the given offset for the given size.
-		virtual Bool	copyDataToFile(File *localFile);										///< write the contents of the RAM file to the given local file.  This could be REALLY slow.
+		virtual Bool	copyDataToFile(File *localFile);
+		// END @feature fnc12 17/12/2026 A read-only copy of bytes held in memory (a file of the loaded map,
+		// FileSystem::mountMapFiles), named filename.
+		Bool	openFromBytes(const AsciiString& filename, const std::vector<char>& bytes);										///< write the contents of the RAM file to the given local file.  This could be REALLY slow.
 
 		/**
 			Allocate a buffer large enough to hold entire file, read

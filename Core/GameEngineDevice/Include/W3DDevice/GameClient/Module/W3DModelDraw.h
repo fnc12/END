@@ -335,6 +335,10 @@ public:
 	// in the owner's colour can be grey when nobody holds the object (END's tech shipyard). 0: not set. Client only.
 	Int																neutralHouseColor;
 
+	// END @feature fnc12 17/12/2026 True while an ExtendModule block of an object's INI is parsed into a copy of this
+	// module's data (newExtendedCopy): a state the module has is then replaced instead of refused as a duplicate.
+	Bool															isBeingExtended = false;
+
 
 	W3DModelDrawModuleData();
 	virtual ~W3DModelDrawModuleData() override;
@@ -354,9 +358,18 @@ public:
 	Bool isOkToChangeModelColor() const override { return m_okToChangeModelColor; }
 	// GeneralsX @feature fnc12 07/12/2026 (Module.h)
 	AsciiString getNormalModelName() const override { return getBestModelNameForWB(ModelConditionFlags()); }
+	// END @feature fnc12 17/12/2026 ExtendModule (ThingTemplate::parseExtendModule): a copy of this W3DModelDraw's data
+	// with the block's fields parsed on top, e.g. a map's new ConditionState with its own animation clip for a retail
+	// infantry. The module's other states stay as they are. Null for the Draw modules derived from W3DModelDraw (a
+	// copy of this class would lose their own data).
+	std::unique_ptr<ModuleData> newExtendedCopy(INI& ini) const override;
 
 private:
 	static void parseConditionState( INI* ini, void *instance, void * /*store*/, const void* /*userData*/ );
+
+	// END @feature fnc12 17/12/2026 The state that has this condition set no longer has it (an extension replaces it); a
+	// state left without condition sets is removed.
+	void removeConditionSet(const ModelConditionFlags& conditionsYes);
 
 public:
  	virtual void crc( Xfer *xfer ) override;
@@ -409,6 +422,8 @@ public:
 	virtual void reactToGeometryChange() override { }
 
 	// this method must ONLY be called from the client, NEVER From the logic, not even indirectly.
+	// END @feature fnc12 17/12/2026 (DrawModule.h)
+	AsciiString clientOnly_getCurrentAnimationName() const override;
 	virtual Bool clientOnly_getRenderObjInfo(Coord3D* pos, Real* boundingSphereRadius, Matrix3D* transform) const override;
 	virtual Bool clientOnly_getRenderObjBoundBox(OBBoxClass * boundbox) const override;
 	virtual Bool clientOnly_getRenderObjBoneTransform(const AsciiString & boneName,Matrix3D * set_tm) const override;

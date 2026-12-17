@@ -335,6 +335,10 @@ public:
 	}
 
 	Bool clearModuleDataWithTag(const AsciiString& tagToClear, AsciiString& clearedModuleNameOut);
+	// END @feature fnc12 17/12/2026 The data of the module with that tag, or null (ThingTemplate::parseExtendModule).
+	const ModuleData* findModuleDataWithTag(const AsciiString& moduleTag) const;
+	// END @feature fnc12 17/12/2026 moduleData in place of the data of the module with that tag; false when there is none.
+	Bool replaceModuleDataWithTag(const AsciiString& moduleTag, const ModuleData& moduleData);
 	Bool clearCopiedFromDefaultEntries(Int interfaceMask, const AsciiString &name, const ThingTemplate *fullTemplate );
 	Bool clearAiModuleInfo();
 };
@@ -662,6 +666,8 @@ protected:
 	static void parseAddModule(INI *ini, void *instance, void *store, const void *userData);
 	static void parseRemoveModule(INI *ini, void *instance, void *store, const void *userData);
 	static void parseReplaceModule(INI *ini, void *instance, void *store, const void *userData);
+	// END @feature fnc12 17/12/2026 ExtendModule <tag> ... End: fields parsed on top of a copy of that Draw module's data.
+	static void parseExtendModule(INI *ini, void *instance, void *store, const void *userData);
 	static void parseInheritableModule(INI *ini, void *instance, void *store, const void *userData);
   static void OverrideableByLikeKind(INI *ini, void *instance, void *store, const void *userData);
 

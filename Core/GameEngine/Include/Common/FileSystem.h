@@ -48,6 +48,7 @@
 //----------------------------------------------------------------------------
 
 #include "Common/file.h"
+#include "Common/MountedMapFiles.h"
 #include "Common/STLTypedefs.h"
 #include "Common/SubsystemInterface.h"
 
@@ -193,9 +194,23 @@ public:
 	/// Compares the key forms of two paths like strcmp, without building them.
 	static Int comparePath(const Char* a, const Char* b);
 
+	// END @feature fnc12 17/12/2026 The loaded map's own files (MountedMapFiles): its animation clips, opened like the
+	// game's files until unmountMapFiles. A clip whose path the game already has is not mounted (logged), so a map only
+	// adds names. Both clear the file existence cache, which may hold the clips' paths as missing.
+	void mountMapFiles(const std::vector<end_map::MapFileRow>& mapFileRows);
+	void unmountMapFiles();
+
 protected:
 	// GeneralsX @feature fnc12 07/12/2026 openFile() without the frame hitch log's timing.
 	File* openFileUntimed( const Char *filename, Int access, size_t bufferSize, FileInstance instance );
+
+	// END @feature fnc12 17/12/2026 Forgets every cached answer of doesFileExist.
+	void clearFileExistCache();
+
+	// END @feature fnc12 17/12/2026 A read of a mounted map file, or null when the path is not one.
+	File* openMountedMapFile(const Char *filename, Int access) const;
+
+	MountedMapFiles mountedMapFiles;
 
 #if ENABLE_FILESYSTEM_EXISTENCE_CACHE
 	struct FileExistData

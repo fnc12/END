@@ -55,6 +55,9 @@
 #include "Common/GameAudio.h"
 #include "Common/LocalFileSystem.h"
 #include "Common/PerfTimer.h"
+#include "Common/RAMFile.h"
+
+#include "end_map/map_asset_file_name.h"
 
 
 
@@ -227,6 +230,15 @@ File*		FileSystem::openFileUntimed( const Char *filename, Int access, size_t buf
 	USE_PERF_TIMER(FileSystem)
 	File *file = nullptr;
 
+	// END @feature fnc12 17/12/2026 The loaded map's own files first: the game has none of their paths (mountMapFiles).
+	if (instance == 0)
+	{
+		if (File *mountedMapFile = openMountedMapFile(filename, access))
+		{
+			return mountedMapFile;
+		}
+	}
+
 #if ENABLE_FILESYSTEM_EXISTENCE_CACHE
 	Char keyBuffer[_MAX_PATH];
 	const Char* key = getFileExistKey(keyBuffer, ARRAY_SIZE(keyBuffer), filename);
@@ -300,6 +312,12 @@ File*		FileSystem::openFileUntimed( const Char *filename, Int access, size_t buf
 Bool FileSystem::doesFileExist(const Char *filename, FileInstance instance) const
 {
 	USE_PERF_TIMER(FileSystem)
+
+	// END @feature fnc12 17/12/2026 A file of the loaded map is the only one of its path (mountMapFiles).
+	if (this->mountedMapFiles.find(filename) != nullptr)
+	{
+		return instance == 0;
+	}
 
 #if ENABLE_FILESYSTEM_EXISTENCE_CACHE
 	Char keyBuffer[_MAX_PATH];
@@ -605,4 +623,82 @@ Int FileSystem::comparePath(const Char* a, const Char* b)
 				++b;
 		}
 	}
+}
+
+//============================================================================
+// FileSystem::mountMapFiles
+//============================================================================
+// END @feature fnc12 17/12/2026
+void FileSystem::mountMapFiles(const std::vector<end_map::MapFileRow>& mapFileRows)
+{
+	this->mountedMapFiles.clear();
+	clearFileExistCache();
+	const end_map::MapAssetFileName mapAssetFileName;
+	for (const end_map::MapFileRow& mapFileRow : mapFileRows)
+	{
+		if (!mapAssetFileName.isAnimationFileName(mapFileRow.name))
+		{
+			continue;
+		}
+		if (doesFileExist(mapFileRow.name.c_str()))
+		{
+			fprintf(stderr, "[MapFiles] '%s' is a file of the game already: the map's is not used\n", mapFileRow.name.c_str());
+			continue;
+		}
+		this->mountedMapFiles.add(mapFileRow.name, mapFileRow.bytes);
+		fprintf(stderr, "[MapFiles] mounted '%s' (%d bytes)\n", mapFileRow.name.c_str(), int(mapFileRow.bytes.size()));
+	}
+	clearFileExistCache();
+}
+
+//============================================================================
+// FileSystem::unmountMapFiles
+//============================================================================
+// END @feature fnc12 17/12/2026
+void FileSystem::unmountMapFiles()
+{
+	if (this->mountedMapFiles.isEmpty())
+	{
+		return;
+	}
+	this->mountedMapFiles.clear();
+	clearFileExistCache();
+	fprintf(stderr, "[MapFiles] unmounted the map's files\n");
+}
+
+//============================================================================
+// FileSystem::clearFileExistCache
+//============================================================================
+// END @feature fnc12 17/12/2026
+void FileSystem::clearFileExistCache()
+{
+#if ENABLE_FILESYSTEM_EXISTENCE_CACHE
+	FastCriticalSectionClass::LockClass lock(m_fileExistMutex);
+	m_fileExist.clear();
+#endif
+}
+
+//============================================================================
+// FileSystem::openMountedMapFile
+//============================================================================
+// END @feature fnc12 17/12/2026 Read only: a write of that path goes to the local file system as before.
+File* FileSystem::openMountedMapFile(const Char *filename, Int access) const
+{
+	if ((access & File::WRITE) != 0)
+	{
+		return nullptr;
+	}
+	const std::vector<char> *bytes = this->mountedMapFiles.find(filename);
+	if (bytes == nullptr)
+	{
+		return nullptr;
+	}
+	RAMFile *ramFile = newInstance(RAMFile);
+	ramFile->deleteOnClose();
+	if (ramFile->openFromBytes(AsciiString(filename), *bytes) == FALSE)
+	{
+		ramFile->close();
+		return nullptr;
+	}
+	return ramFile;
 }

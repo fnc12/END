@@ -79,6 +79,10 @@ public:
 	// module-data
 	ModuleData* newModuleDataFromINI(INI* ini, const AsciiString& name, ModuleType type, const AsciiString& moduleTag);
 
+	// END @feature fnc12 17/12/2026 Module data made outside newModuleDataFromINI (ModuleData::newExtendedCopy), owned
+	// from now on like the data it makes: until the factory goes.
+	const ModuleData& adoptModuleData(std::unique_ptr<ModuleData> moduleData, const AsciiString& moduleTag);
+
 	Int findModuleInterfaceMask(const AsciiString& name, ModuleType type);
 
 	virtual void crc( Xfer *xfer ) override;

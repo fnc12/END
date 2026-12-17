@@ -443,6 +443,10 @@ void WW3DAssetManager::Free_Assets_With_Exclusion_List(const DynamicVectorClass<
 
 	// delete all of the anims and trees
 	HAnimManager.Free_All_Anims_With_Exclusion_List(exclusion_list);
+	// END @feature fnc12 17/12/2026 A name found missing before may load now: the game frees its assets so when a map is
+	// loaded, and a map can bring its own animation clips (FileSystem::mountMapFiles). Without this, a clip one map asked
+	// for and did not have stayed "missing" for every later map that has it.
+	HAnimManager.Reset_Missing();
 	HTreeManager.Free_All_Trees_With_Exclusion_List(exclusion_list);
 
 	// release references to textures that are not used
@@ -726,6 +730,9 @@ HAnimClass *	WW3DAssetManager::Get_HAnim(const char * name)
 			anim = HAnimManager.Get_Anim(name);		// Try again
 			if (anim == nullptr) {
 				HAnimManager.Register_Missing( name );		// This is now a KNOWN missing anim
+				// END @feature fnc12 17/12/2026 Said in every build, once per name and map (the missing list is reset
+				// when a map is loaded): a map's clip that does not load shows in the log.
+				fprintf(stderr, "[W3D] animation '%s' not found\n", name);
 				AssetStatusClass::Peek_Instance()->Report_Missing_HAnim(name);
 			}
 		}

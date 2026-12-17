@@ -232,6 +232,26 @@ Bool RAMFile::openFromArchive(File *archiveFile, const AsciiString& filename, In
 	return TRUE;
 }
 
+//============================================================================
+// RAMFile::openFromBytes
+//============================================================================
+// END @feature fnc12 17/12/2026 The buffer is owned like every RAMFile's (closeFile frees it).
+Bool RAMFile::openFromBytes(const AsciiString& filename, const std::vector<char>& bytes)
+{
+	if (File::open(filename.str(), File::READ | File::BINARY) == FALSE) {
+		return FALSE;
+	}
+	delete[] m_data;
+	m_size = Int(bytes.size());
+	m_data = MSGNEW("RAMFILE") Char [bytes.size() > 0 ? bytes.size() : 1];
+	if (!bytes.empty()) {
+		memcpy(m_data, bytes.data(), bytes.size());
+	}
+	m_pos = 0;
+	m_nameStr = filename;
+	return TRUE;
+}
+
 //=================================================================
 // RAMFile::close
 //=================================================================

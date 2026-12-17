@@ -261,6 +261,7 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "AddModule",						ThingTemplate::parseAddModule,			nullptr, 0 },
 	{ "RemoveModule",					ThingTemplate::parseRemoveModule,		nullptr, 0 },
 	{ "ReplaceModule",				ThingTemplate::parseReplaceModule,	nullptr, 0 },
+	{ "ExtendModule",					ThingTemplate::parseExtendModule,	nullptr, 0 }, // END @feature fnc12 17/12/2026
 	{ "InheritableModule",		ThingTemplate::parseInheritableModule,	nullptr, 0 },
 
   { "OverrideableByLikeKind",		ThingTemplate::OverrideableByLikeKind,	nullptr, 0 }, // Added in Zero Hour
@@ -396,6 +397,35 @@ void ModuleInfo::addModuleInfo(ThingTemplate *thingTemplate,
 
 	m_info.push_back(Nugget(name, moduleTag, data, interfaceMask, inheritable, overrideableByLikeKind));
 
+}
+
+//-------------------------------------------------------------------------------------------------
+// END @feature fnc12 17/12/2026
+const ModuleData* ModuleInfo::findModuleDataWithTag(const AsciiString& moduleTag) const
+{
+	for (const Nugget& nugget : m_info)
+	{
+		if (nugget.m_moduleTag == moduleTag)
+		{
+			return nugget.second;
+		}
+	}
+	return nullptr;
+}
+
+//-------------------------------------------------------------------------------------------------
+// END @feature fnc12 17/12/2026
+Bool ModuleInfo::replaceModuleDataWithTag(const AsciiString& moduleTag, const ModuleData& moduleData)
+{
+	for (Nugget& nugget : m_info)
+	{
+		if (nugget.m_moduleTag == moduleTag)
+		{
+			nugget.second = &moduleData;
+			return true;
+		}
+	}
+	return false;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -835,6 +865,37 @@ void ThingTemplate::parseReplaceModule(INI *ini, void *instance, void *store, co
 	self->m_moduleBeingReplacedTag.clear();
 
 	self->m_moduleParsingMode = oldMode;
+}
+
+//-------------------------------------------------------------------------------------------------
+// END @feature fnc12 17/12/2026 ExtendModule <tag>, then the fields of that Draw module up to its End: a map's INI (or
+// a mod's) adds states to a unit's existing W3DModelDraw, e.g. a new ConditionState playing the map's own animation
+// clip, without repeating the whole module as ReplaceModule must. The module's data is shared with the template the
+// object came from (an override of a map shares it with the game's), so the fields go into a copy
+// (ModuleData::newExtendedCopy) that only this template uses; the game's own object is unchanged after the map.
+//-------------------------------------------------------------------------------------------------
+void ThingTemplate::parseExtendModule(INI *ini, void *instance, void *store, const void *userData)
+{
+	ThingTemplate* self = (ThingTemplate*)instance;
+	const AsciiString moduleTag = ini->getNextToken();
+	const ModuleData* moduleData = self->m_drawModuleInfo.findModuleDataWithTag(moduleTag);
+	if (moduleData == nullptr)
+	{
+		fprintf(stderr, "[INI] line %d of '%s': ExtendModule %s: %s has no Draw module with that tag\n", ini->getLineNum(),
+			ini->getFilename().str(), moduleTag.str(), self->getName().str());
+		DEBUG_CRASH(("ExtendModule %s was not found for %s", moduleTag.str(), self->getName().str()));
+		throw INI_INVALID_DATA;
+	}
+	std::unique_ptr<ModuleData> extendedModuleData = moduleData->newExtendedCopy(*ini);
+	if (extendedModuleData == nullptr)
+	{
+		fprintf(stderr, "[INI] line %d of '%s': ExtendModule %s of %s: only a W3DModelDraw module can be extended\n",
+			ini->getLineNum(), ini->getFilename().str(), moduleTag.str(), self->getName().str());
+		DEBUG_CRASH(("ExtendModule %s of %s: only a W3DModelDraw module can be extended", moduleTag.str(), self->getName().str()));
+		throw INI_INVALID_DATA;
+	}
+	const ModuleData& adoptedModuleData = TheModuleFactory->adoptModuleData(std::move(extendedModuleData), moduleTag);
+	self->m_drawModuleInfo.replaceModuleDataWithTag(moduleTag, adoptedModuleData);
 }
 
 //-------------------------------------------------------------------------------------------------

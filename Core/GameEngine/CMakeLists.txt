@@ -79,6 +79,7 @@ set(GAMEENGINE_SRC
     Include/Common/MapReaderWriterInfo.h
     Include/Common/CachedFileInputStream.h
     Include/Common/EndMap.h
+    Include/Common/MountedMapFiles.h
     Include/Common/SaveLoadFailureReason.h
     Include/Common/EndMapCache.h
     Include/Common/MapLinkInbox.h
@@ -835,6 +836,7 @@ set(GAMEENGINE_SRC
 #    Source/Common/System/encrypt.cpp
     Source/Common/System/File.cpp
     Source/Common/System/FileSystem.cpp
+    Source/Common/System/MountedMapFiles.cpp
 #    Source/Common/System/FunctionLexicon.cpp
     Source/Common/System/GameCommon.cpp
     Source/Common/System/GameMemory.cpp
