@@ -1375,8 +1375,12 @@ def build(agent, user_maps, work, test_scripts=None):
         with open(test_ini, encoding="utf-8") as source:
             map_ini += "\n" + source.read()
     agent.command("map.ini.set", map_ini)
-    # (The map has no strings of its own: the fixed oil price is not shown on screen.)
+    # (No oil price string: the fixed oil price is not shown on screen.)
     for label, text in hormuz.strings(os.path.join(SHIPYARD, "map.str")):
+        agent.command("map.str.set", label, text)
+    # (17/12/2026) The author and description the map dialog shows under the preview (end_map::MapStringLabels), now
+    # that the map ships in EndMaps.big (END 0.1.6).
+    for label, text in hormuz.strings(os.path.join(HERE, "about.str")):
         agent.command("map.str.set", label, text)
 
     # 6. Objects, all the neutral player's.
