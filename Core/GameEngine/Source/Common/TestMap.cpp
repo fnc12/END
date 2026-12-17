@@ -56,6 +56,7 @@
 #include "GameClient/Image.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/MapUtil.h"
+#include "GameClient/TerrainVisual.h"
 #include "GameClient/View.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
@@ -121,7 +122,8 @@ void TestMap::noteStartPositionObject(const Team* team) {
 
 TestMap::Settings::Settings() :
     faction("FactionAmerica"), aiCount(1), aiDifficulty(1), startPosition(1), color(-1), frames(300), seed(0),
-    saveFrame(0), realTime(FALSE), crcTraceFrame(0), trackObjectsFrames(0), musicScripts(FALSE), audioLog(FALSE) {}
+    saveFrame(0), realTime(FALSE), crcTraceFrame(0), trackObjectsFrames(0), musicScripts(FALSE), audioLog(FALSE),
+    roads(FALSE) {}
 
 Bool TestMap::isRequested() {
     return s_settings.map.isNotEmpty();
@@ -1535,6 +1537,47 @@ void TestMap::lookAtObjects(UnsignedInt frame) {
     fflush(stderr);
 }
 
+void TestMap::moveCamera(UnsignedInt frame) {
+    for (const std::vector<std::string>& order: orderList(s_settings.cameraAt)) {
+        if ((order.size() != 3 && order.size() != 4) || static_cast<UnsignedInt>(atoi(order.at(2).c_str())) != frame)
+            continue;
+        if (TheTacticalView == nullptr) {
+            fprintf(stderr, "TEST_MAP error: -testMapCameraAt: no tactical view\n");
+            continue;
+        }
+        Coord3D position;
+        position.x = static_cast<Real>(atof(order.at(0).c_str()));
+        position.y = static_cast<Real>(atof(order.at(1).c_str()));
+        position.z = TheTerrainLogic ? TheTerrainLogic->getGroundHeight(position.x, position.y) : 0.0f;
+        const Real zoom = order.size() == 4 ? static_cast<Real>(atof(order.at(3).c_str())) : 1.0f;
+        TheTacticalView->setZoom(zoom);
+        TheTacticalView->lookAt(&position);
+        fprintf(stderr, "TEST_MAP camera_at frame=%u x=%.1f y=%.1f zoom=%.2f\n", frame, position.x, position.y, zoom);
+    }
+    fflush(stderr);
+}
+
+void TestMap::printRoads(UnsignedInt frame) {
+    static Int printedSegments = -1;
+    static Int printedMisplaced = -1;
+    Int segments = 0;
+    Int misplaced = 0;
+    Real farthest = 0.0f;
+    if (TheTerrainVisual == nullptr || !TheTerrainVisual->getMisplacedRoadSegments(&segments, &misplaced, &farthest))
+        return;
+    if (segments == printedSegments && misplaced == printedMisplaced)
+        return;
+    printedSegments = segments;
+    printedMisplaced = misplaced;
+    fprintf(stderr,
+            "TEST_MAP roads frame=%u segments=%d misplaced=%d farthest=%.0f\n",
+            frame,
+            segments,
+            misplaced,
+            farthest);
+    fflush(stderr);
+}
+
 // GeneralsX @feature fnc12 07/12/2026 What the cursor shows for an attack (WeaponSet's CanAttackResult).
 static std::string_view canAttackName(CanAttackResult canAttackResult) {
     switch (canAttackResult) {
@@ -1780,8 +1823,12 @@ void TestMap::updateOrders() {
     s_ordersFrame = frame;
     if (s_settings.build.isNotEmpty())
         sendBuildOrders(frame);
+    if (s_settings.roads)
+        printRoads(frame);
     if (s_settings.lookAt.isNotEmpty())
         lookAtObjects(frame);
+    if (s_settings.cameraAt.isNotEmpty())
+        moveCamera(frame);
     if (s_settings.attack.isNotEmpty() || s_settings.attackGround.isNotEmpty())
         sendAttackOrders(frame);
     if (s_settings.select.isNotEmpty() || s_settings.move.isNotEmpty())

@@ -79,6 +79,13 @@ struct Coord2D;
 //   -testMapLookAt <name,frame[,dx,dy,zoom];...>  at that frame the camera is centred on the named object, moved by
 //                                  dx,dy (world units), at that zoom (1: the default; TheTacticalView->lookAt), for
 //                                  screenshots of a windowed test game: "TEST_MAP look_at ..." (GeneralsX @feature fnc12 07/12/2026)
+//   -testMapCameraAt <x,y,frame[,zoom];...>  the same at a point of the map (world units): "TEST_MAP camera_at ..."
+//                                  (GeneralsX @feature fnc12 16/12/2026)
+//   -testMapRoads                  a windowed game: whenever they change, how many road segments the terrain draws and
+//                                  how many have a part drawn farther than twice their width from the stretch between
+//                                  their ends, "TEST_MAP roads frame=... segments=... misplaced=... farthest=..." (the
+//                                  farthest such part, world units; W3DRoadBuffer; GeneralsX @feature fnc12 16/12/2026,
+//                                  Bay of Pigs' strip of road across a base lobe that came and went with the camera)
 //   -testMapAIFaction <name;...>   the AI opponents' PlayerTemplates in slot order (Random or missing: random, as before)
 //   -testMapAIStart <n;...>        the AI opponents' start positions in slot order, 1-based (0 or missing: random)
 //                                  (GeneralsX @feature fnc12 07/12/2026, to replay a playtest's setup headless)
@@ -159,6 +166,8 @@ class TestMap {
         AsciiString rallyPoint;  // -testMapRallyPoint: "name,x,y,frame"
         AsciiString build;  // -testMapBuild: "name,button,frame;name,button,frame"
         AsciiString lookAt;  // -testMapLookAt: "name,frame;name,frame"
+        AsciiString cameraAt;  // -testMapCameraAt: "x,y,frame;x,y,frame,zoom"
+        Bool roads;  // -testMapRoads: the drawn road segments
         AsciiString aiFactions;  // -testMapAIFaction: "FactionX;FactionY", one per AI slot
         AsciiString aiStarts;  // -testMapAIStart: "1;3", one per AI slot
         AsciiString attack;  // -testMapAttack: "name,target,frame;..."
@@ -240,6 +249,9 @@ class TestMap {
     static void
     sendConstructionOrder(UnsignedInt frame, Object* dozer, const CommandButton* button, const Coord2D& where);
     static void lookAtObjects(UnsignedInt frame);
+    // GeneralsX @feature fnc12 16/12/2026 -testMapCameraAt: the camera moves of this frame; -testMapRoads: the counts.
+    static void moveCamera(UnsignedInt frame);
+    static void printRoads(UnsignedInt frame);
     // GeneralsX @feature fnc12 07/12/2026 -testMapAttack, -testMapAttackGround: the orders of this frame, sent as a click;
     // -testMapShots: the shots fired since the last frame.
     static void sendAttackOrders(UnsignedInt frame);
