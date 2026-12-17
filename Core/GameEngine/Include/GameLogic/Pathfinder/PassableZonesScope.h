@@ -26,15 +26,15 @@
 /// loaded from a save go on differently from the saved one once ground units got hierarchical paths.
 class PassableZonesScope {
   public:
-    explicit PassableZonesScope(PathfindZoneManager& zoneManager) : zoneManager(zoneManager) {}
+    explicit PassableZonesScope(PathfindZoneManager& pathfindZoneManager) : pathfindZoneManager(pathfindZoneManager) {}
 
     PassableZonesScope(const PassableZonesScope&) = delete;
     PassableZonesScope& operator=(const PassableZonesScope&) = delete;
 
     ~PassableZonesScope() {
-        this->zoneManager.setAllPassable();
+        this->pathfindZoneManager.setAllPassable();
     }
 
   private:
-    PathfindZoneManager& zoneManager;
+    PathfindZoneManager& pathfindZoneManager;
 };

@@ -442,12 +442,12 @@ void AIUpdateInterface::doPathfind(PathfindServicesInterface* pathfinder) {
             // destination near the victim below is then the shore nearest it: a ship sailed to the end of a bay or a creek
             // out of range and stayed there against the beach (the owner's Bay of Pigs playtest of 17/12/2026), its
             // attack path search (findAttackPath, 2500 cells) having no room for the way round the island.
-            Coord3D firingSpot;
+            Coord3D firingSpotCoord3D;
             if (!TheAI->pathfinder()->quickDoesPathExistWithKnownZones(getLocomotorSet(),
                                                                        getObject()->getPosition(),
                                                                        victim->getPosition()) &&
-                FiringSpotSearch(*getObject(), getLocomotorSet()).findNearest(*victim, firingSpot)) {
-                m_requestedDestination = firingSpot;
+                FiringSpotSearch(*getObject(), getLocomotorSet()).findNearest(*victim, firingSpotCoord3D)) {
+                m_requestedDestination = firingSpotCoord3D;
             }
             /* find a pathable destination near the victim.*/
             TheAI->pathfinder()->adjustToPossibleDestination(getObject(), getLocomotorSet(), &m_requestedDestination);

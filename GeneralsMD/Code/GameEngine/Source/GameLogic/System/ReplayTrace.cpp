@@ -659,13 +659,13 @@ void ReplayTrace::writeMovements(UnsignedInt frame) {
         if (stateOf(object->getID()) != ReplayTraceObjectState::introduced) {
             continue;
         }
-        const AIUpdateInterface* ai = object->getAI();
-        if (ai == nullptr || object->isKindOf(KINDOF_STRUCTURE)) {
+        const AIUpdateInterface* aiUpdateInterface = object->getAI();
+        if (aiUpdateInterface == nullptr || object->isKindOf(KINDOF_STRUCTURE)) {
             continue;
         }
-        const Bool moving = ai->isMoving();
-        const Int blockedFrames = ai->getNumFramesBlocked();
-        const Bool stuck = ai->isBlockedAndStuck();
+        const Bool moving = aiUpdateInterface->isMoving();
+        const Int blockedFrames = aiUpdateInterface->getNumFramesBlocked();
+        const Bool stuck = aiUpdateInterface->isBlockedAndStuck();
         if (!moving && blockedFrames == 0 && !stuck) {
             continue;
         }
@@ -674,22 +674,22 @@ void ReplayTrace::writeMovements(UnsignedInt frame) {
         movementRow.objectID = static_cast<std::int64_t>(object->getID());
         movementRow.x = static_cast<std::int64_t>(object->getPosition()->x);
         movementRow.y = static_cast<std::int64_t>(object->getPosition()->y);
-        const Coord3D* goal = ai->getGoalPosition();
-        if (goal != nullptr) {
-            movementRow.goalX = static_cast<std::int64_t>(goal->x);
-            movementRow.goalY = static_cast<std::int64_t>(goal->y);
+        const Coord3D* goalCoord3D = aiUpdateInterface->getGoalPosition();
+        if (goalCoord3D != nullptr) {
+            movementRow.goalX = static_cast<std::int64_t>(goalCoord3D->x);
+            movementRow.goalY = static_cast<std::int64_t>(goalCoord3D->y);
         }
         // Path has no const getter of its last node; reading it changes nothing.
-        Path* path = const_cast<Path*>(ai->getPath());
-        const PathNode* pathEnd = path != nullptr ? path->getLastNode() : nullptr;
-        if (pathEnd != nullptr) {
-            movementRow.pathEndX = static_cast<std::int64_t>(pathEnd->getPosition()->x);
-            movementRow.pathEndY = static_cast<std::int64_t>(pathEnd->getPosition()->y);
+        Path* path = const_cast<Path*>(aiUpdateInterface->getPath());
+        const PathNode* lastPathNode = path != nullptr ? path->getLastNode() : nullptr;
+        if (lastPathNode != nullptr) {
+            movementRow.pathEndX = static_cast<std::int64_t>(lastPathNode->getPosition()->x);
+            movementRow.pathEndY = static_cast<std::int64_t>(lastPathNode->getPosition()->y);
         }
-        if (const Object* victim = ai->getCurrentVictim()) {
-            movementRow.victimID = static_cast<std::int64_t>(victim->getID());
+        if (const Object* victimObject = aiUpdateInterface->getCurrentVictim()) {
+            movementRow.victimID = static_cast<std::int64_t>(victimObject->getID());
         }
-        movementRow.aiState = std::to_string(static_cast<Int>(ai->getAIStateType()));
+        movementRow.aiState = std::to_string(static_cast<Int>(aiUpdateInterface->getAIStateType()));
         movementRow.moving = moving ? 1 : 0;
         movementRow.blockedFrames = blockedFrames;
         movementRow.stuck = stuck ? 1 : 0;

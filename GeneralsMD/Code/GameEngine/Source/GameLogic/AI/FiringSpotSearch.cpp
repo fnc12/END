@@ -51,25 +51,26 @@ namespace {
     constexpr std::array<Real, 3> shootingDistances{0.9f, 0.6f, 0.3f};
 }
 
-FiringSpotSearch::FiringSpotSearch(const Object& shooter, const LocomotorSet& locomotorSet) :
-    shooter(shooter), locomotorSet(locomotorSet) {}
+FiringSpotSearch::FiringSpotSearch(const Object& shooterObject, const LocomotorSet& locomotorSet) :
+    shooterObject(shooterObject), locomotorSet(locomotorSet) {}
 
-Bool FiringSpotSearch::exists(const Object& target) const {
-    return this->search(target, false, nullptr);
+Bool FiringSpotSearch::exists(const Object& targetObject) const {
+    return this->search(targetObject, false, nullptr);
 }
 
-Bool FiringSpotSearch::findNearest(const Object& target, Coord3D& spot) const {
-    return this->search(target, true, &spot);
+Bool FiringSpotSearch::findNearest(const Object& targetObject, Coord3D& spotCoord3D) const {
+    return this->search(targetObject, true, &spotCoord3D);
 }
 
-Real FiringSpotSearch::groundReach(const Object& target) const {
+Real FiringSpotSearch::groundReach(const Object& targetObject) const {
     Real reach = 0.0f;
     for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot) {
-        const Weapon* weapon = this->shooter.getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
+        const Weapon* weapon = this->shooterObject.getWeaponInWeaponSlot(static_cast<WeaponSlotType>(slot));
         if (weapon == nullptr || (weapon->getAntiMask() & WEAPON_ANTI_GROUND) == 0) {
             continue;
         }
-        const Real distance = weapon->getAttackDistance(&this->shooter, &target, target.getPosition());
+        const Real distance =
+            weapon->getAttackDistance(&this->shooterObject, &targetObject, targetObject.getPosition());
         if (distance > reach) {
             reach = distance;
         }
@@ -77,33 +78,35 @@ Real FiringSpotSearch::groundReach(const Object& target) const {
     return reach;
 }
 
-Bool FiringSpotSearch::search(const Object& target, Bool nearest, Coord3D* spot) const {
-    const Real reach = this->groundReach(target);
+Bool FiringSpotSearch::search(const Object& targetObject, Bool nearest, Coord3D* spotCoord3D) const {
+    const Real reach = this->groundReach(targetObject);
     if (reach <= 0.0f) {
         return false;
     }
-    const Coord3D& targetPosition = *target.getPosition();
-    const Coord3D& shooterPosition = *this->shooter.getPosition();
+    const Coord3D& targetCoord3D = *targetObject.getPosition();
+    const Coord3D& shooterCoord3D = *this->shooterObject.getPosition();
     Bool found = false;
     Real bestDistanceSquared = 0.0f;
     for (const Real part: shootingDistances) {
         for (const std::array<Real, 2>& direction: shootingDirections) {
-            Coord3D point = targetPosition;
-            point.x += direction.at(0) * reach * part;
-            point.y += direction.at(1) * reach * part;
-            if (!TheAI->pathfinder()->quickDoesPathExistWithKnownZones(this->locomotorSet, &shooterPosition, &point)) {
+            Coord3D pointCoord3D = targetCoord3D;
+            pointCoord3D.x += direction.at(0) * reach * part;
+            pointCoord3D.y += direction.at(1) * reach * part;
+            if (!TheAI->pathfinder()->quickDoesPathExistWithKnownZones(this->locomotorSet,
+                                                                       &shooterCoord3D,
+                                                                       &pointCoord3D)) {
                 continue;
             }
             if (!nearest) {
                 return true;
             }
-            const Real dx = point.x - shooterPosition.x;
-            const Real dy = point.y - shooterPosition.y;
+            const Real dx = pointCoord3D.x - shooterCoord3D.x;
+            const Real dy = pointCoord3D.y - shooterCoord3D.y;
             const Real distanceSquared = dx * dx + dy * dy;
             if (!found || distanceSquared < bestDistanceSquared) {
                 found = true;
                 bestDistanceSquared = distanceSquared;
-                *spot = point;
+                *spotCoord3D = pointCoord3D;
             }
         }
     }

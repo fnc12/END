@@ -30,9 +30,9 @@ class Object;
 // can fire at from water it can sail to. Its hunt sailed to the water nearest a target inland and waited there.
 class PartitionFilterReachableTarget : public PartitionFilter {
   public:
-    explicit PartitionFilterReachableTarget(const Object& hunter);
+    explicit PartitionFilterReachableTarget(const Object& hunterObject);
 
-    Bool allow(Object* other) override;
+    Bool allow(Object* otherObject) override;
 
 #if defined(RTS_DEBUG)
     const char* debugGetName() override;
@@ -51,7 +51,7 @@ class PartitionFilterReachableTarget : public PartitionFilter {
 
     // Whether a ground weapon of the hunter reaches the target from some water the hunter can sail to (points round the
     // target within its reach, the pathfinder's known zones), or the target is in the air.
-    Bool canShootFromReachableWater(const Object& target, const LocomotorSet& locomotorSet) const;
+    Bool canShootFromReachableWater(const Object& targetObject, const LocomotorSet& locomotorSet) const;
 
-    const Object& hunter;
+    const Object& hunterObject;
 };

@@ -33,21 +33,21 @@ class Object;
 // must be the same on every machine.
 class FiringSpotSearch {
   public:
-    FiringSpotSearch(const Object& shooter, const LocomotorSet& locomotorSet);
+    FiringSpotSearch(const Object& shooterObject, const LocomotorSet& locomotorSet);
 
     // Whether there is such a spot (the first one found).
-    Bool exists(const Object& target) const;
+    Bool exists(const Object& targetObject) const;
 
     // The spot nearest the shooter (in a straight line), if there is one.
-    Bool findNearest(const Object& target, Coord3D& spot) const;
+    Bool findNearest(const Object& targetObject, Coord3D& spotCoord3D) const;
 
   private:
     // The reach of the shooter's weapons that hit the ground against the target (0: none).
-    Real groundReach(const Object& target) const;
+    Real groundReach(const Object& targetObject) const;
 
     // Goes through the spots in their fixed order; stops at the first when nearest is false.
-    Bool search(const Object& target, Bool nearest, Coord3D* spot) const;
+    Bool search(const Object& targetObject, Bool nearest, Coord3D* spotCoord3D) const;
 
-    const Object& shooter;
+    const Object& shooterObject;
     const LocomotorSet& locomotorSet;
 };
