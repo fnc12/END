@@ -25,6 +25,7 @@
 #include "Common/GameState.h"
 #include "Common/LocalFileSystem.h"
 #include "Common/Recorder.h"
+#include "Common/TestMap.h"
 #include "Common/WorkerProcess.h"
 #include "GameLogic/GameLogic.h"
 #include "GameClient/GameClient.h"
@@ -106,11 +107,16 @@ int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString
     }
     // Note that we use printf here because this is run from cmd.
     DWORD totalStartTimeMillis = GetTickCount();
-    for (size_t i = 0; i < filenames.size(); i++) {
-        const AsciiString& filename = filenames[i];
+    for (const AsciiString& filename: filenames) {
         printf("Simulating Replay \"%s\"\n", filename.str());
         fflush(stdout);
         DWORD startTimeMillis = GetTickCount();
+        // END @feature fnc12 17/12/2026 -testMapFirstMap: the replay played after that map, as a game is played
+        // after the shell map (Common/TestMap.h).
+        if (TestMap::s_settings.firstMap.isNotEmpty() && !TestMap::playFirstMap()) {
+            numErrors++;
+            continue;
+        }
         if (TheRecorder->simulateReplay(filename)) {
             UnsignedInt totalTimeSec = TheRecorder->getPlaybackFrameCount() / LOGICFRAMES_PER_SECOND;
             Bool saved = FALSE;

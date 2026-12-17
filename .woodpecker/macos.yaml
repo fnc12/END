@@ -165,7 +165,10 @@ steps:
       - hormuz=0; ./scripts/qa/maps/run-hormuz-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || hormuz=$$?
       - bop=0; ./scripts/qa/maps/run-bay-of-pigs-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || bop=$$?
       - pripyat=0; ./scripts/qa/maps/run-pripyat-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || pripyat=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat))
+      # A game runs its objects' updates in the same order after the shell map as alone (the owner's Bay of Pigs game,
+      # 17/12/2026, desynced from its replay).
+      - order=0; ./scripts/qa/maps/run-update-order-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || order=$$?
+      - exit $$((shipyard + hormuz + bop + pripyat + order))
     when:
       - event: [push, manual]
         status: [success, failure]

@@ -122,6 +122,16 @@ steps:
       - '& python -I scripts\qa\maps\check_list_maps.py "$$env:END_CI_BUILD_DIR\GeneralsMD\Release\END.exe" build\replay-maps\HormuzTest\HormuzTest.endmap "$$env:END_CI_ROOT\tmp"; exit $$LASTEXITCODE'
     when: *game_data_events
 
+  # A game runs its objects' updates in the same order after the shell map as alone (the owner's Bay of Pigs game,
+  # 17/12/2026, desynced from its replay): scripts/qa/maps/run-update-order-test-windows.ps1.
+  - name: update-order
+    image: powershell
+    commands:
+      - Set-Location "$$env:END_CI_ROOT\END"
+      - if (-not (Test-Path "$$env:END_CI_BUILD_DIR\GeneralsMD\Release\END.exe")) { Write-Host 'no game build, skipped'; exit 0 }
+      - '& powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa\maps\run-update-order-test-windows.ps1 -Game "$$env:END_CI_BUILD_DIR\GeneralsMD\Release\END.exe" -WorkDir "$$env:END_CI_ROOT\tmp"; exit $$LASTEXITCODE'
+    when: *game_data_events
+
   # Every Zero Hour campaign played through, one process per campaign (scripts/qa/campaign/).
   - name: campaign
     image: powershell

@@ -1076,9 +1076,9 @@ Int parseSetDebugLevel(char* args[], int num) {
 Int parseClearDebugLevel(char* args[], int num) {
     if (num > 1) {
         AsciiString val = args[1];
-        for (Int i = 0; i < DEBUG_LEVEL_MAX; ++i) {
-            if (val == TheDebugLevels[i]) {
-                DebugLevelMask &= ~(1 << i);
+        for (Int debugLevel = 0; debugLevel < DEBUG_LEVEL_MAX; ++debugLevel) {
+            if (val == TheDebugLevels[debugLevel]) {
+                DebugLevelMask &= ~(1 << debugLevel);
                 break;
             }
         }
@@ -1344,6 +1344,11 @@ Int parseTestMapShots(char* args[], int num) {
 // END @feature fnc12 11/12/2026 -testMapProjectiles <template;...> (Common/TestMap.h).
 Int parseTestMapProjectiles(char* args[], int num) {
     return parseTestMapSetting(args, num, TestMap::s_settings.projectiles);
+}
+
+// END @feature fnc12 17/12/2026 -testMapFirstMap <map> (Common/TestMap.h).
+Int parseTestMapFirstMap(char* args[], int num) {
+    return parseTestMapSetting(args, num, TestMap::s_settings.firstMap);
 }
 
 // END @feature fnc12 15/12/2026 -testMapTrackObjects <frames> (Common/TestMap.h).
@@ -1745,6 +1750,7 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-testMapAttackGround", parseTestMapAttackGround},
     {"-testMapShots", parseTestMapShots},
     {"-testMapProjectiles", parseTestMapProjectiles},
+    {"-testMapFirstMap", parseTestMapFirstMap},
     {"-testMapTrackObjects", parseTestMapTrackObjects},
     {"-testMapRealTime", parseTestMapRealTime},
     {"-testMapMusicScripts", parseTestMapMusicScripts},

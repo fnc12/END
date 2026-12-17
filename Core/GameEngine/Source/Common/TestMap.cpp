@@ -151,8 +151,9 @@ namespace {
     // END @refactor fnc12 07/12/2026 The kind as a std::string_view.
     void printMapName(const MapMetaData& mapMetaData, std::string_view kind) {
         std::string name;
-        for (Int i = 0; i < mapMetaData.m_displayName.getLength(); ++i) {
-            end_map::appendUtf8CodePoint(name, char32_t(mapMetaData.m_displayName.getCharAt(i) & 0xFFFF));
+        for (Int characterIndex = 0; characterIndex < mapMetaData.m_displayName.getLength(); ++characterIndex) {
+            end_map::appendUtf8CodePoint(name,
+                                         char32_t(mapMetaData.m_displayName.getCharAt(characterIndex) & 0xFFFF));
         }
         // END @feature fnc12 08/12/2026 official=: which of the skirmish list's two lists shows the map (END's own
         // maps of EndMaps.big are official, MapCache::loadEndMapsFromArchives).
@@ -1282,6 +1283,10 @@ static void printFrameCrc() {
                 frame,
                 TheGameLogic->getCRC(CRC_RECALC),
                 sections.c_str());
+#if RTS_ZEROHOUR
+        // END @feature fnc12 17/12/2026 The order of the sleepy updates (GameLogic::getUpdateOrderCRC).
+        fprintf(stderr, "TEST_MAP update_order frame=%u crc=%08X\n", frame, TheGameLogic->getUpdateOrderCRC());
+#endif
         for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject()) {
             XferCRC xferCRC;
             xferCRC.open("TestMapCrcLog");
@@ -2074,7 +2079,37 @@ Bool TestMap::saveAndLoad() {
     return TRUE;
 }
 
+Bool TestMap::playFirstMap() {
+    TheWritableGlobalData->m_pendingFile = s_settings.firstMap;
+    appendNewGame(TRUE, GAME_SHELL);
+    for (Int i = 0; i < 10 && TheGameLogic->getFrame() < 2 && !TheGameEngine->getQuitting(); ++i) {
+        TheGameClient->updateHeadless();
+        TheMessageStream->propagateMessages();
+        TheGameLogic->UPDATE();
+    }
+    if (!TheGameLogic->isInGame() || TheGameLogic->getFrame() < 2) {
+        fprintf(stderr, "TEST_MAP error: the first map '%s' did not start\n", s_settings.firstMap.str());
+        fflush(stderr);
+        return FALSE;
+    }
+    Int objects = 0;
+    for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject()) {
+        ++objects;
+    }
+    fprintf(stderr,
+            "TEST_MAP first_map map='%s' frames=%u objects=%d\n",
+            s_settings.firstMap.str(),
+            TheGameLogic->getFrame(),
+            objects);
+    fflush(stderr);
+    TheGameLogic->clearGameData(FALSE);
+    return TRUE;
+}
+
 Int TestMap::runHeadless() {
+    if (s_settings.firstMap.isNotEmpty() && !playFirstMap()) {
+        return 1;
+    }
     if (!start(TRUE)) {
         return 1;
     }

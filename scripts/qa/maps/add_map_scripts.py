@@ -33,7 +33,8 @@ trigger areas), each {"name": "Strait", "points": [[x, y], ...]} in world coordi
 numbers, at least 3 points; not a water area). Layout: GameLogic/Map/PolygonTrigger.cpp
 (PolygonTrigger::ParsePolygonTriggersDataChunk).
 "objects" are map objects appended to the ObjectsList (WorldHeightMap::ParseObjectData): {"type": <template>, "x", "y",
-"z" (default 0), "angle" (radians, default 0), "properties": {...} (the object's Dict, typed as for "teams")};
+"z" (default 0), "angle" (radians, default 0), "properties": {...} (the object's Dict, typed as for "teams"), "first": true
+to put it before the map's own objects instead (the game makes them in this order, the first gets ObjectID 1)};
 "waypoints" are {"name", "x", "y"}: objects "*Waypoints/Waypoint" with the next free waypointID and that waypointName
 (the camera actions of scripts take waypoints); "timeOfDay" (1 morning, 2 afternoon, 3 evening, 4 night) sets the
 map's GlobalLighting time of day, the lighting the game starts with.
@@ -473,8 +474,10 @@ def add_objects(chunky, objects, waypoints):
         max_waypoint += 1
         entries.append({"type": "*Waypoints/Waypoint", "x": waypoint["x"], "y": waypoint["y"],
                         "properties": {"waypointID": max_waypoint, "waypointName": waypoint["name"]}})
-    w = Writer(chunky)
+    first = Writer(chunky)
+    last = Writer(chunky)
     for entry in entries:
+        w = first if entry.get("first") else last
         w.open("Object", 3)
         w.real(float(entry["x"]))
         w.real(float(entry["y"]))
@@ -484,8 +487,9 @@ def add_objects(chunky, objects, waypoints):
         w.ascii(entry["type"])
         write_dict(w, entry.get("properties", {}))
         w.close()
-    body[end:end] = w.data
-    chunky.resize(header, len(w.data))
+    body[end:end] = last.data
+    body[data:data] = first.data
+    chunky.resize(header, len(first.data) + len(last.data))
 
 
 def set_time_of_day(chunky, time_of_day):
