@@ -1,5 +1,7 @@
 // END @build fnc12 17/12/2026 The pathfinder's zones (PathfindZoneManager) on small synthetic grids
 // (SyntheticPathfindGrid): which cells a locomotor can get between, by the surfaces it moves on.
+#include "Precompiled/PreRTS.h"  // first in every engine .cpp: the platform types the engine headers need
+
 #include <catch2/catch_test_macros.hpp>
 
 #include "GameLogic/AIPathfind.h"

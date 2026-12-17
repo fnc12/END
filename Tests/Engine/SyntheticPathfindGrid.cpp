@@ -1,3 +1,5 @@
+#include "Precompiled/PreRTS.h"  // first in every engine .cpp: the platform types the engine headers need
+
 #include "SyntheticPathfindGrid.h"
 
 #include <stdexcept>

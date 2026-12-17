@@ -3,6 +3,8 @@
 // registers no block for them (addSnapshotBlock skips a null snapshot). The loads run without the post processing
 // (XO_NO_POST_PROCESSING): XferLoad still hands each loaded snapshot to the global TheGameState, the next dependency to
 // give through a constructor.
+#include "Precompiled/PreRTS.h"  // first in every engine .cpp: the platform types the engine headers need
+
 #include <catch2/catch_test_macros.hpp>
 
 #include "Common/GameState.h"

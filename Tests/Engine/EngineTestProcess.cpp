@@ -1,3 +1,5 @@
+#include "Precompiled/PreRTS.h"  // first in every engine .cpp: the platform types the engine headers need
+
 #include "EngineTestProcess.h"
 
 #include "Common/GameMemory.h"
