@@ -25,53 +25,48 @@
 #include <cstdio>
 #include <cstring>
 
-EndLobbyBuild::EndLobbyBuild(std::string_view commit, std::uint32_t iniChecksum)
-{
-	// As OnlineRelay::gameVersion names the relay's rooms; a field of the join request holds it whole.
-	this->buildIdentity = "END-";
-	this->buildIdentity += commit.substr(0, std::min<std::size_t>(commit.size(), 12));
-	std::array<char, 16> iniText{};
-	std::snprintf(iniText.data(), iniText.size(), "-%08X", unsigned(iniChecksum));
-	this->buildIdentity += iniText.data();
+EndLobbyBuild::EndLobbyBuild(std::string_view commit, std::uint32_t iniChecksum) {
+    // As OnlineRelay::gameVersion names the relay's rooms; a field of the join request holds it whole.
+    this->buildIdentity = "END-";
+    this->buildIdentity += commit.substr(0, std::min<std::size_t>(commit.size(), 12));
+    std::array<char, 16> iniText{};
+    std::snprintf(iniText.data(), iniText.size(), "-%08X", unsigned(iniChecksum));
+    this->buildIdentity += iniText.data();
 }
 
-EndLobbyBuild::EndLobbyBuild(std::string_view identity) : buildIdentity(identity.substr(0, std::min(identity.size(), joinFieldSize - 1)))
-{
+EndLobbyBuild::EndLobbyBuild(std::string_view identity) :
+    buildIdentity(identity.substr(0, std::min(identity.size(), joinFieldSize - 1))) {}
+
+const std::string& EndLobbyBuild::identity() const {
+    return this->buildIdentity;
 }
 
-const std::string& EndLobbyBuild::identity() const
-{
-	return this->buildIdentity;
+void EndLobbyBuild::writeJoinFields(std::uint32_t& magicField,
+                                    char* identityField,
+                                    std::size_t identityFieldSize) const {
+    magicField = joinMagic;
+    if (identityField == nullptr || identityFieldSize == 0) {
+        return;
+    }
+    std::memset(identityField, 0, identityFieldSize);
+    const std::size_t length = std::min(this->buildIdentity.size(), identityFieldSize - 1);
+    std::memcpy(identityField, this->buildIdentity.data(), length);
 }
 
-void EndLobbyBuild::writeJoinFields(std::uint32_t& magicField, char* identityField, std::size_t identityFieldSize) const
-{
-	magicField = joinMagic;
-	if (identityField == nullptr || identityFieldSize == 0)
-	{
-		return;
-	}
-	std::memset(identityField, 0, identityFieldSize);
-	const std::size_t length = std::min(this->buildIdentity.size(), identityFieldSize - 1);
-	std::memcpy(identityField, this->buildIdentity.data(), length);
+bool EndLobbyBuild::isSameBuild(std::uint32_t magicField,
+                                const char* identityField,
+                                std::size_t identityFieldSize) const {
+    if (magicField != joinMagic || identityField == nullptr) {
+        return false;
+    }
+    const void* zero = std::memchr(identityField, 0, identityFieldSize);
+    if (zero == nullptr) {
+        return false;
+    }
+    const std::size_t length = std::size_t(static_cast<const char*>(zero) - identityField);
+    return this->isSameBuild(std::string_view(identityField, length));
 }
 
-bool EndLobbyBuild::isSameBuild(std::uint32_t magicField, const char* identityField, std::size_t identityFieldSize) const
-{
-	if (magicField != joinMagic || identityField == nullptr)
-	{
-		return false;
-	}
-	const void* zero = std::memchr(identityField, 0, identityFieldSize);
-	if (zero == nullptr)
-	{
-		return false;
-	}
-	const std::size_t length = std::size_t(static_cast<const char*>(zero) - identityField);
-	return this->isSameBuild(std::string_view(identityField, length));
-}
-
-bool EndLobbyBuild::isSameBuild(std::string_view announcedIdentity) const
-{
-	return !announcedIdentity.empty() && announcedIdentity == this->buildIdentity;
+bool EndLobbyBuild::isSameBuild(std::string_view announcedIdentity) const {
+    return !announcedIdentity.empty() && announcedIdentity == this->buildIdentity;
 }

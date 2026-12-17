@@ -14,9 +14,11 @@ namespace end_map {
             });
             mapContent.mapFiles.push_back(MapFileRow{name, std::vector<char>(bytes.begin(), bytes.end())});
         }
-        std::sort(mapContent.mapFiles.begin(), mapContent.mapFiles.end(), [](const MapFileRow& left, const MapFileRow& right) {
-            return left.name < right.name;
-        });
+        std::sort(mapContent.mapFiles.begin(),
+                  mapContent.mapFiles.end(),
+                  [](const MapFileRow& left, const MapFileRow& right) {
+                      return left.name < right.name;
+                  });
         const FormatVersionRule formatVersionRule;
         mapContent.mapInfo.formatVersion = formatVersionRule.requiredVersion(mapContent);
     }

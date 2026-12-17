@@ -77,8 +77,9 @@ void positionStartSpots(AsciiString mapName, GameWindow* buttonMapStartPositions
 
 // GeneralsX @feature fnc12 14/12/2026 One tab's maps in the list (GameClient/MapListTabs.h).
 static void populateLanMapList(MapListTab tab) {
-    if (TheMapCache)
+    if (TheMapCache) {
         TheMapCache->updateCache();
+    }
     populateMapListbox(mapList, tab, TRUE, TheLAN->GetMyGame()->getMap());
 }
 
@@ -101,8 +102,9 @@ static void NullifyControls() {
 void LanMapSelectMenuInit(WindowLayout* layout, void* userData) {
     NameKeyType parentID = TheNameKeyGenerator->nameToKey("LanMapSelectMenu.wnd:LanMapSelectMenuParent");
     parent = TheWindowManager->winGetWindowFromId(nullptr, parentID);
-    if (parent == nullptr)
+    if (parent == nullptr) {
         return;
+    }
 
     buttonBack = TheNameKeyGenerator->nameToKey("LanMapSelectMenu.wnd:ButtonBack");
     buttonOK = TheNameKeyGenerator->nameToKey("LanMapSelectMenu.wnd:ButtonOK");
@@ -229,8 +231,9 @@ LanMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1
         case GWM_INPUT_FOCUS: {
 
             // if we're givin the opportunity to take the keyboard focus we must say we want it
-            if (mData1 == TRUE)
+            if (mData1 == TRUE) {
                 *(Bool*)mData2 = TRUE;
+            }
 
             return MSG_HANDLED;
         }
@@ -294,10 +297,11 @@ LanMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1
                     AsciiString asciiMap;
                     const char* mapFname = (const char*)GadgetListBoxGetItemData(mapWindow, selected);
                     DEBUG_ASSERTCRASH(mapFname, ("No map item data"));
-                    if (mapFname)
+                    if (mapFname) {
                         asciiMap = mapFname;
-                    else
+                    } else {
                         asciiMap.translate(map);
+                    }
                     // END @feature fnc12 17/12/2026 A map of a newer END is listed, not playable: OK keeps the dialog open.
                     if (TheMapCache != nullptr && TheMapCache->findMapOfNewerEnd(asciiMap) != nullptr) {
                         break;
@@ -350,10 +354,11 @@ LanMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1
                 AsciiString asciiMap;
                 const char* mapFname = (const char*)GadgetListBoxGetItemData(mapWindow, rowSelected);
                 DEBUG_ASSERTCRASH(mapFname, ("No map item data"));
-                if (mapFname)
+                if (mapFname) {
                     asciiMap = mapFname;
-                else
+                } else {
                     asciiMap.translate(map);
+                }
                 asciiMap.toLower();
                 Image* image = getMapPreviewImage(asciiMap);
                 const MapMetaData* mapMetaData = TheMapCache->findMap(asciiMap);

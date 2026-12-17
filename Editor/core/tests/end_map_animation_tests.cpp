@@ -185,8 +185,11 @@ TEST_CASE("Map format version: a map is the version its content needs, a newer o
     CHECK(valueOf<MapContent>(EndMapReader().read(*bytes)) == withClip);
     // Without the clip again: back to version 1.
     MapContent withoutClip = withClip;
-    withoutClip.mapFiles.erase(std::remove_if(withoutClip.mapFiles.begin(), withoutClip.mapFiles.end(),
-                                              [](const MapFileRow& row) { return row.name.starts_with("art/"); }),
+    withoutClip.mapFiles.erase(std::remove_if(withoutClip.mapFiles.begin(),
+                                              withoutClip.mapFiles.end(),
+                                              [](const MapFileRow& row) {
+                                                  return row.name.starts_with("art/");
+                                              }),
                                withoutClip.mapFiles.end());
     mapAnimationFiles.addTo(withoutClip, {});
     CHECK(withoutClip.mapInfo.formatVersion == Format::firstVersion);

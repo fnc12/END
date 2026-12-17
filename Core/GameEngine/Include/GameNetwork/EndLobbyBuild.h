@@ -36,32 +36,31 @@
 #include <string>
 #include <string_view>
 
-class EndLobbyBuild
-{
-public:
-	// "ENDB": the join request carries an END build identity after it.
-	static constexpr std::uint32_t joinMagic = 0x454E4442;
+class EndLobbyBuild {
+  public:
+    // "ENDB": the join request carries an END build identity after it.
+    static constexpr std::uint32_t joinMagic = 0x454E4442;
 
-	// The bytes of the join request's identity field, its terminating zero included.
-	static constexpr std::size_t joinFieldSize = 32;
+    // The bytes of the join request's identity field, its terminating zero included.
+    static constexpr std::size_t joinFieldSize = 32;
 
-	// The identity of the build of that commit (its full hash) and INI CRC, as the relay's rooms name it.
-	EndLobbyBuild(std::string_view commit, std::uint32_t iniChecksum);
+    // The identity of the build of that commit (its full hash) and INI CRC, as the relay's rooms name it.
+    EndLobbyBuild(std::string_view commit, std::uint32_t iniChecksum);
 
-	// A given identity (-lanTestEndBuild: a test that plays another build).
-	explicit EndLobbyBuild(std::string_view identity);
+    // A given identity (-lanTestEndBuild: a test that plays another build).
+    explicit EndLobbyBuild(std::string_view identity);
 
-	const std::string& identity() const;
+    const std::string& identity() const;
 
-	// Fills the join request's fields.
-	void writeJoinFields(std::uint32_t& magicField, char* identityField, std::size_t identityFieldSize) const;
+    // Fills the join request's fields.
+    void writeJoinFields(std::uint32_t& magicField, char* identityField, std::size_t identityFieldSize) const;
 
-	// The join request is this build's: the magic, a zero within the field, and this identity before it.
-	bool isSameBuild(std::uint32_t magicField, const char* identityField, std::size_t identityFieldSize) const;
+    // The join request is this build's: the magic, a zero within the field, and this identity before it.
+    bool isSameBuild(std::uint32_t magicField, const char* identityField, std::size_t identityFieldSize) const;
 
-	// A host's announced identity (EV) is this build's; an empty one (an END before 17/12/2026) is not.
-	bool isSameBuild(std::string_view announcedIdentity) const;
+    // A host's announced identity (EV) is this build's; an empty one (an END before 17/12/2026) is not.
+    bool isSameBuild(std::string_view announcedIdentity) const;
 
-private:
-	std::string buildIdentity;
+  private:
+    std::string buildIdentity;
 };

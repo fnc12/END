@@ -57,8 +57,9 @@ void MapCatalog::collect(std::optional<MapListTab> tab,
         return inTab && fileName.startsWithNoCase(folder.str()) && metaData.m_isMultiplayer == isMultiplayer;
     };
     const auto reject = [rejections](const AsciiString& fileName, const AsciiString& reason) {
-        if (rejections != nullptr)
+        if (rejections != nullptr) {
             rejections->push_back(MapCatalogRejection{fileName, reason});
+        }
     };
 
     for (const auto& [fileName, metaData]: mapCache) {
@@ -75,8 +76,9 @@ void MapCatalog::collect(std::optional<MapListTab> tab,
         for (const MapCache::value_type& item: mapCache) {
             const AsciiString& fileName = item.first;
             const MapMetaData& metaData = item.second;
-            if (metaData.m_numPlayers != numberOfPlayers || !isInList(fileName, metaData))
+            if (metaData.m_numPlayers != numberOfPlayers || !isInList(fileName, metaData)) {
                 continue;
+            }
             if (metaData.m_displayName.isEmpty()) {
                 reject(fileName, "no display name");
                 continue;
@@ -100,8 +102,9 @@ void MapCatalog::collect(std::optional<MapListTab> tab,
             }
         }
         if (entries != nullptr) {
-            for (const auto& [displayName, item]: mapsByName)
+            for (const auto& [displayName, item]: mapsByName) {
                 entries->push_back(MapCatalogEntry{item->first, &item->second});
+            }
         }
     }
 
@@ -111,12 +114,15 @@ void MapCatalog::collect(std::optional<MapListTab> tab,
         using NewerMapsByName = std::map<UnicodeString, const MapCatalogEntry, rts::less_than_nocase<UnicodeString>>;
         NewerMapsByName newerMapsByName;
         for (const auto& [fileName, metaData]: mapCache.newerEndMaps()) {
-            const Bool inTab = !tab || mapListTabs.tabOf(metaData.m_isOfficial, MapCache::isEndMapPath(fileName)) == *tab;
-            if (inTab && fileName.startsWithNoCase(folder.str()))
+            const Bool inTab =
+                !tab || mapListTabs.tabOf(metaData.m_isOfficial, MapCache::isEndMapPath(fileName)) == *tab;
+            if (inTab && fileName.startsWithNoCase(folder.str())) {
                 newerMapsByName.try_emplace(metaData.m_displayName, MapCatalogEntry{fileName, &metaData});
+            }
         }
-        for (const auto& [displayName, entry]: newerMapsByName)
+        for (const auto& [displayName, entry]: newerMapsByName) {
             entries->push_back(entry);
+        }
     }
 }
 
@@ -134,8 +140,9 @@ MapCatalog::rejections(std::optional<MapListTab> tab, Bool useSystemMaps, Bool i
     const AsciiString folder = directory(useSystemMaps);
     for (const MapCatalogRejection& rejection: mapCache.rejectedFiles()) {
         const Bool inTab = !tab || mapListTabs.tabOf(useSystemMaps, MapCache::isEndMapPath(rejection.fileName)) == *tab;
-        if (inTab && rejection.fileName.startsWithNoCase(folder.str()))
+        if (inTab && rejection.fileName.startsWithNoCase(folder.str())) {
             rejections.push_back(rejection);
+        }
     }
     collect(tab, useSystemMaps, isMultiplayer, nullptr, &rejections);
     return rejections;
@@ -144,8 +151,9 @@ MapCatalog::rejections(std::optional<MapListTab> tab, Bool useSystemMaps, Bool i
 std::vector<MapCatalogEntry> MapCatalog::skirmishList(MapListTab tab) const {
     const Bool useSystemMaps = tab != MapListTab::UnofficialMaps;
     std::vector<MapCatalogEntry> entries;
-    if (tab == MapListTab::UnofficialMaps)
+    if (tab == MapListTab::UnofficialMaps) {
         collect(tab, useSystemMaps, FALSE, &entries, nullptr);
+    }
     collect(tab, useSystemMaps, TRUE, &entries, nullptr);
     return entries;
 }
@@ -153,7 +161,8 @@ std::vector<MapCatalogEntry> MapCatalog::skirmishList(MapListTab tab) const {
 std::vector<MapCatalogRejection> MapCatalog::skirmishRejections(MapListTab tab) const {
     const Bool useSystemMaps = tab != MapListTab::UnofficialMaps;
     std::vector<MapCatalogRejection> rejections = this->rejections(tab, useSystemMaps, TRUE);
-    if (tab == MapListTab::UnofficialMaps)
+    if (tab == MapListTab::UnofficialMaps) {
         collect(tab, useSystemMaps, FALSE, nullptr, &rejections);
+    }
     return rejections;
 }

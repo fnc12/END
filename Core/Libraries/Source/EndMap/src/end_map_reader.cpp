@@ -216,7 +216,8 @@ namespace end_map {
                     // END @feature fnc12 17/12/2026 The header's version is the content's (EndMapWriter writes both).
                     if (std::int64_t(userVersion) != mapContent.mapInfo.formatVersion) {
                         return ReadError{ReadErrorKind::badValue,
-                                         "map_info: format_version " + std::to_string(mapContent.mapInfo.formatVersion) +
+                                         "map_info: format_version " +
+                                             std::to_string(mapContent.mapInfo.formatVersion) +
                                              ", the file's header says " + std::to_string(userVersion)};
                     }
                     return std::nullopt;

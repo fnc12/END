@@ -324,8 +324,9 @@ AsciiString MapCache::getCachePath(const AsciiString& mapDir) {
 }
 
 void MapCache::writeCacheINI(const AsciiString& mapDir) {
-    if (!writesCacheFiles)
+    if (!writesCacheFiles) {
         return;
+    }
     AsciiString filepath = getCachePath(mapDir);
 
     TheFileSystem->createDirectory(mapDir);
@@ -682,8 +683,9 @@ void MapCache::readMapTexts(MapMetaData& mapMetaData, const AsciiString& fname, 
         Bool exists = FALSE;
         const AsciiString asciiLabel(label.data(), static_cast<int>(label.size()));
         UnicodeString text = TheGameText->fetch(asciiLabel, &exists);
-        if (!exists)
+        if (!exists) {
             text.clear();
+        }
         return text;
     };
     if (mapMetaData.m_nameLookupTag.isEmpty()) {
@@ -909,8 +911,9 @@ static Bool addMapToMapListbox(MapListBoxData& lbData, const AsciiString& mapNam
 // GeneralsX @refactor fnc12 15/12/2026 The list box shows a map list of MapCatalog.
 static Int
 fillMapListbox(GameWindow* listbox, const std::vector<MapCatalogEntry>& entries, const AsciiString& mapToSelect) {
-    if (TheMapCache == nullptr || listbox == nullptr)
+    if (TheMapCache == nullptr || listbox == nullptr) {
         return -1;
+    }
 
     MapListBoxData lbData;
     lbData.listbox = listbox;
@@ -931,8 +934,9 @@ fillMapListbox(GameWindow* listbox, const std::vector<MapCatalogEntry>& entries,
     }
 
     for (const MapCatalogEntry& entry: entries) {
-        if (!addMapToMapListbox(lbData, entry.fileName, *entry.metaData))
+        if (!addMapToMapListbox(lbData, entry.fileName, *entry.metaData)) {
             break;
+        }
     }
 
     delete lbData.battleHonors;
@@ -959,8 +963,9 @@ fillMapListbox(GameWindow* listbox, const std::vector<MapCatalogEntry>& entries,
 /** Load the listbox with all the map files available to play */
 //-------------------------------------------------------------------------------------------------
 Int populateMapListboxNoReset(GameWindow* listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect) {
-    if (TheMapCache == nullptr)
+    if (TheMapCache == nullptr) {
         return -1;
+    }
     const MapCatalog mapCatalog(*TheMapCache);
     return fillMapListbox(listbox, mapCatalog.list(std::nullopt, useSystemMaps, isMultiplayer), mapToSelect);
 }
@@ -969,11 +974,13 @@ Int populateMapListboxNoReset(GameWindow* listbox, Bool useSystemMaps, Bool isMu
 /** Load the listbox with all the map files available to play */
 //-------------------------------------------------------------------------------------------------
 Int populateMapListbox(GameWindow* listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect) {
-    if (!TheMapCache)
+    if (!TheMapCache) {
         return -1;
+    }
 
-    if (!listbox)
+    if (!listbox) {
         return -1;
+    }
 
     // reset the listbox content
     GadgetListBoxReset(listbox);
@@ -982,23 +989,26 @@ Int populateMapListbox(GameWindow* listbox, Bool useSystemMaps, Bool isMultiplay
 }
 
 Int populateMapListboxNoReset(GameWindow* listbox, MapListTab tab, Bool isMultiplayer, AsciiString mapToSelect) {
-    if (TheMapCache == nullptr)
+    if (TheMapCache == nullptr) {
         return -1;
+    }
     const Bool useSystemMaps = tab != MapListTab::UnofficialMaps;
     const MapCatalog mapCatalog(*TheMapCache);
     return fillMapListbox(listbox, mapCatalog.list(tab, useSystemMaps, isMultiplayer), mapToSelect);
 }
 
 Int populateMapListbox(GameWindow* listbox, MapListTab tab, Bool isMultiplayer, AsciiString mapToSelect) {
-    if (TheMapCache == nullptr || listbox == nullptr)
+    if (TheMapCache == nullptr || listbox == nullptr) {
         return -1;
+    }
     GadgetListBoxReset(listbox);
     return populateMapListboxNoReset(listbox, tab, isMultiplayer, mapToSelect);
 }
 
 Int populateSkirmishMapListbox(GameWindow* listbox, MapListTab tab, AsciiString mapToSelect) {
-    if (TheMapCache == nullptr || listbox == nullptr)
+    if (TheMapCache == nullptr || listbox == nullptr) {
         return -1;
+    }
     GadgetListBoxReset(listbox);
     const MapCatalog mapCatalog(*TheMapCache);
     return fillMapListbox(listbox, mapCatalog.skirmishList(tab), mapToSelect);
@@ -1008,8 +1018,9 @@ Int populateSkirmishMapListbox(GameWindow* listbox, MapListTab tab, AsciiString 
 /** Validate a map */
 //-------------------------------------------------------------------------------------------------
 Bool isValidMap(AsciiString mapName, Bool isMultiplayer) {
-    if (!TheMapCache || mapName.isEmpty())
+    if (!TheMapCache || mapName.isEmpty()) {
         return FALSE;
+    }
     TheMapCache->updateCache();
 
     mapName.toLower();
@@ -1027,8 +1038,9 @@ Bool isValidMap(AsciiString mapName, Bool isMultiplayer) {
 /** Find a valid map */
 //-------------------------------------------------------------------------------------------------
 AsciiString getDefaultMap(Bool isMultiplayer) {
-    if (!TheMapCache)
+    if (!TheMapCache) {
         return AsciiString::TheEmptyString;
+    }
     TheMapCache->updateCache();
 
     MapCache::iterator it = TheMapCache->begin();
@@ -1042,8 +1054,9 @@ AsciiString getDefaultMap(Bool isMultiplayer) {
 }
 
 AsciiString getDefaultOfficialMap() {
-    if (!TheMapCache)
+    if (!TheMapCache) {
         return AsciiString::TheEmptyString;
+    }
     TheMapCache->updateCache();
 
     MapCache::iterator it = TheMapCache->begin();
@@ -1056,21 +1069,24 @@ AsciiString getDefaultOfficialMap() {
 }
 
 Bool isOfficialMap(AsciiString mapName) {
-    if (!TheMapCache || mapName.isEmpty())
+    if (!TheMapCache || mapName.isEmpty()) {
         return FALSE;
+    }
     TheMapCache->updateCache();
     mapName.toLower();
     MapCache::iterator it = TheMapCache->find(mapName);
-    if (it != TheMapCache->end())
+    if (it != TheMapCache->end()) {
         return it->second.m_isOfficial;
+    }
     return FALSE;
 }
 
 const MapMetaData* MapCache::findMap(AsciiString mapName) {
     mapName.toLower();
     MapCache::iterator it = find(mapName);
-    if (it == end())
+    if (it == end()) {
         return nullptr;
+    }
     // GeneralsX @feature fnc12 01/12/2026 The END identity of the map as its files are now.
     computeEndIdentity(it->second);
     return &(it->second);
@@ -1079,8 +1095,9 @@ const MapMetaData* MapCache::findMap(AsciiString mapName) {
 // GeneralsX @feature fnc12 01/12/2026 The map's END identity: the digest of its END map content
 // (an EA map converted with its side files), unless it is known since the last updateCache.
 void MapCache::computeEndIdentity(MapMetaData& mapMetaData) {
-    if (mapMetaData.hasEndIdentity)
+    if (mapMetaData.hasEndIdentity) {
         return;
+    }
     mapMetaData.hasEndIdentity = TRUE;
     mapMetaData.m_CRC = 0;
     mapMetaData.m_filesize = 0;
@@ -1106,8 +1123,9 @@ void MapCache::computeEndIdentity(MapMetaData& mapMetaData) {
 
 std::optional<MapListTab> MapCache::findMapTab(const AsciiString& mapName) {
     const MapMetaData* mapMetaData = findMap(mapName);
-    if (mapMetaData == nullptr)
+    if (mapMetaData == nullptr) {
         return std::nullopt;
+    }
     const MapListTabs mapListTabs;
     return mapListTabs.tabOf(mapMetaData->m_isOfficial, isEndMapPath(mapMetaData->m_fileName));
 }
@@ -1121,25 +1139,32 @@ const MapMetaData* MapCache::findMapByIdentity(UnsignedInt crc, UnsignedInt size
     // The legacy identity of EA maps: cheap, it is in the cache already.
     const MapMetaData* crcMatch = nullptr;
     for (MapCache::const_iterator it = begin(); it != end(); ++it) {
-        if (isEndMapPath(it->second.m_fileName) || it->second.legacyCRC != crc)
+        if (isEndMapPath(it->second.m_fileName) || it->second.legacyCRC != crc) {
             continue;
-        if (it->second.legacySize == size)
+        }
+        if (it->second.legacySize == size) {
             return &it->second;
-        if (crcMatch == nullptr)
+        }
+        if (crcMatch == nullptr) {
             crcMatch = &it->second;
+        }
     }
-    if (crcMatch != nullptr)
+    if (crcMatch != nullptr) {
         return crcMatch;
+    }
 
     // The END identity of every map, computed where it is not known yet.
     for (MapCache::iterator it = begin(); it != end(); ++it) {
         computeEndIdentity(it->second);
-        if (it->second.m_CRC != crc)
+        if (it->second.m_CRC != crc) {
             continue;
-        if (it->second.m_filesize == size)
+        }
+        if (it->second.m_filesize == size) {
             return &it->second;
-        if (crcMatch == nullptr)
+        }
+        if (crcMatch == nullptr) {
             crcMatch = &it->second;
+        }
     }
     return crcMatch;
 }
@@ -1167,16 +1192,18 @@ readMapPreview(const AsciiString& mapName, const AsciiString& tgaName, Bool isEn
     } else {
         bytes = endMapSource.readFile(tgaName.str());
     }
-    if (!bytes)
+    if (!bytes) {
         return std::nullopt;
+    }
     const MapPreviewUpscaler mapPreviewUpscaler;
     return mapPreviewUpscaler.upscaled(*bytes);
 }
 
 static Bool writeMapPreview(const AsciiString& outfile, std::string_view bytes) {
     File* file = TheFileSystem->openFile(outfile.str(), File::WRITE | File::CREATE | File::BINARY);
-    if (file == nullptr)
+    if (file == nullptr) {
         return FALSE;
+    }
     const Int size = static_cast<Int>(bytes.size());
     const Bool writeOk = file->write(bytes.data(), size) == size;
     file->close();
@@ -1184,8 +1211,9 @@ static Bool writeMapPreview(const AsciiString& outfile, std::string_view bytes) 
 }
 
 Image* getMapPreviewImage(AsciiString mapName) {
-    if (!TheGlobalData)
+    if (!TheGlobalData) {
         return nullptr;
+    }
     DEBUG_LOG(("%s Map Name", mapName.str()));
     AsciiString tgaName = mapName;
     AsciiString name;
@@ -1201,10 +1229,11 @@ Image* getMapPreviewImage(AsciiString mapName) {
     tempName.set(AsciiString::TheEmptyString);
     for (Int i = 0; i < portableName.getLength(); ++i) {
         char c = portableName.getCharAt(i);
-        if (isPathSeparator(c) || c == ':')
+        if (isPathSeparator(c) || c == ':') {
             tempName.concat('_');
-        else
+        } else {
             tempName.concat(c);
+        }
     }
 
     name = tempName;
@@ -1216,8 +1245,9 @@ Image* getMapPreviewImage(AsciiString mapName) {
     Image* image = (Image*)TheMappedImageCollection->findImageByName(tempName);
     if (!image) {
 
-        if (!isEndMap && !TheFileSystem->doesFileExist(tgaName.str()))
+        if (!isEndMap && !TheFileSystem->doesFileExist(tgaName.str())) {
             return nullptr;
+        }
         AsciiString mapPreviewDir;
         mapPreviewDir.format(MAP_PREVIEW_DIR_PATH, TheGlobalData->getPath_UserData().str());
         TheFileSystem->createDirectory(mapPreviewDir);
