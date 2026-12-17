@@ -502,12 +502,28 @@ name, user Maps folder and map list code stay valid; the folder holds nothing el
 | `map_chunks` (one row) | the map's EA DataChunk stream as one blob: terrain, blend tiles, objects, polygon triggers, waypoints, sides, teams and EA scripts, world info, lighting, MapPreview. Format version 1 stores exactly the bytes a `.map` would have, so every engine parser and the editor's writer are reused unchanged. Later versions may move parts into their own tables, one at a time, each with a format version step. | the `.map` |
 | `map_ini` | the per-map INI layer as text, one row per file (`map.ini`, `solo.ini`) in load order, parsed by the engine's INI parser as today | `map.ini`, `solo.ini` |
 | `map_strings` | label, text (UTF-8): the map's localized strings | `map.str` |
-| `map_files` | name, bytes: the lobby preview image, `readme.txt`, `assetusage.txt` | the `.tga`, `readme.txt`, `assetusage.txt` |
+| `map_files` | name, bytes: the lobby preview image, `readme.txt`, `assetusage.txt`; (17/12/2026) the map's own W3D animation clips, `art/w3d/<clip>.w3d` (see below) | the `.tga`, `readme.txt`, `assetusage.txt` |
 | `trigger_categories`, `trigger_variables`, `triggers` | the trigger set: categories in order; variables (name, type, initial value as text); triggers (name, category, order, flags, canonical text, section 6) | |
 | `predefined_initials` | the start values of predefined variables that differ from their engine default (8.5) | |
 
 No row holds a timestamp, a path of the machine that wrote it, or anything else that is not
 map content.
+
+**A map's own animation clips** (17/12/2026). `map_files` also takes `art/w3d/<clip>.w3d`: `<clip>` 1 to 15 of
+`a-z 0-9 _` (the W3D name field; lowercase, so one clip has one name everywhere), the bytes one or more W3D
+animation chunks (`0x200` or the compressed `0x280`) whose header names the clip, nothing else (no mesh, no
+hierarchy: `end_map::W3dAnimationFileChecker`; a map file is untrusted and the W3D loader trusts its input). The
+schema and the format version do not change: a file of version 1 without clips reads as before, and a build before
+this one refuses a map with clips ("unknown file name"), as it could not play it. While the map is loaded the game
+finds the clips like its own files (`FileSystem::mountMapFiles` in `GameLogic::startNewGame`, unmounted in
+`GameLogic::reset`): an animation `<skeleton>.<clip>` loads `<clip>.w3d` from `Art/W3D/`. A clip whose path the
+game has already is not mounted, so a map only adds names. The map's INI attaches a clip to a unit with
+`ExtendModule <draw module tag>` (`ThingTemplate::parseExtendModule`): `ConditionState` blocks (and
+`DefaultConditionState`, `AliasConditionState`, `TransitionState`) parsed on top of a copy of the unit's
+`W3DModelDraw`, a state with the same conditions replaced. The game's asset manager forgets its "missing animation"
+list when a map is loaded, so a clip one map lacked is found by the next map that has it. Clips are client only: the
+logic and its CRC never see them. The editor reads `art/w3d/*.w3d` next to an EA map and keeps an END map's clips
+through open and save (`MapAnimationFolder`, `MapSideFiles::animationFiles`).
 
 **Untrusted input.** A map file comes from other players over the network. The engine opens it
 read-only from memory: the bytes are read through `TheFileSystem` (so it works for loose files
@@ -776,7 +792,7 @@ the editor and the library in `cmake/sqlite_orm.cmake`; the public headers in
 | `map_chunks` | `id` INTEGER (1), `bytes` BLOB |
 | `map_ini` | `position` INTEGER, `name` TEXT (`map.ini`, `solo.ini`, each at most once), `text` BLOB (bytes, so a zero byte survives) |
 | `map_strings` | `position` INTEGER, `label` TEXT, `text` TEXT |
-| `map_files` | `name` TEXT (`assetusage.txt`, `preview.tga`, `readme.txt`), `bytes` BLOB |
+| `map_files` | `name` TEXT (`assetusage.txt`, `preview.tga`, `readme.txt`, or `art/w3d/<clip>.w3d`), `bytes` BLOB |
 | `trigger_categories` | `position` INTEGER, `name` TEXT |
 | `trigger_variables` | `position` INTEGER, `name` TEXT, `type` TEXT, `initial_value` TEXT |
 | `triggers` | `position` INTEGER, `name` TEXT, `category` TEXT ("" none), `enabled` INTEGER (0/1), `initially_on` INTEGER (0/1), `text` TEXT |

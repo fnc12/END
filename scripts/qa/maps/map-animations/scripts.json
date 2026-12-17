@@ -1,0 +1,24 @@
+[
+  {
+    "name": "Setup",
+    "comment": "Two named Rangers of player0 near Player_1_Start (Tournament Desert); Faller gets USER_2 after 2 s.",
+    "oneShot": true,
+    "conditions": [[{"type": "CONDITION_TRUE"}]],
+    "actions": [
+      {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+       "params": [["UNIT", "Faller"], ["OBJECT_TYPE", "AmericaInfantryRanger"], ["TEAM", "teamplayer0"], ["COORD3D", [1100, 720, 0]], ["ANGLE", 0.0]]},
+      {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+       "params": [["UNIT", "Stander"], ["OBJECT_TYPE", "AmericaInfantryRanger"], ["TEAM", "teamplayer0"], ["COORD3D", [1130, 720, 0]], ["ANGLE", 0.0]]},
+      {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "Fall"], ["REAL", 2.0]]}
+    ]
+  },
+  {
+    "name": "Fall",
+    "comment": "After 2 s Faller gets USER_2: the map's clip.",
+    "oneShot": true,
+    "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "Fall"]]}]],
+    "actions": [
+      {"type": "NAMED_SET_MODEL_CONDITION", "params": [["UNIT", "Faller"], ["TEXT_STRING", "USER_2"], ["BOOLEAN", 1]]}
+    ]
+  }
+]
