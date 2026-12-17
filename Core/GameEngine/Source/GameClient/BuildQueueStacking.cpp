@@ -35,7 +35,8 @@ std::size_t BuildQueueStacking::add(std::vector<BuildQueueStack>& stacks,
 }
 
 std::wstring BuildQueueStacking::countText(int count) const {
-    if (count <= 1)
+    if (count <= 1) {
         return std::wstring();
+    }
     return L"x" + std::to_wstring(count);
 }

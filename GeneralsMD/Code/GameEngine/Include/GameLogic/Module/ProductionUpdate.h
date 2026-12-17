@@ -142,7 +142,7 @@ class ProductionUpdateModuleData : public UpdateModuleData {
         m_constructionCompleteDuration;  ///< in frames, how long we state in "construction complete" condition after making something
     std::vector<QuantityModifier>
         m_quantityModifiers;  ///< Quantity modifiers modify the number of specified object to created whenever produced.
-    Int m_maxQueueEntries;  ///< max things that can be queued at once (INI MaxQueueEntries, else productionQueueEntriesGuard).
+    Int maxQueueEntries;  ///< max things that can be queued at once (INI MaxQueueEntries, else productionQueueEntriesGuard).
     DisabledMaskType m_disabledTypesToProcess;
 
     ProductionUpdateModuleData();

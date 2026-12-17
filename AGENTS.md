@@ -312,14 +312,18 @@ conventions" for how existing engine code moves towards them).
   `const char*` parameters or return values unless nothing else works (a C ABI), and no
   `const std::string&` parameters (take `std::string_view`). Existing code written otherwise
   is wrong and gets fixed when touched.
-- **Names read like a book: no abbreviations.** `BinaryOperation`, not `BinaryOp`; `expression`,
-  not `expr`. Only abbreviations that are universal and old survive (the standard library's own).
-  Long is fine.
+- **Names read like a book: no abbreviations**, locals and parameters included. `BinaryOperation`,
+  not `BinaryOp`; `expression`, not `expr`; `productionUpdateInterface`, not `pu`. Only
+  abbreviations that are universal and old survive (the standard library's own). Long is fine.
 - **A parameter or field of a custom type is named after its type**, lower camel case:
   `const BinaryOperation& binaryOperation`. Several of the same type get a distinguishing word in
   front: `leftBinaryOperation`, `rightBinaryOperation`.
-- **No prefixes that encode the kind of a name** (`m_`, `s_`, `_`, Hungarian). Use `this->` where it
-  must be clear that a name is a member.
+- **No prefixes that encode the kind of a name** (`m_`, `s_`, `_`, Hungarian). A member is named
+  plainly and used through `this->` (`this->queueData`, not `m_queueData`). In engine code an
+  `m_x` member becomes `x` only when every use of it is renamed in the same change; one used in
+  files the change does not otherwise touch keeps its name (no cascade).
+- **Braces always**: every `if`, `else`, `for`, `while` and `do` body is a `{ }` block, even a
+  single statement, tests included. clang-format adds them (`InsertBraces: true`).
 - **One declaration per statement**: never `int a = 0, b = 0;`.
 - **Blank lines**: at least one empty line between any two declarations of structs, classes, enums
   and functions (also between member functions). Never glue them together.
@@ -343,6 +347,8 @@ conventions" for how existing engine code moves towards them).
   `if`/`else`. Prefer `if`/`else` in general.
 - **Container access with `.at()`**, not `[]`, wherever possible: an out-of-range index must throw,
   never be undefined behaviour.
+- **The goal is the whole repository in this style**, reached the way formatting is: file by file,
+  through the files changes touch (see "Engine code conventions").
 - **Source positions are not part of a model node.** A node holds only its meaning; a position is
   an artifact of the node's text form. Wrap the node, and every child of it that has a position,
   in a template like `template<class T> struct Spanned { SourceSpan sourceSpan; T node; };`
@@ -379,6 +385,8 @@ conventions" for how existing engine code moves towards them).
   changed.
 - One clang-format version everywhere: LLVM 21 (Homebrew `llvm` on the Mac; CI pins 21.1.8). The
   script refuses another major version.
+- `InsertBraces: true` (clang-format 15 or newer) puts the braces of "Braces always" into every
+  file it formats; like the rest of the format it reaches only the files a change touches.
 - `SortIncludes` and `ReflowComments` stay `false`: EA's headers depend on their include order and
   their comments on their line breaks. A block that must keep its hand layout (a table, a macro
   list) goes between `// clang-format off` and `// clang-format on`. Vendored files are listed in
@@ -390,7 +398,8 @@ conventions" for how existing engine code moves towards them).
   engine file (a first-tier file: one the task itself needs changed), format it entirely
   (see "Formatting") and also make at least one style fix from the rules above in that file, when
   possible: the cheapest one (an `enum` to `enum class`, an enum moved to its own header, a free
-  function moved into a class, a `const char*` parameter to `std::string_view`, ...). Files you
+  function moved into a class, a `const char*` parameter to `std::string_view`, an `m_x` member
+  to `this->x` with all its uses, an abbreviated local such as `pu` given its full name, ...). Files you
   only touch because that fix ripples into them (second tier) get only the change the ripple needs
   plus their formatting, no style fixes of their own. Not more than that: new features come first,
   the rewrite of EA's code is aesthetic and must not slow them down. A style fix must not change
